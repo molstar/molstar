@@ -56,7 +56,13 @@ import { Canvas3dInteractionHelper, Canvas3dInteractionHelperParams } from './he
 import { PointerHelperParams } from './helper/pointer-helper.js';
 import { DefaultXRManagerAttribs, XRManager, XRManagerParams } from './helper/xr-manager.js';
 import { HiZParams } from './passes/hi-z.js';
-import { ClipGhostOptionParams, IlluminationParams, MultiSampleParams } from './passes/params.js';
+import {
+  ClipGhostOptionParams,
+  IlluminationParams,
+  MultiSampleParams,
+  migrateDofParams,
+  migrateSsaoParams,
+} from './passes/params.js';
 import { ImagePass, type ImageProps } from './passes/image.js';
 import { isMaterialColorMarker, MarkingParams } from './passes/marking.js';
 import type { TransparencyMode } from './passes/draw.js';
@@ -307,36 +313,26 @@ type PropsRecord = Record<string, unknown>;
 
 const isRecord = (v: unknown): v is PropsRecord => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/**
- * A renamed param whose old value maps exactly onto the new one (graphics spec, effects.md §1): in a copy of the
- * record, `to` set from `from` when it is a finite number and `to` is not given; `from` then dropped by the
- * normalization as any unknown key
- */
-function renamed(params: unknown, from: string, to: string, map: (v: number) => number): unknown {
-  if (!isRecord(params)) return params;
-  const v = params[from];
-  if (typeof v !== 'number' || !Number.isFinite(v) || to in params) return params;
-  return { ...params, [to]: map(v) };
-}
+/** The effects whose saved params map onto renamed ones (`passes/params.ts`) */
+const EffectMigrations: Record<string, (params: unknown) => unknown> = {
+  occlusion: migrateSsaoParams,
+  dof: migrateDofParams,
+};
 
 /**
  * Saved canvas props with the old values of renamed params mapped onto the new ones, where the old meaning converts
- * exactly: occlusion's `radius` and multi-scale `baseRadius` (exponents: 2^x Å) as `distance` and `baseDistance` (Å).
- * `props` is not changed
+ * exactly (graphics spec, effects.md §1; `migrateSsaoParams`, `migrateDofParams`). `props` is not changed
  */
 export function migrateCanvas3DProps(props: unknown): unknown {
   if (!isRecord(props) || !isRecord(props.postprocessing)) return props;
-  const occlusion = props.postprocessing.occlusion;
-  if (!isRecord(occlusion) || !isRecord(occlusion.params)) return props;
-  const exp2 = (x: number) => 2 ** x;
-  let params = renamed(occlusion.params, 'radius', 'distance', exp2) as PropsRecord;
-  const multiScale = params.multiScale;
-  if (isRecord(multiScale) && isRecord(multiScale.params)) {
-    const msParams = renamed(multiScale.params, 'baseRadius', 'baseDistance', exp2);
-    if (msParams !== multiScale.params) params = { ...params, multiScale: { ...multiScale, params: msParams } };
+  let postprocessing = props.postprocessing;
+  for (const [id, migrate] of Object.entries(EffectMigrations)) {
+    const effect = postprocessing[id];
+    if (!isRecord(effect)) continue;
+    const params = migrate(effect.params);
+    if (params !== effect.params) postprocessing = { ...postprocessing, [id]: { ...effect, params } };
   }
-  if (params === occlusion.params) return props;
-  return { ...props, postprocessing: { ...props.postprocessing, occlusion: { ...occlusion, params } } };
+  return postprocessing === props.postprocessing ? props : { ...props, postprocessing };
 }
 
 /**

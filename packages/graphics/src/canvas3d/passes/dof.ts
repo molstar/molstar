@@ -148,7 +148,7 @@ export class DofPass {
     Vec3.transformMat4(center, worldCenter, camera.view);
     ValueCell.update(renderable.values.uCenter, center);
 
-    ValueCell.updateIfChanged(renderable.values.uPPM, props.PPM * camera.scale);
+    ValueCell.updateIfChanged(renderable.values.uFocusRange, props.focusRange * camera.scale);
 
     if (needsUpdate) {
       renderable.update();
@@ -195,7 +195,7 @@ export const DofSchema = {
   /** the samples' spacing in pixels */
   uBlurSpread: UniformSpec('f'),
   uInFocus: UniformSpec('f'),
-  uPPM: UniformSpec('f'),
+  uFocusRange: UniformSpec('f'),
 };
 
 export const DofShaderCode = ShaderCode('dof');
@@ -231,7 +231,7 @@ function getDofRenderable(
     uBlurSamples: ValueCell.create(0),
     uBlurSpread: ValueCell.create(1),
     uInFocus: ValueCell.create(20.0),
-    uPPM: ValueCell.create(20.0),
+    uFocusRange: ValueCell.create(20.0),
   };
 
   const schema = { ...DofSchema };

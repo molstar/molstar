@@ -61,9 +61,9 @@ float getCOC(vec2 uv) {
     float focusDist = length(aposition - uCenter);
     float coc = 0.0;  // Circle of Confusion
     if (uMode == 0) { // planar Depth of field
-        coc = (abs(viewDist) - uInFocus) / uPPM;  //focus distance, focus range
+        coc = (abs(viewDist) - uInFocus) / uFocusRange;
     } else if(uMode == 1) { // spherical Depth of field
-        coc = focusDist / uPPM ;
+        coc = focusDist / uFocusRange;
     }
     coc = clamp(coc, -1.0, 1.0);
     return coc;

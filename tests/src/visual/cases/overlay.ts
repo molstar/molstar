@@ -246,7 +246,11 @@ const Pixelate = effectProps(PixelateEffect, {
 }).postprocessing;
 
 /** DOF that blurs all but a thin slice at the scene's center */
-const StrongDof = { name: 'on', params: { ...PD.getDefaultValues(DofParams), blurSize: 16, PPM: 1 } } as const;
+// a blur 16 pixels at 256, sharp only near the focus
+const StrongDof = {
+  name: 'on',
+  params: { ...PD.getDefaultValues(DofParams), blurReach: 0.0625, focusRange: 1 },
+} as const;
 
 const passes = variants<Pick<VisualTestCase, 'contextProps' | 'canvasProps' | 'capture'>>(
   {

@@ -1,7 +1,8 @@
 # Physical params: the rest of the canvas
 
 Status: planned. Effects done: bloom `reach`, outline `width` and `depthGap`, depth of field's and occlusion's
-`blurReach`, marking `edgeWidth`, occlusion `distance` and `baseDistance` (graphics spec, effects.md §1).
+`blurReach`, marking `edgeWidth`, occlusion `distance` and `baseDistance`, depth of field `focusRange` (graphics spec,
+effects.md §1).
 
 The rule (effects.md §1): a look is set in quantities of what is shown (Å of the scene, heights of the image, light
 ratios), never in the algorithm's terms (taps, levels, exponents of a curve) or pixels; quality settings change only how
@@ -17,7 +18,7 @@ The canvas's params (`Canvas3DParams`: post-processing, marking, illumination, h
 | marking `edgeScale`                                                                       | CSS pixels (× pixel ratio, `MarkingPass`)      | done: `edgeWidth`                                                   |
 | occlusion `radius`                                                                        | exponent: 2^x Å                                | done: `distance`                                                       |
 | occlusion multi-scale `baseRadius`                                                        | exponent: 2^x Å                                | done: `baseDistance`                                                   |
-| depth of field `PPM`                                                                      | Å (the in-focus range), an opaque name         | **rename**: step 3                                                     |
+| depth of field `PPM`                                                                      | Å (the in-focus range), an opaque name         | done: `focusRange`                                                     |
 | camera helper `scale`, `labelScale`; scale line `maxWidth`, `lineWidth`, `labelSize`      | CSS pixels                                     | **decide**: step 4                                                     |
 | occlusion multi-scale `spacing`                                                           | octaves (a ratio of radii)                     | keep: a ratio                                                          |
 | occlusion multi-scale `reach`                                                             | viewport heights                               | keep                                                                   |
@@ -43,9 +44,10 @@ geometry's params, not the canvas's; a later audit.
    `baseRadius` is `baseDistance` (default 4, 1/16 to 2^20 Å), on log sliders: `PD.Numeric`'s `scale: 'log'`
    (`PD.getNumericSlider`, the track in the value's logarithm, values to 3 significant digits), followed by the classic
    slider, @molstar/ui's params form and its command menu's range (Struct\* edits through the params form). Saved
-   values map exactly (2^x): converted once on load (`migrateCanvas3DProps`, in `normalizeCanvas3DProps`).
-3. **DOF's focus range named for what it is.** `PPM` becomes `focusRange` (Å, unchanged values: a rename, the old
-   value mapped once on load in `migrateCanvas3DProps`).
+   values map exactly (2^x): converted once on load (`migrateSsaoParams`, by sessions' `normalizeCanvas3DProps` and MVS's
+   `modifyCanvasProps`).
+3. **DOF's focus range named for what it is** (done). `PPM` is `focusRange` (Å, the depth of the sharp region,
+   values unchanged; the uniform `uFocusRange`), the old value mapped on load (`migrateDofParams`).
 4. **Helpers: decide.** The camera helper and the scale line are drawn in CSS pixels: a fixed size on screen on the
    canvas, a smaller share of a larger image. Either keep (an overlay keyed to the screen, as a UI element) or size them
    in heights in images only. To ask the maintainers: an image 2160 pixels high draws them at half the share of the

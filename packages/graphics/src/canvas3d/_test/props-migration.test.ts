@@ -25,6 +25,13 @@ describe('saved canvas props of renamed params', () => {
     expect('baseRadius' in p.params.multiScale.params).toBe(false);
   });
 
+  it("depth of field's `PPM` loads as `focusRange`, the same length", () => {
+    const old = { postprocessing: { dof: { name: 'on', params: { blurReach: 0.01, inFocus: 3, PPM: 100 } } } };
+    const p = normalizeCanvas3DProps(undefined, old).postprocessing!.dof as any;
+    expect(p.params).toMatchObject({ blurReach: 0.01, inFocus: 3, focusRange: 100 });
+    expect('PPM' in p.params).toBe(false);
+  });
+
   it('a new value wins over an old one; the props given are not changed; others pass through', () => {
     const both = occlusion({ radius: 8, distance: 10 });
     const migrated = migrateCanvas3DProps(both) as any;

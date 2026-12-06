@@ -895,7 +895,7 @@ export class MesoQuickStyles extends PluginUIComponent {
           params: {
             blurReach: 0.004,
             inFocus: 0.0,
-            PPM: 200.0,
+            focusRange: 200.0,
             center: 'camera-target',
             mode: 'sphere',
           },

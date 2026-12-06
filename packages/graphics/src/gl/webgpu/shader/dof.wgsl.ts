@@ -53,10 +53,10 @@ fn getCOC(uv: vec2<f32>) -> f32 {
     var coc = 0.0;
     if (uObject.uMode == 0) {
         // planar depth of field
-        coc = (abs(viewDist) - uObject.uInFocus) / uObject.uPPM;
+        coc = (abs(viewDist) - uObject.uInFocus) / uObject.uFocusRange;
     } else if (uObject.uMode == 1) {
         // spherical depth of field
-        coc = focusDist / uObject.uPPM;
+        coc = focusDist / uObject.uFocusRange;
     }
     return clamp(coc, -1.0, 1.0);
 }

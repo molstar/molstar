@@ -8,7 +8,7 @@ screen effects outside graphics (`ScreenEffect`, `canvas3d/effects/`), as their 
 An effect's look is set in quantities of what is shown, never in terms of the algorithm that draws it:
 
 - **the scene's**: lengths in Å (the glow light's `radius`, occlusion's `distance` and multi-scale `baseDistance`, DOF's
-  focus); one that spans orders of magnitude on a log slider (`PD.Numeric`'s `scale: 'log'`), not as an exponent;
+  `focusRange`); one that spans orders of magnitude on a log slider (`PD.Numeric`'s `scale: 'log'`), not as an exponent;
 - **the image's**: sizes as fractions of its height (bloom's `reach`: how far the glow reaches, in heights of the image;
   the outlines' `width` and `depthGap` (the least gap outlined, of the image's height at its depth), depth of field's
   and occlusion's blur `blurReach`, the marking edges' `edgeWidth`; the screen effects' pixelate `blockSize`), not in
@@ -34,8 +34,10 @@ size (a preview, the canvas, a 4K export), where pixels and level counts scale w
 When a param's meaning changes, it gets a new name: a saved value of the old meaning is then dropped on load (an unknown
 key, `PD.normalizeParams`) and the default taken, never read as something else (bloom's `radius`, which mixed five fixed
 levels' weights, became `reach`). Unless the old value converts exactly: then a saved one is mapped onto the new name
-once on load (`migrateCanvas3DProps`, before the normalization; occlusion's `radius`, 2^x Å, as `distance`, Å), so
-sessions keep their look; the old key is then dropped as any other.
+once on load, by its effect's migration next to its params (`migrateSsaoParams`: occlusion's `radius`, 2^x Å, as
+`distance`, Å; `migrateDofParams`: DOF's `PPM` as `focusRange`), which sessions (`normalizeCanvas3DProps`, before the
+normalization) and MVS files' post-processing params (`modifyCanvasProps`) apply, so they keep their look; the old key
+is then dropped as any other. A rename with the same meaning is such a mapping.
 
 ## 2. An image is the frame's, whole or tiled
 

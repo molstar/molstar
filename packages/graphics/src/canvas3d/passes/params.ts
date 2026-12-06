@@ -65,16 +65,63 @@ export const DofParams = {
     { min: -5000.0, max: 5000.0, step: 1.0 },
     { description: 'Distance from the scene center that will be in focus' },
   ),
-  PPM: PD.Numeric(
+  // not master's `PPM`: the same length, named for what it is (graphics spec, effects.md §1)
+  focusRange: PD.Numeric(
     20.0,
     { min: 0.0, max: 5000.0, step: 0.1 },
-    { description: 'Size of the area that will be in focus' },
+    {
+      description:
+        'How far from the in-focus distance the blur grows to its full reach, in scene units (Å): the depth of the ' +
+        'sharp region',
+    },
   ),
   center: PD.Select('camera-target', PD.arrayToOptions(['scene-center', 'camera-target'])),
   mode: PD.Select('plane', PD.arrayToOptions(['plane', 'sphere'])),
 };
 
 export type DofProps = PD.Values<typeof DofParams>;
+
+type ParamsRecord = Record<string, unknown>;
+
+const isRecord = (v: unknown): v is ParamsRecord => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * A renamed param whose old value converts exactly (graphics spec, effects.md §1): in a copy of the saved `params`,
+ * `to` set from `from` when it is a finite number and `to` is not given; `from` is left for the normalization to drop
+ * as any unknown key. `params` itself when there is nothing to map
+ */
+function mapRenamed(params: unknown, from: string, to: string, map: (v: number) => number): unknown {
+  if (!isRecord(params)) return params;
+  const v = params[from];
+  if (typeof v !== 'number' || !Number.isFinite(v) || to in params) return params;
+  return { ...params, [to]: map(v) };
+}
+
+const exp2 = (x: number) => 2 ** x;
+const same = (x: number) => x;
+
+/**
+ * Saved depth-of-field params (a session, an MVS file) with master's `PPM` as `focusRange` (the same length). `params`
+ * is not changed
+ */
+export function migrateDofParams(params: unknown): unknown {
+  return mapRenamed(params, 'PPM', 'focusRange', same);
+}
+
+/**
+ * Saved occlusion params (a session, an MVS file) with master's exponents as lengths: `radius` (2^x Å) as `distance`,
+ * multi-scale `baseRadius` as `baseDistance`. `params` is not changed
+ */
+export function migrateSsaoParams(params: unknown): unknown {
+  let p = mapRenamed(params, 'radius', 'distance', exp2);
+  if (!isRecord(p)) return p;
+  const multiScale = p.multiScale;
+  if (isRecord(multiScale)) {
+    const msParams = mapRenamed(multiScale.params, 'baseRadius', 'baseDistance', exp2);
+    if (msParams !== multiScale.params) p = { ...p, multiScale: { ...multiScale, params: msParams } };
+  }
+  return p;
+}
 
 export const BloomParams = {
   strength: PD.Numeric(1, { min: 0, max: 5, step: 0.1 }),

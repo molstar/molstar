@@ -288,7 +288,7 @@ describe.skipIf(!WebGPU.module)('the overlay layer on WebGPU', () => {
       canvas.update(ball);
       // a blur of 0.06 heights: about 8 pixels a side of 128
       const dof = {
-        dof: { name: 'on', params: { ...PD.getDefaultValues(DofParams), blurReach: 0.06, PPM: 1 } },
+        dof: { name: 'on', params: { ...PD.getDefaultValues(DofParams), blurReach: 0.06, focusRange: 1 } },
       } as const;
       const soft = async () => softWidth(await image(true, dof as Partial<PostprocessingProps>));
 
