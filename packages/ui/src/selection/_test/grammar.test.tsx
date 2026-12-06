@@ -230,20 +230,13 @@ const OnePick = {
 /** A list in a layer: Escape is the layer's dismissal (it closes, the selection kept: keys K2, shell §4). */
 const InLayer = 'a layer: Escape closes it and keeps the selection, its dismissal first';
 
-const Arrows = '↑↓ move the focus, the selection unchanged';
-const ShiftArrows = 'Shift+↑↓ move the focus and range from the anchor to the row moved to';
-const ShiftArrowsFree = 'Shift+↑↓ with no anchor range from the row the focus was on; a held key goes on';
-const HomeEnd = 'Home and End move the focus to the ends, Shift or not, the selection unchanged';
-const TextField = "a text field's keys are the field's";
-
 const Lists: GrammarList[] = [
-  { name: 'Tree', mount: () => mountTree(false), fails: [ShiftArrows, ShiftArrowsFree] },
-  { name: 'VirtualList', mount: mountVirtualList, fails: [Arrows, ShiftArrows, ShiftArrowsFree, HomeEnd] },
+  { name: 'Tree', mount: () => mountTree(false) },
+  { name: 'VirtualList', mount: mountVirtualList },
   {
     name: 'OptionList (many)',
     mount: () => mountOptionList(true),
     optOut: { 'Escape clears and forgets the anchor; with nothing selected it goes on': InLayer },
-    fails: [ShiftArrows, ShiftArrowsFree, TextField],
   },
   {
     name: 'OptionList (one)',
@@ -255,9 +248,8 @@ const Lists: GrammarList[] = [
         'one pick: a click picks (macOS sends a ⌃-press no click)',
       'a button other than the primary is not taken': 'one pick: a click picks (another button sends no click)',
     },
-    fails: [TextField],
   },
-  { name: 'GroupedList', mount: mountGroupedList, fails: [] },
+  { name: 'GroupedList', mount: mountGroupedList },
   {
     name: 'Tree (one pick)',
     mount: () => mountTree(true),
@@ -266,7 +258,6 @@ const Lists: GrammarList[] = [
       'Escape clears and forgets the anchor; with nothing selected it goes on':
         "one pick: it takes no list key (the host's Escape)",
     },
-    fails: [],
   },
 ];
 

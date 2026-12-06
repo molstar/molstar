@@ -175,6 +175,11 @@ export function Tree<R>(props: TreeProps<R>) {
     selected: () => lastOf(props.selection?.value.value),
     // A key's move is one frame write (tree §1): what its focus sets off runs once a frame, after the key
     inFrame: true,
+    // Shift+↑↓ ranges to the row moved to (tree §1, selection §1); a single pick's is a move
+    extend:
+      props.selection && !(props.selection instanceof SingleSelection)
+        ? (from, to) => props.selection!.extendFrom(from, to)
+        : undefined,
   });
 
   // A pointer press under way: the focus it moves is the pressed row's, its ring hidden until a key (tree §1).

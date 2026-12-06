@@ -55,8 +55,10 @@ export function VirtualList<T, K = unknown>(props: {
   /**
    * The selection its rows show and the grammar they go through (selection §1, as a tree's: tree §1): the list
    * `aria-multiselectable`, each row (the element `children` returns) `aria-selected`; a press on a row is
-   * `fromPointer` (one listener, on the window), Mod+A and Escape `fromKey`. A row `aria-disabled` takes no press; a
-   * row `data-lit` (lit from elsewhere: a hover on the canvas) takes the lit step (`--msui-control-lit`).
+   * `fromPointer` (one listener, on the window), Mod+A and Escape `fromKey`. On a focused row ↑↓ move the focus a row
+   * (scrolled into view), Home and End to the ends, Shift+↑↓ ranges to the row moved to (`extendFrom`). A row
+   * `aria-disabled` takes no press; a row `data-lit` (lit from elsewhere: a hover on the canvas) takes the lit step
+   * (`--msui-control-lit`).
    */
   selection?: ListSelection<K>;
   /** A row's height (px) until the first rows lay out (default 24, `--msui-row`); measured from then on. */
@@ -138,21 +140,32 @@ export function VirtualList<T, K = unknown>(props: {
   // one block (tree §1's drawing) whatever the window's DOM holds. The index by key is made once per items.
   let indexed: readonly T[] | undefined;
   let indexOfKey = new Map<K, number>();
-  const blockOf = (items: readonly T[], members: ReadonlySet<K>, key: K): string | false => {
-    if (!members.has(key)) return false;
+  const indexOf = (items: readonly T[], key: K) => {
     if (indexed !== items) {
       indexed = items;
       indexOfKey = new Map();
       for (let i = 0; i < items.length; i++) indexOfKey.set(props.itemKey(items[i]), i);
     }
-    const i = indexOfKey.get(key);
+    return indexOfKey.get(key);
+  };
+  const blockOf = (items: readonly T[], members: ReadonlySet<K>, key: K): string | false => {
+    if (!members.has(key)) return false;
+    const i = indexOf(items, key);
     if (i === undefined) return false;
     const up = i > 0 && members.has(props.itemKey(items[i - 1]));
     const down = i + 1 < items.length && members.has(props.itemKey(items[i + 1]));
     return up && down ? 'middle' : up ? 'last' : down ? 'first' : false;
   };
+  // Each made row's element by its key: where a key's move puts the focus.
+  const rowEls = new Map<K, HTMLElement>();
   const member = (row: Element, key: K) => {
     rowKeys.set(row, key);
+    if (row instanceof HTMLElement) {
+      rowEls.set(key, row);
+      onCleanup(() => {
+        if (rowEls.get(key) === row) rowEls.delete(key);
+      });
+    }
     const members = selection!.value;
     watch([members, props.items], () => {
       setAttr(row, 'aria-selected', String(members.value.has(key)));
@@ -165,6 +178,35 @@ export function VirtualList<T, K = unknown>(props: {
     if (!row || !rowKeys.has(row) || row.getAttribute('aria-disabled') === 'true') return;
     selection!.fromPointer(e, rowKeys.get(row) as K);
   };
+  /**
+   * A key on a focused row (selection §1): ↑↓ a row, Home and End to the ends, the row moved to scrolled into view
+   * (rendered) and focused; Shift+↑↓ ranges to it (`extendFrom`: from the anchor, else from the row left). A key on a
+   * control in a row is the control's.
+   */
+  const rowKey = (e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || !(e.target instanceof Element) || !rowKeys.has(e.target)) return false;
+    const items = props.items.value;
+    const from = rowKeys.get(e.target) as K;
+    const at = indexOf(items, from);
+    if (at === undefined) return false;
+    const to =
+      e.key === 'ArrowDown'
+        ? at + 1
+        : e.key === 'ArrowUp'
+          ? at - 1
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? items.length - 1
+              : -2;
+    if (to === -2) return false;
+    if (to < 0 || to >= items.length || to === at) return true;
+    const key = props.itemKey(items[to]);
+    list.handle.scrollToIndex(to);
+    rowEls.get(key)?.focus({ preventScroll: true });
+    if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) selection!.extendFrom(from, key);
+    return true;
+  };
   return (
     <ScrollArea
       class={`${classes.list} ${props.class ?? ''}`}
@@ -176,9 +218,10 @@ export function VirtualList<T, K = unknown>(props: {
       aria-label={props['aria-label']}
       aria-multiselectable={selection ? 'true' : undefined}
       ref={(el: HTMLElement) => {
-        // Mod+A and Escape are the selection's; an Escape with nothing selected goes on (keys K2)
+        // A row's moves (`rowKey`); Mod+A and Escape are the selection's; an Escape with nothing selected goes on (keys K2)
         if (selection)
           on<KeyboardEvent>(el, 'keydown', (e) => {
+            if (rowKey(e)) return e.preventDefault();
             if (!selection.fromKey(e)) return;
             e.preventDefault();
             e.stopPropagation();

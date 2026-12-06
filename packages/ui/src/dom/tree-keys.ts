@@ -43,6 +43,12 @@ export interface TreeNavigationOptions<R> {
    * other key lands it first and goes to it; a pointer press or a focus from elsewhere drops it.
    */
   inFrame?: boolean;
+  /**
+   * Shift+↑↓ (no other modifier) extends a selection: the move is made as ↑↓'s, and `extend` is told, within the key,
+   * the keys of the row moved from (with a move not landed, the row moved to) and of the row moved to; at an end,
+   * neither. Without it, Shift+↑↓ is a move.
+   */
+  extend?(from: string, to: string): void;
 }
 
 /**
@@ -219,7 +225,9 @@ export class TreeNavigation<R> {
       this.#taken = e;
       const want = this.#wantIndex();
       const last = this.#o.rows().length - 1;
-      this.#move(e.key === 'ArrowDown' ? want + 1 : e.key === 'ArrowUp' ? want - 1 : e.key === 'Home' ? 0 : last);
+      const to = e.key === 'ArrowDown' ? want + 1 : e.key === 'ArrowUp' ? want - 1 : e.key === 'Home' ? 0 : last;
+      this.#extend(e, want, to);
+      this.#move(to);
       return;
     }
     const from = e.target;
@@ -240,6 +248,16 @@ export class TreeNavigation<R> {
     if (this.#redirect?.e === e) return this.#redirect.to;
     const t = e.target as HTMLElement | null;
     return t?.matches?.(Item) ? t : undefined;
+  }
+
+  /** A Shift+↑↓ from the row at `from` to the one at `to` (`extend`): told when both are rows and differ. */
+  #extend(e: KeyboardEvent, from: number, to: number): void {
+    const extend = this.#o.extend;
+    if (!extend || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const rows = this.#o.rows();
+    if (from === to || from < 0 || to < 0 || from >= rows.length || to >= rows.length) return;
+    extend(this.#o.key(rows[from]), this.#o.key(rows[to]));
   }
 
   /** The last index first (the active row, where every arrow key starts), then its neighbors, then a scan. */
@@ -369,6 +387,7 @@ export class TreeNavigation<R> {
       };
       if (e.key in to) {
         e.preventDefault();
+        if (at >= 0) this.#extend(e, at, to[e.key]);
         this.#move(to[e.key]);
       }
       return;
@@ -385,10 +404,16 @@ export class TreeNavigation<R> {
     let handled = true;
     switch (e.key) {
       case 'ArrowDown':
-        if (at + 1 < rows.length) this.#move(at + 1);
+        if (at + 1 < rows.length) {
+          this.#extend(e, at, at + 1);
+          this.#move(at + 1);
+        }
         break;
       case 'ArrowUp':
-        if (at > 0) this.#move(at - 1);
+        if (at > 0) {
+          this.#extend(e, at, at - 1);
+          this.#move(at - 1);
+        }
         break;
       case 'Home':
         this.#move(0);

@@ -185,7 +185,8 @@ export function OptionList(props: {
    * A list of many (styles §10): the app's selection (its port); the options' members drawn and picked through the
    * grammar (selection §1, as a tree's rows: tree §1) over the options as shown (a search's matches, open groups; not
    * the unavailable), built here, where the shown options are known; the list staying open. `aria-multiselectable`; each member `aria-selected`, the selected fill only;
-   * a press is `fromPointer` (Shift extends, Mod toggles, else a click), Mod+A `fromKey`. Escape closes the list and
+   * a press is `fromPointer` (Shift extends, Mod toggles, else a click), Shift+↑↓ moves and ranges to the option moved
+   * to (`extendFrom`), Mod+A `fromKey`. Escape closes the list and
    * keeps the selection: the list is a layer, and its dismissal comes first (keys K2, shell §4); the selection is the
    * app's (often the canvas's), never wiped from a popup.
    */
@@ -445,8 +446,28 @@ export function OptionList(props: {
     const at = activeElement(list) as HTMLElement;
     const i = all.indexOf(at);
     if (field && at === field) {
-      // from the search: ArrowDown into the matches, the field's own keys otherwise
-      if (e.key !== 'ArrowDown') return;
+      // from the search: ArrowDown into the matches, the field's own keys otherwise (Shift+↓ selects its text)
+      if (e.key !== 'ArrowDown' || e.shiftKey) return;
+    } else if (
+      many &&
+      (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
+      e.shiftKey &&
+      !(e.altKey || e.ctrlKey || e.metaKey)
+    ) {
+      // Shift+↑↓ in a list of many: the focus to the next option that way (over a group's head), the selection ranged
+      // to it (selection §1, `extendFrom`: from the anchor, else from the option left; from a head, a click)
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      let j = i + step;
+      while (j >= 0 && j < all.length && !optionValues.has(all[j])) j += step;
+      const to = i < 0 ? undefined : all[j];
+      const value = to && optionValues.get(to);
+      if (to && value !== undefined) {
+        to.focus();
+        many.extendFrom(optionValues.get(at), value);
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      return;
     } else if (field && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       // a printable key in the list types into its search (the focus moves first: the key lands in the field)
       field.focus();

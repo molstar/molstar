@@ -31,8 +31,9 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   selection with the range, as a plain Shift does; Finder's and Explorer's adding the range to it is not taken), Mod
   toggles, else a click; a button other than the primary is not taken, nor any press with ⌃ on a Mac, whatever else is
   held (macOS opens its context menu on it). A Shift+↑↓ is the list's (it knows the next row): it moves the focus and
-  calls `extendFrom`. A key: Mod+A (by `code` on another layout, never with Shift or Alt) and Escape (no modifier). A
-  text field's keys (a text input, a textarea, a select, contenteditable; the composed path's first item across a shadow
+  calls `extendFrom`, each repeat of a held key a step; Shift+Home and Shift+End are moves (the grammar names no range
+  to an end). A key: Mod+A (by `code` on another layout, never with Shift or Alt) and Escape (no modifier). A text
+  field's keys (a text input, a textarea, a select, contenteditable; the composed path's first item across a shadow
   root), an IME's (composing, `Process`), a repeat and a key another handler took (`defaultPrevented`) are never taken,
   as the command manager's keys (commands §6.1). Why: the field owns its select-all and its Escape; a held key acts
   once, and a held Escape does not run the next rung. The text-field rule is the keymap's (commands §6.1), repeated
