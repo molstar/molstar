@@ -175,7 +175,9 @@ are `config.<area>.<item>` (plugin › Configuration).
   before the parts register, so they land where the person left them). Embedded keeps nothing (F-SHELL-10). Never in a
   session or a snapshot. `viewer.settle()` (after the plugin's) and `dispose()` write what waits: no write runs later
   from its timer, inside another test or after the viewer. Why: the debounce's timer outliving a settle put a
-  `settings.set` into other tests' recorded runs on a slow machine.
+  `settings.set` into other tests' recorded runs on a slow machine. Not the shell's `keepLayout` (ui shell §2,
+  Persistence) while that one runs on its own timer: the viewer's write runs on `StructViewerOptions.timers`. A new
+  floating pane's corner is the shell's `freeCorner` (ui shell §2, Window geometry), what shows in a corner taking it.
 
 ## Places
 
@@ -1270,7 +1272,7 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
 - **Legends** (`stage-looks.tsx`, in the stage's `topRight` column): the legends of the themes the visible
   representations are colored by (`lookMenu.legends`; uniform none), in the stage's top-right column, under the hover
   label's `top-right` place (stacked, never overlapping; a floating stage pane opens in another corner while they show,
-  `layout.ts` `freeCorner`), on the raised surface (the same in both UI themes), at most `viewerSpec.legends.max` (3),
+  the shell's `freeCorner`), on the raised surface (the same in both UI themes), at most `viewerSpec.legends.max` (3),
   each table at most 12 items then "… n more", a gradient a ramp, one with no entries never drawn;
   `viewerSpec.legends.show` is the default, **false** (legends off until asked for: the author, 2026-11-27), and the
   person's `view.legends` (the command menu's View group, the canvas menu's Hide legends) is kept over it in the
