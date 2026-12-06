@@ -22,17 +22,13 @@ const rule = (text: string, selector: string) => {
 };
 
 describe('dark chrome', () => {
-  it('the drop preview’s wash is the accent’s muted token (a quiet tint on dark chrome), its edge the accent', () => {
+  it('the drop preview’s wash is the accent at low alpha (a tint the canvas shows through), not a chrome colour', () => {
     const preview = rule(css('shell/_generated/dock.module.css.ts'), '.msui-shell-dock-preview');
-    expect(preview).toContain('background: color-mix(in srgb, var(--msui-accent-muted) 70%, transparent)');
+    const wash = /background: color-mix\(in srgb, var\(--msui-accent\) (\d+)%, transparent\)/.exec(preview);
+    expect(wash).not.toBeNull();
+    expect(Number(wash![1])).toBeLessThanOrEqual(20);
+    expect(preview).not.toContain('--msui-accent-muted');
     expect(preview).toContain('border: 2px solid var(--msui-accent)');
-    // not the accent's own brightness
-    expect(preview).not.toMatch(/background: color-mix\(in srgb, var\(--msui-accent\) /);
-  });
-
-  it('the dark theme’s muted accent sits near the chrome: the wash cannot be brighter than the accent’s fifth', () => {
-    const foundations = css('styles/foundations.css');
-    expect(foundations).toContain('--msui-accent-muted: color-mix(in oklab, var(--msui-accent), var(--msui-bg) 80%)');
   });
 
   it('the stories’ stand-in canvas is a theme token, not the stage’s white default', () => {
