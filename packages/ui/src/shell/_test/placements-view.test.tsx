@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from '../../dom/index.js';
 import type { ShellOptions } from '../shell-model.js';
 import { overRung } from '../placements.js';
-import { key, type Mounted, mountShell, probeView } from './fixture.js';
+import { key, microtasks, type Mounted, mountShell, probeView } from './fixture.js';
 
 let m: Mounted | undefined;
 beforeEach(() => {
@@ -120,5 +120,77 @@ describe('Escape', () => {
     expect(rung.active()).toBe(true);
     rung.run();
     expect(m.shell.placements.over.value).toBeUndefined();
+  });
+});
+
+describe('the motion', () => {
+  /** Every `animate` call (its element and frames), the motion tokens resolved as a theme's are. */
+  function animations(reduced: boolean) {
+    vi.stubGlobal('matchMedia', (q: string) => ({
+      matches: reduced && q.includes('reduce'),
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    const real = getComputedStyle;
+    vi.stubGlobal('getComputedStyle', (el: Element) => {
+      const s = real(el);
+      return {
+        getPropertyValue: (p: string) =>
+          p === '--msui-motion-base'
+            ? reduced
+              ? '0ms'
+              : '200ms'
+            : p === '--msui-ease'
+              ? 'ease'
+              : s.getPropertyValue(p),
+      };
+    });
+    const calls: { el: Element; frames: Keyframe[] }[] = [];
+    const animate = vi.fn(function (this: Element, frames: Keyframe[]) {
+      calls.push({ el: this, frames });
+      return { cancel() {}, finished: Promise.resolve() } as unknown as Animation;
+    });
+    Element.prototype.animate = animate as never;
+    return calls;
+  }
+  afterEach(() => {
+    delete (Element.prototype as { animate?: unknown }).animate;
+  });
+
+  const motion = (el: Element | null | undefined) => el?.getAttribute('data-placement-motion');
+
+  it('only the placed view moves: off to beside a cut, into over a fade, beside to replace a slide', async () => {
+    const calls = animations(false);
+    const m = mountPlacements();
+    m.shell.place('chart', 'beside', 'right');
+    await microtasks();
+    const pane = () => m.q(`[data-pane="${m.shell.paneNode('chart')}"]`);
+    expect(motion(pane())).toBe('cut');
+    expect(calls).toHaveLength(0);
+    m.shell.place('chart', 'over');
+    await microtasks();
+    expect(motion(m.q('[data-over-view]'))).toBe('fade');
+    expect(calls.map((c) => c.frames[0])).toEqual([{ opacity: 0 }]);
+    expect(calls[0].el).toBe(m.q('[data-over-view]'));
+    m.shell.place('chart', 'beside', 'right');
+    await microtasks();
+    expect(motion(pane())).toBe('fade');
+    m.shell.place('chart', 'replace');
+    await microtasks();
+    expect(motion(pane())).toBe('slide');
+    expect(calls.at(-1)!.frames[0]).toEqual({ translate: '24px 0px' });
+    expect(calls.at(-1)!.el).toBe(pane());
+    // the content and the other parts never moved
+    expect(calls.every((c) => c.el.matches('[data-pane], [data-over-view]'))).toBe(true);
+  });
+
+  it('under reduced motion a slide is a fade at most (its duration 0: nothing plays)', async () => {
+    const calls = animations(true);
+    const m = mountPlacements();
+    m.shell.place('chart', 'beside', 'right');
+    m.shell.place('chart', 'replace');
+    await microtasks();
+    expect(motion(m.q(`[data-pane="${m.shell.paneNode('chart')}"]`))).toBe('fade');
+    expect(calls).toHaveLength(0);
   });
 });

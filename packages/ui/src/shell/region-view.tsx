@@ -16,6 +16,9 @@ import { DockTree, groupNode, shownState, Tabs } from './dock-tree.js';
 import { KeptFrame } from './layer-hosts.js';
 import { holds, isRemovable, activeOf } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
+import type { Side } from './layout.js';
+import type { PlacementMotion } from './placements.js';
+import { milliseconds } from '../styles/transitions.js';
 
 /**
  * The main area's region (shell §2.1): the app's content and the views docked beside it, one tree of the same groups,
@@ -232,4 +235,55 @@ export function paneInputs(shell: ShellModel, el: HTMLElement, pane: () => strin
   on(el, 'focusout', (e: FocusEvent) => {
     if (!el.contains(e.relatedTarget as Node | null)) shell.setPaneFocused(undefined);
   });
+}
+
+/**
+ * The placed view's motion (shell §2.1, Placements; styles §7.1), followed on the main area: after each placement change
+ * (a microtask on, once the panes are drawn), only the placed view moves: to or from `off` a cut, into or out of `over`
+ * a fade, between `beside` and `replace` (or `beside` on another side) a slide; under reduced motion a slide is a fade
+ * (and the tokens' durations are 0 there: nothing plays). The kind is marked on the view's box
+ * (`data-placement-motion`).
+ */
+export function followPlacements(shell: ShellModel, main: HTMLElement): void {
+  watch([shell.placements.moved], () => {
+    const m = shell.placements.moved.value;
+    if (!m) return;
+    queueMicrotask(() => {
+      if (shell.placements.moved.value !== m) return;
+      const el =
+        m.to.placement === 'over'
+          ? byAttr(main, 'data-over-view', m.ref)
+          : byAttr(main, 'data-pane', findView(shell.layout.value, m.ref)?.group.id);
+      if (!el) return;
+      const reduced = typeof matchMedia === 'function' && !!matchMedia('(prefers-reduced-motion: reduce)')?.matches;
+      playPlacement(el, m.motion, m.to.side ?? m.from.side, reduced);
+    });
+  });
+}
+
+/** The element under `root` whose `attr` is `value` (a ref may hold any character: no selector built from it). */
+function byAttr(root: HTMLElement, attr: string, value: string | undefined): HTMLElement | undefined {
+  if (value === undefined) return undefined;
+  for (const el of root.querySelectorAll<HTMLElement>(`[${attr}]`)) if (el.getAttribute(attr) === value) return el;
+  return undefined;
+}
+
+/** Plays a placement's motion on the placed view's box (`followPlacements`); the animation, when one plays. */
+export function playPlacement(
+  el: HTMLElement,
+  motion: PlacementMotion,
+  side: Side | undefined,
+  reduced: boolean,
+): Animation | undefined {
+  const kind = motion === 'slide' && reduced ? 'fade' : motion;
+  setAttr(el, 'data-placement-motion', kind === 'none' ? false : kind);
+  if ((kind !== 'fade' && kind !== 'slide') || typeof el.animate !== 'function') return undefined;
+  const style = getComputedStyle(el);
+  const duration = milliseconds(style.getPropertyValue('--msui-motion-base'));
+  if (!duration) return undefined;
+  const easing = style.getPropertyValue('--msui-ease').trim() || 'ease-out';
+  const d = 24;
+  const [x, y] = side === 'left' ? [-d, 0] : side === 'top' ? [0, -d] : side === 'bottom' ? [0, d] : [d, 0];
+  const from: Keyframe = kind === 'fade' ? { opacity: 0 } : { translate: `${x}px ${y}px` };
+  return el.animate([from, {}], { duration, easing });
 }
