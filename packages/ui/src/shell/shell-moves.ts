@@ -7,6 +7,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import {
   DefaultSplitSize,
+  bandOf,
   type DockTarget,
   findGroup,
   findView,
@@ -76,8 +77,9 @@ export class ShellMoves {
   /**
    * Closes a placed view where it is (shell §2, close; docking L2, one close rule): hidden in its place, kept (a group,
    * the rail's too, an edge container, the region, a window); `show` puts it back there. An instance, and a view whose
-   * home places it at `show` (`float`, `stage`, `top`), leave the layout (shown again, at their home: the app placed
-   * them, and a band's body goes with it); an on-demand view keeps its rule (`#hide`).
+   * home places it at `show` (`float`, `stage`), leave the layout (shown again, at their home: the app placed them); a
+   * band-home view in its band stays, hidden in place with its edge, mode and kept size (Put back returns it: shell
+   * §2.1, Bands), unless it is not remembered (`remember: false`: it leaves); an on-demand view keeps its rule (`#hide`).
    */
   close(ref: ViewRef): void {
     const h = this.#host;
@@ -87,7 +89,9 @@ export class ShellMoves {
     const def = h.view(ref);
     if (place.window) h.lastRects.set(ref, place.window.rect);
     // Its subject and focus go with it (`#setLayout`), and so does a maximize of its pane.
-    if (def && (def.instances === 'many' || isShownHome(def.home))) return h.setLayout(removeView(l, ref));
+    const inBand = def?.home === 'band' && def.remember !== false && !!bandOf(l, ref);
+    const leaves = isShownHome(def?.home) && !inBand;
+    if (def && (def.instances === 'many' || leaves)) return h.setLayout(removeView(l, ref));
     h.setLayout(this.#hide(l, ref, def));
   }
 

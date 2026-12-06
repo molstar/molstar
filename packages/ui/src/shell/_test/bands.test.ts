@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { bandOf, bandsOf, findGroup, validateLayout } from '../layout.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
+import { putBackMenu } from '../view-menu.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -84,14 +85,33 @@ describe('the band placement', () => {
     expect(s.placements.placed('scale')).toEqual({ placement: 'band', side: 'left' });
   });
 
-  it('places a view whose home is a band at its first edge when it is shown, and out of the layout when closed', () => {
+  it('places a view whose home is a band at its first edge when shown; not remembered, out of the layout when closed', () => {
     const s = shell();
-    s.registerViews([view('ruler', { home: 'band', placements: { edges: ['bottom'] } })]);
+    s.registerViews([view('ruler', { home: 'band', remember: false, placements: { edges: ['bottom'] } })]);
     expect(bandOf(s.layout.value, 'ruler')).toBeUndefined();
     s.show('ruler');
     expect(s.placements.placed('ruler')).toEqual({ placement: 'band', side: 'bottom' });
     s.close('ruler');
     expect(bandOf(s.layout.value, 'ruler')).toBeUndefined();
+  });
+});
+
+describe('hidden in place', () => {
+  it('Hide keeps a band-home view’s band; Put back returns it with its edge, mode and kept size', () => {
+    const s = shell();
+    s.registerViews([view('ruler', { home: 'band' })]);
+    s.show('ruler');
+    s.move('ruler', { kind: 'band', edge: 'bottom' });
+    s.bands.setMode('ruler', 'push');
+    s.bands.setSize('ruler', 70);
+    s.close('ruler', { by: 'person' });
+    expect(s.layout.value.hidden).toContain('ruler');
+    expect(s.bands.geometry.value.boxes.some((b) => b.ref === 'ruler')).toBe(false);
+    const back = putBackMenu(s)!;
+    back.items!.find((i) => i.label === 'Put back Ruler')!.run();
+    expect(s.placements.placed('ruler')).toEqual({ placement: 'band', side: 'bottom' });
+    expect(s.bands.modeOf('ruler')).toBe('push');
+    expect(s.bands.of('ruler')?.size).toBe(70);
   });
 });
 

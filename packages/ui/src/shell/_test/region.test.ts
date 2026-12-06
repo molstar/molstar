@@ -223,7 +223,7 @@ describe('ShellModel: the main area’s region, headless', () => {
     expect(findView(s.layout.value, 'plot')!.group.size).toBe(200);
   });
 
-  it('a band-home view lies at its first edge when shown, over the content; closed, it leaves the layout', () => {
+  it('a band-home view lies at its first edge when shown, over the content; closed, it is hidden in its band', () => {
     const s = shell();
     expect(bandOf(s.layout.value, 'seq')).toBeUndefined();
     s.show('seq');
@@ -231,7 +231,8 @@ describe('ShellModel: the main area’s region, headless', () => {
     expect(s.bands.modeOf('seq')).toBe('over');
     expect(mainNode(s.layout.value).root).toBeUndefined();
     s.close('seq');
-    expect(findView(s.layout.value, 'seq')).toBeUndefined();
+    expect(s.layout.value.hidden).toEqual(['seq']);
+    expect(bandOf(s.layout.value, 'seq')?.edge).toBe('top');
   });
 
   it('split moves a placed view beside a pane; close hides it there; shown again it comes back there', () => {

@@ -285,8 +285,9 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   not leave by a stray click, while the app still decides; the rule is `PersonActs.closeRefusal`, with the moves'
   (`person-acts.ts`). A view moved by the person has its new place as its home: its place in the layout is it. An
   instance, and a view whose home places it at `show` (`float`, `stage`, `band`), leave the layout (shown again, at
-  their home: the app placed them, and a band's body goes with it); an on-demand view keeps its rule (below). Why: a
-  view closed in one place came back and in another was lost for good.
+  their home: the app placed them); a `band` view in its band is hidden there instead (its edge, mode and kept size kept
+  for Put back; with `remember: false` it leaves); an on-demand view keeps its rule (below). Why: a view closed in one
+  place came back and in another was lost for good.
 - **Every layout write** (`#setLayout`, one place) keeps what refers to the layout true in the same batch: the windows
   fitted (each at least its views' `minSize`, inside the main area); the maximize and the active pane (§2.1); what was
   kept for a ref that left the layout and every layer goes (its port's states, its own title, its subject and section
@@ -479,7 +480,8 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   move (`DockTarget` `{ kind: 'band', edge, size? }`, checked as a move into the region). A view says where it may lie
   (`placements.edges`, default `DefaultBandEdges`: the top and the bottom) and refuses the rest with its reason
   (`placements.offEdge`, else `notAtEdge`); a refusal changes nothing. `home: 'band'` places it at its first edge at
-  `show` (a shown home: closed, it leaves the layout). `off` hides it in place; Put back returns it to its edge.
+  `show`. Closed or `off`, it is hidden in place; Put back returns it to its edge, its mode and kept size (a view with
+  `remember: false` leaves the layout instead). Why: the person's Hide must not lose a band for good.
 - **The order**: bands at one edge stack in the list's order, the first nearest the edge; a band moved to another edge
   goes last there (its mode kept, its kept size kept along the same axis); `bands.nearer(ref)` moves it one step nearer.
 - **Over or pushing** (`band.mode`: the view's default, `over` unless it says; the person's in its menu,
@@ -586,7 +588,7 @@ into the other):
   name what shows. Commands: `view.maximize-pane` (enabled with several panes or the active one in a window),
   `view.close-pane`, `view.grid-panes` (the active pane).
 - **Close**: a view closed in the region or a band is hidden in its place (a hidden place, no pane: §2, close); a
-  `stage` or `band` view closed anywhere leaves the layout, shown again at its home.
+  `stage` view closed anywhere, or a `band` view out of its band, leaves the layout, shown again at its home.
 - **Windows** may hold a stage view (a detached 3D window): its body moves between the window and the region without a
   remount, its chrome its own; a press or the focus in it makes it the active pane.
 - **Menus**: a pane's (`paneMenu`, its header's right-click): Maximize or Show every pane, Split right and below (a
