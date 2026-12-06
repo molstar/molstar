@@ -132,6 +132,8 @@ describe('a row with no clock', () => {
     const row = c.querySelector('[data-row]')!;
     expect(row.getAttribute('aria-label')).toBe('Simulation');
     expect(row.textContent).toBe('Nothing to play');
+    // its own defined class (an undefined one would read "undefined")
+    expect(row.querySelector('.msui-playback-empty')?.textContent).toBe('Nothing to play');
     expect(row.querySelector('button, input, select, [role=progressbar]')).toBeNull();
   });
 

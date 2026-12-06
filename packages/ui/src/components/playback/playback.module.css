@@ -173,6 +173,20 @@
   animation-timeline: scroll(self inline);
 }
 
+/* A row with no clock: one line in its place, muted, cut with a fade as a name is (styles §2). */
+.empty {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--msui-space-2);
+  overflow: hidden;
+  color: var(--msui-text-muted);
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+}
+
 /* A durationless model's status: as wide as it says; its buttons after it. */
 .status {
   margin-inline-end: auto;

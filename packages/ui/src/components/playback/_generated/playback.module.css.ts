@@ -25,6 +25,7 @@ export const classes = {
   'descriptionContent': 'msui-playback-descriptionContent',
   'dot': 'msui-playback-dot',
   'dots': 'msui-playback-dots',
+  'empty': 'msui-playback-empty',
   'label': 'msui-playback-label',
   'lead': 'msui-playback-lead',
   'list': 'msui-playback-list',
@@ -180,6 +181,19 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   white-space: nowrap;
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: 0 auto;
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+  overflow: hidden;
+}
+
+.msui-playback-empty {
+  min-width: 0;
+  padding-inline: var(--msui-space-2);
+  color: var(--msui-text-muted);
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  flex: auto;
   animation-name: msui-fade-overflow;
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
