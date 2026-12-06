@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Child, createRoot, DomHost, isInside, menuKeys, on, rememberFocus } from '../../dom/index.js';
+import { type Child, createRoot, DomHost, isInside, menuItems, menuKeys, on, rememberFocus } from '../../dom/index.js';
 import { keyHint } from '../../commands/keys.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
@@ -65,6 +65,13 @@ export interface ContextMenuOptions {
    */
   readonly title?: string;
   /**
+   * Controls at the title row's end (a path's widen and narrow: `openRouteMenu`, context-menu §3): menu items marked
+   * `data-step`, reached by the arrows above the rows, never the row a level opens on.
+   */
+  readonly titleTools?: () => Child;
+  /** Opened by the pointer: the menu itself takes the focus and no row is ringed; ↓ goes to its first row. */
+  readonly pointer?: boolean;
+  /**
    * How long the pointer rests on a submenu's row before its flyout opens (with no flyout open); default 300 ms. 0 turns
    * resting off: a click or a key opens a flyout, and it stays until another opens or it is closed. With a flyout open,
    * another row of its level switches at once, unless the pointer heads into the flyout (menu aim, `aimsAt`: inside the
@@ -115,6 +122,28 @@ export function aimsAt(from: Point, to: Point, flyout: { left: number; right: nu
   const neg = d1 < 0 || d2 < 0 || d3 < 0;
   const pos = d1 > 0 || d2 > 0 || d3 > 0;
   return !(neg && pos);
+}
+
+/**
+ * Where a flyout of width `w` goes beside its parent menu `p` in a window `windowWidth` wide (context-menu §2): to the
+ * right unless it would leave the window, then to the left; never over the parent. Where neither side holds it whole,
+ * on the roomier one, `width` the room there (the flyout narrowed to it).
+ */
+export function flyoutSide(
+  p: { readonly left: number; readonly right: number },
+  w: number,
+  windowWidth: number,
+): { x: number; width?: number } {
+  // a hair clear of the parent, 4 px clear of the window's edges (styles §3's unit)
+  const gap = 2;
+  const edge = 4;
+  const right = p.right + gap;
+  const roomRight = windowWidth - edge - right;
+  const roomLeft = p.left - gap - edge;
+  if (w <= roomRight) return { x: right };
+  if (w <= roomLeft) return { x: p.left - gap - w };
+  if (roomRight >= roomLeft) return { x: right, width: Math.max(0, roomRight) };
+  return { x: edge, width: Math.max(0, roomLeft) };
 }
 
 /** Where a menu goes: its corner (x, y), and where it goes instead when it would leave the window. */
@@ -211,9 +240,10 @@ interface Flyout {
 /** Ids for the flyouts and their rows. */
 let flyoutIds = 0;
 
+/** A level's first usable row, else its first (the title row's tools are no rows to open on). */
 const firstRow = (el: HTMLElement) =>
-  el.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ??
-  el.querySelector<HTMLElement>('[role^="menuitem"]');
+  el.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"], [data-step])') ??
+  el.querySelector<HTMLElement>('[role^="menuitem"]:not([data-step])');
 
 /** Whether a level holds a choice with a chosen row that can be picked (a toggle on is none). */
 const hasChoice = (items: readonly ContextMenuItem[]) =>
@@ -320,6 +350,7 @@ function openMenu(
   const level = (list: readonly ContextMenuItem[], depth: number): HTMLElement => {
     const icons = list.some((i) => i.icon || i.picture);
     const title = depth === 0 ? options.title : undefined;
+    const tools = depth === 0 ? options.titleTools : undefined;
     const checks = list.some((i) => i.checked !== undefined);
     // a choice's rows keep the check's slot on every row (the labels hold their column); an on-off row's slot is its
     // own: a menu with one toggle gives the other rows no empty column
@@ -340,6 +371,22 @@ function openMenu(
         data-icons={icons ? '' : undefined}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.defaultPrevented) return;
+          // the title's tools are reached by ↑ from the first row only: Home, End, ↓ from the menu itself (opened by the
+          // pointer) and ↓'s wrap from the last row go to the rows
+          if (tools || e.target === el) {
+            const rows = menuItems(el).filter((i) => !i.hasAttribute('data-step'));
+            const last = rows[rows.length - 1];
+            const to =
+              e.key === 'Home' || (e.key === 'ArrowDown' && (e.target === el || e.target === last))
+                ? rows[0]
+                : e.key === 'End'
+                  ? last
+                  : undefined;
+            if (to) {
+              e.preventDefault();
+              return to.focus({ preventScroll: true });
+            }
+          }
           const row = (e.target as Element).closest?.('[role^="menuitem"]') ?? null;
           const item = row && rowOf.get(row);
           if (e.key === 'ArrowRight' && item?.items?.length && !item.disabled) {
@@ -361,8 +408,21 @@ function openMenu(
       >
         {title ? (
           <>
-            <div class={classes.title} role="presentation" title={title}>
-              {title}
+            {/* with tools (a path's widen and narrow) the words are a cut span of their own, the tools after them */}
+            <div
+              class={classes.title}
+              role="presentation"
+              title={tools ? undefined : title}
+              data-tools={tools ? '' : undefined}
+            >
+              {tools ? (
+                <span class={classes.titleText} title={title}>
+                  {title}
+                </span>
+              ) : (
+                title
+              )}
+              {tools?.()}
             </div>
             <div class={classes.separator} role="separator" />
           </>
@@ -497,15 +557,19 @@ function openMenu(
     row.setAttribute('aria-controls', el.id);
     row.setAttribute('aria-expanded', 'true');
     flyouts[depth] = { el, row, dispose: stop };
-    // Beside the row, the menu staying: right of the parent, its top at the row's (less the menu's padding); left of
-    // the parent where there is no room; kept inside the window.
+    // Beside the row, the menu staying: on the side with room (context-menu §2), its top at the row's (less the menu's
+    // padding); kept inside the window.
     const r = row.getBoundingClientRect();
     const p = parent.getBoundingClientRect();
-    const w = el.offsetWidth;
     const h = el.offsetHeight;
-    const gap = 2;
-    const right = p.right + gap;
-    const x = right + w > window.innerWidth - 4 ? Math.max(4, p.left - gap - w) : right;
+    const side = flyoutSide(p, el.offsetWidth, window.innerWidth);
+    const x = side.x;
+    // no side holds it whole: as wide as the roomier side, never over its parent
+    // (its rows' labels cut with an ellipsis, `data-narrow`: nothing drawn past its edge)
+    if (side.width !== undefined) {
+      el.dataset.narrow = '';
+      el.style.cssText += `min-width: 0; max-width: ${side.width}px; overflow-x: hidden`;
+    }
     const top = r.top - 6;
     const y = top + h > window.innerHeight - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
@@ -568,17 +632,28 @@ function openMenu(
       : left;
   const y = at.y + h > window.innerHeight - 4 ? Math.max(4, (at.bottom ?? at.y) - h) : at.y;
   menu.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-  // The chosen one of a choice first, else the first usable.
-  focusQuietly(startRow(menu));
+  // The chosen one of a choice first, else the first usable; opened by the pointer, the menu itself (no row ringed).
+  if (options.pointer) {
+    menu.tabIndex = -1;
+    menu.focus({ preventScroll: true });
+  } else focusQuietly(startRow(menu));
   if (options.anchor) openByAnchor.set(options.anchor, close);
   return close;
 }
 
-/** How far the pointer moves from its press before a release over a row runs it (px): a still click does not. */
-const DragSlopPx = 4;
+/**
+ * How far the pointer moves from its press before a release over a row runs it (px): a still click does not. A held
+ * press that moves past it is a drag, not a hold (`installMenuRoutes`).
+ */
+export const DragSlopPx = 4;
 
 /** The press opening a menu now (`installMenuPress`): where it was, and its button. */
 let activePress: { readonly x: number; readonly y: number; readonly anchor: HTMLElement } | undefined;
+
+/** A press on a menu button is opening its menu now (`installMenuPress`): its click is the pointer's, not a key's. */
+export function menuPressActive(): boolean {
+  return activePress !== undefined;
+}
 
 /** A release over a row is running it (its click is the row's). */
 let releasing = false;

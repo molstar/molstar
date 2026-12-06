@@ -8,7 +8,9 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
-import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
+import { type ContextMenuItem, menuPressActive, openContextMenu } from '../components/context-menu/context-menu.js';
+import { openRouteMenu } from '../components/context-menu/menu-routes.js';
+import type { ContextMenus } from '../components/context-menu/routes.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { ScrollArea } from '../components/scroll-area/scroll-area.js';
 import {
@@ -345,14 +347,24 @@ export function PinnedHeader(props: { header: Child; children: Child; label?: st
 /**
  * A row's "…" (styles §10, the row menu): a ghost button that opens the row's menu (`aria-haspopup="menu"`: it opens on
  * the press, `installMenuPress`), its press never picking the row. `when` false (a row with no menu now): an empty slot
- * of its width in its place, so the controls before it (the eye) keep one column on every row of a list. `open` gets
- * the button; the menu is the one a right-click on the row opens.
+ * of its width in its place, so the controls before it (the eye) keep one column on every row of a list. The menu is
+ * the one a right-click on the row opens: `menu`, the target's route (context-menu §3) under the button; else `open`,
+ * given the button.
  */
-export function RowMore(props: {
+export function RowMore<T>(props: {
   label: MaybeReactive<string>;
-  open: (anchor: HTMLElement) => void;
+  open?: (anchor: HTMLElement) => void;
+  menu?: { readonly menus: ContextMenus<T>; readonly target: T };
   when?: ReadonlyState<boolean>;
 }) {
+  const open = (anchor: HTMLElement, e: MouseEvent) => {
+    const menu = props.menu;
+    if (!menu) return props.open?.(anchor);
+    const root = anchor.closest<HTMLElement>('.msui-root') ?? (anchor.ownerDocument.body as HTMLElement);
+    // a key's click rings the first row; a press's (its click run at once, `installMenuPress`) is the pointer's
+    const keyboard = e.detail === 0 && !menuPressActive();
+    openRouteMenu(root, menu.menus, menu.target, { below: anchor }, { keyboard });
+  };
   const button = () => {
     const el = (
       <Button
@@ -362,7 +374,7 @@ export function RowMore(props: {
         icon={<Icon name="ellipsis" />}
         onClick={(e: MouseEvent) => {
           e.stopPropagation();
-          props.open(e.currentTarget as HTMLElement);
+          open(e.currentTarget as HTMLElement, e);
         }}
       />
     ) as HTMLElement;

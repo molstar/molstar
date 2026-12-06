@@ -16,8 +16,10 @@ export const classes = {
   'row': 'msui-context-menu-row',
   'separator': 'msui-context-menu-separator',
   'slot': 'msui-context-menu-slot',
+  'step': 'msui-context-menu-step',
   'swatch': 'msui-context-menu-swatch',
   'title': 'msui-context-menu-title',
+  'titleText': 'msui-context-menu-titleText',
 } as const;
 
 defineStyles('components/context-menu/context-menu.module.css', `@layer msui.components {
@@ -40,6 +42,10 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   position: fixed;
   top: 0;
   left: 0;
+
+  &:focus {
+    outline: none;
+  }
 }
 
 .msui-context-menu-row {
@@ -62,11 +68,6 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
     color: var(--msui-text);
   }
 
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
-  }
-
   &[role="menuitemradio"][aria-checked="true"] {
     color: var(--msui-accent-strong);
   }
@@ -75,6 +76,11 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
     color: var(--msui-text-subtle);
     cursor: default;
   }
+}
+
+.msui-context-menu-row:focus-visible, .msui-context-menu-step:focus-visible {
+  outline: 2px solid var(--msui-focus);
+  outline-offset: -2px;
 }
 
 .msui-context-menu-separator {
@@ -108,8 +114,50 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   overflow: hidden;
 }
 
+.msui-context-menu-title[data-tools] {
+  align-items: center;
+  gap: var(--msui-space-1);
+  display: flex;
+}
+
+.msui-context-menu-titleText {
+  text-overflow: ellipsis;
+  flex: 1;
+  overflow: hidden;
+}
+
+.msui-context-menu-step {
+  --msui-icon-size: var(--msui-icon-sm);
+  width: var(--msui-icon-slot);
+  height: var(--msui-icon-slot);
+  border-radius: var(--msui-radius-sm);
+  color: var(--msui-text-muted);
+  flex: none;
+  justify-content: center;
+  align-items: center;
+  display: inline-flex;
+
+  &:hover, &:focus-visible {
+    background: var(--msui-control-hover);
+    color: var(--msui-text);
+  }
+}
+
 .msui-context-menu-label {
   white-space: nowrap;
+}
+
+.msui-context-menu-menu[data-narrow] > .msui-context-menu-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.msui-context-menu-menu[data-narrow][data-icons] > .msui-context-menu-row {
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) auto;
+}
+
+.msui-context-menu-menu[data-narrow] .msui-context-menu-label {
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 
 .msui-context-menu-keys {

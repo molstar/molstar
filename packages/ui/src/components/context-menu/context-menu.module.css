@@ -30,6 +30,11 @@
   --msui-rise-x: 0px;
   --msui-rise-y: calc(-1 * var(--msui-rise));
   animation: msui-float-in var(--msui-motion-fast) var(--msui-ease);
+
+  /* Focused itself (opened by the pointer): no ring; a row takes it from the arrows. */
+  &:focus {
+    outline: none;
+  }
 }
 
 /* A list row (styles §4, §5): the label at the inset, or after an icon slot when the menu has icons; the key at its end. */
@@ -58,12 +63,6 @@
     color: var(--msui-text);
   }
 
-  /* Inside the row: a ring outside it would cross the next row. */
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
-  }
-
   /* The chosen one of a choice: the accent text, not bold (as a toolbar's menu). */
   &[role="menuitemradio"][aria-checked="true"] {
     color: var(--msui-accent-strong);
@@ -73,6 +72,13 @@
     color: var(--msui-text-subtle);
     cursor: default;
   }
+}
+
+/* Inside the row (a title row's tool too): a ring outside it would cross the next row. */
+.row:focus-visible,
+.step:focus-visible {
+  outline: 2px solid var(--msui-focus);
+  outline-offset: -2px;
 }
 
 /* A hairline between groups of rows (`separated`), the menu's padding either side of it, edge to edge of the menu. */
@@ -111,9 +117,57 @@
   white-space: nowrap;
 }
 
+/* The title row with tools (a path's widen and narrow, at its end): the words cut, the tools whole. */
+.title[data-tools] {
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+}
+
+.titleText {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A title row's tool: an icon a slot wide, quiet until hovered or focused. */
+.step {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--msui-icon-slot);
+  height: var(--msui-icon-slot);
+  border-radius: var(--msui-radius-sm);
+  color: var(--msui-text-muted);
+
+  /* as a row: the hover's fill, the ring inside it */
+  &:hover,
+  &:focus-visible {
+    background: var(--msui-control-hover);
+    color: var(--msui-text);
+  }
+}
+
 /* A UI label: whole (styles §2), the menu as wide as its longest. */
 .label {
   white-space: nowrap;
+}
+
+/* A flyout narrowed to the room beside its menu (`data-narrow`, context-menu §2): its labels cut with an ellipsis. */
+.menu[data-narrow] > .row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.menu[data-narrow][data-icons] > .row {
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) auto;
+}
+
+.menu[data-narrow] .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* A command's key, quiet at the row's end. */
