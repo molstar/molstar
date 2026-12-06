@@ -123,12 +123,21 @@ describe('the slots one line each', () => {
   const slotOf = (root: HTMLElement, item: string) => root.querySelector(`[data-item="${item}"]`)!.parentElement!;
   const line = (el: Element) => el.classList.contains('msui-stage-line');
 
-  it('at a narrow width each slot is one line that cuts: the toolbar, the lead, the status, the row slots', () => {
+  it('at a narrow width each slot is one line that cuts: the toolbar, the status, the row slots; the lead stacks', () => {
     const { root } = narrow();
     expect(root.hasAttribute('data-compact')).toBe(true);
-    for (const item of ['toolbar', 'lead', 'status', 'a']) expect(line(slotOf(root, item)), item).toBe(true);
-    // the lead's two items on its one line, the row's two slots on theirs
+    for (const item of ['toolbar', 'status', 'a']) expect(line(slotOf(root, item)), item).toBe(true);
+    // the lead stacks its items (a column, as an app's deck over its bar), each one line cut on its own
+    expect(line(slotOf(root, 'lead'))).toBe(false);
     expect(slotOf(root, 'lead2')).toBe(slotOf(root, 'lead'));
+    const lead = rule('.msui-stage-lead');
+    expect(lead).toMatch(/display: grid/);
+    expect(lead).toMatch(/grid-template-columns: minmax\(0, auto\)/);
+    const leadItem = /:where\(\.msui-stage-lead\) > \* \{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(leadItem).toMatch(/white-space: nowrap/);
+    expect(leadItem).toMatch(/text-overflow: ellipsis/);
+    expect(leadItem).toMatch(/max-width: 100%/);
+    // the row's two slots on their one line
     expect(slotOf(root, 'b')).toBe(slotOf(root, 'a'));
     // the corner and the top-right column never cut
     for (const item of ['corner', 'top-right']) expect(line(slotOf(root, item)), item).toBe(false);
@@ -181,6 +190,10 @@ describe('the slots one line each', () => {
     const corner = root.querySelector('[data-item="corner"]')!;
     over(corner);
     expect(corner.hasAttribute('data-tip-overflow')).toBe(false);
+    // a lead item, cut on its own
+    const lead = root.querySelector('[data-item="lead2"]')!;
+    over(lead);
+    expect(lead.hasAttribute('data-tip-overflow')).toBe(true);
   });
 });
 
@@ -192,7 +205,8 @@ describe('the Slots story', () => {
     const slot = (id: string) => container.querySelector<HTMLElement>(`[data-slot="${id}"]`);
     for (const id of ['toolbar', 'lead', 'status', 'rowA', 'rowB'] as const) {
       expect(slot(id)?.textContent).toBe(SlotText[id]);
-      expect(slot(id)?.parentElement?.classList.contains('msui-stage-line'), id).toBe(true);
+      const cutBy = id === 'lead' ? 'msui-stage-lead' : 'msui-stage-line';
+      expect(slot(id)?.parentElement?.classList.contains(cutBy), id).toBe(true);
     }
     expect(slot('corner')?.closest('.msui-stage-line')).toBeNull();
     const rows = [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Row slots')!;

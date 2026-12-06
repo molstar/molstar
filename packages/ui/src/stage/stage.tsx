@@ -140,13 +140,16 @@ export interface StageProps {
 
 const overCanvas = (t: Element) => !!t.closest?.('[data-msui-stage-canvas], [data-msui-hover-source]');
 
+/** A slot whose items cut and are marked (stage §2): a line, and the lead (each item on its own). */
+const cuts = (el: Element) => el.classList.contains(classes.line) || el.classList.contains(classes.lead);
+
 /**
  * The item of a line (a slot that yields by cutting, stage §2) under `target`, marked `data-tip-overflow` unless it
  * names itself (`data-tip`, `data-tip-overflow`, `title`): the tooltip layer then shows its text while it is cut.
  */
 function markCut(target: Element | null) {
   let item = target;
-  while (item?.parentElement && !item.parentElement.classList.contains(classes.line)) item = item.parentElement;
+  while (item?.parentElement && !cuts(item.parentElement)) item = item.parentElement;
   if (!item?.parentElement || item.closest(`.${classes.ink}`) === null) return;
   if (item.hasAttribute('data-tip') || item.hasAttribute('data-tip-overflow') || item.hasAttribute('title')) return;
   item.setAttribute('data-tip-overflow', '');
@@ -263,9 +266,7 @@ export function Stage(props: StageProps) {
       </Show>
       {/* the lead's line (stage §2): the lead yields to the top-right column, which never cuts (it scrolls) */}
       <div class={classes.upper}>
-        {props.lead === undefined ? null : (
-          <div class={`${classes.slot} ${classes.line} ${classes.lead}`}>{props.lead}</div>
-        )}
+        {props.lead === undefined ? null : <div class={`${classes.slot} ${classes.lead}`}>{props.lead}</div>}
         <div class={`${classes.slot} ${classes.topRight}`} data-msui-stage-top-right="">
           <Show when={derive(model.hoverAt, (p) => p === 'top-right')}>
             {() => (

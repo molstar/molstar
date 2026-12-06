@@ -55,10 +55,13 @@ spec's sections (`stage §2`). The code is the truth for how.
   side and never wrap nor overlap: what does not fit is cut (`overflow: clip` with a margin for shadows and rings, its
   text with an ellipsis, whole on hover: the stage marks an item `data-tip-overflow` as the pointer comes to it unless
   it names itself, `data-tip`, `title`), the first item first (the bottom row: the status, then the oldest row slot; the
-  lead before the top-right column). The corner, the chip and the hover label never yield; the top-right column never
-  cuts (it scrolls in its column); the band is cut at the content's width. While the line draws anything the chrome
-  under it starts past it (`--msui-stage-toolbar-room`, by `:has`). Why one line each: slots on different lines never
-  compete for one width, and a slot that wrapped ran under the next.
+  lead's column before the top-right column). The corner, the chip and the hover label never yield; the top-right column
+  never cuts (it scrolls in its column); the band is cut at the content's width. While the line draws anything the
+  chrome under it starts past it (`--msui-stage-toolbar-room`, by `:has`). Why one line each: slots on different lines
+  never compete for one width, and a slot that wrapped ran under the next.
+- **The lead stacks** (`lead`): its items one over another (a playback deck over a frames bar), each one line cut on its
+  own to the column (an ellipsis, whole on hover, marked as a line's are), the column yielding to the top-right column
+  beside it. Why: an app's lead holds several bars at once, and side by side the first was cut to nothing.
 - **The top-right column** (`topRight`, `data-msui-stage-top-right`): below the band and the edge, one column at the
   right edge of the lead's line: the hover label first while it is at the top right, then the app's (legends), each its
   own width. Stacked, never overlapping: what is under the label moves down while it shows, and up once it has faded (it

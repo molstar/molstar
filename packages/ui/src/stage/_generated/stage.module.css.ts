@@ -168,9 +168,21 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-lead {
-  align-items: start;
+  justify-items: start;
   gap: var(--msui-space-2);
   flex: 0 auto;
+  grid-template-columns: minmax(0, auto);
+  min-width: 0;
+  display: grid;
+}
+
+:where(.msui-stage-lead) > * {
+  overflow-clip-margin: var(--msui-space-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow: clip;
 }
 
 .msui-stage-bottom {

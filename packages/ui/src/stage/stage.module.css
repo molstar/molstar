@@ -159,11 +159,24 @@
   pointer-events: none;
 }
 
-/* The top left: one line, its items side by side (a wide one, the playback bar, cut to the line's room). */
+/* The top left: its items stacked (a playback deck over a frames bar), each one line cut on its own to the column's
+   width (an ellipsis, whole on hover), the column never past the room the top-right column leaves. */
 .lead {
+  display: grid;
   flex: 0 1 auto;
-  align-items: start;
+  grid-template-columns: minmax(0, auto);
+  justify-items: start;
   gap: var(--msui-space-2);
+  min-width: 0;
+}
+
+:where(.lead) > * {
+  max-width: 100%;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--msui-space-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The bottom bar: status | chips | corner, on the stage's edge; each column as wide as its content allows. */
