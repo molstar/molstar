@@ -44,12 +44,12 @@ describe('ContextMenus', () => {
     menus.contribute('file', { rows: () => [row('lost')], after: 'nowhere' });
     const off = menus.contribute('file', { rows: () => [row('gone')] });
     off();
-    // the second after the same row goes after it too, so before the first (each lands right after `rename`)
+    // two after the same row keep their registration order
     expect(ids(menus.rows('file', { kind: 'file', id: 'x' }))).toEqual([
       'open',
       'rename',
-      'share-link',
       'share',
+      'share-link',
       'delete',
       'tail',
       'lost',
@@ -57,8 +57,9 @@ describe('ContextMenus', () => {
     ]);
     // a contributor after a More… row goes into More…
     menus.contribute('file', { rows: () => [row('print')], after: 'export' });
+    menus.contribute('file', { rows: () => [row('print-2')], after: 'export' });
     const more = menus.rows('file', { kind: 'file', id: 'x' }).at(-1)!;
-    expect(ids(more.items!)).toEqual(['export', 'print']);
+    expect(ids(more.items!)).toEqual(['export', 'print', 'print-2']);
   });
 
   it('cuts at nine: the rest under More…, a submenu with a hairline above it, then the route’s own more', () => {

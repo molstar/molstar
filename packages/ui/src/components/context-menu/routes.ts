@@ -163,14 +163,24 @@ export class ContextMenus<T> {
     // two runs, the shown and More…'s; a contributor's rows go into the run of their `after` row
     const main = [...route.rows(target)];
     const more = [...(route.more?.(target) ?? [])];
+    // the last row placed after each anchor: a later contributor goes after it (registration order)
+    const last = new Map<string, MenuRow>();
     for (const c of this.#contributors.get(kind) ?? []) {
       const rows = c.rows(target);
       if (!rows.length) continue;
-      const inMain = c.after === undefined ? -1 : main.findIndex((r) => r.id === c.after);
-      const inMore = c.after === undefined || inMain >= 0 ? -1 : more.findIndex((r) => r.id === c.after);
+      const after = c.after;
+      const placed = after === undefined ? undefined : last.get(after);
+      const at = (run: MenuRow[]) =>
+        after === undefined ? -1 : placed ? run.indexOf(placed) : run.findIndex((r) => r.id === after);
+      const inMain = at(main);
+      const inMore = inMain >= 0 ? -1 : at(more);
       if (inMain >= 0) main.splice(inMain + 1, 0, ...rows);
       else if (inMore >= 0) more.splice(inMore + 1, 0, ...rows);
-      else main.push(...rows);
+      else {
+        main.push(...rows);
+        continue;
+      }
+      if (after !== undefined) last.set(after, rows[rows.length - 1]);
     }
     const most = this.#options.mostRows ?? MenuMostRows;
     const cut = main.length > most ? main.splice(most) : [];
