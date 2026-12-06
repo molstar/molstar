@@ -43,11 +43,12 @@ comments cite its sections (`tree §3`).
   pane's focus and its window's raise, the tooltip's keyboard show of a cut row) runs once a frame, and after the key:
   the tooltip's hide on a key no longer takes back the tip the key's own focus showed. A move goes on from the row moved
   to; any other key lands it first and goes to that row (Enter picks the row moved to), Tab lands it and moves on from
-  it; a pointer press or a focus from elsewhere drops it; the focus put back on the row it was on (that row made again
-  for a new record) keeps it. The tree uses roving `tabindex` (no `aria-activedescendant`), and a focus lights no row
-  (the lit row is the pointer's, `hovered`). Measured in `test:browser` (`_test/tree-focus.browser.ts`, by hand): a
-  row's focus to its frame drawn at most a plain button's plus 4 ms (the medians of 20). Why: a focus wrote the panes'
-  states and laid the tip out within the key, once a key, then the key hid the tip.
+  it; a pointer press, a focus from elsewhere or a focus leaving the tree drops it (the frame never pulls the focus
+  back); the focus put back on the row it was on (that row made again for a new record) keeps it. The tree uses roving
+  `tabindex` (no `aria-activedescendant`), and a focus lights no row (the lit row is the pointer's, `hovered`). Measured
+  in `test:browser` (`_test/tree-focus.browser.ts`, by hand): a row's focus to its frame drawn at most a plain button's
+  plus 4 ms (the medians of 20). Why: a focus wrote the panes' states and laid the tip out within the key, once a key,
+  then the key hid the tip.
 - **The selection** (`selection?: ListSelection<string>`, selection §1): the app's, behind its port; the tree
   `aria-multiselectable`, each row `aria-selected`. One picked row is a selection of one
   (`selectionOfOne(picked, { rows, pick, unpick })`: a set of one key picks it, a clear unpicks, a set of many changes

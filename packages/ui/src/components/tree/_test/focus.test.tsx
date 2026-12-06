@@ -267,4 +267,26 @@ describe('a row’s focus', () => {
     await runFrames();
     expect(t.focused()).toBe('r5');
   });
+
+  it('a focus that leaves the tree before the frame drops the move: the frame pulls nothing back', async () => {
+    const t = await mount();
+    const outside = document.createElement('button');
+    outside.textContent = 'Elsewhere';
+    document.body.append(outside);
+    t.item('r0').focus();
+    flush();
+    await runFrames();
+    t.send('ArrowDown');
+    outside.focus();
+    await runFrames();
+    expect(document.activeElement).toBe(outside);
+    // and a blur to the page (no element takes it)
+    t.item('r4').focus();
+    flush();
+    await runFrames();
+    t.send('ArrowDown');
+    (document.activeElement as HTMLElement).blur();
+    await runFrames();
+    expect(document.activeElement).toBe(document.body);
+  });
 });

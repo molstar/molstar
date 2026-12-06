@@ -90,6 +90,12 @@ export class TreeNavigation<R> {
     if (this.#o.inFrame) {
       on(el, 'keydown', this.#onKeyFirst, { capture: true });
       on(el, 'pointerdown', this.#drop, { capture: true });
+      // a focus that leaves the tree (a press, a Tab or a host's focus elsewhere, a blur to the page) drops a move not
+      // landed: the frame never pulls the focus back
+      on<FocusEvent>(el, 'focusout', (e) => {
+        if (this.#landing || this.#parking) return;
+        if (!(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) this.#drop();
+      });
     }
     this.#sync();
     onCleanup(() => {
