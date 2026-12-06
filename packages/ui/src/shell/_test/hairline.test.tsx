@@ -43,6 +43,7 @@ describe('the docked groups’ hairline', () => {
     try {
       const m = (mounted = mountDocked());
       m.shell.move('outline', { kind: 'edge', home: 'bottom' });
+      m.shell.move('properties', { kind: 'split', node: 'main', side: 'top' });
       flush();
       const hairline = (ref: string) => {
         const node = m.groupNode(findView(m.shell.layout.value, ref)!.group.id)!;
@@ -51,6 +52,9 @@ describe('the docked groups’ hairline', () => {
       expect(hairline('notes')).toMatch(/^inset 1px 0 0\b/);
       expect(hairline('outline')).toMatch(/^inset 0 1px 0\b/);
       expect(hairline('files')).toMatch(/^inset -1px 0 0\b/);
+      // a group docked above the main area: its hairline under it
+      expect(side(m, 'properties')).toBe('bottom');
+      expect(hairline('properties')).toMatch(/^inset 0 ?-1px 0\b/);
     } finally {
       remove();
     }
