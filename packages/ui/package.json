@@ -416,6 +416,7 @@
     "./shell/docking-view": null,
     "./shell/folds-view": null,
     "./shell/free-rect": null,
+    "./shell/band-view": null,
     "./shell/give-way": null,
     "./shell/layer-hosts": null,
     "./shell/rail-view": null,

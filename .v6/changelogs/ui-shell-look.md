@@ -58,3 +58,6 @@
 - The stage gains `ToolbarLine` (one line over the content: the chip, tools, options and view, fitting by rule into a
   View menu or one menu, never a second line; an optional idle hide), `CornerStack` ("N more" and "Fewer") and
   `relayHover`; its slots are one line each, cutting instead of wrapping, and keep to `insets` on all four edges.
+- Bands: a view laid along an edge of the content, over it or pushing it (`place(ref, 'band', edge)`), sized to its
+  content up to a share of the main area, with little chrome, folded into a corner stack taking no room, placed by
+  drag or Move to. The region's `top` home, `TopMode` and `toTop` are removed: a band at the top replaces them.

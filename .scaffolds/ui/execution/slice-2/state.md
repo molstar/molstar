@@ -9,12 +9,12 @@ slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
-- BANDS (`ui/bands`), launched 2026-12-06; PLACEMENTS (`cf61f2432`) and CHROME (`e8fe13671`) merged
+- STRUCT (`ui/struct`) and CARRIED (`ui/carried`), launched 2026-12-06; PLACEMENTS, CHROME, BANDS (`02415dd08`) merged
 
 ## Next
 
-1. BANDS reviewed and merged.
-2. STRUCT and CARRIED together.
+1. STRUCT and CARRIED reviewed and merged.
+2. GATE 2: the look.
 
 ## Blockers and open questions
 

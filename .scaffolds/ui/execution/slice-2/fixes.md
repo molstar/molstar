@@ -14,6 +14,10 @@ Carried from slice-1 (the novice pass and GATE 2), for CARRIED unless a lane nam
   column (its story bar, frames bar and corner parts), so the lead stacks its items, each one line that cuts.
   **GATE 2**: keep the column, or Struct\* moves its parts.
 
+- **The sequence band over the structure** (BANDS): Struct\*'s spec records its author wanting the band never over
+  the structure; it is `over` (as the old `top` overlay was). **GATE 2**: keep `over`, or `push` (the whole canvas kept).
+- **A band dragged by its title** (the bands mock had it; BANDS built no drag source): **GATE 2**, or slice-3.
+
 ## Fixed
 
 - The `stage-*` rows folded into Move to (PLACEMENTS, `cf61f2432`).
