@@ -377,8 +377,6 @@ Left:
 - Illumination on thin emitters (emissive ball-and-stick at a tenth of the size, 3 iterations, rays of 4 Å): 745
   pixels off at 240² on targets of 128, scattered (0.1% is the bar), bloom or not; the context's half-size input misses
   what is a pixel or two wide.
-- The near zone (32 SSAO texels) in what stays in the tile raises the overlap: at 240² with targets of 128 the small
-  radius and multi-scale cases past the cap, 64 tiles (within the bar); the budget an eighth is raised to it there.
 
 ### 6. Illumination, deterministic
 
@@ -502,5 +500,8 @@ Done:
 - Overlap budget: an eighth of the target, raised to what the tiles overlap anyway; levels at or below the context's
   scale read the context (step 5). What reads no context, and bloom's gathering (a render of every tile), keep three
   eighths.
+- Occlusion's near zone (32 SSAO texels, the full depth) stays in the tile, raising the overlap past the eighth on
+  small targets (240² on 128: 64 tiles, within the bar); at an export's targets (2048 and up, an eighth 256) it fits.
+  Accepted: a smaller zone would change occlusion's look on the canvas too (step 5).
 - Tolerance: at most 1 level for 99.9% of the pixels, a few at silhouettes, the same for the context's effects; the
   multi-resolution tradeoffs also judged by eye (step 1).
