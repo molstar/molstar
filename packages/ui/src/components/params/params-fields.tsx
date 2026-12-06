@@ -4,10 +4,12 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Zuolin Cheng <zuolin8@vt.edu>
  */
 
 import { derive } from '@molstar/core/reactive';
 import { Asset } from '@molstar/core/util/assets';
+import { filePickerAccept } from '@molstar/core/util/browser';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type Child, dropTarget, onCleanup, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
 import { Button } from '../button/button.js';
@@ -69,7 +71,7 @@ function FileControl(props: {
       type="file"
       hidden
       multiple={multiple}
-      accept={param.accept}
+      accept={filePickerAccept(param.accept)}
       onChange={(e) => {
         take([...(e.currentTarget.files ?? [])]);
         e.currentTarget.value = '';
