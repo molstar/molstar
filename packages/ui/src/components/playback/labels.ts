@@ -44,8 +44,8 @@ export interface PlaybackLabels {
   position: (time: string, duration: string) => string;
   /** A timed scrubber's value as said, from the formatted time and duration: "1.2 s of 4.0 s". */
   timedValue: (time: string, duration: string) => string;
-  /** A counted scrubber's value as said, 1-based: "frame 3 of 10". */
-  countedValue: (frame: number, count: number) => string;
+  /** A counted scrubber's value as said, from the formatted frame (1-based) and count (`format`): "frame 3 of 10". */
+  countedValue: (frame: string, count: string) => string;
   /** How long a durationless model ran (seconds, whole): "12 s", "1:05". */
   elapsed: (seconds: number) => string;
   /** How far a durationless model ran: "step 340". */

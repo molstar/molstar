@@ -235,7 +235,7 @@ describe('the timeline row', () => {
       frame: 'Model',
       previousFrame: 'Previous model',
       nextFrame: 'Next model',
-      countedValue: (i: number, n: number) => `model ${i} of ${n}`,
+      countedValue: (i: string, n: string) => `model ${i} of ${n}`,
     };
     const m = mount(() => <TimelineRow model={t} labels={labels} />);
     const scrubber = m.container.querySelector<HTMLInputElement>('input[type=range]')!;

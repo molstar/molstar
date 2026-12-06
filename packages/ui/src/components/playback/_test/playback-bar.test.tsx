@@ -181,7 +181,11 @@ describe('the playback bar', () => {
   it('frames: the scrubber goes over the frames, said as people count', () => {
     const frames = new Stepper({ steps: Array.from({ length: 10 }, (_, i) => ({ title: `Model ${i + 1}` })) });
     const m = mount(() => (
-      <PlaybackBar sequence={frames} frames labels={{ frame: 'Model', countedValue: (f, n) => `model ${f} of ${n}` }} />
+      <PlaybackBar
+        sequence={frames}
+        frames
+        labels={{ frame: 'Model', countedValue: (f: string, n: string) => `model ${f} of ${n}` }}
+      />
     ));
     const input = m.scrubber()!;
     expect(input.getAttribute('aria-label')).toBe('Model');
@@ -191,6 +195,17 @@ describe('the playback bar', () => {
     expect(input.getAttribute('aria-valuetext')).toBe('model 7 of 10');
     m.button('Next frame')!.click();
     expect(frames.index.value).toBe(7);
+  });
+
+  it('frames: the position is said and shown through the app’s `format`', () => {
+    const frames = new Stepper({ steps: Array.from({ length: 10 }, (_, i) => ({ title: `Model ${i + 1}` })) });
+    const m = mount(() => (
+      <PlaybackBar sequence={frames} frames format={(p, unit) => (unit === 'frames' ? `#${p}` : '')} />
+    ));
+    const input = m.scrubber()!;
+    scrub(input, '2');
+    expect(input.getAttribute('aria-valuetext')).toBe('frame #3 of #10');
+    expect(input.getAttribute('data-tip')).toBe('frame #3 of #10');
   });
 
   it('frames: a drag stops what plays (the person took over)', () => {

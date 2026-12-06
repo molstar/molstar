@@ -461,7 +461,7 @@ export function PlaybackBar(props: PlaybackBarProps) {
         >
           <Show when={derive(sequence.count, (n) => n > 1)}>{() => <SequenceGroup {...props} labels={labels} />}</Show>
           {props.frames ? (
-            <FrameScrubber sequence={sequence} labels={labels} />
+            <FrameScrubber sequence={sequence} labels={labels} format={props.format ?? formatPosition} />
           ) : clip ? (
             <Show when={derive(sources, () => clipShown(clip))}>
               {() => (
@@ -622,8 +622,8 @@ function BarPosition(props: PlaybackBarProps & { labels: PlaybackLabels }) {
 }
 
 /** A range over the frames: a pixel a fraction for long ones, the label exact; a scrub seeks once a frame. */
-function FrameScrubber(props: { sequence: PlaybackSequenceModel; labels: PlaybackLabels }) {
-  const { sequence, labels } = props;
+function FrameScrubber(props: { sequence: PlaybackSequenceModel; labels: PlaybackLabels; format: PositionFormat }) {
+  const { sequence, labels, format } = props;
   const seeking = frameState<number | undefined>(undefined, () => false);
   // A drag takes over: what plays stops first (the stepper's `goTo` would only restart its interval).
   effect(seeking, (v) => {
@@ -631,7 +631,9 @@ function FrameScrubber(props: { sequence: PlaybackSequenceModel; labels: Playbac
     if (sequence.playing.value) sequence.togglePlay();
     sequence.goTo(v);
   });
-  const said = derive([sequence.index, sequence.count], (i, n) => labels.countedValue(i + 1, n));
+  const said = derive([sequence.index, sequence.count], (i, n) =>
+    labels.countedValue(format(i + 1, 'frames'), format(n, 'frames')),
+  );
   const progress = derive(
     [sequence.index, sequence.count],
     (i, n) => `${n > 1 ? (100 * Math.max(0, i)) / (n - 1) : 0}%`,

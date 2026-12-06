@@ -119,7 +119,8 @@ export function timelineValueText(
   const kind = timelineKind(model);
   if (kind === 'timed')
     return labels.timedValue(format(model.time?.value ?? 0, 'seconds'), format(model.duration!.value, 'seconds'));
-  if (kind === 'counted') return labels.countedValue((model.index?.value ?? 0) + 1, model.count!.value);
+  if (kind === 'counted')
+    return labels.countedValue(format((model.index?.value ?? 0) + 1, 'frames'), format(model.count!.value, 'frames'));
   const ran = ranParts(model, labels, ', ');
   return model.playing.value ? labels.running(ran) : labels.paused(ran);
 }

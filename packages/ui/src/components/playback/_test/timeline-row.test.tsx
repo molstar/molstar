@@ -119,6 +119,7 @@ describe('the positions a row shows and says', () => {
     expect(a.querySelector('[role=group]')?.textContent).toContain('200 ps / 400 ps');
     expect(a.querySelector('input')?.getAttribute('aria-valuetext')).toBe('200 ps of 400 ps');
     expect(b.querySelector('[role=group]')?.textContent).toContain('#1 / #10');
+    expect(b.querySelector('input')?.getAttribute('aria-valuetext')).toBe('frame #1 of #10');
     t.dispose();
     c.dispose();
   });
