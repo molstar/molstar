@@ -9,6 +9,7 @@
 import { State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../_stories/support.js';
+import { openMenuAbove, openMenuBelow } from '../../components/context-menu/context-menu.js';
 import { SelectionBar } from '../selection-bar.js';
 import { SelectionBench } from './selection-bench.js';
 
@@ -27,25 +28,29 @@ export const Default: StoryObj = {
       <div style={page}>
         <Note>
           Click a row, Shift+click (a range), Cmd/Ctrl+click (toggle), Cmd/Ctrl+A, Escape. Focus the list: ⌥C compares,
-          ⌫ removes (each greyed with its reason in the bar while it cannot run). Nothing selected: no bar.
+          ⌫ removes (each greyed with its reason in the bar while it cannot run). Nothing selected: no bar; its ✕ by
+          keyboard gives the focus back to the list.
         </Note>
         <ThemePair children={() => <SelectionBench />} />
       </div>
     )),
 };
 
-/** The app's words for a mixed set, and a Narrow to per kind with its count (select a folder and a file). */
+/** The app's words for a mixed set, and a Narrow to per kind with its count (two files and two folders to start). */
 export const MixedKinds: StoryObj = {
   render: () =>
     story(() => (
       <div style={page}>
-        <Note>Shift+click from docs/ to main.ts: "4 selected: 2 files, 2 folders", Narrow to files or folders.</Note>
-        <ThemePair children={() => <SelectionBench words narrow />} />
+        <Note>
+          Starts at "4 selected: 2 files, 2 folders" (docs/ to source/): Narrow to files or folders. Click and
+          Shift+click for another set.
+        </Note>
+        <ThemePair children={() => <SelectionBench words narrow selected={['docs', 'readme', 'notes', 'source']} />} />
       </div>
     )),
 };
 
-/** One line on a narrow slot: the words cut first (whole on hover), the buttons never. */
+/** One line on a narrow slot: the words cut first (whole on hover), the buttons never; ⋯ opens the selection's menu. */
 export const Narrow: StoryObj = {
   render: () =>
     story(() => (
@@ -58,7 +63,18 @@ export const Narrow: StoryObj = {
                 label={new State('12 selected: 7 files, 5 folders')}
                 clear={() => {}}
                 focus={() => {}}
-                onMore={() => {}}
+                onMore={(anchor, { side, keyboard }) =>
+                  (side === 'above' ? openMenuAbove : openMenuBelow)(
+                    anchor.parentElement ?? anchor,
+                    anchor,
+                    [
+                      { id: 'copy', label: 'Copy the names', run: () => {} },
+                      { id: 'invert', label: 'Invert the selection', run: () => {} },
+                    ],
+                    undefined,
+                    { pointer: !keyboard },
+                  )
+                }
               />
             </div>
           )}

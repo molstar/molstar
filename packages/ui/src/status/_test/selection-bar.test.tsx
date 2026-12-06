@@ -18,6 +18,7 @@ import { DefaultStatusLabels } from '../status-line.js';
 import { KeyPlatform } from '../../commands/keys.js';
 import { axeViolations } from '../../testing/axe.js';
 import { SelectionBench } from '../_stories/selection-bench.js';
+import * as Stories from '../_stories/selection-bar.stories.js';
 
 // The selection bar (status §2): the count in words, a press focuses, ✕ clears, Narrow to per kind, the app's actions
 // with their reasons, ⋯ for the selection's menu; nothing while nothing is selected.
@@ -345,5 +346,51 @@ describe('SelectionBar', () => {
     } finally {
       KeyPlatform.mac = mac;
     }
+  });
+
+  // B6: a story's hint promises only what it binds
+  describe('the stories bind what their hints say', () => {
+    /** A story drawn into the page (its root renders once connected). */
+    const draw = async (name: keyof typeof Stories) => {
+      const el = (Stories[name] as { render: () => HTMLElement }).render();
+      document.body.append(el);
+      await Promise.resolve();
+      flush();
+      return el;
+    };
+
+    it('Default: the bar’s ✕ by keyboard gives the focus back to the list', async () => {
+      const el = await draw('Default');
+      const x = el.querySelector<HTMLElement>('[data-selection-bar] [aria-label="Clear the selection"]')!;
+      // the first of the theme pair: its bar's ✕ and its list
+      const list = el.querySelector('[role=listbox]');
+      x.focus();
+      x.click();
+      flush();
+      await Promise.resolve();
+      expect(document.activeElement).toBe(list);
+    });
+
+    it('Mixed kinds: starts where its hint says (2 files, 2 folders), a Narrow to per kind', async () => {
+      const el = await draw('MixedKinds');
+      const first = el.querySelector('[data-selection-bar]')!;
+      expect(first.querySelector('[data-part="focus"]')?.textContent).toBe('4 selected: 2 files, 2 folders');
+      expect([...first.querySelectorAll('[data-narrow]')].map((b) => b.getAttribute('data-narrow'))).toEqual([
+        'file',
+        'folder',
+      ]);
+      expect(el.textContent).toContain('4 selected: 2 files, 2 folders');
+    });
+
+    it('Narrow: ⋯ opens the selection’s menu', async () => {
+      const el = await draw('Narrow');
+      const more = el.querySelector<HTMLElement>('[aria-label="More for the selection"]')!;
+      more.click();
+      flush();
+      expect(document.querySelector('[role=menu]')).not.toBeNull();
+      document
+        .querySelector('[role=menu]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
   });
 });

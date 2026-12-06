@@ -33,9 +33,9 @@ const Items: readonly Item[] = [
 ];
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** The bench of the stories (and their test): a list, the bar, a log. */
-export function SelectionBench(props: { words?: boolean; narrow?: boolean }) {
-  const selection = new State<ReadonlySet<string>>(new Set(['readme', 'notes']));
+/** The bench of the stories (and their test): a list, the bar (its ✕ giving the focus to the list), a log; `selected` the start. */
+export function SelectionBench(props: { words?: boolean; narrow?: boolean; selected?: readonly string[] }) {
+  const selection = new State<ReadonlySet<string>>(new Set(props.selected ?? ['readme', 'notes']));
   const log = new State('');
   const port = {
     value: selection.asReadonly,
@@ -92,6 +92,7 @@ export function SelectionBench(props: { words?: boolean; narrow?: boolean }) {
         : '',
   );
   const actions = derive(manager.context, () => commandItems(manager, ['compare', 'remove']));
+  let listbox: HTMLElement | undefined;
   return (
     <div
       tabIndex={0}
@@ -101,7 +102,14 @@ export function SelectionBench(props: { words?: boolean; narrow?: boolean }) {
         if (list.fromKey(e) || manager.handleKey(e)) e.preventDefault();
       }}
     >
-      <div role="listbox" aria-multiselectable="true" aria-label="Files" style="display: grid;">
+      <div
+        role="listbox"
+        aria-multiselectable="true"
+        aria-label="Files"
+        tabIndex={-1}
+        style="display: grid;"
+        ref={(el: HTMLElement) => (listbox = el)}
+      >
         <For each={Items}>
           {(item) => {
             const row = (
@@ -129,6 +137,8 @@ export function SelectionBench(props: { words?: boolean; narrow?: boolean }) {
           {...(props.words ? { label } : {})}
           focus={() => log.set(`Focus: ${count.value}`)}
           clear={() => port.clear()}
+          // its ✕ by keyboard gives the focus back to the list it acts on (status §2)
+          returnFocus={() => listbox}
           {...(props.narrow
             ? {
                 kinds,
