@@ -165,6 +165,7 @@ export function StatusLine(props: StatusLineProps) {
           ) as HTMLElement;
           keepLineFocus(
             pill,
+            () => line,
             () => props.returnFocus?.() ?? (line ? (stageCanvas(line) ?? focusables(line)[0]) : undefined),
           );
           return pill;
@@ -183,12 +184,21 @@ function stageCanvas(line: Element): HTMLElement | undefined {
 }
 
 /**
- * A message's pill gone with the focus in it (status §2: its ✕, an action that dismissed it): the focus to `next()`,
- * never left on the page's body; a focus already moved elsewhere stays.
+ * A message's pill gone with the focus in it (status §2: its ✕, an action that dismissed it): to the message that
+ * replaced it, if one did (a Retry failing anew: its button of the same words, else its first action), else to
+ * `next()`, never left on the page's body; a focus already moved elsewhere stays.
  */
-function keepLineFocus(pill: HTMLElement, next: () => HTMLElement | null | undefined) {
+function keepLineFocus(
+  pill: HTMLElement,
+  line: () => HTMLElement | undefined,
+  next: () => HTMLElement | null | undefined,
+) {
   let held = false;
-  on<FocusEvent>(pill, 'focusin', () => (held = true));
+  let focused: HTMLElement | undefined;
+  on<FocusEvent>(pill, 'focusin', (e) => {
+    held = true;
+    focused = e.target as HTMLElement;
+  });
   on<FocusEvent>(pill, 'focusout', (e) => {
     if (e.relatedTarget instanceof Node) {
       if (!pill.contains(e.relatedTarget)) held = false;
@@ -202,10 +212,17 @@ function keepLineFocus(pill: HTMLElement, next: () => HTMLElement | null | undef
   });
   onCleanup(() => {
     if (!held && !pill.contains(deepActiveElement(pill.ownerDocument) ?? null)) return;
+    const words = focused?.textContent || focused?.getAttribute('aria-label');
     DomHost.queueMicrotask(() => {
       const active = deepActiveElement(pill.ownerDocument);
       if (active && !pill.contains(active)) return;
-      next()?.focus({ preventScroll: true });
+      const replaced = [...(line()?.querySelectorAll<HTMLElement>(`.${classes.pill}[data-kind]`) ?? [])].find(
+        (p) => p !== pill,
+      );
+      const parts = replaced ? focusables(replaced) : [];
+      const actions = parts.filter((b) => !b.classList.contains(classes.main) && !b.classList.contains(classes.button));
+      const same = parts.find((b) => (b.textContent || b.getAttribute('aria-label')) === words);
+      (same ?? actions[0] ?? parts[0] ?? next())?.focus({ preventScroll: true });
     });
   });
 }

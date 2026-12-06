@@ -484,6 +484,30 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     stage.dispose();
   });
 
+  it("a message replaced while its action has the focus (a Retry failing anew): the new message's action takes it", async () => {
+    const status = new StatusModel();
+    const canvas = document.createElement('div');
+    canvas.tabIndex = -1;
+    document.body.append(canvas);
+    const host = mount(() => <StatusLine status={status} returnFocus={() => canvas} />);
+    const fail = (attempt: number) =>
+      status.post(`Failed (attempt ${attempt})`, 'error', {
+        actions: [{ label: 'Retry', run: () => fail(attempt + 1) }],
+      });
+    fail(1);
+    flush();
+    const retry = () => [...host.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === 'Retry')!;
+    const first = retry();
+    first.focus();
+    first.click();
+    flush();
+    await Promise.resolve();
+    expect(host.querySelector('[data-kind="error"]')?.textContent).toContain('Failed (attempt 2)');
+    expect(retry()).not.toBe(first);
+    expect(document.activeElement).toBe(retry());
+    status.retire();
+  });
+
   it('a focus moved elsewhere before the message goes stays there', async () => {
     const status = new StatusModel();
     const canvas = document.createElement('div');

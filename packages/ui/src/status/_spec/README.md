@@ -31,13 +31,14 @@ right); the views are standalone.
   stays until dismissed. **A message with an action has a ✕** (`labels.dismiss`, "Dismiss"), as an error has, after its
   actions and reached by Tab; a press elsewhere on the message never dismisses it (a stray click near Undo keeps it). A
   message with no action has none and fades. Why: an offer the person read and does not want goes at once. **The message
-  gone with the focus in it** (its ✕, an action that dismissed it) gives the focus to the line's `returnFocus()`, else
-  to the canvas box of the stage the line is in when it takes the focus (`data-msui-stage-canvas`, a stage given a
-  `canvasLabel`: stage §2), else to the line's next focusable part (a task's Cancel); with none of them the browser's. A
-  focus already moved elsewhere stays. Why: a keyboard ✕ left the person on the body, Tab starting over from the page's
-  top; a stage's line needs no wiring from its app. The detail (`detail`) is what to do (the hint) or how long it took.
-  Why: a command's failure is posted here, never inline in the form it came from (the form keeps its height), so what to
-  do about it must be here too.
+  gone with the focus in it** (its ✕, an action that dismissed it) gives the focus to the message that replaced it, if
+  one did (a Retry failing anew: its button of the same words, else its first action), else to the line's
+  `returnFocus()`, else to the canvas box of the stage the line is in when it takes the focus (`data-msui-stage-canvas`,
+  a stage given a `canvasLabel`: stage §2), else to the line's next focusable part (a task's Cancel); with none of them
+  the browser's. A focus already moved elsewhere stays. Why: a keyboard ✕ left the person on the body, Tab starting over
+  from the page's top; a stage's line needs no wiring from its app. The detail (`detail`) is what to do (the hint) or
+  how long it took. Why: a command's failure is posted here, never inline in the form it came from (the form keeps its
+  height), so what to do about it must be here too.
 - **A message's scope** (`post(…, { scope })`, a plain string the app chooses: a pane's id, a document's): when the app
   shows several status lines (a stage a pane), the message shows in the line of its scope, not where the command came
   from (a shared toolbar acting on the active pane posts with that pane). One message on show at a time, wherever it
