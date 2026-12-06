@@ -108,3 +108,6 @@
 - Struct\* viewer: the canvas's atom and canvas menus are routes by kind on `@molstar/ui`'s context menus (an
   extension adds rows to a kind); Escape's order is an escape ladder (the same order); `chordOfId` is gone from
   `@molstar/struct-plugin/features/keys/keymap`: use `parseChord` from `@molstar/ui/commands/keys`.
+- Struct\* viewer: a right-click where the atom under the pointer is selected opens the selection's menu (Focus, Color…,
+  Show as…, Hide act on the selection), its title row narrowing to the thing's own menu (Alt+↓); the canvas's menus
+  show nine rows, the rest under More…; a scene node's Focus focuses the selection where the node holds part of it.

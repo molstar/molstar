@@ -12,6 +12,10 @@
 - Other ways to focus while a selection exists (decided by the authors, 2026-12-06, "yes, as you recommend"): a click or
   double-click (the canvas in Interact, the canvas, the sequence, the scene tree's row) stays on the thing picked; the
   scene node menu's Focus follows the selection when the node holds part of it, as the canvas menu does: FIXES-STRUCT.
+- The notice over Struct\*'s scale bar at 800 px (GATE 2's look item a): the scale bar is the canvas's own drawing, and
+  in compact the stage's clear bottom centre (`reserve`) is off. Decided by the authors, 2026-12-06: the stage keeps it
+  clear: an app names its canvas overlay's box, and the stage's bottom row yields around it at every width (in the
+  package, once): the follow-up after FIXES-UI.
 - Every notice with an action gets a ✕ (the authors: "would work with toasts with undo as well"): the status line's
   messages with Undo, Redo, Retry or Show (FIXES-UI; it had a ✕ on errors only); Struct\*'s own Restore rows, the
   selection bar's and a removed snapshot's (the follow-up after FIXES-UI).
