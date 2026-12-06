@@ -10,7 +10,8 @@ import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../components/button/button.js';
 import type { ToolbarItem } from '../../components/toolbar/toolbar.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
-import { onCleanup } from '../../dom/index.js';
+import { CommandManager } from '../../commands/manager.js';
+import { effect, onCleanup } from '../../dom/index.js';
 import { Stage, type StageTool } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { ToolbarLine, type ToolbarLineOption, type ToolbarLineTool } from '../toolbar-line.js';
@@ -56,11 +57,51 @@ export function demoView(): ToolbarItem[] {
   ];
 }
 
-/** The line over a stage `width` px wide (a slider), the chip on while a tool other than Select is. */
+/** The story's width steps: `[` and `]` through the keymap. */
+export const WidthStep = 40;
+const MinWidth = 360;
+const MaxWidth = 1280;
+
+/**
+ * The line over a stage `width` px wide (a slider, and `[` / `]` through a command manager's keymap, as a host binds
+ * its keys), the chip on while a tool other than Select is. The line is given the stage's width as its free width (no
+ * insets here), and the stage its size, so the fit follows the control with or without layout.
+ */
 export function ToolbarLineDemo(props: { width?: number }) {
   const width = new State(props.width ?? 1040);
   const stage = new StageModel({ empty: false, background: 'var(--msui-surface-sunken)' });
   onCleanup(() => stage.dispose());
+  effect(width, (w) => stage.setSize(w, 280));
+  const step = (by: number) => width.set(Math.max(MinWidth, Math.min(MaxWidth, width.value + by)));
+  const commands = new CommandManager<unknown>({
+    context: new State<unknown>({}).asReadonly,
+    formats: { get: () => undefined },
+  });
+  onCleanup(
+    commands.register([
+      {
+        id: 'story.narrower',
+        title: 'Narrower stage',
+        category: 'Story',
+        shortcut: { key: '[' },
+        run: () => {
+          step(-WidthStep);
+          return {};
+        },
+      },
+      {
+        id: 'story.wider',
+        title: 'Wider stage',
+        category: 'Story',
+        shortcut: { key: ']' },
+        run: () => {
+          step(WidthStep);
+          return {};
+        },
+      },
+    ]),
+  );
+  onCleanup(() => commands.retire());
   const tool = new State<string | undefined>('pen');
   const chipOn = new State(true);
   const chip = derive([tool, chipOn], (t, on): StageTool | undefined => {
@@ -68,7 +109,12 @@ export function ToolbarLineDemo(props: { width?: number }) {
     return on && def && t !== 'select' ? { title: def.title, hint: 'Drag on the canvas' } : undefined;
   });
   return (
-    <div style="display: grid; gap: var(--msui-space-2); padding: var(--msui-space-3);">
+    <div
+      style="display: grid; gap: var(--msui-space-2); padding: var(--msui-space-3);"
+      onKeyDown={(e: KeyboardEvent) => {
+        if (commands.handleKey(e)) e.preventDefault();
+      }}
+    >
       <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--msui-space-3);">
         <label style="display: inline-flex; align-items: center; gap: var(--msui-space-2);">
           Width
@@ -85,7 +131,7 @@ export function ToolbarLineDemo(props: { width?: number }) {
         <Button size="sm" pressed={chipOn} onClick={() => chipOn.set(!chipOn.value)}>
           Chip
         </Button>
-        <span data-readout="width">{derive(width, (w) => `stage ${w} px`)}</span>
+        <span data-readout="width">{derive(width, (w) => `stage ${w} px ([ narrower, ] wider)`)}</span>
       </div>
       <div
         data-line-stage=""
@@ -112,6 +158,7 @@ export function ToolbarLineDemo(props: { width?: number }) {
               options={demoOptions()}
               view={demoView()}
               chip={{ tool: chip, onDone: () => tool.set('select') }}
+              width={width}
             />
           }
         />

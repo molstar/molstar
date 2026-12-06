@@ -16,11 +16,16 @@ export default meta;
 /**
  * The toolbar line (stage §3.2): one line over the content, 8 px in from its top, left and right.
  *
- * Try: pick each tool; hover Text; turn the chip off and on; press Done on the chip.
+ * Try: pick each tool; hover Text; turn the chip off and on; press Done on the chip. Then narrow the stage: drag the
+ * width slider, or press `[` (narrower) and `]` (wider) with the focus in the story; open the ⋯, the View menu and,
+ * when narrow, the one menu.
  *
  * What should happen: the segments read chip, tools, options, view, left to right, each 36 px high, on one line. The
  * active tool is pressed; Text is greyed and its tooltip gives the reason. The chip shows for any tool but Select and
- * is never cut; Done picks Select (the chip goes). Grid and Snap toggle.
+ * is never cut; Done picks Select (the chip goes). Grid and Snap toggle. As the stage narrows the options' fields go
+ * under their ⋯ first, last field first; below 800 px the view's three buttons become one "View" menu; under 480 px
+ * the whole line is one menu whose face is the active tool's icon (the tools as a choice, Text greyed, then the
+ * options, then the view). Never a second line; the chip is never cut.
  */
 export const ToolbarLine: StoryObj = {
   render: () => story(() => <ThemePair>{() => <ToolbarLineDemo />}</ThemePair>),

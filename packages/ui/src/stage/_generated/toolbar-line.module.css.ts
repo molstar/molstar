@@ -12,6 +12,7 @@ export const classes = {
   'chip': 'msui-stage-toolbar-line-chip',
   'field': 'msui-stage-toolbar-line-field',
   'line': 'msui-stage-toolbar-line-line',
+  'more': 'msui-stage-toolbar-line-more',
   'options': 'msui-stage-toolbar-line-options',
   'segment': 'msui-stage-toolbar-line-segment',
   'view': 'msui-stage-toolbar-line-view',
@@ -43,7 +44,7 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
 
 .msui-stage-toolbar-line-options {
   gap: var(--msui-space-1);
-  padding: var(--msui-surface-pad);
+  padding: 0 var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: inset 0 0 0 1px var(--msui-line),
@@ -65,8 +66,14 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
   margin-left: auto;
 }
 
-.msui-stage-toolbar-line-chip {
+.msui-stage-toolbar-line-chip, .msui-stage-toolbar-line-more {
   flex: none;
+}
+
+.msui-stage-toolbar-line-options .msui-stage-toolbar-line-more > * {
+  box-shadow: none;
+  background: none;
+  padding: 0;
 }
 }
 `);

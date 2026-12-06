@@ -12,7 +12,9 @@ import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToolbarItem } from '../../components/toolbar/toolbar.js';
-import { flush, render } from '../../dom/index.js';
+import { Icon } from '../../components/icon/icon.js';
+import { createRoot, flush, render } from '../../dom/index.js';
+import { ToolbarLineDemo, WidthStep } from '../_stories/toolbar-line.js';
 import { Stage, type StageTool } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { ToolbarLine, type ToolbarLineOption, type ToolbarLineProps, type ToolbarLineTool } from '../toolbar-line.js';
@@ -137,7 +139,7 @@ describe('ToolbarLine', () => {
     const chip = slot.querySelector<HTMLElement>('[data-line-segment="chip"] [data-tool-chip]')!;
     expect(chip.dataset.placement).toBe('line');
     expect(chip.textContent).toContain('Drag to draw a line');
-    expect(/\.msui-stage-toolbar-line-chip \{[^}]*flex: none/.test(lineCss)).toBe(true);
+    expect(/\.msui-stage-toolbar-line-chip[^{]*\{[^}]*flex: none/.test(lineCss)).toBe(true);
     expect(stageCss).toMatch(/\.msui-stage-hint\[data-placement="line"\] \{[^}]*position: relative/);
     expect(stageCss).toMatch(/\.msui-stage-hint\[data-placement="line"\] \{[^}]*white-space: nowrap/);
     tool.set(undefined);
@@ -149,5 +151,158 @@ describe('ToolbarLine', () => {
     expect(stageCss).toMatch(/--msui-stage-line: calc\(9 \* var\(--msui-unit\)\)/);
     expect(lineCss).toMatch(/\[data-toolbar-button\] \{\s*--msui-header: calc\(7 \* var\(--msui-unit\)\)/);
     expect(lineCss).toMatch(/\.msui-stage-toolbar-line-line \{[^}]*height: 100%/);
+  });
+});
+
+/** A press as a browser sends it. */
+function press(el: Element) {
+  const init = { bubbles: true, cancelable: true, composed: true, button: 0 };
+  const Pointer = typeof PointerEvent === 'undefined' ? MouseEvent : PointerEvent;
+  el.dispatchEvent(new Pointer('pointerover', init));
+  el.dispatchEvent(new Pointer('pointerdown', init));
+  el.dispatchEvent(new MouseEvent('mousedown', init));
+  el.dispatchEvent(new Pointer('pointerup', init));
+  el.dispatchEvent(new MouseEvent('mouseup', init));
+  el.dispatchEvent(new MouseEvent('click', init));
+  flush();
+}
+
+/** The open menu's rows: their text and role. */
+const menuRows = () =>
+  [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].map((r) => r.textContent?.trim());
+const menuRow = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].find(
+    (r) => r.textContent?.trim() === label,
+  )!;
+
+describe('the three fits', () => {
+  const five = () => lineOptions([92, 100, 116, 104, 92]);
+  const setup = (free: number, viewMenuBelow?: number) => {
+    const width = new State(free);
+    const tool = new State<string | undefined>('pen');
+    const view = mount({
+      tools: lineTools,
+      tool,
+      onTool: (id) => tool.set(id),
+      options: five(),
+      view: lineView(),
+      width,
+      ...(viewMenuBelow === undefined ? {} : { viewMenuBelow }),
+    });
+    return { ...view, width, tool };
+  };
+  const fields = (slot: HTMLElement) => slot.querySelectorAll('[data-field]').length;
+
+  it('full: every segment, every field the room allows, the view as its buttons', () => {
+    const { slot, segments } = setup(1400);
+    expect(segments()).toEqual(['tools', 'options', 'view']);
+    expect(fields(slot)).toBe(5);
+    expect(named(slot.querySelector('[data-line-segment="view"]')!, 'Grid')).toBeTruthy();
+  });
+
+  it('the options shrink first: the rest under their ⋯, its menu the fields left out', () => {
+    const { slot, width } = setup(1400, 600);
+    width.set(640);
+    flush();
+    const shown = fields(slot);
+    expect(shown).toBeGreaterThan(0);
+    expect(shown).toBeLessThan(5);
+    // still full: the view keeps its buttons
+    expect(named(slot.querySelector('[data-line-segment="view"]')!, 'Grid')).toBeTruthy();
+    press(named(slot, `${5 - shown} more options`)!);
+    expect(menuRows()).toEqual(Array.from({ length: 5 - shown }, (_, i) => `Field ${shown + i}`));
+  });
+
+  it('below `viewMenuBelow` the view segment is one "View" menu of its rows', () => {
+    const { slot, width } = setup(1400);
+    width.set(799);
+    flush();
+    const view = slot.querySelector('[data-line-segment="view"]')!;
+    expect(view.querySelectorAll('button')).toHaveLength(1);
+    press(named(view, 'View')!);
+    expect(menuRows()).toEqual(['Grid', 'Zoom to fit']);
+    expect(menuRow('Grid').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('compact: the line is one menu, its face the active tool’s icon; the tools a choice, the options, the view', () => {
+    const { slot, model, tool } = setup(1400);
+    model.setSize(400, 300);
+    flush();
+    expect(slot.querySelector('[data-line-segment="tools"]')).toBeNull();
+    const one = slot.querySelector('[data-line-segment="one"]')!;
+    const button = named(one, 'Tools and options')!;
+    let pen = '';
+    createRoot((dispose) => {
+      pen = (Icon({ name: 'pencil' }) as Element).innerHTML;
+      dispose();
+    });
+    expect(button.querySelector('svg')!.innerHTML).toBe(pen);
+    press(button);
+    expect(menuRows()).toEqual([
+      'Select',
+      'Pen',
+      'Text',
+      'Field 0',
+      'Field 1',
+      'Field 2',
+      'Field 3',
+      'Field 4',
+      'Grid',
+      'Zoom to fit',
+    ]);
+    expect(menuRow('Pen').getAttribute('role')).toBe('menuitemradio');
+    expect(menuRow('Pen').getAttribute('aria-checked')).toBe('true');
+    expect(menuRow('Text').getAttribute('aria-disabled')).toBe('true');
+    menuRow('Select').click();
+    flush();
+    expect(tool.value).toBe('select');
+  });
+
+  it('the chip never yields: it stays on the line in every fit', () => {
+    const width = new State(1400);
+    const chip = new State<StageTool | undefined>({ title: 'Pen', hint: 'Drag to draw a line' });
+    const { slot, model } = mount({
+      tools: lineTools,
+      options: five(),
+      view: lineView(),
+      width,
+      chip: { tool: chip, onDone: () => {} },
+    });
+    for (const w of [1400, 820, 700]) {
+      width.set(w);
+      flush();
+      expect(slot.querySelector('[data-line-segment="chip"] [data-tool-chip]'), String(w)).not.toBeNull();
+    }
+    model.setSize(400, 300);
+    flush();
+    expect(slot.querySelector('[data-line-segment="chip"] [data-tool-chip]')).not.toBeNull();
+  });
+});
+
+describe('the ToolbarLine story', () => {
+  it('its width control through the real keymap: [ and ] step the stage, the fit follows (full, View menu, one menu)', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    disposers.push(render(() => <ToolbarLineDemo width={1040} />, container));
+    flush();
+    const line = () => container.querySelector<HTMLElement>('[data-msui-toolbar-line]')!;
+    const chipToggle = [...container.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Chip')!;
+    // a key's command runs in the manager's queue: each press waited on
+    const key = async (k: string, times: number) => {
+      for (let i = 0; i < times; i++) {
+        const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+        chipToggle.dispatchEvent(e);
+        expect(e.defaultPrevented, k).toBe(true);
+        await new Promise((r) => setTimeout(r));
+      }
+      flush();
+    };
+    expect(line().dataset.fit).toBe('full');
+    await key('[', Math.ceil((1040 - 799) / WidthStep));
+    expect(line().dataset.fit).toBe('view-menu');
+    await key('[', Math.ceil((1040 - 479) / WidthStep) - Math.ceil((1040 - 799) / WidthStep));
+    expect(line().dataset.fit).toBe('one-menu');
+    await key(']', 20);
+    expect(line().dataset.fit).toBe('full');
   });
 });

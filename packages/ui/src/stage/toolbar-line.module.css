@@ -35,7 +35,7 @@
 .options {
   flex: 0 1 auto;
   gap: var(--msui-space-1);
-  padding: var(--msui-surface-pad);
+  padding: 0 var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow:
@@ -61,4 +61,16 @@
 /* The chip: never cut. */
 .chip {
   flex: none;
+}
+
+/* The options' ⋯, after the fields on the line: a bare button in the options' block (the toolbar's block drawn by the
+   segment). */
+.more {
+  flex: none;
+}
+
+.options .more > * {
+  padding: 0;
+  background: none;
+  box-shadow: none;
 }
