@@ -120,7 +120,7 @@ function ListView() {
         <TextInput value={filter} onInput={(v) => filter.set(v)} placeholder="Filter" aria-label="Filter" />
         <Button variant="ghost" size="sm" icon={<Icon name="plus" />} title="Add a layer" />
       </ViewToolbar>
-      <div class="msui-list" role="list">
+      <div role="list">
         <For each={shown} by={(n) => n}>
           {(name) => (
             <div class="msui-row" role="listitem">
@@ -161,7 +161,7 @@ function ErrorView() {
     <ViewStack>
       <ViewError action={<Button size="xs">Retry</Button>}>Could not load the layers.</ViewError>
       <ViewHeading>Kept from before</ViewHeading>
-      <div class="msui-list">
+      <div>
         {items.slice(0, 3).map((name) => (
           <div class="msui-row">
             <span class="msui-slot">
@@ -202,7 +202,7 @@ function ComposedView() {
         <TextInput value="" placeholder="Search" aria-label="Search" />
         <Button variant="ghost" size="sm" icon={<Icon name="plus" />} title="Add" />
       </ViewToolbar>
-      <div class="msui-list">
+      <div>
         {[
           ['Distance', '12.40 Å'],
           ['Angle', '104.5°'],
@@ -407,7 +407,7 @@ const treeRows: { name: string; description: string; level: number; icon: 'layer
 function RowsView() {
   return (
     <ViewStack>
-      <div class="msui-list" role="tree" aria-label="Layers">
+      <div role="tree" aria-label="Layers">
         {treeRows.map((r) => (
           <ViewRow
             role="treeitem"
@@ -461,7 +461,7 @@ function Picture(props: { hue: number }) {
 function MediaRowsView(props: { size: 'md' | 'lg' }) {
   const picked = new State('2. The binding site');
   return (
-    <div class="msui-list" role="listbox" aria-label="Snapshots">
+    <div role="listbox" aria-label="Snapshots">
       {mediaRows.map((r) => (
         <ViewRow
           role="option"

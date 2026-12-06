@@ -55,7 +55,7 @@ export const RowActions: StoryObj = {
           {() => (
             <Panel>
               <Heading>A list (Cuts)</Heading>
-              <div class="msui-list">
+              <div>
                 {['Plane 1', 'Sphere 2'].map((n) => (
                   <ViewRow icon="scissors" label={n} description="Cartoon of Polymer" trailing={actions(n)} />
                 ))}
@@ -97,7 +97,7 @@ export const FixedSplit: StoryObj = {
             const count = state(6);
             const size = state<number | undefined>(undefined);
             const rows = (
-              <div class="msui-list" style="overflow: auto; min-height: 0;">
+              <div style="overflow: auto; min-height: 0;">
                 <For each={derive(count, (n) => Array.from({ length: n }, (_, i) => i + 1))} by={(i) => i}>
                   {(i) => <ViewRow icon="box" label={`Row ${i}`} />}
                 </For>
@@ -169,7 +169,7 @@ export const RowBusy: StoryObj = {
             return (
               <Panel>
                 <Heading>A list</Heading>
-                <div class="msui-list">
+                <div>
                   <ViewRow
                     icon="cloud"
                     label="Density"

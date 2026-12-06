@@ -103,4 +103,19 @@ pass saw: the look of a shared part inside the app that composes it.
 
 ## Decided by the authors
 
-<!-- the authors' line, then what was applied -->
+Decided by the author, 2026-12-06: "Merge all seven".
+
+Applied:
+
+- B1: `_method/loop.md`, Gates: the shared parts played inside each app that composes them, before the sheet.
+- B2: `_method/brief.md`, Items (the app's before recorded in a test, its mode the author's word);
+  `_method/plan.md`, Gate 0 (a plan states an app's behaviour as it is).
+- B3: `_method/brief.md`, How (the narrowest token); the instance's principles, "A look correction is as narrow as it
+  was asked".
+- B4: `packages/ui/src/styles/_test/classes.test.ts` (quick lane; the styles spec §9 rule). Its first run found
+  `msui-list` named in six of the package's files and defined nowhere, and a test's selector for a class long gone;
+  both removed. Struct\*'s views and one extension name `msui-list` too (48 places): carried to slice-3.
+- B5: `_method/brief.md`, Report (a moved row is a finding at exit 0; a re-set baseline only with its cause). The
+  allocation guard's exit is unchanged: carried to slice-3 as a check to weigh.
+- B6: `_method/loop.md`, Lanes at once (a follow-up branch from the scaffold, never a merge into the lane).
+- B7: `_method/loop.md`, Each step (the review's unverified items go back as "check and fix if real").

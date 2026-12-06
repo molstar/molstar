@@ -41,7 +41,8 @@ it.>
 ## Gate 0
 
 <!-- The decisions asked before stage 1, each a question with a recommendation. The answers, with the author's words,
-     go into the designs or this plan's dated lines, never into the checklist. -->
+     go into the designs or this plan's dated lines, never into the checklist. An app moved onto a shared part keeps its
+     behaviour: the plan states it as it is now (measured), never picks the app's mode for it. -->
 
 ## Testing strategy
 

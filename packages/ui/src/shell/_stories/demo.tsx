@@ -76,7 +76,7 @@ function HomeView() {
         Nothing is open yet. Open a file, or drop one anywhere.
       </ViewEmpty>
       <ViewHeading>Recent</ViewHeading>
-      <div class="msui-list">
+      <div>
         {['session-03.json', 'notes.md', 'survey.csv'].map((name) => (
           <div class="msui-row">
             <span class="msui-slot">
@@ -99,7 +99,7 @@ function LayersView() {
         <TextInput value={filter} onInput={(v) => filter.set(v)} placeholder="Filter layers" />
         <Button variant="ghost" size="sm" icon={<Icon name="plus" />} title="Add a layer" />
       </ViewToolbar>
-      <div class="msui-list" role="tree" aria-label="Layers">
+      <div role="tree" aria-label="Layers">
         <For each={shown} by={(l) => l.name}>
           {(l) => (
             // Cut off, its name and description show whole in a card beside the view (the shell's side tooltip).
@@ -154,7 +154,7 @@ function HelpView() {
   return (
     <ViewStack>
       <ViewHeading>Keys</ViewHeading>
-      <div class="msui-list">
+      <div>
         {[
           ['F6', 'Next region'],
           ['Esc', 'Close the innermost'],

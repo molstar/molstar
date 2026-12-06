@@ -88,7 +88,7 @@ describe('a busy control in a list row and a tree row', () => {
     const dispose = render(
       () => (
         <>
-          <div class="msui-list">{eye('list')}</div>
+          <div>{eye('list')}</div>
           <Tree
             rows={state([{ id: 'tree' }])}
             rowKey={(r) => r.id}

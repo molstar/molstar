@@ -33,7 +33,7 @@ describe('a row’s actions (styles §8.5)', () => {
     const dispose = render(
       () => (
         <>
-          <div class="msui-list">
+          <div>
             <ViewRow icon="scissors" label="Plane 1" trailing={actions('the cut')} />
           </div>
           <Tree

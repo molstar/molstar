@@ -1072,12 +1072,7 @@ describe('ShellView: a view’s footer', () => {
     await microtasks();
     const slot = m.frame('form')!.querySelector('[data-view-footer]')!;
     expect(slot.textContent).toBe('Apply');
-    expect(
-      m
-        .frame('form')!
-        .querySelector('[data-view-body] .msui-scroll-root, [data-view-body] > :first-child')
-        ?.contains(slot),
-    ).toBe(false);
+    expect(m.frame('form')!.querySelector('[data-view-body] > :first-child')?.contains(slot)).toBe(false);
     m.dispose();
   });
 });

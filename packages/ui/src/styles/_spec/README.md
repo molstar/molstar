@@ -542,6 +542,9 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   host styles outside the layers always win.
 - **The reset is scoped to UI roots** (`.msui-root`, `:where` specificity, the lowest layer): host pages are untouched,
   and host styles leaking into a root are neutralised.
+- **A class named is a class defined.** Every `msui-*` class the package's code, stories and tests name in a class
+  context is defined by one of its stylesheets (`styles/_test/classes.test.ts`). Why: an undefined class draws nothing,
+  silently: a secondary-text class read by ten callers once drew them all at full ink.
 
 ## 10. Shared patterns
 

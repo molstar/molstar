@@ -23,7 +23,10 @@ the rule sections by id>.
      covers, so the lane's tests name them. Every new or changed test is shown failing on the parent (or with its fix
      reverted), recorded in the Items cell; one that passes there is rewritten before the review. A look item names
      the shared pattern it fixes, never one view. An item that removes something cites the design line it
-     contradicts, or asks: a designed part read as a bug is the brief's error. -->
+     contradicts, or asks: a designed part read as a bug is the brief's error. An item that moves an app onto a shared
+     part says "as it behaves now" for every mode the part offers, and the lane records the app's before (a mode, a
+     size, a corner) in a test before it switches; a different mode is the author's word, never the plan's pick
+     (slice-2: a band planned `over` had pushed the canvas, and the camera framed under it). -->
 
 1. **<item>**: <what, where>. Proof: <the test, the output, the section>.
 2. ...
@@ -31,6 +34,9 @@ the rule sections by id>.
 **How**:
 - **host neutral**: <what the host owns that the lane never takes>;
 - **two consumers**: a shared piece is tested with <its two consumers>, live in one test;
+- **the narrowest token**: a look correction the author names for some elements gets a token for those elements; a
+  shared token changes only with every use listed in the report and the author's word (a weight lowered for titles
+  lightened every strong label, slice-1 to slice-2);
 - **minimal code**: reuse <the base library's helpers> before writing new ones; a file grown past 800 lines is a
   question in the report, past 1500 a failure (§module-size);
 - **its performance representative**: <one quick case; a bound under the heavy lane for a time; an allocation case
@@ -63,6 +69,8 @@ run whatever its count. `file-size`, the workspace check and lint run before the
 system (report the action and why; don't work around it).
 
 **Report** (under <n> words): commits; each item with its proof; each check with its exit code and test count;
+every allocation or size row that moved past its baseline (a "moved" row is a finding even at exit 0: a re-set
+baseline only with its cause; slice-2's layout write grew 296 B unseen until the close);
 assertions deleted, skipped or weakened, and every changed expectation with why; what you left out, refused or fell
 back on; drift, gaps and followups (you don't write the work folder); the changelog text; what to look at; for a
 rewrite across many files, the identifiers before and after and each one gone.

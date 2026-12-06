@@ -19,7 +19,10 @@ fold-back it applies ("the <previous> slice's loop with its fold-back, B1–Bn, 
 two heavy test runs at once.
 
 - **A lane that needs another's unmerged work merges that branch** rather than wait; the other merges first, and the
-  brief says so (two lanes so landed with no rework).
+  brief says so (two lanes so landed with no rework). This is for a branch the lane needs at its start: a change the
+  orchestrator makes on the scaffold while a lane runs reaches it by the lane's merge first and a follow-up branch
+  from the scaffold, never by a merge into the lane's branch. Why: such a merge was refused by the permission system
+  mid-lane, and the follow-up branch landed cleanly (slice-2's STRUCT).
 - **Every agent counts**: a lane's reviewer and fix round count as that lane, and so does every other agent the
   orchestrator runs (a review of designs, a measurement, a draft). Before starting one, the orchestrator lists what
   runs, with start times, in `state.md`'s In progress, and takes a finished one off it.
@@ -105,7 +108,9 @@ two heavy test runs at once.
      never the lane's conclusions; fast by default, strong where the lane designs a command or a shared pattern or
      touches the read policy or the engine (a pure split adds the "no behaviour change" check); aimed at what only a
      read finds, leaving looks,
-     the composition and sizes to the look and the checks; its cost goes in the findings row. It checks:
+     the composition and sizes to the look and the checks; its cost goes in the findings row. Its unverified items go
+     back to the lane with the confirmed ones, as "check and fix if real", each verified by a test (18 of slice-2's
+     were real). It checks:
      - the design followed: its rules, its Configuration table, its matrix cells;
      - host neutrality: nothing the host owns taken (<the undo stack, the keymap, the chrome, the animation loop>);
      - minimal code and module size (§module-size): reuse before new helpers; a file past 800 lines is a question in
@@ -193,6 +198,10 @@ At every `GATE` in `checklist.md`:
 - drawing checked against the data in every view the stage touched;
 - the interaction matrix's cells the stage fills: a cell built (a test names its gesture), or "no, because" stated;
 - the gaps and drift notes raised since the last gate, each a yes or no with a recommendation;
+- **the shared parts played inside each app that composes them** (the look gate, before the sheet goes to the
+  author): each app opened at its real content, light and dark, and the parts' chrome checked against the app's own
+  (alignment, size, ink, which mode); not only the package's stories. Why: the authors found six look items in an
+  app's use of a shared part within minutes, after the stories had played clean (slice-2);
 - a short report to the author: what merged, the checks, screenshots from a visible pane, the representatives' numbers,
   the sizes, the decisions needed. The gate's row goes into `findings.md` and its line of `checklist.md` is ticked. The
   loop continues unless a decision is needed.
