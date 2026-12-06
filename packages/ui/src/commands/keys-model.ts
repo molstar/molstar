@@ -190,8 +190,8 @@ export class KeysModel<Ctx> {
    */
   readonly areas: ReadonlyState<readonly KeyArea<Ctx>[]>;
   /**
-   * A key listed once (commands §6.6): by a global command's id, the contexts' commands on one of its keys, listed under
-   * it ("Space: Play · in Recording: Mark the take"), by that key only. None while changing keys: every command has its
+   * A key listed once (commands §6.6): by a global command's id (a key no global one has: its first context's command),
+   * the contexts' commands on one of its keys, listed under it ("Space: Play · in Recording: Mark the take"), by that key only. None while changing keys: every command has its
    * own row then.
    */
   readonly inContexts: ReadonlyState<ReadonlyMap<string, readonly KeyInContext<Ctx>[]>>;
@@ -223,9 +223,11 @@ export class KeysModel<Ctx> {
     this.#folds = derive([this.listed, this.#editing, manager.contexts.registered], (list, editing): Folds<Ctx> => {
       if (editing || !list.some((c) => c.context)) return NoFolds;
       const hosts = new Map<string, CommandDefinition<Ctx>>();
-      for (const c of list)
-        if (!c.context && scopeOf(c) === 'global')
-          for (const k of manager.shortcuts(c)) if (!hosts.has(chordId(k))) hosts.set(chordId(k), c);
+      // a global command hosts its keys; a key no global command has, its first context's command (listed once)
+      for (const contextual of [false, true])
+        for (const c of list)
+          if (!c.context === !contextual && scopeOf(c) === 'global')
+            for (const k of manager.shortcuts(c)) if (!hosts.has(chordId(k))) hosts.set(chordId(k), c);
       const under = new Map<string, KeyInContext<Ctx>[]>();
       const keys = new Map<string, Set<string>>();
       for (const c of list) {

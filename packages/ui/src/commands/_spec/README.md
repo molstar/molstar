@@ -609,13 +609,14 @@ public: two apps had copies.
 
 `KeysModel(manager, { labels?, edits? })` (DOM-free): `listed` (commands with a key, those the person remapped or
 cleared, the one being recorded), `areas` (the listed ones the search takes, by category, key scope and context, in the
-order of their first command), `inContexts` (a key listed once: by a global command, the contexts' commands on one of
-its keys, listed under it by that key only, the command's other keys left in its own row, `shownKeys(c)`; none while
-changing keys, when every command has its row), `query` and `matches(text)` (the search), `conflicts`, `keyless`;
-`setEditing`, `record(id, mode?)` (`change` replaces the command's keys, `add` adds one), `recorded(chord)`, `cancel`,
-`clear`, `reset`, `resetAll`, and `said`: what the last change did (with what a new key now shares), in `KeysLabels`'
-words. The same text again toggles a trailing no-break space (as `StatusModel.spoken`), so a live region is told and
-says it again (Reset all twice). Why a model: an agent or a test changes keys as the view does.
+order of their first command), `inContexts` (a key listed once: by a global command, or for a key no global command has
+its first context's command, the contexts' commands on one of its keys, listed under it by that key only, the command's
+other keys left in its own row, `shownKeys(c)`; none while changing keys, when every command has its row), `query` and
+`matches(text)` (the search), `conflicts`, `keyless`; `setEditing`, `record(id, mode?)` (`change` replaces the command's
+keys, `add` adds one), `recorded(chord)`, `cancel`, `clear`, `reset`, `resetAll`, and `said`: what the last change did
+(with what a new key now shares), in `KeysLabels`' words. The same text again toggles a trailing no-break space (as
+`StatusModel.spoken`), so a live region is told and says it again (Reset all twice). Why a model: an agent or a test
+changes keys as the view does.
 
 - **Edits** (`KeyEdits`): where a change goes, `remapped`, `remap(id, chords | null)`, `reset`, `resetAll`, optional
   `conflicts` (the one that runs first by the app's own rule). Default `keymapEdits(keymap)`, the person's layer. An app

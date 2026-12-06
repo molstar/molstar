@@ -392,4 +392,32 @@ describe('the help view', () => {
     const pause = [...p.commands().querySelectorAll('[data-help-command="pause"] [data-help-in-context]')];
     expect(pause.map((n) => n.textContent)).toEqual([' · in recording: Cut the take K']);
   });
+
+  it('lists a key no global command has once, with each other context’s command under the first', () => {
+    const p = setup();
+    const space = { key: ' ' };
+    p.manager.register([
+      {
+        id: 'rec.mark',
+        title: 'Mark the take',
+        category: 'Recording',
+        shortcut: space,
+        context: 'recording',
+        run: () => ({}),
+      },
+      {
+        id: 'edit.toggle',
+        title: 'Toggle the item',
+        category: 'Editing',
+        shortcut: space,
+        context: 'editing',
+        run: () => ({}),
+      },
+    ]);
+    flush();
+    const text = p.commands().textContent ?? '';
+    expect(p.row('Mark the take · in editing: Toggle the item')).toBeTruthy();
+    expect(text.match(/Toggle the item/g)).toHaveLength(1);
+    expect(p.commands().querySelectorAll('[data-help-command="edit.toggle"]')).toHaveLength(0);
+  });
 });
