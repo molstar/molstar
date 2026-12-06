@@ -205,6 +205,26 @@ describe('the stage pane', () => {
     expect(r.y + r.height).toBeLessThanOrEqual(500);
   });
 
+  it("a reload: the kept layout written to the `layout` store, a new viewer restores it, the floating pane at the person's box", async () => {
+    const m = await mount([pane('ext.pane.pae', 'PAE')]);
+    const shell = m.viewer.shell;
+    shell.close('core.tab.snapshots');
+    await run('view.open', { view: 'pae' });
+    await run('view.pop-out', { pane: 'pae' });
+    const win = () => m.viewer.shell.layout.value.windows.find((w) => w.group.views.includes('ext.pane.pae'));
+    shell.setWindowRect(win()!.group.id, { x: 100, y: 120, width: 420, height: 480 });
+    await m.close();
+    close = undefined;
+    const kept = plugin.models.settings.group('layout').value as { shell?: unknown; panes?: Record<string, unknown> };
+    expect(kept.shell).toBeDefined();
+    expect(kept.panes?.['ext.pane.pae']).toEqual({ floating: true, rect: { x: 100, y: 120, width: 420, height: 480 } });
+    const n = await mount([pane('ext.pane.pae', 'PAE')]);
+    expect(n.viewer.shell.hiddenViews.value).toContain('core.tab.snapshots');
+    await run('view.open', { view: 'pae' });
+    const again = n.viewer.shell.layout.value.windows.find((w) => w.group.views.includes('ext.pane.pae'));
+    expect(again?.rect).toEqual({ x: 100, y: 120, width: 420, height: 480 });
+  });
+
   it('compact: the pane in the sheet over the canvas, never a third column', async () => {
     const m = await mount([pane('ext.pane.pae', 'PAE')], { layout: { mode: 'compact' } });
     await run('view.open', { view: 'pae' });

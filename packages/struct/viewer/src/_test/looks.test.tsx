@@ -11,7 +11,7 @@ import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Canvas3DContext, Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import { flush, render } from '@molstar/ui/dom';
-import { viewOpen } from '@molstar/ui/shell/layout';
+import { freeCorner, viewOpen } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { until } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -30,7 +30,6 @@ import {
   ThemeTilesModel,
   tileKey,
 } from '../views/looks/looks-model.js';
-import { freeCorner } from '../layout.js';
 import { cornerLegends, legendsShown, StageLooks, topRightOccupied } from '../views/looks/stage-looks.js';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
@@ -532,17 +531,20 @@ describe('legends over the canvas (viewer › Looks)', () => {
   it('a floating stage pane opens in the first free corner: not over the legends, nor the top-right hover label', async () => {
     await plugin.commands.run('view.legends', { show: true });
     const occupied = topRightOccupied(plugin);
-    expect(freeCorner([])).toBe('top-right');
+    const area = { width: 1000, height: 800 };
+    const box = { width: 420, height: 480 };
+    // the top right taken: a point just inside it (the viewer's `PanePlaces`)
+    const topRight = { x: 1000 - 12 - 1, y: 12, width: 1, height: 1 };
+    expect(freeCorner(area, box, [], { inset: 12 })?.x).toBe(1000 - 12 - 420);
     await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
     await plugin.settle();
     expect(occupied()).toBe(true);
-    expect(freeCorner(occupied() ? ['top-right'] : [])).toBe('top-left');
+    expect(freeCorner(area, box, occupied() ? [topRight] : [], { inset: 12 })).toMatchObject({ x: 12, y: 12 });
     // hidden (the person's view.legends): free again, unless the hover label is placed there
     await plugin.commands.run('view.legends', { show: false });
     expect(occupied()).toBe(false);
     expect(topRightOccupied(plugin, {}, true)()).toBe(true);
     await plugin.commands.run('view.legends', { show: true });
-    expect(freeCorner(['top-right', 'top-left', 'bottom-left', 'bottom-right'])).toBe('top-right');
     await plugin.commands.run('history.undo');
   });
 

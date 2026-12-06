@@ -10,7 +10,7 @@
 // snapshot; an embedded viewer keeps nothing (F-SHELL-10).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { type AreaCorner, type Rect, clampRect, cornerRect, findView, railGroup } from '@molstar/ui/shell/layout';
+import { type AreaCorner, type Rect, cornerRect, findView, freeCorner, railGroup } from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStagePaneBox } from './spec.js';
@@ -38,14 +38,6 @@ export interface LayoutKeeperOptions {
   readonly occupied?: () => readonly AreaCorner[];
   /** Px the bands over the canvas take at the main area's top (viewer › Stage, Bands): a pane opens below them. */
   readonly top?: () => number;
-}
-
-/** The corners a floating pane opens in, in order: the top ones (the bottom ones hold the status and the toolbar). */
-const PaneCorners: readonly AreaCorner[] = ['top-right', 'top-left', 'bottom-left', 'bottom-right'];
-
-/** The first corner not occupied (`PaneCorners`' order); the top right when every one is. */
-export function freeCorner(occupied: readonly AreaCorner[]): AreaCorner {
-  return PaneCorners.find((c) => !occupied.includes(c)) ?? 'top-right';
 }
 
 /** Reads the kept layout into the shell, writes the shell's and the panes' back; pops panes out and docks them. */
@@ -83,29 +75,37 @@ export class LayoutKeeper {
   }
 
   /**
-   * The pane floated over the canvas: at its kept box, else in the stage's first free corner (`freeCorner`: the top
-   * right unless something shows there) below the bands over the canvas, `stagePane.floating`'s size.
+   * The pane floated over the canvas: at its kept box, else in the stage's first free corner (the shell's
+   * `freeCorner`, ui shell §2 Window geometry: the top right unless something shows there) below the bands over the
+   * canvas, `stagePane.floating`'s size.
    */
   popOut(id: string): void {
-    const box = this.#options.floating ?? DefaultStagePaneBox;
-    const corner = freeCorner(this.#options.occupied?.() ?? []);
-    const rect = this.#panes.get(id)?.rect ?? this.#cornerBox(box, corner);
+    const rect = this.#panes.get(id)?.rect ?? this.#cornerBox();
     // one move (the shell's `move`): out of the panel or its last window into a window at its box
     if (this.#shell.move(id, { kind: 'float', rect })) this.#shell.show(id);
     this.#panes.set(id, { floating: true, rect });
     this.#changed();
   }
 
-  /** A new pane's box: in the corner of the canvas below the bands over it (their divider never over the pane). */
-  #cornerBox(
-    box: { readonly width: number; readonly height: number; readonly inset: number },
-    corner: AreaCorner,
-  ): Rect {
+  /** A new pane's box: in a free corner of the canvas below the bands over it (their divider never over the pane). */
+  #cornerBox(): Rect {
+    const box = this.#options.floating ?? DefaultStagePaneBox;
     const area = this.#shell.area.value;
     const top = Math.max(0, this.#options.top?.() ?? 0);
-    if (!top || !area.width) return cornerRect(area, box, corner, box.inset);
-    const r = cornerRect({ width: area.width, height: Math.max(0, area.height - top) }, box, corner, box.inset);
-    return clampRect({ ...r, y: r.y + top }, area);
+    // a corner something shows in is taken: a point just inside it, where a pane there would lie
+    const at = (c: AreaCorner): Rect => ({
+      x: c.endsWith('left') ? box.inset : Math.max(0, area.width - box.inset - 1),
+      y: c.startsWith('top') ? top + box.inset : Math.max(0, area.height - box.inset - 1),
+      width: 1,
+      height: 1,
+    });
+    const options = { inset: box.inset, top };
+    // every corner taken: the top right, as when none is
+    return (
+      freeCorner(area, box, (this.#options.occupied?.() ?? []).map(at), options) ??
+      freeCorner(area, box, [], options) ??
+      cornerRect(area, box, 'top-right', box.inset)
+    );
   }
 
   /** The pane back in the panel (docked, on the rail), its floating box kept for the next Pop out. */
