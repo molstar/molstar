@@ -163,3 +163,12 @@
   effects, by effect id) is classified as the look's but not carried in it: each canvas's effect list fills it, so the
   MolViewSpec parity check sees entries Struct\*'s canvas lacks. Carry it once the look can say which effects a view
   lists.
+- **Element Symbol's legend says carbon grey while carbon is drawn by chain**: the theme's own legend
+  (`@molstar/graphics` `theme/color/element-symbol.ts`, `legend: TableLegend(colorMap)`) lists every element in its
+  color map, carbon's 0x909090 (0x999999 lightened), whatever `carbonColor` is (`chain-id` by default, so carbons draw
+  by chain); `features/look/drawn.ts` cuts that table to what is drawn and passes carbon's entry as the theme gave it,
+  so the canvas corner and the theme help say grey (found on 1CBS: `carbonColor` `chain-id`, the corner's C `999999`).
+  The viewer's swatch already paints carbon's band with its carbon theme's (`views/looks/swatch.ts`, `carbonOf`). The
+  theme's legend is wrong, not the viewer's. Either the theme's legend follows `carbonColor` (a graphics change, v5's
+  legend alike) or Struct\*'s cut does (`drawnLegend` reading `carbonColor`, as the swatch does); how carbon then reads
+  in a legend (its entry dropped, "C: by chain", the chains' entries in its place) is the authors' call.

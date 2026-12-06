@@ -19,6 +19,7 @@ import { whereItLives } from '../views/scene/scene-view.js';
 import { crowdedCif, key, load1cbs, microtasks } from './fixture.js';
 import { sceneView } from './scene-view-fixture.js';
 import { entitiesCif, hemeCif } from '@molstar/struct-plugin/testing';
+import { isMac } from '@molstar/ui/commands/keys';
 
 // Scene's view (viewer › Scene) over a real plugin and the real shell, the rows' actions: F-SCENE-2 (eyes), F-SCENE-4
 // (search), F-LOOK-1 (Component options), the menus, the keys, EC-31, EC-35, EC-37, EC-248, F-FOCUS, and the
@@ -238,6 +239,31 @@ describe('Scene', () => {
     const text = S.m!.viewer.status.current.value?.text ?? '';
     expect(text).toBe(`${S.plugin.models.scene.get(repr.parent!)!.label} shown as Ball & Stick`);
     expect(text).not.toMatch(/type\.name|'/);
+  });
+
+  it('Mod+Z with the focus on the type strip is History’s undo (a radio keeps no editing chord): the type back, the focus on the strip', async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const radio = (label: string) =>
+      [...inspector().querySelectorAll<HTMLElement>('[role="radio"]')].find(
+        (b) => b.getAttribute('aria-label') === label || b.title === label,
+      )!;
+    await click(radio('Molecular Surface'));
+    await settle();
+    await click(radio('Gaussian Surface'));
+    await settle();
+    expect(S.plugin.models.scene.get(repr.id)!.label).toBe('Gaussian Surface');
+    radio('Gaussian Surface').focus();
+    const before = S.ran.length;
+    const e = key(document.activeElement!, 'z', isMac() ? { metaKey: true } : { ctrlKey: true });
+    await settle();
+    expect(e.defaultPrevented).toBe(true);
+    expect(S.ran.slice(before).map((r) => r.id)).toContain('history.undo');
+    expect(S.plugin.models.scene.get(repr.id)!.label).toBe('Molecular Surface');
+    expect(radio('Molecular Surface').getAttribute('aria-checked')).toBe('true');
+    // the radio pressed stays where it was: the focus is still on the strip
+    expect(document.activeElement?.closest('[role="radiogroup"]')).not.toBeNull();
   });
 
   it("the keys: Escape unpicks; F2 renames the picked component; a double-click focuses the row's target", async () => {
