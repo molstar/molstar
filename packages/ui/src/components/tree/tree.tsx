@@ -10,6 +10,7 @@ import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import {
   bind,
   type Child,
+  DomHost,
   deepActiveElement,
   insert,
   type MaybeReactive,
@@ -201,9 +202,30 @@ export function Tree<R>(props: TreeProps<R>) {
 
   // A pointer press under way: the focus it moves is the pressed row's, its ring hidden until a key (tree §1).
   let pressing = false;
+  let viewport: HTMLElement | undefined;
+  // The scroll where the press began, until its click is handled: the focus it moves keeps it (tree §1).
+  let pressTop: number | undefined;
   const press = () => {
     pressing = true;
     content?.setAttribute('data-pressed', '');
+  };
+  /**
+   * The press keeps the scroll where it was (tree §1): a focus the press moved (the browser's own on the press, ours on
+   * the click) scrolled the list (a row cut at an edge brought whole, the first row scrolled out of view), so it goes
+   * back while the focused row still shows at the old place; a row out of view there keeps the new scroll.
+   */
+  const keepScroll = () => {
+    const top = pressTop;
+    if (top === undefined || !viewport || viewport.scrollTop === top) return;
+    const key = deepActiveElement(viewport.ownerDocument)?.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
+    if (key === undefined) return;
+    const rows = laid.value;
+    let i = 0;
+    while (i < rows.length && keyOf(rows[i]) !== key) i++;
+    if (i === rows.length) return;
+    const rh = rowHeight.value;
+    const y = i * rh;
+    if (y + rh > top && y < top + viewport.clientHeight) viewport.scrollTop = top;
   };
   /**
    * Tab into the tree (not a press, not a move inside it) rings the last member, when one is shown; else the
@@ -302,6 +324,8 @@ export function Tree<R>(props: TreeProps<R>) {
             pressing = false;
           }
           if (!v.busy) pick(item, e);
+          keepScroll();
+          pressTop = undefined;
         }}
         onDblClick={() => props.onActivate?.(item)}
         onContextMenu={(e: MouseEvent) => menu(e, { x: e.clientX, y: e.clientY })}
@@ -673,7 +697,10 @@ export function Tree<R>(props: TreeProps<R>) {
       contentClass={classes.content}
       edge={props.edge}
       fade={false}
-      viewportRef={(el) => list.attach(el)}
+      viewportRef={(el) => {
+        viewport = el;
+        list.attach(el);
+      }}
       role="tree"
       aria-label={props['aria-label']}
       aria-multiselectable={props.selection && !(props.selection instanceof SingleSelection) ? 'true' : undefined}
@@ -687,11 +714,18 @@ export function Tree<R>(props: TreeProps<R>) {
           e.preventDefault();
           e.stopPropagation();
         });
-        on(el, 'pointerdown', press);
+        on(el, 'pointerdown', () => {
+          press();
+          pressTop = viewport?.scrollTop;
+        });
+        // the browser's focus on the press may scroll its row into view (tree §1, `keepScroll`)
+        on(el, 'focusin', () => keepScroll());
         // a press ends wherever it is released (outside the tree too), or when the focus leaves the tree: a later Tab
         // is a Tab again
         const released = () => {
           pressing = false;
+          // forgotten once the release's click is handled (none comes: a drag, a release outside a row)
+          if (pressTop !== undefined) DomHost.setTimeout(() => (pressTop = undefined), 0);
         };
         on(el.ownerDocument, 'pointerup', released, { capture: true });
         on(el.ownerDocument, 'pointercancel', released, { capture: true });

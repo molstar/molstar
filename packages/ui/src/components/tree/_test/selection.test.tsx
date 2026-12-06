@@ -103,6 +103,32 @@ describe('Tree selection', () => {
     t.dispose();
   });
 
+  it('a press keeps the scroll where it began unless the focused row is out of view there (tree §1)', () => {
+    const t = mount({ rowHeight: 24 });
+    const box = (t.tree.closest('[class*="viewport"]') ?? t.tree.querySelector('[class*="viewport"]')) as HTMLElement;
+    expect(box).not.toBeNull();
+    // jsdom lays nothing out: a viewport two rows high whose scroll is a plain value
+    let top = 0;
+    Object.defineProperty(box, 'scrollTop', { configurable: true, get: () => top, set: (v: number) => (top = v) });
+    Object.defineProperty(box, 'clientHeight', { configurable: true, get: () => 48 });
+    // the browser's focus on the press scrolls its row (b, at 24..48: cut at the edge in a real one) into view
+    const press = (id: string, scrollTo: number, init: MouseEventInit = {}) => {
+      t.item(id).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      top = scrollTo;
+      t.item(id).focus();
+      document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      t.click(id, init);
+    };
+    press('a', 0);
+    press('b', 30, { shiftKey: true });
+    expect(top).toBe(0);
+    expect(t.lit()).toEqual(['a', 'b']);
+    // a row out of view at the old scroll (e at 96..120, the view 0..48): the new scroll stays
+    press('e', 80, { shiftKey: true });
+    expect(top).toBe(80);
+    t.dispose();
+  });
+
   it('Mod toggles by the platform: ⌘ on a Mac, where a ⌃-press is the context menu’s', () => {
     KeyPlatform.mac = true;
     const t = mount({}, ['a']);
