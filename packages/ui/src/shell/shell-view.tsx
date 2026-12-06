@@ -38,6 +38,7 @@ import { DockDrag } from './dock-drag.js';
 import { BottomHandle, LeftEdge } from './folds-view.js';
 import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
+import { overRung } from './placements.js';
 
 /**
  * What holds the app (shell §3.6, busy): a label, a progress 0–1 (none: indeterminate), a cancel. The overlay shows the
@@ -195,11 +196,16 @@ export function ShellView(props: ShellViewProps) {
     setAttr(root, 'data-expanded', shell.expanded.value);
     setAttr(root, 'data-fill', shell.expanded.value && props.fill === 'page' ? 'page' : false);
   });
-  // Escape steps back, after whatever is inside took it (a menu, a card: they prevent its default): out of Expand, then
-  // out of a maximized pane.
+  // Escape steps back one rung a press, after whatever is inside took it (a menu, a card: they prevent its default): a
+  // view over the content off (the focus back to the content), then out of Expand, then out of a maximized pane.
+  const over = overRung(shell);
   on<KeyboardEvent>(root, 'keydown', (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    if (shell.expanded.value) shell.toggleExpanded(false);
+    if (over.active()) {
+      over.run();
+      const group = mainContent.querySelector<HTMLElement>('[role="group"][tabindex]:not([tabindex="-1"])');
+      (group ?? mainArea).focus({ preventScroll: true });
+    } else if (shell.expanded.value) shell.toggleExpanded(false);
     else if (shell.maximized.value) shell.maximize(undefined);
     else return;
     e.preventDefault();

@@ -78,6 +78,21 @@ export function sideOf(l: ShellLayout, group: string): Side | undefined {
   return undefined;
 }
 
+/** A rung of an Escape ladder (shell §4): active while it has something to undo, run once a press. */
+export interface EscapeRung {
+  readonly id: string;
+  active(): boolean;
+  run(): void;
+}
+
+/**
+ * The `over` placement's rung (shell §4, the Escape ladder): active while a view is over the content; it places it off.
+ * The shell's own Escape runs it first; an app with a ladder of its own places it in its order.
+ */
+export function overRung(shell: ShellModel): EscapeRung {
+  return { id: 'over', active: () => !!shell.placements.over.value, run: () => shell.placements.escape() };
+}
+
 /** A reason as it is now: a plain value, or a state's (or a state holder's) value; a bare stream reads as none. */
 function reasonNow(r: unknown): string | undefined {
   if (typeof r === 'string') return r || undefined;
@@ -244,6 +259,14 @@ export class StagePlacements {
     if (after.placement !== 'off') this.#last.set(ref, after);
     this.#moved.set({ ref, from: before, to: after, motion: motionOf(before, after) });
     return { ok: true, changed: true };
+  }
+
+  /** Escape's rung (shell §4): the view over the content, if any, placed off (the person's); whether it ran. */
+  escape(): boolean {
+    const o = this.#over.value;
+    if (!o) return false;
+    this.#shell.place(o, 'off', undefined, { by: 'person' });
+    return true;
   }
 
   /** The side of the last `beside` (a replace from off comes in at it). */

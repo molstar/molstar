@@ -13,7 +13,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from '../../dom/index.js';
 import type { ShellOptions } from '../shell-model.js';
-import { type Mounted, mountShell, probeView } from './fixture.js';
+import { overRung } from '../placements.js';
+import { key, type Mounted, mountShell, probeView } from './fixture.js';
 
 let m: Mounted | undefined;
 beforeEach(() => {
@@ -83,5 +84,41 @@ describe('the over view', () => {
     expect(m.q<HTMLInputElement>('[data-input="chart"]')).toBe(input);
     expect(input.value).toBe('kept');
     expect(m.probes.chart.mounts).toBe(1);
+  });
+});
+
+describe('Escape', () => {
+  it('removes the over view and stops there; the focus back on the content', () => {
+    m = mountShell(
+      [probeView('chart', { home: 'stage' }), probeView('notes', { home: 'stage' })],
+      { moves: 'all' },
+      { main: () => <div role="group" tabIndex={0} aria-label="Scene" data-app-main="" /> },
+    );
+    m.shell.setArea(760, 380);
+    m.shell.place('notes', 'replace');
+    m.shell.place('chart', 'over');
+    flush();
+    const input = m.q<HTMLInputElement>('[data-over-view] [data-input="chart"]')!;
+    input.focus();
+    const e = key(input, 'Escape');
+    expect(e.defaultPrevented).toBe(true);
+    expect(m.shell.placements.over.value).toBeUndefined();
+    expect(m.q('[data-over-view]')).toBeNull();
+    // one rung: the maximized pane stays
+    expect(m.shell.maximized.value).toBe('notes');
+    expect(document.activeElement).toBe(m.q('[data-app-main]'));
+    // the next Escape takes the next rung
+    key(m.q('[data-app-main]')!, 'Escape');
+    expect(m.shell.maximized.value).toBeUndefined();
+  });
+
+  it('is the over placement’s rung: active while a view is over, run once', () => {
+    const m = mountPlacements();
+    const rung = overRung(m.shell);
+    expect(rung.active()).toBe(false);
+    m.shell.place('chart', 'over');
+    expect(rung.active()).toBe(true);
+    rung.run();
+    expect(m.shell.placements.over.value).toBeUndefined();
   });
 });
