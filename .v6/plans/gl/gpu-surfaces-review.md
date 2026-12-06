@@ -2,7 +2,11 @@
 
 ## Status
 
-- **Current**: 1 to 5 done. 1: a field still incomplete after the extractions again reported on its own
+- **Current**: 1 to 6 done. 6: a units, complex or particles visual disposes a geometry made after its `destroy`;
+  `UnitsRepresentation.destroy` during an update destroys the visuals it places afterwards and ends it before merging
+  again; a merged visual destroyed during its update resets once the update ends (its segments then the update's, each
+  disposed once). Tested by geometries held past the destroy, per group and merged. 1: a field still incomplete
+  after the extractions again reported on its own
   (`reportIncompleteSurface`'s `inputIncomplete`), no unfit marking (the next update sizes the field by its needs). 5:
   the GPU field skips a blob with a zero semi-axis (ellipsoids: the CPU's triangles exactly) or a zero radius
   (spherical harmonics); open: spherical harmonics of radii 0 still a few triangles apart from the CPU's (1cbs: 3068

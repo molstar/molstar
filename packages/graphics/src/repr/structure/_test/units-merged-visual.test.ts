@@ -1341,6 +1341,41 @@ describe('the merged units visual', async () => {
     expect(undisposed()).toBe(0);
   });
 
+  for (const merged of [false, true]) {
+    it(`disposes the geometries made after a destroy, ${merged ? 'merged' : 'per group'}`, async () => {
+      const log: string[] = [];
+      let remake: number | undefined;
+      const base = batchedBuilder(log, () => remake);
+      // made, then held until opened: the update pending while the representation is destroyed
+      let open = () => {};
+      const gate = new Promise<void>((resolve) => (open = resolve));
+      let held = 0;
+      const builder: typeof base.builder = {
+        ...base.builder,
+        createGeometry: async (...args) => {
+          const geometry = await base.builder.createGeometry(...args);
+          if (remake !== undefined) {
+            held += 1;
+            await gate;
+          }
+          return geometry;
+        },
+      };
+      const repr = merged
+        ? await createRepr(structure, true, {}, builder, computeGraphics())
+        : await createRepr(structure, false, {}, builder, computeGraphics(), unmergedType);
+      // each geometry made again (no unit fails: no unit of id -1)
+      remake = -1;
+      const update = repr.createOrUpdate({ sizeFactor: 2 }).run();
+      await vi.waitFor(() => expect(held).toBeGreaterThan(0));
+      repr.destroy();
+      open();
+      await update.catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(base.undisposed()).toBe(0);
+    });
+  }
+
   it('handles a window geometry failing while the update yields: rejected by the update, not unhandled', async () => {
     const unhandled: unknown[] = [];
     const onUnhandled = (reason: unknown) => unhandled.push(reason);

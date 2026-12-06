@@ -99,6 +99,8 @@ export function UnitsRepresentation<P extends StructureParams>(
   const geometryState = new Representation.GeometryState();
   const _state = StructureRepresentationStateBuilder.create();
   let visuals = createVisualsMap<P>();
+  /** destroyed: the visuals an update still pending then makes or updates destroyed as they are placed */
+  let destroyed = false;
 
   /** the per-group visuals whose layers were set (`setLayers`): a new one's after it is made (`updateRenderObjectList`) */
   const layersSet = new WeakSet<UnitsVisual<P>>();
@@ -398,6 +400,10 @@ export function UnitsRepresentation<P extends StructureParams>(
         entry: VisualEntry<P> | undefined,
         visual: UnitsVisual<P>,
       ) => {
+        if (destroyed) {
+          visual.destroy();
+          return;
+        }
         visuals.set(group, { visual, group, kind });
         if (entry) {
           oldVisuals.delete(group);
@@ -481,6 +487,8 @@ export function UnitsRepresentation<P extends StructureParams>(
         }
       }
       oldVisuals.forEach(({ visual }) => visual.destroy());
+      // destroyed meanwhile: its visuals destroyed as placed, no merged ones made
+      if (destroyed) return;
 
       // a kind's per-group visuals' values merging again (by a theme or props that now do): its merged visual instead
       for (const [kind, kindGroups] of byKind) {
@@ -772,6 +780,7 @@ export function UnitsRepresentation<P extends StructureParams>(
   }
 
   function destroy() {
+    destroyed = true;
     for (const mv of mergedByKind.values()) mv.destroy();
     mergedByKind.clear();
     unmergeableAt.clear();
