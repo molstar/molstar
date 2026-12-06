@@ -8,7 +8,7 @@
 
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
-import { type Child, effect, For, type MaybeReactive, Show } from '../dom/index.js';
+import { type Child, effect, For, type MaybeReactive, onCleanup, Show } from '../dom/index.js';
 import { classes } from './_generated/corner-stack.module.css.js';
 import { DefaultStageLabels, type StageLabels } from './stage.js';
 
@@ -77,38 +77,40 @@ export function CornerStack(props: CornerStackProps) {
     : new State(props.parts as readonly CornerPart[]);
   const max = valueState(props.max);
   const open = new State(false);
-  const counted = derive(parts, counting);
+  // One flat list of the parts that count, following the list and each part's `when`: a keyed `For` over it keeps a
+  // part's view while the list around it changes.
+  const counted = new State<readonly CornerPart[]>([], sameParts);
+  let following: { unsubscribe(): void } | undefined;
+  effect(parts, (list) => {
+    following?.unsubscribe();
+    following = counting(list).subscribe((now) => counted.set(now));
+  });
+  onCleanup(() => following?.unsubscribe());
+  const hidden = derive([counted, max], (list, m) => list.length - Math.max(0, m));
+  // nothing left to show more of: the stack is not left open (it would come back expanded)
+  effect(hidden, (h) => {
+    if (h <= 0 && open.value) open.set(false);
+  });
+  const shown = derive([counted, max, open], (list, m, o) => (o ? list : list.slice(0, Math.max(0, m))), sameParts);
   return (
     <div class={classes.stack} data-msui-corner-stack="" data-corner={props.corner ?? 'top-right'}>
       {props.own === undefined ? null : <div class={classes.own}>{props.own}</div>}
-      <Show when={counted}>
-        {(now) => {
-          const shown = derive([now, max, open], (list, m, o) => (o ? list : list.slice(0, Math.max(0, m))), sameParts);
-          const hidden = derive([now, max], (list, m) => list.length - Math.max(0, m));
-          // nothing left to show more of: the stack is not left open (it would come back expanded)
-          effect(hidden, (h) => {
-            if (h <= 0 && open.value) open.set(false);
-          });
-          return [
-            <For each={shown} by={(p) => p.id}>
-              {(p) => (
-                <div class={classes.part} data-stack-part={p.id}>
-                  {p.view()}
-                </div>
-              )}
-            </For>,
-            // one button while anything is left out, its label following (the focus on it stays as it toggles)
-            <Show when={derive(hidden, (h) => h > 0)}>
-              {() => (
-                <div class={classes.more}>
-                  <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => open.set(!open.value)}>
-                    {derive([hidden, open], (h, o) => (o ? labels.fewer : labels.more(h)))}
-                  </Button>
-                </div>
-              )}
-            </Show>,
-          ];
-        }}
+      <For each={shown} by={(p) => p.id}>
+        {(p) => (
+          <div class={classes.part} data-stack-part={p.id}>
+            {p.view()}
+          </div>
+        )}
+      </For>
+      {/* one button while anything is left out, its label following (the focus on it stays as it toggles) */}
+      <Show when={derive(hidden, (h) => h > 0)}>
+        {() => (
+          <div class={classes.more}>
+            <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => open.set(!open.value)}>
+              {derive([hidden, open], (h, o) => (o ? labels.fewer : labels.more(h)))}
+            </Button>
+          </div>
+        )}
       </Show>
     </div>
   );

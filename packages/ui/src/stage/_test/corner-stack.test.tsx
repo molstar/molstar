@@ -169,3 +169,19 @@ describe('CornerStack’s button', () => {
     expect(button()!.textContent).toBe('3 more');
   });
 });
+
+describe('CornerStack’s parts', () => {
+  it('a part’s view survives a change of the list around it (one keyed list)', () => {
+    made.length = 0;
+    gone.length = 0;
+    const parts = new State<readonly CornerPart[]>([part('a'), part('b')]);
+    const { shown } = mount({ parts, max: 3 });
+    const a = document.querySelector('[data-stack-part="a"]');
+    parts.set([...parts.value, part('c')]);
+    flush();
+    expect(shown()).toEqual(['a', 'b', 'c']);
+    expect(document.querySelector('[data-stack-part="a"]')).toBe(a);
+    expect(made).toEqual(['a', 'b', 'c']);
+    expect(gone).toEqual([]);
+  });
+});
