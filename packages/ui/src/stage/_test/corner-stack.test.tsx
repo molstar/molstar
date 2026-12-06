@@ -135,3 +135,37 @@ describe('CornerStack', () => {
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === '4 more')).toBe(true);
   });
 });
+
+describe('CornerStack’s button', () => {
+  it('is one button while anything is left out: pressing it or a change of `max` keeps it (and the focus on it)', () => {
+    const max = new State(2);
+    const { button } = mount({ parts: five(), max });
+    const b = button()!;
+    b.focus();
+    b.click();
+    flush();
+    expect(button()).toBe(b);
+    expect(b.textContent).toBe('Fewer');
+    expect(document.activeElement).toBe(b);
+    b.click();
+    max.set(1);
+    flush();
+    expect(button()).toBe(b);
+    expect(b.textContent).toBe('4 more');
+    expect(document.activeElement).toBe(b);
+  });
+
+  it('is not left open when nothing is left out: it comes back collapsed', () => {
+    const max = new State(2);
+    const { shown, button } = mount({ parts: five(), max });
+    button()!.click();
+    flush();
+    max.set(5);
+    flush();
+    expect(button()).toBeNull();
+    max.set(2);
+    flush();
+    expect(shown()).toEqual(['a', 'b']);
+    expect(button()!.textContent).toBe('3 more');
+  });
+});

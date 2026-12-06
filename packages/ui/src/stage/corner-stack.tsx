@@ -8,7 +8,7 @@
 
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
-import { type Child, For, type MaybeReactive, Show } from '../dom/index.js';
+import { type Child, effect, For, type MaybeReactive, Show } from '../dom/index.js';
 import { classes } from './_generated/corner-stack.module.css.js';
 import { DefaultStageLabels, type StageLabels } from './stage.js';
 
@@ -84,10 +84,10 @@ export function CornerStack(props: CornerStackProps) {
       <Show when={counted}>
         {(now) => {
           const shown = derive([now, max, open], (list, m, o) => (o ? list : list.slice(0, Math.max(0, m))), sameParts);
-          const button = derive([now, max, open], (list, m, o) => {
-            const hidden = list.length - Math.max(0, m);
-            if (hidden <= 0) return '';
-            return o ? labels.fewer : labels.more(hidden);
+          const hidden = derive([now, max], (list, m) => list.length - Math.max(0, m));
+          // nothing left to show more of: the stack is not left open (it would come back expanded)
+          effect(hidden, (h) => {
+            if (h <= 0 && open.value) open.set(false);
           });
           return [
             <For each={shown} by={(p) => p.id}>
@@ -97,11 +97,12 @@ export function CornerStack(props: CornerStackProps) {
                 </div>
               )}
             </For>,
-            <Show when={button}>
-              {(label) => (
+            // one button while anything is left out, its label following (the focus on it stays as it toggles)
+            <Show when={derive(hidden, (h) => h > 0)}>
+              {() => (
                 <div class={classes.more}>
                   <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => open.set(!open.value)}>
-                    {label}
+                    {derive([hidden, open], (h, o) => (o ? labels.fewer : labels.more(h)))}
                   </Button>
                 </div>
               )}
