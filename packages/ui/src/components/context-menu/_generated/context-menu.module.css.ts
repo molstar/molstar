@@ -48,7 +48,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   height: var(--msui-row);
   padding-inline: var(--msui-inner);
   border-radius: var(--msui-radius-md);
-  color: var(--msui-text-muted);
+  color: var(--msui-text);
   text-align: left;
   grid-template-columns: 1fr auto;
   display: grid;

@@ -41,7 +41,9 @@
   height: var(--msui-row);
   padding-inline: var(--msui-inner);
   border-radius: var(--msui-radius-md);
-  color: var(--msui-text-muted);
+  /* A row that can run in the menu's ink, a refused one in the subtle ink below (styles §4): a muted row read as
+     greyed. */
+  color: var(--msui-text);
   text-align: left;
 
   [data-icons] > & {
