@@ -1,0 +1,221 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The canvas's menus as the person meets them (viewer › Selection › Menus): a right-click on the stage's canvas asks
+// `scene.pick` at the point; on something, the atom menu titled by its label, on nothing the canvas menu. Their rows, in
+// order, their words, the greyed ones with their reason, where they open (the pointer's point; the menu key and
+// Shift+F10, which the browser sends as a `contextmenu` with no press), recorded before the menus moved onto ui's
+// routes, so the move keeps them.
+
+import type { ScenePick, StructPlugin, Target } from '@molstar/struct-plugin';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+let plugin: StructPlugin;
+type Mounted = Awaited<ReturnType<typeof mountViewer>>;
+let m: Mounted;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  await load1cbs(plugin);
+  m = await mountViewer(plugin);
+});
+afterAll(async () => {
+  await m.close();
+  await plugin.dispose();
+});
+afterEach(async () => {
+  closeMenus();
+  vi.restoreAllMocks();
+  await plugin.api.selection.clear();
+  await m.viewer.settle();
+  await microtasks();
+});
+
+const settle = async () => {
+  await m.viewer.settle();
+  await microtasks();
+};
+const canvas = () => m.el.querySelector('[data-struct-canvas]') as HTMLElement;
+const menus = () => [...document.querySelectorAll<HTMLElement>('[role="menu"]')];
+const rowsOf = (menu: HTMLElement) =>
+  [...menu.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')].map((r) => ({
+    label: r.textContent?.trim(),
+    ...(r.getAttribute('aria-disabled') === 'true' ? { disabled: r.dataset.tip } : {}),
+  }));
+const titleOf = (menu: HTMLElement) => menu.getAttribute('aria-label');
+/** Where the menu was placed (client px). */
+const placeOf = (menu: HTMLElement) => menu.style.transform;
+/** The rows a separator comes before, by label. */
+const separatedOf = (menu: HTMLElement) =>
+  [...menu.querySelectorAll<HTMLElement>(':scope > [role="separator"] + [role^="menuitem"]')].map((r) =>
+    r.textContent?.trim(),
+  );
+function closeMenus() {
+  for (const menu of menus()) menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+}
+
+/** A right click on the canvas (`contextmenu` at the release, as Windows and Linux send it). */
+const rightClick = (x: number, y: number) => {
+  const el = canvas();
+  const p = (type: string) =>
+    el.dispatchEvent(
+      new PointerEvent(type, { button: 2, buttons: 2, clientX: x, clientY: y, pointerType: 'mouse', bubbles: true }),
+    );
+  p('pointerdown');
+  p('pointerup');
+  return el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+};
+
+/** The menu key or Shift+F10 on the focused canvas: the browser sends a `contextmenu` with no press before it. */
+const menuKey = (x: number, y: number) =>
+  canvas().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+
+/** `scene.pick` answers as over residue A 12 (its CA at `element`), as a view would: the stand-in for the engine. */
+function overResidue() {
+  const [ref, part] = [...plugin.targets.resolve('A:12').byStructure][0];
+  const residue = { structures: [ref], select: { bundle: part.bundle } } as Target;
+  const [, atomPart] = [...plugin.targets.resolve('A:12.CA').byStructure][0];
+  const atom = { structures: [ref], select: { bundle: atomPart.bundle } } as Target;
+  const picks: { point: unknown; granularity?: string }[] = [];
+  vi.spyOn(plugin.views, 'value', 'get').mockReturnValue([{}] as never);
+  const run = plugin.commands.run.bind(plugin.commands) as (id: string, args?: object, o?: object) => Promise<unknown>;
+  vi.spyOn(plugin.commands, 'run').mockImplementation(((id: string, args?: object, o?: object) => {
+    if (id !== 'scene.pick') return run(id, args, o);
+    const a = args as { point: unknown; granularity?: string };
+    picks.push({ point: a.point, ...(a.granularity ? { granularity: a.granularity } : {}) });
+    const value: ScenePick = {
+      target: a.granularity === 'element' ? atom : residue,
+      label: a.granularity === 'element' ? 'CA | A 12' : 'GLU 12 | A',
+      position: [0, 0, 0],
+    };
+    return Promise.resolve({ ok: true, value });
+  }) as never);
+  return picks;
+}
+
+describe('the canvas menu, on nothing', () => {
+  it('a right click opens it at the pointer: its rows in order, Clear selection greyed with why while empty', async () => {
+    expect(rightClick(40, 30)).toBe(false);
+    await settle();
+    const [menu] = menus();
+    expect(menus()).toHaveLength(1);
+    expect(titleOf(menu)).toBeNull();
+    expect(rowsOf(menu)).toEqual([
+      { label: 'Reset camera' },
+      { label: 'Back' },
+      { label: 'Select all' },
+      { label: 'Clear selection', disabled: 'Nothing is selected' },
+      { label: 'Show legends' },
+      { label: 'Screenshot' },
+    ]);
+    expect(separatedOf(menu)).toEqual(['Select all', 'Show legends', 'Screenshot']);
+    expect(placeOf(menu)).toBe('translate(40px, 30px)');
+  });
+
+  it('with something selected, Clear selection is live and runs `selection.clear`', async () => {
+    await plugin.api.selection.set({ target: 'ligand' });
+    rightClick(10, 10);
+    await settle();
+    const [menu] = menus();
+    expect(rowsOf(menu)[3]).toEqual({ label: 'Clear selection' });
+    menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')[3].click();
+    await settle();
+    expect(plugin.models.selection.summary.value.empty).toBe(true);
+    expect(menus()).toHaveLength(0);
+  });
+
+  it('the menu key (and Shift+F10: the same `contextmenu`, no press) opens it where the browser says', async () => {
+    expect(menuKey(7, 9)).toBe(false);
+    await settle();
+    const [menu] = menus();
+    expect(rowsOf(menu).map((r) => r.label)).toEqual([
+      'Reset camera',
+      'Back',
+      'Select all',
+      'Clear selection',
+      'Show legends',
+      'Screenshot',
+    ]);
+    expect(placeOf(menu)).toBe('translate(7px, 9px)');
+  });
+
+  it('a right drag opens nothing; a second menu replaces the first', async () => {
+    const el = canvas();
+    const p = (type: string, x: number) =>
+      el.dispatchEvent(new PointerEvent(type, { button: 2, buttons: 2, clientX: x, clientY: 5, bubbles: true }));
+    p('pointerdown', 5);
+    p('pointermove', 90);
+    p('pointerup', 90);
+    el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 90, clientY: 5 }));
+    await settle();
+    expect(menus()).toHaveLength(0);
+    rightClick(5, 5);
+    await settle();
+    rightClick(50, 5);
+    await settle();
+    expect(menus()).toHaveLength(1);
+    expect(placeOf(menus()[0])).toBe('translate(50px, 5px)');
+  });
+});
+
+describe('the atom menu, on something', () => {
+  it('titled by the pick’s label: its rows in order, Color… and Show as… submenus, Copy address apart', async () => {
+    const picks = overResidue();
+    rightClick(120, 80);
+    await settle();
+    const [menu] = menus();
+    expect(menus()).toHaveLength(1);
+    expect(titleOf(menu)).toBe('GLU 12 | A');
+    expect(rowsOf(menu).map((r) => r.label)).toEqual([
+      'Select',
+      'Add to selection',
+      'Focus',
+      'Show surroundings',
+      'Color…',
+      'Show as…',
+      'Measure from here',
+      'Make a component',
+      'Copy address',
+    ]);
+    // the title's line, then Copy address apart
+    expect(separatedOf(menu)).toEqual(['Select', 'Copy address']);
+    const subs = [...menu.querySelectorAll<HTMLElement>('[aria-haspopup="menu"]')].map((r) => r.textContent?.trim());
+    expect(subs).toEqual(['Color…', 'Show as…']);
+    expect(placeOf(menu)).toBe('translate(120px, 80px)');
+    // asked at the point in the canvas's px (no rect in jsdom: the client point), then at `element` for Measure
+    expect(picks).toEqual([{ point: [120, 80] }, { point: [120, 80], granularity: 'element' }]);
+  });
+
+  it('Select runs `selection.set` on the pick', async () => {
+    overResidue();
+    rightClick(1, 1);
+    await settle();
+    const select = menus()[0].querySelector<HTMLElement>('[role^="menuitem"]')!;
+    expect(select.textContent?.trim()).toBe('Select');
+    select.click();
+    await settle();
+    expect(plugin.models.selection.summary.value.label).toMatch(/^1 residue/);
+  });
+
+  it('the menu key opens it on what is under the browser’s point too', async () => {
+    overResidue();
+    menuKey(3, 4);
+    await settle();
+    expect(titleOf(menus()[0])).toBe('GLU 12 | A');
+    expect(placeOf(menus()[0])).toBe('translate(3px, 4px)');
+  });
+
+  it('on a selected atom it is still the atom menu (not the selection’s)', async () => {
+    await plugin.api.selection.set({ target: 'A:12' });
+    overResidue();
+    rightClick(1, 1);
+    await settle();
+    expect(titleOf(menus()[0])).toBe('GLU 12 | A');
+    expect(rowsOf(menus()[0])[0].label).toBe('Select');
+  });
+});
