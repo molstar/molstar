@@ -10,10 +10,21 @@ here.
 
 ## [Unreleased]
 
+- Keep molecular files selectable in the mobile Safari file picker.
+- Fix auto quality's resolution of sparse structures (e.g. a simulation box with its solvent removed): the volume that
+  clamps it is at most what the structure's elements fill densely, no longer its whole box (an NPC of 525 k beads: 20 Å
+  → 3 Å)
 - ModelServer and VolumeServer: add `idNormalization` config prop (`pdb-extended`, `pdb-legacy`) to serve requests by
   legacy (`1abc`) and extended (`pdb_00001abc`) PDB ids from the same storage (#2085)
 - Fix `SimpleBuffer.fromUint8Array` and `FileHandle.fromBuffer` ignoring the `byteOffset` of a `Uint8Array` view (e.g.,
   a CCP4 map read from a zip archive)
+- Fix blob surfaces' `clustering` assigning atoms to the nearest cluster centre of the first non-empty grid cell within
+  `blobSize / 3` (none beyond, so most atoms stayed in their grid bin) instead of the nearest centre; its default is 1
+  iteration (was 2) (#2081)
+- Fix generated distinct color palettes (`distinctColors`, "Generate Distinct") repeating colors from about 30 colors on
+  (12 of 75, 31 of 150; more in a narrow hue range): the clustering is plain k-means over the samples. Palettes of 2–8,
+  11 and 12 colors change little (mean ΔE under 1), 9 and 10 more (mean 3.6 and 1.4), larger ones change; 75 colors: 77
+  → 1.3 ms (#2081)
 - `cameraClipping.near` (`Camera.Snapshot.clipNear`, default on), as `far`: off, the clipping radius moves only the far
   plane, so a scene can be cut behind a plane with its front intact (#2067)
 - Fix unit transforms (Unwind Assembly, Explode) not moving the representations whose symmetry groups are not the
@@ -24,6 +35,18 @@ here.
   units' ids)
 - Fix smoothed colors and layers (overpaint, transparency, emissive, substance) of surfaces being sampled half a grid
   cell off in x and y
+- Fix reading a `file://` URL in Node.js (`setFSModule`): its path is now decoded (a space written `%20` was read as is)
+  and a Windows drive's leading slash dropped (`file:///C:/data/a.cif` was read as `/C:/data/a.cif`); a query or
+  fragment is no longer read as part of the path
+- Fix bloom drawing nothing on a canvas drawn at the size it was created with (never resized: headless rendering, some
+  exports): its luminosity pass read at the placeholder texture's size, a single texel for every pixel
+- Fix side-by-side stereo: antialiasing (FXAA, SMAA), sharpening, bloom, depth of field and the widening of thick
+  outlines reading the other eye's half along the seam between the eyes, and spherical depth of field placing each eye's
+  focus by the whole canvas's coordinates instead of its own
+- Fix the multi-sampling level's description: 2^level samples, not level²
+- Fix the marching cubes (CPU and WebGL) giving a vertex the id of its edge's lower end instead of the nearer one: the
+  groups (e.g. the atoms) of molecular and Gaussian surfaces and their wireframes now change halfway between grid
+  points, and an `includeParent` patch ends there
 - Direct volume `renderMode`: `composite` (as before) blends the samples of a ray front to back by the transfer
   function; `maximum` keeps the brightest sample along the ray, unlit (a maximum intensity projection), as bright as the
   transfer function makes its value. A sample below the value the transfer function first rises above zero at adds

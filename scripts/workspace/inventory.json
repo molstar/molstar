@@ -169,6 +169,12 @@
       "private": true
     },
     {
+      "name": "@molstar/canvas-host-example",
+      "path": "examples/canvas-host",
+      "kind": "example",
+      "private": true
+    },
+    {
       "name": "@molstar/mvs-stories-example",
       "path": "examples/mvs-stories",
       "kind": "example",
@@ -333,6 +339,18 @@
     {
       "name": "@molstar/sb-ncbr-extension",
       "path": "packages/extensions/sb-ncbr",
+      "kind": "extension",
+      "private": false
+    },
+    {
+      "name": "@molstar/screen-effects-extension",
+      "path": "packages/extensions/screen-effects",
+      "kind": "extension",
+      "private": false
+    },
+    {
+      "name": "@molstar/shader-backgrounds-extension",
+      "path": "packages/extensions/shader-backgrounds",
       "kind": "extension",
       "private": false
     },

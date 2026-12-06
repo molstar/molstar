@@ -107,7 +107,27 @@ export interface Texture {
    */
   releaseStorage: () => void;
 
+  /**
+   * Changes the type of a 2d colour texture (`ubyte`, `fp16`, `float`; its kind with it), keeping the size and the
+   * texture: as a `define` of another size, the storage is released and allocated again of the new type by the next
+   * write, the contents are lost, the holders of the texture keep it (a render target switched between 8-bit and
+   * half-float). Where absent, the texture's type is fixed
+   */
+  setType?: (type: ColorTextureType) => void;
+
   destroy: () => void;
+}
+
+/** The types a colour texture can be switched between (`Texture.setType`) */
+export type ColorTextureType = 'ubyte' | 'fp16' | 'float';
+
+export function isColorTextureType(type: TextureType): type is ColorTextureType {
+  return type === 'ubyte' || type === 'fp16' || type === 'float';
+}
+
+/** The kind of a 2d colour texture of `type` */
+export function getColorTextureKind(type: ColorTextureType): TextureKind {
+  return type === 'fp16' ? 'image-float16' : type === 'float' ? 'image-float32' : 'image-uint8';
 }
 
 /**

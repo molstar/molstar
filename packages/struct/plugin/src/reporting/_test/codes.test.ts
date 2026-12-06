@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -19,7 +20,8 @@ function files(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) files(p, out);
-    else if (p.endsWith('.ts')) out.push(p);
+    // with `/` (Windows' `join` writes `\`): the filters below match folders by `/`
+    else if (p.endsWith('.ts')) out.push(p.replace(/\\/g, '/'));
   }
   return out;
 }

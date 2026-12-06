@@ -40,6 +40,9 @@ export function getBoundary(data: PositionData): Boundary {
   if (n > 250_000) {
     return getFastBoundary(data);
   }
+  if (n > 0 && n <= MaxPointExtrema) {
+    return getPointBoundary(data, n);
+  }
 
   const boundaryHelper = getBoundaryHelper(n);
   boundaryHelper.reset();
@@ -57,18 +60,53 @@ export function getBoundary(data: PositionData): Boundary {
 
   const sphere = boundaryHelper.getSphere();
 
-  // no more points than the fine helper's extrema: the points themselves (never more extrema than points), with radii
-  // their largest as `extremaRadius` (the extrema of their balls would be distinct points on each, 98 for 6 atoms)
-  if (Sphere3D.hasExtrema(sphere) && n <= MaxPointExtrema) {
-    const extrema: Vec3[] = [];
-    let maxRadius = 0;
-    for (let t = 0; t < n; t++) {
-      const i = OrderedSet.getAt(indices, t);
-      extrema.push(Vec3.create(x[i], y[i], z[i]));
-      if (radius && radius[i] > maxRadius) maxRadius = radius[i];
-    }
-    Sphere3D.setExtrema(sphere, extrema, maxRadius);
-  }
-
   return { box: boundaryHelper.getBox(), sphere };
+}
+
+/**
+ * No more points than the fine helper's extrema (`n`, at least one): the box of their balls (as the helper's: its
+ * directions hold the axes), the sphere about its center, the points themselves its extrema (never more extrema than
+ * points) with their largest radius as `extremaRadius` (the extrema of their balls would be distinct points on each, 98
+ * for 6 atoms). Without the helper's directions: per unit of a structure of many small units (chains, ligands, waters),
+ * where its pass took most of a frame's boundaries
+ */
+function getPointBoundary(data: PositionData, n: number): Boundary {
+  const { x, y, z, radius, indices } = data;
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  let maxRadius = 0;
+  const extrema: Vec3[] = [];
+  for (let t = 0; t < n; t++) {
+    const i = OrderedSet.getAt(indices, t);
+    const r = (radius && radius[i]) || 0;
+    const px = x[i];
+    const py = y[i];
+    const pz = z[i];
+    if (px - r < minX) minX = px - r;
+    if (py - r < minY) minY = py - r;
+    if (pz - r < minZ) minZ = pz - r;
+    if (px + r > maxX) maxX = px + r;
+    if (py + r > maxY) maxY = py + r;
+    if (pz + r > maxZ) maxZ = pz + r;
+    if (r > maxRadius) maxRadius = r;
+    extrema.push(Vec3.create(px, py, pz));
+  }
+  const box = Box3D.create(Vec3.create(minX, minY, minZ), Vec3.create(maxX, maxY, maxZ));
+  const center = Vec3.create((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
+  let radiusMax = 0;
+  for (let t = 0; t < n; t++) {
+    const i = OrderedSet.getAt(indices, t);
+    const r = (radius && radius[i]) || 0;
+    const dx = x[i] - center[0];
+    const dy = y[i] - center[1];
+    const dz = z[i] - center[2];
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz) + r;
+    if (d > radiusMax) radiusMax = d;
+  }
+  const sphere = Sphere3D.setExtrema(Sphere3D.create(center, radiusMax), extrema, maxRadius);
+  return { box, sphere };
 }

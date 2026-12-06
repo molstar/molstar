@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Lukáš Polák <admin@lukaspolak.cz>
+ * @author Zuolin Cheng <zuolin8@vt.edu>
  */
 
 import * as React from 'react';
@@ -11,6 +12,7 @@ import { Mat4, type Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import type { Volume } from '@molstar/model/model/volume';
 import { Script } from '@molstar/model/script/script';
 import { Asset } from '@molstar/core/util/assets';
+import { filePickerAccept } from '@molstar/core/util/browser';
 import { Color } from '@molstar/core/util/color';
 import type { ColorListEntry } from '@molstar/core/util/color/color';
 import {
@@ -52,6 +54,23 @@ import { getColorGradient, getColorGradientBanded } from '@molstar/core/util/col
 
 export type ParameterControlsCategoryFilter = string | null | (string | null)[];
 
+/** Params shown but not to be changed, by the param object (a copy made for it), each with the reason */
+const DisabledParams = new WeakMap<PD.Any, string>();
+
+/**
+ * `param` shown disabled with `reason` under it (e.g. what the device can't draw) wherever `ParameterControls` renders
+ * it, nested groups included: mark a copy made for the form, not a param other forms share
+ */
+export function markParamDisabled(param: PD.Any, reason: string) {
+  DisabledParams.set(param, reason);
+  return param;
+}
+
+/** Why `param` is shown disabled (`markParamDisabled`); undefined where it is not */
+export function getParamDisabledReason(param: PD.Any) {
+  return DisabledParams.get(param);
+}
+
 export interface ParameterControlsProps<P extends PD.Params = PD.Params> {
   params: P;
   values: any;
@@ -82,17 +101,25 @@ export class ParameterControls<P extends PD.Params> extends React.PureComponent<
 
       if (!ctrls) ctrls = [];
       category = p.category;
+      const disabled = DisabledParams.get(p);
       ctrls.push(
         <Control
           param={p}
           key={key}
           onChange={this.onChange}
           onEnter={this.props.onEnter}
-          isDisabled={this.props.isDisabled}
+          isDisabled={this.props.isDisabled || !!disabled}
           name={key}
           value={values[key]}
         />,
       );
+      if (disabled) {
+        ctrls.push(
+          <div key={`${key}-disabled`} className="msp-help-text">
+            <div>{disabled}</div>
+          </div>,
+        );
+      }
     }
 
     if (!ctrls) return null;
@@ -1432,7 +1459,7 @@ export class FileControl extends React.PureComponent<ParamProps<PD.FileParam>> {
           onChange={this.onChangeFile}
           type="file"
           multiple={false}
-          accept={this.props.param.accept}
+          accept={filePickerAccept(this.props.param.accept)}
         />
       </div>
     );
@@ -1492,7 +1519,7 @@ export class FileListControl extends React.PureComponent<ParamProps<PD.FileListP
           onChange={this.onChangeFileList}
           type="file"
           multiple={true}
-          accept={this.props.param.accept}
+          accept={filePickerAccept(this.props.param.accept)}
         />
       </div>
     );
@@ -1614,6 +1641,24 @@ export class GroupControl extends React.PureComponent<
     );
   }
 
+  /** The presets of a mapped param's case: a full-width button opening the list, as a pivoted group's */
+  mappedPresets() {
+    if (!this.props.param.presets) return null;
+    return (
+      <div className="msp-control-group-wrapper">
+        <div className="msp-control-group-header">
+          <button className="msp-btn msp-form-control msp-btn-block" onClick={this.toggleShowPresets}>
+            <Icon svg={BookmarksOutlinedSvg} />
+            Presets
+          </button>
+        </div>
+        {this.state.showPresets && (
+          <ActionMenu items={this.presetItems(this.props.param)} onSelect={this.onSelectPreset} />
+        )}
+      </div>
+    );
+  }
+
   presets() {
     if (!this.props.param.presets) return null;
 
@@ -1715,7 +1760,14 @@ export class GroupControl extends React.PureComponent<
     );
 
     if (this.props.inMapped) {
-      return <div className="msp-control-offset">{controls}</div>;
+      // the group's presets too (a mapped param's case: an effect's on/off with its presets), a full-width row of
+      // their own above the settings (no group header to sit in)
+      return (
+        <div className="msp-control-offset">
+          {this.mappedPresets()}
+          {controls}
+        </div>
+      );
     }
 
     if (this.props.param.isFlat) {

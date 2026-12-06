@@ -84,7 +84,9 @@
       "molstar-src": "./src/spec.ts",
       "types": "./lib/spec.d.ts",
       "import": "./lib/spec.js"
-    }
+    },
+    "./controls/_test/*": null,
+    "./viewport/_test/*": null
   },
   "files": [
     "lib",

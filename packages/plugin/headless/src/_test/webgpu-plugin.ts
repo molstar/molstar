@@ -9,7 +9,32 @@ import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import type { HeadlessScreenshotHelperOptions } from '@molstar/plugin-headless/screenshot';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import type { PluginSpec } from '@molstar/plugin/spec';
+import type { PendingWork } from '@molstar/graphics/gl/pending-work';
 import { WebGPU } from './webgpu-module.js';
+
+/**
+ * `graphics`' pending work settled within `ms`, else an error naming `what` and the work tracked last (a wait that
+ * would only time out the test, e.g. on a software Vulkan, says what it waited for)
+ */
+export async function whenReadyWithin(
+  graphics: { readonly resources: { readonly pending: PendingWork } },
+  what: string,
+  ms = 20_000,
+) {
+  const { pending } = graphics.resources;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const recent = pending.trackedSince(pending.trackedCount - 16).join(', ');
+      reject(new Error(`${what}: pending work not settled within ${ms} ms; tracked last: ${recent}`));
+    }, ms);
+  });
+  try {
+    await Promise.race([pending.whenReady(), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * One WebGPU context a worker for the tests' plugins (`createWebGPUPlugin`): the files of a worker share its module
@@ -62,7 +87,7 @@ export async function createWebGPUPlugin(
       );
     }
     // what an earlier plugin left: its work done, its errors not this one's
-    await graphics.resources.pending.whenReady();
+    await whenReadyWithin(graphics, "an earlier plugin's work on the shared context");
     graphics.takeErrors();
   }
   const plugin = await HeadlessPluginContext.create({ webgpu: WebGPU.module! }, spec, size, {

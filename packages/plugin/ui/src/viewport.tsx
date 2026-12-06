@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
@@ -10,6 +10,7 @@
 import type * as React from 'react';
 import { throttleTime } from 'rxjs';
 import { PluginCommands } from '@molstar/plugin/commands';
+import { getUnsupportedReasons } from '@molstar/graphics/canvas3d/passes/supported-props';
 import { PluginConfig } from '@molstar/plugin/config';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { PluginUIComponent } from '@molstar/plugin-ui/base';
@@ -158,6 +159,11 @@ export class ViewportControls extends PluginUIComponent<ViewportControlsProps, V
   render() {
     const showXr = this.plugin.config.get(PluginConfig.Viewport.ShowXR);
     const xrIsSupported = !!this.plugin.canvas3d?.xr.isSupported.value;
+    const graphics = this.plugin.canvas3d?.graphics;
+    // why the device can't trace, where it can't (`getUnsupportedReasons`)
+    const illuminationReason = graphics
+      ? getUnsupportedReasons(graphics, [], this.plugin.canvas3dPasses).illumination
+      : undefined;
     const xrIsPresenting = !!this.plugin.canvas3d?.xr.isPresenting.value;
     const xr = showXr === 'always' || (showXr === 'auto' && xrIsSupported);
     const xrTitle = !xrIsSupported ? 'Augmented/Virtual Reality unavailable' : xrIsPresenting ? 'Exit XR' : 'Enter XR';
@@ -260,11 +266,14 @@ export class ViewportControls extends PluginUIComponent<ViewportControlsProps, V
                 this.state.isSettingsExpanded,
               )}
             {this.plugin.config.get(PluginConfig.Viewport.ShowIllumination) &&
+              // not where the context does not compose the pass; disabled, saying why, where the device can't trace
+              this.plugin.canvas3dPasses.has('illumination') &&
               this.icon(
                 LightModeSvg,
                 this.toggleIllumination,
-                'Illumination',
+                illuminationReason ? `Illumination: ${illuminationReason}` : 'Illumination',
                 this.plugin.canvas3d?.props.illumination.enabled || false,
+                !!illuminationReason,
               )}
             {xr && this.icon(HeadsetVRSvg, this.toggleXR, xrTitle, xrIsPresenting, !xrIsSupported)}
           </div>

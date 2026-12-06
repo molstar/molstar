@@ -210,6 +210,9 @@ export const assign_varyings_wgsl = /* wgsl */ `
         #else
             let vertexInstanceIndex = 0;
         #endif
+    #elif defined(dGeometryType_textureMesh) && defined(dIsoArena)
+        // a surface in the vertex arena: by its index in the surface (\`vertexId\`), its table's vertices a stride
+        let vertexInstanceIndex = instanceIndex * uObject.uIsoVertexCapacity + vertexId;
     #else
         let vertexInstanceIndex = instanceIndex * uObject.uVertexCount + vertexId;
     #endif
@@ -258,7 +261,13 @@ export const assign_varyings_wgsl = /* wgsl */ `
             switch uObject.uColorIndexType {
                 case 1: { colorIndex = groupIndex; }
                 case 2: { colorIndex = groupInstanceIndex; }
-                case 3: { colorIndex = vertexId; }
+                #if defined(dSegmented) && defined(dIsoArena)
+                    // by its index in the surface (a line's end of a wireframe's): from the segment's first vertex of
+                    // the merged data
+                    case 3: { colorIndex = segmentIsoVertexBase(in) + vertexId; }
+                #else
+                    case 3: { colorIndex = vertexId; }
+                #endif
                 #if defined(dSegmented)
                     case 4: { colorIndex = segmentVertexInstanceIndex(in, instanceIndex, vertexId); }
                 #else
@@ -371,8 +380,14 @@ export const assign_size_wgsl = /* wgsl */ `
     #if defined(dSizeType_uniform)
         var size = uMaterial.uSize;
     #else
+        #if defined(dSegmented) && defined(dIsoArena)
+            // by its index in the surface: from the segment's first vertex of the merged data, as the colors
+            let sizeVertexId = segmentIsoVertexBase(in) + vertexId;
+        #else
+            let sizeVertexId = vertexId;
+        #endif
         var sizeDataIndex = sizeIndex(
-            uObject.uSizeIndexType, instanceIndex, groupIndex, groupInstanceIndex, vertexId, vertexInstanceIndex
+            uObject.uSizeIndexType, instanceIndex, groupIndex, groupInstanceIndex, sizeVertexId, vertexInstanceIndex
         );
         #if defined(dSites)
             if (uObject.uSizeIndexType == 5) { sizeDataIndex = siteSizeIndex; }

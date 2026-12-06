@@ -80,12 +80,21 @@ void main(){
 
     if (isBackground) {
         #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
-            material = vec4(uBackgroundColor, uBackgroundOpacity * material.a);
+            #ifdef dLinearColor
+                material = vec4(sRGBToLinear(vec4(uBackgroundColor, 1.0)).rgb, uBackgroundOpacity * material.a);
+            #else
+                material = vec4(uBackgroundColor, uBackgroundOpacity * material.a);
+            #endif
         #endif
     } else {
         #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing)
             material.a *= edgeAlpha;
-            if (uBorderWidth > 0.0) material.xyz = mix(uBorderColor, material.xyz, fillAlpha);
+            #ifdef dLinearColor
+                vec3 borderColor = sRGBToLinear(vec4(uBorderColor, 1.0)).rgb;
+            #else
+                vec3 borderColor = uBorderColor;
+            #endif
+            if (uBorderWidth > 0.0) material.xyz = mix(borderColor, material.xyz, fillAlpha);
             if (uBorderWidth == 0.0 || fillAlpha >= 0.5) {
                 // push text fragments forward in depth so they render in front of border (depth is reversed)
                 #ifdef enabledFragDepth
@@ -124,6 +133,8 @@ void main(){
             ${wboit_write}
             ${dpoit_write}
         #elif defined(dRenderVariant_tracing)
+            // the lit colour at most 1, as an 8-bit input stores it (the emission is the normal's alpha)
+            gl_FragColor = clamp(gl_FragColor, 0.0, 1.0);
             gl_FragData[1] = packNormalToRGBA(-normalize(vViewPosition), emissive);
             gl_FragData[2] = vec4(material.rgb, uDensity);
         #endif

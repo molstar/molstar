@@ -129,6 +129,14 @@ const ImportAllowlist: { [file: string]: string } = {};
 /** The ways into the backends: their sets (`gl/backends/*`), contexts (`gl/contexts/*`), extensions (`gl/extend/*`) */
 const EntryFolders = /\/gl\/(backends|contexts|extend)\/[^/]+$/;
 
+/**
+ * A pass's programs of one backend (`*.glsl-programs.ts`: WebGL, `*.wgsl-programs.ts`: WebGPU), which the backend-set
+ * builds resolve to an empty module for the other backend (`esbuild/backend-sets.mjs`): they import their backend only
+ */
+function getProgramModuleBackend(file: string) {
+  return /\.glsl-programs\.ts$/.test(file) ? 'webgl' : /\.wgsl-programs\.ts$/.test(file) ? 'webgpu' : undefined;
+}
+
 describe('backend import resolution', () => {
   it('resolves relative and package imports by path', () => {
     const file = `${GraphicsSource}/canvas3d/webgl.ts`;
@@ -157,6 +165,7 @@ describe('backend-neutral imports', () => {
         for (const [, specifier] of line.matchAll(ImportPattern)) {
           const module = getBackendModule(file, specifier);
           if (!module || PendingModules[module] || EntryFolders.test(file)) continue;
+          if (module.startsWith(`${getProgramModuleBackend(file)}/`)) continue;
           if (!imports.has(file)) imports.set(file, []);
           imports.get(file)!.push(`${file}:${i + 1}: ${line.trim()}`);
         }

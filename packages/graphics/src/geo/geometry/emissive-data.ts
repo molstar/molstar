@@ -100,18 +100,31 @@ export function createEmptyEmissive(emissiveData?: EmissiveData): EmissiveData {
     ValueCell.update(emissiveData.tEmissive, emptyEmissiveTexture);
     return emissiveData;
   } else {
-    return {
-      tEmissive: ValueCell.create(emptyEmissiveTexture),
-      dEmissive: ValueCell.create(false),
-      emissiveAverage: ValueCell.create(0),
-
-      tEmissiveGrid: ValueCell.create(NoLayerGrid.texture),
-      uEmissiveGridDim: ValueCell.create(NoLayerGrid.dim),
-      uEmissiveGridTexDim: ValueCell.create(NoLayerGrid.texDim),
-      uEmissiveGridTransform: ValueCell.create(NoLayerGrid.transform),
-      emissiveType: ValueCell.create<string>('groupInstance'),
-      dEmissiveType: ValueCell.create(getLayerTypeDefine('groupInstance')),
-      uEmissiveStrength: ValueCell.create(1),
-    };
+    return { ...createEmptyEmissiveMember(), ...createEmptyEmissiveShared() };
   }
+}
+
+/** The empty layer's cells a merged member owns: its record's (`MergeRecordKeys`, its texture and aggregates) */
+export function createEmptyEmissiveMember() {
+  return {
+    tEmissive: ValueCell.create(emptyEmissiveTexture),
+    emissiveAverage: ValueCell.create(0),
+  };
+}
+
+/**
+ * The empty layer's other cells (`createEmptyEmissive`: both): a merged visual's template's for its members,
+ * a member's own once its layer is written
+ */
+export function createEmptyEmissiveShared() {
+  return {
+    dEmissive: ValueCell.create(false),
+    tEmissiveGrid: ValueCell.create(NoLayerGrid.texture),
+    uEmissiveGridDim: ValueCell.create(NoLayerGrid.dim),
+    uEmissiveGridTexDim: ValueCell.create(NoLayerGrid.texDim),
+    uEmissiveGridTransform: ValueCell.create(NoLayerGrid.transform),
+    emissiveType: ValueCell.create<string>('groupInstance'),
+    dEmissiveType: ValueCell.create(getLayerTypeDefine('groupInstance')),
+    uEmissiveStrength: ValueCell.create(1),
+  };
 }

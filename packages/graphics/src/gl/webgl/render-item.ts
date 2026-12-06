@@ -797,6 +797,8 @@ export function createRenderItem<T extends string>(
       }
 
       const program = programs[variant];
+      // a program that failed to link never draws (a runtime program's errors are its status, `getProgramStatus`)
+      if (program.getErrors()) return;
       if (globals) asWebGLGlobalBindings(globals).apply(program);
       if (program.id === currentProgramId && state.currentRenderItemId === id) {
         program.setUniforms(uniformValueEntries);

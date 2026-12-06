@@ -153,3 +153,7 @@
   entry, a header: the canvas legend in `views/looks/stage-looks.tsx`); a grouped list (groups that fold, a row that
   opens in place); a cascading eye (`cascadeShown`, for a parent row whose children are hidden); a changed view's mark
   (`markChanged`, a dot on a view's rail button while something changed out of sight).
+- **The output chain's effect order in the look**: `postprocessing.priority` (the person's order of the output chain's
+  effects, by effect id) is classified as the look's but not carried in it: each canvas's effect list fills it, so the
+  MolViewSpec parity check sees entries Struct\*'s canvas lacks. Carry it once the look can say which effects a view
+  lists.

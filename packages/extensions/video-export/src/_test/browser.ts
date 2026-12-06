@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { MediabunnyBackend } from '../backends/mediabunny.js';
@@ -65,8 +66,7 @@ export async function run() {
   for (const [preset, name] of presets) {
     if (preset.container !== 'webm' || preset.codec.name !== codec)
       throw new Error(`Preset changed format/codec: ${name}`);
-    if (preset.codec.params.hardwareAcceleration !== 'no-preference')
-      throw new Error(`Preset changed Automatic: ${name}`);
+    if (preset.codec.params.hardwareAcceleration !== 'auto') throw new Error(`Preset changed Automatic: ${name}`);
     const video = await encodeVideoAnimation(plugin as any, RuntimeContext.Synchronous, {
       ...config,
       fps: preset.fps,

@@ -7,6 +7,7 @@
 import type { TextureReadArray, TextureReader, TextureReaderOptions, TextureReadFormat } from './texture-reader.js';
 import { isDebugMode } from '@molstar/core/util/debug';
 import type { ComputeContext } from './compute.js';
+import type { DepthRangeConversion } from './depth-range.js';
 import type { Subject } from 'rxjs';
 import type { Mat4 } from '@molstar/core/math/linear-algebra';
 import type { Viewport } from '@molstar/core/util/viewport';
@@ -29,6 +30,7 @@ import type { RenderableSchema, RenderableValues } from './renderable/schema.js'
 import type { Renderbuffer, RenderbufferAttachment, RenderbufferFormat } from './renderbuffer.js';
 import type { ClearValues, RenderState } from './render-state.js';
 import type { DefineValues, ShaderCode } from './shader-code.js';
+import type { ProgramStatus } from './runtime-program.js';
 import type { GraphicsStats, ResourceByteCounts } from './stats.js';
 import type {
   CubeFaces,
@@ -121,6 +123,138 @@ export type RenderTargetFormat = 'rgba' | 'r';
 export type RenderPassTarget = RenderTarget | RenderPassAttachments | 'drawing-buffer';
 
 /**
+ * The range of the values the drawing buffer shows (the display transform): `standard`, 0..1 (white at
+ * 1); `extended`, values above 1 shown brighter than white on an HDR screen (a half-float drawing buffer)
+ */
+export type DisplayRange = 'standard' | 'extended';
+
+/**
+ * An `OffscreenCanvas` on a context's device (`GraphicsContext.createCanvasOutput`): drawn into as a target, its image
+ * taken without a readback (`new VideoFrame(canvas)`); opaque
+ */
+export interface CanvasOutput {
+  readonly canvas: OffscreenCanvas;
+  /** its size in pixels (its texture's, from the next `getTarget`) */
+  setSize(width: number, height: number): void;
+  /**
+   * its target for this frame: the canvas's texture, taken anew a frame and valid until the task ends (what draws into
+   * it, `flush`es and takes its image in one task, no `await` between)
+   */
+  getTarget(): RenderTarget;
+  destroy(): void;
+}
+
+/**
+ * A target from outside (the caller's, on this context or device) by its raw handles, see `GraphicsContext.wrapTarget`.
+ * Raw WebGL handles carry no size or format, so the size is given and the stencil stated
+ */
+export type OutsideTarget =
+  | {
+      /** WebGL: a framebuffer of this context, complete as given */
+      readonly framebuffer: WebGLFramebuffer;
+      readonly width: number;
+      readonly height: number;
+      /** whether the framebuffer has a stencil attachment */
+      readonly stencil?: boolean;
+    }
+  | {
+      /**
+       * WebGL: an rgba texture of this context, attached as color 0 of a framebuffer the wrapping makes; WebGPU: a 2d
+       * texture of this device with `RENDER_ATTACHMENT` usage, single-sampled, of one mip level and one layer
+       */
+      readonly color: WebGLTexture | GPUTexture;
+      /**
+       * WebGL: a depth (or depth-stencil, `stencil`) renderbuffer or texture; WebGPU: a depth texture as `color` is, of
+       * its size
+       */
+      readonly depth?: WebGLRenderbuffer | WebGLTexture | GPUTexture;
+      /** WebGL: the textures' size (WebGPU takes the texture's own) */
+      readonly width?: number;
+      readonly height?: number;
+      /** WebGL: whether `depth` is depth-stencil (WebGPU takes the texture's format) */
+      readonly stencil?: boolean;
+    };
+
+/** Options of a frame scope (`GraphicsContext.beginFrame`) */
+export interface FrameScopeOptions {
+  /**
+   * WebGPU: a command encoder of the caller's on this device. The frame's commands are recorded into it, none submitted
+   * by the context; the caller submits it after `endFrame` and before the context is used again (a frame, a read,
+   * an upload), which the context takes as the encoder submitted: reads started in the frame map their results then,
+   * resources released in it are destroyed then. Inside the scope, reads awaited (`readRenderTarget`,
+   * `waitForGpuCommandsComplete`) throw: they could not resolve before the caller's submit; queue writes (uploads)
+   * land before the whole encoder; the GPU timer does not time the frame. Costs: the GPU starts the frame only at the
+   * caller's submit, not a sample's work while the next is recorded (at 16 samples some 2-3 ms a frame); the uniform
+   * ring holds the whole frame's uniforms (it grows, not shrinks); memory released and reads started in the frame
+   * wait for the context's next use. A caller needing only the order of its commands and the frame's lets the context
+   * submit (no encoder). Not on WebGL (an error)
+   */
+  readonly encoder?: GPUCommandEncoder;
+}
+
+/** How a host's draw may use a target's depth (`HostDrawOptions`) */
+export type HostDrawDepth = 'none' | 'read-only' | 'read-write';
+
+/** Where a host's draw goes (`GraphicsContext.hostDraw`) */
+export interface HostDrawOptions {
+  /** the rectangle drawn in, in pixels of the target with a top-left origin (`setViewport`) */
+  readonly viewport: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  /** the target's depth as the host may use it: none (absent or not to be used), tested only, tested and written */
+  readonly depth: HostDrawDepth;
+}
+
+/**
+ * A render pass target as a host's own WebGL code draws into it (`GraphicsContext.hostDraw`), the platform's handles
+ * only. Handed over in this state: `framebuffer` bound; no program; no vertex array bound; viewport and scissor at
+ * `viewport` (the scissor test off); blending, the depth and stencil tests and culling off; the colour mask all on;
+ * the depth mask on with `depth` `'read-write'`, else off. Depth is reversed (near 1, far and cleared 0; test
+ * `GREATER`); with `EXT_clip_control` the clip range is 0 to 1, which the host leaves as it is. The unpack pixel store
+ * is as Mol*'s last upload left it (`UNPACK_ALIGNMENT` 1, the flips and premultiplication off; Mol* sets it before each
+ * upload): a host sets what its uploads need. The host may change what Mol* sets (forgotten after the callback,
+ * `invalidateState`) and what it never sets but depends on, put back at GL's defaults before Mol*'s next pass, read or
+ * upload (`WebGLState.restoreUnowned`: rasterizer discard, polygon offset fill, alpha-to-coverage and sample coverage
+ * off, dither on, the depth range 0 to 1, the pixel store, the pixel buffer bindings, sampler objects; the drawing
+ * buffer's read buffer where Mol* reads it). The host ends its transform feedback
+ */
+export interface WebGLHostDrawTarget {
+  readonly backend: 'webgl';
+  readonly gl: WebGLRenderingContext | WebGL2RenderingContext;
+  /** null: the drawing buffer */
+  readonly framebuffer: WebGLFramebuffer | null;
+  /** in GL's convention: pixels of the target with a bottom-left origin */
+  readonly viewport: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  readonly depth: HostDrawDepth;
+}
+
+/**
+ * A render pass target as a host's own WebGPU code draws into it (`GraphicsContext.hostDraw`): no pass of Mol*'s is
+ * open on `encoder`; the host records its passes on it (loading, not clearing, what is there) and ends them. Depth is
+ * reversed (near 1, far and cleared 0; compare `'greater'`); with `depth` `'read-only'` the host's pass marks the
+ * depth attachment read-only (`depthReadOnly`, and `stencilReadOnly` where its format has stencil). No state is shared
+ * but the encoder (pipelines hold the render state, a pass its own): the host ends every pass it begins, pops every
+ * debug group it pushes, does not finish or submit the encoder, and knows that its own submits and queue writes run
+ * before the whole encoder, Mol*'s commands recorded before them included
+ */
+export interface WebGPUHostDrawTarget {
+  readonly backend: 'webgpu';
+  readonly device: GPUDevice;
+  readonly encoder: GPUCommandEncoder;
+  readonly colorView: GPUTextureView;
+  readonly colorFormat: GPUTextureFormat;
+  /** with `depth` other than `'none'` */
+  readonly depthView: GPUTextureView | undefined;
+  readonly depthFormat: GPUTextureFormat | undefined;
+  readonly sampleCount: 1;
+  /** in WebGPU's convention: pixels of the target with a top-left origin (`setViewport`, `setScissorRect`) */
+  readonly viewport: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+  readonly width: number;
+  readonly height: number;
+  readonly depth: HostDrawDepth;
+}
+
+export type HostDrawTarget = WebGLHostDrawTarget | WebGPUHostDrawTarget;
+
+/**
  * What pipelines depend on of a render pass target: the formats of its attachments (`GraphicsContext.describeTarget`);
  * targets with equal keys draw with the same pipelines
  */
@@ -143,6 +277,15 @@ export interface PipelineRequest {
   readonly target: TargetDescriptor;
   /** the variant's program with this define on, as `RenderItem.renderFullscreen` draws it (WebGPU; WebGL ignores it) */
   readonly define?: string;
+}
+
+/** How `GraphicsContext.describeTarget` describes a target */
+export interface DescribeTargetOptions extends Pick<RenderPassOptions, 'depthReadOnly'> {
+  /**
+   * colour textures by id described as of this type, not their own (`RenderTarget.setType`): what a plan preparing a
+   * type switch draws into, before the switch is made (`PassBuilder.setType`)
+   */
+  readonly types?: ReadonlyMap<number, RenderTargetType>;
 }
 
 export interface RenderPassOptions {
@@ -250,6 +393,12 @@ export interface GraphicsContext {
 
   /** Whether the backend implements `shaderCode`; passes whose programs it doesn't are unsupported and fall back */
   isProgramSupported: (shaderCode: ShaderCode) => boolean;
+  /**
+   * Where the programs of `shaderCode` made on this context are, without waiting: `unused` before a render item made
+   * one, `compiling`, `ready`, or `error` with the compile errors (a failed program never draws). A runtime program's
+   * errors are in the lines of its fragment source (`gl/runtime-program`); its draws are skipped while it compiles
+   */
+  getProgramStatus: (shaderCode: ShaderCode) => ProgramStatus;
   createGraphicsRenderItem: (
     drawMode: DrawMode,
     shaderCode: ShaderCode,
@@ -292,6 +441,20 @@ export interface GraphicsContext {
   ) => RenderTarget;
   /** Render target of the drawing buffer (canvas or XR layer) */
   createDrawTarget: () => RenderTarget;
+  /**
+   * Render target over a target from outside: drawn into as any target, a pass output (`RenderContext.output`); its
+   * texture is not sampled (a null texture, as the drawing buffer's); `readRenderTarget` reads it (on WebGPU where the
+   * color texture has `COPY_SRC` usage). The caller's objects are never released (`destroy`
+   * drops what wrapping made, a framebuffer); `setSize` records a size the caller gave them. Throws for handles of the
+   * other backend or of the wrong kind
+   */
+  wrapTarget: (target: OutsideTarget) => RenderTarget;
+  /**
+   * An `OffscreenCanvas` of `width` by `height` on this context's device, drawn as a target and its image taken without
+   * a readback (`CanvasOutput`: a video's frames); opaque. WebGPU's (a canvas configured on the device); none on WebGL
+   * (a context draws into its own canvas alone) or without `OffscreenCanvas`
+   */
+  createCanvasOutput?: (width: number, height: number) => CanvasOutput | undefined;
   getDrawingBufferSize: () => { width: number; height: number };
 
   /**
@@ -299,8 +462,11 @@ export interface GraphicsContext {
    * Copies, readback and attachment changes end the open pass (WebGPU runs them outside of passes).
    */
   beginRenderPass: (target: RenderPassTarget, options?: RenderPassOptions) => void;
-  /** The attachment formats of `target` as currently attached, for `resources.preparePipelines` */
-  describeTarget: (target: RenderPassTarget, options?: Pick<RenderPassOptions, 'depthReadOnly'>) => TargetDescriptor;
+  /**
+   * The attachment formats of `target` as currently attached, for `resources.preparePipelines`; the colour textures in
+   * `options.types` as of that type instead (a switch a plan prepares and has not made, `PassBuilder.setType`)
+   */
+  describeTarget: (target: RenderPassTarget, options?: DescribeTargetOptions) => TargetDescriptor;
   /**
    * Prepares what a clear of `values` inside a pass on `target` (`describeTarget`) needs, ahead of it (WebGPU: the clear
    * draw's pipeline, else made at the clear); nothing where clears need nothing (WebGL)
@@ -331,6 +497,45 @@ export interface GraphicsContext {
   clear: (values: ClearValues) => void;
   /** Ends the open render pass and submits pending commands */
   flush: () => void;
+  /**
+   * Hands `target` to a host's own code (`draw`, called synchronously): ends the open render pass (its clears done)
+   * and gives the platform's handles in a documented state (`WebGLHostDrawTarget`, `WebGPUHostDrawTarget`); after it,
+   * the cached state is unknown (`invalidateState`). The next draws begin a pass again. The host draws nothing past
+   * `draw`'s return on the given handles (WebGPU: no pass left open on the encoder)
+   */
+  hostDraw: (target: RenderPassTarget, options: HostDrawOptions, draw: (target: HostDrawTarget) => void) => void;
+  /**
+   * Forgets the cached state after calls of another's on this context (a host sharing it, between frames): the next
+   * set of every value applies. WebGL: the render state, the bound program, vertex array, textures and uniform
+   * buffers; the clip control set again. WebGPU: nothing (no state is shared but the encoder and the queue)
+   */
+  invalidateState: () => void;
+  /**
+   * The platform's texture of `texture` (WebGL: a `WebGLTexture` of this context; WebGPU: a `GPUTexture` of the device),
+   * for a host reading it on the same context or device; undefined where it holds no storage. Valid while `texture`
+   * keeps its storage (`PassTargets.generationOf`: a product's `generation`)
+   */
+  rawTexture: (texture: Texture) => WebGLTexture | GPUTexture | undefined;
+  /**
+   * How the camera's GL projections map to this context's clip depth (`DepthRangeTag`): reversed, `[0, 1]` on WebGPU and
+   * on WebGL with `EXT_clip_control`, else `[-1, 1]`
+   */
+  readonly depthRangeConversion: DepthRangeConversion;
+  /** The canvas the drawing buffer is presented in, none without one (a headless context) */
+  getCanvas: () => HTMLCanvasElement | OffscreenCanvas | undefined;
+  /**
+   * Opens a frame scope, until `endFrame`, on the same task (a scope open across an `await` is the caller's error,
+   * warned in debug). Flushes inside it stay where the passes put them (per multi-sample sample: the GPU starts on a
+   * sample while the next is recorded); with a caller's encoder (WebGPU, `FrameScopeOptions.encoder`) they record
+   * into it and submit nothing. Scopes do not nest. End it in a `finally`: a scope left open (an error thrown inside
+   * it) makes every later `beginFrame` throw; `endFrame` after an error ends the passes left open
+   */
+  beginFrame: (options?: FrameScopeOptions) => void;
+  /**
+   * Ends the frame scope: submits the frame's commands, or leaves a caller's encoder to the caller. Completion:
+   * `waitForGpuCommandsComplete` (after the caller's submit, with a caller's encoder)
+   */
+  endFrame: () => void;
   /** Resolves when the GPU finished the submitted commands */
   waitForGpuCommandsComplete: () => Promise<void>;
   /**
@@ -338,6 +543,19 @@ export interface GraphicsContext {
    * leaves those of the others. Only where presenting drops it: WebGL has `preserveDrawingBuffer`
    */
   setPreserveDrawingBuffer?: (value: boolean) => void;
+  /**
+   * The drawing buffer's range (`DisplayRange`), switched at runtime. Returns the range in effect: `extended` only where
+   * the canvas confirms it (WebGPU: an `rgba16float` canvas with extended tone mapping, read back by
+   * `getConfiguration`; without a canvas, a half-float drawing buffer), `standard` otherwise; a canvas without a size
+   * confirms it once configured (`getDisplayRange`). None on WebGL (no
+   * browser shows a WebGL canvas above white): standard
+   */
+  setDisplayRange?: (range: DisplayRange) => DisplayRange;
+  /**
+   * The drawing buffer's range in effect now: `setDisplayRange`'s, or standard where the canvas did not confirm it once
+   * configured (a canvas without a size is configured on its first frame)
+   */
+  getDisplayRange?: () => DisplayRange;
   /**
    * Reads the color attachment of `target` as rgba8 in a rectangle with a top-left origin, rows top to bottom.
    * Ends the open render pass.

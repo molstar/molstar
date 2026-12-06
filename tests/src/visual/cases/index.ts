@@ -5,6 +5,8 @@
  */
 
 import { type VisualTestCase } from '../framework/test-case.js';
+import { ColorSpaceCases } from './color-space.js';
+import { CompositionCases } from './composition.js';
 import { ComputeCases } from './compute.js';
 import { FallbackCases } from './fallback.js';
 import { GeometryCases } from './geometry.js';
@@ -31,7 +33,9 @@ export const AllCases: VisualTestCase[] = [
   ...GpuPathCases,
   ...OverlayCases,
   ...SphereRasterCases,
+  ...CompositionCases,
   ...ParticleCases,
+  ...ColorSpaceCases,
 ];
 
 const ids = new Set<string>();

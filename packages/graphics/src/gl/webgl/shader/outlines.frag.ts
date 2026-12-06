@@ -23,17 +23,24 @@ float getViewZ(const in float depth) {
     #endif
 }
 
+// the view's rectangle (\`uBounds\`, inset by half a texel): no depth of another view sharing the target is read, the
+// clamp at the texture's edge where the view is the whole target
+vec2 bounded(const in vec2 uv) {
+    vec2 h = 0.5 / uTexSize;
+    return clamp(uv, uBounds.xy + h, uBounds.zw - h);
+}
+
 float getDepthOpaque(const in vec2 coords) {
     #ifdef depthTextureSupport
-        return texture2D(tDepthOpaque, coords).r;
+        return texture2D(tDepthOpaque, bounded(coords)).r;
     #else
-        return unpackRGBAToDepth(texture2D(tDepthOpaque, coords));
+        return unpackRGBAToDepth(texture2D(tDepthOpaque, bounded(coords)));
     #endif
 }
 
 vec2 getDepthTransparentWithAlpha(const in vec2 coords) {
     #ifdef dTransparentOutline
-        return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, coords));
+        return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, bounded(coords)));
     #else
         return vec2(0.0, 0.0);
     #endif

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -19,12 +20,14 @@ import {
   DefaultThemes,
   DefaultVolumeRepresentations,
   DefaultBonds,
+  DefaultEffects,
+  DefaultPasses,
 } from '@molstar/plugin/default-registry';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { ExternalColorThemes } from '@molstar/plugin/themes/external';
 
 describe('DefaultRegistry', () => {
-  it('lists the eleven named entries in order', () => {
+  it('lists the thirteen named entries in order', () => {
     expect(DefaultRegistry).toEqual([
       DefaultThemes,
       DefaultStructureRepresentations,
@@ -37,6 +40,8 @@ describe('DefaultRegistry', () => {
       DefaultMarkdownExtensions,
       DefaultDragAndDrop,
       DefaultAnimations,
+      DefaultEffects,
+      DefaultPasses,
     ]);
     expect(DefaultRegistry.length).toBe(new Set(DefaultRegistry).size);
   });

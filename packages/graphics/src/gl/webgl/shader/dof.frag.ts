@@ -13,6 +13,14 @@ precision highp int;
 
 ${common}
 
+// the view's rectangle (\`uBounds\`, inset by half a texel): the reads of one view stay in it, so that the blur of a
+// stereo eye does not reach into the other's (not drawn yet, or the last frame's); the texture's edge where the view is
+// the whole target
+vec2 bounded(const in vec2 uv) {
+    vec2 h = 0.5 / uTexSize;
+    return clamp(uv, uBounds.xy + h, uBounds.zw - h);
+}
+
 // Function to convert depth value from depth buffer to view space Z
 float getViewZ(const in float depth) {
     #if dOrthographic == 1
@@ -25,15 +33,15 @@ float getViewZ(const in float depth) {
 // Retrieve depth from opaque depth texture
 float getDepthOpaque(const in vec2 coords) {
     #ifdef depthTextureSupport
-        return texture2D(tDepthOpaque, coords).r;
+        return texture2D(tDepthOpaque, bounded(coords)).r;
     #else
-        return unpackRGBAToDepth(texture2D(tDepthOpaque, coords));
+        return unpackRGBAToDepth(texture2D(tDepthOpaque, bounded(coords)));
     #endif
 }
 
 // Retrieve depth from transparent depth texture
 float getDepthTransparent(const in vec2 coords) {
-    return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, coords)).x;
+    return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, bounded(coords))).x;
 }
 
 bool isBackground(const in float depth) {
@@ -47,7 +55,9 @@ float getDepth(const in vec2 coords) {
 float getCOC(vec2 uv) {
     float depth = getDepth(uv);
     float viewDist = getViewZ(depth);
-    vec3 aposition = screenSpaceToViewSpace(vec3(uv.xy, depth), uInvProjection);
+    // the view's own uv (\`uBounds\`: a stereo eye's half of the target), as its projection maps it
+    vec2 viewUv = (uv - uBounds.xy) / (uBounds.zw - uBounds.xy);
+    vec3 aposition = screenSpaceToViewSpace(vec3(viewUv, depth), uInvProjection);
     float focusDist = length(aposition - uCenter);
     float coc = 0.0;  // Circle of Confusion
     if (uMode == 0) { // planar Depth of field
@@ -62,7 +72,7 @@ float getCOC(vec2 uv) {
 // the color weighted by the circle of confusion at uv (rgb), and the weight (a)
 vec4 getWeightedColor(const in vec2 uv) {
     float coc = smoothstep(0.0, 1.0, abs(getCOC(uv)));
-    return vec4(texture2D(tColor, uv).rgb * coc, coc);
+    return vec4(texture2D(tColor, bounded(uv)).rgb * coc, coc);
 }
 
 // the offset of sample i of a row or column, in texels, centered (texel centers for odd sizes, not their edges, where
@@ -82,7 +92,7 @@ vec4 getBlurSums(const in vec2 coords) {
         }
     #elif defined(dDofPass_vertical)
         for (int y = 0; y < int(dBlurSize); y++) {
-            sums += texture2D(tBlur, coords + vec2(0.0, sampleOffset(y)) * texelSize * uBlurSpread);
+            sums += texture2D(tBlur, bounded(coords + vec2(0.0, sampleOffset(y)) * texelSize * uBlurSpread));
         }
     #else
         for (int x = 0; x < int(dBlurSize); x++) {
@@ -100,7 +110,7 @@ void main() {
     #if defined(dDofPass_horizontal)
         gl_FragColor = getBlurSums(uv);
     #else
-        vec4 color = texture2D(tColor, uv);
+        vec4 color = texture2D(tColor, bounded(uv));
         vec4 sums = getBlurSums(uv);
         // no sample out of focus: the pixel itself
         vec3 blurColor = sums.a > 0.0 ? sums.rgb / sums.a : color.rgb;

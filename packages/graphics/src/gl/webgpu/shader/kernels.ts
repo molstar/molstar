@@ -4,16 +4,13 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { color_accumulate_mesh_wgsl, color_accumulate_wgsl, color_normalize_wgsl } from './color-smoothing.wgsl.js';
-import { layer_sample_vertices_wgsl } from './layer-sampling.wgsl.js';
-import { gd_accumulate_wgsl, gd_group_wgsl, gd_write_wgsl } from './gaussian-density.wgsl.js';
 import {
-  mc_chunk_allocate_wgsl,
-  mc_chunk_count_wgsl,
-  mc_chunk_emit_wgsl,
-  mc_chunk_free_wgsl,
-  mc_chunk_push_wgsl,
-} from './marching-cubes-chunks.wgsl.js';
+  color_accumulate_mesh_wgsl,
+  color_accumulate_wgsl,
+  color_normalize_buffer_wgsl,
+  color_normalize_wgsl,
+} from './color-smoothing.wgsl.js';
+import { layer_sample_arena_vertices_wgsl, layer_sample_vertices_wgsl } from './layer-sampling.wgsl.js';
 import { scan_add_wgsl, scan_block_wgsl } from './prefix-sum.wgsl.js';
 import { cell_cull_wgsl, cull_args_wgsl, instance_copy_wgsl } from './cell-cull.wgsl.js';
 import { scene_cell_bin_wgsl, scene_cell_spheres_wgsl } from './scene-cells.wgsl.js';
@@ -29,7 +26,6 @@ import {
 } from './paged-cull.wgsl.js';
 import { paged_pick_wgsl } from './paged-pick.wgsl.js';
 import { u32_runs_wgsl } from './u32-runs.wgsl.js';
-import { denoise_wgsl } from './denoise.wgsl.js';
 import {
   sphere_raster_args_wgsl,
   sphere_raster_blocks_args_wgsl,
@@ -42,25 +38,23 @@ import { SphereRasterChunksPerWorkgroup, SphereRasterWideChunksPerWorkgroup } fr
 import { splat_centers_wgsl, splat_keys_wgsl, splat_scatter_wgsl } from './splat-sort.wgsl.js';
 import { registerWgslKernel } from './kernel-registry.js';
 
-/** WGSL compute kernels by the name of their `KernelCode`, like `programs.ts` for render programs */
+/**
+ * WGSL compute kernels by the name of their `KernelCode`, like `programs.ts` for render programs; the surfaces' (the
+ * Gaussian density's, the molecular surface's, the compute marching cubes') are registered by their compute modules,
+ * so that only a bundle with those surfaces holds them
+ */
 const BuiltInKernels: [name: string, source: string][] = [
   ['scan-block', scan_block_wgsl],
   ['scan-add', scan_add_wgsl],
   ['splat-keys', splat_keys_wgsl],
   ['splat-scatter', splat_scatter_wgsl],
   ['splat-centers', splat_centers_wgsl],
-  ['mc-chunk-count', mc_chunk_count_wgsl],
-  ['mc-chunk-allocate', mc_chunk_allocate_wgsl],
-  ['mc-chunk-emit', mc_chunk_emit_wgsl],
-  ['mc-chunk-free', mc_chunk_free_wgsl],
-  ['mc-chunk-push', mc_chunk_push_wgsl],
   ['color-smoothing-accumulate', color_accumulate_wgsl],
   ['color-smoothing-accumulate-mesh', color_accumulate_mesh_wgsl],
   ['color-smoothing-normalize', color_normalize_wgsl],
+  ['color-smoothing-normalize-buffer', color_normalize_buffer_wgsl],
   ['layer-sample-vertices', layer_sample_vertices_wgsl],
-  ['gd-accumulate', gd_accumulate_wgsl],
-  ['gd-group', gd_group_wgsl],
-  ['gd-write', gd_write_wgsl],
+  ['layer-sample-arena-vertices', layer_sample_arena_vertices_wgsl],
   ['cell-cull', cell_cull_wgsl],
   ['instance-copy', instance_copy_wgsl],
   ['cull-args', cull_args_wgsl],
@@ -76,7 +70,6 @@ const BuiltInKernels: [name: string, source: string][] = [
   ['paged-cull-args', paged_cull_args_wgsl],
   ['paged-pick', paged_pick_wgsl],
   ['u32-runs', u32_runs_wgsl],
-  ['illumination-denoise', denoise_wgsl],
   ['sphere-raster-cull', sphere_raster_cull_wgsl],
   ['sphere-raster-regions', sphere_raster_regions_wgsl],
   ['sphere-raster-blocks', sphere_raster_blocks_wgsl],

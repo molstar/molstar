@@ -14,7 +14,7 @@ import { type RuntimeContext, Task } from '@molstar/core/task';
 import { Asset, AssetManager } from './assets.js';
 import { RUNNING_IN_NODEJS } from './nodejs-shims.js';
 import { ungzip, unzip } from './zip/zip.js';
-import { getFS, setFS } from './internal/fs.js';
+import { fileUrlPath, getFS, setFS } from './internal/fs.js';
 
 export enum DataCompressionMethod {
   None,
@@ -470,7 +470,7 @@ function fetchDataInternal_file_NodeJS<T extends DataType>(
   if (!url.startsWith('file://')) throw new Error('This function is only for URLs with protocol file://');
 
   return Task.create(title ?? 'Download', async (ctx) => {
-    const filename = url.substring('file://'.length);
+    const filename = fileUrlPath(url);
     checkMaxBytes(maxBytes);
     if (signal?.aborted) throw signalAborted(signal);
     // `credentials` and `redirect` mean nothing for a file; the bound is checked before it is read

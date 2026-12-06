@@ -7,6 +7,8 @@
 // The hover the allocation cases measure (hover.quick.ts): a Canvas3D without canvas on the GL shim or the stub device, a
 // row of spheres, and the step moving a highlight from one sphere to the next with a tick.
 
+import { PassRegistry } from '../../canvas3d/passes/pass-set.js';
+import { DefaultPasses } from '../../canvas3d/passes/default-passes.js';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { OrderedSet } from '@molstar/core/data/int';
@@ -28,6 +30,7 @@ import { createContext } from '../webgl/context.js';
 import { createWebGPUContext } from '../webgpu/context.js';
 import { createGl } from './gl.shim.js';
 import { createStubDevice } from './stub-gpu.js';
+import { DefaultCanvasEffects } from '../../canvas3d/effects/default.js';
 
 const Size = 64;
 const SphereCount = 8;
@@ -36,7 +39,7 @@ const SphereCount = 8;
 function createHeadlessContext(graphics: GraphicsContext): Canvas3DContext {
   const assetManager = new DefaultAssetManager();
   const props = { ...Canvas3DContext.DefaultProps };
-  const passes = new Passes(graphics, assetManager, props);
+  const passes = new Passes(graphics, assetManager, new PassRegistry(DefaultPasses), props);
   const input = InputObserver.create();
   return {
     graphics,
@@ -97,9 +100,14 @@ export async function createHoverCase(backend: 'webgl' | 'webgpu') {
   const context = createHeadlessContext(graphics);
   // no scale line: its label's font atlas needs a 2d canvas
   const { camera } = PD.getDefaultValues(Canvas3DParams);
-  const canvas3d = Canvas3D.create(context, {
-    camera: { ...camera, helper: { ...camera.helper, scale: { name: 'off', params: {} } } },
-  });
+  const canvas3d = Canvas3D.create(
+    context,
+    {
+      camera: { ...camera, helper: { ...camera.helper, scale: { name: 'off', params: {} } } },
+    },
+    {},
+    { effects: DefaultCanvasEffects },
+  );
   const { repr, shape } = await createSpheres();
   canvas3d.add(repr);
   canvas3d.commit(true);

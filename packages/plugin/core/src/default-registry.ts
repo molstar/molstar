@@ -5,6 +5,8 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { DefaultEffects } from '@molstar/plugin/registry/effects';
+import { DefaultPasses } from '@molstar/plugin/registry/passes';
 import '@molstar/query-language/transpilers/all';
 import '@molstar/plugin/state/transforms/catalog';
 import type { ColorTheme } from '@molstar/graphics/theme/color';
@@ -333,6 +335,8 @@ export const DefaultBonds: PluginRegistryEntry = {
   structure: { bondProviders: [NoComputedBondsProvider, PerUnitBondProvider] },
 };
 
+export { DefaultEffects, DefaultPasses };
+
 export const DefaultRegistry: readonly PluginRegistryEntry[] = [
   DefaultThemes,
   DefaultStructureRepresentations,
@@ -345,4 +349,6 @@ export const DefaultRegistry: readonly PluginRegistryEntry[] = [
   DefaultMarkdownExtensions,
   DefaultDragAndDrop,
   DefaultAnimations,
+  DefaultEffects,
+  DefaultPasses,
 ];

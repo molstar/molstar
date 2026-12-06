@@ -2,6 +2,7 @@
  * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { canonicalJsonString } from '@molstar/mvs-builder/json';
@@ -268,8 +269,16 @@ export function windowUrl(): string | undefined {
     return window.location.href;
   }
   if (typeof process !== 'undefined') {
-    const cwd = process.cwd().replace(/\/?$/, '/');
-    return `file://${cwd}`;
+    // as a URL (`pathToFileURL`, without `node:url`: the builder is bundled for browsers too): `%`, `#`, `?` escaped,
+    // a Windows path's separators and drive
+    const cwd = process
+      .cwd()
+      .replace(/\\/g, '/')
+      .replace(/\/?$/, '/')
+      .replace(/%/g, '%25')
+      .replace(/#/g, '%23')
+      .replace(/\?/g, '%3F');
+    return `file://${/^[A-Za-z]:/.test(cwd) ? '/' : ''}${cwd}`;
   }
   return undefined;
 }

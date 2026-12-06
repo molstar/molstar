@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // @vitest-environment jsdom
@@ -10,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { describe, expect, it } from 'vitest';
-import type { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
+import { type Canvas3D, Canvas3DContext, DefaultCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import type { Representation } from '@molstar/graphics/repr/representation';
 import { PluginConfig } from '@molstar/plugin/config';
 import { PluginContext } from '@molstar/plugin/context';
@@ -50,7 +51,8 @@ function canvasStandIn(options?: { failAdd?: boolean; dom?: boolean }) {
     wake: streams.wake,
     isIdle: true,
     graphics: { resources: { limits: { maxRenderbufferSize: 4096, maxTextureSize: 4096, maxDrawBuffers: 8 } } },
-    props: { camera: {} },
+    // the screenshot helper reads the light mode (`PluginContext.lightMode`) of the canvas's props and its context's
+    props: { ...DefaultCanvas3DParams, camera: {} },
     camera: { viewport: { width: 64, height: 64 } },
     add: (r: Representation.Any) => {
       if (options?.failAdd) throw new Error('no GPU memory');
@@ -68,7 +70,11 @@ function canvasStandIn(options?: { failAdd?: boolean; dom?: boolean }) {
     dispose: () => {},
   } as unknown as Canvas3D;
   const observed = () => Object.values(streams).filter((s) => s.observed).length;
-  const context = { dispose: () => {}, canvas: options?.dom ? {} : undefined } as unknown as Canvas3DContext;
+  const context = {
+    dispose: () => {},
+    canvas: options?.dom ? {} : undefined,
+    props: { ...Canvas3DContext.DefaultProps },
+  } as unknown as Canvas3DContext;
   return { canvas3d, context, added, removed, updated, observed, wake: streams.wake, frames };
 }
 

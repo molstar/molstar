@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The Settings view's model (viewer › Settings), with no DOM: the preferences as grouped forms by intent (Appearance
@@ -64,6 +65,7 @@ export const DeviceSettingsGroups: readonly (readonly [id: string, title: string
     [
       'backend',
       'powerPreference',
+      'displayRange',
       'checkeredTransparentBackground',
       'pickPadding',
       'pickingAlphaThreshold',

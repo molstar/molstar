@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The device's settings (plugin › Canvas › Look and device): `plugin.models.settings`'s `device` area, a preference,
@@ -10,7 +11,7 @@
 // hidden are the viewer's to apply (it makes the canvas and runs the loop).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
+import { Canvas3DContext, Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 
 const C = Canvas3DParams as Record<string, PD.Any>;
 const group = (p: PD.Any) => (p as PD.Group<PD.Params>).params as Record<string, PD.Any>;
@@ -25,6 +26,8 @@ export const DeviceParams = {
   resolutionMode: PD.Select('auto', PD.arrayToOptions(['auto', 'scaled', 'native'] as const)),
   pickScale: PD.Numeric(0.25, { min: 0.1, max: 1, step: 0.05 }),
   backend: PD.Select('auto', PD.arrayToOptions(['auto', 'webgpu', 'webgl2', 'webgl1'] as const)),
+  /** The range the canvas shows: standard, extended (HDR), or automatic by the screen (the context's). */
+  displayRange: Canvas3DContext.Params.displayRange,
   powerPreference: PD.Select('default', PD.arrayToOptions(['default', 'high-performance', 'low-power'] as const)),
   /** The engine's multi-sampling (off, on when still, temporal), its level and extras: v5's group. */
   multiSample: C.multiSample as PD.Group<PD.Params>,

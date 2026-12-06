@@ -40,7 +40,12 @@ import type { Wiggle } from '@molstar/graphics/theme/wiggle';
 import { SizeTheme } from '@molstar/graphics/theme/size';
 import type { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { BaseGeometry, resolveInstanceGranularity } from '@molstar/graphics/geo/geometry/base';
-import { getGeometrySignatures, type SignatureContext, type SignatureDefines } from '@molstar/graphics/repr/signatures';
+import {
+  getGeometrySignatures,
+  getVisualSignatureDefines,
+  type SignatureContext,
+  type SignatureDefines,
+} from '@molstar/graphics/repr/signatures';
 
 export const VolumeParams = {
   ...BaseGeometry.Params,
@@ -85,6 +90,8 @@ function createVolumeRenderObject<G extends Geometry>(
 interface VolumeVisualBuilder<P extends VolumeParams, G extends Geometry> {
   /** define values the visual decides (e.g. varying groups), for its signatures, see `getGeometrySignatures` */
   signatureDefines?: (props: PD.Values<P>, graphics?: GraphicsContext) => SignatureDefines;
+  /** true: its geometries are always drawn from the vertex arena (`ArenaSurface`, WebGPU): `dIsoArena` set */
+  arena?: true;
   defaultProps: PD.Values<P>;
   createGeometry(
     ctx: VisualContext,
@@ -493,7 +500,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
     },
     getSignatures: (props: PD.Values<P>, ctx: SignatureContext) => {
       const p = { ...defaultProps, ...props };
-      return getGeometrySignatures(builder.geometryUtils, p, ctx, builder.signatureDefines?.(p, ctx.graphics));
+      return getGeometrySignatures(builder.geometryUtils, p, ctx, getVisualSignatureDefines(builder, p, ctx.graphics));
     },
     mustRecreate,
   };

@@ -252,6 +252,11 @@ export namespace BaseGeometry {
   }
 
   export function createValues(props: PD.Values<Params>, counts: Counts) {
+    return { ...createPropValues(props), ...createCountValues(props, counts) };
+  }
+
+  /** The cells of `createValues` from the props alone: the same for every member of a merged visual of these props */
+  export function createPropValues(props: PD.Values<Params>) {
     const clip = getSharedClip(props.clip);
     return {
       alpha: ValueCell.create(props.alpha),
@@ -261,12 +266,8 @@ export namespace BaseGeometry {
       // set by the canvas for its overlay layer
       dOverlay: ValueCell.create(false),
       uOccludedAlpha: ValueCell.create(1),
-      uVertexCount: ValueCell.create(counts.vertexCount),
       // filled by the render item when used, see `BaseSchema.aVertex`
       aVertex: ValueCell.create(new Float32Array(0)),
-      uGroupCount: ValueCell.create(counts.groupCount),
-      drawCount: ValueCell.create(counts.drawCount),
-      drawIndirect: ValueCell.create<DrawIndirect | undefined>(undefined),
       uMetalness: ValueCell.create(props.material.metalness),
       uRoughness: ValueCell.create(props.material.roughness),
       uBumpiness: ValueCell.create(props.material.bumpiness),
@@ -282,11 +283,21 @@ export namespace BaseGeometry {
       uClipObjectShape: ValueCell.create(clip.objects.shape),
       clipGhost: ValueCell.create(props.clipGhost),
 
+      uLod: ValueCell.create(Vec4.create(props.lod[0], props.lod[1], props.lod[2], 0)),
+      dLodFade: ValueCell.create(hasLodFade(props.lod)),
+    };
+  }
+
+  /** The cells of `createValues` from a geometry's counts (`uInstanceGranularity` by its props too) */
+  export function createCountValues(props: PD.Values<Params>, counts: Counts) {
+    return {
+      uVertexCount: ValueCell.create(counts.vertexCount),
+      uGroupCount: ValueCell.create(counts.groupCount),
+      drawCount: ValueCell.create(counts.drawCount),
+      drawIndirect: ValueCell.create<DrawIndirect | undefined>(undefined),
       uInstanceGranularity: ValueCell.create(
         resolveInstanceGranularity(props.instanceGranularity, counts.groupCount, counts.instanceCount),
       ),
-      uLod: ValueCell.create(Vec4.create(props.lod[0], props.lod[1], props.lod[2], 0)),
-      dLodFade: ValueCell.create(hasLodFade(props.lod)),
     };
   }
 

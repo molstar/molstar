@@ -679,7 +679,7 @@ exports[`representation marking and layers > applies layers on gaussian surface 
     "overpaint + other": [
       "clear",
       "clear",
-      "vertexInstance:33de48bf",
+      "vertexInstance:b0736ded",
     ],
     "overpaint cleared": [
       "off",
@@ -699,13 +699,13 @@ exports[`representation marking and layers > applies layers on gaussian surface 
   },
   "carbons": {
     "overpaint": [
-      "vertexInstance:cd89e73",
-      "vertexInstance:5e9619a3",
+      "vertexInstance:875bc07d",
+      "vertexInstance:78afa371",
       "clear",
     ],
     "overpaint + other": [
-      "vertexInstance:349d31af",
-      "vertexInstance:5e9619a3",
+      "vertexInstance:4ca8a616",
+      "vertexInstance:78afa371",
       "clear",
     ],
     "overpaint cleared": [
@@ -714,8 +714,8 @@ exports[`representation marking and layers > applies layers on gaussian surface 
       "off",
     ],
     "transparency": [
-      "vertexInstance:22f4489a 0.3136/0.4980",
-      "vertexInstance:71cab385 0.4528/0.4980",
+      "vertexInstance:e8c22c7e 0.3136/0.4980",
+      "vertexInstance:4e144343 0.4528/0.4980",
       "clear 0.0000/1.0000",
     ],
     "transparency cleared": [
@@ -733,7 +733,7 @@ exports[`representation marking and layers > applies layers on gaussian surface 
     "overpaint + other": [
       "clear",
       "clear",
-      "vertexInstance:33de48bf",
+      "vertexInstance:b0736ded",
     ],
     "overpaint cleared": [
       "off",
@@ -760,7 +760,7 @@ exports[`representation marking and layers > applies layers on gaussian surface 
     "overpaint + other": [
       "clear",
       "clear",
-      "vertexInstance:2c7389c0",
+      "vertexInstance:a5667ab3",
     ],
     "overpaint cleared": [
       "off",
@@ -780,12 +780,12 @@ exports[`representation marking and layers > applies layers on gaussian surface 
   },
   "scattered residues": {
     "overpaint": [
-      "vertexInstance:da118edb",
+      "vertexInstance:5cc8cd1",
       "vertexInstance:7edcdf85",
       "vertexInstance:d48dcaa5",
     ],
     "overpaint + other": [
-      "vertexInstance:39d8577f",
+      "vertexInstance:df406264",
       "vertexInstance:7edcdf85",
       "vertexInstance:d48dcaa5",
     ],
@@ -795,7 +795,7 @@ exports[`representation marking and layers > applies layers on gaussian surface 
       "off",
     ],
     "transparency": [
-      "vertexInstance:eec9e1a9 0.0931/0.4980",
+      "vertexInstance:316167e7 0.0931/0.4980",
       "vertexInstance:fbce0225 0.4980/0.4980",
       "vertexInstance:19d9a975 0.4980/0.4980",
     ],
@@ -812,7 +812,7 @@ exports[`representation marking and layers > applies layers on gaussian surface 
       "vertexInstance:d48dcaa5",
     ],
     "overpaint + other": [
-      "vertexInstance:8e4e842e",
+      "vertexInstance:edfd1131",
       "vertexInstance:7edcdf85",
       "vertexInstance:d48dcaa5",
     ],
@@ -846,7 +846,7 @@ exports[`representation marking and layers > applies layers on gaussian surface 
     "overpaint + other": [
       "clear",
       "clear",
-      "vertexInstance:b3374423",
+      "vertexInstance:dfdee9f7",
     ],
     "overpaint cleared": [
       "off",
@@ -866,13 +866,13 @@ exports[`representation marking and layers > applies layers on gaussian surface 
   },
   "carbons": {
     "overpaint": [
-      "vertexInstance:2924b2b9",
-      "vertexInstance:f16379e7",
+      "vertexInstance:4f0eb6af",
+      "vertexInstance:596ce331",
       "clear",
     ],
     "overpaint + other": [
-      "vertexInstance:81a87ffb",
-      "vertexInstance:f16379e7",
+      "vertexInstance:919d7342",
+      "vertexInstance:596ce331",
       "clear",
     ],
     "overpaint cleared": [
@@ -881,8 +881,8 @@ exports[`representation marking and layers > applies layers on gaussian surface 
       "off",
     ],
     "transparency": [
-      "vertexInstance:10162521 0.3136/0.4980",
-      "vertexInstance:e06027de 0.4528/0.4980",
+      "vertexInstance:d8ff7478 0.3136/0.4980",
+      "vertexInstance:6846c851 0.4528/0.4980",
       "clear 0.0000/1.0000",
     ],
     "transparency cleared": [
@@ -900,7 +900,7 @@ exports[`representation marking and layers > applies layers on gaussian surface 
     "overpaint + other": [
       "clear",
       "clear",
-      "vertexInstance:b3374423",
+      "vertexInstance:dfdee9f7",
     ],
     "overpaint cleared": [
       "off",
@@ -927,7 +927,7 @@ exports[`representation marking and layers > applies layers on gaussian surface 
     "overpaint + other": [
       "clear",
       "clear",
-      "vertexInstance:2cb33851",
+      "vertexInstance:3b9437b1",
     ],
     "overpaint cleared": [
       "off",
@@ -947,12 +947,12 @@ exports[`representation marking and layers > applies layers on gaussian surface 
   },
   "scattered residues": {
     "overpaint": [
-      "vertexInstance:9eeb575b",
+      "vertexInstance:f7b6e951",
       "vertexInstance:e228b475",
       "vertexInstance:3455cb35",
     ],
     "overpaint + other": [
-      "vertexInstance:9c7e4e5d",
+      "vertexInstance:e500db15",
       "vertexInstance:e228b475",
       "vertexInstance:3455cb35",
     ],
@@ -962,7 +962,7 @@ exports[`representation marking and layers > applies layers on gaussian surface 
       "off",
     ],
     "transparency": [
-      "vertexInstance:bcf1d1af 0.0931/0.4980",
+      "vertexInstance:fdc7a258 0.0931/0.4980",
       "vertexInstance:35fbd2bd 0.4980/0.4980",
       "vertexInstance:253d59d 0.4980/0.4980",
     ],
@@ -979,7 +979,7 @@ exports[`representation marking and layers > applies layers on gaussian surface 
       "vertexInstance:3455cb35",
     ],
     "overpaint + other": [
-      "vertexInstance:2cb33851",
+      "vertexInstance:3b9437b1",
       "vertexInstance:e228b475",
       "vertexInstance:3455cb35",
     ],

@@ -10,13 +10,13 @@
 
 import { Lab } from './spaces/lab.js';
 import { Hcl } from './spaces/hcl.js';
-import { deepClone } from '../object.js';
-import { deepEqual } from '../index.js';
 import { ParamDefinition as PD } from '../param-definition.js';
 import { ColorNames } from './names.js';
 import { Color } from './color.js';
 import { saturate } from '@molstar/core/math/interpolate';
 import { PCG } from '@molstar/core/data/util/hash-functions';
+import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { kMeans3DSync } from '@molstar/core/math/geometry/kmeans';
 import { LRUCache } from '../lru-cache.js';
 
 export const DistinctColorsParams = {
@@ -97,21 +97,6 @@ function getSamples(count: number, p: DistinctColorsProps): Lab[] {
   return Array.from(samples.values());
 }
 
-function getClosestIndex(colors: Lab[], color: Lab) {
-  let minDist = Infinity;
-  let nearest = 0;
-
-  for (let j = 0; j < colors.length; j++) {
-    const dist = Lab.distance(color, colors[j]);
-    if (dist < minDist) {
-      minDist = dist;
-      nearest = j;
-    }
-  }
-
-  return nearest;
-}
-
 /**
  * The lists of the last calls: a theme made again for each update would cluster the samples again (8-36 ms per
  * build); the result depends on the count and props only (perf-audit-2 01/P9)
@@ -137,57 +122,35 @@ function computeDistinctColors(count: number, p: DistinctColorsProps): Color[] {
     return new Array(count).fill(ColorNames.lightgrey);
   }
 
-  const colors: Lab[] = [];
-  const zonesProto: Lab[][] = [];
+  // seeds: every `sliceSize`-th sample, so spread over the hue, chroma, luminance grid
   const sliceSize = Math.floor(samples.length / count);
+  let colors: Lab[] = [];
+  for (let i = 0; i < samples.length && colors.length < count; i += sliceSize) colors.push(samples[i]);
 
-  for (let i = 0; i < samples.length; i += sliceSize) {
-    colors.push(samples[i]);
-    zonesProto.push([]);
-    if (colors.length >= count) break;
-  }
-
-  for (let step = 1; step <= p.clusteringStepCount; ++step) {
-    const zones = deepClone(zonesProto);
-    const sampleList = deepClone(samples); // Immediately add the closest sample for each color
-
-    // Find closest color for each sample
-    for (let i = 0; i < colors.length; ++i) {
-      const idx = getClosestIndex(sampleList, colors[i]);
-      zones[i].push(samples[idx]);
-      sampleList.splice(idx, 1);
+  // k-means over the samples in Lab space, a color the mean of its samples
+  if (p.clusteringStepCount > 0) {
+    const n = samples.length;
+    const position = {
+      x: new Float64Array(n),
+      y: new Float64Array(n),
+      z: new Float64Array(n),
+      indices: OrderedSet.ofBounds(0, n),
+    };
+    for (let i = 0; i < n; ++i) {
+      position.x[i] = samples[i][0];
+      position.y[i] = samples[i][1];
+      position.z[i] = samples[i][2];
     }
-
-    for (let i = 0; i < sampleList.length; ++i) {
-      const nearest = getClosestIndex(colors, samples[i]);
-      zones[nearest].push(samples[i]);
+    const k = colors.length;
+    const seeds = { x: new Float64Array(k), y: new Float64Array(k), z: new Float64Array(k) };
+    for (let c = 0; c < k; ++c) {
+      seeds.x[c] = colors[c][0];
+      seeds.y[c] = colors[c][1];
+      seeds.z[c] = colors[c][2];
     }
-
-    const lastColors = deepClone(colors);
-
-    for (let i = 0; i < zones.length; ++i) {
-      const zone = zones[i];
-      const size = zone.length;
-      if (size === 0) continue;
-
-      let Ls = 0;
-      let As = 0;
-      let Bs = 0;
-
-      for (const sample of zone) {
-        Ls += sample[0];
-        As += sample[1];
-        Bs += sample[2];
-      }
-
-      const lAvg = Ls / size;
-      const aAvg = As / size;
-      const bAvg = Bs / size;
-
-      colors[i] = [lAvg, aAvg, bAvg] as unknown as Lab;
-    }
-
-    if (deepEqual(lastColors, colors)) break;
+    const { centroids } = kMeans3DSync(position, seeds, { iterations: p.clusteringStepCount });
+    colors = [];
+    for (let c = 0; c < k; ++c) colors.push([centroids.x[c], centroids.y[c], centroids.z[c]] as unknown as Lab);
   }
 
   const sorted = p.sort === 'contrast' ? sortByContrast(colors) : colors;

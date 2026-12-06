@@ -4,7 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
+import { quad_vert_wgsl, texture_read_bounded_wgsl } from './chunks/quad.wgsl.js';
 
 /**
  * Robust contrast adaptive sharpening (RCAS of AMD FidelityFX FSR 1, MIT License, https://gpuopen.com/fsr), as
@@ -12,7 +12,7 @@ import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
  */
 export const cas_wgsl = /* wgsl */ `
 ${quad_vert_wgsl}
-${texture_read_wgsl('tColor')}
+${texture_read_bounded_wgsl('tColor')}
 
 const FsrRcasLimit = 0.25 - (1.0 / 16.0);
 

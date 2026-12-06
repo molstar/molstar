@@ -10,6 +10,8 @@ import { type Frame, createFrame } from '@molstar/graphics/gl/renderable';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
+import type { Vec2 } from '@molstar/core/math/linear-algebra/3d/vec2';
+import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
 import { spiral2d } from '@molstar/core/math/misc';
 import { isTimingMode } from '@molstar/core/util/debug';
 import type { Camera, ICamera } from '../camera.js';
@@ -27,6 +29,20 @@ import {
   type PickOptions,
   type PickPass,
 } from '../passes/pick.js';
+
+/** What the pick pass drew at a point (`PickHelper.query`) */
+export interface PickQueryHit {
+  readonly id: PickingId;
+  /** in the world (the camera's `scale` applied) */
+  readonly position: Vec3;
+  /** the view depth: the distance along the view direction of the point's camera (an eye's in stereo) */
+  readonly depth: number;
+}
+
+/** The hits at a query's points, undefined where nothing; `'pending'` while read; undefined as a whole: no pick */
+export type PickQueryResult = readonly (PickQueryHit | undefined)[] | 'pending' | undefined;
+
+const tmpViewPosition = Vec3();
 
 export class PickHelper {
   dirty = true;
@@ -130,6 +146,7 @@ export class PickHelper {
     }
 
     if (b.drawing) {
+      this.pickPass.lastOwner = this;
       this.dirty = false;
       this.incomplete = stats.skippedDraws !== skippedDraws;
       this.renderSettledCount = this.settledCount;
@@ -188,6 +205,56 @@ export class PickHelper {
     return { id: pickingId, position };
   }
 
+  /** the hit at (x, y) exactly (window pixels, as `identify`), its view depth by the camera of its eye */
+  private queryAt(x: number, y: number, camera: Camera | StereoCamera): PickQueryHit | undefined {
+    const data = this.identifyInternal(x, y, camera);
+    if (!data) return;
+    let eye: ICamera = camera as Camera;
+    if (StereoCamera.is(camera)) {
+      const { viewport } = this;
+      const right = x * this.graphics.pixelRatio > viewport.x + Math.floor(viewport.width / 2);
+      eye = right ? camera.right : camera.left;
+    }
+    Vec3.transformMat4(tmpViewPosition, data.position, eye.view);
+    return { id: data.id, position: data.position, depth: -tmpViewPosition[2] };
+  }
+
+  private queryPoints(points: readonly Vec2[], camera: Camera | StereoCamera) {
+    return points.map((p) => this.queryAt(p[0], p[1], camera));
+  }
+
+  /**
+   * The pick data at each of `points` (as `identify`'s, exactly there: no padding), with the view depth; one pick drawn
+   * and read for all (`Canvas3D.queryIds`, `queryDepth`). Returns the result's poll: `'pending'` until read
+   */
+  query(points: readonly Vec2[], camera: Camera | StereoCamera, frame?: Frame): () => PickQueryResult {
+    if (!this.buffers.supported) return () => undefined;
+    this.prepare();
+    const synchronous = this.buffers.synchronous;
+    if (this.needsRender) {
+      if (synchronous) {
+        this.render(camera, frame);
+        this.buffers.read();
+      } else this.asyncRender(camera, frame);
+    }
+    return () => {
+      if (this.disposed) return undefined;
+      if (synchronous) {
+        // drawn again where frames drew since (another camera): what the points show now
+        if (this.needsRender) {
+          this.render(camera);
+          this.buffers.read();
+        }
+        return this.incomplete ? 'pending' : this.queryPoints(points, camera);
+      }
+      if (this.incomplete && this.settledCount !== this.renderSettledCount) this.asyncRender(camera);
+      const status = this.buffers.check();
+      if (status === AsyncPickStatus.Resolved) return this.incomplete ? 'pending' : this.queryPoints(points, camera);
+      if (status === AsyncPickStatus.Failed) this.asyncRender(camera);
+      return 'pending';
+    };
+  }
+
   private prepare() {
     if (this.pickRatio !== this.pickPass.pickRatio) {
       this.update();
@@ -196,7 +263,12 @@ export class PickHelper {
 
   /** Whether the pick is drawn again: changed since its render, or that render was incomplete and work settled since */
   private get needsRender() {
-    return this.dirty || (this.incomplete && this.settledCount !== this.renderSettledCount);
+    return (
+      this.dirty ||
+      // another view on the context drew the pick since
+      this.pickPass.lastOwner !== this ||
+      (this.incomplete && this.settledCount !== this.renderSettledCount)
+    );
   }
 
   private getPickData(x: number, y: number, camera: Camera | StereoCamera): PickData | undefined {

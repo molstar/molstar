@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019-2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
@@ -42,7 +42,8 @@ namespace PixelData {
     const max = array instanceof Uint8Array ? 255 : 1;
     for (let i = 0, il = array.length; i < il; i += 4) {
       const a = array[i + 3] / max;
-      if (a === 0) continue;
+      // opaque texels (all of an opaque image) are straight already
+      if (a === 0 || a === 1) continue;
       array[i] = Math.min(max, array[i] / a);
       array[i + 1] = Math.min(max, array[i + 1] / a);
       array[i + 2] = Math.min(max, array[i + 2] / a);

@@ -5,7 +5,6 @@
  */
 
 import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
-import { ValueCell } from '@molstar/core/util';
 import {
   type ComputeContext,
   KernelCode,
@@ -15,15 +14,21 @@ import {
   StorageTextureSpec,
 } from '../compute.js';
 import type { GraphicsContext } from '../context.js';
-import { DefineSpec, TextureSpec, UniformSpec } from '../renderable/schema.js';
+import { DefineSpec, UniformSpec } from '../renderable/schema.js';
 import type { Texture } from '../texture.js';
+import type { DataArray } from '../renderable/util.js';
+import { SegmentedArray } from '../segmented-array.js';
 import { getDispatchSize } from './prefix-sum.js';
+import { getKeptKernel, type KeptKernelValues } from './kept-kernel.js';
+import { getScratchBuffer } from './scratch.js';
 
 /**
  * Color smoothing with compute kernels: the colors of sampled vertices accumulated into the cells of a grid, weighted
- * by distance (fixed-point atomic sums), then normalized into the 2d atlas of the grid (`color-smoothing-normalize`).
+ * by distance (fixed-point atomic sums), then normalized into the 2d atlas of the grid: a texture
+ * (`color-smoothing-normalize`), or a range of a storage buffer (`color-smoothing-normalize-buffer`, a word a texel:
+ * sampled per vertex right after, `computeLayerSampling`). The colors from a storage buffer (`writeSmoothingColors`).
  * The vertices of texture meshes in the vertex arena, read through the page table (`color-smoothing-accumulate`, see
- * `computeChunkedIsosurface`), as the point sprite accumulation on WebGL; or of a mesh in storage buffers
+ * `extractArenaIsosurface`), as the point sprite accumulation on WebGL; or of a mesh in storage buffers
  * (`color-smoothing-accumulate-mesh`, `GpuMeshVertices`), as the CPU's splat (`calcMeshColorSmoothing`). The sums span
  * a region of the grid (the reached instances' cells; all of it by default), in slabs of slices where they exceed the
  * storage buffer limit; the atlas outside the region zero.
@@ -32,6 +37,7 @@ import { getDispatchSize } from './prefix-sum.js';
 export const ColorAccumulateKernel = KernelCode('color-smoothing-accumulate', [64]);
 export const ColorAccumulateMeshKernel = KernelCode('color-smoothing-accumulate-mesh', [64]);
 export const ColorNormalizeKernel = KernelCode('color-smoothing-normalize', [8, 8]);
+export const ColorNormalizeBufferKernel = KernelCode('color-smoothing-normalize-buffer', [8, 8]);
 
 const AccumulateUniforms = {
   uSampleCount: UniformSpec('i'),
@@ -47,7 +53,12 @@ const AccumulateUniforms = {
   /** the grid's minimum */
   uBboxMin: UniformSpec('v3'),
   uResolution: UniformSpec('f'),
-  tColor: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  /** the first of the splat's transforms in `transforms` and of its rows in `instances` (`writeTransient`) */
+  uTransformOffset: UniformSpec('i'),
+  uRowOffset: UniformSpec('i'),
+  /** the first word of the colors in `colors`, and their bytes an element (`rgba8` 4, `r8` 1) */
+  uColorOffset: UniformSpec('i'),
+  uColorItemSize: UniformSpec('i'),
   dColorType: DefineSpec('string', ['group', 'groupInstance']),
 };
 
@@ -58,9 +69,14 @@ export const ColorAccumulateSchema = {
   /** the grid's size, for the point sprite's cells */
   uBboxSize: UniformSpec('v3'),
   isoTable: StorageBufferSpec('u32', 'read'),
+  /** the surface's table's first word in `isoTable` */
+  uIsoTableBase: UniformSpec('i'),
   isoVertices: StorageBufferSpec('u32', 'read'),
+  /** the arena's triangles (the surface's range from the table) */
+  isoTriangles: StorageBufferSpec('u32', 'read'),
   transforms: StorageBufferSpec('mat4x4<f32>', 'read'),
   instances: StorageBufferSpec('u32', 'read'),
+  colors: StorageBufferSpec('u32', 'read'),
   sums: StorageBufferSpec('atomic<u32>', 'read-write'),
 };
 
@@ -75,6 +91,7 @@ export const ColorAccumulateMeshSchema = {
   vertexGroups: StorageBufferSpec('u32', 'read'),
   transforms: StorageBufferSpec('mat4x4<f32>', 'read'),
   instances: StorageBufferSpec('u32', 'read'),
+  colors: StorageBufferSpec('u32', 'read'),
   sums: StorageBufferSpec('atomic<u32>', 'read-write'),
 };
 
@@ -88,20 +105,65 @@ export const ColorNormalizeSchema = {
   outColor: StorageTextureSpec('rgba', 'ubyte', '2d', 'write'),
 };
 
+export const ColorNormalizeBufferSchema = {
+  uGridDim: UniformSpec('iv3'),
+  uSlab: UniformSpec('iv2'),
+  uRegionMin: UniformSpec('iv3'),
+  uRegionMax: UniformSpec('iv3'),
+  uTexCols: UniformSpec('i'),
+  /** the atlas's size, and its first word in `outGrid` */
+  uGridTexDim: UniformSpec('iv2'),
+  uGridOffset: UniformSpec('i'),
+  sums: StorageBufferSpec('u32', 'read'),
+  outGrid: StorageBufferSpec('u32', 'read-write'),
+};
+
+// the same requests every call: a request's pipeline key is kept by the request (`ComputeContext.prepareKernels`),
+// asked for by every unit's surface
+const ColorNormalizeRequest: KernelRequest = { code: ColorNormalizeKernel, schema: ColorNormalizeSchema };
+const ColorNormalizeBufferRequest: KernelRequest = {
+  code: ColorNormalizeBufferKernel,
+  schema: ColorNormalizeBufferSchema,
+};
+const ColorSmoothingRequests = {
+  group: [
+    { code: ColorAccumulateKernel, schema: ColorAccumulateSchema, defines: { dColorType: 'group' } },
+    ColorNormalizeRequest,
+    ColorNormalizeBufferRequest,
+  ],
+  groupInstance: [
+    { code: ColorAccumulateKernel, schema: ColorAccumulateSchema, defines: { dColorType: 'groupInstance' } },
+    ColorNormalizeRequest,
+    ColorNormalizeBufferRequest,
+  ],
+} satisfies Record<string, readonly KernelRequest[]>;
+const MeshColorSmoothingRequests = {
+  group: [
+    { code: ColorAccumulateMeshKernel, schema: ColorAccumulateMeshSchema, defines: { dColorType: 'group' } },
+    ColorNormalizeRequest,
+    ColorNormalizeBufferRequest,
+  ],
+  groupInstance: [
+    { code: ColorAccumulateMeshKernel, schema: ColorAccumulateMeshSchema, defines: { dColorType: 'groupInstance' } },
+    ColorNormalizeRequest,
+    ColorNormalizeBufferRequest,
+  ],
+} satisfies Record<string, readonly KernelRequest[]>;
+
 /** The kernels of `computeColorSmoothing` for `colorType`, see `ComputeContext.prepareKernels` */
-export function getColorSmoothingKernels(colorType: 'group' | 'groupInstance'): KernelRequest[] {
-  return [
-    { code: ColorAccumulateKernel, schema: ColorAccumulateSchema, defines: { dColorType: colorType } },
-    { code: ColorNormalizeKernel, schema: ColorNormalizeSchema },
-  ];
+export function getColorSmoothingKernels(colorType: 'group' | 'groupInstance'): readonly KernelRequest[] {
+  return ColorSmoothingRequests[colorType];
 }
 
+/** The kernels of `computeColorSmoothing` of both color types */
+export const ColorSmoothingKernels: readonly KernelRequest[] = [
+  ...ColorSmoothingRequests.group,
+  ...ColorSmoothingRequests.groupInstance,
+];
+
 /** The kernels of `computeMeshColorSmoothing` for `colorType`, see `ComputeContext.prepareKernels` */
-export function getMeshColorSmoothingKernels(colorType: 'group' | 'groupInstance'): KernelRequest[] {
-  return [
-    { code: ColorAccumulateMeshKernel, schema: ColorAccumulateMeshSchema, defines: { dColorType: colorType } },
-    { code: ColorNormalizeKernel, schema: ColorNormalizeSchema },
-  ];
+export function getMeshColorSmoothingKernels(colorType: 'group' | 'groupInstance'): readonly KernelRequest[] {
+  return MeshColorSmoothingRequests[colorType];
 }
 
 /** Per grid cell: weighted rgba and the weight */
@@ -115,7 +177,10 @@ export function isComputeColorSmoothingSupported(
 ): graphics is GraphicsContext & { compute: ComputeContext } {
   const { compute } = graphics;
   return (
-    !!compute && compute.isKernelSupported(ColorAccumulateKernel) && compute.isKernelSupported(ColorNormalizeKernel)
+    !!compute &&
+    compute.isKernelSupported(ColorAccumulateKernel) &&
+    compute.isKernelSupported(ColorNormalizeKernel) &&
+    compute.isKernelSupported(ColorNormalizeBufferKernel)
   );
 }
 
@@ -126,7 +191,8 @@ export function isComputeMeshColorSmoothingSupported(
   return (
     !!compute &&
     compute.isKernelSupported(ColorAccumulateMeshKernel, ColorAccumulateMeshSchema) &&
-    compute.isKernelSupported(ColorNormalizeKernel)
+    compute.isKernelSupported(ColorNormalizeKernel) &&
+    compute.isKernelSupported(ColorNormalizeBufferKernel)
   );
 }
 
@@ -140,15 +206,71 @@ interface SampledInstances {
   groupCount: number;
   transformBuffer: Float32Array;
   instanceBuffer: Uint32Array;
-  colorData: Texture;
+  colorData: SmoothingColors;
   colorType: 'group' | 'groupInstance';
+}
+
+/** The colors (or a layer) a splat reads (`writeSmoothingColors`): by group, and by instance for `groupInstance` */
+export interface SmoothingColors {
+  readonly buffer: StorageBuffer;
+  /** in words */
+  readonly offset: number;
+  /** `rgba8` 4, `r8` 1 (four a word, low byte first) */
+  readonly itemSize: 1 | 4;
+}
+
+/**
+ * The elements of `data` (`itemSize` bytes each) written for the splats recorded in this submission
+ * (`ComputeContext.writeTransient`: the buffers of a submission's writes, no buffer or texture a splat)
+ */
+export function writeSmoothingColors(
+  compute: ComputeContext,
+  data: DataArray<Uint8Array>,
+  itemSize: 1 | 4,
+): SmoothingColors {
+  const source = data.array as Uint8Array | SegmentedArray;
+  const bytes = Math.min(source.length, data.count * itemSize);
+  const words = Math.max(1, Math.ceil(bytes / 4));
+  let array = SegmentedArray.is(source)
+    ? (SegmentedArray.read(source, 0, bytes) as Uint8Array)
+    : (source as Uint8Array).subarray(0, bytes);
+  if (bytes !== words * 4 || array.byteOffset % 4 !== 0) {
+    const padded = new Uint8Array(words * 4);
+    padded.set(array);
+    array = padded;
+  }
+  const range = compute.writeTransient(array);
+  return { buffer: range.buffer, offset: range.byteOffset / 4, itemSize };
+}
+
+/** Whether a grid's atlas of `width` × `height` words fits a storage buffer (`getSmoothingGridScratch`) */
+export function fitsSmoothingGridScratch(compute: ComputeContext, width: number, height: number) {
+  return width * height * 4 <= compute.maxStorageBufferSize;
+}
+
+/**
+ * A range of `width` × `height` words for a grid's atlas (`color-smoothing-normalize-buffer`): the context's scratch,
+ * kept and grown (`getScratchBuffer`); its commands in the order recorded, so a grid is read by the sampling recorded
+ * right after it and then overwritten by the next (no buffer or texture a grid)
+ */
+export function getSmoothingGridScratch(compute: ComputeContext, width: number, height: number): SmoothingGridRange {
+  return { buffer: getScratchBuffer(compute, 'color smoothing grid', Math.max(4, width * height * 4)), offset: 0 };
+}
+
+/**
+ * A grid's atlas in a storage buffer (`color-smoothing-normalize-buffer`, read by `computeLayerSampling`): a word a
+ * texel from word `offset` of `buffer`
+ */
+export interface SmoothingGridRange {
+  readonly buffer: StorageBuffer;
+  readonly offset: number;
 }
 
 export interface ColorSmoothingSamples extends SampledInstances {
   /** an upper bound, the drawn count is in the page table */
   vertexCount: number;
-  /** the page table and positions of the surface in the vertex arena */
-  chunks: { table: StorageBuffer; vertices: StorageBuffer };
+  /** the page table, positions and triangles of the surface in the vertex arena */
+  arena: { table: StorageBuffer; tableBase: number; vertices: StorageBuffer; triangles: StorageBuffer };
 }
 
 export interface MeshColorSmoothingSamples extends SampledInstances {
@@ -176,64 +298,82 @@ export interface ColorSmoothingGrid {
   region?: ArrayLike<number>;
 }
 
-/** Writes the smoothed colors of `samples` (texture meshes) on `grid` into the rgba `texture` (defined to the atlas size) */
+/**
+ * Writes the smoothed colors of `samples` (texture meshes) on `grid` into `out`: the rgba texture (defined to the atlas
+ * size), or a range of a storage buffer
+ */
 export function computeColorSmoothing(
   compute: ComputeContext,
   samples: ColorSmoothingSamples,
   grid: ColorSmoothingGrid,
-  texture: Texture,
+  out: Texture | SmoothingGridRange,
 ) {
-  smooth(compute, samples, grid, texture, (uniforms, buffers) =>
-    compute.createKernel(ColorAccumulateKernel, ColorAccumulateSchema, {
+  smooth(compute, samples, grid, out, (uniforms, buffers) =>
+    getKeptKernel(compute, ColorAccumulateKernel, ColorAccumulateSchema, samples.colorType, {
       ...uniforms,
       ...buffers,
-      uVertexCount: ValueCell.create(samples.vertexCount),
-      uBboxSize: ValueCell.create(grid.bboxSize),
-      isoTable: ValueCell.create(samples.chunks.table),
-      isoVertices: ValueCell.create(samples.chunks.vertices),
+      uVertexCount: samples.vertexCount,
+      uBboxSize: grid.bboxSize,
+      isoTable: samples.arena.table,
+      uIsoTableBase: samples.arena.tableBase,
+      isoVertices: samples.arena.vertices,
+      isoTriangles: samples.arena.triangles,
     }),
   );
 }
 
-/** Writes the smoothed colors of `samples` (a mesh's) on `grid` into the rgba `texture` (defined to the atlas size) */
+/** Writes the smoothed colors of `samples` (a mesh's) on `grid` into `out`, as `computeColorSmoothing` */
 export function computeMeshColorSmoothing(
   compute: ComputeContext,
   samples: MeshColorSmoothingSamples,
   grid: ColorSmoothingGrid,
-  texture: Texture,
+  out: Texture | SmoothingGridRange,
 ) {
-  smooth(compute, samples, grid, texture, (uniforms, buffers) =>
-    compute.createKernel(ColorAccumulateMeshKernel, ColorAccumulateMeshSchema, {
+  smooth(compute, samples, grid, out, (uniforms, buffers) =>
+    getKeptKernel(compute, ColorAccumulateMeshKernel, ColorAccumulateMeshSchema, samples.colorType, {
       ...uniforms,
       ...buffers,
-      uVertexCount: ValueCell.create(samples.vertexCount),
-      uVertexOffset: ValueCell.create(samples.vertexOffset),
-      positions: ValueCell.create(samples.positions),
-      vertexGroups: ValueCell.create(samples.groups),
+      uVertexCount: samples.vertexCount,
+      uVertexOffset: samples.vertexOffset,
+      positions: samples.positions,
+      vertexGroups: samples.groups,
     }),
   );
 }
 
-type AccumulateValues = {
-  [K in keyof typeof AccumulateUniforms]: ValueCell<any>;
+type AccumulateValues = Omit<KeptKernelValues<typeof AccumulateUniforms>, 'dColorType'> & {
+  dColorType: 'group' | 'groupInstance';
 };
+
+/** The sums kept by a context (`getSums`): those of larger grids made and destroyed by their splat */
+const SumsKeptBytes = 16 * 1024 * 1024;
+
+/**
+ * A buffer of at least `byteLength` for a splat's sums, zeroed by the splat: the context's scratch up to
+ * `SumsKeptBytes` (`getScratchBuffer`: grown, released once idle or by `releaseScratchBuffers`), `own` (destroyed by
+ * the splat) beyond. Shared by the splats of a submission: their clears, accumulations and normalizations run in the
+ * order recorded
+ */
+function getSums(compute: ComputeContext, byteLength: number) {
+  if (byteLength > SumsKeptBytes) return { sums: compute.createBuffer(byteLength, 'color smoothing sums'), own: true };
+  const kept = Math.max(byteLength, Math.min(SumsKeptBytes, 1024 * 1024));
+  return { sums: getScratchBuffer(compute, 'color smoothing sums', kept), own: false };
+}
 
 function smooth(
   compute: ComputeContext,
   samples: SampledInstances & { vertexCount: number },
   grid: ColorSmoothingGrid,
-  texture: Texture,
-  createAccumulate: (
+  out: Texture | SmoothingGridRange,
+  getAccumulate: (
     uniforms: AccumulateValues,
-    buffers: {
-      transforms: ValueCell<StorageBuffer>;
-      instances: ValueCell<StorageBuffer>;
-      sums: ValueCell<StorageBuffer>;
-    },
+    buffers: { transforms: StorageBuffer; instances: StorageBuffer; colors: StorageBuffer; sums: StorageBuffer },
   ) => ReturnType<ComputeContext['createKernel']>,
 ) {
   const { gridDim, texCols, width, height } = grid;
-  texture.define(width, height);
+  const range = 'buffer' in out ? out : undefined;
+  if (!range) (out as Texture).define(width, height);
+  const gridTexDim = Vec2.create(width, height);
 
   const region = grid.region ?? [0, 0, 0, gridDim[0], gridDim[1], gridDim[2]];
   const regionMin = Vec3.create(region[0], region[1], region[2]);
@@ -242,63 +382,65 @@ function smooth(
   const sliceSize = (regionMax[0] - regionMin[0]) * (regionMax[1] - regionMin[1]) * SumsPerCell * 4;
   const slabDepth = Math.max(0, Math.min(depth, Math.floor(compute.maxStorageBufferSize / sliceSize)));
   if (depth > 0 && slabDepth < 1) throw new Error(`a color smoothing grid slice exceeds the storage buffer limit`);
-  const sums = compute.createBuffer(Math.max(4, slabDepth * sliceSize), 'color smoothing sums');
-  const transforms = compute.createBuffer(
-    Math.max(64, samples.transformBuffer.byteLength),
-    'color smoothing transforms',
-  );
-  transforms.write(samples.transformBuffer);
-  const instances = compute.createBuffer(Math.max(4, samples.instanceBuffer.byteLength), 'color smoothing instances');
-  instances.write(samples.instanceBuffer);
+  const sumsBytes = Math.max(4, slabDepth * sliceSize);
+  const { sums, own } = getSums(compute, sumsBytes);
+  // the inputs of this splat's dispatches, read at their offsets (by element)
+  const transforms = compute.writeTransient(samples.transformBuffer);
+  const instances = compute.writeTransient(samples.instanceBuffer);
 
   const sampleCount = samples.sampleCount ?? Math.round(samples.vertexCount / samples.stride);
-  const gridDimValue = ValueCell.create(gridDim);
-  const slab = ValueCell.create(Vec2.create(regionMin[2], slabDepth));
-  const regionMinValue = ValueCell.create(regionMin);
-  const regionMaxValue = ValueCell.create(regionMax);
-  const accumulateKernel = createAccumulate(
-    {
-      uSampleCount: ValueCell.create(sampleCount),
-      uInstanceCount: ValueCell.create(samples.instanceCount),
-      uStride: ValueCell.create(samples.stride),
-      uGroupCount: ValueCell.create(samples.groupCount),
-      uGridDim: gridDimValue,
-      uSlab: slab,
-      uRegionMin: regionMinValue,
-      uRegionMax: regionMaxValue,
-      uBboxMin: ValueCell.create(grid.bboxMin),
-      uResolution: ValueCell.create(grid.resolution),
-      tColor: ValueCell.create(samples.colorData),
-      dColorType: ValueCell.create(samples.colorType),
-    },
-    { transforms: ValueCell.create(transforms), instances: ValueCell.create(instances), sums: ValueCell.create(sums) },
-  );
-  const normalizeKernel = compute.createKernel(ColorNormalizeKernel, ColorNormalizeSchema, {
-    uGridDim: gridDimValue,
-    uSlab: slab,
-    uRegionMin: regionMinValue,
-    uRegionMax: regionMaxValue,
-    uTexCols: ValueCell.create(texCols),
-    sums: ValueCell.create(sums),
-    outColor: ValueCell.create(texture),
-  });
-
   const { x, y } = getDispatchSize(Math.ceil((sampleCount * samples.instanceCount) / 64), MaxWorkgroups);
   // an empty region: one pass, the atlas zeroed (the first slab's, the region's start)
   const end = Math.max(regionMax[2], regionMin[2] + 1);
   for (let z = regionMin[2]; z < end; z += Math.max(1, slabDepth)) {
-    // the clear ends the open compute pass
-    if (z > regionMin[2]) sums.clear();
-    ValueCell.update(slab, Vec2.set(slab.ref.value, z, slabDepth));
+    // zeroed before each slab (a kept buffer holds the former splat's); the clear ends the open compute pass
+    sums.clear(0, sumsBytes);
+    const slab = Vec2.create(z, slabDepth);
+    const accumulate = getAccumulate(
+      {
+        uSampleCount: sampleCount,
+        uInstanceCount: samples.instanceCount,
+        uStride: samples.stride,
+        uGroupCount: samples.groupCount,
+        uGridDim: gridDim,
+        uSlab: slab,
+        uRegionMin: regionMin,
+        uRegionMax: regionMax,
+        uBboxMin: grid.bboxMin,
+        uResolution: grid.resolution,
+        uTransformOffset: transforms.byteOffset / 64,
+        uRowOffset: instances.byteOffset / 4,
+        uColorOffset: samples.colorData.offset,
+        uColorItemSize: samples.colorData.itemSize,
+        dColorType: samples.colorType,
+      },
+      { transforms: transforms.buffer, instances: instances.buffer, colors: samples.colorData.buffer, sums },
+    );
     compute.beginComputePass({ label: 'color smoothing' });
-    if (slabDepth > 0) accumulateKernel.dispatch(x, y);
-    normalizeKernel.dispatch(Math.ceil(width / 8), Math.ceil(height / 8));
+    if (slabDepth > 0) accumulate.dispatch(x, y);
+    // after the accumulation's dispatch: a kept kernel's values are those of its last set
+    const normalized = {
+      uGridDim: gridDim,
+      uSlab: slab,
+      uRegionMin: regionMin,
+      uRegionMax: regionMax,
+      uTexCols: texCols,
+    };
+    const normalize = range
+      ? getKeptKernel(compute, ColorNormalizeBufferKernel, ColorNormalizeBufferSchema, '', {
+          ...normalized,
+          uGridTexDim: gridTexDim,
+          uGridOffset: range.offset,
+          sums,
+          outGrid: range.buffer,
+        })
+      : getKeptKernel(compute, ColorNormalizeKernel, ColorNormalizeSchema, '', {
+          ...normalized,
+          sums,
+          outColor: out as Texture,
+        });
+    normalize.dispatch(Math.ceil(width / 8), Math.ceil(height / 8));
     compute.endComputePass();
   }
-
-  accumulateKernel.destroy();
-  normalizeKernel.destroy();
-  sums.destroy();
-  transforms.destroy();
-  instances.destroy();
+  if (own) sums.destroy();
 }
