@@ -111,14 +111,16 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel }) {
     model.seek?.(model.periodic ? ((i % n) + n) % n : Math.min(Math.max(i, 0), n - 1));
   };
   return (
-    <div class={classes.bar} role="group" aria-label={label} data-row="">
+    <div class={classes.bar} role="group" aria-label={label} data-row="" data-kind={timed ? 'timed' : 'counted'}>
       {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
       {props.label === undefined ? null : (
         <span class={classes.label} data-tip-overflow="">
           {label}
         </span>
       )}
-      <span class={classes.counter}>{position}</span>
+      <span class={classes.counter} data-tip-overflow="">
+        {position}
+      </span>
       <input
         class={classes.scrubber}
         type="range"
@@ -165,7 +167,7 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel }) {
   const position = derive(sources, () => timelinePosition(model, labels, props.format));
   const valueText = derive(sources, () => timelineValueText(model, labels, props.format));
   return (
-    <div class={classes.bar} role="group" aria-label={label} data-row="">
+    <div class={classes.bar} role="group" aria-label={label} data-row="" data-kind="durationless">
       {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
       {props.label === undefined ? null : (
         <span class={classes.label} data-tip-overflow="">
@@ -179,6 +181,7 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel }) {
         aria-label={derive(label, labels.status)}
         aria-valuetext={valueText}
         data-playing={model.playing}
+        data-tip-overflow=""
       >
         {position}
       </span>

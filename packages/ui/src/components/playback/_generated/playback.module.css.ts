@@ -25,7 +25,6 @@ export const classes = {
   'descriptionContent': 'msui-playback-descriptionContent',
   'dot': 'msui-playback-dot',
   'dots': 'msui-playback-dots',
-  'empty': 'msui-playback-empty',
   'label': 'msui-playback-label',
   'lead': 'msui-playback-lead',
   'list': 'msui-playback-list',
@@ -172,23 +171,15 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 }
 
 .msui-playback-counter, .msui-playback-status {
-  min-width: 40px;
+  min-width: 0;
   padding-inline: var(--msui-space-1);
   color: var(--msui-text-muted);
   font-size: var(--msui-text-xs);
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
-  flex: none;
-}
-
-.msui-playback-empty {
-  min-width: 0;
-  padding-inline: var(--msui-space-2);
-  color: var(--msui-text-muted);
-  white-space: nowrap;
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  flex: auto;
+  flex: 0 auto;
   animation-name: msui-fade-overflow;
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
@@ -197,7 +188,6 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
 .msui-playback-status {
   text-align: start;
-  min-width: 56px;
   margin-inline-end: auto;
 
   &:empty {
@@ -430,6 +420,18 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
 @container msui-row-content (width < 150px) {
   .msui-playback-bar > .msui-playback-counter {
+    display: none;
+  }
+}
+
+@container msui-row-content (width < 200px) {
+  .msui-playback-bar > .msui-playback-scrubber {
+    margin-inline: var(--msui-space-1);
+  }
+}
+
+@container msui-row-content (width < 170px) {
+  .msui-playback-bar[data-kind="counted"] .msui-playback-speed {
     display: none;
   }
 }

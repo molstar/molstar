@@ -154,26 +154,18 @@
   padding-inline-start: var(--msui-inner);
 }
 
-/* Where it is ("3 / 10", "0.4 / 0.8 s", "12 s · step 340"): figures in place. */
+/* Where it is ("3 / 10", "0.4 s / 0.8 s", "12 s · step 340"): figures in place; where the row is too narrow for it, cut
+   with a fade as a name is (styles §2), whole on hover. */
 .counter,
 .status {
-  flex: none;
-  min-width: 40px;
+  flex: 0 1 auto;
+  min-width: 0;
   padding-inline: var(--msui-space-1);
+  overflow: hidden;
   color: var(--msui-text-muted);
   font-size: var(--msui-text-xs);
   font-variant-numeric: tabular-nums;
   text-align: center;
-  white-space: nowrap;
-}
-
-/* A row with no clock: one line in its place, muted, cut with a fade as a name is (styles §2). */
-.empty {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding-inline: var(--msui-space-2);
-  overflow: hidden;
-  color: var(--msui-text-muted);
   white-space: nowrap;
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   animation-name: msui-fade-overflow;
@@ -183,7 +175,6 @@
 
 /* A durationless model's status: as wide as it says; its buttons after it. */
 .status {
-  min-width: 56px;
   margin-inline-end: auto;
   text-align: start;
 
@@ -435,6 +426,20 @@
 
 @container msui-row-content (width < 150px) {
   .bar > .counter {
+    display: none;
+  }
+}
+
+/* Its fixed parts (buttons, the speed, a scrubber's least width) are what a row cannot drop: a counted row, which has
+   the most of them, makes room for them at the least width by a tighter scrubber, then by dropping the speed. */
+@container msui-row-content (width < 200px) {
+  .bar > .scrubber {
+    margin-inline: var(--msui-space-1);
+  }
+}
+
+@container msui-row-content (width < 170px) {
+  .bar[data-kind="counted"] .speed {
     display: none;
   }
 }
