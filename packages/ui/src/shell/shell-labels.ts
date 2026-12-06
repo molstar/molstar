@@ -45,6 +45,8 @@ export interface ShellLabels {
   readonly fold: string;
   /** A view and its badge's count, read together (shell §2, badges: "Issues, 3"). */
   readonly badged: (title: string, count: number) => string;
+  /** A view changed out of sight, read with its name (shell §3.2, `markChanged`: "Notes, changed"). */
+  readonly changed: (name: string) => string;
   /** A frame's ✕ and its ⋯ button. */
   readonly close: (title: string) => string;
   /** A lazy view that could not load (`lazyView`): one line naming what, with a button to try again. */
@@ -232,6 +234,7 @@ export const DefaultShellLabels: ShellLabels = {
   unfoldGroup: (title) => `Unfold ${title}`,
   fold: 'Fold',
   badged: (title, count) => `${title}, ${count}`,
+  changed: (name) => `${name}, changed`,
   close: (title) => `Close ${title}`,
   loadFailed: (what) => `${what} could not load`,
   retry: 'Retry',

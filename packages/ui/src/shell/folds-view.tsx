@@ -10,7 +10,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Icon } from '../components/icon/icon.js';
 import { rovingFocus, Show } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { Badge, type BadgeValue, badgeCount, badgedLabel } from './badge.js';
+import { Badge, type BadgeValue, badgeCount, badgedLabel, changedProps } from './badge.js';
 import { containerFolded } from './folds.js';
 import { edgeNodes, type GroupNode, type Home, type LayoutNode, railGroup, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
@@ -112,7 +112,7 @@ function EdgeButton(props: { shell: ShellModel; ref: ViewRef; onPress: () => voi
       data-edge-button=""
       data-ref={props.ref}
       data-tip-side="right"
-      aria-label={badgedLabel(props.shell.labels, def.title, def.badge)}
+      {...changedProps(props.shell, props.ref, badgedLabel(props.shell.labels, def.title, def.badge))}
       data-tip={def.title}
       onClick={props.onPress}
     >
@@ -136,13 +136,15 @@ export function BottomFoldButton(props: { shell: ShellModel; part: FoldedPart; c
     ? derive(badges, (...values: BadgeValue[]) => values.reduce<number>((n, v) => n + badgeCount(v), 0))
     : new State(0);
   const name = derive(sum, (n) => (n ? shell.labels.badged(titles, n) : titles));
+  // one of its views changed out of sight (shell §3.2): the mark on it, read in its name
+  const marked = shell.changedViews.anyMarked(part.groups.flatMap((g) => g.views));
   return (
     <button
       type="button"
       class={props.class ? `${classes.railButton} ${props.class}` : classes.railButton}
       data-bottom-fold=""
       data-tip-side="left"
-      aria-label={name}
+      {...changedProps(shell, marked, name)}
       data-tip={name}
       onClick={() => shell.unfold(part.head.id, undefined, P)}
     >

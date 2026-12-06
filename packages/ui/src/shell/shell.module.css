@@ -106,13 +106,9 @@
     display: none;
   }
 
-  /* A folded tab group: its header only (its view's body hidden, and paused by the view). */
+  /* A folded tab group: its header only (its view's body hidden and paused by its frame's kept part, shell §3.3). */
   &[data-folded] {
     flex: 0 0 auto;
-
-    & [data-msui-view] > :not(header) {
-      display: none;
-    }
   }
 }
 
@@ -856,6 +852,32 @@
   line-height: var(--msui-shell-badge);
   text-align: center;
   pointer-events: none;
+}
+
+/* A changed view's mark (shell §3.2): a 6 px dot in the accent at its button's top right (`data-changed`), part of
+   the button (a press on it is the button's); a badge, drawn after it, covers it. The shell's own: a page's
+   `data-changed` elsewhere is not marked. */
+.shell [data-changed] {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: var(--msui-space-1);
+    right: var(--msui-space-1);
+    width: calc(1.5 * var(--msui-unit)); /* 6 */
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--msui-accent);
+  }
+}
+
+/* Forced colors drop the accent's background: the dot in the text's system color. */
+@media (forced-colors: active) {
+  .shell [data-changed]::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 
 /* The windows' layer over the main area: it lets the pointer through, its windows do not. */

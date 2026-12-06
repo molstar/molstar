@@ -8,6 +8,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
+import { changedProps } from './badge.js';
 import { type ContextMenuItem, menuPressActive, openContextMenu } from '../components/context-menu/context-menu.js';
 import { openRouteMenu } from '../components/context-menu/menu-routes.js';
 import type { ContextMenus } from '../components/context-menu/routes.js';
@@ -205,13 +206,19 @@ export function ViewFrame(props: ViewFrameProps) {
       onClick={() => props.onClose?.()}
     />
   ) : null;
+  // The fold button carries the view's changed mark (shell §3.2): a group folded to its header has no other button.
+  const foldTitle = derive(title, (t) =>
+    props.fold?.unfold ? shell.labels.unfoldGroup(t) : shell.labels.foldGroup(t),
+  );
   const foldButton = props.fold ? (
     <Button
       variant="ghost"
       size="sm"
       icon={<Icon name={props.fold.icon} />}
-      title={derive(title, (t) => (props.fold?.unfold ? shell.labels.unfoldGroup(t) : shell.labels.foldGroup(t)))}
+      title={foldTitle}
       class={classes.headerButton}
+      data-fold=""
+      {...changedProps(shell, ref, foldTitle)}
       onClick={() => props.fold?.run()}
     />
   ) : null;

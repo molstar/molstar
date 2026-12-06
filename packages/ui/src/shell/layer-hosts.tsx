@@ -14,6 +14,8 @@ import {
   deepActiveElement,
   focusables,
   focusedByKeyboard,
+  getScope,
+  Kept,
   onActive,
   onCleanup,
   rememberFocus,
@@ -45,7 +47,12 @@ export function focusInitial(layer: HTMLElement, content: boolean): void {
   layer.focus({ preventScroll: true });
 }
 
-/** A frame showing `ref`'s kept body (the body taken while it renders, given back when it goes). */
+/**
+ * A frame showing `ref`'s kept body (shell §3.1): the body taken from `bodies` the first time it shows, in a `Kept` (dom
+ * §1), given back when the frame goes. While `open` is false the body is hidden and paused, the header stays (a group
+ * folded to its header); it pauses with the frame too (the column hidden with the rail). Hidden with the focus in it,
+ * the focus goes to the header's fold button, else its first control.
+ */
 export function KeptFrame(props: {
   shell: ShellModel;
   bodies: ViewBodies;
@@ -60,20 +67,32 @@ export function KeptFrame(props: {
   headerRef?: (el: HTMLElement) => void;
   /** While false, the body is hidden and paused, the header stays (a folded tab group). */
   open?: ReadonlyState<boolean>;
+  /** Where the focus goes when the body hides with the focus in it (default: the header's fold button, else its first control). */
+  returnFocus?: () => HTMLElement | null | undefined;
 }) {
   const def = props.shell.view(props.ref);
   if (!def) return null;
   const token = {};
-  // The body pauses with the frame (the column hidden with the rail) and while folded, not only when it leaves.
-  let frameActive = true;
-  const sync = () => props.bodies.setActive(props.ref, token, frameActive && (props.open?.value ?? true));
-  const body = props.bodies.take(props.ref, token, props.placement, sync);
-  onActive((active) => {
-    frameActive = active;
-    sync();
-  });
-  if (props.open) watch([props.open], sync);
-  onCleanup(() => props.bodies.release(props.ref, token));
+  let header: HTMLElement | undefined;
+  const body = (
+    <Kept
+      when={props.open ?? true}
+      returnFocus={
+        props.returnFocus ??
+        (() => header && (header.querySelector<HTMLElement>('[data-fold]') ?? focusables(header)[0]))
+      }
+    >
+      {() => {
+        // The body's activity is the kept part's: paused while hidden and with the frame (dom §1).
+        const scope = getScope()!;
+        const sync = () => props.bodies.setActive(props.ref, token, scope.active);
+        const el = props.bodies.take(props.ref, token, props.placement, sync);
+        onActive(sync);
+        onCleanup(() => props.bodies.release(props.ref, token));
+        return el ?? null;
+      }}
+    </Kept>
+  );
   return (
     <ViewFrame
       shell={props.shell}
@@ -87,10 +106,33 @@ export function KeptFrame(props: {
       fold={props.fold}
       back={props.back}
       menuButton={props.bodies.ui.menuButton}
-      headerRef={props.headerRef}
+      headerRef={(el) => {
+        header = el;
+        props.headerRef?.(el);
+      }}
       body={body}
     />
   );
+}
+
+/**
+ * A `returnFocus` whose place is drawn only after the part hides (dom §7: a folded band's button, the controls' toggle):
+ * the focus goes to the part's nearest focusable ancestor meanwhile, then, once `source` changes, to `target()`.
+ */
+export function focusOnceDrawn(
+  source: ReadonlyState<unknown>,
+  target: () => HTMLElement | null | undefined,
+): () => undefined {
+  let pending = false;
+  watch([source], () => {
+    if (!pending) return;
+    pending = false;
+    target()?.focus({ preventScroll: true });
+  });
+  return () => {
+    pending = true;
+    return undefined;
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

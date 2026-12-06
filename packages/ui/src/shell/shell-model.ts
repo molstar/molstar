@@ -30,12 +30,14 @@ import { FreeRect } from './free-rect.js';
 import { fitWindows, paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
 import { ShellChrome } from './shell-chrome.js';
+import { ShellPresentation } from './shell-presentation.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 import { type PlacementHost, placeMissing, placementOf } from './view-placement.js';
 import { ViewRegistry } from './view-registry.js';
 import { ShellMoves } from './shell-moves.js';
 import { type PlaceResult, type StagePlacement, StagePlacements } from './placements.js';
 import { ShellBands } from './bands.js';
+import { ChangedViews } from './changed-views.js';
 import { PersonActs } from './person-acts.js';
 import { ViewState } from './view-state.js';
 import { hasShown } from './view-helpers.js';
@@ -46,12 +48,10 @@ import {
   isLayerHome,
   keyOf,
   type NamedLayout,
-  type OpenLayer,
   type PaneInsets,
   type PanePort,
   type PaneStatus,
   type RailItem,
-  type ShellMode,
   type ShellOptions,
   type ShellSection,
   type ShellViewDef,
@@ -95,7 +95,7 @@ let nextShellId = 1;
  * saves and restores), what is open in the layers over it, the mode. Operations are named for what a person does; each
  * is one change of the layout.
  */
-export class ShellModel {
+export class ShellModel extends ShellPresentation {
   /** What is registered (`view-registry.ts`): the views and which are absent are read here. */
   readonly #registry: ViewRegistry;
   readonly #views: State<ReadonlyMap<string, ShellViewDef>>;
@@ -111,6 +111,8 @@ export class ShellModel {
   readonly placements: StagePlacements;
   /** The bands along the content's edges (shell §2.1, Bands; `bands.ts`): their mode, order, size and fold. */
   readonly bands: ShellBands;
+  /** The views changed out of sight (shell §3.2, `changed-views.ts`): `markChanged`'s, cleared when they show. */
+  readonly changedViews: ChangedViews;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
   readonly #viewState = new ViewState();
   /** The panes' state (`pane-state.ts`); the model reads and writes the maximized and the active pane. */
@@ -142,7 +144,20 @@ export class ShellModel {
   readonly contentRect: ReadonlyState<Rect>;
 
   constructor(options: ShellOptions = {}) {
-    this.labels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
+    const labels: ShellLabels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
+    // the chrome first: the base reads it (`ShellPresentation`); its lookup of a view is this model's, once made
+    let self: ShellModel | undefined;
+    const view = (id: string) => self?.view(id);
+    const chrome = new ShellChrome(
+      options.mode ?? 'auto',
+      options.compactWidth ?? 720,
+      labels.fullscreenUnavailable,
+      view,
+    );
+    super(chrome);
+    self = this;
+    this.#chrome = chrome;
+    this.labels = labels;
     this.folds = { bottomFold: options.bottomFold ?? 'rail' };
     this.dropOutside = options.dropOutside ?? 'float';
     this.docking = options.docking ?? 'beside';
@@ -153,12 +168,6 @@ export class ShellModel {
     });
     this.#views = this.#registry.views;
     this.#absent = this.#registry.absent;
-    this.#chrome = new ShellChrome(
-      options.mode ?? 'auto',
-      options.compactWidth ?? 720,
-      this.labels.fullscreenUnavailable,
-      (id) => this.view(id),
-    );
     this.#placement = placementOf((id) => this.view(id), options);
     this.#layout = new State(validateLayout(options.layout) ?? defaultLayoutOf(options.layouts));
     if (this.#chrome.modeOptionState.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
@@ -251,6 +260,12 @@ export class ShellModel {
       this.#viewState.forget(ref);
     });
     this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op), options.band);
+    const layered = (ref: ViewRef) => this.#chrome.layered(ref) || this.placements.over.value === ref;
+    this.changedViews = new ChangedViews({
+      known: (ref) => !!this.view(ref),
+      here: (ref) => !!this.view(ref) && (!!findView(this.#layout.value, ref) || layered(ref)),
+      sources: [this.#layout, this.#views, this.card, this.page, this.modal, this.placements.over],
+    });
   }
 
   /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */
@@ -437,16 +452,6 @@ export class ShellModel {
         this.#setLayout(this.#moves.shown(ref, def, options, rules), ref);
       }),
     );
-  }
-
-  /** Where a card's Back goes: the first card in its chain still registered; none hides Back (shell §3.6). */
-  backTarget(open: OpenLayer | undefined): OpenLayer | undefined {
-    return this.#chrome.backTarget(open);
-  }
-
-  /** The card's Back (shell §3.6): the card it came from opens again in its place; false when it came from none. */
-  back(): boolean {
-    return this.#chrome.back();
   }
 
   /** A press on a strip button: shows the view, or folds its open docked group (a pane's or a window's tab never folds). */
@@ -676,6 +681,11 @@ export class ShellModel {
     this.#setLayout(raiseWindow(this.#layout.value, groupId));
   }
 
+  /** Marks `ref` changed out of sight (shell §3.2): a dot on its rail button and tab until it shows; none while it shows. */
+  markChanged(ref: ViewRef): void {
+    this.changedViews.mark(ref);
+  }
+
   /** The views out of view by the person's choice (`close` of a docked single view; `show` brings one back). */
   get hiddenViews(): ReadonlyState<readonly ViewRef[]> {
     return this.#hiddenViews;
@@ -688,61 +698,6 @@ export class ShellModel {
 
   get railShown(): ReadonlyState<boolean> {
     return this.#railShown;
-  }
-
-  get card(): ReadonlyState<OpenLayer | undefined> {
-    return this.#chrome.card;
-  }
-
-  get page(): ReadonlyState<OpenLayer | undefined> {
-    return this.#chrome.page;
-  }
-
-  get modal(): ReadonlyState<OpenLayer | undefined> {
-    return this.#chrome.modal;
-  }
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // Expand and Fullscreen (shell §3.9)
-
-  /** Expanded (shell §3.9): the shell's chrome away, the main area takes the shell; not saved, left by a docked show. */
-  get expanded(): ReadonlyState<boolean> {
-    return this.#chrome.expandedState.asReadonly;
-  }
-
-  /** Expands (`true`), steps back (`false`), or toggles (no argument). */
-  toggleExpanded(on = !this.#chrome.expandedState.value): void {
-    this.#chrome.expandedState.set(on);
-  }
-
-  /** Whether the shell is fullscreen now (the view writes back what the browser did, its own Esc included). */
-  get fullscreen(): ReadonlyState<boolean> {
-    return this.#chrome.fullscreen;
-  }
-
-  /** What was asked of fullscreen (the view does it, then writes the result); undefined: nothing pending. */
-  get fullscreenRequest(): ReadonlyState<boolean | undefined> {
-    return this.#chrome.fullscreenRequest;
-  }
-
-  /** Whether fullscreen can be asked for here, or why not (an iframe that forbids it; headless: no screen). */
-  get fullscreenAvailable(): ReadonlyState<true | string> {
-    return this.#chrome.fullscreenAvailable;
-  }
-
-  /** Asks for fullscreen (or out of it); nothing where it is not available. */
-  requestFullscreen(on?: boolean): void {
-    this.#chrome.requestFullscreen(on);
-  }
-
-  /** The view's: what the browser did (and the request is done). */
-  setFullscreen(on: boolean): void {
-    this.#chrome.setFullscreen(on);
-  }
-
-  /** The view's: whether fullscreen can be asked for, or why not. */
-  setFullscreenAvailable(available: true | string): void {
-    this.#chrome.setFullscreenAvailable(available);
   }
 
   /** What an instance is about (`show`'s `subject`). */
@@ -766,28 +721,5 @@ export class ShellModel {
   /** The main area's size: windows open and stay inside it (`fitWindows`), the region's panes give way. */
   setArea(width: number, height: number): void {
     this.#sizing.setArea(width, height);
-  }
-
-  get area(): ReadonlyState<{ width: number; height: number }> {
-    return this.#chrome.areaState.asReadonly;
-  }
-
-  /** The shell's own measured width (px; 0 while unmeasured, headless). */
-  get width(): ReadonlyState<number> {
-    return this.#chrome.widthState.asReadonly;
-  }
-
-  get mode(): ReadonlyState<ShellMode> {
-    return this.#chrome.modeState;
-  }
-
-  /** The mode asked for (`ShellOptions.mode`, then `setModeOption`): `auto` follows the width. */
-  get modeOption(): ReadonlyState<'auto' | ShellMode> {
-    return this.#chrome.modeOptionState.asReadonly;
-  }
-
-  /** The mode from now on (shell §3.7): `auto` (by the width), `desktop` or `compact`, as a person picks it. Not saved. */
-  setModeOption(mode: 'auto' | ShellMode): void {
-    this.#chrome.modeOptionState.set(mode);
   }
 }

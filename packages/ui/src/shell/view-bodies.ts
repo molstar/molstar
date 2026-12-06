@@ -61,7 +61,7 @@ export class ViewBodies {
    * The body of `ref`, now shown by `owner` (a frame): active, `placement` where it shows. `sync` is the frame's: it
    * sets the body's activity (`setActive`), called when the body comes back to a frame it was taken from.
    */
-  take(ref: ViewRef, owner: object, placement: ViewPlacement, sync?: () => void): HTMLElement | undefined {
+  take(ref: ViewRef, owner: object, placement: ViewPlacement, sync: () => void): HTMLElement | undefined {
     const def = this.shell.view(ref);
     if (!def) return undefined;
     this.#placements.set(ref, placement);
@@ -71,6 +71,7 @@ export class ViewBodies {
       this.#drop(ref);
       b = undefined;
     }
+    const made = !b;
     if (!b) {
       const scope = this.owner.child();
       const ctx = viewContext(this.shell, ref, () => this.#placements.get(ref) ?? placement);
@@ -88,7 +89,10 @@ export class ViewBodies {
     b.displaced.delete(owner);
     b.owner = owner;
     b.sync = sync;
-    b.scope.setActive(true);
+    // Its activity the frame's at once (a frame in a paused group never shows it, even for a moment: shell §3.2, a mark).
+    sync();
+    // Whether it shows, told to the marks (shell §3.2): its activity, after the frame's first.
+    if (made) b.scope.onActive((active) => this.#shown(ref, active));
     return b.el;
   }
 
@@ -139,6 +143,7 @@ export class ViewBodies {
     const b = this.#bodies.get(ref);
     if (!b) return;
     b.scope.dispose();
+    this.#shown(ref, false);
     b.el.remove();
     for (const d of b.displaced.values()) d.mark.remove();
     this.#bodies.delete(ref);
@@ -151,8 +156,16 @@ export class ViewBodies {
     }
   }
 
+  /** Whether `ref`'s body shows, told to the marks (shell §3.2). */
+  #shown(ref: ViewRef, shown: boolean): void {
+    this.shell.changedViews.shown(ref, shown);
+  }
+
   dispose(): void {
-    for (const b of this.#bodies.values()) b.scope.dispose();
+    for (const [ref, b] of this.#bodies) {
+      b.scope.dispose();
+      this.#shown(ref, false);
+    }
     this.#bodies.clear();
   }
 }

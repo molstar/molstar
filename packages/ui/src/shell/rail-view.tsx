@@ -18,7 +18,7 @@ import { type RailItem, type ShellModel } from './shell-model.js';
 import { putBackRows, railMenu } from './view-menu.js';
 import { groupNode } from './dock-tree.js';
 import { BottomFoldButton, edgeContainer, foldedPart, groupsIn } from './folds-view.js';
-import { Badge, badgedLabel } from './badge.js';
+import { Badge, badgedLabel, changedName, changedProps } from './badge.js';
 import { menuRoot, shownViews, activeOf, sameEntries, sameGroup, hasShown } from './view-helpers.js';
 import { columnFolded, containerFolded, isFolded } from './folds.js';
 
@@ -106,7 +106,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           data-rail-button=""
           data-ref={ref}
           data-tip-side="left"
-          aria-label={badgedLabel(t, def.title, def.badge)}
+          {...changedProps(shell, ref, badgedLabel(t, def.title, def.badge))}
           data-tip={def.title}
           onClick={() => pressView(e.view!)}
           onContextMenu={(ev: MouseEvent) => {
@@ -180,6 +180,9 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
   ]);
   let moreButton!: HTMLElement;
   const overflow = derive([entries, fit], (es, f) => es.filter((e) => f.hidden.has(e.id)));
+  const moreMarked = shell.changedViews.anyMarked(
+    derive(overflow, (o) => o.flatMap((e) => (e.view ? [e.view.ref] : []))),
+  );
   rail.append(
     (
       <>
@@ -226,7 +229,8 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                   class={classes.railButton}
                   data-rail-button=""
                   data-tip-side="left"
-                  aria-label={t.more}
+                  // a view under it changed out of sight (shell §3.2): its mark on More, read in its name
+                  {...changedProps(shell, moreMarked, t.more)}
                   data-tip={t.more}
                   aria-haspopup="menu"
                   ref={(el: HTMLElement) => (moreButton = el)}
@@ -236,7 +240,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                       moreButton,
                       overflow.value.map((e) => ({
                         id: e.id,
-                        label: e.view ? e.view.def.title : e.item!.title,
+                        label: e.view ? changedName(shell, e.view.ref, e.view.def.title) : e.item!.title,
                         icon: e.view ? e.view.def.icon : e.item!.icon,
                         run: () => (e.view ? pressView(e.view) : press(e.item!, moreButton)),
                       })),
@@ -357,6 +361,7 @@ export function RailToggle(props: { shell: ShellModel; compact: ReadonlyState<bo
           variant="ghost"
           icon={derive(icon, (i) => <Icon name={i} />)}
           title={shell.labels.showViews}
+          data-rail-toggle=""
           onClick={() => shell.toggleRail(true, { by: 'person' })}
         />
       )}

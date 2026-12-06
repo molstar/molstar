@@ -34,7 +34,7 @@ import { type CornerPart, CornerStack, type StageCorner } from '../stage/corner-
 import { relayHover } from '../stage/hover-label.js';
 import { UnmeasuredArea } from './shell-types.js';
 import { bandsOf, MinBandSize, type Side, type ViewRef } from './layout.js';
-import { KeptFrame } from './layer-hosts.js';
+import { focusOnceDrawn, KeptFrame } from './layer-hosts.js';
 import type { ShellModel } from './shell-model.js';
 import type { ViewBodies } from './view-bodies.js';
 
@@ -209,6 +209,15 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
           placement="band"
           head="none"
           open={derive(box, (b) => !!b)}
+          // folded with the focus in it (dom §7): to its folded button once drawn, wherever its stack is (the app's place
+          // too), else its stack's "N more" it is behind; with no stack (a pane maximized over the content), the main area
+          returnFocus={focusOnceDrawn(box, () => {
+            const root = el.getRootNode() as ParentNode;
+            return box.value
+              ? null
+              : (root.querySelector<HTMLElement>(`[data-band-ref="${CSS.escape(ref)}"] button`) ??
+                  root.querySelector<HTMLElement>('[data-band-stack] [aria-expanded]'));
+          })}
         />
       </div>
       <Show when={derive(mode, (m) => m === 'over')}>

@@ -35,6 +35,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `free-rect.ts`                        | `FreeRect`, `overInsets`, `freeRectOf`, `EdgeWidth`: the free rectangle, from the main area's size, the layout and the bands (§2.1, Docking) |
 | `pane-state.ts`                       | `PaneState`: a pane's status, port, title and insets; active, hovered, focused, maximized (§2.1)                                             |
 | `shell-chrome.ts`                     | `ShellChrome`: the card, page and modal; expanded, fullscreen, the width, the area, the mode (§3.6, §3.9)                                    |
+| `shell-presentation.ts`               | `ShellPresentation`: the base of `ShellModel` reading its chrome (the layers, Back, Expand, Fullscreen, the sizes, the mode)                 |
 | `view-state.ts`                       | `ViewState`: a view's subject and section focus (§2)                                                                                         |
 | `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`: the rail's order, steps and More (§3.2)                                                               |
 | `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                                          |
@@ -55,7 +56,8 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `region-view.tsx`                     | `Region`, `MaximizedHost`, `OverHost`, `followPlacements`: the main area's region, the placed views (§2.1)                                   |
 | `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2)                                                                                                    |
 | `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                                    |
-| `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2)                                                                   |
+| `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2); `changedProps`, `changedName` (§3.2)                             |
+| `changed-views.ts`                    | `ChangedViews`: the views changed out of sight, `markChanged`'s (§3.2)                                                                       |
 | `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4)                                                                                                          |
 | `dock-targets.ts`                     | `dockTargets`, `hitZone`: the zones a drag offers, pure (§3.10)                                                                              |
 | `dock-clear.ts`                       | `clearGuides`, `clearShift`: the guides moved off the stage's chrome, pure (§3.10)                                                           |
@@ -66,7 +68,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `dock-folds.ts`                       | `DockFolds`: a folded part unfolded under a drag (§3.10)                                                                                     |
 | `dock-drag.tsx`                       | `DockDrag`: the press (slop, long press, locked and fixed), its one listener, the swallowed click (§3.10)                                    |
 | `dock-session.tsx`                    | `createDockSession`: the drag itself, the overlay it makes, the drop, Move to's read (the drag's chunk, §3.10)                               |
-| `layer-hosts.tsx`                     | `CardHost`, `PageHost`, `ModalHost`, `KeptFrame` (§3.6)                                                                                      |
+| `layer-hosts.tsx`                     | `CardHost`, `PageHost`, `ModalHost` (§3.6), `KeptFrame` (§3.1, on `Kept`)                                                                    |
 | `shell-overlays.tsx`                  | `BusyOverlay`, `FileDrop` (§3.6)                                                                                                             |
 | `compact-view.tsx`                    | `Compact`: the compact layout (§3.7)                                                                                                         |
 | `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                                                           |
@@ -537,9 +539,11 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   Shift+F10, Unfold first) joins one corner stack (`CornerStack`, stage §2) at the app's corner of the content's share
   (`contentRect`) (`ShellOptions.band.foldTo`, default the top right; `bands.foldTo`), `--msui-stage-edge` in, over
   every band and its fade; the app's own parts (`ShellView`'s `bandCorner`) in it after the folded bands, in their
-  order. Never gone: a folded band always has its button (past `max`, behind "N more"). With `band.foldTo: 'app'` the
-  shell draws no stack: the app places `FoldedBands` (exported from `shell-view`), say first in its stage's top-right
-  column, so the buttons never lie over that column.
+  order. Never gone: a folded band always has its button (past `max`, behind "N more"); folded with the focus in its
+  body, the focus goes to that button once drawn (the app's place too), else to the "N more" it is behind, else (no
+  stack: a pane maximized over the content) the main area (dom §7). With `band.foldTo: 'app'` the shell draws no stack:
+  the app places `FoldedBands` (exported from `shell-view`), say first in its stage's top-right column, so the buttons
+  never lie over that column.
 - **The content keeps its chrome past them**: the content's pane port (`panePort('content').insets`) has the bands over
   it as `top`, `right`, `bottom`, `left` (folded, hidden or pushing: none; a pushing band makes the content smaller
   instead), so a stage given those insets keeps its corners, its line and its hover label past them (stage §2).
@@ -681,8 +685,10 @@ keeps its state (a canvas is not rebuilt).
   window's rectangle, the bodies kept): a drag's frames write the layout, and only what the drag moves is written.
 - **Bodies are kept across moves** (`ViewBodies`): a view's body is made once, in a scope of its own, and handed to the
   frame that shows it now; released by every frame it is paused and detached, not disposed. It is disposed when the view
-  leaves the layout and every layer. Why: a scroll, a draft or a plot's zoom survives popping out, docking back and
-  folding.
+  leaves the layout and every layer. A frame (`KeptFrame`) holds the body in a `Kept` (dom §1): taken the first time the
+  frame shows it (`open`), hidden and paused while `open` is false (a group folded to its header, a band folded) or the
+  frame is paused, the focus in it then going to the header's fold button, else its first control. Why: a scroll, a
+  draft or a plot's zoom survives popping out, docking back and folding.
 - **What drags** (§3.10): a tab (its view), a docked view's header (its view), a group header's empty part (its group,
   `moveGroup`: a header with tabs), a rail button or a folded edge's button (its view), a band's end (its view: the band
   has no header and no title, D10, so its fold and ⋯ are its handle; a click on them stays theirs, a press moved past
@@ -728,6 +734,18 @@ keeps its state (a canvas is not rebuilt).
   column's views: its lower groups' views join as a section of their own (`column`, after the strip; a press unfolds the
   column on that view). Never a strip beside the rail: the rail is the column's edge already. The open view's button is
   its background only (`aria-selected`). A view's badge is on its button (§2, Badges), read in its name.
+- **A changed view's mark** (`ShellModel.markChanged(ref)`, `changedViews`, `changed-views.ts`): an app says something
+  changed in a view out of sight (a result arrived, a list grew); a 6 px accent dot (`data-changed`, drawn by the
+  shell's style: inside the shell only; `CanvasText` in forced colors) at the top right of wherever the view's button or
+  header stands: its rail button and its tab, the left edge's folded button, the compact bar's button, the fold button
+  of its group folded to its header (a single view has no tab), and a button that stands for several views when any of
+  them is marked (the folded bottom's, the rail's and the compact bar's More, whose menu rows read it too); until the
+  view shows; a view showing is never marked. Read in the button's name (`labels.changed`: "Notes, changed"); a badge
+  drawn over it. Whether a view shows is its body's activity (`ViewBodies`: in a frame that is shown and not paused), so
+  a shell with no views drawn marks and never clears. A mark goes with its view: unregistered, or out of the layout and
+  every layer (an instance closed), it is forgotten, so the view shown again is not marked from before; a ref that is
+  not there is not marked (an unknown one warned). Why: a badge counts what the app counts; the mark only says "look
+  here", and goes once looked at.
 - **The foot's bottom button**: with `ShellOptions.bottomFold` `rail` (default), the folded bottom group's one button
   (§3.3) is the foot's first section.
 - A view button's context menu (or Shift+F10, the menu key) is `railMenu`: Hide, **Put back <title>** for every hidden
@@ -776,8 +794,11 @@ keeps its state (a canvas is not rebuilt).
   showed last; where: `bottomFold` `rail` (the rail's foot; the handle when no rail shows) or `handle` (`BottomHandle`:
   a tab at the main area's bottom edge, 8 px in from the group's start, raised as the stage's pills); the main area at
   full height. **A lower group** folded on its own shows its 32 px header inside its column (its tabs, ✕ and its unfold
-  button); a press on the header's own part unfolds it. Desktop only (compact has the sheet). Why: a strip beside the
-  rail repeated its buttons, a band across the main area took its room (gate 0b, the authors).
+  button); a press on the header's own part unfolds it; its body is hidden and paused by its frame's kept part (`Kept`,
+  dom §1; made when the group first unfolds, if it started folded), and the focus in the group as it folds or unfolds
+  goes to the new header's fold button (the press's), else its selected tab (dom §7). Desktop only (compact has the
+  sheet). Why: a strip beside the rail repeated its buttons, a band across the main area took its room (gate 0b, the
+  authors).
 - **A kept body goes back to the frame it was taken from** (`ViewBodies`): a frame in a paused group (folded) does not
   follow the layout, so a pane can take the view's body meanwhile; when that pane lets go, the body returns to the frame
   still there (a mark holds its place). Why: a view moved back into a folded group after a restore showed its header
@@ -910,8 +931,9 @@ keeps its state (a canvas is not rebuilt).
   closes the card or the window, or the sheet. The bar holds the `compactBar` views docked beside the main area; the
   rest are under More. The main area's region and bands stay as they are: their views are never in the sheet (a body is
   in one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden (`toggleRail(false)`,
-  an app's "hide the controls") hides the sheet and its bar too, and the rail's toggle in the main area's corner brings
-  them back: hidden controls are hidden at any width.
+  an app's "hide the controls") hides the sheet and its bar too (the sheet's view paused, out of sight; the focus in it
+  goes to the toggle that brings them back, dom §7), and the rail's toggle in the main area's corner brings them back:
+  hidden controls are hidden at any width.
 - **Embedded**: the desktop layout with the rail starting hidden and windows at 0.8 of their size; it does not switch to
   compact.
 - **The mode** is `ShellOptions.mode` (`auto`: compact below `compactWidth`), then a person's (`setModeOption`,
@@ -1151,7 +1173,7 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `back(title)`, `loadFailed(what)`, `retry` (a lazy view that could not load), `fullscreenUnavailable`,
   `fullscreenNoApi`, `fullscreenNotAllowed`.
 - **Folds**: `foldedViews` (the left edge's toolbar), `foldGroup(title)`, `unfoldGroup(title)`, `fold` (⋯'s row),
-  `badged(title, count)`.
+  `badged(title, count)`, `changed(name)` (a changed view's mark, §3.2).
 - **The menus** (`viewMenu`, `paneMenu`, `railMenu`): `dock`, `moveWithKeyboard`, `resizeWithKeyboard`,
   `adjustHint(how)` (a window's hint while it moves by keys), `resetPosition`, `float`, `splitBelow`, `splitRight`,
   `moveUp`, `moveDown`, `dockRight`, `moveToWindow(title)`, `hide`, `removeFromLayout`, `putBack(title)`,

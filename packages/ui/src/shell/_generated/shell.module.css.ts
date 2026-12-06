@@ -170,10 +170,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 
   &[data-folded] {
     flex: none;
-
-    & [data-msui-view] > :not(header) {
-      display: none;
-    }
   }
 }
 
@@ -833,6 +829,28 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   position: absolute;
   top: -2px;
   right: -2px;
+}
+
+.msui-shell-shell [data-changed] {
+  position: relative;
+
+  &:before {
+    content: "";
+    top: var(--msui-space-1);
+    right: var(--msui-space-1);
+    width: calc(1.5 * var(--msui-unit));
+    aspect-ratio: 1;
+    background: var(--msui-accent);
+    border-radius: 50%;
+    position: absolute;
+  }
+}
+
+@media (forced-colors: active) {
+  .msui-shell-shell [data-changed]:before {
+    forced-color-adjust: none;
+    background: canvastext;
+  }
 }
 
 .msui-shell-windows {

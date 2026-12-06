@@ -181,9 +181,9 @@
 /* An upright band's view (shell §2.1, Bands: the whole band along it): its body's content is the band's height, a
    definite one, so a content of `height: 100%` (a bar standing upright) draws at the band's height, not at none; a
    taller content grows it (`max-content`), so it scrolls with its padding. A band across the content keeps its
-   content's height (the fit). */
-[data-band][data-edge="left"] > * > .frame[data-placement="band"] > .bodyWrap > .body > * > .bodyContent,
-[data-band][data-edge="right"] > * > .frame[data-placement="band"] > .bodyWrap > .body > * > .bodyContent {
+   content's height (the fit). The body sits in its frame's kept part (`> *`, `Kept`: dom §1). */
+[data-band][data-edge="left"] > * > .frame[data-placement="band"] > * > .bodyWrap > .body > * > .bodyContent,
+[data-band][data-edge="right"] > * > .frame[data-placement="band"] > * > .bodyWrap > .body > * > .bodyContent {
   height: 100%;
   min-height: max-content;
 }
