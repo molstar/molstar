@@ -8,7 +8,7 @@ occlusion's radius close in). Goal: every effect tiles, and a tiled image equals
 ## Principle
 
 **A pixel's computation depends on frame coordinates only, never on the tile's.** The whole render is the one-tile case
-of the tiled one. Three things break it today, each with its fix:
+of the tiled one. Three things broke it, each with its fix:
 
 1. **Tile-local coordinates**: noise and sizes keyed to `gl_FragCoord`, `uTexSize` or the viewport → a frame rect
    (tile origin and frame size) every pass can read.
@@ -20,7 +20,7 @@ of the tiled one. Three things break it today, each with its fix:
 
 ## Where each effect stands (audit)
 
-| Effect                   | Reach in frame pixels                                                                    | Tile-local today                                                                                 |
+| Effect                   | Reach in frame pixels                                                                    | Tile-local before the plan                                                                       |
 | ------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | SSAO, single scale       | `2^radius·ppu` + blur `(k/2)/s` + normals 2/s + upsample 1/s (`s` with the pixel ratio)  | bayer4 rotation on `gl_FragCoord`; `floor(W·s)` grid; `uPixelScale` per tile; clamp to the tile  |
 | SSAO, multi-scale        | its level window's far end, farther under a perspective; blur ≤ 10 CSS px                | as above, plus the half and quarter depth copies' grids                                          |
@@ -38,8 +38,9 @@ of the tiled one. Three things break it today, each with its fix:
 | Output dither            | 0                                                                                        | interleaved gradient noise on `gl_FragCoord` (fixed: the frame's pixel); the backends' origins differ |
 | Glow light               | 4 cells of `8·2^level` px (its radius on screen) + 2                                     | its cells' grid starts at the tile's origin (fixed: the frame's)                                 |
 
-No pass reduces over the whole frame (no exposure or histogram); `emissiveAverage`, `opacityAverage` and the DOF focus
-are scene values, the same in every tile.
+Every row's tile-local part is fixed (steps 2–6); what is left is under each step's Left. No pass reduces over the
+whole frame (no exposure or histogram); `emissiveAverage`, `opacityAverage` and the DOF focus are scene values, the
+same in every tile.
 
 ## Steps
 
@@ -101,8 +102,8 @@ count from the bottom-left in both backends: they stay as they are on the canvas
   - Illumination: the tracer's random state at the frame's pixel (`uFrameOffset`); exact once illumination tiles
     (step 6).
   - The orthographic skybox's camera copies the crop, as the perspective one already did.
-- Left: the output dither (on `modular-render-passes-pr`); SSAO's `uPixelScale` (multi-scale, on `ssao-multiscale`)
-  goes with that branch.
+  - The output step's dither at the frame's pixel (`uFrameOffset`), and SSAO's `uPixelScale` by the canvas's CSS
+    pixels (`SsaoPass.screenScale`), with the branches they were on.
 
 ### 3. Alignment and reduced grids
 
@@ -457,11 +458,6 @@ shadows past the tile, outlines, depth of field; bloom at its largest reach: sil
 targets of 512: its band 64, below). The visual `tiles/guard-band/` cases (occlusion, shadows, outlines, depth of
 field, bloom) within the bar on WebGL2, WebGL1 and WebGPU.
 
-Left:
-
-- Whether the interactive canvas gets the band too (a larger drawing buffer, the viewport its middle; costs every
-  frame, so likely not).
-
 Done: the image panel's control in Struct\*'s viewer (Guard band, the config's at first; `ImageRequest.guardBand`).
 
 Done: bloom's period in `auto`'s band no coarser than the band rounded up to a power of two (`ImagePass.guardAlign`,
@@ -503,5 +499,7 @@ Done:
 - Occlusion's near zone (32 SSAO texels, the full depth) stays in the tile, raising the overlap past the eighth on
   small targets (240² on 128: 64 tiles, within the bar); at an export's targets (2048 and up, an eighth 256) it fits.
   Accepted: a smaller zone would change occlusion's look on the canvas too (step 5).
+- The interactive canvas gets no guard band (step 6b): a larger drawing buffer every frame, the viewport its middle,
+  for edges an image can render past on request.
 - Tolerance: at most 1 level for 99.9% of the pixels, a few at silhouettes, the same for the context's effects; the
   multi-resolution tradeoffs also judged by eye (step 1).
