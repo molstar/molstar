@@ -1228,12 +1228,12 @@ held the focus gives the focus to the canvas (`returnFocus`: the stage's canvas 
 the selection to a kind. A clear of a selection leaves "Selection cleared" with Restore (`selection.previous`) in its
 place for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it): a toast (ui's `StatusPill`: Restore a button with
 its icon, the time a ring around it, held while the pointer or the focus is on it, `SelectionBarModel.holdRestore`),
-then its ✕ ("Dismiss", reached by Tab: `dismissRestore`, the toast and its time gone); a press elsewhere on it does
-nothing. Why the ✕: a notice with an action has one (ui status §1; the authors: "would work with toasts with undo as
-well"), and Restore stays safe from a stray click. Color, Show as and Hide read atoms: over other kinds only they are
-greyed "Select atoms first (the selection is 1 volume cell)" (`SelectionBarModel.atoms`), beside other kinds the
-sentence saying what they act on ("Color the 1 residue …; leaves 1 volume cell as is") is their accessible description
-and tip, their name their word.
+then its ✕ ("Dismiss", reached by Tab: `dismissRestore`, the toast and its time gone; the focus in it goes to the canvas
+box); a press elsewhere on it does nothing. Why the ✕: a notice with an action has one (ui status §1; the authors:
+"would work with toasts with undo as well"), and Restore stays safe from a stray click. Color, Show as and Hide read
+atoms: over other kinds only they are greyed "Select atoms first (the selection is 1 volume cell)"
+(`SelectionBarModel.atoms`), beside other kinds the sentence saying what they act on ("Color the 1 residue …; leaves 1
+volume cell as is") is their accessible description and tip, their name their word.
 
 ### Tools
 
@@ -1403,8 +1403,9 @@ edits are saved, never undone (plugin › Session › Snapshots).
   switches in place: no row is made again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`), then its ✕ ("Dismiss",
-  reached by Tab: `dismissRestore`, the row and its time gone); a press elsewhere on the row does nothing. Why: a notice
-  with an action has one (ui status §1), and Restore stays safe from a stray click.
+  reached by Tab: `dismissRestore`, the row and its time gone; the focus in it goes to the list's Tab stop, else the
+  list); a press elsewhere on the row does nothing. Why: a notice with an action has one (ui status §1), and Restore
+  stays safe from a stray click.
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
 - **Session** (the toolbar's More, v5's Save as File and Remote States): Save session (`session.save`, `archive`: with
   its data, v5's Session) and Save state (`tree`, v5's State) to the page's download, Open session… (`.molx`, `.molj`,
