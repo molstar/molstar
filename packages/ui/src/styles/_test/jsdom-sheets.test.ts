@@ -6,38 +6,43 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// jsdom refuses the registry's nested rules that do not begin with `&` and prints a warning per sheet; the test setup
-// drops that message for the registry's own sheet and no other (`vitest.setup.ts`).
+// jsdom refuses a nested rule whose selector does not begin with `&` and applies no rule inside a layer: the test setup
+// writes the registry's sheet flat where a `<style>` takes it (`vitest.setup.ts`), so the document holds every rule.
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { classes } from '../../components/logo/_generated/wordmark.module.css.js';
 import { adoptStyles, releaseStyles } from '../registry.js';
-import '../../components/logo/_generated/wordmark.module.css.js';
 
-const warnings = () => {
-  const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  return { spy, printed: () => spy.mock.calls.map(String).filter((m) => m.includes('Could not parse CSS stylesheet')) };
-};
+afterEach(() => {
+  releaseStyles(document);
+  document.body.replaceChildren();
+});
 
-describe('the warning of a sheet jsdom refuses', () => {
-  it('is not printed for the registry’s sheet', () => {
-    const { printed } = warnings();
-    const style = document.createElement('style');
-    document.head.append(style);
+const registrySheet = () => document.querySelector<HTMLStyleElement>('style[data-msui-styles]')!.sheet!;
+const rules = () => [...registrySheet().cssRules].filter((r): r is CSSStyleRule => r instanceof CSSStyleRule);
+
+describe('the registry’s sheet in jsdom', () => {
+  it('is parsed whole, its nested rules whose selector does not begin with `&` among them, with no warning', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     adoptStyles(document);
-    // the sheet the registry writes (as a `<style>` where no constructed sheet is adopted) is refused by the parser
-    style.textContent = [...document.querySelectorAll('style[data-msui-styles]')].map((s) => s.textContent).join('\n');
-    expect(style.sheet!.cssRules.length).toBeGreaterThan(0);
-    releaseStyles(document);
-    style.remove();
-    expect(printed()).toEqual([]);
+    const flash = document.createElement('div');
+    flash.className = classes.flash;
+    const host = document.createElement('div');
+    host.dataset.flash = 'often';
+    host.append(flash);
+    document.body.append(host);
+    // the rule `[data-flash="often"] > &`, nested in the flash's own: it selects the flash in this host
+    const selecting = rules().filter(
+      (r) => r.selectorText.startsWith('[data-flash="often"]') && flash.matches(r.selectorText),
+    );
+    expect(selecting).toHaveLength(1);
+    expect(selecting[0].style.getPropertyValue('animation')).toContain('flash-often');
+    expect(spy.mock.calls.map(String).filter((m) => m.includes('Could not parse CSS stylesheet'))).toEqual([]);
   });
 
-  it('is printed for any other sheet', () => {
-    const { printed } = warnings();
-    const style = document.createElement('style');
-    document.head.append(style);
-    style.textContent = '.a { color: red; .b { color: blue; } }';
-    style.remove();
-    expect(printed()).toEqual(['Could not parse CSS stylesheet']);
+  it('holds the rules of its layers, which jsdom would not apply inside the layer', () => {
+    adoptStyles(document);
+    const own = rules().find((r) => r.selectorText === `.${classes.wordmark}`);
+    expect(own?.style.getPropertyValue('display')).toBe('block');
   });
 });

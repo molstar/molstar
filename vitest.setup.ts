@@ -6,6 +6,7 @@
  */
 
 import { afterAll, vi } from 'vitest';
+import { flattenSheet } from './packages/ui/src/testing/flatten.js';
 
 // The root scopes of the DOM runtime (`@molstar/ui/dom`) a file leaves are disposed when it
 // ends, and the document emptied: the worker's next files share the document, and a view left listening on it wakes up
@@ -45,31 +46,27 @@ const domBaseline = (): DomBaseline | undefined => {
 domBaseline();
 
 // jsdom's parser refuses the nested rules of `@molstar/ui`'s stylesheets whose selector does not begin with `&`
-// (`[data-x] > &`, `.a:hover &`: valid CSS nesting, read by every browser), drops them from the computed styles and
-// prints "Could not parse CSS stylesheet" for each sheet a file adopts. The message is dropped when the refused sheet is
-// the UI registry's own (it starts with its layer order) and the parser says "Identifier is expected" (the nesting);
-// any other refused sheet still prints, as the environment prints it (to the console as it is when the error comes).
-// Once per environment: its virtual console is the worker's, kept across files.
-const UiSheetsFiltered = Symbol.for('molstar.test.uiSheetsFiltered');
-{
-  type Refusal = { type?: string; message?: string; sheetText?: string; cause?: { message?: string; stack?: string } };
-  type VirtualConsole = {
-    removeAllListeners(name: string): void;
-    on(name: string, listener: (e: Refusal) => void): void;
-  };
-  const virtualConsole = (globalThis as { jsdom?: { virtualConsole: VirtualConsole } }).jsdom?.virtualConsole;
-  const flagged = virtualConsole as unknown as Record<symbol, boolean> | undefined;
-  if (virtualConsole && flagged && !flagged[UiSheetsFiltered]) {
-    flagged[UiSheetsFiltered] = true;
-    virtualConsole.removeAllListeners('jsdomError');
-    virtualConsole.on('jsdomError', (e) => {
-      if (
-        e.type === 'css-parsing' &&
-        e.cause?.message === 'Identifier is expected' &&
-        e.sheetText?.startsWith('@layer msui.reset')
-      )
-        return;
-      console.error(e.type === 'unhandled-exception' ? e.cause?.stack : e.message);
+// (`[data-x] > &`, `.a:hover &`: valid CSS nesting, read by every browser) and applies no rule inside a layer. The
+// registry's sheet (it starts with its layer order) is written flat for jsdom where a `<style>` takes it, so the
+// computed styles hold every rule and the parser has nothing to refuse; the shipped CSS is unchanged. Only the
+// `textContent` setter is wrapped (what the registry writes): `innerHTML`, an appended text node and `replaceSync` of a
+// constructed sheet bypass it. Once per environment: the prototype is the worker's, kept across files.
+const UiSheetsFlattened = Symbol.for('molstar.test.uiSheetsFlattened');
+if (typeof HTMLStyleElement !== 'undefined') {
+  const proto = HTMLStyleElement.prototype as unknown as Record<symbol, boolean>;
+  const own = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+  if (!proto[UiSheetsFlattened] && own?.set) {
+    proto[UiSheetsFlattened] = true;
+    Object.defineProperty(HTMLStyleElement.prototype, 'textContent', {
+      configurable: true,
+      enumerable: own.enumerable,
+      get: own.get,
+      set(this: HTMLStyleElement, value: string | null) {
+        own.set!.call(
+          this,
+          typeof value === 'string' && value.startsWith('@layer msui.reset') ? flattenSheet(value) : value,
+        );
+      },
     });
   }
 }

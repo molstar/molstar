@@ -13,12 +13,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { Button } from '../../components/button/button.js';
 import { Icon } from '../../components/icon/icon.js';
 import { flush, render } from '../../dom/index.js';
+import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { ViewRow } from '../view-frame.js';
 
+const viewModule = path.resolve(import.meta.dirname, '..', '_generated', 'view.module.css.ts');
 const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated', 'view.module.css.ts'), 'utf8');
 const block = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
@@ -42,6 +44,9 @@ const picture = () => <img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw
 const more = () => <Button variant="ghost" size="xs" icon={<Icon name="ellipsis" />} title="More" />;
 
 describe('ViewRow sizes (styles §8.5)', () => {
+  const remove = applyGeneratedSheet(viewModule);
+  afterAll(remove);
+
   it('compact is the default: one line, no size mark, the icon slot', () => {
     const { row, dispose } = mount(() => <ViewRow icon="camera" label="1. Overview" description="#overview · All" />);
     expect(row.hasAttribute('data-size')).toBe(false);
@@ -103,20 +108,33 @@ describe('ViewRow sizes (styles §8.5)', () => {
   it('lg and plain: no slot, the text on the column', () => {
     const { row, dispose } = mount(() => <ViewRow size="lg" plain label="Facts" description="Two lines" />);
     expect(row.querySelector('.msui-slot')).toBeNull();
-    expect(block('.msui-shell-view-row[data-size="lg"]')).toMatch(
-      /&\.msui-row-plain \{\s*grid-template-columns: minmax\(0, 1fr\) auto/,
-    );
+    // the text on the column: one wide column then the trailing's, not the picture's slot first
+    const columns = (el: HTMLElement) => getComputedStyle(el).getPropertyValue('grid-template-columns');
+    const plain = columns(row);
+    expect(plain).toMatch(/^minmax\(0, 1fr\) auto/);
+    const withSlot = mount(() => <ViewRow size="lg" icon={picture()} label="Facts" description="Two lines" />);
+    expect(columns(withSlot.row)).not.toBe(plain);
+    withSlot.dispose();
     dispose();
   });
 
   it("a tree row's actions: hover reveal for a fine pointer only; always on a coarse pointer, and on the picked row", () => {
-    const rule = css.slice(
-      css.indexOf(
-        '.msui-shell-view-row[role="treeitem"] .msui-shell-view-rowTrailing :is(button, [role="button"]):not([data-row-state]',
-      ),
-    );
-    const block = rule.slice(0, rule.indexOf('\n}\n'));
-    expect(block).toContain('.msui-shell-view-row:is(:hover, :focus-within, [aria-selected="true"]) &');
-    expect(block).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*opacity: 1/);
+    // jsdom has no hover: the picked row (`aria-selected`) is one of the states that reveal the actions
+    const { row, dispose } = mount(() => (
+      <ViewRow label="Facts" trailing={<Button variant="ghost" size="xs" title="More" />} />
+    ));
+    row.setAttribute('role', 'treeitem');
+    const action = row.querySelector<HTMLElement>('button')!;
+    expect(getComputedStyle(action).opacity).toBe('0');
+    row.setAttribute('aria-selected', 'true');
+    expect(getComputedStyle(action).opacity).toBe('1');
+    row.setAttribute('aria-selected', 'false');
+    action.setAttribute('aria-expanded', 'true');
+    expect(getComputedStyle(action).opacity).toBe('1');
+    // always on a coarse pointer: jsdom cannot match the media, so the rule's text holds it
+    const at = css.indexOf('.msui-shell-view-row[role="treeitem"] .msui-shell-view-rowTrailing :is(button');
+    const rule = css.slice(at, css.indexOf('\n}\n', at));
+    expect(rule).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*opacity: 1/);
+    dispose();
   });
 });

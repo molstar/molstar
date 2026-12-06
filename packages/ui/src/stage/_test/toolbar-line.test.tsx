@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToolbarItem } from '../../components/toolbar/toolbar.js';
 import { Icon } from '../../components/icon/icon.js';
 import { createRoot, flush, render } from '../../dom/index.js';
+import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { ToolbarLineDemo, WidthStep } from '../_stories/toolbar-line.js';
 import { Stage, type StageTool } from '../stage.js';
 import { StageModel } from '../stage-model.js';
@@ -281,16 +282,7 @@ describe('the three fits', () => {
 });
 
 describe('the narrow line’s menus (500 px): rows that can run read as enabled', () => {
-  const toolbarCss = readFileSync(
-    path.resolve(import.meta.dirname, '../../components/toolbar/_generated/toolbar.module.css.ts'),
-    'utf8',
-  );
-  /** A top-level rule's own declarations (before its first nested rule). */
-  const own = (selector: string) => {
-    const at = toolbarCss.indexOf('{', toolbarCss.indexOf(`\n${selector} {`));
-    const body = toolbarCss.slice(at, toolbarCss.indexOf('}', at));
-    return body.slice(0, body.search(/\n\s*(&|\[|\.)[^\n]*\{/) >>> 0);
-  };
+  const toolbarModule = path.resolve(import.meta.dirname, '../../components/toolbar/_generated/toolbar.module.css.ts');
 
   it('the ⋯ and View rows not greyed, in the menu’s ink (never the disabled one); a toggle’s check shown', () => {
     const container = document.createElement('div');
@@ -314,12 +306,16 @@ describe('the narrow line’s menus (500 px): rows that can run read as enabled'
     expect(menuRows().length).toBeGreaterThan(0);
     for (const r of menuRows()) expect(menuRow(r!).getAttribute('aria-disabled'), r).toBeNull();
     // a row that can run takes the menu's text ink; only a refused one the subtle (disabled) ink
-    const row = own('.msui-toolbar-row');
-    expect(row).toMatch(/color: var\(--msui-text\);/);
-    expect(row).not.toMatch(/--msui-text-(muted|subtle)/);
-    expect(toolbarCss).toMatch(
-      /&\[aria-disabled="true"\] \{\s*cursor: default;\s*color: var\(--msui-text-subtle\)|&\[aria-disabled="true"\] \{\s*color: var\(--msui-text-subtle\)/,
-    );
+    const remove = applyGeneratedSheet(toolbarModule);
+    try {
+      const ink = (el: Element) => getComputedStyle(el).color;
+      for (const r of menuRows()) expect(ink(menuRow(r!)), r).toBe('var(--msui-text)');
+      const first = menuRow(menuRows()[0]!);
+      first.setAttribute('aria-disabled', 'true');
+      expect(ink(first)).toBe('var(--msui-text-subtle)');
+    } finally {
+      remove();
+    }
     for (const el of document.querySelectorAll('[role="menu"]')) el.remove();
   });
 });

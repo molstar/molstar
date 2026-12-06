@@ -7,7 +7,6 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
@@ -17,6 +16,7 @@ import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { messageMs, StatusModel } from '../status-model.js';
 import { axeViolations } from '../../testing/axe.js';
+import { applyGeneratedSheet } from '../../testing/sheet.js';
 
 // The status column's lines (status §2): a finished one goes on its own, held while hovered (a ring around its first
 // action counts it down, no bar); an error stays until its ✕; a task's pill is made once and follows its progress.
@@ -87,6 +87,9 @@ describe('StatusLine', () => {
   });
 
   it('the toast and the selection bar’s Restore: the time a ring around the first action, held while hovered; no bar', () => {
+    const removeSheet = applyGeneratedSheet(
+      path.resolve(import.meta.dirname, '../_generated/status-line.module.css.ts'),
+    );
     const status = new StatusModel({ fadeMs: 1000 });
     const held: boolean[] = [];
     const host = mount(() => (
@@ -118,14 +121,17 @@ describe('StatusLine', () => {
       expect(ring.style.getPropertyValue('--msui-countdown')).toBe(ms);
       expect(pill.querySelector('[class*="band"]')).toBeNull();
       // paused by the same state as the timer (`data-held`), not by CSS's :hover (sticky after a touch)
+      const rect = ring.querySelector('rect')!;
+      const playState = () => getComputedStyle(rect).getPropertyValue('animation-play-state');
+      expect(playState()).not.toBe('paused');
       pill.dispatchEvent(new Event('pointerenter'));
       expect(pill.hasAttribute('data-held')).toBe(true);
+      expect(playState()).toBe('paused');
       pill.dispatchEvent(new Event('pointerleave'));
+      expect(playState()).not.toBe('paused');
     }
     expect(held).toEqual([true, false]);
-    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/status-line.module.css.ts'), 'utf8');
-    expect(css).toContain('.msui-status-status-line-pill[data-held] & rect');
-    expect(css).not.toMatch(/pill:hover [^{]*ring|pill:focus-within [^{]*ring/);
+    removeSheet();
     // the toast's time held, then on from where it was
     vi.advanceTimersByTime(600);
     line()!.dispatchEvent(new Event('pointerenter'));
