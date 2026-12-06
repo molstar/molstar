@@ -83,14 +83,14 @@ spec's sections (`stage §2`). The code is the truth for how.
   leaving at once; its disposer (also its scope's, when made in one) removes the listeners, relays a leave and takes the
   source out. Why: a band in a pane of its own is outside the stage's element, and its hover is the canvas's.
 - **The bottom row's slots** (`row`, `StageModel.row`, `showInRow(id, shown)`): what the person works on that shares the
-  bottom row (a selection bar, a trajectory's chip), one slot each, side by side before the corner's toolbar, in the
+  bottom row (a selection bar, a playback chip), one slot each, side by side before the corner's toolbar, in the
   order they came (the newest nearest the toolbar; shown again, last). Why: what comes never moves what is there, and
   the newest is nearest the tools that act on it.
 - **Ink** (`inkForColor`): the chrome's theme is the canvas's, by its color's WCAG luminance at 0.179 (where black and
   white text contrast equally): `dark` chrome on a dark canvas. Why: the UI theme says nothing about what the app draws;
-  a light toolbar on a black scene is lost. The app's color is kept as given (`--msui-stage-color`), and shared with the
+  a light toolbar on a black canvas is lost. The app's color is kept as given (`--msui-stage-color`), and shared with the
   shell's main area the stage sits in, which paints it: what shows past the stage (a closed panel's room before the
-  canvas follows, the panes beside it, a sequence band's) is the canvas, never the shell's gray (the author: "the main
+  canvas follows, the panes beside it, a band's) is the canvas, never the shell's gray (the author: "the main
   part of the shell should have the same background as the canvas"); written once placed and at each measure (a move),
   taken back when the stage goes; the model parses hex, `rgb()`/`hsl()` (numbers or percentages, an alpha), the CSS
   names and `transparent`. What it cannot read (`oklch()`, `var()`) or a color not opaque (alpha below 1) is
@@ -187,7 +187,7 @@ spec's sections (`stage §2`). The code is the truth for how.
 `ToolChip` (`stage.tsx`), in a stage's `overlays` (or first on the toolbar line, `placement: 'line'`: in the line's flow
 at its height, one line and never cut, the line's other segments yielding to it), one for every tool (measure, clip,
 move): while a tool is on, its modes as a strip when it has them (the measure tool's kinds; `onMode`), its name, what to
-click ("Click two atoms for a distance") and what it has so far ("1 of 2 picked", live), the Escape key named as a key
+click ("Click two points for a distance") and what it has so far ("1 of 2 picked", live), the Escape key named as a key
 cap and Done (the tool's end, what it made kept), as a raised pill at the top centre below the band, in the canvas's
 ink, its text whole (it wraps, never cut); its words alone a polite live region (never the strip nor Done: controls are
 not read out on a change). Why over the canvas: the chip is about the clicks there, and the bottom row's slots are what
@@ -269,7 +269,7 @@ whether a toolbar is per stage or shared over the main area is the app's.
 ## 6. Placeholders
 
 - `StagePlaceholder` (a three-chain assembly drawn space-filling, SVG) and `BandPlaceholder` (residue boxes under a
-  ruler, a selection, the hovered column written once a frame) stand in for a 3D canvas and a sequence band in stories
+  ruler, a selection, the hovered column written once a frame) stand in for a canvas and a band in stories
   and tests; they feed the model's hover lines (`structureLines`, `residueLines`). The stories never load a real canvas.
   Molecular stand-ins are not the library's: not published (`exports` null, left out of `files`); stories and tests
   import them by relative path.

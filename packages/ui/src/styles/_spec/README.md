@@ -213,7 +213,7 @@ Things that belong together visually share a column; each column is a token, so 
   a second line (the author, 2026-11-27: "I think going with dropdowns for these is better. The 'segmented' … select
   should prolly be used in a more targettted way"). A strip of modes carries an icon on each (with its name where the
   names fit: Export's Image | Animation; alone where they would wrap, its name in the heading and the tooltip: Color's
-  Kind, Scene's Type). ui's uses: the tool chip's modes (Measure's four kinds: a strip); the command menu's second
+  Kind, a layer's Type). ui's uses: the tool chip's modes (Measure's four kinds: a strip); the command menu's second
   control (a query's language: a `Select`).
 - **Strips that wrap** (`Segmented`, `Choices`: `choices/even-columns.ts`): an even grid, every choice one width (the
   widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
@@ -297,7 +297,7 @@ Things that belong together visually share a column; each column is a token, so 
 - **A color to set is set in place** (`Swatches`' `color`): the `dot` tile (a single color the person sets: Uniform) is
   painted with that color; its first press picks it, a press on it picked (Enter or Space too) opens `ColorPicker` in a
   `Popover` from the tile, over the panel's column, as a `ColorTile`'s does; Escape closes it, the focus back on the
-  tile; nothing above it moves. Every strip with a Uniform choice does so (Scene's quick section; Selection's Color).
+  tile; nothing above it moves. Every strip with a Uniform choice does so (a layer list's quick section; a selection's Color).
   Why the second press: picking Uniform is a choice of theme as any tile's, its color the next step (the author,
   2026-11-26). Why: a uniform color picked from the strip then had to be found again in the form to change it (the
   author: "the "uniform" color should likely get a color picker popup when clicked? so it can be adjusted in place?").
@@ -404,7 +404,7 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - Heights: a docked header 36 (§8.1), a window's or a lower group's 32; a section header 32 (`--msui-header`; flat, a
   row); rows, form rows and `ViewToolbar` a row (24); controls 20.
 - The title is sm (12/16), strong (as a tab), one line, fading when cut (§2); the header's parts are a unit apart. A
-  view's `kind` (what the title names: "Representation" under "Polymer") follows it, sm, regular, muted, whole; a header
+  view's `kind` (what the title names: "Style" under "Layer") follows it, sm, regular, muted, whole; a header
   under 240 px drops it before the title fades (the title is what the view is for).
 - The body pads a unit (`--msui-space-1`) at top and bottom. Its top-level blocks are two units apart (`--msui-space-2`,
   the body's gap, `ViewStack`'s default and a `fill` view's parts: its toolbar and the list under it, so a hovered or
@@ -433,7 +433,7 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   own label names it (it stands alone, or joins its neighbour's section). Why: "Occlusion" over the one row "Occlusion"
   says it twice and costs a line. `SettingsView` and the forms apply it.
 - **Parts stacked in a view** that each want the view's height (History's steps over its Log, a tree over its inspector:
-  Scene, the state tree, Snapshots) are a `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's start);
+  layers, the state tree, a list of notes) are a `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's start);
   any other resizable split is the shell's (its layout's splitters). **One ratio of the room** (the lower part's share,
   half by default: each part's share its grow factor over a zero basis, each scrolling inside its part, a size
   container: a virtual list in it is `listHeight` high, its rows, at most half the part, at least seven rows), so what a
@@ -452,10 +452,10 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   the same so it the ui doesn't move"). **A part is as tall as its content** (`ViewPart`: a list's rows, shrinking to
   scroll when the parts under it leave less), the room left under the last part; `ViewPart fill`
   (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list of a few rows filling its
-  part left an empty band over its editor (Snapshots).
+  part left an empty band over its editor (a list of notes).
 - **SNFG symbols** (`SnfgGlyph`, `components/icon/snfg.ts`): a saccharide's symbol as an inline SVG from a shape and
   colors (a divided shape in two, SNFG's halves), outlined in `currentColor`, sized as an icon (§4.1); the mapping from
-  a residue to its symbol is the host's (no model in ui), so a tree row, a sequence band and a hover label share it.
+  an item to its symbol is the host's (no model in ui), so a tree row, a band and a hover label share it.
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on
@@ -495,10 +495,10 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   and kept when empty, the label over the description, each one line and fading; what trails centred, on hover as in a
   compact row. A row without a picture holds a tile there (`data-media-placeholder`: the sunken surface, what it stands
   for centred, a number or an icon), never an empty slot that reads as a blank column. Why: a 16 px thumbnail cannot be
-  read, and a list of pictures (snapshots) needs them read; compact stays the default, one line a thing. Which view a
+  read, and a list of pictures (thumbnails) needs them read; compact stays the default, one line a thing. Which view a
   list shows is a per-viewer preference.
-- **A list's row shows its actions; a tree's row on hover**: a list's rows (Cuts, Measurements, Snapshots, layers, an
-  inspector's header) show their trailing actions always; a dense tree's rows (`Tree`'s `treeitem`: Scene, the state
+- **A list's row shows its actions; a tree's row on hover**: a list's rows (Cuts, Measurements, notes, layers, an
+  inspector's header) show their trailing actions always; a dense tree's rows (`Tree`'s `treeitem`: layers, the state
   tree) show them on hover (or the keyboard's focus in the row, their menu open, or the row picked; always without hover
   or with a coarse pointer: the hover reveal is a fine pointer's): idle, their place is kept but empty (opacity only, so
   nothing moves when they show). Why: a list's few rows each read as something to act on (the author: "should the
@@ -514,7 +514,7 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **A row's async state**: from a press until its work settles (`Pending`, `components/button/pending.ts`: a key's work
   counted, DOM-free, held by the view's model), the row shows it: the control's `Button` `busy` (a spinner in its icon's
   place, the icon kept hidden, disabled, `aria-busy`, shown while the row is idle as a row state), the row `aria-busy`
-  (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree and list row that runs async work (Scene's, the
+  (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree and list row that runs async work (the layers', the
   extensions', the state tree's). Why: an eye that starts a load said nothing until it landed (the author: "maybe some
   "async/active" state for the rows?").
 - **A control that removes itself** (a Reset once nothing differs, a Done that ends its mode) passes the focus first to
@@ -546,7 +546,7 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   the anchor unmarked. A list of many options (`OptionList`'s `selection`) draws its members the same, without the
   single choice's accent text and check. Why: per-row boxes doubled their edges where members met and fought the
   parent's edge (menus and selection M2).
-- **One color in a row** (a level's color in its slot, a chain's trailing its check) is `ColorTile`
+- **One color in a row** (a level's color in its slot, a layer's trailing its check) is `ColorTile`
   (`components/swatches`): a 12 tile in the box an icon takes there (a slot's 16, else a control's 20), the inline
   marks' radius and the tiles' edge; a button opening its picker (`Popover`), else a mark. Why: it lines up as an icon
   does, on the slot's column or the trailing column; hand-drawn, each view gave it another size and radius.
@@ -608,7 +608,7 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
 - **Tooltips warm in their group**: once one has shown, the next of its group (a toolbar, a menu, the rail) shows at
   once while the pointer stays in the group, however long it rests on a gap; out of it, a short grace, then they wait
   (`tooltip.ts`).
-- **A list's keys**: ↑/↓ (Home, End) move through the rows of Scene, the State tree and Snapshots; Enter opens (picks);
+- **A list's keys**: ↑/↓ (Home, End) move through the rows of layers, the State tree and notes; Enter opens (picks);
   Space shows or hides a row with an eye (tree §1, `onShowHide`), else picks; a right-click (Shift+F10, the menu key)
   opens the row's "…" menu. A list with a selection (`Tree`, `VirtualList`, a multi `OptionList`: selection §1): a press
   selects the row alone, Shift+press the rows from the anchor, Mod+press toggles; Mod+A selects every shown row; Escape
@@ -616,17 +616,17 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   and keeps the selection; a single pick's tree (`selectionOfOne`) takes neither Mod+A nor Escape.
 - **The toast** (`StatusPill`): its time a subtle ring around its first action (Undo), about 3 s, longer for a long
   message or a costly step, held while hovered: status §1, §2.
-- **Standard icons in menus**: a command menu row's picture is a monochrome glyph of the icon registry (Preset's rows
-  too, `StructPreset.icon`), never a colored thumbnail at a row's size.
+- **Standard icons in menus**: a command menu row's picture is a monochrome glyph of the icon registry (a preset's rows
+  too, `icon`), never a colored thumbnail at a row's size.
 - **One icon-strip size**: a row of icon-only choices or actions (a representation's type and Clipping's Cut:
   `Segmented` lg; Measure's kinds: `ActionToolbar` `strip`) has cells `--msui-strip-height` (a header, 32) high with
   `--msui-strip-icon` (20) icons, in a sunken well sharing its width. Why: one strip drawn small beside another large
   read as two kinds of control.
 - **The eye's column**: a row's "…" is `RowMore`; a row without a menu keeps its slot empty, so the eye before it is in
-  one column on every row of a list (Scene's rows and its Extras').
+  one column on every row of a list (a layer list's rows and its Extras').
 - **A tree's height**: at least five rows in a part that fits it, then it hugs its rows; a step of padding below its
   last row (tree §1).
-- **A resize bar's double-click** fits its pane to its content (the sequence panel, the side panel): shell §3.3.
+- **A resize bar's double-click** fits its pane to its content (a band's panel, the side panel): shell §3.3.
 - **Sticky search**: a view toolbar leading with a field, first in a scrolling view body (Settings' search), stays at
-  the top while the content scrolls under it, on the view's surface. Scene's search and the State tree's filter sit
+  the top while the content scrolls under it, on the view's surface. A layer list's search and the State tree's filter sit
   above their own scrolling trees and stay already.

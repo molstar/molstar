@@ -21,7 +21,7 @@ story's scenes, a structure's models, a spin) is the app's.
   previous the last; `goTo` holds to the steps and ignores NaN.
 - **Timed** (`TimelineModel` with a `duration` in seconds: `time`, `step`) and **counted** (with a `count` of frames:
   `index`, 0-based): `seek` to a time or a frame, playing, toggle play; `periodic`: past the end to the start.
-- **Durationless** (`TimelineModel` with neither): something that runs until stopped (a spin, a live simulation, a
+- **Durationless** (`TimelineModel` with neither): something that runs until stopped (a spin, a live feed, a
   stream). Play and pause, how long it ran (`elapsed`, s) and/or how far (`steps`), an optional `restart`, `stepOnce`
   (one step while paused). No scrubber, nothing to seek, no end. Why: not every playback has a length, and a scrubber
   over an unknown end lies.
@@ -106,8 +106,8 @@ story's scenes, a structure's models, a spin) is the app's.
 
 - **One bar for what plays over a canvas** (`PlaybackBar`): a sequence (`PlaybackSequenceModel`: a stepper's moves;
   `Stepper` is one) and, for steps, the current step's clip (`ClipModel`: duration and time in seconds, playing, loop;
-  seek, play, pause). With `frames` the scrubber goes over the sequence instead (a trajectory). Why one: a story, a
-  trajectory and a particle list's frames are learned once.
+  seek, play, pause). With `frames` the scrubber goes over the sequence instead (a recording). Why one: a story, a
+  recording and a particle list's frames are learned once.
 - **The sequence's group leads** (previous, play, next, "3 / 8"), then a hairline and the clip's (loop, scrubber, time,
   its button), then the host's `actions`. Why: the step buttons never move under the pointer; what comes and goes is at
   the end.

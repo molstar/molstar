@@ -76,7 +76,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 
 ## 1. Principles
 
-- **App-independent.** The shell knows views, groups, windows, cards and pages, not molecules. The main area is the
+- **App-independent.** The shell knows views, groups, windows, cards and pages, not a domain's things. The main area is the
   app's (a canvas, a document, a chart); nothing in the shell reads a plugin, a canvas or a command manager. Why: one
   shell for every Mol\* app, and apps that are not about structures.
 - **One docking model.** Every panel is a _view_ in a _group_; a group is docked in a split tree around the main area or
@@ -87,7 +87,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
   docked groups are opaque surfaces over its margins; the layout, its operations, save and restore are the same. Nothing
   floats over the main area except windows (and the layers: card, page, modal, busy). Inside the main area, the same
   model docks views beside the app's content (§2.1). Why: a panel floating over the content hides what it is about; a
-  docked part over a scene's margin keeps the scene's size as it opens. A panel floating over the main area, chrome
+  docked part over a canvas's margin keeps the canvas's size as it opens. A panel floating over the main area, chrome
   tinted by the main area's content, and a splash are not part of this shell.
 - **The app's Home** (its view at the rail's head, `place: 'head'`) gives the rail's toggle in the main area's corner
   its mark (§3.2): the button that brings the rail back shows the app's own icon; the Mol\* star (`molstar` icon) only
@@ -308,7 +308,7 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   opens it); `show` docks it in its group as any view (resizable, one at a time, its strip button while not hidden),
   another view shown over it keeps it there; `close` (its ✕, not a fold) hides it and its group shows the view it was
   shown over again while that one shows there (`#over`, kept for the session), else folds. The rail's menu offers no
-  Show for it. Why: a panel opened from another (Settings over a plot, a story over Snapshots) docked as a card layer
+  Show for it. Why: a panel opened from another (Settings over a plot, a page over a list of notes) docked as a card layer
   could not be resized, hid the panel under it, and closed when another panel opened.
 - **Window geometry** (`layout-geometry.ts`, `view-placement.ts`): a new window opens at its last rectangle this session
   (`remember` not false), else beside `anchorRect` (to its left, top level with it, 8 px apart; without room, below it),
@@ -348,7 +348,7 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   `applyLayout` writes one as a `restore` places a layout (the views it lacks, late ones included, at their homes), is
   one undo step when the person's and never clears the steps (a `restore` is from outside; this is the app's own list).
   It returns why not when refused (`Refusal`): an unknown id `nowhere`, the layout already so `unchanged`, the person's
-  while locked `layoutLocked`. Why: an app's preset layouts were its own command over `restore`; one list makes them
+  while locked `layoutLocked`. Why: an app's ready-made layouts were its own command over `restore`; one list makes them
   every app's and undoable.
 - **Reset** (`resetLayout(options?)`, in `layout-store.ts`): the default layout, every registered view at its place in
   it (those it lacks at their homes, late ones included), nothing hidden but the on-demand views, no windows, the rail
@@ -375,7 +375,7 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
 - **Where the main area ends**: `beside` (default; every app until it asks), the tree's leaf, ending where the docked
   parts begin; `over`, the layout's box: the main area on a ground under the docked tree (its leaf an empty slot,
   `data-msui-main-slot`), never resized by a part opening or folding. Why: an app whose content is framed (a chart, a
-  document) loses nothing beside its panels; one whose content is a scene (a camera that recentres) keeps its size, so a
+  document) loses nothing beside its panels; one whose content is a canvas (a camera that recentres) keeps its size, so a
   part opening never resizes the canvas or drops a frame. Compact (§3.7) and Expand (§3.9) dock nothing over it.
 - **The free rectangle** (`ShellModel.free: ReadonlyState<Rect>`, `freeInsets: ReadonlyState<Insets>`, its distance from
   each edge of the main area; `contentRect`, the content's share: `free` less the panes beside the content, along the
@@ -485,7 +485,7 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   Why: the shell knows panes, not what they show.
 
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
-part of the stage rather than a panel beside it (a track over a scene, a ruler, a colour bar).
+part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).
 
 - **A placement**: `place(ref, 'band', edge)` (`top` | `bottom` | `left` | `right`; default the view's first edge), a
   move (`DockTarget` `{ kind: 'band', edge, size? }`, checked as a move into the region). A view says where it may lie
@@ -571,7 +571,7 @@ into the other):
   `over` chrome covers, for the pane in that corner of the main area of those that show, both for a pane shown alone;
   none in a window); and what a person does to it: `toggleMaximized`, `float`, `close`. **Pane to layout**: only
   `setTitle` (an instance's own title, "Stage D": frames, tabs and windows show it, `paneTitle`). **A reactive title**:
-  `setTitle` takes a text or a `ReadonlyState<string>` it follows in place (a snapshot's name, the selection's summary);
+  `setTitle` takes a text or a `ReadonlyState<string>` it follows in place (a document's name, the selection's summary);
   a view calls it as it renders and gives the undo to its cleanup, so the title is the view's while it shows and the
   view's name (`title`) otherwise. The last set wins; an undo takes only its own back, by who set it, not by the text.
   Why: a view's title follows its model, and the heading's text changes with nothing redrawn. What a pane shows on its
@@ -670,7 +670,7 @@ keeps its state (a canvas is not rebuilt).
   the step's button), their sum `--msui-shell-head`; its title, actions and ✕ are centred in that row, so on the rail's
   first item. The tokens are the shell's (`.shell`, and `.dock` where the steps set the button); no view sets its own.
   Why: a header 36 high with its content centred sat half the padding above the rail item's centre.
-- **A header stays while its body scrolls**: the frame's header and body are this rule; a panel inside a view (Scene's
+- **A header stays while its body scrolls**: the frame's header and body are this rule; a panel inside a view (a list's
   inspector, a section's details) takes it as `PinnedHeader` (its header a row outside the scrolling element, the body a
   `ScrollArea` under it), never a sticky row of its own. Why: a header that scrolls away with its body loses what the
   body is of.

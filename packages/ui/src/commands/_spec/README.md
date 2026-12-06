@@ -80,8 +80,8 @@ reason greys it and says why), `params?(ctx, values)`, `fields?`, `primary?` (§
 - **Formats** are looked up through the `CommandFormats` port: `hint(ctx)`, `check(text, ctx)` (`{ ok, value }` or a
   message, `unreadable` for words), `complete(text, ctx)` (a completion with `fill` fills the text for editing). Why a
   port: what a "selection" or a "color" reads as is the app's.
-- **`invalid` or `not-found`**: a refusal with `notFound` read the text but it names nothing there is (a chain the
-  structure lacks); without it the text is not the format's. The sentence shows the first as a warning, the second as an
+- **`invalid` or `not-found`**: a refusal with `notFound` read the text but it names nothing there is (a layer the
+  document lacks); without it the text is not the format's. The sentence shows the first as a warning, the second as an
   error (§5.3); a host's run is `not-found` or `invalid` on the field (§4.6). Why: "fix what you typed" and "that is not
   there" are different answers, for a person and a program.
 - **A long explanation**: a completion's `explanation` (a query read back, lines kept) is drawn whole under the choices
@@ -498,7 +498,7 @@ the footer says which.
   a row tall, then ⌥↵ "Open in …" (the host's `openIn(command)`, else the command's `view`) and the run button
   (`action`, ↵). Why one row: a field is edited where it reads, not in an input away from it.
 - **The caret is in the active field's token**: the one input moves into it (keeping the focus), sized to its text by a
-  hidden copy. A token names its param, muted, before its value ("Source PDB"; a bare value never stands alone). Not
+  hidden copy. A token names its param, muted, before its value ("Source file"; a bare value never stands alone). Not
   active, its value is a button (named `label: value`); required and empty, only its name, dashed and italic, muted;
   optional and empty, its default, muted. A boolean named like one of its values ("on") says it once, by its value.
   Active, the input's placeholder is what the token reads as (a set value in the text's color: typing replaces it).

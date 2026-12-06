@@ -87,7 +87,7 @@ its sections (`history §3`).
 
 - `HistoryView` fills its parent (a flex column): a `ViewToolbar` with Undo and Redo (their tooltips: the step and the
   key, or why not), the step count, a Log button at its end when `onOpenLog` is given (none when the app shows its log
-  under the steps, a `ViewSplit`: Struct*'s History); the reason Undo is blocked as a muted line when there is something
+  under the steps, a `ViewSplit`: an app's History); the reason Undo is blocked as a muted line when there is something
   it would undo, but not for `running` (transient: the buttons are greyed; a note on every run flashed and named no
   control to stop); once checkpoints are off (§3) the large-scene note (`labels.largeScene`: the unsafe steps' warnings
   mark where Undo stops); then the rows, opened at the position (the current row scrolled into view, again after each
