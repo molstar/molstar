@@ -73,8 +73,9 @@ story's scenes, a structure's models, a spin) is the app's.
   (counted: more than one frame). The scrubber offers its value to a frame state that seeks once a frame (dom §3; never
   equal, so a value sought before seeks again after the model moved). Durationless: play, a status (`role="progressbar"`
   with no value: indeterminate, its `aria-valuetext` "running, 12 s", "paused at step 340"; not live, it changes every
-  step), one step (disabled while running), restart, speed. Then the host's `actions` (a playback mode's menu, a
-  periodic box's), last: what the host adds never moves play or the scrubber under the pointer.
+  step), one step (disabled while running), restart, speed (a `Select` named by its name and the speed it shows, "Speed
+  2×": styles §10, a name holds the visible words). Then the host's `actions` (a playback mode's menu, a periodic
+  box's), last: what the host adds never moves play or the scrubber under the pointer.
 - In a row's text column (a `ViewRow`'s `content`, styles §8.5) it shrinks with the column and draws nothing past its
   box: the name, the position and a durationless status shrink (cut with the fade, whole on hover: `data-tip-overflow`),
   the scrubber down to 40 px; under 200 px its name goes (the row names it) and the scrubber's margins halve, under 150

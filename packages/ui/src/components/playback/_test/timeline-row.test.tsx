@@ -9,6 +9,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush, render } from '../../../dom/index.js';
+import { accessibleName } from '../../../testing/axe.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { State } from '@molstar/core/reactive';
 import { Durationless, Timeline, type TimelineModel, timelinePosition, timelineValueText } from '../timeline-model.js';
@@ -77,6 +78,20 @@ describe('a lane’s name', () => {
 });
 
 describe('the speed choice', () => {
+  it('is named by its name and the speed it shows, followed as it changes (WCAG 2.5.3, label in name)', () => {
+    const t = new Timeline({ duration: 4, speeds: [1, 2], speed: 2 });
+    const container = mount(() => <TimelineRow model={t} />);
+    const button = container.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')!;
+    const shown = () => button.textContent!.trim();
+    expect(shown()).toBe('2×');
+    expect(accessibleName(button)).toBe('Speed 2×');
+    t.setSpeed(1);
+    flush();
+    expect(shown()).toBe('1×');
+    expect(accessibleName(button)).toBe('Speed 1×');
+    t.dispose();
+  });
+
   it('opens its list in the popover layer, never inside the row’s box', async () => {
     const shown: Element[] = [];
     // jsdom has no popover API: a stand-in records what the top layer was given, and goes with the test, pass or fail.

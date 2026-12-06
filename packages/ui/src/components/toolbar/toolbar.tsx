@@ -77,7 +77,7 @@ export interface ToolbarMenuRow {
 export interface ToolbarItem {
   id: string;
   icon: IconRef;
-  /** Its accessible name and tooltip. */
+  /** Its tooltip and accessible name (after its caption's words, when it has one: "12 picked, Pick"). */
   title: string;
   /** Its icon and title when they change; `icon` and `title` are then what it starts with only in the types. */
   face?: ReadonlyState<ToolbarFace>;
@@ -114,7 +114,7 @@ export interface ToolbarItem {
   /**
    * A small icon on the corner of the button's icon, in the button's color: a setting the button works at (a level a
    * mode works at); with a `caption` too, the caption stays clear of it and the button stays one item (one stop of the
-   * toolbar's Tab, its `title` its one accessible name, the caption and the badge hidden from a reader). On a button
+   * toolbar's Tab, its caption and `title` its one accessible name, the badge hidden from a reader). On a button
    * with a menu it takes the corner mark's place; a tap on it opens the menu as the mark's does, a mouse click on it
    * runs the button's action (the menu opens on hover).
    */
@@ -371,6 +371,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   const face = item.face;
   const pressed = item.pressed;
   const disabled = isState(item.disabled) ? (item.disabled as ReadonlyState<boolean | string>) : undefined;
+  const caption = isState(item.caption) ? (item.caption as ReadonlyState<string>) : undefined;
   const visible = isState(item.visible) ? (item.visible as ReadonlyState<boolean>) : undefined;
   const expanded = hasMenu ? menus.shown.key(item) : undefined;
   // The icon: fixed, or the face's (replaced when its name changes).
@@ -492,7 +493,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     }
     const d = disabled ? disabled.value : item.disabled;
     const reason = typeof d === 'string' && d ? d : undefined;
-    setAttr(button, 'aria-label', title);
+    setAttr(button, 'aria-label', nameOf(title, caption ? caption.value : (item.caption as string | undefined)));
     // A button with a menu shows the menu instead of a tooltip (both would open in the same spot); disabled, its reason.
     // Its caption, cut, still shows whole (`data-tip-overflow`, its own text while a part is cut), on the side away
     // from its menu (styles §10, cut text).
@@ -521,11 +522,21 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   if (pressed) sources.push(pressed);
   if (expanded) sources.push(expanded);
   if (disabled) sources.push(disabled);
+  if (caption) sources.push(caption);
   if (visible) sources.push(visible);
   if (isState(badge)) sources.push(badge as ReadonlyState<IconRef | undefined>);
   if (sources.length) watch(sources, render);
   else render();
   return button;
+}
+
+/**
+ * A button's name holds its caption whole (styles §10, a name holds the visible words; WCAG 2.5.3): the title alone when
+ * it says the caption as shown, else the caption, ", ", the title ("12 picked, Pick").
+ */
+function nameOf(title: string, caption: string | undefined): string {
+  if (!caption || title.toLocaleLowerCase().includes(caption.toLocaleLowerCase())) return title;
+  return `${caption}, ${title}`;
 }
 
 /** The open menu of a toolbar: its first level by its button, its submenus beside it. */

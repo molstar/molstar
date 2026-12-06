@@ -131,7 +131,10 @@ export function Select(props: SelectProps) {
 
 /**
  * The closed choice: the current option's label and a chevron; toggles `open`. The label is a string or a state of one,
- * or a node the caller writes (a text node a form row's watch sets).
+ * or a node the caller writes (a text node a form row's watch sets). Its name holds the label it shows (styles §10, a
+ * name holds the visible words): its `aria-label`, then the label ("Speed 2×"), by `aria-labelledby` naming the button
+ * itself (its `aria-label`) and the label (accname: a node naming itself reads its `aria-label`), so a node the caller
+ * writes is read too.
  */
 export function SelectButton(props: {
   label: MaybeReactive<string> | Node;
@@ -140,17 +143,22 @@ export function SelectButton(props: {
   title?: string;
   'aria-label'?: string;
 }) {
+  const id = props['aria-label'] === undefined ? undefined : uniqueId('msui-select');
   const button = (
     <button
       type="button"
       class={classes.button}
       data-size={props.size ?? 'md'}
       aria-haspopup="listbox"
+      id={id}
       aria-label={props['aria-label']}
+      aria-labelledby={id && `${id} ${id}-value`}
       data-tip={props.title}
       onClick={() => props.open.set(!props.open.value)}
     >
-      <span class={classes.label}>{props.label as Child}</span>
+      <span class={classes.label} id={id && `${id}-value`}>
+        {props.label as Child}
+      </span>
       <Icon name="chevron-down" class={classes.chevron} />
     </button>
   ) as HTMLButtonElement;

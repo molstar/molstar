@@ -36,7 +36,12 @@ export function mount(props: ToolbarProps, parent?: ViewScope) {
   document.body.append(container);
   const dispose = render(() => <Toolbar {...props} />, container, parent);
   const buttons = () => [...container.querySelectorAll<HTMLButtonElement>('[data-toolbar-button]')];
-  const button = (label: string) => buttons().find((b) => b.getAttribute('aria-label') === label)!;
+  // by its title: its whole name, or the end of a name its caption starts (styles §10, a name holds the visible words)
+  const button = (label: string) =>
+    buttons().find((b) => {
+      const name = b.getAttribute('aria-label') ?? '';
+      return name === label || name.endsWith(`, ${label}`);
+    })!;
   const menu = () => container.querySelector<HTMLElement>('[role="menu"]');
   const menus = () => [...container.querySelectorAll<HTMLElement>('[role="menu"]')];
   const rows = (m: Element | null = menu()) => [...(m?.children ?? [])].filter((r) => r.hasAttribute('data-menu-row'));
