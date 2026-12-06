@@ -9,6 +9,9 @@
   scale bar (GATE 2's look item a), and it can only be left to expire (8 s): it gains a ✕ after Restore ("Dismiss"), a
   click elsewhere on it doing nothing (Restore stays safe from a stray click): the follow-up after FIXES-UI, with
   Struct\*'s bar on `SelectionBar`.
+- Other ways to focus while a selection exists (decided by the authors, 2026-12-06, "yes, as you recommend"): a click or
+  double-click (the canvas in Interact, the canvas, the sequence, the scene tree's row) stays on the thing picked; the
+  scene node menu's Focus follows the selection when the node holds part of it, as the canvas menu does: FIXES-STRUCT.
 - Every notice with an action gets a ✕ (the authors: "would work with toasts with undo as well"): the status line's
   messages with Undo, Redo, Retry or Show (FIXES-UI; it had a ✕ on errors only); Struct\*'s own Restore rows, the
   selection bar's and a removed snapshot's (the follow-up after FIXES-UI).
