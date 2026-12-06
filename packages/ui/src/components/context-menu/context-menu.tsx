@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Child, createRoot, DomHost, isInside, menuKeys, on, rememberFocus } from '../../dom/index.js';
+import { type Child, createRoot, DomHost, isInside, menuItems, menuKeys, on, rememberFocus } from '../../dom/index.js';
 import { keyHint } from '../../commands/keys.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
@@ -371,10 +371,21 @@ function openMenu(
         data-icons={icons ? '' : undefined}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.defaultPrevented) return;
-          // the menu itself focused (opened by the pointer): ↓ and Home go to the first row, past the title's tools
-          if (e.target === el && (e.key === 'ArrowDown' || e.key === 'Home')) {
-            e.preventDefault();
-            return firstRow(el)?.focus({ preventScroll: true });
+          // the title's tools are reached by ↑ from the first row only: Home, End, ↓ from the menu itself (opened by the
+          // pointer) and ↓'s wrap from the last row go to the rows
+          if (tools || e.target === el) {
+            const rows = menuItems(el).filter((i) => !i.hasAttribute('data-step'));
+            const last = rows[rows.length - 1];
+            const to =
+              e.key === 'Home' || (e.key === 'ArrowDown' && (e.target === el || e.target === last))
+                ? rows[0]
+                : e.key === 'End'
+                  ? last
+                  : undefined;
+            if (to) {
+              e.preventDefault();
+              return to.focus({ preventScroll: true });
+            }
           }
           const row = (e.target as Element).closest?.('[role^="menuitem"]') ?? null;
           const item = row && rowOf.get(row);

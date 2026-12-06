@@ -380,6 +380,25 @@ describe('the title row', () => {
     }
   });
 
+  it('Home, End and ↓’s wrap stay on the rows; only ↑ from the first row reaches the title’s tools', () => {
+    const { root, menus: model } = steps();
+    openRouteMenu(root, model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { keyboard: true });
+    const press = (key: string) =>
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    const at = () => document.activeElement?.getAttribute('data-step') ?? document.activeElement?.textContent;
+    press('End');
+    expect(at()).toBe('file row 2');
+    press('ArrowDown');
+    expect(at()).toBe('file row 1 (a.txt)');
+    press('End');
+    press('Home');
+    expect(at()).toBe('file row 1 (a.txt)');
+    press('ArrowUp');
+    expect(at()).toBe('widen');
+    press('ArrowDown');
+    expect(at()).toBe('file row 1 (a.txt)');
+  });
+
   it('after another menu opened, the first one’s keys are gone', () => {
     const { root, menus: model } = steps();
     openRouteMenu(root, model, { kind: 'line', id: 'a.txt#1' }, { x: 0, y: 0 });
