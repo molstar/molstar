@@ -319,4 +319,23 @@ describe('find in the command menu', () => {
     expect(t.options()).toHaveLength(4);
     expect(t.container.querySelector('[id$="-note"]')?.hasAttribute('data-error')).toBe(false);
   });
+
+  it('Enter while this query’s search runs waits for it and picks its first answer, never the query before’s', async () => {
+    const t = open();
+    t.type('@');
+    t.press('@alpha');
+    await vi.advanceTimersByTimeAsync(150);
+    flush();
+    expect(t.options()[0].getAttribute('data-answer')).toBe('fn:alpha');
+    t.press('@zeta');
+    t.key('Enter');
+    // the rows still show alpha's answers: nothing picked yet
+    expect(t.pick).not.toHaveBeenCalled();
+    expect(t.closed()).toBe(0);
+    await vi.advanceTimersByTimeAsync(150);
+    flush();
+    expect(t.pick).toHaveBeenCalledTimes(1);
+    expect(t.pick).toHaveBeenCalledWith(expect.objectContaining({ id: 'fn:zeta' }), t.symbols);
+    expect(t.closed()).toBe(1);
+  });
 });

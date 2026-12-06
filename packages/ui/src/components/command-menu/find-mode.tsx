@@ -84,6 +84,10 @@ export function FindMode(props: FindModeProps) {
   const optionId = (i: number) => `${listId}-${i}`;
 
   let running: AbortController | undefined;
+  // The async search in flight for the current query, and the one an Enter waits on: it picks that search's first
+  // answer once it lands, never an answer to the query before (commands §5.6).
+  let pending: AbortController | undefined;
+  let pickOnLand: AbortController | undefined;
   const land = (from: readonly FindSource<any>[], outcomes: readonly Outcome[]) => {
     const out: Shown[] = [];
     from.forEach((source, i) => {
@@ -120,6 +124,8 @@ export function FindMode(props: FindModeProps) {
   const search = (t: string) => {
     running?.abort();
     running = undefined;
+    pending = undefined;
+    pickOnLand = undefined;
     const { sources: from, query: q } = parseFind(sources, t, props.scope);
     const hint = (from.length === 1 ? from[0].hint : undefined) ?? labels.hint;
     if (!q) {
@@ -150,9 +156,16 @@ export function FindMode(props: FindModeProps) {
     });
     if (!outcomes.some(isPromise)) return land(from, outcomes as Outcome[]);
     spoken.set(labels.searching);
+    pending = mine;
     // never rejects: each outcome holds its own failure
     void Promise.all(outcomes).then((r) => {
-      if (!mine.signal.aborted && !r.some((o) => 'error' in o && o.aborted)) land(from, r);
+      if (mine.signal.aborted || r.some((o) => 'error' in o && o.aborted)) return;
+      pending = undefined;
+      land(from, r);
+      if (pickOnLand !== mine) return;
+      pickOnLand = undefined;
+      const first = picks().find((x) => x.kind === 'answer');
+      if (first) pick(first);
     });
   };
   effect(query, search);
@@ -229,6 +242,11 @@ export function FindMode(props: FindModeProps) {
           if (n) highlight.set((highlight.value + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
         } else if (e.key === 'Enter') {
           e.preventDefault();
+          // the answers shown are the query before's: wait for this query's, then pick its first
+          if (pending && pending === running) {
+            pickOnLand = pending;
+            return;
+          }
           const row = all[highlight.value];
           if (row) pick(row);
         } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {

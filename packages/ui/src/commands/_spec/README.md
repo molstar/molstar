@@ -555,9 +555,10 @@ The keys for what is active (the list's, or the sentence's), as caps.
 - **The answers** under a caption per source or per group a source returns (the group's title, else the source's), each
   with its count; a group shows `FindMostRows` (8) rows, then a **Show all N** row that shows it whole, the highlight
   staying at its place. Rows are the list's (`option`s of the box's `listbox`, the box names the highlighted one;
-  captions `presentation`); ↑↓ move, Enter or a click picks (`pick`, then the menu closes). A row's menu (`menu`): its ⋯
-  (shown on hover and highlight; not a button inside the option, so a reader meets one control a row), a right-click,
-  the menu key or Shift+F10 on the highlighted row, under the row. No `menu`: no ⋯.
+  captions `presentation`); ↑↓ move, Enter or a click picks (`pick`, then the menu closes); an Enter while this query's
+  search runs waits for it and picks its first answer (none: nothing), never an answer to the query before. A row's menu
+  (`menu`): its ⋯ (shown on hover and highlight; not a button inside the option, so a reader meets one control a row), a
+  right-click, the menu key or Shift+F10 on the highlighted row, under the row. No `menu`: no ⋯.
 - **Searching**: the query is a frame state (§5.1's filter): keys faster than frames search once; each search aborts the
   one before through its `signal`, and what an aborted one answers is dropped. While a promise runs the polite status
   says `labels.searching`, then `labels.found(n)` or `labels.nothing`. Escape with a query clears it, a prefix kept
