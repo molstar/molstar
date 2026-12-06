@@ -47,6 +47,10 @@ rungs lighting the rung run). The keys mock is deleted; its six cases have their
 
 ## Answered
 
+2026-12-06, the authors: "Yes, as recommended". All seven as recommended: M2 and M5 gain the lanes' rules (questions 1,
+2); K2 and shell D4 gain the page's Escape (3); K2 the field's chords (4); K1 the rank rule and Help's fold (5, 6);
+the size bounds re-set at 220 kB and 193 kB, every later brief running `size` (7).
+
 ## Then
 
 MENUS, LISTS and BAR together (their briefs after the answers).

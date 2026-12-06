@@ -8,11 +8,11 @@ slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2
 
 ## In progress
 
-- GATE 1's sheet (`gate-1.md`): SELECTION and KEYS merged.
+- MENUS, LISTS and BAR (`briefs/menus.md`, `briefs/lists.md`, `briefs/bar.md`), side by side; GATE 1 agreed.
 
 ## Next
 
-1. GATE 1's answers; then MENUS', LISTS' and BAR's briefs.
+1. Review and merge the three; then STRUCT and CARRIED.
 
 ## Blockers and open questions
 

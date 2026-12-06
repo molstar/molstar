@@ -49,9 +49,13 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
   (`rows: () => readonly K[]`, the filter's hits); its own state is only the anchor. `click(key)` sets the anchor and
   selects it alone (or the app's `selectOne`); `toggle(key)` (Mod) sets the anchor and toggles; `extend(key)` (Shift)
   selects the shown rows from the anchor to it, the anchor kept; `all()` (Mod+A) the shown rows; `escape()` clears
-  and returns false when already empty, so Escape goes on to the next rung (keys K2). Why a port: the selection is the
-  app's (a canvas, a sequence and a list share it); the list only says what the person did.
-- **`fromPointer(e)` and `fromKey(e)`** map an event to the call by the platform's Mod (`KeyPlatform.mac`); a text
+  and returns false when already empty, so Escape goes on to the next rung (keys K2), and forgets the anchor. Shift
+  with Mod replaces the selection with the range (Finder's adding of the range not taken); a Shift on a row not shown
+  changes nothing. Why a port: the selection is the app's (a canvas, a sequence and a list share it); the list only
+  says what the person did.
+- **`fromPointer(e)` and `fromKey(e)`** map an event to the call by the platform's Mod (`KeyPlatform.mac`); a Mac's
+  ⌃-press (with any other modifier) is the context menu's; a non-primary button, a key repeat, an IME's key and a key
+  another handler took are never taken; a text
   field's keys are never taken.
 - **`Tree` and the lists take it**: `Tree`'s `selected` (one key) is replaced by `selection?: ListSelection<string>`
   (`aria-multiselectable`, `aria-selected` per row, each member lit); one key is a selection of one, its callers in
@@ -93,8 +97,9 @@ the polite status. Why: a thing is found by its name or a query, and the answers
 - **`PickPath<L>`** (`selection/pick-path.ts`, DOM-free): a pick is a path from the root (`steps: readonly { level: L;
   id; label }[]`) and the step it lands on (`at`); the app gives the levels in order and, optionally, a level by a
   measure (`auto(metric) → L`, its thresholds the app's). `widen()` and `narrow()` move `at` along the path with no
-  second click; with no pick, they set the level the next click lands on. The model never owns the selection: the app
-  writes it from `at` through its own command.
+  second click; with no pick, they set the level the next click lands on. An unknown starting level is refused, an
+  `auto` result outside the levels ignored (the level kept); an integer `at` is clamped into the path, a non-integer
+  refused. The model never owns the selection: the app writes it from `at` through its own command.
 - **`Breadcrumb`** (`components/breadcrumb/`): a `nav` of the path's steps, each a button (the app's `go(step)`), the
   last the current page (`aria-current`), cut from the middle with an ellipsis menu when it does not fit, the full
   label on hover.

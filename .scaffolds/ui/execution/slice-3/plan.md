@@ -179,3 +179,5 @@ SELECTION and KEYS after Gate 0; MENUS, LISTS and BAR after GATE 1; STRUCT and C
 after GATE 2.
 
 Re-planned 2026-12-06: Gate 0 agreed, its eight questions as recommended (the authors: "Yes, as recommended").
+
+Re-planned 2026-12-06: GATE 1 agreed as recommended (the authors: "Yes, as recommended"); `headless models` re-set at 220 kB and `commands alone` at 193 kB (217.1 and 189.8 measured after KEYS: K1–K3's API in the public entry), every later brief running `size`.

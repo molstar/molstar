@@ -24,14 +24,17 @@ no app copies it.
   active, as `scope` does for an element (commands › 6.2).
 - **Resolution** (one rule, extending commands › 6.2): among the commands on one key, element scopes nearest first,
   then contexts in the order entered (the last first), then global; the first that can run takes it; one that cannot
-  run **yields** to the next (`yields: true` on the command), else it is refused (a `blocked` outcome): a chord is
-  taken, a plain key (an arrow, a letter) left, so the next rung hears it (commands › 6.1's rule). The status says
-  only what ran, never a yield. Why yield by default off: a context's key that silently runs the global one surprises; an app opts in
+  run **yields** to the next (`yields: true` on the command), else it holds its rank: another command of its context
+  that can run takes the key, none can and it is refused (a `blocked` outcome): a chord is taken, a plain key (an
+  arrow, a letter) left, so the next rung hears it (commands › 6.1's rule). A scoped or global command always hands
+  on, so `yields` concerns a context's commands only. The status says only what ran, never a yield. Why yield by default off: a context's key that silently runs the global one surprises; an app opts in
   per command.
 - **Conflicts** (`keymap.conflicts`): two commands on one key in the same context; a context's key a global one has is
   a shadow, said under the conflicts, as a scoped one's is (commands › 6.4).
 - **Help** lists a key once, with each context's command under it ("Space: Play · in Recording: Pause the
-  recording"), the context's title the app's (`contextTitle(id)`).
+  recording"), the context's title the app's (`contextTitle(id)`). A context's command folds under a global row by the
+  shared key only: its other keys keep their own row, and none of the global's other keys is implied in the context;
+  a key no global command has is listed once, under the first context's command.
 
 ### K2. The Escape ladder
 
@@ -40,6 +43,13 @@ void }`, in order; one Escape runs the first active rung and stops. The shell's 
 dismissal rule) and a field's own Escape (`data-msui-escape`) stay first: the ladder hears only an Escape no overlay
 took. The rungs are the app's (a draft, a tool, a view over the content, the selection); the shell gives one, the
 `over` placement's (shell D4), which an app places in its order. `ladder.say` names the rung run for the status.
+With the focus on the page (`body`), an Escape reaches only the shell the person last pressed or focused, never one
+after a press or focus on the host page, and a rung marked `unfocused` hears it; a press on a part the app names
+(`unfocused.leaves`, the shell's stage canvas) leaves it to the app. Why: a page's Escape is the host's, and of two
+viewers only the one in use reacts.
+
+**A text field keeps its editing chords** (K3's `fieldKeepsChord`): exactly undo, redo, select all, copy, cut and
+paste (Mod+Y not on a Mac), no other modifier; a `<select>` keeps none.
 
 ### K3. The chord rules public
 

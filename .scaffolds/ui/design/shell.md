@@ -137,7 +137,8 @@ it. An app keeps its content, its tools, its views, its words and where it store
   alone in the region with the content paused under it (the region's maximize of the view's pane); `over` lays the
   view over the content inside the free rectangle (a new region home, `over`: inset by `--msui-stage-edge`, the
   content dimmed by `--msui-stage-over-dim`); `off` closes it. At most one `over` and one `replace`: a new one ends the
-  one before. Escape removes the `over` view (one rung of the ladder, keys K2). `over` is a placement only, never a drop
+  one before. Escape removes the `over` view (one rung of the ladder, keys K2, before Expand and a maximized pane), with
+the focus on the page too when the shell was the last used. `over` is a placement only, never a drop
   target (docking, L2): a drag onto the content's centre makes a window.
 - **Refusals** (`ShellViewDef.placements?: { sides?: Side[]; refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>> }`):
   `place` returns `{ ok: true, changed }` or `{ ok: false, reason }`; the reason is the app's words. A command for it,

@@ -6,7 +6,7 @@
 <!-- Stage 1: the models -->
 - [x] **SELECTION** (`briefs/selection.md`, strong) `ListSelection` over a port, `fromPointer`, `fromKey`; `PickPath`; the `selection/` folder and its `_spec`; the quick perf case (`80180607a`)
 - [x] **KEYS** (`briefs/keys.md`, strong) contexts, `yields`, conflicts and shadows, Help's rows; `escapeLadder` with the `over` rung and Escape before focus; `parseChord`, `fieldKeepsChord`; the keys mock deleted after its twins are ported (`a7c58cb6b`)
-- [ ] GATE 1: the models' API read against M2, M5, K1–K3
+- [x] GATE 1: the models' API read against M2, M5, K1–K3 (agreed 2026-12-06 as recommended, the authors: "Yes, as recommended"; `gate-1.md`)
 
 <!-- Stage 2: what is drawn -->
 - [ ] **MENUS** (`briefs/menus.md`, strong) `ContextMenus`, `installMenuRoutes`, the title row's steps, the selection's menu, More…, the hold, `RowMore`; submenus on the side with room
