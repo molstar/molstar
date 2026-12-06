@@ -55,10 +55,11 @@ comments cite its sections (`tree §3`).
   kept: Tab back lands where the person left, as the mock's cursor; agreed at the LISTS review). After a pointer press
   the ring hides (`data-pressed`, until a key) and the cursor stays on the pressed row, the arrows moving from it; the
   press ends on any release, in the tree or not, or when the focus leaves it; a press on a row's own control leaves the
-  focus there. **A press keeps the scroll** where it began: a focus it moves (the browser's own, on the press) that
-  scrolled the list goes back while the focused row shows at the old scroll, even cut at an edge; out of view there, the
-  new scroll stays. Why: per-row boxes doubled their edges where members met (menus and selection M2, gate 0b); a click
-  scrolled the first row out of view (gate 2).
+  focus there. **A press keeps the scroll** where it began (a press on a row, not on the scrollbar): a focus it moves
+  (the browser's own, on the press) or its pick a frame later that scrolled the list goes back while the focused row
+  shows at the old scroll (its element's own box: a fold moves it), even cut at an edge; out of view there, the new
+  scroll stays; forgotten after the release's frame, or at a cancel. Why: per-row boxes doubled their edges where
+  members met (menus and selection M2, gate 0b); a click scrolled the first row out of view (gate 2).
 - **A hovered row the app sets** (`hovered?: State<string | undefined>`): the tree writes the row under the pointer (one
   delegated `pointerover`, `RowHover`; a leave clears it), only when it changes, so a move over the same row writes and
   allocates nothing (`_test/hover.quick.ts`); it reads it back to light the row a hover elsewhere names (the canvas's),
