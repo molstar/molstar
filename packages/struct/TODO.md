@@ -163,6 +163,9 @@
   effects, by effect id) is classified as the look's but not carried in it: each canvas's effect list fills it, so the
   MolViewSpec parity check sees entries Struct\*'s canvas lacks. Carry it once the look can say which effects a view
   lists.
+- **The plugin's `engine, default` size row fails** (`pnpm -C packages/struct/plugin size`): 1402.1 kB gzip against its
+  1393 kB bound on origin/master since graphics' modular render passes (`fa0d09748`; 1281.8 kB before): for graphics'
+  authors, a bound re-set or the passes' code trimmed.
 - **Element Symbol's legend says carbon grey while carbon is drawn by chain**: the theme's own legend
   (`@molstar/graphics` `theme/color/element-symbol.ts`, `legend: TableLegend(colorMap)`) lists every element in its
   color map, carbon's 0x909090 (0x999999 lightened), whatever `carbonColor` is (`chain-id` by default, so carbons draw
