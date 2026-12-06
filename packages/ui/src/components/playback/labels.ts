@@ -38,9 +38,9 @@ export interface PlaybackLabels {
   frame: string;
   previousFrame: string;
   nextFrame: string;
-  /** A timed row's position as shown, from formatted seconds: "0.4 / 2.0 s". */
-  timedPosition: (time: string, duration: string) => string;
-  /** A timed scrubber's value as said: "1.2 s of 4.0 s". */
+  /** A row's position as shown, from the formatted position and length (`format`): "0.4 s / 2.0 s", "3 / 10". */
+  position: (time: string, duration: string) => string;
+  /** A timed scrubber's value as said, from the formatted time and duration: "1.2 s of 4.0 s". */
   timedValue: (time: string, duration: string) => string;
   /** A counted scrubber's value as said, 1-based: "frame 3 of 10". */
   countedValue: (frame: number, count: number) => string;
@@ -119,8 +119,8 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   frame: 'Frame',
   previousFrame: 'Previous frame',
   nextFrame: 'Next frame',
-  timedPosition: (time, duration) => `${time} / ${duration} s`,
-  timedValue: (time, duration) => `${time} s of ${duration} s`,
+  position: (time, duration) => `${time} / ${duration}`,
+  timedValue: (time, duration) => `${time} of ${duration}`,
   countedValue: (frame, count) => `frame ${frame} of ${count}`,
   elapsed: formatElapsed,
   stepCount: (steps) => `step ${steps}`,

@@ -29,7 +29,7 @@ import {
 } from './bar-model.js';
 import { DefaultPlaybackLabels, type PlaybackLabels } from './labels.js';
 import { headingRepeatsTitle, type StepperModel } from './stepper-model.js';
-import { formatSeconds } from './timeline-model.js';
+import { formatPosition, type PositionFormat } from './timeline-model.js';
 
 /** Up to this many steps, the position is dots; past it, "i / N" opening the list of their titles. */
 export const MaxDots = 7;
@@ -434,6 +434,8 @@ export interface PlaybackBarProps {
   /** The bar's name (default `labels.bar`). */
   label?: string | ReadonlyState<string>;
   labels?: Partial<PlaybackLabels>;
+  /** How a time is written wherever the bar shows or says one (default `formatPosition`: "1.2 s"). */
+  format?: PositionFormat;
   /** A host's own buttons at the bar's end. */
   actions?: () => Child;
   class?: string;
@@ -462,7 +464,16 @@ export function PlaybackBar(props: PlaybackBarProps) {
             <FrameScrubber sequence={sequence} labels={labels} />
           ) : clip ? (
             <Show when={derive(sources, () => clipShown(clip))}>
-              {() => <ClipGroup clip={clip} title={sequence.title} labels={labels} layout={layout} fold={fold} />}
+              {() => (
+                <ClipGroup
+                  clip={clip}
+                  title={sequence.title}
+                  labels={labels}
+                  layout={layout}
+                  fold={fold}
+                  format={props.format ?? formatPosition}
+                />
+              )}
             </Show>
           ) : null}
           {props.actions?.()}
@@ -651,8 +662,9 @@ function ClipGroup(props: {
   labels: PlaybackLabels;
   layout: ReadonlyState<PlaybackBarLayout>;
   fold?: Fold;
+  format: PositionFormat;
 }) {
-  const { clip, labels, fold } = props;
+  const { clip, labels, fold, format } = props;
   const none = derive(clip.duration, (d) => !(d > 0));
   const action = derive([clip.playing, clip.time, clip.duration, clip.loop], () => clipAction(clip));
   const progress = derive([clip.time, clip.duration], (t, d) => `${d > 0 ? (100 * Math.min(t, d)) / d : 0}%`);
@@ -692,7 +704,7 @@ function ClipGroup(props: {
         style={{ '--msui-progress': progress }}
         aria-label={labels.time}
         aria-valuetext={derive([clip.time, clip.duration, clip.loop], (t, d, l) => {
-          const v = labels.timedValue(formatSeconds(t), formatSeconds(d));
+          const v = labels.timedValue(format(t, 'seconds'), format(d, 'seconds'));
           return l ? labels.loopingValue(v) : v;
         })}
         data-tip={derive(
@@ -700,7 +712,7 @@ function ClipGroup(props: {
           (layout, title, t, d, l) => {
             // Full: the step's title (the time is beside it); compact: the time and the loop the bar does not show.
             if (layout === 'full') return title;
-            const at = labels.timedPosition(formatSeconds(t), formatSeconds(d));
+            const at = labels.position(format(t, 'seconds'), format(d, 'seconds'));
             return l ? labels.loopingValue(at) : at;
           },
         )}
@@ -710,7 +722,7 @@ function ClipGroup(props: {
       <Show when={full}>
         {() => (
           <span class={classes.barTime}>
-            {derive([clip.time, clip.duration], (t, d) => labels.timedPosition(formatSeconds(t), formatSeconds(d)))}
+            {derive([clip.time, clip.duration], (t, d) => labels.position(format(t, 'seconds'), format(d, 'seconds')))}
           </span>
         )}
       </Show>

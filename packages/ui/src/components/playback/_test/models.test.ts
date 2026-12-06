@@ -91,7 +91,7 @@ describe('a timed timeline', () => {
     t.seek(5);
     expect(t.time!.value).toBe(2);
     t.seek(0.4);
-    expect(timelinePosition(t)).toBe('0.4 / 2.0 s');
+    expect(timelinePosition(t)).toBe('0.4 s / 2.0 s');
     expect(timelineValueText(t)).toBe('0.4 s of 2.0 s');
     t.setSpeed(2);
     t.togglePlay();

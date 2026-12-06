@@ -68,8 +68,8 @@ story's scenes, a structure's models, a spin) is the app's.
   description's: `sm`, the UI's 12/16 (default), or `md`, reading text at 14/20 for a card read for itself, markdown
   (its `size`) and plain text alike (styles §10, small parts). Why slots: a story card holds the app's bar and player,
   and the card keeps its order (title, step row, text, footer) for every host.
-- **`TimelineRow`**: timed and counted: where it is ("0.4 / 2.0 s", "3 / 10"), a range scrubber (`aria-valuetext` "1.2 s
-  of 4.0 s", "frame 3 of 10": as people count), previous and next frame (counted), play; shown while it has a length
+- **`TimelineRow`**: timed and counted: where it is ("0.4 s / 2.0 s", "3 / 10"), a range scrubber (`aria-valuetext` "1.2
+  s of 4.0 s", "frame 3 of 10": as people count), previous and next frame (counted), play; shown while it has a length
   (counted: more than one frame). The scrubber offers its value to a frame state that seeks once a frame (dom §3; never
   equal, so a value sought before seeks again after the model moved). Durationless: play, a status (`role="progressbar"`
   with no value: indeterminate, its `aria-valuetext` "running, 12 s", "paused at step 340"; not live, it changes every
@@ -78,6 +78,12 @@ story's scenes, a structure's models, a spin) is the app's.
 - In a row's text column (a `ViewRow`'s `content`, styles §8.5) it shrinks with the column: the scrubber down to 40 px,
   then under 200 px its name goes (the row names it), under 150 px its position (the scrubber still says it), so play is
   never cut at a docked group's least width (180).
+- **Positions through `format(position, unit)`** (`PositionFormat`; the unit `seconds` or `frames`, a frame 1-based):
+  the row's and the bar's one way to write a position, shown and said (`aria-valuetext`, the tooltip); default
+  `formatPosition`, the number with its unit ("1.2 s", the frame's number). The labels only join what it wrote
+  (`position`: "0.4 s / 2.0 s", `timedValue`: "1.2 s of 4.0 s"), never add a unit. Why: a unit is the app's (a
+  simulation's picoseconds, a recording's timecode); words stay the labels'. A durationless row's elapsed time and steps
+  are not positions: `labels.elapsed`, `labels.stepCount`.
 - A row's leading icon is shown unless `lead={false}`: a host whose row already has the icon in its slot (a tree row)
   turns it off, so the row has one icon.
 - Play is one button whose name says what a press does (Play, Pause). Buttons are sm ghost, muted over content.

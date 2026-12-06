@@ -21,6 +21,7 @@ import type { PlaybackLabels } from './labels.js';
 import { Lead, labelsOf, None, PlayButton } from './playback.js';
 import {
   type TimelineModel,
+  type PositionFormat,
   timelineKind,
   timelinePosition,
   timelineShown,
@@ -39,6 +40,8 @@ export interface TimelineRowProps {
   /** Its leading icon (default shown); off where the host's row already has one in its slot (a tree row). */
   lead?: boolean;
   labels?: Partial<PlaybackLabels>;
+  /** How a position is written wherever the row shows or says one (default `formatPosition`: "1.2 s", the frame's number). */
+  format?: PositionFormat;
   /** The host's own controls at the row's end, after the speed (a playback mode's menu, a periodic box's). */
   actions?: () => Child;
 }
@@ -69,8 +72,8 @@ function Scrubbed(props: TimelineRowProps) {
   const at = (timed ? model.time : model.index) ?? new State(0);
   const length = (timed ? model.duration : model.count)!;
   const label = held(props.label, timed ? labels.timeline : labels.frames);
-  const position = derive([at, length], () => timelinePosition(model, labels));
-  const valueText = derive([at, length], () => timelineValueText(model, labels));
+  const position = derive([at, length], () => timelinePosition(model, labels, props.format));
+  const valueText = derive([at, length], () => timelineValueText(model, labels, props.format));
   const max = derive(length, (n) => String(timed ? n : Math.max(0, n - 1)));
   const progress = derive([at, length], (a, n) => {
     const end = timed ? n : n - 1;
@@ -141,8 +144,8 @@ function Durationless(props: TimelineRowProps) {
   const labels = labelsOf(props.labels);
   const label = held(props.label, labels.durationless);
   const sources = [model.playing, model.elapsed ?? None, model.steps ?? None] as const;
-  const position = derive(sources, () => timelinePosition(model, labels));
-  const valueText = derive(sources, () => timelineValueText(model, labels));
+  const position = derive(sources, () => timelinePosition(model, labels, props.format));
+  const valueText = derive(sources, () => timelineValueText(model, labels, props.format));
   return (
     <div class={classes.bar} role="group" aria-label={label} data-row="">
       {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}

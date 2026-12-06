@@ -95,3 +95,31 @@ describe('the speed choice', () => {
     t.dispose();
   });
 });
+
+describe('the positions a row shows and says', () => {
+  it('are the number with its unit by default', () => {
+    const t = new Timeline({ duration: 4 });
+    t.seek(1.25);
+    const c = new Timeline({ count: 10 });
+    const a = mount(() => <TimelineRow model={t} />);
+    const b = mount(() => <TimelineRow model={c} />);
+    expect(a.querySelector('[role=group]')?.textContent).toContain('1.3 s / 4.0 s');
+    expect(b.querySelector('[role=group]')?.textContent).toContain('1 / 10');
+    t.dispose();
+    c.dispose();
+  });
+
+  it('go through the app’s `format`, shown and said, timed and counted', () => {
+    const t = new Timeline({ duration: 4 });
+    t.seek(2);
+    const c = new Timeline({ count: 10 });
+    const format = (p: number, unit: string) => (unit === 'seconds' ? `${p * 100} ps` : `#${p}`);
+    const a = mount(() => <TimelineRow model={t} format={format} />);
+    const b = mount(() => <TimelineRow model={c} format={format} />);
+    expect(a.querySelector('[role=group]')?.textContent).toContain('200 ps / 400 ps');
+    expect(a.querySelector('input')?.getAttribute('aria-valuetext')).toBe('200 ps of 400 ps');
+    expect(b.querySelector('[role=group]')?.textContent).toContain('#1 / #10');
+    t.dispose();
+    c.dispose();
+  });
+});
