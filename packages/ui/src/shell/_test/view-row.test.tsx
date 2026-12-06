@@ -131,6 +131,10 @@ describe('ViewRow sizes (styles §8.5)', () => {
     row.setAttribute('aria-selected', 'false');
     action.setAttribute('aria-expanded', 'true');
     expect(getComputedStyle(action).opacity).toBe('1');
+    // always on a coarse pointer: jsdom cannot match the media, so the rule's text holds it
+    const at = css.indexOf('.msui-shell-view-row[role="treeitem"] .msui-shell-view-rowTrailing :is(button');
+    const rule = css.slice(at, css.indexOf('\n}\n', at));
+    expect(rule).toMatch(/@media \(hover: none\), \(pointer: coarse\) \{\s*opacity: 1/);
     dispose();
   });
 });
