@@ -39,6 +39,7 @@ import { BottomHandle, LeftEdge } from './folds-view.js';
 import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
 import { overRung } from './placements.js';
+import { BandsLayer, followBands } from './band-view.js';
 
 /**
  * What holds the app (shell §3.6, busy): a label, a progress 0–1 (none: indeterminate), a cancel. The overlay shows the
@@ -145,6 +146,9 @@ export function ShellView(props: ShellViewProps) {
   // The main area's region: the content and the views docked beside it (shell §2.1); the app's chrome over it.
   const paneMark = props.paneMark === true ? () => true : props.paneMark || undefined;
   mainArea.append(Region({ shell, bodies, content: mainContent, mark: paneMark }));
+  // The bands along the content's edges (shell §2.1, Bands), over the region.
+  mainArea.append((<BandsLayer shell={shell} bodies={bodies} />) as Node);
+  followBands(shell, mainArea);
   // A view placed over the content (shell §2.1, Placements).
   mainArea.append((<OverHost shell={shell} bodies={bodies} />) as Node);
   followPlacements(shell, mainArea);

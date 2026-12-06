@@ -10,6 +10,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
+  BandMaxShare,
   containsLeaf,
   DefaultGroupSize,
   type GroupNode,
@@ -20,8 +21,10 @@ import {
   type Rect,
   type ShellLayout,
   type SplitNode,
+  type ViewRef,
 } from './layout.js';
-import { type Docking, type Insets, type ShellMode, UnmeasuredArea } from './shell-types.js';
+import { type Docking, type Insets, type ShellMode, type ShellViewDef, UnmeasuredArea } from './shell-types.js';
+import { type BandGeometry, type BandStates, bandGeometry, insetRect, NoBands, sameBands } from './bands.js';
 
 /** A column folded to its edge (px; `--msui-shell-edge`, shell §3.3): the left strip of its views' buttons. */
 export const EdgeWidth = 28;
@@ -185,6 +188,35 @@ export function contentRectOf(free: Rect, insets: Insets): Rect {
   return { x, y, width, height };
 }
 
+const NoBandList: readonly never[] = Object.freeze([]);
+
+/** Insets added edge by edge (the docked parts', the pushing bands', the bands over the content). */
+function sum(...list: readonly Insets[]): Insets {
+  let top = 0;
+  let right = 0;
+  let bottom = 0;
+  let left = 0;
+  for (const i of list) {
+    top += i.top;
+    right += i.right;
+    bottom += i.bottom;
+    left += i.left;
+  }
+  return top || right || bottom || left ? { top, right, bottom, left } : NoFreeInsets;
+}
+
+/** The part of both rectangles (axis-aligned), never negative; `a` when it lies inside `b`. */
+function intersect(a: Rect, b: Rect): Rect {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const right = Math.min(a.x + a.width, b.x + b.width);
+  const bottom = Math.min(a.y + a.height, b.y + b.height);
+  if (x === a.x && y === a.y && right === a.x + a.width && bottom === a.y + a.height) return a;
+  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
+}
+
+const sameContent = (a: ReadonlyMap<ViewRef, number>, b: ReadonlyMap<ViewRef, number>) => a === b;
+
 /** What the free rectangle reads of the model's chrome (`ShellChrome`) and registry (`ViewRegistry`). */
 export interface FreeSources {
   readonly areaState: ReadonlyState<Area>;
@@ -195,24 +227,38 @@ export interface FreeSources {
 /**
  * The free rectangle as states (shell §2.1), a collaborator of `ShellModel`: a new value only at a write that moves an
  * edge (an unrelated write, a drag's frame keep the same object), the content's share likewise. Expanded or compact,
- * nothing is docked over the main area. A group shows by `groupShows` (the model's), read again as the views registered and those flagged off change.
+ * nothing is docked over the main area. A group shows by `groupShows` (the model's), read again as the views registered
+ * and those flagged off change. The bands (shell §2.1, Bands) lie in the part no docked part covers (`docked`): the
+ * pushing ones take its edges (the region's box), the ones over the content what is left (`free`).
  */
-export class FreeRect {
+export class FreeRect implements BandStates {
   readonly insets: ReadonlyState<Insets>;
   readonly free: ReadonlyState<Rect>;
   /** The content's share of `free` (shell §2.1): less the panes placed beside it in the region; `free` under a maximize. */
   readonly contentRect: ReadonlyState<Rect>;
+  /** The part of the main area no docked part covers, and its insets (the bands lie in it). */
+  readonly docked: ReadonlyState<Rect>;
+  readonly dockedInsets: ReadonlyState<Insets>;
+  /** Where the bands lie (shell §2.1, Bands). */
+  readonly geometry: ReadonlyState<BandGeometry>;
+  readonly #content = new State<ReadonlyMap<ViewRef, number>>(new Map(), sameContent);
 
+  /** `options`: where the main area ends (`docking`, default `beside`), how much a band takes (`band.maxShare`). */
   constructor(
-    docking: Docking,
+    options: { readonly docking?: Docking; readonly band?: { readonly maxShare?: number } },
     layout: ReadonlyState<ShellLayout>,
     chrome: FreeSources,
-    registry: { readonly views: ReadonlyState<unknown>; readonly absent: ReadonlyState<unknown> },
+    registry: {
+      readonly views: ReadonlyState<ReadonlyMap<string, ShellViewDef>>;
+      readonly absent: ReadonlyState<ReadonlySet<string>>;
+    },
     groupShows: (g: GroupNode) => boolean,
     maximized?: ReadonlyState<string | undefined>,
   ) {
+    const docking = options.docking ?? 'beside';
+    const maxShare = options.band?.maxShare ?? BandMaxShare;
     const away = derive([chrome.expandedState, chrome.modeState], (e, m) => e || m === 'compact');
-    this.insets =
+    this.dockedInsets =
       docking === 'over'
         ? derive(
             [layout, registry.views, registry.absent, away],
@@ -220,10 +266,56 @@ export class FreeRect {
             sameInsets,
           )
         : new State(NoFreeInsets).asReadonly;
-    this.free = derive([chrome.areaState, this.insets], freeRectOf, sameRect);
-    const beside = derive([layout, registry.views, registry.absent], (l) => regionInsets(l, groupShows), sameInsets);
+    this.docked = derive([chrome.areaState, this.dockedInsets], freeRectOf, sameRect);
+    const { views, absent } = registry;
+    const content = this.#content;
+    // The bands' list and the hidden views, kept while unchanged (a splitter's frame writes neither), and the docked
+    // rectangle followed only while there are bands: a layout write that moves no band computes no geometry (0 B).
+    const bands = derive(layout, (l) => mainNode(l).bands ?? NoBandList);
+    const hidden = derive(layout, (l) => l.hidden);
+    const docked = this.docked;
+    const dockedIfBands = derive(docked, (d) => (bands.value.length ? d : undefined));
+    this.geometry = derive(
+      [dockedIfBands, bands, hidden, chrome.areaState, views, absent, content],
+      (_d, b, _h, area, v, a, c) =>
+        b.length
+          ? bandGeometry(docked.value, area, layout.value, { views: v, absent: a, content: c, maxShare })
+          : NoBands,
+      sameBands,
+    );
+    // the free rectangle: the docked parts' less the pushing bands (the region's box), less the bands over the content
+    this.free = derive(
+      [docked, this.geometry],
+      (d, g) => (g === NoBands ? d : insetRect(insetRect(d, g.push), g.over)),
+      sameRect,
+    );
+    this.insets = derive(
+      [this.dockedInsets, this.geometry],
+      (di, g) => (g === NoBands ? di : sum(di, g.push, g.over)),
+      sameInsets,
+    );
+    const region = derive([docked, this.geometry], (d, g) => insetRect(d, g.push), sameRect);
+    const beside = derive([layout, views, absent], (l) => regionInsets(l, groupShows), sameInsets);
     // a pane other than the content maximized (`replace`): it takes the free rectangle, the content's share is all of it
     const alone = derive(maximized ?? new State(undefined), (m) => !!m && m !== 'content');
-    this.contentRect = derive([this.free, beside, alone], (f, b, a) => (a ? f : contentRectOf(f, b)), sameRect);
+    this.contentRect = derive(
+      [this.free, region, beside, alone],
+      (f, r, b, a) => (a ? f : r === f ? contentRectOf(f, b) : intersect(contentRectOf(r, b), f)),
+      sameRect,
+    );
+  }
+
+  get content(): ReadonlyState<ReadonlyMap<ViewRef, number>> {
+    return this.#content.asReadonly;
+  }
+
+  /** What a band's content measures (the view's input), or forgotten. */
+  setContent(ref: ViewRef, px: number | undefined): void {
+    const now = this.#content.value;
+    if (now.get(ref) === px) return;
+    const next = new Map(now);
+    if (px === undefined) next.delete(ref);
+    else next.set(ref, px);
+    this.#content.set(next);
   }
 }

@@ -39,8 +39,9 @@ export function overMain(shell: ShellModel, main: HTMLElement): OverMain | undef
  */
 export function followFree(shell: ShellModel, main: HTMLElement): void {
   if (shell.docking !== 'over') return;
-  watch([shell.freeInsets], () => {
-    const i = shell.freeInsets.value;
+  // the docked parts' insets (the bands lie inside them, shell §2.1, Bands)
+  watch([shell.bands.dockedInsets], () => {
+    const i = shell.bands.dockedInsets.value;
     setStyle(main, '--msui-shell-free-top', `${i.top}px`);
     setStyle(main, '--msui-shell-free-right', `${i.right}px`);
     setStyle(main, '--msui-shell-free-bottom', `${i.bottom}px`);

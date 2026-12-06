@@ -56,10 +56,10 @@ function mapTree(n: LayoutNode, fn: (n: LayoutNode) => LayoutNode | undefined): 
     const t = n.top && fn(n.top);
     const top = t?.kind === 'group' ? t : undefined;
     let bands: BandNode[] | undefined;
-    const list = n.bands ?? [];
-    for (let i = 0; i < list.length; i++) {
+    const list = n.bands;
+    for (let i = 0; list && i < list.length; i++) {
       const b = fn(list[i]);
-      if (b !== list[i] && !bands) bands = list.slice(0, i);
+      if (b !== list[i] && !bands) bands = list.slice(0, i) as BandNode[];
       if (bands && b?.kind === 'group') bands.push(b as BandNode);
     }
     const same = root === n.root && top === n.top && !bands;

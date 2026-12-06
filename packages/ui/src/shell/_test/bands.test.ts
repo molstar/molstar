@@ -159,3 +159,79 @@ describe('saved with the layout', () => {
     expect(s.bands.modeOf('scale')).toBe('push');
   });
 });
+
+describe('over or pushing', () => {
+  /** A band of a known size: its view's default (`region.size`) before its content is measured. */
+  function sized(options: ShellOptions = {}) {
+    const s = new ShellModel({ moves: 'all', ...options });
+    s.setArea(1000, 600);
+    s.registerViews([
+      view('track', { region: { size: 60 } }),
+      view('scale', { region: { size: 30 }, placements: { edges: ['top', 'bottom', 'left', 'right'] } }),
+      view('bar', { region: { size: 50 }, placements: { edges: ['left', 'right'] } }),
+      view('plot', { home: 'stage' }),
+    ]);
+    return s;
+  }
+
+  it('over insets the free rectangle by its size; the docked rectangle and the region keep theirs', () => {
+    const s = sized();
+    s.place('track', 'band', 'top');
+    expect(s.bands.modeOf('track')).toBe('over');
+    expect(s.free.value).toEqual({ x: 0, y: 60, width: 1000, height: 540 });
+    expect(s.freeInsets.value).toEqual({ top: 60, right: 0, bottom: 0, left: 0 });
+    expect(s.contentRect.value).toEqual(s.free.value);
+    expect(s.bands.docked.value).toEqual({ x: 0, y: 0, width: 1000, height: 600 });
+    expect(s.bands.geometry.value.push).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+    expect(s.bands.boxOf('track')?.rect).toEqual({ x: 0, y: 0, width: 1000, height: 60 });
+  });
+
+  it('push makes it a pane at that edge: the region (the content and the panes beside it) ends where it begins', () => {
+    const s = sized();
+    s.place('track', 'band', 'top');
+    s.bands.setMode('track', 'push');
+    expect(s.bands.geometry.value.push).toEqual({ top: 60, right: 0, bottom: 0, left: 0 });
+    expect(s.free.value).toEqual({ x: 0, y: 60, width: 1000, height: 540 });
+    // a pane beside the content lies in the region, under the pushing band; over bands lie on it too
+    s.place('plot', 'beside', 'right');
+    const plot = 400;
+    expect(s.contentRect.value).toEqual({ x: 0, y: 60, width: 1000 - plot, height: 540 });
+    s.bands.setMode('track', 'over');
+    expect(s.contentRect.value).toEqual({ x: 0, y: 60, width: 1000 - plot, height: 540 });
+  });
+
+  it('stacks the pushing bands nearer the edge; top and bottom the whole width, the sides the height between', () => {
+    const s = sized();
+    s.place('track', 'band', 'top');
+    s.place('scale', 'band', 'top');
+    s.place('bar', 'band', 'right');
+    s.bands.setMode('scale', 'push');
+    const g = s.bands.geometry.value;
+    const box = (r: string) => g.boxes.find((b) => b.ref === r)!.rect;
+    // the pushing scale nearest the edge, the track over the content under it
+    expect(box('scale')).toEqual({ x: 0, y: 0, width: 1000, height: 30 });
+    expect(box('track')).toEqual({ x: 0, y: 30, width: 1000, height: 60 });
+    // the bar at the right, the height between the top's bands
+    expect(box('bar')).toEqual({ x: 950, y: 90, width: 50, height: 510 });
+    expect(s.free.value).toEqual({ x: 0, y: 90, width: 950, height: 510 });
+  });
+
+  it('lies inside the docked parts in `over` docking, the docked rectangle less the bands', () => {
+    const s = new ShellModel({ moves: 'all', docking: 'over', sizes: { left: 200 } });
+    s.setArea(1000, 600);
+    s.registerViews([view('files', { home: 'left' }), view('track', { region: { size: 60 } })]);
+    s.place('track', 'band', 'top');
+    expect(s.bands.docked.value).toEqual({ x: 200, y: 0, width: 800, height: 600 });
+    expect(s.bands.boxOf('track')?.rect).toEqual({ x: 200, y: 0, width: 800, height: 60 });
+    expect(s.free.value).toEqual({ x: 200, y: 60, width: 800, height: 540 });
+    expect(s.freeInsets.value).toEqual({ top: 60, right: 0, bottom: 0, left: 200 });
+  });
+
+  it('takes no room while hidden or absent; the free rectangle back to the docked one (the same object)', () => {
+    const s = sized();
+    const docked = s.free.value;
+    s.place('track', 'band', 'top');
+    s.place('track', 'off');
+    expect(s.free.value).toBe(docked);
+  });
+});

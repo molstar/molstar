@@ -9,10 +9,158 @@
 // it is saved with the layout and moved by the one move (`DockTarget` `band`). DOM-free; the view draws them
 // (`band-view.tsx`).
 
-import { bandNearer, bandOf, type BandMode, type BandNode, bandsOf, type ShellLayout, setBand } from './layout.js';
+import type { ReadonlyState } from '@molstar/core/reactive';
+import {
+  BandMaxShare,
+  bandNearer,
+  bandOf,
+  type BandMode,
+  type BandNode,
+  bandsOf,
+  DefaultBandSize,
+  MinBandSize,
+  type Rect,
+  type ShellLayout,
+  type Side,
+  setBand,
+  type ViewRef,
+} from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import type { ActOptions } from './shell-types.js';
-import type { ViewRef } from './layout.js';
+import { type ActOptions, type Insets, type ShellViewDef, UnmeasuredArea, viewIdOf } from './shell-types.js';
+
+/** Where one band lies (shell §2.1, Bands): in the main area's px, its size across its edge, its mode. */
+export interface BandBox {
+  readonly ref: ViewRef;
+  readonly edge: Side;
+  readonly mode: BandMode;
+  readonly rect: Rect;
+  readonly size: number;
+  /** What its content measures across its edge (px), or its default before it is measured. */
+  readonly content: number;
+}
+
+/**
+ * Where the bands lie (shell §2.1, Bands): what the pushing bands take of each edge of the region's box (the main area
+ * less the docked parts), what the bands over the content take of what is left, and each band's box.
+ */
+export interface BandGeometry {
+  readonly push: Insets;
+  readonly over: Insets;
+  readonly boxes: readonly BandBox[];
+}
+
+const NoInsets: Insets = Object.freeze({ top: 0, right: 0, bottom: 0, left: 0 });
+
+/** No band shows: nothing taken (the same object, so the free rectangle stays the docked one). */
+export const NoBands: BandGeometry = Object.freeze({ push: NoInsets, over: NoInsets, boxes: Object.freeze([]) });
+
+type Area = { readonly width: number; readonly height: number };
+
+/** Across: a band at the top or the bottom (its size a height); else upright (a width). */
+export const across = (edge: Side) => edge === 'top' || edge === 'bottom';
+
+/** What `bandGeometry` reads of the model: the views, which are absent, what each band's content measures. */
+export interface BandSources {
+  readonly views: ReadonlyMap<string, ShellViewDef>;
+  readonly absent: ReadonlySet<string>;
+  readonly content: ReadonlyMap<ViewRef, number>;
+  readonly maxShare: number;
+}
+
+/** The most a band takes across its edge: `maxShare` of the whole main area along it (not of what other bands leave). */
+export function bandCap(edge: Side, area: Area, maxShare = BandMaxShare): number {
+  const along = across(edge) ? area.height || UnmeasuredArea.height : area.width || UnmeasuredArea.width;
+  return Math.max(MinBandSize, Math.floor(maxShare * along));
+}
+
+/**
+ * The bands' boxes (shell §2.1, Bands), from the region's box `base` (the main area less the docked parts): the bands
+ * that show (registered, not absent, not hidden, not folded), each its kept size or its content's, at most its cap.
+ * Pushing bands first, from `base`'s edges inward (nearer the edge than the bands over the content), then the bands over
+ * it from what they leave; at an edge in their order; top and bottom the whole width, the sides the height between.
+ */
+export function bandGeometry(base: Rect, area: Area, l: ShellLayout, src: BandSources): BandGeometry {
+  const bands = bandsOf(l);
+  if (!bands.length) return NoBands;
+  const shown: { band: BandNode; def: ShellViewDef; mode: BandMode }[] = [];
+  for (const b of bands) {
+    const ref = b.views[0];
+    const def = src.views.get(viewIdOf(ref));
+    if (!def || b.folded || src.absent.has(def.id) || l.hidden.includes(ref)) continue;
+    shown.push({ band: b, def, mode: b.mode ?? def.band?.mode ?? 'over' });
+  }
+  if (!shown.length) return NoBands;
+  const boxes: BandBox[] = [];
+  const stack = (mode: BandMode, within: Rect): Insets => {
+    const inset = { top: 0, right: 0, bottom: 0, left: 0 };
+    for (const edge of ['top', 'bottom', 'left', 'right'] as const) {
+      for (const { band, def, mode: m } of shown) {
+        if (m !== mode || band.edge !== edge) continue;
+        const ref = band.views[0];
+        const content = src.content.get(ref) ?? def.region?.size ?? DefaultBandSize;
+        const size = Math.min(band.size ?? content, bandCap(edge, area, src.maxShare));
+        const { x, y, width, height } = within;
+        const at = inset[edge];
+        const mid = Math.max(0, height - inset.top - inset.bottom);
+        const rect: Rect =
+          edge === 'top'
+            ? { x, y: y + at, width, height: size }
+            : edge === 'bottom'
+              ? { x, y: y + height - at - size, width, height: size }
+              : edge === 'left'
+                ? { x: x + at, y: y + inset.top, width: size, height: mid }
+                : { x: x + width - at - size, y: y + inset.top, width: size, height: mid };
+        boxes.push({ ref, edge, mode, rect, size, content });
+        inset[edge] += size;
+      }
+    }
+    return inset.top || inset.right || inset.bottom || inset.left ? inset : NoInsets;
+  };
+  const push = stack('push', base);
+  const over = stack('over', insetRect(base, push));
+  return { push, over, boxes };
+}
+
+/** `r` less `i` from each edge, never negative; `r` itself when nothing is taken. */
+export function insetRect(r: Rect, i: Insets): Rect {
+  if (i === NoInsets || (!i.top && !i.right && !i.bottom && !i.left)) return r;
+  const x = r.x + Math.min(i.left, r.width);
+  const y = r.y + Math.min(i.top, r.height);
+  return {
+    x,
+    y,
+    width: Math.max(0, r.width - (x - r.x) - i.right),
+    height: Math.max(0, r.height - (y - r.y) - i.bottom),
+  };
+}
+
+/** Two geometries that lay the bands alike (the same boxes in the same order). */
+export function sameBands(a: BandGeometry, b: BandGeometry): boolean {
+  if (a === b) return true;
+  if (a.boxes.length !== b.boxes.length) return false;
+  for (let i = 0; i < a.boxes.length; i++) {
+    const p = a.boxes[i];
+    const q = b.boxes[i];
+    if (p.ref !== q.ref || p.mode !== q.mode || p.edge !== q.edge || p.content !== q.content) return false;
+    const r = p.rect;
+    const t = q.rect;
+    if (r.x !== t.x || r.y !== t.y || r.width !== t.width || r.height !== t.height) return false;
+  }
+  return true;
+}
+
+/** What the bands' states are, as the free rectangle computes them (`free-rect.ts`). */
+export interface BandStates {
+  /** Where the bands lie. */
+  readonly geometry: ReadonlyState<BandGeometry>;
+  /** The part of the main area no docked part covers (the bands lie in it). */
+  readonly docked: ReadonlyState<Rect>;
+  /** What the docked parts cover of each edge of the main area (`docked`'s distance from them). */
+  readonly dockedInsets: ReadonlyState<Insets>;
+  /** What each band's content measures (the view's input), by ref. */
+  readonly content: ReadonlyState<ReadonlyMap<ViewRef, number>>;
+  setContent(ref: ViewRef, px: number | undefined): void;
+}
 
 /** How the model writes a band's change: through its one layout write, under the rules of who acts (`ActOptions`). */
 export type BandWrite = (options: ActOptions | undefined, op: (l: ShellLayout) => ShellLayout) => void;
@@ -25,10 +173,37 @@ export type BandWrite = (options: ActOptions | undefined, op: (l: ShellLayout) =
 export class ShellBands {
   readonly #shell: ShellModel;
   readonly #write: BandWrite;
+  readonly #states: BandStates;
 
-  constructor(shell: ShellModel, write: BandWrite) {
+  constructor(shell: ShellModel, states: BandStates, write: BandWrite) {
     this.#shell = shell;
+    this.#states = states;
     this.#write = write;
+  }
+
+  /** Where the bands lie (their boxes in the main area's px; what they take of its edges). */
+  get geometry(): ReadonlyState<BandGeometry> {
+    return this.#states.geometry;
+  }
+
+  /** The part of the main area no docked part covers (`free` before the bands: they lie in it). */
+  get docked(): ReadonlyState<Rect> {
+    return this.#states.docked;
+  }
+
+  /** What the docked parts cover of each edge of the main area (the shell's layers keep to it). */
+  get dockedInsets(): ReadonlyState<Insets> {
+    return this.#states.dockedInsets;
+  }
+
+  /** What a band's content measures across its edge (px; the view's input, as it measures; undefined: forgotten). */
+  setContent(ref: ViewRef, px: number | undefined): void {
+    this.#states.setContent(ref, px === undefined ? undefined : Math.max(0, Math.ceil(px)));
+  }
+
+  /** The box of `ref`'s band, while it shows (not hidden, not folded). */
+  boxOf(ref: ViewRef): BandBox | undefined {
+    return this.#states.geometry.value.boxes.find((b) => b.ref === ref);
   }
 
   /** The bands in their stacking order (at one edge, the first nearest the edge). */

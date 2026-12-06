@@ -172,6 +172,7 @@
 
     & > .region {
       z-index: 0;
+      inset: 0;
     }
 
     & > .over {
@@ -204,10 +205,12 @@
   min-height: 0;
 }
 
-/* The main area's region (shell §2.1): the app's content and the panes docked beside it, under the windows. */
+/* The main area's region (shell §2.1): the app's content and the panes docked beside it, under the windows; inside the
+   pushing bands (`--msui-shell-push-*`, shell §2.1, Bands), so the content's box ends where they begin. */
 .region {
   position: absolute;
-  inset: 0;
+  inset: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
+    var(--msui-shell-push-left, 0);
 }
 
 /* Docking `over` (shell §2.1): the content on a ground filling the main area (never resized by a pane beside it), the
@@ -226,8 +229,10 @@
 
 .regionTree {
   position: absolute;
-  inset: var(--msui-shell-free-top, 0) var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0)
-    var(--msui-shell-free-left, 0);
+  inset: calc(var(--msui-shell-free-top, 0px) + var(--msui-shell-push-top, 0px))
+    calc(var(--msui-shell-free-right, 0px) + var(--msui-shell-push-right, 0px))
+    calc(var(--msui-shell-free-bottom, 0px) + var(--msui-shell-push-bottom, 0px))
+    calc(var(--msui-shell-free-left, 0px) + var(--msui-shell-push-left, 0px));
   pointer-events: none;
 
   & .group,
@@ -357,6 +362,101 @@
 
 .overCorner {
   flex: none;
+}
+
+/* The bands (shell §2.1, Bands): a layer in the main area's px over the region, under a view over the content and the
+   windows; only the bands take the pointer. */
+.bands {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* A band at its box (the model's): over the content, its backdrop the content's colour at 70 %, fading past its inner
+   edge over `--msui-stage-band-fade` (8), the faded part taking no pointer; pushing it, a pane in the content's colour
+   with a hairline on its inner edge. */
+.band {
+  --msui-band-ground: color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 70%, transparent);
+  position: absolute;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  background: var(--msui-band-ground);
+  pointer-events: auto;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &[data-mode="push"] {
+    --msui-band-ground: var(--msui-stage-color, var(--msui-surface));
+  }
+
+  &[data-mode="push"][data-edge="top"] {
+    box-shadow: inset 0 -1px 0 var(--msui-line);
+  }
+
+  &[data-mode="push"][data-edge="bottom"] {
+    box-shadow: inset 0 1px 0 var(--msui-line);
+  }
+
+  &[data-mode="push"][data-edge="left"] {
+    box-shadow: inset -1px 0 0 var(--msui-line);
+  }
+
+  &[data-mode="push"][data-edge="right"] {
+    box-shadow: inset 1px 0 0 var(--msui-line);
+  }
+}
+
+/* Its body: the view's, scrolling along the band's axis once its content is larger than the band. */
+.bandBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.bandFade {
+  --msui-band-fade: var(--msui-stage-band-fade, var(--msui-space-2));
+  position: absolute;
+  pointer-events: none;
+
+  [data-edge="top"] > & {
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: var(--msui-band-fade);
+    background: linear-gradient(to bottom, var(--msui-band-ground), transparent);
+  }
+
+  [data-edge="bottom"] > & {
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: var(--msui-band-fade);
+    background: linear-gradient(to top, var(--msui-band-ground), transparent);
+  }
+
+  [data-edge="left"] > & {
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: var(--msui-band-fade);
+    background: linear-gradient(to right, var(--msui-band-ground), transparent);
+  }
+
+  [data-edge="right"] > & {
+    top: 0;
+    right: 100%;
+    bottom: 0;
+    width: var(--msui-band-fade);
+    background: linear-gradient(to left, var(--msui-band-ground), transparent);
+  }
 }
 
 /* The top overlay (shell §2.1): its view as tall as its content, where the app places it (a stage's band slot). */

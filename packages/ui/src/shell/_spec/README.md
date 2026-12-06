@@ -480,6 +480,18 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   `show` (a shown home: closed, it leaves the layout). `off` hides it in place; Put back returns it to its edge.
 - **The order**: bands at one edge stack in the list's order, the first nearest the edge; a band moved to another edge
   goes last there (its mode kept, its kept size kept along the same axis); `bands.nearer(ref)` moves it one step nearer.
+- **Over or pushing** (`band.mode`: the view's default, `over` unless it says; the person's in its menu,
+  `bands.setMode`): `over` lies on the content, its backdrop the content's colour at 70 % (`--msui-stage-color`) fading
+  past its inner edge over `--msui-stage-band-fade` (8), the faded part taking no pointer; `push` is a pane at that
+  edge, opaque in the content's colour, a hairline on its inner edge, the region's tree (the content and the panes
+  beside it) inset by it (`--msui-shell-push-*` on the main area). Where they lie is the model's (`bands.geometry`,
+  `band-view.tsx` draws it): in the part of the main area no docked part covers (`bands.docked`), the pushing bands
+  first from its edges (nearer the edge than the bands over the content), then the bands over the content from what they
+  leave; at an edge in their order; top and bottom the whole width, the sides the height between. The free rectangle
+  (`free`, `freeInsets`) is the docked one less every band that shows (folded or hidden: none); `contentRect` is the
+  region's box less the panes beside the content, within `free`. The shell's own layers keep to the docked parts
+  (`--msui-shell-free-*`, `bands.dockedInsets`). A layout write that moves no band computes no geometry
+  (`_test/free.quick.ts`).
 - **Saved with the layout**: a band is a group of one view in `MainNode.bands` with its `edge`, its `mode` (the
   person's; none: the view's `band.mode`, else `over`), its `size` (a kept size; none: it fits) and `folded`; a stored
   band of a wrong shape refuses the layout (`validateLayout`).

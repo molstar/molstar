@@ -195,7 +195,7 @@ export class ShellModel {
     });
     this.#maximized = this.#panes.maximizedState;
     this.#activePane = this.#panes.activeState;
-    const f = new FreeRect(this.docking, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
+    const f = new FreeRect(options, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
     ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
     this.#store = new LayoutStore(
       {
@@ -249,7 +249,7 @@ export class ShellModel {
       this.#panes.forget(ref);
       this.#viewState.forget(ref);
     });
-    this.bands = new ShellBands(this, (o, op) => this.#fold(o, op));
+    this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op));
   }
 
   /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */
