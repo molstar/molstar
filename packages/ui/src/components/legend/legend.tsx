@@ -226,6 +226,12 @@ export function Legend(props: LegendProps) {
         aria-current={selected ? derive(selected, (s) => (s ? 'true' : undefined)) : undefined}
         data-legend-entry=""
         onKeyDown={(e: KeyboardEvent) => keys(item, e)}
+        onFocusIn={(e: FocusEvent) => {
+          // a control inside focused (by a press: they are out of the Tab order) gives the focus to its entry, so the
+          // entry's keys hold wherever the focus is in it (Space shows or hides, not a press on the label; the arrows)
+          const el = e.currentTarget as HTMLElement;
+          if (e.target !== el) el.focus({ preventScroll: true });
+        }}
         onContextMenu={
           props.menu
             ? (e: MouseEvent) => {

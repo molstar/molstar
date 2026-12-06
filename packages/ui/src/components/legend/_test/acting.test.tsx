@@ -158,6 +158,27 @@ describe('Legend, an entry that acts', () => {
     expect(document.activeElement).toBe(t.entry('Alpha'));
   });
 
+  it('the keys are the entry’s wherever the focus is in it (a control focused by a press)', () => {
+    const t = mount();
+    flush();
+    const label = t.entry('Beta').querySelector<HTMLButtonElement>('button:not([aria-label])')!;
+    label.focus();
+    expect(document.activeElement).toBe(t.entry('Beta'));
+    const space = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(space);
+    flush();
+    expect(t.toggle).toHaveBeenLastCalledWith('b');
+    expect(t.select).not.toHaveBeenCalled();
+    key(document.activeElement!, 'F10', { shiftKey: true });
+    expect(t.menu).toHaveBeenLastCalledWith('b', t.entry('Beta'), expect.objectContaining({ keyboard: true }));
+    t.eye('Alpha').focus();
+    key(document.activeElement!, 'ArrowDown');
+    expect(document.activeElement).toBe(t.entry('Beta'));
+    key(document.activeElement!, 'Enter');
+    flush();
+    expect(t.select).toHaveBeenLastCalledWith('b');
+  });
+
   it('has no axe violations', async () => {
     const t = mount({ header: <span>Colored by kind</span> });
     t.selected.set('a');

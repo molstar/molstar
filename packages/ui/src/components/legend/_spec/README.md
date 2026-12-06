@@ -32,7 +32,9 @@ what it lists when the app asks it to. Code comments cite its sections (`legend 
 - **Keys**: the acting entries are one Tab stop (`rovingFocus`, vertical, stopping at the ends; ↑ ↓ Home End), each a
   `group` named by its label, the controls inside out of the Tab order. On an entry, Enter selects, Space shows or hides
   (its eye), the menu key and Shift+F10 open its menu (`keyboard: true`, its first row ringed). A key's click on ⋯ is
-  the keyboard's too. Why: the list's keys (styles §10), one stop so a legend of many entries is not many Tab presses.
+  the keyboard's too. A control inside focused by a press gives the focus to its entry, so the keys are the entry's
+  wherever the focus is in it (Space on a pressed label shows or hides; it never presses the label). Why: the list's
+  keys (styles §10), one stop so a legend of many entries is not many Tab presses.
 - **Entries changing under an open menu close it** (the app's close), and the focus goes to the entry in its place: the
   same entry if it stays, else the one now at its place, else the last, else the title, else the legend itself; only
   when the focus is lost (on the page's body or a removed element), never taken from where the person moved it. A menu
