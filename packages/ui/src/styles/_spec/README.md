@@ -29,10 +29,15 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 
 - Four sizes, each with a line height on the 4px grid: 11/16, 12/16 (the UI), 14/20, 16/24. Why: text of different sizes
   in neighboring columns lands on the same grid.
-- Two weights: regular, and strong (500) for headers and the one action that matters. Why 500: the type's first face,
-  Helvetica Neue, has no 600 on macOS, so 600 drew its Bold, and every title and tab read heavy (the authors: "the panel
-  and tab headings much more heavier and bigger font than they should be"); its Medium is the step meant.
-- **Sizes by role**: a view's title 12 strong, as a tab is; a section's header (an `Expandable` well's) 12 strong too,
+- Three weights: regular (400); title (500, `--msui-weight-title`) for a view's title, its header and its tabs; strong
+  (600) for a section's header, the one action that matters and the other strong labels. Why the title its own: the
+  type's first face, Helvetica Neue, has no 600 on macOS, so 600 draws its Bold, and the titles and tabs read heavy (the
+  authors: "the panel and tab headings much more heavier and bigger font than they should be"); why strong stays 600: at
+  500 the sections' headers and the actions read too light (the authors: "the previous version used heavier one and that
+  was fine").
+- **Secondary text** (`.msui-muted`): a note, a description over a form, an empty list's line: the `muted` ink. Why a
+  class: an app's view says "secondary" without knowing the token.
+- **Sizes by role**: a view's title 12 title weight, as a tab is; a section's header (an `Expandable` well's) 12 strong,
   set apart from the title by the header it sits in (§8.1: the frame's top, its height, its hairline), not by size;
   rows, labels and values 12 regular; a heading over a group (`ViewHeading`) and captions 11. Why the title at 12: a
   group of one view shows its title and a group of several its tabs (shell › 3.3), so a header changed size when a view

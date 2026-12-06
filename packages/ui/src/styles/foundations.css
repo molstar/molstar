@@ -194,7 +194,9 @@
     --msui-text-lg: 16px;
     --msui-leading-lg: 24px;
     --msui-weight-regular: 400;
-    --msui-weight-strong: 500;
+    --msui-weight-strong: 600;
+    /* a view's title and its tabs: Medium (600 drew Helvetica Neue's Bold on macOS, every title and tab heavy) */
+    --msui-weight-title: 500;
 
     /* §3 Spacing: one unit, and a scale of its multiples. Every padding, margin, gap and size is on the 4px grid; only
        hairlines (1px) are off it. */
@@ -344,7 +346,7 @@
     --msui-icon-size: var(--msui-icon);
     height: var(--msui-header);
     padding-inline: var(--msui-inner);
-    font-weight: var(--msui-weight-strong);
+    font-weight: var(--msui-weight-title);
   }
 
   /* A row: an icon slot (kept when empty), the text, what trails (a count, an action). `--msui-level` indents it. */
@@ -417,6 +419,11 @@
     justify-content: center;
     width: var(--msui-icon-slot);
     height: var(--msui-icon);
+    color: var(--msui-text-muted);
+  }
+
+  /* Secondary text (a note, a description over a form, an empty line): the muted ink, at its contrast (styles §2). */
+  .msui-muted {
     color: var(--msui-text-muted);
   }
 

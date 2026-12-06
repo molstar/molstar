@@ -39,9 +39,13 @@ export const Sizes_: StoryObj = {
           </div>
         ))}
         <Heading>Weights</Heading>
-        <Note>Two: regular for everything, strong (600) for headers and the one action that matters.</Note>
+        <Note>
+          Two: regular for everything, title (500) for a view's title and its tabs, strong (600) for section headers and
+          the one action that matters.
+        </Note>
         <div style="display: flex; gap: var(--msui-space-5);">
           <span style="font-weight: var(--msui-weight-regular)">Regular 400</span>
+          <span style="font-weight: var(--msui-weight-title)">Title 500</span>
           <span style="font-weight: var(--msui-weight-strong)">Strong 600</span>
         </div>
         <Heading>Monospace</Heading>

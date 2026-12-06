@@ -19,6 +19,9 @@
 
 ## Fixed
 
+- Strong labels back at 600 (sections' headers, the action), titles and tabs at 500 (`--msui-weight-title`; slice-1's
+  `f642051b3` had lowered every strong label); `.msui-muted` defined (used by ten callers, never defined): the
+  authors at GATE 2's look.
 - Struct\*'s sequence band pushes the canvas (the authors: "before it took normal space ... in this case it should be
   taking space"; `over` let a structure's default zoom go behind it); GATE 2's question 3 answered.
 - A band's end chrome trimmed (the authors at GATE 2's look): no title; Fold only its button (out of the menu); ⋯

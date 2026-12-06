@@ -923,7 +923,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   gap: var(--msui-space-1);
   padding-inline: var(--msui-space-2);
   color: var(--msui-text-muted);
-  font-weight: var(--msui-weight-strong);
+  font-weight: var(--msui-weight-title);
   white-space: nowrap;
   cursor: pointer;
   --msui-icon-size: var(--msui-icon-sm);

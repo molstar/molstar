@@ -76,7 +76,7 @@
   overflow: hidden;
   white-space: nowrap;
   font-size: var(--msui-text-sm);
-  font-weight: var(--msui-weight-strong);
+  font-weight: var(--msui-weight-title);
   line-height: var(--msui-leading-sm);
   /* A long title fades (styles §2). */
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);

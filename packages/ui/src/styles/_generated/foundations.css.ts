@@ -165,7 +165,8 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-text-lg: 16px;
     --msui-leading-lg: 24px;
     --msui-weight-regular: 400;
-    --msui-weight-strong: 500;
+    --msui-weight-strong: 600;
+    --msui-weight-title: 500;
     --msui-unit: 4px;
     --msui-space-1: calc(1 * var(--msui-unit));
     --msui-space-2: calc(2 * var(--msui-unit));
@@ -269,7 +270,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-icon-size: var(--msui-icon);
     height: var(--msui-header);
     padding-inline: var(--msui-inner);
-    font-weight: var(--msui-weight-strong);
+    font-weight: var(--msui-weight-title);
     display: flex;
   }
 
@@ -337,6 +338,10 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     justify-content: center;
     align-items: center;
     display: inline-flex;
+  }
+
+  .msui-muted {
+    color: var(--msui-text-muted);
   }
 
   .msui-block {

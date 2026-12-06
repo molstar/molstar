@@ -100,7 +100,7 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   white-space: nowrap;
   min-width: 0;
   font-size: var(--msui-text-sm);
-  font-weight: var(--msui-weight-strong);
+  font-weight: var(--msui-weight-title);
   line-height: var(--msui-leading-sm);
   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: 1;

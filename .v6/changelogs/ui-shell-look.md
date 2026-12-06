@@ -75,3 +75,6 @@
   stage's top-right column.
 - Struct\* viewer: the sequence band takes its own room above the canvas again (a band that pushes), so a
   structure's framing never goes behind it.
+- Type: section headers, the one action and other strong labels are back at weight 600; a view's title, its header
+  and its tabs keep Medium (`--msui-weight-title`, 500). `.msui-muted` draws secondary text in the muted ink (it was
+  used but never defined, so descriptions and notes drew at full ink).
