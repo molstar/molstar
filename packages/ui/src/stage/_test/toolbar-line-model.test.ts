@@ -176,3 +176,14 @@ describe('the idle hide', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('lineFit with no options', () => {
+  it('reaches one menu when the tools and the view do not fit (no fields is no room)', () => {
+    const none = { options: [] as number[] };
+    const s = LineSizes;
+    const least = 2 * s.edge + 2 * s.pad + base.tools * s.button + 2 * s.pad + s.viewMenu + s.gap;
+    expect(at(least, none)).toEqual({ fit: 'view-menu', shown: 0 });
+    expect(at(least - 1, none)).toEqual({ fit: 'one-menu', shown: 0 });
+    expect(at(200, { options: [], view: 0, tools: 12 })).toEqual({ fit: 'one-menu', shown: 0 });
+  });
+});

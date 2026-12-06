@@ -101,8 +101,10 @@ export function lineFit(w: LineWidths): LineLayout {
     }
     const room = line - fixed - Math.max(0, segments - 1) * s.gap;
     const shown = fieldsIn(room, w.options);
-    // every field, or some with the ⋯ beside them, or none and the ⋯ alone
-    if (shown === all || room >= (shown > 0 ? 0 : s.more)) return { fit, shown };
+    // only a fit that fits: with no fields, the segments in the room; else every field, or some with the ⋯ beside them
+    // (`fieldsIn` keeps its room), or none and the ⋯ alone
+    const fits = all === 0 ? room >= 0 : shown > 0 || room >= s.more;
+    if (fits) return { fit, shown };
   }
   return { fit: 'one-menu', shown: 0 };
 }
