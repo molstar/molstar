@@ -379,30 +379,35 @@ a press on a button that takes no focus (Safari) left it in the field that had i
   target from them; closed, none. No view writes a plugin model (navigation is the app's).
 - **Opened while open**: the menu goes first, then opens where asked (the view closes the invocation it showed).
 - **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input); a key it took
-  is prevented (mod+S, mod+O, mod+K never reach the browser); a ⌘/Ctrl chord a text field acts on itself (undo, redo,
-  select all, the clipboard) in a text field is the field's, never run on the scene. While the menu is open its keys are
-  its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). A press on the viewer's own
-  chrome where nothing takes the focus (a panel's text) leaves it on the page's body: the viewer's keys are still its
-  own there, run once (the canvas keeps its own path while the pointer is over it), until the focus goes elsewhere or a
-  press lands outside. Why: the author (2026-12-02), "Cmd + K only works when the canvas has focus". The rail's corner
-  item runs `view.open-commands`, as the key does.
+  is prevented (mod+S, mod+O, mod+K never reach the browser); a chord a text field acts on itself (undo, redo, select
+  all, the clipboard) in a text field is the field's, never run on the scene (ui's `fieldKeepsChord`, commands §6.1: a
+  `<select>` keeps none). While the menu is open its keys are its own, but the menu's key (mod+K) closes it. Only the
+  focused viewer reacts (EC-240). A press on the viewer's own chrome where nothing takes the focus (a panel's text)
+  leaves it on the page's body: the viewer's keys are still its own there, run once (the canvas keeps its own path while
+  the pointer is over it), until the focus goes elsewhere or a press lands outside. Why: the author (2026-12-02), "Cmd +
+  K only works when the canvas has focus". The rail's corner item runs `view.open-commands`, as the key does.
 - **Closed however the focus moved** (the author, 2026-11-26: "it's very hard to close the command menu if it doesn't
   have focus"): its scrim lets the pointer through (ui's `passThrough`), so the canvas behind stays usable. **Escape's
   one order** wherever the focus is in the viewer, or on nothing (a press on the canvas leaves it on the page's body):
   what has the focus first (a text field's, an open popover's or the menu's own Escape: they prevent it; ui's overlays,
   a popover, a menu, a select's list, a toolbar's menu, a card, take it wherever the focus is: ui shell §4, the
-  dismissal rule), then the tool's drag and the tool (the selection chrome's, EC-345; CLIPPING's drag first), then the
-  topmost overlay (the command menu), then the keymap, whose Escape is the last rung: the focus cleared, else the
-  selection (`focus.escape`, plugin › Focus › Escape); on the page's body too, one press one rung (taken there, the
-  engine's window listener, the canvas's keys, never sees it; with the menu closed and the pointer over the canvas, its
-  keys run the same keymap). Never in a text field (the key input's rule). Why the focus and the selection on two
-  presses: one press is one rung everywhere in the order, and the focus (what a click made) goes before the selection
-  (what the person built, which Escape should not lose with it); the cleared selection's Restore stays in the bar's
-  place. **A press outside it** closes it and does nothing else: on the page's chrome (a panel, the toolbar, the rail,
-  its own corner item) the press and its click are held; on the canvas a click is taken by the plugin's `canvasClicks`
-  port (the viewer extension's), no binding run; a drag is no click: it turns the camera and leaves the menu. **Not
-  modal** (no `aria-modal`, no Tab trap): with the focus on the page's body, Tab or the menu's key goes back into its
-  input; closing gives the focus back to what opened it.
+  dismissal rule), then the shell's rungs (its own ladder on its root, inside the viewer's: a view over the content,
+  Expand, a maximized pane; ui shell §4), then the viewer's **Escape ladder** (ui's `escapeLadder` on its root, ui shell
+  §4): `tool`, the tool's drag and the tool (`tool.escape`, the selection chrome's, EC-345; CLIPPING's drag first), then
+  `command-menu`, the topmost overlay; none active, the keymap, whose Escape is the last rung: the focus cleared, else
+  the selection (`focus.escape`, plugin › Focus › Escape). On the page's body too, one press one rung: after a press on
+  the viewer's chrome the same ladder then the keymap; with the menu open the ladder (the tool, then the menu); taken
+  there, the engine's window listener, the canvas's keys, never sees it; with the menu closed and the pointer over the
+  canvas, its keys run the same keymap. The shell's Expand is not the body's (its rung is not `unfocused`). Why a ladder
+  of the viewer's own, beside the shell's: the shell's rungs act first wherever the focus is inside it, and the body's
+  rules (a press on the chrome, the orphaned menu key) are the viewer's. Never in a text field (the key input's rule).
+  Why the focus and the selection on two presses: one press is one rung everywhere in the order, and the focus (what a
+  click made) goes before the selection (what the person built, which Escape should not lose with it); the cleared
+  selection's Restore stays in the bar's place. **A press outside it** closes it and does nothing else: on the page's
+  chrome (a panel, the toolbar, the rail, its own corner item) the press and its click are held; on the canvas a click
+  is taken by the plugin's `canvasClicks` port (the viewer extension's), no binding run; a drag is no click: it turns
+  the camera and leaves the menu. **Not modal** (no `aria-modal`, no Tab trap): with the focus on the page's body, Tab
+  or the menu's key goes back into its input; closing gives the focus back to what opened it.
 - **Centred on the stage's own rect** (`within`: the scrim, which fills the stage's overlays; ui's `placeWhenLaid`:
   placed once laid out, never from a zero rect, again at each resize), not the viewport's nor the shell's; below the
   stage's narrow width (`layout.cornerRowBelowPx`, 560) it takes the stage's whole width.
@@ -992,10 +997,14 @@ code: `@molstar/struct-plugin/testing-picks`).
 ## Selection
 
 `views/selection/` (the `core.tab.selection` part, shown with the selection feature): what is selected on top, then what
-to do with it, each action on the selection as its target. The panel (its model, its sections' models and views) is a
-chunk loaded at its first open (`selection-tab.ts`, `loadSelectionPanel`); the bar's words are `selection-words.ts`.
-`SelectionPanelModel` and `SelectionBarModel` hold everything, with no DOM (tested in Node); the views draw them. Every
-action is a command run as the person's (`viewer.run`): its result and failure are the status line's.
+to do with it, each action on the selection as its target. **Picks**: no Struct\* list picks many (Scene's tree and the
+State tree pick one row, ui's `selectionOfOne`: Shift and Mod pick the pressed row alone); a list that comes to pick
+many takes ui's `ListSelection` (selection §1) with the plugin's selection as its port. The canvas keeps its own
+binding: Shift extends, Mod toggles (plugin › Events › Bindings; a canvas has no order to range over, selection §1). The
+panel (its model, its sections' models and views) is a chunk loaded at its first open (`selection-tab.ts`,
+`loadSelectionPanel`); the bar's words are `selection-words.ts`. `SelectionPanelModel` and `SelectionBarModel` hold
+everything, with no DOM (tested in Node); the views draw them. Every action is a command run as the person's
+(`viewer.run`): its result and failure are the status line's.
 
 ### Panel
 
@@ -1190,17 +1199,18 @@ action is a command run as the person's (`viewer.run`): its result and failure a
 
 ### Bar
 
-The stage's `selection` slot (F-SEL-10): while something is selected (any kind: its caption the summary's words), an
-elevated toolbar, made once (its items keyed by id, its caption, title and menu followed in place: a new pick keeps the
-focus and an open menu): the summary as a menu button (its caption the count: Focus, Make a component…, Measure…, Clip…
-open their section in the panel, More in Selection), then Color (the panel at Color: `view.show-section`, the one
-exception to the command-menu rule), Show as (the command menu on `representation.set` with the selection as its
-target), Hide (`representation.hide`), Clear (the focus is the toolbar's Clear focus: Stage). A clear of a selection
-leaves "Selection cleared" with Restore (`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new
-selection ends it): a toast (ui's `StatusPill`: Restore a button with its icon, the time a band at its foot, held while
-the pointer or the focus is on it, `SelectionBarModel.holdRestore`). Color, Show as and Hide read atoms: over other
-kinds only they are greyed "Select atoms first (the selection is 1 volume cell)" (`SelectionBarModel.atoms`), beside
-other kinds their title says what they act on ("Color the 1 residue …; leaves 1 volume cell as is").
+The stage's `selection` slot (F-SEL-10): while something is selected (any kind), ui's `SelectionBar` (status §2), made
+once (its actions keyed by id, its words followed in place: a new pick keeps the focus): the summary's words with its
+count (a press focuses the selection: `focus.set`), its ✕ (Clear, `selection.clear`), Color (the panel at Color:
+`view.show-section`, the one exception to the command-menu rule), Show as (the panel at its Show as card), Hide
+(`representation.hide`), then ⋯, the selection's menu (its `selection` route, Menus: Focus, Make a component…, Measure…,
+Clip… open their section in the panel, an extension's `summary-menu` rows, More in Selection). No Narrow to: no command
+narrows the selection to a kind. A clear of a selection leaves "Selection cleared" with Restore (`selection.previous`)
+in its place for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it): a toast (ui's `StatusPill`: Restore a
+button with its icon, the time a band at its foot, held while the pointer or the focus is on it,
+`SelectionBarModel.holdRestore`). Color, Show as and Hide read atoms: over other kinds only they are greyed "Select
+atoms first (the selection is 1 volume cell)" (`SelectionBarModel.atoms`), beside other kinds their title says what they
+act on ("Color the 1 residue …; leaves 1 volume cell as is").
 
 ### Tools
 
@@ -1217,17 +1227,25 @@ and its focus and selection rung (EC-345; Command menu › Escape's one order).
 
 ### Menus
 
+The stage's menus are routes by kind on ui's `ContextMenus` (context-menu §3; `stageMenus`,
+`views/selection/selection-bar-view.tsx`): `atom` (titled by the pick's label), `canvas` and `selection` (the bar's ⋯),
+each its `SelectionBarModel` rows, opened through `openRouteMenu` (one route menu open at a time). No row is cut under
+More… (`mostRows` unbounded: the atom menu has nine rows before an extension's); a selected thing's menu is its own (no
+`inSelection`). Why not `installMenuRoutes` on the canvas: its `find` is synchronous, and the canvas's kind is known
+only after `scene.pick` answers; its gesture is the canvas's own (below).
+
 A right-click on the canvas (A5; `rightClick`, `views/selection/canvas-menu.ts`: a right press within the click slop,
 `config.interaction.clickSlopPx`, the canvas's one click rule; a right drag, a pan, opens nothing; the browser's menu
-suppressed on the canvas either way; `contextmenu` at the press, macOS, waits for the release), or a press held on touch
+suppressed on the canvas either way; `contextmenu` at the press, macOS, waits for the release; a `contextmenu` with no
+press, the menu key's or Shift+F10's, rings its first row, from the pointer none), or a press held on touch
 (`@molstar/ui`'s `longPress`: iOS sends no `contextmenu`; a touch's `contextmenu` is left to it), listened once a canvas
 (attached again, it moves), asks `scene.pick` at the point (CSS px from the canvas's top-left; no view, none): on
-something, the atom menu, titled by its label (`@molstar/ui`'s context menu `title`): Select, Add to selection, Focus,
-Show surroundings (`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…, Measure from here
-(the atom under the pointer, picked again at `element`: the next pick of the measurement running, its kind kept; else
-the tool on at its last kind, this its first pick), Make a component, Copy address (`targets.print`, the clipboard where
-there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when empty), Hide
-legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row runs its command.
+something, the atom menu, titled by its label (the route's `title`): Select, Add to selection, Focus, Show surroundings
+(`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…, Measure from here (the atom under the
+pointer, picked again at `element`: the next pick of the measurement running, its kind kept; else the tool on at its
+last kind, this its first pick), Make a component, Copy address (`targets.print`, the clipboard where there is one); on
+nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when empty), Hide legends or Show
+legends (`view.legends`), Screenshot (`view.export`). Each row runs its command.
 
 ## Looks
 
@@ -1622,9 +1640,10 @@ its search a `ViewToolbar` over the scroll (`PinnedHeader`: the field stays whil
   sentence, the keys of its commands as the keymap has them now (a remap shows), and a button that runs its command as
   the person's (`view.open` Home, `selection.set-mode`, `view.export`, `view.open-commands`, `history.undo`).
 - **The keys** by area (a command's category) and scope (the plugin's keymap's: a default's scope too, so the canvas's
-  keys are told apart, "on the canvas"), several keys per command with "or" between, conflicts first (and under them the
-  shadows: a canvas key that a global command has too), naming the one that runs (plugin › Keys › Conflicts: the table's
-  over a command's own over a default, then the order).
+  keys are told apart, "on the canvas"; a chord id read back with ui's `parseChord`, commands §6.5, as the stage's
+  canvas keys are), several keys per command with "or" between, conflicts first (and under them the shadows: a canvas
+  key that a global command has too), naming the one that runs (plugin › Keys › Conflicts: the table's over a command's
+  own over a default, then the order).
 - **Change keys** (`pluginKeyEdits`): Change, Add (one more key), Clear, Reset, Give a key to…, Reset all; each one
   `behavior.update` of `core.behavior.keys`'s table as the person's (`remapUpdate`; Reset the entry as `undefined`, so
   the host's or the command's own shows again), so a remap is kept like any preference and the keymap follows. What a
