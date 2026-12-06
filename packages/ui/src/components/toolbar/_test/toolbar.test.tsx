@@ -827,3 +827,39 @@ describe('a second press closes a menu its press opened (a mouse click, `detail:
     expect(run).not.toHaveBeenCalled();
   });
 });
+
+describe('a press on a submenu row (as a context menu’s flyout)', () => {
+  const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
+  it('the focus goes into the submenu only to a chosen row of a choice; else it stays on the row', async () => {
+    const rows = (chosen: boolean): ToolbarMenuRow[] => [
+      { id: 'a', label: 'Plain', group: 'x', run: vi.fn() },
+      {
+        id: 'more',
+        label: 'More',
+        group: 'y',
+        items: chosen
+          ? [
+              { id: 'p', label: 'P', choice: true, pressed: new State(false), run: vi.fn() },
+              { id: 'q', label: 'Q', choice: true, pressed: new State(true), run: vi.fn() },
+            ]
+          : [{ id: 'deep', label: 'Deep', run: vi.fn() }],
+      },
+    ];
+    for (const chosen of [false, true]) {
+      document.body.innerHTML = '';
+      const t = mount({ groups: groups({ select: { menu: rows(chosen) } }) });
+      const select = t.button('Select');
+      select.focus();
+      key(select, 'ArrowDown');
+      await settle();
+      const more = t.rows()[1] as HTMLElement;
+      more.focus();
+      click(more);
+      await settle();
+      expect(t.menus(), String(chosen)).toHaveLength(2);
+      if (chosen) expect(document.activeElement?.textContent).toBe('Q');
+      else expect(document.activeElement).toBe(more);
+    }
+  });
+});

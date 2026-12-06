@@ -368,7 +368,7 @@ describe('a submenu (a flyout)', () => {
       const color = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
       color.focus();
       if (by === 'key') key(color, 'ArrowRight');
-      else color.click();
+      else color.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       return document.activeElement?.textContent;
     };
     expect(flyout('chain')).toBe('chain');
@@ -378,6 +378,45 @@ describe('a submenu (a flyout)', () => {
     key(document.activeElement!, 'Escape');
     key(document.activeElement!, 'Escape');
     expect(flyout(undefined)).toBe('pLDDT');
+    key(document.activeElement!, 'Escape');
+    key(document.activeElement!, 'Escape');
+    root.remove();
+  });
+
+  it('a press on a flyout row: the focus goes in only to a chosen row; never a preview from the open itself', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const log: string[] = [];
+    const row = (id: string, checked?: boolean) => ({
+      id,
+      label: id,
+      run: vi.fn(),
+      ...(checked === undefined ? {} : { checked }),
+      onActive: () => {
+        log.push(`on ${id}`);
+        return () => log.push(`end ${id}`);
+      },
+    });
+    const press = (items: ContextMenuItem[]) => {
+      root.innerHTML = '';
+      openContextMenu(root, { x: 10, y: 20 }, [{ id: 'move', label: 'Move to', run: vi.fn(), items }]);
+      const parent = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
+      parent.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      return parent;
+    };
+    // no choice (Move to's edges): the flyout opens, the focus stays on its row, no edge previewed
+    const parent = press([row('left'), row('right')]);
+    expect(root.querySelectorAll('[role="menu"]')).toHaveLength(2);
+    expect(document.activeElement).toBe(parent);
+    expect(log).toEqual([]);
+    key(parent, 'Escape');
+    key(document.activeElement!, 'Escape');
+    // a choice: the focus on its chosen row, still no preview until the person moves
+    press([row('over', false), row('push', true)]);
+    expect(document.activeElement?.textContent).toBe('push');
+    expect(log).toEqual([]);
+    key(document.activeElement!, 'ArrowUp');
+    expect(log).toEqual(['on over']);
     key(document.activeElement!, 'Escape');
     key(document.activeElement!, 'Escape');
     root.remove();
@@ -555,14 +594,16 @@ describe('onActive: a row\u2019s preview', () => {
 
   it('ends the preview when another row takes the focus, a greyed one too, and when the menu closes (before run)', () => {
     const { log, rows } = open();
-    // the first row has the focus when the menu opens
+    // the first row has the focus when the menu opens: no preview from the open itself, only from the person's move
+    expect(document.activeElement).toBe(rows[0]);
+    expect(log).toEqual([]);
     rows[1].focus();
     rows[2].focus();
-    expect(log).toEqual(['on a', 'end a', 'on b', 'end b']);
+    expect(log).toEqual(['on b', 'end b']);
     rows[0].focus();
     rows[0].click();
     // closed first (the preview ended), then the choice runs
-    expect(log.slice(4)).toEqual(['on a', 'end a', 'closed', 'run a']);
+    expect(log.slice(2)).toEqual(['on a', 'end a', 'closed', 'run a']);
   });
 
   it('starts once a row: the pointer over its parts, or its focus after, does not restart it', () => {
@@ -581,7 +622,7 @@ describe('onActive: a row\u2019s preview', () => {
     const { log, rows } = open();
     rows[1].focus();
     rows[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    expect(log).toEqual(['on a', 'end a', 'on b', 'end b', 'closed']);
+    expect(log).toEqual(['on b', 'end b', 'closed']);
   });
 });
 

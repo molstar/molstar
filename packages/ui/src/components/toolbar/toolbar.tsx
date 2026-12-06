@@ -175,6 +175,10 @@ const MenuGap = 8;
 /** A menu's own padding (px, `--msui-surface-pad`): the menu shifts by it so its icon column is the button's icon's. */
 const MenuPad = 4;
 
+/** Whether rows hold a choice with a chosen row that can be picked (a toggle on is none). */
+const hasChoice = (rows: readonly ToolbarMenuRow[]) =>
+  rows.some((r) => r.choice && r.pressed?.value === true && !r.disabled);
+
 /** The open menu: whose, from where, and how it opened. */
 interface OpenMenu {
   readonly item: ToolbarItem;
@@ -594,7 +598,8 @@ function MenuLevel(props: {
   };
   const run = (row: ToolbarMenuRow, el: HTMLElement, fromKeys: boolean) => {
     if (row.disabled) return;
-    if (row.items) return openSub(row, el, fromKeys);
+    // a press opens a submenu with the focus in it only when it holds a choice (context-menu §1), the keys always
+    if (row.items) return openSub(row, el, fromKeys || hasChoice(row.items));
     menus.hide();
     row.run?.();
   };
