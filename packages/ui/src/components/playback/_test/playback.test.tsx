@@ -90,6 +90,7 @@ describe('the stepper row', () => {
     expect(position.textContent).toBe('1 / 20');
     // its name holds the words it shows, then the step (styles §10, a name holds the visible words)
     expect(position.getAttribute('aria-label')).toBe('1 / 20, Steps: Step 1');
+    expect(await axeViolations(m.container)).toBe('');
     position.click();
     await tick();
     const filter = m.container.querySelector<HTMLInputElement>('input[aria-label="Filter steps"]')!;
