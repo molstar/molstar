@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { DomHost } from './host.js';
 import { onActive, onCleanup } from './scope.js';
 import { on } from './scoped.js';
 
@@ -168,6 +169,11 @@ export interface RovingFocusOptions {
   itemControls?: 'out';
   /** false: the arrows stop at the ends (a list); default true: they wrap (a tab list, a toolbar). */
   wrap?: boolean;
+  /**
+   * The focused item went (a press that removes its own button): the focus to the item now in its place (the next),
+   * else the last (the previous), never the page's body. Only while the focus is lost, not moved elsewhere.
+   */
+  keepFocus?: boolean;
 }
 
 /**
@@ -179,12 +185,27 @@ export interface RovingFocusOptions {
 export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () => void {
   const items = () => [...root.querySelectorAll<HTMLElement>(options.items)].filter((t) => !t.closest('[hidden]'));
   let last: HTMLElement | undefined;
+  // where the focused item was among the items (keepFocus), and the items then
+  let focusedAt = -1;
+  let seen: readonly HTMLElement[] = [];
   const preferred =
     options.preferred ?? ((all: readonly HTMLElement[]) => (last && all.includes(last) ? last : undefined));
   const settle = () => {
     const all = items();
     const active = deepActiveElement(root.ownerDocument);
-    const current = all.find((t) => t === active) ?? preferred(all) ?? all[0];
+    let focused = all.find((t) => t === active);
+    if (focused) focusedAt = all.indexOf(focused);
+    else if (options.keepFocus && focusedAt >= 0 && last && !last.isConnected && !active && all.length) {
+      // its focused item went with the focus: the first after it that is still there, else the nearest before it
+      const was = seen.indexOf(last);
+      const after = seen.slice(was + 1).find((t) => all.includes(t));
+      const before = [...seen.slice(0, Math.max(was, 0))].reverse().find((t) => all.includes(t));
+      focused = after ?? before ?? all[Math.min(focusedAt, all.length - 1)];
+      focusedAt = all.indexOf(focused);
+      focused.focus({ preventScroll: true });
+    } else if (active) focusedAt = -1;
+    seen = all;
+    const current = focused ?? preferred(all) ?? all[0];
     last = current;
     for (const t of all) {
       const v = t === current ? 0 : -1;
@@ -220,6 +241,17 @@ export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () 
   // Scoped (dom §6): detached while the scope is paused, gone with it (or with the returned function).
   const offKey = on(root, 'keydown', onKey);
   const offFocus = on(root, 'focusin', settle);
+  // the focus moved away (a press elsewhere, Tab out): not lost with its item, so nothing to give back
+  const offBlur = options.keepFocus
+    ? on<FocusEvent>(root, 'focusout', (e) => {
+        const from = e.target as HTMLElement;
+        if (e.relatedTarget) focusedAt = -1;
+        else
+          DomHost.queueMicrotask(
+            () => from.isConnected && !root.contains(deepActiveElement(root.ownerDocument) ?? null) && (focusedAt = -1),
+          );
+      })
+    : () => {};
   // An observer is not a listener `on` can pause: connected while the scope is active.
   const observer = new MutationObserver(settle);
   const attributeFilter = ['hidden', ...(options.attributes ?? [])];
@@ -234,6 +266,7 @@ export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () 
     ended = true;
     offKey();
     offFocus();
+    offBlur();
     observer.disconnect();
   };
   onCleanup(end);

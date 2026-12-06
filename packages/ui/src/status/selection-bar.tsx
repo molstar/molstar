@@ -10,7 +10,18 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { CommandItem } from '../commands/items.js';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
-import { For, rovingFocus, Show, setAttr, setText, watch } from '../dom/index.js';
+import {
+  DomHost,
+  deepActiveElement,
+  For,
+  on,
+  onCleanup,
+  rovingFocus,
+  Show,
+  setAttr,
+  setText,
+  watch,
+} from '../dom/index.js';
 import { classes } from './_generated/selection-bar.module.css.js';
 import { DefaultStatusLabels, type StatusLabels } from './status-line.js';
 
@@ -43,6 +54,11 @@ export interface SelectionBarProps {
   onMore?(anchor: HTMLElement, options: SelectionMoreOptions): void;
   /** The side ⋯'s menu opens on; default by the slot: `above` in a stage's bottom row, else `below`. */
   menuSide?: 'above' | 'below';
+  /**
+   * Where the focus goes when the bar goes while it held it (its ✕ cleared the selection): the app's (the list the
+   * selection is in). None: left where the browser puts it.
+   */
+  returnFocus?(): HTMLElement | null | undefined;
   labels?: Partial<StatusLabels>;
   class?: string;
 }
@@ -68,10 +84,12 @@ const BarItems = ':scope > button';
  */
 export function SelectionBar(props: SelectionBarProps) {
   const labels = { ...DefaultStatusLabels, ...props.labels };
-  return <Show when={derive(props.count, (n) => n > 0)}>{() => <Bar {...props} labels={labels} />}</Show>;
+  // the Tab stop's place, kept while the bar is hidden: it comes back where the person left it
+  const stop = { at: 0 };
+  return <Show when={derive(props.count, (n) => n > 0)}>{() => <Bar {...props} labels={labels} stop={stop} />}</Show>;
 }
 
-function Bar(props: SelectionBarProps & { labels: StatusLabels }) {
+function Bar(props: SelectionBarProps & { labels: StatusLabels; stop: { at: number } }) {
   const { labels } = props;
   const label = props.label;
   const words = label
@@ -183,8 +201,43 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels }) {
       ) : null}
     </div>
   ) as HTMLElement;
-  // One Tab stop (dom §7, `rovingFocus`): the arrows move between the bar's buttons, wrapping
-  rovingFocus(bar, { items: BarItems, axis: 'horizontal' });
+  // One Tab stop (dom §7, `rovingFocus`): the arrows move between the bar's buttons, wrapping; a press that removes
+  // its own button (a Narrow to that leaves one kind, an action gone) gives the focus to the next, else the previous
+  let last: HTMLElement | undefined;
+  rovingFocus(bar, {
+    items: BarItems,
+    axis: 'horizontal',
+    keepFocus: true,
+    preferred: (all) => (last && all.includes(last) ? last : all[Math.min(props.stop.at, all.length - 1)]),
+  });
+  // the bar held the focus (status §2): kept until it moves out of the bar, not when it goes with a removed button
+  let held = false;
+  on<FocusEvent>(bar, 'focusin', (e) => {
+    held = true;
+    last = e.target as HTMLElement;
+    const at = [...bar.querySelectorAll(BarItems)].indexOf(last);
+    if (at >= 0) props.stop.at = at;
+  });
+  on<FocusEvent>(bar, 'focusout', (e) => {
+    const from = e.target as HTMLElement;
+    if (e.relatedTarget instanceof Node) {
+      if (!bar.contains(e.relatedTarget)) held = false;
+      return;
+    }
+    // to nothing: a press outside (its button still there) lets it go; a button removed under it does not
+    DomHost.queueMicrotask(() => {
+      if (from.isConnected && !bar.contains(deepActiveElement(bar.ownerDocument) ?? null)) held = false;
+    });
+  });
+  // gone (✕: nothing selected) while it held the focus, lost on the body: the app's place for it
+  onCleanup(() => {
+    const had = held || bar.contains(deepActiveElement(bar.ownerDocument) ?? null);
+    if (!had || !props.returnFocus) return;
+    DomHost.queueMicrotask(() => {
+      if (deepActiveElement(bar.ownerDocument) && !bar.contains(deepActiveElement(bar.ownerDocument) ?? null)) return;
+      props.returnFocus?.()?.focus({ preventScroll: true });
+    });
+  });
   return bar;
 }
 

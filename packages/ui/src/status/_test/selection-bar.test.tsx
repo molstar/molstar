@@ -202,6 +202,72 @@ describe('SelectionBar', () => {
     expect(document.activeElement).toBe(buttons[0]);
   });
 
+  it('a press that removes its own button gives the focus to the next, else the previous, never the body', async () => {
+    const settle = async () => {
+      flush();
+      await Promise.resolve();
+      await Promise.resolve();
+      flush();
+    };
+    const kinds = new State<readonly SelectionKindCount[]>([
+      { id: 'file', label: 'files', count: 2 },
+      { id: 'folder', label: 'folders', count: 1 },
+    ]);
+    const act = (id: string): CommandItem => ({ id, label: id, run: () => {} });
+    const actions = new State<readonly CommandItem[]>([act('Color'), act('Hide')]);
+    const { host } = mount(() => (
+      <SelectionBar
+        count={new State(3)}
+        clear={() => {}}
+        kinds={kinds}
+        narrow={() => kinds.set([{ id: 'folder', label: 'folders', count: 1 }])}
+        actions={actions}
+      />
+    ));
+    flush();
+    const named = (t: string) =>
+      [...bar(host)!.querySelectorAll<HTMLElement>(':scope > button')].find((b) => b.textContent === t);
+    // Narrow to folders leaves one kind: both Narrow to buttons go, the focus to the next button (Color)
+    const folders = bar(host)!.querySelector<HTMLElement>('[data-narrow="folder"]')!;
+    folders.focus();
+    folders.click();
+    await settle();
+    expect(bar(host)!.querySelector('[data-narrow]')).toBeNull();
+    expect(document.activeElement).toBe(named('Color'));
+    // the last action goes: the previous takes the focus
+    named('Hide')!.focus();
+    actions.set([act('Color')]);
+    await settle();
+    expect(document.activeElement).toBe(named('Color'));
+  });
+
+  it('the bar gone with the focus (its ✕): the app’s place takes it; its Tab stop kept for when it shows again', async () => {
+    const count = new State(2);
+    const list = document.createElement('button');
+    document.body.append(list);
+    const { host } = mount(() => (
+      <SelectionBar count={count} clear={() => count.set(0)} onMore={() => {}} returnFocus={() => list} />
+    ));
+    flush();
+    const buttons = () => [...bar(host)!.querySelectorAll<HTMLElement>(':scope > button')];
+    // the Tab stop on ⋯, then hidden and shown: still on ⋯
+    buttons()[2].focus();
+    list.focus();
+    count.set(0);
+    flush();
+    count.set(1);
+    flush();
+    expect(buttons().map((b) => b.getAttribute('tabindex'))).toEqual(['-1', '-1', '0']);
+    // ✕ pressed with the focus on it: the bar goes, the focus to the app's place
+    const x = buttons()[1];
+    x.focus();
+    x.click();
+    flush();
+    await Promise.resolve();
+    expect(bar(host)).toBeNull();
+    expect(document.activeElement).toBe(list);
+  });
+
   it('an action’s sentence is its accessible description (its reason while blocked, else its hint), the tip kept', () => {
     const item = (disabled?: string): CommandItem => ({
       id: 'color',

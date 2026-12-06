@@ -97,11 +97,14 @@ right); the views are standalone.
   (`onMore(anchor, { side, keyboard })`) for the selection's menu, which the app opens through its menu routes
   (context-menu §3: `{ above }` or `{ below }`; the bar imports none) on `side` (`menuSide`; default by the slot:
   `above` in a stage's bottom row, `data-msui-stage-row`, else `below`), its first row ringed when `keyboard` (a key's
-  click, `detail` 0). **A toolbar**: one Tab stop, ← → between its buttons (wrapping; Home, End; `rovingFocus`, dom §7).
-  Nothing is drawn while `count` is 0, so the stage's row holds no bar and the status keeps its line. **One line**: a
-  raised surface a header high that never wraps; its words cut first (an ellipsis), then a Narrow to (its words before
-  its count, clipped: never over the next button); the ✕, the actions and ⋯ never shrink. Why: the shell's slots yield
-  by cutting, never by wrapping or overlapping, and the count and the actions are what the person acts on.
+  click, `detail` 0). **A toolbar**: one Tab stop, ← → between its buttons (wrapping; Home, End; `rovingFocus`, dom §7),
+  the stop kept while the bar is hidden; a press that removes its own button (a Narrow to leaving one kind, an action
+  gone) gives the focus to the next, else the previous (`keepFocus`); the bar gone with the focus (its ✕) gives it to
+  the app's `returnFocus()`, else leaves it. Nothing is drawn while `count` is 0, so the stage's row holds no bar and
+  the status keeps its line. **One line**: a raised surface a header high that never wraps; its words cut first (an
+  ellipsis), then a Narrow to (its words before its count, clipped: never over the next button); the ✕, the actions and
+  ⋯ never shrink. Why: the shell's slots yield by cutting, never by wrapping or overlapping, and the count and the
+  actions are what the person acts on.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, `SelectionBar`, one prop on each (no per-string props); parametrized ones are
   functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading 1tqn`): two running tasks'
