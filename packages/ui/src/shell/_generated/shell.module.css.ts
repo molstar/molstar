@@ -944,6 +944,15 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
     color: var(--msui-text);
   }
 
+  &:has( > [data-badge]) {
+    min-width: calc(var(--msui-icon-sm) + 2 * var(--msui-space-2) + 3ch + var(--msui-shell-badge));
+  }
+
+  & > [data-badge] {
+    top: var(--msui-space-1);
+    right: var(--msui-space-1);
+  }
+
   &[aria-selected="true"] {
     color: var(--msui-text);
     box-shadow: inset 0 -2px 0 var(--msui-accent);

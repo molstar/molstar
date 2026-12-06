@@ -981,6 +981,16 @@
     color: var(--msui-text);
   }
 
+  /* A badge sits inside the tab's end (not over the next tab) and has its room in the least width. */
+  &:has(> [data-badge]) {
+    min-width: calc(var(--msui-icon-sm) + 2 * var(--msui-space-2) + 3ch + var(--msui-shell-badge));
+  }
+
+  & > [data-badge] {
+    top: var(--msui-space-1);
+    right: var(--msui-space-1);
+  }
+
   /* The open tab gives way last: its label stays the longest. */
   &[aria-selected="true"] {
     flex-shrink: 0.2;

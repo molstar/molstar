@@ -684,7 +684,9 @@ export function Tabs(props: {
             }}
           >
             <Icon name={def.icon} />
-            <span class={classes.tabLabel}>{label}</span>
+            <span class={classes.tabLabel} data-tip-overflow="">
+              {label}
+            </span>
             <Badge value={def.badge} />
           </button>
         );

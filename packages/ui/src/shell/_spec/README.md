@@ -747,7 +747,9 @@ keeps its state (a canvas is not rebuilt).
   with a row of labelled tabs when it has several views (a `tablist`; a press on the open tab folds the group to its
   header), its title otherwise. **Tabs give way, ✕ does not**: a tab is whole while the strip has the room; in a narrow
   one the tabs shrink, each label (`tabLabel`) ending in an ellipsis down to its icon and a few letters, so the header's
-  ✕ and menu stay whole and no tab is cut against them. Why: a strip that scrolled under the ✕ cut a title mid-letter.
+  ✕ and menu stay whole and no tab is cut against them; a shortened label is `data-tip-overflow` (its whole text in the
+  tooltip), and a badge sits inside its tab's end with its room in the tab's least width. Why: a strip that scrolled
+  under the ✕ cut a title mid-letter.
 - **What a folded group draws: as little as it can, never twice** (the main area is the centrepiece): an edge container
   folded whole draws none of its groups in the tree. **The right column** folds into the rail (§3.2). **The left
   column** folds to its edge (`LeftEdge`): a strip `--msui-shell-edge` (28) wide at the shell's left, a vertical
@@ -810,9 +812,10 @@ keeps its state (a canvas is not rebuilt).
 - ✕ or Escape (with the focus in it) closes its views (`close`, §2); a press outside does not. Why: a window is kept
   beside the work, not dismissed by it.
 - Its menu: Dock, Move with the keyboard, Resize with the keyboard (arrows by `WindowKeyStep` 8 px, Shift
-  `WindowKeyStepLarge` 32; Enter or Escape ends; outlined meanwhile, and a hint, `ShellLabels.adjustHint`, says the
-  keys), Reset position (centered at its default size), Move to › (every place, §3.10), Move to another window, then the
-  layout rows (§3.1).
+  `WindowKeyStepLarge` 32; Enter or Escape ends, as does a press in the window or the focus leaving it; a field's arrows
+  stay the field's; outlined meanwhile, and a hint, `ShellLabels.adjustHint`, in a polite live region present before its
+  text, says the keys), Reset position (centered at its default size), Move to › (every place, §3.10), Move to another
+  window, then the layout rows (§3.1).
 
 ### 3.5 Tooltips
 

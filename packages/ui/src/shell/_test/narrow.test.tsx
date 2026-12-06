@@ -66,15 +66,32 @@ describe('narrow widths (800 px)', () => {
     expect(tab.getAttribute('aria-selected')).toBe('true');
   });
 
-  it('the tab strip shrinks its tabs (their labels ellipsed) rather than scrolling under the header’s ✕', () => {
+  it('a shortened label names itself in a tooltip (it is marked as overflow-aware)', () => {
+    const m = crowded('beside');
+    m.shell.move('properties', { kind: 'tab', group: 'left' });
+    flush();
+    const label = m.q('[data-group="left"] [role="tab"] span')!;
+    expect(label.hasAttribute('data-tip-overflow')).toBe(true);
+  });
+
+  it('the tab strip shrinks its tabs, the ellipsis on the label, the ✕ and the fold button keep their size', () => {
     const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/shell.module.css.ts'), 'utf8');
-    const rule = (selector: string) => {
-      const at = css.indexOf(`${selector} {`);
-      return at < 0 ? '' : css.slice(at, css.indexOf('\n}', at));
+    const view = readFileSync(path.resolve(import.meta.dirname, '../_generated/view.module.css.ts'), 'utf8');
+    const rule = (text: string, selector: string) => {
+      const at = text.indexOf(`${selector} {`);
+      return at < 0 ? '' : text.slice(at, text.indexOf('\n}', at));
     };
-    expect(rule('.msui-shell-tab')).toMatch(/flex: 0 (1 )?auto/);
-    expect(rule('.msui-shell-tab')).toMatch(/min-width: calc/);
-    expect(rule('.msui-shell-tabLabel')).toContain('text-overflow: ellipsis');
-    expect(rule('.msui-shell-tabLabel')).toContain('min-width: 0');
+    const tab = rule(css, '.msui-shell-tab');
+    expect(tab).toMatch(/flex: 0 (1 )?auto/);
+    expect(tab).toMatch(/min-width: calc/);
+    const label = rule(css, '.msui-shell-tabLabel');
+    for (const decl of ['text-overflow: ellipsis', 'overflow: hidden', 'min-width: 0']) expect(label).toContain(decl);
+    // the ✕ and the fold button are header buttons that never shrink; the strip is what gives way
+    expect(rule(view, '.msui-shell-view-headerButton')).toContain('flex: none');
+    expect(rule(css, '.msui-shell-tabs')).toMatch(/flex: 1/);
+    expect(rule(css, '.msui-shell-tabs')).toContain('min-width: 0');
+    // a badge sits inside its tab, and the tab's least width has room for it
+    expect(tab).toMatch(/&:has\( ?> \[data-badge\]\) \{\s*min-width: calc\([^;]*--msui-shell-badge/);
+    expect(tab).toMatch(/& > \[data-badge\] \{\s*top: var\(--msui-space-1\);\s*right: var\(--msui-space-1\)/);
   });
 });
