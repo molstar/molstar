@@ -124,3 +124,4 @@
   a pressed step; a form's text field: Escape puts back what was there before typing (a second Escape goes on); the
   selection bar's actions drop their words before its count is cut; a Shift press on a tree or list row selects no
   text.
+- Struct\* viewer: Escape in a search field with text clears the text only; the next Escape ends the tool.

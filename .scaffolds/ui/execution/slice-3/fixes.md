@@ -2,10 +2,6 @@
 
 ## Open
 
-- A search field's Escape with text, in Struct\*'s viewer: it cleared the text and ended the tool (Struct\*'s claimed
-  case, kept since the ladder as "asked"). Decided by the authors, 2026-12-06: "Just clear the text" (a second Escape
-  ends the tool): FIXES-2-ESCAPE.
-
 
 ## Carried
 
@@ -17,6 +13,9 @@
 - The shared status line's ✕ on a message with actions (FIXES-UI): after a keyboard dismiss the focus falls to the page
   (the same gap FIXES-STRUCT-2's review found in Struct\*'s notices): the novice pass checks it, FIXES-2 places it.
 
+- Struct\*'s scene search: Escape with the search empty closes it and ends the tool in one press (its close does not
+  claim the key, `scene-view.tsx`), and the focus falls to the page (played after FIXES-2-ESCAPE; Struct\*'s before): a
+  followup for Struct\*'s viewer (one press one layer; the focus back to the search button).
 - App words left in the status line's tests, stories and spec ("Loaded 1tqn", "3 residues", `Cancel Loading 1tqn`):
   generic words (a followup for the package's tests).
 - The allocation guard exiting 0 on a row past its baseline (slice-2's fold-back, B5): a check to weigh; the lanes name
@@ -26,6 +25,9 @@
   (LISTS' lane), passing alone and in three runs of its package: watched; a second failure goes to its authors.
 
 ## Fixed
+
+- A search field's Escape with text in Struct\*'s viewer clears the text only (decided by the authors, "Just clear the
+  text"); the next ends the tool: FIXES-2-ESCAPE (`58bbf3c1c`; played in the viewer with Measure on).
 
 - The novice pass's items in the package: the status line's ✕ keeps the focus (a stage's canvas without
   `returnFocus`); a breadcrumb keeps the focus; story files export only stories (checked); a params text field's Escape
