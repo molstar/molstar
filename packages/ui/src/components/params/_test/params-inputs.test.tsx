@@ -244,7 +244,7 @@ describe('vector and matrix cells', () => {
   });
 
   it('a text field: Escape on a draft puts the committed value back and keeps the focus; with none the ladder hears it', async () => {
-    const form = new ParamsFormModel({ name: PD.Text('Snapshot 1') });
+    const form = new ParamsFormModel({ name: PD.Text('Item 1') });
     const container = mount(form);
     await flush();
     const runs: string[] = [];
@@ -264,15 +264,15 @@ describe('vector and matrix cells', () => {
       return e;
     };
     // a draft: typed, not committed
-    field.value = 'Snapshot 1 copy';
+    field.value = 'Item 1 copy';
     field.dispatchEvent(new Event('input', { bubbles: true }));
     expect(field.getAttribute('data-msui-escape')).toBe('own');
     // mid-composition the Escape is the IME's: the draft stays
     escape(true);
-    expect(field.value).toBe('Snapshot 1 copy');
+    expect(field.value).toBe('Item 1 copy');
     expect(escape().defaultPrevented).toBe(true);
-    expect(field.value).toBe('Snapshot 1');
-    expect(form.values.value.name).toBe('Snapshot 1');
+    expect(field.value).toBe('Item 1');
+    expect(form.values.value.name).toBe('Item 1');
     expect(document.activeElement).toBe(field);
     expect(field.hasAttribute('data-msui-escape')).toBe(false);
     expect(runs).toEqual([]);
@@ -280,12 +280,29 @@ describe('vector and matrix cells', () => {
     escape();
     expect(runs).toEqual(['selection']);
     // a commit (change: blur, Enter) still sets it, and leaves no draft
-    type(field, 'Snapshot 2');
-    expect(form.values.value.name).toBe('Snapshot 2');
+    type(field, 'Item 2');
+    expect(form.values.value.name).toBe('Item 2');
     expect(field.hasAttribute('data-msui-escape')).toBe(false);
     escape();
-    expect(field.value).toBe('Snapshot 2');
+    expect(field.value).toBe('Item 2');
     expect(runs).toEqual(['selection', 'selection']);
     ladder.dispose();
+  });
+
+  it("a text field's Escape on a draft is taken before a listener between it and the document hears it", async () => {
+    const form = new ParamsFormModel({ name: PD.Text('Item 1') });
+    const container = mount(form);
+    await flush();
+    // an app's Escape order on its root, which runs a rung for an Escape no one prevented
+    const heard: boolean[] = [];
+    container.addEventListener('keydown', (e) => heard.push(e.defaultPrevented));
+    const field = container.querySelector<HTMLInputElement>('input:not([type])')!;
+    field.focus();
+    field.value = 'Item 1 copy';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(field.value).toBe('Item 1');
+    // taken and stopped at the field: the root's listener never hears it, so it runs no second thing
+    expect(heard).toEqual([]);
   });
 });

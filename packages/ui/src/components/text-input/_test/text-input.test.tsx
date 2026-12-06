@@ -75,6 +75,16 @@ describe('TextInput', () => {
     expect(input.value).toBe('1tq');
   });
 
+  it("a search's Escape is taken before a listener between it and the document hears it (one Escape, one thing)", () => {
+    const heard: boolean[] = [];
+    const { input } = mount(() => <TextInput search value="abc" />);
+    // an app's Escape order on its root (a plain listener, not the runtime's delegated one)
+    input.parentElement!.addEventListener('keydown', (e) => heard.push(e.defaultPrevented));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(input.value).toBe('');
+    expect(heard).toEqual([]);
+  });
+
   it('leaves Enter and Escape that end an IME composition to it', () => {
     const onSubmit = vi.fn();
     const onInput = vi.fn();

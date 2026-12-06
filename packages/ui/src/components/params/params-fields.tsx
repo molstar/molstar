@@ -9,7 +9,7 @@
 import { derive } from '@molstar/core/reactive';
 import { Asset } from '@molstar/core/util/assets';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { type Child, dropTarget, onCleanup, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
+import { type Child, dropTarget, on, onCleanup, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
 import { Button } from '../button/button.js';
 import { ColorPicker, colorToHex, colorToRgb } from '../color/color-picker.js';
 import { Icon } from '../icon/icon.js';
@@ -230,7 +230,6 @@ function TextControl(props: { binding: FieldBinding; labelId?: string; placehold
         aria-labelledby={props.labelId}
         placeholder={props.placeholder}
         onInput={claim}
-        onKeyDown={onKeyDown}
         onChange={(e) => binding.set(e.currentTarget.value)}
       />
     ) : (
@@ -239,11 +238,13 @@ function TextControl(props: { binding: FieldBinding; labelId?: string; placehold
         aria-labelledby={props.labelId}
         placeholder={props.placeholder}
         onInput={claim}
-        onKeyDown={onKeyDown}
         onChange={(e) => binding.set(e.currentTarget.value)}
       />
     )
   ) as HTMLInputElement | HTMLTextAreaElement;
+  // on the field itself, not delegated: the Escape taken (prevented) before a listener between the field and the
+  // document hears it (an app's Escape order on its root), so one Escape does one thing
+  on(el, 'keydown', onKeyDown);
   watch([binding.value], () => {
     setValue(el, binding.value.value);
     claim();

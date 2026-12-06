@@ -55,21 +55,23 @@ export function TextInput(props: TextInputProps) {
         claim();
         props.onInput?.((e.currentTarget as HTMLInputElement).value);
       }}
-      onKeyDown={(e) => {
-        const el = e.currentTarget as HTMLInputElement;
-        // A key that ends an IME composition (Enter, Escape) is the composition's, not the field's.
-        if (e.isComposing) return;
-        if (e.key === 'Enter') props.onSubmit?.(el.value);
-        else if (e.key === 'Escape' && props.search && el.value) {
-          el.value = '';
-          claim();
-          props.onInput?.('');
-          e.preventDefault();
-          e.stopPropagation();
-        }
-      }}
     />
   ) as HTMLInputElement;
+  // On the field itself, not delegated: a search's Escape taken (prevented) before a listener between the field and
+  // the document hears it (an app's Escape order on its root), so one Escape does one thing.
+  // (the element's own listener: a field may be made outside a view's scope, and it goes with the element)
+  input.addEventListener('keydown', (e) => {
+    // A key that ends an IME composition (Enter, Escape) is the composition's, not the field's.
+    if (e.isComposing) return;
+    if (e.key === 'Enter') props.onSubmit?.(input.value);
+    else if (e.key === 'Escape' && props.search && input.value) {
+      input.value = '';
+      claim();
+      props.onInput?.('');
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
   // A search with text has an Escape of its own to run first: the overlays' rule leaves it to the field (dismiss.ts).
   function claim() {
     if (props.search) setAttr(input, EscapeClaim, input.value ? 'own' : false);
