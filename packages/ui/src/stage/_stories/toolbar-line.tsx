@@ -64,7 +64,8 @@ const MaxWidth = 1280;
 
 /**
  * The line over a stage `width` px wide (a slider, and `[` / `]` through a command manager's keymap, as a host binds
- * its keys), the chip on while a tool other than Select is. The line is given the stage's width as its free width (no
+ * its keys), the chip on while a tool other than Select is; Escape (the same keymap) ends the tool, from the canvas
+ * too: its box is named, so a press focuses it. The line is given the stage's width as its free width (no
  * insets here), and the stage its size, so the fit follows the control with or without layout.
  */
 export function ToolbarLineDemo(props: { width?: number; idleHideMs?: number }) {
@@ -103,6 +104,22 @@ export function ToolbarLineDemo(props: { width?: number; idleHideMs?: number }) 
   );
   onCleanup(() => commands.retire());
   const tool = new State<string | undefined>('pen');
+  // Escape ends the tool, as the chip's Esc says (stage §3.3): a plain key, refused with no tool on, so it goes on
+  onCleanup(
+    commands.register([
+      {
+        id: 'story.done',
+        title: 'End the tool',
+        category: 'Story',
+        shortcut: { key: 'Escape' },
+        when: () => (tool.value && tool.value !== 'select' ? true : 'No tool on'),
+        run: () => {
+          tool.set('select');
+          return {};
+        },
+      },
+    ]),
+  );
   const chipOn = new State(true);
   const chip = derive([tool, chipOn], (t, on): StageTool | undefined => {
     const def = DemoTools.find((d) => d.id === t);
@@ -149,6 +166,8 @@ export function ToolbarLineDemo(props: { width?: number; idleHideMs?: number }) 
         <Stage
           model={stage}
           canvas={<DemoCanvas stage={stage} />}
+          canvasLabel="Drawing"
+          canvasRole="canvas"
           toolbar={
             <ToolbarLine
               stage={stage}

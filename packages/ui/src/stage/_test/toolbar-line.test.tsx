@@ -418,6 +418,32 @@ describe('the ToolbarLine story', () => {
     await key(']', 20);
     expect(line().dataset.fit).toBe('full');
   });
+
+  it('Escape ends the tool through the real keymap, as the chip’s Esc says: from the canvas a press focuses', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    disposers.push(render(() => <ToolbarLineDemo width={1040} />, container));
+    flush();
+    const chip = () => container.querySelector('[data-tool-chip]');
+    const pressed = () => container.querySelector('[data-line-segment="tools"] [aria-pressed="true"]');
+    expect(chip()?.querySelector('kbd')?.textContent).toBe('Esc');
+    expect(pressed()?.getAttribute('aria-label') ?? pressed()?.getAttribute('data-tip')).toBe('Pen');
+    // a click on the scene focuses its box (a focusable group), so the key reaches the story's keymap
+    const canvas = container.querySelector<HTMLElement>('[data-msui-stage-canvas]')!;
+    expect(canvas.tabIndex).toBe(0);
+    canvas.focus();
+    const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    canvas.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+    await new Promise((r) => setTimeout(r));
+    flush();
+    expect(chip()).toBeNull();
+    expect(pressed()?.getAttribute('aria-label') ?? pressed()?.getAttribute('data-tip')).toBe('Select');
+    // with no tool on, Escape is not the story's: the key goes on (a menu's, the page's)
+    const again = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    canvas.dispatchEvent(again);
+    expect(again.defaultPrevented).toBe(false);
+  });
 });
 
 describe('the idle hide', () => {
