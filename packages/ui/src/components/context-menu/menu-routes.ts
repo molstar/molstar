@@ -256,8 +256,9 @@ export function installMenuRoutes<T>(
       right = e.button === 2 ? { x: e.clientX, y: e.clientY } : undefined;
       const touch = e.pointerType === 'touch';
       if (!touch && !(options.hold && e.pointerType === 'mouse' && e.button === 0)) return;
-      // a Mac's ⌃-press is its context menu's (selection §1)
+      // a Mac's ⌃-press is its context menu's (selection §1); a press on a menu button (a row's ⋯) opens its own menu
       if (KeyPlatform.mac && e.ctrlKey) return;
+      if ((e.target as Element | null)?.closest?.('[data-row-more], [aria-haspopup="menu"]')) return;
       const found = find(e.target);
       if (!found) return;
       start = { x: e.clientX, y: e.clientY };

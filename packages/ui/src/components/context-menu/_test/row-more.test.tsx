@@ -7,11 +7,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, render } from '../../../dom/index.js';
 import { RowMore } from '../../../shell/view-frame.js';
 import { installMenuPress } from '../context-menu.js';
-import { installMenuRoutes } from '../menu-routes.js';
+import { HoldMs, installMenuRoutes } from '../menu-routes.js';
 import { ContextMenus } from '../routes.js';
 
 interface Thing {
@@ -26,6 +26,7 @@ afterEach(() => {
     ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   dispose?.();
   dispose = undefined;
+  vi.useRealTimers();
   document.body.innerHTML = '';
 });
 
@@ -86,5 +87,53 @@ describe('RowMore', () => {
     button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
     expect(labels()).toEqual(byRightClick);
     expect(document.activeElement).toBe(menus()[0]);
+  });
+});
+
+describe('RowMore with a hold on a mouse', () => {
+  it('a still press on ⋯ keeps its menu under the button: the row’s hold is not armed', () => {
+    vi.useFakeTimers();
+    const root = document.createElement('div');
+    root.className = 'msui-root';
+    document.body.append(root);
+    const model = new ContextMenus<Thing>({ kindOf: (t) => t.kind });
+    model.route('file', { rows: (t) => [{ id: 'open', label: `Open ${t.id}`, run() {} }] });
+    const target: Thing = { kind: 'file', id: 'a.txt' };
+    createRoot((d) => {
+      dispose = d;
+      installMenuPress(root);
+      render(
+        () => (
+          <div data-row="">
+            a.txt <RowMore label="More for a.txt" menu={{ menus: model, target }} />
+          </div>
+        ),
+        root,
+      );
+      installMenuRoutes(
+        root,
+        model,
+        (from) => ((from as Element | null)?.closest?.('[data-row]') ? { target, anchor: root } : undefined),
+        { hold: true },
+      );
+    });
+    const button = root.querySelector<HTMLElement>('[data-row-more] button')!;
+    button.getBoundingClientRect = () =>
+      ({ left: 100, top: 10, right: 124, bottom: 34, width: 24, height: 24 }) as DOMRect;
+    button.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        pointerType: 'mouse',
+        clientX: 110,
+        clientY: 20,
+      }),
+    );
+    const menu = menus()[0];
+    expect(menu.style.transform).toBe('translate(100px, 38px)');
+    vi.advanceTimersByTime(HoldMs);
+    expect(menus()).toHaveLength(1);
+    expect(menus()[0]).toBe(menu);
   });
 });
