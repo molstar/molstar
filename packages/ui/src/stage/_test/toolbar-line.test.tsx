@@ -279,6 +279,55 @@ describe('the three fits', () => {
   });
 });
 
+describe('the free rectangle', () => {
+  it('follows it as a docked column folds: the slot on the insets, the fit on the free width', () => {
+    const model = new StageModel({ empty: false });
+    const insets = new State({ left: 220 });
+    const free = new State(1120 - 220);
+    const container = document.createElement('div');
+    document.body.append(container);
+    disposers.push(
+      render(
+        () => (
+          <Stage
+            model={model}
+            canvas={<div />}
+            insets={insets}
+            toolbar={
+              <ToolbarLine
+                stage={model}
+                tools={lineTools}
+                options={lineOptions([92, 100, 116, 104, 92])}
+                view={lineView()}
+                width={free}
+              />
+            }
+          />
+        ),
+        container,
+      ),
+    );
+    disposers.push(() => model.dispose());
+    flush();
+    const root = container.querySelector<HTMLElement>('[data-msui-stage]')!;
+    const line = () => root.querySelector<HTMLElement>('[data-msui-toolbar-line]')!;
+    // the slot keeps `--msui-stage-edge` in from the insets (its rule: stage-slots.test)
+    expect(root.style.getPropertyValue('--msui-stage-inset-left')).toBe('220px');
+    expect(line().dataset.fit).toBe('full');
+    // the column folds to its 28 px edge: the line moves with it and has more room
+    insets.set({ left: 28 });
+    free.set(1120 - 28);
+    flush();
+    expect(root.style.getPropertyValue('--msui-stage-inset-left')).toBe('28px');
+    expect(line().dataset.fit).toBe('full');
+    // a wider column: below 800 of free width, the View menu
+    insets.set({ left: 340 });
+    free.set(1120 - 340);
+    flush();
+    expect(line().dataset.fit).toBe('view-menu');
+  });
+});
+
 describe('the ToolbarLine story', () => {
   it('its width control through the real keymap: [ and ] step the stage, the fit follows (full, View menu, one menu)', async () => {
     const container = document.createElement('div');
