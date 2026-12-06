@@ -14,7 +14,7 @@ import { state } from '../../../state.js';
 import { Button } from '../../button/button.js';
 import { Icon } from '../../icon/icon.js';
 import { flattenTree, keepRows } from '../../virtual-list/virtual-list.js';
-import { Tree } from '../tree.js';
+import { cascadeShown, Tree } from '../tree.js';
 
 const meta: Meta = { title: 'Components/Tree' };
 export default meta;
@@ -150,6 +150,127 @@ export const Animated: StoryObj = {
           shows moves. Expand all and Collapse all are instant, as is everything under reduced motion.
         </Note>
         <ThemePair>{() => <Demo />}</ThemePair>
+      </div>
+    )),
+};
+
+interface Layer {
+  readonly id: string;
+  readonly label: string;
+  readonly kids?: readonly Layer[];
+}
+
+const layers: readonly Layer[] = [
+  {
+    id: 'shapes',
+    label: 'Shapes',
+    kids: [
+      {
+        id: 'circles',
+        label: 'Circles',
+        kids: [
+          { id: 'small', label: 'Small' },
+          { id: 'large', label: 'Large' },
+        ],
+      },
+      { id: 'squares', label: 'Squares' },
+    ],
+  },
+  {
+    id: 'labels',
+    label: 'Labels',
+    kids: [
+      { id: 'titles', label: 'Titles' },
+      { id: 'notes', label: 'Notes' },
+    ],
+  },
+  { id: 'empty', label: 'An empty group', kids: [] },
+  { id: 'grid', label: 'Grid' },
+];
+
+function CascadeDemo() {
+  const ids = (ls: readonly Layer[]): string[] => ls.flatMap((l) => [l.id, ...ids(l.kids ?? [])]);
+  const all = ids(layers);
+  const expanded = state<ReadonlySet<string>>(new Set(all));
+  // `small` starts hidden: Circles and Shapes read hidden with it
+  const shown = state<ReadonlySet<string>>(new Set(all.filter((k) => k !== 'small')));
+  const eyes = cascadeShown(
+    layers,
+    shown,
+    (l) => l.id,
+    (l) => l.kids,
+  );
+  const presses = state(0);
+  const rows = derive(expanded, (open) =>
+    flattenTree(
+      layers,
+      (l) => l.kids,
+      (l) => open.has(l.id),
+    ).map((f) => ({ id: f.node.id, node: f.node, depth: f.depth })),
+  );
+  return (
+    <div style="display: grid; gap: var(--msui-space-2);">
+      <div class="msui-surface" style="display: flex; width: 280px; height: 240px; padding: var(--msui-space-1);">
+        <Tree
+          rows={rows}
+          rowKey={(r) => r.id}
+          level={(r) => r.depth}
+          expandable={(r) => !!r.node.kids?.length}
+          expanded={expanded}
+          onToggle={(r, open) => {
+            const next = new Set(expanded.value);
+            if (open) next.add(r.id);
+            else next.delete(r.id);
+            expanded.set(next);
+          }}
+          aria-label="Layers"
+          render={(r) => {
+            const on = eyes.isShown(r.node);
+            const label = r.node.label;
+            return {
+              icon: 'box',
+              label,
+              muted: derive(on, (v) => !v),
+              trailing: (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  pressed={derive(on, (v) => !v)}
+                  title={derive(on, (v) => (v ? `Hide ${label}` : `Show ${label}`))}
+                  icon={derive(on, (v) => <Icon name={v ? 'eye' : 'eye-off'} />)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    // one call to the app: show or hide every key the press names
+                    const { keys, show } = eyes.press(r.node);
+                    const next = new Set(shown.value);
+                    for (const k of keys) show ? next.add(k) : next.delete(k);
+                    shown.set(next);
+                    presses.set(presses.value + 1);
+                  }}
+                />
+              ),
+            };
+          }}
+        />
+      </div>
+      <p style="margin: 0; color: var(--msui-text-muted);">
+        {derive(presses, (n) => `The app was called ${n} time${n === 1 ? '' : 's'}.`)}
+      </p>
+    </div>
+  );
+}
+
+// A cascading eye (tree §2, `cascadeShown`): a parent's eye reads hidden while it or anything under it is hidden; its
+// press shows all of them when any is hidden, else hides all, one call to the app either way.
+export const CascadingEye: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <Note>
+          Small starts hidden, so Circles and Shapes read hidden. Press Shapes' eye: everything under it shows, in one
+          call. Press it again: all hide. An empty group and a leaf read their own eye.
+        </Note>
+        <ThemePair>{() => <CascadeDemo />}</ThemePair>
       </div>
     )),
 };

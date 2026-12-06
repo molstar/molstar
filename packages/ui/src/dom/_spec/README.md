@@ -185,8 +185,11 @@ its sections (`dom §2.2`). The code is the truth for how.
   a focus lost with its item (a press that removed its own button) to the item now in its place, else the last;
   `rovingTabs` is it over tabs, `rovingOptions` over a listbox's options, the arrows stopping at its ends
   (`wrap: false`): Snapshots', the particle targets'), `focusables`, `deepActiveElement`, `TreeNavigation` (an ARIA
-  tree's keyboard by its rows' model, roving focus), across shadow roots; `events.ts` for composed targets. A menu's
-  `aria-disabled` items take the focus (APG: their reason is read), only `disabled` or hidden ones are skipped.
+  tree's keyboard by its rows' model, roving focus; `inFrame`: a key's move focuses its row in the frame lane's next
+  tick, §3, once a frame, a later move going on from it, any other key landing it first and read as its row's by
+  `keyRow`, never re-sent; the tree's own DOM moves run in `own`, so the blur Chrome sends for a focused element moved
+  does not drop it), across shadow roots; `events.ts` for composed targets. A menu's `aria-disabled` items take the
+  focus (APG: their reason is read), only `disabled` or hidden ones are skipped.
 
 ## 8. Work queues
 

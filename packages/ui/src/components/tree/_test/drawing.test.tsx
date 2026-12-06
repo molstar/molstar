@@ -10,8 +10,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { derive } from '@molstar/core/reactive';
-import { afterEach, describe, expect, it } from 'vitest';
-import { flush, render } from '../../../dom/index.js';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { DomHost, flush, render } from '../../../dom/index.js';
 import { ListSelection } from '../../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { Tree } from '../tree.js';
@@ -143,8 +143,18 @@ describe('Tree drawing', () => {
     // Shift ranged to the last member (e) from no anchor (a click): the focus is the pressed row, not the last member.
     expect(t.focused()).toBe('b');
     expect(t.tree.hasAttribute('data-pressed')).toBe(true);
+    // a key's move lands in the next frame (tree §1): run by hand
+    const frames: ((time: number) => void)[] = [];
+    const host = DomHost.requestAnimationFrame;
+    DomHost.requestAnimationFrame = (f) => {
+      frames.push(f);
+    };
+    onTestFinished(() => {
+      DomHost.requestAnimationFrame = host;
+    });
     t.item('b').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     flush();
+    for (const f of frames.splice(0)) f(0);
     expect(t.focused()).toBe('c');
     expect(t.tree.hasAttribute('data-pressed')).toBe(false);
     t.dispose();

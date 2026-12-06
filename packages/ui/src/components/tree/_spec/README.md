@@ -6,8 +6,10 @@ comments cite its sections (`tree §3`).
 | File              | What                                                                         |
 | ----------------- | ---------------------------------------------------------------------------- |
 | `tree.tsx`        | `Tree`, `TreeRowView`, `TreeProps`: the rows, the window, the fold           |
+| `row.tsx`         | `rowView`: a row's `ViewRow`, toggle, press and keys; its focus kept         |
 | `fold.ts`         | `foldOf`: whether a change of the rows is one node's fold (pure)             |
 | `hover.ts`        | `RowHover`: the row under the pointer written to `hovered` (DOM-free)        |
+| `cascade.ts`      | `cascadeShown`: a tree's eyes as a cascade (states, DOM-free)                |
 | `tree.module.css` | the rows' placing, the fold's clip, the chevron, members, lit and muted rows |
 
 ## 1. The tree
@@ -35,6 +37,20 @@ comments cite its sections (`tree §3`).
   the host's own where it gives `onPick` (it gets the event: Scene's second click unpicks after a wait); Mod+A and
   Escape are the selection's (`fromKey`), taken (stopped) only when they act, so an Escape with nothing selected goes on
   to the next rung (keys K2); a single pick's tree takes neither (below).
+- **A key's move is one frame write** (`TreeNavigation`'s `inFrame`, dom §3's frame lane): the row an arrow, Home or End
+  moves to is made active, scrolled to and focused in the next frame's tick, the last of that frame's moves only, found
+  by its key then (rows that came or went above it meanwhile move it, not the move); so what a focus sets off (the
+  pane's focus and its window's raise, the tooltip's keyboard show of a cut row) runs once a frame, and after the key:
+  the tooltip's hide on a key no longer takes back the tip the key's own focus showed. A move goes on from the row moved
+  to; any other key lands it first and is that row's (Enter picks the row moved to): the key goes on as it is, every
+  listener seeing it once, and the tree and its rows read it as the row moved to's (`TreeNavigation.keyRow`; a row's
+  keys are the tree's to call, not each row's own listener), Tab lands it and moves on from it; a pointer press, a focus
+  from elsewhere or a focus leaving the tree drops it (the frame never pulls the focus back); the focus put back on the
+  row itself it was on (that row made again for a new record) keeps it, a focus on a control in that row drops it. The
+  tree uses roving `tabindex` (no `aria-activedescendant`), and a focus lights no row (the lit row is the pointer's,
+  `hovered`). Measured in `test:browser` (`_test/tree-focus.browser.ts`, by hand): a row's focus to its frame drawn at
+  most a plain button's plus 4 ms (the medians of 20). Why: a focus wrote the panes' states and laid the tip out within
+  the key, once a key, then the key hid the tip.
 - **The selection** (`selection?: ListSelection<string>`, selection §1): the app's, behind its port; the tree
   `aria-multiselectable`, each row `aria-selected`. One picked row is a selection of one
   (`selectionOfOne(picked, { rows, pick, unpick })`: a set of one key picks it, a clear unpicks, a set of many changes
@@ -83,6 +99,16 @@ comments cite its sections (`tree §3`).
   by the row's `aria-expanded` (−90° closed, 90° in RTL) at `--msui-motion-fast`, as `Expandable`'s; never swapped for
   another icon. It is the row's toggle: a press on it opens or closes without picking the row.
 - `muted` dims a row (a hidden object), `busy` marks a line that is not an item (Loading…: no pick).
+- **A cascading eye** (`cascadeShown(rows, shown, keyOf, childrenOf)`, exported beside the tree): a parent's eye reads
+  hidden when it or any descendant is hidden (its `shown`, `isShown(row)`); a press (`press(row)`) asks to show the row
+  and every descendant when any of them is hidden, else to hide them all, as one change (`{ keys, show }`) the app
+  applies in one call. A leaf, and a parent with nothing under it, read their own key. The rows are the roots and their
+  children (`childrenOf`), not the flattened rows: a closed parent's eye reads what is under it too. The walks take no
+  stack (a deep tree), end on a cycle (a row under itself is not walked again) and decide a row from its own copy's
+  children (a key in two places reads shown only where every copy does); each row's children are asked for once a walk,
+  and what reads shown is worked out once a change of the roots or `shown`, for every row: a change of what `childrenOf`
+  returns is not followed (the app gives new roots for it). Why: an eye that hides only its own row leaves its children
+  drawn, and a press that writes key by key wakes the app once a key.
 
 ## 3. The fold
 
