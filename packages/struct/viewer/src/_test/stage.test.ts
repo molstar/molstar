@@ -14,6 +14,7 @@ import { findView, viewOpen } from '@molstar/ui/shell/layout';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
+import { DefaultStagePaneBox } from '../spec.js';
 import { loadPaneChrome } from '../panes.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
 import { defaultPlugin, ligandsCif, load1cbs, manualTimers, microtasks, mountViewer } from './fixture.js';
@@ -509,6 +510,39 @@ describe('the stage and its chrome', () => {
     f.viewer.shell.setArea(1000, 700);
     await run('view.open', { view: 'pae' });
     expect(f.viewer.shell.layout.value.windows.some((w) => w.group.views.includes('ext.pane.pae'))).toBe(true);
+  });
+
+  it('F-SHELL-17: the top right taken (the hover label there): before the stage is measured, and on a narrow one, the pane takes the next free corner', async () => {
+    const d = DefaultStructViewerSpec();
+    const pane = (id: string) => ({
+      place: 'stage-pane',
+      id,
+      label: id,
+      icon: 'layout-grid',
+      view: domView(() => null),
+    });
+    const m = await mountViewer(
+      plugin,
+      {
+        ...d,
+        hoverLabel: 'top-right',
+        places: [...d.places, pane('ext.pane.a'), pane('ext.pane.b')],
+      } as StructViewerSpec,
+      { timers: manualTimers() },
+    );
+    close = m.close;
+    const shell = m.viewer.shell;
+    const { inset } = DefaultStagePaneBox;
+    const win = (id: string) => shell.layout.value.windows.find((w) => w.group.views.includes(id))!.rect;
+    // not measured: the shell's 1200 x 800 (its fallback), the top left
+    await run('view.open', { view: 'ext.pane.a' });
+    await run('view.pop-out', { pane: 'ext.pane.a' });
+    expect(win('ext.pane.a')).toMatchObject({ x: inset, y: inset });
+    // narrower than the box and its insets: the left and the right coincide, still the top row
+    shell.setArea(430, 700);
+    await run('view.open', { view: 'ext.pane.b' });
+    await run('view.pop-out', { pane: 'ext.pane.b' });
+    expect(win('ext.pane.b').y).toBe(inset);
   });
 
   it("F-SHELL-17: a reset the shell refuses keeps the panes' boxes; a reset undone brings them back", async () => {

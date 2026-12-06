@@ -18,6 +18,7 @@ import {
   freeCorner,
 } from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
+import { UnmeasuredArea } from '@molstar/ui/shell/shell-types';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStagePaneBox } from './spec.js';
 
@@ -99,8 +100,18 @@ export class LayoutKeeper {
   /** A new pane's box: in a free corner of the canvas below the bands over it (their divider never over the pane). */
   #cornerBox(): Rect {
     const box = this.#options.floating ?? DefaultStagePaneBox;
-    const area = this.#shell.area.value;
+    const measured = this.#shell.area.value;
+    // the area `freeCorner` places in: before the stage is measured, its fallback (1200 x 800)
+    const area = measured.width > 0 ? measured : UnmeasuredArea;
     const top = Math.max(0, this.#options.top?.() ?? 0);
+    const taken = this.#options.occupied?.() ?? [];
+    // narrower than the box and its insets, a row's left and right places coincide: a row is taken when both are
+    const narrow = area.width < box.width + 2 * box.inset;
+    const marked = narrow
+      ? taken.filter((c) =>
+          taken.includes(c.replace(/left|right/, (s) => (s === 'left' ? 'right' : 'left')) as AreaCorner),
+        )
+      : taken;
     // a corner something shows in is taken: a point just inside it, where a pane there would lie
     const at = (c: AreaCorner): Rect => ({
       x: c.endsWith('left') ? box.inset : Math.max(0, area.width - box.inset - 1),
@@ -111,7 +122,7 @@ export class LayoutKeeper {
     const options = { inset: box.inset, top };
     // every corner taken: the top right, as when none is
     return (
-      freeCorner(area, box, (this.#options.occupied?.() ?? []).map(at), options) ??
+      freeCorner(area, box, marked.map(at), options) ??
       freeCorner(area, box, [], options) ??
       cornerRect(area, box, 'top-right', box.inset)
     );
