@@ -29,8 +29,8 @@ export interface LayoutSource {
 }
 
 /**
- * The flat column of a grouped list (list §2): each entry's kind, group, row and offset; the heads and rows as the
- * keyboard walks them (`nav`: no bodies); the window `[first, last)`. Built on a change of what shows; `place` on a scroll
+ * The flat column of a grouped list (list §2): each entry's kind, group, row and offset (the keyboard walks every entry,
+ * in order); the window `[first, last)`. Built on a change of what shows; `place` on a scroll
  * only reads.
  */
 export class ListLayout {
@@ -45,9 +45,6 @@ export class ListLayout {
   offsets = new Float64Array(17);
   /** Each group's head entry (by group index). */
   heads = new Int32Array(4);
-  /** The heads and rows as the keyboard walks them: their entries, in order. */
-  nav = new Int32Array(16);
-  navCount = 0;
   /** The window: the entries to have in the DOM. */
   first = 0;
   last = 0;
@@ -68,13 +65,11 @@ export class ListLayout {
       for (let r = 0; r < rows; r++) if (src.opened(g, r)) n++;
     }
     this.#reserve(n, src.groups);
-    const { kinds, group, row, offsets, heads, nav } = this;
+    const { kinds, group, row, offsets, heads } = this;
     let i = 0;
-    let k = 0;
     let y = 0;
     for (let g = 0; g < src.groups; g++) {
       heads[g] = i;
-      nav[k++] = i;
       kinds[i] = HeadEntry;
       group[i] = g;
       row[i] = -1;
@@ -83,7 +78,6 @@ export class ListLayout {
       if (src.folded(g)) continue;
       const rows = src.rows(g);
       for (let r = 0; r < rows; r++) {
-        nav[k++] = i;
         kinds[i] = RowEntry;
         group[i] = g;
         row[i] = r;
@@ -99,7 +93,6 @@ export class ListLayout {
     }
     offsets[i] = y;
     this.count = n;
-    this.navCount = k;
     this.first = Math.min(this.first, n);
     this.last = Math.min(this.last, n);
   }
@@ -145,7 +138,6 @@ export class ListLayout {
       this.kinds = new Uint8Array(size);
       this.group = new Int32Array(size);
       this.row = new Int32Array(size);
-      this.nav = new Int32Array(size);
       this.offsets = new Float64Array(size + 1);
     }
     if (this.heads.length < groups) this.heads = new Int32Array(Math.max(groups, 2 * this.heads.length));

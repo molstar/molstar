@@ -91,6 +91,10 @@
   inset: 0 0 auto;
   padding-block: var(--msui-space-1);
   padding-inline: var(--msui-inner);
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 /* The selection drawn (list §3, styles §8.5): a member the selected fill and nothing else; a row lit from elsewhere the

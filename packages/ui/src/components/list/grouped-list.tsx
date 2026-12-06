@@ -200,8 +200,9 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   const nav = new TreeNavigation<string>({
     rows: () => navKeys,
     key: (k) => k,
-    level: (k) => (k.charCodeAt(0) === 103 /* g */ ? 1 : 2),
-    scrollTo: (i) => scrollToEntry(layout.nav[i]),
+    // heads 1, rows 2, a row's body 3 (list §3)
+    level: (k) => (k.charCodeAt(0) === 103 /* g */ ? 1 : k.charCodeAt(0) === 114 /* r */ ? 2 : 3),
+    scrollTo: (i) => scrollToEntry(i),
     selected: () => {
       const last = lastOf(selection?.value.value);
       return last === undefined ? undefined : rowKey(last);
@@ -231,11 +232,13 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     shownRows = [];
     navIndex = new Map();
     groupOf = new Map();
-    for (let k = 0; k < layout.navCount; k++) {
-      const i = layout.nav[k];
+    // the keyboard walks every entry, in order: its index is the entry's
+    for (let k = 0; k < layout.count; k++) {
+      const i = k;
       const g = groups[layout.group[i]];
       let key: string;
       if (layout.row[i] < 0) key = headKey(g.key);
+      else if (layout.kinds[i] === DetailEntry) key = detailKey(keyOf(g.rows[layout.row[i]]));
       else {
         const rk = keyOf(g.rows[layout.row[i]]);
         shownRows.push(rk);
@@ -333,9 +336,14 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     const record = detail ? new State(item) : undefined;
     runInScope(scope, () => {
       if (record) {
-        el.setAttribute('role', 'group');
+        // a treeitem a level under its row, so a tree's reading mode and keys reach it (list §3)
+        el.setAttribute('role', 'treeitem');
+        el.setAttribute('aria-level', '3');
+        el.setAttribute('aria-posinset', '1');
+        el.setAttribute('aria-setsize', '1');
         el.dataset.detail = keyOf(item);
         insert(el, props.detail!(record), null);
+        nav.row(key)(el);
         sizes?.observe(el);
       } else {
         el.dataset.rowKey = keyOf(item);
@@ -443,14 +451,22 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       }
       next.set(key, e);
       e.at = L.row[i];
+      // a row's place in its group, whatever the window holds (list §3)
+      const at = e.record ? undefined : e.el.firstElementChild;
+      if (at) {
+        const pos = String(L.row[i] + 1);
+        const size = String(grp.rows.length);
+        if (at.getAttribute('aria-posinset') !== pos) at.setAttribute('aria-posinset', pos);
+        if (at.getAttribute('aria-setsize') !== size) at.setAttribute('aria-setsize', size);
+      }
       const y = L.offsets[i] - L.offsets[L.heads[g]] - headH;
       if (e.y !== y) translate(e.el, (e.y = y));
     };
     for (let i = L.first; i < L.last; i++) lay(i);
     // A focused row or body scrolled out of the window stays made where it is (its focus kept, list §3)
     if (focused !== undefined && !next.has(focused)) {
-      const k = focused.charCodeAt(0) === 103 ? undefined : navIndex.get(rowKey(focused.slice(2)));
-      const i = k === undefined ? -1 : L.nav[k] + (focused.charCodeAt(0) === 100 ? 1 : 0);
+      const k = focused.charCodeAt(0) === 103 ? undefined : navIndex.get(focused);
+      const i = k === undefined ? -1 : k;
       if (i >= 0 && i < L.count && L.kinds[i] !== HeadEntry && keyOfEntry(i) === focused) lay(i);
     }
     // A fold closing keeps its rows where they were until it ends (list §1).
@@ -504,7 +520,7 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   /**
    * The focus of an entry that left (dom §7), to a named place: a body closed to its row; a row folded away (or a body
    * with it) to its group's head; a row filtered out or removed (or a body with it) to the row now in its place in its
-   * group, else, its group gone, to the list (its active row, else the first). One scrolled away is kept made, never
+   * group, else, its group gone, to the list (its first entry, or the list itself when empty). One scrolled away is kept made, never
    * lost (`renderOnce`).
    */
   const refocus = (lost: Entry<R>) => {
@@ -518,7 +534,9 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     }
     const g = groups.findIndex((x) => x.key === lost.box.key);
     if (g < 0) {
-      content?.focus({ preventScroll: true });
+      // the list: its first entry, else the list itself (the tab stop)
+      if (layout.count) nav.focusIndex(0);
+      else content?.focus({ preventScroll: true });
       return;
     }
     const grp = groups[g];
@@ -782,7 +800,7 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
         folded.set(s);
       }
       const k = navIndex.get(rowKey(key));
-      if (k !== undefined) scrollToEntry(layout.nav[k]);
+      if (k !== undefined) scrollToEntry(k);
     },
   });
 

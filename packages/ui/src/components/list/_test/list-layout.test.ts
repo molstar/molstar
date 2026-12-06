@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { DetailEntry, HeadEntry, type LayoutSource, ListLayout, RowEntry } from '../list-layout.js';
 
-// The column (list §2): heads, rows and open bodies of their own heights; the keyboard's entries; the window.
+// The column (list §2): heads, rows and open bodies of their own heights; the window.
 
 function source(rows: number[], o: Partial<LayoutSource> & { fold?: number[]; open?: [number, number][] } = {}) {
   return {
@@ -30,8 +30,6 @@ describe('ListLayout', () => {
     expect([...l.kinds.subarray(0, 6)]).toEqual([HeadEntry, RowEntry, RowEntry, DetailEntry, HeadEntry, RowEntry]);
     expect([...l.offsets.subarray(0, 7)]).toEqual([0, 20, 44, 68, 168, 188, 212]);
     expect(l.total).toBe(212);
-    // the keyboard walks heads and rows, not bodies
-    expect([...l.nav.subarray(0, l.navCount)]).toEqual([0, 1, 2, 4, 5]);
     expect([...l.heads.subarray(0, 2)]).toEqual([0, 4]);
   });
 

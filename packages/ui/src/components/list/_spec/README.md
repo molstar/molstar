@@ -66,15 +66,21 @@ under their heads and its rows opening a body in place. Code comments cite its s
   a ring inside the focused row only, hidden after a pointer press until a key. Tab into the list rings the last member
   when one is shown. The `hovered` row is written on a pointer over a row only when it changes, cleared when its row
   leaves the rows and when the list goes, if it is still the one written.
-- **A tree's keys** (`TreeNavigation`, dom §7) over heads (level 1) and rows (level 2), never bodies: ↑ ↓ Home End; →
-  opens a folded head or a closed row, on an open head goes to its first row; ← closes an open row or head, on a closed
-  row goes to its head. A move scrolls its entry into view below the sticking head. Enter is `onActivate`, else the
-  row's press; Space the press; a right-click, Shift+F10 and the menu key `onMenu`.
+- **In a tree's roles**: a head a treeitem of level 1, a row of level 2 with its place in its group (`aria-posinset`,
+  `aria-setsize`, written as laid out: a screen reader counts the group, not the window), a row's body a treeitem of
+  level 3 under it (one of one), so a tree's reading mode and keys reach it; axe passes
+  (`_test/accessibility.test.tsx`). Why: a `group` among treeitems was out of the reading mode's reach, and rows without
+  places were counted by the window.
+- **A tree's keys** (`TreeNavigation`, dom §7) over heads, rows and bodies, in order: ↑ ↓ Home End; → opens a folded
+  head or a closed row, on an open head or row goes to its first child (a row, a body); ← closes an open row or head, on
+  a closed row or a body goes to its parent. A move scrolls its entry into view below the sticking head. Enter is
+  `onActivate`, else the row's press; Space the press; a right-click, Shift+F10 and the menu key `onMenu`. A key on a
+  control inside a body is the control's.
 - **A removal says where the focus goes** (dom §7), always to a named place: a focused body closed gives the focus to
   its row; a focused row folded away (or a body with it) to its group's head; a focused row filtered out or removed (or
   a body with it) to the row now in its place in its group (the one before it when it was last), else, its group gone,
-  to the list (its active row, else the first). A focused row or body scrolled out of the window is kept made where it
-  is, its focus kept. Why: each of these left the focus on the page's body, where the keys go unheard.
+  to the list (its first entry, or the list itself when empty). A focused row or body scrolled out of the window is kept
+  made where it is, its focus kept. Why: each of these left the focus on the page's body, where the keys go unheard.
 
 ## 4. Performance
 

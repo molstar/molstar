@@ -106,6 +106,10 @@ defineStyles('components/list/grouped-list.module.css', `@layer msui.components 
   padding-inline: var(--msui-inner);
   position: absolute;
   inset: 0 0 auto;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 .msui-list-grouped-list-item {
