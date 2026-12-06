@@ -16,7 +16,7 @@ import type { ViewRenderer } from '@molstar/ui/dom';
 import type { ShellModel, ShellViewContext, ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { codedError } from '@molstar/struct-plugin';
 import type { LayoutKeeper } from './layout.js';
-import { chunkView } from './places.js';
+import { lazyView } from '@molstar/ui/shell/view-frame';
 import type { StagePanePart, StructViewContext } from './spec.js';
 
 export interface StagePanesOptions {
@@ -44,9 +44,9 @@ let chrome: PaneChrome | undefined;
 /** Loads the panes' chrome (once; a test or a host may load it ahead). */
 export const loadPaneChrome = (): Promise<PaneChrome> => import('./pane-view.js').then((m) => (chrome = m));
 
-/** A renderer whose code is the chunk: mounted at once when it is loaded, else once it loads (`chunkView`). */
+/** A renderer whose code is the chunk: mounted at once when it is loaded, else once it loads (`lazyView`). */
 function lazy(make: (m: PaneChrome) => ViewRenderer<ShellViewContext>): ViewRenderer<ShellViewContext> {
-  const later = chunkView(() => loadPaneChrome().then(make), 'The plot');
+  const later = lazyView(() => loadPaneChrome().then(make), { what: 'The plot' });
   return { mount: (host, ctx, scope) => (chrome ? make(chrome) : later).mount(host, ctx, scope) };
 }
 

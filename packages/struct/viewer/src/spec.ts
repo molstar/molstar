@@ -311,7 +311,7 @@ export interface StructViewerExtension {
 /**
  * A lazy viewer part: its Scene other rows declared (`stub`), drawn as placeholders until its plugin part loads; then
  * `load` brings its rows (each over the stub of its id). Its other places are given whole in the stub, composed at
- * creation as an eager part's (their views the part's own chunks, `chunkView`: the start carries their ids, labels and
+ * creation as an eager part's (their views the part's own chunks, the shell's `lazyView`: the start carries their ids, labels and
  * `when`s only).
  */
 export interface LazyStructViewerExtension {

@@ -68,10 +68,10 @@ like any other; what it needs that the root lacks is the plugin's to add.
   placeholders; its chunk loads as its plugin part starts loading, and its rows replace the stubs (same id) once both
   are in: until then the owner reads `loading`, so a picked stub stays. Its other places are given whole in the stub (a
   stage pane, a toolbar button, a menu row) and composed at creation as an eager part's, owned by its id: their views
-  are the part's own chunks (`chunkView`), so the start carries their ids, labels and `when`s only. A chunk that fails,
-  or rows the model refuses (an id taken), leave the owner `failed` with the error: the stub says so with Retry, which
-  asks the chunk again; said once (`struct.place.view-threw`). A mounted extension removed from the plugin takes its
-  viewer part's entries with it.
+  are the part's own chunks (`chunkView`, the shell's `lazyView`), so the start carries their ids, labels and `when`s
+  only. A chunk that fails, or rows the model refuses (an id taken), leave the owner `failed` with the error: the stub
+  says so with Retry, which asks the chunk again; said once (`struct.place.view-threw`). A mounted extension removed
+  from the plugin takes its viewer part's entries with it.
 - **A part's view** is a `ViewRenderer<StructViewContext>`: the shell's context with `plugin` and `viewer`. Every view
   reads the plugin's models and runs its commands; none reaches the engine.
 - **Creation** (`createStructViewer(plugin, element, spec?, options?)`, after the plugin is made): resolve the places;
@@ -190,7 +190,8 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   places only keep a failing one from taking the shell down. A `when` factory (a tab's, a pane's, an overlay's) that
   throws leaves its entry out (`placeState`); a view whose mount throws draws nothing (`mountPlace`,
   `struct.place.view-threw`); a menu row whose `args` throw runs nothing (`struct.place.args-threw`); each said once a
-  plugin, a warning. A lazy chunk that fails to load leaves one line in its place (`chunkView`).
+  plugin, a warning. A lazy chunk that fails to load leaves one line in its place with Retry (the shell's `lazyView`, ui
+  shell §2 Lazy views; `chunkView` for an extension's part).
 - **One places model** (`viewer.places.model`, the plugin's `PlacesModel`, plugin › Extensions › Places): every entry,
   the spec's first (owner `viewer`), then each extension's, one id each. A per-context place (the menu rows, a scene row
   part, a Scene other row) is read from it (`placeEntries`, `shown`): its `when` asked there, again each time the place
@@ -1477,18 +1478,18 @@ is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`ex
 ## State tree
 
 The plugin's cells for experts (F-TREE-1), a docked rail tab (`core.tab.state-tree`, list-tree, after Selection, while
-the plugin has `state.get`; a chunk loaded at its first open through `chunkView`, as Settings, Snapshots, Animation,
-Export and History are: a chunk that fails, one line saying so and to reload, never an empty panel (the review's empty
-first open: an app rebuilt under an open page, its chunk's old name gone; reproduced, the panel itself reads the tree as
-it is when it mounts); `core.page.state-tree` its retired name), **split as Scene** (the author, 2026-11-30; ui's
-`ViewSplit`, one ratio of the panel): the toolbar and the tree above, the picked cell below, the lower part's share kept
-(`keptSplit`, the `layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it is about, and had
-no rail icon. Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state commands
-do: not found and ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open` with
-`context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene is
-mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens the
-folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a command
-run as the person's.
+the plugin has `state.get`; a chunk loaded at its first open through the shell's `lazyView`, as Settings, Snapshots,
+Animation, Export and History are: a chunk that fails, one line saying so with Retry, never an empty panel (the review's
+empty first open: an app rebuilt under an open page, its chunk's old name gone; reproduced, the panel itself reads the
+tree as it is when it mounts); `core.page.state-tree` its retired name), **split as Scene** (the author, 2026-11-30;
+ui's `ViewSplit`, one ratio of the panel): the toolbar and the tree above, the picked cell below, the lower part's share
+kept (`keptSplit`, the `layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it is about, and
+had no rail icon. Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state
+commands do: not found and ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open`
+with `context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene
+is mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens
+the folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a
+command run as the person's.
 
 - **The tree** (`@molstar/ui`'s `Tree`, virtual): `plugin.models.stateTree`'s nodes, a level a step (12 px), the kind's
   icon (a scene kind's, else the object's type class), the label, the object's description muted, no transformer id; a

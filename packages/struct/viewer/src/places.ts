@@ -12,6 +12,8 @@
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ViewRenderer, ViewScope } from '@molstar/ui/dom';
+import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
+import { lazyView } from '@molstar/ui/shell/view-frame';
 import { codedError } from '@molstar/struct-plugin';
 import { ordered as orderedBy, overridden as overriddenBy, RestMarker } from '@molstar/ui/shell/contributions';
 import type { ExtensionLoadResult } from '@molstar/struct-plugin/extensions/types';
@@ -506,37 +508,14 @@ export function menuRows(
 }
 
 /**
- * A view whose code is a chunk (viewer › Places): mounted once loaded, nothing when unmounted before; a chunk that
- * fails to load leaves one line in its place (`what` could not load, reload) instead of the content.
+ * A view whose code is a chunk (viewer › Places), for the parts of the viewer's extensions: the shell's `lazyView` (ui
+ * shell §2, Lazy views), mounted once loaded; a failed load leaves one line, "`what` could not load", and Retry.
  */
-export function chunkView<C>(load: () => Promise<ViewRenderer<C>>, what: string): ViewRenderer<C> {
-  return {
-    mount(host, ctx, scope) {
-      let gone = false;
-      let unmount: (() => void) | undefined;
-      const failed = (e: unknown) => {
-        if (gone) return;
-        const line = host.ownerDocument.createElement('p');
-        line.className = 'msui-block msui-muted';
-        line.setAttribute('role', 'status');
-        line.textContent = `${what} could not load (${e instanceof Error ? e.message : String(e)}): reload the page.`;
-        host.replaceChildren(line);
-      };
-      load().then((r) => {
-        if (gone) return;
-        // a mount that throws is a view that could not load too: one line, never an unhandled rejection
-        try {
-          unmount = r.mount(host, ctx, scope);
-        } catch (e) {
-          failed(e);
-        }
-      }, failed);
-      return () => {
-        gone = true;
-        unmount?.();
-      };
-    },
-  };
+export function chunkView<C extends ShellViewContext>(
+  load: () => Promise<ViewRenderer<C>>,
+  what: string,
+): ViewRenderer<C> {
+  return lazyView(load, { what });
 }
 
 /**
