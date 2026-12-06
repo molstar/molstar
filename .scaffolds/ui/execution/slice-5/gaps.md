@@ -13,3 +13,6 @@ where. Nothing here is final until the authors read it.
 - The fold-back: drafted, not merged.
 
 ## Decided as recommended
+- ADOPT's marked views (Gate 0 question 5 named the mark, not the views): the log on a warning or error, the snapshots
+  on one added from elsewhere, the state tree on a failed cell; never on the person's own change in that view
+  (`briefs/adopt.md`).
