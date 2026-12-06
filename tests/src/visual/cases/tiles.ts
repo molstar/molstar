@@ -117,15 +117,18 @@ export const TileCases: VisualTestCase[] = [
   tiles('plain'),
   tiles('orthographic', { camera: { mode: 'orthographic' } }),
   // a small radius: its reach within the overlap; at half and a quarter of the resolution, the tiles on its grid
-  tiles('occlusion/small-radius', pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurReach: 0.016 } } })),
+  tiles(
+    'occlusion/small-radius',
+    pp({ occlusion: { name: 'on', params: { ...ssao, distance: 2, blurReach: 0.016 } } }),
+  ),
   tiles(
     'occlusion/quarter-scale',
-    pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurReach: 0.016, resolutionScale: 0.25 } } }),
+    pp({ occlusion: { name: 'on', params: { ...ssao, distance: 2, blurReach: 0.016, resolutionScale: 0.25 } } }),
   ),
   // a side no multiple of a texel (62.5 at a quarter): the frame's last texel in part, the tiles' texels the frame's
   tiles(
     'occlusion/odd-size',
-    pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurReach: 0.016, resolutionScale: 0.25 } } }),
+    pp({ occlusion: { name: 'on', params: { ...ssao, distance: 2, blurReach: 0.016, resolutionScale: 0.25 } } }),
     { size: { width: 250, height: 250 } },
   ),
   // a direct volume and the clip ghost at a quarter of the resolution, a side no multiple of a texel (62.5): their
@@ -187,7 +190,7 @@ export const TileCases: VisualTestCase[] = [
     { tiled: { maxTargetSize: 128 } },
   ),
   // the guard band: the frame rendered past its edges as far as the effects reach, the tiles on its edges too
-  banded('occlusion', pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurReach: 0.016 } } })),
+  banded('occlusion', pp({ occlusion: { name: 'on', params: { ...ssao, distance: 2, blurReach: 0.016 } } })),
   banded('shadow', pp({ shadow: { name: 'on', params: { ...PD.getDefaultValues(ShadowParams), steps: 16 } } })),
   banded('outline', pp({ outline: { name: 'on', params: PD.getDefaultValues(OutlineParams) } })),
   banded('dof', pp({ dof: { name: 'on', params: PD.getDefaultValues(DofParams) } })),

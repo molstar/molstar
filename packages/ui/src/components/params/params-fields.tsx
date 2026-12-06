@@ -4,11 +4,12 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { derive } from '@molstar/core/reactive';
 import { Asset } from '@molstar/core/util/assets';
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type Child, dropTarget, onCleanup, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
 import { Button } from '../button/button.js';
 import { ColorPicker, colorToHex, colorToRgb } from '../color/color-picker.js';
@@ -265,8 +266,10 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
         commit={(v) => binding.set(v)}
       />
     ) as HTMLInputElement;
-  // A slider needs both bounds; otherwise a number field.
-  if (param.min === undefined || param.max === undefined) {
+  // A slider needs both bounds; otherwise a number field. Its track in positions: the value's, or its logarithm's on a
+  // log scale (`PD.getNumericSlider`).
+  const track = PD.getNumericSlider(param);
+  if (!track) {
     const input = box(`${classes.input} ${classes.numeric}`);
     watch([binding.value], () => setValue(input, formatNumber(binding.value.value, param.step)));
     if (!unit) return input;
@@ -277,9 +280,8 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
       </div>
     );
   }
-  const min = param.min;
-  const max = param.max;
-  const step = param.step ?? (max - min) / 100;
+  const { min, max } = track;
+  const step = track.step ?? (max - min) / 100;
   // A drag in the frame lane (dom §3): input events come several a frame, the field is set once a frame (it may update
   // a structure's representation).
   const drag = frameInput<number>(
@@ -299,7 +301,7 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
     if (!pressed) return;
     pressed = undefined;
     drag.drop();
-    const v = holdNumber(Number(range.value), param);
+    const v = holdNumber(track.value(Number(range.value)), param);
     if (!Object.is(v, binding.value.value)) binding.set(v);
     gesture?.commit();
   };
@@ -331,7 +333,7 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
         if (pressed === 'key' && RangeKeys.has(e.key)) finish();
       }}
       onBlur={finish}
-      onInput={(e) => drag(holdNumber(Number(e.currentTarget.value), param))}
+      onInput={(e) => drag(holdNumber(track.value(Number(e.currentTarget.value)), param))}
       onChange={() => {
         if (pressed === 'pointer') finish();
       }}
@@ -340,9 +342,10 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
   const number = box(classes.number);
   watch([binding.value], () => {
     const v = binding.value.value;
-    setValue(range, v);
+    const position = track.position(v);
+    setValue(range, position);
     // The filled part of the track (no native accent fill: a setting is not the action).
-    setStyle(range, '--msui-params-progress', `${(100 * (v - min)) / (max - min || 1)}%`);
+    setStyle(range, '--msui-params-progress', `${(100 * (position - min)) / (max - min || 1)}%`);
     setValue(number, formatNumber(v, param.step));
     // The unit is read with the value (it is shown beside the field, not in it).
     if (unit) setAttr(range, 'aria-valuetext', `${formatNumber(v, param.step)} ${unit}`);

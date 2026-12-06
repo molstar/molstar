@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -40,6 +41,8 @@ export interface FormFieldView {
   min?: number;
   max?: number;
   step?: number;
+  /** A slider's spread: `log` over orders of magnitude (`PD.Numeric.scale`) */
+  scale?: 'log';
 }
 
 const BooleanOptions: readonly FormOption[] = [
@@ -93,6 +96,7 @@ function inlineField(id: string, param: PD.Any): FormFieldView | undefined {
         ...(param.min !== undefined ? { min: param.min } : {}),
         ...(param.max !== undefined ? { max: param.max } : {}),
         ...(param.step !== undefined ? { step: param.step } : {}),
+        ...(param.scale === 'log' ? { scale: 'log' as const } : {}),
       };
     }
     default:

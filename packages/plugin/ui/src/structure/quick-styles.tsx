@@ -217,7 +217,7 @@ async function applyStyle(plugin: PluginContext, style: StyleName) {
                 ? pp.occlusion.params
                 : {
                     multiScale: { name: 'off', params: {} },
-                    radius: 5,
+                    distance: 32,
                     bias: 0.8,
                     blurReach: 0.0065,
                     blurDepthBias: 0.5,

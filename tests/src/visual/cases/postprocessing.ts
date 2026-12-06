@@ -92,7 +92,7 @@ const StereoCapture = { capture: 'canvas', size: { width: 384, height: 192 } } a
 const multiScale: (typeof ssao)['multiScale'] = {
   name: 'on',
   params: {
-    baseRadius: 2,
+    baseDistance: 4,
     spacing: 3,
     reach: 3,
   },

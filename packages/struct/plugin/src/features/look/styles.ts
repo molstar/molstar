@@ -57,7 +57,7 @@ export interface QuickStyle {
 const Outline = { width: 0.001, color: 0x000000, depthGap: 0.015, includeTransparent: true };
 const Occlusion = {
   multiScale: { name: 'off', params: {} },
-  radius: 5,
+  distance: 32,
   bias: 0.8,
   blurReach: 0.0065,
   blurDepthBias: 0.5,

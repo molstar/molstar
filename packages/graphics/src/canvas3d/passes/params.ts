@@ -179,10 +179,15 @@ export function getDofSamples(blurReach: number, frameHeight: number) {
 
 /** multi-scale SSAO's params, see `SsaoParams.multiScale` */
 export const SsaoMultiScaleParams = {
-  baseRadius: PD.Numeric(
-    2,
-    { min: -4, max: 20, step: 0.1 },
-    { description: 'A radius of the levels is 2^x, the others 2^(x + k * spacing) for any whole k' },
+  // not master's `baseRadius` (an exponent: 2^x Å): a length of the scene (graphics spec, effects.md §1)
+  baseDistance: PD.Numeric(
+    4,
+    { min: 1 / 16, max: 2 ** 20 },
+    {
+      description:
+        "A level's radius, in scene units (Å); the others this times 2^(k * spacing) for any whole k (the default 4)",
+      scale: 'log',
+    },
   ),
   spacing: PD.Numeric(3, { min: 1, max: 8, step: 0.5 }, { description: 'Octaves between the levels' }),
   reach: PD.Numeric(
@@ -206,10 +211,15 @@ export const SsaoParams = {
     },
     { cycle: true },
   ),
-  radius: PD.Numeric(
-    5,
-    { min: 0, max: 20, step: 0.1 },
-    { description: 'Final occlusion radius is 2^x', hideIf: (p) => p?.multiScale.name === 'on' },
+  // not master's `radius` (an exponent: 2^x Å): a length of the scene (graphics spec, effects.md §1)
+  distance: PD.Numeric(
+    32,
+    { min: 1, max: 2 ** 20 },
+    {
+      description: 'How far the occlusion reaches, in scene units (Å; the default 32)',
+      scale: 'log',
+      hideIf: (p) => p?.multiScale.name === 'on',
+    },
   ),
   bias: PD.Numeric(0.8, { min: 0, max: 3, step: 0.1 }),
   // not master's `blurKernelSize` (taps of the occlusion's texels): a size of the image (graphics spec, effects.md §1)

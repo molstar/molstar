@@ -597,6 +597,7 @@ export class NumberRangeControl extends SimpleParam<PD.Numeric> {
         min={this.props.param.min!}
         max={this.props.param.max!}
         step={this.props.param.step}
+        scale={this.props.param.scale}
         onChange={this.onChange}
         onChangeImmediate={this.props.param.immediateUpdate ? this.onChange : void 0}
         disabled={this.props.isDisabled}

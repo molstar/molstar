@@ -580,7 +580,7 @@ CSS pixels' widths) is `depthGap` (the least depth step outlined, in heights of 
 0.15), `SsaoParams.blurKernelSize` (taps of the occlusion's texels) is `blurReach` (default 0.013, at most 32 of its
 texels); `MaxBlurKernelSize` is `MaxBlurReach`, and the defines `dOutlineScale`, `dBlurSize` and
 `dOcclusionKernelSize` (with SSAO's `uKernel`) are the uniforms `uOutlineRadius`, `uBlurSamples` and `uBlurTexels`. `MarkingParams.edgeScale` (CSS pixels,
-half the edge's width) is `edgeWidth` (the edge's width in heights of the image, default 0.0019: 2 pixels at 1080). Luminosity mode seeds the part of the luminance above the threshold, softened below it by the knee (a part of the threshold), where v5 faded the light in over one unit above it (`smoothstep(threshold, threshold + 1, luma)`): at the default threshold 0 every lit pixel now seeds at full strength, the darks and mid tones too; and the luminance takes the Rec. 709 weights, not Rec. 601's. SSAO, outline and shadow are compose
+half the edge's width) is `edgeWidth` (the edge's width in heights of the image, default 0.0019: 2 pixels at 1080). `SsaoParams.radius` (an exponent: 2^x Å) is `distance` (Å, default 32, 1 to 2^20) and the multi-scale `baseRadius` is `baseDistance` (Å, default 4, 1/16 to 2^20), on log sliders: code setting `radius: x` sets `distance: 2 ** x`. Saved props are mapped so on load (`normalizeCanvas3DProps`, by `migrateCanvas3DProps`). Luminosity mode seeds the part of the luminance above the threshold, softened below it by the knee (a part of the threshold), where v5 faded the light in over one unit above it (`smoothstep(threshold, threshold + 1, luma)`): at the default threshold 0 every lit pixel now seeds at full strength, the darks and mid tones too; and the luminance takes the Rec. 709 weights, not Rec. 601's. SSAO, outline and shadow are compose
 producers too (`OcclusionProducer`, `OutlineProducer`, `ShadowProducer`; `PostprocessingParams.occlusion`, `outline`
 and `shadow` are `OcclusionParam`, `OutlineParam`, `ShadowParam`): `PostprocessingPass.ssao`, `outline` and `shadow`
 are gone, and `PostprocessingPass.render` and `updateState` lost `light` and `ambientColor`.
@@ -1767,13 +1767,13 @@ are free and "next" no longer distinguishes anything.
 
 ## Multi-scale SSAO levels
 
-`SsaoParams.multiScale.on` (`PostprocessingProps.occlusion`) has `baseRadius` and `spacing` instead of `levels` (a
-list of `{ radius, bias }`): the levels are every radius `2^(baseRadius + k * spacing)`, those a pixel runs chosen by
+`SsaoParams.multiScale.on` (`PostprocessingProps.occlusion`) has `baseDistance` and `spacing` instead of `levels` (a
+list of `{ radius, bias }`): the levels are every radius `baseDistance · 2^(k * spacing)` (Å), those a pixel runs chosen by
 their size on screen, so occlusion stays at any distance. The per-level bias is gone, the top-level `bias` applies.
 `nearThreshold` and `farThreshold` (SSAO texels) are gone: the smallest level on screen follows from the kernel's
 resolution (16 CSS pixels, at least 8 SSAO texels), the largest is `reach` viewport heights (default 3). Code setting
-`levels` sets `baseRadius` (the smallest radius's exponent) and `spacing` (the exponents' step); the old default list
-is `baseRadius: 2, spacing: 3`; code setting `farThreshold` sets `reach` (or leaves the default). A stored `levels`
+`levels` sets `baseDistance` (the smallest radius) and `spacing` (the octaves between radii); the old default list
+is `baseDistance: 4, spacing: 3`; code setting `farThreshold` sets `reach` (or leaves the default). A stored `levels`
 list and stored thresholds are ignored.
 
 ## Screenshot iteration time

@@ -18,8 +18,8 @@ const Defaults = SsaoParams.multiScale.map('on').defaultValue;
 
 describe('getMultiScaleProps', () => {
   it('keeps props within bounds', () => {
-    expect(getMultiScaleProps({ baseRadius: 3, spacing: 2, reach: 1 })).toEqual({
-      baseRadius: 3,
+    expect(getMultiScaleProps({ baseDistance: 8, spacing: 2, reach: 1 })).toEqual({
+      baseDistance: 8,
       spacing: 2,
       reach: 1,
     });
@@ -37,8 +37,8 @@ describe('getMultiScaleProps', () => {
   });
 
   it('clamps to the params bounds', () => {
-    const p = getMultiScaleProps({ baseRadius: 100, spacing: 0.5, reach: 10 });
-    expect(p.baseRadius).toBe(20);
+    const p = getMultiScaleProps({ baseDistance: 2 ** 30, spacing: 0.5, reach: 10 });
+    expect(p.baseDistance).toBe(2 ** 20);
     expect(p.spacing).toBe(1);
     expect(p.reach).toBe(3);
   });
@@ -148,9 +148,7 @@ describe('getMultiScaleReach', () => {
       (512 * Math.SQRT2) / 0.5,
       6,
     );
-    expect(getMultiScaleReach({ reach: 0.25, spacing: 3 }, 1, 512, 512, 1, Math.PI / 2)).toBe(
-      Number.POSITIVE_INFINITY,
-    );
+    expect(getMultiScaleReach({ reach: 0.25, spacing: 3 }, 1, 512, 512, 1, Math.PI / 2)).toBe(Number.POSITIVE_INFINITY);
   });
 
   it('bounds where a level’s samples land on screen', () => {

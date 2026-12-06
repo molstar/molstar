@@ -30,7 +30,7 @@ const Canvas3DPresets = {
           params: {
             samples: 32,
             multiScale: { name: 'off', params: {} },
-            radius: 5,
+            distance: 32,
             bias: 0.8,
             blurReach: 0.0065,
             blurDepthBias: 0.5,
@@ -67,7 +67,7 @@ const Canvas3DPresets = {
           params: {
             samples: 32,
             multiScale: { name: 'off', params: {} },
-            radius: 5,
+            distance: 32,
             bias: 0.8,
             blurReach: 0.0065,
             resolutionScale: 1,
@@ -108,7 +108,7 @@ type Canvas3DPreset = keyof typeof Canvas3DPresets;
 class LightingDemo {
   plugin: PluginUIContext;
 
-  private radius = 5;
+  private distance = 32;
   private bias = 1.1;
   private preset: Canvas3DPreset = 'illustrative';
 
@@ -136,7 +136,7 @@ class LightingDemo {
   setPreset(preset: Canvas3DPreset) {
     const props = Canvas3DPresets[preset];
     if (props.canvas3d.postprocessing.occlusion?.name === 'on') {
-      props.canvas3d.postprocessing.occlusion.params.radius = this.radius;
+      props.canvas3d.postprocessing.occlusion.params.distance = this.distance;
       props.canvas3d.postprocessing.occlusion.params.bias = this.bias;
     }
     PluginCommands.Canvas3D.SetSettings(this.plugin, {
@@ -154,7 +154,7 @@ class LightingDemo {
     });
   }
 
-  async load({ url, format = 'mmcif', isBinary = true, assemblyId = '' }: LoadParams, radius: number, bias: number) {
+  async load({ url, format = 'mmcif', isBinary = true, assemblyId = '' }: LoadParams, distance: number, bias: number) {
     await this.plugin.clear();
 
     const data = await this.plugin.builders.data.download(
@@ -183,7 +183,7 @@ class LightingDemo {
         colorParams: { carbonColor: { name: 'element-symbol', params: {} } },
       });
 
-    this.radius = radius;
+    this.distance = distance;
     this.bias = bias;
     this.setPreset(this.preset);
   }

@@ -88,12 +88,12 @@ function adjustPluginProps(ctx: PluginContext) {
           multiScale: {
             name: 'on',
             params: {
-              baseRadius: 2,
+              baseDistance: 4,
               spacing: 3,
               reach: 3,
             },
           },
-          radius: 5,
+          distance: 32,
           bias: 1,
           blurReach: 0.0046,
           blurDepthBias: 0.5,

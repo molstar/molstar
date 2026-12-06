@@ -265,7 +265,7 @@ describe('what tiles', () => {
         enabled: true,
         bloom: { name: 'on', params: { ...props.postprocessing.bloom.params, mode: 'luminosity' } },
         dof: { name: 'on', params: { blurReach: 0.004 } },
-        occlusion: { name: 'on', params: { ...ssaoOn, radius: 5, blurReach: 0.04, resolutionScale: 0.5 } },
+        occlusion: { name: 'on', params: { ...ssaoOn, distance: 32, blurReach: 0.04, resolutionScale: 0.5 } },
         shadow: { name: 'on', params: { maxDistance: 3 } },
         outline: { name: 'on', params: { width: 0.005 } },
         antialiasing: { name: 'fxaa', params: { iterations: 12 } },

@@ -54,3 +54,6 @@
   recompiles no shader.
 - The edges of what is highlighted or selected have a width in heights of the image too (marking `edgeScale` is
   `edgeWidth`, default the old 2 pixels at 1080): a larger image draws them as wide a share of it.
+- Occlusion's radius is a length in Å (`radius`, an exponent of 2, is `distance`, default 32 Å; multi-scale
+  `baseRadius` is `baseDistance`, default 4 Å), on a logarithmic slider; saved sessions' values are converted on load. A number param can ask for a logarithmic slider (`PD.Numeric`'s `scale: 'log'`), which the
+  classic UI's, @molstar/ui's params form and command menu sliders follow.

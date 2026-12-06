@@ -363,7 +363,7 @@ export const STYLIZED_POSTPROCESSING: Partial<PostprocessingProps> = {
     params: {
       samples: 32,
       multiScale: { name: 'off', params: {} },
-      radius: 5,
+      distance: 32,
       bias: 0.8,
       blurReach: 0.0065,
       blurDepthBias: 0.5,

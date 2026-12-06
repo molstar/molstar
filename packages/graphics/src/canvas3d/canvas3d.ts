@@ -303,12 +303,50 @@ export function getCanvas3DParams(effects: EffectList): typeof Canvas3DParams {
   } as unknown as typeof Canvas3DParams;
 }
 
+type PropsRecord = Record<string, unknown>;
+
+const isRecord = (v: unknown): v is PropsRecord => typeof v === 'object' && v !== null && !Array.isArray(v);
+
 /**
- * `props` (e.g. of a snapshot) normalized to the canvas params (`PD.normalizeParams`, defaults for the missing
+ * A renamed param whose old value maps exactly onto the new one (graphics spec, effects.md §1): in a copy of the
+ * record, `to` set from `from` when it is a finite number and `to` is not given; `from` then dropped by the
+ * normalization as any unknown key
+ */
+function renamed(params: unknown, from: string, to: string, map: (v: number) => number): unknown {
+  if (!isRecord(params)) return params;
+  const v = params[from];
+  if (typeof v !== 'number' || !Number.isFinite(v) || to in params) return params;
+  return { ...params, [to]: map(v) };
+}
+
+/**
+ * Saved canvas props with the old values of renamed params mapped onto the new ones, where the old meaning converts
+ * exactly: occlusion's `radius` and multi-scale `baseRadius` (exponents: 2^x Å) as `distance` and `baseDistance` (Å).
+ * `props` is not changed
+ */
+export function migrateCanvas3DProps(props: unknown): unknown {
+  if (!isRecord(props) || !isRecord(props.postprocessing)) return props;
+  const occlusion = props.postprocessing.occlusion;
+  if (!isRecord(occlusion) || !isRecord(occlusion.params)) return props;
+  const exp2 = (x: number) => 2 ** x;
+  let params = renamed(occlusion.params, 'radius', 'distance', exp2) as PropsRecord;
+  const multiScale = params.multiScale;
+  if (isRecord(multiScale) && isRecord(multiScale.params)) {
+    const msParams = renamed(multiScale.params, 'baseRadius', 'baseDistance', exp2);
+    if (msParams !== multiScale.params) params = { ...params, multiScale: { ...multiScale, params: msParams } };
+  }
+  if (params === occlusion.params) return props;
+  return { ...props, postprocessing: { ...props.postprocessing, occlusion: { ...occlusion, params } } };
+}
+
+/**
+ * `props` (e.g. of a snapshot), its renamed params' old values mapped (`migrateCanvas3DProps`), normalized to the
+ * canvas params (`PD.normalizeParams`, defaults for the missing
  * children), the post-processing values of effects not in `effects` (an outside effect not listed yet) kept as given:
  * a canvas keeps them until the effect is listed (`Canvas3D.effects`)
  */
 export function normalizeCanvas3DProps(effects: EffectList | undefined, props: unknown): Partial<Canvas3DProps> {
+  props = migrateCanvas3DProps(props);
   const params = effects ? getCanvas3DParams(effects) : Canvas3DParams;
   const normalized: Partial<Canvas3DProps> = PD.normalizeParams(params, props, 'children');
   const given = (props as Partial<Canvas3DProps> | undefined)?.postprocessing as Record<string, unknown> | undefined;

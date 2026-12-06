@@ -102,7 +102,7 @@ export function getMultiScaleProps(props: Partial<MultiScaleOnProps> | undefined
     if (typeof v !== 'number' || !Number.isFinite(v)) return param.defaultValue;
     return Math.min(param.max ?? v, Math.max(param.min ?? v, v));
   };
-  return { baseRadius: value('baseRadius'), spacing: value('spacing'), reach: value('reach') };
+  return { baseDistance: value('baseDistance'), spacing: value('spacing'), reach: value('reach') };
 }
 
 /**
@@ -543,7 +543,7 @@ export class SsaoPass {
     }
 
     if (!multiScale) {
-      ValueCell.updateIfChanged(this.renderable.values.uRadius, Math.pow(2, props.radius) * camera.scale);
+      ValueCell.updateIfChanged(this.renderable.values.uRadius, props.distance * camera.scale);
     }
     ValueCell.updateIfChanged(this.renderable.values.uBias, props.bias);
 
@@ -584,7 +584,7 @@ export class SsaoPass {
 
         ValueCell.update(this.renderable.values.dLevels, levelCount);
       }
-      ValueCell.updateIfChanged(this.renderable.values.uBaseRadius, Math.pow(2, mp.baseRadius) * camera.scale);
+      ValueCell.updateIfChanged(this.renderable.values.uBaseRadius, mp.baseDistance * camera.scale);
       ValueCell.updateIfChanged(this.renderable.values.uSpacing, mp.spacing);
 
       const levelWindow = getLevelWindow(mp.reach, mp.spacing, texelsPerCssPixel, frameCssHeight);
@@ -837,7 +837,7 @@ function getSsaoRenderable(
 
     dMultiScale: ValueCell.create(false),
     dLevels: ValueCell.create(4),
-    uBaseRadius: ValueCell.create(Math.pow(2, 2)),
+    uBaseRadius: ValueCell.create(4),
     uSpacing: ValueCell.create(3),
     uNear: ValueCell.create(1),
     uFar: ValueCell.create(10000),

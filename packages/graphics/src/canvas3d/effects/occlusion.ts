@@ -25,12 +25,12 @@ import { OcclusionParam, type OcclusionProps, isSsaoEnabled, isTransparentSsaoEn
 export { OcclusionParam, type OcclusionProps };
 
 /**
- * How far the samples land from their pixel, in frame pixels: the radius (2^radius) projected at the nearest depth, or
+ * How far the samples land from their pixel, in frame pixels: the distance (Å) projected at the nearest depth, or
  * multi-scale's levels (`getMultiScaleReach`: the window's far end in the canvas's CSS pixels, a sample nearer the
  * camera farther on screen)
  */
 function sampleReach(p: SsaoProps, view: ReachView) {
-  if (p.multiScale.name !== 'on') return Math.pow(2, p.radius) * view.ppu;
+  if (p.multiScale.name !== 'on') return p.distance * view.ppu;
   const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / view.pixelRatio));
   const screenScale = view.canvasHeight && view.canvasHeight > 0 ? view.frameHeight / view.canvasHeight : 1;
   return getMultiScaleReach(
