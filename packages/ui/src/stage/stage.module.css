@@ -8,10 +8,13 @@
    its slots take no pointer; what is in them does. Sizes: the edge the chrome keeps from the stage's (a unit pair, 8),
    the band's fade (24: two rows' gap, a soft edge that lets the scene through). What covers it (`insets`, stage §2):
    its four edges (`--msui-stage-inset-*`), and its bottom edge from each corner (`--msui-stage-cover-*`); every slot
-   keeps clear of them. `--msui-stage-above`: where the chrome under the band starts. */
+   keeps clear of them. The toolbar line is 36 high (`--msui-stage-line`); while it draws anything the chrome under it
+   starts past it (`--msui-stage-toolbar-room`). `--msui-stage-above`: where the chrome under the band starts. */
 .stage {
   --msui-stage-edge: var(--msui-space-2);
   --msui-stage-band-fade: var(--msui-space-5);
+  --msui-stage-line: calc(9 * var(--msui-unit));
+  --msui-stage-toolbar-room: 0px;
   --msui-stage-top-inset: 0px;
   --msui-stage-inset-top: 0px;
   --msui-stage-inset-right: 0px;
@@ -19,7 +22,7 @@
   --msui-stage-inset-left: 0px;
   --msui-stage-cover-left: 0px;
   --msui-stage-cover-right: 0px;
-  --msui-stage-above: calc(var(--msui-stage-inset-top) + var(--msui-stage-top-inset));
+  --msui-stage-above: calc(var(--msui-stage-inset-top) + var(--msui-stage-toolbar-room) + var(--msui-stage-top-inset));
 
   position: relative;
   flex: 1 1 auto;
@@ -74,11 +77,52 @@
   pointer-events: auto;
 }
 
+/* A line (stage §2): a slot's items side by side, never wrapped nor overlapping; what does not fit is cut (clipped, its
+   text with an ellipsis, whole on hover: `data-tip-overflow`, marked by the stage), the first item first. The clip keeps
+   a margin for shadows and focus rings. `:where`: a component's own rules win. */
+:where(.line) {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--msui-space-2);
+  white-space: nowrap;
+}
+
+:where(.line) > * {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: var(--msui-space-1);
+  text-overflow: ellipsis;
+}
+
+/* The first items yield first: the last (the newest of the bottom row's slots, nearest the corner) keeps its width
+   longest. */
+:where(.line) > :not(:last-child) {
+  flex-shrink: 1000;
+}
+
+/* The toolbar line (stage §3.2): one line `--msui-stage-edge` in from the insets' top, left and right; while it draws
+   anything the chrome under it (the band, the lead, the top-right column, the chip) starts past it. */
+.toolbar {
+  position: absolute;
+  top: calc(var(--msui-stage-inset-top) + var(--msui-stage-edge));
+  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
+  left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left));
+  height: var(--msui-stage-line);
+  align-items: stretch;
+}
+
+.stage:has(> .ink > .toolbar > *) {
+  --msui-stage-toolbar-room: calc(var(--msui-stage-line) + var(--msui-stage-edge));
+}
+
 /* The band over the canvas's top: its content on the canvas's color, which fades out below it over
    `--msui-stage-band-fade`; the faded part (a pseudo-element of the slot, which takes no pointer) lets it through. */
 .top {
   position: absolute;
-  top: var(--msui-stage-inset-top);
+  top: calc(var(--msui-stage-inset-top) + var(--msui-stage-toolbar-room));
   right: var(--msui-stage-inset-right);
   left: var(--msui-stage-inset-left);
   pointer-events: none;
@@ -98,19 +142,28 @@
 .band {
   background: var(--msui-stage-color, #ffffff);
   pointer-events: auto;
+  /* the content's width: what is wider is cut, never wrapped under it */
+  overflow-x: clip;
 }
 
-/* The top left, below the band's content. */
-.lead {
+/* The lead's line, below the band: the lead (top left) and the top-right column; the lead yields to the column. */
+.upper {
   position: absolute;
   top: calc(var(--msui-stage-above) + var(--msui-stage-edge));
+  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
+  bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left));
-  display: grid;
-  /* Its column never past its own width (the stage's less the edges): a wide item (the playback bar) fits it. */
-  grid-template-columns: minmax(0, auto);
-  justify-items: start;
+  display: flex;
+  align-items: flex-start;
   gap: var(--msui-space-2);
-  max-width: calc(100% - 2 * var(--msui-stage-edge) - var(--msui-stage-inset-left) - var(--msui-stage-inset-right));
+  pointer-events: none;
+}
+
+/* The top left: one line, its items side by side (a wide one, the playback bar, cut to the line's room). */
+.lead {
+  flex: 0 1 auto;
+  align-items: start;
+  gap: var(--msui-space-2);
 }
 
 /* The bottom bar: status | chips | corner, on the stage's edge; each column as wide as its content allows. */
@@ -128,10 +181,9 @@
   pointer-events: none;
 }
 
+/* The bottom left: one line, cut before the corner (which never yields). */
 .status {
   grid-area: status;
-  display: flex;
-  flex-wrap: wrap;
   align-items: end;
   gap: var(--msui-space-1);
   min-width: 0;
@@ -158,11 +210,10 @@
   min-width: 0;
 }
 
-/* The bottom row's slots (`row`), before the toolbar: one each, side by side, the newest nearest it; wrapped above it on
-   a narrow stage, never over it. */
+/* The bottom row's slots (`row`), before the toolbar: one each, side by side, the newest nearest it; one line, the
+   oldest cut first on a narrow stage, never over the toolbar. */
 .row {
-  display: flex;
-  flex-wrap: wrap-reverse;
+  flex: 0 1 auto;
   justify-content: flex-end;
   align-items: end;
   gap: var(--msui-space-2);
@@ -180,6 +231,8 @@
    user never works in an invisible toolbar). */
 .tools {
   display: flex;
+  /* the corner never yields */
+  flex: none;
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
 
   .stage[data-toolbar="hidden"] & {
@@ -225,24 +278,26 @@
     var(--msui-stage-inset-left);
 }
 
-/* The top right (stage §2): one column below the band, the hover label (`top-right`) first, then the app's (legends),
+/* The top right (stage §2), in the lead's line: one column below the band, the hover label (`top-right`) first, then the app's (legends),
    stacked: they never overlap. Each its own width, at the right edge. */
 .topRight {
-  position: absolute;
-  top: calc(var(--msui-stage-above) + var(--msui-stage-edge));
-  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--msui-space-2);
   max-width: min(calc(70 * var(--msui-unit)), 60%);
+  max-height: 100%;
+  margin-left: auto;
+  /* never cut: it scrolls in its column */
+  overflow-y: auto;
 }
 
 /* A tool's hint over the canvas (stage §3.3): a raised pill at the top centre, below the band, its text whole (it
    wraps, never cut), an end button after it. In the canvas's ink: the overlay layer's theme. */
 .hint {
   position: absolute;
-  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-space-3));
+  top: calc(var(--msui-stage-toolbar-room, 0px) + var(--msui-stage-top-inset, 0px) + var(--msui-space-3));
   left: 50%;
   z-index: var(--msui-z-raised, 1);
   display: flex;

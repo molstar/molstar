@@ -71,7 +71,12 @@ export interface StageProps {
   canvasKeys?: MaybeReactive<string>;
   /** What the canvas is called as a kind (`aria-roledescription`; default "3D view"). */
   canvasRole?: string;
-  /** A band over the canvas's top (the sequences): its backdrop the canvas's color, fading out below it. */
+  /**
+   * The toolbar line (stage §2, §3.2): one line over the content's top, `--msui-stage-edge` in from the insets' top, left
+   * and right (a `ToolbarLine`); the chrome under it starts below it while it draws anything.
+   */
+  toolbar?: Child;
+  /** A band over the canvas's top (the sequences), under the toolbar line: its backdrop the canvas's color, fading out. */
   top?: Child;
   /** The top left, below the band (a playback deck). */
   lead?: Child;
@@ -121,6 +126,18 @@ export interface StageProps {
 }
 
 const overCanvas = (t: Element) => !!t.closest?.('[data-msui-stage-canvas], [data-msui-hover-source]');
+
+/**
+ * The item of a line (a slot that yields by cutting, stage §2) under `target`, marked `data-tip-overflow` unless it
+ * names itself (`data-tip`, `data-tip-overflow`, `title`): the tooltip layer then shows its text while it is cut.
+ */
+function markCut(target: Element | null) {
+  let item = target;
+  while (item?.parentElement && !item.parentElement.classList.contains(classes.line)) item = item.parentElement;
+  if (!item?.parentElement || item.closest(`.${classes.ink}`) === null) return;
+  if (item.hasAttribute('data-tip') || item.hasAttribute('data-tip-overflow') || item.hasAttribute('title')) return;
+  item.setAttribute('data-tip-overflow', '');
+}
 
 /** A pinch (ctrl + wheel, a trackpad's) zooms the page unless held: held where the stage zooms its own content. */
 const holdPinch = (e: WheelEvent) => {
@@ -192,14 +209,14 @@ export function Stage(props: StageProps) {
   ) as HTMLElement;
   const bottom = (
     <div class={classes.bottom}>
-      <div class={`${classes.slot} ${classes.status}`}>{props.status}</div>
+      <div class={`${classes.slot} ${classes.line} ${classes.status}`}>{props.status}</div>
       <div class={`${classes.slot} ${classes.chips}`}>{props.chips}</div>
       <div class={`${classes.slot} ${classes.corner}`}>
         <Show when={derive(model.hoverAt, (p) => p === 'corner')}>
           {() => <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} />}
         </Show>
         {props.row === undefined ? null : (
-          <div class={classes.row} data-msui-stage-row="">
+          <div class={`${classes.line} ${classes.row}`} data-msui-stage-row="">
             <For each={model.row} by={(id) => id}>
               {(id) => props.row?.[id]?.() ?? null}
             </For>
@@ -220,25 +237,35 @@ export function Stage(props: StageProps) {
   const ink = (
     <div class={classes.ink}>
       {band}
+      {props.toolbar === undefined ? null : (
+        <div class={`${classes.slot} ${classes.line} ${classes.toolbar}`} data-msui-stage-toolbar="">
+          {props.toolbar}
+        </div>
+      )}
       <EmptyStage model={model} mark={props.emptyMark} />
-      {props.lead === undefined ? null : <div class={`${classes.slot} ${classes.lead}`}>{props.lead}</div>}
       <Show when={derive(model.hoverAt, (p) => p === 'cursor')}>
         {() => (
           <HoverLabel model={model.hover} area={() => root} over={props.hoverOver ?? overCanvas} placement="cursor" />
         )}
       </Show>
-      <div class={`${classes.slot} ${classes.topRight}`} data-msui-stage-top-right="">
-        <Show when={derive(model.hoverAt, (p) => p === 'top-right')}>
-          {() => (
-            <HoverLabel
-              model={model.hover}
-              area={() => root}
-              over={props.hoverOver ?? overCanvas}
-              placement="top-right"
-            />
-          )}
-        </Show>
-        {props.topRight}
+      {/* the lead's line (stage §2): the lead yields to the top-right column, which never cuts (it scrolls) */}
+      <div class={classes.upper}>
+        {props.lead === undefined ? null : (
+          <div class={`${classes.slot} ${classes.line} ${classes.lead}`}>{props.lead}</div>
+        )}
+        <div class={`${classes.slot} ${classes.topRight}`} data-msui-stage-top-right="">
+          <Show when={derive(model.hoverAt, (p) => p === 'top-right')}>
+            {() => (
+              <HoverLabel
+                model={model.hover}
+                area={() => root}
+                over={props.hoverOver ?? overCanvas}
+                placement="top-right"
+              />
+            )}
+          </Show>
+          {props.topRight}
+        </div>
       </div>
       {bottom}
       {props.overlays === undefined ? null : <div class={`${classes.slot} ${classes.overlays}`}>{props.overlays}</div>}
@@ -326,6 +353,11 @@ export function Stage(props: StageProps) {
       if (r && model.band.value) model.setTopInset(r.height);
     });
   }
+
+  // A cut item shows its whole text on hover (stage §2, the tooltip layer's `data-tip-overflow`): an item of a line
+  // that names nothing of its own is marked as the pointer comes to it (before the layer's listener on its root sees
+  // the same move), so the tip shows only while it is cut.
+  on(ink, 'pointerover', (e) => markCut(e.target as Element | null), { capture: true });
 
   // A pinch is held over the canvas and the bottom bar only (non-passive there, passive everywhere else: a wheel over
   // the band or a panel scrolls without waiting on a listener); Safari's gestures on the root.
