@@ -8,7 +8,7 @@
 
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { flush } from '@molstar/ui/dom';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSnapshotsPanel } from '../views/snapshots/snapshots-tab.js';
 import type { StructViewer } from '../viewer.js';
 import { defaultPlugin, key, microtasks, mountViewer } from './fixture.js';
@@ -70,9 +70,11 @@ beforeEach(async () => {
   await plugin.commands.run('snapshot.clear', { confirm: true });
   for (const title of ['A', 'B', 'C']) await plugin.commands.run('snapshot.add', { title });
   await settle();
-  panel().querySelector<HTMLElement>('[data-snapshots-restore] button[title="Dismiss"]')?.click();
+  const notice = panel().querySelector<HTMLElement>('[data-snapshots-restore]');
+  if (notice) button(notice, 'Dismiss')!.click();
   await settle();
   expect(ids()).toEqual(['a', 'b', 'c']);
+  expect(panel().querySelector('[data-snapshots-restore]')).toBeNull();
 });
 
 describe("the focus after a row's Remove and after Restore (viewer › Snapshots)", () => {
@@ -161,6 +163,48 @@ describe("the focus after a row's Remove and after Restore (viewer › Snapshots
     button(panel().querySelector('[data-snapshots-restore]')!, 'Restore')!.click();
     await settle();
     expect(ids()).toEqual(['a', 'b', 'c']);
+    expect(focused()).toBe('b');
+  });
+
+  it('the focus outside the panel (the canvas) stays: after a remove by a command, and from the row’s menu', async () => {
+    const canvas = el.querySelector<HTMLElement>('[data-struct-canvas]')!;
+    if (!canvas.hasAttribute('tabindex')) canvas.tabIndex = -1;
+    canvas.focus();
+    expect(document.activeElement).toBe(canvas);
+    await plugin.commands.run('snapshot.remove', { key: 'b' });
+    await settle();
+    expect(ids()).toEqual(['a', 'c']);
+    expect(document.activeElement).toBe(canvas);
+    // the menu opened by the pointer takes the focus and gives it back to the canvas as it closes
+    row('a').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 4, clientY: 4 }));
+    flush();
+    removeItem().click();
+    await settle();
+    expect(ids()).toEqual(['c']);
+    expect(document.activeElement).toBe(canvas);
+  });
+
+  it('a failed remove moves nothing: the focus stays on its row', async () => {
+    // the menu's Remove asks for a step that is not there: the plugin refuses it
+    const run = plugin.commands.run.bind(plugin.commands);
+    const spy = vi
+      .spyOn(plugin.commands, 'run')
+      .mockImplementation(((id: string, args?: object, ...rest: unknown[]) =>
+        (run as (...a: unknown[]) => unknown)(
+          id,
+          id === 'snapshot.remove' ? { ...args, key: 'nope' } : args,
+          ...rest,
+        )) as never);
+    try {
+      row('b').focus();
+      key(row('b'), 'F10', { shiftKey: true });
+      enterOnRemove();
+      await settle();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(ids()).toEqual(['a', 'b', 'c']);
+    expect(panel().querySelector('[data-snapshots-restore]')).toBeNull();
     expect(focused()).toBe('b');
   });
 });
