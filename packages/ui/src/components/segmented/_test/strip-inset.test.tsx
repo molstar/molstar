@@ -16,6 +16,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { ViewStack } from '../../../shell/view-frame.js';
+import { applyGeneratedSheet } from '../../../testing/sheet.js';
+import { Expandable } from '../../expandable/expandable.js';
 import { ActionFooter } from '../../action-footer/action-footer.js';
 import { ActionToolbar } from '../../button/button.js';
 import { Swatches } from '../../swatches/swatches.js';
@@ -53,12 +55,35 @@ describe('a section’s body is one inset', () => {
   });
 
   it('a stack and a section’s body pad a strip by the forms’ inset', () => {
-    for (const file of [
+    const removes = [
       'shell/_generated/view.module.css.ts',
       'components/expandable/_generated/expandable.module.css.ts',
-    ]) {
-      const css = generated(file);
-      expect(rule(css, '> [data-strip]'), file).toContain('padding-inline: var(--msui-inner)');
+    ].map((file) => applyGeneratedSheet(path.resolve(import.meta.dirname, '../../..', file)));
+    try {
+      const strip = (parent: Element) => parent.querySelector<HTMLElement>(':scope > [data-strip]')!;
+      const padding = (el: HTMLElement) => getComputedStyle(el).getPropertyValue('padding-inline');
+      const box = document.createElement('div');
+      document.body.append(box);
+      render(
+        () => (
+          <>
+            <ViewStack>
+              <Segmented options={[{ value: 'a', label: 'A' }]} value="a" label="Kind" />
+            </ViewStack>
+            <Expandable title="Kind" open>
+              {() => <Segmented options={[{ value: 'a', label: 'A' }]} value="a" label="Kind" />}
+            </Expandable>
+          </>
+        ),
+        box,
+      );
+      flush();
+      const stack = box.querySelector('[class*="shell-view-stack"]')!;
+      const body = box.querySelector('[class*="expandable-body"]')!;
+      expect(padding(strip(stack))).toBe('var(--msui-inner)');
+      expect(padding(strip(body))).toBe('var(--msui-inner)');
+    } finally {
+      for (const remove of removes) remove();
     }
   });
 
@@ -70,9 +95,23 @@ describe('a section’s body is one inset', () => {
     expect(well).toContain('grid-auto-flow: column');
     expect(well).toContain('grid-auto-columns: minmax(var(--msui-segmented-column), 1fr)');
     // narrow: the well keeps its place hidden and without height, the select is shown in its cell
-    expect(css).toContain('&[data-narrow] > .msui-segmented-well');
     expect(css).not.toContain('data-wrap');
-    expect(rule(css, '&[data-narrow] > .msui-segmented-well').replace(/\s+/g, ' ')).toContain('visibility: hidden');
+    const remove = applyGeneratedSheet(
+      path.resolve(import.meta.dirname, '../../..', 'components/segmented/_generated/segmented.module.css.ts'),
+    );
+    try {
+      const box = document.createElement('div');
+      document.body.append(box);
+      render(() => <Segmented options={[{ value: 'a', label: 'A' }]} value="a" label="Kind" />, box);
+      flush();
+      const strip = box.querySelector<HTMLElement>('[data-strip]')!;
+      const shown = box.querySelector<HTMLElement>('[class*="segmented-well"]')!;
+      expect(getComputedStyle(shown).visibility).not.toBe('hidden');
+      strip.setAttribute('data-narrow', '');
+      expect(getComputedStyle(shown).visibility).toBe('hidden');
+    } finally {
+      remove();
+    }
     const segment = rule(css, '.msui-segmented-segment {');
     expect(segment).not.toMatch(/flex: 1/);
     expect(segment).not.toContain('max-width: 50%');

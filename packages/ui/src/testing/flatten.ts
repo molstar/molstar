@@ -79,13 +79,40 @@ function splitList(list: string): string[] {
   return out.filter(Boolean);
 }
 
-/** A nested rule's selectors against its parents': `&` is each parent, no `&` is a descendant (or the combinator's). */
+/** Whether a selector has a combinator outside parentheses, brackets and strings: more than one compound. */
+function isComplex(selector: string): boolean {
+  let depth = 0;
+  let quote = '';
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i];
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === '(' || ch === '[') depth++;
+    else if (ch === ')' || ch === ']') depth--;
+    else if (depth === 0 && /[\s>+~]/.test(ch)) return true;
+  }
+  return false;
+}
+
+/**
+ * A nested rule's selectors against its parents': `&` is each parent, no `&` is a descendant (or the combinator's). A
+ * complex parent written where `&` does not begin the selector is wrapped in `:is()`, as `&` stands for the element it
+ * matches: `.a & ` under `.b .c` is `.a :is(.b .c)`, and the `.a` may be the `.b`.
+ */
 function resolve(parents: readonly string[] | undefined, list: string): string[] {
   const own = splitList(list);
   if (!parents) return own;
   const out: string[] = [];
   for (const parent of parents)
-    for (const selector of own) out.push(selector.includes('&') ? selector.replaceAll('&', parent) : `${parent} ${selector}`);
+    for (const selector of own) {
+      if (!selector.includes('&')) out.push(`${parent} ${selector}`);
+      else {
+        const inner = selector.startsWith('&') || !isComplex(parent) ? parent : `:is(${parent})`;
+        out.push(selector.replaceAll('&', inner));
+      }
+    }
   return out;
 }
 

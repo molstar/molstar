@@ -32,8 +32,14 @@ describe('flattenSheet', () => {
     );
   });
 
+  it('wraps a complex parent in `:is()` where `&` does not begin the selector, so an ancestor may be the parent’s own', () => {
+    expect(squash(flattenSheet('.p .a { .c & { top: 0; } &:hover { left: 0; } .d &, .e & > i { right: 0; } }'))).toBe(
+      '.c :is(.p .a) {top: 0;} .p .a:hover {left: 0;} .d :is(.p .a), .e :is(.p .a) > i {right: 0;}',
+    );
+  });
+
   it('resolves nesting several levels deep', () => {
-    expect(squash(flattenSheet('.a { .b { .c & { top: 0; } } }'))).toBe('.c .a .b {top: 0;}');
+    expect(squash(flattenSheet('.a { .b { .c & { top: 0; } } }'))).toBe('.c :is(.a .b) {top: 0;}');
   });
 
   it('unwraps layers, whose rules jsdom does not apply, and drops a layer-order statement', () => {

@@ -17,6 +17,7 @@ import { SelectionBar, type SelectionKindCount } from '../selection-bar.js';
 import { DefaultStatusLabels } from '../status-line.js';
 import { KeyPlatform } from '../../commands/keys.js';
 import { axeViolations } from '../../testing/axe.js';
+import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { SelectionBench } from '../_stories/selection-bench.js';
 import * as Stories from '../_stories/selection-bar.stories.js';
 
@@ -452,9 +453,33 @@ describe('SelectionBar', () => {
   });
 
   it("icon only hides an action's words by its own rule, the ✕ and ⋯ never shrink", () => {
-    const css = readFileSync(path.resolve(import.meta.dirname, '../selection-bar.module.css'), 'utf8');
-    expect(css).toMatch(/\.bar\[data-compact\] \.action\[data-has-icon\] \{[^}]*& \.label \{\s*display: none;/);
-    expect(css).toMatch(/\.more \{[^}]*flex: none;/);
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '../_generated/selection-bar.module.css.ts'));
+    try {
+      const act = (id: string, label: string, icon?: string): CommandItem => ({ id, label, ...(icon ? { icon } : {}), run: () => {} });
+      const { host } = mount(() => (
+        <SelectionBar
+          count={new State(2)}
+          clear={() => {}}
+          actions={new State<readonly CommandItem[]>([act('color', 'Color', 'palette'), act('apply', 'Apply')])}
+          onMore={() => {}}
+        />
+      ));
+      const el = bar(host)!;
+      const words = (name: string) => el.querySelector<HTMLElement>(`button[aria-label="${name}"] [class*="label"]`)!;
+      const display = (name: string) => getComputedStyle(words(name)).display;
+      expect(display('Color')).not.toBe('none');
+      el.setAttribute('data-compact', '');
+      // the bar short of room: an action with an icon shows only it, one without keeps its words
+      expect(display('Color')).toBe('none');
+      expect(display('Apply')).not.toBe('none');
+      // the ✕ and ⋯ keep their size while the words shrink
+      for (const part of ['more', 'clear']) {
+        const button = el.querySelector<HTMLElement>(`[data-part="${part}"]`);
+        if (button) expect(getComputedStyle(button).flexShrink, part).toBe('0');
+      }
+    } finally {
+      remove();
+    }
   });
 
   // a story's hint promises only what it binds

@@ -6,10 +6,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from '../../dom/index.js';
+import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { findView } from '../layout.js';
 import { mountDocked } from './dock-geometry.js';
 import type { Mounted } from './fixture.js';
@@ -38,14 +38,21 @@ describe('the docked groups’ hairline', () => {
     expect(side(m, 'notes')).toBe('left');
   });
 
-  it('is drawn by the stylesheet on that side', () => {
-    const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated', 'shell.module.css.ts'), 'utf8');
-    for (const [toward, inset] of [
-      ['right', 'inset -1px 0 0'],
-      ['top', 'inset 0 1px 0'],
-      ['bottom', 'inset 0 -1px 0'],
-    ]) {
-      expect(css).toMatch(new RegExp(`\\[data-toward="${toward}"\\] > &[^}]*--msui-hairline: ${inset}`));
+  it('is drawn by the stylesheet on that side: the group’s hairline is the inset shadow on the node’s side', () => {
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated', 'shell.module.css.ts'));
+    try {
+      const m = (mounted = mountDocked());
+      m.shell.move('outline', { kind: 'edge', home: 'bottom' });
+      flush();
+      const hairline = (ref: string) => {
+        const node = m.groupNode(findView(m.shell.layout.value, ref)!.group.id)!;
+        return getComputedStyle(node.firstElementChild!).getPropertyValue('--msui-hairline');
+      };
+      expect(hairline('notes')).toMatch(/^inset 1px 0 0\b/);
+      expect(hairline('outline')).toMatch(/^inset 0 1px 0\b/);
+      expect(hairline('files')).toMatch(/^inset -1px 0 0\b/);
+    } finally {
+      remove();
     }
   });
 });
