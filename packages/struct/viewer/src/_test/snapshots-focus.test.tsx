@@ -63,6 +63,9 @@ const settle = async () => {
 const focused = () => document.activeElement?.getAttribute('data-id');
 
 beforeEach(async () => {
+  // a step to clear: a clear of an empty list runs nothing, and a restorable removal from the test before would keep
+  // its key from the steps added here
+  await plugin.commands.run('snapshot.add', { title: 'Before' });
   await plugin.commands.run('snapshot.clear', { confirm: true });
   for (const title of ['A', 'B', 'C']) await plugin.commands.run('snapshot.add', { title });
   await settle();

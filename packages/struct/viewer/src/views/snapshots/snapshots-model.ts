@@ -247,12 +247,15 @@ export class SnapshotsPanelModel {
   }
 
   /**
-   * The current scene as a new step ("Snapshot n": from the count on, the next number no step's name uses, so a remove
-   * never makes it repeat one), with what Add includes; it becomes the current one (the editor below).
+   * The current scene as a new step ("Snapshot n": from the count on, the next number no step's name uses, nor the
+   * removed one's while it can be restored, so neither a remove nor a Restore makes one repeat), with what Add
+   * includes; it becomes the current one (the editor below).
    */
   async add() {
     const steps = this.steps.value;
     const used = new Set(steps.map((s) => s.title));
+    const removed = this.#host.plugin.models.snapshots.lastRemoved.value;
+    if (removed) used.add(removed.title);
     let n = steps.length + 1;
     while (used.has(`Snapshot ${n}`)) n++;
     const r = await this.#run('snapshot.add', { title: `Snapshot ${n}`, include: this.include.value });

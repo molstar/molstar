@@ -3274,12 +3274,13 @@ and body are not saved (`config.session.keepRequestHeaders`, off: they carry sec
 - **Commands** (`snapshot.*`, all `view`): list edits are saved, not undone; `set-key` renames `#key` and
   `apply-snapshot=` links in every description in the same edit; the last removal restores within
   `config.snapshot.restoreMs` (the plugin's: a headless plugin decides "too late"; a viewer writes its one restore time
-  into it); a removal no longer restorable (a newer one, its time passed, read at the list's next change; `clear`;
-  dispose) deletes its picture's asset, as the engine's remove would have; `clear` asks first. `apply`, `next`,
-  `previous`, `play`, `stop`, `toggle-play`, `frame-back`, `frame-forward`, `seek` and `play-transition` are viewing and
-  `safe`; playback's frames wait while the next step is still being shown (never two applied at once); `apply`, `next`,
-  `previous`, `seek`, `frame-back` and `frame-forward` declare `replacesData` (plugin › Commands › Effects). A step's
-  on-load commands are read through the link table, judged against the registered commands, run as `link` (a failure
+  into it), and a new step's key is never the restorable removed one's (its restore would repeat it); a removal no
+  longer restorable (a newer one, its time passed, read at the list's next change; `clear`; dispose) deletes its
+  picture's asset, as the engine's remove would have; `clear` asks first. `apply`, `next`, `previous`, `play`, `stop`,
+  `toggle-play`, `frame-back`, `frame-forward`, `seek` and `play-transition` are viewing and `safe`; playback's frames
+  wait while the next step is still being shown (never two applied at once); `apply`, `next`, `previous`, `seek`,
+  `frame-back` and `frame-forward` declare `replacesData` (plugin › Commands › Effects). A step's on-load commands are
+  read through the link table, judged against the registered commands, run as `link` (a failure
   `struct.snapshot.on-load-failed`) and returned (`onLoad`); the engine's `tryExecute` never runs.
   `snapshot.follow-link` (`{ snapshotKey?, commands? }`, view, `replacesData`, not `safe`; its body a chunk of its own)
   follows a visual's link: its step, else its commands the same way (a failure `struct.snapshot.link-failed`).
