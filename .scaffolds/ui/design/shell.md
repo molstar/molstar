@@ -201,7 +201,7 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
 
 ### D9. Keeping the layout and its contributions
 
-- **The keeper** (`keepLayout(shell, store, { debounceMs, onError })`, `shell/keep.ts`): `store` is a port
+- **The keeper** (`keepLayout(shell, store, { debounceMs, onError, timers })`, `shell/keep.ts`): `store` is a port
   (`{ read(): unknown; write(value: unknown): void | Promise<void> }`); the keeper restores from it once, writes
   `shell.save()` `debounceMs` (default 150) after the last layout write, and has `pending`, `flush()` and `dispose()`;
   a read or write of the port that throws or rejects goes to `onError`, said and not lost, and the next layout write

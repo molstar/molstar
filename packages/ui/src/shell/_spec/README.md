@@ -331,12 +331,13 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   there is no other shape to migrate: `LayoutVersion` 2 holds the fold's `by`, a version-1 value is refused), windows
   fitted, registered views it lacks placed at their homes, unknown refs kept (a view registering later lands where it
   was left). `ShellOptions.layout` starts from a stored one. Why: whether a session remembers the layout is the app's
-  choice. **The keeper** (`keepLayout(shell, store, { debounceMs, onError })`, `keep.ts`): the app's `store` is a port
-  (`read()` synchronous, `write(value)` may return a promise); the keeper restores from it once (a value that is no
-  layout, or a read that throws, leaves the shell's own), then writes `shell.save()` `debounceMs` (150) after the last
-  layout write; `pending`, `flush()` (writes what waits now), `dispose()` (what waits is dropped). A failed write goes
-  to `onError` and the next layout write tries again. Why: every app wrote the same debounce around `save`; where the
-  value lives stays the app's.
+  choice. **The keeper** (`keepLayout(shell, store, { debounceMs, onError, timers })`, `keep.ts`): the app's `store` is
+  a port (`read()` synchronous, `write(value)` may return a promise); the keeper restores from it once (a value that is
+  no layout, or a read that throws, leaves the shell's own), then writes `shell.save()` `debounceMs` (150) after the
+  last layout write; `pending`, `flush()` (writes what waits now), `dispose()` (what waits is dropped). A failed write
+  goes to `onError` and the next layout write tries again. Why: every app wrote the same debounce around `save`; where
+  the value lives stays the app's. The debounce waits on `timers` when given (a host's clock or a test's), else the
+  global ones: a host that runs its other waits on its own clock keeps the layout's write on it too.
 - **Named layouts** (`ShellOptions.layouts: { id, label, layout }[]`, `ShellModel.layouts`,
   `applyLayout(id, options?)`): the app's own arrangements; the shell knows ids, labels and values only. The first is
   the default (what the shell starts from without `layout`, and what the resets return to; none: the shell's own).

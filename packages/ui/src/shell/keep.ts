@@ -21,6 +21,14 @@ export interface KeepOptions {
   readonly debounceMs?: number;
   /** A write of the port that threw or rejected (default: ignored; the next layout write tries again). */
   readonly onError?: (error: unknown) => void;
+  /** The timers the debounce runs on (default the global ones; a host's or a test's own). */
+  readonly timers?: KeepTimers;
+}
+
+/** A clock the keeper waits on. */
+export interface KeepTimers {
+  setTimeout(fn: () => void, ms: number): unknown;
+  clearTimeout(id: unknown): void;
 }
 
 /** A running keeper. */
@@ -41,7 +49,11 @@ export const DefaultKeepDebounceMs = 150;
  */
 export function keepLayout(shell: ShellModel, store: LayoutPort, options: KeepOptions = {}): LayoutKeeper {
   const wait = options.debounceMs ?? DefaultKeepDebounceMs;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const clock: KeepTimers = options.timers ?? {
+    setTimeout: (fn, ms) => setTimeout(fn, ms),
+    clearTimeout: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+  };
+  let timer: unknown;
   let stopped = false;
   const fail = (e: unknown) => options.onError?.(e);
   // one write at a time: a layout that changes meanwhile is written after it, as the layout is then
@@ -75,8 +87,8 @@ export function keepLayout(shell: ShellModel, store: LayoutPort, options: KeepOp
   }
   const stop = listen(shell.layout, () => {
     if (stopped) return;
-    if (timer !== undefined) clearTimeout(timer);
-    timer = setTimeout(() => {
+    if (timer !== undefined) clock.clearTimeout(timer);
+    timer = clock.setTimeout(() => {
       timer = undefined;
       void write();
     }, wait);
@@ -87,14 +99,14 @@ export function keepLayout(shell: ShellModel, store: LayoutPort, options: KeepOp
     },
     flush() {
       if (timer === undefined) return running ?? Promise.resolve();
-      clearTimeout(timer);
+      clock.clearTimeout(timer);
       timer = undefined;
       return write();
     },
     dispose() {
       stopped = true;
       stop();
-      if (timer !== undefined) clearTimeout(timer);
+      if (timer !== undefined) clock.clearTimeout(timer);
       timer = undefined;
     },
   };

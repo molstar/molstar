@@ -31,6 +31,30 @@ const portOf = (stored?: unknown) => {
   return { port, writes };
 };
 
+describe('keepLayout on the timers it is given', () => {
+  it('waits on the timers it is given, never the global ones', () => {
+    const queue: { fn: () => void; ms: number }[] = [];
+    const timers = {
+      setTimeout: (fn: () => void, ms: number) => queue.push({ fn, ms }) - 1,
+      clearTimeout: (id: unknown) => {
+        queue[id as number] = { fn: () => {}, ms: -1 };
+      },
+    };
+    const spy = vi.spyOn(globalThis, 'setTimeout');
+    const s = shellOf();
+    const { port, writes } = portOf();
+    const k = keepLayout(s, port, { debounceMs: 40, timers });
+    s.toggleRail(false);
+    s.close('a');
+    expect(spy).not.toHaveBeenCalled();
+    expect(k.pending).toBe(true);
+    expect(queue.filter((q) => q.ms === 40)).toHaveLength(1);
+    for (const q of queue) q.fn();
+    expect(writes).toEqual([s.save()]);
+    k.dispose();
+  });
+});
+
 describe('keepLayout', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
