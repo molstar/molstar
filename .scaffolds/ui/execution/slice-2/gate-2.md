@@ -1,0 +1,36 @@
+# Gate 2: the look
+
+Slice-2's drawing and app lanes are merged on `ui/scaffold` (PLACEMENTS, CHROME, BANDS, CARRIED, STRUCT; the keeper
+move for Struct\* last), each reviewed by a second agent before its merge. Play the built stories and Struct\*'s viewer
+at 1440 and 800 px, light and dark, pointer and touch; each question has a recommendation.
+
+## Play
+
+Storybook (`packages/ui`): Shell/Docking (Docking, AllFolded, SplitPane), Shell/Placements, Shell/Bands, Shell/Keeper,
+Stage/Slots, Stage/ToolbarLine; the Crowded story at 800. Struct\*'s viewer (`apps/struct-viewer`): the sequence band,
+the floating pane, Reset layout and its undo (mod+alt+Z), a panel that fails to load.
+
+## Questions
+
+1. **The default docking** (Gate 0's question 5): the shell's default stays `beside`, or moves to `over` now that the
+   stories play it. **Recommended**: stays `beside`; an app with a scene sets `over` (Struct\* stays `beside`, its
+   authors' call).
+2. **The stage's lead stacks its items** (CHROME): D6 makes the top-left slot one line; Struct\*'s viewer gives it a
+   column (its story bar, frames bar, corner parts), so the lead stacks them, each line cutting on its own.
+   **Recommended**: keep the column; D6 gains it (the lead a column of lines, each cutting).
+3. **The sequence band over the structure** (BANDS): Struct\*'s spec records its author wanting the band never over
+   the structure; it lies `over` as the old top overlay did. **Recommended**: keep `over` for now (its look unchanged);
+   Struct\*'s authors move it to `push` if they want the whole canvas kept.
+4. **A band dragged by its title** (the bands mock had it; not built). **Recommended**: carried to slice-3 with the
+   drag's other sources.
+5. **Three side columns at 800 px** (CARRIED): the content falls under its least when more columns are open than their
+   least sizes leave room for. **Recommended**: the crowded rule folds the last-opened column past its least (a FIXES
+   item), rather than lowering `MinGroupSize`.
+6. **Struct\*'s order rules differ from the shell's** (STRUCT): an order list without the rest marker (shell: the rest
+   last; Struct\*: dropped), an id listed twice (refused; taken once), an override of an unknown id (ignored; refused).
+   **Recommended**: two rules for now, Struct\*'s kept; the shell's stays as GATE 1 agreed (a part registered late may be
+   overridden before it exists).
+
+## Then
+
+FIXES (the answers' items), the novice pass, the measurements, FINALIZE.
