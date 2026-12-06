@@ -28,7 +28,8 @@ Only the rules below are here; the rest is in the code's comments and the styles
   window alone switched or closed it under the pointer.
 - **The side with room** (`flyoutSide`): a flyout opens to the right of its menu unless it would leave the window, then
   to the left; never over its parent menu. Where neither side holds it whole, it opens on the roomier side, as wide as
-  the room there. Why: clamped into the window, it covered the rows it came from.
+  the room there, clipped, its labels cut with an ellipsis (`data-narrow`). Why: clamped into the window, it covered the
+  rows it came from. Right to left is not mirrored (the rule says right, then left).
 
 ## 3. Menus open on the press
 
@@ -49,17 +50,22 @@ Only the rules below are here; the rest is in the code's comments and the styles
   its own menu, and the same thing got two; past nine rows a menu is searched, and the command menu is for that.
 - **The routes** (`installMenuRoutes(el, menus, find, { hold, holdMs })`, one delegated listener a container): `find`
   maps an event's target to `{ target, anchor }`; `contextmenu` opens at the pointer; the menu key and Shift+F10 under
-  the anchor (the `contextmenu` the browser sends after the key opens nothing more); a press held `holdMs`
-  (`HoldMs`, 500) within `DragSlopPx` opens at the press, on touch always and with `hold` on a mouse, the click that
-  ends it swallowed (it picks nothing); a right-drag past the slop opens nothing (it panned). `RowMore`'s `menu` opens
-  the same menu under its button. One route menu is open at a time (`openRouteMenu`): a menu closing after another
-  opened leaves the other (a token), and a target with no menu leaves the open one.
+  the anchor (the menu takes the focus, so the `contextmenu` the browser sends after the key is the menu's own); a press
+  held `holdMs` (`HoldMs`, 500) within `DragSlopPx` opens at the press, on touch or a pen always and with `hold` on a
+  mouse, the click that ends it swallowed (it picks nothing). A hold is its first pointer's: another pointer's press
+  cancels it (a pinch), its moves do not count. A `contextmenu` while a hold waits (Android's long press, a Mac's
+  ⌃-click) cancels the hold and opens the one menu; a Mac's ⌃-press and a press on a menu button (a row's ⋯) arm none. A
+  right-drag past the slop opens nothing (it panned). `RowMore`'s `menu` opens the same menu under its button. One route
+  menu is open at a time (`openRouteMenu`): a menu closing after another opened leaves the other (a token), and a target
+  with no menu leaves the open one.
 - **The title row**: the route's `title` (the app's words). With `steps` (the target's place on a path, selection §2's
   `steps` and `at`, and the thing at another step), widen and narrow buttons at its end, each named with the level it
   goes to and its key (an empty slot at the path's end); they and Alt+↑ ↓ re-open the menu for the thing one step up or
-  down, at the same point, along the same path (narrowing goes back down it). Alt+↑ ↓ are taken in the capture phase,
-  before the menu's arrows, only while a menu with a path is open. The buttons are menu items above the rows (the arrows
-  reach them from the first row), never the row a menu opens on. Why: depth is a choice made after the click.
+  down, at the same point, along the same path (narrowing goes back down it). A step whose thing has no menu (no route,
+  no rows) is greyed. Alt+↑ ↓ are taken in the capture phase, before the menu's arrows, only while a menu with a path is
+  open and only where a step opens a menu. The buttons are menu items above the rows, reached by ↑ from the first row
+  only (Home, End and ↓'s wrap keep to the rows), never the row a menu opens on. Why: depth is a choice made after the
+  click.
 - **Its first focus**: opened by the pointer, the menu itself takes the focus and no row is ringed (↓ goes to the first
   row); from the keyboard (the menu key, Shift+F10, a key's click on ⋯, Alt+↑ ↓), its first row. Why: a ring where the
   pointer opened it reads as a choice already made.

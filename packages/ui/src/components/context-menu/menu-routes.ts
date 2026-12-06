@@ -193,7 +193,7 @@ export interface MenuRoutesOptions {
 /**
  * The routes to a thing's menu, delegated on a container (context-menu §3; one listener a list, not one a row):
  * `contextmenu` at the pointer; the menu key and Shift+F10 under `find`'s anchor; a press held `holdMs` within
- * `DragSlopPx` on touch (and, with `hold`, on a mouse), its ending click swallowed so it picks nothing. A right-drag
+ * `DragSlopPx` on touch or a pen (and, with `hold`, on a mouse), its ending click swallowed so it picks nothing. A right-drag
  * that moved past the slop opens nothing (it panned). `find` maps an event's target to the thing under it, none where
  * there is none. Called in a scope (its listeners are `on`'s); returns the uninstall.
  */
@@ -254,7 +254,8 @@ export function installMenuRoutes<T>(
       stop();
       held = panned = false;
       right = e.button === 2 ? { x: e.clientX, y: e.clientY } : undefined;
-      const touch = e.pointerType === 'touch';
+      // a pen has no right button either: it holds as a finger does
+      const touch = e.pointerType === 'touch' || e.pointerType === 'pen';
       if (!touch && !(options.hold && e.pointerType === 'mouse' && e.button === 0)) return;
       // a Mac's ⌃-press is its context menu's (selection §1); a press on a menu button (a row's ⋯) opens its own menu
       if (KeyPlatform.mac && e.ctrlKey) return;

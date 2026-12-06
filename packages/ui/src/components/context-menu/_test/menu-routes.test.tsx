@@ -485,3 +485,13 @@ describe('a hold and other pointers', () => {
     expect(menus()).toHaveLength(1);
   });
 });
+
+describe('a hold with a pen', () => {
+  it('holds as touch does', () => {
+    vi.useFakeTimers();
+    const { rowEl } = setup();
+    pointer(rowEl('a.txt'), 'pointerdown', { pointerType: 'pen', clientX: 20, clientY: 30 });
+    vi.advanceTimersByTime(HoldMs);
+    expect(labels()).toEqual(['open a.txt', 'rename']);
+  });
+});
