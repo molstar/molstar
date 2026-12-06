@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The image path's cases on a real backend, shared by the native GL file (`image-gl.test.ts`, medium) and the WebGPU
@@ -242,7 +243,7 @@ export function imageCases(
         600_000,
       );
 
-      it('a tiled 8,192² (targets capped at 4,096) peaks under `config.export.image.maxPixels`’ estimate', {
+      it('a tiled 8,192² (targets capped at 4,096) peaks under its frame’s estimate', {
         timeout: 600_000,
       }, async () => {
         // the earlier cases' buffers collected first, or their collection during the run hides this one's
@@ -261,7 +262,7 @@ export function imageCases(
           clearInterval(timer);
         }
         // the frame as RGBA, once more for the stitched copy the encoder reads, and a tile's read-back
-        const estimate = p.plugin.config.export.image.maxPixels * 4;
+        const estimate = 8192 * 8192 * 4;
         peaks.push(['4V6X 8,192² tiled', peak - before, 2 * estimate + 4096 * 4096 * 4]);
         expect(peak - before).toBeLessThanOrEqual(2 * estimate + 4096 * 4096 * 4);
       });

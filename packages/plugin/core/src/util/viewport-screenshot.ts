@@ -47,13 +47,15 @@ function checkWebPSupport() {
   }
 }
 
+/** The largest side of a custom size: a canvas's largest area is 16384² (Chrome) */
+const MaxSidePx = 16384;
+
 export class ViewportScreenshotHelper extends PluginComponent {
   private createParams() {
-    let max = 8192;
-    if (this.plugin.canvas3d) {
-      const { limits } = this.plugin.canvas3d.graphics.resources;
-      max = Math.floor(Math.min(limits.maxRenderbufferSize, limits.maxTextureSize) / 2);
-    }
+    // a canvas's largest area (the image is encoded by one); past the device's render target it renders in tiles
+    const max = MaxSidePx;
+    const tiled = this.plugin.canvas3d ? ImagePass.maxTargetSize(this.plugin.canvas3d.graphics) : undefined;
+    const note = `Past ${tiled ? `${tiled} px, ` : ''}the GPU's largest render target, the image renders in tiles: slower, and effects reaching past a tile read a lower-resolution view of the whole frame`;
     return {
       resolution: PD.MappedStatic(
         'viewport',
@@ -65,8 +67,8 @@ export class ViewportScreenshotHelper extends PluginComponent {
           '8k-ultra-hd': PD.Group({}),
           custom: PD.Group(
             {
-              width: PD.Numeric(1920, { min: 128, max, step: 1 }),
-              height: PD.Numeric(1080, { min: 128, max, step: 1 }),
+              width: PD.Numeric(1920, { min: 128, max, step: 1 }, { description: note }),
+              height: PD.Numeric(1080, { min: 128, max, step: 1 }, { description: note }),
             },
             { isFlat: true },
           ),

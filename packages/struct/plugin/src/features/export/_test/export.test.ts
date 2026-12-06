@@ -56,13 +56,13 @@ describe('the export model: resolving a request (a dry run)', () => {
   });
 
   it('past `config.export.image.maxPixels` is refused with the bound and, for a print size, the largest DPI (EC-361)', async () => {
-    const r = await dry({ size: { width: 500, height: 500, unit: 'mm', dpi: 600 } });
+    const r = await dry({ size: { width: 1000, height: 1000, unit: 'mm', dpi: 600 } });
     expect(r).toMatchObject({ ok: false, code: 'invalid' });
     expect(!r.ok && r.detail).toMatchObject({
       code: 'struct.export.too-large',
-      data: { maxPixels: 8192 * 8192, maxDpi: 416 },
+      data: { maxPixels: 16384 * 16384, maxDpi: 416 },
     });
-    expect(await dry({ size: { width: 8193, height: 8192 } })).toMatchObject({
+    expect(await dry({ size: { width: 16385, height: 16384 } })).toMatchObject({
       ok: false,
       detail: { code: 'struct.export.too-large' },
     });

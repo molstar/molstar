@@ -125,8 +125,8 @@ describe('the image’s options (viewer › Export › Image)', () => {
   it('past the bound: the footer says why and greys Download (the command’s rule, `export.image`’s dry run)', async () => {
     const m = new ExportImageModel(plugin, ports);
     m.form.set('resolution', 'custom');
-    m.form.set('width', 16384);
-    m.form.set('height', 16384);
+    m.form.set('width', 20000);
+    m.form.set('height', 20000);
     expect(m.reason.value).toMatch(/past the bound/);
     expect(m.output.value).toMatch(/past the bound/);
     m.form.set('width', 640);

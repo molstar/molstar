@@ -41,3 +41,7 @@
   reads it past an eighth of the render target (`ImageTiles.overlapBudget`, was three eighths), so the tiles overlap
   less (e.g. occlusion close in at 16384² on targets of 4096: 25 tiles, was 144); what reads none keeps its reach up to
   three eighths, and bloom gathers its levels only past that, keeping an eighth's in the tile.
+- Larger images in the viewers, so that tiled rendering is reachable: the classic viewer's custom screenshot size goes
+  up to 16384 px a side (was half the device's render target), and Struct\*'s up to 32767 px a side within
+  `config.export.image.maxPixels`, now 16384² (was 8192²). Past the device's largest render target the image renders
+  in tiles; the size fields say so, and Struct\*'s summary shows the tile count.

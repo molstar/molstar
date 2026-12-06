@@ -110,6 +110,13 @@ export function dragCrop(
   return { x, y, width, height };
 }
 
+/** The largest side of a custom size: a canvas's in Chrome and Firefox */
+const MaxSidePx = 32767;
+
+/** Where a custom size tiles (`ExportPlan.tiles`, the summary's tile count) */
+const TiledNote =
+  "Past the GPU's largest render target the image renders in tiles: slower, and effects reaching past a tile read a lower-resolution view of the whole frame";
+
 /**
  * The image's options as one form (v5's screenshot params, the design's order): Resolution with its Custom and Print
  * rows shown for their case, Format and its quality (JPEG HDR's headroom), Transparent, Axes, Scale, Legend, Name.
@@ -119,14 +126,15 @@ export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
     resolution: PD.Select<Resolution>('viewport', Resolutions as [Resolution, string][], { label: 'Resolution' }),
     width: PD.Numeric(
       1920,
-      // v5's minimum
-      { min: 128, max: 16384, step: 1 },
-      { label: 'Width (px)', hideIf: (v: any) => v.resolution !== 'custom' },
+      // v5's minimum; a canvas's largest side (JPEG and WebP are encoded by one), the pixels bounded by
+      // `config.export.image.maxPixels`
+      { min: 128, max: MaxSidePx, step: 1 },
+      { label: 'Width (px)', description: TiledNote, hideIf: (v: any) => v.resolution !== 'custom' },
     ),
     height: PD.Numeric(
       1080,
-      { min: 128, max: 16384, step: 1 },
-      { label: 'Height (px)', hideIf: (v: any) => v.resolution !== 'custom' },
+      { min: 128, max: MaxSidePx, step: 1 },
+      { label: 'Height (px)', description: TiledNote, hideIf: (v: any) => v.resolution !== 'custom' },
     ),
     printWidth: PD.Numeric(
       180,

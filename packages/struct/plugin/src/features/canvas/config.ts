@@ -41,7 +41,10 @@ export interface CanvasConfig {
     readonly image: {
       /** The sizes offered by name, in pixels (`viewport`: the view's). */
       readonly sizes: Readonly<Record<Exclude<ImageSizeName, 'viewport'>, readonly [number, number]>>;
-      /** The one bound: a frame's pixel count (RGBA costs 4 bytes a pixel before encoding). */
+      /**
+       * The one bound: a frame's pixel count (RGBA costs 4 bytes a pixel before encoding). The default, 16384², is a
+       * canvas's largest area (JPEG and WebP are encoded by one) and past most devices' render target: it tiles.
+       */
       readonly maxPixels: number;
       /** A print size's resolution when it names none. */
       readonly dpi: number;
@@ -84,7 +87,7 @@ export function DefaultCanvasConfig(): CanvasConfig {
     export: {
       image: {
         sizes: { hd: [1280, 720], 'full-hd': [1920, 1080], uhd: [3840, 2160], '8k': [7680, 4320] },
-        maxPixels: 8192 * 8192,
+        maxPixels: 16384 * 16384,
         dpi: 300,
         guardBand: 'off',
       },
