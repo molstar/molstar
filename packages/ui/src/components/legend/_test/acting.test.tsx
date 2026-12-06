@@ -9,16 +9,19 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flush, render } from '../../../dom/index.js';
+import { createRoot, flush, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
-import { openMenuBelow } from '../../context-menu/context-menu.js';
+import { installMenuPress, openMenuBelow } from '../../context-menu/context-menu.js';
 import { Legend, type LegendItem, type LegendMenuOpen, type LegendProps } from '../legend.js';
 
 // A legend that acts (legend §1): an eye per entry, the label a button that selects, a ⋯ and a right-click for the
 // entry's menu, a header under the title; the entries one Tab stop with their keys; entries changing under an open menu
 // close it, the focus to the entry in its place.
 
+let pressDispose: (() => void) | undefined;
 afterEach(() => {
+  pressDispose?.();
+  pressDispose = undefined;
   for (const m of document.querySelectorAll('[role=menu]'))
     m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   document.body.innerHTML = '';
@@ -232,5 +235,25 @@ describe('Legend, entries changing under an open menu', () => {
     flush();
     await Promise.resolve();
     expect(document.activeElement).toBe(outside);
+  });
+});
+
+describe('Legend, a press on ⋯', () => {
+  it('opens the menu as the pointer’s (installMenuPress runs the click at once, its detail 0)', () => {
+    const menu = vi.fn<(id: string, anchor: HTMLElement, open: LegendMenuOpen) => (() => void) | undefined>(
+      () => undefined,
+    );
+    const host = document.createElement('div');
+    document.body.append(host);
+    createRoot((d) => {
+      pressDispose = d;
+      installMenuPress(host);
+      render(() => <Legend items={Items} menu={menu} />, host);
+    });
+    const more = host.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+    more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    expect(menu).toHaveBeenCalledTimes(1);
+    expect(menu.mock.lastCall![2].keyboard).toBe(false);
+    window.dispatchEvent(new PointerEvent('pointerup'));
   });
 });

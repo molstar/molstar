@@ -19,6 +19,7 @@ import {
   Show,
 } from '../../dom/index.js';
 import { Button } from '../button/button.js';
+import { menuPressActive } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/legend.module.css.js';
 
@@ -238,7 +239,9 @@ export function Legend(props: LegendProps) {
                   icon={<Icon name="ellipsis" />}
                   onClick={(e: MouseEvent) => {
                     e.stopPropagation();
-                    openMenu(item, e.currentTarget as HTMLElement, e.detail === 0);
+                    // a key's click rings the first row; a press's (its click run at once, `installMenuPress`) is
+                    // the pointer's, though its detail is 0 too
+                    openMenu(item, e.currentTarget as HTMLElement, e.detail === 0 && !menuPressActive());
                   }}
                 />
               ) as HTMLElement;
