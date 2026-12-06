@@ -27,5 +27,5 @@
 - [x] **FIXES-2-STRUCT** (`briefs/fixes-2-struct.md`) the novice pass's viewer bugs (`e6887c8f5`)
 - [x] **FIXES-2-UI** (`briefs/fixes-2-ui.md`) the novice pass's package bugs (`dc143853b`)
 - [x] **The novice pass** after FIXES, its bugs reproduced before they are placed (`642df1abb`)
-- [ ] **The measurements**: the shell and stage views, headless models and commands alone not grown, a grouped list's scroll, a tree row's focus
+- [x] **The measurements**: the shell and stage views, headless models and commands alone not grown, a grouped list's scroll, a tree row's focus
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan

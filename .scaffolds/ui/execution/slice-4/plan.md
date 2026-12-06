@@ -150,7 +150,7 @@ rows in place, and every form control has a name.
 
 | What | Path and test | Budget | Stage |
 |---|---|---|---|
-| the shell view, loaded first | `pnpm -C packages/ui size` | 265.7 kB now; at most +4.2 kB (`Kept`, the changed mark, the novice pass's name and focus fixes; raised from +2, then +2.5, by the authors), bound 291 | 3 |
+| the shell view, loaded first | `pnpm -C packages/ui size` | 266.3 kB after ROWS (265.7 at the slice's start); at most +4.2 kB (`Kept`, the changed mark, the novice pass's name and focus fixes; raised from +2, then +2.5, by the authors), bound 291 | 3 |
 | the stage view | `pnpm -C packages/ui size` | 207.5 kB now; at most +3 kB (the legend's acting parts, cut text), bound 225 | 1 |
 | headless models, commands alone | `pnpm -C packages/ui size` | not grown (217.1, 189.9 kB; bounds 220, 193) | each merge |
 | a grouped list's scroll frame | `components/list/_test/grouped-list.quick.ts` (`test:perf`) | 0 B warm, counting everything the frame allocates | 1 |

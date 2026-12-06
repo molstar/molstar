@@ -12,7 +12,7 @@ slice-3 closed 2026-12-06; its carried items for the package are in `fixes.md`. 
 
 ## Next
 
-1. The measurements, FINALIZE (the novice pass placed and fixed).
+1. FINALIZE: reconcile, `foldback.md` with the authors' decision, the record, `state.md`'s closing line, slice-5's plan.
 
 ## Blockers and open questions
 
