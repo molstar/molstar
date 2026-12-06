@@ -68,3 +68,5 @@
   and `overridden`, its lazy panels show the shell's "could not load" line with Retry, its sequence band's fit, cap,
   kept size and hover relay are the shell's bands', and Back, Reset layout and Undo layout are the shell's commands (a
   reset can be undone, the panes' places with it).
+- Struct\* viewer: its kept layout runs on the shell's `keepLayout` over a port on the plugin's `layout` store
+  (`PanePlaces`, `layoutStore`), each pane's place beside it, on the viewer's timers; an embedded viewer keeps nothing.

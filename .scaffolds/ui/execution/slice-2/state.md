@@ -9,13 +9,13 @@ slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
-- STRUCT's keeper move (item 1) on `ui/struct-keep`, from the STRUCT merge (a merge of `ui/scaffold` into the lane
-  branch was refused by the permission system). PLACEMENTS, CHROME, BANDS, CARRIED, STRUCT (`782abea81`) merged.
+- GATE 2 (`gate-2.md`): the look played, the sheet to the authors. Every drawing and app lane merged (STRUCT's keeper
+  `c04383e18`).
 
 ## Next
 
-1. STRUCT and CARRIED reviewed and merged.
-2. GATE 2: the look.
+1. GATE 2's answers.
+2. FIXES, the novice pass, the measurements, FINALIZE.
 
 ## Blockers and open questions
 

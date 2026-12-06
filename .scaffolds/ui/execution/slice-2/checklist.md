@@ -14,7 +14,7 @@
 - [x] **BANDS** (`briefs/bands.md`, strong) the `band` placement, over and push, stacking, the fit, its chrome, folded into the corner stack, the band's target; `top` and `TopMode` removed; the bands mock deleted (`02415dd08`)
 
 <!-- Stage 3: the apps -->
-- [ ] **STRUCT** (`briefs/struct.md`, strong) Struct\*'s viewer on `keepLayout`, the shared bands, `ordered`; its own copies deleted
+- [x] **STRUCT** (`briefs/struct.md`, strong) Struct\*'s viewer on `keepLayout`, the shared bands, `ordered`; its own copies deleted (`782abea81`, the keeper `c04383e18`)
 - [x] **CARRIED** (`briefs/carried.md`, fast) slice-1's carried items (`fixes.md`); the shell mock deleted after its twins are ported (`28ecac5a8`)
 
 <!-- Last stage: use, measure, finalize -->
