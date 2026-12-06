@@ -247,4 +247,24 @@ describe('a row’s focus', () => {
     await runFrames();
     expect(t.focused()).toBe('r1');
   });
+
+  it('a move lands on the row moved to though rows come or go above it before the frame', async () => {
+    const t = await mount();
+    t.item('r2').focus();
+    flush();
+    await runFrames();
+    t.send('ArrowDown');
+    // two rows above it go before the frame: the row moved to (r3) is now at index 1
+    t.rows.set(t.rows.value.filter((r) => r.id !== 'r0' && r.id !== 'r1'));
+    flush();
+    await runFrames();
+    expect(t.focused()).toBe('r3');
+    t.send('ArrowDown');
+    t.rows.set([{ id: 'new' }, ...t.rows.value]);
+    flush();
+    // a move goes on from the row moved to, wherever it now is
+    t.send('ArrowDown');
+    await runFrames();
+    expect(t.focused()).toBe('r5');
+  });
 });

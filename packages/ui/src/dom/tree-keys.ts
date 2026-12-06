@@ -57,8 +57,12 @@ export class TreeNavigation<R> {
   /** The active row's index at its last move: where focus goes when its row leaves the list. */
   #index = 0;
   #parking = false;
-  /** The row a key moved to, not yet landed (`inFrame`), and its frame callback. */
-  #want: number | undefined;
+  /**
+   * The row a key moved to, not yet landed (`inFrame`): its key, resolved at the frame (rows may come or go above it
+   * before), and its index then (where it lands if that row is gone); and the frame callback.
+   */
+  #want: string | undefined;
+  #wantAt = 0;
   #frame: number | undefined;
   /**
    * Landing now, or the navigation's own refocus after a row left (`#leave`): the focus it moves is not one from
@@ -149,15 +153,22 @@ export class TreeNavigation<R> {
     if (!this.#o.inFrame) return this.focusIndex(index);
     const n = this.#o.rows().length;
     if (!n) return;
-    this.#want = Math.max(0, Math.min(n - 1, index));
+    this.#wantAt = Math.max(0, Math.min(n - 1, index));
+    this.#want = this.#o.key(this.#o.rows()[this.#wantAt]);
     this.#frame ??= requestFrameCallback(this.#land);
+  }
+
+  /** Where the row moved to is now: by its key, else (gone) the index it had. */
+  #wantIndex(): number {
+    const i = this.#indexOf(this.#want);
+    return i >= 0 ? i : this.#wantAt;
   }
 
   readonly #land = (): void => {
     this.#frame = undefined;
-    const i = this.#want;
+    if (this.#want === undefined) return;
+    const i = this.#wantIndex();
     this.#want = undefined;
-    if (i === undefined) return;
     this.#landing = true;
     try {
       this.focusIndex(i);
@@ -179,11 +190,11 @@ export class TreeNavigation<R> {
    * focus has not left yet), Tab lands it and moves on from it.
    */
   readonly #onKeyFirst = (e: KeyboardEvent): void => {
-    const want = this.#want;
-    if (want === undefined || Modifiers.has(e.key)) return;
+    if (this.#want === undefined || Modifiers.has(e.key)) return;
     if (Moves.has(e.key)) {
       e.preventDefault();
       this.#taken = e;
+      const want = this.#wantIndex();
       const last = this.#o.rows().length - 1;
       this.#move(e.key === 'ArrowDown' ? want + 1 : e.key === 'ArrowUp' ? want - 1 : e.key === 'Home' ? 0 : last);
       return;
