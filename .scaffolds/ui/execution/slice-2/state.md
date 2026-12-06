@@ -9,11 +9,11 @@ slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
-- The novice pass (every drawing lane and FIXES merged, `6e4348c12`).
+- FIXES-2 (`ui/fixes-2`): the novice pass's five items.
 
 ## Next
 
-1. The novice pass's findings placed.
+1. FIXES-2 reviewed and merged.
 2. The measurements, FINALIZE.
 
 ## Blockers and open questions

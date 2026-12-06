@@ -2,7 +2,24 @@
 
 ## Open
 
+From the novice pass (2026-12-06), each reproduced by the orchestrator in the pane or placed as not reproduced:
+
+- **The toolbar line story: Escape does not end the tool** though its hint says "Esc Done" (reproduced: Pen stays on
+  after a click on the scene and Escape). The story's controls through the real keymap (B6). **FIXES-2.**
+- **A right band switched to push draws blank** (Shell/Bands › Edges, reproduced: the colour bar's band at 1400–1440
+  full height shows nothing). **FIXES-2.**
+- **A cut chip at 360 px shows no whole text on hover** (Stage/Slots › Narrow; D6: whole on hover). To verify and fix.
+  **FIXES-2.**
+- **The narrow line's ⋯ and View menus: rows read as disabled** (Stage/ToolbarLine at 500 px). To verify and fix.
+  **FIXES-2.**
+- **A choice menu opens with the focus on its first row, not the checked one** (the placement item's menu). **FIXES-2.**
+
 ## Carried
+
+- Escape on a view over the content before anything in the shell has the focus (the novice pass): slice-3's
+  Escape ladder (keys K2).
+- Followups (not this package's, or accepted): Struct\*'s Home card fading in over seconds (its authors); the sequence
+  band's fold covers the ruler's last label on hover (accepted: one number, `endInset`).
 
 - A band dragged by its title: to slice-3, with the drag's other sources (GATE 2).
 - Struct\*'s order rules beside the shell's (no rest marker drops the rest; an id twice taken once; an unknown
