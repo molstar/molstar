@@ -26,5 +26,6 @@
   "toolbar line: pointerFrame": 0,
   "transactions: idleRead": 0,
   "transactions: update": 16,
-  "tree hover: over the same row": 0
+  "tree hover: over the same row": 0,
+  "tree: extend by Shift+↓, its frame": 60
 }
