@@ -25,6 +25,8 @@ export interface RegionSizingHost {
   readonly width: State<number>;
   readonly groupShows: (g: GroupNode) => boolean;
   setLayout(layout: ShellLayout): void;
+  /** Whether the write in flight is the person's act (the crowded rule's fold is then theirs: shell §3.3). */
+  readonly personAct: () => boolean;
   /** Ends a maximize (a grid shows every pane). */
   unmaximize(): void;
 }
@@ -64,14 +66,15 @@ export class RegionSizing {
    */
   clampRegion(l: ShellLayout): ShellLayout {
     const { layout, width, groupShows } = this.#host;
-    const crowded = this.#crowded.apply(layout.value, l, width.value, groupShows);
+    const crowded = this.#crowded.apply(layout.value, l, width.value, groupShows, this.#host.personAct());
     const sized = crowded.changed ? this.clampSizes(crowded.layout) : crowded.layout;
     return clampRegion(sized, this.#host.area.value);
   }
 
   /** The person's sizes, not what a narrower shell made of them for now. */
   persisted(l: ShellLayout): ShellLayout {
-    return this.#wanted.size ? setSizes(l, this.#wanted) : l;
+    const open = this.#crowded.persisted(l);
+    return this.#wanted.size ? setSizes(open, this.#wanted) : open;
   }
 
   /** A layout replaced: a grid asked for before the main area was measured was the layout's being replaced. */
@@ -120,8 +123,8 @@ export class RegionSizing {
     if (width === this.#host.width.value) return;
     batch(() => {
       this.#host.width.set(width);
-      // A narrower shell: a side column folds when the columns' least sizes crowd the main area (no undo step: no act
-      // of the person's), the docked sizes give way so the main area keeps its least width.
+      // A narrower shell: a side column folds when the columns' least sizes crowd the main area (the shell's fold: no
+      // undo step, never saved, unfolded as it widens), the docked sizes give way so the main area keeps its least width.
       const l = this.#host.layout.value;
       this.#host.setLayout(this.clampSizes(this.#crowded.apply(l, l, width, this.#host.groupShows).layout));
     });

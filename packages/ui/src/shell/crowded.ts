@@ -10,7 +10,7 @@
 // nothing made on a write that is not crowded (every layout write passes through it).
 
 import { edgeHead, foldPlace } from './fold-place.js';
-import { foldGroup } from './folds.js';
+import { foldGroup, restGroup, wakeGroup } from './folds.js';
 import { anyShown, containerShows, EdgeWidth } from './free-rect.js';
 import {
   type GroupNode,
@@ -101,25 +101,32 @@ function foldable(l: ShellLayout, side: SideColumn): string | undefined {
 
 /**
  * The side columns in the order they opened (shell §3.3, the crowded rule), and the rule: when the open columns' least
- * sizes leave the main area under `MinMainSize` of the shell's `width`, the side column opened last folds (the person's
- * fold: unfolded by hand only), one that opened in this write kept while another can fold; one that does not fold (no
- * edge fold place), the next; never while one column alone takes its size. Why fold rather than squeeze: under its least a column cuts what it shows, and under
- * `MinMainSize` the content is no longer the centrepiece.
+ * sizes leave the main area under `MinMainSize` of the shell's `width`, the side column opened last folds, one that
+ * opened in this write kept while another can fold; one that does not fold (no edge fold place), the next; never while
+ * one column alone takes its size. Folded by the person's own act, it is the person's fold (one undo step with the act,
+ * unfolded by hand only); folded by anything else (a narrower shell, the app's write), it is the shell's: a rest
+ * (`by: 'part'`) never saved (`persisted`), unfolded by itself once the width gives it room. Why fold rather than
+ * squeeze: under its least a column cuts what it shows, and under `MinMainSize` the content is no longer the
+ * centrepiece. Why the shell's own fold: a moment's narrow width must not fold a panel for good.
  */
 export class CrowdedRule {
   /** The open side columns, the one opened last at the end. */
   readonly #opened: SideColumn[] = [];
+  /** The side columns the shell folded (a rest of its own), unfolded once there is room. */
+  readonly #squeezed = new Set<SideColumn>();
 
   /**
    * The layout `next` (written over `prev`) with the crowded rule kept: the order of the side columns followed, a
-   * column folded while the rest is crowded. `changed`: the open side columns differ from `prev`'s (their sizes are
-   * then clamped again).
+   * column the shell folded unfolded while there is room for it, a column folded while the rest is crowded (the
+   * person's fold when `person`: the write is their act). `changed`: the open side columns differ from `prev`'s (their
+   * sizes are then clamped again).
    */
   apply(
     prev: ShellLayout,
     next: ShellLayout,
     width: number,
     groupShows: (g: GroupNode) => boolean,
+    person = false,
   ): { readonly layout: ShellLayout; readonly changed: boolean } {
     // a write that moves no column (a window's rectangle, a region pane's size) reads nothing
     const same = prev.root === next.root && prev.hidden === next.hidden && prev.rail === next.rail;
@@ -137,21 +144,43 @@ export class CrowdedRule {
         if (before >= 0) fresh |= Bit[side];
       }
     }
-    if (!(width > 0) || width - leastWidth(next, groupShows) >= MinMainSize) {
-      return { layout: next, changed: before >= 0 && before !== open };
-    }
     let l = next;
+    // the shell's folds: forgotten once someone else unfolded or refolded them; unfolded where there is room again
+    for (const side of this.#squeezed) {
+      const head = edgeHead(l, side);
+      if (head?.fold?.by !== 'part') this.#squeezed.delete(side);
+      else if (width > 0 && width - leastWidth(wakeGroup(l, head.id), groupShows) >= MinMainSize) {
+        l = wakeGroup(l, head.id);
+        this.#squeezed.delete(side);
+        this.#opened.push(side);
+      }
+    }
+    if (!(width > 0) || width - leastWidth(l, groupShows) >= MinMainSize) {
+      return { layout: l, changed: l !== next || (before >= 0 && before !== open) };
+    }
     let tried = 0;
     while (width - leastWidth(l, groupShows) < MinMainSize) {
       const side = this.#pick(l, fresh, tried, groupShows);
       if (!side) break;
       tried |= Bit[side];
-      const folded = foldGroup(l, foldable(l, side)!);
+      const head = foldable(l, side)!;
+      const folded = person ? foldGroup(l, head) : restGroup(l, head);
       if (folded === l) continue;
       l = folded;
       this.#opened.splice(this.#opened.indexOf(side), 1);
+      if (!person) this.#squeezed.add(side);
     }
     return { layout: l, changed: l !== next || (before >= 0 && before !== open) };
+  }
+
+  /** The layout as kept (saved, an undo step's): the columns the shell folded open (its fold is never saved). */
+  persisted(l: ShellLayout): ShellLayout {
+    let out = l;
+    for (const side of this.#squeezed) {
+      const head = edgeHead(out, side);
+      if (head?.fold?.by === 'part') out = wakeGroup(out, head.id);
+    }
+    return out;
   }
 
   /**
@@ -175,8 +204,9 @@ export class CrowdedRule {
     return undefined;
   }
 
-  /** A layout replaced (a restore, a reset): the order read again from it. */
+  /** A layout replaced (a restore, a reset): the order read again from it, the shell's folds its own no more. */
   reset(): void {
     this.#opened.length = 0;
+    this.#squeezed.clear();
   }
 }

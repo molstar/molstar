@@ -79,7 +79,7 @@ describe('the crowded rule (800 px, three columns)', () => {
   });
 
   it.each(['beside', 'over'] as const)(
-    'a resize to 800 folds with no undo step; back at 1440 it stays folded (%s)',
+    'a resize to 800 folds as the shell’s fold: no undo step, never saved, unfolded by itself at 1440 (%s)',
     (docking) => {
       const s = crowded(docking, 1440);
       const home = findView(s.layout.value, 'outline')!.group.id;
@@ -87,18 +87,30 @@ describe('the crowded rule (800 px, three columns)', () => {
       expect(foldOf(s.layout.value, 'right')).toBeUndefined();
       s.setWidth(800);
       s.setArea(800 - (docking === 'beside' ? RailWidth : 0), 600);
-      expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'person' });
+      expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'part' });
       expect(contentWidth(s, 800)).toBeGreaterThanOrEqual(MinMainSize);
       if (docking === 'over') expect(s.free.value.width).toBeGreaterThanOrEqual(MinMainSize);
+      // never saved as a fold: the layout kept has the column open
+      expect(foldOf(s.save(), 'right')).toBeUndefined();
       s.setWidth(1440);
       s.setArea(1440 - (docking === 'beside' ? RailWidth : 0), 900);
-      expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'person' });
+      expect(foldOf(s.layout.value, 'right')).toBeUndefined();
       // the resize made no step: one undo takes back the person's move, and nothing is left
       expect(s.undoLayout()).toBe(true);
       expect(findView(s.layout.value, 'outline')!.group.id).toBe(home);
       expect(s.canUndoLayout.value).toBe(false);
     },
   );
+
+  it('the person’s act that crowded folds as theirs: a widening never unfolds it', () => {
+    const s = crowded('over', 800);
+    third(s);
+    expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'person' });
+    s.setWidth(1440);
+    s.setArea(1440, 900);
+    expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'person' });
+    expect(foldOf(s.save(), 'right')).toEqual({ by: 'person' });
+  });
 
   it('unfolded by hand while crowded, the column stays open and the one opened before it folds', () => {
     const s = crowded('over', 800);

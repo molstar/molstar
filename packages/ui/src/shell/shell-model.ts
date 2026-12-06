@@ -175,6 +175,7 @@ export class ShellModel {
       width: this.#chrome.widthState,
       groupShows: this.#groupShows,
       setLayout: (l) => this.#setLayout(l),
+      personAct: () => this.#acts?.inStep ?? false,
       unmaximize: () => this.#maximized.set(undefined),
     });
     this.#panes = new PaneState({

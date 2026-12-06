@@ -798,13 +798,17 @@ keeps its state (a canvas is not rebuilt).
   (`bands.capOf`), the kept size its band's; a double-click fits it again (`bands.fit`).
 - **The crowded rule** (`crowded.ts`, in the one write path: `RegionSizing`): when even the least sizes of the columns
   that take their size (`MinGroupSize` each, a folded left column its edge, the rail) leave the main area under
-  `MinMainSize`, the side column opened last folds, as the person's fold (its edge or the rail shows its views' buttons;
-  unfolded by hand only, never by a widening); one that opened in the same write is kept while another can fold (the
-  person unfolding a column while crowded folds the one opened before it), and a column that does not fold (a group
-  beside the main area) is passed for the next; one the app rested takes no room. Never while one column alone takes its
-  size (narrower is compact's, §3.7). The fold is part of the write that crowded: one undo step with the person's act
-  that caused it, none for a resize (`setWidth`). Why fold rather than squeeze: under its least a column cuts what it
-  shows, and under `MinMainSize` the content is no longer the centrepiece.
+  `MinMainSize`, the side column opened last folds (its edge or the rail shows its views' buttons); one that opened in
+  the same write is kept while another can fold (the person unfolding a column while crowded folds the one opened before
+  it), and a column that does not fold (a group beside the main area) is passed for the next; one the app rested takes
+  no room. Never while one column alone takes its size (narrower is compact's, §3.7). **Whose fold**: caused by the
+  person's own act (a third column opened at a crowded width), the person's (`by: 'person'`), part of that act's one
+  undo step, unfolded by hand only; caused by anything else (a narrower shell, `setWidth`; an app's write), the shell's:
+  a rest (`by: 'part'`) that adds no undo step, is never saved (`save` and the undo steps keep the column open:
+  `RegionSizing.persisted`) and unfolds by itself once the width gives it room again, as a rested part wakes (§2,
+  Folds). Why fold rather than squeeze: under its least a column cuts what it shows, and under `MinMainSize` the content
+  is no longer the centrepiece. Why the shell's own fold: a moment's narrow width (a page still laying out) must not
+  fold a panel for good.
 - **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
   (`setFitter`: an app's band, back to what its content wants) does it; else the node takes the size the view measures
   (`fitSize`, `fit.ts`: the node put at its least for one read, plus the most anything in it is cut by along the axis: a
