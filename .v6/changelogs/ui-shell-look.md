@@ -99,3 +99,7 @@
   the app's actions with their reasons, ⋯ for the selection's menu. Find in the command menu: sources by prefix,
   answers grouped with counts and Show all, each source searched on its own and cancelled when the query changes.
   `Breadcrumb`: a path's steps cut from the middle when they do not fit.
+- Lists select many the same way: `Tree` takes `selection` (a `ListSelection`) in place of `selected`, with `hovered`
+  and a row's `lit`; `selectionOfOne` keeps a list to one picked row. `VirtualList` and a multi `OptionList` take a
+  selection too (the list's grammar over the rows it shows). Members draw as one block in the selected fill, with no
+  box or edge; the focus ring is on one row.

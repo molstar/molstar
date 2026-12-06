@@ -8,7 +8,7 @@ slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2
 
 ## In progress
 
-- LISTS' review fixes; MENUS and BAR merged.
+- MOCK (the selection mock's twins checked, then the mock deleted); MENUS, LISTS and BAR merged.
 
 ## Next
 

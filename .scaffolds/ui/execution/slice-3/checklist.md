@@ -10,7 +10,7 @@
 
 <!-- Stage 2: what is drawn -->
 - [x] **MENUS** (`briefs/menus.md`, strong) `ContextMenus`, `installMenuRoutes`, the title row's steps, the selection's menu, More…, the hold, `RowMore`; submenus on the side with room (`9f5dee4d2`)
-- [ ] **LISTS** (`briefs/lists.md`, strong) `Tree`'s `selection` and `hovered`, `VirtualList`, a multi `OptionList`; the members' drawing; `Tree`'s callers moved
+- [x] **LISTS** (`briefs/lists.md`, strong) `Tree`'s `selection` and `hovered`, `VirtualList`, a multi `OptionList`; the members' drawing; `Tree`'s callers moved (`14d95a0d3`)
 - [x] **BAR** (`briefs/bar.md`, strong) `SelectionBar`, find sources, `Breadcrumb`; the selection mock deleted after its twins are ported (`63d15a5f9`; the mock kept until LISTS' merge: most of its cases need MENUS' and LISTS' code, deleted by the orchestrator's follow-up)
 
 <!-- Stage 3: the apps -->

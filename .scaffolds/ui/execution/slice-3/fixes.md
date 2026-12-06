@@ -11,6 +11,9 @@
 - The allocation guard exiting 0 on a row past its baseline (slice-2's fold-back, B5): a check to weigh; the lanes name
   every moved row meanwhile.
 
+- A Struct\* test, `scene-view-actions` › the inspector's representative, saw 3 renders for 1 once in a full quick run
+  (LISTS' lane), passing alone and in three runs of its package: watched; a second failure goes to its authors.
+
 ## Fixed
 
 - Escape on a view over the content before anything in the shell has the focus (slice-2's novice pass): KEYS
