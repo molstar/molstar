@@ -21,7 +21,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin, servedAssets } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
-import { viewerHostStyle } from './Viewer.stories.js';
+import { viewerHostStyle } from '../support/viewer-host.js';
 
 const meta: Meta = { title: 'Viewer/Particles', parameters: { layout: 'fullscreen' } };
 export default meta;

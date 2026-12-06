@@ -22,17 +22,10 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
+import { viewerHostStyle } from '../support/viewer-host.js';
 
 const meta: Meta = { title: 'Viewer/Viewer', parameters: { layout: 'fullscreen' } };
 export default meta;
-
-/**
- * The story's box: the size it plays at, never wider than the pane (a 390 px phone in a 375 px pane would clip the
- * stage's right edge, its toolbar with it).
- */
-export function viewerHostStyle(options: { width?: string; height?: string }): string {
-  return `width: ${options.width ?? '100%'}; max-width: 100%; height: ${options.height ?? '720px'}; display: flex;`;
-}
 
 function viewerStory(
   options: {
