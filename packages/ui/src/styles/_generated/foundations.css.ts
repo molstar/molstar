@@ -42,6 +42,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-step-2: 6%;
     --msui-step-3: 9%;
     --msui-step-4: 13%;
+    --msui-step-lit: 7%;
     --msui-mix-muted: 25%;
     --msui-mix-subtle: 32%;
     --msui-well-mix: 8%;
@@ -62,6 +63,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-step-2: 9%;
     --msui-step-3: 14%;
     --msui-step-4: 19%;
+    --msui-step-lit: 11%;
     --msui-mix-muted: 26%;
     --msui-mix-subtle: 36%;
     --msui-well-mix: 14%;
@@ -82,6 +84,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-step-2: 9%;
     --msui-step-3: 14%;
     --msui-step-4: 19%;
+    --msui-step-lit: 11%;
     --msui-mix-muted: 18%;
     --msui-mix-subtle: 30%;
     --msui-well-mix: 14%;
@@ -102,6 +105,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-step-2: 16%;
     --msui-step-3: 24%;
     --msui-step-4: 32%;
+    --msui-step-lit: 18%;
     --msui-mix-muted: 12%;
     --msui-mix-subtle: 22%;
     --msui-well-mix: 20%;
@@ -123,6 +127,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
       --msui-step-2: 9%;
       --msui-step-3: 14%;
       --msui-step-4: 19%;
+      --msui-step-lit: 11%;
       --msui-mix-muted: 26%;
       --msui-mix-subtle: 36%;
       --msui-well-mix: 14%;
@@ -137,6 +142,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-control: var(--msui-surface-raised);
     --msui-control-hover: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-3));
     --msui-control-active: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-4));
+    --msui-control-lit: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-lit));
     --msui-text: var(--msui-fg);
     --msui-text-muted: color-mix(in oklab, var(--msui-fg), var(--msui-bg) var(--msui-mix-muted));
     --msui-text-subtle: color-mix(in oklab, var(--msui-fg), var(--msui-bg) var(--msui-mix-subtle));

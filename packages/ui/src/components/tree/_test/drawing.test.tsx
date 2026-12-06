@@ -17,7 +17,7 @@ import { state } from '../../../state.js';
 import { Tree } from '../tree.js';
 
 // How a selection is drawn in a tree (tree §1, styles §8.5): members the selected fill and nothing else, neighbours one
-// block, a lit row the hover step, the focus ring on one row, inside it; Tab rings the last member; a press keeps the
+// block, a lit row the lit step, the focus ring on one row, inside it; Tab rings the last member; a press keeps the
 // cursor on the pressed row and hides the ring until a key.
 
 const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated', 'tree.module.css.ts'), 'utf8');
@@ -28,9 +28,10 @@ const block = (selector: string) => {
 };
 
 describe('tree CSS', () => {
-  it('a member takes the selected fill and nothing else; a lit row the hover step', () => {
+  it('a member takes the selected fill and nothing else; a lit row the lit step, the pointer’s hover the hover step', () => {
     expect(block('&[aria-selected="true"]')).toContain('background: var(--msui-control-active)');
-    expect(block('&:hover, &[data-lit], &[data-hover]')).toContain('background: var(--msui-control-hover)');
+    expect(block('&[data-lit], &[data-hover]')).toContain('background: var(--msui-control-lit)');
+    expect(block('&:hover')).toContain('background: var(--msui-control-hover)');
     // No box, edge or border on a member, anywhere in the tree's rules.
     expect(css).not.toMatch(
       /aria-selected="true"\][^{]*\{[^}]*(outline|border(?!-(start|end)-(start|end)-radius)|box-shadow|accent)/,
