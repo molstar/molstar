@@ -13,6 +13,7 @@ import { effect, For, Show } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import { findView, inRegion, layoutIndex, type ShellLayout, stacked, type ViewRef } from './layout.js';
 import { type ShellModel, keyOf, viewIdOf } from './shell-model.js';
+import { ChangedMark } from './badge.js';
 import { KeptFrame } from './layer-hosts.js';
 import { isRemovable, menuRoot, shownViews, activeOf } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
@@ -73,6 +74,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
     buttons: refs.filter((r) => shell.view(r)?.compactBar),
     more: refs.filter((r) => !shell.view(r)?.compactBar),
   }));
+  const moreMarked = shell.changedViews.anyMarked(derive(bar, (b) => b.more));
   return (
     <div class={classes.compact}>
       {props.main}
@@ -115,11 +117,14 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
             <For each={derive(bar, (b) => b.buttons)} by={(r) => r}>
               {(ref) => {
                 const def = shell.view(ref)!;
+                const marked = shell.changedViews.marked(ref);
                 return (
                   <button
                     type="button"
                     role="tab"
                     class={classes.sheetButton}
+                    // changed out of sight (shell §3.2): the mark on it, read in its name; its text alone otherwise
+                    aria-label={derive(marked, (m) => (m ? shell.labels.changed(def.title) : undefined))}
                     aria-selected={derive(shown, (s) => String(s?.kind !== 'card' && s?.ref === ref))}
                     onClick={() => {
                       // The picked one again: the sheet closes; another: it shows.
@@ -130,6 +135,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                   >
                     <Icon name={def.icon} />
                     <span>{def.title}</span>
+                    <ChangedMark marked={marked} />
                   </button>
                 );
               }}
@@ -140,6 +146,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
               <button
                 type="button"
                 class={classes.sheetButton}
+                aria-label={derive(moreMarked, (m) => (m ? shell.labels.changed(shell.labels.more) : undefined))}
                 aria-haspopup="menu"
                 ref={(el: HTMLElement) => (moreButton = el)}
                 onClick={() => {
@@ -151,7 +158,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                       const def = shell.view(ref)!;
                       return {
                         id: ref,
-                        label: def.title,
+                        label: shell.changedViews.changed.value.has(ref) ? shell.labels.changed(def.title) : def.title,
                         icon: def.icon,
                         run: () => {
                           shell.show(viewIdOf(ref), { key: keyOf(ref) });
@@ -164,6 +171,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
               >
                 <Icon name="ellipsis" />
                 <span>{shell.labels.more}</span>
+                <ChangedMark marked={moreMarked} />
               </button>
             )}
           </Show>

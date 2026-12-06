@@ -113,6 +113,7 @@
 }
 
 .headerButton {
+  position: relative; /* a view's changed mark on its fold button (shell §3.2) */
   display: inline-flex;
   flex: none;
 }

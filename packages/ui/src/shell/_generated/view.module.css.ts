@@ -138,6 +138,7 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 .msui-shell-view-headerButton {
   flex: none;
   display: inline-flex;
+  position: relative;
 }
 
 .msui-shell-view-bodyWrap {

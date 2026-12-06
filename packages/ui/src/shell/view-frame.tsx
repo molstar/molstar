@@ -8,6 +8,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
+import { ChangedMark, markedLabel } from './badge.js';
 import { type ContextMenuItem, menuPressActive, openContextMenu } from '../components/context-menu/context-menu.js';
 import { openRouteMenu } from '../components/context-menu/menu-routes.js';
 import type { ContextMenus } from '../components/context-menu/routes.js';
@@ -205,16 +206,24 @@ export function ViewFrame(props: ViewFrameProps) {
       onClick={() => props.onClose?.()}
     />
   ) : null;
+  // The fold button carries the view's changed mark (shell §3.2): a group folded to its header has no other button.
+  const foldTitle = derive(title, (t) =>
+    props.fold?.unfold ? shell.labels.unfoldGroup(t) : shell.labels.foldGroup(t),
+  );
+  const marked = shell.changedViews.marked(ref);
   const foldButton = props.fold ? (
-    <Button
-      variant="ghost"
-      size="sm"
-      icon={<Icon name={props.fold.icon} />}
-      title={derive(title, (t) => (props.fold?.unfold ? shell.labels.unfoldGroup(t) : shell.labels.foldGroup(t)))}
-      class={classes.headerButton}
-      data-fold=""
-      onClick={() => props.fold?.run()}
-    />
+    <span class={classes.headerButton}>
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={<Icon name={props.fold.icon} />}
+        title={foldTitle}
+        aria-label={markedLabel(shell.labels, foldTitle, marked)}
+        data-fold=""
+        onClick={() => props.fold?.run()}
+      />
+      <ChangedMark marked={marked} />
+    </span>
   ) : null;
   let menuButton!: HTMLElement;
   const openMenu = (at?: { x: number; y: number }, from?: Element) => {

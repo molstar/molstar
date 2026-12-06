@@ -41,6 +41,12 @@ export class ChangedViews {
     return s;
   }
 
+  /** Whether any of `refs` is marked, as a state (a button standing for several views: a folded group's, More). */
+  anyMarked(refs: ReadonlyState<readonly ViewRef[]> | readonly ViewRef[]): ReadonlyState<boolean> {
+    if (Array.isArray(refs)) return derive(this.#changed, (c) => refs.some((r) => c.has(r)));
+    return derive([this.#changed, refs as ReadonlyState<readonly ViewRef[]>], (c, rs) => rs.some((r) => c.has(r)));
+  }
+
   /** Marks `ref`, unless it shows now, is marked already or is not there (an unknown view warned). */
   mark(ref: ViewRef): void {
     const c = this.#changed.value;

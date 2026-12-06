@@ -1204,6 +1204,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   align-items: center;
   gap: 0;
   display: flex;
+  position: relative;
 
   &[aria-selected="true"] {
     color: var(--msui-accent);

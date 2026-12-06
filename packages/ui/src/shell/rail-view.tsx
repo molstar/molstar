@@ -182,6 +182,11 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
   ]);
   let moreButton!: HTMLElement;
   const overflow = derive([entries, fit], (es, f) => es.filter((e) => f.hidden.has(e.id)));
+  const moreMarked = shell.changedViews.anyMarked(
+    derive(overflow, (o) => o.flatMap((e) => (e.view ? [e.view.ref] : []))),
+  );
+  const viewLabel = (ref: string, title: string) =>
+    shell.changedViews.changed.value.has(ref) ? t.changed(title) : title;
   rail.append(
     (
       <>
@@ -228,7 +233,8 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                   class={classes.railButton}
                   data-rail-button=""
                   data-tip-side="left"
-                  aria-label={t.more}
+                  // a view under it changed out of sight (shell §3.2): its mark on More, read in its name
+                  aria-label={markedLabel(t, t.more, moreMarked)}
                   data-tip={t.more}
                   aria-haspopup="menu"
                   ref={(el: HTMLElement) => (moreButton = el)}
@@ -238,7 +244,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                       moreButton,
                       overflow.value.map((e) => ({
                         id: e.id,
-                        label: e.view ? e.view.def.title : e.item!.title,
+                        label: e.view ? viewLabel(e.view.ref, e.view.def.title) : e.item!.title,
                         icon: e.view ? e.view.def.icon : e.item!.icon,
                         run: () => (e.view ? pressView(e.view) : press(e.item!, moreButton)),
                       })),
@@ -246,6 +252,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                   }}
                 >
                   <Icon name="ellipsis" />
+                  <ChangedMark marked={moreMarked} />
                 </button>
               </div>
             )}
