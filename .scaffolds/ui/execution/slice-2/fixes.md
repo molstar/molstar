@@ -2,12 +2,6 @@
 
 ## Open
 
-- **Three side columns at 800 px** (CARRIED): the content falls under `MinMainSize` when more columns are open than
-  their least sizes leave room for. GATE 2: the crowded rule folds the last-opened column past its least. **FIXES.**
-- **A view's toolbar item does nothing when its default placement is refused** (the orchestrator's play of
-  Shell/Placements at GATE 2): Properties refuses `beside`, and `lastOf` falls back to `beside`, so a press is a silent
-  refusal. The press takes the view's first placement it allows (else says the reason). **FIXES.**
-
 ## Carried
 
 - A band dragged by its title: to slice-3, with the drag's other sources (GATE 2).
@@ -16,6 +10,8 @@
 
 ## Fixed
 
+- A view's toolbar item never presses into nothing; the crowded rule folds the column opened last, a narrower
+  width's fold the shell's (FIXES, `6e4348c12`).
 - The stage's lead a column of lines (CHROME's fix, D6 gains it at GATE 2).
 - Strong labels back at 600 (sections' headers, the action), titles and tabs at 500 (`--msui-weight-title`; slice-1's
   `f642051b3` had lowered every strong label); `.msui-muted` defined (used by ten callers, never defined): the

@@ -9,12 +9,12 @@ slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
-- FIXES (`ui/fixes`): GATE 2's two open items. GATE 2 agreed 2026-12-06 as recommended.
+- The novice pass (every drawing lane and FIXES merged, `6e4348c12`).
 
 ## Next
 
-1. FIXES reviewed and merged.
-2. The novice pass, the measurements, FINALIZE.
+1. The novice pass's findings placed.
+2. The measurements, FINALIZE.
 
 ## Blockers and open questions
 

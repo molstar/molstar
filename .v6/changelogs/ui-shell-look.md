@@ -78,3 +78,6 @@
 - Type: section headers, the one action and other strong labels are back at weight 600; a view's title, its header
   and its tabs keep Medium (`--msui-weight-title`, 500). `.msui-muted` draws secondary text in the muted ink (it was
   used but never defined, so descriptions and notes drew at full ink).
+- A view's toolbar item never presses into nothing: it takes the first placement the view allows, or says why not;
+  when the side columns crowd the main area under its least width, the column opened last folds (a narrower window's
+  fold comes back by itself when there is room).
