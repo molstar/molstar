@@ -20,6 +20,11 @@
 
 .segment {
   display: flex;
+
+  &[hidden] {
+    display: none;
+  }
+
   flex: none;
   align-items: center;
   min-width: 0;
@@ -91,4 +96,14 @@
     opacity: 1;
     pointer-events: auto;
   }
+}
+
+/* A fit's part (the view's buttons, its menu, the ⋯): mounted in every fit, hidden where it does not show. */
+.viewPart {
+  display: flex;
+}
+
+.viewPart[hidden],
+.more[hidden] {
+  display: none;
 }

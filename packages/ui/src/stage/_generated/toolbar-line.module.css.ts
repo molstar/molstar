@@ -16,6 +16,7 @@ export const classes = {
   'options': 'msui-stage-toolbar-line-options',
   'segment': 'msui-stage-toolbar-line-segment',
   'view': 'msui-stage-toolbar-line-view',
+  'viewPart': 'msui-stage-toolbar-line-viewPart',
 } as const;
 
 defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
@@ -31,11 +32,16 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
 }
 
 .msui-stage-toolbar-line-segment {
+  display: flex;
+
+  &[hidden] {
+    display: none;
+  }
+
   pointer-events: auto;
   flex: none;
   align-items: center;
   min-width: 0;
-  display: flex;
 
   & [data-toolbar-button] {
     --msui-header: calc(7 * var(--msui-unit));
@@ -90,6 +96,14 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
     opacity: 1;
     pointer-events: auto;
   }
+}
+
+.msui-stage-toolbar-line-viewPart {
+  display: flex;
+}
+
+.msui-stage-toolbar-line-viewPart[hidden], .msui-stage-toolbar-line-more[hidden] {
+  display: none;
 }
 }
 `);

@@ -142,6 +142,43 @@ function idleHide(line: HTMLElement, model: ToolbarLineModel) {
   });
 }
 
+/** Where a part of the line shows: the tools and the options (`line`), the view's buttons or its menu, the one menu. */
+type FitPart = 'line' | 'view-buttons' | 'view-menu' | 'one';
+
+function visibleIn(kind: FitPart, fit: LineFit): boolean {
+  if (kind === 'line') return fit !== 'one-menu';
+  if (kind === 'view-buttons') return fit === 'full';
+  if (kind === 'view-menu') return fit === 'view-menu';
+  return fit === 'one-menu';
+}
+
+/** What takes the focus when the part it was in goes at `fit`. */
+function replacement(kind: FitPart, fit: LineFit): FitPart {
+  if (fit === 'one-menu') return 'one';
+  if (kind === 'view-buttons') return 'view-menu';
+  if (kind === 'view-menu') return 'view-buttons';
+  return 'line';
+}
+
+/**
+ * The line at `fit` (stage §3.2), in one write: each part shown or hidden (and inert), and a focus in a part that goes
+ * handed to the first button of what replaces it (the one menu, the View menu, the view's buttons, the tools), never
+ * left on the page's body.
+ */
+function showFit(line: HTMLElement, fit: LineFit): void {
+  const active = line.ownerDocument.activeElement;
+  const from = active && line.contains(active) ? active.closest<HTMLElement>('[data-fit-part]') : null;
+  for (const part of line.querySelectorAll<HTMLElement>('[data-fit-part]')) {
+    const shown = visibleIn(part.dataset.fitPart as FitPart, fit);
+    part.hidden = !shown;
+    part.inert = !shown;
+  }
+  if (!from || !from.hidden) return;
+  const to = replacement(from.dataset.fitPart as FitPart, fit);
+  const target = line.querySelector<HTMLElement>(`[data-fit-part="${to}"]:not([hidden]) [data-toolbar-button]`);
+  target?.focus();
+}
+
 /** The one menu's face while no tool is on. */
 const OneMenuIcon: IconRef = 'sliders-horizontal';
 
@@ -265,10 +302,28 @@ export function ToolbarLine(props: ToolbarLineProps) {
       </Show>
     ) : null;
 
-  const segments = (f: LineFit) => [
+  // The fits swap what shows, never rebuild it (stage §3.2): every part stays mounted, its `data-fit-part` saying in
+  // which fits it shows; a fit change hides and shows them in one write (`showFit`), so a focused button that stays is
+  // never rebuilt under the focus, and one that goes hands the focus to what replaces it.
+  const partHidden = (kind: FitPart) => !visibleIn(kind, fit.value);
+  const more = derive([options, layout], (o, l) => o.length - l.shown);
+  const moreItem: ToolbarItem = {
+    id: 'more',
+    icon: 'ellipsis',
+    title: labels.more(1),
+    face: derive(more, (n) => ({ icon: 'ellipsis', title: labels.more(n) })),
+    menu: moreRows,
+  };
+  const segments = [
     <Show when={derive(tools, (t) => t.length > 0)}>
       {() => (
-        <div class={classes.segment} data-line-segment="tools">
+        <div
+          class={classes.segment}
+          data-line-segment="tools"
+          data-fit-part="line"
+          hidden={partHidden('line')}
+          inert={partHidden('line')}
+        >
           <Toolbar
             groups={derive(toolItems, (items) => [{ id: 'tools', label: labels.tools, items }])}
             elevated
@@ -282,6 +337,9 @@ export function ToolbarLine(props: ToolbarLineProps) {
         <div
           class={`${classes.segment} ${classes.options}`}
           data-line-segment="options"
+          data-fit-part="line"
+          hidden={partHidden('line')}
+          inert={partHidden('line')}
           role="group"
           aria-label={labels.options}
         >
@@ -292,30 +350,34 @@ export function ToolbarLine(props: ToolbarLineProps) {
               </span>
             )}
           </For>
-          <Show when={derive([options, layout], (o, l) => o.length - l.shown)}>
-            {(n) => (
-              <Toolbar
-                class={classes.more}
-                groups={[
-                  { id: 'more', items: [{ id: 'more', icon: 'ellipsis', title: labels.more(n), menu: moreRows }] },
-                ]}
-                aria-label={labels.more(n)}
-              />
-            )}
-          </Show>
+          {/* kept mounted while the count changes (its name follows it): the focus on it stays */}
+          <div class={classes.more} hidden={derive(more, (n) => n <= 0)}>
+            <Toolbar groups={[{ id: 'more', items: [moreItem] }]} aria-label={labels.options} />
+          </div>
         </div>
       )}
     </Show>,
     <Show when={derive(view, (v) => v.length > 0)}>
       {() => (
         <div class={`${classes.segment} ${classes.view}`} data-line-segment="view">
-          {f === 'full' ? (
+          <div
+            class={classes.viewPart}
+            data-fit-part="view-buttons"
+            hidden={partHidden('view-buttons')}
+            inert={partHidden('view-buttons')}
+          >
             <Toolbar
               groups={derive(view, (items) => [{ id: 'view', label: labels.view, items }])}
               elevated
               aria-label={labels.view}
             />
-          ) : (
+          </div>
+          <div
+            class={classes.viewPart}
+            data-fit-part="view-menu"
+            hidden={partHidden('view-menu')}
+            inert={partHidden('view-menu')}
+          >
             <Toolbar
               groups={[
                 {
@@ -328,14 +390,17 @@ export function ToolbarLine(props: ToolbarLineProps) {
               elevated
               aria-label={labels.view}
             />
-          )}
+          </div>
         </div>
       )}
     </Show>,
-  ];
-
-  const oneMenu = () => (
-    <div class={classes.segment} data-line-segment="one">
+    <div
+      class={classes.segment}
+      data-line-segment="one"
+      data-fit-part="one"
+      hidden={partHidden('one')}
+      inert={partHidden('one')}
+    >
       <Toolbar
         groups={[
           {
@@ -346,8 +411,8 @@ export function ToolbarLine(props: ToolbarLineProps) {
         elevated
         aria-label={labels.menu}
       />
-    </div>
-  );
+    </div>,
+  ];
 
   return (
     <Show when={anything}>
@@ -355,10 +420,16 @@ export function ToolbarLine(props: ToolbarLineProps) {
         const line = (
           <div class={classes.line} data-msui-toolbar-line="">
             {chipSegment()}
-            <Show when={fit}>{(f) => (f === 'one-menu' ? oneMenu() : segments(f))}</Show>
+            {segments}
           </div>
         ) as HTMLElement;
-        bind(fit, (f) => setAttr(line, 'data-fit', f));
+        // the parts drawn as they were built (their `hidden` above), then each fit in one write
+        let first = true;
+        bind(fit, (f) => {
+          setAttr(line, 'data-fit', f);
+          if (first) first = false;
+          else showFit(line, f);
+        });
         if (props.idleHideMs) idleHide(line, model);
         for (const type of ['pointerover', 'pointerdown', 'focusin', 'keydown'])
           on(line, type, opening, { capture: true });

@@ -69,7 +69,7 @@ function mount(props: Omit<ToolbarLineProps, 'stage'>, model = new StageModel({ 
   flush();
   const slot = container.querySelector<HTMLElement>('[data-msui-stage-toolbar]')!;
   const segments = () =>
-    [...slot.querySelectorAll<HTMLElement>('[data-line-segment]')].map((s) => s.dataset.lineSegment);
+    [...slot.querySelectorAll<HTMLElement>('[data-line-segment]:not([hidden])')].map((s) => s.dataset.lineSegment);
   return { container, slot, segments, model };
 }
 
@@ -218,7 +218,7 @@ describe('the three fits', () => {
     width.set(799);
     flush();
     const view = slot.querySelector('[data-line-segment="view"]')!;
-    expect(view.querySelectorAll('button')).toHaveLength(1);
+    expect(view.querySelectorAll(':not([hidden]) > [role="toolbar"] button')).toHaveLength(1);
     press(named(view, 'View')!);
     expect(menuRows()).toEqual(['Grid', 'Zoom to fit']);
     expect(menuRow('Grid').getAttribute('aria-checked')).toBe('true');
@@ -228,8 +228,9 @@ describe('the three fits', () => {
     const { slot, model, tool } = setup(1400);
     model.setSize(400, 300);
     flush();
-    expect(slot.querySelector('[data-line-segment="tools"]')).toBeNull();
-    const one = slot.querySelector('[data-line-segment="one"]')!;
+    expect(slot.querySelector('[data-line-segment="tools"]')!.hidden).toBe(true);
+    const one = slot.querySelector<HTMLElement>('[data-line-segment="one"]')!;
+    expect(one.hidden).toBe(false);
     const button = named(one, 'Tools and options')!;
     let pen = '';
     createRoot((dispose) => {
@@ -276,6 +277,59 @@ describe('the three fits', () => {
     model.setSize(400, 300);
     flush();
     expect(slot.querySelector('[data-line-segment="chip"] [data-tool-chip]')).not.toBeNull();
+  });
+});
+
+describe('the focus across fits', () => {
+  const visibleFocus = () => {
+    const a = document.activeElement as HTMLElement | null;
+    return !!a && a !== document.body && a.isConnected && !a.closest('[hidden]');
+  };
+
+  it('a focused tool stays the same button from full to the View menu, and goes to the one menu at compact', () => {
+    const width = new State(1400);
+    const { slot, model } = mount({ tools: lineTools, options: lineOptions(), view: lineView(), width });
+    const pen = named(slot.querySelector('[data-line-segment="tools"]')!, 'Pen')!;
+    pen.focus();
+    width.set(799);
+    flush();
+    expect(slot.querySelector('[data-msui-toolbar-line]')!.getAttribute('data-fit')).toBe('view-menu');
+    expect(document.activeElement).toBe(pen);
+    model.setSize(400, 300);
+    flush();
+    expect(visibleFocus()).toBe(true);
+    expect(document.activeElement).toBe(named(slot.querySelector('[data-line-segment="one"]')!, 'Tools and options'));
+    model.setSize(1400, 600);
+    flush();
+    expect(visibleFocus()).toBe(true);
+    expect(slot.querySelector('[data-line-segment="tools"]')!.contains(document.activeElement)).toBe(true);
+  });
+
+  it('a focused view button hands the focus to the View menu; the ⋯ keeps it as its count changes', () => {
+    const width = new State(1400);
+    const { slot } = mount({
+      tools: lineTools,
+      options: lineOptions([92, 100, 116, 104, 92]),
+      view: lineView(),
+      width,
+      viewMenuBelow: 600,
+    });
+    named(slot.querySelector('[data-line-segment="view"]')!, 'Grid')!.focus();
+    width.set(599);
+    flush();
+    expect(visibleFocus()).toBe(true);
+    expect(document.activeElement).toBe(named(slot.querySelector('[data-fit-part="view-menu"]')!, 'View'));
+    width.set(640);
+    flush();
+    const more = [...slot.querySelectorAll<HTMLElement>('[data-line-segment="options"] button')].find((b) =>
+      b.getAttribute('aria-label')?.endsWith('more options'),
+    )!;
+    more.focus();
+    const before = more.getAttribute('aria-label');
+    width.set(700);
+    flush();
+    expect(document.activeElement).toBe(more);
+    expect(more.getAttribute('aria-label')).not.toBe(before);
   });
 });
 
