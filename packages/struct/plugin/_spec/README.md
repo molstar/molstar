@@ -1196,7 +1196,7 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.export.bad-size`                 | invalid   | No image size "{size}"                                                                | `export.image` with a size not offered, or under `config.export.crop.minPx` a side                                                                              |
 | `struct.export.too-large`                | invalid   | {width} × {height} is past the bound of {maxPixels} pixels                            | `export.image` past `config.export.image.maxPixels`; a print size names the largest DPI that fits (EC-361)                                                      |
 | `struct.export.bad-crop`                 | invalid   | A crop is a box inside the frame, at least {minPx} px a side                          | `export.image` with a crop outside the frame or under `config.export.crop.minPx`                                                                                |
-| `struct.export.untileable`               | invalid   | A tiled image cannot draw {off}                                                       | `export.image` tiled with illumination on, or an effect reaching past a tile's overlap, and `config.export.tile.untileable`: `refuse`                           |
+| `struct.export.untileable`               | invalid   | A tiled image cannot draw {off}                                                       | `export.image` tiled with illumination on, or an effect reaching past a tile's overlap and reading no context, and `config.export.tile.untileable`: `refuse`    |
 | `struct.export.busy`                     | blocked   | An image is being exported                                                            | `export.image` while one runs and `config.export.queue`: `refuse`                                                                                               |
 | `struct.export.effects-off`              | issue     | Turned off for a tiled image: {off}                                                   | a tiled `export.image` with effects that cannot tile (`config.export.tile.untileable`: `off`), once                                                             |
 | `struct.export.no-hdr`                   | issue     | Saved as a standard JPEG: {reason}                                                    | `export.image` as JPEG HDR with nothing brighter than white, or on a device without half-float images                                                           |
@@ -2527,9 +2527,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   camera (the engine's `chainReach`: each effect states its own, `reach(value, view)` in frame pixels; the scene's
   passes side by side, the largest counts, the output chain's added), at least `config.export.tile.overlapPx` (64), at
   most three eighths of the target. Bloom in emissive mode counts at render only (it draws with something emissive). An
-  effect that reaches farther cannot tile at that zoom (multi-scale occlusion, its levels up to frame heights), nor can
-  illumination: `untileable: 'off'` turns them off for that render with one warning (`struct.export.effects-off`);
-  `refuse` fails the request (`struct.export.untileable`). The grid is known when the frame resolves.
+  effect that reaches farther reads the frame's context past a tile where it can (occlusion's samples: the whole frame
+  rendered once at a power-of-two fraction, its depths, counted in the memory estimate); one that cannot does not tile
+  at that zoom, nor does illumination: `untileable: 'off'` turns them off for that render with one warning
+  (`struct.export.effects-off`); `refuse` fails the request (`struct.export.untileable`). The grid is known when the
+  frame resolves.
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
   canvas's props (the image as the canvas draws it), the look's background asked for (the pass draws the canvas's: the
   shown one, `drawnBackground`), the request's transparency and overlays (axes, scale drawn into the pixels; the Legend,

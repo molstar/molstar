@@ -43,11 +43,27 @@ bool isBackground(const in float depth) {
     return depth == 0.0;
 }
 
-// inset by half a texel to avoid sampling texels outside the viewport
+// inset by half a texel to avoid sampling texels outside the viewport; a tile of an image with its frame's context:
+// the frame's, a sample past the tile reads the context
 vec2 clampToBounds(const in vec2 coords) {
     vec2 halfTexel = 0.5 / uTexSize;
-    return clamp(coords, uBounds.xy + halfTexel, uBounds.zw - halfTexel);
+    #ifdef dFrameContext
+        return clamp(coords, uFrameBounds.xy + halfTexel, uFrameBounds.zw - halfTexel);
+    #else
+        return clamp(coords, uBounds.xy + halfTexel, uBounds.zw - halfTexel);
+    #endif
 }
+
+#ifdef dFrameContext
+    bool isInTile(const in vec2 coords) {
+        return all(greaterThanEqual(coords, uBounds.xy)) && all(lessThanEqual(coords, uBounds.zw));
+    }
+
+    // the frame's uv (the context's) of the tile's \`coords\`
+    vec2 frameUv(const in vec2 coords) {
+        return (coords - uFrameBounds.xy) / (uFrameBounds.zw - uFrameBounds.xy);
+    }
+#endif
 
 float getDepth(const in vec2 coords, const in int transparentFlag) {
     if (transparentFlag == 1){
@@ -106,6 +122,24 @@ float getMappedDepth(const in vec2 coords, const in vec2 selfCoords) {
         } else {
             return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, coords));
         }
+    }
+#endif
+
+// a sample's opaque depth: from the context past a tile, else the full depth or (\`mapped\`) its level
+float getSampleDepth(const in vec2 coords, const in vec2 selfCoords, const in bool mapped) {
+    #ifdef dFrameContext
+        if (!isInTile(coords)) return getLevelDepth(tContextDepth, frameUv(coords));
+    #endif
+    return mapped ? getMappedDepth(coords, selfCoords) : getDepth(coords, 0);
+}
+
+#if defined(dIncludeTransparent)
+    // a sample's transparent depth and alpha, as \`getSampleDepth\`
+    vec2 getSampleDepthTransparentWithAlpha(const in vec2 coords, const in vec2 selfCoords, const in bool mapped) {
+        #ifdef dFrameContext
+            if (!isInTile(coords)) return unpackRGBAToDepthWithAlpha(texture2D(tContextDepthTransparent, frameUv(coords)));
+        #endif
+        return mapped ? getMappedDepthTransparentWithAlpha(coords, selfCoords) : getDepthTransparentWithAlpha(coords);
     }
 #endif
 
@@ -221,7 +255,7 @@ void main(void) {
                 #ifdef dIllumination
                     if (uTransparencyFlag == 1) {
                 #endif
-                        float sampleDepth = getMappedDepth(offset.xy, selfCoords);
+                        float sampleDepth = getSampleDepth(offset.xy, selfCoords, true);
                         if (!isBackground(sampleDepth)) {
                             float sampleViewZ = screenSpaceToViewSpace(vec3(offset.xy, sampleDepth), uInvProjection).z;
                             sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - sampleViewZ));
@@ -230,7 +264,7 @@ void main(void) {
                     }
                 #endif
                 #if defined(dIncludeTransparent)
-                    vec2 sampleDepthWithAlpha = getMappedDepthTransparentWithAlpha(offset.xy, selfCoords);
+                    vec2 sampleDepthWithAlpha = getSampleDepthTransparentWithAlpha(offset.xy, selfCoords, true);
                     if (!isBackground(sampleDepthWithAlpha.x))  {
                         float sampleViewZWithAlpha = screenSpaceToViewSpace(vec3(offset.xy, sampleDepthWithAlpha.x), uInvProjection).z;
                         sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - sampleViewZWithAlpha)) * sampleDepthWithAlpha.y);
@@ -257,7 +291,7 @@ void main(void) {
                 if (uTransparencyFlag == 1) {
             #endif
                     // NOTE: using getMappedDepth here causes issues on some mobile devices
-                    float sampleDepth = getDepth(offset.xy, 0);
+                    float sampleDepth = getSampleDepth(offset.xy, selfCoords, false);
                     if (!isBackground(sampleDepth)) {
                         float sampleViewZ = screenSpaceToViewSpace(vec3(offset.xy, sampleDepth), uInvProjection).z;
                         sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - sampleViewZ));
@@ -266,7 +300,7 @@ void main(void) {
                 }
             #endif
             #if defined(dIncludeTransparent)
-                vec2 sampleDepthWithAlpha = getDepthTransparentWithAlpha(offset.xy);
+                vec2 sampleDepthWithAlpha = getSampleDepthTransparentWithAlpha(offset.xy, selfCoords, false);
                 if (!isBackground(sampleDepthWithAlpha.x)) {
                     float sampleViewZWithAlpha = screenSpaceToViewSpace(vec3(offset.xy, sampleDepthWithAlpha.x), uInvProjection).z;
                     sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - sampleViewZWithAlpha)) * sampleDepthWithAlpha.y);

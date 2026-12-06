@@ -42,6 +42,12 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
   past a pixel in frame pixels at `view` (pixels per Å at the nearest depth, the pixel ratio, the frame's size), an
   upper bound; none for an effect reading its own pixel only. The overlap is `chainReach`: the compose producers'
   largest (they read the scene side by side) plus the output chain's effects' sum (each reads the last's output).
+- **Far reads from the context**: an effect reaching past what a tile can overlap reads the frame's context there
+  (`FrameContext`: the whole frame rendered once, uncropped, at the largest power-of-two fraction fitting the target,
+  `ImageTiles.contextScale`; its opaque and transparent depths, bound as the draw pass's `frameContext` while the tiles
+  render; the frame's uv is the context's). It states what stays in the tile (`contextReach`); `chainReach` with a
+  budget counts that and lists it. SSAO: a sample outside the tile and inside the frame reads the context's depths, its
+  blur and upsampling stay in the tile.
 
 Why: an effect that keys anything to the target draws a different image in each tile (seams, a pattern that jumps at a
 tile edge); one whose reach is not known gets an overlap too small, or an image of many more tiles than needed. Stated

@@ -15,3 +15,6 @@
   the tiles' overlap is the compose effects' largest reach plus the output chain's, screen effects of extensions
   included.
 - The output step's dither (tone mapping) is the frame's in a tiled image, no longer the tile's.
+- Occlusion reaching past what a tile can overlap renders in tiled images (no longer turned off): the whole frame is
+  rendered once at a power-of-two fraction (`FrameContext`), and a sample past its tile reads that render's depths.
+  An effect states what of its reach stays in the tile (`contextReach` on `ComposeProducer`).

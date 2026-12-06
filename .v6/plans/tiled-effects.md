@@ -181,6 +181,37 @@ count from the bottom-left in both backends: they stay as they are on the canvas
   - **Illumination**: a ray leaving the outer rect continues against the context's depth, normals and colour.
 - The context's memory counts in `ImagePass.getByteCount` and Struct\*'s export plan (`peakBytes`).
 
+Done (the context, SSAO's far samples):
+
+- `FrameContext` (`passes/frame-context.ts`): when an effect that can read it reaches past the cap, `readTiled` renders
+  the whole frame once at `ImageTiles.contextScale` (at most a half), copies its opaque depth (in SSAO's level format)
+  and its transparent depth, and binds it as `DrawPass.frameContext` while the tiles render. Its bytes count in
+  `getByteCount` and `peakBytes`.
+- Reach: a descriptor's `contextReach` is what stays in the tile; `chainReach` with a budget counts it and lists the
+  effect in `context`. Occlusion's is its blur and upsampling; Struct\*'s plan no longer turns occlusion off.
+- SSAO (WGSL, GLSL, `dFrameContext`): a sample is clamped to the frame (`uFrameBounds`, the frame in the tile's uv, a
+  `bounds` window rect); outside the tile it reads the context's depths at the frame's uv.
+
+Measured on Dawn (240², targets of 128: a context of 120², the overlap the floor, 16):
+
+- Occlusion at its defaults: 131 pixels off, a line of 8 (was 2755, 98). With a context at the frame's full size: 1
+  pixel, so the binding is exact and what is left is the context's resolution. The overlap at the cap (48) instead of
+  the floor: 68 pixels, a line of 6, at 64 tiles instead of 9.
+- Multi-scale: 98, a line of 5 (was 5006, 128); with a full-size context 49, a line of 6. Past the tile it reads the
+  context's depth where the whole frame reads its half and quarter levels: the depth pyramid below.
+- The visual `tiles/` cases with default occlusion (opaque, and its transparent variant) within the bar on WebGL2,
+  WebGL1 and WebGPU (256², tiles of 128): the GLSL variant compiles and reads.
+
+Left:
+
+- The depth pyramid for multi-scale SSAO (its levels past the tile from the context's), shadows, bloom's coarse levels.
+- Occlusion at its defaults: the context at a half is coarser than the frame's depth the whole render reads (single
+  scale reads its full depth at any distance). Either far samples read a level in both renders (the pyramid, as
+  multi-scale), or the bar for a context reader is measured at export sizes (an overlap of hundreds of pixels, where
+  only far samples read it). Open.
+- The context's aspect: its sides rounded up, its projection off by under half a context texel.
+- The cap lowered to an eighth.
+
 ### 6. Illumination, deterministic
 
 - RNG on frame pixels (step 2); in an image render, no adaptation to frame time (`getAdjustedProps` off: fixed `steps`,

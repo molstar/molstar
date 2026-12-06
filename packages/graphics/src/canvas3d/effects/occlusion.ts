@@ -49,6 +49,13 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
     const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / pixelRatio));
     return texelReach(samples) + texelReach((p.blurKernelSize - 1) / 2 + 1, 1 / s);
   },
+  // the samples past a tile read the context's depths: the blur and the upsampling stay in the tile
+  contextReach: (props, { pixelRatio }) => {
+    if (props.name !== 'on') return 0;
+    const p = props.params;
+    const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / pixelRatio));
+    return texelReach((p.blurKernelSize - 1) / 2 + 1, 1 / s);
+  },
   create({ drawPass, placeholder, width, height }) {
     const { targets, packedDepth, depthTextureOpaque, depthTextureTransparent } = drawPass;
     const ssao = new SsaoPass(targets, width, height, packedDepth, depthTextureOpaque, depthTextureTransparent);
@@ -65,6 +72,8 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
         colorSpace = io.renderer.props.colorSpace;
         // the canvas's CSS pixels in an image's (`PostprocessingPass.screenScale`)
         ssao.screenScale = drawPass.postprocessing.screenScale;
+        // a tile of an image reads the frame's context past it
+        ssao.frameContext = drawPass.frameContext;
         if (io.path === 'illumination') {
           // with the input, which its iterations reuse
           if (io.phase !== 'input') return;

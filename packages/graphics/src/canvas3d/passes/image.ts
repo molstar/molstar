@@ -45,6 +45,7 @@ import { ValueCell } from '@molstar/core/util';
 import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { type ImageRect, type ImageTileGrid, ImageTiles } from './image-tiles.js';
 import { chainReach, type ReachView } from '../effects/reach.js';
+import { FrameContext } from './frame-context.js';
 
 export const ImageParams = {
   transparentBackground: PD.Boolean(false),
@@ -180,6 +181,8 @@ export class ImagePass {
   /** the canvas a video frame is taken from (`getVideoFrame`) and the copy into it, made at its first use */
   private canvasOutput: CanvasOutput | undefined;
   private canvasCopy: CopyRenderable | undefined;
+  /** the context of a tiled image (`renderContext`), made at its first use */
+  private frameContext: FrameContext | undefined;
 
   get width() {
     return this._width;
@@ -223,6 +226,8 @@ export class ImagePass {
     this.readTarget = this.readCopy = this.readCopyHdr = this.reader = this.readTargetHdr = undefined;
     this.canvasOutput?.destroy();
     this.canvasOutput = this.canvasCopy = undefined;
+    this.frameContext?.destroy();
+    this.frameContext = undefined;
     this.drawPass = new DrawPass(this.targets, this.assetManager, 128, 128, this.scene.transparency, this.passes);
     // the accumulating passes made again on the new draw pass where used
     this._illumination = this._multiSample = this._multiSampleHelper = undefined;
@@ -272,7 +277,8 @@ export class ImagePass {
     return (
       this.drawPass.getByteCount() +
       (this._illumination?.getByteCount() ?? 0) +
-      (this._multiSample?.getByteCount() ?? 0)
+      (this._multiSample?.getByteCount() ?? 0) +
+      (this.frameContext?.getByteCount() ?? 0)
     );
   }
 
@@ -570,13 +576,15 @@ export class ImagePass {
    * How far the passes on in `props` read past a pixel, in frame pixels, at `view`: the effects of `effects`
    * (`chainReach`: the compose producers side by side, the output chain's effects added), after the passes before
    * the chain: marking's edges, the clip ghost's edges at its resolution, the direct volumes' upsampling; with `scene`,
-   * only what draws in it (volumes where it has any, bloom's emissive mode where something is emissive)
+   * only what draws in it (volumes where it has any, bloom's emissive mode where something is emissive); an effect
+   * reaching past `budget` that reads the frame's context counts what stays in the tile (`chainReach`)
    */
   static tileReach(
     props: Pick<ImageProps, 'postprocessing' | 'marking' | 'clipGhost' | 'volumeResolutionScale'>,
     effects: readonly CanvasEffect[],
     view: ReachView,
     scene?: Scene,
+    budget?: number,
   ) {
     let base = 0;
     if (props.marking.enabled) base = Math.max(base, Math.ceil(props.marking.edgeScale * view.pixelRatio) + 1);
@@ -584,18 +592,22 @@ export class ImagePass {
       base = Math.max(base, 2 / ImageTiles.reducedScale(props.clipGhost.params.resolution));
     if (!scene || scene.volumes.renderables.length > 0)
       base = Math.max(base, 1 / ImageTiles.reducedScale(props.volumeResolutionScale));
-    return chainReach(effects, props.postprocessing, view, base, scene);
+    return chainReach(effects, props.postprocessing, view, base, scene, budget);
   }
 
-  /** The overlap tiles need for the passes on in `props` (`tileReach`), at least `floor`, in pixels */
+  /**
+   * The overlap tiles need for the passes on in `props` (`tileReach`, past `budget` reading the context), at least
+   * `floor`, in pixels
+   */
   static tileOverlap(
     props: Pick<ImageProps, 'postprocessing' | 'marking' | 'clipGhost' | 'volumeResolutionScale'>,
     effects: readonly CanvasEffect[],
     view: ReachView,
     scene?: Scene,
     floor = MinTileOverlap,
+    budget?: number,
   ) {
-    return Math.max(floor, ImagePass.tileReach(props, effects, view, scene).overlap);
+    return Math.max(floor, ImagePass.tileReach(props, effects, view, scene, budget).overlap);
   }
 
   /**
@@ -716,10 +728,10 @@ export class ImagePass {
       frameHeight: height,
     });
     const view = { ppu, pixelRatio: this.graphics.pixelRatio, frameWidth: width, frameHeight: height };
-    const overlap = Math.min(
-      options?.overlap ?? ImagePass.tileOverlap(this.props, this.effects?.all ?? [], view, this.scene),
-      ImageTiles.maxOverlap(maxSide),
-    );
+    const most = ImageTiles.maxOverlap(maxSide);
+    // the effects reaching past what a tile overlaps read the frame's context where they can (`FrameContext`)
+    const reach = ImagePass.tileReach(this.props, this.effects?.all ?? [], view, this.scene, most);
+    const overlap = Math.min(options?.overlap ?? Math.max(MinTileOverlap, reach.overlap), most);
     const align = ImagePass.tileAlign(this.props, this.graphics.pixelRatio, this.scene);
     // WebGL's targets count texels from their bottom-left: the tiles keep the frame's grid from its bottom
     const fromBottom = this.graphics.capabilities.backend !== 'webgpu';
@@ -736,6 +748,7 @@ export class ImagePass {
         const out = create(region.width * region.height * 4);
         const tiles = grid.tiles.filter((t) => ImageTiles.intersect(t.inner, region));
         try {
+          if (reach.context.length > 0) await this.renderContext(runtime, width, height, maxSide, beforeRender);
           for (let i = 0; i < tiles.length; ++i) {
             const { inner, outer } = tiles[i];
             await options?.onTile?.(i, tiles.length);
@@ -746,6 +759,7 @@ export class ImagePass {
           }
         } finally {
           this._crop.enabled = false;
+          this.drawPass.frameContext = undefined;
         }
         return { data: out, width: region.width, height: region.height, grid };
       } finally {
@@ -760,6 +774,44 @@ export class ImagePass {
   }
 
   /** Renders at `width` × `height` and reads `rect` by `read`; a read across a context change renders again */
+  /**
+   * Renders the whole `width` × `height` frame, uncropped, at the context's scale (`ImageTiles.contextScale`, fitting
+   * `maxSide`) and keeps its depths as the draw pass's `frameContext` for the tiles rendered next (`FrameContext`)
+   */
+  private async renderContext(
+    runtime: RuntimeContext,
+    width: number,
+    height: number,
+    maxSide: number,
+    beforeRender?: () => void,
+  ) {
+    const scale = ImageTiles.contextScale(width, height, maxSide);
+    const [w, h] = ImageTiles.contextSize(width, height, scale);
+    for (let changes = 0; ; ++changes) {
+      const version = this.contextVersion;
+      // the context's own render reads none
+      this.drawPass.frameContext = undefined;
+      this._crop.enabled = false;
+      this.setSize(w, h);
+      beforeRender?.();
+      await this.renderUnreleased(runtime);
+      if (version !== this.contextVersion) {
+        if (changes < MaxContextChanges) continue;
+        return;
+      }
+      const context = (this.frameContext ??= new FrameContext(this.targets, this.drawPass.packedDepth));
+      context.setSize(w, h, scale);
+      // the copies' pipelines ready (WebGPU compiles them on first use), then drawn
+      const prepare = createPrepareBuilder(this.graphics, this.renderer);
+      context.plan(prepare, this.drawPass);
+      await prepare.whenReady();
+      if (version !== this.contextVersion) continue;
+      context.plan(this.targets.createRenderBuilder(), this.drawPass);
+      this.drawPass.frameContext = context;
+      return;
+    }
+  }
+
   private async renderAndRead<T>(
     runtime: RuntimeContext,
     width: number,

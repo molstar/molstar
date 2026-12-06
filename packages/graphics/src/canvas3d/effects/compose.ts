@@ -42,6 +42,11 @@ export interface ComposeProducer<V = any> {
    * for it (`chainReach`); none where it reads only its own pixel, infinite where it reads the whole frame
    */
   reach?(props: V, view: ReachView): number;
+  /**
+   * where it reads a tiled frame's context past a tile (`FrameContext`): its reach with `props` (on) that stays in the
+   * tile, its reads beyond go to the context; none where it reads no context
+   */
+  contextReach?(props: V, view: ReachView): number;
   create(ctx: ComposeContext): ComposeProducerInstance<V>;
 }
 

@@ -102,7 +102,7 @@ const Cases: Case[] = [
   {
     name: 'occlusion',
     postprocessing: on('occlusion'),
-    known: 'its reach past the overlap (capped at three eighths of the target)',
+    known: "its samples past a tile read the frame's context, at half the frame's resolution here",
   },
   {
     // its reach (2^radius projected, its blur) within the overlap: what differs is keyed to the tile
@@ -123,7 +123,7 @@ const Cases: Case[] = [
   {
     name: 'occlusion, multi-scale',
     postprocessing: on('occlusion', { multiScale: multiScaleOn() }),
-    known: 'its levels reach past the overlap',
+    known: "past a tile the context's depth, where the whole frame reads its half and quarter levels",
   },
   { name: 'shadow', postprocessing: on('shadow') },
   // long rays, many steps: shadows reach a tile's edge, where the fade is the frame's (`uFrameBounds`)

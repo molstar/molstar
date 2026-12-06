@@ -80,6 +80,21 @@ export namespace ImageTiles {
   }
 
   /**
+   * The scale of a tiled frame's context (`FrameContext`): the largest power-of-two fraction, at most a half, at which
+   * the whole `width` × `height` frame fits a target of `maxSide` (its sides rounded up, `contextSize`)
+   */
+  export function contextScale(width: number, height: number, maxSide: number): number {
+    let scale = 0.5;
+    while (scale > 1 / 65536 && (Math.ceil(width * scale) > maxSide || Math.ceil(height * scale) > maxSide)) scale /= 2;
+    return scale;
+  }
+
+  /** The context's size at `scale` (`contextScale`): the frame's sides scaled, rounded up */
+  export function contextSize(width: number, height: number, scale: number): [number, number] {
+    return [Math.max(1, Math.ceil(width * scale)), Math.max(1, Math.ceil(height * scale))];
+  }
+
+  /**
    * The tile grid of a `width` × `height` frame rendered on targets of at most `maxSide` a side: one tile when the frame
    * fits, else tiles whose rendered part reaches `overlap` pixels past their own on every side inside the frame, so
    * that a screen-space effect (occlusion, outline) sees its neighborhood and the stitched frame has no seams.

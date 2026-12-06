@@ -47,6 +47,7 @@ import type { ClipGhostOption, ClipGhostPass } from './clip-ghost.js';
 import type { RenderContext } from '../util.js';
 import { createPrepareBuilder, type PassBuilder } from './pass-builder.js';
 import { ImageTiles } from './image-tiles.js';
+import type { FrameContext } from './frame-context.js';
 import type { PassTargets } from './pass-targets.js';
 import { colorEncoding, FrameProductTable, type FrameProducts } from './products.js';
 import { getHdrColorType, isHdrRequired } from './hdr.js';
@@ -215,6 +216,11 @@ export class DrawPass {
   /** the output chain's effects (`EffectChain`): DOF, antialiasing, sharpening */
   readonly chain: EffectChain;
   readonly overlay: OverlayPass;
+  /**
+   * The context of the tiled image this pass renders a tile of (`ImagePass.getPixels`): its passes read it where their
+   * reads leave the tile (SSAO's samples); none but while a tiled image renders its tiles
+   */
+  frameContext: FrameContext | undefined = undefined;
   /** the target the last eye's finished image is in (`_renderOutput`), none where it was drawn into the drawing buffer */
   private imageTarget: RenderTarget | undefined;
   /** the eye the chain draws the helpers' overlay for (`drawOverlay`), while it plans */

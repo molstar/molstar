@@ -21,6 +21,8 @@ ${packing_wgsl}
 ${quad_vert_wgsl}
 ${DepthTextures.map(texture_read_wgsl).join('\n')}
 ${d('dIncludeTransparent') ? TransparentDepthTextures.map(texture_read_wgsl).join('\n') : ''}
+${d('dFrameContext') ? texture_read_wgsl('tContextDepth') : ''}
+${d('dFrameContext') && d('dIncludeTransparent') ? texture_read_wgsl('tContextDepthTransparent') : ''}
 
 override oNSamples: i32 = 32;
 override oLevels: i32 = 4;
@@ -60,11 +62,27 @@ fn isBackground(depth: f32) -> bool {
     return depth == 0.0;
 }
 
-// inset by half a texel to avoid sampling texels outside the viewport
+// inset by half a texel to avoid sampling texels outside the viewport; a tile of an image with its frame's context:
+// the frame's, a sample past the tile reads the context
 fn clampToBounds(coords: vec2<f32>) -> vec2<f32> {
     let halfTexel = 0.5 / uObject.uTexSize;
-    return clamp(coords, uObject.uBounds.xy + halfTexel, uObject.uBounds.zw - halfTexel);
+    #if defined(dFrameContext)
+        return clamp(coords, uObject.uFrameBounds.xy + halfTexel, uObject.uFrameBounds.zw - halfTexel);
+    #else
+        return clamp(coords, uObject.uBounds.xy + halfTexel, uObject.uBounds.zw - halfTexel);
+    #endif
 }
+
+#if defined(dFrameContext)
+    fn isInTile(coords: vec2<f32>) -> bool {
+        return all(coords >= uObject.uBounds.xy) && all(coords <= uObject.uBounds.zw);
+    }
+
+    /** the frame's uv (the context's) of the tile's \`coords\` */
+    fn frameUv(coords: vec2<f32>) -> vec2<f32> {
+        return (coords - uObject.uFrameBounds.xy) / (uObject.uFrameBounds.zw - uObject.uFrameBounds.xy);
+    }
+#endif
 
 fn getDepth(coords: vec2<f32>, transparentFlag: i32) -> f32 {
     if (transparentFlag == 1) {
@@ -112,6 +130,34 @@ fn getMappedDepth(coords: vec2<f32>, selfCoords: vec2<f32>) -> f32 {
             return unpackRGBAToDepthWithAlpha(read_tDepthHalfTransparent(coords));
         }
         return unpackRGBAToDepthWithAlpha(read_tDepthTransparent(coords));
+    }
+#endif
+
+/** a sample's opaque depth: from the context past a tile, else the full depth or (\`mapped\`) its level */
+fn getSampleDepth(coords: vec2<f32>, selfCoords: vec2<f32>, mapped: bool) -> f32 {
+    #if defined(dFrameContext)
+        if (!isInTile(coords)) {
+            return getLevelDepth(read_tContextDepth(frameUv(coords)));
+        }
+    #endif
+    if (mapped) {
+        return getMappedDepth(coords, selfCoords);
+    }
+    return getDepth(coords, 0);
+}
+
+#if defined(dIncludeTransparent)
+    /** a sample's transparent depth and alpha, as \`getSampleDepth\` */
+    fn getSampleDepthTransparentWithAlpha(coords: vec2<f32>, selfCoords: vec2<f32>, mapped: bool) -> vec2<f32> {
+        #if defined(dFrameContext)
+            if (!isInTile(coords)) {
+                return unpackRGBAToDepthWithAlpha(read_tContextDepthTransparent(frameUv(coords)));
+            }
+        #endif
+        if (mapped) {
+            return getMappedDepthTransparentWithAlpha(coords, selfCoords);
+        }
+        return getDepthTransparentWithAlpha(coords);
     }
 #endif
 
@@ -185,7 +231,7 @@ fn sampleOcclusion(sampleViewPos: vec3<f32>, coords: vec2<f32>, selfCoords: vec2
         if (uObject.uTransparencyFlag == 1) {
     #endif
             // NOTE: using the mapped depth in the single-scale case causes issues on some mobile devices
-            let sampleDepth = select(getDepth(coords, 0), getMappedDepth(coords, selfCoords), mapped);
+            let sampleDepth = getSampleDepth(coords, selfCoords, mapped);
             if (!isBackground(sampleDepth)) {
                 let sampleViewZ = viewPos(coords, sampleDepth).z;
                 sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - sampleViewZ)) * bias;
@@ -194,7 +240,7 @@ fn sampleOcclusion(sampleViewPos: vec3<f32>, coords: vec2<f32>, selfCoords: vec2
         }
     #endif
     #if defined(dIncludeTransparent)
-        let sampleDepthWithAlpha = select(getDepthTransparentWithAlpha(coords), getMappedDepthTransparentWithAlpha(coords, selfCoords), mapped);
+        let sampleDepthWithAlpha = getSampleDepthTransparentWithAlpha(coords, selfCoords, mapped);
         if (!isBackground(sampleDepthWithAlpha.x)) {
             let sampleViewZWithAlpha = viewPos(coords, sampleDepthWithAlpha.x).z;
             sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - sampleViewZWithAlpha)) * bias * sampleDepthWithAlpha.y);

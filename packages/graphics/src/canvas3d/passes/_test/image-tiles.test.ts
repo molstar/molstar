@@ -235,7 +235,21 @@ describe('what tiles', () => {
     expect(ImagePass.tileReach(multiScale, DefaultCanvasEffects, view).reaches.occlusion).toBe(3000 + 42);
     // off: nothing reaches but the passes before the chain (the volumes' upsampling at half resolution, marking's edges)
     const off = { ...on, postprocessing: { ...on.postprocessing, enabled: false } };
-    expect(ImagePass.tileReach(off, DefaultCanvasEffects, view)).toEqual({ reaches: {}, overlap: 2 });
+    expect(ImagePass.tileReach(off, DefaultCanvasEffects, view)).toEqual({ reaches: {}, overlap: 2, context: [] });
+    // past a budget, occlusion's samples read the frame's context: its blur and upsampling stay in the tile; the
+    // others count their reach
+    const budgeted = ImagePass.tileReach(on, DefaultCanvasEffects, view, undefined, 100);
+    expect(budgeted.context).toEqual(['occlusion']);
+    expect([budgeted.reaches.occlusion, budgeted.reaches.bloom]).toEqual([42, 247]);
+    expect(budgeted.overlap).toBe(247 + 5 + 28 + 1);
+  });
+
+  it("a tiled frame's context: the largest power-of-two fraction, at most a half, fitting the target", () => {
+    expect(ImageTiles.contextScale(240, 240, 128)).toBe(0.5);
+    expect(ImageTiles.contextScale(8192, 4096, 4096)).toBe(0.5);
+    expect(ImageTiles.contextScale(8193, 4096, 4096)).toBe(0.25);
+    expect(ImageTiles.contextScale(16384, 16384, 2048)).toBe(0.125);
+    expect(ImageTiles.contextSize(8193, 4097, 0.25)).toEqual([2049, 1025]);
   });
 
   it('pixels per world unit at the nearest depth drawn; a tile keeps a quarter of itself', () => {

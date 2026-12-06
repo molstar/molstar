@@ -473,16 +473,16 @@ describe("the overlap follows the effects' reach at the camera", () => {
   });
   afterAll(() => t.dispose());
 
-  it("occlusion's sample radius and shadow's march count; past what a tile can overlap the effect is off", async () => {
+  it("occlusion's sample radius and shadow's march count; past what a tile can overlap occlusion reads the frame's context", async () => {
     const frame = { size: { width: 8192, height: 8192 } };
     await t.run('canvas.set', { look: { occlusion: { on: true }, shadow: { on: true } } });
     // far away: occlusion's 2^5 world units are a few pixels, the floor's overlap is enough
     await t.run('camera.set', { camera: { position: [0, 0, 5000], target: [0, 0, 0], radius: 20 } });
     expect(resolved(t, frame)).toMatchObject({ ok: true, value: { tiles: 9, off: [] } });
-    // close in: 2^5 world units span more than a tile can overlap: occlusion off at this zoom
+    // close in: 2^5 world units span more than a tile can overlap: occlusion's samples past it read the context
     await t.run('camera.set', { camera: { position: [0, 0, 60], target: [0, 0, 0], radius: 20 } });
     const near = resolved(t, frame);
-    expect(near.ok && (near.value as ExportPlan).off).toContain('occlusion');
+    expect(near.ok && (near.value as ExportPlan).off).toEqual([]);
     await t.run('canvas.set', { look: { occlusion: { on: false }, shadow: { on: false } } });
   });
 

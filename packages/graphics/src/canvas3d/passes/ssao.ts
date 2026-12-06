@@ -28,6 +28,7 @@ import type { PostprocessingProps } from './postprocessing.js';
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PassTargets } from './pass-targets.js';
+import type { FrameContext } from './frame-context.js';
 import { SsaoParams, SsaoMultiScaleParams, MaxSamples, MaxBlurKernelSize, type SsaoProps } from './params.js';
 import { isSsaoEnabled, isTransparentSsaoEnabled } from '../effects/params.js';
 import { type OcclusionUpsampleValues, updateOcclusionUpsample } from './occlusion-upsample.js';
@@ -205,6 +206,8 @@ export class SsaoPass {
   private ssaoScale: number;
   /** `SsaoProps.resolutionScale` of the last update */
   private resolutionScale = DefaultResolutionScale;
+  /** the context of the tiled image a tile is rendered for (`DrawPass.frameContext`), read in `update` */
+  frameContext: FrameContext | undefined = undefined;
   private calcSsaoScale(resolutionScale: number) {
     // at most the resolution of CSS pixels for high pixel ratios; a power of two (`ImageTiles.reducedScale`)
     return ImageTiles.reducedScale(Math.min(1, resolutionScale, 1 / this.graphics.pixelRatio));
@@ -452,6 +455,32 @@ export class SsaoPass {
     const fy = crop?.enabled ? Math.round((crop.fullHeight - crop.offsetY - v.height) * s) : 0;
     if (fo[0] !== fx || fo[1] !== fy) ValueCell.update(this.renderable.values.uFrameOffset, Vec2.set(fo, fx, fy));
     ValueCell.updateIfChanged(this.renderable.values.uSampleShift, (s - 1) / 2);
+
+    // a tile's samples past it read the frame's context (`FrameContext`), the frame in the tile's uv
+    const context = crop?.enabled ? this.frameContext : undefined;
+    if (this.renderable.values.dFrameContext.ref.value !== !!context) {
+      needsUpdateSsao = true;
+      ValueCell.update(this.renderable.values.dFrameContext, !!context);
+    }
+    if (context && crop) {
+      if (this.renderable.values.tContextDepth.ref.value !== context.depth) {
+        needsUpdateSsao = true;
+        ValueCell.update(this.renderable.values.tContextDepth, context.depth);
+      }
+      if (this.renderable.values.tContextDepthTransparent.ref.value !== context.depthTransparent) {
+        needsUpdateSsao = true;
+        ValueCell.update(this.renderable.values.tContextDepthTransparent, context.depthTransparent);
+      }
+      const fb = this.renderable.values.uFrameBounds;
+      Vec4.set(
+        fb.ref.value,
+        -crop.offsetX / w,
+        -crop.offsetY / h,
+        (crop.fullWidth - crop.offsetX) / w,
+        (crop.fullHeight - crop.offsetY) / h,
+      );
+      ValueCell.update(fb, fb.ref.value);
+    }
 
     ValueCell.updateIfChanged(this.blurFirstPassRenderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.blurSecondPassRenderable.values.uNear, camera.near);
@@ -781,6 +810,16 @@ export const SsaoSchema = {
   uFarThreshold: UniformSpec('f'),
   /** SSAO texels per CSS pixel */
   uPixelScale: UniformSpec('f'),
+
+  /**
+   * the context of a tiled image (`FrameContext`): a sample outside the tile (`uBounds`) and inside the frame
+   * (`uFrameBounds`) reads its depths, at the frame's uv
+   */
+  dFrameContext: DefineSpec('boolean'),
+  tContextDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  tContextDepthTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  /** the frame in the tile's uv, as `uBounds` (a sample is clamped to it) */
+  uFrameBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
 };
 export const SsaoShaderCode = ShaderCode('ssao');
 
@@ -835,6 +874,11 @@ function getSsaoRenderable(
     uNearThreshold: ValueCell.create(NearCssPixels),
     uFarThreshold: ValueCell.create(3000),
     uPixelScale: ValueCell.create(1),
+
+    dFrameContext: ValueCell.create(false),
+    tContextDepth: ValueCell.create(depthHalfTexture),
+    tContextDepthTransparent: ValueCell.create(transparentDepthHalfTexture),
+    uFrameBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
   };
 
   const schema = { ...SsaoSchema };

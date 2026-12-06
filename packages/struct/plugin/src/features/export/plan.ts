@@ -143,15 +143,16 @@ function postprocessingOf(look: CanvasLook) {
 /**
  * The frame's tile grid: one tile within the device's render target (capped by `config.export.tile.maxTargetPx`); past
  * it, tiles overlapping by the effects' reach at the camera (the engine's `chainReach`; `config.export.tile.overlapPx`
- * the floor). An effect that reaches past what a tile can overlap (a quarter of it stays its own) cannot tile at this
- * zoom: it is `off`, the others' reach the overlap.
+ * the floor). An effect that reaches past what a tile can overlap (a quarter of it stays its own) reads the frame's
+ * context where it can (occlusion: `contextScale`, the context's scale, else 0); the others cannot tile at this zoom:
+ * they are `off`, the others' reach the overlap.
  */
 export function gridOf(w: number, h: number, env: PlanEnv) {
   const cap = env.config.export.tile.maxTargetPx;
   const device = env.maxTarget ?? Number.POSITIVE_INFINITY;
   const maxSide = cap > 0 ? Math.min(cap, device) : device;
   if (!Number.isFinite(maxSide) || (w <= maxSide && h <= maxSide))
-    return { tiles: 1, maxSide, overlap: 0, off: [] as string[] };
+    return { tiles: 1, maxSide, overlap: 0, off: [] as string[], contextScale: 0 };
   const c = env.camera;
   const view = {
     ppu: c ? ImageTiles.pixelsPerUnit({ ...c, frameHeight: h }) : 0,
@@ -161,23 +162,32 @@ export function gridOf(w: number, h: number, env: PlanEnv) {
   };
   const most = ImageTiles.maxOverlap(maxSide);
   const values = postprocessingOf(env.look);
-  const off = Object.entries(chainReach(DefaultCanvasEffects, values, view).reaches)
+  const first = chainReach(DefaultCanvasEffects, values, view, 0, undefined, most);
+  const off = Object.entries(first.reaches)
     .filter(([, px]) => px > most)
     .map(([id]) => id);
   for (const id of off) values[id] = { name: 'off', params: {} };
-  const reach = chainReach(DefaultCanvasEffects, values, view).overlap;
-  const overlap = Math.min(Math.max(env.config.export.tile.overlapPx, reach), most);
-  return { tiles: ImageTiles.grid(w, h, maxSide, overlap).tiles.length, maxSide, overlap, off };
+  const reach = chainReach(DefaultCanvasEffects, values, view, 0, undefined, most);
+  const overlap = Math.min(Math.max(env.config.export.tile.overlapPx, reach.overlap), most);
+  const contextScale = reach.context.length > 0 ? ImageTiles.contextScale(w, h, maxSide) : 0;
+  return { tiles: ImageTiles.grid(w, h, maxSide, overlap).tiles.length, maxSide, overlap, off, contextScale };
 }
 
 /**
  * The memory the export holds at its peak, in bytes (plugin › Canvas › Image, Memory): the frame as RGBA; a tile's
- * read-back beside it when tiled; an auto crop's copy; for PNG the filtered rows and the deflate's buffer. Streaming
- * the crop and the rows would bring it to about the frame (TODO).
+ * read-back beside it when tiled, and the frame's context where an effect reads it (its two depths, 4 bytes a texel
+ * each); an auto crop's copy; for PNG the filtered rows and the deflate's buffer. Streaming the crop and the rows would
+ * bring it to about the frame (TODO).
  */
-export function peakBytes(w: number, h: number, req: ImageRequest, grid: { tiles: number; maxSide: number }) {
+export function peakBytes(
+  w: number,
+  h: number,
+  req: ImageRequest,
+  grid: { tiles: number; maxSide: number; contextScale?: number },
+) {
   const frame = w * h * 4;
-  const tile = grid.tiles > 1 ? Math.min(grid.maxSide, w) * Math.min(grid.maxSide, h) * 4 : 0;
+  const [cw, ch] = grid.contextScale ? ImageTiles.contextSize(w, h, grid.contextScale) : [0, 0];
+  const tile = (grid.tiles > 1 ? Math.min(grid.maxSide, w) * Math.min(grid.maxSide, h) * 4 : 0) + cw * ch * 8;
   const crop = req.crop === 'auto' ? frame : 0;
   const format = req.format ?? 'png';
   const rows = (w * 4 + 1) * h;
