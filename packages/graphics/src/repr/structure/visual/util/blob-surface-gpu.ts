@@ -10,6 +10,7 @@ import { getBlobGridLayout } from '@molstar/core/math/geometry/blob-surface';
 import { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { isTimingMode } from '@molstar/core/util/debug';
 import type { ComputeContext, StorageBuffer } from '@molstar/graphics/gl/compute';
 import { type ComputeBatchTicket, joinComputeBatch } from '@molstar/graphics/gl/compute/batch';
 import {
@@ -405,12 +406,20 @@ async function extractStacked(
   const { clustering } = s;
   const method = props.method === 'emeans' ? 'emeans' : 'clustering';
   const iterations = props.method === 'grid' ? 0 : props.iterations;
-  if (!clustering.run(atomBuffer, segments, props.blobSize, iterations, method)) {
-    throw new Error('blob surface clustering exceeds the GPU limits');
-  }
-  clustering.fit(props.radiusOffset, props.sh);
   const layout = { brickDim: Vec3.create(bx, by, bz), segments: fieldSegments, capacity };
-  const bricks = clustering.field(layout, resolution, smoothness, groupBuffer);
+  // the clustering's, fits' and field's passes timed (timing mode): recorded without awaiting, in one timer group (a
+  // group open across an await takes in the groups others open meanwhile)
+  if (isTimingMode) graphics.timer.group('computeBlobSurfaceField');
+  let bricks: ReturnType<typeof clustering.field>;
+  try {
+    if (!clustering.run(atomBuffer, segments, props.blobSize, iterations, method)) {
+      throw new Error('blob surface clustering exceeds the GPU limits');
+    }
+    clustering.fit(props.radiusOffset, props.sh);
+    bricks = clustering.field(layout, resolution, smoothness, groupBuffer);
+  } finally {
+    if (isTimingMode) graphics.timer.groupEnd('computeBlobSurfaceField');
+  }
   if (!bricks) throw new Error('blob surface field exceeds a storage buffer');
 
   const units = requests.map(({ holder, target }, k) => {

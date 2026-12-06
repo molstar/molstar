@@ -10,10 +10,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import { setTimingMode } from '@molstar/core/util/debug';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { computeMarchingCubesMesh } from '@molstar/graphics/geo/util/marching-cubes/algorithm';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import type { TimerResult } from '@molstar/graphics/gl/timer';
+import type { WebGPUContext } from '@molstar/graphics/gl/webgpu/context';
 import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import { openComputeBatch } from '@molstar/graphics/gl/compute/batch';
 import { UnitsRepresentation } from '@molstar/graphics/repr/structure/units-representation';
@@ -287,6 +290,50 @@ describe.skipIf(!WebGPU.module)('blob surfaces on WebGPU', () => {
       }
     });
   }
+
+  // its clustering's, fits' and field's passes timed in a group of their own, the marching cubes' in theirs; where the
+  // device has timestamp queries (the timer's source)
+  it('times its passes in a group (timing mode)', async () => {
+    const { plugin, graphics, structure } = await load1cbs();
+    if (!(graphics as WebGPUContext).device.features.has('timestamp-query')) {
+      plugin.dispose();
+      return;
+    }
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    setTimingMode(true);
+    try {
+      const props = defaults({ blobMethod: { name: 'clustering', params: { iterations: 1 } }, blobShape: Sh4 });
+      const theme = { size: physicalSize(structure) } as Theme;
+      const mesh = await createStructureBlobSurfaceTextureMesh(
+        { runtime: SyncRuntimeContext, graphics },
+        structure,
+        theme,
+        props,
+      );
+      await mesh.arena.extracted;
+      // the timestamps resolved after their submit's work
+      const results: TimerResult[] = [];
+      const find = (label: string) => results.find((r) => r.label === label);
+      for (let i = 0; i < 100 && !(find('computeBlobSurfaceField') && find('extractArenaIsosurface')); ++i) {
+        graphics.compute!.submit();
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        results.push(...graphics.timer.resolve());
+      }
+      const field = find('computeBlobSurfaceField')!;
+      expect(field.children.map((c) => c.label)).toEqual([
+        'pass blob grid seeds',
+        'pass blob lloyd pass',
+        'pass blob fits',
+        'pass blob field',
+      ]);
+      expect(field.gpuElapsed).toBeGreaterThan(0);
+      expect(find('extractArenaIsosurface')).toBeDefined();
+    } finally {
+      setTimingMode(false);
+      log.mockRestore();
+      plugin.dispose();
+    }
+  });
 
   // the positions and radii gathered once for its props' changes (the GPU's work alone), again for another structure or
   // filter
