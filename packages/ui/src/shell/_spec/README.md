@@ -38,7 +38,9 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`: the rail's order, steps and More (§3.2)                                                    |
 | `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                               |
 | `move-to.ts`                          | `moveToMenu`, `movePlaces`, `moveToZone`, `MoveToHost`: Move to ›, from the drag's zones (§3.10, §4)                              |
-| `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane, app side (§2.1)                                                                          |
+| `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane; `PaneLinks`: panes the app keeps in step; app side (§2.1)                                |
+| `placements.ts`                       | `StagePlacements`, `motionOf`, `sideOf`, `overRung`: views placed on the stage, `place` (§2.1, Placements)                        |
+| `placement-items.ts`                  | `placementRows`, `placementItem`, `paneToggle`: the placements as menu rows and toolbar items (§2.1, Placements)                  |
 | `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `lazyView`, `viewBody`, the view primitives (`ViewStack` … `ViewHeading`, `styles §8`)                   |
 | `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                                                            |
 | `card-width.ts`                       | a card's width: the column's, or its own (§3.6)                                                                                   |
@@ -47,7 +49,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `view-bodies.ts`                      | `ViewBodies`: each view's body, kept while it moves (§3.1)                                                                        |
 | `view-helpers.ts`                     | the shown views of a group, the `same*` comparers, `holds`, `menuRoot`, `anchorIn` (§3)                                           |
 | `dock-tree.tsx`                       | `DockTree`, `Splitter`, `GroupView`, `PaneGroupView`, `Tabs`: the trees (§2.1, §3.3)                                              |
-| `region-view.tsx`                     | `Region`, `TopOverlay`, `MaximizedHost`: the main area's region (§2.1)                                                            |
+| `region-view.tsx`                     | `Region`, `TopOverlay`, `MaximizedHost`, `OverHost`, `followPlacements`: the main area's region, the placed views (§2.1)          |
 | `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2)                                                                                         |
 | `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                         |
 | `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2)                                                        |
@@ -99,13 +101,13 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   `styles §8.3`), `icon`, `render` (a `ViewRenderer`: this runtime's, a custom element, React's), `actions?` (rendered
   in its header), `order?` (among its group's views, across contributors), `place?` (`head` | `strip` | `foot` on the
   rail), `visible?` (a reactive flag), `priority?` (More, §3.2), `compactBar?`, `size?` (as a window; default
-  `DefaultWindowSize`, 360 × 320), `minSize?` (of every window holding it), `home?`, `region?` (§2.1), `canvas?` (§2.1),
-  `instances?`, `remember?`, `persistent?` (a card that stays on a press outside), `onDemand?` (a docked view hidden
-  until asked for: hidden views, below), `fill?` (the content fills the body and scrolls its own parts). `registerViews`
-  returns its undo (an extension unloads); an unregistered view keeps its place in the layout (it lands there when
-  registered again) and leaves any layer it was open in. A view registered again under its id replaces the one before
-  (its `visible` flag followed instead, a new rail button); the undo of the one before then does nothing. Why: an
-  extension reloads.
+  `DefaultWindowSize`, 360 × 320), `minSize?` (of every window holding it), `home?`, `region?` (§2.1), `placements?`
+  (§2.1, Placements), `canvas?` (§2.1), `instances?`, `remember?`, `persistent?` (a card that stays on a press outside),
+  `onDemand?` (a docked view hidden until asked for: hidden views, below), `fill?` (the content fills the body and
+  scrolls its own parts). `registerViews` returns its undo (an extension unloads); an unregistered view keeps its place
+  in the layout (it lands there when registered again) and leaves any layer it was open in. A view registered again
+  under its id replaces the one before (its `visible` flag followed instead, a new rail button); the undo of the one
+  before then does nothing. Why: an extension reloads.
 - **Sections** (`ShellSection`: `slot`, `title`, `heading?`, `order`, `when?`, `whenChanged?`, `open?`, `count?`,
   `render`): what extensions add to another view's slot instead of a view of their own (`registerSections`). A section
   shows while its `when` holds, asked again as the view's subject changes and as its `whenChanged` does (a value fetched
@@ -407,6 +409,57 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   `pointerup`). A focus the content's own `pointerdown` handlers moved (anywhere) is theirs and stays. A press in a
   docked view, a window or a region pane beside the content is theirs. Why: keys the app binds to its content (Escape,
   the arrows) must reach it after a click on it.
+
+**Placements** (`ShellModel.place`, `placements.ts`; `StagePlacement`: `replace` | `beside` | `over` | `off`): an app
+shows a view beside its content, over it or in its place with one call, and the person moves it with the same words from
+the view's menu or a toolbar. One operation over the region's own (no second docking model):
+
+- **`place(ref, placement, side?, options?)`**: `beside` is a split beside the content at `side` (default the view's
+  first: `placements.sides[0]`, else `region.side`, else right), `region.size` px or 40 % (`BesideShare`) of the free
+  rectangle along it, the view moved from wherever it was (a column, a window, another pane, nowhere yet); `replace` is
+  the maximize of the view's pane (from off or over the view comes beside first), the content away and paused under it;
+  `over` lays the view over the content (below); `off` is its close (hidden in its pane; a `stage` view leaves the
+  layout; the `over` view leaves its placement). At most one `over` and one `replace`: a new one ends the one before
+  (the replaced view closed where it is). A placement asked before the main area is measured takes its share at the
+  first size. Each a move of the person's or the app's (`ActOptions`: one undo step, the lock and the chosen views,
+  docking L1). It answers `{ ok: true, changed }` (`changed` false: it was so already) or `{ ok: false, reason }`.
+- **Where a view is** (`placements.placed(ref)`, `placementOf`): `over`; a pane of the region `beside` at its side
+  (`sideOf`: the first split on the way to the content where they part), or `replace` while maximized; else `off`.
+  `lastOf(ref)` is its last placement that was not off.
+- **The `over` home**: the view over the content's share (`contentRect`) inset by `--msui-stage-edge` (8), a raised
+  frame over the panes and the shell's chrome, under the windows (`OverHost`); the content dimmed to
+  `--msui-stage-over-dim` (0.6); its ✕ places it off. A state of the model (`placements.over`), like the maximize: never
+  a place in the layout value nor a drop target (docking L2: a drag onto the content's centre makes a window); the view
+  placed over is hidden where it was, so shown again (Put back, `show`, an undo, a restore) it is back there and no
+  longer over. Its body and what is kept for it (subject, port) stay while it is over (`ViewBodies`). Why a state: a
+  view over the content is a look at it for now, not an arrangement to keep; the stored layout stays one tree.
+- **Refusals**
+  (`ShellViewDef.placements?: { sides?; refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>> }`,
+  `placements.refusal(ref, placement, side?, by?)`): the view's own reason (read when asked: a state's reason comes and
+  goes), a side it does not take (`notAtSide`), and for the person the lock, a view not chosen or kept out of the region
+  (`moves.region` false), a view they cannot remove taken off. A refused placement changes nothing. Why: a view that
+  cannot sit beside the content (too wide, lacking its data) says so where the person asked.
+- **Its rows** (`placementRows`): Replace the content, Beside the content (right, left, bottom, top), Over the content,
+  Off; the one it has checked, a refused one greyed with its reason. In Move to (§3.10: Beside the content › its sides,
+  each a `place`; Replace and Over the content, not the one it has), in `view.place` (`shellCommands`: a row a placement
+  and side for each view, a refused row's reason its description and its run blocked by it), and in a view's toolbar
+  item.
+- **Toolbar items** (`placement-items.ts`, items only: the toolbar an app gives them to draws them):
+  `placementItem(shell, ref, labels?)`, a press toggles the view (off to its last placement, else off), pressed while
+  placed, its menu the placements as a choice (refused rows greyed); `paneToggle(shell, ref)`, pressed while the view
+  shows (on screen where it is, or over), a press hides it where it is or shows it back there.
+- **Escape** (§4): one rung, the `over` view's: with a view over the content Escape places it off and stops there, the
+  focus back on the content's group (else the main area); then Expand, then a maximized pane. `overRung(shell)` gives
+  the rung to an app's own Escape ladder.
+- **Motion** (styles §7.1; `followPlacements`, `motionOf`): only the placed view moves, after its placement is drawn: to
+  or from `off` a cut, into or out of `over` a fade (`--msui-motion-base`), between `beside` and `replace` (or `beside`
+  on another side) a slide from its side; under reduced motion a slide is a fade (and the tokens' durations are 0
+  there). Marked on the view's box (`data-placement-motion`). The panes still show and hide at once (maximize).
+- **Linked panes** (`PaneLinks`, `pane-map.ts`, app side, DOM-free): sets of pane ids the app keeps in step
+  (`link(a, b)`, `unlink(pane)`, `linked(pane)`, `sets`); made with a shell (`new PaneLinks(shell)`, before or after its
+  view), the shell draws a link mark on each linked pane (its top's end, named "Linked with …") and offers Link › (each
+  other pane that shows) and Unlink in the pane menu. What is kept in step (a camera, a selection, a range) is the
+  app's. Why: the shell knows panes, not what they show.
 
 **The layout and the app meet at ports** (why: the shell is generic, the app's state stays the app's; neither reaches
 into the other):
@@ -763,10 +816,10 @@ On the motion vocabulary (styles §7.1), none at the first render, none under re
 - **Expand** (`ShellModel.expanded`, `toggleExpanded(on?)`; `view.expand`): the shell's presentation, global: its own
   chrome steps away (the rail, the docked column, the windows: hidden, inert, each window's frame paused) and the main
   area takes the shell, showing what it shows (every pane, or the maximized one); a card, page or modal still opens over
-  it. Escape steps back (after anything inside took the key): out of Expand, then out of a maximized pane; showing a
-  docked view or a window leaves it too. What is open, not the layout: not saved. Why separate from maximize (§2.1): one
-  pane alone is the layout's about a pane, the shell's chrome away is the shell's about itself; an app wanting both from
-  one button calls both.
+  it. Escape steps back (after anything inside took the key): a view over the content off (§2.1, Placements), out of
+  Expand, then out of a maximized pane; showing a docked view or a window leaves it too. What is open, not the layout:
+  not saved. Why separate from maximize (§2.1): one pane alone is the layout's about a pane, the shell's chrome away is
+  the shell's about itself; an app wanting both from one button calls both.
 - **How far** (`ShellView`'s `fill`): `shell` (default: the main area takes the shell's box) or `page` (the shell over
   the page while expanded, `position: fixed`, nothing changed on the page: a viewer embedded in a page).
 - **Fullscreen** (`fullscreen`, `fullscreenRequest`, `fullscreenAvailable`, `requestFullscreen`; `view.fullscreen`): the
@@ -917,14 +970,15 @@ person's.
   drag's words: the shell's edges ("New group in the left column" when the column is there, "New column at the left"
   when not; "Join the bottom group" onto its one group, "New group in the bottom" beside several, "New group at the
   bottom" when none), the rail ("Into the rail, at the end"), each group (Join Notes; Beside Notes › its splits; Out of
-  its group › for the view's own group when it holds others), Beside the content › its sides, Window. A place a rule
-  forbids is greyed with its reason (`cannotMove`, `standsAlone`, a group too small; every refused zone has one, in the
-  row and the drag's pill), one that changes nothing is not listed; none for a view the person may not move (a fixed
-  one); while locked, the menu's one greyed `layoutLocked` row stands for them. The arrows move between rows, → or Enter
-  opens a submenu, ← or Escape closes it; the row the pointer or the keys rest on shows the drag's preview and label
-  (the menu's `onActive`, which returns what ends the preview: the next row, the menu closing); a click or Enter moves
-  the view (the person's, one undo step; the status says where, the view focused), Escape closes with nothing moved and
-  no preview left. Why: a drag has no keyboard way, and a list says every place in words (WCAG 2.5.7).
+  its group › for the view's own group when it holds others), Beside the content › its sides (each a `place`: §2.1,
+  Placements), Replace the content, Over the content, Window. A place a rule forbids is greyed with its reason
+  (`cannotMove`, `standsAlone`, a group too small; every refused zone has one, in the row and the drag's pill), one that
+  changes nothing is not listed; none for a view the person may not move (a fixed one); while locked, the menu's one
+  greyed `layoutLocked` row stands for them. The arrows move between rows, → or Enter opens a submenu, ← or Escape
+  closes it; the row the pointer or the keys rest on shows the drag's preview and label (the menu's `onActive`, which
+  returns what ends the preview: the next row, the menu closing); a click or Enter moves the view (the person's, one
+  undo step; the status says where, the view focused), Escape closes with nothing moved and no preview left. Why: a drag
+  has no keyboard way, and a list says every place in words (WCAG 2.5.7).
 - **Focus return**: closing a card, page or modal returns the focus to where it was (`rememberFocus`, else the anchor it
   was opened from); closing a window returns it to the main area.
 
@@ -991,3 +1045,8 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 | `ShellOptions.docking`         | `beside`                                        | no app changes until it asks                                                    | `over`: the main area under the docked parts (§2.1)        |
 | `ShellOptions.focusOnPress`    | on in `over`, off in `beside`                   | keys reach the content after a click on it                                      | on, off                                                    |
 | `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                                    | (styles §8.1)                                              |
+| `ShellViewDef.placements`      | none (every placement, every side)              | where a view may sit on the stage is the app's, with its reason                 | `sides`; `refuse` a placement with a reason (a state)      |
+| `beside`'s share               | 40 % of the free rectangle along its side       | the content keeps the larger part                                               | `region.size` px                                           |
+| `--msui-stage-edge` (`over`)   | 8 px                                            | the view over the content reads as over it, its edge clear                      | any length                                                 |
+| `--msui-stage-over-dim`        | 0.6                                             | the content stays readable under a view over it                                 | 0..1                                                       |
+| placement motion               | cut, fade, slide                                | styles §7.1's vocabulary                                                        | reduced: a fade at most                                    |
