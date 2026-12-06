@@ -19,7 +19,7 @@ import { openRouteMenu } from '@molstar/ui/components/context-menu/menu-routes';
 import { ContextMenus } from '@molstar/ui/components/context-menu/routes';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import type { CommandItem } from '@molstar/ui/commands/items';
-import { type Child, longPress, Show } from '@molstar/ui/dom';
+import { type Child, deepActiveElement, longPress, Show } from '@molstar/ui/dom';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { SelectionBar } from '@molstar/ui/status/selection-bar';
 import { StatusPill } from '@molstar/ui/status/status-line';
@@ -90,8 +90,16 @@ function Bar(props: { model: SelectionBarModel; root: HTMLElement; canvas: () =>
 /** The bar's slot: the bar while something is selected, Restore in its place after a clear. */
 function BarSlot(props: { model: SelectionBarModel; root: HTMLElement; canvas: () => HTMLElement | null | undefined }) {
   const { model } = props;
+  let slot: HTMLElement | undefined;
+  // Restore's ✕ with the focus in the toast: the focus to the canvas (as the bar's ✕ gives it), not lost on the body
+  const dismiss = () => {
+    const doc = slot?.ownerDocument;
+    const had = !!slot && !!doc && slot.contains(deepActiveElement(doc) ?? null);
+    model.dismissRestore();
+    if (had) props.canvas()?.focus({ preventScroll: true });
+  };
   return (
-    <div data-selection-bar="">
+    <div data-selection-bar="" ref={(el: HTMLElement) => (slot = el)}>
       <Show when={derive(model.state, (s) => s?.kind)}>
         {(kind) =>
           kind === 'bar' ? (
@@ -105,7 +113,7 @@ function BarSlot(props: { model: SelectionBarModel; root: HTMLElement; canvas: (
               actions={[{ label: 'Restore', icon: 'undo-2', run: () => void model.restore() }]}
               countdown={model.restoreMs}
               onHold={(on) => model.holdRestore(on)}
-              onDismiss={() => model.dismissRestore()}
+              onDismiss={dismiss}
             />
           )
         }

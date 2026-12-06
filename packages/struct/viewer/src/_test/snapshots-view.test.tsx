@@ -243,12 +243,16 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     restore()!.click();
     await settle();
     expect(restore()).not.toBeNull();
-    // its ✕ from the keyboard (a key's click): gone, nothing restored
+    // its ✕ from the keyboard (Enter: a key's click): gone, nothing restored, the focus on the list
     dismiss.focus();
+    dismiss.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     dismiss.click();
     await settle();
     expect(restore()).toBeNull();
     expect(labels()).toEqual(['1. Snapshot 1', '2. Site']);
+    const list = panel().querySelector<HTMLElement>('[role="listbox"]')!;
+    expect(document.activeElement).not.toBe(document.body);
+    expect(list.contains(document.activeElement)).toBe(true);
     // the rows as the tests after it expect them
     await plugin.commands.run('snapshot.restore-removed');
     await settle();

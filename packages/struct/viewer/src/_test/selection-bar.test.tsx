@@ -196,12 +196,26 @@ describe('the selection bar', () => {
     bar()!.querySelector<HTMLElement>('[class*="text"]')!.click();
     await settle();
     expect(notice()).not.toBeNull();
-    // its ✕ from the keyboard (a key's click): gone, nothing restored
+    // its ✕ from the keyboard (Enter: a key's click): gone, nothing restored
     dismiss.focus();
+    dismiss.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     dismiss.click();
     await settle();
     expect(notice()).toBeNull();
     expect(plugin.models.selection.summary.value.empty).toBe(true);
+  });
+
+  it('Restore’s ✕ from the keyboard gives the focus to the canvas, not the page’s body', async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await settle();
+    button('Clear the selection')!.click();
+    await settle();
+    const dismiss = button('Dismiss')!;
+    dismiss.focus();
+    dismiss.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    dismiss.click();
+    await settle();
+    expect(document.activeElement).toBe(m.el.querySelector('[data-msui-stage-canvas]'));
   });
 
   it('the ✕ ends Restore’s time with it; without it the time-out still sends it away', async () => {
