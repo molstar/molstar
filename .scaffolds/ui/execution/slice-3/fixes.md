@@ -16,6 +16,8 @@
 - Struct\*'s scene search: Escape with the search empty closes it and ends the tool in one press (its close does not
   claim the key, `scene-view.tsx`), and the focus falls to the page (played after FIXES-2-ESCAPE; Struct\*'s before): a
   followup for Struct\*'s viewer (one press one layer; the focus back to the search button).
+- The command menu's announcement test (`command-menu/_test/a11y.test.tsx`, "says what a search found") waits 0.8 s
+  on real time: fake timers (a followup for the package's tests).
 - App words left in the status line's tests, stories and spec ("Loaded 1tqn", "3 residues", `Cancel Loading 1tqn`):
   generic words (a followup for the package's tests).
 - The allocation guard exiting 0 on a row past its baseline (slice-2's fold-back, B5): a check to weigh; the lanes name
