@@ -1,0 +1,87 @@
+# List: the specification
+
+`@molstar/ui/components/list/grouped-list` (`packages/ui/src/components/list/`): a grouped list, its groups folding
+under their heads and its rows opening a body in place. Code comments cite its sections (`list §2`).
+
+| File                      | What                                                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `grouped-list.tsx`        | `GroupedList`, `GroupedListProps`, `ListGroup`, `ListRowView`, `GroupedListHandle`                              |
+| `list-layout.ts`          | `ListLayout`: the column of heads, rows and bodies, its offsets and window (DOM-free)                           |
+| `scroll.ts`               | `listScroll`: `listWindow`'s scroll lane placing the column's window                                            |
+| `parts.tsx`               | `ListHead`, `FoldChevron`, `foldTiming`, `HoverWriter`: a head, a fold's chevron and timing, the hover's writer |
+| `grouped-list.module.css` | the groups' placing, the sticking head, the rows' clip, members, lit and muted rows                             |
+
+## 1. The list
+
+- **Groups in, the host's.** The host gives the groups in order (`ListGroup`: a key, a label, its rows, optionally the
+  count its head shows: a filter's hits of a larger whole) and a row's key and view (`ListRowView`, a `ViewRow`'s parts:
+  styles §8.5). A group with no rows is not drawn. Why: a group with nothing under it has nothing to fold or read.
+- **A head**: a row high (`--msui-row`, 24 px), in the label style (the muted ink), its label, its count after a gap,
+  its fold chevron at the end as `Expandable`'s (one `chevron-down` turned by `aria-expanded`, −90° closed, 90° in RTL).
+  A press anywhere on it folds or opens its group; Enter and Space too. A treeitem of level 1, `aria-expanded`,
+  `aria-posinset` and `aria-setsize` among the drawn groups.
+- **Folds**: every group open by default; the folded keys are the host's when it gives `folded` (a `State`), else the
+  list's own. A fold pressed plays as a tree's (tree §3): the group's rows come out from under its head, or go back
+  under it, as one block in its clip, the groups below moving the same distance (`--msui-motion-base` eased out opening,
+  `--msui-motion-fast` eased in closing); a closing keeps its rows until it ends; toggled back mid-way it plays back and
+  ends as the list now is; any other change, or a scroll, ends it at once. Only a fold whose head is on screen plays; a
+  group closed while its head sticks (§2) scrolls back to its head, instantly. Under reduced motion, or without Web
+  Animations, nothing plays. Why: motion for what the person did and watches (styles §7).
+- **A row that opens in place** (`detail(row)`): its body under it, its own height, measured; a chevron at the row's end
+  (a press on it opens or closes without pressing the row), `aria-expanded` on the row; `opens(row)` says which rows can
+  (default every row). One row open at a time: opening one closes the other; `openMany` keeps each. The open keys are
+  the host's when it gives `opened`. Why one: a list stays scannable with one body open (the configuration).
+- **Filtered to nothing**: no group with a row shows its empty line once (`empty`, the muted ink, a row high), never a
+  line per group.
+
+## 2. The window
+
+- **One column of two heights and bodies** (`ListLayout`): heads, rows and open bodies in order, each its height (a
+  head's and a row's measured from the first laid out, a body's measured each), their offsets a prefix sum, built on a
+  change of what shows (the groups, a fold, an open row, a height), never on a scroll.
+- **Virtualized on `listWindow`'s lane** (virtual-list): its scroll position once a frame, its view height and its rest;
+  its own uniform window is not taken (the column's heights differ), the column's is: kept while what shows and eight
+  rows each way past it are made, so a scroll within it reads two offsets and returns; past that, or at rest, a
+  screenful behind and two ahead. A fold that opens makes what it uncovers below before it plays.
+- **A group is a box as tall as its head and rows**, placed by its top (a sticky head reads its box's place in the
+  layout, which a transform leaves: under a transform the heads stuck at the scroll's offset from the column's top); its
+  head first in it and sticky at the top, its rows (and bodies) in a clip under the head, each placed by its transform.
+  So a head sticks while its group scrolls and leaves with the group's last row, by the style alone: no frame work. A
+  box is in the DOM while any of its entries is in the window, its head with it. In the DOM in screen order (what a
+  screen reader walks).
+- **A row keeps its element while its key and value stay**; a new value under its key makes it anew.
+
+## 3. Selection and keys
+
+- **The selection grammar** (selection §1) over the app's port (`selection`, a `SelectionPort<string>`): the list builds
+  its `ListSelection` over the rows as shown (open groups, in order; heads are never members), since only it knows them.
+  A press: alone, Shift ranges from the anchor (across groups, over no folded row), Mod toggles; Mod+A every shown row;
+  Escape clears, and with nothing selected goes on to the next rung (keys K2). A Shift press selects no page text.
+- **Drawn as the tree's** (tree §1, styles §8.5): a member the selected fill and nothing else; members next to each
+  other one block, the corners square where they meet (`data-block`, written from the column: a head or an open body
+  between two members breaks the run); a row lit from elsewhere (`lit`, the row `hovered` names) the lit step; the focus
+  a ring inside the focused row only, hidden after a pointer press until a key. Tab into the list rings the last member
+  when one is shown. The `hovered` row is written on a pointer over a row only when it changes, cleared when its row
+  leaves the rows and when the list goes, if it is still the one written.
+- **A tree's keys** (`TreeNavigation`, dom §7) over heads (level 1) and rows (level 2), never bodies: ↑ ↓ Home End; →
+  opens a folded head or a closed row, on an open head goes to its first row; ← closes an open row or head, on a closed
+  row goes to its head. A move scrolls its entry into view below the sticking head. Enter is `onActivate`, else the
+  row's press; Space the press; a right-click, Shift+F10 and the menu key `onMenu`.
+- **A removal says where the focus goes** (dom §7): a focused row folded away gives the focus to its group's head; a
+  focused body closed gives it to its row; an entry only scrolled out of the window leaves it with the list (the tab
+  stop), as the tree's.
+
+## 4. Performance
+
+- A scroll frame within the window allocates nothing, warm (`_test/grouped-list.quick.ts`, `test:perf`): the position
+  offered, the frame's tick, `listWindow`'s frame and its rest re-armed, the window placed. A head's sticking is the
+  style's. Why: a list of every item in a large document scrolls at the display's rate.
+
+## Configuration
+
+| Item                      | Default               | Why                                   | Alternatives |
+| ------------------------- | --------------------- | ------------------------------------- | ------------ |
+| `openMany`                | off                   | one open row keeps the list scannable | on           |
+| `folded`                  | the list's own, empty | groups open: what they hold shows     | the host's   |
+| `empty`                   | "Nothing to show"     | generic                               | the app's    |
+| `headHeight`, `rowHeight` | 24 px until measured  | `--msui-row`                          | any px       |
