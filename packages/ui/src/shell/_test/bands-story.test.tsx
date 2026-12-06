@@ -12,6 +12,8 @@
 // the story's Add a track row, the pointer over the Track's cells. Each case of the design mock's twin, on the shell;
 // its two drag cases are the drag's (`dock-drag.test.tsx`, the band guides) and Move to's (`move-to.test.tsx`).
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomHost, flush, flushFrame, render } from '../../dom/index.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
@@ -118,6 +120,38 @@ describe('edges (the twin’s edges)', () => {
     expect(m.shell.bands.of('scale')?.edge).toBe('bottom');
     expect(m.q('[data-band="scale"]')).not.toBeNull();
   });
+});
+
+/** The view's rules (generated), flattened enough to read a top-level rule's selector back. */
+const viewCss = readFileSync(path.resolve(import.meta.dirname, '..', '_generated/view.module.css.ts'), 'utf8');
+
+describe('an upright band draws its content (shell §2.1, Bands: the whole band along it)', () => {
+  // the rule that gives an upright band's view the band's height, definite: a content of `height: 100%` draws it
+  const upright = [...viewCss.matchAll(/\n([^{}\n][^{}]*)\{\s*height: 100%;?\s*\}/g)]
+    .map((m) => m[1].trim())
+    .find((sel) => sel.includes('data-band'));
+
+  for (const edge of ['left', 'right'] as const) {
+    for (const mode of ['over', 'push'] as const) {
+      it(`at the ${edge}, ${mode === 'over' ? 'over the content' : 'pushing it'}: its body’s content is the band’s height`, () => {
+        const m = mount({
+          setup: (s) => {
+            s.place('colourBar', 'band', edge);
+            s.bands.setMode('colourBar', mode);
+          },
+        });
+        const bar = band(m, 'colourBar');
+        expect(bar.dataset.edge).toBe(edge);
+        expect(bar.dataset.mode).toBe(mode);
+        expect(upright, 'a rule for an upright band’s body').toBeDefined();
+        const content = bar.querySelector<HTMLElement>('[data-colour-bar]')!.closest('.msui-shell-view-bodyContent')!;
+        expect(content.matches(upright!)).toBe(true);
+        // never a band across the content: its size is its content's (the fit)
+        const track = band(m, 'track').querySelector('.msui-shell-view-bodyContent')!;
+        expect(track.matches(upright!)).toBe(false);
+      });
+    }
+  }
 });
 
 describe('over or push (the twin’s over or push)', () => {
