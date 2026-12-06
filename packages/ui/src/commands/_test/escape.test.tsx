@@ -197,4 +197,19 @@ describe('the Escape ladder', () => {
     expect(key(document.body).defaultPrevented).toBe(true);
     scope.dispose();
   });
+  it('a press where the ladder leaves the body’s keys (an app’s canvas) gives them away', () => {
+    const root = mountRoot();
+    const canvas = document.createElement('div');
+    canvas.setAttribute('data-canvas', '');
+    const panel = document.createElement('div');
+    root.append(canvas, panel);
+    const { on, list } = rungs();
+    ladder = escapeLadder(root, [{ ...list[0]!, unfocused: true }], { unfocused: { leaves: '[data-canvas]' } });
+    on.draft.set(true);
+    press(canvas);
+    expect(key(document.body).defaultPrevented).toBe(false);
+    expect(on.draft.value).toBe(true);
+    press(panel);
+    expect(key(document.body).defaultPrevented).toBe(true);
+  });
 });

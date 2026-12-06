@@ -1093,8 +1093,10 @@ person's.
   the body), an `unfocused` ladder hears Escape at the window (after every listener of the document) only when its root
   is the one last used: the last press or focus on the page was inside it, and nothing outside every such root was
   pressed or focused since (a press or focus on the host page clears it; keyboard only, before any use, none); then only
-  an `unfocused` first active rung runs. Why: a control removed under the focus leaves it on the body and what is over
-  the content must still go, but a host page's Escape is never a shell's, and two shells never both take it.
+  an `unfocused` first active rung runs. A press where the ladder `leaves` the body's keys gives them away (the shell:
+  the stage's canvas, `data-msui-stage-canvas`, whose app reads them, a tool's Escape first). Why: a control removed
+  under the focus leaves it on the body and what is over the content must still go, but a host page's Escape is never a
+  shell's, and two shells never both take it.
 - **Back** in a card: no key of the shell's; the host binds `view.back` (§3.6).
 - **Menus from the keyboard**: a rail button's menu by Shift+F10 or the menu key; a view's layout menu by its ⋯ button
   (`aria-haspopup="menu"`).

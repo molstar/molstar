@@ -93,6 +93,33 @@ describe('Escape on the page with a tool on and the menu open', () => {
   });
 });
 
+describe('Escape on the page after a press on the canvas, a tool on and a view over the content', () => {
+  it('is the canvas’s (the tool first): the shell’s ladder leaves the view over the content', async () => {
+    const { shell } = viewer;
+    const saved = shell.save();
+    const placed = shell.place('core.tab.scene', 'over');
+    flush();
+    expect(placed).toMatchObject({ ok: true });
+    expect(shell.placements.over.value).toBe('core.tab.scene');
+    try {
+      await plugin.api.tool.set({ tool: 'measure' });
+      await plugin.settle();
+      canvasBox().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true }));
+      (document.activeElement as HTMLElement | null)?.blur();
+      expect(document.activeElement).toBe(document.body);
+      key(document.body, 'Escape');
+      await plugin.settle();
+      flush();
+      expect(shell.placements.over.value).toBe('core.tab.scene');
+    } finally {
+      await plugin.api.tool.clear();
+      shell.placements.escape();
+      shell.restore(saved);
+      flush();
+    }
+  });
+});
+
 describe('the menu is not modal (viewer › Command menu)', () => {
   it('after a canvas drag Tab or its key goes back into it; closing gives the focus back to what opened it', async () => {
     const opener = el.querySelector<HTMLElement>('nav button[aria-label]')!;

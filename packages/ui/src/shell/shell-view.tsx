@@ -222,7 +222,8 @@ export function ShellView(props: ShellViewProps) {
       { id: 'expanded', active: () => shell.expanded.value, run: () => shell.toggleExpanded(false) },
       { id: 'maximized', active: () => !!shell.maximized.value, run: () => shell.maximize(undefined) },
     ],
-    { unfocused: true, listen: on },
+    // a press on the stage's canvas gives the body's keys to the app's canvas (its tool's Escape first)
+    { unfocused: { leaves: '[data-msui-stage-canvas]' }, listen: on },
   );
   onCleanup(() => ladder.dispose());
   // Fullscreen: the model asks, the view does it on the shell's root and writes back what the browser did (its own Esc
