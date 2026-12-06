@@ -551,9 +551,11 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   volume: Add representation ›, Move…, Clip this…, Slab through this… (a map loaded alone is cut too), Remove; a volume
   representation: Remove; a structure's Density: Stream density, Stop streaming or Retry (Volume); a particle list: Add
   representation ›, Focus, Move…, Remove; a particle representation: Remove (Particles); a shape: Move…; a measurement:
-  Remove. Assembly, Crystal symmetry, the model index and the hierarchy presets are the structure and trajectory lanes';
-  a preset's preview, the mode, thumbnails and Save look as preset are the menu's Preset group (Looks); Undo is
-  History's.
+  Remove. A structure's and a component's Focus focuses the selection (`focus.set` of `selection`) where the node holds
+  part of it (`holdsSelection`, read when it runs), else the node, as the canvas's selection menu; a click or a
+  double-click stays on the row's own target (the authors). Assembly, Crystal symmetry, the model index and the
+  hierarchy presets are the structure and trajectory lanes'; a preset's preview, the mode, thumbnails and Save look as
+  preset are the menu's Preset group (Looks); Undo is History's.
 - **Lazy rows** (an entity, a chain, a residue) are no scene model nodes: the tree reads them from their lists
   (`node(id)`).
 - **Search** (F-SCENE-4) takes the toolbar's place: the matches by label in tree order, flat, over every node and the
@@ -1204,7 +1206,7 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
 
 The stage's `selection` slot (F-SEL-10): while something is selected (any kind: its caption the summary's words), an
 elevated toolbar, made once (its items keyed by id, its caption, title and menu followed in place: a new pick keeps the
-focus and an open menu): the summary as a menu button (its caption the count; its menu the `selection` route, Menus:
+focus and an open menu): the summary as a menu button (its caption the count; its menu its own rows, uncut, Menus:
 Focus, Make a component…, Measure…, Clip… open their section in the panel, More in Selection), then Color (the panel at
 Color: `view.show-section`, the one exception to the command-menu rule), Show as (the command menu on
 `representation.set` with the selection as its target), Hide (`representation.hide`), Clear (the focus is the toolbar's
@@ -1230,17 +1232,32 @@ and its focus and selection rung (EC-345; Command menu › Escape's one order).
 
 ### Menus
 
-The stage's menus are routes by kind on ui's `ContextMenus` (context-menu §3; `stageMenus`,
-`views/selection/selection-bar-view.tsx`): `atom` (titled by the pick's label), `canvas` and `selection` (the bar's
-summary menu), each its `SelectionBarModel` rows, opened through `openRouteMenu` (one route menu open at a time). At
-most nine rows show, the rest under More… (ui's default cut: the atom menu's nine rows, an extension's after them under
-More…). A thing in the selection opens the selection's menu (`inSelection`: `SelectionBarModel.holds`, the pick has an
-atom in the selection; `selectionKind` `selection`), so a row acts on the set: titled in the bar's words ("5 residues"),
-its rows `selectionMenu` (Focus, Color…, Show as…, Hide, then the summary's after its Focus), each on
-`target: 'selection'`; the bar's summary menu is the same route on the selection itself (`menu`: Color, Show as and Hide
-are the bar's buttons). Why: the authors, with GATE 2's answer: Color… and Show as… on a selected range acted on the one
-residue (menus and selection, M1). Why not `installMenuRoutes` on the canvas: its `find` is synchronous, and the
-canvas's kind is known only after `scene.pick` answers; its gesture is the canvas's own (below).
+The canvas's menus are routes by kind on ui's `ContextMenus` (context-menu §3; `stageMenus`,
+`views/selection/selection-bar-view.tsx`): `atom` (titled by the pick's label), `canvas` and `selection`, each its
+`SelectionBarModel` rows, opened through `openRouteMenu` (one route menu open at a time), at most nine rows each, the
+rest under More… (ui's default cut: the atom menu's nine rows, an extension's after them under More…; GATE 2).
+
+- **The selection's menu on a thing in it**: where the atom under the pointer (`atom`, the pick at `element`) is
+  selected (`inSelection`: `SelectionBarModel.holds`; `selectionKind` `selection`), a right-click opens the selection's
+  menu, so a row acts on the set: titled in the bar's words ("5 residues"), its rows `selectionMenu` (Focus, Color…,
+  Show as…, Hide, then the summary's after its Focus), each on `target: 'selection'`. The picked atom, never the whole
+  pick: a residue sharing one selected atom, right-clicked on another, keeps its atom menu (its Color… colors what was
+  pointed at); a selection in another structure, or of other kinds only, is not one the pick is in. Why: the authors,
+  with GATE 2's answer: Color…, Show as… and Focus on a selected range acted on the one residue (menus and selection,
+  M1).
+- **The thing's own rows, a narrow away**: the selection's route has a path, [the selection, the thing]: the title row's
+  narrow button ("Narrow to GLU 12", Alt+↓) re-opens the menu at the same point as the thing's atom menu (Measure from
+  here, Copy address, an extension's rows), its widen (Alt+↑) comes back (M5). Why: on a selected atom the selection's
+  menu would hide them.
+- **The check is said when it fails** (`holdsSelection`, also a scene node's Focus): false for a real "not in it" (a
+  pick of no structure, a node gone, `struct.target.no-structure`, `struct.scene.not-found`); any other failure false
+  too, with a warning in the log, `struct.viewer.selection-check-failed`. A row of the selection's menu whose selection
+  was cleared while it was open runs nothing and says so (a warning, `struct.selection.empty`, the selection's words).
+- **The bar's summary menu is not one of these**: its own rows (`menu`), uncut (its separated More in Selection last),
+  its Color, Show as and Hide the bar's buttons. Why: ui's cut is per `ContextMenus`, and the bar's menu was never cut.
+
+Why not `installMenuRoutes` on the canvas: its `find` is synchronous, and the canvas's kind is known only after
+`scene.pick` answers; its gesture is the canvas's own (below).
 
 A right-click on the canvas (A5; `rightClick`, `views/selection/canvas-menu.ts`: a right press within the click slop,
 `config.interaction.clickSlopPx`, the canvas's one click rule; a right drag, a pan, opens nothing; the browser's menu
@@ -1248,13 +1265,13 @@ suppressed on the canvas either way; `contextmenu` at the press, macOS, waits fo
 off the canvas is forgotten; the menu's first row takes the focus on every path), or a press held on touch
 (`@molstar/ui`'s `longPress`: iOS sends no `contextmenu`; a touch's `contextmenu` is left to it), listened once a canvas
 (attached again, it moves), asks `scene.pick` at the point (CSS px from the canvas's top-left; no view, none): on
-something in the selection, the selection's menu (above); on something else, the atom menu, titled by its label (the
-route's `title`): Select, Add to selection, Focus, Show surroundings (`focus.set` without framing), Color… (a swatch per
-color, `picture`), Show as…, Measure from here (the atom under the pointer, picked again at `element`: the next pick of
-the measurement running, its kind kept; else the tool on at its last kind, this its first pick), Make a component, Copy
-address (`targets.print`, the clipboard where there is one); on nothing, the canvas menu: Reset camera, Back, Select
-all, Clear selection (greyed when empty), Hide legends or Show legends (`view.legends`), Screenshot (`view.export`).
-Each row runs its command.
+something whose atom under the pointer is selected, the selection's menu (above); on something else, the atom menu,
+titled by its label (the route's `title`): Select, Add to selection, Focus, Show surroundings (`focus.set` without
+framing), Color… (a swatch per color, `picture`), Show as…, Measure from here (the atom under the pointer, picked again
+at `element`: the next pick of the measurement running, its kind kept; else the tool on at its last kind, this its first
+pick), Make a component, Copy address (`targets.print`, the clipboard where there is one); on nothing, the canvas menu:
+Reset camera, Back, Select all, Clear selection (greyed when empty), Hide legends or Show legends (`view.legends`),
+Screenshot (`view.export`). Each row runs its command.
 
 ## Looks
 
