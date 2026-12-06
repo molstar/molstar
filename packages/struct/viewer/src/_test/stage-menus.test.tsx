@@ -302,21 +302,45 @@ describe('the selection’s menu, on a thing in the selection', () => {
     expect(set[0].args).toMatchObject({ target: 'selection' });
   });
 
-  it('Focus and Hide act on the selection', async () => {
+  /** A right-click at a residue, then the row `label` of the menu it opens. */
+  const runRow = async (label: string) => {
+    rightClick(1, 1);
+    await settle();
+    const row = [...menus()[0].querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')].find(
+      (r) => r.textContent?.trim() === label,
+    )!;
+    row.click();
+    await settle();
+  };
+
+  // the authors: "the same thing with focus: if there is a selection, i would expect the selection gets focused"
+  it('Focus focuses the selection, not the residue under the pointer', async () => {
     await plugin.api.selection.set({ target: 'A:10-14' });
     await settle();
     overResidue();
-    for (const label of ['Focus', 'Hide']) {
-      rightClick(1, 1);
-      await settle();
-      const row = [...menus()[0].querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')].find(
-        (r) => r.textContent?.trim() === label,
-      )!;
-      row.click();
-      await settle();
-    }
-    expect(runs.find((r) => r.id === 'focus.set')?.args).toMatchObject({ target: 'selection' });
-    expect(runs.find((r) => r.id === 'representation.hide')?.args).toMatchObject({ target: 'selection' });
+    await runRow('Focus');
+    const focus = runs.filter((r) => r.id === 'focus.set');
+    expect(focus).toHaveLength(1);
+    expect(focus[0].args).toEqual({ target: 'selection' });
+  });
+
+  it('outside the selection, the atom menu’s Focus focuses the thing under the pointer', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue('A:30', 'ALA 30 | A');
+    const { residue } = residueTargets('A:30');
+    await runRow('Focus');
+    const focus = runs.filter((r) => r.id === 'focus.set');
+    expect(focus).toHaveLength(1);
+    expect(focus[0].args).toEqual({ target: residue });
+  });
+
+  it('Hide hides the selection', async () => {
+    await plugin.api.selection.set({ target: 'A:10-14' });
+    await settle();
+    overResidue();
+    await runRow('Hide');
+    expect(runs.find((r) => r.id === 'representation.hide')?.args).toEqual({ target: 'selection' });
   });
 });
 
