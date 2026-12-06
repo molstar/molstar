@@ -36,7 +36,7 @@ describe('Legend, its marks and size', () => {
     render(() => <Legend items={items} />, host);
     const marks = [...host.querySelectorAll<HTMLElement>(`.${classes.mark}`)];
     expect(marks[0].classList.contains(classes.outline)).toBe(true);
-    expect(marks[0].style.getPropertyValue('--msui-legend-color')).toBe('#2c7bb6');
+    expect(marks[0].parentElement!.style.getPropertyValue('--msui-legend-color')).toBe('#2c7bb6');
     expect(marks[1].classList.contains(classes.hatched)).toBe(true);
     // computed from the legend's sheet: the outline a 12 px ring, not a fill; the hatched square edged in its ink
     const remove = applyLegendSheet();

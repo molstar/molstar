@@ -20,7 +20,10 @@ what it lists when the app asks it to. Code comments cite its sections (`legend 
   (`console.warn`). Why not a position added to the label: the app keys `shown` and `selected` by ids it knows.
   - `shown` with `toggle(id)`: an **eye** at the entry's end, a pressed toggle named "Hide <label>" (shown) or "Show
     <label>" (hidden, pressed). A hidden entry's eye is a state of the entry (`rowState`): it shows while idle; a shown
-    one's on the entry's hover or focus, as a row's actions (styles §8.5).
+    one's on the entry's hover or focus, as a row's actions (styles §8.5). A hidden entry (`data-legend-hidden`) draws
+    its mark and label in the muted ink, over a selected one's accent (the color is set on the mark's slot, so the
+    entry's rule can set the mark's own). Why: a hidden entry reads hidden at a glance, as a hidden layer does, not only
+    by its eye.
   - `selected` with `select(id)`: the **label a button** that selects; the selected entry is `aria-current`, its label
     bold in the accent.
   - `menu(id, anchor, { keyboard, onClose })`: a **⋯** per entry on hover (`aria-haspopup="menu"`, its click never
