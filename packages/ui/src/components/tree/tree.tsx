@@ -326,8 +326,12 @@ export function Tree<R>(props: TreeProps<R>) {
       if (entry.el.parentElement !== parent) {
         // a move takes the focus out of a row (a fold's clip and back): put back where it was
         const at = focusIn(entry.el);
-        parent.append(entry.el);
-        if (at && !entry.el.contains(deepActiveElement(entry.el.ownerDocument) ?? null)) refocus(entry.el, at);
+        const el = entry.el;
+        // the tree's own move (Chrome blurs a focused element it moves): a pending key move stays (tree §1)
+        nav.own(() => {
+          parent.append(el);
+          if (at && !el.contains(deepActiveElement(el.ownerDocument) ?? null)) refocus(el, at);
+        });
       }
     } else {
       entry = make(key, item, parent);
@@ -439,12 +443,14 @@ export function Tree<R>(props: TreeProps<R>) {
     // A move takes the focus out of the row (a row just made for a new value, its focus put back in `take`): kept.
     const focused = [...next.values()].find((e) => focusIn(e.el));
     const was = focused && focusIn(focused.el);
-    let at: Node | null = box.firstChild;
-    for (const entry of next.values()) {
-      if (entry.el === at) at = at.nextSibling;
-      else box.insertBefore(entry.el, at);
-    }
-    if (focused && was && !focusIn(focused.el)) refocus(focused.el, was);
+    nav.own(() => {
+      let at: Node | null = box.firstChild;
+      for (const entry of next.values()) {
+        if (entry.el === at) at = at.nextSibling;
+        else box.insertBefore(entry.el, at);
+      }
+      if (focused && was && !focusIn(focused.el)) refocus(focused.el, was);
+    });
   };
   bind(
     derive([laid.asReadonly, list.range, rowHeight], (items, w, rh) => ({ items, w, rh })),
@@ -460,7 +466,9 @@ export function Tree<R>(props: TreeProps<R>) {
     motion = undefined;
     for (const a of m.anims) a.cancel();
     // The block's rows (an opening's) go back among the others; a closing's leave with the layout.
-    for (const el of m.block) if (el.isConnected) content!.append(el);
+    nav.own(() => {
+      for (const el of m.block) if (el.isConnected) content!.append(el);
+    });
     m.wrap.remove();
     layout();
   }

@@ -338,4 +338,40 @@ describe('a row’s focus', () => {
     await runFrames();
     expect(document.activeElement).toBe(act);
   });
+
+  it('the tree moving its focused row in the DOM (Chrome blurs it) keeps a pending move', async () => {
+    const t = await mount();
+    t.item('r2').focus();
+    flush();
+    await runFrames();
+    // Chrome sends `blur` and a `focusout` with no related target when it moves a focused element: as it does here
+    const insert = Node.prototype.insertBefore;
+    const append = Element.prototype.append;
+    const blurIfFocused = (n: unknown) => {
+      const a = document.activeElement;
+      if (n instanceof Node && a && n.contains(a)) {
+        a.dispatchEvent(new FocusEvent('blur', { relatedTarget: null }));
+        a.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+      }
+    };
+    Node.prototype.insertBefore = function <T extends Node>(this: Node, n: T, ref: Node | null): T {
+      blurIfFocused(n);
+      return insert.call(this, n, ref) as T;
+    };
+    Element.prototype.append = function (this: Element, ...ns: (Node | string)[]) {
+      for (const n of ns) blurIfFocused(n);
+      return append.apply(this, ns);
+    };
+    onTestFinished(() => {
+      Node.prototype.insertBefore = insert;
+      Element.prototype.append = append;
+    });
+    t.send('ArrowDown');
+    // r1 and r2 swap places: the tree puts r2's element in screen order (a move of the focused row)
+    const v = t.rows.value;
+    t.rows.set([v[0], v[2], v[1], ...v.slice(3)]);
+    flush();
+    await runFrames();
+    expect(t.focused()).toBe('r3');
+  });
 });

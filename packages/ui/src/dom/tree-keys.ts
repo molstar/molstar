@@ -145,6 +145,20 @@ export class TreeNavigation<R> {
     };
   }
 
+  /**
+   * Runs the tree's own DOM work (a row moved into screen order or a fold's clip, its focus put back): a blur or focus
+   * it makes (Chrome blurs a focused element it moves) is not one from elsewhere, so a move not landed stays.
+   */
+  own<T>(fn: () => T): T {
+    const landing = this.#landing;
+    this.#landing = true;
+    try {
+      return fn();
+    } finally {
+      this.#landing = landing;
+    }
+  }
+
   /** Focuses the row at `index` (clamped), scrolling it into view. */
   focusIndex(index: number): void {
     const rows = this.#o.rows();
