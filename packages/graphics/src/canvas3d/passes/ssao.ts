@@ -27,7 +27,7 @@ import type { PostprocessingProps } from './postprocessing.js';
 import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PassTargets } from './pass-targets.js';
-import type { FrameContext } from './frame-context.js';
+import { type FrameContext, setFrameBounds } from './frame-context.js';
 import { type DepthLevelLayout, DepthLevels, MaxDepthLevels } from './depth-levels.js';
 import { SsaoParams, SsaoMultiScaleParams, MaxSamples, MaxBlurKernelSize, type SsaoProps } from './params.js';
 import { isSsaoEnabled, isTransparentSsaoEnabled } from '../effects/params.js';
@@ -443,14 +443,10 @@ export class SsaoPass {
       // a level j texel is 2^j / s frame pixels, a context level c one 2^c / scale: c = j + log2(scale / s)
       ValueCell.updateIfChanged(cv.uContextLevelShift, Math.round(Math.log2(context.scale / s)));
       const fb = this.renderable.values.uFrameBounds;
-      Vec4.set(
-        fb.ref.value,
-        -crop.offsetX / w,
-        -crop.offsetY / h,
-        (crop.fullWidth - crop.offsetX) / w,
-        (crop.fullHeight - crop.offsetY) / h,
-      );
-      ValueCell.update(fb, fb.ref.value);
+      ValueCell.update(fb, setFrameBounds(fb.ref.value, crop, w, h));
+      // the samples clamped to the frame and its guard band, past the frame read from the context
+      const rb = this.renderable.values.uReadBounds;
+      ValueCell.update(rb, setFrameBounds(rb.ref.value, crop, w, h, context.guard));
     }
 
     ValueCell.updateIfChanged(this.blurFirstPassRenderable.values.uNear, camera.near);
@@ -733,6 +729,8 @@ export const SsaoSchema = {
   tContextDepthTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   /** the frame in the tile's uv, as `uBounds` (a sample is clamped to it) */
   uFrameBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+  /** the frame and its guard band (`FrameContext.guard`) in the tile's uv: a sample is clamped to it */
+  uReadBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
   /** the context's pyramid, as `tDepthLevels`; its level 0 `tContextDepth` */
   tContextLevels: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tContextLevelsTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
@@ -828,6 +826,7 @@ function getSsaoRenderable(
     tContextDepth: ValueCell.create(depthLevelsTexture),
     tContextDepthTransparent: ValueCell.create(transparentDepthLevelsTexture),
     uFrameBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
+    uReadBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
     tContextLevels: ValueCell.create(depthLevelsTexture),
     tContextLevelsTransparent: ValueCell.create(transparentDepthLevelsTexture),
     uContextLevelRects: ValueCell.create(new Array(MaxDepthLevels * 4).fill(0)),

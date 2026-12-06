@@ -46,12 +46,12 @@ bool isBackground(const in float depth) {
     return depth == 0.0;
 }
 
-// inset by half a texel to avoid sampling texels outside the viewport; a tile of an image with its frame's context:
-// the frame's, a sample past the tile reads the context
+// inset by half a texel to avoid sampling texels outside the viewport; an image with its frame's context: the frame's
+// and its guard band (\`FrameContext.guard\`), a sample past the tile reads the context
 vec2 clampToBounds(const in vec2 coords) {
     vec2 halfTexel = 0.5 / uTexSize;
     #ifdef dFrameContext
-        return clamp(coords, uFrameBounds.xy + halfTexel, uFrameBounds.zw - halfTexel);
+        return clamp(coords, uReadBounds.xy + halfTexel, uReadBounds.zw - halfTexel);
     #else
         return clamp(coords, uBounds.xy + halfTexel, uBounds.zw - halfTexel);
     #endif

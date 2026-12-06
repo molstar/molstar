@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { PostprocessingParams, type PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
 import type { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
@@ -100,6 +101,8 @@ interface Case {
   readonly size?: readonly [frame: number, target: number];
   /** the levels a pixel may be off by (default 1), with why */
   readonly levels?: readonly [levels: number, why: string];
+  /** the most pixels off on a row or column (default 4), with why */
+  readonly line?: readonly [pixels: number, why: string];
   /** the background's colour (default white) */
   readonly background?: number;
 }
@@ -138,6 +141,12 @@ const Cases: Case[] = [
   { name: 'shadow', postprocessing: on('shadow') },
   // long rays, many steps: shadows reach a tile's edge, where the fade is the frame's (`uFrameBounds`)
   { name: 'shadow, long', postprocessing: on('shadow', { steps: 16, maxDistance: 12 }) },
+  {
+    // rays far past the overlap: past the tile they read the frame's context's depth
+    name: 'shadow, past the tile',
+    postprocessing: on('shadow', { steps: 32, maxDistance: 40 }),
+    line: [8, "a ray's hit tested against the context's coarser depth, along a shadow's edge"],
+  },
   { name: 'outline', postprocessing: on('outline') },
   { name: 'outline, pixel ratio 2', postprocessing: on('outline'), pixelRatio: 2 },
   {
@@ -256,8 +265,55 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
       expect(whole.grid.tiles.length).toBe(1);
       expect(new Set(whole.data).size).toBeGreaterThan(4);
       expect(d.pixels, JSON.stringify(d)).toBeLessThanOrEqual(size * size * 0.001);
-      expect(d.line, JSON.stringify(d)).toBeLessThanOrEqual(4);
+      expect(d.line, JSON.stringify(d)).toBeLessThanOrEqual(c.line?.[0] ?? 4);
       if (c.exact) expect(d.differ, JSON.stringify(d)).toBeLessThanOrEqual(size * size * 0.001);
+    });
+  }
+
+  // past the frame's edge, occlusion's samples and the shadows' rays read the frame's context's guard band: a whole
+  // image of `Edge`² zoomed in (1CBS past every edge) as the middle of a frame `Band` pixels larger a side, at the same
+  // pixels an Å; the guard band at most an eighth of the frame (`ImageTiles.maxGuard`: 60)
+  const Edge = 480;
+  const Band = 120;
+  // `most`: the pixels off by more than 8 levels (without the band about 120 and 23000; with it what reaches past it)
+  const Edges = [
+    { name: 'occlusion', postprocessing: on('occlusion'), most: 60 },
+    { name: 'shadow', postprocessing: on('shadow', { steps: 32, maxDistance: 20 }), most: 8000 },
+  ];
+  for (const e of Edges) {
+    it(`${e.name} past the frame's edge reads its guard band`, async () => {
+      const canvas = plugin.canvas3d!;
+      const pass = plugin.renderer.imagePass;
+      const camera = canvas.camera.getSnapshot();
+      try {
+        canvas.graphics.setPixelScale(1);
+        canvas.camera.setState({ mode: 'perspective' });
+        canvas.setProps({ renderer: { ...canvas.props.renderer, backgroundColor: Color(0xffffff) } });
+        const { position, target } = canvas.camera.state;
+        canvas.camera.setState({ position: Vec3.lerp(Vec3(), target, position, 0.22) });
+        canvas.commit(true);
+        pass.setProps({
+          multiSample: { ...pass.props.multiSample, mode: 'off' },
+          postprocessing: PD.merge(PostprocessingParams, pass.props.postprocessing, { ...Plain, ...e.postprocessing }),
+          illumination: { ...pass.props.illumination, enabled: false },
+        });
+        await pass.updateBackground();
+        const whole = await pass.getPixels(SyncRuntimeContext, Edge, Edge);
+        // the same focal length in pixels: the field of view of the larger frame
+        const { fov } = canvas.camera.state;
+        canvas.camera.setState({ fov: 2 * Math.atan((Math.tan(fov / 2) * (Edge + 2 * Band)) / Edge) });
+        canvas.commit(true);
+        const region = { x: Band, y: Band, width: Edge, height: Edge };
+        const larger = await pass.getPixels(SyncRuntimeContext, Edge + 2 * Band, Edge + 2 * Band, { region });
+        const d = compare(whole.data, larger.data, Edge, 8);
+        if (Measure)
+          process.stderr.write(`edges ${e.name}: ${JSON.stringify(d)}
+`);
+        expect(d.pixels, JSON.stringify(d)).toBeLessThanOrEqual(e.most);
+      } finally {
+        canvas.camera.setState(camera);
+        canvas.commit(true);
+      }
     });
   }
 });

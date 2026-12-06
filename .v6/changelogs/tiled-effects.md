@@ -23,3 +23,8 @@
   image the far levels from the frame's context.
 - Bloom at a large reach renders tiled images without seams: past what a tile overlaps, a first pass over the tiles
   gathers the frame's coarser levels, the tiles then render again reading them.
+- Shadows reaching past what a tile can overlap render tiled images without seams: a ray past its tile reads the
+  frame's context's depth.
+- Images (whole or tiled) with occlusion or shadows read depth past the frame's edge: the frame's context renders a
+  guard band around it (up to an eighth of its longer side), so that the edges are shaded as the inside, by what lies
+  just outside the view.

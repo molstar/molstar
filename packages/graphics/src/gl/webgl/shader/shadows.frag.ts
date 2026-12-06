@@ -47,9 +47,37 @@ float getDepth(const in vec2 coords) {
     #endif
 }
 
-// faded at the frame's edges (uFrameBounds: a tile of an image fades as the whole frame)
+#ifdef dFrameContext
+    // an image with its frame's context (\`FrameContext\`): a ray past the tile reads its depth, within the frame and
+    // its guard band (\`uReadBounds\`)
+    bool outsideRead(const in vec2 p) {
+        return p.x < uReadBounds.x || p.y < uReadBounds.y || p.x > uReadBounds.z || p.y > uReadBounds.w;
+    }
+
+    float getRayDepth(const in vec2 coords) {
+        if (!outsideBounds(coords)) return getDepth(coords);
+        vec2 uv = (coords - uFrameBounds.xy) / (uFrameBounds.zw - uFrameBounds.xy);
+        uv = uv * uContextUv.xy + uContextUv.zw;
+        #ifdef dPackedContextDepth
+            return unpackRGBAToDepth(texture2D(tContextDepth, uv));
+        #else
+            return texture2D(tContextDepth, uv).r;
+        #endif
+    }
+#else
+    bool outsideRead(const in vec2 p) {
+        return outsideBounds(p);
+    }
+
+    float getRayDepth(const in vec2 coords) {
+        return getDepth(coords);
+    }
+#endif
+
+// faded at the edges of what the rays read (\`uReadBounds\`: a tile of an image fades as the whole frame, with its
+// context at its guard band's)
 float screenFade(const in vec2 coords) {
-    vec2 c = (coords - uFrameBounds.xy) / (uFrameBounds.zw - uFrameBounds.xy);
+    vec2 c = (coords - uReadBounds.xy) / (uReadBounds.zw - uReadBounds.xy);
     vec2 fade = max(12.0 * abs(c - 0.5) - 5.0, vec2(0.0));
     return saturate(1.0 - dot(fade, fade));
 }
@@ -73,12 +101,12 @@ vec3 screenSpaceShadow(const in vec3 position, const in vec3 lightDirection, con
         rayCoords.xyz = (rayCoords.xyz / rayCoords.w) * 0.5 + 0.5;
         rayCoords.xy = boundsCoordsToFullCoords(rayCoords.xy);
 
-        if (outsideBounds(rayCoords.xy)) {
+        if (outsideRead(rayCoords.xy)) {
             return lightColor;
         }
 
         // Compute the difference between the ray's and the camera's depth
-        float depth = getDepth(rayCoords.xy);
+        float depth = getRayDepth(rayCoords.xy);
         float viewZ = getViewZ(depth);
         float zDelta = rayPos.z - viewZ;
 

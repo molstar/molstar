@@ -81,12 +81,35 @@ export namespace ImageTiles {
 
   /**
    * The scale of a tiled frame's context (`FrameContext`): the largest power-of-two fraction, at most a half, at which
-   * the whole `width` × `height` frame fits a target of `maxSide` (`contextSize`)
+   * the whole `width` × `height` frame and its guard band (`guard` frame pixels a side, `context`) fit a target of
+   * `maxSide` (`contextSize`)
    */
-  export function contextScale(width: number, height: number, maxSide: number): number {
+  export function contextScale(width: number, height: number, maxSide: number, guard = 0): number {
     let scale = 0.5;
-    while (scale > 1 / 65536 && Math.max(...contextSize(width, height, scale)) > maxSide) scale /= 2;
+    while (scale > 1 / 65536 && Math.max(...contextSize(width + 2 * guard, height + 2 * guard, scale)) > maxSide)
+      scale /= 2;
     return scale;
+  }
+
+  /** The widest guard band of a `width` × `height` frame (`context`): an eighth of its longer side */
+  export function maxGuard(width: number, height: number) {
+    return Math.floor(Math.max(width, height) / 8);
+  }
+
+  /**
+   * The context of a `width` × `height` frame (`FrameContext`) for effects reading its depths `guard` frame pixels past
+   * it (at most `maxGuard`): its scale (`contextScale`), and the guard band in whole context texels
+   */
+  export function context(width: number, height: number, maxSide: number, guard: number) {
+    let g = Math.min(Math.max(0, guard), maxGuard(width, height));
+    let scale = contextScale(width, height, maxSide, g);
+    // whole texels of the context: its grid the frame's from its first texel
+    g = Math.ceil(g * scale) / scale;
+    while (scale > 1 / 65536 && Math.max(...contextSize(width + 2 * g, height + 2 * g, scale)) > maxSide) {
+      scale /= 2;
+      g = Math.ceil(g * scale) / scale;
+    }
+    return { scale, guard: g };
   }
 
   /** The context's size at `scale` (`contextScale`): the frame's sides scaled, rounded up */
@@ -95,20 +118,22 @@ export namespace ImageTiles {
   }
 
   /**
-   * The context's view of a `width` × `height` frame at `scale`: its size (`contextSize`, its sides rounded up), `crop`
-   * the crop rendering it (in its texels: the frame at its scale, its first texel the frame's, counted from a target's
-   * first texel: its top-left, its bottom-left `fromBottom`), `uv` what a frame's uv (from the first texel) maps to the
-   * context's by: `uv * [0, 1] + [2, 3]`
+   * The context's view of a `width` × `height` frame at `scale` with a guard band of `guard` frame pixels a side
+   * (`context`: whole context texels): its size (`contextSize`, its sides rounded up), `crop` the crop rendering it (in
+   * its texels: the frame at its scale, the band's first texel its first, counted from a target's first texel: its
+   * top-left, its bottom-left `fromBottom`), `uv` what a frame's uv (from the first texel) maps to the context's by:
+   * `uv * [0, 1] + [2, 3]`
    */
-  export function contextView(width: number, height: number, scale: number, fromBottom: boolean) {
-    const [w, h] = contextSize(width, height, scale);
+  export function contextView(width: number, height: number, scale: number, fromBottom: boolean, guard = 0) {
+    const g = guard * scale;
+    const [w, h] = contextSize(width + 2 * guard, height + 2 * guard, scale);
     const fullWidth = width * scale;
     const fullHeight = height * scale;
     return {
       width: w,
       height: h,
-      crop: { fullWidth, fullHeight, offsetX: 0, offsetY: fromBottom ? fullHeight - h : 0 },
-      uv: [fullWidth / w, fullHeight / h, 0, 0] as [number, number, number, number],
+      crop: { fullWidth, fullHeight, offsetX: -g, offsetY: fromBottom ? fullHeight + g - h : -g },
+      uv: [fullWidth / w, fullHeight / h, g / w, g / h] as [number, number, number, number],
     };
   }
 

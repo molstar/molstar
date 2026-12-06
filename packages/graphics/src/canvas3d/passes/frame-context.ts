@@ -4,7 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { Vec2 } from '@molstar/core/math/linear-algebra';
+import { Vec2, type Vec4 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util';
 import { type CopyRenderable, createCopyRenderable } from '@molstar/graphics/gl/compute/util';
 import { RenderState } from '@molstar/graphics/gl/render-state';
@@ -15,6 +15,24 @@ import { DepthLevels } from './depth-levels.js';
 import type { ImageRect } from './image-tiles.js';
 import type { PassBuilder } from './pass-builder.js';
 import type { PassTargets } from './pass-targets.js';
+
+/**
+ * The frame extended by `guard` frame pixels a side (its guard band, `FrameContext.guard`) in uv of a `width` ×
+ * `height` target the viewport of `crop` fills: window coordinates (a `bounds` window rect, `UniformSpec.windowRect`)
+ */
+export function setFrameBounds(
+  out: Vec4,
+  crop: { readonly fullWidth: number; readonly fullHeight: number; readonly offsetX: number; readonly offsetY: number },
+  width: number,
+  height: number,
+  guard = 0,
+) {
+  out[0] = (-crop.offsetX - guard) / width;
+  out[1] = (-crop.offsetY - guard) / height;
+  out[2] = (crop.fullWidth - crop.offsetX + guard) / width;
+  out[3] = (crop.fullHeight - crop.offsetY + guard) / height;
+  return out;
+}
 
 /** What a context is captured from: a draw pass's depths after a whole render at the context's size */
 export interface FrameContextSource {
@@ -55,6 +73,11 @@ export class FrameContext {
   /** the frame's size, in its pixels */
   frameWidth = 0;
   frameHeight = 0;
+  /**
+   * The guard band, frame pixels a side the context covers past the frame (`ImageTiles.context`): what reads past the
+   * frame reads there (SSAO's samples, the shadows' rays), a tile and the whole frame alike
+   */
+  guard = 0;
   /** whether the frame's depths are rendered (`plan`): SSAO reads them past a tile */
   rendered = false;
   /**
@@ -99,11 +122,12 @@ export class FrameContext {
     this.levelsTransparent = new DepthLevels(targets, true, false, fromBottom);
   }
 
-  /** Starts a tiled image of `width` × `height`: nothing rendered, gathered or done for it yet */
-  begin(width: number, height: number, budget: number) {
+  /** Starts an image of `width` × `height`: nothing rendered, gathered or done for it yet */
+  begin(width: number, height: number, budget: number, guard = 0) {
     this.frameWidth = width;
     this.frameHeight = height;
     this.budget = budget;
+    this.guard = guard;
     this.rendered = false;
     this.gathering = false;
     this.tile = undefined;

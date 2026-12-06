@@ -39,7 +39,8 @@ export function texelReach(texels: number, texel = 1) {
  * another on the composed image, theirs add up. Infinite where one reaches the whole frame. With `scene`, only the
  * effects that draw in it count (bloom's emissive mode where nothing is emissive does not). An effect reaching past
  * `budget` that can read the frame's context (`contextReach`, `FrameContext`) counts what stays in the tile and is
- * listed in `context`; a compose producer's budget is what the output chain (`chain`) leaves of it
+ * listed in `context`; a compose producer's budget is what the output chain (`chain`) leaves of it. `guard`: how far
+ * past the frame the effects read the context's depths (`guardReach`)
  */
 export function chainReach(
   effects: readonly CanvasEffect[],
@@ -53,6 +54,7 @@ export function chainReach(
   const context: string[] = [];
   let passes = base;
   let chain = 0;
+  let guard = 0;
   if (values.enabled) {
     // the output chain's first: what is left of the budget is the compose producers'
     const reach = (e: CanvasEffect, b: number) => {
@@ -66,12 +68,14 @@ export function chainReach(
         context.push(e.id);
       }
       reaches[e.id] = r;
+      const guardReach = 'guardReach' in e ? e.guardReach : undefined;
+      if (guardReach) guard = Math.max(guard, guardReach(v, view));
       return r;
     };
     for (const e of effects) if (isScreenEffect(e)) chain += reach(e, budget);
     for (const e of effects) if (!isScreenEffect(e)) passes = Math.max(passes, reach(e, budget - chain));
   }
-  return { reaches, overlap: passes + chain, context, chain };
+  return { reaches, overlap: passes + chain, context, chain, guard };
 }
 
 /** Whether `effect` of value `value` draws in `scene` (the draw path's) */

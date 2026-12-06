@@ -58,6 +58,16 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
     const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / pixelRatio));
     return texelReach(2 * SsaoLevelTexels, 1 / s) + texelReach((p.blurKernelSize - 1) / 2 + 1, 1 / s);
   },
+  // its samples past the frame read the context's guard band
+  guardReach: (props, { ppu, frameHeight }) => {
+    if (props.name !== 'on') return 0;
+    const p = props.params;
+    return texelReach(
+      p.multiScale.name === 'on'
+        ? getMultiScaleProps(p.multiScale.params).reach * frameHeight
+        : Math.pow(2, p.radius) * ppu,
+    );
+  },
   create({ drawPass, placeholder, width, height }) {
     const { targets, packedDepth, depthTextureOpaque, depthTextureTransparent } = drawPass;
     const ssao = new SsaoPass(targets, width, height, packedDepth, depthTextureOpaque, depthTextureTransparent);

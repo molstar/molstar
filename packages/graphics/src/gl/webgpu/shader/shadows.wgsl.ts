@@ -17,6 +17,9 @@ ${depth_wgsl}
 ${packing_wgsl}
 ${quad_vert_wgsl}
 ${texture_read_wgsl('tDepth')}
+#if defined(dFrameContext)
+    ${texture_read_wgsl('tContextDepth')}
+#endif
 
 override oSteps: i32 = 1;
 override oLightCount: i32 = 1;
@@ -54,9 +57,40 @@ fn getDepth(coords: vec2<f32>) -> f32 {
     return read_tDepth(coords).r;
 }
 
-// faded at the frame's edges (uFrameBounds: a tile of an image fades as the whole frame)
+#if defined(dFrameContext)
+    // an image with its frame's context (\`FrameContext\`): a ray past the tile reads its depth, within the frame and
+    // its guard band (\`uReadBounds\`)
+    fn outsideRead(p: vec2<f32>) -> bool {
+        let b = uObject.uReadBounds;
+        return p.x < b.x || p.y < b.y || p.x > b.z || p.y > b.w;
+    }
+
+    fn getRayDepth(coords: vec2<f32>) -> f32 {
+        if (!outsideBounds(coords)) {
+            return getDepth(coords);
+        }
+        let f = uObject.uFrameBounds;
+        let uv = (coords - f.xy) / (f.zw - f.xy) * uObject.uContextUv.xy + uObject.uContextUv.zw;
+        #if defined(dPackedContextDepth)
+            return unpackRGBAToDepth(read_tContextDepth(uv));
+        #else
+            return read_tContextDepth(uv).r;
+        #endif
+    }
+#else
+    fn outsideRead(p: vec2<f32>) -> bool {
+        return outsideBounds(p);
+    }
+
+    fn getRayDepth(coords: vec2<f32>) -> f32 {
+        return getDepth(coords);
+    }
+#endif
+
+// faded at the edges of what the rays read (\`uReadBounds\`: a tile of an image fades as the whole frame, with its
+// context at its guard band's)
 fn screenFade(coords: vec2<f32>) -> f32 {
-    let f = uObject.uFrameBounds;
+    let f = uObject.uReadBounds;
     let c = (coords - f.xy) / (f.zw - f.xy);
     let fade = max(12.0 * abs(c - 0.5) - 5.0, vec2<f32>(0.0));
     return clamp(1.0 - dot(fade, fade), 0.0, 1.0);
@@ -76,12 +110,12 @@ fn screenSpaceShadow(position: vec3<f32>, lightDirection: vec3<f32>, lightColor:
         let ndc = (rayCoords.xy / rayCoords.w) * vec2<f32>(0.5, -0.5) + 0.5;
         let coords = boundsCoordsToFullCoords(ndc);
 
-        if (outsideBounds(coords)) {
+        if (outsideRead(coords)) {
             return lightColor;
         }
 
         // difference between the ray's and the camera's depth
-        let viewZ = getViewZ(getDepth(coords));
+        let viewZ = getViewZ(getRayDepth(coords));
         let zDelta = rayPos.z - viewZ;
 
         if (zDelta < uObject.uTolerance) {

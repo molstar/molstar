@@ -743,60 +743,64 @@ export class ImagePass {
     const fromBottom = this.graphics.capabilities.backend !== 'webgpu';
     const grid = ImageTiles.grid(width, height, maxSide, overlap, align, fromBottom);
 
+    // the frame's context (`FrameContext`): its depths, rendered at a fraction of its size with a guard band, where an
+    // effect reads them past a tile or past the frame (whole or tiled, alike); bloom past the overlap gathers its
+    // coarser levels by a first pass over every tile
+    const tiled = grid.tiles.length > 1;
+    const gather = tiled && reach.context.includes('bloom');
+    const depths = reach.guard > 0 || (tiled && reach.context.some((id) => id !== 'bloom'));
+
     return this.holdingTargets(async () => {
+      let context: FrameContext | undefined;
       try {
-        if (grid.tiles.length === 1) {
+        if (depths || gather) {
+          context = this.frameContext ??= new FrameContext(this.targets, this.drawPass.packedDepth);
+          const c = ImageTiles.context(width, height, maxSide, reach.guard);
+          context.begin(width, height, most - reach.chain, c.guard);
+          if (depths) await this.renderContext(runtime, context, width, height, c.scale, c.guard, beforeRender);
+          this.drawPass.frameContext = context;
+        }
+
+        if (!tiled) {
           await options?.onTile?.(0, 1);
+          // with a context, the whole frame as a crop of itself: its passes read the context past it
+          if (context) Camera.setCrop(this._crop, width, height, 0, 0);
           const data = await this.renderAndRead(runtime, width, height, region, read, beforeRender);
           return { data, width: region.width, height: region.height, grid };
         }
 
         const out = create(region.width * region.height * 4);
         const tiles = grid.tiles.filter((t) => ImageTiles.intersect(t.inner, region));
-        // bloom past the overlap: its coarser levels the frame's, gathered by a first pass over every tile; the others
-        // reading the context read the frame's depths, rendered at its scale
-        const gather = reach.context.includes('bloom');
-        const depths = reach.context.some((id) => id !== 'bloom');
         const total = (gather ? grid.tiles.length : 0) + tiles.length;
-        try {
-          let context: FrameContext | undefined;
-          if (reach.context.length > 0) {
-            context = this.frameContext ??= new FrameContext(this.targets, this.drawPass.packedDepth);
-            context.begin(width, height, most - reach.chain);
-            if (depths) await this.renderContext(runtime, context, width, height, maxSide, beforeRender);
-            this.drawPass.frameContext = context;
-          }
-          if (context && gather) {
-            context.gathering = true;
-            for (let i = 0; i < grid.tiles.length; ++i) {
-              const { inner, outer } = grid.tiles[i];
-              await options?.onTile?.(i, total);
-              Camera.setCrop(this._crop, width, height, outer.x, outer.y);
-              context.tile = inner;
-              context.outer = outer;
-              await this.renderOnly(runtime, outer.width, outer.height, beforeRender);
-            }
-            context.gathering = false;
-          }
-          const first = total - tiles.length;
-          for (let i = 0; i < tiles.length; ++i) {
-            const { inner, outer } = tiles[i];
-            await options?.onTile?.(first + i, total);
+        if (context && gather) {
+          context.gathering = true;
+          for (let i = 0; i < grid.tiles.length; ++i) {
+            const { inner, outer } = grid.tiles[i];
+            await options?.onTile?.(i, total);
             Camera.setCrop(this._crop, width, height, outer.x, outer.y);
-            if (context) {
-              context.tile = inner;
-              context.outer = outer;
-            }
-            const rect = { x: 0, y: 0, width: outer.width, height: outer.height };
-            const pixels = await this.renderAndRead(runtime, outer.width, outer.height, rect, read, beforeRender);
-            ImageTiles.blit(out, region, pixels, outer, ImageTiles.intersect(inner, region)!);
+            context.tile = inner;
+            context.outer = outer;
+            await this.renderOnly(runtime, outer.width, outer.height, beforeRender);
           }
-        } finally {
-          this._crop.enabled = false;
-          this.drawPass.frameContext = undefined;
+          context.gathering = false;
+        }
+        const first = total - tiles.length;
+        for (let i = 0; i < tiles.length; ++i) {
+          const { inner, outer } = tiles[i];
+          await options?.onTile?.(first + i, total);
+          Camera.setCrop(this._crop, width, height, outer.x, outer.y);
+          if (context) {
+            context.tile = inner;
+            context.outer = outer;
+          }
+          const rect = { x: 0, y: 0, width: outer.width, height: outer.height };
+          const pixels = await this.renderAndRead(runtime, outer.width, outer.height, rect, read, beforeRender);
+          ImageTiles.blit(out, region, pixels, outer, ImageTiles.intersect(inner, region)!);
         }
         return { data: out, width: region.width, height: region.height, grid };
       } finally {
+        this._crop.enabled = false;
+        this.drawPass.frameContext = undefined;
         // the largest read: the region where whole, else at most a tile's
         const read = grid.tiles.length === 1 ? region.width * region.height : maxSide * maxSide;
         if (options?.release || read > MaxKeptReadPixels) {
@@ -815,25 +819,25 @@ export class ImagePass {
   }
 
   /**
-   * Renders the whole `width` × `height` frame at the context's scale (`ImageTiles.contextScale`, `contextView`, fitting
-   * `maxSide`) and keeps its depths in `context` for the tiles rendered next (`FrameContext`)
+   * Renders the whole `width` × `height` frame and its guard band (`guard` frame pixels a side) at the context's
+   * `scale` (`ImageTiles.context`, `contextView`) and keeps its depths in `context` for the renders next (`FrameContext`)
    */
   private async renderContext(
     runtime: RuntimeContext,
     context: FrameContext,
     width: number,
     height: number,
-    maxSide: number,
+    scale: number,
+    guard: number,
     beforeRender?: () => void,
   ) {
-    const scale = ImageTiles.contextScale(width, height, maxSide);
     const fromBottom = this.graphics.capabilities.backend !== 'webgpu';
-    const view = ImageTiles.contextView(width, height, scale, fromBottom);
+    const view = ImageTiles.contextView(width, height, scale, fromBottom, guard);
     const { width: w, height: h } = view;
     context.setSize(w, h, scale, view.uv);
     for (let changes = 0; ; ++changes) {
       const version = this.contextVersion;
-      // the context's own render reads none; the frame at its scale, its sides rounded up (`contextView`)
+      // the context's own render reads none; the frame and its band at its scale, its sides rounded up (`contextView`)
       this.drawPass.frameContext = undefined;
       const c = view.crop;
       Camera.setCrop(this._crop, c.fullWidth, c.fullHeight, c.offsetX, c.offsetY);

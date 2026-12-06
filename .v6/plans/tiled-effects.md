@@ -217,6 +217,13 @@ Done (the context, SSAO's far samples, the depth pyramid):
   depths (`FrameContext.rendered`: SSAO reads them only then).
 - The compose producers' budget is what the output chain leaves of it (`chainReach`'s `chain`), so that a producer
   keeping part of its reach in the tile fits with the chain.
+- Shadows past the tile: a ray's step outside the tile reads the context's depth at the frame's uv (`contextReach` 1:
+  its own pixel stays), its fade at the edges of what it reads (`uReadBounds`).
+- The guard band, whole and tiled: the context covers the frame and a band past its edges (`ImageTiles.context`: the
+  effects' `guardReach`, `chainReach`'s `guard`, at most an eighth of the longer side, `maxGuard`, in whole context
+  texels; the scale the largest fitting both), so that SSAO's samples and the shadows' rays past the frame's edge read
+  real depth, not the edge's clamped. A whole image with an effect reading past its edge renders the context too (the
+  frame a crop of itself). Struct\*'s plan counts it for a single tile (`contextGuard`).
 
 Measured on Dawn (240², targets of 128: a context of 120², the overlap the floor, 16):
 
@@ -230,6 +237,12 @@ Measured on Dawn (240², targets of 128: a context of 120², the overlap the flo
   within the bar (28, a line of 3, with the near zone in the tile). Untiled, the levels past the quarter change its
   look little: the six multi-scale visual cases at most 22 levels on 12% of the pixels (the ladder at its widest), the
   256² ones 2 pixels; alike by eye.
+- Shadows at 32 steps, 40 Å (rays far past the overlap): 33 pixels, a line of 5 (cut at the tile: far more, seams);
+  at 960² on targets of 256 624, a line of 89: a ray's binary hit against the context's coarser depth, along a
+  shadow's edge.
+- The guard band: a whole image of 480² zoomed in, 1CBS past every edge, against the middle of a frame 120 px larger a
+  side (pixels past 8 levels): occlusion 32 (122 without), shadows at 20 Å 5931 (23153 without; what is left reaches
+  past the band's cap of 60). Alike by eye, the edges no longer lit where a caster lies past them.
 - Bloom (pixels past a level): threshold 0 at 240², 1 (its reach cut at the cap: 1; from the context's render:
   2071); emitters on black at its largest reach, 480² on targets of 256: 0. At 960² on targets of 256, emitters at
   the largest reach: 1 (cut: 74% of the pixels, seams at the tiles' edges; the context's render: 51%, no seams, at
@@ -239,7 +252,6 @@ Measured on Dawn (240², targets of 128: a context of 120², the overlap the flo
 
 Left:
 
-- Shadows from the context.
 - The gathering pass renders every tile whole (the scene, every effect) for bloom's level: a pass drawing only what
   bloom's luminosity reads would cost less.
 - A tile without a context (multi-scale reaching within the overlap) reads all its own levels, those past the quarter
@@ -255,6 +267,38 @@ Left:
   `refineSteps`, `rendersPerFrame`), so every tile runs the same samples.
 - Denoise's ±6 and the compose chain count in the overlap (step 4); rays past it read the context (step 5).
 - Out of `untileable`.
+
+### 6b. The guard band, optional, for every effect
+
+An effect reading past the frame's edge sees nothing there (the edge's depth clamped, a ray counted lit, no glow from
+outside), so a whole image's edges differ from the same view inside a larger frame. In the tree now (step 5, not
+committed): the context's depth past the frame for SSAO and shadows only, always on where they are. Instead an image
+option, off by default (the image then matches the canvas, which has no band, at no cost), covering every effect.
+
+- **The option**: `ImageParams.guardBand`, `off` (default) or `on` with its width (`auto`: the effects' reach,
+  `chainReach`'s overlap; or a fraction of the frame's longer side, capped at an eighth: `ImageTiles.maxGuard`). Struct\*:
+  an export setting (`config.export.image.guardBand`, the image panel's More), counted in `peakBytes`.
+- **Overscan, the general mechanism**: the frame rendered as if a band `g` larger a side, at full resolution, its middle
+  read. In the tile grid this is the outer rects of the edge tiles reaching past the frame by `g` (they stop at the
+  frame today); a whole image is the one-tile case, its outer rect the frame plus the band (`Camera.setCrop` with a
+  negative offset; the target `(W + 2g) × (H + 2g)`, past the device's side it tiles). Every effect with a reach is
+  then exact past the edge: SSAO, shadows, outlines, marking, FXAA/SMAA/CAS, depth of field, bloom (its levels the
+  enlarged frame's: `Camera.getFrame` the frame plus the band, so whole and tiled keep one chain), the glow light,
+  illumination's denoise. Frame coordinates (`uFrameRect`, dithers, noise) stay the frame's: the band's pixels take
+  negative and past-the-size coordinates, no pattern moves.
+- **The context's band, past the overscan**: what reaches past `g` (SSAO's far samples, long shadow rays, illumination's
+  rays) reads the context's depth there, as past a tile (`guardReach`, `uReadBounds`, `ImageTiles.context` as in the
+  tree). Only with the option on; off, `uReadBounds` is the frame and reads clamp at its edge as the canvas does.
+- **Equivalence**: on, a whole image equals the middle of a frame `g` larger a side at the same pixels an Å (the Dawn
+  edge test, per effect, extended from occlusion and shadows to outlines, bloom, DOF, FXAA); a tiled image with the band
+  equals the whole one with it (the tile cases again with the option on). Off: today's cases unchanged.
+- **Cost**: overscan adds `2g(W + H) + 4g²` pixels to every effect (a band of an eighth: +56% of a square frame), and
+  bloom's levels grow with it; the context's band adds the context's render where one is not rendered anyway.
+- **Order**: the option and the overscan for whole images; the edge tiles' outer rects; bloom's frame with the band; the
+  context's band gated by the option; Struct\*'s setting and `peakBytes`; spec (`effects.md`), docs, changelog.
+- **Open**: whether the interactive canvas gets the band too (a larger drawing buffer, the viewport its middle; costs
+  every frame, so likely not); whether `auto` should cap below an eighth for bloom's largest reach (a quarter of the
+  height).
 
 ### 7. Removals
 

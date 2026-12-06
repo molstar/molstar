@@ -47,6 +47,11 @@ export interface ComposeProducer<V = any> {
    * tile, its reads beyond go to the context; none where it reads no context
    */
   contextReach?(props: V, view: ReachView): number;
+  /**
+   * how far past the frame it reads the context's depths with `props` (on), in frame pixels: the guard band an image
+   * renders its context with (`FrameContext.guard`, at most `ImageTiles.maxGuard`); none where it reads none there
+   */
+  guardReach?(props: V, view: ReachView): number;
   create(ctx: ComposeContext): ComposeProducerInstance<V>;
 }
 

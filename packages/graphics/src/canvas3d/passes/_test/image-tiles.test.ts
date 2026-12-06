@@ -240,6 +240,7 @@ describe('what tiles', () => {
       overlap: 2,
       context: [],
       chain: 0,
+      guard: 0,
     });
     // past a budget, occlusion's far samples read the frame's context: its near samples (the full depth, 32 SSAO texels
     // at half resolution), blur and upsampling stay in the tile; bloom's levels within what the chain leaves of it
@@ -248,6 +249,9 @@ describe('what tiles', () => {
     expect(budgeted.context).toEqual(['occlusion', 'bloom']);
     expect([budgeted.reaches.occlusion, budgeted.reaches.bloom, budgeted.chain]).toEqual([64 + 42, 62, 5 + 28 + 1]);
     expect(budgeted.overlap).toBe(64 + 42 + 5 + 28 + 1);
+    // past the frame's edge, occlusion's samples (2^5 Å at 10 px an Å, its largest) and the shadows' rays read the
+    // context's guard band
+    expect(budgeted.guard).toBe(320);
   });
 
   it("a tiled frame's context: the largest power-of-two fraction, at most a half, fitting the target", () => {
@@ -256,6 +260,20 @@ describe('what tiles', () => {
     expect(ImageTiles.contextScale(8193, 4096, 4096)).toBe(0.25);
     expect(ImageTiles.contextScale(16384, 16384, 2048)).toBe(0.125);
     expect(ImageTiles.contextSize(8193, 4097, 0.25)).toEqual([2049, 1025]);
+  });
+
+  it("the context's guard band: at most an eighth of the longer side, in whole context texels, its scale fitting it", () => {
+    expect(ImageTiles.context(240, 240, 128, 0)).toEqual({ scale: 0.5, guard: 0 });
+    // 260 at a half past 128: a quarter, the band rounded up to 3 texels
+    expect(ImageTiles.context(240, 240, 128, 10)).toEqual({ scale: 0.25, guard: 12 });
+    // capped at 125, rounded up to 63 texels
+    expect(ImageTiles.context(1000, 1000, 4096, 500)).toEqual({ scale: 0.5, guard: 126 });
+    // the band's texels before the frame's: the crop starts a band's width before it, the frame's uv inset by it
+    const view = ImageTiles.contextView(240, 240, 0.25, false, 12);
+    expect([view.width, view.height]).toEqual([66, 66]);
+    expect(view.crop).toEqual({ fullWidth: 60, fullHeight: 60, offsetX: -3, offsetY: -3 });
+    expect(view.uv).toEqual([60 / 66, 60 / 66, 3 / 66, 3 / 66]);
+    expect(ImageTiles.contextView(240, 240, 0.25, true, 12).crop.offsetY).toBe(60 + 3 - 66);
   });
 
   it('pixels per world unit at the nearest depth drawn; a tile keeps a quarter of itself', () => {
