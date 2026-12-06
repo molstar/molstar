@@ -548,8 +548,10 @@ The keys for what is active (the list's, or the sentence's), as caps.
 - **A find mode**, by a source's prefix typed in the list (that source alone; the prefix removed, back to the list with
   the text), or opened for it (`findMode`: `true` every source, or a source's id; `initial` its query; a prefix typed
   still narrows to its source). The query in its own box (the head; its name `labels.find`, its placeholder the
-  source's); under it one line: the source's `hint` (else `labels.hint`), or the query's parse error (`check`, else a
-  search's rejection other than an abort) in the danger ink, the box's `aria-describedby`; a parse error runs no search.
+  source's); under it one line: the source's `hint` (else `labels.hint`), or the query's parse error (`check`) in the
+  danger ink, the box's `aria-describedby`; a parse error runs no search.
+- **Each source on its own**: a search that throws or rejects shows its message under that source's caption, in the
+  danger ink, and the other sources' answers stay. Why: one source down (offline, not built) must not blank the others.
 - **The answers** under a caption per source or per group a source returns (the group's title, else the source's), each
   with its count; a group shows `FindMostRows` (8) rows, then a **Show all N** row that shows it whole, the highlight
   staying at its place. Rows are the list's (`option`s of the box's `listbox`, the box names the highlighted one;

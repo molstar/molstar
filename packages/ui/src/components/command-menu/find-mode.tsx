@@ -42,21 +42,27 @@ export interface FindModeProps {
   onClose(): void;
 }
 
-/** A source's group as shown: its caption's key and title, its answers. */
+/** A source's group as shown: its caption's key and title, its answers; or a source's failure (`error`). */
 interface Shown {
   readonly key: string;
   readonly title: string;
   readonly source: FindSource<any>;
   readonly answers: readonly FindAnswer[];
+  readonly error?: string;
 }
+
+/** What one source answered: its result, or why it failed. */
+type Outcome = { readonly result: FindResult } | { readonly error: string; readonly aborted?: boolean };
 
 type FindRow =
   | { kind: 'caption'; key: string; title: string; count: number }
+  | { kind: 'error'; key: string; text: string }
   | { kind: 'answer'; answer: FindAnswer; source: FindSource<any>; index: number }
   | { kind: 'all'; key: string; count: number; index: number };
 
 const isPromise = (x: unknown): x is Promise<unknown> => !!x && typeof (x as Promise<unknown>).then === 'function';
 const isAbort = (e: unknown) => (e as { name?: string } | undefined)?.name === 'AbortError';
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function FindMode(props: FindModeProps) {
   const { find } = props;
@@ -78,10 +84,16 @@ export function FindMode(props: FindModeProps) {
   const optionId = (i: number) => `${listId}-${i}`;
 
   let running: AbortController | undefined;
-  const land = (from: readonly FindSource<any>[], results: readonly FindResult[]) => {
+  const land = (from: readonly FindSource<any>[], outcomes: readonly Outcome[]) => {
     const out: Shown[] = [];
     from.forEach((source, i) => {
-      const r = results[i];
+      const o = outcomes[i];
+      // a source that failed: its error under its own caption, the others' answers kept
+      if ('error' in o) {
+        out.push({ key: `${source.id}:`, title: source.title, source, answers: [], error: o.error });
+        return;
+      }
+      const r = o.result;
       const list: readonly { id?: string; title?: string; answers: readonly FindAnswer[] }[] = Array.isArray(r)
         ? r
         : [r as Exclude<FindResult, readonly unknown[]>];
@@ -98,12 +110,13 @@ export function FindMode(props: FindModeProps) {
   };
   const fail = (e: unknown) => {
     groups.set([]);
-    const message = e instanceof Error ? e.message : String(e);
+    const message = messageOf(e);
     note.set({ text: message, error: true });
     spoken.set(message);
   };
-  // A search for the published text: the one before aborted; a parse error searches nothing; sync answers land now,
-  // async ones after "Searching…", ignored once a newer search took over.
+  // A search for the published text: the one before aborted; a parse error searches nothing; each source on its own
+  // (one failing shows its error, the others answer); sync answers land now, async ones after "Searching…", ignored
+  // once a newer search took over.
   const search = (t: string) => {
     running?.abort();
     running = undefined;
@@ -122,22 +135,25 @@ export function FindMode(props: FindModeProps) {
     note.set({ text: hint });
     const mine = new AbortController();
     running = mine;
-    let results: (FindResult | Promise<FindResult>)[];
-    try {
-      results = from.map((s) => s.search(q, mine.signal));
-    } catch (e) {
-      return fail(e);
-    }
-    if (!results.some(isPromise)) return land(from, results as FindResult[]);
+    const outcomes = from.map((s): Outcome | Promise<Outcome> => {
+      try {
+        const r = s.search(q, mine.signal);
+        return isPromise(r)
+          ? r.then(
+              (result) => ({ result }),
+              (e) => ({ error: messageOf(e), aborted: isAbort(e) }),
+            )
+          : { result: r };
+      } catch (e) {
+        return { error: messageOf(e) };
+      }
+    });
+    if (!outcomes.some(isPromise)) return land(from, outcomes as Outcome[]);
     spoken.set(labels.searching);
-    Promise.all(results).then(
-      (r) => {
-        if (!mine.signal.aborted) land(from, r);
-      },
-      (e) => {
-        if (!mine.signal.aborted && !isAbort(e)) fail(e);
-      },
-    );
+    // never rejects: each outcome holds its own failure
+    void Promise.all(outcomes).then((r) => {
+      if (!mine.signal.aborted && !r.some((o) => 'error' in o && o.aborted)) land(from, r);
+    });
   };
   effect(query, search);
   onCleanup(() => running?.abort());
@@ -147,6 +163,10 @@ export function FindMode(props: FindModeProps) {
     let n = 0;
     for (const g of gs) {
       out.push({ kind: 'caption', key: g.key, title: g.title, count: g.answers.length });
+      if (g.error !== undefined) {
+        out.push({ kind: 'error', key: g.key, text: g.error });
+        continue;
+      }
       const all = open.has(g.key) || g.answers.length <= FindMostRows;
       for (const answer of all ? g.answers : g.answers.slice(0, FindMostRows))
         out.push({ kind: 'answer', answer, source: g.source, index: n++ });
@@ -154,9 +174,11 @@ export function FindMode(props: FindModeProps) {
     }
     return out;
   });
-  const picks = () => rows.value.filter((r): r is Exclude<FindRow, { kind: 'caption' }> => r.kind !== 'caption');
+  type Pick = Extract<FindRow, { kind: 'answer' | 'all' }>;
+  const pickable = (r: FindRow): r is Pick => r.kind === 'answer' || r.kind === 'all';
+  const picks = () => rows.value.filter(pickable);
   const highlighted = new KeyedSelector(highlight.asReadonly);
-  const active = derive([highlight, rows], (h, r) => (r.some((x) => x.kind !== 'caption') ? optionId(h) : undefined));
+  const active = derive([highlight, rows], (h, r) => (r.some(pickable) ? optionId(h) : undefined));
 
   const settle = () => {
     if (query.latest !== query.value) flushFrame();
@@ -164,7 +186,7 @@ export function FindMode(props: FindModeProps) {
   const openMenu = (row: Extract<FindRow, { kind: 'answer' }>, anchor: HTMLElement | null) => {
     if (anchor) find.menu?.(row.answer, anchor, row.source);
   };
-  const pick = (row: Exclude<FindRow, { kind: 'caption' }>) => {
+  const pick = (row: Pick) => {
     if (row.kind === 'all') {
       // the group whole; the highlight stays at its place (now the group's first row past the eight)
       expanded.set(new Set([...expanded.value, row.key]));
@@ -277,6 +299,12 @@ export function FindMode(props: FindModeProps) {
                 <div class={`${classes.caption} ${own.caption}`} role="presentation" data-caption={row.key}>
                   <span class={own.title}>{row.title}</span>
                   <span class={own.count}>{String(row.count)}</span>
+                </div>
+              );
+            if (row.kind === 'error')
+              return (
+                <div class={own.error} role="presentation" data-find-error={row.key}>
+                  {row.text}
                 </div>
               );
             const i = row.index;

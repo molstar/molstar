@@ -13,6 +13,7 @@ export const classes = {
   'box': 'msui-command-menu-find-box',
   'caption': 'msui-command-menu-find-caption',
   'count': 'msui-command-menu-find-count',
+  'error': 'msui-command-menu-find-error',
   'more': 'msui-command-menu-find-more',
   'note': 'msui-command-menu-find-note',
   'title': 'msui-command-menu-find-title',
@@ -79,6 +80,14 @@ defineStyles('components/command-menu/find.module.css', `@layer msui.components 
     background: var(--msui-control-hover);
     color: var(--msui-text);
   }
+}
+
+.msui-command-menu-find-error {
+  padding: var(--msui-space-1) var(--msui-inset);
+  color: var(--msui-danger);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  padding-inline-start: calc(var(--msui-inner) + var(--msui-icon-slot) + var(--msui-icon-gap));
 }
 }
 `);

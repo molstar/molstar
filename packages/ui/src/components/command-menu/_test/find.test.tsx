@@ -284,4 +284,39 @@ describe('find in the command menu', () => {
       KeyPlatform.mac = mac;
     }
   });
+
+  it('one source failing shows its error under its own caption; the others’ answers stay', async () => {
+    const s = sources();
+    const rejects: FindSource = {
+      id: 'remote',
+      title: 'Remote',
+      search: () => Promise.reject(new Error('Remote is offline')),
+    };
+    const throws: FindSource = {
+      id: 'index',
+      title: 'Index',
+      search: () => {
+        throw new Error('Index is not built');
+      },
+    };
+    const t = mount({
+      manager: manager(),
+      find: { sources: [s.files, rejects, throws], pick: vi.fn() },
+      findMode: true,
+      initial: 'eta',
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    flush();
+    expect([...t.container.querySelectorAll('[data-caption]')].map((c) => c.textContent)).toEqual([
+      'Files4',
+      'Remote0',
+      'Index0',
+    ]);
+    expect([...t.container.querySelectorAll('[data-find-error]')].map((c) => c.textContent)).toEqual([
+      'Remote is offline',
+      'Index is not built',
+    ]);
+    expect(t.options()).toHaveLength(4);
+    expect(t.container.querySelector('[id$="-note"]')?.hasAttribute('data-error')).toBe(false);
+  });
 });

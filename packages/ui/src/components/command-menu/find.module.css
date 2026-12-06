@@ -71,3 +71,12 @@
     color: var(--msui-text);
   }
 }
+
+/* A source that failed: its error under its own caption, in the danger ink, at the rows' text column. */
+.error {
+  padding: var(--msui-space-1) var(--msui-inset);
+  padding-inline-start: calc(var(--msui-inner) + var(--msui-icon-slot) + var(--msui-icon-gap));
+  color: var(--msui-danger);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+}
