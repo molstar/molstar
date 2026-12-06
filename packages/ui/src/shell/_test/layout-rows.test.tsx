@@ -119,6 +119,30 @@ describe('⋯’s layout rows', () => {
     expect(groupOf(m, 'notes')).toBeDefined();
   });
 
+  it('Layouts › marks the layout applied (a radio row checked) until the layout is edited, then none', () => {
+    const m = mount();
+    const checked = () =>
+      row(m, 'layouts')
+        .items!.filter((i) => i.checked)
+        .map((i) => i.id);
+    expect(row(m, 'layouts').items!.every((i) => i.checked === false)).toBe(true);
+    row(m, 'layouts').items![1].run();
+    expect(checked()).toEqual(['layout:notes-left']);
+    // an edit: none is marked
+    m.shell.move('files', { kind: 'float', rect: { x: 10, y: 10, width: 200, height: 150 } });
+    flush();
+    expect(checked()).toEqual([]);
+    // applied again: marked again; another one moves the mark
+    row(m, 'layouts').items![1].run();
+    expect(checked()).toEqual(['layout:notes-left']);
+    row(m, 'layouts').items![0].run();
+    expect(checked()).toEqual(['layout:default']);
+    // a reset is the default layout
+    row(m, 'layouts').items![1].run();
+    row(m, 'reset').run();
+    expect(checked()).toEqual(['layout:default']);
+  });
+
   it('Layouts › shows with two or more layouts only', () => {
     expect(ids(mount())).toContain('layouts');
     mounted?.dispose();

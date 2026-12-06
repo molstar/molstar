@@ -163,8 +163,15 @@ export function layoutRows(shell: ShellModel, ref: ViewRef | undefined): Context
   }
   if (shell.locked.value) return items;
   if (shell.layouts.length > 1) {
+    // a single choice: the one applied is checked until the layout is edited, then none is
+    const current = shell.currentLayout;
     const named = shell.layouts.map(
-      (l): ContextMenuItem => ({ id: `layout:${l.id}`, label: l.label, run: () => shell.applyLayout(l.id, P) }),
+      (l): ContextMenuItem => ({
+        id: `layout:${l.id}`,
+        label: l.label,
+        checked: l.id === current,
+        run: () => shell.applyLayout(l.id, P),
+      }),
     );
     items.push({ id: 'layouts', label: t.layoutsMenu, icon: 'layout-grid', items: named, run: () => {} });
   }

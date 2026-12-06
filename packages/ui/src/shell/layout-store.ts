@@ -71,6 +71,8 @@ export class LayoutStore {
   readonly #host: LayoutStoreHost;
   readonly #default: ShellLayout;
   readonly layouts: readonly NamedLayout[];
+  // the named layout written last, and what the layout kept then: it is the current one while the layout still keeps that
+  #applied: { readonly id: string; readonly kept: string } | undefined;
 
   constructor(host: LayoutStoreHost, layouts: readonly NamedLayout[] = []) {
     this.#host = host;
@@ -113,6 +115,12 @@ export class LayoutStore {
     h.setLayout(h.sizing.clampSizes(placeMissing(h.placement, l, h.views())));
   };
 
+  /** The named layout the layout is now (shell §2, Layouts): the one applied last, until an edit; none after one. */
+  current(): string | undefined {
+    const a = this.#applied;
+    return a && a.kept === kept(this.#host) ? a.id : undefined;
+  }
+
   /**
    * A named layout written (`ShellOptions.layouts`), placed as a restore places a layout, the undo kept; why not when it
    * is refused (the person's under the lock, an id not there, the layout already so).
@@ -124,8 +132,12 @@ export class LayoutStore {
     const before = this.#host.layout.value;
     const was = kept(this.#host);
     this.apply(l);
-    if (kept(this.#host) !== was) return undefined;
+    if (kept(this.#host) !== was) {
+      this.#applied = { id, kept: kept(this.#host) };
+      return undefined;
+    }
     this.#host.setLayout(before);
+    this.#applied = { id, kept: was };
     return { refused: 'unchanged' };
   }
 
@@ -195,6 +207,8 @@ export class LayoutStore {
       for (const d of views) if (d.onDemand && findView(l, d.id)) l = setHidden(l, d.id, true);
       h.setLayout(h.embedded() ? setRail(l, false) : l);
     });
+    const first = this.layouts[0]?.id;
+    if (first) this.#applied = { id: first, kept: kept(h) };
     if (kept(h) !== was) return undefined;
     h.setLayout(before);
     return { refused: 'unchanged' };

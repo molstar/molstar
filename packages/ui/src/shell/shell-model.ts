@@ -381,6 +381,11 @@ export class ShellModel {
     return this.#store.layouts;
   }
 
+  /** The id of the named layout the layout still is (the one applied last, or the default after a reset), none after an edit. */
+  get currentLayout(): string | undefined {
+    return this.#store.current();
+  }
+
   /** A named layout taken: one undo step when the person's, views it lacks at their homes; why not when refused. */
   applyLayout(id: string, options?: ActOptions): Refusal | undefined {
     return this.#act(options, (rules) => this.#store.applyLayout(id, rules));
