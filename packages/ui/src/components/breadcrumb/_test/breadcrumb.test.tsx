@@ -1,0 +1,113 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { State } from '@molstar/core/reactive';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flush, render } from '../../../dom/index.js';
+import { axeViolations } from '../../../testing/axe.js';
+import { Breadcrumb, type BreadcrumbStep, cutToFit } from '../breadcrumb.js';
+
+// The breadcrumb (breadcrumb §1): a nav of buttons, the last the current page, a chevron between; cut from the middle
+// behind an ellipsis whose menu lists the hidden steps when it does not fit; the whole label on hover.
+
+afterEach(() => {
+  for (const m of document.querySelectorAll('[role=menu]'))
+    m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  document.body.innerHTML = '';
+});
+
+const Path: BreadcrumbStep[] = ['Scene', 'Model 1', 'Chain A', 'Residue ALA 12', 'Atom CA'].map((label, i) => ({
+  id: `s${i}`,
+  label,
+}));
+
+/** The breadcrumb in a host whose `nav` is `width` px wide, a step 8 px a character plus 8, a chevron 12. */
+function mount(steps: readonly BreadcrumbStep[] | State<readonly BreadcrumbStep[]>, width = 1000) {
+  const go = vi.fn();
+  const host = document.createElement('div');
+  document.body.append(host);
+  render(() => <Breadcrumb steps={steps} go={go} />, host);
+  const nav = host.querySelector('nav')!;
+  Object.defineProperty(nav, 'clientWidth', { configurable: true, get: () => width });
+  Object.defineProperty(nav, 'scrollWidth', {
+    configurable: true,
+    get: () =>
+      [...nav.children].reduce((w, c) => w + (c.tagName === 'BUTTON' ? 8 + 8 * (c.textContent ?? '').length : 12), 0),
+  });
+  const labels = () => [...nav.querySelectorAll('button')].map((b) => b.textContent);
+  return { host, nav, go, labels };
+}
+
+describe('Breadcrumb', () => {
+  it('a nav of buttons, the last the current page, a chevron between, the whole label on hover', async () => {
+    const t = mount(Path);
+    await Promise.resolve();
+    expect(t.nav.getAttribute('aria-label')).toBe('Path');
+    expect(t.labels()).toEqual(['Scene', 'Model 1', 'Chain A', 'Residue ALA 12', 'Atom CA']);
+    const buttons = [...t.nav.querySelectorAll('button')];
+    expect(buttons.map((b) => b.getAttribute('aria-current'))).toEqual([null, null, null, null, 'page']);
+    expect(buttons[3].getAttribute('data-tip')).toBe('Residue ALA 12');
+    expect(t.nav.querySelectorAll('[aria-hidden="true"] svg')).toHaveLength(4);
+    buttons[1].click();
+    expect(t.go).toHaveBeenCalledWith(Path[1]);
+    expect(await axeViolations(t.host)).toBe('');
+  });
+
+  it('cut from the middle behind an ellipsis when it does not fit (a measured width), the first and last kept', async () => {
+    // all of it: 5 buttons (8 + 8 × the characters) and 4 chevrons = 408 px; the ellipsis 16 px
+    const t = mount(Path, 370);
+    await Promise.resolve();
+    expect(t.labels()).toEqual(['Scene', 'Model 1', '…', 'Residue ALA 12', 'Atom CA']);
+    const more = t.nav.querySelector<HTMLElement>('[data-ellipsis]')!;
+    expect(more.getAttribute('aria-label')).toBe('1 more step');
+    expect(more.getAttribute('data-tip')).toBe('Chain A');
+    const narrower = mount(Path, 300);
+    await Promise.resolve();
+    expect(narrower.labels()).toEqual(['Scene', '…', 'Residue ALA 12', 'Atom CA']);
+    const tight = mount(Path, 200);
+    await Promise.resolve();
+    expect(tight.labels()).toEqual(['Scene', '…', 'Atom CA']);
+    expect(tight.nav.querySelector('[data-ellipsis]')!.getAttribute('data-tip')).toBe(
+      'Model 1 › Chain A › Residue ALA 12',
+    );
+  });
+
+  it('the ellipsis’s menu lists the hidden steps; a pick goes there', async () => {
+    const t = mount(Path, 200);
+    await Promise.resolve();
+    t.nav.querySelector<HTMLElement>('[data-ellipsis]')!.click();
+    flush();
+    const items = [...document.querySelectorAll<HTMLElement>('[role=menuitem]')];
+    expect(items.map((i) => i.textContent)).toEqual(['Model 1', 'Chain A', 'Residue ALA 12']);
+    items[1].click();
+    flush();
+    expect(t.go).toHaveBeenCalledWith(Path[2]);
+  });
+
+  it('follows a path that changes, fitted again', async () => {
+    const steps = new State<readonly BreadcrumbStep[]>(Path.slice(0, 2));
+    const t = mount(steps, 200);
+    await Promise.resolve();
+    expect(t.labels()).toEqual(['Scene', 'Model 1']);
+    steps.set(Path);
+    flush();
+    expect(t.labels()).toEqual(['Scene', '…', 'Atom CA']);
+  });
+
+  it('cutToFit grows the hidden run around the middle, one step at a time', () => {
+    const tried: string[] = [];
+    const cut = cutToFit(7, (c) => {
+      tried.push(`${c.from}+${c.n}`);
+      return c.n >= 3;
+    });
+    expect(tried).toEqual(['0+0', '3+1', '2+2', '2+3']);
+    expect(cut).toEqual({ from: 2, n: 3 });
+    expect(cutToFit(2, () => false)).toEqual({ from: 0, n: 0 });
+  });
+});

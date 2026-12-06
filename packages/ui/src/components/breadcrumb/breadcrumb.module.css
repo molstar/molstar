@@ -1,0 +1,69 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The breadcrumb (breadcrumb §1): one line of row-high buttons, a chevron between; it never wraps; a step's label cut
+   with an ellipsis (whole on hover), the line cut from the middle behind an ellipsis button when it does not fit. */
+.breadcrumb {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow: clip;
+  white-space: nowrap;
+}
+
+.step {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+  height: var(--msui-row);
+  padding: 0 var(--msui-space-1);
+  border: 0;
+  border-radius: var(--msui-radius-md);
+  background: none;
+  color: var(--msui-text-muted);
+  font: inherit;
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--msui-control-hover);
+    color: var(--msui-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+
+  /* the current one in the text's ink */
+  &[aria-current] {
+    color: var(--msui-text);
+  }
+}
+
+/* The ellipsis: never shrinks. */
+.more {
+  flex: none;
+}
+
+.text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sep {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--msui-text-subtle);
+}
