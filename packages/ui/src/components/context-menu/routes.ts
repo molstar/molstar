@@ -6,7 +6,7 @@
 
 // One context menu by the kind of the thing (context-menu §3): the app says a target's kind and gives a route per kind;
 // contributors add rows to a kind by name. DOM-free: what a menu holds is a pure function of the target and the
-// registrations; `menu-routes.tsx` opens it.
+// registrations; `menu-routes.ts` opens it.
 
 import type { PickStep } from '../../selection/pick-path.js';
 import type { ContextMenuItem } from './context-menu.js';
