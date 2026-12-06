@@ -1,0 +1,62 @@
+# Legend: the specification
+
+`packages/ui/src/components/legend/`: a key to the marks a view draws (a color per class, a ramp per scale) that acts on
+what it lists when the app asks it to. Code comments cite its sections (`legend §1`).
+
+| File                | What                                                             |
+| ------------------- | ---------------------------------------------------------------- |
+| `legend.tsx`        | `Legend`, `LegendItem`, `LegendRamp`, `LegendMenuOpen` (§1, §2)  |
+| `legend.module.css` | its look: entries on one label column, the glyphs, its size (§2) |
+
+## 1. Entries
+
+- **A key by default**: a title (a button that folds the legend to it, `aria-expanded`, its chevron saying which; the
+  fold the host's `folded` state, else its own), an entry per item (a mark in an icon slot, then its label: the labels
+  in one column whatever the glyph), a ramp per scale (its caption, a gradient named "lo to hi", its two ends). An entry
+  with none of the acting props below is a plain key: no control, no Tab stop, no role. The entries are the legend's own
+  children, so a host's grid can lay them out (a form's two columns). Why: most legends only say what a color means.
+- **An entry acts when the app passes the props for it**, each by the entry's `id` (default its label):
+  - `shown` with `toggle(id)`: an **eye** at the entry's end, a pressed toggle named "Hide <label>" (shown) or "Show
+    <label>" (hidden, pressed). A hidden entry's eye is a state of the entry (`rowState`): it shows while idle; a shown
+    one's on the entry's hover or focus, as a row's actions (styles §8.5).
+  - `selected` with `select(id)`: the **label a button** that selects; the selected entry is `aria-current`, its label
+    bold in the accent.
+  - `menu(id, anchor, { keyboard, onClose })`: a **⋯** per entry on hover (`aria-haspopup="menu"`, its click never
+    selects) and the entry's right-click open the app's menu on the anchor (the ⋯, else the entry); the menu is the
+    app's rows (context-menu §3: a thing's one menu by its kind). The app returns the menu's close and calls `onClose`
+    when it closes. Why the app's: what an entry can do (show only this, recolor, find) is the app's domain.
+  - `header`: a node under the title, folded with the entries: what the legend answers, a choice of question. Made once
+    and kept (hidden while folded), never drawn again.
+- **Keys**: the acting entries are one Tab stop (`rovingFocus`, vertical, stopping at the ends; ↑ ↓ Home End), each a
+  `group` named by its label, the controls inside out of the Tab order. On an entry, Enter selects, Space shows or hides
+  (its eye), the menu key and Shift+F10 open its menu (`keyboard: true`, its first row ringed). A key's click on ⋯ is
+  the keyboard's too. Why: the list's keys (styles §10), one stop so a legend of many entries is not many Tab presses.
+- **Entries changing under an open menu close it** (the app's close), and the focus goes to the entry in its place: the
+  same entry if it stays, else the one now at its place, else the last, else the title, else the legend itself; only
+  when the focus is lost (on the page's body or a removed element), never taken from where the person moved it. A menu
+  closed before (`onClose`, or the focus back in the legend) is not closed again. Why: a menu on an entry that is gone
+  acts on nothing, and its close left the focus on the body (dom §7).
+
+## 2. Marks and size
+
+- **Glyphs**: `swatch` (a 12 px square, the default), `dot` (8 px), `line` (a slot wide, 4 px), `outline` (a square's 2
+  px ring in the color: a boundary, an unfilled class) and `hatched` (the color's diagonal stripes, edged in it: "not
+  stated", a value no source gives). A `null` color is the quiet ink (an empty mark; an outline's or hatching's ink).
+  Why a pattern for "not stated": a lighter fill reads as one more class.
+- **Width** between `--msui-legend-min` (180 px) and `--msui-legend-max` (240 px), read with those defaults (a host sets
+  either: a narrow slot, a form's full width). A legend in a host's subgrid takes the grid's width (a subgrid ignores
+  its own bounds). Why: a label and its mark read at every width, and a long label is cut rather than widening the
+  legend over the canvas.
+- **Height** bounded by its slot (`max-block-size: 100%`), scrolling past it; its box takes the pointer
+  (`pointer-events: auto`: it may sit on a layer that takes none). A unit of padding inside the scroller, given back by
+  a negative margin, keeps its title's and entries' focus rings whole; its footprint and its text's place are unchanged.
+- **A cut label** fades at its end and shows its whole text on hover (`data-tip-overflow`: the tooltip layer, only while
+  cut); the title too.
+
+## Configuration
+
+| Item                                     | Default      | Why                                      | Alternatives |
+| ---------------------------------------- | ------------ | ---------------------------------------- | ------------ |
+| `--msui-legend-min`, `--msui-legend-max` | 180, 240 px  | a label and its mark at every width      | any px       |
+| Acting props                             | none (a key) | most legends only say what a color means | the app's    |
+| The ⋯ and a shown entry's eye            | on hover     | a legend reads as its key when idle      | none         |
