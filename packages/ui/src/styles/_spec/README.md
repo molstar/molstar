@@ -457,7 +457,8 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **A row** (`ViewRow`): the `.msui-row` columns (a slot kept when empty, the text, what trails), `level` indenting a
   slot per level; its text one line, the label then a muted description, each fading where it is cut off, the label
   keeping its width first. It carries the side tooltip (`data-tip-row`, its parts `data-tip-part`): while a part is cut
-  off, a card beside the view shows the whole text, at the row's height and the parts' sizes and weights. Why: a name is
+  off, a card beside the view shows the whole text, the parts joined by " · ", at the row's height and the parts' sizes
+  and weights (§10, cut text). Why: a name is
   data a person needs whole; a card beside the panel shows it without covering the next rows. A row of the host's own
   (`content`: a playback bar in a tree) fills the text column in place of the label and description and shrinks with it,
   never in the trailing column (which keeps its width and would run past the row's edge). A list of facts (label and
@@ -564,6 +565,14 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   option made a long list (a Color theme) hard to read. A list of `SearchFrom` (12) options or more has a search field
   above the listbox: a letter typed in the list goes to it, the matches (by label or group) show with their groups open,
   ArrowDown enters them, Enter picks the first.
+- **Cut text** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover only while
+  they are cut, after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
+  `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a caption's
+  value, a header's title, a selection bar's words without a press); a titled control's own words (`data-tip-part`
+  inside a `data-tip`: a toolbar button's caption, past 240px; a selection bar's words, whose title says what a press
+  does) before its title, " · " between, unless the title already says them. Never over a native `title` the element
+  has. Why: a name is data a person needs whole, and a tip over text that is whole only repeats it; a native `title`
+  shows always, ignores the group and is not the package's look.
 - **Submenu aim** (every menu's flyouts, `openMenu`): context-menu §2.
 - **Menus open on the press**, a drag onto a row and release runs it: context-menu §3. A row's "…" is `RowMore`
   (`shell/view-frame`): a menu button whose slot stays when the row has no menu.

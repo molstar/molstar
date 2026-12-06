@@ -172,9 +172,17 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 }
 
 .msui-toolbar-caption {
+  min-width: 0;
+  max-width: calc(60 * var(--msui-unit));
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+  overflow: hidden;
 }
 
 .msui-toolbar-mark {

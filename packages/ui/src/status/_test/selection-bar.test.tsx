@@ -58,7 +58,7 @@ describe('SelectionBar', () => {
     expect(DefaultStatusLabels.count(0)).toBe('0 items');
   });
 
-  it('says the app’s words in place of the count’s, whole on hover; a press focuses, ✕ clears', () => {
+  it('says the app’s words in place of the count’s, whole on hover while cut; a press focuses, ✕ clears', () => {
     const count = new State(2);
     const label = new State('2 files');
     const focus = vi.fn();
@@ -66,7 +66,9 @@ describe('SelectionBar', () => {
     const { host } = mount(() => <SelectionBar count={count} label={label} focus={focus} clear={clear} />);
     const words = bar(host)!.querySelector<HTMLElement>('[data-part="focus"]')!;
     expect(words.textContent).toBe('2 files');
-    expect(words.getAttribute('data-tip')).toBe('2 files: Focus the selection');
+    // its tip what a press does; the words said before it only while cut (styles §10, cut text: `cut-text.test.tsx`)
+    expect(words.getAttribute('data-tip')).toBe('Focus the selection');
+    expect(words.querySelector('[data-tip-part]')?.textContent).toBe('2 files');
     // the words cut first: their own text element (styles' ellipsis)
     expect(words.firstElementChild?.className).toMatch(/text/);
     press(words);
@@ -78,12 +80,13 @@ describe('SelectionBar', () => {
     expect(words.textContent).toBe('2 items');
   });
 
-  it('without a focus the words take no press but still the pointer: their whole text on hover', () => {
+  it('without a focus the words take no press but still the pointer: their whole text on hover while cut', () => {
     const { host } = mount(() => <SelectionBar count={new State(4)} label={new State('4 files')} clear={() => {}} />);
     const words = bar(host)!.querySelector<HTMLElement>('[data-part="focus"]')!;
     expect(words.hasAttribute('disabled')).toBe(false);
     expect(words.getAttribute('aria-disabled')).toBe('true');
-    expect(words.getAttribute('data-tip')).toBe('4 files');
+    expect(words.hasAttribute('data-tip')).toBe(false);
+    expect(words.hasAttribute('data-tip-overflow')).toBe(true);
     press(words);
   });
 

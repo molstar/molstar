@@ -83,7 +83,8 @@ export interface ToolbarItem {
   face?: ReadonlyState<ToolbarFace>;
   /**
    * A short text under the icon (`captions: 'below'`) or beside it (`'beside'`): a key, a word; a state is followed in
-   * place (a count: the button, its focus and its open menu stay).
+   * place (a count: the button, its focus and its open menu stay). One line: past 240px it fades at its end, and the
+   * button's tip says it whole before the title while it is cut (styles §10, cut text).
    */
   caption?: string | ReadonlyState<string>;
   /** A toggle: `aria-pressed`, shown pressed while true. */
@@ -456,7 +457,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     >
       {slot}
       {item.caption ? (
-        <span class={classes.caption} aria-hidden="true">
+        <span class={classes.caption} aria-hidden="true" data-tip-part="">
           {item.caption}
         </span>
       ) : null}

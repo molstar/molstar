@@ -165,10 +165,20 @@
   display: inline-flex;
 }
 
+/* Its words (styles §10, cut text): one line up to 60 units (240px, a docked panel's width less its frame), past it
+   faded at its end and said whole in the button's tip (`data-tip-part`), before its title. */
 .caption {
+  min-width: 0;
+  max-width: calc(60 * var(--msui-unit));
+  overflow: hidden;
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
 }
 
 /* A button with a menu: a small corner mark in place of a tooltip. A press on it opens the menu (a button with its

@@ -18,6 +18,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush, render } from '../../../dom/index.js';
 import { ViewRow } from '../../../shell/view-frame.js';
 import { state } from '../../../state.js';
+import { SelectionBar } from '../../../status/selection-bar.js';
+import { Toolbar } from '../../toolbar/toolbar.js';
 import { Tree } from '../../tree/tree.js';
 import { installTooltips } from '../tooltip.js';
 
@@ -137,5 +139,146 @@ describe('an element that takes `data-tip-overflow`', () => {
     box(el, 120, 80);
     hover(el);
     expect(shown()).toBe('A caption’s long value');
+  });
+});
+
+describe('a row’s card joins its parts', () => {
+  it('the label and the description with " · "', () => {
+    const host = mount(() => <ViewRow label="A long name of a thing" description="what it holds" />);
+    const [label, description] = host.querySelectorAll<HTMLElement>('[data-tip-part]');
+    box(label, 140, 80);
+    box(description, 40, 60);
+    hover(label);
+    expect(shown()).toBe('A long name of a thing · what it holds');
+  });
+});
+
+describe('never over a title the element has', () => {
+  it('a cut element with a native title shows no tip of its own (the browser’s)', () => {
+    const host = mount(() => (
+      <span data-tip-overflow="" title="Its own title">
+        A caption’s long value
+      </span>
+    ));
+    const el = host.firstElementChild!;
+    box(el, 120, 80);
+    hover(el);
+    expect(shown()).toBeUndefined();
+  });
+
+  it('a cut row with a title shows no card', () => {
+    const host = mount(() => <ViewRow label="A long name of a thing" title="Its own title" />);
+    const label = host.querySelector<HTMLElement>('[data-tip-part]')!;
+    box(label, 140, 80);
+    hover(label);
+    expect(shown()).toBeUndefined();
+  });
+
+  it('a titled element keeps its title; its own cut words are said before it, only while cut', () => {
+    const host = mount(() => (
+      <button type="button" data-tip="Open the list of what is loaded">
+        <span data-tip-part="">Three things loaded from a long address</span>
+      </button>
+    ));
+    const button = host.firstElementChild!;
+    const words = button.firstElementChild!;
+    box(words, 60, 80);
+    hover(words);
+    expect(shown()).toBe('Open the list of what is loaded');
+    leave(words);
+    box(words, 200, 80);
+    hover(words);
+    expect(shown()).toBe('Three things loaded from a long address · Open the list of what is loaded');
+    // whole: the tip wraps, never cut by its one line
+    expect(tip().dataset.kind).toBe('overflow');
+  });
+
+  it('words its title already says are not said twice', () => {
+    const host = mount(() => (
+      <button type="button" data-tip="Frame 12 of 240">
+        <span data-tip-part="">Frame 12 of 240</span>
+      </button>
+    ));
+    const words = host.querySelector('span')!;
+    box(words, 200, 80);
+    hover(words);
+    expect(shown()).toBe('Frame 12 of 240');
+  });
+});
+
+describe("the toolbar's words (Toolbar's captions)", () => {
+  const css = generated('components/toolbar', 'toolbar.module.css.ts');
+
+  it('a caption is one line that clips past its width', () => {
+    const caption = rule(css, '.msui-toolbar-caption');
+    expect(caption).toContain('white-space: nowrap');
+    expect(caption).toContain('overflow: hidden');
+    expect(caption).toContain('max-width: calc(60 * var(--msui-unit))');
+  });
+
+  it('cut, the button’s tip says it whole before the title; whole, the title alone', () => {
+    const host = mount(() => (
+      <Toolbar
+        groups={[
+          {
+            id: 'g',
+            items: [
+              { id: 'a', icon: 'check', title: 'Allow these, once', caption: 'Allow once: a.org, b.org', run() {} },
+            ],
+          },
+        ]}
+      />
+    ));
+    const button = host.querySelector<HTMLElement>('[data-toolbar-button]')!;
+    const caption = button.querySelector<HTMLElement>('[data-tip-part]')!;
+    expect(caption.textContent).toBe('Allow once: a.org, b.org');
+    box(caption, 150, 240);
+    hover(caption);
+    expect(shown()).toBe('Allow these, once');
+    leave(caption);
+    box(caption, 300, 240);
+    hover(caption);
+    expect(shown()).toBe('Allow once: a.org, b.org · Allow these, once');
+  });
+});
+
+describe("a selection bar's words", () => {
+  const css = generated('status', 'selection-bar.module.css.ts');
+
+  it('clip on one line (an ellipsis)', () => {
+    expect(rule(css, '.msui-status-selection-bar-bar')).toContain('white-space: nowrap');
+    const text = rule(css, '.msui-status-selection-bar-text');
+    expect(text).toContain('overflow: hidden');
+    expect(text).toContain('text-overflow: ellipsis');
+  });
+
+  it('without a focus: their whole text only while cut', () => {
+    const host = mount(() => (
+      <SelectionBar count={state(4)} label={state('4 files in a long folder')} clear={() => {}} />
+    ));
+    const words = host.querySelector<HTMLElement>('[data-part="focus"]')!;
+    const text = words.querySelector<HTMLElement>('[data-tip-part]')!;
+    box(text, 100, 120);
+    hover(text);
+    expect(shown()).toBeUndefined();
+    leave(text);
+    box(text, 200, 120);
+    hover(text);
+    expect(shown()).toBe('4 files in a long folder');
+  });
+
+  it('with a focus: the tip says what a press does, the words before it only while cut', () => {
+    const host = mount(() => (
+      <SelectionBar count={state(4)} label={state('4 files in a long folder')} focus={() => {}} clear={() => {}} />
+    ));
+    const words = host.querySelector<HTMLElement>('[data-part="focus"]')!;
+    const text = words.querySelector<HTMLElement>('[data-tip-part]')!;
+    box(text, 100, 120);
+    hover(text);
+    expect(shown()).toBe('Focus the selection');
+    leave(text);
+    box(text, 200, 120);
+    hover(text);
+    expect(shown()).toBe('4 files in a long folder · Focus the selection');
   });
 });
