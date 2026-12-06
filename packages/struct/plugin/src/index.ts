@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // `@molstar/struct-plugin`: the headless plugin's public surface (plugin › The plugin, Names): the types, the minimal
@@ -48,7 +49,7 @@ export {
   type StructPluginConfig,
   type StructPluginConfigPatch,
 } from './config.js';
-export type { CanvasHost } from './engine/canvas-host.js';
+export type { CanvasHost, CanvasHostCreateOptions } from './engine/canvas-host.js';
 export type {
   StructMediaPlayer,
   StructMediaPort,

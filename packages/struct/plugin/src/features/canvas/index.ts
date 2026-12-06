@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The `canvas` feature (plugin › Canvas › Look and device): the look per view (`plugin.models.canvas`, `canvas.set`
@@ -12,6 +13,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
+import { DefaultEffects } from '@molstar/plugin/registry/effects';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -199,6 +201,9 @@ export const CanvasFeature: StructFeature = {
   title: 'Canvas',
   settings: DeviceParams,
   settingsArea: DeviceArea,
+  // the canvas's post-processing effects (occlusion, shadows, outlines, bloom, depth of field, antialiasing, ...): the
+  // engine's canvas draws those its registry lists, none else
+  engine: { registry: [DefaultEffects] },
   models(ctx) {
     const model = new CanvasModel(() => lookDefaults(ctx), DefaultView);
     // a look's open edit is every reader's look at once; the engine draws the committed one (plugin › Models › Overlay)

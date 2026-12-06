@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The canvas on a page (viewer › Ports › Canvas host; plugin › Lifetime): a canvas filling its container, the graphics
@@ -49,7 +50,7 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
   return {
     kind: 'dom',
     size: size.asReadonly,
-    async create() {
+    async create(createOptions) {
       const canvas = document.createElement('canvas');
       canvas.style.cssText = 'position: absolute; inset: 0; width: 100%; height: 100%; display: block;';
       container.append(canvas);
@@ -96,7 +97,8 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
         throw e;
       }
       try {
-        canvas3d = Canvas3D.create(context);
+        // the engine's effects (its registry's): without them the canvas draws no post-processing
+        canvas3d = Canvas3D.create(context, {}, {}, { effects: createOptions?.effects });
       } catch (e) {
         // made half way: what was made goes with it (the context, the canvas)
         context.dispose();

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
@@ -64,7 +65,11 @@ export class EngineViews {
     this.attaching.add(id);
     let canvas: HostedCanvas;
     try {
-      canvas = await this.bridge.run('struct.view.create-failed', () => host.create(), 'The canvas could not be made');
+      canvas = await this.bridge.run(
+        'struct.view.create-failed',
+        () => host.create({ effects: this.engine.canvas3dEffects }),
+        'The canvas could not be made',
+      );
     } finally {
       this.attaching.delete(id);
     }

@@ -1633,18 +1633,20 @@ stage's `[data-struct-canvas]` (`StructViewerOptions.canvasHost`), at creation, 
 allows either; at creation the first load draws with no attach after it). `create` puts a canvas filling the container,
 makes the graphics context on the first of the default backends (its own asset manager reads only the graphics layer's
 files; every location a person or a file names goes through the plugin's assets port and its read policy), then
-`Canvas3D`; it resizes with the container (a `ResizeObserver`) and with the device pixel ratio (a media query on the
-current ratio, made again at each change). **A resize is sized and drawn in the observer's callback** (`handleResize`,
-then a `tick`: the callback runs after layout and before paint), and a size the canvas has (the container's fractional
-box in device pixels: ratio and pixel scale in) sets nothing, and a hidden container (0 × 0) keeps the last size: sizing
-a canvas clears it, so a draw a frame later (`requestResize`) showed a blank frame at each step of a drag, the panels'
-blink. The sequence band's canvas (Seq*'s surface) does the same on its own. A create that fails half way disposes what
-it made (the context, the canvas) before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes
-the listener, disposes `Canvas3D` and the context and removes the canvas. Why in the viewer: it is the page's, and
-`@molstar/graphics` is the viewer's only for it (Names). **XR** is the viewer's too (plugin › Canvas › Look and device):
-the viewer wraps the host it is given (`withXr`) and follows the engine's XR of the canvas it made (`XrPort`,
-`viewer.xr`: `supported`, `presenting`, `set`), let go when the canvas goes; `view.xr` enters and leaves (refused, with
-why, where the browser offers no session).
+`Canvas3D` drawing the engine's effects (`create`'s `effects`, the engine's `canvas3dEffects`: its registry's, the
+canvas feature's `DefaultEffects`; a canvas made without them draws no post-processing); it resizes with the container
+(a `ResizeObserver`) and with the device pixel ratio (a media query on the current ratio, made again at each change).
+**A resize is sized and drawn in the observer's callback** (`handleResize`, then a `tick`: the callback runs after
+layout and before paint), and a size the canvas has (the container's fractional box in device pixels: ratio and pixel
+scale in) sets nothing, and a hidden container (0 × 0) keeps the last size: sizing a canvas clears it, so a draw a frame
+later (`requestResize`) showed a blank frame at each step of a drag, the panels' blink. The sequence band's canvas
+(Seq*'s surface) does the same on its own. A create that fails half way disposes what it made (the context, the canvas)
+before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes the listener, disposes `Canvas3D`
+and the context and removes the canvas. Why in the viewer: it is the page's, and `@molstar/graphics` is the viewer's
+only for it (Names). **XR** is the viewer's too (plugin › Canvas › Look and device): the viewer wraps the host it is
+given (`withXr`) and follows the engine's XR of the canvas it made (`XrPort`, `viewer.xr`: `supported`, `presenting`,
+`set`), let go when the canvas goes; `view.xr` enters and leaves (refused, with why, where the browser offers no
+session).
 
 ## Themes
 
