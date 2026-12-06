@@ -138,6 +138,23 @@ describe('the order at an edge', () => {
     s.bands.nearer('scale', { by: 'person' });
     expect(s.layout.value).toBe(before);
   });
+
+  it('nearer among the bands of its mode only: a band over the content never passes a pushing one', () => {
+    const s = shell();
+    s.place('track', 'band', 'top');
+    s.bands.setMode('track', 'push');
+    s.place('scale', 'band', 'top');
+    expect(s.bands.nearest('scale')).toBe(true);
+    const before = s.layout.value;
+    s.bands.nearer('scale', { by: 'person' });
+    expect(s.layout.value).toBe(before);
+    // one of the same mode before it: it passes that one
+    s.place('bar', 'band', 'left');
+    s.move('bar', { kind: 'band', edge: 'top' });
+    expect(s.bands.nearest('bar')).toBe(false);
+    s.bands.nearer('bar', { by: 'person' });
+    expect(edges(s)).toEqual(['track@top', 'bar@top', 'scale@top']);
+  });
 });
 
 describe('saved with the layout', () => {

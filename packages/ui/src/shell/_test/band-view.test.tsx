@@ -18,6 +18,7 @@ import { DomHost, flush, flushFrame } from '../../dom/index.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
+import { bandMenu } from '../band-view.js';
 import type { ShellOptions } from '../shell-model.js';
 import { key, type Mounted, mountShell, probeView, stubResizeObserver } from './fixture.js';
 
@@ -198,6 +199,16 @@ describe('little chrome', () => {
     row('Nearer the edge')!.click();
     flush();
     expect(m.shell.bands.list.map((b) => b.views[0])).toEqual(['bar', 'track']);
+  });
+
+  it('has no Nearer the edge when nothing of its mode is before it', () => {
+    const m = mountBands();
+    m.shell.bands.setMode('track', 'push');
+    m.shell.move('bar', { kind: 'band', edge: 'top' });
+    flush();
+    expect(bandMenu(m.shell, 'bar').some((i) => i.id === 'band-nearer')).toBe(false);
+    m.shell.bands.setMode('bar', 'push');
+    expect(bandMenu(m.shell, 'bar').some((i) => i.id === 'band-nearer')).toBe(true);
   });
 
   it('through the keys: Shift+F10 and the menu key open it from its controls; Move to greys a refused edge', () => {

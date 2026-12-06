@@ -288,15 +288,18 @@ export class ShellBands {
     return bandsOf(l).flatMap((b) => (b.folded && this.#shell.shows(b.views[0]) ? [b.views[0]] : []));
   }
 
-  /** Whether `ref`'s band is the nearest its edge (no band before it there). */
+  /** Whether two bands stack together (shell §2.1, Bands: pushing bands lie nearer the edge than those over it). */
+  #peers = (a: BandNode, b: BandNode) => this.modeOf(a.views[0]) === this.modeOf(b.views[0]);
+
+  /** Whether `ref`'s band is the nearest its edge among the bands of its mode (none of them before it there). */
   nearest(ref: ViewRef): boolean {
     const b = this.of(ref);
-    return !b || this.list.find((x) => x.edge === b.edge) === b;
+    return !b || this.list.find((x) => x.edge === b.edge && this.#peers(x, b)) === b;
   }
 
-  /** One step nearer its edge (before the band before it there); nothing when it is the nearest. */
+  /** One step nearer its edge (before the band of its mode before it there); nothing when it is the nearest. */
   nearer(ref: ViewRef, options?: ActOptions): void {
     if (!this.of(ref) || !this.#mayMove(ref, options)) return;
-    this.#write(options, (l) => bandNearer(l, ref));
+    this.#write(options, (l) => bandNearer(l, ref, this.#peers));
   }
 }

@@ -237,13 +237,20 @@ export function setBand(layout: ShellLayout, ref: ViewRef, patch: Partial<BandPa
   return normalize(mapGroups(layout, (x) => (x === b ? next : x)));
 }
 
-/** The band `ref` lies in one step nearer its edge (before the band before it at that edge); as it is when first. */
-export function bandNearer(layout: ShellLayout, ref: ViewRef): ShellLayout {
+/**
+ * The band `ref` lies in one step nearer its edge (before the band before it at that edge that `peer` says stacks with
+ * it: the same mode, shell §2.1, Bands; default any); as it is when first.
+ */
+export function bandNearer(
+  layout: ShellLayout,
+  ref: ViewRef,
+  peer: (a: BandNode, b: BandNode) => boolean = () => true,
+): ShellLayout {
   const bands = mainNode(layout).bands;
   const i = bands?.findIndex((b) => b.views.includes(ref)) ?? -1;
   if (!bands || i < 0) return layout;
   for (let j = i - 1; j >= 0; j--) {
-    if (bands[j].edge !== bands[i].edge) continue;
+    if (bands[j].edge !== bands[i].edge || !peer(bands[j], bands[i])) continue;
     const list = [...bands];
     const [b] = list.splice(i, 1);
     list.splice(j, 0, b);
