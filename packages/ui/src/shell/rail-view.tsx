@@ -232,6 +232,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                   type="button"
                   class={classes.railButton}
                   data-rail-button=""
+                  data-rail-more=""
                   data-tip-side="left"
                   // a view under it changed out of sight (shell §3.2): its mark on More, read in its name
                   {...changedProps(shell, moreMarked, t.more)}

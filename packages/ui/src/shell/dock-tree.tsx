@@ -611,19 +611,31 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
 }
 
 /**
- * A group folded whole by its header's fold (shell §3.3: the right column into the rail, the left to its strip, the
- * bottom to its button) gives the focus to the button that brings it back (dom §7): its open view's rail or edge button,
- * else the bottom's; its node is hidden, and the focus left on it went to the page.
+ * A group folded whole by its header's fold (shell §3.2: the right column into the rail, the left to its strip, the
+ * bottom to its button) gives the focus to the button that brings it back (dom §7): its open view's rail or strip button
+ * when shown, else the rail's More (the rail out of room); the bottom group's fold button; with none, the main area.
+ * Never the page: its node is hidden, and the focus left on it went there.
  */
 function toFoldedButton(group: HTMLElement, shell: ShellModel, id: string, ref: ViewRef): void {
   const l = shell.layout.value;
-  if (!isFolded(l, id) || foldPlace(l, id)?.kind === 'header') return;
+  const place = foldPlace(l, id);
+  if (!isFolded(l, id) || !place || place.kind === 'header') return;
   flush();
   const root = group.closest('[data-msui-shell]');
   if (!root) return;
-  const buttons = root.querySelectorAll<HTMLElement>('[data-rail-button][data-ref], [data-edge-button][data-ref]');
-  const to = [...buttons].find((b) => b.dataset.ref === ref) ?? root.querySelector<HTMLElement>('[data-bottom-fold]');
-  to?.focus({ preventScroll: true });
+  const shown = (el: Element | null | undefined): el is HTMLElement =>
+    !!el && !el.closest('[hidden], [inert], [data-shown="false"]');
+  let to: HTMLElement | undefined;
+  if (place.kind === 'button') {
+    const b = root.querySelector('[data-bottom-fold]');
+    if (shown(b)) to = b;
+  } else {
+    const buttons = root.querySelectorAll<HTMLElement>('[data-rail-button][data-ref], [data-edge-button][data-ref]');
+    to = [...buttons].find((b) => b.dataset.ref === ref && shown(b));
+    const more = root.querySelector('[data-rail-more]');
+    if (!to && place.home === 'right' && shown(more)) to = more;
+  }
+  (to ?? root.querySelector<HTMLElement>('[data-msui-shell-main]'))?.focus({ preventScroll: true });
 }
 
 /**
