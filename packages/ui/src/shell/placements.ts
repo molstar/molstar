@@ -7,10 +7,12 @@
 // Views placed on the stage (shell §2.1, Placements): one operation, `place(ref, placement, side?)`, over the region's
 // own operations: `beside` a split beside the content, `replace` the maximize of the view's pane, `over` the view over
 // the content (a session state of the model, like the maximize: never a place in the layout, never a drop target),
-// `off` its close. DOM-free; the view draws the `over` view, the dim and the motion (`region-view.tsx`).
+// `band` a band along an edge (shell §2.1, Bands: `side` its edge), `off` its close. DOM-free; the view draws the `over`
+// view, the dim and the motion (`region-view.tsx`).
 
 import { batch, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
+  bandOf,
   containsLeaf,
   findView,
   inRegion,
@@ -24,7 +26,7 @@ import {
   type ViewRef,
 } from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import { keyOf, type StagePlacement, viewIdOf } from './shell-types.js';
+import { DefaultBandEdges, keyOf, type StagePlacement, viewIdOf } from './shell-types.js';
 
 export type { StagePlacement, ViewPlacements } from './shell-types.js';
 
@@ -36,7 +38,7 @@ export type PlaceResult =
 /** How a placement change moves the placed view (styles §7.1): a cut, a fade, a slide, or nothing. */
 export type PlacementMotion = 'cut' | 'fade' | 'slide' | 'none';
 
-/** A placement and its side (for `beside`; the side the view had for the others, when it had one). */
+/** A placement and its side (for `beside`, a band's edge; the side the view had for the others, when it had one). */
 export interface Placed {
   readonly placement: StagePlacement;
   readonly side?: Side;
@@ -59,9 +61,11 @@ export const BesideShare = 0.4;
  * fade (`region-view.tsx`).
  */
 export function motionOf(from: Placed, to: Placed): PlacementMotion {
-  if (from.placement === to.placement && (to.placement !== 'beside' || from.side === to.side)) return 'none';
+  const sided = to.placement === 'beside' || to.placement === 'band';
+  if (from.placement === to.placement && (!sided || from.side === to.side)) return 'none';
   if (from.placement === 'off' || to.placement === 'off') return 'cut';
   if (from.placement === 'over' || to.placement === 'over') return 'fade';
+  if (from.placement === 'band' || to.placement === 'band') return 'fade';
   return 'slide';
 }
 
@@ -183,6 +187,10 @@ export class StagePlacements {
     if (this.#over.value === ref) return { placement: 'over' };
     const s = this.#shell;
     const l = s.layout.value;
+    // a band (shell §2.1, Bands): at its edge while it shows (folded too: its button is in the corner stack)
+    const band = bandOf(l, ref);
+    if (band)
+      return !l.hidden.includes(ref) && s.shows(ref) ? { placement: 'band', side: band.edge } : { placement: 'off' };
     const place = findView(l, ref);
     // on screen in its pane only: its group's active view, the group open (a background tab is off)
     const open = place && place.group.active === ref && !place.group.fold;
@@ -197,6 +205,11 @@ export class StagePlacements {
   /** The last placement of `ref` that was not `off`; `beside` at its first side when it had none. */
   lastOf(ref: ViewRef): Placed {
     return this.#last.get(ref) ?? { placement: 'beside', side: this.firstSide(ref) };
+  }
+
+  /** The edge a band takes when none is given: the view's first (`placements.edges`), else the top. */
+  firstEdge(ref: ViewRef): Side {
+    return (this.#shell.view(ref)?.placements?.edges ?? DefaultBandEdges)[0] ?? 'top';
   }
 
   /** The side `beside` takes when none is given: the view's first (`placements.sides`, `region.side`), else the right. */
@@ -220,6 +233,11 @@ export class StagePlacements {
     if (placement === 'beside' && sides && !sides.includes(side ?? this.firstSide(ref))) {
       return s.labels.notAtSide(def.title, side ?? this.firstSide(ref));
     }
+    // a band at an edge it may not lie at: the view's own words, else the shell's (shell §2.1, Bands)
+    const edge = side ?? this.firstEdge(ref);
+    if (placement === 'band' && !(def.placements?.edges ?? DefaultBandEdges).includes(edge)) {
+      return reasonNow(def.placements?.offEdge) ?? s.labels.notAtEdge(def.title, edge);
+    }
     const title = s.paneTitle(ref).value;
     if (placement === 'off') {
       const away = this.placementOf(ref);
@@ -240,7 +258,12 @@ export class StagePlacements {
     const reason = this.refusal(ref, placement, side, rules.person ? 'person' : 'app');
     if (reason) return { ok: false, reason };
     const before = this.placed(ref);
-    const to: Placed = placement === 'beside' ? { placement, side: side ?? this.firstSide(ref) } : { placement };
+    const to: Placed =
+      placement === 'beside'
+        ? { placement, side: side ?? this.firstSide(ref) }
+        : placement === 'band'
+          ? { placement, side: side ?? this.firstEdge(ref) }
+          : { placement };
     if (motionOf(before, to) === 'none') return { ok: true, changed: false };
     const by = rules.person ? 'person' : 'app';
     const refused = batch(() => {
@@ -275,6 +298,14 @@ export class StagePlacements {
           if (before.placement === 'over') this.#setOver(undefined);
           if (other) s.close(other);
           s.maximize(ref);
+          return undefined;
+        }
+        case 'band': {
+          // laid along its edge (shell §2.1, Bands), last in its stack: the move first, refused nothing changes
+          const no = s.move(ref, { kind: 'band', edge: to.side! }, { by });
+          if (no && no.refused !== 'unchanged') return no;
+          if (before.placement === 'over') this.#setOver(undefined);
+          if (s.maximized.value === ref) s.maximize(undefined);
           return undefined;
         }
         case 'over': {

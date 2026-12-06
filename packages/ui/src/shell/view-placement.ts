@@ -19,6 +19,7 @@ import {
   RightGroup,
   type Rect,
   type ShellLayout,
+  type Side,
   setFold,
   setGroupState,
   setHidden,
@@ -28,6 +29,7 @@ import {
   freeCorner,
 } from './layout.js';
 import {
+  DefaultBandEdges,
   isLayerHome,
   isShownHome,
   type ShellMode,
@@ -98,7 +100,9 @@ export function placeAtHome(
   activate: boolean,
   into?: string,
 ): ShellLayout {
-  if (into === undefined && (def.home === 'stage' || def.home === 'top')) return placeInStage(host, layout, ref, def);
+  if (into === undefined && (def.home === 'stage' || def.home === 'top' || def.home === 'band')) {
+    return placeInStage(host, layout, ref, def);
+  }
   const home = into ?? (def.home && !isLayerHome(def.home) && !isShownHome(def.home) ? def.home : RightGroup);
   const place = findGroup(layout, home);
   let l: ShellLayout;
@@ -129,15 +133,24 @@ export function placeAtHome(
   return l;
 }
 
-/** A view with a home in the main area's region, placed there (shell §2.1): beside the content, or on its top. */
+/**
+ * A view with a home in the main area's region, placed there (shell §2.1): beside the content, on its top, or a band at
+ * its first edge.
+ */
 function placeInStage(host: PlacementHost, layout: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
   const size = def.region?.size;
+  if (def.home === 'band') return moveView(layout, ref, { kind: 'band', edge: bandEdge(def) });
   if (def.home === 'top') {
     return host.top === 'split'
       ? moveView(layout, ref, { kind: 'region', side: 'top', size: size ?? DefaultTopSize })
       : moveToTop(layout, ref);
   }
   return moveView(layout, ref, { kind: 'region', side: def.region?.side ?? 'right', size });
+}
+
+/** The edge a band of `def` lies at first (`placements.edges`; shell §2.1, Bands). */
+export function bandEdge(def: ShellViewDef): Side {
+  return (def.placements?.edges ?? DefaultBandEdges)[0] ?? 'top';
 }
 
 /**

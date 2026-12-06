@@ -66,6 +66,7 @@ function placeOf(layout: ShellLayout, target: DockTarget): { kind: 'float' | 're
     case 'float':
       return { kind: 'float' };
     case 'region':
+    case 'band':
       return { kind: 'region' };
     case 'edge':
       return { kind: 'docked', home: target.home };

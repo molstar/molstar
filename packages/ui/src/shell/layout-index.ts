@@ -7,6 +7,7 @@
 // What the layout's readers ask of it (shell §2): the index kept by a layout value, and the lookups on it. Split from `layout.ts`, which re-exports it all.
 
 import {
+  type BandNode,
   type GroupNode,
   type LayoutNode,
   type MainNode,
@@ -85,6 +86,8 @@ function buildIndex(layout: ShellLayout): LayoutIndex {
       // The main area's region, then its top overlay (shell §2.1).
       if (n.root) walk(n.root, n, true);
       if (n.top) walk(n.top, n, true);
+      // and its bands (shell §2.1, Bands), in their order
+      if (n.bands) for (const b of n.bands) walk(b, n, true);
     }
   };
   walk(layout.root, undefined, false);
@@ -106,6 +109,7 @@ function buildIndex(layout: ShellLayout): LayoutIndex {
   };
   if (m.root) inRegion(m.root);
   if (m.top) regionGroups.add(m.top.id);
+  if (m.bands) for (const b of m.bands) regionGroups.add(b.id);
   const column = findRightColumn(layout);
   const rightGroups = new Set<string>();
   const inColumn = (n: LayoutNode) => {
@@ -191,6 +195,24 @@ export function findView(layout: ShellLayout, ref: ViewRef): ViewPlace | undefin
 
 export function findGroup(layout: ShellLayout, id: string): ViewPlace | undefined {
   return layoutIndex(layout).groups.get(id);
+}
+
+/** Whether a group is a band (shell §2.1, Bands): a group of one view along an edge of the content. */
+export function isBand(g: GroupNode | undefined): g is BandNode {
+  return !!g && 'edge' in g;
+}
+
+/** The band `ref` lies in (shown or hidden there), if it lies in one. */
+export function bandOf(layout: ShellLayout, ref: ViewRef): BandNode | undefined {
+  const g = findView(layout, ref)?.group;
+  return isBand(g) ? g : undefined;
+}
+
+const NoBands: readonly BandNode[] = [];
+
+/** The bands of the main area, in their stacking order (shell §2.1, Bands). */
+export function bandsOf(layout: ShellLayout): readonly BandNode[] {
+  return mainNode(layout).bands ?? NoBands;
 }
 
 /** Every view in the layout (docked and in windows). */

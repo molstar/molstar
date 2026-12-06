@@ -470,6 +470,20 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   its links, the view over the content keeps them. What is kept in step (a camera, a selection, a range) is the app's.
   Why: the shell knows panes, not what they show.
 
+**Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
+part of the stage rather than a panel beside it (a track over a scene, a ruler, a colour bar).
+
+- **A placement**: `place(ref, 'band', edge)` (`top` | `bottom` | `left` | `right`; default the view's first edge), a
+  move (`DockTarget` `{ kind: 'band', edge, size? }`, checked as a move into the region). A view says where it may lie
+  (`placements.edges`, default `DefaultBandEdges`: the top and the bottom) and refuses the rest with its reason
+  (`placements.offEdge`, else `notAtEdge`); a refusal changes nothing. `home: 'band'` places it at its first edge at
+  `show` (a shown home: closed, it leaves the layout). `off` hides it in place; Put back returns it to its edge.
+- **The order**: bands at one edge stack in the list's order, the first nearest the edge; a band moved to another edge
+  goes last there (its mode kept, its kept size kept along the same axis); `bands.nearer(ref)` moves it one step nearer.
+- **Saved with the layout**: a band is a group of one view in `MainNode.bands` with its `edge`, its `mode` (the
+  person's; none: the view's `band.mode`, else `over`), its `size` (a kept size; none: it fits) and `folded`; a stored
+  band of a wrong shape refuses the layout (`validateLayout`).
+
 **The layout and the app meet at ports** (why: the shell is generic, the app's state stays the app's; neither reaches
 into the other):
 
@@ -1021,8 +1035,10 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `moveBesideContent`.
 - **Placements** (§2.1): a row each, `placeReplace`, `placeBeside(side)`, `placeOver`, `placeOff`; a side a view does
   not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the command,
-  `placeViewTitle`, `placedMessage(title, where)`; linked panes (`PaneLinks`), the pane menu's `linkMenu`,
-  `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
+  `placeViewTitle`, `placedMessage(title, where)`; a band (§2.1, Bands), its row `placeBand(edge)` ("Band at the top"),
+  an edge a view does not take `notAtEdge(title, edge)`, its menu's `bandOver`, `bandPush`, `bandEdge(edge)`,
+  `bandNearer`, its fold's `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`; linked panes
+  (`PaneLinks`), the pane menu's `linkMenu`, `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
   `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,

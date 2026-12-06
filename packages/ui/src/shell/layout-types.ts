@@ -33,16 +33,32 @@ export interface GroupNode {
   readonly size?: number;
 }
 
+/** How a band lies on the content (shell §2.1, Bands): over it (the content keeps its size), or pushing it (a pane). */
+export type BandMode = 'over' | 'push';
+
+/**
+ * A band (shell §2.1, Bands): a group of one view laid along an edge of the content. Its `size` is the size the person
+ * keeps (px across its edge); none: it fits its content. `mode` is the person's choice (none: the view's); `folded`, it
+ * takes no room and waits in a corner stack.
+ */
+export interface BandNode extends GroupNode {
+  readonly edge: Side;
+  readonly mode?: BandMode;
+  readonly folded?: true;
+}
+
 /**
  * The app's main area: exactly one in a layout, in the tree. Its region (shell §2.1): `root`, a tree of groups and
  * splits around the one `content` leaf (none: the content alone); `top`, the views overlaid on the content's top (the
- * app places them in its content, e.g. a stage's top slot, shell §2.1).
+ * app places them in its content, e.g. a stage's top slot, shell §2.1); `bands`, the views laid along the content's
+ * edges, in their stacking order (at one edge, the first nearest the edge).
  */
 export interface MainNode {
   readonly kind: 'main';
   readonly id: 'main';
   readonly root?: LayoutNode;
   readonly top?: GroupNode;
+  readonly bands?: readonly BandNode[];
 }
 
 /** The app's own main view in its region: exactly one there when the region has a tree; it takes the rest. */
@@ -153,13 +169,24 @@ export type DockTarget =
   /** Beside the main area's content (shell §2.1), on `side`. */
   | { readonly kind: 'region'; readonly side: Side; readonly size?: number }
   /** A window at `rect` (relative to the main area). */
-  | { readonly kind: 'float'; readonly rect: Rect };
+  | { readonly kind: 'float'; readonly rect: Rect }
+  /** A band along `edge` of the content (shell §2.1, Bands), last in that edge's stack; `size` the size it keeps. */
+  | { readonly kind: 'band'; readonly edge: Side; readonly size?: number };
 
 /** A group split below another (Split below, px). */
 export const DefaultSplitSize = 240;
 
 /** A `top` view's height in a split above the content (px: its header and a few rows; shell §2.1). */
 export const DefaultTopSize = 96;
+
+/** The least size a band keeps across its edge (px: one line; shell §2.1, Bands). */
+export const MinBandSize = 24;
+
+/** The most of the main area a band takes across its edge (`ShellOptions.band.maxShare`; shell §2.1, Bands). */
+export const BandMaxShare = 0.4;
+
+/** A band's size before its content is measured, when its view gives none (`region.size`; px). */
+export const DefaultBandSize = 96;
 
 /** A window's size when its view gives none (px). */
 export const DefaultWindowSize = { width: 360, height: 320 } as const;

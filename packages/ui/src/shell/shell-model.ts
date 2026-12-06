@@ -31,10 +31,11 @@ import { fitWindows, paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
 import { ShellChrome } from './shell-chrome.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
-import { type PlacementHost, placeMissing, placementOf, type WindowHost } from './view-placement.js';
+import { type PlacementHost, placeMissing, placementOf } from './view-placement.js';
 import { ViewRegistry } from './view-registry.js';
 import { ShellMoves } from './shell-moves.js';
 import { type PlaceResult, type StagePlacement, StagePlacements } from './placements.js';
+import { ShellBands } from './bands.js';
 import { PersonActs } from './person-acts.js';
 import { ViewState } from './view-state.js';
 import { hasShown } from './view-helpers.js';
@@ -110,6 +111,8 @@ export class ShellModel {
   readonly #acts: PersonActs;
   /** The views placed on the stage (shell §2.1, `placements.ts`): `over`, the last placements, the motion. */
   readonly placements: StagePlacements;
+  /** The bands along the content's edges (shell §2.1, Bands; `bands.ts`): their mode, order, size and fold. */
+  readonly bands: ShellBands;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
   readonly #viewState = new ViewState();
   /** The panes' state (`pane-state.ts`); the model reads and writes the maximized and the active pane. */
@@ -232,7 +235,8 @@ export class ShellModel {
       setLayout: (l, reveal) => this.#setLayout(l, reveal),
       view: (id) => this.view(id),
       placement: this.#placement,
-      windowHost: () => this.#windowHost(),
+      area: this.#chrome.areaState,
+      mode: this.#chrome.modeState,
       lastRects: this.#lastRects,
       shows: (ref) => this.shows(ref),
       showPanes: () => {
@@ -245,6 +249,7 @@ export class ShellModel {
       this.#panes.forget(ref);
       this.#viewState.forget(ref);
     });
+    this.bands = new ShellBands(this, (o, op) => this.#fold(o, op));
   }
 
   /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */
@@ -337,12 +342,6 @@ export class ShellModel {
 
   setSectionOpen(view: string, section: string, open: boolean): void {
     this.#registry.setSectionOpen(view, section, open);
-  }
-
-  /** What a new window's rectangle reads, as it is now. */
-  #windowHost(): WindowHost {
-    const { areaState: area, modeState: mode } = this.#chrome;
-    return { area: area.value, lastRects: this.#lastRects, mode: mode.value, layout: this.#layout.value };
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -458,7 +457,7 @@ export class ShellModel {
     this.show(viewIdOf(ref), { key: keyOf(ref), ...(unfolds ? options : undefined) });
   }
 
-  // Folds (shell §2, `folds.ts`): pure on the layout, through the one write; who acts is the caller's.
+  /** A write of a pure layout operation (folds, `folds.ts`; bands) through the one write; who acts is the caller's. */
   #fold(options: ActOptions | undefined, op: (l: ShellLayout) => ShellLayout): void {
     this.#act(options, () => this.#setLayout(op(this.#layout.value)));
   }

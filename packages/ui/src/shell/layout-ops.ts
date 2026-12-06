@@ -7,6 +7,7 @@
 // The operations on a layout (shell §2, §2.1): each returns a new layout that keeps the invariants. Split from `layout.ts`, which re-exports it all.
 
 import {
+  type BandNode,
   DefaultBottomSize,
   DefaultColumnSize,
   DefaultGroupSize,
@@ -15,10 +16,12 @@ import {
   type GroupNode,
   type Home,
   type LayoutNode,
+  MinBandSize,
   MinGroupSize,
   MinPaneSize,
   type Rect,
   type ShellLayout,
+  type Side,
   type SplitNode,
   TopGroup,
   type ViewRef,
@@ -47,12 +50,20 @@ function mapTree(n: LayoutNode, fn: (n: LayoutNode) => LayoutNode | undefined): 
     }
     return fn(children ? { ...n, children } : n);
   }
-  if (n.kind === 'main' && (n.root || n.top)) {
-    // Into the main area's region and top overlay (shell §2.1); its group removed, no overlay.
+  if (n.kind === 'main' && (n.root || n.top || n.bands)) {
+    // Into the main area's region, top overlay and bands (shell §2.1); its group removed, no overlay (no band).
     const root = n.root && mapTree(n.root, fn);
     const t = n.top && fn(n.top);
     const top = t?.kind === 'group' ? t : undefined;
-    return fn(root === n.root && top === n.top ? n : clean({ ...n, root, top }));
+    let bands: BandNode[] | undefined;
+    const list = n.bands ?? [];
+    for (let i = 0; i < list.length; i++) {
+      const b = fn(list[i]);
+      if (b !== list[i] && !bands) bands = list.slice(0, i);
+      if (bands && b?.kind === 'group') bands.push(b as BandNode);
+    }
+    const same = root === n.root && top === n.top && !bands;
+    return fn(same ? n : clean({ ...n, root, top, bands: bands ? (bands.length ? bands : undefined) : n.bands }));
   }
   return fn(n);
 }
@@ -89,6 +100,7 @@ export function removeView(layout: ShellLayout, ref: ViewRef): ShellLayout {
  */
 export function moveView(layout: ShellLayout, ref: ViewRef, target: DockTarget, id?: string): ShellLayout {
   if (target.kind === 'edge') return moveToEdge(layout, ref, target.home, { ...target, id });
+  if (target.kind === 'band') return moveToBand(layout, ref, target.edge, target.size, id);
   if (target.kind === 'split') id ??= keptId(layout, ref, homeOf(layout, target.node));
   // Into its own group, at an index: a reorder.
   const from = findView(layout, ref);
@@ -186,6 +198,73 @@ export function moveToTop(layout: ShellLayout, ref: ViewRef): ShellLayout {
     : { kind: 'group', id: TopGroup, views: [ref], active: ref };
   const root = mapTree(next.root, (n) => (n.kind === 'main' ? { ...n, top } : n))!;
   return normalize({ ...next, root, hidden: next.hidden.filter((v) => v !== ref) });
+}
+
+/**
+ * `ref` laid along `edge` of the content (shell §2.1, Bands), last in that edge's stack (farthest from the edge); a band
+ * there already keeps its place. A band moved from another edge keeps its mode, and its kept size while its axis stays
+ * (a height at the top or the bottom, a width at the sides); unfolded and shown, as every move shows what it moves.
+ */
+export function moveToBand(layout: ShellLayout, ref: ViewRef, edge: Side, size?: number, id?: string): ShellLayout {
+  const from = findView(layout, ref)?.group;
+  const was = from && 'edge' in from ? (from as BandNode) : undefined;
+  const hidden = layout.hidden.filter((v) => v !== ref);
+  if (was?.edge === edge) {
+    const kept = size === undefined ? was.size : Math.max(MinBandSize, Math.round(size));
+    const l = setBand(layout, ref, { size: kept, folded: undefined });
+    return hidden.length === layout.hidden.length ? l : normalize({ ...l, hidden });
+  }
+  const next = from ? withoutViewKeepingGroups(layout, ref) : layout;
+  let seq = next.seq;
+  const across = (s: Side) => s === 'top' || s === 'bottom';
+  const kept = size ?? (was && across(was.edge) === across(edge) ? was.size : undefined);
+  const band: BandNode = clean({
+    kind: 'group' as const,
+    id: id ?? `b${seq++}`,
+    views: [ref],
+    active: ref,
+    edge,
+    mode: was?.mode,
+    size: kept === undefined ? undefined : Math.max(MinBandSize, Math.round(kept)),
+  });
+  const root = mapTree(next.root, (n) => (n.kind === 'main' ? { ...n, bands: [...(n.bands ?? []), band] } : n))!;
+  return normalize({ ...next, root, seq, hidden });
+}
+
+/** What a band keeps (shell §2.1, Bands): its mode, its kept size (undefined: it fits), whether it is folded. */
+export interface BandPatch {
+  readonly mode?: BandNode['mode'];
+  readonly size?: number;
+  readonly folded?: true;
+}
+
+/**
+ * The band `ref` lies in with `patch` applied (a field given as undefined is cleared: the kept size forgotten, unfolded);
+ * the layout as it is when `ref` lies in no band or nothing changes.
+ */
+export function setBand(layout: ShellLayout, ref: ViewRef, patch: Partial<BandPatch>): ShellLayout {
+  const g = findView(layout, ref)?.group;
+  if (!g || !('edge' in g)) return layout;
+  const b = g as BandNode;
+  const next = clean({ ...b, ...patch }) as BandNode;
+  if (next.mode === b.mode && next.size === b.size && next.folded === b.folded) return layout;
+  return normalize(mapGroups(layout, (x) => (x === b ? next : x)));
+}
+
+/** The band `ref` lies in one step nearer its edge (before the band before it at that edge); as it is when first. */
+export function bandNearer(layout: ShellLayout, ref: ViewRef): ShellLayout {
+  const bands = mainNode(layout).bands;
+  const i = bands?.findIndex((b) => b.views.includes(ref)) ?? -1;
+  if (!bands || i < 0) return layout;
+  for (let j = i - 1; j >= 0; j--) {
+    if (bands[j].edge !== bands[i].edge) continue;
+    const list = [...bands];
+    const [b] = list.splice(i, 1);
+    list.splice(j, 0, b);
+    const root = mapTree(layout.root, (n) => (n.kind === 'main' ? { ...n, bands: list } : n))!;
+    return normalize({ ...layout, root });
+  }
+  return layout;
 }
 
 /** `ref` out of its group, the group kept even when empty (a move into it, or next to it, still finds it). */
