@@ -42,11 +42,13 @@ comments cite its sections (`tree §3`).
   by its key then (rows that came or went above it meanwhile move it, not the move); so what a focus sets off (the
   pane's focus and its window's raise, the tooltip's keyboard show of a cut row) runs once a frame, and after the key:
   the tooltip's hide on a key no longer takes back the tip the key's own focus showed. A move goes on from the row moved
-  to; any other key lands it first and goes to that row (Enter picks the row moved to), Tab lands it and moves on from
-  it; a pointer press, a focus from elsewhere or a focus leaving the tree drops it (the frame never pulls the focus
-  back); the focus put back on the row it was on (that row made again for a new record) keeps it. The tree uses roving
-  `tabindex` (no `aria-activedescendant`), and a focus lights no row (the lit row is the pointer's, `hovered`). Measured
-  in `test:browser` (`_test/tree-focus.browser.ts`, by hand): a row's focus to its frame drawn at most a plain button's
+  to; any other key lands it first and is that row's (Enter picks the row moved to): the key goes on as it is, every
+  listener seeing it once, and the tree and its rows read it as the row moved to's (`TreeNavigation.keyRow`; a row's
+  keys are the tree's to call, not each row's own listener), Tab lands it and moves on from it; a pointer press, a focus
+  from elsewhere or a focus leaving the tree drops it (the frame never pulls the focus back); the focus put back on the
+  row it was on (that row made again for a new record) keeps it. The tree uses roving `tabindex` (no
+  `aria-activedescendant`), and a focus lights no row (the lit row is the pointer's, `hovered`). Measured in
+  `test:browser` (`_test/tree-focus.browser.ts`, by hand): a row's focus to its frame drawn at most a plain button's
   plus 4 ms (the medians of 20). Why: a focus wrote the panes' states and laid the tip out within the key, once a key,
   then the key hid the tip.
 - **The selection** (`selection?: ListSelection<string>`, selection §1): the app's, behind its port; the tree

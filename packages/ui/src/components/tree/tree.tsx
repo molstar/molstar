@@ -253,6 +253,8 @@ export function Tree<R>(props: TreeProps<R>) {
     pending = { key: keyOf(item), open, at: performance.now() };
     props.onToggle?.(item, open);
   };
+  // The rows' keys, by row key: the tree calls the one of the row a key is for (`TreeNavigation.keyRow`)
+  const rowKeys = new Map<string, (e: KeyboardEvent, row: HTMLElement) => void>();
   const row: RowContext<R> = {
     props,
     toggle,
@@ -263,6 +265,12 @@ export function Tree<R>(props: TreeProps<R>) {
       pressing = false;
     },
     keepScroll: () => keepScroll(),
+    keys: (key, fn) => {
+      rowKeys.set(key, fn);
+      onCleanup(() => {
+        if (rowKeys.get(key) === fn) rowKeys.delete(key);
+      });
+    },
   };
 
   // --- The rows in the DOM ---
@@ -670,6 +678,13 @@ export function Tree<R>(props: TreeProps<R>) {
           on(el, 'pointerleave', () => hover.leave());
         }
         nav.tree(el);
+        // a row's own keys (Enter, Space, its menu), after the navigation's: for the row the key is for, the row moved
+        // to when the key landed a move (one delivery of the key, never a copy)
+        on<KeyboardEvent>(el, 'keydown', (e) => {
+          const row = nav.keyRow(e);
+          const key = row?.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
+          if (row && key !== undefined && el.contains(row)) rowKeys.get(key)?.(e, row);
+        });
         layout();
       }}
     />

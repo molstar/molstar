@@ -71,6 +71,8 @@ export class TreeNavigation<R> {
   #landing = false;
   /** A key `#onKeyFirst` handled: the bubbling handler leaves it. */
   #taken: KeyboardEvent | undefined;
+  /** A key that landed a move: it goes on as it is, and is the row moved to's (`keyRow`). */
+  #redirect: { readonly e: KeyboardEvent; readonly to: HTMLElement } | undefined;
 
   constructor(options: TreeNavigationOptions<R>) {
     this.#o = options;
@@ -210,13 +212,20 @@ export class TreeNavigation<R> {
     this.#land();
     if (e.key === 'Tab') return;
     const to = target(this.#active !== undefined ? this.#elements.get(this.#active) : undefined);
-    if (!to || to === from) return;
-    e.stopImmediatePropagation();
-    // The same key, sent to the row moved to (its handlers and the tree's read it as theirs).
-    const again = new KeyboardEvent(e.type, e);
-    to.dispatchEvent(again);
-    if (again.defaultPrevented) e.preventDefault();
+    // The key goes on as it is (every listener sees it once), read as the row moved to's by the tree and its rows
+    // (`keyRow`), not as the row's the focus had not left.
+    this.#redirect = to && to !== from ? { e, to } : undefined;
   };
+
+  /**
+   * The row a key on the tree is for: the row moved to, for a key that landed a move (`inFrame`); else the key's target
+   * when it is a row itself (a key on a control in a row is the control's).
+   */
+  keyRow(e: KeyboardEvent): HTMLElement | undefined {
+    if (this.#redirect?.e === e) return this.#redirect.to;
+    const t = e.target as HTMLElement | null;
+    return t?.matches?.(Item) ? t : undefined;
+  }
 
   /** The last index first (the active row, where every arrow key starts), then its neighbors, then a scan. */
   #indexOf(key: string | undefined): number {
@@ -328,7 +337,8 @@ export class TreeNavigation<R> {
     flush();
     const tree = e.currentTarget as HTMLElement;
     const rows = this.#o.rows();
-    if (e.target === tree) {
+    const redirected = this.#redirect?.e === e;
+    if (e.target === tree && !redirected) {
       // The tree itself has the focus (the active row scrolled away): the keys move from the active row.
       const at = this.#indexOf(this.#active);
       const from = at >= 0 ? at : this.#index;
@@ -344,9 +354,9 @@ export class TreeNavigation<R> {
       }
       return;
     }
-    const item = (e.target as HTMLElement).closest<HTMLElement>(Item);
     // Keys on a button inside a row (the eye, the menu) are the button's.
-    if (!item || e.target !== item) return;
+    const item = this.keyRow(e);
+    if (!item) return;
     const key = item.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
     const at = this.#indexOf(key);
     if (at < 0) return;

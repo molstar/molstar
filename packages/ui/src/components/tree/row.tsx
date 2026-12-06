@@ -54,6 +54,11 @@ export interface RowContext<R> {
   pressRow(row: HTMLElement): void;
   /** The scroll kept where the press began (tree §1). */
   keepScroll(): void;
+  /**
+   * The row's keys, for the tree to call with the row a key is for (`TreeNavigation.keyRow`: the row moved to, for a
+   * key that landed a move); kept while the row's scope lives.
+   */
+  keys(key: string, fn: (e: KeyboardEvent, row: HTMLElement) => void): void;
 }
 
 /** A row's view (tree §2): a `ViewRow` with its level, its chevron (the toggle) or kind icon, its press and its keys. */
@@ -65,13 +70,29 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
   const opens = !!props.expanded && !!props.expandable?.(item);
   const open = opens ? derive(props.expanded!, (s) => s.has(key)) : undefined;
   const place = props.place?.(item);
-  const menu = (e: Event, at?: { x: number; y: number }) => {
+  const menu = (e: Event, el: HTMLElement, at?: { x: number; y: number }) => {
     if (!props.onMenu) return;
     e.preventDefault();
-    const el = e.currentTarget as HTMLElement;
     const r = el.getBoundingClientRect();
     props.onMenu(item, at ?? { x: r.left, y: r.bottom }, el);
   };
+  ctx.keys(key, (e, row) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      // where Space is the eye (`onShowHide`), Enter is the keyboard's pick, as a click: it picks the row, Shift+Enter
+      // adds it; opening (focusing) stays the double-click's and the row's actions'; elsewhere Enter opens, else picks
+      // (tree §1)
+      if (props.onShowHide) {
+        if (!v.busy) pick(item, e);
+      } else if (props.onActivate) props.onActivate(item);
+      else pick(item, e);
+    } else if (e.key === ' ') {
+      e.preventDefault();
+      if (v.busy) return;
+      if (props.onShowHide && props.onShowHide(item) !== false) return;
+      pick(item, e);
+    } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e, row);
+  });
   return (
     <ViewRow
       role="treeitem"
@@ -118,25 +139,7 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
         ctx.keepScroll();
       }}
       onDblClick={() => props.onActivate?.(item)}
-      onContextMenu={(e: MouseEvent) => menu(e, { x: e.clientX, y: e.clientY })}
-      onKeyDown={(e: KeyboardEvent) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          // where Space is the eye (`onShowHide`), Enter is the keyboard's pick, as a click: it picks the row,
-          // Shift+Enter adds it; opening (focusing) stays the double-click's and the row's actions'; elsewhere Enter
-          // opens, else picks (tree §1)
-          if (props.onShowHide) {
-            if (!v.busy) pick(item, e);
-          } else if (props.onActivate) props.onActivate(item);
-          else pick(item, e);
-        } else if (e.key === ' ') {
-          e.preventDefault();
-          if (v.busy) return;
-          if (props.onShowHide && props.onShowHide(item) !== false) return;
-          pick(item, e);
-        } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e);
-      }}
+      onContextMenu={(e: MouseEvent) => menu(e, e.currentTarget as HTMLElement, { x: e.clientX, y: e.clientY })}
     />
   );
 }

@@ -289,4 +289,35 @@ describe('a row’s focus', () => {
     await runFrames();
     expect(document.activeElement).toBe(document.body);
   });
+
+  it('a key that lands a move reaches every listener once, and acts on the row moved to', async () => {
+    const picked: string[] = [];
+    const t = await mount(30, (r) => picked.push(r.id));
+    t.item('r0').focus();
+    flush();
+    await runFrames();
+    const seen: string[] = [];
+    const capture = (e: KeyboardEvent) => seen.push(`capture ${e.key}`);
+    const bubble = (e: KeyboardEvent) => seen.push(`bubble ${e.key}`);
+    document.addEventListener('keydown', capture, true);
+    document.addEventListener('keydown', bubble);
+    onTestFinished(() => {
+      document.removeEventListener('keydown', capture, true);
+      document.removeEventListener('keydown', bubble);
+    });
+    t.send('ArrowDown');
+    t.send('ArrowDown');
+    seen.length = 0;
+    const enter = t.send('Enter');
+    expect(seen).toEqual(['capture Enter', 'bubble Enter']);
+    expect(picked).toEqual(['r2']);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(t.focused()).toBe('r2');
+    // Space too (the row's pick, without `onShowHide`), once
+    t.send('ArrowDown');
+    seen.length = 0;
+    t.send(' ');
+    expect(seen).toEqual(['capture  ', 'bubble  ']);
+    expect(picked).toEqual(['r2', 'r3']);
+  });
 });

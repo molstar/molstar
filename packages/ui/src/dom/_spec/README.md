@@ -186,9 +186,9 @@ its sections (`dom §2.2`). The code is the truth for how.
   `rovingTabs` is it over tabs, `rovingOptions` over a listbox's options, the arrows stopping at its ends
   (`wrap: false`): Snapshots', the particle targets'), `focusables`, `deepActiveElement`, `TreeNavigation` (an ARIA
   tree's keyboard by its rows' model, roving focus; `inFrame`: a key's move focuses its row in the frame lane's next
-  tick, §3, once a frame, a later move going on from it, any other key landing it first and sent to it), across shadow
-  roots; `events.ts` for composed targets. A menu's `aria-disabled` items take the focus (APG: their reason is read),
-  only `disabled` or hidden ones are skipped.
+  tick, §3, once a frame, a later move going on from it, any other key landing it first and read as its row's by
+  `keyRow`, never re-sent), across shadow roots; `events.ts` for composed targets. A menu's `aria-disabled` items take
+  the focus (APG: their reason is read), only `disabled` or hidden ones are skipped.
 
 ## 8. Work queues
 
