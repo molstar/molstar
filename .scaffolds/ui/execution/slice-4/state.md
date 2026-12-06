@@ -8,11 +8,11 @@ slice-3 closed 2026-12-06; its carried items for the package are in `fixes.md`. 
 
 ## In progress
 
-- ROWS, LEGEND and LIST side by side.
+- GATE 1 asked (`gate-1.md`, six questions); ROWS, LEGEND and LIST merged.
 
 ## Next
 
-1. Review and merge ROWS, LEGEND and LIST; GATE 1 on LEGEND's and LIST's API; TREE, PLAYBACK and FORMS.
+1. GATE 1's answers; TREE, PLAYBACK and FORMS's briefs; their lanes.
 
 ## Blockers and open questions
 
