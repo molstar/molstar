@@ -1092,6 +1092,8 @@ export const ComposeSchema = {
   /** the SSAO targets have a lower resolution, see `getSsaoUpsampled` */
   dOcclusionUpsample: DefineSpec('boolean'),
   uOcclusionTexSize: UniformSpec('v2'),
+  /** the frame's size in the SSAO targets' texels (`updateOcclusionUpsample`) */
+  uOcclusionGridSize: UniformSpec('v2'),
   tDepthOpaque: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tDepthTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tOutlines: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
@@ -1154,6 +1156,7 @@ function getComposeRenderable(
     tSsaoDepthTransparent: ValueCell.create(ssaoDepthTransparentTexture),
     dOcclusionUpsample: ValueCell.create(false),
     uOcclusionTexSize: ValueCell.create(Vec2()),
+    uOcclusionGridSize: ValueCell.create(Vec2()),
     tDepthOpaque: ValueCell.create(depthTextureOpaque),
     tDepthTransparent: ValueCell.create(depthTextureTransparent),
     tOutlines: ValueCell.create(outlinesTexture),

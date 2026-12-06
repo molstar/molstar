@@ -35,12 +35,12 @@ bool outsideBounds(const in vec2 p) {
     return p.x < uBounds.x || p.y < uBounds.y || p.x > uBounds.z || p.y > uBounds.w;
 }
 
-// view space size of a pixel at view z
+// view space size of a texel at view z (\`uGridSize\`: the frame's width in texels, the target's rounded up)
 float getPixelSize(const in float viewZ) {
     #if dOrthographic == 1
-        return 2.0 * uInvProjection[0][0] / uTexSize.x;
+        return 2.0 * uInvProjection[0][0] / uGridSize.x;
     #else
-        return 2.0 * uInvProjection[0][0] * -viewZ / uTexSize.x;
+        return 2.0 * uInvProjection[0][0] * -viewZ / uGridSize.x;
     #endif
 }
 

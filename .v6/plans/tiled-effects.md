@@ -123,9 +123,11 @@ count from the bottom-left in both backends: they stay as they are on the canvas
     small-radius case: 540 pixels differed with tiles at 2-pixel multiples, 16 now; 105 before alignment).
 - Measured: occlusion at a small radius (half and quarter scale, pixel ratio 1.5) within the bar; the rest as step 1
   (reach).
-- Left: a frame whose side is not a multiple of `1/s` has texels `W / floor(W·s)` wide, not `1/s`: the whole and the
-  tiled image differ by a fraction of a texel at the far edge. Sizing reduced targets `ceil(W·s)` with exact `1/s`
-  texels removes it (each reduced pass maps by its scale, not its target's size).
+- Exact texels at any size: SSAO's targets are `ceil(W·s)` texels of exactly `1/s` pixels, the last in part; its
+  passes and the upsampling map uv by the frame's grid (`W·s`, `uGridSize`, `uOcclusionGridSize`), not the target's
+  size (they had `W / floor(W·s)`-wide texels: the whole and the tiled image a fraction of a texel apart at the far
+  edge). Odd size at a quarter scale on Dawn: 5895 pixels → 0. Left as rasterized: the volumes' and the clip ghost's
+  reduced targets (their edges by `round`/`floor`, within the bar so far).
 
 ### 4. Reach as a pass contract
 

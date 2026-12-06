@@ -98,7 +98,7 @@ ${d('dOcclusionUpsample') ? texture_read_wgsl('tDepth') : `${texture_read_wgsl('
 fn getOcclusion(coords: vec2<f32>) -> f32 {
     #if defined(dOcclusionUpsample)
         let viewZ = depthToViewZ(uObject.uIsOrtho, read_tDepth(coords).r, uObject.uNear, uObject.uFar);
-        return getSsaoUpsampled(tSsaoDepth, coords + uObject.uOcclusionOffset, viewZ, uObject.uNear, uObject.uFar);
+        return getSsaoUpsampled(tSsaoDepth, uObject.uOcclusionGridSize, coords + uObject.uOcclusionOffset, viewZ, uObject.uNear, uObject.uFar);
     #else
         return unpackSsao(read_tSsaoDepth(coords + uObject.uOcclusionOffset));
     #endif
@@ -111,7 +111,7 @@ fn getOcclusionTransparent(coords: vec2<f32>, depth: f32) -> f32 {
     }
     #if defined(dOcclusionUpsample)
         let viewZ = depthToViewZ(uObject.uIsOrtho, depth, uObject.uNear, uObject.uFar);
-        return getSsaoUpsampled(tSsaoDepthTransparent, coords + uObject.uOcclusionOffset, viewZ, uObject.uNear, uObject.uFar);
+        return getSsaoUpsampled(tSsaoDepthTransparent, uObject.uOcclusionGridSize, coords + uObject.uOcclusionOffset, viewZ, uObject.uNear, uObject.uFar);
     #else
         return unpackSsao(read_tSsaoDepthTransparent(coords + uObject.uOcclusionOffset));
     #endif

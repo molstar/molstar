@@ -39,9 +39,9 @@ fn outsideBounds(p: vec2<f32>) -> bool {
 /** view space size of a pixel at view z */
 fn getPixelSize(viewZ: f32) -> f32 {
     #if dOrthographic == 1
-        return 2.0 * uObject.uInvProjection[0][0] / uObject.uTexSize.x;
+        return 2.0 * uObject.uInvProjection[0][0] / uObject.uGridSize.x;
     #else
-        return 2.0 * uObject.uInvProjection[0][0] * -viewZ / uObject.uTexSize.x;
+        return 2.0 * uObject.uInvProjection[0][0] * -viewZ / uObject.uGridSize.x;
     #endif
 }
 

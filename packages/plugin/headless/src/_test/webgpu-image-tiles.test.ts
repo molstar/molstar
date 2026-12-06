@@ -135,6 +135,12 @@ const Cases: Case[] = [
     postprocessing: on('occlusion', { radius: 1, blurKernelSize: 5, resolutionScale: 0.25 }),
   },
   {
+    // a side no multiple of a texel (58.5 at a quarter): the frame's last texel in part, each `1 / scale` pixels
+    name: 'occlusion, small radius, quarter scale, odd size',
+    postprocessing: on('occlusion', { radius: 1, blurKernelSize: 5, resolutionScale: 0.25 }),
+    size: [234, TileTarget],
+  },
+  {
     // at most the CSS pixels' resolution, a power of two: 0.5 (not 2/3)
     name: 'occlusion, small radius, pixel ratio 1.5',
     postprocessing: on('occlusion', { radius: 1, blurKernelSize: 5 }),

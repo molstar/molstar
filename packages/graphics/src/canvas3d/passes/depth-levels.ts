@@ -80,7 +80,11 @@ export class DepthLevels {
     return { width: Math.max(1, x), height: h1, rects };
   }
 
-  /** Sizes the atlas for a `width` × `height` depth, at most `maxLevels` levels */
+  /**
+   * Sizes the atlas for a `width` × `height` depth, at most `maxLevels` levels: a reduced pass's size in its texels,
+   * fractional where the frame's last texel is in part (`SsaoPass.defineTargets`), a level's texels then `2^j` of them
+   * exactly
+   */
   setSize(width: number, height: number, maxLevels = MaxDepthLevels) {
     if (width === this.depthWidth && height === this.depthHeight && maxLevels === this.maxLevels) return;
     this.depthWidth = width;

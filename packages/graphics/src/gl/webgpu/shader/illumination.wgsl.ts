@@ -588,7 +588,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     #if defined(dOcclusionEnable)
         if (!isBackground(opaqueDepth)) {
             #if defined(dOcclusionUpsample)
-                let occlusionFactor = getSsaoUpsampled(tSsaoDepth, coords, opaqueSelfViewZ, uObject.uNear, uObject.uFar);
+                let occlusionFactor = getSsaoUpsampled(tSsaoDepth, uObject.uOcclusionGridSize, coords, opaqueSelfViewZ, uObject.uNear, uObject.uFar);
             #else
                 let occlusionFactor = unpackSsao(read_tSsaoDepth(coords));
             #endif
@@ -602,7 +602,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             if (!isBackground(transparentDepth)) {
                 let transparentFogFactor = smoothstep(uObject.uFogNear, uObject.uFogFar, abs(getViewZ(transparentDepth)));
                 #if defined(dOcclusionUpsample)
-                    let occlusionFactor = getSsaoUpsampled(tSsaoDepthTransparent, coords, getViewZ(transparentDepth), uObject.uNear, uObject.uFar);
+                    let occlusionFactor = getSsaoUpsampled(tSsaoDepthTransparent, uObject.uOcclusionGridSize, coords, getViewZ(transparentDepth), uObject.uNear, uObject.uFar);
                 #else
                     let occlusionFactor = unpackSsao(read_tSsaoDepthTransparent(coords));
                 #endif

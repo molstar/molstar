@@ -225,10 +225,34 @@ export class SsaoPass {
     ValueCell.updateIfChanged(this.renderable.values.dPackedDepth, this.packedDepth);
   }
 
-  /** the levels of a `sw` × `sh` pass, their rectangles in the atlases */
-  private updateLevels(sw: number, sh: number) {
-    this.levels.setSize(sw, sh);
-    this.levelsTransparent.setSize(sw, sh);
+  /**
+   * The targets of the frame at `ssaoScale`: `ceil(width · scale)` texels a side, each `1 / scale` pixels exactly (the
+   * last in part), so that a tile's texels are the whole frame's; the passes map by the frame's size in texels
+   * (`width · scale`, the SSAO pass's `uTexSize`), not the targets'
+   */
+  private defineTargets() {
+    const [w, h] = this.texSize;
+    const gw = w * this.ssaoScale;
+    const gh = h * this.ssaoScale;
+    const sw = Math.max(1, Math.ceil(gw));
+    const sh = Math.max(1, Math.ceil(gh));
+    this.ssaoDepthTexture.define(sw, sh);
+    this.ssaoDepthTransparentTexture.define(sw, sh);
+    this.depthBlurProxyTexture.define(sw, sh);
+
+    this.updateLevels(gw, gh);
+
+    ValueCell.update(this.renderable.values.uTexSize, Vec2.set(this.renderable.values.uTexSize.ref.value, gw, gh));
+    for (const { values } of [this.blurFirstPassRenderable, this.blurSecondPassRenderable]) {
+      ValueCell.update(values.uTexSize, Vec2.set(values.uTexSize.ref.value, sw, sh));
+      ValueCell.update(values.uGridSize, Vec2.set(values.uGridSize.ref.value, gw, gh));
+    }
+  }
+
+  /** the levels of a pass of `gw` × `gh` texels (fractional at the far edges), their rectangles in the atlases */
+  private updateLevels(gw: number, gh: number) {
+    this.levels.setSize(gw, gh);
+    this.levelsTransparent.setSize(gw, gh);
     const v = this.renderable.values;
     setLevelRects(v.uLevelRects, this.levels.layout);
     ValueCell.updateIfChanged(v.uLevelCount, this.levels.count);
@@ -260,8 +284,8 @@ export class SsaoPass {
     this.ssaoScale = this.calcSsaoScale(this.resolutionScale);
     this.texSize = [width, height];
 
-    const sw = Math.floor(width * this.ssaoScale);
-    const sh = Math.floor(height * this.ssaoScale);
+    const sw = Math.max(1, Math.ceil(width * this.ssaoScale));
+    const sh = Math.max(1, Math.ceil(height * this.ssaoScale));
 
     // a target's texels from its bottom-left on WebGL: the levels' rows too
     const fromBottom = graphics.capabilities.backend !== 'webgpu';
@@ -331,24 +355,7 @@ export class SsaoPass {
     if (width !== w || height !== h || this.ssaoScale !== ssaoScale) {
       this.texSize.splice(0, 2, width, height);
       this.ssaoScale = ssaoScale;
-
-      const sw = Math.floor(width * this.ssaoScale);
-      const sh = Math.floor(height * this.ssaoScale);
-      this.ssaoDepthTexture.define(sw, sh);
-      this.ssaoDepthTransparentTexture.define(sw, sh);
-      this.depthBlurProxyTexture.define(sw, sh);
-
-      this.updateLevels(sw, sh);
-
-      ValueCell.update(this.renderable.values.uTexSize, Vec2.set(this.renderable.values.uTexSize.ref.value, sw, sh));
-      ValueCell.update(
-        this.blurFirstPassRenderable.values.uTexSize,
-        Vec2.set(this.blurFirstPassRenderable.values.uTexSize.ref.value, sw, sh),
-      );
-      ValueCell.update(
-        this.blurSecondPassRenderable.values.uTexSize,
-        Vec2.set(this.blurSecondPassRenderable.values.uTexSize.ref.value, sw, sh),
-      );
+      this.defineTargets();
 
       const depthTexture = this.getDepthTexture();
       const transparentDepthTexture = this.getTransparentDepthTexture();
@@ -375,25 +382,26 @@ export class SsaoPass {
     ValueCell.updateIfChanged(this.renderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.renderable.values.uFar, camera.far);
 
-    const b = this.renderable.values.uBounds;
+    // the viewport's texels, in the frame's uv (the pass's) and in the target's (the blur's)
     const s = this.ssaoScale;
-    Vec4.set(
-      b.ref.value,
-      Math.floor(v.x * s) / (w * s),
-      Math.floor(v.y * s) / (h * s),
-      Math.ceil((v.x + v.width) * s) / (w * s),
-      Math.ceil((v.y + v.height) * s) / (h * s),
-    );
-    ValueCell.update(b, b.ref.value);
-    ValueCell.update(this.blurFirstPassRenderable.values.uBounds, b.ref.value);
-    ValueCell.update(this.blurSecondPassRenderable.values.uBounds, b.ref.value);
+    const x0 = Math.floor(v.x * s);
+    const y0 = Math.floor(v.y * s);
+    const x1 = Math.ceil((v.x + v.width) * s);
+    const y1 = Math.ceil((v.y + v.height) * s);
+    const b = this.renderable.values.uBounds;
+    ValueCell.update(b, Vec4.set(b.ref.value, x0 / (w * s), y0 / (h * s), x1 / (w * s), y1 / (h * s)));
+    for (const { values } of [this.blurFirstPassRenderable, this.blurSecondPassRenderable]) {
+      const [sw, sh] = values.uTexSize.ref.value;
+      ValueCell.update(values.uBounds, Vec4.set(values.uBounds.ref.value, x0 / sw, y0 / sh, x1 / sw, y1 / sh));
+    }
 
     // a tile's offset in its frame from the frame's bottom-left (the crop's is from its top-left), in SSAO texels:
-    // whole where the tile's origin is a multiple of the texel (rounded otherwise)
+    // whole where the tile's origin is a multiple of the texel (rounded otherwise); rows from the target's bottom
+    // where its texels start at its top (WebGPU): the frame's last row in part, so up
     const crop = camera.crop;
     const fo = this.renderable.values.uFrameOffset.ref.value;
     const fx = crop?.enabled ? Math.round(crop.offsetX * s) : 0;
-    const fy = crop?.enabled ? Math.round((crop.fullHeight - crop.offsetY - v.height) * s) : 0;
+    const fy = crop?.enabled ? Math.ceil((crop.fullHeight - crop.offsetY - v.height) * s) : 0;
     if (fo[0] !== fx || fo[1] !== fy) ValueCell.update(this.renderable.values.uFrameOffset, Vec2.set(fo, fx, fy));
     ValueCell.updateIfChanged(this.renderable.values.uSampleShift, (s - 1) / 2);
 
@@ -520,28 +528,12 @@ export class SsaoPass {
       needsUpdateSsao = true;
 
       this.ssaoScale = ssaoScale;
-
-      const sw = Math.floor(w * this.ssaoScale);
-      const sh = Math.floor(h * this.ssaoScale);
-      this.ssaoDepthTexture.define(sw, sh);
-      this.ssaoDepthTransparentTexture.define(sw, sh);
-      this.depthBlurProxyTexture.define(sw, sh);
+      this.defineTargets();
 
       const depthTexture = this.getDepthTexture();
       ValueCell.update(this.renderable.values.tDepth, depthTexture);
       this.updatePackedDepth();
       ValueCell.update(this.renderable.values.tDepthTransparent, this.getTransparentDepthTexture());
-      this.updateLevels(sw, sh);
-
-      ValueCell.update(this.renderable.values.uTexSize, Vec2.set(this.renderable.values.uTexSize.ref.value, sw, sh));
-      ValueCell.update(
-        this.blurFirstPassRenderable.values.uTexSize,
-        Vec2.set(this.blurFirstPassRenderable.values.uTexSize.ref.value, sw, sh),
-      );
-      ValueCell.update(
-        this.blurSecondPassRenderable.values.uTexSize,
-        Vec2.set(this.blurSecondPassRenderable.values.uTexSize.ref.value, sw, sh),
-      );
     }
 
     // the multi-scale thresholds count CSS pixels of the canvas, the pass's pixel size is an SSAO texel's: by the
@@ -604,8 +596,8 @@ export class SsaoPass {
 
     const includeTransparent = this.renderable.values.dIncludeTransparent.ref.value;
 
-    // the camera viewport scaled to a target, its pixels covered and never beyond the target: the targets are the
-    // drawing buffer's size scaled and floored, and Safari rejects viewports past the attachment (Chrome crops them)
+    // the camera viewport scaled to a target, its pixels covered and never beyond the target: Safari rejects viewports
+    // past the attachment (Chrome crops them)
     const setScaledViewport = (scale: number, target: { getWidth(): number; getHeight(): number }) => {
       const x0 = Math.floor(x * scale);
       const y0 = Math.floor(y * scale);
@@ -694,6 +686,10 @@ export const SsaoSchema = {
   uNear: UniformSpec('f'),
   uFar: UniformSpec('f'),
 
+  /**
+   * the frame's size in SSAO texels (its size times the scale, fractional at the far edges: `SsaoPass.defineTargets`):
+   * a fragment's uv in the frame is its coordinates over it
+   */
   uTexSize: UniformSpec('v2'),
   /**
    * what a texel's coordinates from the target's bottom-left add to be the frame's, in SSAO texels (0 but in a tile of
@@ -847,7 +843,10 @@ function getSsaoRenderable(
 export const SsaoBlurSchema = {
   ...QuadSchema,
   tSsaoDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  /** the target's size; `uBounds` in its uv */
   uTexSize: UniformSpec('v2'),
+  /** the frame's size in texels (`SsaoPass.defineTargets`): a texel's size in the frame */
+  uGridSize: UniformSpec('v2'),
 
   uKernel: UniformSpec('f[]', undefined, undefined, MaxBlurKernelSize, 'dOcclusionKernelSize'),
   dOcclusionKernelSize: DefineSpec('number'),
@@ -881,6 +880,7 @@ function getSsaoBlurRenderable(
     ...QuadValues,
     tSsaoDepth: ValueCell.create(ssaoDepthTexture),
     uTexSize: ValueCell.create(Vec2.create(ssaoDepthTexture.getWidth(), ssaoDepthTexture.getHeight())),
+    uGridSize: ValueCell.create(Vec2.create(ssaoDepthTexture.getWidth(), ssaoDepthTexture.getHeight())),
 
     uKernel: ValueCell.create(getBlurKernel(15)),
     dOcclusionKernelSize: ValueCell.create(15),

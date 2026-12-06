@@ -960,6 +960,8 @@ export const OverlaySchema = {
   /** the SSAO targets have a lower resolution, see `getSsaoUpsampled`; with the scene's opaque depth */
   dOcclusionUpsample: DefineSpec('boolean'),
   uOcclusionTexSize: UniformSpec('v2'),
+  /** the frame's size in the SSAO targets' texels (`updateOcclusionUpsample`) */
+  uOcclusionGridSize: UniformSpec('v2'),
   tDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   dPackedDepth: DefineSpec('boolean'),
   uIsOrtho: UniformSpec('f'),
@@ -1014,6 +1016,7 @@ function getOverlayRenderable(ctx: GraphicsContext, maskTexture: Texture): Overl
     uOcclusionOffset: ValueCell.create(Vec2()),
     dOcclusionUpsample: ValueCell.create(false),
     uOcclusionTexSize: ValueCell.create(Vec2()),
+    uOcclusionGridSize: ValueCell.create(Vec2()),
     tDepth: ValueCell.create(maskTexture),
     dPackedDepth: ValueCell.create(false),
     uIsOrtho: ValueCell.create(0),

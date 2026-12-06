@@ -85,7 +85,7 @@ void getOutline(const in vec2 coords, out bool hasOpaque, out bool hasTransparen
 // occlusion at \`coords\` of a pixel at view z \`viewZ\`, depth-aware upsampled from a lower SSAO resolution
 float getSsao(vec2 coords, float viewZ) {
     #ifdef dOcclusionUpsample
-        return getSsaoUpsampled(tSsaoDepth, uOcclusionTexSize, coords, viewZ, uNear, uFar);
+        return getSsaoUpsampled(tSsaoDepth, uOcclusionGridSize, uOcclusionTexSize, coords, viewZ, uNear, uFar);
     #else
         return unpackSsao(texture2D(tSsaoDepth, coords));
     #endif
@@ -93,7 +93,7 @@ float getSsao(vec2 coords, float viewZ) {
 
 float getSsaoTransparent(vec2 coords, float viewZ) {
     #ifdef dOcclusionUpsample
-        return getSsaoUpsampled(tSsaoDepthTransparent, uOcclusionTexSize, coords, viewZ, uNear, uFar);
+        return getSsaoUpsampled(tSsaoDepthTransparent, uOcclusionGridSize, uOcclusionTexSize, coords, viewZ, uNear, uFar);
     #else
         return unpackSsao(texture2D(tSsaoDepthTransparent, coords));
     #endif

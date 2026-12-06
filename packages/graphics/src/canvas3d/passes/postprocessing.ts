@@ -99,6 +99,8 @@ export const PostprocessingSchema = {
   /** the SSAO targets have a lower resolution, see `getSsaoUpsampled` */
   dOcclusionUpsample: DefineSpec('boolean'),
   uOcclusionTexSize: UniformSpec('v2'),
+  /** the frame's size in the SSAO targets' texels (`updateOcclusionUpsample`) */
+  uOcclusionGridSize: UniformSpec('v2'),
 
   dShadowEnable: DefineSpec('boolean'),
 
@@ -163,6 +165,7 @@ function getPostprocessingRenderable(
     uOcclusionOffset: ValueCell.create(Vec2.create(0, 0)),
     dOcclusionUpsample: ValueCell.create(false),
     uOcclusionTexSize: ValueCell.create(Vec2()),
+    uOcclusionGridSize: ValueCell.create(Vec2()),
 
     dShadowEnable: ValueCell.create(false),
 

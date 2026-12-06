@@ -73,6 +73,12 @@ export const TileCases: VisualTestCase[] = [
     'occlusion/quarter-scale',
     pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurKernelSize: 5, resolutionScale: 0.25 } } }),
   ),
+  // a side no multiple of a texel (62.5 at a quarter): the frame's last texel in part, the tiles' texels the frame's
+  tiles(
+    'occlusion/odd-size',
+    pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurKernelSize: 5, resolutionScale: 0.25 } } }),
+    { size: { width: 250, height: 250 } },
+  ),
   tiles(
     'occlusion/multi-scale',
     pp({
