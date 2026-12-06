@@ -217,26 +217,34 @@ export function typesText(target: unknown): boolean {
   return tag === 'INPUT' && !NotText.has((t.type ?? 'text').toLowerCase());
 }
 
-/** The keys of the chords a text field acts on itself: undo and redo (⌘Y, ⇧⌘Z), select all, copy, cut, paste. */
-const FieldKeys = new Set(['z', 'y', 'a', 'c', 'x', 'v']);
-
-/** Is the event an editing chord a text field keeps (⌘/Ctrl, no Alt, on Z, Y, A, C, X or V), wherever it went? */
+/**
+ * Is the event an editing chord a text field keeps, wherever it went: exactly Mod+Z, Mod+Shift+Z, Mod+Y (not on macOS,
+ * where redo is ⇧⌘Z), Mod+A, Mod+C, Mod+X, Mod+V, with no other modifier (⇧⌘A runs its command). The letter by `key`,
+ * else by `code` (a non-Latin layout).
+ */
 export function isFieldChord(e: KeyEventLike, mac = isMac()): boolean {
   const mod = mac ? !!e.metaKey : !!e.ctrlKey;
   if (!mod || e.altKey || (mac ? e.ctrlKey : e.metaKey)) return false;
-  const key = e.key.toLowerCase();
-  return FieldKeys.has(key) || FieldKeys.has(codeKey(e, key) ?? '');
+  const lower = e.key.toLowerCase();
+  const key = PlainKey.test(lower) ? lower : (codeKey(e, lower) ?? lower);
+  if (e.shiftKey) return key === 'z';
+  return key === 'z' || key === 'a' || key === 'c' || key === 'x' || key === 'v' || (key === 'y' && !mac);
+}
+
+/** Does the target edit text with those chords: a text field, not a `<select>` (it keeps none of them)? */
+export function editsText(target: unknown): boolean {
+  return typesText(target) && (target as { tagName?: string }).tagName?.toUpperCase() !== 'SELECT';
 }
 
 /**
- * Does a text field keep this chord (commands §6.1): an editing chord (undo, redo, select all, copy, cut, paste) whose
- * target takes typed text. A host forwarding keys leaves it to the field; `handleKey` never runs a command on it. The
- * target is the composed path's first (across shadow roots), else `target`.
+ * Does a text field keep this chord (commands §6.1): an editing chord (`isFieldChord`) whose target edits text
+ * (`editsText`). A host forwarding keys leaves it to the field; `handleKey` never runs a command on it. The target is
+ * the composed path's first (across shadow roots), else `target`.
  */
 export function fieldKeepsChord(e: KeyEventLike, mac = isMac()): boolean {
   if (!isFieldChord(e, mac)) return false;
   const path = e.composedPath?.();
-  return typesText(path?.length ? path[0] : e.target);
+  return editsText(path?.length ? path[0] : e.target);
 }
 
 const PlainKey = /^[a-z0-9]$/;

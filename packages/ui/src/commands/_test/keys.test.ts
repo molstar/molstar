@@ -247,7 +247,7 @@ describe('the chord rules (commands §6.1, §6.5)', () => {
     const input = field('input');
     const div = document.createElement('div');
     const at = (target: EventTarget, init: Partial<KeyboardEventInit>) => ({ key: 'z', target, ...init }) as never;
-    for (const key of ['z', 'y', 'a', 'c', 'x', 'v'])
+    for (const key of ['z', 'a', 'c', 'x', 'v'])
       expect(fieldKeepsChord(at(input, { key, metaKey: true }), true)).toBe(true);
     expect(fieldKeepsChord(at(input, { key: 'z', metaKey: true, shiftKey: true }), true)).toBe(true);
     expect(fieldKeepsChord(at(input, { key: 'z', ctrlKey: true }), false)).toBe(true);
@@ -257,6 +257,48 @@ describe('the chord rules (commands §6.1, §6.5)', () => {
     expect(fieldKeepsChord(at(input, { key: 's', metaKey: true }), true)).toBe(false);
     expect(fieldKeepsChord(at(input, { key: 'z' }), true)).toBe(false);
     expect(fieldKeepsChord(at(div, { key: 'z', metaKey: true }), true)).toBe(false);
+  });
+
+  it('keeps exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, C, X, V; a select keeps none', () => {
+    const input = field('input');
+    const at = (target: EventTarget, init: Partial<KeyboardEventInit>) => ({ key: 'z', target, ...init }) as never;
+    // redo: ⌘Y is not macOS's (⇧⌘Z is); Ctrl+Y elsewhere
+    expect(fieldKeepsChord(at(input, { key: 'y', metaKey: true }), true)).toBe(false);
+    expect(fieldKeepsChord(at(input, { key: 'y', ctrlKey: true }), false)).toBe(true);
+    // Shift on anything but Z runs its command
+    for (const key of ['a', 'c', 'x', 'y'])
+      expect(fieldKeepsChord(at(input, { key, metaKey: true, shiftKey: true }), true), key).toBe(false);
+    expect(fieldKeepsChord(at(input, { key: 'Z', metaKey: true, shiftKey: true }), true)).toBe(true);
+    const select = document.createElement('select');
+    document.body.append(select);
+    for (const key of ['z', 'a', 'c', 'x', 'v'])
+      expect(fieldKeepsChord(at(select, { key, metaKey: true }), true)).toBe(false);
+  });
+
+  it('⌘Z with a select focused runs undo; ⇧⌘A in a text field runs its command', async () => {
+    const context = new State<Ctx>({ log: [] });
+    const manager = new CommandManager<Ctx>({ context: context.asReadonly, formats: { get: () => undefined } });
+    const command = (id: string, shortcut: KeyChord): CommandDefinition<Ctx> => ({
+      id,
+      title: id,
+      category: 'History',
+      shortcut,
+      run: (_v, c) => {
+        c.log.push(id);
+        return {};
+      },
+    });
+    manager.register([
+      command('history.undo', { key: 'z', mod: true }),
+      command('pick.all', { key: 'a', mod: true, shift: true }),
+    ]);
+    const select = document.createElement('select');
+    document.body.append(select);
+    expect(manager.handleKey({ key: 'z', metaKey: true, target: select }, true)).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(manager.handleKey({ key: 'a', metaKey: true, shiftKey: true, target: field('input') }, true)).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(context.value.log).toEqual(['history.undo', 'pick.all']);
   });
 
   it('a command on an editing chord does not run from a text field, and runs elsewhere', async () => {

@@ -13,6 +13,7 @@ import {
   chordId,
   chordMatches,
   codeKey,
+  editsText,
   isFieldChord,
   isPlainChord,
   type KeyEventLike,
@@ -356,7 +357,7 @@ export class KeyIndex<Ctx> {
     const target = path?.length ? path[0] : e.target;
     const typing = typesText(target);
     // a text field keeps its editing chords (`fieldKeepsChord`, commands §6.1)
-    if (typing && isFieldChord(e, mac)) return undefined;
+    if (typing && isFieldChord(e, mac) && editsText(target)) return undefined;
     const owns = !typing && usesKeys(target);
     let hit: KeyEntry<Ctx> | undefined;
     let hitRank = 0;

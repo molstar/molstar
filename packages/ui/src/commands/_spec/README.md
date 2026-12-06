@@ -545,11 +545,11 @@ The keys for what is active (the list's, or the sentence's), as caps.
 Runs a command's key from a keydown the host forwards while the menu is closed; true when it took the event.
 
 - Ignored: repeats, IME composition, handled events. In a text field only ⌘/Ctrl chords without Alt run, and the field
-  keeps its editing chords (undo, redo, select all, copy, cut, paste: `fieldKeepsChord(event)`, exported from
-  `commands/keys` for a host that forwards keys itself); a control that steps with arrows keeps plain keys. The key is
-  matched first, then its `code` when the key is not a plain letter or digit (⌥T is "†" on macOS). A refused command is
-  a `blocked` outcome, except on a plain key, which is then not taken. Why public: two apps had copies of the field
-  rule.
+  keeps its editing chords (exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, C, X, V, no other modifier; a `<select>`
+  keeps none: `fieldKeepsChord(event)`, exported from `commands/keys` for a host that forwards keys itself); a control
+  that steps with arrows keeps plain keys. The key is matched first, then its `code` when the key is not a plain letter
+  or digit (⌥T is "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not
+  taken. Why public: two apps had copies of the field rule.
 - **The per-key index** (`KeyIndex`): commands by their key in lower case, made once per list of commands and keymap,
   each entry with its scope and context. A keydown looks up its key and code (an event's key lowered once per key, not
   per keydown), checks only the modifiers of the entries found, reads the target and its path only when a command is on
