@@ -348,4 +348,33 @@ describe('the Slots story', () => {
     expect(slot('rowA')).toBeNull();
     expect(slot('rowB')).toBeNull();
   });
+
+  it('Narrow (360 px): a cut pill shows its whole text on hover, the tip wrapping, never cut itself', () => {
+    vi.useFakeTimers();
+    const container = document.createElement('div');
+    document.body.append(container);
+    disposers.push(render(() => <SlotsDemo width={360} />, container));
+    flush();
+    const status = container.querySelector<HTMLElement>('[data-slot="status"]')!;
+    // jsdom has no layout: the pill is cut by its line
+    Object.defineProperty(status, 'scrollWidth', { value: 453 });
+    Object.defineProperty(status, 'clientWidth', { value: 344 });
+    status.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    vi.advanceTimersByTime(1000);
+    const tip = container.querySelector<HTMLElement>('[role="tooltip"]')!;
+    expect(tip.hidden).toBe(false);
+    expect(tip.textContent).toBe(SlotText.status);
+    // its own text, whole: the tip of a cut item wraps (the tooltip layer's `overflow` kind), no ellipsis of its own
+    expect(tip.dataset.kind).toBe('overflow');
+    const tooltipCss = readFileSync(
+      path.resolve(import.meta.dirname, '../../components/tooltip/_generated/tooltip.module.css.ts'),
+      'utf8',
+    );
+    const at = tooltipCss.indexOf('.msui-tooltip-tooltip[data-kind="overflow"] {');
+    expect(at).toBeGreaterThan(0);
+    const rule = tooltipCss.slice(at, tooltipCss.indexOf('}', at));
+    expect(rule).toMatch(/white-space: normal/);
+    expect(rule).toMatch(/text-overflow: clip/);
+    vi.useRealTimers();
+  });
 });

@@ -30,7 +30,8 @@ function groupOf(el: HTMLElement): Element | undefined {
  * (`left` for the rail and the canvas stack, `right`, `top` for the bottom of the canvas, `bottom` by default; to the
  * other side where there is no room), on hover or keyboard focus (never for an element in an `inert` part: hidden UI takes no pointer). One element is reused,
  * positioned in the viewport; buttons keep their `aria-label` for assistive technology (no native `title` as well).
- * `data-tip-overflow` (no text) shows the element's own text, only while it is cut off (a long label, faded at its end).
+ * `data-tip-overflow` (no text) shows the element's own text, only while it is cut off (a long label, faded at its end),
+ * whole: wrapped, never cut by the tip's own one line.
  * `data-tip-row` (a list or tree row) shows its parts' text (`data-tip-part`: the label, then the description, muted)
  * while one is cut off, from a pointer over a part or the keyboard's focus on the row: a card beside the row, outside
  * its panel (the closest `data-tip-edge`, else `role="tabpanel"`) and clear of its edge, at the row's height and its
@@ -94,7 +95,8 @@ export function installTooltips(root: HTMLElement): () => void {
     // A tip with no text (an empty `data-tip`, a row whose parts are empty) is no tooltip: it would be a role=tooltip
     // without a name (axe `aria-tooltip-name`), shown empty.
     if (!tip.textContent?.trim()) return hide();
-    tip.dataset.kind = row ? 'row' : '';
+    // A cut element's own text (`data-tip-overflow`) is shown whole: it wraps, never cut again (stage §2, whole on hover)
+    tip.dataset.kind = row ? 'row' : el.dataset.tip === undefined ? 'overflow' : '';
     tip.style.paddingBlock = '';
     reveal();
     // A row's card on one line is the row's height, its text level with the row's; wrapped (a long text), it keeps its

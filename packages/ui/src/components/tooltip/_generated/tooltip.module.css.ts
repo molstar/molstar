@@ -39,6 +39,13 @@ defineStyles('components/tooltip/tooltip.module.css', `@layer msui.components {
   }
 }
 
+.msui-tooltip-tooltip[data-kind="overflow"] {
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+
 .msui-tooltip-tooltip[data-kind="row"] {
   max-width: 480px;
   padding: var(--msui-space-1) var(--msui-control-inset);
