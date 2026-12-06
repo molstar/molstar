@@ -813,9 +813,9 @@ keeps its state (a canvas is not rebuilt).
   beside the work, not dismissed by it.
 - Its menu: Dock, Move with the keyboard, Resize with the keyboard (arrows by `WindowKeyStep` 8 px, Shift
   `WindowKeyStepLarge` 32; Enter or Escape ends, as does a press in the window or the focus leaving it; a field's arrows
-  stay the field's; outlined meanwhile, and a hint, `ShellLabels.adjustHint`, in a polite live region present before its
-  text, says the keys), Reset position (centered at its default size), Move to › (every place, §3.10), Move to another
-  window, then the layout rows (§3.1).
+  stay the field's; outlined meanwhile, and a hint, `ShellLabels.adjustHint`, in a status region (implicitly polite)
+  present before its text, says the keys), Reset position (centered at its default size), Move to › (every place,
+  §3.10), Move to another window, then the layout rows (§3.1).
 
 ### 3.5 Tooltips
 

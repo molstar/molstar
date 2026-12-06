@@ -393,7 +393,6 @@ describe('ShellView: windows', () => {
     const w = m.win('layers')!;
     const region = w.querySelector('[data-adjust-hint]')!;
     expect(region.getAttribute('role')).toBe('status');
-    expect(region.getAttribute('aria-live')).toBe('polite');
     expect(region.textContent).toBe('');
     const w2 = adjust(m);
     expect(w2.querySelector('[data-adjust-hint]')).toBe(region);

@@ -302,7 +302,7 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
           }}
         </Show>
         {/* a live region present before its text changes, so the hint is announced */}
-        <div class={classes.adjustHint} role="status" aria-live="polite" data-adjust-hint="">
+        <div class={classes.adjustHint} role="status" data-adjust-hint="">
           {derive(adjusting, (how) => (how ? shell.labels.adjustHint(how) : ''))}
         </div>
         {grip('right')}
