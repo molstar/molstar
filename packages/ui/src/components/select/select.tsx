@@ -25,7 +25,7 @@ import {
 import type { ListSelection } from '../../selection/list-selection.js';
 import { held, state } from '../../state.js';
 import { Icon } from '../icon/icon.js';
-import { dismissable, EscapeClaim, ownsEscape, refocusFrom } from '../popover/dismiss.js';
+import { dismissable, ownsEscape, refocusFrom } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { TextInput } from '../text-input/text-input.js';
 import { classes } from './_generated/select.module.css.js';
@@ -176,8 +176,9 @@ export function OptionList(props: {
   /**
    * A list of many (styles §10): the options' members drawn and picked through the grammar (selection §1, as a tree's
    * rows: tree §1), the list staying open. `aria-multiselectable`; each member `aria-selected`, the selected fill only;
-   * a press is `fromPointer` (Shift extends, Mod toggles, else a click), Mod+A and Escape `fromKey`. While there are
-   * members, Escape clears them (the list claims it, dismiss.ts' `data-msui-escape`); with none, it closes the list.
+   * a press is `fromPointer` (Shift extends, Mod toggles, else a click), Mod+A `fromKey`. Escape closes the list and
+   * keeps the selection: the list is a layer, and its dismissal comes first (keys K2, shell §4); the selection is the
+   * app's (often the canvas's), never wiped from a popup.
    */
   selection?: ListSelection<string>;
   onClose(): void;
@@ -386,10 +387,6 @@ export function OptionList(props: {
         </div>
       ) as HTMLElement)
     : scroller;
-  if (many) {
-    // Escape is the selection's while it has members (it clears them), the list's (it closes) once empty (keys K2)
-    watch([many.value], () => setAttr(list, EscapeClaim, many.value.value.size ? 'own' : false));
-  }
   on<KeyboardEvent>(list, 'keydown', (e) => {
     if (many?.fromKey(e)) {
       e.preventDefault();

@@ -17,7 +17,7 @@ import { state } from '../../../state.js';
 import { OptionList, type SelectOption } from '../select.js';
 
 // An option list of many (styles §10, selection §1): members drawn and picked through the grammar, the list open;
-// Escape clears the members first (the list claims it), then closes the list.
+// Escape closes the list and keeps the selection (the layer's dismissal first: keys K2, shell §4).
 
 const options: SelectOption[] = [
   ['a', 'Alpha'],
@@ -84,21 +84,40 @@ describe('OptionList of many', () => {
     t.dispose();
   });
 
-  it('Mod+A selects every option; Escape clears the members, then closes the list', () => {
+  it('Mod+A selects every option; Escape closes the list and keeps the members', () => {
     const t = mount();
-    expect(t.listbox.closest('[data-msui-escape]')).toBeNull();
     t.key({ key: 'a', ctrlKey: true });
     expect([...t.selected.value]).toEqual(['a', 'b', 'c', 'd']);
-    // members: the list claims Escape from the layers (dismiss.ts), so it clears them
-    expect(t.listbox.closest('[data-msui-escape="own"]')).not.toBeNull();
-    expect(t.key({ key: 'Escape' }).defaultPrevented).toBe(true);
-    expect(t.selected.value.size).toBe(0);
-    expect(t.close).not.toHaveBeenCalled();
-    // none: the claim goes, and Escape is the list's layer's (it closes)
+    // no claim on the layers' Escape (dismiss.ts)
     expect(t.listbox.closest('[data-msui-escape]')).toBeNull();
-    t.key({ key: 'Escape' });
+    expect(t.key({ key: 'Escape' }).defaultPrevented).toBe(true);
     expect(t.close).toHaveBeenCalledTimes(1);
+    expect(t.selected.value.size).toBe(4);
     t.dispose();
+  });
+
+  it('a long list: Escape in its empty search field closes it, the members kept', () => {
+    const long: SelectOption[] = Array.from({ length: 14 }, (_, i) => [`o${i}`, `Option ${i}`]);
+    const selected = state<ReadonlySet<string>>(new Set(['o1', 'o2']));
+    const selection = new ListSelection<string>({
+      port: { value: selected, set: (keys) => selected.set(new Set(keys)), clear: () => selected.set(new Set()) },
+      rows: () => long.map((o) => o[0]),
+    });
+    const close = vi.fn();
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(
+      () => <OptionList options={long} selection={selection} onClose={close} aria-label="Many" />,
+      container,
+    );
+    flush();
+    const field = container.querySelector<HTMLInputElement>('input')!;
+    field.focus();
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    flush();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect([...selected.value]).toEqual(['o1', 'o2']);
+    dispose();
   });
 
   it('a member is the selected fill only (no accent, no check), neighbours one block, the focus a ring inside', () => {
