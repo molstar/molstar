@@ -77,8 +77,8 @@ export interface ButtonProps {
   class?: string;
   onClick?: (e: MouseEvent) => void;
   /**
-   * The app's `data-*` attributes (a test id, a key for its own delegation): written on the button, a reactive one followed, `undefined`
-   * removing it. The button's own (`data-tip`, `data-icon-only`, `data-row-state`) stay its.
+   * The app's `data-*` attributes (a test id, a key for its own delegation): written on the button, a reactive one
+   * followed, `undefined` removing it. The button's own (`data-tip`, `data-icon-only`, `data-row-state`) stay its.
    */
   [key: `data-${string}`]: MaybeReactive<string | undefined>;
 }

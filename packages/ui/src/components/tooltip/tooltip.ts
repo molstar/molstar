@@ -35,15 +35,15 @@ function groupOf(el: HTMLElement): Element | undefined {
  * positioned in the viewport; buttons keep their `aria-label` for assistive technology (no native `title` as well).
  * `data-tip-overflow` (no text) shows the element's own text, only while it (or a `data-tip-part` in it) is cut off (a
  * long label, faded at its end), whole: wrapped, never cut by the tip's own one line; never over a native `title` the
- * element has, or that an element between the pointer and it has. A titled element's own words (`data-tip-part` inside a `data-tip`: a toolbar button's caption) are said
- * whole with its title only while cut, never a word twice (`titleWithCut`: the title alone when it says them, else the
- * words, " · ", the title when it adds to them).
+ * element has, or that an element between the pointer and it has. A titled element's own words (`data-tip-part` inside
+ * a `data-tip`: a toolbar button's caption) are said whole with its title only while cut, never a word twice
+ * (`titleWithCut`: the title alone when it says them, else the words, " · ", the title when it adds to them).
  * `data-tip-row` (a list or tree row) shows its parts' text (`data-tip-part`: the label, then the description, muted,
  * joined by " · ") while one is cut off, from a pointer over a part or the keyboard's focus on the row: a card beside
  * the row, outside its panel (the closest `data-tip-edge`, else `role="tabpanel"`) and clear of its edge, at the row's
- * height and its parts' sizes and weights, its text level with the row's. Its side: the edge's `data-tip-edge="left"` or `"right"` if
- * there is room there, else the side with more room (toward the content a panel sits beside); none where neither has
- * room (a card over the panel would cover the next rows).
+ * height and its parts' sizes and weights, its text level with the row's. Its side: the edge's `data-tip-edge="left"`
+ * or `"right"` if there is room there, else the side with more room (toward the content a panel sits beside); none
+ * where neither has room (a card over the panel would cover the next rows).
  * Tooltip groups: once a tip is shown, the next anchor of the same group shows at once while the pointer stays in the
  * group (or within a short grace after it hides, the pointer having left it); another group's waits. A group is the nearest ancestor with `data-tip-group` (`none` opts out), else a
  * toolbar, menu, menubar, listbox, tree, tablist, grid or list. The keyboard's focus always shows at once.
@@ -298,7 +298,9 @@ function partsOf(el: HTMLElement): HTMLElement[] {
   return [...el.querySelectorAll<HTMLElement>('[data-tip-part]')].filter((p) => p.closest(Anchors) === el);
 }
 
-/** Whether the anchor's text is cut off: a row's, when one of its parts is; another's, when it or one of its parts is. */
+/**
+ * Whether the anchor's text is cut off: a row's, when one of its parts is; another's, when it or one of its parts is.
+ */
 function cutOff(el: HTMLElement): boolean {
   if (el.dataset.tipRow === undefined && cut(el)) return true;
   return partsOf(el).some(cut);

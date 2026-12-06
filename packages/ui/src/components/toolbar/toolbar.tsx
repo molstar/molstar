@@ -84,8 +84,8 @@ export interface ToolbarItem {
   /**
    * A short text under the icon (`captions: 'below'`) or beside it (`'beside'`): a key, a word; a state is followed in
    * place (a count: the button, its focus and its open menu stay). One line: past 240px it fades at its end, and the
-   * button's tip says it whole while it is cut, before its title (a button with a menu, which shows no title tip: alone,
-   * on the side away from the menu; styles §10, cut text).
+   * button's tip says it whole while it is cut, before its title (a button with a menu, which shows no title tip:
+   * alone, on the side away from the menu; styles §10, cut text).
    */
   caption?: string | ReadonlyState<string>;
   /** A toggle: `aria-pressed`, shown pressed while true. */
@@ -486,8 +486,8 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     const reason = typeof d === 'string' && d ? d : undefined;
     setAttr(button, 'aria-label', title);
     // A button with a menu shows the menu instead of a tooltip (both would open in the same spot); disabled, its reason.
-    // Its caption, cut, still shows whole (`data-tip-overflow`, its own text while a part is cut), on the side away from
-    // its menu (styles §10, cut text).
+    // Its caption, cut, still shows whole (`data-tip-overflow`, its own text while a part is cut), on the side away
+    // from its menu (styles §10, cut text).
     const tip = reason ? `${title}: ${reason}` : hasMenu && !d ? undefined : title;
     setAttr(button, 'data-tip', tip);
     setAttr(button, 'data-tip-overflow', tip === undefined && item.caption ? '' : undefined);

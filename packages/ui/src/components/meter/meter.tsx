@@ -29,8 +29,8 @@ export interface MeterProps {
 }
 
 /**
- * Where `value` is between `min` and `max`, 0 to 1, clamped. An empty range (`min` equal to `max`) is full from `min` on;
- * a value that is not a number is at `min`.
+ * Where `value` is between `min` and `max`, 0 to 1, clamped. An empty range (`min` equal to `max`) is full from `min`
+ * on; a value that is not a number is at `min`.
  */
 export function meterShare(value: number, min: number, max: number): number {
   if (Number.isNaN(value)) return 0;
