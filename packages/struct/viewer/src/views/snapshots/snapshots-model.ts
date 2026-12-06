@@ -246,12 +246,16 @@ export class SnapshotsPanelModel {
     return this.setInclude(now.includes(level) ? now.filter((l) => l !== level) : [...now, level]);
   }
 
-  /** The current scene as a new step ("Snapshot n"), with what Add includes; it becomes the current one (the editor below). */
+  /**
+   * The current scene as a new step ("Snapshot n": from the count on, the next number no step's name uses, so a remove
+   * never makes it repeat one), with what Add includes; it becomes the current one (the editor below).
+   */
   async add() {
-    const r = await this.#run('snapshot.add', {
-      title: `Snapshot ${this.steps.value.length + 1}`,
-      include: this.include.value,
-    });
+    const steps = this.steps.value;
+    const used = new Set(steps.map((s) => s.title));
+    let n = steps.length + 1;
+    while (used.has(`Snapshot ${n}`)) n++;
+    const r = await this.#run('snapshot.add', { title: `Snapshot ${n}`, include: this.include.value });
     if (r.ok) {
       const key = (r.value as { key: string }).key;
       this.picked.set(key);

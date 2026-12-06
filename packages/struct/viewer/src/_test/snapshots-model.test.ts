@@ -94,6 +94,27 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     m.dispose();
   });
 
+  it('Add names a step "Snapshot n" by the next number no row uses (after a remove too)', async () => {
+    await reset();
+    const m = model();
+    const titles = () => plugin.models.snapshots.steps.value.map((s) => s.title);
+    await m.add();
+    await m.add();
+    expect(titles()).toEqual(['Snapshot 1', 'Snapshot 2']);
+    await m.remove('snapshot-1');
+    m.dismissRestore();
+    await m.add();
+    await m.add();
+    expect(titles()).toEqual(['Snapshot 2', 'Snapshot 3', 'Snapshot 4']);
+    expect(plugin.models.snapshots.steps.value.map((s) => s.key)).toEqual(['snapshot-2', 'snapshot-3', 'snapshot-4']);
+    // a step named so elsewhere counts as used
+    await plugin.commands.run('snapshot.add', { title: 'Snapshot 5' });
+    await m.add();
+    expect(titles().at(-1)).toBe('Snapshot 6');
+    await m.idle();
+    m.dispose();
+  });
+
   it('Add takes the view’s picture a moment later (the tile stands meanwhile); Retake takes it again; no view, no picture', async () => {
     await reset();
     let release: (png: string) => void = () => {};

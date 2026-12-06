@@ -1380,10 +1380,11 @@ edits are saved, never undone (plugin › Session › Snapshots).
 
 - **Split as Scene** (the author, 2026-11-30; ui's `ViewSplit`): the rows above, the picked step's editor below ("Pick a
   snapshot to edit it here." with none), the lower part's share kept (`keptSplit`, `splits.snapshots`).
-- **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", then applied and picked, so its
-  editor shows), what Add includes beside it (a popover of the session's levels, at least one; `config.snapshot.include`
-  until the person picks), Play (from two steps; none with none: EC-180), the Story (docked: Story), the list's view (an
-  icon-only `Segmented`, compact or expanded). The view and what Add includes are kept per viewer in the `layout` store
+- **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", n the next number from the count
+  that no step's name uses (a remove never makes it repeat one), then applied and picked, so its editor shows), what Add
+  includes beside it (a popover of the session's levels, at least one; `config.snapshot.include` until the person
+  picks), Play (from two steps; none with none: EC-180), the Story (docked: Story), the list's view (an icon-only
+  `Segmented`, compact or expanded). The view and what Add includes are kept per viewer in the `layout` store
   (`snapshots.view`, `snapshots.include`), never in a session or a snapshot. Clear all is the command menu's only
   (`snapshot.clear`). More (⋯) opens its menu under the button (ui's `openMenuBelow`, its `aria-expanded`).
 - **Rows** (`role="option"`, numbered, `#key` · the description's first line as text): compact, one line, its icon slot
