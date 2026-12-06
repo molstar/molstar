@@ -10,7 +10,7 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { dismissable } from '../../components/popover/dismiss.js';
-import { flush, render, Show } from '../../dom/index.js';
+import { flush, on, render, runInScope, Show, ViewScope } from '../../dom/index.js';
 import { type EscapeLadder, type EscapeRung, escapeLadder } from '../escape.js';
 
 // The Escape ladder (shell §4): the first active rung a press, after the dismissal rule and a field's own Escape; `say`
@@ -42,6 +42,9 @@ function rungs() {
   }));
   return { on, list };
 }
+
+/** A press: what the ladder reads as the person using a UI (a pointerdown on it). */
+const press = (el: Element) => el.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
 
 function mountRoot() {
   const root = document.createElement('div');
@@ -109,25 +112,89 @@ describe('the Escape ladder', () => {
     expect(ladder.ran.value).toBe('draft');
   });
 
-  it('hears the document’s Escape with the focus on nothing for an unfocused rung, when its UI takes it', () => {
+  it('with the focus on nothing, only the ladder last used acts', () => {
+    const one = mountRoot();
+    const two = mountRoot();
+    const a = rungs();
+    const b = rungs();
+    const unfocused = (list: EscapeRung[]) => [{ ...list[0]!, unfocused: true }];
+    ladder = escapeLadder(one, unfocused(a.list), { unfocused: true });
+    const second = escapeLadder(two, unfocused(b.list), { unfocused: true });
+    try {
+      a.on.draft.set(true);
+      b.on.draft.set(true);
+      // nothing used yet (keyboard only): no ladder takes it
+      expect(key(document.body).defaultPrevented).toBe(false);
+      press(one);
+      expect(key(document.body).defaultPrevented).toBe(true);
+      expect([a.on.draft.value, b.on.draft.value]).toEqual([false, true]);
+      a.on.draft.set(true);
+      press(two);
+      key(document.body);
+      expect([a.on.draft.value, b.on.draft.value]).toEqual([true, false]);
+    } finally {
+      second.dispose();
+    }
+  });
+
+  it('a press or a focus on the host page clears it: nothing taken, the focus not moved', () => {
     const root = mountRoot();
     const { on, list } = rungs();
-    let mine = true;
-    ladder = escapeLadder(root, [{ ...list[0]!, unfocused: true }, list[1]!], { unfocused: () => mine });
+    ladder = escapeLadder(root, [{ ...list[0]!, unfocused: true }], { unfocused: true });
     on.draft.set(true);
-    on.tool.set(true);
-    mine = false;
+    press(root);
+    const page = document.createElement('div');
+    document.body.append(page);
+    press(page);
     expect(key(document.body).defaultPrevented).toBe(false);
-    mine = true;
-    expect(key(document.body).defaultPrevented).toBe(true);
-    expect(ladder.ran.value).toBe('draft');
-    // the first active rung is not heard unfocused: nothing runs (the order holds)
-    expect(key(document.body).defaultPrevented).toBe(false);
-    expect(on.tool.value).toBe(true);
-    // an Escape elsewhere on the page (a focused control outside the root) is not the ladder's
-    on.draft.set(true);
+    expect(on.draft.value).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+    // a focus inside, then on the page: the same
+    const inside = document.createElement('button');
+    root.append(inside);
+    inside.focus();
     const outside = document.createElement('button');
     document.body.append(outside);
-    expect(key(outside).defaultPrevented).toBe(false);
+    outside.focus();
+    outside.blur();
+    expect(key(document.body).defaultPrevented).toBe(false);
+    expect(on.draft.value).toBe(true);
+  });
+
+  it('the focus left on the body after the ladder’s UI removed what had it: that ladder acts', () => {
+    const root = mountRoot();
+    const { on, list } = rungs();
+    ladder = escapeLadder(root, [{ ...list[0]!, unfocused: true }, list[1]!], { unfocused: true });
+    const field = document.createElement('input');
+    root.append(field);
+    field.focus();
+    field.remove();
+    expect(document.activeElement).toBe(document.body);
+    on.draft.set(true);
+    expect(key(document.body).defaultPrevented).toBe(true);
+    expect(ladder.ran.value).toBe('draft');
+    // the first active rung not heard unfocused: nothing runs (the order holds)
+    on.draft.set(false);
+    on.tool.set(true);
+    expect(key(document.body).defaultPrevented).toBe(false);
+    expect(on.tool.value).toBe(true);
+  });
+
+  it('a paused scope hears nothing, its root’s Escape nor the body’s', () => {
+    const root = mountRoot();
+    const { on: active, list } = rungs();
+    const scope = new ViewScope();
+    runInScope(scope, () => {
+      ladder = escapeLadder(root, [{ ...list[0]!, unfocused: true }], { unfocused: true, listen: on });
+    });
+    active.draft.set(true);
+    press(root);
+    scope.setActive(false);
+    expect(key(root).defaultPrevented).toBe(false);
+    expect(key(document.body).defaultPrevented).toBe(false);
+    expect(active.draft.value).toBe(true);
+    scope.setActive(true);
+    expect(key(document.body).defaultPrevented).toBe(true);
+    scope.dispose();
   });
 });

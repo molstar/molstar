@@ -40,7 +40,6 @@ import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
 import { overRung } from './placements.js';
 import { escapeLadder } from '../commands/escape.js';
-import { inOwnUi } from '../components/popover/dismiss.js';
 import { BandsLayer, followBands } from './band-view.js';
 
 // the folded bands' buttons where the app places them (`band.foldTo: 'app'`; shell §2.1, Bands)
@@ -207,8 +206,8 @@ export function ShellView(props: ShellViewProps) {
     setAttr(root, 'data-fill', shell.expanded.value && props.fill === 'page' ? 'page' : false);
   });
   // The shell's Escape ladder (shell §4), after whatever is inside took it (a menu, a card: the dismissal rule): a view
-  // over the content off (the focus back to the content; heard with the focus on nothing too, when the pointer is over
-  // this shell, EC-240), then out of Expand, then out of a maximized pane.
+  // over the content off (the focus back to the content; heard with the focus on nothing too, in the shell last used),
+  // then out of Expand, then out of a maximized pane.
   const over = overRung(shell);
   const ladder = escapeLadder(
     root,
@@ -223,7 +222,7 @@ export function ShellView(props: ShellViewProps) {
       { id: 'expanded', active: () => shell.expanded.value, run: () => shell.toggleExpanded(false) },
       { id: 'maximized', active: () => !!shell.maximized.value, run: () => shell.maximize(undefined) },
     ],
-    { unfocused: (e) => inOwnUi(root, e) },
+    { unfocused: true, listen: on },
   );
   onCleanup(() => ladder.dispose());
   // Fullscreen: the model asks, the view does it on the shell's root and writes back what the browser did (its own Esc

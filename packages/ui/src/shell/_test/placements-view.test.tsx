@@ -117,10 +117,12 @@ describe('Escape', () => {
     expect(m.shell.maximized.value).toBeUndefined();
   });
 
-  it('removes the over view before anything in the shell has the focus (the focus on the body)', () => {
+  it('removes the over view with the focus left on the body, in the shell last used; never for the host page', () => {
     const m = mountPlacements();
     m.shell.place('chart', 'over');
     flush();
+    // the focus in the over view's input, then gone (on the body)
+    m.q<HTMLInputElement>('[data-over-view] [data-input="chart"]')!.focus();
     (document.activeElement as HTMLElement | null)?.blur();
     expect(document.activeElement).toBe(document.body);
     const e = key(document.body, 'Escape');
@@ -128,6 +130,17 @@ describe('Escape', () => {
     expect(m.shell.placements.over.value).toBeUndefined();
     // nothing over: the body's Escape is left alone
     expect(key(document.body, 'Escape').defaultPrevented).toBe(false);
+    // a press on the host page: its Escape is the page's, the focus stays where it was
+    m.shell.place('chart', 'over');
+    flush();
+    (document.activeElement as HTMLElement | null)?.blur();
+    const page = document.createElement('div');
+    document.body.append(page);
+    page.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(key(document.body, 'Escape').defaultPrevented).toBe(false);
+    expect(m.shell.placements.over.value).toBe('chart');
+    expect(document.activeElement).toBe(document.body);
+    page.remove();
   });
 
   it('is the over placement’s rung: active while a view is over, run once', () => {

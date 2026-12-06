@@ -17,21 +17,32 @@ export interface EscapeRung {
   /** What `say` names when it runs (default its id). */
   readonly title?: string;
   /**
-   * Heard with the focus on nothing too (shell §4): an Escape at the document while the page's body has the focus, when
-   * the ladder's `unfocused` takes it. Why: a press on a canvas leaves the focus on the body, and what it put over the
-   * content must still go on Escape.
+   * Heard with the focus on nothing too (shell §4): an Escape while the page's body has the focus, in the ladder the
+   * person last used (its `unfocused`). Why: a control removed under the focus leaves it on the body, and what is over
+   * the content must still go on Escape.
    */
   readonly unfocused?: boolean;
   active(): boolean;
   run(): void;
 }
 
+/** How the ladder listens: `on` (`dom/scoped.ts`) in a view, so a paused scope hears nothing; default `addEventListener`. */
+export type EscapeListen = (
+  target: EventTarget,
+  type: string,
+  fn: (e: Event) => void,
+  options?: AddEventListenerOptions,
+) => () => void;
+
 export interface EscapeLadderOptions {
   /**
-   * Whether an Escape at the document with the focus on nothing is this ladder's (only its `unfocused` rungs hear it):
-   * the shell's `inOwnUi` (the pointer over its UI, EC-240). Without it, the ladder hears only its root's.
+   * Hear an Escape with the focus on nothing (the target the page's body; only its `unfocused` rungs) when this ladder's
+   * root is the one the person last used: the last press or focus on the page was inside it, and nothing outside every
+   * such root was pressed or focused since (a press or focus on the host page clears it). Why: only the UI the person
+   * is in takes a key no element has; a host page's Escape is never a shell's.
    */
-  unfocused?(e: KeyboardEvent): boolean;
+  unfocused?: boolean;
+  listen?: EscapeListen;
 }
 
 export interface EscapeLadder {
@@ -66,18 +77,58 @@ function free(e: KeyEventLike): boolean {
 }
 
 type Target = EventTarget & { readonly ownerDocument?: (EventTarget & Partial<Document>) | null };
+type Doc = EventTarget & Partial<Document>;
+
+const plainListen: EscapeListen = (target, type, fn, options) => {
+  target.addEventListener(type, fn, options);
+  return () => target.removeEventListener(type, fn, options);
+};
+
+/** The roots whose ladders hear the body's Escape. */
+const roots = new Set<unknown>();
+/** The root the person last used (a press or a focus inside it), if nothing outside every root came since. */
+let lastUsed: unknown;
+/** The documents tracked, by how many roots in them. */
+const tracked = new Map<Doc, number>();
+
+/** A press or a focus: the innermost registered root on its path, none on the host page. */
+function track(e: Event): void {
+  const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
+  lastUsed = path.find((n) => roots.has(n));
+}
+
+function watchUse(root: Target, doc: Doc): () => void {
+  roots.add(root);
+  const n = tracked.get(doc) ?? 0;
+  tracked.set(doc, n + 1);
+  if (n === 0) {
+    doc.addEventListener('pointerdown', track, true);
+    doc.addEventListener('focusin', track, true);
+  }
+  return () => {
+    roots.delete(root);
+    if (lastUsed === root) lastUsed = undefined;
+    const k = (tracked.get(doc) ?? 1) - 1;
+    if (k > 0) return void tracked.set(doc, k);
+    tracked.delete(doc);
+    doc.removeEventListener('pointerdown', track, true);
+    doc.removeEventListener('focusin', track, true);
+  };
+}
 
 /**
  * The app's Escape ladder over `root` (shell §4): its keydowns' Escape, after the dismissal rule and a field's own, runs
  * the first active rung and stops; none active, nothing (the key goes on). `rungs` may be a getter (an order that
- * follows the app). With `unfocused`, an Escape at the document while nothing has the focus runs the first active rung
- * if it is `unfocused`.
+ * follows the app). With `unfocused`, an Escape with the focus on nothing runs the first active rung if it is
+ * `unfocused` and this root was the one last used; heard at the window, after every listener of the document (an app's
+ * own order there goes first).
  */
 export function escapeLadder(
   root: Target,
   rungs: readonly EscapeRung[] | (() => readonly EscapeRung[]),
   options: EscapeLadderOptions = {},
 ): EscapeLadder {
+  const listen = options.listen ?? plainListen;
   const ran = new State<string | undefined>(undefined);
   const said = new State('');
   const list = typeof rungs === 'function' ? rungs : () => rungs;
@@ -87,7 +138,7 @@ export function escapeLadder(
     rung.run();
     ran.set(rung.id);
     const text = rung.title ?? rung.id;
-    said.set(said.value === text ? `${text} ` : text);
+    said.set(said.value === text ? `${text}\u00a0` : text);
     return true;
   };
   const handle = (e: KeyboardEvent): boolean => {
@@ -95,28 +146,31 @@ export function escapeLadder(
     const rung = first();
     return rung ? run(rung, e) : false;
   };
-  const onRoot = (e: Event) => void handle(e as KeyboardEvent);
-  root.addEventListener('keydown', onRoot);
+  const offs = [listen(root, 'keydown', (e) => void handle(e as KeyboardEvent))];
   const doc = root.ownerDocument;
-  const onDoc = (e: Event) => {
-    const k = e as KeyboardEvent;
-    if (!free(k) || !doc || !unfocusedTarget(k.target, doc) || !options.unfocused?.(k)) return;
-    const rung = first();
-    if (rung?.unfocused) run(rung, k);
-  };
-  if (options.unfocused && doc) doc.addEventListener('keydown', onDoc);
+  const win = doc?.defaultView;
+  if (options.unfocused && doc && win) {
+    offs.push(watchUse(root, doc));
+    offs.push(
+      listen(win, 'keydown', (e) => {
+        const k = e as KeyboardEvent;
+        if (lastUsed !== root || !free(k) || !unfocusedTarget(k.target, doc)) return;
+        const rung = first();
+        if (rung?.unfocused) run(rung, k);
+      }),
+    );
+  }
   return {
     ran: ran.asReadonly,
     say: said.asReadonly,
     handle,
     dispose() {
-      root.removeEventListener('keydown', onRoot);
-      doc?.removeEventListener('keydown', onDoc);
+      for (const off of offs.splice(0)) off();
     },
   };
 }
 
 /** The key went to nothing focused: the page's body, its root element or the document. */
-function unfocusedTarget(t: EventTarget | null, doc: EventTarget & Partial<Document>): boolean {
+function unfocusedTarget(t: EventTarget | null, doc: Doc): boolean {
   return t === doc || t === doc.body || t === doc.documentElement;
 }
