@@ -8,12 +8,12 @@ slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2
 
 ## In progress
 
-- FIXES-UI and FIXES-STRUCT side by side; GATE 2 agreed.
+- FIXES-STRUCT, FIXES-UI and FIXES-STRUCT-2 merged (`bbf3fb35f`, `2d50dc167`, `f1e72c0da`); next the novice pass.
 
 ## Next
 
-1. Review and merge both; a follow-up from the scaffold: Struct\*'s bar on `SelectionBar` and the shared field rule; then the
-   novice pass, the measurements, FINALIZE.
+1. The novice pass (its bugs reproduced before placing; the status line's ✕ and the focus after it), FIXES-2 if it
+   finds any, the measurements, FINALIZE.
 
 ## Blockers and open questions
 

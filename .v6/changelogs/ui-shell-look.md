@@ -115,3 +115,6 @@
   and a keyboard opening told to the app; a notice that offers an action (Undo, Restore, Retry) has a ✕; a menu takes
   the theme of the part it opens from; a lit row has its own step (`--msui-control-lit`); text fields keep ⇧⌘V; a
   stage keeps an app's canvas overlay (a scale bar) clear of its bottom row (`StageModel.setOverlayBox`).
+- Struct\* viewer: the selection bar is `@molstar/ui`'s `SelectionBar` (one Tab stop, arrows, its actions
+  described); its text fields keep the shared editing chords; the Restore notices (a cleared selection, a removed
+  snapshot) have a ✕, the focus staying in the viewer; the stage keeps the scale bar clear of its bottom row.
