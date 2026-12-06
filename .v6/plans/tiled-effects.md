@@ -347,6 +347,15 @@ resolution, step 5 Left) keeps it at 48 on targets of 128. Tile counts by `Image
 Unchanged: what fits the eighth (occlusion far away, shadows within it), what already read the context (occlusion close
 in on small targets, illumination), what reads none.
 
+Done (the gathering pass under illumination):
+
+- It traced every iteration of every tile (`IlluminationPass` plans its own frame), though bloom reads the tracing
+  input's shading (`shadedTextureOpaque`, the transparent input), the same in every iteration, not the traced light:
+  it traces one (`ImagePass.illuminationProps`, as the context's render). Measured on Dawn (240² on targets of 128, 225
+  tiles, bloom at its largest reach): at 8 iterations the gathering pass 78 s → 0.6 s of 162 s; at 3 iterations the
+  image 6.8 → 3.7 s (emissive), 4.4 → 2.9 s (luminosity), bit-identical (their hashes). A Dawn case: illumination with
+  bloom gathering, 54 pixels off (the bar 57), scattered.
+
 Done (multi-scale's reach bounded):
 
 - Its reach was `reach` frame heights; its levels' far end is at least `2^(spacing + 2)` times the near end
@@ -363,9 +372,11 @@ Done (multi-scale's reach bounded):
 
 Left:
 
-- The gathering pass with illumination traces every tile whole (`IlluminationPass` plans its own frame): only the
-  draw pass's frames (`DrawPass.planEye`, multi-sampling's samples) draw the lighter pass. In emissive mode the scene's
-  colour is drawn for its depth alone: a depth-only scene pass would cost less again.
+- In emissive mode the gathering pass draws the scene's colour for its depth alone: a depth-only scene pass would cost
+  less again (what is left of it is the scene's draw and the per-render overhead: a few ms a tile).
+- Illumination on thin emitters (emissive ball-and-stick at a tenth of the size, 3 iterations, rays of 4 Å): 745
+  pixels off at 240² on targets of 128, scattered (0.1% is the bar), bloom or not; the context's half-size input misses
+  what is a pixel or two wide.
 - The near zone (32 SSAO texels) in what stays in the tile raises the overlap: at 240² with targets of 128 the small
   radius and multi-scale cases past the cap, 64 tiles (within the bar); the budget an eighth is raised to it there.
 

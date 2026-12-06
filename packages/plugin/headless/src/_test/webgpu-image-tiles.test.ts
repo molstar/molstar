@@ -328,6 +328,14 @@ const Cases: Case[] = [
     line: [6, "a ray's hit tested against the context's coarser input: a pixel's sample off, scattered"],
   },
   {
+    // bloom's coarser levels gathered by a first pass over the tiles, which traces one iteration (bloom reads the
+    // tracing input's shading, not the traced light)
+    name: 'illumination, bloom at its largest reach',
+    postprocessing: on('bloom', { mode: 'luminosity', threshold: 0, reach: 0.25 }),
+    illumination: { maxIterations: 3, rayDistance: 4 },
+    line: [6, "a ray's hit tested against the context's coarser input: a pixel's sample off, scattered"],
+  },
+  {
     // its reach (two levels) within the overlap
     name: 'bloom, short reach',
     postprocessing: on('bloom', { mode: 'luminosity', threshold: 0, reach: 0.02 }),
