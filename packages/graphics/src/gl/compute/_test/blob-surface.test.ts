@@ -13,6 +13,11 @@ import {
   getBlobGridSegmentRecords,
   getBlobVec4s,
 } from '../blob-surface.js';
+import {
+  BlobShFitMaxDegree,
+  BlobShFitWorkgroupSize,
+  getBlobShFitLayout,
+} from '../../webgpu/shader/blob-surface.wgsl.js';
 
 describe('getBlobClusteringBytes', () => {
   const box = Box3D.create(Vec3.create(0, 0, 0), Vec3.create(100, 60, 40));
@@ -31,5 +36,28 @@ describe('getBlobClusteringBytes', () => {
     // spherical harmonics of degree 6: 288 B a blob
     expect(16 * getBlobVec4s(6)).toBe(288);
     expect(getBlobClusteringBytes({ cells: 2000, atoms: 1000 }, 6)).toBe(288 * 1000);
+  });
+});
+
+describe('getBlobShFitLayout', () => {
+  it("fits the normal equations of the largest degree in a workgroup's guaranteed memory", () => {
+    const { terms, triangle, perThread, workgroupBytes } = getBlobShFitLayout(
+      BlobShFitMaxDegree,
+      BlobShFitWorkgroupSize,
+    );
+    expect(terms).toBe((BlobShFitMaxDegree + 1) ** 2);
+    // every entry of the triangle and the right-hand side has a thread
+    expect(perThread * BlobShFitWorkgroupSize).toBeGreaterThanOrEqual(triangle + terms);
+    expect(workgroupBytes).toBeLessThanOrEqual(16_384);
+    // degree 6: 49 terms, 1225 + 49 entries, five a thread
+    expect(getBlobShFitLayout(6, 256)).toEqual({
+      terms: 49,
+      legendre: 28,
+      triangle: 1225,
+      perThread: 5,
+      workgroupBytes: 14_572,
+    });
+    // degree 7 would not fit
+    expect(getBlobShFitLayout(7, 256).workgroupBytes).toBeGreaterThan(16_384);
   });
 });

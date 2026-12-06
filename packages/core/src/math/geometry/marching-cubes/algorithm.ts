@@ -235,43 +235,33 @@ class MarchingCubesState {
   bdx = 0;
   bdxy = 0;
 
-  /** The scalar field at `x, y, z`, where not strided */
+  /** The scalar field at `x, y, z`, where bricked */
   private value(x: number, y: number, z: number) {
-    if (this.bricked) {
-      const o = this.brickTable[(x >> 3) + (y >> 3) * this.bdx + (z >> 3) * this.bdxy];
-      if (o >= 0) return this.scalarField[o + FieldBricks.cellOffset(x, y, z)];
-    }
+    const o = this.brickTable[(x >> 3) + (y >> 3) * this.bdx + (z >> 3) * this.bdxy];
+    if (o >= 0) return this.scalarField[o + FieldBricks.cellOffset(x, y, z)];
     return this.scalarFieldGet(this.scalarField, x, y, z);
   }
 
   /**
-   * `interpolate`'s values where not strided, stored by `load` and `loadId`: a store into a typed array, not a float
-   * returned (`interpolate` is too large for `value` to be inlined into it, so its values were boxed)
+   * `interpolate`'s values where bricked, stored by `load` and `loadId`: a store into a typed array, not a float
+   * returned (`interpolate` is too large for `value` to be inlined into it, so its values were boxed). A plain field
+   * (not strided, not bricked: floodfilled, a custom `get`) calls its `get` directly, as `getRow` does: through `load`
+   * it was about a fifth slower
    */
   private loaded = new Float64Array(14);
 
-  /** The scalar field at `x, y, z` into `loaded[slot]` */
+  /** The scalar field at `x, y, z` into `loaded[slot]`, where bricked */
   private load(slot: number, x: number, y: number, z: number) {
-    if (this.bricked) {
-      const o = this.brickTable[(x >> 3) + (y >> 3) * this.bdx + (z >> 3) * this.bdxy];
-      if (o >= 0) {
-        this.loaded[slot] = this.scalarField[o + FieldBricks.cellOffset(x, y, z)];
-        return;
-      }
-    }
-    this.loaded[slot] = this.scalarFieldGet(this.scalarField, x, y, z);
+    const o = this.brickTable[(x >> 3) + (y >> 3) * this.bdx + (z >> 3) * this.bdxy];
+    this.loaded[slot] =
+      o >= 0 ? this.scalarField[o + FieldBricks.cellOffset(x, y, z)] : this.scalarFieldGet(this.scalarField, x, y, z);
   }
 
-  /** The id field at `x, y, z` into `loaded[slot]` */
+  /** The id field at `x, y, z` into `loaded[slot]`, where bricked */
   private loadId(slot: number, x: number, y: number, z: number) {
-    if (this.bricked) {
-      const o = this.brickTable[(x >> 3) + (y >> 3) * this.bdx + (z >> 3) * this.bdxy];
-      if (o >= 0) {
-        this.loaded[slot] = this.idField![o + FieldBricks.cellOffset(x, y, z)];
-        return;
-      }
-    }
-    this.loaded[slot] = this.idFieldGet!(this.idField!, x, y, z);
+    const o = this.brickTable[(x >> 3) + (y >> 3) * this.bdx + (z >> 3) * this.bdxy];
+    this.loaded[slot] =
+      o >= 0 ? this.idField![o + FieldBricks.cellOffset(x, y, z)] : this.idFieldGet!(this.idField!, x, y, z);
   }
 
   // two layers of vertex indices. Each vertex has 3 edges associated.
@@ -317,7 +307,9 @@ class MarchingCubesState {
     if (ret > 0) return ret - 1;
 
     const sf = this.scalarField;
+    const sfg = this.scalarFieldGet;
     const strided = this.strided;
+    const bricked = this.bricked;
     const loaded = this.loaded;
 
     const edge = CubeEdges[edgeNum];
@@ -332,12 +324,19 @@ class MarchingCubesState {
     // data offsets of the edge ends, when strided
     const lo = this.o + this.edgeA[edgeNum];
     const ho = this.o + this.edgeB[edgeNum];
-    if (!strided) {
+    let v0: number, v1: number;
+    if (strided) {
+      v0 = sf[lo];
+      v1 = sf[ho];
+    } else if (bricked) {
       this.load(0, li, lj, lk);
       this.load(1, hi, hj, hk);
+      v0 = loaded[0];
+      v1 = loaded[1];
+    } else {
+      v0 = sfg(sf, li, lj, lk);
+      v1 = sfg(sf, hi, hj, hk);
     }
-    const v0 = strided ? sf[lo] : loaded[0];
-    const v1 = strided ? sf[ho] : loaded[1];
     const t = (this.isoLevel - v0) / (v0 - v1);
 
     if (this.idField) {
@@ -347,11 +346,14 @@ class MarchingCubesState {
         const { idSx, idSy, idSz } = this;
         u = idf[li * idSx + lj * idSy + lk * idSz];
         v = idf[hi * idSx + hj * idSy + hk * idSz];
-      } else {
+      } else if (bricked) {
         this.loadId(0, li, lj, lk);
         this.loadId(1, hi, hj, hk);
         u = loaded[0];
         v = loaded[1];
+      } else {
+        u = this.idFieldGet!(idf, li, lj, lk);
+        v = this.idFieldGet!(idf, hi, hj, hk);
       }
       // the id of the nearer end: the vertex at `-t` from the lower end (`t` ≤ 0)
       const lowerNearer = -t < 0.5;
@@ -385,7 +387,7 @@ class MarchingCubesState {
       n1x = sf[hi > 0 ? ho - sx : ho] - sf[hi < mX ? ho + sx : ho];
       n1y = sf[hj > 0 ? ho - sy : ho] - sf[hj < mY ? ho + sy : ho];
       n1z = sf[hk > 0 ? ho - sz : ho] - sf[hk < mZ ? ho + sz : ho];
-    } else {
+    } else if (bricked) {
       const mX = this.nX - 1,
         mY = this.nY - 1,
         mZ = this.nZ - 1;
@@ -407,6 +409,16 @@ class MarchingCubesState {
       n1x = loaded[8] - loaded[9];
       n1y = loaded[10] - loaded[11];
       n1z = loaded[12] - loaded[13];
+    } else {
+      const mX = this.nX - 1,
+        mY = this.nY - 1,
+        mZ = this.nZ - 1;
+      n0x = sfg(sf, Math.max(0, li - 1), lj, lk) - sfg(sf, Math.min(mX, li + 1), lj, lk);
+      n0y = sfg(sf, li, Math.max(0, lj - 1), lk) - sfg(sf, li, Math.min(mY, lj + 1), lk);
+      n0z = sfg(sf, li, lj, Math.max(0, lk - 1)) - sfg(sf, li, lj, Math.min(mZ, lk + 1));
+      n1x = sfg(sf, Math.max(0, hi - 1), hj, hk) - sfg(sf, Math.min(mX, hi + 1), hj, hk);
+      n1y = sfg(sf, hi, Math.max(0, hj - 1), hk) - sfg(sf, hi, Math.min(mY, hj + 1), hk);
+      n1z = sfg(sf, hi, hj, Math.max(0, hk - 1)) - sfg(sf, hi, hj, Math.min(mZ, hk + 1));
     }
 
     const nx = n0x + t * (n0x - n1x);
@@ -491,6 +503,7 @@ class MarchingCubesState {
   processRow(minX: number, maxX: number, j: number, k: number, edgeFilter: number) {
     if (minX >= maxX) return;
     if (this.strided) this.stridedRow(minX, maxX, j, k, edgeFilter);
+    else if (this.bricked) this.brickedRow(minX, maxX, j, k, edgeFilter);
     else this.getRow(minX, maxX, j, k, edgeFilter);
   }
 
@@ -524,8 +537,36 @@ class MarchingCubesState {
     }
   }
 
-  /** As `stridedRow`, through `value` */
+  /** As `stridedRow`, through `get` */
   private getRow(minX: number, maxX: number, j: number, k: number, edgeFilter: number) {
+    const iso = this.isoLevel;
+    const sf = this.scalarField;
+    const get = this.scalarFieldGet;
+
+    let near = 0;
+    if (get(sf, minX, j, k) < iso) near |= 1;
+    if (get(sf, minX, j + 1, k) < iso) near |= 8;
+    if (get(sf, minX, j, k + 1) < iso) near |= 16;
+    if (get(sf, minX, j + 1, k + 1) < iso) near |= 128;
+
+    for (let i = minX; i < maxX; i++, edgeFilter &= ~1) {
+      const i1 = i + 1;
+      let far = 0;
+      if (get(sf, i1, j, k) < iso) far |= 2;
+      if (get(sf, i1, j + 1, k) < iso) far |= 4;
+      if (get(sf, i1, j, k + 1) < iso) far |= 32;
+      if (get(sf, i1, j + 1, k + 1) < iso) far |= 64;
+
+      const tableIndex = near | far;
+      near = ((far & 2) >> 1) | ((far & 4) << 1) | ((far & 32) >> 1) | ((far & 64) << 1);
+
+      if (tableIndex === 0 || tableIndex === 255) continue;
+      this.processCell(i, j, k, 0, tableIndex, edgeFilter);
+    }
+  }
+
+  /** As `stridedRow`, through `value` (a bricked field) */
+  private brickedRow(minX: number, maxX: number, j: number, k: number, edgeFilter: number) {
     const iso = this.isoLevel;
 
     let near = 0;

@@ -4,6 +4,30 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+/** The largest spherical-harmonics degree of the GPU's fits: their normal equations within a workgroup's memory */
+export const BlobShFitMaxDegree = 6;
+/** Invocations of a spherical-harmonics fit's workgroup (`blob-fit-sh`) */
+export const BlobShFitWorkgroupSize = 256;
+/** Rows of samples whose terms a fit's workgroup holds at once */
+const BlobShFitTile = 32;
+
+/**
+ * The sizes of `blob-fit-sh`'s arrays for `maxDegree`: the terms, the Legendre values, the normal equations' triangle,
+ * a thread's entries of the triangle and the right-hand side, and the workgroup memory they take (WebGPU guarantees
+ * 16,384 B: degree 6 takes 14,572)
+ */
+export function getBlobShFitLayout(maxDegree: number, workgroupSize: number) {
+  const terms = (maxDegree + 1) ** 2;
+  const legendre = ((maxDegree + 1) * (maxDegree + 2)) / 2;
+  const triangle = (terms * (terms + 1)) / 2;
+  const perThread = Math.ceil((triangle + terms) / workgroupSize);
+  // tileTerms, tileR, tri, rhs, nearestSq, nearestAtom, maxR, failed: 4 B each
+  const words = BlobShFitTile * terms + BlobShFitTile + triangle + terms + 3 * workgroupSize + 1;
+  return { terms, legendre, triangle, perThread, workgroupBytes: 4 * words };
+}
+
+const ShFit = getBlobShFitLayout(BlobShFitMaxDegree, BlobShFitWorkgroupSize);
+
 const blob_thread_wgsl = /* wgsl */ `
 const NoCell = 0xffffffffu;
 
@@ -719,9 +743,9 @@ fn main(
  * `P_l^m = sin^m Q_l^m`), which comes with `cos(m phi)`, `sin(m phi)` as the powers of `(x + i y) / r`: no angles
  */
 const blob_sh_wgsl = /* wgsl */ `
-const MaxDegree = 6;
-const MaxTerms = 49;
-const MaxLegendre = 28;
+const MaxDegree = ${BlobShFitMaxDegree};
+const MaxTerms = ${ShFit.terms};
+const MaxLegendre = ${ShFit.legendre};
 
 fn legendreIndex(l: i32, m: i32) -> i32 {
     return l * (l + 1) / 2 + m;
@@ -800,9 +824,9 @@ const NoCell = 0xffffffffu;
 const Cutoff = 2.0;
 const MaxPoints = 8192u;
 const Overshoot = 1.25;
-const Tile = 32;
-const MaxTriangle = 1225;
-const PerThread = 5;
+const Tile = ${BlobShFitTile};
+const MaxTriangle = ${ShFit.triangle};
+const PerThread = ${ShFit.perThread};
 ${blob_sh_wgsl}
 
 var<workgroup> tileTerms: array<array<f32, MaxTerms>, Tile>;

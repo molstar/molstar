@@ -2,7 +2,22 @@
 
 ## Status
 
-- **Current**: 1 to 6 done. 6: a units, complex or particles visual disposes a geometry made after its `destroy`;
+- **Current**: all done. 9: the spherical-harmonics fit's sizes derived from its largest degree and workgroup size
+  (`getBlobShFitLayout`, `BlobShFitMaxDegree`; the same WGSL), a test of both bounds (degree 6: 14,572 B, degree 7
+  past 16,384); the blob surfaces in the changelog's id fix with 1 to 5; the merged changed slots' list not taken (not
+  measured as a cost). 8: a plain unstrided field (floodfilled, a custom `get`) read through `get` directly again
+  (`getRow`, `interpolate`), `value` / `load` for bricked fields only; a 160³ gyroid through a custom `get` (ms, the
+  base / before / now): 200 / 248 / 205, with ids 199 / 255 / 211; a banded 10k-atom surface 368 / 364, the same mesh.
+  7: the covered intervals merged as they are found (`insertSegment`: a
+  sorted insert, merged with its neighbours), not sorted and folded per circle; the arcs' and points' indices in
+  `Int32Array`s, their angles and directions kept in f64 (32 and 40 B, was 48 and 64; f32 angles would change the
+  field). The field bit-identical. A 20k-atom globule (ms, the sampled field at 36 / the exact before / now): probe 1.4
+  at 8: 986 / 1282 / 1187; at 3: 1123 / 1506 / 1427; at 1.3: 1869 / 2144 / 2036; at 0.5: 3855 / 5198 / 5021; probe 0
+  at 1: 640 / 338 / 331; probe 5 at 1: 17020 / 14313 / 12132. What remains at coarse resolutions is the circles' exact
+  classification; at fine ones `scatterArc` (3.1 s at 0.5): the cost of the exact field. A
+  field kept whole on the CPU (the Gaussian density, a floodfilled molecular surface) at most 1e8 cells
+  (`getDenseFieldResolution`, at any quality): a sparse structure's box at auto quality's resolution no longer takes
+  GBs; the GPU Gaussian textures stay bounded by the device's limits. 6: a units, complex or particles visual disposes a geometry made after its `destroy`;
   `UnitsRepresentation.destroy` during an update destroys the visuals it places afterwards and ends it before merging
   again; a merged visual destroyed during its update resets once the update ends (its segments then the update's, each
   disposed once). Tested by geometries held past the destroy, per group and merged. 1: a field still incomplete

@@ -39,6 +39,7 @@ import { createPrefixSum, getDispatchSize, PrefixSumKernels } from './prefix-sum
 import { getScratchBuffer } from './scratch.js';
 
 import '../extend/blob-surface-wgsl.js';
+import { BlobShFitMaxDegree, BlobShFitWorkgroupSize } from '../webgpu/shader/blob-surface.wgsl.js';
 
 const ThreadWorkgroupSize = 64;
 const MaxWorkgroups = 65535;
@@ -54,7 +55,7 @@ export const BlobAssignKernel = KernelCode('blob-assign', [ThreadWorkgroupSize])
 export const BlobCountKernel = KernelCode('blob-count', [ThreadWorkgroupSize]);
 export const BlobRangesKernel = KernelCode('blob-ranges', [ThreadWorkgroupSize]);
 export const BlobFitKernel = KernelCode('blob-fit', [256]);
-export const BlobFitShKernel = KernelCode('blob-fit-sh', [256]);
+export const BlobFitShKernel = KernelCode('blob-fit-sh', [BlobShFitWorkgroupSize]);
 export const BlobBatchKeyKernel = KernelCode('blob-batch-key', [ThreadWorkgroupSize]);
 export const BlobBatchArgsKernel = KernelCode('blob-batch-args', [ThreadWorkgroupSize]);
 export const BlobBatchAssignKernel = KernelCode('blob-batch-assign', [ThreadWorkgroupSize]);
@@ -309,7 +310,7 @@ export const BlobFieldRecordsSchema = {
 /** `vec4<f32>` of an ellipsoid blob (`BlobFitResult.blobs`) */
 export const BlobVec4s = 5;
 /** The largest spherical-harmonics degree of the GPU's fits: their normal equations within a workgroup's memory */
-export const BlobShMaxDegree = 6;
+export const BlobShMaxDegree = BlobShFitMaxDegree;
 /** `vec4<f32>` of a blob: an ellipsoid's, or a spherical-harmonics blob's of `degree` (its coefficients after) */
 export function getBlobVec4s(degree?: number) {
   return degree === undefined ? BlobVec4s : BlobVec4s + Math.ceil((degree + 1) ** 2 / 4);
