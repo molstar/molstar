@@ -22,9 +22,10 @@ const Pdb = `${Array.from({ length: 16 }, (_, i) => {
 // an update of a representation whose new defines need programs not compiled yet (here another color type) holds the
 // frames until they are ready, as a props change does: the last frame stays shown, instead of frames without the
 // representation (its draws skipped while the pipelines compile)
+// A context of their own: the shared one's pipelines compiled by an earlier file of the worker hold no frame
 describe.skipIf(!WebGPU.module)('frames after a representation update on WebGPU', () => {
   it('wait for the pipelines the update needs instead of skipping its draws', async () => {
-    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 32, height: 32 });
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 32, height: 32 }, { own: true });
     try {
       await plugin.init();
       const data = await plugin.builders.data.rawData({ data: Pdb, label: 'test' });
@@ -74,7 +75,7 @@ describe.skipIf(!WebGPU.module)('frames after a representation update on WebGPU'
   }, 60_000);
 
   it('wait for the work pending once prepared, not for work started after (a playing trajectory reading back)', async () => {
-    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 32, height: 32 });
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 32, height: 32 }, { own: true });
     // settled after the test: pending on the worker's shared context, it held the next plugin's wait for it
     let settleRead = () => {};
     try {
