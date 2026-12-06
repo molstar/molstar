@@ -446,7 +446,15 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
 @container msui-row-content (width < 170px) {
   .msui-playback-bar[data-kind="counted"] .msui-playback-speed {
-    display: none;
+    margin-inline-start: 0;
+
+    & button {
+      padding-inline: var(--msui-space-1);
+
+      & > :first-child {
+        display: none;
+      }
+    }
   }
 }
 

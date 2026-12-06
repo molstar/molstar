@@ -454,7 +454,16 @@
 
 @container msui-row-content (width < 170px) {
   .bar[data-kind="counted"] .speed {
-    display: none;
+    margin-inline-start: 0;
+
+    /* The chevron alone (the button keeps its name and its list): the value is in the list, marked. */
+    & button {
+      padding-inline: var(--msui-space-1);
+
+      & > :first-child {
+        display: none;
+      }
+    }
   }
 }
 

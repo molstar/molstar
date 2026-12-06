@@ -78,13 +78,14 @@ story's scenes, a structure's models, a spin) is the app's.
 - In a row's text column (a `ViewRow`'s `content`, styles §8.5) it shrinks with the column and draws nothing past its
   box: the name, the position and a durationless status shrink (cut with the fade, whole on hover: `data-tip-overflow`),
   the scrubber down to 40 px; under 200 px its name goes (the row names it) and the scrubber's margins halve, under 150
-  px its position (the scrubber still says it), under 170 px a counted row's speed (it has the most fixed parts:
-  previous, play, next). So play is never cut at a docked group's least width (180). Why shrink and not a threshold per
-  position: a position's width is the app's (`format`), so no width can say when it fits; the thresholds only drop what
-  the fixed parts leave no room for. The host's `actions` are the host's width: a row that must hold them gives the
-  column room. A test lays the row out (Chromium, heavy lane: the components' markup and CSS in a page) and reads the
-  boxes for every kind, speed and column width from 180 up, and the bar's layouts from 240 up (its least with every
-  part; a narrower container takes `compact`).
+  px its position (the scrubber still says it), under 170 px a counted row's speed is its chevron alone (it has the most
+  fixed parts: previous, play, next; the control keeps its name and its list, never removed). So play is never cut at a
+  docked group's least width (180). Why shrink and not a threshold per position: a position's width is the app's
+  (`format`), so no width can say when it fits; the thresholds only drop what the fixed parts leave no room for. The
+  host's `actions` are the host's width: a row that must hold them gives the column room. A test lays the row out
+  (Chromium, heavy lane: the components' markup and CSS in a page) and reads the boxes for every kind, speed and column
+  width from 180 up, and the bar's layouts from 240 up (its least with every part; a narrower container takes
+  `compact`).
 - **Positions through `format(position, unit)`** (`PositionFormat`; the unit `seconds` or `frames`, a frame 1-based):
   the row's and the bar's one way to write a position, shown and said (`aria-valuetext`, the tooltip); default
   `formatPosition`, the number with its unit ("1.2 s", the frame's number). The labels only join what it wrote

@@ -52,6 +52,8 @@ interface Fit {
   /** What lies outside the box's edges (a box never clipped by it: its part is drawn past it). */
   outside: string[];
   parts: string;
+  /** The speed control's width (-1: none in the row). */
+  speed: number;
 }
 
 /** Lays `html` out in a column `width` wide, and reads the box `selector` names. */
@@ -77,7 +79,8 @@ async function fit(html: string, width: number, selector: string): Promise<Fit> 
             `${String(k.className).replace('msui-playback-', '').split(' ')[0]} ${k.getBoundingClientRect().width.toFixed(1)}`,
         )
         .join(', ');
-      return { width: r.width, scroll: box.scrollWidth, outside, parts };
+      const speed = box.querySelector('button[aria-label=Speed]')?.getBoundingClientRect().width ?? -1;
+      return { width: r.width, scroll: box.scrollWidth, outside, parts, speed };
     }, selector);
   } finally {
     await page.close();
@@ -105,6 +108,8 @@ describe('a timeline row in a row’s content (a tree row’s text column)', () 
           Math.ceil(f.width),
         );
         expect(f.outside).toEqual([]);
+        // a control that is there acts: reachable at every width, never removed to make room
+        if (model.speeds?.length) expect(f.speed, 'the speed control has no box').toBeGreaterThan(8);
       });
 
   it('a longer position (an app’s format) is still within its box', { tags: ['heavy'] }, async () => {
