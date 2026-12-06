@@ -86,4 +86,29 @@ describe('Tree hovered', () => {
     expect(t.lit()).toHaveLength(1);
     t.dispose();
   });
+  it('what it wrote is cleared when its row leaves the rows, and when the tree goes; another writer’s is kept', () => {
+    const t = mount();
+    t.over(t.item('b'));
+    expect(t.hovered.value).toBe('b');
+    t.rows.set(['a', 'c', 'd'].map((id) => ({ id })));
+    flush();
+    expect(t.hovered.value).toBeUndefined();
+    // a hover elsewhere (the canvas) naming a row that goes: not this list's to clear
+    t.hovered.set('c');
+    t.rows.set(['a', 'd'].map((id) => ({ id })));
+    flush();
+    expect(t.hovered.value).toBe('c');
+    t.over(t.item('d'));
+    expect(t.hovered.value).toBe('d');
+    t.dispose();
+    expect(t.hovered.value).toBeUndefined();
+  });
+
+  it('disposed while another writer’s hover is current: kept', () => {
+    const t = mount();
+    t.over(t.item('a'));
+    t.hovered.set('z');
+    t.dispose();
+    expect(t.hovered.value).toBe('z');
+  });
 });

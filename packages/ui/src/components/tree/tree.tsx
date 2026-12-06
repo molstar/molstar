@@ -407,6 +407,17 @@ export function Tree<R>(props: TreeProps<R>) {
     lit = el;
   }
   if (props.hovered) bind(props.hovered, () => lightHover());
+  // What this tree wrote to `hovered`: cleared when its row leaves the rows, and when the tree goes (tree §1)
+  const hover = props.hovered ? new RowHover(props.hovered) : undefined;
+  if (hover) {
+    bind(laid.asReadonly, (rows) =>
+      hover.keepIf((key) => {
+        for (const r of rows) if (keyOf(r) === key) return true;
+        return false;
+      }),
+    );
+    onCleanup(() => hover.release());
+  }
 
   /**
    * The window laid out as the list is (no fold playing). Not re-entered: a row being made can change what the list
@@ -651,8 +662,7 @@ export function Tree<R>(props: TreeProps<R>) {
           if (!(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) released();
         });
         on(el, 'focusin', enter);
-        if (props.hovered) {
-          const hover = new RowHover(props.hovered);
+        if (hover) {
           on<PointerEvent>(el, 'pointerover', (e) => hover.over(e.target as Element | null));
           on(el, 'pointerleave', () => hover.leave());
         }
