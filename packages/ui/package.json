@@ -128,6 +128,12 @@
       "types": "./lib/components/meter/meter.d.ts",
       "import": "./lib/components/meter/meter.js"
     },
+    "./components/list/grouped-list": {
+      "molstar-src": "./src/components/list/grouped-list.tsx",
+      "types": "./lib/components/list/grouped-list.d.ts",
+      "import": "./lib/components/list/grouped-list.js"
+    },
+    "./components/list/parts": null,
     "./components/logo/glass-mark": {
       "molstar-src": "./src/components/logo/glass-mark.tsx",
       "types": "./lib/components/logo/glass-mark.d.ts",
@@ -380,6 +386,8 @@
     "./components/layer-row/_test/*": null,
     "./components/legend/_stories/*": null,
     "./components/legend/_test/*": null,
+    "./components/list/_stories/*": null,
+    "./components/list/_test/*": null,
     "./components/meter/_stories/*": null,
     "./components/meter/_test/*": null,
     "./components/logo/_stories/*": null,
