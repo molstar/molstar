@@ -31,65 +31,88 @@ const Off = [
   'bypass',
 ];
 
-// a name holds the visible words (WCAG 2.5.3, label in name), as `@molstar/ui`'s views' helper runs it: enabled by id,
-// with the 2D canvas axe reads text through (jsdom has none: the check threw, filed as incomplete, reported nothing)
+// A copy of `@molstar/ui`'s views' axe helper (`axeViolations`, `packages/ui/src/testing/axe.ts`; its `testing/` is not
+// published): keep the two the same. A name holds the visible words (ui's styles §10; WCAG 2.5.3, label in name):
+// `label-content-name-mismatch` enabled by id, a toggle's incomplete mismatch and a check that threw reported, the one
+// listed exception (a control showing only the chord it lists in `aria-keyshortcuts`), axe's text canvas in jsdom.
+const Tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const On = ['label-content-name-mismatch'];
 
 async function violations(root: Element): Promise<string> {
-  const rules: axe.RuleObject = {};
+  const rules: Record<string, { enabled: boolean }> = {};
   for (const id of Off) rules[id] = { enabled: false };
   for (const id of On) rules[id] = { enabled: true };
-  const r = await withTextCanvas(() =>
-    axe.run(root, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
-      rules,
-      iframes: false,
-      resultTypes: ['violations', 'incomplete'],
-      elementRef: true,
-    }),
+  giveTextCanvas();
+  const r = await axe.run(root, {
+    runOnly: { type: 'tag', values: Tags },
+    rules,
+    resultTypes: ['violations', 'incomplete'],
+    elementRef: true,
+  });
+  const nodes = (results: axe.Result[], keep: (v: axe.Result, n: axe.NodeResult) => boolean, help = (h: string) => h) =>
+    results
+      .map((v) => ({ ...v, help: help(v.help), nodes: v.nodes.filter((n) => keep(v, n)) }))
+      .filter((v) => v.nodes.length);
+  const named = (v: axe.Result, n: axe.NodeResult) => v.id !== On[0] || !showsItsShortcut(n.element);
+  const violations = nodes(r.violations, named);
+  // axe leaves a toggle's mismatch (a checkbox, a switch, a menu checkbox: `valueTextRoles`) incomplete, its words
+  // perhaps its value; a toggle here says its state by `aria-checked`, so the words it shows are its name's
+  const toggles = nodes(r.incomplete, (v, n) => v.id === On[0] && checks(n).some(isValueText) && named(v, n));
+  // a rule whose check threw is "incomplete", not a violation: reported, or it would pass unchecked
+  const failed = nodes(
+    r.incomplete,
+    (_, n) => checks(n).some((c) => c.id === 'error-occurred'),
+    (h) => `axe failed to check it: ${h}`,
   );
-  // the listed exception (ui's styles §10): a control showing only the key it lists in `aria-keyshortcuts`
-  const violations = r.violations
-    .map((v) => (v.id === On[0] ? { ...v, nodes: v.nodes.filter((n) => !showsItsShortcut(n.element)) } : v))
-    .filter((v) => v.nodes.length);
-  // a check that threw is incomplete, not a violation: reported, or it would pass unchecked
-  const failed = r.incomplete
-    .map((v) => ({
-      ...v,
-      nodes: v.nodes.filter((n) => [...n.none, ...n.all, ...n.any].some((c) => c.id === 'error-occurred')),
-    }))
-    .filter((v) => v.nodes.length);
-  return [...violations, ...failed]
-    .map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.html.slice(0, 160)}`).join('\n')}`)
+  return [...violations, ...toggles, ...failed]
+    .map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.html}`).join('\n')}`)
     .join('\n');
 }
 
+const checks = (n: axe.NodeResult) => [...n.none, ...n.all, ...n.any];
+const isValueText = (c: axe.CheckResult) => (c.data as { messageKey?: string } | null)?.messageKey === 'valueText';
+
+/**
+ * The listed exception to a name holding the visible words (styles §10): a control that shows only a chord with a
+ * modifier (`⌘K`, `Ctrl+Shift+Z`: `keyShortcutOf`'s) it lists in `aria-keyshortcuts`, its modifiers in any order. A
+ * key alone (`?`, `F1`) is words, as a caption's name reads it: never exempt. Why: a chord is pressed, not read; its
+ * shortcut says it, out of the name.
+ */
 function showsItsShortcut(el: Element | undefined): boolean {
-  const keys = el ? keyShortcutOf(el.textContent ?? '') : undefined;
-  return !!keys && !!el?.getAttribute('aria-keyshortcuts')?.split(' ').includes(keys);
+  const shown = el ? keyShortcutOf(el.textContent ?? '') : undefined;
+  if (!shown) return false;
+  const chord = (keys: string) => {
+    const parts = keys.endsWith('++') ? [...keys.slice(0, -2).split('+'), 'Plus'] : keys.split('+');
+    const key = parts.pop()!.toLowerCase();
+    return `${parts
+      .map((p) => p.toLowerCase())
+      .sort()
+      .join('+')}|${key}`;
+  };
+  const want = chord(shown);
+  return (el?.getAttribute('aria-keyshortcuts') ?? '').split(/\s+/).some((k) => k && chord(k) === want);
 }
 
-/** A 2D context drawing every character as ink of one width, so no text reads as an icon font's ligature. */
-async function withTextCanvas<T>(run: () => Promise<T>): Promise<T> {
-  const proto = HTMLCanvasElement.prototype;
-  const own = proto.getContext;
-  proto.getContext = function (this: HTMLCanvasElement, id: string) {
-    if (id !== '2d') return own.call(this, id as '2d');
-    return {
-      canvas: this,
-      measureText: (text: string) => ({ width: 10 * [...text].length }),
-      fillText() {},
-      clearRect() {},
-      getImageData: (_x: number, _y: number, w: number, h: number) => ({
-        data: new Uint8ClampedArray(Math.max(1, Math.ceil(w)) * Math.max(1, Math.ceil(h)) * 4).fill(255),
-      }),
-    } as unknown as CanvasRenderingContext2D;
-  } as typeof proto.getContext;
-  try {
-    return await run();
-  } finally {
-    proto.getContext = own;
-  }
+/**
+ * Gives axe, for its next run, a 2D canvas context where the document has none (jsdom), in axe's own cache (the key it
+ * reads; a run clears its cache when it ends), so no view's canvas asked for during the run sees it. Why: axe reads the
+ * visible words of a name through a canvas (`label-content-name-mismatch` drops an icon font's ligature, e.g. "close"
+ * drawn as ✕), and throws without one. This context draws every character as ink of the same width, so no text reads
+ * as a ligature: the visible words are the text, as an icon that is no text (an SVG) is none.
+ */
+function giveTextCanvas(): void {
+  if (!globalThis.navigator?.userAgent.includes('jsdom')) return;
+  const canvas = { width: 0, height: 0 };
+  const context = {
+    canvas,
+    measureText: (text: string) => ({ width: 10 * [...text].length }),
+    fillText() {},
+    clearRect() {},
+    getImageData: (_x: number, _y: number, w: number, h: number) => ({
+      data: new Uint8ClampedArray(Math.max(1, Math.ceil(w)) * Math.max(1, Math.ceil(h)) * 4).fill(255),
+    }),
+  };
+  (axe as unknown as { _cache: { set(key: string, value: unknown): void } })._cache.set('canvasContext', context);
 }
 
 let plugin: StructPlugin;
@@ -123,16 +146,19 @@ describe('the shell, by axe', () => {
     }
   });
 
-  it('a name without the words its control shows is reported (WCAG 2.5.3), a key caption its shortcut is not', async () => {
+  it('a name without the words its control shows is reported (WCAG 2.5.3), a toggle too, never a chord caption its shortcut', async () => {
     const probe = document.createElement('div');
     probe.innerHTML =
       '<button type="button" aria-label="Speed">2×</button>' +
-      '<button type="button" aria-label="Search" aria-keyshortcuts="Control+K">Ctrl+K</button>';
+      '<button type="button" aria-label="Search" aria-keyshortcuts="Shift+Control+Z">Ctrl+Shift+Z</button>' +
+      '<div role="menu"><div role="menuitemcheckbox" aria-checked="true" tabindex="-1" aria-label="Show annotations">Labels</div></div>';
     viewer.root.append(probe);
     try {
       expect(await violations(probe)).toBe(
         'label-content-name-mismatch: Elements must have their visible text as part of their accessible name\n' +
-          '  <button type="button" aria-label="Speed">2×</button>',
+          '  <button type="button" aria-label="Speed">2×</button>\n' +
+          'label-content-name-mismatch: Elements must have their visible text as part of their accessible name\n' +
+          '  <div role="menuitemcheckbox" aria-checked="true" tabindex="-1" aria-label="Show annotations">Labels</div>',
       );
     } finally {
       probe.remove();
