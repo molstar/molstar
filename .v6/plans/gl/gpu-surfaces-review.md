@@ -2,7 +2,11 @@
 
 ## Status
 
-- **Current**: all done. 9: the spherical-harmonics fit's sizes derived from its largest degree and workgroup size
+- **Current**: all done; after them the spherical harmonics' degree from the device: the fit's layout in a neutral
+  module (`compute/blob-sh-layout.ts`), `getBlobShMaxDegree` from `ComputeContext.maxWorkgroupStorageSize` (8 in
+  32 KiB, 10 in 48 KiB), kernels compiled per degree past 6 registered with the others (the default ones' WGSL
+  unchanged); 1cbs at degree 8 as the CPU's on Dawn. Not measured: a degree-8 surface's GPU time against degree 6's.
+  9: the spherical-harmonics fit's sizes derived from its largest degree and workgroup size
   (`getBlobShFitLayout`, `BlobShFitMaxDegree`; the same WGSL), a test of both bounds (degree 6: 14,572 B, degree 7
   past 16,384); the blob surfaces in the changelog's id fix with 1 to 5; the merged changed slots' list not taken (not
   measured as a cost). 8: a plain unstrided field (floodfilled, a custom `get`) read through `get` directly again

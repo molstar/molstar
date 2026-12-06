@@ -39,7 +39,13 @@ import { createPrefixSum, getDispatchSize, PrefixSumKernels } from './prefix-sum
 import { getScratchBuffer } from './scratch.js';
 
 import '../extend/blob-surface-wgsl.js';
-import { BlobShFitMaxDegree, BlobShFitWorkgroupSize } from '../webgpu/shader/blob-surface.wgsl.js';
+import {
+  BlobShDegreeBound,
+  BlobShFitMaxDegree,
+  BlobShFitWorkgroupSize,
+  getBlobShFitLayout,
+  getBlobShKernelNames,
+} from './blob-sh-layout.js';
 
 const ThreadWorkgroupSize = 64;
 const MaxWorkgroups = 65535;
@@ -309,13 +315,48 @@ export const BlobFieldRecordsSchema = {
 
 /** `vec4<f32>` of an ellipsoid blob (`BlobFitResult.blobs`) */
 export const BlobVec4s = 5;
-/** The largest spherical-harmonics degree of the GPU's fits: their normal equations within a workgroup's memory */
-export const BlobShMaxDegree = BlobShFitMaxDegree;
+/**
+ * The largest spherical-harmonics degree of `compute`'s fits: their normal equations within its workgroup memory
+ * (`getBlobShFitLayout`): 6 in WebGPU's guaranteed 16,384 B, 8 in 32 KiB, 10 in 48 KiB
+ */
+export function getBlobShMaxDegree(compute: Pick<ComputeContext, 'maxWorkgroupStorageSize'>) {
+  let degree = BlobShFitMaxDegree;
+  while (
+    degree < BlobShDegreeBound &&
+    getBlobShFitLayout(degree + 1, BlobShFitWorkgroupSize).workgroupBytes <= compute.maxWorkgroupStorageSize
+  ) {
+    ++degree;
+  }
+  return degree;
+}
+
+/** The kernels compiled for a degree past `BlobShFitMaxDegree`, by degree */
+const BlobShKernels = new Map<number, { readonly fit: KernelCode; readonly fill: KernelCode }>();
+
+/**
+ * The fit and field kernels of spherical harmonics of `degree` (-1: ellipsoids, `getBlobShKernelNames`): the default
+ * ones (prepared with the others, `BlobClusteringKernels`) up to `BlobShFitMaxDegree`, else those compiled for the
+ * degree (on first use)
+ */
+export function getBlobShKernels(degree: number) {
+  if (degree <= BlobShFitMaxDegree) return BlobShDefaultKernels;
+  let kernels = BlobShKernels.get(degree);
+  if (!kernels) {
+    const names = getBlobShKernelNames(degree);
+    kernels = {
+      fit: KernelCode(names.fit, [BlobShFitWorkgroupSize]),
+      fill: KernelCode(names.fill, [ThreadWorkgroupSize]),
+    };
+    BlobShKernels.set(degree, kernels);
+  }
+  return kernels;
+}
+const BlobShDefaultKernels = { fit: BlobFitShKernel, fill: BlobFieldFillKernel } as const;
 /** `vec4<f32>` of a blob: an ellipsoid's, or a spherical-harmonics blob's of `degree` (its coefficients after) */
 export function getBlobVec4s(degree?: number) {
   return degree === undefined ? BlobVec4s : BlobVec4s + Math.ceil((degree + 1) ** 2 / 4);
 }
-/** A spherical-harmonics shape of the GPU's fits: `degree` up to `BlobShMaxDegree`, `regularization` above 0 */
+/** A spherical-harmonics shape of the GPU's fits: `degree` up to `getBlobShMaxDegree`, `regularization` above 0 */
 export interface BlobShShape {
   readonly degree: number;
   readonly regularization: number;
@@ -567,7 +608,17 @@ export function createBlobClustering(compute: ComputeContext): BlobClustering {
   const clusterScatterValues = values(BlobScatterSchema);
   const rangesValues = values(BlobRangesSchema);
   const fitValues = values(BlobFitSchema);
-  const fitShValues = values(BlobFitShSchema);
+  /** the spherical-harmonics fits' kernels, by their code (a degree past `BlobShFitMaxDegree` its own) */
+  const fitShKernels = new Map<KernelCode, { kernel: ComputeKernel; values: { [k: string]: ValueCell<any> } }>();
+  const getFitShKernel = (code: KernelCode) => {
+    let k = fitShKernels.get(code);
+    if (!k) {
+      const v = values(BlobFitShSchema);
+      k = { kernel: compute.createKernel(code, BlobFitShSchema, v), values: v };
+      fitShKernels.set(code, k);
+    }
+    return k;
+  };
   const batchKeyValues = values(BlobBatchKeySchema);
   const batchScatterOrderValues = values(BlobScatterSchema);
   const batchArgsValues = values(BlobBatchArgsSchema);
@@ -591,7 +642,6 @@ export function createBlobClustering(compute: ComputeContext): BlobClustering {
   const clusterScatter = compute.createKernel(BlobScatterKernel, BlobScatterSchema, clusterScatterValues);
   const ranges = compute.createKernel(BlobRangesKernel, BlobRangesSchema, rangesValues);
   const fitKernel = compute.createKernel(BlobFitKernel, BlobFitSchema, fitValues);
-  const fitShKernel = compute.createKernel(BlobFitShKernel, BlobFitShSchema, fitShValues);
   const batchKey = compute.createKernel(BlobBatchKeyKernel, BlobBatchKeySchema, batchKeyValues);
   const batchScatterOrder = compute.createKernel(BlobScatterKernel, BlobScatterSchema, batchScatterOrderValues);
   const batchArgs = compute.createKernel(BlobBatchArgsKernel, BlobBatchArgsSchema, batchArgsValues);
@@ -600,17 +650,7 @@ export function createBlobClustering(compute: ComputeContext): BlobClustering {
   const batchScatter = compute.createKernel(BlobBatchScatterKernel, BlobBatchScatterSchema, batchScatterValues);
   const batchUpdate = compute.createKernel(BlobBatchUpdateKernel, BlobBatchUpdateSchema, batchUpdateValues);
   const kernels = [bin, scatter, occupied, bins, args, seeds, centreBin, centreScatter, assign, count, clusterScatter];
-  kernels.push(
-    ranges,
-    fitKernel,
-    fitShKernel,
-    batchKey,
-    batchScatterOrder,
-    batchArgs,
-    batchAssign,
-    batchCount,
-    batchScatter,
-  );
+  kernels.push(ranges, fitKernel, batchKey, batchScatterOrder, batchArgs, batchAssign, batchCount, batchScatter);
   kernels.push(batchUpdate);
   /** the last run's groups and the dispatch of a workgroup a group, its segments and grids */
   let lastRun:
@@ -941,8 +981,9 @@ export function createBlobClustering(compute: ComputeContext): BlobClustering {
     },
     fit: (radiusOffset, sh) => {
       if (!lastRun) throw new Error('blob fit before a clustering run');
-      if (sh && !(sh.degree >= 0 && sh.degree <= BlobShMaxDegree && sh.regularization > 0)) {
-        throw new Error('a spherical-harmonics fit of degree 0 to 6, regularized');
+      const maxDegree = getBlobShMaxDegree(compute);
+      if (sh && !(sh.degree >= 0 && sh.degree <= maxDegree && sh.regularization > 0)) {
+        throw new Error(`a spherical-harmonics fit of degree 0 to ${maxDegree}, regularized`);
       }
       const { result, atoms, args } = lastRun;
       const vec4s = getBlobVec4s(sh?.degree);
@@ -960,8 +1001,9 @@ export function createBlobClustering(compute: ComputeContext): BlobClustering {
       };
       compute.beginComputePass({ label: 'blob fits' });
       if (sh) {
-        set(fitShValues, { ...groups, uDegree: sh.degree, uRegularization: sh.regularization, uBlobVec4s: vec4s });
-        fitShKernel.dispatchIndirect(args, 0);
+        const fitSh = getFitShKernel(getBlobShKernels(sh.degree).fit);
+        set(fitSh.values, { ...groups, uDegree: sh.degree, uRegularization: sh.regularization, uBlobVec4s: vec4s });
+        fitSh.kernel.dispatchIndirect(args, 0);
       } else {
         set(fitValues, groups);
         fitKernel.dispatchIndirect(args, 0);
@@ -1096,7 +1138,7 @@ export function createBlobClustering(compute: ComputeContext): BlobClustering {
         segmentCount,
       );
       binCentresOf(centreCounts, centreStarts, cellCount, maxGroupCount);
-      keptKernel(BlobFieldFillKernel, BlobFieldFillSchema, {
+      keptKernel(getBlobShKernels(degree).fill, BlobFieldFillSchema, {
         ...fieldValues,
         uSegmentCount: cellOf(segmentCount),
         segments: cellOf(segmentBuffer),
@@ -1124,6 +1166,8 @@ export function createBlobClustering(compute: ComputeContext): BlobClustering {
     },
     destroy: () => {
       for (const k of kernels) k.destroy();
+      for (const k of fitShKernels.values()) k.kernel.destroy();
+      fitShKernels.clear();
       fieldKernels.destroy();
       prefixSum.destroy();
       for (const b of buffers.values()) b.destroy();

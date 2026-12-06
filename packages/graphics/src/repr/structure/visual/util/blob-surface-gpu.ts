@@ -115,7 +115,7 @@ export interface BlobSurfaceGpuProps {
   readonly radiusOffset: number;
   readonly smoothness: number;
   readonly resolution: number;
-  /** spherical harmonics (`BlobShMaxDegree` at most, regularized), else ellipsoids */
+  /** spherical harmonics (`getBlobShMaxDegree` at most, regularized), else ellipsoids */
   readonly sh?: BlobShShape;
 }
 

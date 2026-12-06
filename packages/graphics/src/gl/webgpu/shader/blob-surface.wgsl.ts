@@ -4,29 +4,12 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-/** The largest spherical-harmonics degree of the GPU's fits: their normal equations within a workgroup's memory */
-export const BlobShFitMaxDegree = 6;
-/** Invocations of a spherical-harmonics fit's workgroup (`blob-fit-sh`) */
-export const BlobShFitWorkgroupSize = 256;
-/** Rows of samples whose terms a fit's workgroup holds at once */
-const BlobShFitTile = 32;
-
-/**
- * The sizes of `blob-fit-sh`'s arrays for `maxDegree`: the terms, the Legendre values, the normal equations' triangle,
- * a thread's entries of the triangle and the right-hand side, and the workgroup memory they take (WebGPU guarantees
- * 16,384 B: degree 6 takes 14,572)
- */
-export function getBlobShFitLayout(maxDegree: number, workgroupSize: number) {
-  const terms = (maxDegree + 1) ** 2;
-  const legendre = ((maxDegree + 1) * (maxDegree + 2)) / 2;
-  const triangle = (terms * (terms + 1)) / 2;
-  const perThread = Math.ceil((triangle + terms) / workgroupSize);
-  // tileTerms, tileR, tri, rhs, nearestSq, nearestAtom, maxR, failed: 4 B each
-  const words = BlobShFitTile * terms + BlobShFitTile + triangle + terms + 3 * workgroupSize + 1;
-  return { terms, legendre, triangle, perThread, workgroupBytes: 4 * words };
-}
-
-const ShFit = getBlobShFitLayout(BlobShFitMaxDegree, BlobShFitWorkgroupSize);
+import {
+  BlobShFitMaxDegree,
+  BlobShFitTile,
+  BlobShFitWorkgroupSize,
+  getBlobShFitLayout,
+} from '../../compute/blob-sh-layout.js';
 
 const blob_thread_wgsl = /* wgsl */ `
 const NoCell = 0xffffffffu;
@@ -742,10 +725,12 @@ fn main(
  * index `l * l + l + m`, the associated Legendre values without their `sin^m` (the recurrences in `l` keep the factor:
  * `P_l^m = sin^m Q_l^m`), which comes with `cos(m phi)`, `sin(m phi)` as the powers of `(x + i y) / r`: no angles
  */
-const blob_sh_wgsl = /* wgsl */ `
-const MaxDegree = ${BlobShFitMaxDegree};
-const MaxTerms = ${ShFit.terms};
-const MaxLegendre = ${ShFit.legendre};
+function getBlobShWgsl(maxDegree: number) {
+  const layout = getBlobShFitLayout(maxDegree, BlobShFitWorkgroupSize);
+  return /* wgsl */ `
+const MaxDegree = ${maxDegree};
+const MaxTerms = ${layout.terms};
+const MaxLegendre = ${layout.legendre};
 
 fn legendreIndex(l: i32, m: i32) -> i32 {
     return l * (l + 1) / 2 + m;
@@ -807,6 +792,7 @@ fn shTerms(degree: i32, d: vec3<f32>, norms: ptr<function, array<f32, MaxLegendr
     }
 }
 `;
+}
 
 /**
  * A workgroup a group (`blob-fit`'s layout): the spherical-harmonics blob of the CPU's fit (`fitBlobs` with `shape`
@@ -819,15 +805,17 @@ fn shTerms(degree: i32, d: vec3<f32>, norms: ptr<function, array<f32, MaxLegendr
  * `uBlobVec4s` `vec4` a blob: the centre and its largest radius (the samples' largest by 1.25, the CPU's clamp),
  * three unused, the half-widths of its box at the density's cutoff (2), then the coefficients
  */
-export const blob_fit_sh_wgsl = /* wgsl */ `
+export function getBlobFitShWgsl(maxDegree: number) {
+  const layout = getBlobShFitLayout(maxDegree, BlobShFitWorkgroupSize);
+  return /* wgsl */ `
 const NoCell = 0xffffffffu;
 const Cutoff = 2.0;
 const MaxPoints = 8192u;
 const Overshoot = 1.25;
 const Tile = ${BlobShFitTile};
-const MaxTriangle = ${ShFit.triangle};
-const PerThread = ${ShFit.perThread};
-${blob_sh_wgsl}
+const MaxTriangle = ${layout.triangle};
+const PerThread = ${layout.perThread};
+${getBlobShWgsl(maxDegree)}
 
 var<workgroup> tileTerms: array<array<f32, MaxTerms>, Tile>;
 var<workgroup> tileR: array<f32, Tile>;
@@ -1077,6 +1065,9 @@ fn main(
     }
 }
 `;
+}
+
+export const blob_fit_sh_wgsl = getBlobFitShWgsl(BlobShFitMaxDegree);
 
 /**
  * The fields' grids (`fieldSegments`, three `vec4<u32>` a segment): the grid's first point (f32 bits, on the world
@@ -1196,11 +1187,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) w
  * blobs found by their centres binned in the segment's clustering grid (`centreStarts`, `centreSorted`) within the
  * segment's largest pad of the brick. A cell beyond its segment's grid 0
  */
-export const blob_field_fill_wgsl = /* wgsl */ `
+export function getBlobFieldFillWgsl(maxDegree: number) {
+  return /* wgsl */ `
 const NoCell = 0xffffffffu;
 ${blob_segment_wgsl}
 ${blob_field_wgsl}
-${blob_sh_wgsl}
+${getBlobShWgsl(maxDegree)}
 
 /** the last field segment whose first cell along z is at or below \`z\` */
 fn findFieldSegment(z: i32) -> u32 {
@@ -1319,6 +1311,9 @@ fn main(
     data[u32(uParams.uCells) + out] = select(0u, blobGroups[bestBlob] + 1u, bestBlob != NoCell);
 }
 `;
+}
+
+export const blob_field_fill_wgsl = getBlobFieldFillWgsl(BlobShFitMaxDegree);
 
 /**
  * Per segment: its record's first words, its first kept slot and its kept and marked bricks (`ses-brick-segments`'),

@@ -113,7 +113,7 @@ million atoms); the adjusted resolution 10-20 Å a cell (grids about 100³).
 
 ## Design: C, the grouping, fits and splat on the GPU
 
-Ellipsoids, and spherical harmonics up to degree 6 (step 9); nothing read back between the atoms and the triangles. Per unit, units batched as the Gaussian surface's (a segment per unit, its atoms, centres and bricks
+Ellipsoids, and spherical harmonics up to the device's degree (step 9: 6 in the guaranteed 16 KiB of workgroup memory, 8 in 32 KiB); nothing read back between the atoms and the triangles. Per unit, units batched as the Gaussian surface's (a segment per unit, its atoms, centres and bricks
 offset per segment); the structure visual a batch of one.
 
 1. **Upload**: the atoms' positions and radii (16 B an atom), as the Gaussian surface uploads them.
@@ -333,7 +333,9 @@ None open (spherical harmonics: decided in step 9).
    inside crossing the iso level. Then (A), done: the fits on the GPU (`blob-fit-sh`, a workgroup a blob: the samples'
    terms a tile of 32 at a time in workgroup memory, the normal equations' triangle and right-hand side a few entries a
    thread, the regularized Cholesky in place, a column at a time over the threads), up to degree 6 (its triangle within
-   a workgroup's 16 KB; past it, or unregularized, the CPU's: their SVD); the coefficients after the blob's five `vec4`
+   a workgroup's 16 KB; past it, or unregularized, the CPU's: their SVD); later the device's degree
+   (`getBlobShMaxDegree`, the layout in `compute/blob-sh-layout.ts`): kernels compiled per degree past 6 up to the
+   params' 12, registered with the others, compiled on first use (1cbs at degree 8 as the CPU's, on Dawn); the coefficients after the blob's five `vec4`
    (the fill's eight storage buffers taken), the fill's radius from them per cell (the terms by the powers of
    `(x + i y) / r`: no angles; the CPU's a table), nothing read back. Tested on Dawn: the fits against `fitBlobs` (their
    radii within 4e-3 of the largest: the CPU's sample azimuths by `fastAtan2`, 1e-3 apart at every degree), the field

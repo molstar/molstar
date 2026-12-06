@@ -57,7 +57,7 @@ import {
   isBlobSurfaceGpuSupported,
 } from './util/blob-surface-gpu.js';
 import { isComputeIsosurfaceSupported } from '@molstar/graphics/gl/compute/marching-cubes/compute';
-import { BlobShMaxDegree } from '@molstar/graphics/gl/compute/blob-surface';
+import { getBlobShMaxDegree } from '@molstar/graphics/gl/compute/blob-surface';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { logGpuFallback } from '../../util.js';
 import { selectVisual } from '../../visual-factory.js';
@@ -469,14 +469,17 @@ function getPropsGpuFallbackReason(props: BlobSurfaceSelectProps, graphics: Grap
   if (!props.tryUseGpu) return 'tryUseGpu is off';
   if (!graphics) return 'no graphics context';
   if (props.blobShape.name === 'sphericalHarmonics') {
-    const { degree, regularization } = props.blobShape.params;
-    // the normal equations within a workgroup's memory; unregularized the CPU's SVD
-    if (degree > BlobShMaxDegree) return `spherical harmonics of degree past ${BlobShMaxDegree}`;
+    const { regularization } = props.blobShape.params;
     if (!(regularization > 0)) return 'spherical harmonics unregularized';
   }
   if (props.includeParent) return 'includeParent is on';
   if (!isComputeIsosurfaceSupported(graphics) || !isBlobSurfaceGpuSupported(graphics.compute)) {
     return 'no compute kernels';
+  }
+  if (props.blobShape.name === 'sphericalHarmonics') {
+    // the normal equations within a workgroup's memory (unregularized: the CPU's SVD)
+    const maxDegree = getBlobShMaxDegree(graphics.compute);
+    if (props.blobShape.params.degree > maxDegree) return `spherical harmonics of degree past ${maxDegree}`;
   }
 }
 

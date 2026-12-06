@@ -10,14 +10,13 @@ import { Vec3 } from '@molstar/core/math/linear-algebra';
 import {
   getBlobClusteringBytes,
   getBlobClusteringSize,
+  getBlobShKernels,
+  getBlobShMaxDegree,
   getBlobGridSegmentRecords,
   getBlobVec4s,
 } from '../blob-surface.js';
-import {
-  BlobShFitMaxDegree,
-  BlobShFitWorkgroupSize,
-  getBlobShFitLayout,
-} from '../../webgpu/shader/blob-surface.wgsl.js';
+import { getWgslKernel } from '../../webgpu/shader/kernel-registry.js';
+import { BlobShFitMaxDegree, BlobShFitWorkgroupSize, getBlobShFitLayout } from '../blob-sh-layout.js';
 
 describe('getBlobClusteringBytes', () => {
   const box = Box3D.create(Vec3.create(0, 0, 0), Vec3.create(100, 60, 40));
@@ -59,5 +58,29 @@ describe('getBlobShFitLayout', () => {
     });
     // degree 7 would not fit
     expect(getBlobShFitLayout(7, 256).workgroupBytes).toBeGreaterThan(16_384);
+  });
+});
+
+describe('getBlobShMaxDegree', () => {
+  it("takes the largest degree whose fit fits the device's workgroup memory", () => {
+    const degree = (bytes: number) => getBlobShMaxDegree({ maxWorkgroupStorageSize: bytes });
+    expect(degree(16_384)).toBe(6);
+    expect(degree(32_768)).toBe(8);
+    expect(degree(49_152)).toBe(10);
+    // the params' largest degree, 12, at most
+    expect(degree(1 << 30)).toBe(12);
+  });
+
+  it('takes the kernels compiled for a degree past the default ones', () => {
+    const registered = getBlobShKernels(6);
+    expect(getBlobShKernels(-1)).toBe(registered);
+    expect(getBlobShKernels(2)).toBe(registered);
+    const eight = getBlobShKernels(8);
+    expect(eight).toBe(getBlobShKernels(8));
+    expect(eight.fit.name).toBe('blob-fit-sh-8');
+    // registered with the blob surface's kernels, their arrays sized by the degree
+    expect(getWgslKernel(eight.fit.name)).toContain('const MaxTerms = 81;');
+    expect(getWgslKernel(eight.fill.name)).toContain('const MaxTerms = 81;');
+    expect(getWgslKernel('blob-fit-sh')).toContain('const MaxTerms = 49;');
   });
 });

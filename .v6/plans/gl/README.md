@@ -284,7 +284,7 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
 - [gpu-molecular-surface.md](gpu-molecular-surface.md): in progress (the exact SES field on the CPU done, replacing the sampled one): the SES as an exact field on the GPU (Quan & Stamm: the distance to the SAS's complement from faces, edges and vertices; SAS circles and vertices built by compute kernels as in Plateau-Holleville et al. 2024) into the compute marching cubes; the molecular skin surface by a per-voxel convex QP without a Delaunay complex; an exact CPU field as fallback and reference.
 
 - [gpu-blob-surface.md](gpu-blob-surface.md): done: blob surfaces on WebGPU: the grouping (grid seeds, Lloyd passes,
-  `emeans`), the ellipsoid and spherical-harmonics fits (up to degree 6), the field in bricks and the compute marching
+  `emeans`), the ellipsoid and spherical-harmonics fits (up to the device's degree: 6 to 10), the field in bricks and the compute marching
   cubes, nothing read back; units batched, the grid kept across changes of the props. 3j3q a unit each: 205 ms against
   0.55 s on the CPU, spherical harmonics of degree 6 0.37 s against 2.92 s (the CPU's own 4.15 s to 2.92 s, the NPC's
   21.8 s to 10.1 s); the NPC's small units stay on the CPU.
