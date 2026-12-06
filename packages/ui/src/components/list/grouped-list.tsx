@@ -213,6 +213,8 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     const fs = folded.value;
     const os = opened.value;
     groups = props.groups.value.filter((g) => g.rows.length > 0);
+    // a body's height is kept while its row is open (scrolled away and back, it is where it was), dropped once closed
+    for (const k of heights.keys()) if (!os.has(k)) heights.delete(k);
     layout.build({
       groups: groups.length,
       rows: (g) => groups[g].rows.length,
@@ -321,11 +323,6 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     });
     body.setAttribute('aria-label', g.label);
     el.append(head, body);
-    if (!measuredHead && sizes) {
-      measuredHead = true;
-      head.dataset.measure = 'head';
-      sizes.observe(head);
-    }
     return { key: g.key, el, head, body, rows, scope, group, at: place, y: Number.NaN, h: Number.NaN };
   };
   const makeEntry = (key: string, item: R, box: Box<R>, detail: boolean): Entry<R> => {
@@ -344,21 +341,25 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
         el.dataset.rowKey = keyOf(item);
         insert(el, rowView(item), null);
         nav.row(key)(el);
-        if (!measuredRow && sizes) {
-          measuredRow = true;
-          el.dataset.measure = 'row';
-          sizes.observe(el);
-        }
       }
     });
     box.rows.append(el);
     return { key, item, record, el, scope, box, at: 0, y: Number.NaN };
   };
+  /** An element measured no longer: unobserved, and a head or row measured anew from the next one made. */
+  const unmeasure = (el: HTMLElement) => {
+    if (el.dataset.detail === undefined && el.dataset.measure === undefined) return;
+    sizes?.unobserve(el);
+    if (el.dataset.measure === 'head') measuredHead = false;
+    else if (el.dataset.measure === 'row') measuredRow = false;
+  };
   const dropEntry = (e: Entry<R>) => {
+    unmeasure(e.el);
     e.scope.dispose();
     e.el.remove();
   };
   const dropBox = (b: Box<R>) => {
+    unmeasure(b.head);
     b.scope.dispose();
     b.el.remove();
   };
@@ -462,6 +463,22 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     for (const [k, b] of boxes) if (nextBoxes.get(k) !== b) dropBox(b);
     entries = next;
     boxes = nextBoxes;
+    // a head and a row measured: the first of each made, another once it leaves
+    if (sizes && !measuredHead)
+      for (const b of nextBoxes.values()) {
+        measuredHead = true;
+        b.head.dataset.measure = 'head';
+        sizes.observe(b.head);
+        break;
+      }
+    if (sizes && !measuredRow)
+      for (const e of next.values()) {
+        if (e.record) continue;
+        measuredRow = true;
+        e.el.dataset.measure = 'row';
+        sizes.observe(e.el);
+        break;
+      }
     // In screen order in the DOM (what a screen reader walks): only what is out of place moves.
     let at: Node | null = emptyLine ? emptyLine.nextSibling : box.firstChild;
     for (const b of nextBoxes.values()) {
