@@ -1,0 +1,40 @@
+# Breadcrumb: the specification
+
+`packages/ui/src/components/breadcrumb/`: a path's steps as one line of buttons (a pick's path, selection §2; a place in
+a document). Code comments cite its sections (`breadcrumb §1`).
+
+| File             | What                                                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------- |
+| `breadcrumb.tsx` | `Breadcrumb`, `BreadcrumbStep`, `BreadcrumbLabels`, `cutToFit`, `BreadcrumbCut` (§1, §2) |
+
+## 1. The view
+
+- **A `nav` of the steps** (`steps`, a state or a list of `{ id, label }`: a `PickStep` is one), each a button that
+  calls the app's `go(step)`; the last is the current one (`aria-current="page"`, the text's ink; the others muted). A
+  chevron between steps, hidden from readers. Buttons a row high (24 px, `--msui-row`). Why the app's `go`: where a step
+  leads (a pick at that depth, a place) is the app's; the breadcrumb only says which was pressed.
+- **One line that cuts**: it never wraps (`overflow: clip`). A step's label is cut with an ellipsis and is whole on
+  hover (`data-tip`). When the line does not fit, steps are hidden from the middle behind an ellipsis button (`…`, named
+  `labels.more(n)`, the hidden labels on hover) whose menu (`openContextMenu`) lists them; a pick there calls `go`. The
+  first and the last steps always show. Why the middle: the root says where the path starts and the last where it is;
+  the steps between are what a person needs least at a glance.
+- **Words** through `labels` (`BreadcrumbLabels`: `path`, the nav's name; `more(n)`), `DefaultBreadcrumbLabels` English.
+
+## 2. Fitting
+
+- **`cutToFit(count, fits)`** (pure): nothing hidden while the line fits, else a run around the middle one step more at
+  a time (`from = 1 + ⌊(count − 2 − n) / 2⌋`), until `fits(cut)` says yes; the widest cut (all but the first and the
+  last) when nothing fits; a path of two or fewer steps is never cut (their labels cut instead). `fits` lays the cut out
+  and measures (`scrollWidth` against `clientWidth`, a pixel of slack).
+- **When**: once connected (a microtask after it is made), when the steps change, and when its own width changes
+  (`observeResize`). Laid out before it is connected with nothing hidden. Why measured, not estimated: labels are the
+  app's and the font is the theme's.
+
+## Configuration
+
+| Item          | Default       | Why                               | Alternatives |
+| ------------- | ------------- | --------------------------------- | ------------ |
+| Button height | a row (24 px) | the list rows' rhythm             | none         |
+| Separator     | a chevron     | a path read left to right         | none         |
+| What is cut   | the middle    | the root and the current one kept | none         |
+| `labels`      | English       | generic                           | the app's    |

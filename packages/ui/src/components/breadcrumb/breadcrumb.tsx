@@ -47,7 +47,7 @@ export interface BreadcrumbCut {
 }
 
 /**
- * Where to cut a path of `count` steps so that it fits (breadcrumb §1): nothing while it fits, else a run from
+ * Where to cut a path of `count` steps so that it fits (breadcrumb §2): nothing while it fits, else a run from
  * the middle, one step more at a time, the first and the last kept; `fits(cut)` lays it out and says whether it fits.
  * The widest cut when nothing fits.
  */
