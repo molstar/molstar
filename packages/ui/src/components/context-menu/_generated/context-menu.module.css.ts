@@ -68,11 +68,6 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
     color: var(--msui-text);
   }
 
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
-  }
-
   &[role="menuitemradio"][aria-checked="true"] {
     color: var(--msui-accent-strong);
   }
@@ -81,6 +76,11 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
     color: var(--msui-text-subtle);
     cursor: default;
   }
+}
+
+.msui-context-menu-row:focus-visible, .msui-context-menu-step:focus-visible {
+  outline: 2px solid var(--msui-focus);
+  outline-offset: -2px;
 }
 
 .msui-context-menu-separator {
@@ -117,16 +117,12 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
 .msui-context-menu-title[data-tools] {
   align-items: center;
   gap: var(--msui-space-1);
-  max-width: none;
-  padding-inline-end: 0;
   display: flex;
 }
 
 .msui-context-menu-titleText {
   text-overflow: ellipsis;
   flex: 1;
-  min-width: 0;
-  max-width: 280px;
   overflow: hidden;
 }
 
@@ -144,11 +140,6 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   &:hover, &:focus-visible {
     background: var(--msui-control-hover);
     color: var(--msui-text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
   }
 }
 

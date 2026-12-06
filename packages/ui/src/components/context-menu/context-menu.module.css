@@ -63,12 +63,6 @@
     color: var(--msui-text);
   }
 
-  /* Inside the row: a ring outside it would cross the next row. */
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
-  }
-
   /* The chosen one of a choice: the accent text, not bold (as a toolbar's menu). */
   &[role="menuitemradio"][aria-checked="true"] {
     color: var(--msui-accent-strong);
@@ -78,6 +72,13 @@
     color: var(--msui-text-subtle);
     cursor: default;
   }
+}
+
+/* Inside the row (a title row's tool too): a ring outside it would cross the next row. */
+.row:focus-visible,
+.step:focus-visible {
+  outline: 2px solid var(--msui-focus);
+  outline-offset: -2px;
 }
 
 /* A hairline between groups of rows (`separated`), the menu's padding either side of it, edge to edge of the menu. */
@@ -121,19 +122,15 @@
   display: flex;
   align-items: center;
   gap: var(--msui-space-1);
-  max-width: none;
-  padding-inline-end: 0;
 }
 
 .titleText {
   flex: 1;
-  min-width: 0;
-  max-width: 280px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* A title row's tool: an icon a slot wide, quiet until hovered or focused (the ring inside it, as a row's). */
+/* A title row's tool: an icon a slot wide, quiet until hovered or focused. */
 .step {
   --msui-icon-size: var(--msui-icon-sm);
 
@@ -146,15 +143,11 @@
   border-radius: var(--msui-radius-sm);
   color: var(--msui-text-muted);
 
+  /* as a row: the hover's fill, the ring inside it */
   &:hover,
   &:focus-visible {
     background: var(--msui-control-hover);
     color: var(--msui-text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
   }
 }
 

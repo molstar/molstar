@@ -397,18 +397,22 @@ function openMenu(
       >
         {title ? (
           <>
-            {tools ? (
-              <div class={classes.title} role="presentation" data-tools="">
+            {/* with tools (a path's widen and narrow) the words are a cut span of their own, the tools after them */}
+            <div
+              class={classes.title}
+              role="presentation"
+              title={tools ? undefined : title}
+              data-tools={tools ? '' : undefined}
+            >
+              {tools ? (
                 <span class={classes.titleText} title={title}>
                   {title}
                 </span>
-                {tools()}
-              </div>
-            ) : (
-              <div class={classes.title} role="presentation" title={title}>
-                {title}
-              </div>
-            )}
+              ) : (
+                title
+              )}
+              {tools?.()}
+            </div>
             <div class={classes.separator} role="separator" />
           </>
         ) : null}
@@ -549,11 +553,8 @@ function openMenu(
     const h = el.offsetHeight;
     const side = flyoutSide(p, el.offsetWidth, window.innerWidth);
     const x = side.x;
-    if (side.width !== undefined) {
-      // no side holds it whole: as wide as the roomier side, never over its parent
-      el.style.minWidth = '0';
-      el.style.maxWidth = `${side.width}px`;
-    }
+    // no side holds it whole: as wide as the roomier side, never over its parent
+    if (side.width !== undefined) el.style.cssText += `min-width: 0; max-width: ${side.width}px`;
     const top = r.top - 6;
     const y = top + h > window.innerHeight - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
