@@ -124,6 +124,28 @@ export function aimsAt(from: Point, to: Point, flyout: { left: number; right: nu
   return !(neg && pos);
 }
 
+/**
+ * Where a flyout of width `w` goes beside its parent menu `p` in a window `windowWidth` wide (context-menu §2): to the
+ * right unless it would leave the window, then to the left; never over the parent. Where neither side holds it whole,
+ * on the roomier one, `width` the room there (the flyout narrowed to it).
+ */
+export function flyoutSide(
+  p: { readonly left: number; readonly right: number },
+  w: number,
+  windowWidth: number,
+): { x: number; width?: number } {
+  // a hair clear of the parent, 4 px clear of the window's edges (styles §3's unit)
+  const gap = 2;
+  const edge = 4;
+  const right = p.right + gap;
+  const roomRight = windowWidth - edge - right;
+  const roomLeft = p.left - gap - edge;
+  if (w <= roomRight) return { x: right };
+  if (w <= roomLeft) return { x: p.left - gap - w };
+  if (roomRight >= roomLeft) return { x: right, width: Math.max(0, roomRight) };
+  return { x: edge, width: Math.max(0, roomLeft) };
+}
+
 /** Where a menu goes: its corner (x, y), and where it goes instead when it would leave the window. */
 interface MenuPlace {
   /** The menu's left edge, or its right edge with `alignEnd`. */
@@ -520,15 +542,18 @@ function openMenu(
     row.setAttribute('aria-controls', el.id);
     row.setAttribute('aria-expanded', 'true');
     flyouts[depth] = { el, row, dispose: stop };
-    // Beside the row, the menu staying: right of the parent, its top at the row's (less the menu's padding); left of
-    // the parent where there is no room; kept inside the window.
+    // Beside the row, the menu staying: on the side with room (context-menu §2), its top at the row's (less the menu's
+    // padding); kept inside the window.
     const r = row.getBoundingClientRect();
     const p = parent.getBoundingClientRect();
-    const w = el.offsetWidth;
     const h = el.offsetHeight;
-    const gap = 2;
-    const right = p.right + gap;
-    const x = right + w > window.innerWidth - 4 ? Math.max(4, p.left - gap - w) : right;
+    const side = flyoutSide(p, el.offsetWidth, window.innerWidth);
+    const x = side.x;
+    if (side.width !== undefined) {
+      // no side holds it whole: as wide as the roomier side, never over its parent
+      el.style.minWidth = '0';
+      el.style.maxWidth = `${side.width}px`;
+    }
     const top = r.top - 6;
     const y = top + h > window.innerHeight - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
