@@ -64,7 +64,9 @@ under their heads and its rows opening a body in place. Code comments cite its s
 - **The selection grammar** (selection §1) over the app's port (`selection`, a `SelectionPort<string>`): the list builds
   its `ListSelection` over the rows as shown (open groups, in order; heads are never members), since only it knows them.
   A press: alone, Shift ranges from the anchor (across groups, over no folded row), Mod toggles; Mod+A every shown row;
-  Escape clears, and with nothing selected goes on to the next rung (keys K2). A Shift press selects no page text.
+  Escape clears, and with nothing selected goes on to the next rung (keys K2), taken from the list, a head or a row
+  itself only: from a body (or a control in it) or a control in a row (a trailing button) they are theirs. A Shift press
+  selects no page text.
 - **Drawn as the tree's** (tree §1, styles §8.5): a member the selected fill and nothing else; members next to each
   other one block, the corners square where they meet (`data-block`, written from the column: a head or an open body
   between two members breaks the run); a row lit from elsewhere (`lit`, the row `hovered` names) the lit step; the focus

@@ -868,6 +868,10 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
         // Mod+A and Escape are the selection's (selection §1); an Escape with nothing selected goes on (keys K2)
         on<KeyboardEvent>(el, 'keydown', (e) => {
           el.removeAttribute('data-pressed');
+          // the list's keys from the list or a head or row itself, never from a body (its own, or a control in it) or a
+          // control in a row (a trailing button): an Escape there is theirs
+          const at = e.target as Element;
+          if (at !== el && (at.getAttribute('role') !== 'treeitem' || at.hasAttribute('data-detail'))) return;
           if (!selection?.fromKey(e)) return;
           e.preventDefault();
           e.stopPropagation();

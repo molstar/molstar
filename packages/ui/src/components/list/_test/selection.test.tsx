@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
 
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
@@ -110,6 +111,39 @@ describe('GroupedList selection', () => {
     flush();
     expect(t.item('a0')!.hasAttribute('data-hover')).toBe(true);
     expect(t.item('a1')!.hasAttribute('data-hover')).toBe(false);
+    t.dispose();
+  });
+});
+
+describe('GroupedList selection keys from inside', () => {
+  it('Escape and Mod+A on a body, a control in it, or a row’s trailing button are theirs: the selection stays', () => {
+    KeyPlatform.mac = false;
+    const selected = state<ReadonlySet<string>>(new Set(['a1']));
+    const t = mountList(
+      { a: 2 },
+      {
+        selection: { value: selected, set: (k) => selected.set(new Set(k)), clear: () => selected.set(new Set()) },
+        opened: state<ReadonlySet<string>>(new Set(['a0'])),
+        detail: () => <button type="button">Edit</button>,
+        render: (r) => ({ label: r.id, trailing: <button type="button" aria-label={`More ${r.id}`} /> }),
+      },
+    );
+    const keys = (on: Element) => {
+      for (const init of [{ key: 'Escape' }, { key: 'a', ctrlKey: true }]) {
+        const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+        on.dispatchEvent(e);
+        flush();
+        expect(e.defaultPrevented).toBe(false);
+      }
+    };
+    keys(t.detail('a0')!.querySelector('button')!);
+    keys(t.detail('a0')!);
+    keys(t.item('a0')!.querySelector('button')!);
+    expect([...selected.value]).toEqual(['a1']);
+    // from the row itself, the list's
+    t.item('a0')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    flush();
+    expect(selected.value.size).toBe(0);
     t.dispose();
   });
 });
