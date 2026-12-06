@@ -114,11 +114,12 @@ export class ListSelection<K> {
   }
 
   /**
-   * A keydown to its call (selection §1): Mod+A all, Escape `escape`; true when taken. A text field's keys and an IME's
-   * are never taken.
+   * A keydown to its call (selection §1): Mod+A all, Escape `escape`; true when taken. Never taken, as the command
+   * manager's keys (commands §6.1): a text field's keys, an IME's (composing, `Process`), a repeat, a key another
+   * handler took (`defaultPrevented`).
    */
   fromKey(e: KeyEventLike, mac = isMac()): boolean {
-    if (e.isComposing) return false;
+    if (e.defaultPrevented || e.repeat || e.isComposing || e.key === 'Process') return false;
     const path = e.composedPath?.();
     if (typesText(path?.length ? path[0] : e.target)) return false;
     if (chordMatches(SelectAll, e, mac)) {

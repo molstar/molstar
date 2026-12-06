@@ -28,8 +28,10 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   button other than the primary is not taken, nor any press with ⌃ on a Mac, whatever else is held (macOS opens its
   context menu on it). A key: Mod+A (by `code` on another layout, never with Shift or Alt) and Escape (no modifier). A
   text field's keys (a text input, a textarea, a select, contenteditable; the composed path's first item across a shadow
-  root) and an IME's are never taken. Why: the field owns its select-all and its Escape. The text-field rule is the
-  keymap's (commands §6.1), repeated until `commands/keys` exports it.
+  root), an IME's (composing, `Process`), a repeat and a key another handler took (`defaultPrevented`) are never taken,
+  as the command manager's keys (commands §6.1). Why: the field owns its select-all and its Escape; a held key acts
+  once, and a held Escape does not run the next rung. The text-field rule is the keymap's (commands §6.1), repeated
+  until `commands/keys` exports it.
 - **Performance**: `extend` is one `set` with the slice of the rows it passes and nothing a row besides (no set built,
   no per-row state): 100k rows allocate their array only (`_test/list-selection.quick.ts`). Why: a list of every item in
   a large document is that long, and Shift is pressed on it.

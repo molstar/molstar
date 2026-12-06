@@ -252,6 +252,19 @@ describe('fromPointer and fromKey', () => {
         expect(list.fromKey({ key: 'a', ...mod, target: field('INPUT', { type: 'checkbox' }) }, mac)).toBe(true);
       });
 
+      it('a repeat, a key another handler took and an IME’s Process are not taken (the command manager’s rules)', () => {
+        const { list, sel, port } = app();
+        list.click('docs/notes.txt');
+        vi.mocked(port.set).mockClear();
+        expect(list.fromKey({ key: 'a', ...mod, repeat: true, target: row }, mac)).toBe(false);
+        expect(list.fromKey({ key: 'a', ...mod, defaultPrevented: true, target: row }, mac)).toBe(false);
+        expect(port.set).not.toHaveBeenCalled();
+        expect(list.fromKey({ key: 'Escape', defaultPrevented: true, target: row }, mac)).toBe(false);
+        expect(list.fromKey({ key: 'Escape', repeat: true, target: row }, mac)).toBe(false);
+        expect(list.fromKey({ key: 'Process', target: row }, mac)).toBe(false);
+        expect(sel()).toEqual(['docs/notes.txt']);
+      });
+
       it('an IME composing keeps its keys', () => {
         const { list } = app();
         list.click('docs/notes.txt');
