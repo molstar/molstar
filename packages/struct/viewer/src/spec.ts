@@ -124,6 +124,8 @@ export interface StageTopPart extends PartBase {
    * is one for every band: the least the parts give): past it, it scrolls.
    */
   readonly maxShare?: number;
+  /** Px from the band's top right to its fold and menu, lining them up with its content (ui shell §2.1, Bands). */
+  readonly endInset?: { readonly x?: number; readonly y?: number };
 }
 
 /** A button of the canvas toolbar (F-CANVAS-1): its `group` a block of the pill, `where: 'more'` under More. */

@@ -240,11 +240,11 @@ describe('little chrome', () => {
   };
   afterEach(closeMenus);
 
-  it('has no header: its title, menu and fold at its end, shown on hover or with the focus in it', () => {
+  it('has no header and no title: its fold and its menu at its end, shown on hover or with the focus in it', () => {
     const m = mountBands();
     const track = band(m, 'track');
     expect(track.querySelector('header:not([hidden])')).toBeNull();
-    expect(end(m, 'track').querySelector('[data-band-title]')!.textContent).toBe('Track');
+    expect(end(m, 'track').textContent?.trim()).toBe('');
     expect(end(m, 'track').hasAttribute('data-shown')).toBe(false);
     track.dispatchEvent(new PointerEvent('pointerenter'));
     flush();
@@ -262,7 +262,7 @@ describe('little chrome', () => {
     expect(end(m, 'track').querySelector('[data-band-fold] button')!.getAttribute('aria-label')).toBe('Fold Track');
   });
 
-  it('opens its menu on a right-click anywhere on it: Fold, Over or Push, Move to, Nearer the edge, Hide', () => {
+  it('opens its menu on a right-click anywhere on it: Over or Push, Move to, Nearer the edge, Hide (Fold is its button)', () => {
     const m = mountBands();
     // the app's move puts it at the top (a placement asked of the person would be refused there)
     m.shell.move('bar', { kind: 'band', edge: 'top' });
@@ -271,12 +271,43 @@ describe('little chrome', () => {
     flush();
     const labels = rows().map((r) => r.textContent?.trim());
     expect(labels).toEqual(
-      expect.arrayContaining(['Fold', 'Over the content', 'Pushing it', 'Move to', 'Nearer the edge', 'Hide']),
+      expect.arrayContaining(['Over the content', 'Pushing it', 'Move to', 'Nearer the edge', 'Hide']),
     );
+    expect(labels).not.toContain('Fold');
     expect(row('Over the content')!.getAttribute('aria-checked')).toBe('true');
     row('Nearer the edge')!.click();
     flush();
     expect(m.shell.bands.list.map((b) => b.views[0])).toEqual(['bar', 'track']);
+  });
+
+  it('shows its menu (⋯) only while the menu has rows: a band the person may neither move nor hide has its fold alone', () => {
+    m = mountShell([probeView('fixed', { region: { size: 40 }, removable: false })]);
+    m.shell.setArea(800, 400);
+    m.shell.move('fixed', { kind: 'band', edge: 'top' });
+    flush();
+    expect(bandMenu(m.shell, 'fixed')).toEqual([]);
+    expect(end(m, 'fixed').querySelector<HTMLElement>('[data-band-menu]')!.hidden).toBe(true);
+    expect(end(m, 'fixed').querySelector('[data-band-fold] button')).not.toBeNull();
+  });
+
+  it('puts its fold and menu at the view’s offset from its end corner (`band.end`), the corner by default', () => {
+    m = mountShell(
+      [
+        probeView('track', { region: { size: 60 }, moves: true }),
+        probeView('ruled', { region: { size: 60 }, moves: true, band: { end: { x: 8, y: 6 } } }),
+      ],
+      { moves: 'all' },
+    );
+    m.shell.setArea(800, 400);
+    m.shell.place('track', 'band', 'top');
+    m.shell.place('ruled', 'band', 'top');
+    flush();
+    expect(band(m, 'ruled').style.getPropertyValue('--msui-band-end-x')).toBe('8px');
+    expect(band(m, 'ruled').style.getPropertyValue('--msui-band-end-y')).toBe('6px');
+    expect(band(m, 'track').style.getPropertyValue('--msui-band-end-x')).toBe('0px');
+    expect(
+      rule('[data-edge="top"] > .msui-shell-bandEnd,\n  [data-edge="bottom"] > .msui-shell-bandEnd') || css,
+    ).toMatch(/top: var\(--msui-band-end-y, 0px\);\s*right: var\(--msui-band-end-x, 0px\)/);
   });
 
   it('has no Nearer the edge when nothing of its mode is before it', () => {
@@ -347,11 +378,7 @@ describe('folded, no room', () => {
     expect(stack(m).style.right).toBe(`${800 - (f.x + f.width) + 8}px`);
     expect(css).toMatch(/\.msui-shell-bandStack \{[^}]*z-index: 3/);
     // the bar folds into the same stack, after the track; its width given back
-    band(m, 'bar').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-    flush();
-    [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
-      .find((r) => r.textContent?.trim() === 'Fold')!
-      .click();
+    band(m, 'bar').querySelector<HTMLElement>('[data-band-fold] button')!.click();
     flush();
     expect(buttons(m).map((b) => b.getAttribute('aria-label'))).toEqual(['Unfold Track', 'Unfold Bar']);
     expect(stack(m).style.right).toBe('8px');

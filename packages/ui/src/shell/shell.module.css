@@ -461,31 +461,18 @@
     pointer-events: auto;
   }
 
+  /* at the band's end corner, offset by the view's `band.end` (its content's own inset) */
   [data-edge="top"] > &,
   [data-edge="bottom"] > & {
-    top: 0;
-    right: 0;
+    top: var(--msui-band-end-y, 0px);
+    right: var(--msui-band-end-x, 0px);
   }
 
   [data-edge="left"] > &,
   [data-edge="right"] > & {
-    right: 0;
-    bottom: 0;
+    right: var(--msui-band-end-x, 0px);
+    bottom: var(--msui-band-end-y, 0px);
     flex-direction: column-reverse;
-  }
-}
-
-.bandTitle {
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--msui-text-sm);
-  color: var(--msui-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-
-  [data-edge="left"] > .bandEnd > &,
-  [data-edge="right"] > .bandEnd > & {
-    display: none;
   }
 }
 
@@ -502,10 +489,11 @@
   }
 }
 
+/* As the stage's pills: its ring inside its box (never cut by a column's edge), its shadow beneath. */
 .bandButton {
   background: var(--msui-surface-raised);
   box-shadow:
-    0 0 0 1px var(--msui-line),
+    inset 0 0 0 1px var(--msui-line),
     var(--msui-shadow-float);
 }
 

@@ -18,7 +18,6 @@ export const classes = {
   'bandFade': 'msui-shell-bandFade',
   'bandResize': 'msui-shell-bandResize',
   'bandStack': 'msui-shell-bandStack',
-  'bandTitle': 'msui-shell-bandTitle',
   'bands': 'msui-shell-bands',
   'bottomHandle': 'msui-shell-bottomHandle',
   'busy': 'msui-shell-busy',
@@ -477,27 +476,14 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 
   [data-edge="top"] > &, [data-edge="bottom"] > & {
-    top: 0;
-    right: 0;
+    top: var(--msui-band-end-y, 0px);
+    right: var(--msui-band-end-x, 0px);
   }
 
   [data-edge="left"] > &, [data-edge="right"] > & {
+    right: var(--msui-band-end-x, 0px);
+    bottom: var(--msui-band-end-y, 0px);
     flex-direction: column-reverse;
-    bottom: 0;
-    right: 0;
-  }
-}
-
-.msui-shell-bandTitle {
-  min-width: 0;
-  font-size: var(--msui-text-sm);
-  color: var(--msui-text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-
-  [data-edge="left"] > .msui-shell-bandEnd > &, [data-edge="right"] > .msui-shell-bandEnd > & {
-    display: none;
   }
 }
 
@@ -514,7 +500,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 
 .msui-shell-bandButton {
   background: var(--msui-surface-raised);
-  box-shadow: 0 0 0 1px var(--msui-line),
+  box-shadow: inset 0 0 0 1px var(--msui-line),
     var(--msui-shadow-float);
 }
 

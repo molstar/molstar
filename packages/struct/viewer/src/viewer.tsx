@@ -344,7 +344,7 @@ export async function createStructViewer(
           title: t.label,
           icon: t.icon,
           home: 'band',
-          band: { mode: 'over' },
+          band: { mode: 'over', ...(t.endInset ? { end: t.endInset } : {}) },
           placements: { edges: ['top'] },
           removable: false,
           canvas: true,

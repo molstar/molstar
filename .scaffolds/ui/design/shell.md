@@ -249,9 +249,12 @@ under a chart). It is one concept for every edge and every app, in place of the 
   and takes it, at most `band.maxShare` of the whole main area (default 0.4, not of what other bands leave), the rest
   scrolling inside it; a kept size runs from one 24 px line up to that cap; a drag on its
   inner edge sets a size the person keeps (saved with the layout, D9's keeper), a double-click fits it again.
-- **Little chrome**: no frame header; its title, its menu (Fold, Over or Push, Move to another edge, Nearer the edge,
-  Hide: hidden in place, Put back returns it, docking L2) and its
-  fold on hover or focus at its end, and on a right-click. Why: a band reads as part of the content, not as a panel.
+- **Little chrome**: no frame header and no title; at its end, on hover or focus, its fold and, when it has rows, its
+  menu (Over or Push, Move to another edge, Nearer the edge, Hide: hidden in place, Put back returns it, docking L2;
+  never Fold, the button beside it), also on a right-click; the view places them to line up with its content
+  (`band.end`, px from the end corner). Why: a band reads as part of the content, not as a panel; the authors at
+  GATE 2: "we don't need to be this verbose about the panel", "if we are showing the fold button, we don't need the
+  fold in ...", and the button "aligned with the sequence bar".
 - **Folded, it takes no room**: the content gets its height (or width) back, the free rectangle is not inset, and its
   24 px icon button (the view's `icon`, its title the tip, its menu on a right-click) joins one corner stack
   (`CornerStack`, D6) in the stage's chrome layer, over every band and its fade; the corner is the app's
@@ -308,7 +311,7 @@ A layout a person has arranged is work; putting it back is three operations, eac
 - **Bands**: at the top, `over`, the height of their content up to 0.4 of the main area, the backdrop fading over 8 px
   from 70 % of the canvas's colour (a hint of an edge, not a veil: the authors, "a lot more subtle");
   folded, a 24 px icon button in the top right corner stack (8 px in from the free rectangle, 4 apart), no room taken;
-  the title, menu and fold showing on hover at the band's end.
+  its fold (and its menu when it has rows) showing on hover at the band's end, at the view's `band.end`.
 - Empty: a shell with no views is the main area alone (as now). Crowded: three columns and a bottom group leave the
   main area at least `MinMainSize` (shell › 3.3), the toolbar line then at `one-menu`.
 

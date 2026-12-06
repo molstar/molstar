@@ -287,10 +287,11 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   align-items: flex-end;
   gap: var(--msui-space-2);
   max-width: min(calc(70 * var(--msui-unit)), 60%);
+  max-height: 100%;
+  margin: calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) auto;
+  padding: var(--msui-space-2);
   flex-direction: column;
   flex: none;
-  max-height: 100%;
-  margin-left: auto;
   display: flex;
   overflow-y: auto;
 }

@@ -308,8 +308,10 @@
   gap: var(--msui-space-2);
   max-width: min(calc(70 * var(--msui-unit)), 60%);
   max-height: 100%;
-  margin-left: auto;
-  /* never cut: it scrolls in its column */
+  /* never cut: it scrolls in its column; the scroll reaches past the column by its parts' shadow room, padded back,
+     so a part's ring and shadow are not cut at the column's edge */
+  margin: calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) auto;
+  padding: var(--msui-space-2);
   overflow-y: auto;
 }
 

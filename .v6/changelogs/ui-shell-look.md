@@ -70,3 +70,6 @@
   reset can be undone, the panes' places with it).
 - Struct\* viewer: its kept layout runs on the shell's `keepLayout` over a port on the plugin's `layout` store
   (`PanePlaces`, `layoutStore`), each pane's place beside it, on the viewer's timers; an embedded viewer keeps nothing.
+- A band's end shows only its fold button and, when its menu has more rows, ⋯ (no title; Fold no longer repeated in
+  the menu), placed where the view says (`ShellViewDef.band.end`); a folded band's button is drawn whole in the
+  stage's top-right column.

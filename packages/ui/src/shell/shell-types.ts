@@ -189,8 +189,12 @@ export interface ShellViewDef {
   readonly region?: { readonly side?: StageSide; readonly size?: number };
   /** Where it may be placed on the stage, and what it refuses with its reason (`ShellModel.place`, shell §2.1). */
   readonly placements?: ViewPlacements;
-  /** As a band (shell §2.1, Bands): `mode`, over the content (default) or pushing it, until the person picks. */
-  readonly band?: { readonly mode?: BandMode };
+  /**
+   * As a band (shell §2.1, Bands): `mode`, over the content (default) or pushing it, until the person picks; `end`, px
+   * from the band's end corner (its top right; a band at the left or right, its bottom right) to its fold and menu, so
+   * they line up with the view's own content (default 0, the corner).
+   */
+  readonly band?: { readonly mode?: BandMode; readonly end?: { readonly x?: number; readonly y?: number } };
   /** `many`: the app opens instances by a key, each its own place and state (two plots side by side). */
   readonly instances?: 'single' | 'many';
   /** False: its geometry is not part of a saved layout (it opens at its default place and size each time). */

@@ -165,7 +165,6 @@ function FoldedBand(props: { shell: ShellModel; ref: ViewRef }) {
     <span data-band-fold="unfold" data-band-ref={ref}>
       <Button
         variant="ghost"
-        size="sm"
         icon={<Icon name={def?.icon ?? 'panel-top'} />}
         title={title}
         aria-label={derive(title, (t) => shell.labels.unfoldBand(t))}
@@ -194,8 +193,14 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
   const mode = derive(box, (b) => b?.mode ?? 'over');
   const title = shell.paneTitle(ref);
   const shown = new State(false);
+  // where its fold and menu sit: the view's offset from the band's end corner (shell §2.1, Bands)
+  const endAt = shell.view(ref)?.band?.end;
   const el = (
-    <section class={classes.band} data-band={ref}>
+    <section
+      class={classes.band}
+      data-band={ref}
+      style={`--msui-band-end-x: ${endAt?.x ?? 0}px; --msui-band-end-y: ${endAt?.y ?? 0}px`}
+    >
       <div class={classes.bandBody} data-band-body="">
         <KeptFrame
           shell={shell}
@@ -297,12 +302,15 @@ export function bandMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
   const title = shell.paneTitle(ref).value;
-  items.push({
-    id: 'band-fold',
-    label: band.folded ? t.unfoldBand(title) : t.fold,
-    icon: foldIconOf(band.edge),
-    run: () => shell.bands.fold(ref, !band.folded, P),
-  });
+  // an open band's Fold is the button at its end, never repeated here; a folded band's button opens this menu
+  if (band.folded) {
+    items.push({
+      id: 'band-fold',
+      label: t.unfoldBand(title),
+      icon: foldIconOf(band.edge),
+      run: () => shell.bands.fold(ref, false, P),
+    });
+  }
   if (shell.mayMove(ref)) {
     const mode = shell.bands.modeOf(ref);
     items.push(
@@ -311,7 +319,7 @@ export function bandMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
         label: t.bandOver,
         icon: 'layers',
         checked: mode === 'over',
-        separated: true,
+        separated: items.length > 0,
         run: () => shell.bands.setMode(ref, 'over', P),
       },
       {
@@ -345,7 +353,13 @@ export function bandMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
     }
   }
   if (def.removable !== false) {
-    items.push({ id: 'band-hide', label: t.hide, icon: 'eye-off', separated: true, run: () => shell.close(ref, P) });
+    items.push({
+      id: 'band-hide',
+      label: t.hide,
+      icon: 'eye-off',
+      separated: items.length > 0,
+      run: () => shell.close(ref, P),
+    });
   }
   const back = putBackMenu(shell);
   if (back) items.push(back);
@@ -359,7 +373,8 @@ function openBandMenu(shell: ShellModel, ref: ViewRef, from: Element, at: { x: n
 }
 
 /**
- * A band's little chrome (shell §2.1, Bands): no header; at its end its title, its menu (⋯) and its fold, shown while
+ * A band's little chrome (shell §2.1, Bands): no header and no title; at its end its fold and, when its menu has rows,
+ * its menu (⋯), their tips naming the band; shown while
  * the pointer is over the band or the focus in it (`data-shown`; the keys reach them in the tab order).
  */
 function BandEnd(props: {
@@ -372,14 +387,14 @@ function BandEnd(props: {
   const t = shell.labels;
   const title = shell.paneTitle(ref);
   const edge = derive(box, (b) => b?.edge ?? 'top');
+  // ⋯ only while its menu has rows (Fold is the button beside it, never in the menu)
+  const hasMenu = derive([shell.layout, shell.views, shell.absent], () => bandMenu(shell, ref).length > 0);
   let menu!: HTMLElement;
   const el = (
     <div class={classes.bandEnd} data-band-end="">
-      <span class={classes.bandTitle} data-band-title="">
-        {title}
-      </span>
       <span
         data-band-menu=""
+        hidden={derive(hasMenu, (m) => !m)}
         ref={(e: HTMLElement) => {
           menu = e;
           e.firstElementChild?.setAttribute('aria-haspopup', 'menu');

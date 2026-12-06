@@ -21,6 +21,9 @@
 
 ## Fixed
 
+- A band's end chrome trimmed (the authors at GATE 2's look): no title; Fold only its button (out of the menu); ⋯
+  only while its menu has rows; placed by the view's `band.end` (Struct\*'s sequence band in the ruler's well). The folded
+  button 24 px, its ring inside its box, the stage's top-right column given shadow room (it cut the ring).
 - Layouts marks the current layout; a window's keyboard step and hint; narrow widths' tabs; dark colours (CARRIED,
   `28ecac5a8`).
 - The `stage-*` rows folded into Move to (PLACEMENTS, `cf61f2432`).

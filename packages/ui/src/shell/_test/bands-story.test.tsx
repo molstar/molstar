@@ -193,7 +193,7 @@ describe('little chrome and fold (the twin’s little chrome and fold)', () => {
   const end = (m: Story, ref: string) => band(m, ref).querySelector<HTMLElement>('[data-band-end]')!;
   afterEach(closeMenus);
 
-  it('shows the title, menu and fold at its end on hover or focus, and the menu on a right-click', () => {
+  it('shows its fold and menu at its end on hover or focus (no title), and the menu on a right-click', () => {
     const m = mount();
     expect(band(m, 'track').querySelector('header:not([hidden])')).toBeNull();
     expect(end(m, 'track').hasAttribute('data-shown')).toBe(false);
@@ -207,7 +207,8 @@ describe('little chrome and fold (the twin’s little chrome and fold)', () => {
     flush();
     expect(end(m, 'track').hasAttribute('data-shown')).toBe(true);
     menuOf(m, 'scale');
-    expect(rows().map((r) => r.textContent?.trim())).toContain('Fold');
+    // Fold is the button at its end, never repeated in the menu
+    expect(rows().map((r) => r.textContent?.trim())).not.toContain('Fold');
   });
 
   it('folded, takes no room; its button joins one stack in the app’s corner, the app’s Fit part after it', () => {
@@ -230,8 +231,7 @@ describe('little chrome and fold (the twin’s little chrome and fold)', () => {
     expect(parts).toEqual(['band:track', 'fit']);
     // the Colour bar folds into the same stack, after the Track; its width given back
     const w = m.shell.free.value.width;
-    menuOf(m, 'colourBar');
-    row('Fold').click();
+    band(m, 'colourBar').querySelector<HTMLElement>('[data-band-fold] button')!.click();
     flush();
     expect(m.shell.free.value.width).toBeGreaterThan(w);
     expect(buttons().map((b) => b.getAttribute('aria-label'))).toEqual(['Unfold Track', 'Unfold Colour bar']);
