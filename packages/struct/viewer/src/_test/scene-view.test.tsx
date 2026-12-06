@@ -44,6 +44,33 @@ const {
 } = S;
 
 describe('Scene', () => {
+  it('the tree’s keys as a single pick: Escape unpicks (the view’s, stopped), Mod+A goes on untouched', async () => {
+    await open();
+    const node = nodeOf('component');
+    await click(rowOfNode(node.id));
+    expect(scene().querySelector('[role="tree"]')!.hasAttribute('aria-multiselectable')).toBe(false);
+    const seen: KeyboardEvent[] = [];
+    const listen = (e: KeyboardEvent) => seen.push(e);
+    document.addEventListener('keydown', listen);
+    try {
+      const all = new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true });
+      rowOfNode(node.id).dispatchEvent(all);
+      flush();
+      expect(all.defaultPrevented).toBe(false);
+      expect(seen).toContain(all);
+      expect(rowOfNode(node.id).getAttribute('aria-selected')).toBe('true');
+      const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      rowOfNode(node.id).dispatchEvent(esc);
+      flush();
+      await settle();
+      expect(esc.defaultPrevented).toBe(false);
+      expect(seen).not.toContain(esc);
+      expect(rowOfNode(node.id).getAttribute('aria-selected')).not.toBe('true');
+    } finally {
+      document.removeEventListener('keydown', listen);
+    }
+  });
+
   it('a second click on the picked row unpicks it (the inspector back to "Pick a row"); a double-click keeps it picked', async () => {
     await open();
     const node = nodeOf('component');

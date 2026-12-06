@@ -22,6 +22,7 @@ import {
   uniqueId,
   watch,
 } from '../../dom/index.js';
+import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
 import { held, state } from '../../state.js';
 import { Icon } from '../icon/icon.js';
 import { dismissable, ownsEscape, refocusFrom } from '../popover/dismiss.js';
@@ -168,8 +169,19 @@ export function SelectButton(props: {
  */
 export function OptionList(props: {
   options: readonly SelectOption[];
-  value: ReadonlyState<string | undefined>;
-  onPick(value: string): void;
+  /** The current option (one picked); none with `selection`. */
+  value?: ReadonlyState<string | undefined>;
+  /** A press on an option, Enter: the list closes on it (one picked); none with `selection`. */
+  onPick?(value: string): void;
+  /**
+   * A list of many (styles §10): the app's selection (its port); the options' members drawn and picked through the
+   * grammar (selection §1, as a tree's rows: tree §1) over the options as shown (a search's matches, open groups; not
+   * the unavailable), built here, where the shown options are known; the list staying open. `aria-multiselectable`; each member `aria-selected`, the selected fill only;
+   * a press is `fromPointer` (Shift extends, Mod toggles, else a click), Mod+A `fromKey`. Escape closes the list and
+   * keeps the selection: the list is a layer, and its dismissal comes first (keys K2, shell §4); the selection is the
+   * app's (often the canvas's), never wiped from a popup.
+   */
+  selection?: SelectionPort<string>;
   onClose(): void;
   /** Floating over the page (a popover): the wheel stays in it. Inline (default), at its ends it scrolls the panel. */
   floating?: boolean;
@@ -187,10 +199,22 @@ export function OptionList(props: {
   /** A long list's search field's placeholder (`SelectProps.search`); its name adds the list's. */
   search?: string;
 }) {
-  // The current value when opened: its group starts open, its option takes the focus.
-  const current = props.value.value;
+  // The grammar over the options as shown, in their order (selection §1: a range never takes a hidden row).
+  const optionValues = new Map<Element, string>();
+  const shownValues = () => {
+    const out: string[] = [];
+    for (const b of list.querySelectorAll<HTMLElement>('[role="option"]')) {
+      if (b.closest('[hidden]') || b.getAttribute('aria-disabled') === 'true') continue;
+      const v = optionValues.get(b);
+      if (v !== undefined) out.push(v);
+    }
+    return out;
+  };
+  const many = props.selection ? new ListSelection({ port: props.selection, rows: shownValues }) : undefined;
+  // The current value when opened (with many, the last member): its group starts open, its option takes the focus.
+  const current = many ? lastOf(many.value.value) : props.value?.value;
   // The marked option: one selector over the value, so a change rewrites two options, not all.
-  const selected = new KeyedSelector(props.value);
+  const selected = props.value && !many ? new KeyedSelector(props.value) : undefined;
   // Each option's button by its value (the render order is the loose options, then each group's).
   const buttons = new Map<string, HTMLButtonElement>();
   const anchor = () => props.anchor ?? floatingAnchor(list);
@@ -198,7 +222,7 @@ export function OptionList(props: {
   const back = () => props.refocus?.() ?? anchor();
   const pick = (value: string) => {
     const at = back();
-    props.onPick(value);
+    props.onPick?.(value);
     refocusFrom(list, at);
   };
   // What the arrows move over: the options that can be picked and the group heads that show (not inside a closed
@@ -235,8 +259,10 @@ export function OptionList(props: {
         onMouseDown={(e: MouseEvent) => {
           if (button.getAttribute('aria-disabled') === 'true') e.preventDefault();
         }}
-        onClick={() => {
-          if (button.getAttribute('aria-disabled') !== 'true') pick(value);
+        onClick={(e: MouseEvent) => {
+          if (button.getAttribute('aria-disabled') === 'true') return;
+          if (many) many.fromPointer(e, value);
+          else pick(value);
         }}
       >
         {parts ? parts.content : <span class={classes.optionLabel}>{label}</span>}
@@ -244,8 +270,14 @@ export function OptionList(props: {
       </button>
     ) as HTMLButtonElement;
     parts?.bind(button);
-    const on = selected.key(value);
-    watch([on], () => setAttr(button, 'aria-selected', String(on.value)));
+    optionValues.set(button, value);
+    if (many) {
+      const members = many.value;
+      watch([members], () => setAttr(button, 'aria-selected', String(members.value.has(value))));
+    } else if (selected) {
+      const on = selected.key(value);
+      watch([on], () => setAttr(button, 'aria-selected', String(on.value)));
+    }
     if (searchable)
       watch([query], () => (button.hidden = !matches(label, groupName, query.value.trim().toLowerCase())));
     buttons.set(value, button);
@@ -297,8 +329,11 @@ export function OptionList(props: {
     else if (groups.has(o[2])) groups.get(o[2])!.push(o);
     else groups.set(o[2], [o]);
   }
+  // The groups' folds: a member's run (`data-block`) follows them.
+  const folds: ReadonlyState<boolean>[] = [];
   const group = (name: string, options: readonly SelectOption[]) => {
     const open = state(options.some((o) => o[0] === current));
+    folds.push(open);
     const head = (
       <button
         type="button"
@@ -335,12 +370,15 @@ export function OptionList(props: {
           search
           value={query}
           onInput={(v) => query.set(v)}
-          // Enter in the field picks the first match
-          onSubmit={() =>
-            navigable()
-              .find((b) => b.getAttribute('role') === 'option')
-              ?.click()
-          }
+          // Enter in the field picks the first match; in a list of many it toggles it (Mod's), never replacing the
+          // selection with it
+          onSubmit={() => {
+            const first = navigable().find((b) => b.getAttribute('role') === 'option');
+            if (!first) return;
+            const value = optionValues.get(first);
+            if (many && value !== undefined) many.toggle(value);
+            else first.click();
+          }}
           placeholder={props.search ?? DefaultSelectLabels.search}
           aria-label={[props.search ?? DefaultSelectLabels.search, props['aria-label']].filter(Boolean).join(' ')}
         />
@@ -353,6 +391,7 @@ export function OptionList(props: {
       chain={!props.floating}
       role="listbox"
       aria-label={props['aria-label']}
+      aria-multiselectable={many ? 'true' : undefined}
     >
       {loose.map(option)}
       {[...groups].map(([name, options]) => group(name, options))}
@@ -367,7 +406,33 @@ export function OptionList(props: {
         </div>
       ) as HTMLElement)
     : scroller;
+  if (many) {
+    // Each member's place in its run of members as shown (`data-block`): the options and the heads that show, in order;
+    // a head, a closed group or a search's misses break a run (written after the folds and the search hid theirs)
+    const members = many.value;
+    watch([members, query, ...folds], () => {
+      const shown = [...list.querySelectorAll<HTMLElement>('[role="option"], [data-group-head]')].filter(
+        (el) => !el.hidden && !el.closest('[hidden]'),
+      );
+      const isMember = (el: HTMLElement | undefined) => {
+        const v = el && optionValues.get(el);
+        return v !== undefined && members.value.has(v);
+      };
+      for (let i = 0; i < shown.length; i++) {
+        const el = shown[i];
+        if (!optionValues.has(el)) continue;
+        const up = isMember(el) && isMember(shown[i - 1]);
+        const down = isMember(el) && isMember(shown[i + 1]);
+        setAttr(el, 'data-block', up && down ? 'middle' : up ? 'last' : down ? 'first' : false);
+      }
+    });
+  }
   on<KeyboardEvent>(list, 'keydown', (e) => {
+    if (many?.fromKey(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const all = navigable();
     const at = activeElement(list) as HTMLElement;
     const i = all.indexOf(at);
@@ -415,6 +480,13 @@ export function OptionList(props: {
       : {}),
   });
   return list;
+}
+
+/** The last member of a selection (the last added), if any. */
+function lastOf<K>(keys: ReadonlySet<K>): K | undefined {
+  let last: K | undefined;
+  for (const k of keys) last = k;
+  return last;
 }
 
 /** The select's words (the app's): a long list's search field (`SelectProps.search` takes another). */

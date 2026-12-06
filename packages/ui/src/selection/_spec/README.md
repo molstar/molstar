@@ -37,8 +37,9 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 - **Performance**: `extend` is one `set` with the slice of the rows it passes and nothing a row besides (no set built,
   no per-row state): 100k rows allocate their array only (`_test/list-selection.quick.ts`). Why: a list of every item in
   a large document is that long, and Shift is pressed on it.
-- **Not here**: how members are drawn (the lists', styles), a hover the app sets (the lists'), ranges on a canvas (a
-  canvas has no order: Shift adds, Mod toggles, the app's binding).
+- **Not here**: how members are drawn (the lists', styles, from `value`: the port's, read through the list's
+  `ListSelection`), a hover the app sets (the lists'), ranges on a canvas (a canvas has no order: Shift adds, Mod
+  toggles, the app's binding).
 
 ## 2. A pick along a path
 

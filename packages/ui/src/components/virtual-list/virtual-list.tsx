@@ -7,7 +7,8 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { type Child, For, observeResize, onCleanup, restartable, setAttr, watch } from '../../dom/index.js';
+import { type Child, For, observeResize, on, onCleanup, restartable, setAttr, watch } from '../../dom/index.js';
+import type { ListSelection } from '../../selection/list-selection.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes } from './_generated/virtual-list.module.css.js';
 import { listWindow, revealMs, type VirtualListHandle } from './list-window.js';
@@ -40,13 +41,20 @@ export function listHeight(count: number): string {
  * What would make a row taller (an inline menu, a body opened under it) goes elsewhere (a popover, the inspector), and a
  * tree's extra lines (Show all, Loading…) are rows of their own.
  */
-export function VirtualList<T>(props: {
+export function VirtualList<T, K = unknown>(props: {
   items: ReadonlyState<readonly T[]>;
   /**
    * An item's key: a row stays its item's while the key stays in the list. Not `key`: the JSX runtime keeps `key` for
    * itself (the compiler passes it apart), so a component never gets it.
    */
-  itemKey: (item: T) => unknown;
+  itemKey: (item: T) => K;
+  /**
+   * The selection its rows show and the grammar they go through (selection §1, as a tree's: tree §1): the list
+   * `aria-multiselectable`, each row (the element `children` returns) `aria-selected`; a press on a row is
+   * `fromPointer` (one listener, on the window), Mod+A and Escape `fromKey`. A row `aria-disabled` takes no press; a
+   * row `data-lit` (lit from elsewhere: a hover on the canvas) takes the hover step.
+   */
+  selection?: ListSelection<K>;
   /** A row's height (px) until the first rows lay out (default 24, `--msui-row`); measured from then on. */
   rowHeight?: number;
   overscan?: number;
@@ -119,6 +127,40 @@ export function VirtualList<T>(props: {
   );
   const shown = derive(range, (r) => r.items.slice(r.first, r.last));
   props.ref?.(list.handle);
+  // The selection (`selection`): each row's key by its element, a press read by one listener on the window.
+  const selection = props.selection;
+  const rowKeys = new WeakMap<Element, K>();
+  // A member's place in its run of members among the items (`data-block`: first, middle, last; none alone), so a run is
+  // one block (tree §1's drawing) whatever the window's DOM holds. The index by key is made once per items.
+  let indexed: readonly T[] | undefined;
+  let indexOfKey = new Map<K, number>();
+  const blockOf = (items: readonly T[], members: ReadonlySet<K>, key: K): string | false => {
+    if (!members.has(key)) return false;
+    if (indexed !== items) {
+      indexed = items;
+      indexOfKey = new Map();
+      for (let i = 0; i < items.length; i++) indexOfKey.set(props.itemKey(items[i]), i);
+    }
+    const i = indexOfKey.get(key);
+    if (i === undefined) return false;
+    const up = i > 0 && members.has(props.itemKey(items[i - 1]));
+    const down = i + 1 < items.length && members.has(props.itemKey(items[i + 1]));
+    return up && down ? 'middle' : up ? 'last' : down ? 'first' : false;
+  };
+  const member = (row: Element, key: K) => {
+    rowKeys.set(row, key);
+    const members = selection!.value;
+    watch([members, props.items], () => {
+      setAttr(row, 'aria-selected', String(members.value.has(key)));
+      setAttr(row, 'data-block', blockOf(props.items.value, members.value, key));
+    });
+  };
+  const press = (windowEl: HTMLElement) => (e: MouseEvent) => {
+    let row = e.target instanceof Element ? e.target : null;
+    while (row && row.parentElement !== windowEl) row = row.parentElement;
+    if (!row || !rowKeys.has(row) || row.getAttribute('aria-disabled') === 'true') return;
+    selection!.fromPointer(e, rowKeys.get(row) as K);
+  };
   return (
     <ScrollArea
       class={`${classes.list} ${props.class ?? ''}`}
@@ -128,7 +170,17 @@ export function VirtualList<T>(props: {
       viewportRef={(el) => list.attach(el)}
       role={props.role}
       aria-label={props['aria-label']}
-      ref={(el: HTMLElement) => props.contentRef?.(el)}
+      aria-multiselectable={selection ? 'true' : undefined}
+      ref={(el: HTMLElement) => {
+        // Mod+A and Escape are the selection's; an Escape with nothing selected goes on (keys K2)
+        if (selection)
+          on<KeyboardEvent>(el, 'keydown', (e) => {
+            if (!selection.fromKey(e)) return;
+            e.preventDefault();
+            e.stopPropagation();
+          });
+        props.contentRef?.(el);
+      }}
       style={{
         height: derive([props.items, rowHeight], (items, rh) => `${items.length * rh}px`),
         // The skeleton's row height (virtual-list.module.css): what the browser uncovers before the rows are made.
@@ -140,6 +192,7 @@ export function VirtualList<T>(props: {
         style={{ transform: derive(range, (r) => `translateY(${r.first * r.rh}px)`) }}
         ref={(el: HTMLElement) => {
           windowEl = el;
+          if (selection) on<MouseEvent>(el, 'click', press(el));
           // The rows' height: the window's over the rows made (not the rows planned: `For` time-slices new rows, and
           // a window with fewer than planned would read short), from the observer's entry (after layout, nothing read).
           observeResize(el, (entries) => {
@@ -164,6 +217,7 @@ export function VirtualList<T>(props: {
         <For each={shown} by={props.itemKey}>
           {(item) => {
             const row = props.children(item);
+            if (selection && row instanceof Element) member(row, keyOf(item) as K);
             if (entering.size && row instanceof Element && entering.has(keyOf(item))) {
               row.setAttribute('data-reveal', '');
               grown.push(row);

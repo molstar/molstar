@@ -16,7 +16,7 @@ import { state } from '../../../state.js';
 import { flattenTree, keepRows } from '../../virtual-list/virtual-list.js';
 import { foldOf } from '../fold.js';
 import { RowMore } from '../../../shell/view-frame.js';
-import { Tree, type TreeProps } from '../tree.js';
+import { selectionOfOne, Tree, type TreeProps } from '../tree.js';
 
 // The tree (tree §1–§3): the chevron is the row's toggle and never picks it; `aria-expanded` follows the host; only a
 // fold the person asked for plays, from rows made before it starts, and a fold toggled back mid-way ends as the list is.
@@ -113,7 +113,11 @@ function mount(options: { open?: string[]; motion?: boolean; extra?: Partial<Tre
           else next.delete(r.id);
           expanded.set(next);
         }}
-        selected={picked}
+        selection={selectionOfOne(picked, {
+          rows: () => rows.value.map((r) => r.id),
+          pick: (k) => picked.set(k),
+          unpick: () => picked.set(undefined),
+        })}
         onPick={(r) => picked.set(r.id)}
         render={(r) => ({ label: r.id, icon: 'box' })}
         aria-label="Test tree"

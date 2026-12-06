@@ -21,7 +21,7 @@ import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
+import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { ViewSplit } from '@molstar/ui/shell/view-split';
 import {
@@ -227,7 +227,11 @@ function CellTree(props: { model: StateTreePageModel }) {
           expandable={(r) => r.hasKids}
           expanded={model.expanded}
           onToggle={(r, open) => void model.setOpen(r.ref, open)}
-          selected={model.picked}
+          selection={selectionOfOne(model.picked, {
+            rows: () => model.rows.value.map((r) => r.ref),
+            pick: (ref) => model.pick(ref),
+            unpick: () => model.pick(undefined),
+          })}
           onPick={(r) => model.pick(r.ref)}
           // Space shows or hides the cell, as its eye
           onShowHide={(r) => void model.toggleVisible(r.ref)}

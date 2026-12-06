@@ -15,7 +15,7 @@ import type { StructViewContext } from '@molstar/struct-viewer';
 import { Button } from '@molstar/ui/components/button/button';
 import { type ContextMenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
-import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
+import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { RowMore, ViewEmpty, ViewToolbar, viewPart } from '@molstar/ui/shell/view-frame';
 import { type KinemageRow, KinemagePanelModel } from './panel-model.js';
@@ -133,7 +133,11 @@ export const KinemagePanel = domView<StructViewContext>(({ ctx }) => {
               expandable={(r) => r.expandable}
               expanded={model.expanded}
               onToggle={(r, open) => model.setOpen(r, open)}
-              selected={model.picked}
+              selection={selectionOfOne(model.picked, {
+                rows: () => model.rows.value.map((r) => r.key),
+                pick: (key) => model.picked.set(key),
+                unpick: () => model.picked.set(undefined),
+              })}
               place={(r) => [r.posinset, r.setsize]}
               onPick={(r) => void model.pick(r)}
               onActivate={(r) => void model.activate(r)}

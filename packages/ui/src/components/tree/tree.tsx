@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import {
   bind,
   type Child,
@@ -14,12 +14,14 @@ import {
   insert,
   type MaybeReactive,
   observeResize,
+  on,
   onCleanup,
   requireScope,
   runInScope,
   TreeNavigation,
   type ViewScope,
 } from '../../dom/index.js';
+import { ListSelection } from '../../selection/list-selection.js';
 import { ViewRow } from '../../shell/view-frame.js';
 import { held, state } from '../../state.js';
 import { milliseconds } from '../../styles/transitions.js';
@@ -28,6 +30,7 @@ import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { type ListRange, listWindow, type VirtualListHandle, viewHeight } from '../virtual-list/list-window.js';
 import { classes } from './_generated/tree.module.css.js';
 import { type Fold, foldOf } from './fold.js';
+import { RowHover } from './hover.js';
 
 export { type Fold, foldOf } from './fold.js';
 
@@ -43,6 +46,11 @@ export interface TreeRowView {
   readonly content?: Child;
   /** Dimmed: what it stands for is hidden. */
   readonly muted?: MaybeReactive<boolean>;
+  /**
+   * Lit from elsewhere (a member of a selected parent the app reports): the hover step's fill, never an edge (tree §1,
+   * styles §8.5).
+   */
+  readonly lit?: MaybeReactive<boolean>;
   /** A line that is not an item to pick (Loading…): `aria-busy`, a click picks nothing. */
   readonly busy?: boolean;
   /**
@@ -66,9 +74,23 @@ export interface TreeProps<R> {
   readonly onToggle?: (row: R, open: boolean) => void;
   /** What the row shows; called once per row element (a row follows its own record by key for changes). */
   readonly render: (row: R) => TreeRowView;
-  /** The picked row's key (`aria-selected`). */
-  readonly selected?: ReadonlyState<string | undefined>;
-  /** A click on the row, Space; Enter too without `onActivate`. The event, for its modifiers (Shift adds, say). */
+  /**
+   * The selection the rows show and the grammar a press and the list's keys go through (tree §1, selection §1): each
+   * member `aria-selected`; a press is `fromPointer` (Shift extends, Mod toggles, else a click), Mod+A and Escape are
+   * `fromKey` on the tree. One picked row is a selection of one (`selectionOfOne`): not multiselectable, its keys not
+   * taken.
+   */
+  readonly selection?: ListSelection<string>;
+  /**
+   * The hovered row, the app's (tree §1): the tree writes the row under the pointer (delegated, only when it changes)
+   * and lights the row it names (a hover elsewhere: the canvas's) with the hover step.
+   */
+  readonly hovered?: State<string | undefined>;
+  /**
+   * The host's own press, in place of the selection's grammar: a click on the row, Space; Enter too without
+   * `onActivate`. The event, for its modifiers. A host with its own rule (a second click unpicks, after a wait) takes
+   * the press here and may still call `selection.fromPointer` itself.
+   */
   readonly onPick?: (row: R, e: MouseEvent | KeyboardEvent) => void;
   /**
    * Space: shows or hides the row (its eye), where it can be; false where it cannot (a row with no eye): Space then picks
@@ -144,7 +166,7 @@ const ToggleMs = 300;
 /**
  * A tree (tree §1): the shown rows of a tree, flattened, virtualized (`listWindow`, a row's height each, placed by
  * transform), each a `ViewRow` with its indent, its chevron (the row's toggle) or kind icon, label, description and
- * what trails; the keyboard of a tree (`TreeNavigation`), one picked row, a menu. Opening or closing a node by hand
+ * what trails; the keyboard of a tree (`TreeNavigation`), the selection drawn and its grammar, a menu. Opening or closing a node by hand
  * plays the fold (tree §3): its rows come out of, or go back under, their parent as one block, the rows below moving
  * with it; anything else (a first render, a scroll, a filter, an expand-all) is instant.
  */
@@ -173,8 +195,46 @@ export function Tree<R>(props: TreeProps<R>) {
     key: keyOf,
     level: (r) => levelOf(r) + 1,
     scrollTo: (i) => list.handle.scrollToIndex(i),
-    selected: () => props.selected?.value,
+    // Tab with no row active enters at the last member, else the first (tree §1)
+    selected: () => lastOf(props.selection?.value.value),
   });
+
+  // A pointer press under way: the focus it moves is the pressed row's, its ring hidden until a key (tree §1).
+  let pressing = false;
+  const press = () => {
+    pressing = true;
+    content?.setAttribute('data-pressed', '');
+  };
+  /**
+   * Tab into the tree (not a press, not a move inside it) rings the last member, when one is shown; else the
+   * navigation's own row (the active one, else the first). Taken before `TreeNavigation`'s focusin.
+   */
+  const enter = (e: FocusEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    const from = e.relatedTarget;
+    if (from instanceof Node && el.contains(from)) return;
+    if (pressing) {
+      pressing = false;
+      return;
+    }
+    el.removeAttribute('data-pressed');
+    const last = lastOf(props.selection?.value.value);
+    if (last === undefined) return;
+    const at = (e.target as HTMLElement).closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
+    if (at === last) return;
+    const rows = laid.value;
+    let i = 0;
+    while (i < rows.length && keyOf(rows[i]) !== last) i++;
+    if (i === rows.length) return;
+    e.stopImmediatePropagation();
+    nav.focusIndex(i);
+  };
+
+  /** A press, Space or Enter on a row: the host's (`onPick`), else the selection's grammar. */
+  const pick = (item: R, e: MouseEvent | KeyboardEvent) => {
+    if (props.onPick) props.onPick(item, e);
+    else props.selection?.fromPointer(e, keyOf(item));
+  };
 
   // --- A row ---
   const toggle = (item: R, open: boolean) => {
@@ -202,11 +262,12 @@ export function Tree<R>(props: TreeProps<R>) {
         level={level}
         aria-level={String(level + 1)}
         aria-expanded={open ? derive(open, String) : undefined}
-        aria-selected={props.selected ? derive(props.selected, (s) => String(s === key)) : undefined}
+        aria-selected={props.selection ? derive(props.selection.value, (s) => String(s.has(key))) : undefined}
         aria-posinset={place ? String(place[0]) : undefined}
         aria-setsize={place ? String(place[1]) : undefined}
         aria-busy={v.busy ? 'true' : v.working ? derive(v.working, (b) => (b ? 'true' : undefined)) : undefined}
         data-muted={v.muted === undefined ? undefined : derive(held(v.muted, false), (m) => (m ? '' : undefined))}
+        data-lit={v.lit === undefined ? undefined : derive(held(v.lit, false), (m) => (m ? '' : undefined))}
         icon={
           open ? (
             // One chevron, turned by the row's `aria-expanded` (tree.module.css), the row's toggle (`TreeNavigation`
@@ -231,7 +292,16 @@ export function Tree<R>(props: TreeProps<R>) {
         trailing={v.trailing}
         content={v.content}
         onClick={(e: MouseEvent) => {
-          if (!v.busy) props.onPick?.(item, e);
+          // the cursor stays on the pressed row (the arrows move from it), its ring hidden (tree §1); a press on a
+          // control in it (a trailing button that lets its click through) leaves the focus to that control
+          const row = e.currentTarget as HTMLElement;
+          const on = e.target instanceof Element ? e.target.closest(RowControls) : row;
+          if (on === row && !row.contains(deepActiveElement(row.ownerDocument) ?? null)) {
+            press();
+            row.focus({ preventScroll: true });
+            pressing = false;
+          }
+          if (!v.busy) pick(item, e);
         }}
         onDblClick={() => props.onActivate?.(item)}
         onContextMenu={(e: MouseEvent) => menu(e, { x: e.clientX, y: e.clientY })}
@@ -243,14 +313,14 @@ export function Tree<R>(props: TreeProps<R>) {
             // Shift+Enter adds it; opening (focusing) stays the double-click's and the row's actions'; elsewhere Enter
             // opens, else picks (tree §1)
             if (props.onShowHide) {
-              if (!v.busy) props.onPick?.(item, e);
+              if (!v.busy) pick(item, e);
             } else if (props.onActivate) props.onActivate(item);
-            else props.onPick?.(item, e);
+            else pick(item, e);
           } else if (e.key === ' ') {
             e.preventDefault();
             if (v.busy) return;
             if (props.onShowHide && props.onShowHide(item) !== false) return;
-            props.onPick?.(item, e);
+            pick(item, e);
           } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e);
         }}
       />
@@ -323,7 +393,68 @@ export function Tree<R>(props: TreeProps<R>) {
   const keep = (next: Map<string, Entry<R>>) => {
     for (const [key, entry] of entries) if (next.get(key) !== entry) drop(entry);
     entries = next;
+    lightHover();
+    markBlocks();
   };
+
+  // --- Members as one block (tree §1): each member's place in its run of members among the rows as shown, on its
+  // element (`data-block`: first, middle, last; none alone), so a run holds across a fold's clip and a filter ---
+  let indexed: readonly R[] | undefined;
+  let indexOfKey = new Map<string, number>();
+  const indexOf = (key: string) => {
+    const rows = laid.value;
+    if (indexed !== rows) {
+      indexed = rows;
+      indexOfKey = new Map();
+      for (let i = 0; i < rows.length; i++) indexOfKey.set(keyOf(rows[i]), i);
+    }
+    return indexOfKey.get(key);
+  };
+  function markBlocks() {
+    const members = props.selection?.value.value;
+    if (!members) return;
+    const rows = laid.value;
+    for (const [key, entry] of entries) {
+      const item = entry.el.firstElementChild;
+      if (!item) continue;
+      let at: string | null = null;
+      if (members.has(key)) {
+        const i = indexOf(key);
+        if (i !== undefined) {
+          const up = i > 0 && members.has(keyOf(rows[i - 1]));
+          const down = i + 1 < rows.length && members.has(keyOf(rows[i + 1]));
+          at = up && down ? 'middle' : up ? 'last' : down ? 'first' : null;
+        }
+      }
+      if (item.getAttribute('data-block') === at) continue;
+      if (at === null) item.removeAttribute('data-block');
+      else item.setAttribute('data-block', at);
+    }
+  }
+  if (props.selection) bind(props.selection.value, () => markBlocks());
+
+  // --- The hovered row (tree §1): the one `hovered` names lit, set on its element in place (no row made again) ---
+  let lit: Element | undefined;
+  function lightHover() {
+    const key = props.hovered?.value;
+    const el = (key === undefined ? undefined : entries.get(key)?.el.firstElementChild) ?? undefined;
+    if (el === lit) return;
+    lit?.removeAttribute('data-hover');
+    el?.setAttribute('data-hover', '');
+    lit = el;
+  }
+  if (props.hovered) bind(props.hovered, () => lightHover());
+  // What this tree wrote to `hovered`: cleared when its row leaves the rows, and when the tree goes (tree §1)
+  const hover = props.hovered ? new RowHover(props.hovered) : undefined;
+  if (hover) {
+    bind(laid.asReadonly, (rows) =>
+      hover.keepIf((key) => {
+        for (const r of rows) if (keyOf(r) === key) return true;
+        return false;
+      }),
+    );
+    onCleanup(() => hover.release());
+  }
 
   /**
    * The window laid out as the list is (no fold playing). Not re-entered: a row being made can change what the list
@@ -545,11 +676,81 @@ export function Tree<R>(props: TreeProps<R>) {
       viewportRef={(el) => list.attach(el)}
       role="tree"
       aria-label={props['aria-label']}
+      aria-multiselectable={props.selection && !(props.selection instanceof SingleSelection) ? 'true' : undefined}
       ref={(el: HTMLElement) => {
         content = el;
+        // Mod+A and Escape are the selection's (selection §1); an Escape with nothing selected goes on (keys K2)
+        const selection = props.selection;
+        on<KeyboardEvent>(el, 'keydown', (e) => {
+          el.removeAttribute('data-pressed');
+          if (!selection?.fromKey(e)) return;
+          e.preventDefault();
+          e.stopPropagation();
+        });
+        on(el, 'pointerdown', press);
+        // a press ends wherever it is released (outside the tree too), or when the focus leaves the tree: a later Tab
+        // is a Tab again
+        const released = () => {
+          pressing = false;
+        };
+        on(el.ownerDocument, 'pointerup', released, { capture: true });
+        on(el.ownerDocument, 'pointercancel', released, { capture: true });
+        on<FocusEvent>(el, 'focusout', (e) => {
+          if (!(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) released();
+        });
+        on(el, 'focusin', enter);
+        if (hover) {
+          on<PointerEvent>(el, 'pointerover', (e) => hover.over(e.target as Element | null));
+          on(el, 'pointerleave', () => hover.leave());
+        }
         nav.tree(el);
         layout();
       }}
     />
   );
+}
+
+/** The last member of a selection (the last added), if any. */
+function lastOf<K>(keys: ReadonlySet<K> | undefined): K | undefined {
+  let last: K | undefined;
+  if (keys) for (const k of keys) last = k;
+  return last;
+}
+
+const NoneSelected: ReadonlySet<string> = new Set();
+
+/**
+ * A selection of at most one (tree §1): drawn as any, its press the grammar's, but it takes no list key (Mod+A and
+ * Escape reach what handled them before: a host's Escape that unpicks, the next rung) and its tree is not
+ * `aria-multiselectable`.
+ */
+class SingleSelection extends ListSelection<string> {
+  override fromKey(): boolean {
+    return false;
+  }
+}
+
+/**
+ * One picked row as a selection (tree §1, `SingleSelection`): its members the picked key or none; a selection of one
+ * key picks it, a clear unpicks, a set of many changes nothing.
+ */
+export function selectionOfOne(
+  picked: ReadonlyState<string | undefined>,
+  options: {
+    /** The rows' keys as shown, in order. */
+    readonly rows: () => readonly string[];
+    readonly pick: (key: string) => void;
+    readonly unpick: () => void;
+  },
+): ListSelection<string> {
+  return new SingleSelection({
+    port: {
+      value: derive(picked, (p) => (p === undefined ? NoneSelected : new Set([p]))),
+      set: (keys) => {
+        if (keys.length === 1) options.pick(keys[0]);
+      },
+      clear: () => options.unpick(),
+    },
+    rows: options.rows,
+  });
 }
