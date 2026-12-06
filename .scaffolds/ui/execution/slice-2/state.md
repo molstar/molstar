@@ -9,18 +9,18 @@ slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
-- FIXES-2 (`ui/fixes-2`): the novice pass's five items.
+- FINALIZE: reconciled (the checks clean, `fixes.md` placed, the status); the fold-back drafted (`foldback.md`), the
+  authors' decision asked.
 
 ## Next
 
-1. FIXES-2 reviewed and merged.
-2. The measurements, FINALIZE.
+1. The fold-back applied as decided; the gate once more; the record; slice-3's plan.
 
 ## Blockers and open questions
 
 - `check:workspace`'s registry dump fails on `ui/scaffold` (an extension's image not copied by `tsc -b`): not a lane's.
-- From `master`: `paths-check` flags machine paths in Struct\*'s scaffold briefs, and `no-design-citations` flags
-  `packages/ui/src/dom/_spec/README.md:172` (`5ecef8705`); neither this scaffold's.
+- From `master`: `paths-check` flags machine paths in Struct\*'s scaffold briefs (not this scaffold's). The dom spec's
+  scaffold citation fixed at the close.
 
 ## Verify
 
