@@ -43,6 +43,8 @@ describe('the lit step', () => {
       new URL('../../components/virtual-list/virtual-list.module.css', import.meta.url),
       'utf8',
     );
-    expect(list).toMatch(/\[data-lit\]:not\(\[aria-selected="true"\]\) \{\s*background: var\(--msui-control-lit\);/);
+    // as light as one class: a row's own hover (`.row:hover`, two or more) wins over it, as in the tree
+    const rule = list.match(/\n([^\n{]*\[data-lit\][^\n{]*) \{\s*background: var\(--msui-control-lit\);/)?.[1];
+    expect(rule).toBe('.window > :where([data-lit]:not([aria-selected="true"]))');
   });
 });

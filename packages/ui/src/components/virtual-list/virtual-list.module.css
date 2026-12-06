@@ -61,8 +61,9 @@
 }
 
 /* A row lit from elsewhere (`data-lit`: a hover on the canvas, a member of a selected parent the app reports) takes
-   the lit step (`--msui-control-lit`), never an edge; a member keeps its selected fill (tree §1's drawing). */
-.window > [data-lit]:not([aria-selected="true"]) {
+   the lit step (`--msui-control-lit`), never an edge; a member keeps its selected fill (tree §1's drawing). As light
+   as a class (`:where`), so a row's own hover (`.row:hover`) wins over it, as in the tree. */
+.window > :where([data-lit]:not([aria-selected="true"])) {
   background: var(--msui-control-lit);
 }
 
