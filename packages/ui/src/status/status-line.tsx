@@ -12,9 +12,12 @@ import { Icon } from '../components/icon/icon.js';
 import {
   type Child,
   DomHost,
+  deepActiveElement,
   effect,
   For,
+  focusables,
   type MaybeReactive,
+  on,
   onCleanup,
   restartable,
   Show,
@@ -93,6 +96,11 @@ export interface StatusLineProps {
    * in the app takes it). No scope: everything (one line in the app).
    */
   scope?: { readonly id?: string; readonly rest?: boolean };
+  /**
+   * Where the focus goes when the message goes with it (its ✕, an action that dismisses it): a stage's canvas box.
+   * None: the line's next focusable part, if any (status §2).
+   */
+  returnFocus?(): HTMLElement | null | undefined;
   labels?: Partial<StatusLabels>;
   class?: string;
 }
@@ -121,8 +129,12 @@ export function StatusLine(props: StatusLineProps) {
     : status.current;
   const spoken = document.createTextNode('');
   if (home) watch([status.spoken], () => setText(spoken, status.spoken.value));
+  let line: HTMLElement | undefined;
   return (
-    <div class={props.class ? `${classes.status} ${props.class}` : classes.status}>
+    <div
+      class={props.class ? `${classes.status} ${props.class}` : classes.status}
+      ref={(el: HTMLElement) => (line = el)}
+    >
       {/* One polite live region for results: the latest message only, not the tasks' progress. */}
       {home ? (
         <div class={classes.announce} role="status" aria-live="polite">
@@ -130,30 +142,62 @@ export function StatusLine(props: StatusLineProps) {
         </div>
       ) : null}
       <Show when={mine}>
-        {(m) => (
-          <StatusPill
-            kind={m.kind}
-            icon={<Icon name={LogKindIcons[m.kind]} />}
-            text={m.text}
-            detail={m.detail}
-            actions={m.actions}
-            // a message that fades (not an error) shows its time as the ring around its first action, held with the
-            // model's timer
-            countdown={m.ms}
-            onHold={(on) => status.hold(m.id, on)}
-            tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
-            onClick={openLog ? () => openLog(m.kind) : undefined}
-            // An error stays until its ✕ (the others fade, the model's timer); a message that offers an action (Undo,
-            // Restore, Retry) has its ✕ too, after the actions, so it goes on a press there only (status §1)
-            onDismiss={m.kind === 'error' || m.actions?.length ? () => status.dismiss(m.id) : undefined}
-            labels={labels}
-          />
-        )}
+        {(m) => {
+          const pill = (
+            <StatusPill
+              kind={m.kind}
+              icon={<Icon name={LogKindIcons[m.kind]} />}
+              text={m.text}
+              detail={m.detail}
+              actions={m.actions}
+              // a message that fades (not an error) shows its time as the ring around its first action, held with the
+              // model's timer
+              countdown={m.ms}
+              onHold={(held) => status.hold(m.id, held)}
+              tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
+              onClick={openLog ? () => openLog(m.kind) : undefined}
+              // An error stays until its ✕ (the others fade, the model's timer); a message that offers an action (Undo,
+              // Restore, Retry) has its ✕ too, after the actions, so it goes on a press there only (status §1)
+              onDismiss={m.kind === 'error' || m.actions?.length ? () => status.dismiss(m.id) : undefined}
+              labels={labels}
+            />
+          ) as HTMLElement;
+          keepLineFocus(pill, () => props.returnFocus?.() ?? (line ? focusables(line)[0] : undefined));
+          return pill;
+        }}
       </Show>
       {home ? <TaskPills status={status} labels={labels} /> : null}
       {props.after}
     </div>
   );
+}
+
+/**
+ * A message's pill gone with the focus in it (status §2: its ✕, an action that dismissed it): the focus to `next()`,
+ * never left on the page's body; a focus already moved elsewhere stays.
+ */
+function keepLineFocus(pill: HTMLElement, next: () => HTMLElement | null | undefined) {
+  let held = false;
+  on<FocusEvent>(pill, 'focusin', () => (held = true));
+  on<FocusEvent>(pill, 'focusout', (e) => {
+    if (e.relatedTarget instanceof Node) {
+      if (!pill.contains(e.relatedTarget)) held = false;
+      return;
+    }
+    // to nothing: a press outside (its button still there) lets it go; a button removed under it does not
+    const from = e.target as HTMLElement;
+    DomHost.queueMicrotask(() => {
+      if (from.isConnected && !pill.contains(deepActiveElement(pill.ownerDocument) ?? null)) held = false;
+    });
+  });
+  onCleanup(() => {
+    if (!held && !pill.contains(deepActiveElement(pill.ownerDocument) ?? null)) return;
+    DomHost.queueMicrotask(() => {
+      const active = deepActiveElement(pill.ownerDocument);
+      if (active && !pill.contains(active)) return;
+      next()?.focus({ preventScroll: true });
+    });
+  });
 }
 
 export interface StatusPillProps {

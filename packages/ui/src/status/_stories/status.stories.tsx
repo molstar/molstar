@@ -20,14 +20,22 @@ import { StatusModel } from '../status-model.js';
 const meta: Meta = { title: 'Stage/Status' };
 export default meta;
 
-/** A stage's place (a placeholder canvas): the status line sits at its bottom left, the chips at its bottom right. */
-function Stage(props: { children: Child; corner?: Child }) {
+/**
+ * A stage's place (a placeholder canvas): the status line sits at its bottom left, the chips at its bottom right. The
+ * box takes the focus a dismissed message gives back (its children get it as the line's `returnFocus`).
+ */
+function Stage(props: { children: (box: () => HTMLElement | undefined) => Child; corner?: Child }) {
+  let box: HTMLElement | undefined;
   return (
     <div
-      ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
+      tabindex="-1"
+      ref={(el: HTMLElement) => {
+        box = el;
+        onCleanup(installTooltips(el));
+      }}
       style="position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: var(--msui-space-4); height: 240px; padding: var(--msui-space-3); border-radius: var(--msui-radius-lg); background: radial-gradient(circle at 60% 40%, var(--msui-surface-raised), var(--msui-surface-sunken) 70%); overflow: hidden;"
     >
-      {props.children}
+      {props.children(() => box)}
       {props.corner ?? null}
     </div>
   );
@@ -45,7 +53,9 @@ export const StatusLine: StoryObj = {
       return (
         <div style={page}>
           <Stage>
-            <Line status={status} onOpenLog={() => status.announce('The log shows the problems')} />
+            {(box) => (
+              <Line status={status} onOpenLog={() => status.announce('The log shows the problems')} returnFocus={box} />
+            )}
           </Stage>
           <div style={row}>
             <Button onClick={() => status.post('Colored the polymer by chain id', 'info', { detail: '12 ms' })}>
@@ -101,7 +111,9 @@ export const FailedCommand: StoryObj = {
       return (
         <div style={page}>
           <Stage>
-            <Line status={status} onOpenLog={() => status.announce('The log shows the problems')} />
+            {(box) => (
+              <Line status={status} onOpenLog={() => status.announce('The log shows the problems')} returnFocus={box} />
+            )}
           </Stage>
           <div style={row}>
             <Button onClick={() => ids.set(ids.value.startsWith('9') ? '1cbs' : '9xyz')}>
@@ -130,31 +142,33 @@ export const StatusPill: StoryObj = {
       return (
         <div style={page}>
           <Stage>
-            <div style="display: flex; flex-direction: column; align-items: flex-start;">
-              <Show when={shown}>
-                {() => (
-                  <Pill
-                    icon={<Icon name="circle-check" />}
-                    text="The assistant finished its turn"
-                    kind="success"
-                    tip="Show the turn"
-                    onClick={() => {}}
-                    onDismiss={() => shown.set(false)}
-                    autoDismiss={8000}
-                  />
-                )}
-              </Show>
-              <Show when={error}>
-                {() => (
-                  <Pill
-                    icon={<Icon name="circle-alert" />}
-                    text="The structure could not load"
-                    kind="error"
-                    onDismiss={() => error.set(false)}
-                  />
-                )}
-              </Show>
-            </div>
+            {() => (
+              <div style="display: flex; flex-direction: column; align-items: flex-start;">
+                <Show when={shown}>
+                  {() => (
+                    <Pill
+                      icon={<Icon name="circle-check" />}
+                      text="The assistant finished its turn"
+                      kind="success"
+                      tip="Show the turn"
+                      onClick={() => {}}
+                      onDismiss={() => shown.set(false)}
+                      autoDismiss={8000}
+                    />
+                  )}
+                </Show>
+                <Show when={error}>
+                  {() => (
+                    <Pill
+                      icon={<Icon name="circle-alert" />}
+                      text="The structure could not load"
+                      kind="error"
+                      onDismiss={() => error.set(false)}
+                    />
+                  )}
+                </Show>
+              </div>
+            )}
           </Stage>
           <div style={row}>
             <Button
@@ -196,9 +210,7 @@ export const TaskPills: StoryObj = {
       status.putTask({ id: 'extension', label: 'Loading the video export' });
       return (
         <div style={page}>
-          <Stage>
-            <Line status={status} />
-          </Stage>
+          <Stage>{(box) => <Line status={status} returnFocus={box} />}</Stage>
           <div style={row}>
             <Button onClick={() => status.removeTask('extension')}>Finish the extension’s task</Button>
           </div>
@@ -230,9 +242,7 @@ export const Chips: StoryObj = {
       reset();
       return (
         <div style={page}>
-          <Stage corner={<StatusChips status={status} />}>
-            <Line status={status} />
-          </Stage>
+          <Stage corner={<StatusChips status={status} />}>{(box) => <Line status={status} returnFocus={box} />}</Stage>
           <div style={row}>
             <Button onClick={reset}>Reset the chips</Button>
           </div>

@@ -422,6 +422,66 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     status.retire();
   });
 
+  it("a keyboard ✕ keeps the focus: to the line's returnFocus, else its next focusable part, never the body", async () => {
+    const status = new StatusModel();
+    const canvas = document.createElement('div');
+    canvas.tabIndex = -1;
+    document.body.append(canvas);
+    const host = mount(() => <StatusLine status={status} returnFocus={() => canvas} />);
+    status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
+    flush();
+    const x = host.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement;
+    x.focus();
+    x.click();
+    flush();
+    await Promise.resolve();
+    expect(host.querySelector('[data-kind]')).toBeNull();
+    expect(document.activeElement).toBe(canvas);
+    // an action that dismisses the message keeps it too
+    status.post('Removed 3 items', 'success', { actions: [{ label: 'Undo', run: () => {} }] });
+    flush();
+    const undo = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Undo')!;
+    undo.focus();
+    undo.click();
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(canvas);
+    status.retire();
+  });
+
+  it("without returnFocus a ✕ gives the focus to the line's next part (a task's Cancel)", async () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} />);
+    status.putTask({ id: 't', label: 'Loading 1tqn', abort: () => {} });
+    status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
+    flush();
+    const x = host.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement;
+    x.focus();
+    x.click();
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Cancel Loading 1tqn');
+    status.retire();
+  });
+
+  it('a focus moved elsewhere before the message goes stays there', async () => {
+    const status = new StatusModel();
+    const canvas = document.createElement('div');
+    canvas.tabIndex = -1;
+    const other = document.createElement('button');
+    document.body.append(canvas, other);
+    const host = mount(() => <StatusLine status={status} returnFocus={() => canvas} />);
+    status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
+    flush();
+    (host.querySelector('button[aria-label="Dismiss"]') as HTMLButtonElement).focus();
+    other.focus();
+    status.dismiss(status.current.value!.id);
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(other);
+    status.retire();
+  });
+
   it('an error with actions still stays until dismissed', () => {
     const status = new StatusModel();
     const host = mount(() => <StatusLine status={status} />);

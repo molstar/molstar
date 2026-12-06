@@ -30,9 +30,12 @@ right); the views are standalone.
   that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still
   stays until dismissed. **A message with an action has a ✕** (`labels.dismiss`, "Dismiss"), as an error has, after its
   actions and reached by Tab; a press elsewhere on the message never dismisses it (a stray click near Undo keeps it). A
-  message with no action has none and fades. Why: an offer the person read and does not want goes at once. The detail
-  (`detail`) is what to do (the hint) or how long it took. Why: a command's failure is posted here, never inline in the
-  form it came from (the form keeps its height), so what to do about it must be here too.
+  message with no action has none and fades. Why: an offer the person read and does not want goes at once. **The message
+  gone with the focus in it** (its ✕, an action that dismissed it) gives the focus to the line's `returnFocus()` (a
+  stage passes its canvas box), else the line's next focusable part (a task's Cancel), never the page's body; a focus
+  already moved elsewhere stays. Why: a keyboard ✕ left the person on the body, Tab starting over from the page's top.
+  The detail (`detail`) is what to do (the hint) or how long it took. Why: a command's failure is posted here, never
+  inline in the form it came from (the form keeps its height), so what to do about it must be here too.
 - **A message's scope** (`post(…, { scope })`, a plain string the app chooses: a pane's id, a document's): when the app
   shows several status lines (a stage a pane), the message shows in the line of its scope, not where the command came
   from (a shared toolbar acting on the active pane posts with that pane). One message on show at a time, wherever it
@@ -61,7 +64,7 @@ right); the views are standalone.
   the background (`--msui-status-ink`, `--msui-status-halo`, which a stage may set). **`scope`** (several lines):
   `{ id }` shows that scope's messages; `{ rest: true }` the messages without a scope, the tasks and the live region
   (one line in the app takes the rest, so nothing is said twice); both on one line (the app's own stage). No scope:
-  everything (one line in the app).
+  everything (one line in the app). **`returnFocus`**: where the focus goes when the message goes with it (§1).
 - **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between; cut
   and faded together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels
   never cut), a ✕. Focus order: the body (a button when it opens the log), the actions, the ✕; no button in another. The
