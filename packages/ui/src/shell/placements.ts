@@ -24,7 +24,7 @@ import {
   type ViewRef,
 } from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import { type StagePlacement, viewIdOf } from './shell-types.js';
+import { keyOf, type StagePlacement, viewIdOf } from './shell-types.js';
 
 export type { StagePlacement, ViewPlacements } from './shell-types.js';
 
@@ -171,7 +171,9 @@ export class StagePlacements {
     const s = this.#shell;
     const l = s.layout.value;
     const place = findView(l, ref);
-    if (!place || place.window || !inRegion(l, place.group.id) || l.hidden.includes(ref) || !s.shows(ref)) {
+    // on screen in its pane only: its group's active view, the group open (a background tab is off)
+    const open = place && place.group.active === ref && !place.group.fold;
+    if (!place || !open || place.window || !inRegion(l, place.group.id) || l.hidden.includes(ref) || !s.shows(ref)) {
       return { placement: 'off' };
     }
     const side = sideOf(l, place.group.id);
@@ -248,7 +250,7 @@ export class StagePlacements {
           const other = m && m !== ref && this.placementOf(m) === 'replace' ? m : undefined;
           if (before.placement === 'over') this.#over.set(undefined);
           if (before.placement === 'off' || before.placement === 'over') {
-            const no = this.#beside(ref, this.lastBeside(ref), by);
+            const no = this.#beside(ref, this.#paneSide(ref) ?? this.lastBeside(ref), by);
             if (no) return no;
           }
           if (other) s.close(other);
@@ -289,9 +291,23 @@ export class StagePlacements {
     return this.#last.get(ref)?.side ?? this.firstSide(ref);
   }
 
-  /** Beside the content at `side`: 40 % of the free rectangle along it, unless the view gives `region.size`. */
+  /** The side of the pane `ref` is in (a background tab, hidden), when it is in a pane of the region. */
+  #paneSide(ref: ViewRef): Side | undefined {
+    const l = this.#shell.layout.value;
+    const place = findView(l, ref);
+    return place && !place.window && inRegion(l, place.group.id) ? sideOf(l, place.group.id) : undefined;
+  }
+
+  /**
+   * Beside the content at `side`: in a pane at that side already (a background tab, hidden there), shown in it (its
+   * group's active view, open); else moved there at 40 % of the free rectangle along it, or the view's `region.size`.
+   */
   #beside(ref: ViewRef, side: Side, by: 'person' | 'app'): Refusal | undefined {
     const s = this.#shell;
+    if (this.#paneSide(ref) === side) {
+      s.show(viewIdOf(ref), { key: keyOf(ref), by });
+      return undefined;
+    }
     const own = s.view(ref)?.region?.size;
     const no = s.move(ref, { kind: 'region', side, size: own ?? this.#share(side) }, { by });
     if (no?.refused === 'unchanged') return undefined;

@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { findView, mainNode } from '../layout.js';
-import { placementRows } from '../placement-items.js';
+import { placementItem, placementRows } from '../placement-items.js';
 import { BesideShare, motionOf, sideOf } from '../placements.js';
 import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
@@ -304,5 +304,25 @@ describe('review fixes', () => {
     s.place('chart', 'off');
     s.place('notes', 'over');
     expect(s.save().hidden).toContain('chart');
+  });
+
+  it('a view in a background tab of a pane is not beside; placed beside at its side it is shown in its tab', () => {
+    const s = shell();
+    s.place('chart', 'beside', 'right');
+    const g = groupOf(s, 'chart').id;
+    s.move('notes', { kind: 'tab', group: g });
+    expect(groupOf(s, 'chart').active).toBe('notes');
+    expect(s.placements.placementOf('chart')).toBe('off');
+    expect(placementRows(s, 'chart').find((r) => r.id === 'place:beside-right')!.checked).toBe(false);
+    expect(placementItem(s, 'chart').pressed!.value).toBe(false);
+    expect(s.place('chart', 'beside', 'right')).toEqual({ ok: true, changed: true });
+    expect(groupOf(s, 'chart')).toMatchObject({ id: g, active: 'chart' });
+    expect(groupOf(s, 'notes').id).toBe(g);
+    expect(s.placements.placed('chart')).toEqual({ placement: 'beside', side: 'right' });
+    // replace from a background tab: shown in its tab and maximized, nothing moved
+    s.show('notes');
+    expect(s.place('chart', 'replace').ok).toBe(true);
+    expect(groupOf(s, 'chart')).toMatchObject({ id: g, active: 'chart' });
+    expect(s.maximized.value).toBe('chart');
   });
 });

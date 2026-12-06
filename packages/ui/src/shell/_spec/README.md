@@ -415,17 +415,19 @@ shows a view beside its content, over it or in its place with one call, and the 
 the view's menu or a toolbar. One operation over the region's own (no second docking model):
 
 - **`place(ref, placement, side?, options?)`**: `beside` is a split beside the content at `side` (default the view's
-  first: `placements.sides[0]`, else `region.side`, else right), `region.size` px or 40 % (`BesideShare`) of the free
-  rectangle along it, the view moved from wherever it was (a column, a window, another pane, nowhere yet); `replace` is
-  the maximize of the view's pane (from off or over the view comes beside first), the content away and paused under it;
+  first: `placements.sides[0]`, else `region.side`, else right), a view in a pane at that side already (a background
+  tab, hidden there) shown in it, else moved there at `region.size` px or 40 % (`BesideShare`) of the free rectangle
+  along it, the view moved from wherever it was (a column, a window, another pane, nowhere yet); `replace` is the
+  maximize of the view's pane (from off or over the view comes beside first), the content away and paused under it;
   `over` lays the view over the content (below); `off` is its close (hidden in its pane; a `stage` view leaves the
   layout; the `over` view leaves its placement). At most one `over` and one `replace`: a new one ends the one before
   (the replaced view closed where it is). A placement asked before the main area is measured takes its share at the
   first size. Each a move of the person's or the app's (`ActOptions`: one undo step, the lock and the chosen views,
   docking L1). It answers `{ ok: true, changed }` (`changed` false: it was so already) or `{ ok: false, reason }`.
-- **Where a view is** (`placements.placed(ref)`, `placementOf`): `over`; a pane of the region `beside` at its side
-  (`sideOf`: the first split on the way to the content where they part), or `replace` while maximized; else `off`.
-  `lastOf(ref)` is its last placement that was not off.
+- **Where a view is** (`placements.placed(ref)`, `placementOf`): `over`; on screen in a pane of the region (its group's
+  active view, the group open: a background tab is `off`) `beside` at its side (`sideOf`: the first split on the way to
+  the content where they part), or `replace` while maximized; else `off`. `lastOf(ref)` is its last placement that was
+  not off.
 - **The `over` home**: the view over the content's share (`contentRect`) inset by `--msui-stage-edge` (8), a raised
   frame over the panes and the shell's chrome, under the windows (`OverHost`); the content dimmed to
   `--msui-stage-over-dim` (0.6); its ✕ places it off. A state of the model (`placements.over`), like the maximize: never
