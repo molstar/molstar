@@ -55,8 +55,8 @@ const state = () => ({
   focus: !!plugin.models.focus.current.value,
   selected: !plugin.models.selection.summary.value.empty,
 });
-const escape = async (target: EventTarget) => {
-  const e = key(target, 'Escape');
+const escape = async (target: EventTarget, init: KeyboardEventInit = {}) => {
+  const e = key(target, 'Escape', init);
   await settle();
   return e;
 };
@@ -101,6 +101,20 @@ describe('Escape with the focus inside the viewer', () => {
     field.focus();
     await escape(field);
     expect(state()).toMatchObject({ tool: 'measure', selected: true });
+    field.remove();
+  });
+
+  it('an Escape ending a composition, or from a field claiming it unprevented, still ends the tool', async () => {
+    await plugin.api.tool.set({ tool: 'measure' });
+    const field = document.createElement('input');
+    m.viewer.root.append(field);
+    field.focus();
+    expect((await escape(field, { isComposing: true })).defaultPrevented).toBe(true);
+    expect(state()).toMatchObject({ tool: undefined });
+    await plugin.api.tool.set({ tool: 'measure' });
+    field.setAttribute('data-msui-escape', 'own');
+    expect((await escape(field)).defaultPrevented).toBe(true);
+    expect(state()).toMatchObject({ tool: undefined });
     field.remove();
   });
 

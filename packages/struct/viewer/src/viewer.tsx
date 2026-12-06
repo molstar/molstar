@@ -561,10 +561,27 @@ export async function createStructViewer(
     // root inside this one: Expand, a maximized pane, a view over the content), then this ladder's rungs (ui shell §4,
     // the Escape ladder): the tool's drag and the tool (the chrome's), then the topmost overlay (the command menu); none
     // active, the key goes on to the keymap, whose Escape is the last rung (`focus.escape`)
-    const ladder = escapeLadder(root, [
+    const rungs = [
       { id: 'tool', title: 'Tool', active: () => chrome.toolOn(), run: () => chrome.endTool() },
       { id: 'command-menu', title: 'Command menu', active: () => !!menu.opened.value, run: () => menu.close() },
-    ]);
+    ];
+    // The viewer's order before the ladder heard an Escape the ladder leaves (one ending an IME composition, one from a
+    // search field with text that claims it, `data-msui-escape="own"`, mid-composition): the same rungs, as before.
+    // Whether the viewer takes the ladder's rule is asked of the authors. Heard first (registered before the ladder).
+    const unladdered = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const claimed = e
+        .composedPath()
+        .some((n) => n instanceof Element && n.getAttribute('data-msui-escape') === 'own');
+      if (!e.isComposing && !claimed) return;
+      const rung = rungs.find((r) => r.active());
+      if (!rung) return;
+      e.preventDefault();
+      rung.run();
+    };
+    root.addEventListener('keydown', unladdered);
+    undo.push(() => root.removeEventListener('keydown', unladdered));
+    const ladder = escapeLadder(root, rungs);
     undo.push(() => ladder.dispose());
     // A focused viewer's keys (EC-240, viewer › Command menu): the plugin's key input runs the command on a key, and a
     // key it took never reaches the browser (mod+S, mod+O, mod+K); a text field keeps its own chords (mod+Z, mod+A, the
