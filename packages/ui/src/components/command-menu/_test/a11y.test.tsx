@@ -8,8 +8,7 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { until } from '@molstar/test-harness/wait';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CommandDefinition } from '../../../commands/types.js';
 import { flush } from '../../../dom/index.js';
 import { manager, mount, tick } from './fixture.js';
@@ -83,11 +82,21 @@ describe('the command menu’s accessibility', () => {
     const { t } = setup();
     const status = t.container.querySelector('[role=status]')!;
     expect(status.getAttribute('aria-live')).toBe('polite');
-    t.type('cartoon');
-    await until(() => expect(status.textContent).toBe('1 result'));
-    t.type('zzzz');
-    await until(() => expect(status.textContent).toBe('Nothing matches.'));
-    expect(t.input().hasAttribute('aria-activedescendant')).toBe(false);
+    // the announcement waits 400 ms of quiet: fake time, advanced past it
+    vi.useFakeTimers();
+    try {
+      t.type('cartoon');
+      await vi.advanceTimersByTimeAsync(399);
+      expect(status.textContent).toBe('');
+      await vi.advanceTimersByTimeAsync(1);
+      expect(status.textContent).toBe('1 result');
+      t.type('zzzz');
+      await vi.advanceTimersByTimeAsync(400);
+      expect(status.textContent).toBe('Nothing matches.');
+      expect(t.input().hasAttribute('aria-activedescendant')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('is modal: Tab stays inside, and closing gives the focus back to what opened it', async () => {
