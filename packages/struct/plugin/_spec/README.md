@@ -2569,7 +2569,7 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **One at a time**: an export takes the lane (`output`): a second waits behind it (`config.export.queue: 'wait'`,
   listed in `models.export.queue.waiting`) or is blocked while one is in flight (`refuse`, `struct.export.busy`).
   Cancelled only by its signal, between tiles (`aborted`); there is no `export.cancel`. Progress: the run's `onProgress`
-  ("Rendering 4 of 9 tiles") and `models.export.queue`.
+  ("Rendering 4 of 16 tiles") and `models.export.queue`.
 
 ### Export
 

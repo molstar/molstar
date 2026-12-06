@@ -33,7 +33,8 @@ const Measure = !!process.env.MOLSTAR_TILES_MEASURE;
  * pixels are a silhouette's coverage flipping under the tile's projection (its float rounding); `differ`, the pixels
  * off at all (a pattern keyed to the tile, a dither, shows there: within a level)
  */
-function compare(a: Uint8Array, b: Uint8Array, width: number) {
+/** `pixels` and `line` count the pixels off by more than `levels` */
+function compare(a: Uint8Array, b: Uint8Array, width: number, levels = 1) {
   const height = a.length / 4 / width;
   const rows = new Uint32Array(height);
   const cols = new Uint32Array(width);
@@ -46,7 +47,7 @@ function compare(a: Uint8Array, b: Uint8Array, width: number) {
       for (let c = 0; c < 4; ++c) d = Math.max(d, Math.abs(a[(y * width + x) * 4 + c] - b[(y * width + x) * 4 + c]));
       max = Math.max(max, d);
       if (d > 0) ++differ;
-      if (d > 1) {
+      if (d > levels) {
         ++pixels;
         ++rows[y];
         ++cols[x];
@@ -94,6 +95,10 @@ interface Case {
   readonly known?: string;
   /** off at all in at most 0.1% of the pixels: a pattern within a level (a dither) keyed to the frame, not the tile */
   readonly exact?: boolean;
+  /** the frame and the target side, where the case's overlap needs larger tiles (default `Size`, `TileTarget`) */
+  readonly size?: readonly [frame: number, target: number];
+  /** the levels a pixel may be off by (default 1), with why */
+  readonly levels?: readonly [levels: number, why: string];
 }
 
 const Cases: Case[] = [
@@ -102,7 +107,9 @@ const Cases: Case[] = [
   {
     name: 'occlusion',
     postprocessing: on('occlusion'),
-    known: "its samples past a tile read the frame's context, at half the frame's resolution here",
+    // its near samples (the full depth, finer than the context) within the overlap: tiles of 256
+    size: [480, 256],
+    levels: [2, "past the tile its samples read the context's levels, sampled at its texels' centers"],
   },
   {
     // its reach (2^radius projected, its blur) within the overlap: what differs is keyed to the tile
@@ -218,24 +225,26 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
       illumination: { ...pass.props.illumination, enabled: false },
     });
     await pass.updateBackground();
-    const whole = await pass.getPixels(SyncRuntimeContext, Size, Size);
-    const tiled = await pass.getPixels(SyncRuntimeContext, Size, Size, { maxTargetSize: TileTarget });
-    return { whole, tiled, d: compare(whole.data, tiled.data, Size) };
+    const [size, target] = c.size ?? [Size, TileTarget];
+    const whole = await pass.getPixels(SyncRuntimeContext, size, size);
+    const tiled = await pass.getPixels(SyncRuntimeContext, size, size, { maxTargetSize: target });
+    return { whole, tiled, d: compare(whole.data, tiled.data, size, c.levels?.[0]) };
   }
 
   for (const c of Cases) {
     // at most 1 level for 99.9% of the pixels; no seam (a line of them along a tile edge)
     (c.known && !Measure ? it.fails : it)(c.known ? `${c.name} (known: ${c.known})` : c.name, async () => {
       const { whole, tiled, d } = await render(c);
+      const size = c.size?.[0] ?? Size;
       if (Measure)
         process.stderr.write(`tiles ${c.name}: ${JSON.stringify({ ...d, tiles: tiled.grid.tiles.length, overlap: tiled.grid.overlap })}
 `);
       expect(tiled.grid.tiles.length).toBeGreaterThan(1);
       expect(whole.grid.tiles.length).toBe(1);
       expect(new Set(whole.data).size).toBeGreaterThan(4);
-      expect(d.pixels, JSON.stringify(d)).toBeLessThanOrEqual(Size * Size * 0.001);
+      expect(d.pixels, JSON.stringify(d)).toBeLessThanOrEqual(size * size * 0.001);
       expect(d.line, JSON.stringify(d)).toBeLessThanOrEqual(4);
-      if (c.exact) expect(d.differ, JSON.stringify(d)).toBeLessThanOrEqual(Size * Size * 0.001);
+      if (c.exact) expect(d.differ, JSON.stringify(d)).toBeLessThanOrEqual(size * size * 0.001);
     });
   }
 });

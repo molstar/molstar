@@ -43,6 +43,12 @@ export { SsaoParams, SsaoMultiScaleParams, type SsaoProps };
 const DefaultResolutionScale = SsaoParams.resolutionScale.defaultValue;
 
 /**
+ * A sample past twice this from its pixel (SSAO texels) reads the depth level whose texels are at most 1/this of its
+ * offset wide (the shaders' `LevelTexels`): within it the full depth
+ */
+export const SsaoLevelTexels = 16;
+
+/**
  * Single-scale SSAO blurs taps beyond the nearest only within this view space distance (Å), against over-blurring the
  * occlusion's detail at larger view distances
  */
@@ -169,7 +175,7 @@ export class SsaoPass {
   /** the depth levels are packed into RGBA8, without float render targets */
   private readonly packedDepthLevels: boolean;
 
-  /** multi-scale's depth pyramids (opaque, transparent), at the pass's resolution (`DepthLevels`) */
+  /** the depth pyramids (opaque, transparent) the far samples read, at the pass's resolution (`DepthLevels`) */
   private readonly levels: DepthLevels;
   private readonly levelsTransparent: DepthLevels;
 
@@ -433,6 +439,7 @@ export class SsaoPass {
       const { width: lw, height: lh } = context.levels.layout;
       ValueCell.update(cv.uContextLevelsSize, Vec2.set(cv.uContextLevelsSize.ref.value, lw, lh));
       ValueCell.update(cv.uContextSize, Vec2.set(cv.uContextSize.ref.value, context.width, context.height));
+      ValueCell.update(cv.uContextUv, Vec4.set(cv.uContextUv.ref.value, ...context.uv));
       // a level j texel is 2^j / s frame pixels, a context level c one 2^c / scale: c = j + log2(scale / s)
       ValueCell.updateIfChanged(cv.uContextLevelShift, Math.round(Math.log2(context.scale / s)));
       const fb = this.renderable.values.uFrameBounds;
@@ -599,7 +606,6 @@ export class SsaoPass {
     const state = RenderState.Default;
 
     const includeTransparent = this.renderable.values.dIncludeTransparent.ref.value;
-    const multiScale = this.renderable.values.dMultiScale.ref.value;
 
     // the camera viewport scaled to a target, its pixels covered and never beyond the target: the targets are the
     // drawing buffer's size scaled and floored, and Safari rejects viewports past the attachment (Chrome crops them)
@@ -614,16 +620,14 @@ export class SsaoPass {
 
     if (b.drawing) setScaledViewport(this.ssaoScale, this.ssaoDepthTexture);
 
-    if (multiScale) {
-      // the depth pyramids (`DepthLevels`), the viewports their levels'
-      if (timing) graphics.timer.group('SSAO.levels');
-      this.levels.plan(b, this.getDepthTexture());
-      if (includeTransparent) this.levelsTransparent.plan(b, this.getTransparentDepthTexture());
-      if (timing) graphics.timer.groupEnd('SSAO.levels');
+    // the depth pyramids (`DepthLevels`) the far samples read, the viewports their levels'
+    if (timing) graphics.timer.group('SSAO.levels');
+    this.levels.plan(b, this.getDepthTexture());
+    if (includeTransparent) this.levelsTransparent.plan(b, this.getTransparentDepthTexture());
+    if (timing) graphics.timer.groupEnd('SSAO.levels');
 
-      // restore full-scale viewport for SSAO + blur passes
-      if (b.drawing) setScaledViewport(this.ssaoScale, this.ssaoDepthTexture);
-    }
+    // restore full-scale viewport for SSAO + blur passes
+    if (b.drawing) setScaledViewport(this.ssaoScale, this.ssaoDepthTexture);
 
     ValueCell.update(this.renderable.values.uTransparencyFlag, 0);
     b.begin(this.ssaoTarget, { label: 'ssao' });
@@ -664,7 +668,7 @@ export class SsaoPass {
 export const SsaoSchema = {
   ...QuadSchema,
   tDepth: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
-  /** multi-scale's depth pyramid (`DepthLevels`): level j (1 ..) at `uLevelRects[j - 1]`, in its texels */
+  /** the depth pyramid (`DepthLevels`) the far samples read: level j (1 ..) at `uLevelRects[j - 1]`, in its texels */
   tDepthLevels: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   uLevelRects: UniformSpec('v4[]', undefined, undefined, MaxDepthLevels),
   uLevelCount: UniformSpec('i'),
@@ -737,6 +741,8 @@ export const SsaoSchema = {
   uContextLevelsSize: UniformSpec('v2'),
   /** the context's size, in its texels */
   uContextSize: UniformSpec('v2'),
+  /** what the frame's uv maps to the context's by: `uv * xy + zw` (`FrameContext.uv`) */
+  uContextUv: UniformSpec('v4'),
   /** the context's level of the pass's level j: j + `uContextLevelShift` (its texel as wide in the frame) */
   uContextLevelShift: UniformSpec('i'),
 };
@@ -828,6 +834,7 @@ function getSsaoRenderable(
     uContextLevelCount: ValueCell.create(0),
     uContextLevelsSize: ValueCell.create(Vec2.create(1, 1)),
     uContextSize: ValueCell.create(Vec2.create(1, 1)),
+    uContextUv: ValueCell.create(Vec4.create(1, 1, 0, 0)),
     uContextLevelShift: ValueCell.create(0),
   };
 

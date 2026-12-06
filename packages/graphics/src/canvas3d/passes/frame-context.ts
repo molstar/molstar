@@ -22,11 +22,12 @@ export interface FrameContextSource {
 }
 
 /**
- * The context of a tiled image: the whole frame rendered once, uncropped, at a power-of-two fraction of its size
- * (`ImageTiles.contextScale`), its depths kept while the tiles render. A tile's pass reads it where its reads leave the
- * tile but stay in the frame (SSAO's samples): the frame's uv is the context's. The opaque depth in the format of
- * SSAO's depth levels (packed RGBA where float targets or depth textures are missing, else float), the transparent
- * depth packed with its alpha (the draw pass's); read texel by texel (nearest). See `effects.md §2`
+ * The context of a tiled image: the whole frame rendered once at a power-of-two fraction of its size
+ * (`ImageTiles.contextScale`, its sides rounded up: `contextView`), its depths kept while the tiles render. A tile's
+ * pass reads it where its reads leave the tile but stay in the frame (SSAO's far samples), a frame's uv mapped to its
+ * (`uv`). The opaque depth in the format of SSAO's depth levels (packed RGBA where float targets or depth textures are
+ * missing, else float), the transparent depth packed with its alpha (the draw pass's); read texel by texel (nearest).
+ * See `effects.md §2`
  */
 export class FrameContext {
   /** the opaque depth: packed RGBA where `packedLevels`, else float (red) */
@@ -37,11 +38,13 @@ export class FrameContext {
 
   /** whether the opaque depth is packed RGBA (SSAO's `dPackedDepthLevels`) */
   readonly packedLevels: boolean;
-  /** the depths' pyramids (`DepthLevels`): a multi-scale SSAO level past a tile reads the context's as wide */
+  /** the depths' pyramids (`DepthLevels`): an SSAO sample past a tile reads the context's level as wide */
   readonly levels: DepthLevels;
   readonly levelsTransparent: DepthLevels;
   /** the context's scale: its pixels per frame pixel */
   scale = 1;
+  /** what a frame's uv (from a target's first texel) maps to the context's by (`ImageTiles.contextView`) */
+  readonly uv: [number, number, number, number] = [1, 1, 0, 0];
 
   get depth() {
     return this.depthTarget.texture;
@@ -72,8 +75,9 @@ export class FrameContext {
     this.levelsTransparent = new DepthLevels(targets, true, false, fromBottom);
   }
 
-  setSize(width: number, height: number, scale: number) {
+  setSize(width: number, height: number, scale: number, uv: readonly [number, number, number, number]) {
     this.scale = scale;
+    for (let i = 0; i < 4; ++i) this.uv[i] = uv[i];
     this.depthTarget.setSize(width, height);
     this.depthTransparentTarget.setSize(width, height);
     this.levels.setSize(width, height);

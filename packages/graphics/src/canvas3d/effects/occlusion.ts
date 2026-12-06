@@ -12,6 +12,7 @@ import {
   SsaoBlurShaderCode,
   SsaoPass,
   type SsaoProps,
+  SsaoLevelTexels,
   SsaoShaderCode,
   updateOcclusionUpsample,
 } from '../passes/ssao.js';
@@ -49,12 +50,13 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
     const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / pixelRatio));
     return texelReach(samples) + texelReach((p.blurKernelSize - 1) / 2 + 1, 1 / s);
   },
-  // the samples past a tile read the context's depths: the blur and the upsampling stay in the tile
+  // the samples past a tile read the context's depth levels: the near ones (the full depth, finer than the context,
+  // `SsaoLevelTexels`), the blur and the upsampling stay in the tile
   contextReach: (props, { pixelRatio }) => {
     if (props.name !== 'on') return 0;
     const p = props.params;
     const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / pixelRatio));
-    return texelReach((p.blurKernelSize - 1) / 2 + 1, 1 / s);
+    return texelReach(2 * SsaoLevelTexels, 1 / s) + texelReach((p.blurKernelSize - 1) / 2 + 1, 1 / s);
   },
   create({ drawPass, placeholder, width, height }) {
     const { targets, packedDepth, depthTextureOpaque, depthTextureTransparent } = drawPass;

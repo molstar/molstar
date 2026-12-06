@@ -197,14 +197,25 @@ Done (the context, SSAO's far samples, the depth pyramid):
   continued). A tile reads its own levels where its origin falls on their grid (`uOwnLevels`, the tile grid aligns
   to the quarter), the others and everything past the tile from the context's pyramid, the level as wide in the frame
   (`uContextLevelShift`). The context builds its pyramid from its depth copies.
+- Single-scale occlusion reads the pyramid too: its far samples a level, as multi-scale, in both renders (was the full
+  depth at any distance, which the context's coarser depth could not match). Within 32 texels the full depth, the
+  tile's own, so that near zone counts in what stays in the tile (`contextReach`); outside the tile level 0 maps to the
+  context's level 0. The tiles align to the quarter at any setting. The levels are nearest texel reads, not the linear
+  filtering of packed depth behind the 2024 mobile artefacts of the half and quarter targets (not checked on a phone).
+- The context's view (`ImageTiles.contextView`): its sides rounded up, the frame at its scale cropped from the first
+  texel, a frame's uv mapped to the context's (`uContextUv`). A shift aligning their sample points by half a texel was
+  measured worse (216 against 93) and dropped.
 
 Measured on Dawn (240², targets of 128: a context of 120², the overlap the floor, 16):
 
 - Occlusion at its defaults: 131 pixels off, a line of 8 (was 2755, 98). With a context at the frame's full size: 1
-  pixel, so the binding is exact and what is left is the context's resolution. The overlap at the cap (48) instead of
+  pixel, so the binding is exact and what is left is the context's resolution. With far samples reading levels (480²,
+  targets of 256, 36 tiles): at most 2 levels, none past the bar's 2. Untiled, the levels change its look little:
+  2 levels at its defaults, 3 with transparency, 9 on 0.8% of the pixels unblurred (sample noise the blur hides); the
+  other occlusion visual cases unchanged; alike by eye. The overlap at the cap (48) instead of
   the floor: 68 pixels, a line of 6, at 64 tiles instead of 9.
 - Multi-scale: with the context's depth alone 98, a line of 5 (was 5006, 128); with the pyramid 23, a line of 3,
-  within the bar. Untiled, the levels past the quarter change its look little: the six multi-scale visual cases at
+  within the bar (28, a line of 3, with the near zone in the tile). Untiled, the levels past the quarter change its look little: the six multi-scale visual cases at
   most 22 levels on 12% of the pixels (the ladder at its widest), the 256² ones 2 pixels; alike by eye.
 - The visual `tiles/` cases with default occlusion (opaque, and its transparent variant, not kept) and multi-scale
   (kept) within the bar on WebGL2, WebGL1 and WebGPU (256², tiles of 128).
@@ -214,11 +225,9 @@ Left:
 - Shadows and bloom's coarse levels from the context.
 - A tile without a context (multi-scale reaching within the overlap) reads all its own levels, those past the quarter
   off the frame's grid.
-- Occlusion at its defaults: the context at a half is coarser than the frame's depth the whole render reads (single
-  scale reads its full depth at any distance). Either far samples read a level in both renders (the pyramid, as
-  multi-scale), or the bar for a context reader is measured at export sizes (an overlap of hundreds of pixels, where
-  only far samples read it). Open.
-- The context's aspect: its sides rounded up, its projection off by under half a context texel.
+- The near zone (32 SSAO texels) in what stays in the tile raises the overlap: at 240² with targets of 128 the small
+  radius and multi-scale cases past the cap, 225 tiles (within the bar). With the cap at an eighth, more frames read
+  the context.
 - The cap lowered to an eighth.
 
 ### 6. Illumination, deterministic

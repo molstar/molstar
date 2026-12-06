@@ -270,7 +270,7 @@ describe('one image path: export.image and StructView.image', () => {
     });
   });
 
-  it('a tiled render reports each tile ("Rendering 4 of 9 tiles") and warns once of what it turned off', async () => {
+  it('a tiled render reports each tile ("Rendering 4 of 16 tiles") and warns once of what it turned off', async () => {
     const fake = fakeImagePass({ untileable: ['bloom'] });
     await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake, 256).host);
     const progress: string[] = [];
@@ -283,7 +283,7 @@ describe('one image path: export.image and StructView.image', () => {
     );
     expect(r.ok).toBe(true);
     expect(fake.calls.at(-1)?.tiles).toBeGreaterThan(1);
-    expect(progress).toContain('Rendering 4 of 9 tiles');
+    expect(progress).toContain('Rendering 4 of 16 tiles');
     expect(p.plugin.issues.value.filter((i) => i.code === 'struct.export.effects-off')).toHaveLength(1);
     expect(fake.props.at(-1)).toMatchObject({ postprocessing: { bloom: { name: 'off' } } });
   });

@@ -547,7 +547,7 @@ export class ImagePass {
 
   /**
    * The coarsest grid, in frame pixels, of the passes in `props` that render at a reduced scale (`ImageTiles.grid`'s
-   * `align`): occlusion at its scale (its depth's half and quarter levels when multi-scale), direct volumes when
+   * `align`): occlusion at its scale (its depth's half and quarter levels), direct volumes when
    * `scene` has any, the clip ghost, bloom's mip chain; 1 when none
    */
   static tileAlign(
@@ -560,7 +560,8 @@ export class ImagePass {
     if (pp.enabled && pp.occlusion.name === 'on') {
       const o = pp.occlusion.params;
       const s = ImageTiles.reducedScale(Math.min(1, o.resolutionScale, 1 / pixelRatio));
-      align = Math.max(align, (o.multiScale.name === 'on' ? 4 : 1) / s);
+      // its depth's half and quarter levels (`DepthLevels`) a tile's own, the coarser from the frame's context
+      align = Math.max(align, 4 / s);
     }
     if (!scene || scene.volumes.renderables.length > 0) {
       align = Math.max(align, 1 / ImageTiles.reducedScale(props.volumeResolutionScale));
@@ -775,7 +776,7 @@ export class ImagePass {
 
   /** Renders at `width` × `height` and reads `rect` by `read`; a read across a context change renders again */
   /**
-   * Renders the whole `width` × `height` frame, uncropped, at the context's scale (`ImageTiles.contextScale`, fitting
+   * Renders the whole `width` × `height` frame at the context's scale (`ImageTiles.contextScale`, `contextView`, fitting
    * `maxSide`) and keeps its depths as the draw pass's `frameContext` for the tiles rendered next (`FrameContext`)
    */
   private async renderContext(
@@ -786,12 +787,15 @@ export class ImagePass {
     beforeRender?: () => void,
   ) {
     const scale = ImageTiles.contextScale(width, height, maxSide);
-    const [w, h] = ImageTiles.contextSize(width, height, scale);
+    const fromBottom = this.graphics.capabilities.backend !== 'webgpu';
+    const view = ImageTiles.contextView(width, height, scale, fromBottom);
+    const { width: w, height: h } = view;
     for (let changes = 0; ; ++changes) {
       const version = this.contextVersion;
-      // the context's own render reads none
+      // the context's own render reads none; the frame at its scale, its sides rounded up (`contextView`)
       this.drawPass.frameContext = undefined;
-      this._crop.enabled = false;
+      const c = view.crop;
+      Camera.setCrop(this._crop, c.fullWidth, c.fullHeight, c.offsetX, c.offsetY);
       this.setSize(w, h);
       beforeRender?.();
       await this.renderUnreleased(runtime);
@@ -800,7 +804,7 @@ export class ImagePass {
         return;
       }
       const context = (this.frameContext ??= new FrameContext(this.targets, this.drawPass.packedDepth));
-      context.setSize(w, h, scale);
+      context.setSize(w, h, scale, view.uv);
       // the copies' pipelines ready (WebGPU compiles them on first use), then drawn
       const prepare = createPrepareBuilder(this.graphics, this.renderer);
       context.plan(prepare, this.drawPass);

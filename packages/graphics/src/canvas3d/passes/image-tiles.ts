@@ -81,17 +81,35 @@ export namespace ImageTiles {
 
   /**
    * The scale of a tiled frame's context (`FrameContext`): the largest power-of-two fraction, at most a half, at which
-   * the whole `width` × `height` frame fits a target of `maxSide` (its sides rounded up, `contextSize`)
+   * the whole `width` × `height` frame fits a target of `maxSide` (`contextSize`)
    */
   export function contextScale(width: number, height: number, maxSide: number): number {
     let scale = 0.5;
-    while (scale > 1 / 65536 && (Math.ceil(width * scale) > maxSide || Math.ceil(height * scale) > maxSide)) scale /= 2;
+    while (scale > 1 / 65536 && Math.max(...contextSize(width, height, scale)) > maxSide) scale /= 2;
     return scale;
   }
 
   /** The context's size at `scale` (`contextScale`): the frame's sides scaled, rounded up */
   export function contextSize(width: number, height: number, scale: number): [number, number] {
     return [Math.max(1, Math.ceil(width * scale)), Math.max(1, Math.ceil(height * scale))];
+  }
+
+  /**
+   * The context's view of a `width` × `height` frame at `scale`: its size (`contextSize`, its sides rounded up), `crop`
+   * the crop rendering it (in its texels: the frame at its scale, its first texel the frame's, counted from a target's
+   * first texel: its top-left, its bottom-left `fromBottom`), `uv` what a frame's uv (from the first texel) maps to the
+   * context's by: `uv * [0, 1] + [2, 3]`
+   */
+  export function contextView(width: number, height: number, scale: number, fromBottom: boolean) {
+    const [w, h] = contextSize(width, height, scale);
+    const fullWidth = width * scale;
+    const fullHeight = height * scale;
+    return {
+      width: w,
+      height: h,
+      crop: { fullWidth, fullHeight, offsetX: 0, offsetY: fromBottom ? fullHeight - h : 0 },
+      uv: [fullWidth / w, fullHeight / h, 0, 0] as [number, number, number, number],
+    };
   }
 
   /**
