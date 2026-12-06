@@ -73,8 +73,9 @@ interface Slot<T> {
  *
  * Rows are of one height, measured: a row's height, read from a `ResizeObserver` entry (no layout read). `rowHeight`
  * holds until the first rows lay out, so rows a host makes taller (a touch layout) need nothing. What would
- * make a row taller (an inline menu, a body opened under it) goes elsewhere (a popover, the inspector), and a tree's
- * extra lines (Show all, Loading…) are rows of their own.
+ * make a row taller goes elsewhere: an inline menu to a popover, a body opened under a row to a `GroupedList`
+ * (`components/list`, rows of their own heights on this window's `offsets`); a tree's extra lines (Show all, Loading…)
+ * are rows of their own.
  */
 export function RecycledList<T>(props: {
   items: ReadonlyState<readonly T[]>;
