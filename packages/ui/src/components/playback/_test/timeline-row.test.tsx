@@ -10,7 +10,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush, render } from '../../../dom/index.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
-import { Durationless, Timeline } from '../timeline-model.js';
+import { State } from '@molstar/core/reactive';
+import { Durationless, Timeline, type TimelineModel, timelinePosition, timelineValueText } from '../timeline-model.js';
 import { TimelineRow } from '../timeline-row.js';
 
 // The timeline row's names, its speed choice, its positions and its empty state (playback §3).
@@ -142,5 +143,20 @@ describe('a row with no clock', () => {
     const c = mount(() => <TimelineRow model={undefined} lead={false} labels={{ noClock: 'Keine Wiedergabe' }} />);
     expect(c.querySelector('[data-row]')?.textContent).toBe('Keine Wiedergabe');
     expect(c.querySelector('[data-row]')?.getAttribute('aria-label')).toBe('Timeline');
+  });
+});
+
+describe('what `format` is given', () => {
+  it('is never negative or not a number (a model out of range)', () => {
+    const playing = new State(false);
+    const time = new State(-2);
+    const duration = new State(Number.NaN);
+    const model: TimelineModel = { playing, togglePlay: () => {}, time, duration };
+    const given: number[] = [];
+    const format = (p: number) => (given.push(p), String(p));
+    timelinePosition(model, undefined, format);
+    timelineValueText(model, undefined, format);
+    expect(given.length).toBe(4);
+    expect(given.every((p) => p >= 0 && Number.isFinite(p))).toBe(true);
   });
 });

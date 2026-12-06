@@ -86,6 +86,12 @@ export type PositionUnit = 'seconds' | 'frames';
  */
 export type PositionFormat = (position: number, unit: PositionUnit) => string;
 
+/** `format` held to what a position is: a number from 0 up (a model out of range, or not yet known, says 0). */
+export const clamped =
+  (format: PositionFormat): PositionFormat =>
+  (position, unit) =>
+    format(Math.max(0, position) || 0, unit);
+
 /** The default: "1.2 s" for seconds, the number for frames. */
 export const formatPosition: PositionFormat = (position, unit) =>
   unit === 'seconds' ? `${formatSeconds(position)} s` : String(position);
@@ -99,6 +105,7 @@ export function timelinePosition(
   labels: PlaybackLabels = DefaultPlaybackLabels,
   format: PositionFormat = formatPosition,
 ): string {
+  format = clamped(format);
   const kind = timelineKind(model);
   if (kind === 'timed')
     return labels.position(format(model.time?.value ?? 0, 'seconds'), format(model.duration!.value, 'seconds'));
@@ -116,6 +123,7 @@ export function timelineValueText(
   labels: PlaybackLabels = DefaultPlaybackLabels,
   format: PositionFormat = formatPosition,
 ): string {
+  format = clamped(format);
   const kind = timelineKind(model);
   if (kind === 'timed')
     return labels.timedValue(format(model.time?.value ?? 0, 'seconds'), format(model.duration!.value, 'seconds'));

@@ -29,7 +29,7 @@ import {
 } from './bar-model.js';
 import { DefaultPlaybackLabels, type PlaybackLabels } from './labels.js';
 import { headingRepeatsTitle, type StepperModel } from './stepper-model.js';
-import { formatPosition, type PositionFormat } from './timeline-model.js';
+import { clamped, formatPosition, type PositionFormat } from './timeline-model.js';
 
 /** Up to this many steps, the position is dots; past it, "i / N" opening the list of their titles. */
 export const MaxDots = 7;
@@ -461,7 +461,7 @@ export function PlaybackBar(props: PlaybackBarProps) {
         >
           <Show when={derive(sequence.count, (n) => n > 1)}>{() => <SequenceGroup {...props} labels={labels} />}</Show>
           {props.frames ? (
-            <FrameScrubber sequence={sequence} labels={labels} format={props.format ?? formatPosition} />
+            <FrameScrubber sequence={sequence} labels={labels} format={clamped(props.format ?? formatPosition)} />
           ) : clip ? (
             <Show when={derive(sources, () => clipShown(clip))}>
               {() => (
@@ -471,7 +471,7 @@ export function PlaybackBar(props: PlaybackBarProps) {
                   labels={labels}
                   layout={layout}
                   fold={fold}
-                  format={props.format ?? formatPosition}
+                  format={clamped(props.format ?? formatPosition)}
                 />
               )}
             </Show>
