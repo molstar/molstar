@@ -1584,8 +1584,9 @@ command run as the person's.
   folds were the cells', and a session keeps them.
 - **The toolbar**: the filter (a plain text over label, transformer and ref, ignoring case: the matches and the cells
   above them, shown open, the folds untouched; nothing matching says so with Clear), the failed count (shown while any
-  failed; a press picks the next failed cell). No Add under the root and no root row (the author: "the root will always
-  get populated from Home"); an empty tree says "Nothing is loaded yet. Open an entry from Home." with Home.
+  failed; a press picks the next failed cell; its `data-state-tree-failed` draws it in the danger ink, as a failed row's
+  mark: the page's rule, `Button` passing `data-*`). No Add under the root and no root row (the author: "the root will
+  always get populated from Home"); an empty tree says "Nothing is loaded yet. Open an entry from Home." with Home.
 - **"…"** (a row's, the column's, a right-click; read as it opens: `state.applicable`): v5's actions that apply (each
   `Name…`), Add (a submenu of every transformer that applies, by name), Retry when failed, Remove. Under a failed cell
   nothing can be added (greyed with why). Choosing an action or a transformer opens its form in the column
