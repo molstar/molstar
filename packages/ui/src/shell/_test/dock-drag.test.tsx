@@ -399,7 +399,7 @@ describe('dock-drag: the rest of the docking mock’s cases, on the built shell'
     expect(m.shell.placements.placementOf('files')).not.toBe('band');
   });
 
-  it('a band guide at an edge the view does not lie at: greyed with its reason; a drop there moves nothing', () => {
+  it('a band guide at an edge the view does not lie at: greyed with its reason; a drop there moves nothing; Escape cancels', () => {
     const m = mount();
     drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
     const g = [...overlay(m).querySelectorAll<HTMLElement>('[data-pictogram="band-left"]')].find((e) => !e.hidden)!;
@@ -412,6 +412,16 @@ describe('dock-drag: the rest of the docking mock’s cases, on the built shell'
     const before = m.shell.layout.value;
     up(m, tab(m, 'Files'), left);
     expect(m.shell.layout.value).toBe(before);
+    // over a band guide it may take, Escape: nothing moved
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    const top = guide(m, 'band-top');
+    tab(m, 'Files').dispatchEvent(pointer('pointermove', ...top));
+    flushFrame();
+    expect(lit(m)).toBe('band-top');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    up(m, tab(m, 'Files'), top);
+    expect(m.shell.layout.value).toBe(before);
+    expect(overlay(m).hidden).toBe(true);
   });
 
   it('a group by its header’s empty part, outside the shell: one window holding the group', () => {
