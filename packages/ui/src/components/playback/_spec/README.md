@@ -94,7 +94,9 @@ story's scenes, a structure's models, a spin) is the app's.
   `labels.elapsed`, `labels.stepCount`.
 - **No clock** (`model` undefined: nothing loaded yet): one muted line, `labels.noClock`, in the row's place at its
   height, behind its leading icon; no control (not the host's `actions` either), since none can act. Why: a row that
-  appears and vanishes moves what is under it; a row of dead controls says play is possible.
+  appears and vanishes moves what is under it; a row of dead controls says play is possible. `model` may be a state of
+  one: the row and the line swap as the clock comes and goes; a control that held the focus when its clock went gives it
+  to the line (the row's group, `tabindex=-1`), never the page (dom §7).
 - A row's leading icon is shown unless `lead={false}`: a host whose row already has the icon in its slot (a tree row)
   turns it off, so the row has one icon.
 - Play is one button whose name says what a press does (Play, Pause). Buttons are sm ghost, muted over content.
