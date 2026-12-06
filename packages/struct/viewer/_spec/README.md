@@ -12,6 +12,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `overlays.tsx`      | the canvas overlays, a corner's stack and its "N more" (Places)                                                                                                                                                         |
 | `viewer.tsx`        | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                                                                                                                                               |
 | `commands.ts`       | the `view.*` commands, mounted as the `viewer` extension (Layout)                                                                                                                                                       |
+| `changed-marks.ts`  | `followChangedViews`: the tabs changed out of sight, marked on the shell (Layout, Changed marks)                                                                                                                        |
 | `layout.ts`         | `PanePlaces`: the panes' places and the kept layout, the shell's `keepLayout` over `layoutStore` (Layout)                                                                                                               |
 | `views.tsx`         | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                                                                                                                    |
 | `views/home/`       | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                                                                                                          |
@@ -179,6 +180,14 @@ are `config.<area>.<item>` (plugin › Configuration).
   waits: no write runs later from its timer, inside another test or after the viewer. Why: the debounce's timer
   outliving a settle put a `settings.set` into other tests' recorded runs on a slow machine. A new floating pane's
   corner is the shell's `freeCorner` (ui shell §2, Window geometry), what shows in a corner taking it.
+- **Changed marks** (`changed-marks.ts`, `followChangedViews`; ui shell §3.2): three tabs change out of sight and say so
+  on their button with the shell's mark (`markChanged`): **History** when the Log gets a warning or an error (or one
+  written again: its count), **Snapshots** when a step appears that was not there (a command, a load, an undo: a step is
+  told by its engine id, so a retake is another), **State tree** when a cell fails that had not (a ref newly failed).
+  What is there when the viewer starts is no change; info, success and debug lines mark nothing. The shell marks a view
+  not shown only and clears the mark when it shows, so a change the person makes in a view is never marked. A tab the
+  viewer does not have (the State tree without `state.get`) is not marked. Why: the three change from elsewhere (a
+  load's warning, a story's step, a rebuild's failure) with nothing on the rail to say so.
 
 ## Places
 
@@ -541,11 +550,18 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   rows?"). A saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon (`@molstar/ui`'s `SnfgGlyph`
   from the node's `saccharide`: the plugin maps the residue to its symbol), its name in the icon's tooltip
   (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate that". A hidden node's row dims.
-  The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's),
-  leaving it `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part carries (no
-  listener a row). Its kind icon follows the node (a representation's type). "…" is decided by the kind, without making
-  the menu. The actions show on hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s
-  row, styles §8.5).
+  **A parent's eye** (the Components group, a component, a volume, a particle list; `scene-cascade.ts`) is ui's
+  cascading eye (ui tree §2, `cascadeShown`): it reads shown only while it and everything under it is shown (hidden
+  otherwise: the tree spec has no mixed state), and a press shows all of them when any is hidden, else hides all, as one
+  group of `scene.set-visibility` runs (one undo step; only the nodes that differ run); the row dims by its own eye
+  only. A child shown alone under a hidden parent reads shown, its parent hidden. Why: an eye that hid only its own row
+  left its children drawn, and the parent read open beside its hidden child. The Components group's old memory of what
+  it hid (`componentsHidden`) is the command's, no longer the eye's. A structure's and a leaf's eye are their own
+  cell's. The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its
+  component's), leaving it `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part
+  carries (no listener a row). Its kind icon follows the node (a representation's type). "…" is decided by the kind,
+  without making the menu. The actions show on hover for a fine pointer, always on a coarse one and on the picked row
+  (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
   inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click
