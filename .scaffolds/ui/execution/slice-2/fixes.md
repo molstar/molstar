@@ -2,18 +2,6 @@
 
 ## Open
 
-From the novice pass (2026-12-06), each reproduced by the orchestrator in the pane or placed as not reproduced:
-
-- **The toolbar line story: Escape does not end the tool** though its hint says "Esc Done" (reproduced: Pen stays on
-  after a click on the scene and Escape). The story's controls through the real keymap (B6). **FIXES-2.**
-- **A right band switched to push draws blank** (Shell/Bands › Edges, reproduced: the colour bar's band at 1400–1440
-  full height shows nothing). **FIXES-2.**
-- **A cut chip at 360 px shows no whole text on hover** (Stage/Slots › Narrow; D6: whole on hover). To verify and fix.
-  **FIXES-2.**
-- **The narrow line's ⋯ and View menus: rows read as disabled** (Stage/ToolbarLine at 500 px). To verify and fix.
-  **FIXES-2.**
-- **A choice menu opens with the focus on its first row, not the checked one** (the placement item's menu). **FIXES-2.**
-
 ## Carried
 
 - Escape on a view over the content before anything in the shell has the focus (the novice pass): slice-3's
@@ -27,6 +15,9 @@ From the novice pass (2026-12-06), each reproduced by the orchestrator in the pa
 
 ## Fixed
 
+- The novice pass's five (FIXES-2, `c63a7f3ee`): Escape ends the line story's tool; a side band's view takes the
+  band's height (it drew nothing); a cut chip's tip shows its whole text; menu rows that run in the text ink; a choice
+  menu opens on its checked row (no preview from the open, a second press closes a pressed menu).
 - A view's toolbar item never presses into nothing; the crowded rule folds the column opened last, a narrower
   width's fold the shell's (FIXES, `6e4348c12`).
 - The stage's lead a column of lines (CHROME's fix, D6 gains it at GATE 2).

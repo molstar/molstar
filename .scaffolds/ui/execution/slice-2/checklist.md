@@ -21,5 +21,5 @@
 - [x] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer and touch); the default docking (agreed 2026-12-06 as recommended, the authors: "Yes, as recommended"; question 3 `push`; `gate-2.md`)
 - [x] **FIXES** `fixes.md`'s open items after GATE 2 (`6e4348c12`)
 - [x] **The novice pass** after FIXES, its bugs reproduced before they are placed (2026-12-06: 16 findings, 5 to FIXES-2, `fixes.md`)
-- [ ] **The measurements**: the shell view loaded first (bound set at the first drawing lane's merge), a drag's frame and the free rectangle 0 B warm
+- [x] **The measurements**: the shell view loaded first (bound set at the first drawing lane's merge), a drag's frame and the free rectangle 0 B warm (2026-12-06, `c63a7f3ee`: the shell view 260.9 kB < 264, the stage view 205.2 kB < 225, headless models 212.3 kB < 214; the dock frame 0 B warm, the free rectangle on a drag frame 0 B, on a splitter frame 112 B ≤ 0.2 kB; a splitter frame's layout write 4937 B, +64 B by BANDS and +232 B by the crowded rule, accepted and re-based)
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; slice-3's plan

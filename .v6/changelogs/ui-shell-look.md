@@ -81,3 +81,6 @@
 - A view's toolbar item never presses into nothing: it takes the first placement the view allows, or says why not;
   when the side columns crowd the main area under its least width, the column opened last folds (a narrower window's
   fold comes back by itself when there is room).
+- Menus: rows that can run read in the text ink (not the muted one); a choice menu opens with the focus on its checked
+  row, and opening a menu never previews a row. A cut item's tip shows its whole text, wrapped. A band at the left or
+  right shows its view at the band's full height.
