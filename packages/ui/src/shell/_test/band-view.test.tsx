@@ -13,8 +13,10 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { flush, flushFrame } from '../../dom/index.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DomHost, flush, flushFrame } from '../../dom/index.js';
+import { Stage } from '../../stage/stage.js';
+import { StageModel } from '../../stage/stage-model.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import type { ShellOptions } from '../shell-model.js';
 import { key, type Mounted, mountShell, probeView, stubResizeObserver } from './fixture.js';
@@ -305,5 +307,61 @@ describe('folded, no room', () => {
     flush();
     expect(m.shell.bands.folded()).toEqual([]);
     expect(m.qa('[data-band-stack] [data-stack-part]').length).toBe(1);
+  });
+});
+
+describe('hover from a band', () => {
+  // frames run by hand (the relay sends the last move once a frame; the label hides a frame after it is emptied)
+  const host = DomHost.requestAnimationFrame;
+  let queue: ((t: number) => void)[] = [];
+  const frame = () => {
+    const run = queue;
+    queue = [];
+    for (const f of run) f(0);
+  };
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    DomHost.requestAnimationFrame = (f) => {
+      queue.push(f);
+      return 0;
+    };
+  });
+  afterEach(() => {
+    for (let i = 0; i < 10 && queue.length; i++) frame();
+    DomHost.requestAnimationFrame = host;
+    queue = [];
+  });
+
+  it("drives the content's stage's hover label: shown over the band, gone as it leaves", async () => {
+    const model = new StageModel({ empty: false, hoverPlacement: 'corner' });
+    m = mountShell(
+      [probeView('track', { region: { size: 60 }, moves: true })],
+      { moves: 'all' },
+      {
+        main: () => <Stage model={model} canvas={<div />} corner={<span>tools</span>} />,
+      },
+    );
+    m.shell.setArea(800, 400);
+    m.shell.place('track', 'band', 'top');
+    flush();
+    await Promise.resolve(); // the label's listeners attach once it is in the page
+    model.setHover(['Cell 42']);
+    flush();
+    const label = m.q<HTMLElement>('[data-msui-stage] [data-placement="corner"]')!;
+    const track = band(m, 'track');
+    track.dispatchEvent(new PointerEvent('pointerenter', { clientX: 200, clientY: 30 }));
+    track
+      .querySelector('[data-probe="track"]')!
+      .dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 200, clientY: 30 }));
+    frame();
+    flush();
+    expect(label.textContent).toContain('Cell 42');
+    expect(label.hasAttribute('aria-hidden')).toBe(false);
+    track.dispatchEvent(new PointerEvent('pointerleave', { clientX: 200, clientY: 300 }));
+    flush();
+    frame();
+    frame();
+    expect(label.getAttribute('aria-hidden')).toBe('true');
+    model.dispose();
   });
 });

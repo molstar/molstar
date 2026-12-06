@@ -16,6 +16,7 @@ spec's sections (`stage §2`). The code is the truth for how.
 | `toolbar-line.tsx`                                   | `ToolbarLine`: the toolbar line's view (§3.2)                                                    |
 | `toolbar-line-model.ts`                              | `lineFit`, `ToolbarLineModel`: the line's fit and idle hide, DOM-free (§3.2)                     |
 | `corner-stack.tsx`                                   | `CornerStack`: a corner's contributed parts, "N more" (§2, Corner stacks)                        |
+| `stage-labels.ts`                                    | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                   |
 | `empty-stage.tsx`, `../components/splash/splash.tsx` | `EmptyStage`, `GlassSplash` (§4)                                                                 |
 | `glass-empty-mark.tsx`                               | `GlassEmptyMark`: the Mol\* glass as an empty mark, opt in (§4)                                  |
 | `../components/logo/theme-change.ts`                 | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                   |

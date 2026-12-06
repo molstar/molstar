@@ -31,6 +31,7 @@ import { Icon, type IconName } from '../components/icon/icon.js';
 import { across, type BandBox, NoBands } from './bands.js';
 import { putBackMenu } from './view-menu.js';
 import { type CornerPart, CornerStack } from '../stage/corner-stack.js';
+import { relayHover } from '../stage/hover-label.js';
 import { UnmeasuredArea } from './shell-types.js';
 import { bandsOf, MinBandSize, type Side, type ViewRef } from './layout.js';
 import { KeptFrame } from './layer-hosts.js';
@@ -181,6 +182,16 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
       <BandEnd shell={shell} ref={ref} box={box} shown={shown} />
     </section>
   ) as HTMLElement;
+  // Hover from a band (shell §2.1, Bands; stage §2, the relay): the pointer over it drives the content's stage's hover
+  // label, as the content's own hover does; the stage found as the pointer comes (it is the app's, made after the shell)
+  let relay: { stage: Element; stop: () => void } | undefined;
+  on(el, 'pointerenter', () => {
+    const stage = el.closest('[data-msui-shell-main]')?.querySelector('[data-msui-stage]');
+    if (relay && relay.stage === stage && stage.isConnected) return;
+    relay?.stop();
+    relay = stage ? { stage, stop: relayHover(el, stage) } : undefined;
+  });
+  onCleanup(() => relay?.stop());
   // its end's chrome while the pointer is over it or the focus in it
   const hovered = hoverOrFocus(el);
   bind(hovered, (h) => shown.set(h));

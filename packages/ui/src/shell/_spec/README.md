@@ -514,6 +514,9 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   (`ShellOptions.band.foldTo`, default the top right; `bands.foldTo`), `--msui-stage-edge` in, over every band and its
   fade; the app's own parts (`ShellView`'s `bandCorner`) in it after the folded bands, in their order. Never gone: a
   folded band always has its button (past `max`, behind "N more").
+- **Hover from a band**: the pointer over a band drives the hover label of the content's stage (`relayHover`, stage §2,
+  The relay; the stage found in the main area as the pointer comes, made again when it changed), so what the band points
+  at is labelled where the content's own hover is.
 - **Saved with the layout**: a band is a group of one view in `MainNode.bands` with its `edge`, its `mode` (the
   person's; none: the view's `band.mode`, else `over`), its `size` (a kept size; none: it fits) and `folded`; a stored
   band of a wrong shape refuses the layout (`validateLayout`).

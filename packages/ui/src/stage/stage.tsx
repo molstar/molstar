@@ -45,18 +45,7 @@ export interface StageInsets {
   readonly bottomRight?: number;
 }
 
-/** The stage's own text (English by default, `DefaultStageLabels`): its corner stacks' (§2). */
-export interface StageLabels {
-  /** A corner stack's button for its `n` parts not shown. */
-  more(n: number): string;
-  /** A corner stack's button back to `max` parts. */
-  fewer: string;
-}
-
-export const DefaultStageLabels: StageLabels = {
-  more: (n) => `${n} more`,
-  fewer: 'Fewer',
-};
+export { DefaultStageLabels, type StageLabels } from './stage-labels.js';
 
 /** The stage's insets as its custom properties, one per edge and corner (stage §2). */
 const InsetProps = [
