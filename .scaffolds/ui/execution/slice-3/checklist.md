@@ -1,7 +1,7 @@
 # Checklist: slice-3
 
 <!-- Stage 0: the plan -->
-- [ ] GATE 0: the plan agreed, its eight questions answered
+- [x] GATE 0: the plan agreed, its eight questions answered (agreed 2026-12-06 as recommended, the authors: "Yes, as recommended")
 
 <!-- Stage 1: the models -->
 - [ ] **SELECTION** (`briefs/selection.md`, strong) `ListSelection` over a port, `fromPointer`, `fromKey`; `PickPath`; the `selection/` folder and its `_spec`; the quick perf case

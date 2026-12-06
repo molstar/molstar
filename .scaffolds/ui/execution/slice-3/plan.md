@@ -177,3 +177,5 @@ Components C1–C14 (slice-4); Seq\*'s menus and keys; a drag to select in a lis
 
 SELECTION and KEYS after Gate 0; MENUS, LISTS and BAR after GATE 1; STRUCT and CARRIED after stage 2's merges; FIXES
 after GATE 2.
+
+Re-planned 2026-12-06: Gate 0 agreed, its eight questions as recommended (the authors: "Yes, as recommended").

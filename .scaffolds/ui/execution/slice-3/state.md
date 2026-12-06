@@ -4,15 +4,15 @@ Branch: `ui/scaffold`
 
 ## Where it stands
 
-slice-2 closed 2026-12-06; its carried items are in `fixes.md`. The plan drafted; Gate 0 asked.
+slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2026-12-06, as recommended).
 
 ## In progress
 
-- GATE 0: the plan's eight questions asked.
+- SELECTION and KEYS (`briefs/selection.md`, `briefs/keys.md`), side by side.
 
 ## Next
 
-1. On Gate 0's answers: SELECTION's and KEYS' briefs, their worktrees, the lanes.
+1. Review and merge both; GATE 1's sheet.
 
 ## Blockers and open questions
 
