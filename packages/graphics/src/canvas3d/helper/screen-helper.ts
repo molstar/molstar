@@ -145,14 +145,18 @@ export class ScreenHelper {
   private sceneList: Scene[] | undefined = undefined;
   private readonly cameras = new WeakMap<ICamera, ScreenCamera>();
   /**
-   * The layer's size relative to the canvas: an image larger than the canvas (`ImagePass`) draws the layer as large
-   * as the canvas shows it, its CSS pixel this many of the canvas's device pixels (1: the canvas's own)
+   * The frame's size relative to the canvas: an image larger than the canvas (`ImagePass`) draws the layer, and the
+   * scene's sizes in CSS pixels, as large as the canvas shows them, a CSS pixel this many of the canvas's device pixels
+   * (1: the canvas's own)
    */
   pixelScale = 1;
 
   constructor(private graphics: GraphicsContext) {}
 
-  /** The device pixels of one of the layer's CSS pixels: the context's pixel ratio by `pixelScale` */
+  /**
+   * The device pixels of one of the frame's CSS pixels: the context's pixel ratio by `pixelScale`, what the passes
+   * draw with (`Renderer.setPixelRatio`)
+   */
   get pixelRatio() {
     return this.graphics.pixelRatio * this.pixelScale;
   }

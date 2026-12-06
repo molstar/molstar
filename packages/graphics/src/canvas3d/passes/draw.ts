@@ -1622,7 +1622,9 @@ export class DrawPass {
     renderer.setTransparentBackground(transparentBackground);
     if (b.drawing) {
       renderer.setDrawingBufferSize(this.colorTarget.getWidth(), this.colorTarget.getHeight());
-      renderer.setPixelRatio(this.graphics.pixelRatio);
+      // an image larger than the canvas by its scale (`ScreenHelper.pixelScale`): sizes in CSS pixels (lines, points
+      // without size attenuation, the levels of detail) take the share of it they take on the canvas
+      renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
     }
 
     if (StereoCamera.is(camera)) {

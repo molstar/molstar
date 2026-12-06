@@ -422,6 +422,20 @@ export function lineCages(): Lines {
   return builder.getLines();
 }
 
+/** One point at `(x, y, z)` */
+export function singlePoint(x: number, y: number, z: number): Points {
+  const builder = PointsBuilder.create(1, 1);
+  builder.add(x, y, z, 0);
+  return builder.getPoints();
+}
+
+/** One line from `start` to `end` */
+export function singleLine(start: Vec3, end: Vec3): Lines {
+  const builder = LinesBuilder.create(1, 1);
+  builder.add(start[0], start[1], start[2], end[0], end[1], end[2], 0);
+  return builder.getLines();
+}
+
 /** Connected strips (`StripLinesBuilder`): a helix, a zigzag of sharp turns and a strip of a single line */
 export function lineStrips(): Lines {
   const builder = StripLinesBuilder.create(64, 16);

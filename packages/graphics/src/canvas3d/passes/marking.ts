@@ -585,7 +585,7 @@ export class MarkingPass {
     const { x, y, width, height } = camera.viewport;
 
     renderer.setDrawingBufferSize(this.maskTarget.getWidth(), this.maskTarget.getHeight());
-    renderer.setPixelRatio(this.graphics.pixelRatio);
+    renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
     renderer.setViewport(x, y, width, height);
     this.update(props, renderer.props, dim, depthTest, shading, base.texture, transparentDepth, camera);
 

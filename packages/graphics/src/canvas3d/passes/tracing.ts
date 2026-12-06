@@ -450,7 +450,7 @@ export class TracingPass {
       renderer.setTransparentBackground(transparentBackground);
       if (b.drawing) {
         renderer.setDrawingBufferSize(this.composeTarget.getWidth(), this.composeTarget.getHeight());
-        renderer.setPixelRatio(this.graphics.pixelRatio);
+        renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
         renderer.setViewport(x, y, width, height);
         renderer.update(camera, scene, frame);
       }

@@ -19,6 +19,8 @@ import {
   cylinderStar,
   lineCages,
   lineStrips,
+  singleLine,
+  singlePoint,
   meshPrimitives,
   meshTorus,
   pointSphere,
@@ -367,6 +369,23 @@ async function checkSmoothingInstances(graphics: GraphicsContext): Promise<strin
   return errors;
 }
 
+/** The most pixels unlike the background (the top-left corner's) in one column, between rows `y0` and `y1` */
+function tallestColumn(image: ImageData, y0: number, y1: number) {
+  const { data, width } = image;
+  let most = 0;
+  for (let x = 0; x < width; ++x) {
+    let count = 0;
+    for (let y = y0; y < y1; ++y) {
+      const i = (y * width + x) * 4;
+      let d = 0;
+      for (let c = 0; c < 3; ++c) d = Math.max(d, Math.abs(data[i + c] - data[c]));
+      if (d > 64) ++count;
+    }
+    most = Math.max(most, count);
+  }
+  return most;
+}
+
 export const GeometryCases: VisualTestCase[] = [
   {
     id: 'geometry/mesh/primitives',
@@ -672,6 +691,39 @@ export const GeometryCases: VisualTestCase[] = [
     },
     scene: async () => [await shapeRepr('lines', lineStrips(), { props: { sizeFactor: 8 } })],
   },
+  ...[1, 2].map(
+    (imageScale): VisualTestCase => ({
+      id: `geometry/pixel-sizes/image-scale-${imageScale}`,
+      description: `Sizes in CSS pixels in an image ${imageScale === 1 ? 'as large as' : 'twice'} the canvas: a square point 12 pixels high (red) and a line 6 pixels wide (blue), ${imageScale === 1 ? 'as on the canvas' : 'twice as many pixels: the share of the image they take on the canvas'}.`,
+      imageScale,
+      camera: {
+        target: Vec3.create(0, 0, 0),
+        position: Vec3.create(0, 0, 20),
+        up: Vec3.create(0, 1, 0),
+        radius: 5,
+        radiusMax: 5,
+      },
+      scene: async () => [
+        await shapeRepr('point', singlePoint(0, 2, 0), {
+          colors: [Color(0xe41a1c)],
+          props: { pointStyle: 'square', sizeFactor: 12 },
+        }),
+        await shapeRepr('line', singleLine(Vec3.create(-3, -2, 0), Vec3.create(3, -2, 0)), {
+          colors: [Color(0x377eb8)],
+          props: { sizeFactor: 6 },
+        }),
+      ],
+      checkImage: (image) => {
+        const errors: string[] = [];
+        const point = tallestColumn(image, 0, image.height >> 1);
+        const line = tallestColumn(image, image.height >> 1, image.height);
+        if (Math.abs(point - 12 * imageScale) > 1)
+          errors.push(`the point ${point} pixels high, not ${12 * imageScale}`);
+        if (Math.abs(line - 6 * imageScale) > 1) errors.push(`the line ${line} pixels wide, not ${6 * imageScale}`);
+        return errors;
+      },
+    }),
+  ),
   {
     id: 'geometry/text/labels',
     tags: ['smoke'],

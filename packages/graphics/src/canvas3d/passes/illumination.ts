@@ -583,7 +583,7 @@ export class IlluminationPass {
     const { renderer, camera, scene, frame } = ctx;
     renderer.setTransparentBackground(this.drawPass.isSceneTransparent(scene, props));
     renderer.setDrawingBufferSize(this.tracing.composeTarget.getWidth(), this.tracing.composeTarget.getHeight());
-    renderer.setPixelRatio(this.graphics.pixelRatio);
+    renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
     const { x, y, width, height } = camera.viewport;
     renderer.setViewport(x, y, width, height);
     renderer.update(camera, scene, frame);
@@ -665,7 +665,7 @@ export class IlluminationPass {
 
     if (b.drawing) {
       renderer.setDrawingBufferSize(this.tracing.composeTarget.getWidth(), this.tracing.composeTarget.getHeight());
-      renderer.setPixelRatio(this.graphics.pixelRatio);
+      renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
       renderer.setViewport(x, y, width, height);
       renderer.update(camera, scene, frame);
     }
