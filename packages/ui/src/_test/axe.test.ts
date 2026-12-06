@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterEach, describe, expect, it } from 'vitest';
+import { axeViolations } from '../testing/axe.js';
+
+// The views' axe helper (`testing/axe.ts`): a name holds the visible words (styles §10; WCAG 2.5.3, label in name), the
+// rule axe ships off by default, run wherever the helper runs.
+
+afterEach(() => {
+  document.body.textContent = '';
+});
+
+function button(label: string, shown: string): HTMLElement {
+  const host = document.createElement('div');
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.setAttribute('aria-label', label);
+  b.textContent = shown;
+  host.append(b);
+  document.body.append(host);
+  return host;
+}
+
+describe('axeViolations: a name holds the visible words', () => {
+  it('reports a button showing "2×" named "Speed"', async () => {
+    expect(await axeViolations(button('Speed', '2×'))).toMatch(/^label-content-name-mismatch: /);
+  });
+
+  it('passes it named "Speed, 2×", and an icon-only button named by its aria-label', async () => {
+    expect(await axeViolations(button('Speed, 2×', '2×'))).toBe('');
+    const host = document.createElement('div');
+    host.innerHTML = '<button type="button" aria-label="Close"><svg aria-hidden="true"></svg></button>';
+    document.body.append(host);
+    expect(await axeViolations(host)).toBe('');
+  });
+
+  it('never turns the rule off for a caller', async () => {
+    await expect(axeViolations(button('Speed', '2×'), ['label-content-name-mismatch'])).rejects.toThrow(
+      /label-content-name-mismatch/,
+    );
+  });
+});

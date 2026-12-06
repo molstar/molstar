@@ -7,17 +7,72 @@
 import axe from 'axe-core';
 
 // axe for the views' tests: WCAG 2.2 A and AA and best practices, less what jsdom cannot evaluate (no layout, no painted
-// colors) and the page-level rules (a view is mounted in a bare container).
+// colors) and the page-level rules (a view is mounted in a bare container); plus a name holds the visible words (styles
+// §10; WCAG 2.5.3, label in name), enabled by id (axe has shipped it as experimental, off under its tags) and given the
+// canvas it reads text through (`withTextCanvas`): without one it threw in jsdom, and a check that throws reported nothing.
 
 const Tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const Off = ['color-contrast', 'region', 'target-size'];
+/** Run wherever the helper runs, never turned off by a caller: an exception is the spec's (styles §10), not a test's. */
+const On = ['label-content-name-mismatch'];
 
-/** The violations under `root`, one per line with its nodes; '' when there are none. */
+/**
+ * The violations under `root`, one per line with its nodes; '' when there are none. `off`: rules a caller's mount cannot
+ * meet (a page-level rule in a bare container); never one of `On`.
+ */
 export async function axeViolations(root: Element, off: readonly string[] = []): Promise<string> {
+  const kept = off.filter((id) => On.includes(id));
+  if (kept.length) throw new Error(`axeViolations: ${kept.join(', ')} is never turned off (styles §10)`);
   const rules: Record<string, { enabled: boolean }> = {};
   for (const id of [...Off, ...off]) rules[id] = { enabled: false };
-  const r = await axe.run(root, { runOnly: { type: 'tag', values: Tags }, rules, resultTypes: ['violations'] });
-  return r.violations.map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.html}`).join('\n')}`).join('\n');
+  for (const id of On) rules[id] = { enabled: true };
+  const r = await withTextCanvas(() =>
+    axe.run(root, { runOnly: { type: 'tag', values: Tags }, rules, resultTypes: ['violations', 'incomplete'] }),
+  );
+  // a rule whose check threw is "incomplete", not a violation: reported, or it would pass unchecked
+  const failed = r.incomplete
+    .map((v) => ({
+      ...v,
+      nodes: v.nodes.filter((n) => n.none.concat(n.all, n.any).some((c) => c.id === 'error-occurred')),
+    }))
+    .filter((v) => v.nodes.length)
+    .map((v) => ({ ...v, help: `axe failed to check it: ${v.help}` }));
+  return [...r.violations, ...failed]
+    .map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.html}`).join('\n')}`)
+    .join('\n');
+}
+
+/**
+ * Runs `run` with a 2D canvas context where the document has none (jsdom). Why: axe reads the visible words of a name
+ * through a canvas (`label-content-name-mismatch` drops an icon font's ligature, e.g. "close" drawn as ✕), and throws
+ * without one. This context draws every character as ink of the same width, so no text reads as a ligature: the
+ * visible words are the text, as an icon that is no text (an SVG) is none.
+ */
+async function withTextCanvas<T>(run: () => Promise<T>): Promise<T> {
+  const proto = globalThis.HTMLCanvasElement?.prototype;
+  if (!proto || !globalThis.navigator?.userAgent.includes('jsdom')) return run();
+  const own = proto.getContext;
+  proto.getContext = function (this: HTMLCanvasElement, id: string) {
+    if (id !== '2d') return null;
+    const canvas = this;
+    return {
+      canvas,
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'top',
+      measureText: (text: string) => ({ width: 10 * [...text].length }),
+      fillText() {},
+      clearRect() {},
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({
+        data: new Uint8ClampedArray(Math.max(1, Math.ceil(w)) * Math.max(1, Math.ceil(h)) * 4).fill(255),
+      }),
+    } as unknown as CanvasRenderingContext2D;
+  } as typeof proto.getContext;
+  try {
+    return await run();
+  } finally {
+    proto.getContext = own;
+  }
 }
 
 /**
