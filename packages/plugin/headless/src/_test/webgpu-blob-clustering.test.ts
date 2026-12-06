@@ -395,6 +395,8 @@ describe.skipIf(!WebGPU.module)('blob surface clustering on WebGPU', () => {
           let groupMismatches = 0;
           let cpuCells = 0;
           let unkeptNeighbours = 0;
+          // cells of the reference not kept: only of a blob within f32's rounding of the cutoff (another device's)
+          let missedMax = 0;
           for (const k of checked) {
             const f = fieldSegments[k];
             const { atomStart, atomCount } = segments[k];
@@ -467,8 +469,8 @@ describe.skipIf(!WebGPU.module)('blob surface clustering on WebGPU', () => {
                 for (let z = 0; z < nz; ++z) {
                   const i = (x * ny + y) * nz + z;
                   const c = gpuCell(x + x0, y + y0, z + z0);
-                  if (sum[i] > 0) {
-                    expect(c).toBeGreaterThanOrEqual(0);
+                  if (sum[i] > 0 && c < 0) missedMax = Math.max(missedMax, sum[i]);
+                  else if (sum[i] > 0) {
                     // the cells two away (an edge's points and their normals' differences) kept
                     for (let corner = 0; corner < 8; ++corner) {
                       const n = [x + x0, y + y0, z + z0].map((v, d) =>
@@ -525,6 +527,7 @@ describe.skipIf(!WebGPU.module)('blob surface clustering on WebGPU', () => {
           // the radius's rounding a wider band about the cutoff
           expect(cutoffFlips).toBeLessThan(sh ? 50 : 10);
           expect(unkeptNeighbours).toBe(0);
+          expect(missedMax, 'a reference cell not kept').toBeLessThan(2 * Math.exp(-4 * smoothness));
           // the largest of two blobs within f32's rounding: the other's
           expect(groupMismatches).toBeLessThan(sh ? 50 : 10);
 

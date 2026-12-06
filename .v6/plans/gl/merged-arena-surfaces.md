@@ -388,7 +388,7 @@ The design:
    again) reached a merged object only with a mark: Canvas3D applied changed values (`Scene.updateChanged`) only when
    marking. A merged surface extracted again drew its old range, whose triangles' pages were taken by others (the
    GPU surface visual cases garbled since step 3; step 2's table base moved the same, unseen). Canvas3D applies them
-   before a frame and an image (`Scene.hasChanged`); the frame drawn by what changed them (a readback settled:
+   before a frame and an image, of the merged objects alone (`Scene.updateChangedMembers`); the frame drawn by what changed them (a readback settled:
    `requestDraw`), not forced (a mark's values drawn by its marking alone). Measured (still frames): 10 k units 2.49
    -> 1.08 ms (the opaque pass 2.28 -> 1.09 ms; the CPU meshes merged 1.03), 1 k units 0.96 -> 0.42 ms (0.25 on the
    GPU); 3j3q's molecular surfaces at 8 Å (one merged object, 465 k triangles) 0.37 -> 0.35 ms, the opaque pass 0.13

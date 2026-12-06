@@ -2159,14 +2159,12 @@ namespace Canvas3D {
     }
 
     /**
-     * Values changed outside an update of their objects, applied (`Scene.updateChanged`): observed cells, e.g. a merged
-     * object's member written after the commit (an arena surface's count read back, or its triangles extracted again
-     * into another range), before a frame or an image draws them; whether any were
+     * Merged objects' member cells changed outside an update of their objects, applied (`Scene.updateChangedMembers`):
+     * e.g. an arena surface's count read back, or its triangles extracted again into another range, before a frame or
+     * an image draws them; whether any were
      */
     function applyChangedValues() {
-      if (!scene.hasChanged) return false;
-      scene.updateChanged(true);
-      return true;
+      return scene.updateChangedMembers(true);
     }
 
     const sceneCommitTimeoutMs = 250;
