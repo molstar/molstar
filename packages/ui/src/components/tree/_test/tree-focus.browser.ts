@@ -7,10 +7,11 @@
 // A tree in Chromium (tree §1, styles §10, list §2), by hand (`pnpm -C packages/ui test:browser`): a row's focus to the
 // frame drawn at most a plain button's plus 4 ms (the medians of 20); a cut row's whole text on hover, an uncut one's
 // none; a grouped list's head at the top while its group scrolls. The page (`tree-focus.fixture.tsx`) is built with
-// Vite's build API into `MOLSTAR_BROWSER_OUT` (else a temporary folder) and loaded from `file://` in Playwright's
-// installed Chromium: the revision this Playwright asks for, else the newest one installed, else `MOLSTAR_BROWSER`.
+// Vite's build API into `MOLSTAR_BROWSER_OUT` (else a temporary folder, removed after the run) and loaded from `file://`
+// in an installed Chromium (`browserPath`). `tsconfig.browser.json` type-checks this tier (the package's excludes
+// `_test`); `test:browser` runs it first.
 
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -19,15 +20,18 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 const src = resolve(import.meta.dirname, '../../..');
+/** A temporary folder of the run's own (removed after it), unless `MOLSTAR_BROWSER_OUT` names where to keep the page. */
+const temporary = !process.env.MOLSTAR_BROWSER_OUT;
 const out = process.env.MOLSTAR_BROWSER_OUT
   ? resolve(process.env.MOLSTAR_BROWSER_OUT, 'tree-focus')
   : mkdtempSync(join(tmpdir(), 'msui-tree-focus-'));
 
-/** An installed Chromium: the env's, this Playwright's own revision, else the newest in its cache. Never downloaded. */
-function browserPath(): string | undefined {
+/**
+ * An installed Chromium, never downloaded: `MOLSTAR_BROWSER`, else in Playwright's cache the newest headless shell, else
+ * the newest full Chromium (run headless); none installed fails here, naming where it looked.
+ */
+function browserPath(): string {
   if (process.env.MOLSTAR_BROWSER) return process.env.MOLSTAR_BROWSER;
-  const own = chromium.executablePath();
-  if (existsSync(own)) return undefined;
   const cache =
     process.env.PLAYWRIGHT_BROWSERS_PATH ??
     (process.platform === 'darwin'
@@ -35,7 +39,8 @@ function browserPath(): string | undefined {
       : process.platform === 'win32'
         ? join(homedir(), 'AppData/Local/ms-playwright')
         : join(homedir(), '.cache/ms-playwright'));
-  if (!existsSync(cache)) throw new Error(`no Playwright Chromium installed (${cache})`);
+  if (!existsSync(cache))
+    throw new Error(`no Playwright Chromium installed (no ${cache}); set MOLSTAR_BROWSER to a Chromium's executable`);
   const names = [
     'chrome-headless-shell',
     'chrome-headless-shell.exe',
@@ -64,7 +69,9 @@ function browserPath(): string | undefined {
       if (hit) return hit;
     }
   }
-  throw new Error(`no Playwright Chromium installed in ${cache}`);
+  throw new Error(
+    `no Playwright headless shell or Chromium installed in ${cache}; set MOLSTAR_BROWSER to a Chromium's executable`,
+  );
 }
 
 let browser: Browser;
@@ -112,6 +119,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await browser?.close();
+  if (temporary) rmSync(out, { recursive: true, force: true });
 });
 
 describe('a tree in Chromium', () => {
