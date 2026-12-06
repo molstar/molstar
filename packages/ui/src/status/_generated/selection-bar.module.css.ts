@@ -52,11 +52,11 @@ defineStyles('status/selection-bar.module.css', `@layer msui.components {
   border: 0;
   display: inline-flex;
 
-  &:enabled {
+  &:not([aria-disabled="true"]) {
     cursor: pointer;
   }
 
-  &:enabled:hover {
+  &:not([aria-disabled="true"]):hover {
     background: var(--msui-control-hover);
   }
 

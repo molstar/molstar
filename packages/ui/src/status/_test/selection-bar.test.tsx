@@ -77,6 +77,15 @@ describe('SelectionBar', () => {
     expect(words.textContent).toBe('2 items');
   });
 
+  it('without a focus the words take no press but still the pointer: their whole text on hover', () => {
+    const { host } = mount(() => <SelectionBar count={new State(4)} label={new State('4 files')} clear={() => {}} />);
+    const words = bar(host)!.querySelector<HTMLElement>('[data-part="focus"]')!;
+    expect(words.hasAttribute('disabled')).toBe(false);
+    expect(words.getAttribute('aria-disabled')).toBe('true');
+    expect(words.getAttribute('data-tip')).toBe('4 files');
+    press(words);
+  });
+
   it('a Narrow to per kind with its count, only for a mixed set', () => {
     const count = new State(3);
     const kinds = new State<readonly SelectionKindCount[]>([

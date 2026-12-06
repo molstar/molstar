@@ -44,11 +44,11 @@
   font-size: var(--msui-text-md);
   line-height: var(--msui-leading-md);
 
-  &:enabled {
+  &:not([aria-disabled="true"]) {
     cursor: pointer;
   }
 
-  &:enabled:hover {
+  &:not([aria-disabled="true"]):hover {
     background: var(--msui-control-hover);
   }
 

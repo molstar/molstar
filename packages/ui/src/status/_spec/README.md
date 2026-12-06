@@ -87,15 +87,15 @@ right); the views are standalone.
   selection of many is the selection bar's.
 - **`SelectionBar`** (`selection-bar.tsx`, a module of its own), for a stage's `row` slot (stage §2): the selection in
   the app's words (`label`, a state; empty or none: `labels.count(n)`, "3 items", plurals by `Intl.PluralRules`) with
-  its count (`count`), whole on hover; a press on them runs the app's `focus`, its ✕ `clear`; past one kind (`kinds`:
-  `{ id, label, count }`), a **Narrow to** button per kind with its count (`narrow(id)`); then the app's first actions
-  (`actions`, a state of `CommandItem`s, commands §7: greyed with their reason while blocked, made once per id so a
-  reason that clears keeps the button and its focus); ⋯ (`onMore(anchor)`) for the selection's menu, which the app opens
-  through its menu routes (context-menu §3; the bar imports none). Nothing is drawn while `count` is 0, so the stage's
-  row holds no bar and the status keeps its line. **One line**: a raised surface a header high that never wraps; its
-  words cut first (an ellipsis), then a Narrow to (its words before its count, clipped: never over the next button); the
-  ✕, the actions and ⋯ never shrink. Why: the shell's slots yield by cutting, never by wrapping or overlapping, and the
-  count and the actions are what the person acts on.
+  its count (`count`), whole on hover; a press on them runs the app's `focus` (none: `aria-disabled`, so their tip still
+  shows), its ✕ `clear`; past one kind (`kinds`: `{ id, label, count }`), a **Narrow to** button per kind with its count
+  (`narrow(id)`); then the app's first actions (`actions`, a state of `CommandItem`s, commands §7: greyed with their
+  reason while blocked, made once per id so a reason that clears keeps the button and its focus); ⋯ (`onMore(anchor)`)
+  for the selection's menu, which the app opens through its menu routes (context-menu §3; the bar imports none). Nothing
+  is drawn while `count` is 0, so the stage's row holds no bar and the status keeps its line. **One line**: a raised
+  surface a header high that never wraps; its words cut first (an ellipsis), then a Narrow to (its words before its
+  count, clipped: never over the next button); the ✕, the actions and ⋯ never shrink. Why: the shell's slots yield by
+  cutting, never by wrapping or overlapping, and the count and the actions are what the person acts on.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, `SelectionBar`, one prop on each (no per-string props); parametrized ones are
   functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading 1tqn`): two running tasks'

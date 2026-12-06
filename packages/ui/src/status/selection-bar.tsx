@@ -66,7 +66,8 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels }) {
       type="button"
       class={classes.words}
       data-part="focus"
-      disabled={!props.focus}
+      // without a focus nothing to press, but still hovered for its whole words (a disabled button takes no pointer)
+      aria-disabled={props.focus ? undefined : 'true'}
       onClick={() => props.focus?.()}
     >
       <span class={classes.text}>{text}</span>
