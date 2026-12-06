@@ -20,20 +20,23 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 - **The calls**: `click(key)` selects it alone (the app's `selectOne` when given: it picks a parent, it flies there) and
   sets the anchor; `toggle(key)` (Mod) adds or removes it and sets the anchor, keeping members another writer added;
   `extend(key)` (Shift) selects the shown rows from the anchor to it in the rows' order, the anchor kept, so a second
-  Shift ranges from the same row; with no anchor, or one the filter hides, it is a click. A `key` not shown changes
-  nothing (no selection, no anchor on a hidden row): a range needs both ends in view. `all()` (Mod+A) a copy of the
-  shown rows. `escape()` clears the selection and forgets the anchor, and returns false when already empty, so Escape
-  goes on to the next rung of the app's ladder. Why: Finder's, Figma's and VS Code's lists, one grammar everywhere.
+  Shift ranges from the same row; with no anchor, or one the filter hides, it is a click. `extendFrom(from, to)` is a
+  Shift+↑↓ move from the row `from` to the row `to`: `extend(to)`, the anchor first set to `from` when none is shown
+  (the range starts where the focus was). A `key` not shown changes nothing (no selection, no anchor on a hidden row): a
+  range needs both ends in view. `all()` (Mod+A) a copy of the shown rows. `escape()` clears the selection and forgets
+  the anchor, and returns false when already empty, so Escape goes on to the next rung of the app's ladder. Why:
+  Finder's, Figma's and VS Code's lists, one grammar everywhere.
 - **Events to calls** (`fromPointer(e, key, mac?)`, `fromKey(e, mac?)`, true when taken; `mac` defaults to
   `KeyPlatform.mac`): Mod is ⌘ on a Mac, Ctrl elsewhere. A press: Shift extends (over Mod: Shift+Mod replaces the
   selection with the range, as a plain Shift does; Finder's and Explorer's adding the range to it is not taken), Mod
   toggles, else a click; a button other than the primary is not taken, nor any press with ⌃ on a Mac, whatever else is
-  held (macOS opens its context menu on it). A key: Mod+A (by `code` on another layout, never with Shift or Alt) and
-  Escape (no modifier). A text field's keys (a text input, a textarea, a select, contenteditable; the composed path's
-  first item across a shadow root), an IME's (composing, `Process`), a repeat and a key another handler took
-  (`defaultPrevented`) are never taken, as the command manager's keys (commands §6.1). Why: the field owns its
-  select-all and its Escape; a held key acts once, and a held Escape does not run the next rung. The text-field rule is
-  the keymap's (commands §6.1), repeated until `commands/keys` exports it.
+  held (macOS opens its context menu on it). A Shift+↑↓ is the list's (it knows the next row): it moves the focus and
+  calls `extendFrom`. A key: Mod+A (by `code` on another layout, never with Shift or Alt) and Escape (no modifier). A
+  text field's keys (a text input, a textarea, a select, contenteditable; the composed path's first item across a shadow
+  root), an IME's (composing, `Process`), a repeat and a key another handler took (`defaultPrevented`) are never taken,
+  as the command manager's keys (commands §6.1). Why: the field owns its select-all and its Escape; a held key acts
+  once, and a held Escape does not run the next rung. The text-field rule is the keymap's (commands §6.1), repeated
+  until `commands/keys` exports it.
 - **A Shift press selects no text**: a list taking the grammar (a tree's rows, a virtual list's) prevents the default of
   a primary Shift+mousedown on a row itself or its words (a control in a row, a field or a button, keeps its own press:
   its caret, its focus), so the browser does not extend the page's text selection over the labels; the row's click still

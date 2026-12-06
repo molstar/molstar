@@ -7,7 +7,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
-import { chordId, fieldKeepsChord, formatChord, keyHint, parseChord } from '../keys.js';
+import { ariaKeyShortcut, chordId, fieldKeepsChord, formatChord, keyHint, keyShortcutOf, parseChord } from '../keys.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition, KeyChord } from '../types.js';
 
@@ -325,5 +325,37 @@ describe('the chord rules (commands §6.1, §6.5)', () => {
     expect(manager.handleKey({ key: 'z', metaKey: true, target: document.body }, true)).toBe(true);
     await new Promise((r) => setTimeout(r, 0));
     expect(context.value.log).toEqual(['undo']);
+  });
+});
+
+describe('keyShortcutOf: a key hint as shown, in aria-keyshortcuts’ syntax', () => {
+  it('reads both platforms’ forms, every chord formatChord and keyHint show', () => {
+    expect(keyShortcutOf('⌘K')).toBe('Meta+K');
+    expect(keyShortcutOf('⇧⌘Z')).toBe('Shift+Meta+Z');
+    expect(keyShortcutOf('⌃⌥↑')).toBe('Control+Alt+ArrowUp');
+    expect(keyShortcutOf('Ctrl+Shift+Z')).toBe('Control+Shift+Z');
+    expect(keyShortcutOf('Alt+↑')).toBe('Alt+ArrowUp');
+    // `+` separates keys in aria-keyshortcuts: the plus key is `Plus`
+    expect(keyShortcutOf('Ctrl++')).toBe('Control+Plus');
+    expect(keyShortcutOf('⌘+')).toBe('Meta+Plus');
+    expect(ariaKeyShortcut({ key: '+', mod: true }, false)).toBe('Control+Plus');
+    expect(ariaKeyShortcut({ key: '+', mod: true }, true)).toBe('Meta+Plus');
+    expect(ariaKeyShortcut({ key: 'z', mod: true, shift: true }, true)).toBe('Meta+Shift+Z');
+    expect(keyShortcutOf('Ctrl+F2')).toBe('Control+F2');
+    expect(keyShortcutOf('Shift+Tab')).toBe('Shift+Tab');
+    for (const mac of [true, false]) {
+      for (const chord of [
+        { key: 'k', mod: true },
+        { key: 'z', mod: true, shift: true },
+        { key: 'arrowleft', alt: true },
+      ]) {
+        expect(keyShortcutOf(formatChord(chord, mac))).toBeDefined();
+      }
+    }
+  });
+
+  it('is undefined for words, counts and a key alone', () => {
+    for (const text of ['12 picked', 'Cancel', 'K', 'Allow once: a.org', '3 / 8', '', '⌘', 'Ctrl+', 'Shift+Tab key'])
+      expect(keyShortcutOf(text)).toBeUndefined();
   });
 });

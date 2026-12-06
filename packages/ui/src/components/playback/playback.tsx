@@ -668,6 +668,8 @@ function ClipGroup(props: {
 }) {
   const { clip, labels, fold, format } = props;
   const none = derive(clip.duration, (d) => !(d > 0));
+  // disabled with why (playback §4): each control's tip and description the group's reason, never its enabled tip
+  const why = derive(none, (n) => (n ? labels.noAnimation : undefined));
   const action = derive([clip.playing, clip.time, clip.duration, clip.loop], () => clipAction(clip));
   const progress = derive([clip.time, clip.duration], (t, d) => `${d > 0 ? (100 * Math.min(t, d)) / d : 0}%`);
   const full = derive(props.layout, (l) => l === 'full');
@@ -684,7 +686,7 @@ function ClipGroup(props: {
           icon={<Icon name="repeat" />}
           title={labels.loop}
           pressed={clip.loop}
-          disabled={none}
+          reason={why}
           onClick={() => clip.setLoop?.(!clip.loop.value)}
         />
       ) : (
@@ -710,14 +712,16 @@ function ClipGroup(props: {
           return l ? labels.loopingValue(v) : v;
         })}
         data-tip={derive(
-          [props.layout, props.title ?? None, clip.time, clip.duration, clip.loop],
-          (layout, title, t, d, l) => {
+          [props.layout, props.title ?? None, clip.time, clip.duration, clip.loop, why],
+          (layout, title, t, d, l, reason) => {
+            if (reason) return reason;
             // Full: the step's title (the time is beside it); compact: the time and the loop the bar does not show.
             if (layout === 'full') return title;
             const at = labels.position(format(t, 'seconds'), format(d, 'seconds'));
             return l ? labels.loopingValue(at) : at;
           },
         )}
+        aria-description={why}
         disabled={none}
         onInput={(e: Event) => seeking.offer(Number((e.currentTarget as HTMLInputElement).value))}
       />
@@ -739,7 +743,7 @@ function ClipGroup(props: {
         title={derive(action, (a) =>
           a === 'pause' ? labels.pauseAnimation : a === 'replay' ? labels.replay : labels.playAnimation,
         )}
-        disabled={none}
+        reason={why}
         onClick={() => pressClip(clip)}
       />
     </>
@@ -769,7 +773,7 @@ function ClipGroup(props: {
                 aria-label={labels.animationScrubber}
                 aria-expanded={fold.expanded}
                 aria-controls={fold.id}
-                disabled={none}
+                reason={why}
                 onClick={() => fold.toggle()}
               />
             </span>

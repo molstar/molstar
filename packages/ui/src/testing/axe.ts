@@ -19,3 +19,17 @@ export async function axeViolations(root: Element, off: readonly string[] = []):
   const r = await axe.run(root, { runOnly: { type: 'tag', values: Tags }, rules, resultTypes: ['violations'] });
   return r.violations.map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.html}`).join('\n')}`).join('\n');
 }
+
+/**
+ * An element's accessible name as axe computes it (accname: `aria-labelledby`, hidden parts it names, `aria-label`, its
+ * text): what a reader announces, for a test reading a name against the words shown.
+ */
+export function accessibleName(el: Element): string {
+  const root = el.ownerDocument.documentElement;
+  axe.setup(root);
+  try {
+    return axe.commons.text.accessibleText(el).trim();
+  } finally {
+    axe.teardown();
+  }
+}

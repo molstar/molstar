@@ -10,6 +10,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { openContextMenu, openMenuBeside, openMenuBelow } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
+import { captionName } from '../components/toolbar/caption-name.js';
 import { For, observeResize, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import { allGroups, homeOf, inRegion, railGroup, type GroupNode, type ShellLayout } from './layout.js';
@@ -132,6 +133,8 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
       return el;
     }
     const item = e.item!;
+    // its caption's words in its name, a key as its shortcut (styles §10, a name holds the visible words)
+    const named = captionName(item.title, item.caption);
     const el = (
       <button
         type="button"
@@ -139,7 +142,8 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
         data-rail-button=""
         data-tip-side="left"
         data-captioned={item.caption ? '' : undefined}
-        aria-label={item.title}
+        aria-label={named.name}
+        aria-keyshortcuts={named.keys}
         data-tip={item.title}
         aria-haspopup={item.menu && !item.run ? 'menu' : undefined}
         onClick={(ev: MouseEvent) => press(item, ev.currentTarget as Element)}
@@ -228,6 +232,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                   type="button"
                   class={classes.railButton}
                   data-rail-button=""
+                  data-rail-more=""
                   data-tip-side="left"
                   // a view under it changed out of sight (shell §3.2): its mark on More, read in its name
                   {...changedProps(shell, moreMarked, t.more)}

@@ -16,7 +16,7 @@ import { domView, flush } from '../../dom/index.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { findView, railGroup } from '../layout.js';
 import type { ShellModel } from '../shell-model.js';
-import { key, type Mounted, mountShell, probeView } from './fixture.js';
+import { key, type Mounted, mountShell, probeView, stubResizeObserver } from './fixture.js';
 
 beforeAll(() => stubPointerCapture());
 
@@ -124,6 +124,88 @@ describe('a kept frame (shell §3.1)', () => {
     unfold.click();
     flush();
     expect(document.activeElement).toBe(m.frame('notes')!.querySelector('[aria-label="Fold Notes"]'));
+  });
+
+  it('a column folded whole by its header’s fold: the focus on the button that brings it back (dom §7)', () => {
+    m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      probeView('layers', { order: 1 }),
+      probeView('files', { home: 'left', order: 0 }),
+    ]);
+    m.shell.show('layers');
+    m.shell.show('files');
+    flush();
+    // Enter on the right column's fold: into the rail, the focus on its open view's rail button
+    const fold = m.frame('layers')!.querySelector<HTMLElement>('[aria-label="Fold Layers"]')!;
+    fold.focus();
+    key(fold, 'Enter');
+    fold.click();
+    flush();
+    expect(m.rail()!.contains(document.activeElement)).toBe(true);
+    expect((document.activeElement as HTMLElement).dataset.ref).toBe('layers');
+    // a press on the left column's fold: to its strip, the focus on its view's button there
+    const left = m.frame('files')!.querySelector<HTMLElement>('[aria-label="Fold Files"]')!;
+    left.focus();
+    left.click();
+    flush();
+    expect((document.activeElement as HTMLElement).hasAttribute('data-edge-button')).toBe(true);
+    expect((document.activeElement as HTMLElement).dataset.ref).toBe('files');
+  });
+
+  it('a column folded into a rail out of room: its view’s button under More, the focus on More (dom §7)', () => {
+    const ro = stubResizeObserver();
+    m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      ...['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id, i) => probeView(id, { order: i + 1 })),
+    ]);
+    m.shell.show('h');
+    flush();
+    ro.resize(m.rail()!, { height: 150 });
+    expect(m.q('nav [data-rail-button][data-ref="h"]')!.hasAttribute('hidden')).toBe(true);
+    const fold = m.frame('h')!.querySelector<HTMLElement>('[data-fold]')!;
+    fold.focus();
+    key(fold, 'Enter');
+    fold.click();
+    flush();
+    expect(document.activeElement).toBe(m.q('nav [data-rail-more]'));
+  });
+
+  it('with the rail hidden: the left column to its strip’s button, the bottom to its handle, never the page', () => {
+    m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      probeView('files', { home: 'left', order: 0 }),
+      probeView('out', { home: 'bottom', order: 0 }),
+    ]);
+    m.shell.show('files');
+    m.shell.show('out');
+    m.shell.toggleRail(false);
+    flush();
+    const left = m.frame('files')!.querySelector<HTMLElement>('[data-fold]')!;
+    left.focus();
+    key(left, 'Enter');
+    left.click();
+    flush();
+    expect((document.activeElement as HTMLElement).dataset.ref).toBe('files');
+    expect((document.activeElement as HTMLElement).hasAttribute('data-edge-button')).toBe(true);
+    const bottom = m.frame('out')!.querySelector<HTMLElement>('[data-fold]')!;
+    bottom.focus();
+    key(bottom, 'Enter');
+    bottom.click();
+    flush();
+    expect((document.activeElement as HTMLElement).hasAttribute('data-bottom-fold')).toBe(true);
+    expect(m.rail()?.contains(document.activeElement) ?? false).toBe(false);
+  });
+
+  it('the bottom group folded by its header’s fold: the focus on its fold button (dom §7)', () => {
+    m = mountShell([probeView('home', { place: 'head', order: 0 }), probeView('out', { home: 'bottom', order: 0 })]);
+    m.shell.show('out');
+    flush();
+    const fold = m.frame('out')!.querySelector<HTMLElement>('[aria-label="Fold Out"]')!;
+    fold.focus();
+    key(fold, 'Enter');
+    fold.click();
+    flush();
+    expect((document.activeElement as HTMLElement).hasAttribute('data-bottom-fold')).toBe(true);
   });
 
   it('a key in its body folds its group: the focus on the header’s unfold button, never the page (dom §7)', () => {

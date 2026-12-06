@@ -12,6 +12,7 @@ import { State } from '@molstar/core/reactive';
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from '../../../dom/index.js';
 import { state } from '../../../state.js';
+import { accessibleName } from '../../../testing/axe.js';
 import { applyGeneratedSheet, jsdomSheetText } from '../../../testing/sheet.js';
 import { type ToolbarFace } from '../toolbar.js';
 import { groups, key, mount, toolbarFixtures } from './toolbar-kit.js';
@@ -97,10 +98,13 @@ describe('Toolbar: a caption that changes', () => {
     const b = t.button('The selection');
     b.focus();
     expect(b.textContent).toContain('8 residues');
+    expect(accessibleName(b)).toBe('8 residues, The selection');
     count.set('1 atom');
     flush();
     expect(t.button('The selection')).toBe(b);
     expect(b.textContent).toContain('1 atom');
+    // its name follows: the words shown, then what a press does (styles §10, a name holds the visible words)
+    expect(accessibleName(b)).toBe('1 atom, The selection');
     expect(document.activeElement).toBe(b);
   });
 });
@@ -153,6 +157,9 @@ describe('Toolbar: a caption kept whole (styles §10)', () => {
       // never cut, so no tip says it whole: on a menu button (no title tip) none either
       expect(menu.hasAttribute('data-tip-overflow')).toBe(false);
       expect(whole.getAttribute('data-tip')).toBe('Agree');
+      // its name reads the caption whole, as shown, then the title; a cut caption is named whole too
+      expect(accessibleName(whole)).toBe(`${long}, Agree`);
+      expect(accessibleName(cut)).toBe(`${long}, Other`);
     } finally {
       remove();
     }
@@ -161,7 +168,7 @@ describe('Toolbar: a caption kept whole (styles §10)', () => {
 
 describe('Toolbar: a caption and a badge as one item', () => {
   for (const captions of ['beside', 'below'] as const) {
-    it(`${captions}: one button, one Tab stop, its title its one name; the badge on the icon's corner, clear of the caption`, () => {
+    it(`${captions}: one button, one Tab stop, named by its caption and title; the badge on the icon's corner, clear of the caption`, () => {
       const t = mount({
         captions,
         groups: [
@@ -176,9 +183,11 @@ describe('Toolbar: a caption and a badge as one item', () => {
       });
       flush();
       const [pick, next] = t.buttons();
-      // one item: the caption and the badge are parts of the button, hidden from a reader; the title names it
+      // one item: the caption and the badge are parts of the button, hidden from a reader; its name holds the caption's
+      // words, then the title (WCAG 2.5.3, label in name)
       expect(t.buttons()).toHaveLength(2);
-      expect(pick.getAttribute('aria-label')).toBe('Pick');
+      expect(accessibleName(pick)).toBe('12 picked, Pick');
+      expect(accessibleName(next)).toBe('Next');
       const caption = pick.querySelector<HTMLElement>('.msui-toolbar-caption')!;
       const badge = pick.querySelector<HTMLElement>('[data-toolbar-badge]')!;
       expect(caption.textContent).toBe('12 picked');
@@ -201,6 +210,47 @@ describe('Toolbar: a caption and a badge as one item', () => {
     });
   }
 
+  it('a title that says its caption as shown is its name alone: no word said twice', () => {
+    const t = mount({
+      groups: [
+        {
+          id: 'g',
+          items: [
+            { id: 'c', icon: 'x', title: 'Cancel: nothing opens', caption: 'Cancel', run: vi.fn() },
+            { id: 'f', icon: 'box', title: 'Frame 3 of 10', caption: 'frame 3 of 10', run: vi.fn() },
+          ],
+        },
+      ],
+    });
+    flush();
+    expect(t.buttons().map(accessibleName)).toEqual(['Cancel: nothing opens', 'Frame 3 of 10']);
+    t.dispose();
+  });
+
+  it('a caption that is a key is its shortcut, out of its name: "Theme", not "⌘T, Theme"', () => {
+    const t = mount({
+      groups: [
+        {
+          id: 'g',
+          items: [
+            { id: 't', icon: 'sun', title: 'Theme', caption: '⌘T', run: vi.fn() },
+            { id: 'u', icon: 'box', title: 'Undo', caption: 'Ctrl+Shift+Z', run: vi.fn() },
+            { id: 'w', icon: 'box', title: 'Pick', caption: '12 picked', run: vi.fn() },
+          ],
+        },
+      ],
+    });
+    flush();
+    const [theme, undo, pick] = t.buttons();
+    expect(theme.textContent).toContain('⌘T');
+    expect(accessibleName(theme)).toBe('Theme');
+    expect(theme.getAttribute('aria-keyshortcuts')).toBe('Meta+T');
+    expect(accessibleName(undo)).toBe('Undo');
+    expect(undo.getAttribute('aria-keyshortcuts')).toBe('Control+Shift+Z');
+    expect(pick.hasAttribute('aria-keyshortcuts')).toBe(false);
+    t.dispose();
+  });
+
   it('its face changing keeps the badge (the icon is replaced, not the badge)', () => {
     const face = new State<ToolbarFace>({ icon: 'rotate-3d', title: 'Rotate' });
     const t = mount({
@@ -210,7 +260,7 @@ describe('Toolbar: a caption and a badge as one item', () => {
     face.set({ icon: 'mouse-pointer-2', title: 'Pick' });
     flush();
     const [a] = t.buttons();
-    expect(a.getAttribute('aria-label')).toBe('Pick');
+    expect(a.getAttribute('aria-label')).toBe('x, Pick');
     expect(a.querySelector('[data-toolbar-badge] svg')).not.toBeNull();
     expect(a.querySelectorAll('.msui-toolbar-glyph svg')).toHaveLength(1);
     t.dispose();

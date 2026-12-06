@@ -732,8 +732,12 @@ keeps its state (a canvas is not rebuilt).
 - A press on a view's button selects it, or folds the column when it is the open one (`select`). **The right column
   folds into the rail**: folded (its rail group's fold), none of its groups shows and the rail stays, its buttons the
   column's views: its lower groups' views join as a section of their own (`column`, after the strip; a press unfolds the
-  column on that view). Never a strip beside the rail: the rail is the column's edge already. The open view's button is
-  its background only (`aria-selected`). A view's badge is on its button (§2, Badges), read in its name.
+  column on that view). Never a strip beside the rail: the rail is the column's edge already. Folded by its header's
+  fold with the focus in it (a press, Enter), the focus goes to the button that brings it back (dom §7): its open view's
+  rail button, or the rail's More when that button is under it (the rail out of room); the left column's to its view's
+  button on its strip, the bottom group's to its fold button; with none shown, the main area, never the page. Why: its
+  node is hidden, and the focus on it went to the page. The open view's button is its background only (`aria-selected`).
+  A view's badge is on its button (§2, Badges), read in its name.
 - **A changed view's mark** (`ShellModel.markChanged(ref)`, `changedViews`, `changed-views.ts`): an app says something
   changed in a view out of sight (a result arrived, a list grew); a 6 px accent dot (`data-changed`, drawn by the
   shell's style: inside the shell only; `CanvasText` in forced colors) at the top right of wherever the view's button or

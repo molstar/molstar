@@ -519,10 +519,16 @@
   & button {
     color: var(--msui-text-muted);
 
-    &:hover:not(:disabled),
+    &:hover:not(:disabled, [aria-disabled="true"]),
     &[aria-pressed="true"],
     &[aria-expanded="true"] {
       color: var(--msui-text);
+    }
+
+    /* Disabled with why: the toolbar's disabled ink (subtle text a few percent from the muted, so dimmed too). */
+    &[aria-disabled="true"] {
+      color: var(--msui-text-subtle);
+      opacity: 0.4;
     }
   }
 }
