@@ -136,7 +136,7 @@ export function Targets(props: { i: ParticleListInspector }) {
             <Show
               when={derive(one, (o) => !o)}
               fallback={() => (
-                <div class="msui-list">
+                <div>
                   <For each={derive(i.targets, (ts) => ts.slice(0, 1))} by={(t) => t}>
                     {(t) => row(t)}
                   </For>
@@ -147,12 +147,7 @@ export function Targets(props: { i: ParticleListInspector }) {
                 <div style="display: grid;">
                   {/* one Tab stop, the arrows through the targets (ui's `rovingOptions`); "Show all" after the
                       listbox, not in it (a listbox holds options only) */}
-                  <div
-                    class="msui-list"
-                    role="listbox"
-                    aria-label="Targets"
-                    ref={(el: HTMLElement) => onCleanup(rovingOptions(el))}
-                  >
+                  <div role="listbox" aria-label="Targets" ref={(el: HTMLElement) => onCleanup(rovingOptions(el))}>
                     <For each={i.shown} by={(t) => t}>
                       {(t) => row(t)}
                     </For>
@@ -187,7 +182,7 @@ export function ParticleListBody(props: { host: ParticleInspectorHost; id: strin
   const timeline = particleTimeline(props.host.plugin, props.id, props.run);
   return (
     <ViewStack gap="sections">
-      <div class="msui-list" data-particle-facts="">
+      <div data-particle-facts="">
         <For each={i.facts} by={(f) => `${f.label}:${f.value}`}>
           {(f) => <ViewRow plain label={f.label} description={f.value} />}
         </For>
@@ -196,7 +191,7 @@ export function ParticleListBody(props: { host: ParticleInspectorHost; id: strin
       <Show when={derive(i.info, (l) => !!l?.frames && l.frames.count > 1)}>
         {() =>
           timeline ? (
-            <div class="msui-list" data-frames-row="">
+            <div data-frames-row="">
               <ViewRow
                 icon="trajectory"
                 label="Frames"

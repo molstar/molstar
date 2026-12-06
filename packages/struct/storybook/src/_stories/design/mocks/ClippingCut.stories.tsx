@@ -126,7 +126,7 @@ function CutBody(props: { shape: Shape; selected?: boolean; armed?: boolean; cut
       {props.armed ? <Hint text="Drag on the canvas to place it. Esc stops." /> : null}
       <ViewHeading>Cuts</ViewHeading>
       {props.cuts.length ? (
-        <div class="msui-list">
+        <div>
           {props.cuts.map((c) => (
             <ViewRow
               icon={shapeIcon[c.shape]}

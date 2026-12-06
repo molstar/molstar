@@ -509,7 +509,7 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
   const busy = rows.busy(row);
   const gone = rows.unavailable(row);
   const header = (
-    <div class="msui-list">
+    <div>
       <ViewRow
         icon={iconOf(row)}
         label={row.place!.entry.label ?? ''}

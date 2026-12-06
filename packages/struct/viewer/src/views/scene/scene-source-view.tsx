@@ -24,7 +24,7 @@ export function StructureFacts(props: { ctx: StructViewContext; id: string }) {
   return (
     <Show when={derive(facts, (f) => (f === 'pending' ? undefined : f))}>
       {(f) => (
-        <div class="msui-list">
+        <div>
           <ViewRow plain label="Atoms" description={n(f.atoms)} />
           <ViewRow plain label="Residues" description={n(f.residues)} />
           <ViewRow plain label="Chains" description={n(f.chains.length)} />

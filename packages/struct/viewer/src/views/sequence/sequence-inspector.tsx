@@ -100,7 +100,7 @@ export function SequenceInspector(props: {
     m === 'some' ? undefined : m,
   );
   const header = (
-    <div class="msui-list">
+    <div>
       <ViewRow
         icon="sequence"
         label="Sequence"
@@ -170,7 +170,6 @@ export function SequenceInspector(props: {
             />
           </div>
           <div
-            class="msui-list"
             data-chain-list=""
             style={derive(
               model.chains,
@@ -207,7 +206,7 @@ export function SequenceInspector(props: {
           />
           <SwitchRow label="Legend" on={model.legend} onChange={(on) => void model.setLegend(on === true)} />
         </ViewStack>
-        <section aria-label="Tracks" class="msui-list" data-tracks="">
+        <section aria-label="Tracks" data-tracks="">
           <For each={model.tracks} by={(t) => `${t.id}:${t.shown}`}>
             {(t) => <TrackRowView model={model} track={t} />}
           </For>

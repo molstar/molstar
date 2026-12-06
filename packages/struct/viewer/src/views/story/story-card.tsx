@@ -62,7 +62,7 @@ function AudioBar(props: { plugin: StructPlugin; run: Run }) {
   return (
     <Show when={derive(audio.src, (src) => src !== undefined)}>
       {() => (
-        <div class="msui-list" role="group" aria-label="Narration" data-story-audio="">
+        <div role="group" aria-label="Narration" data-story-audio="">
           <ViewRow
             icon={derive(audio.state, (s) => (s === 'failed' ? 'circle-alert' : 'volume-2')) as never}
             label={name}

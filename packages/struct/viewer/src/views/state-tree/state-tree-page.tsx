@@ -356,7 +356,7 @@ function DetailsWell(props: { node: ReadonlyState<StateNode | undefined> }) {
   return (
     <Expandable title="Details">
       {() => (
-        <div class="msui-list" data-state-tree-details="">
+        <div data-state-tree-details="">
           <ViewRow plain label="Transformer" description={n0.transformer} />
           <ViewRow plain label="Reference" description={n0.ref} />
           {n0.tags.length ? <ViewRow plain label="Tags" description={n0.tags.join(', ')} /> : null}
@@ -376,7 +376,7 @@ function CellView(props: { model: StateTreePageModel; ref: string }) {
     <PinnedHeader
       label="Cell"
       header={
-        <div class="msui-list">
+        <div>
           <ViewRow
             icon={kindIcon(node.value)}
             label={label}
@@ -429,7 +429,7 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
     <PinnedHeader
       label="Add"
       header={
-        <div class="msui-list">
+        <div>
           <ViewRow
             icon="plus"
             label={adding.item.name}
