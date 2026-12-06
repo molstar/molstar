@@ -219,15 +219,15 @@ export function typesText(target: unknown): boolean {
 
 /**
  * Is the event an editing chord a text field keeps, wherever it went: exactly Mod+Z, Mod+Shift+Z, Mod+Y (not on macOS,
- * where redo is ⇧⌘Z), Mod+A, Mod+C, Mod+X, Mod+V, with no other modifier (⇧⌘A runs its command). The letter by `key`,
- * else by `code` (a non-Latin layout).
+ * where redo is ⇧⌘Z), Mod+A, Mod+C, Mod+X, Mod+V, Mod+Shift+V (paste as plain text), with no other modifier (⇧⌘A runs
+ * its command). The letter by `key`, else by `code` (a non-Latin layout).
  */
 export function isFieldChord(e: KeyEventLike, mac = isMac()): boolean {
   const mod = mac ? !!e.metaKey : !!e.ctrlKey;
   if (!mod || e.altKey || (mac ? e.ctrlKey : e.metaKey)) return false;
   const lower = e.key.toLowerCase();
   const key = PlainKey.test(lower) ? lower : (codeKey(e, lower) ?? lower);
-  if (e.shiftKey) return key === 'z';
+  if (e.shiftKey) return key === 'z' || key === 'v';
   return key === 'z' || key === 'a' || key === 'c' || key === 'x' || key === 'v' || (key === 'y' && !mac);
 }
 
