@@ -32,6 +32,27 @@ describe('precompile lists from state trees', () => {
       plugin.dispose();
     }
   });
+
+  it("plan a snapshot's canvas props as it applies them: an older snapshot's missing keys their defaults", async () => {
+    const plugin = new PluginContext(DefaultPluginSpec());
+    await plugin.init();
+    try {
+      // a session of 2021: postprocessing without `enabled`, occlusion without the params added since
+      const postprocessing = {
+        occlusion: { name: 'on', params: { samples: 32 } },
+        outline: { name: 'off', params: {} },
+      };
+      const snapshot = { id: 'a', canvas3d: { props: { postprocessing } } } as any;
+      const { props } = getSnapshotsPrecompileList(plugin, [snapshot]);
+      expect(props).toHaveLength(1);
+      const p = props[0].postprocessing!;
+      expect(p.enabled).toBe(true);
+      expect(p.occlusion.name).toBe('on');
+      expect((p.occlusion.params as { transparentThreshold?: number }).transparentThreshold).toBeTypeOf('number');
+    } finally {
+      plugin.dispose();
+    }
+  });
 });
 
 describe('precompile lists from snapshots', () => {

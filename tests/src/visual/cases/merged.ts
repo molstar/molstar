@@ -103,10 +103,19 @@ export const MergedCases: VisualTestCase[] = [
   mergedCase('line', LineRepresentationProvider, {}),
   // colors smoothed merged: per vertex (chain-id, group data) and per vertex and instance (element-index), on the CPU
   // (a grid an object does not merge); its segments' data by their offsets
-  mergedCase('molecular-surface-smooth', MolecularSurfaceRepresentationProvider, SmoothSurface),
-  mergedCase('molecular-surface-smooth-instance', MolecularSurfaceRepresentationProvider, SmoothSurface, {
-    colorTheme: 'element-index',
+  // CPU meshes, which merge (texture meshes of the compute path do not)
+  mergedCase('molecular-surface-smooth', MolecularSurfaceRepresentationProvider, {
+    ...SmoothSurface,
+    tryUseGpu: false,
   }),
+  mergedCase(
+    'molecular-surface-smooth-instance',
+    MolecularSurfaceRepresentationProvider,
+    { ...SmoothSurface, tryUseGpu: false },
+    {
+      colorTheme: 'element-index',
+    },
+  ),
   {
     // near cuts the units in front (a camera radius below the scene's), which get their caps (`solidInterior`, on for
     // Gaussian surfaces): decided per unit, not by the merged item's sphere

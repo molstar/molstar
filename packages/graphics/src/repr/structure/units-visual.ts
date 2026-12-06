@@ -7,6 +7,7 @@
  */
 
 import { releaseGpuMeshVertices } from '@molstar/graphics/geo/geometry/mesh/gpu-vertices';
+import { releaseGpuDataArrays } from '@molstar/graphics/gl/renderable/util';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Structure, Unit, StructureElement, Bond } from '@molstar/model/model/structure';
 import type { RepresentationProps } from '../representation.js';
@@ -64,7 +65,12 @@ import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Substance } from '@molstar/graphics/theme/substance';
 import type { Emissive } from '@molstar/graphics/theme/emissive';
 import type { Wiggle } from '@molstar/graphics/theme/wiggle';
-import { getGeometrySignatures, type SignatureContext, type SignatureDefines } from '@molstar/graphics/repr/signatures';
+import {
+  getGeometrySignatures,
+  getVisualSignatureDefines,
+  type SignatureContext,
+  type SignatureDefines,
+} from '@molstar/graphics/repr/signatures';
 
 export interface UnitsVisual<P extends RepresentationProps = {}> extends Visual<StructureGroup, P> {
   /** the builder it is made of: a visual over many groups made of it alike (`UnitsMergedVisual`) */
@@ -95,6 +101,16 @@ function createUnitsRenderObject<G extends Geometry>(
 interface UnitsVisualBuilder<P extends StructureParams, G extends Geometry> {
   /** define values the visual decides (e.g. varying groups), for its signatures, see `getGeometrySignatures` */
   signatureDefines?: (props: PD.Values<P>, graphics?: GraphicsContext) => SignatureDefines;
+  /**
+   * true: its geometries are always drawn from the vertex arena (`ArenaSurface`, WebGPU): `dIsoArena` set; texture
+   * meshes and lines of one arena merge (`canMergeValues`, the merge key)
+   */
+  arena?: true;
+  /**
+   * true: its geometries' compute work batched (`openComputeBatch`): a merged visual makes its segments' geometries in
+   * windows, a window's started together and applied in order
+   */
+  batched?: true;
   defaultProps: PD.Values<P>;
   createGeometry(
     ctx: VisualContext,
@@ -451,6 +467,8 @@ export function UnitsVisual<G extends Geometry, P extends StructureParams & Geom
   let newGraphics: GraphicsContext | undefined;
   /** the context `geometry` was made with: a new render object over geometry of another context is not known clean */
   let geometryGraphics: GraphicsContext | undefined;
+  /** the context the values were last processed with (`processValues`: the colors smoothed) */
+  let processedGraphics: GraphicsContext | undefined;
   const previousMark: Visual.PreviousMark = { loci: EmptyLoci, action: MarkerAction.None, status: -1 };
 
   let renderObject: GraphicsRenderObject<G['kind']> | undefined;
@@ -513,8 +531,12 @@ export function UnitsVisual<G extends Geometry, P extends StructureParams & Geom
     if (updateState.createNew) {
       locationIt = createLocationIterator(newStructureGroup, newProps);
       if (newGeometry) {
-        // the old object's mesh vertices on the GPU (the smoothing's splat), kept by its position cell
-        if (renderObject) releaseGpuMeshVertices(renderObject.values);
+        // the old object's mesh vertices on the GPU (the smoothing's splat), kept by its position cell, and its data
+        // written on the GPU (smoothed per vertex: the writers' grids)
+        if (renderObject) {
+          releaseGpuMeshVertices(renderObject.values);
+          releaseGpuDataArrays(renderObject.values);
+        }
         renderObject = createUnitsRenderObject(
           newStructureGroup,
           newGeometry,
@@ -610,6 +632,7 @@ export function UnitsVisual<G extends Geometry, P extends StructureParams & Geom
   function finalize(ctx: VisualContext) {
     if (renderObject) {
       processValues?.(renderObject.values, geometry, currentProps, currentTheme, ctx.graphics);
+      processedGraphics = ctx.graphics;
     }
   }
 
@@ -677,6 +700,13 @@ export function UnitsVisual<G extends Geometry, P extends StructureParams & Geom
     },
     setTransform(matrix?: Mat4, instanceMatrices?: Float32Array | null) {
       Visual.setTransform(renderObject, matrix, instanceMatrices);
+      // colors smoothed into a grid of the instances (`volumeInstance`) were splatted where they were: the theme's
+      // colors again (the smoothing replaced them), smoothed where they moved
+      const values = renderObject?.values;
+      if (values && processValues && values.colorType.ref.value === 'volumeInstance') {
+        createColors(locationIt, positionIt, currentTheme.color, values);
+        processValues(values, geometry, currentProps, currentTheme, processedGraphics);
+      }
     },
     setOverpaint(overpaint: Overpaint, graphics?: GraphicsContext, smooth = true) {
       const smoothing = smooth ? { geometry, props: currentProps, graphics } : undefined;
@@ -713,13 +743,14 @@ export function UnitsVisual<G extends Geometry, P extends StructureParams & Geom
       dispose?.(geometry);
       if (renderObject) {
         releaseGpuMeshVertices(renderObject.values);
+        releaseGpuDataArrays(renderObject.values);
         renderObject.state.disposed = true;
         renderObject = undefined;
       }
     },
     getSignatures: (props: PD.Values<P>, ctx: SignatureContext) => {
       const p = { ...defaultProps, ...props };
-      return getGeometrySignatures(builder.geometryUtils, p, ctx, builder.signatureDefines?.(p, ctx.graphics));
+      return getGeometrySignatures(builder.geometryUtils, p, ctx, getVisualSignatureDefines(builder, p, ctx.graphics));
     },
     mustRecreate,
     builder,

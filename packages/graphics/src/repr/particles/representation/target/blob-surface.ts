@@ -15,6 +15,8 @@ import {
   DefaultBlobDensityProps,
   computeStructureBlobSurface,
   type BlobDensityProps,
+  checkBlobSurfaceBoundingSphere,
+  getBlobSurfaceBoundingSphere,
 } from '../../../structure/visual/util/blob-surface.js';
 import { getStructureTargetSizeTheme } from './structure.js';
 
@@ -43,7 +45,14 @@ export async function createBlobSurfaceTargetGeometry(
   const { blobSize, blobMethod, resolution, adjustResolution, blobShape, radiusOffset, smoothness } = props;
 
   const sizeTheme = getStructureTargetSizeTheme(theme);
-  const { transform, field, idField, radiusFactor, maxRadius } = await computeStructureBlobSurface(target, sizeTheme, {
+  const {
+    transform,
+    field,
+    idField,
+    radiusFactor,
+    maxAtomRadius,
+    resolution: gridResolution,
+  } = await computeStructureBlobSurface(target, sizeTheme, {
     ...DefaultBlobDensityProps,
     blobSize,
     blobMethod,
@@ -67,8 +76,9 @@ export async function createBlobSurfaceTargetGeometry(
     ValueCell.updateIfChanged(surface.varyingGroup, true);
   }
 
-  const extraRadius = radiusOffset * (1 + Math.exp(-smoothness));
-  surface.setBoundingSphere(Sphere3D.expand(Sphere3D(), target.boundary.sphere, maxRadius + extraRadius));
+  const sphere = getBlobSurfaceBoundingSphere(Sphere3D(), target.boundary.sphere, maxAtomRadius, props, gridResolution);
+  surface.setBoundingSphere(sphere);
+  checkBlobSurfaceBoundingSphere(surface.vertexBuffer.ref.value, surface.vertexCount, sphere);
 
   return surface;
 }

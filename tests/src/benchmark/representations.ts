@@ -5,9 +5,9 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { ValueCell } from '@molstar/core/util';
-import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
+import { ArenaSurface } from '@molstar/graphics/geo/geometry/arena-surface';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 import type { Representation, RepresentationProvider } from '@molstar/graphics/repr/representation';
 import { GaussianSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/gaussian-surface';
 import { SpacefillRepresentationProvider } from '@molstar/graphics/repr/structure/representation/spacefill';
@@ -17,7 +17,14 @@ import type { Structure } from '@molstar/model/model/structure';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import { Volume } from '@molstar/model/model/volume';
 import { blobVolume } from '../visual/scenes/volume.js';
-import { type BenchmarkCase, collectedHeap, type PathRun, StageTimer, withGpuPasses } from './framework.js';
+import {
+  type BenchmarkCase,
+  collectedHeap,
+  keepUntilCaseEnd,
+  type PathRun,
+  StageTimer,
+  withGpuPasses,
+} from './framework.js';
 import { chainGrid, exampleStructure, getThemeRegistries, globuleStructure } from './structures.js';
 
 type ReprInput = {
@@ -35,12 +42,13 @@ type ReprInput = {
  */
 function drawnTriangles(repr: Representation.Any) {
   let triangles = 0;
-  for (const { values } of repr.renderObjects) {
-    const meta = (values as { meta?: ValueCell<TextureMesh['meta']> }).meta?.ref.value;
-    const indirect = 'drawIndirect' in values && !!values.drawIndirect.ref.value;
-    const read: number | undefined = indirect ? (meta?.readVertexCount as number | undefined) : undefined;
-    const count: number = read ?? (values.drawCount.ref.value as number);
-    triangles += count / 3;
+  // a merged object's by its members (its own values hold no draw count)
+  for (const o of repr.renderObjects) {
+    for (const { values } of isMergedRenderObject(o) ? getMergedMembers(o) : [o]) {
+      const arena = 'meta' in values ? ArenaSurface.fromValues(values) : undefined;
+      const count: number = arena?.readCount ?? (values.drawCount.ref.value as number);
+      triangles += count / 3;
+    }
   }
   return triangles;
 }
@@ -127,6 +135,7 @@ async function updateRepresentation(
     await graphics.resources.pending.whenReady();
     state = { repr, next: 1 };
     perPath.set(path, state);
+    keepUntilCaseEnd(() => repr.destroy());
   }
   const timer = new StageTimer(graphics);
   const { gpuPasses } = await withGpuPasses(graphics, async () => {

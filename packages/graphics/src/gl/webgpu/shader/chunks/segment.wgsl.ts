@@ -36,6 +36,24 @@ fn invariantBoundingSphere(in: VertexInput) -> vec4<f32> {
         return read_tSegment(i32(in.aSegment.w) * ${SegmentTexels} + 2);
     }
 
+    /**
+     * the segment's page table's base in the vertex arena's table buffer (merged texture meshes in the arena: in place
+     * of the strides), high and low 16 bits exact as floats
+     */
+    fn segmentIsoTableBase(in: VertexInput) -> u32 {
+        let b = read_tSegment(i32(in.aSegment.w) * ${SegmentTexels} + 2);
+        return u32(b.x) * 65536u + u32(b.y);
+    }
+
+    /**
+     * the segment's first vertex in the merged data by vertex (merged texture meshes in the arena: their data indexed by
+     * a vertex's index in its surface, \`isoLocalIndex\`; in place of the strides' last two), high and low 16 bits
+     */
+    fn segmentIsoVertexBase(in: VertexInput) -> i32 {
+        let b = read_tSegment(i32(in.aSegment.w) * ${SegmentTexels} + 2);
+        return i32(b.z) * 65536 + i32(b.w);
+    }
+
     /** the segment's first item in the merged items (spheres', points'), its high and low 16 bits exact as floats */
     fn segmentItem(in: VertexInput) -> i32 {
         let b = read_tSegment(i32(in.aSegment.w) * ${SegmentTexels} + 3);

@@ -439,6 +439,38 @@ function calcGaussianDensityTexture3d(
 
 //
 
+/**
+ * The atoms and grid of a 3d density on the GPU without computing it (a batch's unit, `computeGaussianDensityBricks`):
+ * as `GaussianDensityTexture` lays them out, its grid to model space `transform`
+ */
+export function prepareGaussianDensityGrid(
+  position: PositionData,
+  box: Box3D,
+  radius: (index: number) => number,
+  props: GaussianDensityProps,
+) {
+  const { drawCount, positions, radii, groups, scale, expandedBox, dim, maxRadius } = prepareGaussianDensityData(
+    position,
+    box,
+    radius,
+    props,
+  );
+  return {
+    count: drawCount,
+    positions,
+    radii,
+    groups,
+    maxRadius,
+    box: expandedBox,
+    dim,
+    resolution: props.resolution,
+    radiusFactor: maxRadius * 2,
+    transform: getTransform(scale, expandedBox),
+  };
+}
+
+export type GaussianDensityGridData = ReturnType<typeof prepareGaussianDensityGrid>;
+
 function prepareGaussianDensityData(
   position: PositionData,
   box: Box3D,

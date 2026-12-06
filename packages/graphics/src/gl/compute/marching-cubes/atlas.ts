@@ -11,7 +11,7 @@ import type { Texture } from '../../texture.js';
 /**
  * Marching cubes on a volume in a 2d atlas texture with fragment shaders (active voxels, histogram pyramid): an
  * implementation a backend registers (WebGL, `gl/webgl/compute/marching-cubes`). Backends with compute kernels use
- * `computeChunkedIsosurface`; neutral code chooses by capability, see `getAtlasIsosurfaceExtraction`.
+ * `extractArenaIsosurface`; neutral code chooses by capability, see `getAtlasIsosurfaceExtraction`.
  */
 
 export interface AtlasIsosurfaceInput {

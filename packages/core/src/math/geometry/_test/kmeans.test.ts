@@ -278,6 +278,21 @@ describe('non-finite points and options', () => {
     expect(placed.size).toBe(3);
   });
 
+  it('leaves empty clusters at their centres with `reseedEmpty` off', () => {
+    const p = clumps(2, 30, 14);
+    const seeds = {
+      x: Float64Array.of(0, 20, 1000, 1001, 1002),
+      y: new Float64Array(5),
+      z: new Float64Array(5),
+    };
+    const r = kMeans3DSync(p, seeds, { iterations: 3, reseedEmpty: false });
+    for (const a of r.assignment) expect(a).toBeLessThan(2);
+    expect(Array.from(r.centroids.x.subarray(2))).toEqual([1000, 1001, 1002]);
+    // the clusters with points are Lloyd's as with reseeding where none empties
+    const two = { x: seeds.x.slice(0, 2), y: seeds.y.slice(0, 2), z: seeds.z.slice(0, 2) };
+    expect(Array.from(r.assignment)).toEqual(Array.from(kMeans3DSync(p, two, { iterations: 3 }).assignment));
+  });
+
   it('reseeds past a candidate whose cluster it would empty', () => {
     // a cluster of two far-apart points (the two farthest, but only one to spare) and a tight clump
     const x = Float64Array.of(-50, 50, ...Array.from({ length: 10 }, (_, j) => 200 + j * 0.01));

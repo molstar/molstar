@@ -56,6 +56,30 @@ describe('boundary extrema', () => {
     expect(sphere.extremaRadius).toBeUndefined();
   });
 
+  it("bounds few points by their balls' box, its center the sphere's, about as tight as the directions' sphere", () => {
+    for (const n of [1, 6, 50, 98]) {
+      const data = points(n);
+      const { box, sphere } = getBoundary(data);
+      const lo = (c: number[]) => Math.min(...c.map((v, i) => v - data.radius[i]));
+      const hi = (c: number[]) => Math.max(...c.map((v, i) => v + data.radius[i]));
+      expect(Array.from(box.min)).toEqual([lo(data.x), lo(data.y), lo(data.z)]);
+      expect(Array.from(box.max)).toEqual([hi(data.x), hi(data.y), hi(data.z)]);
+      expect(Array.from(sphere.center)).toEqual([0, 1, 2].map((i) => (box.min[i] + box.max[i]) / 2));
+      expect(coversBalls(sphere, data)).toBe(true);
+      expect(sphere.extrema?.length).toBe(n);
+      // the sphere of the helper's 49 directions (what units of more points get)
+      const helper = new BoundaryHelper('98');
+      helper.reset();
+      const p = Vec3();
+      for (let i = 0; i < n; ++i)
+        helper.includePositionRadius(Vec3.set(p, data.x[i], data.y[i], data.z[i]), data.radius[i]);
+      helper.finishedIncludeStep();
+      for (let i = 0; i < n; ++i)
+        helper.radiusPositionRadius(Vec3.set(p, data.x[i], data.y[i], data.z[i]), data.radius[i]);
+      expect(sphere.radius).toBeLessThanOrEqual(helper.getSphere().radius * 1.05);
+    }
+  });
+
   it('keeps no more extrema than distinct points', () => {
     // 300 points, many of them extreme in several directions
     const data = points(300);

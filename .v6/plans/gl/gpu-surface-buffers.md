@@ -20,15 +20,15 @@
   `meta.chunkByteCount`), and the debug console stats show the arena (`getVertexArenaStats`: used and allocated pages).
 - Step 3 done: render schemas declare read-only storage buffers (`StorageBufferSpec` with `usedIf`, WebGL ignores
   them; WebGPU numbers them after the draw uniforms of the object group, bound when referenced); the vertex arena
-  (`gl/compute/marching-cubes/chunks.ts`: one growable arena of 4 K vertex pages per context, 12 B per vertex since
-  the compact format follow-up, a free page stack) with the kernels `mc-chunk-count`
-  (one atomic reservation per workgroup), `mc-chunk-allocate`, `mc-chunk-emit`, `mc-chunk-free` and `mc-chunk-push`;
-  texture meshes in the arena (`TextureMesh.createChunked`, `dIsoChunks`, the WGSL mesh program reading through the
+  (`gl/compute/marching-cubes/arena.ts`: one growable arena of 4 K vertex pages per context, 12 B per vertex since
+  the compact format follow-up, a free page stack) with the kernels `mc-arena-count`
+  (one atomic reservation per workgroup), `mc-arena-allocate`, `mc-arena-emit`, `mc-arena-free` and `mc-arena-push`;
+  texture meshes in the arena (`TextureMesh.createFromArena`, `dIsoArena`, the WGSL mesh program reading through the
   page table, vertices beyond the drawn count clipped), the color smoothing kernel and the readback (position
   iterator, geo export) reading through it. `computeTextureMeshIsosurface` extracts into the arena where the kernels
   are supported (`IsosurfaceTarget`, `extractIsosurface`); the count read back afterwards raises the mesh's upper bound
   (`vertexCount`, for draws without the GPU count and the samples of derived data, whose handlers then run again) and a
-  surface missing pages is extracted again after the arena grew. Tests on Dawn (`webgpu-isosurface-chunks.test.ts`:
+  surface missing pages is extracted again after the arena grew. Tests on Dawn (`webgpu-arena-isosurface.test.ts`:
   count as the exact path, vertices on the surface, pages reused and returned, missing pages after growth); visual tests
   (all profiles), smoke and unit tests pass. WebGPU, median of 25 runs, after step 2 → after step 3: 7qpd created 15 →
   6.6 ms, updated 9.8 → 7.8 ms; globule-10k created 8.6 → 5.3 ms, updated 5.4 → 4.5 ms; blobs-128 created 8.7 → 6.0 ms
@@ -191,7 +191,14 @@ more than a 2 GiB buffer (see Follow-ups):
 - **C. Several arenas, a surface in one**: as B, but a surface's pages are all in one arena and what draws it binds
   that one buffer (no `switch`, one binding as A). The first arena grows (copying) to 256 MiB, more are added at
   256 MiB (larger for a surface of more pages, up to the storage buffer limit) without copying; a surface whose arena
-  can't take its pages moves (its pages freed, taken from the other arena).
+  can't take its pages moves (its pages freed, taken from the other arena). Growth sized for the reservations queued
+  behind the one growing (`VertexArenas.queued`: a merged object's window of surfaces reserves at once): its pages and
+  its triangle buffer grown once for them, as many as its pages take, to its most where the next growth would reach
+  it; the triangle buffer by ×1.5 at least then, not doubled (a buffer fragmented by surfaces trimmed to their counts
+  doubled from 600 MB to 1.2 GB for half of it used). Grown by each in turn, an arena was allocated and copied a dozen
+  times for one window (3j3q at low quality: 55 allocations, 3.3 GB for about 1.6 GB kept); with the queue, 15
+  allocations, and the merged builds about 5 to 10% faster (3j3q's molecular surfaces 365 to 386 against 408 to 423
+  ms, 1000 chains of 200 117 to 127 against 136 to 145; the benchmark's arenas released before the timed build).
 
 ## Steps
 
@@ -213,7 +220,7 @@ more than a 2 GiB buffer (see Follow-ups):
   (resolution 0.8) has about 124 vertices per atom, 303 M vertices: 6.8 GiB at 24 B, the arena capped at a 2 GiB
   storage buffer (2 GiB of positions, 1 GiB of normals: 134 M vertices) and surfaces past it drawn incomplete
   without notice. Vertices are 12 B now, one buffer (`iso_vertex_wgsl`): the position quantized to 16 bits per axis in
-  the box of the grid's vertices (its min and step in the page table header, written by `mc-chunk-allocate` in queue
+  the box of the grid's vertices (its min and step in the page table header, written by `mc-arena-allocate` in queue
   order; extent / 65535, about 0.002 Å for a 100 Å unit), the normal octahedral in 24 bits, the group as packed rgb
   (24 bits, as before); 179 M vertices fit a 2 GiB arena. Page tables are sized to the estimate (twice it and 16
   pages, not the arena's pages: 128 KiB per surface at 2 GiB), a surface beyond its table is extracted again with its
@@ -226,13 +233,15 @@ more than a 2 GiB buffer (see Follow-ups):
   invalidates the command buffer using it, the other surfaces' work and the frame with it. So extractions await before
   recording and compute shared inputs themselves: the Gaussian surface computes its density in each extraction
   (`IsosurfaceExtraction`). Without memory for another arena, the arenas are exhausted until a surface returns its pages;
-  the surfaces that did not fit are reported.
+  the surfaces that did not fit are reported. A triangle buffer that could not grow is not grown unchecked after: a
+  surface takes the largest range free, else keeps its own. An extraction's expected count is its last (with headroom),
+  scaled by the caller's estimates where they changed (a quality switch: not the finer surface's room again).
 - **Indexed surfaces** (done): a vertex per crossed edge of the grid, owned by the edge's lower point and shared by
   the cells around it (as the CPU marching cubes, whose vertex counts the Dawn test matches), a triangle the 3 indices
   of its vertices; a page holds 4 K vertices or 4 K triangles (12 B each), the table lists vertex pages, then triangle
-  pages. `mc-chunk-count` runs per grid point: its crossed edges (a bit per axis) and first vertex in a scratch word
+  pages. `mc-arena-count` runs per grid point: its crossed edges (a bit per axis) and first vertex in a scratch word
   per point (`pointBases`, 4 B a point, as the old per-cell scratch), the cell's triangles per workgroup;
-  `mc-chunk-emit` writes a point's vertices and its cell's triangles, a corner's vertex the base of the edge's point
+  `mc-arena-emit` writes a point's vertices and its cell's triangles, a corner's vertex the base of the edge's point
   and the crossed edges before it (`countOneBits`, no value reads). Draws pull through the indices (`isoSlot`, 3 per
   triangle, non-indexed draws), so the mesh and color smoothing programs are unchanged; readbacks expand to the
   unindexed layout. A vertex's group is of the nearer edge end (else the other), a triangle's of its first vertex
@@ -244,7 +253,9 @@ more than a 2 GiB buffer (see Follow-ups):
   one is created again when needed); a reservation or a surface in between keeps it. Longer than a frame of a
   trajectory played back, whose surfaces may be created again each frame (the new one's pages taken before the old
   one's are freed): its arenas are kept while playing (a Dawn test of 5 frames) and released when it stops. New
-  surfaces fill the first arenas that fit, so the later ones drain.
+  surfaces fill the first arenas that fit, so the later ones drain. The first arena is created where a surface is placed
+  and there is none (`createFirstArena`), not by reading the arenas (stats, a growth subscription): a context whose
+  surfaces all left keeps none, and one whose surfaces are all small has no large-page arena.
 
 - **Size estimates for volume isosurfaces** (done): volume isosurfaces and segments pass an estimate from the grid
   (`estimateIsosurfaceVertexCount`): the triangles of the cells by `TriTable`, classified as the compute kernels'
@@ -262,6 +273,65 @@ more than a 2 GiB buffer (see Follow-ups):
   density cells at any resolution, on the integrated GPU too (30k atoms at resolution 2: 11 ms, the CPU 30 ms; at 1:
   21 ms, the CPU 124 ms); below, the CPU takes 1–6 ms. So the compute path decides by size instead of the resolution:
   the CPU for density grids under 100k cells of structures under 5000 atoms (the atoms bound the CPU's density work on
-  coarse grids: 10k atoms at resolution 3, 43k cells, 10 ms). The surfaces of both paths have the same triangles
+  coarse grids: 10k atoms at resolution 3, 43k cells, 10 ms); a unit of a structure of 32 to 10 k symmetry groups on
+  the GPU whatever its size (batched: [merged-arena-surfaces.md](merged-arena-surfaces.md) step 9). The surfaces of both paths have the same triangles
   within 0.1% at all resolutions; the visual cases `gaussian-surface-gpu-res2` and `-res3` compare WebGPU's GPU surface
   of a 6k-atom ball with WebGL's CPU surface.
+- **Arenas sized for a whole update** (done): the queue sizes a growth for one window's reservations
+  (`ComputeBatchWindow`, 1024 units), not for the windows after it. Measured (`merging/chains-10k-50-*`, WebGPU, a
+  build): the vertex buffer allocated at 12, 24, 36, 54, 81 and 122 MB, the triangle buffer at 29, 59, 88, 132, 198
+  and 297 MB: 24 awaited buffer creations (`tryCreateBuffer`, about 55 ms awaited), 1.13 GB allocated and about 0.7 GB
+  copied for 0.42 GB kept (an allocation about 0.1 to 0.15 ms a MB in the GPU process). The visual knows its units and
+  their estimates before the first window.
+  - **Design** (as built): an update announces how many new surfaces it will reserve (`expectVertexArenaSurfaces`,
+    the merged visual's groups without a segment, the per-unit representation's without a visual, where more than a
+    window), released when it ends or is cancelled (what is left dropped). Each new surface's reservation takes one
+    off it and records its page size, its triangles as reserved and its estimated pages; each count read back its
+    pages. A growth (`getQueuedDemand`) counts the surfaces left by their page size's share of those queued: their
+    triangles as reserved (not scaled: the ranges trimmed to their counts leave holes between surfaces too small for
+    the next window's ranges, so the triangle buffer needs about every reservation; measured, 8.4 M of 17.3 M
+    triangles free and a range still not fitting), their pages as counted once counts are back (none before: the
+    reservations hold their estimates' pages until their counts, the rest reused). The builders give no estimates: the
+    reservations and counts of the first windows stand for the rest.
+  - **With it, one error scope an arena**: an arena's three buffers (`createArenaBuffers`), and its triangle buffer
+    where made with it, created in one out-of-memory scope, awaited once (now each awaited in turn: free pages and page
+    indices 0.1 to 3 ms each). Small alone (one arena a build once sized ahead), so in the same change.
+  - **Estimates against counts** (measured, a build, every surface reserved once, none extracted again): the estimate
+    `100 × atoms / resolution²` vertices unindexed, a third of them triangles, 0.6 vertex a triangle
+    (`getIsosurfaceSize`); counted 0.5 (closed surfaces). Estimated against counted, vertices and triangles: 1000 chains
+    of 200 4.0 and 6.7 M against 2.1 and 4.1 M (1.9 and 1.6 times), 10 k chains of 50 10.0 and 16.7 M against 5.7 and
+    11.3 M (1.8 and 1.5), 3j3q molecular 28.9 and 48.1 M against 15.3 and 30.6 M (1.9 and 1.6), its Gaussian surfaces
+    the same estimate against 18.3 and 36.7 M (1.6 and 1.3). So the molecular surfaces' coefficient is about 62 to 68
+    (the Gaussian's 76, within its documented 73 to 86). What is unused is freed within the arena, not to the device: a
+    reservation's pages at its count's readback (the GPU takes pages as needed), its range trimmed to the count
+    (`trimArenaTriangles`); a window's counts are back before the next window reserves, so the next reuses them.
+    Measured at each growth (the 10 k chains): the triangles in use 2.56 M at the first (no count back), 1.16 M after
+    the first window's trim, 8.9 M at the last with 6144 counted, the buffer then 25.9 M (311 MB) for 11.3 M drawn, 2.3
+    times its use (each window's ranges the estimate times `TriangleHeadroom` until trimmed, the growth by ×1.5 steps);
+    at most needed about 12.7 M (drawn and one window's untrimmed surplus). The vertex pages (small, 512 vertices) end
+    at 13878 pages, 7.1 M slots for 5.7 M vertices: the surfaces' last pages partly used. The pages counted reuse the
+    windows before; the triangles' holes are too small for them (see the design). Tighter estimates: the next
+    follow-up.
+  - **Tested**: unit (20 surfaces announced, reserved 5 at a time: the triangle buffer grown once, for all of them;
+    without, at each window; released, the growth for its own queue alone); Dawn (the arenas' and merged surfaces'
+    tests, an out-of-memory budget through `tryCreateBuffers`). **Measured** (WebGPU, Chrome, three runs each, timed
+    warm): the 10 k chains' buffer creations 24 to 4 a build (an arena of 12 MB grown to 24, then 117 MB with the counts
+    back; the triangle buffer once at 286 MB, 297 before), 3j3q's 10 to 4 (its first arena's triangle buffer not grown
+    to 831 MB: 554 MB). Builds (representations plus add and commit plus first frame, before and after): 10 k chains
+    smoothed 1140 to 1174 against 1111 to 1121 ms, flat 829 to 864 against 822 to 841 (the representations 40 ms less,
+    the first frame 28 ms more, 35 to 63: the GPU's work left at the representations' end, waited for by the first
+    frame, 19 to 36 ms; the build's GPU passes the same, 133 ms: the build's end waits for the GPU, which the awaited
+    creations had let catch up), 1000 chains as before (one window), 3j3q molecular as before (785 to 794), its Gaussian
+    surfaces smoothed 555 to 564 against 539 to 544, flat as before.
+- **Estimates of structure surfaces from measurements** (done): the estimate `c × atoms / resolution²` vertices
+  unindexed, `c` 100 for both kinds before. Measured per surface (counted triangles against estimated, every surface
+  of a build; 3j3q, 4v6x, 3pqr and 1m4x at resolutions 0.7, 1, 2 and 4, 3j3q at 1.5 and 3 too): molecular surfaces
+  0.42 to 0.70 the median (lower at coarser resolutions), 0.92 at most (RNA); Gaussian surfaces 0.57 to 0.80, 0.96 at
+  most. Outside these: chains at the cap (8 M vertices, 4v6x's and 3pqr's rRNA at 0.7: 1.07 to 1.35, within the
+  headroom), and units of isolated atoms (ions: 2.3 to 2.5, extracted again before as after). Now `c` 70 (molecular)
+  and 75 (Gaussian), their wireframes twice that: the largest at 1.3 of the estimate, within `TriangleHeadroom` (1.5),
+  none more extracted again; the cap as before. Vertices counted 0.50 a triangle (closed surfaces), the NPC's beads
+  0.77: `VerticesPerTriangle` kept at 0.6, the reservations' pages held only until their counts. **Measured**
+  (WebGPU, Chrome, the flat smoothed-colors cases' storage after a build, before and after): 10 k chains of 50 541 to
+  455 MB, 3j3q molecular 2516 to 2011 MB, its Gaussian surfaces 1502 to 1038 MB; builds as before (3j3q molecular 693
+  against 703 ms).

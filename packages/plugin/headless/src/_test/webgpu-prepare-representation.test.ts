@@ -16,6 +16,10 @@ import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { ParticlesRegistry } from '@molstar/plugin/particles-registry';
 import { RelionStarParticlesProvider } from '@molstar/plugin/state/formats/particles/star';
 import { DxProvider } from '@molstar/plugin/state/formats/volume/dx';
+import { Volume } from '@molstar/model/model/volume';
+import { IsosurfaceRepresentationProvider } from '@molstar/graphics/repr/volume/isosurface';
+import { createVolumeRepresentationParams } from '@molstar/plugin/state/helpers/volume-representation-params';
+import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
 import { getTreePrecompileList } from '@molstar/plugin/state/precompile';
 import { ParticlesRepresentation3D } from '@molstar/plugin/state/transforms/particles/representation';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
@@ -135,6 +139,15 @@ describe.skipIf(!WebGPU.module)('representations prepared while they build on We
         color: 'secondary-structure',
       });
       await representation.addRepresentation(protein, { type: 'cartoon', color: 'sequence-id' });
+      // the wireframes: lines in the vertex arena (`dIsoArena`)
+      await representation.addRepresentation(protein, {
+        type: 'molecular-surface',
+        typeParams: { visuals: ['molecular-surface-wireframe'], quality: 'custom', resolution: 0.5 },
+      });
+      await representation.addRepresentation(protein, {
+        type: 'gaussian-surface',
+        typeParams: { visuals: ['gaussian-surface-wireframe'], quality: 'custom', resolution: 0.5 },
+      });
       const dna = await loadStructure(plugin, '1bna_confal_pyramids.cif');
       for (const type of ['cartoon', 'ball-and-stick'] as const) await representation.addRepresentation(dna, { type });
       // 32 chains: merged (a units representation's always), as params alone take them
@@ -171,6 +184,18 @@ describe.skipIf(!WebGPU.module)('representations prepared while they build on We
       const dx = await plugin.builders.data.rawData({ data: ballDx(16), label: 'ball.dx' });
       const volume = await DxProvider.parse(plugin, dx);
       await DxProvider.visuals?.(plugin, volume);
+      // its wireframe: lines in the vertex arena (`dIsoArena`)
+      await plugin
+        .build()
+        .to(volume.volume)
+        .apply(
+          VolumeRepresentation3D,
+          createVolumeRepresentationParams(plugin, volume.volume.data, {
+            type: IsosurfaceRepresentationProvider,
+            typeParams: { isoValue: Volume.IsoValue.absolute(2), visuals: ['wireframe'] },
+          }),
+        )
+        .commit();
       // particles as spacefill
       const star = await plugin.builders.data.rawData({
         data: readExample('particles/relion-subtomo.star'),
@@ -190,7 +215,8 @@ describe.skipIf(!WebGPU.module)('representations prepared while they build on We
       const withData = prepared.flatMap((l) => l.objects);
       const keys = new Set(withData.map(getSignatureKey));
       const missing = recorded.filter((r) => !keys.has(getSignatureKey(r))).map((r) => describeMiss(r, withData));
-      expect([...new Set(recorded.map((r) => r.type))].sort()).toEqual(['spheres', 'texture-mesh']);
+      expect([...new Set(recorded.map((r) => r.type))].sort()).toEqual(['lines', 'spheres', 'texture-mesh']);
+      expect(recorded.some((r) => r.type === 'lines' && r.defines.dIsoArena === true)).toBe(true);
       expect(missing).toEqual([]);
     } finally {
       plugin.dispose();

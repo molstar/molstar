@@ -92,6 +92,8 @@ async function addScene(plugin: HeadlessPluginContext) {
 }
 
 const Transparency = 'wboit';
+/** a render pipeline's compile, of the work `pending` tracks */
+const isRenderPipeline = (label: string) => label.startsWith('pipeline ');
 const Globals: GlobalDefines = { dColorMarker: true, dLightCount: 1, dLinearColor: false };
 
 describe.skipIf(!WebGPU.module)('object signatures on WebGPU', () => {
@@ -243,12 +245,12 @@ describe.skipIf(!WebGPU.module)('object signatures on WebGPU', () => {
       expect(pending.trackedCount).toBeGreaterThan(beforePrecompile);
 
       // the objects added (only to Canvas3D, not to a scene of the test): their frames and the first interaction compile
-      // nothing more
+      // no render pipeline more (the GPU surface's compute kernels and readbacks are its own, prepared as it computes)
       const before = pending.trackedCount;
       await addRepresentations(b.plugin);
       await canvasB.prepare({ interaction: true });
       await pending.whenReady();
-      expect(pending.trackedSince(before)).toEqual([]);
+      expect(pending.trackedSince(before).filter(isRenderPipeline)).toEqual([]);
 
       // control: without the list, the same compiles
       const canvasC = c.plugin.canvas3d!;
@@ -259,7 +261,7 @@ describe.skipIf(!WebGPU.module)('object signatures on WebGPU', () => {
       await addRepresentations(c.plugin);
       await canvasC.prepare({ interaction: true });
       await cPending.whenReady();
-      expect(cPending.trackedSince(cBefore).length).toBeGreaterThan(0);
+      expect(cPending.trackedSince(cBefore).filter(isRenderPipeline).length).toBeGreaterThan(0);
     } finally {
       a.plugin.dispose();
       b.plugin.dispose();

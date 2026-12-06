@@ -57,7 +57,7 @@ import {
 } from './data-layers.js';
 import { TextureChanges } from '../renderable/texture-changes.js';
 import { asWebGPUStorageBuffer, getStorageBufferView, isWebGPUStorageBuffer } from './compute.js';
-import type { DrawIndirect } from '../compute.js';
+import type { DrawIndirect, StorageBuffer } from '../compute.js';
 import type { WebGPUDrawContext, WebGPULinkable } from './context.js';
 import { asWebGPUGlobalBindings, getTextureEntries } from './global-bindings.js';
 import type { VertexBufferSlot, WebGPUProgram } from './program.js';
@@ -705,7 +705,11 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
         // whole words of the elements (the array may be longer, reused; its length is whole words)
         const byteCount = Math.min(array.byteLength, Math.ceil(layerBytes(layers[i]) / 4) * 4);
         const ranges = moved ? undefined : TextureChanges.get(image, layerVersions[i], cell.ref.version);
-        if (ranges) {
+        if (image.gpu) {
+          // written on the GPU, whole (its array zeros on the CPU): data sampled per vertex of an object of its own (an
+          // arena surface's smoothed colors), as a merged object's parts (`writeGpuParts`)
+          image.gpu.write(getStorageBufferView(range.buffer), range.offset + offset);
+        } else if (ranges) {
           for (let k = 0; k < ranges.length; k += 2) {
             const start = Math.floor((ranges[k] * elementSize) / 4) * 4;
             const end = Math.min(byteCount, Math.ceil((ranges[k + 1] * elementSize) / 4) * 4);
@@ -860,6 +864,9 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
     }
   }
   createIndexBuffer();
+  /** an arena surface's index buffer: its arena's triangles, its range from `DrawIndirect.firstIndex` (`dIsoArena`) */
+  const isoIndices = (values as { isoIndices?: ValueCell<StorageBuffer | undefined> }).isoIndices;
+  const isoArena = (values as { dIsoArena?: ValueCell<boolean> }).dIsoArena;
 
   // the textures of specs with `shared`, by name, released instead of destroyed
   const sharedTextures = new Map<string, SharedTexture>();
@@ -1313,13 +1320,26 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
       // indices cover its largest segment's items (`drawCountMax`), not the merged geometry's (the yeast cell's 20 M)
       const drawCountMax = (values as { drawCountMax?: ValueCell<number> }).drawCountMax?.ref.value;
       const itemDraws = mdbDataList && drawCountMax !== undefined ? drawCountMax : drawCount;
-      const quad = items ? getItemIndices(ctx, items).get(itemDraws / items.pattern.length) : undefined;
+      // drawn indirectly or from the vertex arena: unindexed, items of the pattern's vertex count unrolled (the lines of
+      // an isosurface in the vertex arena, `dIsoArena`, merged too: a merged object's draw arguments none)
+      const itemIndexed = !!items && !values.drawIndirect?.ref.value && !isoArena?.ref.value;
+      const quad = itemIndexed ? getItemIndices(ctx, items).get(itemDraws / items.pattern.length) : undefined;
       if (quad) state.setIndexBuffer(quad.buffer, 'uint32', 0, quad.buffer.size);
       // boxes and lines past their limit: not drawn (no unindexed form)
-      if (items && items.name !== 'quad' && !quad) return;
-      const indexed = !!indexBuffer || !!quad;
+      if (itemIndexed && items.name !== 'quad' && !quad) return;
+      // an arena surface's triangles drawn indexed by its arena's (merged: its segments' element offsets, their ranges)
+      const iso = isoArena?.ref.value ? isoIndices?.ref.value : undefined;
+      if (iso) {
+        const buffer = asWebGPUStorageBuffer(iso).getGPUBuffer();
+        state.setIndexBuffer(buffer, 'uint32', 0, buffer.size);
+      }
+      const indexed = !!indexBuffer || !!quad || !!iso;
 
       if (mdbDataList) {
+        // an arena surface's own ranges (not merged): from its range's first index, within its count once read back
+        const isoArgs = iso ? (values.drawIndirect as ValueCell<DrawIndirect | undefined>).ref.value : undefined;
+        const isoFirst = isoArgs?.firstIndex ?? 0;
+        const isoLimit = isoArgs?.count ?? Infinity;
         // culled and level-of-detail ranges, `firstInstance` offsets the instanced attributes
         for (const level of mdbDataList) {
           if (level.count === 0) continue;
@@ -1367,7 +1387,9 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
               pass.drawIndexed(counts[i], instanceCounts[i], 0, base, baseInstances[i]);
             } else if (indexed) {
               // element offsets are in bytes
-              pass.drawIndexed(counts[i], instanceCounts[i], offsets[i] / 4, baseVertices[i] ?? 0, baseInstances[i]);
+              const count = Math.min(counts[i], isoLimit);
+              const first = offsets[i] / 4 + isoFirst;
+              pass.drawIndexed(count, instanceCounts[i], first, baseVertices[i] ?? 0, baseInstances[i]);
             } else {
               pass.draw(counts[i], instanceCounts[i], firsts[i], baseInstances[i]);
             }
@@ -1380,10 +1402,16 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
         const object = getBindGroup(program, 2, objectBlock, textures, drawBlock);
         state.setBindGroup(2, object.group, object.offsets);
         const indirect = getDrawIndirect();
-        if (indirect?.count !== undefined) pass.draw(indirect.count, instanceCount);
-        else if (indirect)
-          pass.drawIndirect(asWebGPUStorageBuffer(indirect.buffer).getGPUBuffer(), indirect.byteOffset);
-        else if (indexed) pass.drawIndexed(drawCount, instanceCount);
+        // an arena surface's triangles indexed from its range's first index
+        const firstIndex = indirect?.firstIndex;
+        if (indirect?.count !== undefined) {
+          if (firstIndex !== undefined) pass.drawIndexed(indirect.count, instanceCount, firstIndex);
+          else pass.draw(indirect.count, instanceCount);
+        } else if (indirect) {
+          const buffer = asWebGPUStorageBuffer(indirect.buffer).getGPUBuffer();
+          if (firstIndex !== undefined) pass.drawIndexedIndirect(buffer, indirect.byteOffset);
+          else pass.drawIndirect(buffer, indirect.byteOffset);
+        } else if (indexed) pass.drawIndexed(drawCount, instanceCount);
         else pass.draw(drawCount, instanceCount);
         stats.calls.drawInstanced += 1;
         stats.calls.counts += instanceCount;

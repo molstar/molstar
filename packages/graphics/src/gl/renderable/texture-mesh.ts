@@ -35,10 +35,18 @@ export const TextureMeshSchema = {
   tPosition: TextureSpec('texture', 'rgba', 'float', 'nearest'),
   tGroup: TextureSpec('texture', 'rgba', 'float', 'nearest'),
   tNormal: TextureSpec('texture', 'rgba', 'float', 'nearest'),
-  /** vertices in pages of the vertex arena instead of the textures (WebGPU), see `computeChunkedIsosurface` */
-  dIsoChunks: DefineSpec('boolean'),
-  sIsoTable: StorageBufferSpec('u32', 'read', ['dIsoChunks']),
-  sIsoVertices: StorageBufferSpec('u32', 'read', ['dIsoChunks']),
+  /** vertices in pages of the vertex arena instead of the textures (WebGPU), see `extractArenaIsosurface` */
+  dIsoArena: DefineSpec('boolean'),
+  sIsoTable: StorageBufferSpec('u32', 'read', ['dIsoArena']),
+  /** the surface's table's first word in `sIsoTable` (the arena's table buffer) */
+  uIsoTableBase: UniformSpec('i'),
+  /** the vertices the surface's table has pages for: the stride of its data by vertex and instance */
+  uIsoVertexCapacity: UniformSpec('i'),
+  sIsoVertices: StorageBufferSpec('u32', 'read', ['dIsoArena']),
+  /** per page of the arena its index in its surface's table: the data index of a vertex (`isoLocalIndex`) */
+  sIsoPageIndex: StorageBufferSpec('u32', 'read', ['dIsoArena']),
+  /** the arena's triangles, the index buffer of `dIsoArena` (the range's first index in `drawIndirect`) */
+  isoIndices: ValueSpec('unknown'),
   dVaryingGroup: DefineSpec('boolean'),
   dFlatShaded: DefineSpec('boolean'),
   uDoubleSided: UniformSpec('b', 'material'),
@@ -98,11 +106,12 @@ export function TextureMeshRenderable(
 
   const renderable = createRenderable(renderItem, renderValues, state);
   const getItemByteCount = renderable.getByteCount;
-  // with its pages of the shared vertex arena (see `computeChunkedIsosurface`), known once read back
+  // with its pages of the shared vertex arena (see `extractArenaIsosurface`), known once read back
   return Object.assign(renderable, {
     getByteCount: () => {
-      const meta = values.meta.ref.value as { chunkByteCount?: number } | undefined;
-      return getItemByteCount() + (values.dIsoChunks.ref.value ? (meta?.chunkByteCount ?? 0) : 0);
+      // the geometry's arena surface (`ArenaSurface`, of the geometry layer: read by its shape)
+      const arena = (values.meta.ref.value as { arena?: { readonly byteCount?: number } } | undefined)?.arena;
+      return getItemByteCount() + (values.dIsoArena.ref.value ? (arena?.byteCount ?? 0) : 0);
     },
   });
 }

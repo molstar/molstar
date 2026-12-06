@@ -37,8 +37,10 @@ one unit 18.8 against 12.9 ms.
   layer moved without its bytes copied. A layer moved by a GPU copy keeps them.
 - **Released** where replaced (`releaseGpuData` in the layers' `create*`) or its segment dropped (`disposeSegment`);
   the storage buffers and the grid through the context's deferred release.
-- **CPU readers read back** (`readGpuDataArrays`): the geometry export reads a merged member's GPU-written layers by a
-  dispatch into a buffer of its own, as drawn.
+- **CPU readers read back** (`readGpuDataArrays`): the geometry export reads an object's GPU-written layers (a merged
+  member's or a plain object's: a structure's surface never merges) by a dispatch into a buffer of its own, as drawn;
+  an arena surface's data by vertex by each drawn vertex's index in its surface (`localIndices`), its capacity the
+  instances' stride (`uIsoVertexCapacity`).
 - **A new context** (a backend switch, a restore): a writer of another context's kernels makes its object foreign
   (`hasForeignResources`), the merged visual made again on the new one.
 
@@ -174,4 +176,6 @@ atlas), from the isosurface's vertex arena; CPU meshes have no vertices on the G
   rounding, tested. The direct volume adds the half itself (its grids are of cell centers).
 - **The kernel's pipeline** (done): compiled in the background once a merged surface smooths
   (`prepareLayerSampling`), and by a precompile list with a merged mesh (`Canvas3DPreparer.precompile`,
-  `prepareObjects`: whether it smooths is not in its signature); else synchronously at the first layer.
+  `prepareObjects`: whether it smooths is not in its signature), the arena surfaces' kernel too where a merged texture
+  mesh is in it; else synchronously at the first layer. The signatures give layers the smoothed type by the layers'
+  rule (`smoothColors` on or 'auto', whatever the theme prefers), as the visuals smooth them.

@@ -321,11 +321,12 @@ export function createCanvas3DPreparer(
   /**
    * the per-vertex sampling's kernels where `list` has merged meshes, which may smooth a layer per vertex and instance
    * on the GPU where compute shaders run (their visual compiles them once it smooths; whether it does is not in the
-   * signature), else compiled once such a visual is made
+   * signature), else compiled once such a visual is made; those of arena surfaces where it has merged ones
    */
   function prepareLayerSamplingOf(list: PrecompileList) {
-    const merged = list.objects.some((s) => s.type === 'mesh' && s.merged);
-    return merged ? prepareLayerSampling(parts.graphics) : undefined;
+    const arena = list.objects.some((s) => s.type === 'texture-mesh' && s.merged);
+    const merged = arena || list.objects.some((s) => s.type === 'mesh' && s.merged);
+    return merged ? prepareLayerSampling(parts.graphics, arena) : undefined;
   }
 
   function precompile(list: PrecompileList, propsList: readonly Canvas3DPrecompileProps[] = [{}]): Promise<void> {
