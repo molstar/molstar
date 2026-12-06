@@ -17,19 +17,13 @@ import { Legend, type LegendItem } from '../legend.js';
 import { applyLegendSheet } from './sheet.js';
 
 // The legend's marks and size (legend §2): the outline and hatched glyphs; a width between its two tokens, its height
-// bounded by its slot and scrolling past it; a cut label whole on hover.
+// bounded by its slot and scrolling past it; a cut label whole on hover. Read as computed styles from the legend's sheet
+// (`applyLegendSheet`); jsdom lays out nothing, so a box's laid-out width, a scroll past a slot's height, the hit test
+// of the pointer and the tip shown on a cut label are the story's to show (Acting's narrow slot), not this file's.
 
 afterEach(() => {
   document.body.innerHTML = '';
 });
-
-const css = readFileSync(path.join(import.meta.dirname, '../legend.module.css'), 'utf8');
-/** A rule's body by its selector at the start of a line (the module's own rules, not nested ones). */
-const rule = (selector: string) => {
-  const at = css.search(new RegExp(`^\\${selector} \\{`, 'm'));
-  expect(at, selector).toBeGreaterThanOrEqual(0);
-  return css.slice(at, css.indexOf('\n}', at));
-};
 
 describe('Legend, its marks and size', () => {
   it('draws the outline and hatched glyphs, each its own mark in the label column', () => {
@@ -44,10 +38,24 @@ describe('Legend, its marks and size', () => {
     expect(marks[0].classList.contains(classes.outline)).toBe(true);
     expect(marks[0].style.getPropertyValue('--msui-legend-color')).toBe('#2c7bb6');
     expect(marks[1].classList.contains(classes.hatched)).toBe(true);
-    // a pattern, not a fill; its look holds with no color (after the "no color" rule)
-    expect(rule('.hatched')).toMatch(/repeating-linear-gradient/);
-    expect(css.indexOf('\n.hatched {')).toBeGreaterThan(css.indexOf('\n.none {'));
-    expect(css.indexOf('\n.outline {')).toBeGreaterThan(css.indexOf('\n.none {'));
+    // computed from the legend's sheet: the outline a 12 px ring, not a fill; the hatched square edged in its ink
+    const remove = applyLegendSheet();
+    try {
+      const outline = getComputedStyle(marks[0]);
+      expect([outline.width, outline.height]).toEqual(['12px', '12px']);
+      expect(outline.boxShadow).toMatch(/^inset 0 0 0 2px var\(--msui-legend-color/);
+      expect(outline.backgroundImage).toBe('none');
+      const hatched = getComputedStyle(marks[1]);
+      expect([hatched.width, hatched.height]).toEqual(['12px', '12px']);
+      expect(hatched.boxShadow).toBe('inset 0 0 0 1px var(--msui-legend-ink)');
+      // jsdom drops a gradient holding a var() (and a color-mix): the pattern, and that it wins over "no color" (its
+      // rule after it), are read from the source
+      const css = readFileSync(path.join(import.meta.dirname, '../legend.module.css'), 'utf8');
+      expect(css.slice(css.indexOf('\n.hatched {'))).toMatch(/background: repeating-linear-gradient\(/);
+      expect(css.indexOf('\n.hatched {')).toBeGreaterThan(css.indexOf('\n.none {'));
+    } finally {
+      remove();
+    }
   });
 
   it('an acting legend: its width between its two tokens, its height bounded by its slot, scrolling past it; its controls take the pointer', () => {
