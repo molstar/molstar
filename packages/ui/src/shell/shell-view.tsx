@@ -204,8 +204,7 @@ export function ShellView(props: ShellViewProps) {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     if (over.active()) {
       over.run();
-      const group = mainContent.querySelector<HTMLElement>('[role="group"][tabindex]:not([tabindex="-1"])');
-      (group ?? mainArea).focus({ preventScroll: true });
+      focusShown(shell, mainArea, mainContent);
     } else if (shell.expanded.value) shell.toggleExpanded(false);
     else if (shell.maximized.value) shell.maximize(undefined);
     else return;
@@ -295,6 +294,21 @@ export function ShellView(props: ShellViewProps) {
     ) as Node,
   );
   return root;
+}
+
+/**
+ * The focus after the view over the content went (shell §4): the content's group when it shows, else what shows in its
+ * place (the maximized pane's first control), else the main area.
+ */
+function focusShown(shell: ShellModel, main: HTMLElement, content: HTMLElement): void {
+  const away = (el: Element) => !!el.closest('[hidden], [data-shown="false"]');
+  const group = content.querySelector<HTMLElement>('[role="group"][tabindex]:not([tabindex="-1"])');
+  const m = shell.maximized.value;
+  const pane = [...main.querySelectorAll<HTMLElement>('[data-msui-view]')].find(
+    (el) => el.getAttribute('data-msui-view') === m && !away(el),
+  );
+  const target = group && !away(group) ? group : pane ? (focusables(pane)[0] ?? main) : main;
+  target.focus({ preventScroll: true });
 }
 
 function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLElement; props: ShellViewProps }) {

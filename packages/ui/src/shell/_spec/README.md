@@ -453,8 +453,9 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   placed, its menu the placements as a choice (refused rows greyed); `paneToggle(shell, ref)`, pressed while the view
   shows (on screen where it is, or over), a press hides it where it is or shows it back there.
 - **Escape** (§4): one rung, the `over` view's: with a view over the content Escape places it off and stops there, the
-  focus back on the content's group (else the main area); then Expand, then a maximized pane. `overRung(shell)` gives
-  the rung to an app's own Escape ladder.
+  focus back on the content's group when it shows, else on what shows in its place (the maximized pane's first control),
+  else the main area; then Expand, then a maximized pane. `overRung(shell)` gives the rung to an app's own Escape
+  ladder.
 - **Motion** (styles §7.1; `followPlacements`, `motionOf`): only the placed view moves, after its placement is drawn: to
   or from `off` a cut, into or out of `over` a fade (`--msui-motion-base`), between `beside` and `replace` (or `beside`
   on another side) a slide from its side; under reduced motion a slide is a fade (and the tokens' durations are 0

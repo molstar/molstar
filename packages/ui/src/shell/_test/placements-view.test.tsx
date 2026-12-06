@@ -89,7 +89,7 @@ describe('the over view', () => {
 });
 
 describe('Escape', () => {
-  it('removes the over view and stops there; the focus back on the content', () => {
+  it('removes the over view and stops there; the focus back on what shows', () => {
     m = mountShell(
       [probeView('chart', { home: 'stage' }), probeView('notes', { home: 'stage' })],
       { moves: 'all' },
@@ -107,9 +107,13 @@ describe('Escape', () => {
     expect(m.q('[data-over-view]')).toBeNull();
     // one rung: the maximized pane stays
     expect(m.shell.maximized.value).toBe('notes');
-    expect(document.activeElement).toBe(m.q('[data-app-main]'));
+    // the content is away under the replaced view: the focus goes to what shows, the maximized pane (jsdom lays out
+    // nothing: shown is no hidden node around it)
+    const active = document.activeElement as HTMLElement;
+    expect(active.closest('[hidden], [data-shown="false"]')).toBeNull();
+    expect(m.frame('notes')!.contains(active)).toBe(true);
     // the next Escape takes the next rung
-    key(m.q('[data-app-main]')!, 'Escape');
+    key(active, 'Escape');
     expect(m.shell.maximized.value).toBeUndefined();
   });
 
@@ -194,6 +198,20 @@ describe('the motion', () => {
     expect(motion(m.q(`[data-pane="${m.shell.paneNode('chart')}"]`))).toBe('fade');
     expect(calls).toHaveLength(0);
   });
+});
+
+it('Escape with only the over view: the focus back on the content’s group', () => {
+  m = mountShell(
+    [probeView('chart', { home: 'stage' })],
+    { moves: 'all' },
+    {
+      main: () => <div role="group" tabIndex={0} aria-label="Scene" data-app-main="" />,
+    },
+  );
+  m.shell.place('chart', 'over');
+  flush();
+  key(m.q('[data-over-view] [data-input="chart"]')!, 'Escape');
+  expect(document.activeElement).toBe(m.q('[data-app-main]'));
 });
 
 describe('linked panes', () => {
