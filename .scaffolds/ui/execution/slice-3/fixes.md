@@ -2,8 +2,6 @@
 
 ## Open
 
-- Escape on a view over the content before anything in the shell has the focus (slice-2's novice pass): KEYS, with the
-  ladder.
 - Submenus opening to the left over their parent (slice-1's novice pass): MENUS.
 - A guide over the stage's tool button at 800 px (slice-1's novice pass): CARRIED.
 - A band dragged by its title, with the drag's other sources (slice-2's GATE 2): CARRIED.
@@ -15,3 +13,6 @@
   every moved row meanwhile.
 
 ## Fixed
+
+- Escape on a view over the content before anything in the shell has the focus (slice-2's novice pass): KEYS
+  (`c5e1e83d5`, the last-used shell; GATE 1 question 3).
