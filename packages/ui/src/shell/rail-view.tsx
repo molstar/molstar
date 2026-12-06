@@ -361,6 +361,7 @@ export function RailToggle(props: { shell: ShellModel; compact: ReadonlyState<bo
           variant="ghost"
           icon={derive(icon, (i) => <Icon name={i} />)}
           title={shell.labels.showViews}
+          data-rail-toggle=""
           onClick={() => shell.toggleRail(true, { by: 'person' })}
         />
       )}

@@ -11,7 +11,7 @@
 // changed out of sight, read in their names, gone when it shows; a view showing is never marked.
 
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { flush, runInScope, ViewScope } from '../../dom/index.js';
+import { domView, flush, runInScope, ViewScope } from '../../dom/index.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { findView } from '../layout.js';
 import { ShellModel } from '../shell-model.js';
@@ -148,5 +148,36 @@ describe('a changed view’s mark (shell §3.2)', () => {
     flush();
     expect(m.probes.layers.scope!.active).toBe(true);
     expect(m.shell.changedViews.changed.value.has('layers')).toBe(false);
+  });
+
+  it('the controls hidden by a key in the compact sheet: the focus on the toggle that brings them back (dom §7)', () => {
+    let shell!: ShellModel;
+    m = mountShell(
+      [
+        probeView('layers', {
+          order: 1,
+          compactBar: true,
+          render: domView(() => (
+            <button
+              type="button"
+              data-done=""
+              onKeyDown={(e: KeyboardEvent) => e.key === 'Escape' && shell.toggleRail(false)}
+            >
+              Done
+            </button>
+          )),
+        }),
+      ],
+      { mode: 'compact' },
+    );
+    shell = m.shell;
+    shell.show('layers');
+    flush();
+    const done = m.q<HTMLElement>('[data-done]')!;
+    done.focus();
+    key(done, 'Escape');
+    const toggle = m.q<HTMLElement>('[data-rail-toggle]');
+    expect(toggle).not.toBeNull();
+    expect(document.activeElement).toBe(toggle);
   });
 });

@@ -14,7 +14,7 @@ import { classes } from './_generated/shell.module.css.js';
 import { findView, inRegion, layoutIndex, type ShellLayout, stacked, type ViewRef } from './layout.js';
 import { type ShellModel, keyOf, viewIdOf } from './shell-model.js';
 import { changedName, changedProps } from './badge.js';
-import { KeptFrame } from './layer-hosts.js';
+import { focusOnceDrawn, KeptFrame } from './layer-hosts.js';
 import { isRemovable, menuRoot, shownViews, activeOf } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
 
@@ -75,8 +75,12 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
     more: refs.filter((r) => !shell.view(r)?.compactBar),
   }));
   const moreMarked = shell.changedViews.anyMarked(derive(bar, (b) => b.more));
+  let root!: HTMLElement;
+  const toToggle = focusOnceDrawn(shell.railShown, () =>
+    shell.railShown.value ? null : root.closest('[data-msui-shell]')?.querySelector<HTMLElement>('[data-rail-toggle]'),
+  );
   return (
-    <div class={classes.compact}>
+    <div class={classes.compact} ref={(el: HTMLElement) => (root = el)}>
       {props.main}
       {/* the controls hidden (the rail, shell §3.7): the sheet and its bar too, the rail's toggle brings them back */}
       <div
@@ -95,8 +99,10 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                   bodies={props.bodies}
                   ref={s.ref}
                   placement="sheet"
-                  // hidden with the controls (shell §3.7): its body hidden and paused, out of sight (§3.2, a mark)
+                  // hidden with the controls (shell §3.7): its body hidden and paused, out of sight (§3.2, a mark); the
+                  // focus in it to the toggle that brings them back, once drawn (dom §7)
                   open={shell.railShown}
+                  returnFocus={toToggle}
                   onClose={
                     s.kind === 'card'
                       ? () => shell.close(s.ref, { by: 'person' })
