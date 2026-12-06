@@ -257,3 +257,31 @@ describe('Legend, a press on ⋯', () => {
     window.dispatchEvent(new PointerEvent('pointerup'));
   });
 });
+
+describe('Legend, ids', () => {
+  it('ids are unique within an acting legend: entries sharing one (a label repeated, no id) are said once', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const items = new State<readonly LegendItem[]>([
+      { label: 'Same', color: '#000' },
+      { label: 'Same', color: '#fff' },
+    ]);
+    mount({ items });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][1]).toBe('Same');
+    items.set([...items.value, { label: 'Same', color: '#888' }]);
+    flush();
+    expect(warn).toHaveBeenCalledTimes(1);
+    // distinct ids, or a plain key, say nothing
+    warn.mockClear();
+    mount({
+      items: [
+        { id: 'x', label: 'Same', color: '#000' },
+        { id: 'y', label: 'Same', color: '#fff' },
+      ],
+    });
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(() => <Legend items={items} />, host);
+    expect(warn).not.toHaveBeenCalled();
+  });
+});

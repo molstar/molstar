@@ -136,11 +136,29 @@ export function Legend(props: LegendProps) {
 
   // Entries changing under an open menu close it, the focus to the entry in its place (dom §7): the same entry if it
   // stays, else the one now at its place, else the last, else the title (or the legend itself).
-  if (props.menu)
+  // Ids are unique within a legend (legend §1): a repeated one (two entries with one label and no id) would select,
+  // show and hide them as one; said once, the app's to fix by giving ids.
+  let warned = false;
+  const unique = (list: readonly LegendItem[]) => {
+    if (warned) return;
+    const seen = new Set<string>();
+    for (const it of list) {
+      const id = idOf(it);
+      if (seen.has(id)) {
+        warned = true;
+        console.warn('Legend: entries share an id (give each an `id` where labels repeat); they act as one.', id);
+        return;
+      }
+      seen.add(id);
+    }
+  };
+
+  if (acts)
     effect(items, (list) => {
+      unique(list);
       const was = current;
       current = list;
-      if (!menuOpen || was === list) return;
+      if (!props.menu || !menuOpen || was === list) return;
       const m = menuOpen;
       menuOpen = undefined;
       // after the entries are drawn again (a binding deeper than this one)
