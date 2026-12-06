@@ -1,0 +1,533 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import {
+  bind,
+  type Child,
+  insert,
+  type MaybeReactive,
+  observeResize,
+  onCleanup,
+  requireScope,
+  runInScope,
+  type ViewScope,
+} from '../../dom/index.js';
+import { ViewRow } from '../../shell/view-frame.js';
+import { held, state } from '../../state.js';
+import type { IconRef } from '../icon/icon.js';
+import { ScrollArea } from '../scroll-area/scroll-area.js';
+import { DefaultRowHeight, viewHeight } from '../virtual-list/list-window.js';
+import { classes } from './_generated/grouped-list.module.css.js';
+import { FoldChevron, type FoldTiming, foldTiming, ListHead } from './parts.js';
+import { DetailEntry, HeadEntry, ListLayout } from './list-layout.js';
+
+/** A group of rows (list §1): its key, the label its head shows, its rows. */
+export interface ListGroup<R> {
+  readonly key: string;
+  readonly label: string;
+  readonly rows: readonly R[];
+  /** The count its head shows after the label: default its rows' (a filter's hits of a larger whole: the whole's). */
+  readonly count?: number;
+}
+
+/** What a row shows (list §1): a `ViewRow`'s parts (styles §8.5), as a tree row's. */
+export interface ListRowView {
+  readonly icon?: IconRef | Child;
+  readonly label: MaybeReactive<string>;
+  readonly description?: MaybeReactive<string>;
+  /** What trails (an eye, "…", a status): its buttons stop their clicks, or they press the row too. */
+  readonly trailing?: Child;
+  /** Dimmed: what it stands for is hidden. */
+  readonly muted?: MaybeReactive<boolean>;
+}
+
+export interface GroupedListProps<R> {
+  /** The groups in order; a group with no rows is not drawn (list §1). */
+  readonly groups: ReadonlyState<readonly ListGroup<R>[]>;
+  readonly rowKey: (row: R) => string;
+  /** What the row shows; called once per row element (a row follows its own record by key for changes). */
+  readonly render: (row: R) => ListRowView;
+  /** The body a row opens in place, under it (list §1); none: rows do not open. */
+  readonly detail?: (row: R) => Child;
+  /** Whether a row opens (default: every row, with `detail`). */
+  readonly opens?: (row: R) => boolean;
+  /** Several rows open at once; default one, opening a row closes the other (list §1). */
+  readonly openMany?: boolean;
+  /** The folded groups' keys: the host's to keep; default the list's own (every group open). */
+  readonly folded?: State<ReadonlySet<string>>;
+  /** The open rows' keys: the host's to keep; default the list's own (none open). */
+  readonly opened?: State<ReadonlySet<string>>;
+  /** Enter and a double-click: what the row opens elsewhere (a view of its own). Without it Enter presses the row. */
+  readonly onActivate?: (row: R) => void;
+  /** Its menu: a right-click (at the pointer), Shift+F10 or the menu key (under the row). */
+  readonly onMenu?: (row: R, at: { x: number; y: number }, anchor: HTMLElement) => void;
+  /** A head's and a row's height (px) until they lay out (default 24, `--msui-row`); measured from then on. */
+  readonly headHeight?: number;
+  readonly rowHeight?: number;
+  readonly 'aria-label'?: string;
+  readonly class?: string;
+  /** Reaches into its parent's side padding (`ScrollArea`'s `edge`): a list that fills a panel. */
+  readonly edge?: boolean;
+}
+
+/** A group in the window: its element (as tall as the group), its head, the clip its rows sit in. */
+interface Box<R> {
+  readonly key: string;
+  readonly el: HTMLElement;
+  readonly head: HTMLElement;
+  readonly body: HTMLElement;
+  readonly rows: HTMLElement;
+  readonly scope: ViewScope;
+  readonly group: State<ListGroup<R>>;
+  /** Its place among the drawn groups (`aria-posinset`). */
+  readonly at: State<number>;
+  y: number;
+  h: number;
+}
+
+/** A row or an open body in the window. */
+interface Entry<R> {
+  readonly key: string;
+  readonly item: R;
+  readonly el: HTMLElement;
+  readonly scope: ViewScope;
+  box: Box<R>;
+  y: number;
+}
+
+/** A fold playing (list §1): the group, which way, the animations. */
+interface Fold {
+  readonly key: string;
+  readonly closing: boolean;
+  readonly anims: Animation[];
+}
+
+const Empty: ReadonlySet<string> = new Set();
+// Entry keys: a head's, a row's and a body's, apart from each other whatever the app's keys are.
+const headKey = (k: string) => `g:${k}`;
+const rowKey = (k: string) => `r:${k}`;
+const detailKey = (k: string) => `d:${k}`;
+
+/**
+ * A grouped list (list §1): groups under heads (a label, a count, a fold chevron) that fold as a tree's nodes do, rows
+ * that open a body in place, over a column of two heights (list §2).
+ */
+export function GroupedList<R>(props: GroupedListProps<R>) {
+  const owner = requireScope('GroupedList');
+  const folded = props.folded ?? state<ReadonlySet<string>>(Empty);
+  const opened = props.opened ?? state<ReadonlySet<string>>(Empty);
+  const keyOf = props.rowKey;
+  const opens = (row: R) => !!props.detail && (props.opens?.(row) ?? true);
+  const layout = new ListLayout();
+  const heights = new Map<string, number>();
+  let headH = props.headHeight ?? DefaultRowHeight;
+  let rowH = props.rowHeight ?? DefaultRowHeight;
+  // What shows, as of the last build: the drawn groups.
+  let groups: readonly ListGroup<R>[] = [];
+  const groupCount = state(0);
+
+  let content: HTMLElement | undefined;
+  let viewport: HTMLElement | undefined;
+  let boxes = new Map<string, Box<R>>();
+  let entries = new Map<string, Entry<R>>();
+  let fold: Fold | undefined;
+  let asked: { key: string; closing: boolean } | undefined;
+
+  // --- What shows (list §2): the column built from the groups, the folds, the open rows and the heights ---
+  const build = () => {
+    const fs = folded.value;
+    const os = opened.value;
+    groups = props.groups.value.filter((g) => g.rows.length > 0);
+    layout.build({
+      groups: groups.length,
+      rows: (g) => groups[g].rows.length,
+      folded: (g) => fs.has(groups[g].key),
+      opened: (g, r) => {
+        const row = groups[g].rows[r];
+        return os.has(keyOf(row)) && opens(row);
+      },
+      headHeight: headH,
+      rowHeight: rowH,
+      detailHeight: (g, r) => heights.get(keyOf(groups[g].rows[r])) ?? rowH,
+    });
+    groupCount.set(groups.length);
+  };
+  // Every entry made (no window yet).
+  const place = (_rest: boolean, _extend = 0) => {
+    layout.first = 0;
+    layout.last = layout.count;
+  };
+
+  bind(
+    derive([props.groups, folded, opened], (g, f, o) => ({ g, f, o })),
+    () => {
+      const ask = asked;
+      asked = undefined;
+      const f = fold;
+      if (f && ask && ask.key === f.key && ask.closing !== f.closing) {
+        // the same group toggled back mid-fold: it plays back from where it is and ends as the list now is (list §1)
+        for (const a of f.anims) a.reverse();
+        build();
+        return;
+      }
+      if (f) end(f, false);
+      if (ask?.closing) {
+        if (closeFold(ask.key)) return;
+      } else if (ask && openFold(ask.key)) return;
+      build();
+      place(true);
+      render();
+    },
+  );
+
+  // --- The DOM: the window's groups, their heads and rows, in screen order ---
+  const sizes = observeResize(undefined, (es) => {
+    let changed = false;
+    for (const e of es) {
+      const el = e.target as HTMLElement;
+      const h = e.borderBoxSize?.[0]?.blockSize ?? el.getBoundingClientRect().height;
+      if (!(h > 0)) continue;
+      const d = el.dataset.detail;
+      if (d !== undefined) {
+        if (Math.abs((heights.get(d) ?? -1) - h) > 0.5) {
+          heights.set(d, h);
+          changed = true;
+        }
+      } else if (el.dataset.measure === 'head' && Math.abs(h - headH) > 0.5) {
+        headH = h;
+        changed = true;
+      } else if (el.dataset.measure === 'row' && Math.abs(h - rowH) > 0.5) {
+        rowH = h;
+        changed = true;
+      }
+    }
+    if (!changed || fold) return;
+    build();
+    place(true);
+    render();
+  });
+  let measuredHead = false;
+  let measuredRow = false;
+
+  const makeBox = (g: ListGroup<R>, at: number): Box<R> => {
+    const scope = owner.child();
+    const group = new State(g);
+    const place = new State(at);
+    const el = document.createElement('div');
+    el.className = classes.group;
+    const body = document.createElement('div');
+    body.className = classes.body;
+    body.setAttribute('role', 'group');
+    const rows = document.createElement('div');
+    rows.className = classes.rows;
+    body.append(rows);
+    let head!: HTMLElement;
+    runInScope(scope, () => {
+      head = headView(g.key, group, place) as HTMLElement;
+      head.dataset.entry = headKey(g.key);
+    });
+    body.setAttribute('aria-label', g.label);
+    el.append(head, body);
+    if (!measuredHead && sizes) {
+      measuredHead = true;
+      head.dataset.measure = 'head';
+      sizes.observe(head);
+    }
+    return { key: g.key, el, head, body, rows, scope, group, at: place, y: Number.NaN, h: Number.NaN };
+  };
+  const makeEntry = (key: string, item: R, box: Box<R>, detail: boolean): Entry<R> => {
+    const scope = owner.child();
+    const el = document.createElement('div');
+    el.className = detail ? classes.detail : classes.row;
+    el.dataset.entry = key;
+    runInScope(scope, () => {
+      if (detail) {
+        el.setAttribute('role', 'group');
+        el.dataset.detail = keyOf(item);
+        insert(el, props.detail!(item), null);
+        sizes?.observe(el);
+      } else {
+        el.dataset.rowKey = keyOf(item);
+        insert(el, rowView(item), null);
+        if (!measuredRow && sizes) {
+          measuredRow = true;
+          el.dataset.measure = 'row';
+          sizes.observe(el);
+        }
+      }
+    });
+    box.rows.append(el);
+    return { key, item, el, scope, box, y: Number.NaN };
+  };
+  const dropEntry = (e: Entry<R>) => {
+    e.scope.dispose();
+    e.el.remove();
+  };
+  const dropBox = (b: Box<R>) => {
+    b.scope.dispose();
+    b.el.remove();
+  };
+  const translate = (el: HTMLElement, y: number) => {
+    el.style.transform = `translateY(${y}px)`;
+  };
+
+  /**
+   * The window laid out (no fold playing, or a fold setting up): its groups placed (each as tall as its head and rows),
+   * its rows placed in their group's clip; what left the window dropped; screen order kept. Not re-entered: it runs
+   * again once done.
+   */
+  let laying = false;
+  let again = false;
+  function render(carry?: string) {
+    if (!content || (fold && carry === undefined)) return;
+    if (laying) {
+      again = true;
+      return;
+    }
+    laying = true;
+    try {
+      do {
+        again = false;
+        renderOnce(content, carry);
+      } while (again);
+    } finally {
+      laying = false;
+    }
+  }
+  const renderOnce = (box: HTMLElement, carry: string | undefined) => {
+    const L = layout;
+    box.style.height = `${L.total}px`;
+    const nextBoxes = new Map<string, Box<R>>();
+    const next = new Map<string, Entry<R>>();
+    for (let i = L.first; i < L.last; i++) {
+      const g = L.group[i];
+      const grp = groups[g];
+      let b = nextBoxes.get(grp.key);
+      if (!b) {
+        b = boxes.get(grp.key) ?? makeBox(grp, g);
+        if (b.group.value !== grp) b.group.set(grp);
+        if (b.at.value !== g) b.at.set(g);
+        nextBoxes.set(grp.key, b);
+        const y = L.offsets[L.heads[g]];
+        const end = g + 1 < groups.length ? L.offsets[L.heads[g + 1]] : L.total;
+        if (b.y !== y) translate(b.el, (b.y = y));
+        if (b.h !== end - y && carry !== grp.key) {
+          b.h = end - y;
+          b.el.style.height = `${b.h}px`;
+          b.body.style.top = `${headH}px`;
+          b.body.style.height = `${b.h - headH}px`;
+        }
+      }
+      if (L.kinds[i] === HeadEntry) continue;
+      const item = grp.rows[L.row[i]];
+      const detail = L.kinds[i] === DetailEntry;
+      const key = detail ? detailKey(keyOf(item)) : rowKey(keyOf(item));
+      let e = next.get(key) ?? entries.get(key);
+      if (e && e.item !== item) {
+        dropEntry(e);
+        e = undefined;
+      }
+      if (!e) e = makeEntry(key, item, b, detail);
+      else if (e.box !== b) {
+        e.box = b;
+        b.rows.append(e.el);
+      }
+      next.set(key, e);
+      const y = L.offsets[i] - L.offsets[L.heads[g]] - headH;
+      if (e.y !== y) translate(e.el, (e.y = y));
+    }
+    // A fold closing keeps its rows where they were until it ends (list §1).
+    if (carry !== undefined) {
+      const b = boxes.get(carry);
+      if (b && !nextBoxes.has(carry)) nextBoxes.set(carry, b);
+      for (const [k, e] of entries) if (e.box.key === carry && !next.has(k)) next.set(k, e);
+    }
+    for (const [k, e] of entries) if (next.get(k) !== e) dropEntry(e);
+    for (const [k, b] of boxes) if (nextBoxes.get(k) !== b) dropBox(b);
+    entries = next;
+    boxes = nextBoxes;
+    // In screen order in the DOM (what a screen reader walks): only what is out of place moves.
+    let at: Node | null = box.firstChild;
+    for (const b of nextBoxes.values()) {
+      if (b.el === at) at = at.nextSibling;
+      else box.insertBefore(b.el, at);
+    }
+    const cursor = new Map<HTMLElement, Node | null>();
+    for (const e of next.values()) {
+      const parent = e.box.rows;
+      const c = cursor.has(parent) ? cursor.get(parent)! : parent.firstChild;
+      if (e.el === c) cursor.set(parent, c.nextSibling);
+      else {
+        parent.insertBefore(e.el, c);
+        cursor.set(parent, e.el.nextSibling);
+      }
+    }
+  };
+
+  // --- Folds (list §1): a group's rows come out of, or go back under, its head as one block; the groups below move
+  // with them. Only a fold pressed plays; anything else is instant. ---
+  const toggleGroup = (key: string) => {
+    const s = new Set(folded.value);
+    const closing = !s.has(key);
+    if (closing) s.add(key);
+    else s.delete(key);
+    asked = { key, closing };
+    folded.set(s);
+    asked = undefined;
+  };
+  /** Where a fold of group `g` plays: its head on screen, the motion on; its clip's reach (px) and its timing. */
+  const reach = (g: number, open: boolean): { L: number; t: FoldTiming } | undefined => {
+    if (!content || typeof content.animate !== 'function') return undefined;
+    const t = foldTiming(content, open);
+    if (!t.duration) return undefined;
+    const top = viewport?.scrollTop ?? 0;
+    const bottom = top + viewHeight(viewport?.clientHeight ?? 0);
+    const y = layout.offsets[layout.heads[g]];
+    if (y < top || y >= bottom) return undefined;
+    const end = g + 1 < groups.length ? layout.offsets[layout.heads[g + 1]] : layout.total;
+    const L = Math.min(end - y - headH, bottom - y - headH);
+    return L > 0 ? { L, t } : undefined;
+  };
+  const below = (key: string) => {
+    const out: HTMLElement[] = [];
+    let after = false;
+    for (const b of boxes.values()) {
+      if (after) out.push(b.el);
+      else if (b.key === key) after = true;
+    }
+    return out;
+  };
+  function openFold(key: string): boolean {
+    build();
+    const g = groups.findIndex((x) => x.key === key);
+    const r = g < 0 ? undefined : reach(g, true);
+    if (!r) return false;
+    place(true, r.L);
+    render();
+    const b = boxes.get(key);
+    if (!b) return false;
+    const o: KeyframeAnimationOptions = { duration: r.t.duration, easing: r.t.easing };
+    const anims = [b.rows.animate([{ translate: `0 ${-r.L}px` }, { translate: '0 0' }], o)];
+    for (const el of below(key)) anims.push(el.animate([{ translate: `0 ${-r.L}px` }, { translate: '0 0' }], o));
+    start({ key, closing: false, anims });
+    return true;
+  }
+  function closeFold(key: string): boolean {
+    const g = groups.findIndex((x) => x.key === key);
+    const r = g < 0 ? undefined : reach(g, false);
+    build();
+    if (!r || !boxes.has(key)) return false;
+    place(true);
+    render(key);
+    const b = boxes.get(key)!;
+    const o: KeyframeAnimationOptions = { duration: r.t.duration, easing: r.t.easing };
+    const anims = [b.rows.animate([{ translate: '0 0' }, { translate: `0 ${-r.L}px` }], o)];
+    for (const el of below(key)) anims.push(el.animate([{ translate: `0 ${r.L}px` }, { translate: '0 0' }], o));
+    start({ key, closing: true, anims });
+    return true;
+  }
+  const start = (f: Fold) => {
+    fold = f;
+    f.anims[0].finished.then(
+      () => end(f, true),
+      () => {},
+    );
+  };
+  function end(f: Fold, relayout: boolean) {
+    if (fold !== f) return;
+    fold = undefined;
+    for (const a of f.anims) a.cancel();
+    if (!relayout) return;
+    build();
+    place(true);
+    render();
+  }
+  onCleanup(() => {
+    if (fold) for (const a of fold.anims) a.cancel();
+    fold = undefined;
+  });
+
+  // --- A head (list §1) ---
+  const headView = (key: string, group: ReadonlyState<ListGroup<R>>, at: ReadonlyState<number>) => (
+    <ListHead
+      label={derive(group, (g) => g.label)}
+      count={derive(group, (g) => String(g.count ?? g.rows.length))}
+      open={derive(folded, (s) => !s.has(key))}
+      at={at}
+      of={groupCount}
+      onToggle={() => toggleGroup(key)}
+    />
+  );
+
+  // --- A row (list §1, §3) ---
+  const toggleRow = (key: string) => {
+    const was = opened.value.has(key);
+    const s = props.openMany ? new Set(opened.value) : new Set<string>();
+    if (was) s.delete(key);
+    else s.add(key);
+    opened.set(s);
+  };
+  function rowView(item: R) {
+    const key = keyOf(item);
+    const v = props.render(item);
+    const open = opens(item) ? derive(opened, (s) => s.has(key)) : undefined;
+    const menu = (e: Event, at?: { x: number; y: number }) => {
+      if (!props.onMenu) return;
+      e.preventDefault();
+      const el = e.currentTarget as HTMLElement;
+      const r = el.getBoundingClientRect();
+      props.onMenu(item, at ?? { x: r.left, y: r.bottom }, el);
+    };
+    // the row's toggle (`TreeNavigation` clicks it for → and ←): a press opens or closes without pressing the row
+    const chevron = open ? <FoldChevron onToggle={() => toggleRow(key)} /> : null;
+    return (
+      <ViewRow
+        role="treeitem"
+        class={classes.item}
+        aria-level="2"
+        aria-expanded={open ? derive(open, String) : undefined}
+        data-muted={v.muted === undefined ? undefined : derive(held(v.muted, false), (m) => (m ? '' : undefined))}
+        icon={v.icon}
+        label={v.label}
+        description={v.description}
+        trailing={v.trailing !== undefined || chevron ? [v.trailing ?? null, chevron] : undefined}
+        onDblClick={() => {
+          if (props.onActivate) props.onActivate(item);
+          else if (open) toggleRow(key);
+        }}
+        onContextMenu={(e: MouseEvent) => menu(e, { x: e.clientX, y: e.clientY })}
+        onKeyDown={(e: KeyboardEvent) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' && props.onActivate) {
+            e.preventDefault();
+            props.onActivate(item);
+          } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e);
+        }}
+      />
+    );
+  }
+
+  return (
+    <ScrollArea
+      class={props.class ? `${classes.list} ${props.class}` : classes.list}
+      contentClass={classes.content}
+      edge={props.edge}
+      fade={false}
+      viewportRef={(el) => {
+        viewport = el;
+      }}
+      role="tree"
+      aria-label={props['aria-label']}
+      ref={(el: HTMLElement) => {
+        content = el;
+        render();
+      }}
+    />
+  );
+}

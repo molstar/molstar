@@ -1,0 +1,142 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Generated from grouped-list.module.css by scripts/css.mjs; do not edit.
+
+import { defineStyles } from '../../../styles/registry.js';
+
+export const classes = {
+  'body': 'msui-list-grouped-list-body',
+  'chevron': 'msui-list-grouped-list-chevron',
+  'content': 'msui-list-grouped-list-content',
+  'count': 'msui-list-grouped-list-count',
+  'detail': 'msui-list-grouped-list-detail',
+  'group': 'msui-list-grouped-list-group',
+  'head': 'msui-list-grouped-list-head',
+  'headLabel': 'msui-list-grouped-list-headLabel',
+  'item': 'msui-list-grouped-list-item',
+  'list': 'msui-list-grouped-list-list',
+  'row': 'msui-list-grouped-list-row',
+  'rows': 'msui-list-grouped-list-rows',
+  'toggle': 'msui-list-grouped-list-toggle',
+} as const;
+
+defineStyles('components/list/grouped-list.module.css', `@layer msui.components {
+.msui-list-grouped-list-list {
+  flex: 1 1 0;
+}
+
+.msui-list-grouped-list-content {
+  box-sizing: content-box;
+  width: auto;
+  padding-bottom: var(--msui-space-2);
+  position: relative;
+}
+
+.msui-list-grouped-list-group {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.msui-list-grouped-list-list[data-edge] .msui-list-grouped-list-group {
+  right: var(--msui-scroll-edge, var(--msui-space-1));
+}
+
+.msui-list-grouped-list-head {
+  align-items: center;
+  gap: var(--msui-space-2);
+  height: var(--msui-row);
+  padding-inline: var(--msui-inner);
+  border-radius: var(--msui-radius-md);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  cursor: default;
+  display: flex;
+  position: relative;
+
+  &:hover {
+    color: var(--msui-text);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.msui-list-grouped-list-headLabel {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex: 0 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.msui-list-grouped-list-count {
+  color: var(--msui-text-subtle);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.msui-list-grouped-list-body {
+  inset: var(--msui-row) 0 auto;
+  position: absolute;
+  overflow: clip;
+}
+
+.msui-list-grouped-list-rows {
+  position: relative;
+}
+
+.msui-list-grouped-list-row {
+  contain: layout style;
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.msui-list-grouped-list-detail {
+  padding-block: var(--msui-space-1);
+  padding-inline: var(--msui-inner);
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.msui-list-grouped-list-item {
+  cursor: default;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
+  &[data-muted] {
+    opacity: .55;
+  }
+}
+
+.msui-list-grouped-list-toggle {
+  cursor: pointer;
+  margin-inline-start: auto;
+  display: inline-flex;
+}
+
+.msui-list-grouped-list-chevron {
+  color: var(--msui-text-subtle);
+  transition: transform var(--msui-motion-fast) var(--msui-ease);
+
+  [aria-expanded="false"] & {
+    transform: rotate(-90deg);
+  }
+
+  [dir="rtl"] [aria-expanded="false"] & {
+    transform: rotate(90deg);
+  }
+}
+}
+`);
