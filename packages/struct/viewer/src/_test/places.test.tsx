@@ -29,7 +29,6 @@ import {
 } from '../index.js';
 import { loadPaneChrome } from '../panes.js';
 import { chunkView, menuRows } from '../places.js';
-import { conditionalTabs } from '../layout.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { railGroup, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel } from '@molstar/ui/shell/shell-model';
@@ -413,10 +412,9 @@ describe('the places, their edges', () => {
     });
     shell.registerViews([tab('a'), { ...tab('b'), visible: on }]);
     shell.show('b');
-    const stop = conditionalTabs(shell, [{ id: 'a' }, { id: 'b', when: on }]);
+    // the shell's own giving way (ui shell §2, Visible flags): nothing of the viewer's
     on.set(false);
     expect(railGroup(shell.layout.value)?.active).toBe('a');
-    stop();
   });
 
   it("never in the image export: the request names only the engine's overlays, the preview none of the corners'", async () => {

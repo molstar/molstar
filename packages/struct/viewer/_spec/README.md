@@ -157,7 +157,8 @@ are `config.<area>.<item>` (plugin › Configuration).
   switching keeps the others open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`.
   `view.reset-layout` forgets every kept place.
 - **A conditional tab** (`rail-tab` with `when`): on the rail while it holds; when it turns false while open, the tab
-  shown before it opens (`conditionalTabs`, EC-209); its place in a kept layout stays (EC-202).
+  shown before it opens (the shell's giving way, ui shell §2 Visible flags; EC-209); its place in a kept layout stays
+  (EC-202).
 - **Pages** (`page` parts): the full main area, opaque, over the stage (the shell's page layer), off the rail; opened by
   a command (`view.open` names one, its `context` the shell's subject); a page whose `command` the plugin lacks is not
   made. The default viewer has none (the state tree is a docked panel: State tree).

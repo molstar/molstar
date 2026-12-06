@@ -33,7 +33,7 @@ import {
 import { bindBand } from './bands.js';
 import type { DomCanvasOptions } from './dom-canvas-host.js';
 import { viewerExtension } from './commands.js';
-import { conditionalTabs, LayoutKeeper } from './layout.js';
+import { LayoutKeeper } from './layout.js';
 import { CornerOverlays } from './overlays.js';
 import { StagePanes } from './panes.js';
 import { composePlaces, partIdsOf, placeEditors, placeState, type ResolvedPlaces, sectionWhen } from './places.js';
@@ -292,6 +292,7 @@ export async function createStructViewer(
           removable: false,
           place: t.dock ?? 'strip',
           compactBar: t.compactBar ?? t.dock !== 'foot',
+          // a conditional tab gone while open gives way to the one before it: the shell's (ui shell §2, Visible flags; EC-209)
           ...(tabWhen.get(t.id) ? { visible: tabWhen.get(t.id)! } : {}),
           ...(t.fill ? { fill: true } : {}),
           render: wrap(t.view, viewer),
@@ -347,13 +348,6 @@ export async function createStructViewer(
       ),
     ];
     undo.push(shell.registerViews(defs));
-    // a conditional tab gone while open gives way to the one before it (EC-209)
-    undo.push(
-      conditionalTabs(
-        shell,
-        places.tabs.map((t) => ({ id: t.id, ...(tabWhen.get(t.id) ? { when: tabWhen.get(t.id)! } : {}) })),
-      ),
-    );
     // each band shows while its part says so, at its kept height, and leaves the layout when not (viewer › Stage)
     for (const t of places.tops) {
       const band = {
