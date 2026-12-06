@@ -10,6 +10,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from '../../../dom/index.js';
 import { state } from '../../../state.js';
+import type { GroupedListHandle } from '../grouped-list.js';
 import { fakeResizeObserver, mountList } from './mount.js';
 
 // A grouped list's measured heights (list §2): a body measured each, a head and a row from the first laid out; what
@@ -61,5 +62,66 @@ describe('GroupedList measured heights', () => {
     expect(sizes.observed.has(first)).toBe(false);
     expect(sizes.observed.has(t.item('b0')!.closest('[data-entry]')!)).toBe(true);
     t.dispose();
+  });
+
+  describe('scroll anchoring: what is at the top of the view stays there', () => {
+    const scrolled = (t: ReturnType<typeof mountList>) => {
+      const viewport = t.list.parentElement!;
+      let top = 0;
+      Object.defineProperty(viewport, 'scrollTop', {
+        configurable: true,
+        get: () => top,
+        set: (v: number) => (top = v),
+      });
+      return () => top;
+    };
+
+    it('a body opened above the view', () => {
+      let handle!: GroupedListHandle;
+      const opened = state<ReadonlySet<string>>(new Set());
+      const t = mountList({ a: 1000 }, { opened, detail: () => 'body', ref: (h) => (handle = h) });
+      const top = scrolled(t);
+      handle.scrollToRow('a500');
+      const at = top();
+      expect(at).toBeGreaterThan(0);
+      opened.set(new Set(['a10']));
+      flush();
+      // estimated a row high until measured
+      expect(top()).toBe(at + 24);
+      t.dispose();
+    });
+
+    it('a body above the view measured anew', () => {
+      const sizes = fakeResizeObserver();
+      let handle!: GroupedListHandle;
+      const t = mountList(
+        { a: 200 },
+        { opened: state<ReadonlySet<string>>(new Set(['a1'])), detail: () => 'body', ref: (h) => (handle = h) },
+      );
+      const top = scrolled(t);
+      // the body still made (in the window), above the view's top
+      handle.scrollToRow('a40');
+      const at = top();
+      expect(at).toBeGreaterThan(72);
+      sizes.resize(t.detail('a1')!, 100);
+      expect(top()).toBe(at + 76);
+      t.dispose();
+    });
+
+    it('a group folded and opened by the host above the view', () => {
+      let handle!: GroupedListHandle;
+      const folded = state<ReadonlySet<string>>(new Set());
+      const t = mountList({ a: 10, b: 1000 }, { folded, ref: (h) => (handle = h) });
+      const top = scrolled(t);
+      handle.scrollToRow('b500');
+      const at = top();
+      folded.set(new Set(['a']));
+      flush();
+      expect(top()).toBe(at - 240);
+      folded.set(new Set());
+      flush();
+      expect(top()).toBe(at);
+      t.dispose();
+    });
   });
 });

@@ -23,6 +23,7 @@ import {
   TreeNavigation,
   type ViewScope,
 } from '../../dom/index.js';
+import { SortedArray } from '@molstar/core/data/int/sorted-array';
 import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
 import { ViewRow } from '../../shell/view-frame.js';
 import { held, state } from '../../state.js';
@@ -272,11 +273,12 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
         return;
       }
       if (f) end(f, false);
-      if (ask?.closing) {
-        if (closeFold(ask.key)) return;
-      } else if (ask && openFold(ask.key)) return;
+      const anchor = takeAnchor();
+      // a closing's reach is read from the column before the change
+      const closing = ask?.closing ? closeReach(ask.key) : undefined;
       build();
-      render();
+      if (closing ? closeFold(ask!.key, closing) : ask && openFold(ask.key)) return;
+      relayout(anchor);
       hover?.keepIf((k) => groupOf.has(k));
     },
   );
@@ -303,8 +305,9 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       }
     }
     if (!changed || fold) return;
+    const anchor = takeAnchor();
     build();
-    render();
+    relayout(anchor);
   });
   let measuredHead = false;
   let measuredRow = false;
@@ -600,7 +603,6 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     return out;
   };
   function openFold(key: string): boolean {
-    build();
     const g = groups.findIndex((x) => x.key === key);
     const r = g < 0 ? undefined : reach(g, true);
     if (!r) return false;
@@ -613,12 +615,14 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     start({ key, closing: false, anims });
     return true;
   }
-  function closeFold(key: string): boolean {
+  /** A closing of `key` read before the change: where its head was, whether it sticks, where it plays. */
+  function closeReach(key: string) {
     const g = groups.findIndex((x) => x.key === key);
     const y = g < 0 ? 0 : layout.offsets[layout.heads[g]];
     const stuck = g >= 0 && y < win.top.value;
-    const r = g < 0 || stuck ? undefined : reach(g, false);
-    build();
+    return { y, stuck, r: g < 0 || stuck ? undefined : reach(g, false) };
+  }
+  function closeFold(key: string, { y, stuck, r }: ReturnType<typeof closeReach>): boolean {
     if (stuck) {
       // its head stuck at the top: the list scrolls back to it, or the groups after it would jump past the view
       render();
@@ -633,6 +637,31 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     for (const el of below(key)) anims.push(el.animate([{ translate: `0 ${r.L}px` }, { translate: '0 0' }], o));
     start({ key, closing: true, anims });
     return true;
+  }
+  /**
+   * Scroll anchoring (list §2): the entry at the top of the view, and how far into it the view starts, before a change
+   * (a body measured, a fold or a body opened by the host above the view); `relayout` keeps it there after.
+   */
+  function takeAnchor() {
+    const t = win.top.value;
+    if (t <= 0 || !layout.count) return undefined;
+    const col = layout.column();
+    let a = SortedArray.findPredecessorIndex(col as unknown as SortedArray, t);
+    if (a >= layout.count || col[a] > t) a--;
+    if (a < 0) return undefined;
+    return { key: keyOfEntry(a), head: headKey(groups[layout.group[a]].key), delta: t - col[a], top: t };
+  }
+  /** Lays out after a change, the anchor (if any) kept where it was in the view; its entry gone, its group's head. */
+  function relayout(anchor: ReturnType<typeof takeAnchor>) {
+    if (anchor) {
+      const at = navIndex.get(anchor.key);
+      const k = at ?? navIndex.get(anchor.head);
+      if (k !== undefined) {
+        const t = Math.max(0, layout.offsets[k] + (at === undefined ? 0 : anchor.delta));
+        if (Math.abs(t - anchor.top) > 0.5) scrollTo(t);
+      }
+    }
+    render();
   }
   const scrollTo = (t: number) => {
     if (viewport) viewport.scrollTop = t;
@@ -650,13 +679,14 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   function settle() {
     if (fold) end(fold, true);
   }
-  function end(f: Fold, relayout: boolean) {
+  function end(f: Fold, lay: boolean) {
     if (fold !== f) return;
     fold = undefined;
     for (const a of f.anims) a.cancel();
-    if (!relayout) return;
+    if (!lay) return;
+    const anchor = takeAnchor();
     build();
-    render();
+    relayout(anchor);
   }
   onCleanup(() => {
     if (fold) for (const a of fold.anims) a.cancel();

@@ -47,6 +47,10 @@ under their heads and its rows opening a body in place. Code comments cite its s
   `SortedArray` search. A build sets the offsets and places the window at once (`update`), so it lays out in one pass;
   the rest window (a screenful below) makes what a fold that opens uncovers. Why not a window of its own: the policy is
   the virtual lists', one place to tune it.
+- **Scroll anchoring**: a change of the column (a body measured or opened, a group folded or opened by the host, rows
+  filtered) keeps the entry at the top of the view where it was, as far into it as it was (its entry gone, its group's
+  head); a fold pressed by hand, whose head is on screen, keeps it already. Why: a body growing above the view, or a
+  fold above it, shifted what the person was reading.
 - **A group is a box as tall as its head and rows**, placed by its top (a sticky head reads its box's place in the
   layout, which a transform leaves: under a transform the heads stuck at the scroll's offset from the column's top); its
   head first in it and sticky at the top, its rows (and bodies) in a clip under the head, each placed by its transform.
