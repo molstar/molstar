@@ -293,9 +293,11 @@ export function Tree<R>(props: TreeProps<R>) {
         trailing={v.trailing}
         content={v.content}
         onClick={(e: MouseEvent) => {
-          // the cursor stays on the pressed row (the arrows move from it), its ring hidden (tree §1)
+          // the cursor stays on the pressed row (the arrows move from it), its ring hidden (tree §1); a press on a
+          // control in it (a trailing button that lets its click through) leaves the focus to that control
           const row = e.currentTarget as HTMLElement;
-          if (!row.contains(deepActiveElement(row.ownerDocument) ?? null)) {
+          const on = e.target instanceof Element ? e.target.closest(RowControls) : row;
+          if (on === row && !row.contains(deepActiveElement(row.ownerDocument) ?? null)) {
             press();
             row.focus({ preventScroll: true });
             pressing = false;
