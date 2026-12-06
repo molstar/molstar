@@ -22,7 +22,7 @@
 - [x] **WORDS** (`briefs/words.md`, fast) C14 the specs' examples generic; the status line's app words (`8d3803f19`)
 
 <!-- Last stage: use, measure, finalize -->
-- [ ] GATE 2: the look (the built stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch)
+- [x] GATE 2: the look (the built stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch) (agreed 2026-12-06 as recommended; `gate-2.md`)
 - [ ] **FIXES** `fixes.md`'s open items after GATE 2
 - [ ] **The novice pass** after FIXES, its bugs reproduced before they are placed
 - [ ] **The measurements**: the shell and stage views, headless models and commands alone not grown, a grouped list's scroll, a tree row's focus

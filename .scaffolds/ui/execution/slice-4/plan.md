@@ -193,3 +193,6 @@ Re-planned 2026-12-06: GATE 1 agreed as recommended (the authors: "Yes, as recom
 
 Re-planned 2026-12-06: the shell view's budget raised from +2 to +2.5 kB (the authors: "Yes, raise and merge"): DOM's
 review fixes (five bugs, then four items) took it to +2.47 kB after a trim; no behaviour dropped for the budget.
+
+Re-planned 2026-12-06: GATE 2 agreed as recommended (the authors: "Yes, as recommended"); FIXES carries the look items
+and `fixes.md`'s open ones, one lane (`briefs/fixes.md`, strong); the jsdom flattening and the domain words to the next slice.

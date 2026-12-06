@@ -2,6 +2,9 @@
 
 ## Open
 
+- A narrow strip shows its full line past its box for the moment before its select loads (GATE 2 question 6): kept
+  clipped while pending.
+- The cascading eye's story cuts its last row (GATE 2 question 6).
 - `stage/_test/stage-slots.test.tsx` injects the stage's CSS with its `&` rules stripped by a regex: jsdom still refuses
   the sheet (four messages); the test reads the generated module instead (CARRIED).
 - A tree's rows moved back out of a closing fold's clip get no refocus: in Chrome a focused row there loses the focus
@@ -19,6 +22,10 @@
 
 ## Carried
 
+- The test setup's sheets flattened for jsdom (the shipped CSS unchanged), so the tests' computed styles see every
+  rule (GATE 2 question 3): the next slice.
+- The package's domain words (`icon/molecular.ts`, `SnfgGlyph`, the stage's molecular placeholders, `forms/labels.ts`'s
+  PDB words) and the tests' and stories' domain fixtures (GATE 2 question 4): a design item for the next slice.
 - From slice-3: the command menu's announcement test (`command-menu/_test/a11y.test.tsx`, "says what a search found")
   waits 0.8 s on real time: CARRIED, fake timers.
 - From slice-3: app words left in the status line's tests, stories and spec ("Loaded 1tqn", "3 residues",

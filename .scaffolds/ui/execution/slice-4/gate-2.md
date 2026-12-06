@@ -37,3 +37,9 @@ recommendation.
 6. **Look items to FIXES**: a narrow strip shows its full line, past its box, for the moment before its select loads
    (a cold first paint; keep it clipped while pending); the cascading eye's story cuts its last row; with the items
    already in `fixes.md`. **Recommended**: FIXES.
+
+## Answered
+
+Agreed 2026-12-06 as recommended (the authors: "Yes, as recommended"): the timeline rows and a durationless row as
+built; the jsdom filter kept, a follow-up flattening the test setup's sheets only; the package's domain words a design
+item for the next slice; a view folded at start built when first shown; the look items to FIXES.
