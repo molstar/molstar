@@ -155,6 +155,8 @@ export interface KernelRequest {
 export interface ComputeContext {
   /** Largest storage buffer a kernel can bind, in bytes */
   readonly maxStorageBufferSize: number;
+  /** Largest workgroup memory of a kernel, in bytes (WebGPU's `maxComputeWorkgroupStorageSize`, 16,384 at least) */
+  readonly maxWorkgroupStorageSize: number;
   /** Bytes of the storage buffers created and not destroyed yet */
   getStorageBufferByteCount: () => number;
   /**

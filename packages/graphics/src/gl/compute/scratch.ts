@@ -6,8 +6,9 @@
 
 import type { ComputeContext, StorageBuffer } from '../compute.js';
 
-/** How long a scratch buffer is kept after its last use */
-const IdleMs = 3000;
+/** How long a scratch buffer is kept after its last use (buffers released alike: the blob clustering's) */
+export const ScratchIdleMs = 3000;
+const IdleMs = ScratchIdleMs;
 
 type Scratch = { buffer: StorageBuffer; timer: ReturnType<typeof setTimeout> | undefined; lastUse: number };
 

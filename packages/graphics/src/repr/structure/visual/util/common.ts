@@ -213,6 +213,19 @@ export function getReasonableResolution(box: Box3D, resolution: number, maxCells
   return areaCells > maxAreaCells ? Math.sqrt(area / maxAreaCells) : resolution;
 }
 
+/**
+ * The most cells of a field kept whole on the CPU (the Gaussian density, a floodfilled molecular surface): about
+ * 0.4 GB a f32 array. Auto quality's resolution follows the volume a structure's elements fill, not its box: a sparse
+ * structure's whole box at that resolution would take GBs.
+ */
+const DenseFieldMaxCells = 100_000_000;
+
+/** `getReasonableResolution`, coarsened until `box` holds at most `DenseFieldMaxCells` cells: for a field kept whole */
+export function getDenseFieldResolution(box: Box3D, resolution: number) {
+  const reasonable = getReasonableResolution(box, resolution);
+  return Math.max(reasonable, Math.cbrt(Box3D.volume(box) / DenseFieldMaxCells));
+}
+
 export function getConformation(unit: Unit) {
   switch (unit.kind) {
     case Unit.Kind.Atomic:

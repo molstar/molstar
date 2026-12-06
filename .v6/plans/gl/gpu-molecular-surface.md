@@ -22,9 +22,10 @@
     reordered), drawn by the same marching cubes: a texture mesh still. The CPU field outside the fields'
     queue (seconds: the other surfaces go on), once a geometry, on the update's task context for a first extraction and
     on its own for an extraction again (the update's task has finished). Where its band is beyond a storage buffer
-    too, the surface is reported and drawn by the CPU mesh visual from its next update (`getGpuFallbackReason`, keyed
-    by the model's hierarchy, the unit and the probe and resolution); an extraction again keeps the surface it drew, a
-    first draws none.
+    too, the surface is reported and drawn by the CPU mesh visual (`getGpuFallbackReason`, keyed by the model's
+    hierarchy, the unit and the probe and resolution, at its element count or more): an extraction again keeps the
+    surface it drew until the next update, a first draws none and its representation recreates the visual as the CPU's
+    right after (`selectVisual`'s choice checked again once an update settles or fails).
   - The needs keyed by the visual (an object kept in its geometry's meta, across its updates and a trajectory's
     frames): a unit's invariant id restarts with every structure, so two structures shared and overwrote them.
   - An extraction again checks after the fields queued before it that its surface is still the mesh's latest

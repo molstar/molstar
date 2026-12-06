@@ -10,6 +10,7 @@ import { Task, type RuntimeContext } from '@molstar/core/task';
 import {
   getUnitConformationAndRadius,
   type CommonSurfaceProps,
+  getDenseFieldResolution,
   getReasonableResolution,
   getStructureConformationAndRadius,
 } from './common.js';
@@ -81,7 +82,7 @@ export function computeUnitMolecularSurface(
   options?: MolecularSurfaceOptions,
 ) {
   const { position, boundary, maxRadius } = getUnitPositionDataAndMaxRadius(structure, unit, sizeTheme, props);
-  const p = getCalculationProps(boundary.box, props);
+  const p = getCalculationProps(boundary.box, props, options);
   return Task.create('Molecular Surface', async (ctx) => {
     return await MolecularSurface(ctx, position, boundary, maxRadius, boundary.box, p, options);
   });
@@ -118,7 +119,7 @@ export function computeStructureMolecularSurface(
   options?: MolecularSurfaceOptions,
 ) {
   const { position, boundary, maxRadius } = getStructurePositionDataAndMaxRadius(structure, sizeTheme, props);
-  const p = getCalculationProps(boundary.box, props);
+  const p = getCalculationProps(boundary.box, props, options);
   return Task.create('Molecular Surface', async (ctx) => {
     return await MolecularSurface(ctx, position, boundary, maxRadius, boundary.box, p, options);
   });
@@ -130,8 +131,16 @@ export function computeStructureMolecularSurface(
  * What the field reads of `props`, the resolution made reasonable for `box`: not a copy of all the props (per unit: the
  * NPC's 92 k small units copied about 100 keys each, 0.8 s of its build)
  */
-function getCalculationProps(box: Box3D, props: MolecularSurfaceCalculationProps): MolecularSurfaceCalculationProps {
-  return { probeRadius: props.probeRadius, resolution: getReasonableResolution(box, props.resolution) };
+function getCalculationProps(
+  box: Box3D,
+  props: MolecularSurfaceCalculationProps,
+  options?: MolecularSurfaceOptions,
+): MolecularSurfaceCalculationProps {
+  // a field not banded is kept whole: bounded by its cells
+  const resolution = options?.bricks
+    ? getReasonableResolution(box, props.resolution)
+    : getDenseFieldResolution(box, props.resolution);
+  return { probeRadius: props.probeRadius, resolution };
 }
 
 async function MolecularSurface(
