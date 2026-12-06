@@ -75,6 +75,7 @@ function mounted(
     row: (key: string) => HTMLElement;
     field: () => HTMLElement;
     members: () => ReadonlySet<string>;
+    replace: (keys: readonly string[]) => void;
     keyOf: (el: Element) => string | undefined;
     dispose: () => void;
     first?: (el: Element | null) => boolean;
@@ -87,6 +88,10 @@ function mounted(
       return o.field();
     },
     members: () => Keys.filter((k) => o.members().has(k)),
+    replace: async (keys) => {
+      o.replace(keys);
+      await settle();
+    },
     drawn: () => Keys.filter((k) => o.row(k)?.getAttribute('aria-selected') === 'true'),
     focused: () => {
       const at = document.activeElement;
@@ -132,6 +137,7 @@ function mountTree(one: boolean): MountedList {
     row: item,
     field: () => c.el.querySelector<HTMLElement>('input')!,
     members: () => (one ? new Set(picked.value === undefined ? [] : [picked.value]) : selected.value),
+    replace: (keys) => (one ? picked.set(keys[0]) : selected.set(new Set(keys))),
     keyOf: (el) => el.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey,
     dispose,
   });
@@ -155,6 +161,7 @@ function mountVirtualList(): MountedList {
     row: (k) => c.el.querySelector<HTMLElement>(`[data-k="${k}"]`)!,
     field: () => c.el.querySelector<HTMLElement>('input')!,
     members: () => selected.value,
+    replace: (keys) => selected.set(new Set(keys)),
     keyOf: (el) => el.closest<HTMLElement>('[data-k]')?.dataset.k,
     dispose,
   });
@@ -184,6 +191,7 @@ function mountOptionList(many: boolean): MountedList {
     row: option,
     field: () => c.el.querySelector<HTMLElement>('input')!,
     members: () => (many ? selected.value : new Set(value.value === undefined ? [] : [value.value])),
+    replace: (keys) => (many ? selected.set(new Set(keys)) : value.set(keys[0])),
     keyOf: (el) => el.closest('[role="option"]')?.textContent?.replace('Option ', ''),
     dispose,
   });
@@ -210,6 +218,7 @@ function mountGroupedList(): MountedList {
     row: (k) => c.el.querySelector<HTMLElement>(`[data-entry="r:${k}"] [role="treeitem"]`)!,
     field: () => c.el.querySelector<HTMLElement>('input')!,
     members: () => selected.value,
+    replace: (keys) => selected.set(new Set(keys)),
     keyOf: (el) => el.closest<HTMLElement>('[data-entry^="r:"]')?.dataset.entry?.slice(2),
     // Home lands on the group's head, before the first row
     first: (el) => !!el?.closest('[data-entry="g:g"]'),
@@ -225,6 +234,7 @@ const OnePick = {
   'Shift+↑↓ move the focus and range from the anchor to the row moved to': 'one pick: Shift+↑↓ is a move',
   'Shift+↑↓ with no anchor range from the row the focus was on; a held key goes on': 'one pick: Shift+↑↓ is a move',
   'Mod+A selects every shown row': 'one pick: it takes no list key',
+  'a change of the selection from outside forgets the anchor': 'one pick: no range, no anchor to forget',
 } as const;
 
 /** A list in a layer: Escape is the layer's dismissal (it closes, the selection kept: keys K2, shell §4). */

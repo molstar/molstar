@@ -22,10 +22,16 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   `extend(key)` (Shift) selects the shown rows from the anchor to it in the rows' order, the anchor kept, so a second
   Shift ranges from the same row; with no anchor, or one the filter hides, it is a click. `extendFrom(from, to)` is a
   Shift+↑↓ move from the row `from` to the row `to`: `extend(to)`, the anchor first set to `from` when none is shown
-  (the range starts where the focus was). A `key` not shown changes nothing (no selection, no anchor on a hidden row): a
-  range needs both ends in view. `all()` (Mod+A) a copy of the shown rows. `escape()` clears the selection and forgets
-  the anchor, and returns false when already empty, so Escape goes on to the next rung of the app's ladder. Why:
-  Finder's, Figma's and VS Code's lists, one grammar everywhere.
+  (the range starts where the focus was). **The anchor is forgotten when the selection changes from outside the list**
+  (the port's value is not the one the list's own last call left: a canvas's pick, another list's, the app's): a Shift
+  press is then a click and a Shift+↑↓ ranges from the row the focus was on; the list's own calls keep it (Mod+A; a Mod
+  press that drops the anchor's row leaves the anchor where it was pressed). Read lazily (the port's value against the
+  one last seen; nothing held on a change), so a port applies a `set` before it returns, or its anchor reads as changed.
+  Why: a range from a row picked before the canvas replaced the selection took rows the person never chose. A `key` not
+  shown changes nothing (no selection, no anchor on a hidden row): a range needs both ends in view. `all()` (Mod+A) a
+  copy of the shown rows. `escape()` clears the selection and forgets the anchor, and returns false when already empty,
+  so Escape goes on to the next rung of the app's ladder. Why: Finder's, Figma's and VS Code's lists, one grammar
+  everywhere.
 - **Events to calls** (`fromPointer(e, key, mac?)`, `fromKey(e, mac?)`, true when taken; `mac` defaults to
   `KeyPlatform.mac`): Mod is ⌘ on a Mac, Ctrl elsewhere. A press: Shift extends (over Mod: Shift+Mod replaces the
   selection with the range, as a plain Shift does; Finder's and Explorer's adding the range to it is not taken), Mod

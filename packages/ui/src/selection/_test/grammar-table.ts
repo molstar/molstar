@@ -21,6 +21,8 @@ export interface MountedList {
   readonly field: HTMLElement;
   /** The app's selection, in the rows' order. */
   members(): string[];
+  /** Replaces the app's selection from outside the list (a canvas, another list), through its own state. */
+  replace(keys: readonly string[]): Promise<void>;
   /** The rows drawn as members (`aria-selected="true"`), in the rows' order. */
   drawn(): string[];
   /** The key of the row the focus is on, if any. */
@@ -176,6 +178,28 @@ const Rows = [
       await a.key({ key: 'ArrowDown', shiftKey: true, repeat: true });
       expect(t.focused()).toBe(t.keys[4]);
       expectMembers(t, range(t, 1, 4));
+    },
+  },
+  {
+    name: 'a change of the selection from outside forgets the anchor',
+    async run(t, a) {
+      await a.click(t.keys[2]);
+      await t.replace(k(t, 6));
+      // Shift+↓ ranges from the row the focus was on, not from the old anchor
+      await a.focus(t.keys[6]);
+      await a.key({ key: 'ArrowDown', shiftKey: true });
+      expectMembers(t, range(t, 6, 7));
+      // and a Shift press after another outside change is a click
+      await t.replace(k(t, 9));
+      await a.click(t.keys[4], { shiftKey: true });
+      expectMembers(t, k(t, 4));
+      // the list's own Mod+A and a Mod press that drops the anchor keep it
+      await a.click(t.keys[3]);
+      await a.focus(t.keys[3]);
+      await a.key({ key: 'a', ...a.mod() });
+      await a.click(t.keys[3], a.mod());
+      await a.click(t.keys[5], { shiftKey: true });
+      expectMembers(t, range(t, 3, 5));
     },
   },
   {

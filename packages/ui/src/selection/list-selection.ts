@@ -43,6 +43,11 @@ export class ListSelection<K> {
   readonly #rows: () => readonly K[];
   readonly #selectOne: ((key: K) => void) | undefined;
   #anchor: K | undefined = undefined;
+  /**
+   * The selection as the list's own last call left it: a value other than this one was set from outside (a canvas,
+   * another list), which forgets the anchor (selection §1). Read when the anchor is, nothing kept on a change.
+   */
+  #seen: ReadonlySet<K> | undefined = undefined;
 
   constructor(options: ListSelectionOptions<K>) {
     this.#port = options.port;
@@ -55,16 +60,28 @@ export class ListSelection<K> {
     return this.#port.value;
   }
 
-  /** Where the next Shift ranges from: the last row clicked or toggled; none at first and after `escape`. */
+  /**
+   * Where the next Shift ranges from: the last row clicked or toggled; none at first, after `escape` and once the
+   * selection changed from outside the list.
+   */
   get anchor(): K | undefined {
+    if (this.#anchor !== undefined && this.#port.value.value !== this.#seen) this.#anchor = undefined;
     return this.#anchor;
+  }
+
+  /** The port set by the list's own call: what it holds now is the list's (the anchor kept). */
+  #set(keys: readonly K[]): void {
+    this.#port.set(keys);
+    this.#seen = this.#port.value.value;
   }
 
   /** Selects `key` alone (or the app's `selectOne`); the anchor. */
   click(key: K): void {
     this.#anchor = key;
-    if (this.#selectOne) this.#selectOne(key);
-    else this.#port.set([key]);
+    if (this.#selectOne) {
+      this.#selectOne(key);
+      this.#seen = this.#port.value.value;
+    } else this.#set([key]);
   }
 
   /** Adds `key`, or removes it when a member; the anchor. */
@@ -74,23 +91,24 @@ export class ListSelection<K> {
     const keys: K[] = [];
     for (const k of now) if (k !== key) keys.push(k);
     if (!now.has(key)) keys.push(key);
-    this.#port.set(keys);
+    this.#set(keys);
   }
 
   /**
    * The shown rows from the anchor to `key`, in the rows' order, the anchor kept: one `set`. No anchor, or one the
-   * filter hides, makes it a click; a `key` not shown changes nothing (selection §1).
+   * filter hides or a change from outside forgot, makes it a click; a `key` not shown changes nothing (selection §1).
    */
   extend(key: K): void {
     const rows = this.#rows();
     const b = rows.indexOf(key);
     if (b < 0) return;
-    const a = this.#anchor === undefined ? -1 : rows.indexOf(this.#anchor);
+    const anchor = this.anchor;
+    const a = anchor === undefined ? -1 : rows.indexOf(anchor);
     if (a < 0) {
       this.click(key);
       return;
     }
-    this.#port.set(a <= b ? rows.slice(a, b + 1) : rows.slice(b, a + 1));
+    this.#set(a <= b ? rows.slice(a, b + 1) : rows.slice(b, a + 1));
   }
 
   /**
@@ -99,14 +117,18 @@ export class ListSelection<K> {
    */
   extendFrom(from: K | undefined, to: K): void {
     const rows = this.#rows();
-    const anchored = this.#anchor !== undefined && rows.indexOf(this.#anchor) >= 0;
-    if (!anchored && from !== undefined && rows.indexOf(from) >= 0) this.#anchor = from;
+    const anchor = this.anchor;
+    const anchored = anchor !== undefined && rows.indexOf(anchor) >= 0;
+    if (!anchored && from !== undefined && rows.indexOf(from) >= 0) {
+      this.#anchor = from;
+      this.#seen = this.#port.value.value;
+    }
     this.extend(to);
   }
 
   /** The shown rows, in their order: a copy (the app may keep what it is given; the rows are the list's). */
   all(): void {
-    this.#port.set(this.#rows().slice());
+    this.#set(this.#rows().slice());
   }
 
   /** Clears the selection and the anchor; false when already empty, so Escape goes on to the next rung (keys K2). */

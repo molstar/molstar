@@ -223,11 +223,15 @@ describe('fromPointer and fromKey', () => {
         expect(list.fromPointer({ button: 0, shiftKey: true }, 'pictures/cover.png', mac)).toBe(true);
         expect(sel()).toEqual(['docs/todo.txt', 'pictures/cover.png']);
         // Shift wins over Mod: the range from the anchor replaces the selection (selection §1)
-        // (Finder's adding of the range is not taken: a member outside it, here another writer's, is dropped)
+        // (Finder's adding of the range is not taken: a member outside it is dropped)
         list.click('docs/todo.txt');
-        value.set(new Set(['docs/todo.txt', 'archive/draft.txt']));
         list.fromPointer({ button: 0, shiftKey: true, ...mod }, 'docs/plan.txt', mac);
         expect(sel()).toEqual(['docs/plan.txt', 'docs/todo.txt']);
+        // another writer's change forgets the anchor: Shift is then a click
+        value.set(new Set(['docs/todo.txt', 'archive/draft.txt']));
+        expect(list.anchor).toBeUndefined();
+        list.fromPointer({ button: 0, shiftKey: true, ...mod }, 'docs/notes.txt', mac);
+        expect(sel()).toEqual(['docs/notes.txt']);
       });
 
       it('the other modifier is no Mod; a press of another button is not taken', () => {
