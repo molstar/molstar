@@ -120,7 +120,7 @@ describe('ShellView: the rail', () => {
     m.dispose();
   });
 
-  it('a rail item’s caption: a key is its shortcut, out of its name; words are in its name (styles §10)', () => {
+  it('a rail item’s caption: a key is its shortcut, out of its name; words are in its name (styles §10)', async () => {
     const m = mountShell(views());
     m.shell.registerRailItems([
       { id: 'theme', icon: 'sun', title: 'Theme', caption: '⌘T', run: () => {} },
@@ -128,6 +128,8 @@ describe('ShellView: the rail', () => {
       { id: 'jobs', icon: 'box', title: 'Jobs', caption: '3 running', run: () => {} },
     ]);
     flush();
+    // a rare path, loaded on the first caption
+    await vi.dynamicImportSettled();
     const theme = m.q<HTMLButtonElement>('nav button[aria-label="Theme"]')!;
     expect(theme.textContent).toContain('⌘T');
     expect(accessibleName(theme)).toBe('Theme');

@@ -143,56 +143,6 @@ export function ariaKeyShortcut(chord: KeyChord, mac = isMac()): string {
   return keys.join('+');
 }
 
-/** The symbols `formatChord` and `keyHint` show, back as ARIA's key names. */
-const MacModifiers: Readonly<Record<string, string>> = { '⌃': 'Control', '⌥': 'Alt', '⇧': 'Shift', '⌘': 'Meta' };
-const OtherModifiers: Readonly<Record<string, string>> = { ctrl: 'Control', alt: 'Alt', shift: 'Shift', meta: 'Meta' };
-const AriaOfShown: Readonly<Record<string, string>> = {
-  '↑': 'ArrowUp',
-  '↓': 'ArrowDown',
-  '←': 'ArrowLeft',
-  '→': 'ArrowRight',
-  esc: 'Escape',
-  '↵': 'Enter',
-  '⌫': 'Backspace',
-  '⌦': 'Delete',
-  space: 'Space',
-  tab: 'Tab',
-  home: 'Home',
-  end: 'End',
-  pageup: 'PageUp',
-  pagedown: 'PageDown',
-};
-
-/**
- * A key hint as shown (`formatChord`'s, `keyHint`'s: `⌘K`, `⇧⌘Z`, `Ctrl+Shift+Z`, `Alt+↑`) in `aria-keyshortcuts`'
- * syntax (`Meta+K`, `Control+Shift+Z`); undefined for text that is not a chord with a modifier (a word, a count, a key
- * alone: a caption of one letter reads as a word). Why: a key shown as a caption is not words to read; a reader hears
- * it as the control's shortcut (styles §10, a name holds the visible words).
- */
-export function keyShortcutOf(text: string): string | undefined {
-  const t = text.trim();
-  const keyOf = (k: string) => {
-    if (!k) return undefined;
-    const named = AriaOfShown[k.toLowerCase()];
-    if (named) return named;
-    if (/^F([1-9]|1[0-9]|2[0-4])$/.test(k)) return k;
-    return [...k].length === 1 && !/\s/.test(k) ? k.toUpperCase() : undefined;
-  };
-  // macOS: modifier symbols, then the key (`⇧⌘Z`)
-  const mac = /^([⌃⌥⇧⌘]+)(.+)$/u.exec(t);
-  if (mac) {
-    const key = keyOf(mac[2]);
-    return key && [...[...mac[1]].map((m) => MacModifiers[m]), key].join('+');
-  }
-  // elsewhere: modifiers joined by `+`, then the key (`Ctrl+Shift+Z`, `Ctrl++`)
-  const plus = t.endsWith('++');
-  const parts = (plus ? t.slice(0, -2) : t).split('+');
-  const last = plus ? '+' : parts.pop()!;
-  if (parts.length === 0 || parts.some((p) => !OtherModifiers[p.toLowerCase()])) return undefined;
-  const key = keyOf(last);
-  return key && [...parts.map((p) => OtherModifiers[p.toLowerCase()]), key].join('+');
-}
-
 /** A single character that is not a letter, a digit or a space: it implies its Shift (`?` is Shift+/ on most layouts). */
 export function isSymbolKey(key: string): boolean {
   return /^[^\p{L}\p{N}\s]$/u.test(key);

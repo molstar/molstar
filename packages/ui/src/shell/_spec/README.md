@@ -63,6 +63,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `dock-clear.ts`                       | `clearGuides`, `clearShift`: the guides moved off the stage's chrome, pure (§3.10)                                                           |
 | `dock-source.ts`                      | `dockSource`, `viewsOf`: what a press drags, read before the slop (the shell view's chunk, §3.10)                                            |
 | `dock-load.ts`                        | `dockLoader`: the one `import()` of the drag's chunk, from the first press or Move to's first read (§3.10)                                   |
+| `deferred.ts`                         | `toFoldedButton`, `nameCaptioned`: the shell's rare paths, imported on first use (a fold whole, a rail caption; §3.2)                        |
 | `dock-read.ts`                        | `dockBoxes`, `dockPlaces`: the boxes read at a drag's start, the zones made (the drag's chunk, §3.10)                                        |
 | `dock-overlay.ts`                     | `DockOverlay`: the outlines, guides, preview, pill and ghost (§3.10)                                                                         |
 | `dock-folds.ts`                       | `DockFolds`: a folded part unfolded under a drag (§3.10)                                                                                     |
