@@ -473,14 +473,19 @@ describe('dock-drag: the rest of the docking mock’s cases, on the built shell'
 });
 
 describe('dock-drag: the guides keep clear of the stage’s chrome', () => {
-  /** A stage in the main area holding a tool's chip, which jsdom lays out where `chip` says (the overlay's px). */
-  function withChip(chip: { x: number; y: number; width: number; height: number }) {
+  type Box = { x: number; y: number; width: number; height: number };
+  /**
+   * A real stage in the main area: its tool chip over the canvas (top centre) and a chip of its bottom row (centred in
+   * the content), which jsdom lays out where `rects` say (client px, the fixture's shell).
+   */
+  function withStage(rects: { chip: Box; row: Box }) {
     const m = mount();
     const dispose = render(
       () => (
         <Stage
           model={new StageModel({ empty: false })}
           canvas={<canvas />}
+          chips={<span data-row-chip="">Selection</span>}
           overlays={
             <ToolChip tool={new State({ title: 'Measure', hint: 'Click two atoms' })} onDone={() => undefined} />
           }
@@ -489,58 +494,83 @@ describe('dock-drag: the guides keep clear of the stage’s chrome', () => {
       m.main(),
     );
     flush();
-    const el = m.q<HTMLElement>('[data-tool-chip]')!;
+    const by = new Map<Element, Box>([
+      [m.q('[data-tool-chip]')!, rects.chip],
+      [m.q('[data-row-chip]')!, rects.row],
+    ]);
     const spy = vi.spyOn(Element.prototype, 'getBoundingClientRect');
     const base = spy.getMockImplementation()!;
     spy.mockImplementation(function (this: Element) {
-      if (this !== el) return base.call(this);
-      return {
-        ...chip,
-        left: chip.x,
-        top: chip.y,
-        right: chip.x + chip.width,
-        bottom: chip.y + chip.height,
-      } as DOMRect;
+      const r = by.get(this);
+      if (!r) return base.call(this);
+      return { ...r, left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height } as DOMRect;
     });
-    return { m, dispose };
+    return { m, dispose, by };
   }
-  const boxOf = (g: HTMLElement) => ({
+  const boxOf = (g: HTMLElement): Box => ({
     x: parseFloat(g.style.left),
     y: parseFloat(g.style.top),
     width: parseFloat(g.style.width),
     height: parseFloat(g.style.height),
   });
-  const meets = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
+  const meets = (a: Box, b: Box) =>
     a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+  const shown = (m: Mounted, name: string) =>
+    [...overlay(m).querySelectorAll<HTMLElement>(`[data-pictogram="${name}"]`)].filter((g) => !g.hidden).map(boxOf);
+  // the tool's chip at the top centre of the content (12–48), the bottom row's chip at its bottom centre
+  const Real = { chip: { x: 340, y: 12, width: 180, height: 36 }, row: { x: 360, y: 556, width: 140, height: 32 } };
 
-  it('the content’s compass is moved off the tool’s chip, keeping its cross', () => {
+  it('the bottom edge guide (8 px in, at the shell’s centre) lies on the bottom row’s chip: it slides off along the edge', () => {
+    const { m, dispose } = withStage(Real);
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    const [edge] = shown(m, 'edge-bottom');
+    expect(meets(edge, Real.row)).toBe(false);
+    expect(edge.y).toBe(600 - 8 - 32);
+    expect(edge.x).toBeGreaterThanOrEqual(0);
+    // aimed at where it is drawn, it is the bottom edge's
+    tab(m, 'Files').dispatchEvent(pointer('pointermove', edge.x + 16, edge.y + 16));
+    flushFrame();
+    expect(overlay(m).getAttribute('data-zone')).toBe('edge');
+    dispose();
+  });
+
+  it('the content’s compass lies clear of the tool’s chip at the top centre in this geometry: it stays', () => {
+    const { m, dispose } = withStage(Real);
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    expect(shown(m, 'window')[0]).toMatchObject({ x: 430 - 16, y: 300 - 16 });
+    for (const name of ['band-top', 'top', 'left', 'right', 'bottom', 'band-bottom'])
+      for (const g of shown(m, name)) expect(meets(g, Real.chip)).toBe(false);
+    dispose();
+  });
+
+  it('a chip under a window, or hidden, is not avoided', () => {
+    const { m, dispose, by } = withStage({ ...Real, row: { x: 500, y: 556, width: 60, height: 32 } });
+    // the row chip at 500–560 is clear of the edge guide (484–516 meets it: x 500 < 516), so it slides; hide it
+    m.q('[data-row-chip]')!.closest('[data-stage-chrome]')!.setAttribute('hidden', '');
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    expect(shown(m, 'edge-bottom')[0].x).toBe(1000 / 2 - 16);
+    dispose();
+    expect(by.size).toBe(2);
+  });
+
+  it('the content’s compass on the tool’s chip (a short content): moved off, its cross kept, the drop still lands', () => {
     // the chip lies where the content's outer top guide is drawn (centre 430, 300: the guide at y 204–236)
     const chip = { x: 340, y: 196, width: 180, height: 48 };
-    const { m, dispose } = withChip(chip);
+    const { m, dispose } = withStage({ ...Real, chip });
     drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
-    const shown = [...overlay(m).querySelectorAll<HTMLElement>('[data-pictogram]')].filter(
-      (g) => !g.hidden && boxOf(g).x >= Main.x && boxOf(g).x < Main.x + Main.width,
-    );
-    expect(shown.length).toBeGreaterThanOrEqual(9);
-    for (const g of shown) expect(meets(boxOf(g), chip)).toBe(false);
-    // the cross is kept: the window guide, the four beside it
-    const at = (name: string) => boxOf(shown.find((g) => g.getAttribute('data-pictogram') === name)!);
+    const content = [...overlay(m).querySelectorAll<HTMLElement>('[data-pictogram]')]
+      .filter((g) => !g.hidden && boxOf(g).x >= Main.x && boxOf(g).x < Main.x + Main.width)
+      .map((g) => [g.getAttribute('data-pictogram')!, boxOf(g)] as const);
+    expect(content.length).toBeGreaterThanOrEqual(9);
+    for (const [, g] of content) expect(meets(g, chip)).toBe(false);
+    const at = (name: string) => content.find(([n]) => n === name)![1];
     expect(at('left').y).toBe(at('window').y);
     expect(at('window').x - at('left').x).toBe(40);
-    // and the drop still lands on a guide moved off its place
     const top = at('band-top');
     tab(m, 'Files').dispatchEvent(pointer('pointermove', top.x + 16, top.y + 16));
     flushFrame();
     up(m, tab(m, 'Files'), [top.x + 16, top.y + 16]);
     expect(m.shell.bands.of('files')?.edge).toBe('top');
-    dispose();
-  });
-
-  it('no chrome under a guide: the guides stay where the design puts them', () => {
-    const { m, dispose } = withChip({ x: 0, y: 0, width: 10, height: 10 });
-    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
-    const win = [...overlay(m).querySelectorAll<HTMLElement>('[data-pictogram="window"]')].find((g) => !g.hidden)!;
-    expect(boxOf(win)).toMatchObject({ x: Main.x + Main.width / 2 - 16, y: 300 - 16 });
     dispose();
   });
 });

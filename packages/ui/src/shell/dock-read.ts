@@ -75,13 +75,20 @@ function strip(shell: ShellModel, el: Element): DockStrip | undefined {
   return { box: box(list), tabs, refs };
 }
 
-/** The stage's chrome the guides keep clear of (docking L3): what each of its slots holds, as drawn now. */
-function chrome(root: HTMLElement): Rect[] {
+/**
+ * The stage's chrome the guides keep clear of (docking L3): what each of its slots holds, as drawn now: not in a hidden
+ * or inert subtree, not empty, not under a window (a box whose middle a window covers is not seen).
+ */
+function chrome(root: HTMLElement, covers: readonly Rect[]): Rect[] {
   const out: Rect[] = [];
   for (const el of root.querySelectorAll<HTMLElement>('[data-stage-chrome] > *, [data-band-stack] > *')) {
-    if (!ownedBy(root, el)) continue;
+    if (!ownedBy(root, el) || el.closest('[hidden], [inert]')) continue;
     const b = box(el);
-    if (b.width > 0 && b.height > 0) out.push(b);
+    if (b.width <= 0 || b.height <= 0) continue;
+    const x = b.x + b.width / 2;
+    const y = b.y + b.height / 2;
+    if (covers.some((c) => x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height)) continue;
+    out.push(b);
   }
   return out;
 }
@@ -135,7 +142,10 @@ export function dockBoxes(shell: ShellModel, root: HTMLElement): DockBoxes {
     free,
     groups,
     rail: nav ? { box: box(nav), tabs: rv.buttons.map(box), refs: rv.refs } : undefined,
-    avoid: chrome(root),
+    avoid: chrome(
+      root,
+      l.windows.flatMap((w) => groups.filter((g) => g.id === w.group.id).map((g) => g.box)),
+    ),
     edges: { left: nodeBox(e.left?.id), right: nodeBox(e.right?.id), bottom: nodeBox(e.bottom?.id) },
     folds,
   };
