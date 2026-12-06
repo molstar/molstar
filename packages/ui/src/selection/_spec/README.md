@@ -45,6 +45,17 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 - **Performance**: `extend` is one `set` with the slice of the rows it passes and nothing a row besides (no set built,
   no per-row state): 100k rows allocate their array only (`_test/list-selection.quick.ts`). Why: a list of every item in
   a large document is that long, and Shift is pressed on it.
+- **The grammar's test is one table** (`_test/grammar-table.ts`): each rule above a row (a press alone, with Mod, with
+  Shift, with both; ↑↓, Shift+↑↓ from the anchor and from the focused row, held; Home and End, Shift or not; Mod+A;
+  Escape's clear and its return; a Mac's ⌃-press; another button; a repeat and an IME's key; a text field's keys), run
+  by real events against every list that takes the grammar (`_test/grammar.test.tsx`: `Tree`, `VirtualList`,
+  `OptionList` of many and of one, `GroupedList`, a tree of one pick). A list opts out of a row only by naming it and
+  why in that file; the opt-outs: a list of one pick (`selectionOfOne`, an `OptionList` without `selection`) has no
+  toggle, no range (Shift press, Shift with Mod, Shift+↑↓: a move) and takes no Mod+A; a tree of one pick takes no
+  Escape (the host's); an `OptionList` is a layer, its Escape the dismissal (it closes, the selection kept); an
+  `OptionList` of one picks on any click (a ⌃-press and another button send none). A new list that takes the grammar
+  joins the table. Why: each list's own tests covered what its author remembered, and three lists shipped without
+  Shift+↑↓.
 - **Not here**: how members are drawn (the lists', styles, from `value`: the port's, read through the list's
   `ListSelection`), a hover the app sets (the lists'), ranges on a canvas (a canvas has no order: Shift adds, Mod
   toggles, the app's binding).

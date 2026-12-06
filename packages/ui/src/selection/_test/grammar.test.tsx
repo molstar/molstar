@@ -12,7 +12,7 @@
 // of a row names it and why.
 
 import type { State } from '@molstar/core/reactive';
-import { afterEach, beforeEach, describe, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GroupedList } from '../../components/list/grouped-list.js';
 import { OptionList, type SelectOption } from '../../components/select/select.js';
 import { selectionOfOne, Tree } from '../../components/tree/tree.js';
@@ -266,4 +266,24 @@ describe.each(Lists)('the grammar in $name', (list) => {
     if (c.optOut) it.skip(`${c.name}: opted out (${c.optOut})`, () => {});
     else (c.fails ? it.fails : it)(c.name, () => c.run());
   }
+});
+
+describe.each([
+  ['Tree (one pick)', () => mountTree(true)],
+  ['OptionList (one)', () => mountOptionList(false)],
+] as const)('a list of one pick: %s', (_, mount) => {
+  it('Shift+↑↓ moves the focus, the pick unchanged (its opt-out of the range rows)', async () => {
+    const t = mount();
+    await settle();
+    t.row(t.keys[2]).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    t.row(t.keys[2]).focus();
+    await settle();
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    await settle();
+    expect(t.focused()).toBe(t.keys[3]);
+    expect(t.members()).toEqual([t.keys[2]]);
+    t.dispose();
+  });
 });

@@ -57,7 +57,8 @@ comments cite its sections (`tree §3`).
   most a plain button's plus 4 ms (the medians of 20). Why: a focus wrote the panes' states and laid the tip out within
   the key, once a key, then the key hid the tip.
 - **The selection** (`selection?: ListSelection<string>`, selection §1): the app's, behind its port; the tree
-  `aria-multiselectable`, each row `aria-selected`. One picked row is a selection of one
+  `aria-multiselectable`, each row `aria-selected`. The grammar's table (selection §1) runs against the tree, the tree
+  of one pick, `VirtualList` and `OptionList`; their opt-outs are named there. One picked row is a selection of one
   (`selectionOfOne(picked, { rows, pick, unpick })`: a set of one key picks it, a clear unpicks, a set of many changes
   nothing): a single selection, drawn and pressed as any, but it takes no list key (Mod+A and Escape reach what handled
   them before: a layer list's own Escape unpicks, the State tree's and the kinemage panel's go on untouched) and its
