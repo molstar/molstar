@@ -1,7 +1,7 @@
 # Checklist: slice-5
 
 <!-- Stage 0: the plan -->
-- [ ] GATE 0: the plan agreed, its nine questions answered
+- [x] GATE 0: the plan agreed, its nine questions answered
 
 <!-- Stage 1: the checks and the sheets -->
 - [ ] **NAMES** (`briefs/names.md`, strong) axe's `label-content-name-mismatch` in the helper; what it reports fixed or listed

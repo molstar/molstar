@@ -4,19 +4,19 @@ Branch: `ui/scaffold`
 
 ## Where it stands
 
-slice-4 closed 2026-12-07; its carried items are in `fixes.md`. The plan is drafted; Gate 0 asked.
+slice-4 closed 2026-12-07; its carried items are in `fixes.md`. Gate 0 agreed 2026-12-07 as recommended; stage 1 running. Overnight run (the authors, 2026-12-07): through to FINALIZE, the fold-back drafted not merged; decisions in `gaps.md`.
 
 ## In progress
 
-- Gate 0: nine questions (`plan.md`).
+- NAMES, GRAMMAR, SHEETS (lanes); PASSES' inventory (read-only); the words design (the orchestrator).
 
 ## Next
 
-1. Gate 0's answers into the plan; NAMES, GRAMMAR, SHEETS and PASSES' inventory briefs; their lanes; the words design.
+1. Stage 1's reviews and merges; GATE 1 (the words design, PASSES' inventory).
 
 ## Blockers and open questions
 
-- Gate 0.
+- None.
 
 ## Verify
 

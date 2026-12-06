@@ -179,3 +179,7 @@ graphics' Element Symbol legend (filed for graphics' authors).
 ## Briefs to write
 
 NAMES, GRAMMAR, SHEETS and PASSES' inventory after Gate 0; MOVES, PASSES and ADOPT after GATE 1; FIXES after GATE 2.
+
+Re-planned 2026-12-07: Gate 0 agreed, its nine questions as recommended (the authors: "Yes, as recommended"); the
+acting legend and the grouped list adopt nothing this slice (question 5: no use named); Struct\*'s engine size row
+left to graphics' authors (question 7).
