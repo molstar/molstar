@@ -7,24 +7,26 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { story } from '../../../_stories/support.js';
+import { Note, story, ThemePair } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
+import { Segmented } from '../../segmented/segmented.js';
+import { openMenuBelow } from '../../context-menu/context-menu.js';
 import { Legend, type LegendItem, type LegendRamp } from '../legend.js';
 
 const meta: Meta = { title: 'Components/Legend' };
 export default meta;
 
 const items: LegendItem[] = [
-  { label: 'Helix', color: '#e1405f' },
-  { label: 'Strand', color: '#f2b53a', glyph: 'dot' },
-  { label: 'Coil', color: '#8a93a3', glyph: 'line' },
-  { label: 'Not modeled', color: null },
+  { label: 'Forest', color: '#2f8f4e' },
+  { label: 'Town', color: '#f2b53a', glyph: 'dot' },
+  { label: 'Road', color: '#8a93a3', glyph: 'line' },
+  { label: 'Not mapped', color: null },
 ];
 
 const ramp: LegendRamp = {
-  caption: 'Hydrophobicity',
-  lo: 'Polar',
-  hi: 'Hydrophobic',
+  caption: 'Elevation',
+  lo: 'Low',
+  hi: 'High',
   stops: [
     { t: 0, color: '#2c7bb6' },
     { t: 0.5, color: '#ffffbf' },
@@ -42,7 +44,7 @@ const On = (theme: 'light' | 'dark', background: string): StoryObj => ({
       const shown = state<readonly LegendItem[]>(items);
       return (
         <div data-msui-theme={theme} style={canvas(background)}>
-          <Legend title="Secondary structure" items={shown} />
+          <Legend title="Land cover" items={shown} />
           <Legend ramps={[ramp]} />
         </div>
       );
@@ -54,3 +56,83 @@ export const Light: StoryObj = On('light', '#f4f5f7');
 
 /** The same over a dark canvas. */
 export const Dark: StoryObj = On('dark', '#1b1d22');
+
+const kinds: LegendItem[] = [
+  { id: 'open', label: 'Open', color: '#2c7bb6' },
+  { id: 'closed', label: 'Closed', color: '#d7191c', glyph: 'dot' },
+  { id: 'edge', label: 'Boundary', color: '#2c7bb6', glyph: 'outline' },
+  { id: 'unstated', label: 'Not stated', color: null, glyph: 'hatched' },
+  { id: 'long', label: 'A label far longer than the legend is wide', color: '#f2b53a' },
+];
+
+/** A legend that acts, its state the story's (an app's): the eye, the selection, a menu per entry, a header. */
+function ActingLegend(props: { items: readonly LegendItem[] }) {
+  const shown = state<ReadonlySet<string>>(new Set(props.items.map((i) => i.id!).filter((id) => id !== 'closed')));
+  const selected = state<string | undefined>('open');
+  const question = state<'kind' | 'state'>('kind');
+  const toggle = (id: string) => {
+    const next = new Set(shown.value);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    shown.set(next);
+  };
+  return (
+    <Legend
+      title="Colored by"
+      header={
+        <Segmented
+          label="Question"
+          value={question}
+          options={[
+            { value: 'kind', label: 'Kind' },
+            { value: 'state', label: 'State' },
+          ]}
+        />
+      }
+      items={props.items}
+      shown={shown}
+      toggle={toggle}
+      selected={selected}
+      select={(id) => selected.set(id)}
+      menu={(id, anchor, open) =>
+        openMenuBelow(
+          anchor.closest<HTMLElement>('.msui-root') ?? document.body,
+          anchor,
+          [
+            { label: 'Show only this', run: () => shown.set(new Set([id])) },
+            { label: 'Show all', run: () => shown.set(new Set(props.items.map((i) => i.id!))) },
+          ],
+          open.onClose,
+          { pointer: !open.keyboard },
+        )
+      }
+    />
+  );
+}
+
+/**
+ * A legend that acts: an eye per entry at its end (a hidden one's always shows), the label a button that selects (the
+ * selected one bold in the accent), a ⋯ on hover and a right-click for the entry's menu, a header under the title; the
+ * outline and hatched glyphs; a cut label whole on hover. Tab reaches the entries as one stop: ↑ ↓, Enter selects,
+ * Space shows or hides, the menu key or Shift+F10 opens the menu. Last, a narrow slot: bounded, the legend scrolls.
+ */
+export const Acting: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style="display: grid; gap: var(--msui-space-4); padding: var(--msui-space-5);">
+        <Note>Hover an entry for its ⋯; Tab in, then ↑ ↓, Enter, Space, Shift+F10.</Note>
+        <ThemePair>
+          {() => (
+            <>
+              <ActingLegend items={kinds} />
+              <div style="width: 200px; height: 120px; display: grid; align-content: start; outline: 1px dashed var(--msui-border);">
+                <ActingLegend
+                  items={[...kinds, ...kinds.map((k) => ({ ...k, id: `${k.id}2`, label: `${k.label} 2` }))]}
+                />
+              </div>
+            </>
+          )}
+        </ThemePair>
+      </div>
+    )),
+};
