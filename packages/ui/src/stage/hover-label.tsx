@@ -7,7 +7,17 @@
  */
 
 import { State } from '@molstar/core/reactive';
-import { bind, frames, observeResize, on, requireScope, runInScope } from '../dom/index.js';
+import {
+  bind,
+  cancelFrameCallback,
+  frames,
+  getScope,
+  observeResize,
+  on,
+  requestFrameCallback,
+  requireScope,
+  runInScope,
+} from '../dom/index.js';
 import { classes } from './_generated/hover-label.module.css.js';
 import type { HoverAt, HoverLabelModel, HoverLine, HoverRun } from './stage-model.js';
 
@@ -306,4 +316,73 @@ export function HoverLabel(props: HoverLabelProps) {
     });
   });
   return label;
+}
+
+/** The element a relay dispatches on, in the stage: a hover source (stage §3.1), hidden. */
+const RelayAttribute = 'data-msui-hover-relay';
+
+/**
+ * Relays the pointer over `from`, an element outside the stage (a band above it), to the stage's hover label (stage
+ * §3.1), as `data-msui-hover-source` does inside it: its moves as the stage's own over a hover source, at most one a
+ * frame (the last), and its leaving at once. `stage` is the stage's element (or one in it). It dispatches on a hidden
+ * hover source it puts in the stage at the first move; a move allocates nothing but the one event a frame. Returns the
+ * disposer (in a scope, also run when the scope ends): its listeners removed, a leave relayed, the source taken out.
+ */
+export function relayHover(from: Element, stage: Element): () => void {
+  const root = stage.closest('[data-msui-stage]') ?? stage;
+  const view = from.ownerDocument.defaultView;
+  // a page with no PointerEvent (a test's DOM): a MouseEvent carries the same fields the label reads
+  const Ctor = view
+    ? ((view as unknown as { PointerEvent?: typeof PointerEvent }).PointerEvent ?? view.MouseEvent)
+    : undefined;
+  let source: HTMLElement | undefined;
+  const target = (): HTMLElement => {
+    if (!source) {
+      source = root.ownerDocument.createElement('span');
+      source.hidden = true;
+      source.setAttribute('data-msui-hover-source', '');
+      source.setAttribute(RelayAttribute, '');
+      root.append(source);
+    }
+    return source;
+  };
+  const at = { x: 0, y: 0, buttons: 0 };
+  let due = 0;
+  let inside = false;
+  let gone = false;
+  const send = () => {
+    due = 0;
+    if (gone || !Ctor) return;
+    target().dispatchEvent(
+      new Ctor('pointermove', { bubbles: true, clientX: at.x, clientY: at.y, buttons: at.buttons }),
+    );
+  };
+  const move = (e: Event) => {
+    const p = e as PointerEvent;
+    at.x = p.clientX;
+    at.y = p.clientY;
+    at.buttons = p.buttons;
+    inside = true;
+    if (!due) due = requestFrameCallback(send);
+  };
+  const leave = () => {
+    if (due) cancelFrameCallback(due);
+    due = 0;
+    if (!inside) return;
+    inside = false;
+    if (Ctor) target().dispatchEvent(new Ctor('pointerleave', { bubbles: true }));
+  };
+  from.addEventListener('pointermove', move, { passive: true });
+  from.addEventListener('pointerleave', leave);
+  const dispose = () => {
+    if (gone) return;
+    from.removeEventListener('pointermove', move);
+    from.removeEventListener('pointerleave', leave);
+    leave();
+    gone = true;
+    source?.remove();
+    source = undefined;
+  };
+  getScope()?.onCleanup(dispose);
+  return dispose;
 }
