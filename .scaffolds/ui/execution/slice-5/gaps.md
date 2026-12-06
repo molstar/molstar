@@ -16,3 +16,9 @@ where. Nothing here is final until the authors read it.
 - ADOPT's marked views (Gate 0 question 5 named the mark, not the views): the log on a warning or error, the snapshots
   on one added from elsewhere, the state tree on a failed cell; never on the person's own change in that view
   (`briefs/adopt.md`).
+- PASSES' inventory found Struct\*'s page canvas composing no effects or optional passes since origin/master's merge
+  (nothing drawn of occlusion, outline, bloom, antialiasing, …; the headless host draws them): restored in PASSES as an
+  app keeping its behaviour (item 1), not asked.
+- Deferred to the authors: the screen-effects extension's effects and shader backgrounds in Struct\* (a generic effects
+  look section and two app dependencies; origin/master's changelog says Struct\* shows shader backgrounds, not true on
+  this branch).
