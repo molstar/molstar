@@ -16,7 +16,6 @@
     "selection": "packages/ui/src/selection/_spec/README.md"
   },
   "pending": [
-    "menus-and-selection",
     "components"
   ]
 }
