@@ -84,6 +84,70 @@
   animation-timeline: scroll(self inline);
 }
 
+/* What the legend answers (the app's line or choice), under the title, folded with the entries. */
+.header {
+  min-width: 0;
+  color: var(--msui-text-muted);
+}
+
+/* An entry that acts (legend §1): its mark, its label, then its ⋯ and its eye at its end. It takes the pointer (the
+   legend may sit on a layer that takes none), a row's height for its buttons. */
+.acting {
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr);
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
+  column-gap: var(--msui-icon-gap);
+  pointer-events: auto;
+  border-radius: var(--msui-radius-sm);
+
+  /* Its ring inside its box: the legend scrolls, and an outer ring would be cut at its edge. */
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* The label as a button that selects its entry: the label's look, the selected one bold in the accent. */
+.pick {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  [aria-current="true"] > & {
+    color: var(--msui-accent);
+    font-weight: var(--msui-weight-strong);
+  }
+}
+
+/* The ⋯ on the entry's hover or focus (styles §8.5, a row's actions), and while its menu is open; the eye while the
+   entry shows (a hidden entry's eye says so: `data-row-state`, always shown). Without hover, or with a coarse pointer,
+   both always show. They keep their place (opacity only), so nothing moves. */
+.more,
+.eye:not([data-row-state]) {
+  opacity: 0;
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+
+  .acting:is(:hover, :focus-within, :focus-visible) > &,
+  &[aria-expanded="true"],
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    opacity: 1;
+  }
+}
+
+.eye {
+  /* a hidden entry's eye in the muted ink: a state, not an action */
+  &[data-row-state] {
+    color: var(--msui-text-muted);
+  }
+}
+
 .mark {
   background: var(--msui-legend-color, transparent);
 }

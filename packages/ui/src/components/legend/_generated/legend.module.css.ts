@@ -9,17 +9,22 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
+  'acting': 'msui-legend-acting',
   'bar': 'msui-legend-bar',
   'caption': 'msui-legend-caption',
   'dot': 'msui-legend-dot',
   'ends': 'msui-legend-ends',
+  'eye': 'msui-legend-eye',
   'fold': 'msui-legend-fold',
+  'header': 'msui-legend-header',
   'item': 'msui-legend-item',
   'label': 'msui-legend-label',
   'legend': 'msui-legend-legend',
   'line': 'msui-legend-line',
   'mark': 'msui-legend-mark',
+  'more': 'msui-legend-more',
   'none': 'msui-legend-none',
+  'pick': 'msui-legend-pick',
   'ramp': 'msui-legend-ramp',
   'slot': 'msui-legend-slot',
   'swatch': 'msui-legend-swatch',
@@ -96,6 +101,58 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
   overflow: hidden;
+}
+
+.msui-legend-header {
+  min-width: 0;
+  color: var(--msui-text-muted);
+}
+
+.msui-legend-acting {
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr);
+  column-gap: var(--msui-icon-gap);
+  pointer-events: auto;
+  border-radius: var(--msui-radius-sm);
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.msui-legend-pick {
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+
+  [aria-current="true"] > & {
+    color: var(--msui-accent);
+    font-weight: var(--msui-weight-strong);
+  }
+}
+
+.msui-legend-more, .msui-legend-eye:not([data-row-state]) {
+  opacity: 0;
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+
+  .msui-legend-acting:is(:hover, :focus-within, :focus-visible) > &, &[aria-expanded="true"], &:focus-visible {
+    opacity: 1;
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    opacity: 1;
+  }
+}
+
+.msui-legend-eye {
+  &[data-row-state] {
+    color: var(--msui-text-muted);
+  }
 }
 
 .msui-legend-mark {
