@@ -17,12 +17,13 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 
 ## Open
 
-- `slice-3` (menus, selection, keys): built; its fold-back asked of the authors (`execution/slice-3/foldback.md`).
+- `slice-4` (components): its plan to draft.
 
 `foundations` closed 2026-12-05 ([its record](records/foundations/2026-12-05-designs-agreed.md)); `slice-1` closed
 2026-12-06 ([its record](records/slice-1/2026-12-06-the-layout.md)); `slice-2` closed 2026-12-06
-([its record](records/slice-2/2026-12-06-the-main-area-and-the-stage.md)).
+([its record](records/slice-2/2026-12-06-the-main-area-and-the-stage.md)); `slice-3` closed 2026-12-06
+([its record](records/slice-3/2026-12-06-menus-selection-and-keys.md)).
 
 ## Next
 
-slice-3's fold-back and record; slice-4 (components): its plan, then its Gate 0.
+slice-4 (components): its plan, then its Gate 0.

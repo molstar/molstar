@@ -8,11 +8,11 @@ slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2
 
 ## In progress
 
-- FIXES-2 merged (FIXES-2-UI `f048eb3aa`, FIXES-2-STRUCT `62ce83d66`, FIXES-2-ESCAPE `58bbf3c1c`); the measurements taken.
+- Nothing: slice-3 closed.
 
 ## Next
 
-1. FINALIZE: reconcile, `foldback.md` with the authors' decision, the record, `state.md`'s closing line, slice-4's plan.
+1. slice-4's plan (components), then its Gate 0.
 
 ## Blockers and open questions
 
@@ -21,3 +21,5 @@ slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2
 ## Verify
 
 `node .scaffolds/_method/_checks/links.ts`; the instance's checks in `../../AGENTS.md`.
+
+Closed 2026-12-06: records/slice-3/2026-12-06-menus-selection-and-keys.md

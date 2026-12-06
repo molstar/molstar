@@ -18,3 +18,4 @@ Written at the end of a session (and at a compaction or handoff) from the work f
 | `foundations` | [2026-12-05, the designs agreed](foundations/2026-12-05-designs-agreed.md) |
 | `slice-1` | [2026-12-06, the layout](slice-1/2026-12-06-the-layout.md) |
 | `slice-2` | [2026-12-06, the main area and the stage](slice-2/2026-12-06-the-main-area-and-the-stage.md) |
+| `slice-3` | [2026-12-06, menus, selection and keys](slice-3/2026-12-06-menus-selection-and-keys.md) |

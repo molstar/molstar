@@ -24,4 +24,4 @@
 - [x] **The novice pass** after FIXES, its bugs reproduced before they are placed (2026-12-06; `fixes.md`)
 - [x] **FIXES-2** the novice pass's items: FIXES-2-UI (`briefs/fixes-2-ui.md`, `f048eb3aa`), FIXES-2-STRUCT (`briefs/fixes-2-struct.md`, `62ce83d66`), FIXES-2-ESCAPE (`briefs/fixes-2-escape.md`, `58bbf3c1c`)
 - [x] **The measurements**: the shell view and commands alone (bounds set at the first drawing lane's merge), a selection's extend, a keydown with contexts (2026-12-06, `f03790669`: the shell view 265.7 kB < 291, commands alone 189.9 kB < 193, headless models 217.1 kB < 220, the stage view 207.5 kB < 225; a keydown with contexts 0 B warm; a selection's extend over 100k rows one `set`, 800 044 B a step, the ids array it passes; no quick-lane test over a second)
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; slice-4's plan
+- [x] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; slice-4's plan (2026-12-06; the fold-back merged, B1–B5)
