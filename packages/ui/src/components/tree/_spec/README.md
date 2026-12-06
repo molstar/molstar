@@ -34,12 +34,15 @@ comments cite its sections (`tree §3`).
   key `onMenu` (the same menu as the row's "…"). A press (a click, Enter, Space) is the selection's (`fromPointer`), or
   the host's own where it gives `onPick` (it gets the event: Scene's second click unpicks after a wait); Mod+A and
   Escape are the selection's (`fromKey`), taken (stopped) only when they act, so an Escape with nothing selected goes on
-  to the next rung (keys K2).
+  to the next rung (keys K2); a single pick's tree takes neither (below).
 - **The selection** (`selection?: ListSelection<string>`, selection §1): the app's, behind its port; the tree
-  `aria-multiselectable` (false with `single`), each row `aria-selected`. One picked row is a selection of one
+  `aria-multiselectable`, each row `aria-selected`. One picked row is a selection of one
   (`selectionOfOne(picked, { rows, pick, unpick })`: a set of one key picks it, a clear unpicks, a set of many changes
-  nothing). Why: one grammar in every list, a canvas, a sequence and two lists sharing one selection (menus and
-  selection M2); a single pick is its smallest case, not a second API.
+  nothing): a single selection, drawn and pressed as any, but it takes no list key (Mod+A and Escape reach what handled
+  them before: Scene's own Escape unpicks, the State tree's and the kinemage panel's go on untouched) and its tree has
+  no `aria-multiselectable`. Why: one grammar in every list, a canvas, a sequence and two lists sharing one selection
+  (menus and selection M2); a single pick is its smallest case, not a second API, and moving a host onto it changes none
+  of its keys.
 - **How it is drawn** (styles §8.5): a member takes the selected fill and nothing else (no box, edge or border); members
   next to each other among the rows as shown are one block, their fills meeting with the corners squared where they
   meet: each member's place in its run is written on it (`data-block`: first, middle, last; none alone) from the rows,
@@ -47,17 +50,25 @@ comments cite its sections (`tree §3`).
   failed there, as across a group's head in an `OptionList`); a row lit from elsewhere (`TreeRowView.lit`: a member of a
   selected parent the app reports; the row `hovered` names) the hover step, never an edge. The focus is a ring on the
   focused row only, inside it (`:focus-visible`, inset: a ring outside ran under its neighbours); the anchor has no
-  mark. Tab into the tree rings the last member (the last added) when one is shown, else the active row, else the first;
-  after a pointer press the ring hides (`data-pressed`, until a key) and the cursor stays on the pressed row, the arrows
-  moving from it; a press on a row's own control leaves the focus there. Why: per-row boxes doubled their edges where
-  members met (menus and selection M2, gate 0b).
+  mark. Tab into the tree rings the last member (the last added) when one is shown; with none shown, the last-focused
+  row (the active one), else the first (the design's "else the first" read as the cursor kept: Tab back lands where the
+  person left, as the mock's cursor; agreed at the LISTS review). After a pointer press the ring hides (`data-pressed`,
+  until a key) and the cursor stays on the pressed row, the arrows moving from it; the press ends on any release, in the
+  tree or not, or when the focus leaves it; a press on a row's own control leaves the focus there. Why: per-row boxes
+  doubled their edges where members met (menus and selection M2, gate 0b).
 - **A hovered row the app sets** (`hovered?: State<string | undefined>`): the tree writes the row under the pointer (one
   delegated `pointerover`, `RowHover`; a leave clears it), only when it changes, so a move over the same row writes and
   allocates nothing (`_test/hover.quick.ts`); it reads it back to light the row a hover elsewhere names (the canvas's),
-  on that row's element in place. Why: a canvas and a list light each other's things; a write a move would wake every
-  listener at pointer rate.
+  on that row's element in place. What the tree wrote it clears when that row leaves the rows (a filter, a fold) and
+  when the tree goes; a hover another writer set is never its to clear. Why: a canvas and a list light each other's
+  things; a write a move would wake every listener at pointer rate; a hover left on a row no list shows stays lit on the
+  canvas.
 - **The lists take it too**: `VirtualList`'s `selection` (its rows `aria-selected`, a press read on the window,
-  `data-lit` the hover step, neighbours one block) and `OptionList`'s for a list of many (styles §10).
+  `data-lit` the hover step, neighbours one block) and `OptionList`'s for a list of many (styles §10): it takes the
+  app's `SelectionPort` and builds the grammar itself over the options it shows (a search's matches, open groups; not
+  the unavailable), since only it knows them; Enter in its search toggles the first match (Mod's, never replacing the
+  selection); Escape closes it and keeps the selection (it is a layer, its dismissal first: keys K2, shell §4; the
+  selection is the app's, often the canvas's, never wiped from a popup).
 
 ## 2. A row
 
