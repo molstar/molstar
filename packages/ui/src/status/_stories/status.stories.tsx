@@ -58,9 +58,7 @@ export const StatusLine: StoryObj = {
             )}
           </Stage>
           <div style={row}>
-            <Button onClick={() => status.post('Colored the layer by name', 'info', { detail: '12 ms' })}>
-              Info
-            </Button>
+            <Button onClick={() => status.post('Colored the layer by name', 'info', { detail: '12 ms' })}>Info</Button>
             <Button onClick={() => status.post('Saved the session', 'success')}>Success</Button>
             <Button onClick={() => status.post('No such layer: B', 'warning')}>Warning</Button>
             <Button variant="danger" onClick={() => status.post('Volume streaming failed: 503', 'error')}>
