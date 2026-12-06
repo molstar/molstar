@@ -78,13 +78,66 @@ vec2 clampToBounds(const in vec2 coords) {
     return clamp(coords, uBounds.xy + halfTexel, uBounds.zw - halfTexel);
 }
 
-float getDepth(const in vec2 coords) {
-    return texture2D(tDepth, clampToBounds(coords)).r;
-}
+#ifdef dFrameContext
+    // an image with its frame's context (\`FrameContext\`): a ray past the tile reads its tracing input there, within the
+    // frame and its guard band (\`uReadBounds\`)
+    vec2 clampToRead(const in vec2 coords) {
+        vec2 halfTexel = 0.5 / uTexSize;
+        return clamp(coords, uReadBounds.xy + halfTexel, uReadBounds.zw - halfTexel);
+    }
 
-float getThickness(const in vec2 coords) {
-    return unpackRGBAToDepth(texture2D(tThickness, clampToBounds(coords)));
-}
+    bool inTile(const in vec2 c) {
+        return all(greaterThanEqual(c, uBounds.xy)) && all(lessThanEqual(c, uBounds.zw));
+    }
+
+    // a frame's uv (from the target's first texel) to the context's
+    vec2 contextUv(const in vec2 c) {
+        vec2 uv = (c - uFrameBounds.xy) / (uFrameBounds.zw - uFrameBounds.xy);
+        return uv * uContextUv.xy + uContextUv.zw;
+    }
+
+    float getDepth(const in vec2 coords) {
+        if (inTile(coords)) return texture2D(tDepth, clampToBounds(coords)).r;
+        #ifdef dPackedContextDepth
+            return unpackRGBAToDepth(texture2D(tContextDepth, contextUv(coords)));
+        #else
+            return texture2D(tContextDepth, contextUv(coords)).r;
+        #endif
+    }
+
+    float getThickness(const in vec2 coords) {
+        if (inTile(coords)) return unpackRGBAToDepth(texture2D(tThickness, clampToBounds(coords)));
+        return unpackRGBAToDepth(texture2D(tContextThickness, contextUv(coords)));
+    }
+
+    vec4 getColor(const in vec2 coords) {
+        return inTile(coords) ? texture2D(tColor, coords) : texture2D(tContextColor, contextUv(coords));
+    }
+
+    vec4 getNormal(const in vec2 coords) {
+        return inTile(coords) ? texture2D(tNormal, coords) : texture2D(tContextNormal, contextUv(coords));
+    }
+#else
+    vec2 clampToRead(const in vec2 coords) {
+        return clampToBounds(coords);
+    }
+
+    float getDepth(const in vec2 coords) {
+        return texture2D(tDepth, clampToBounds(coords)).r;
+    }
+
+    float getThickness(const in vec2 coords) {
+        return unpackRGBAToDepth(texture2D(tThickness, clampToBounds(coords)));
+    }
+
+    vec4 getColor(const in vec2 coords) {
+        return texture2D(tColor, coords);
+    }
+
+    vec4 getNormal(const in vec2 coords) {
+        return texture2D(tNormal, coords);
+    }
+#endif
 
 bool isBackground(const in float depth) {
     return depth == 0.0;
@@ -137,7 +190,7 @@ vec2 binarySearch(inout vec3 dir, inout vec3 hitPos) {
         }
     }
 
-    coords = clampToBounds(viewSpaceToScreenSpace(hitPos));
+    coords = clampToRead(viewSpaceToScreenSpace(hitPos));
 
     return coords;
 }
@@ -160,7 +213,7 @@ vec2 rayMarch(in vec3 dir, in float thickness, inout vec3 hitPos, out bool misse
         float stepZ = abs(dir.z);
         dir *= gf;
 
-        coords = clampToBounds(viewSpaceToScreenSpace(hitPos));
+        coords = clampToRead(viewSpaceToScreenSpace(hitPos));
         float depth = getDepth(coords);
         float z = getViewZ(depth);
         rayHitDepthDifference = z - hitPos.z;
@@ -169,7 +222,7 @@ vec2 rayMarch(in vec3 dir, in float thickness, inout vec3 hitPos, out bool misse
             float t = thickness;
             if (t == 0.0) {
                 #ifdef dThicknessMode_auto
-                    t = max(uMinThickness, (z - getViewZ(getThickness(coords))) * uThicknessFactor * texture2D(tColor, coords).a);
+                    t = max(uMinThickness, (z - getViewZ(getThickness(coords))) * uThicknessFactor * getColor(coords).a);
                 #else
                     t = uThickness;
                 #endif
@@ -200,9 +253,11 @@ void trace(in vec3 rayPos, in vec3 rayDir, inout RayHitInfo hitInfo) {
 
     hitInfo.missed = missed;
     hitInfo.position = hitPos;
-    hitInfo.normal = -unpackRGBAToNormal(texture2D(tNormal, coords));
-    hitInfo.color = texture2D(tColor, coords).rgb;
-    hitInfo.emissive = texture2D(tColor, coords).rgb * texture2D(tNormal, coords).a * 2.0;
+    vec4 normal = getNormal(coords);
+    vec4 color = getColor(coords);
+    hitInfo.normal = -unpackRGBAToNormal(normal);
+    hitInfo.color = color.rgb;
+    hitInfo.emissive = color.rgb * normal.a * 2.0;
 
     // the background, whatever color it is cleared to: no emitter or surface normal (as transparent, cleared to zero)
     float depth = getDepth(coords);

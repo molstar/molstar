@@ -26,6 +26,18 @@ export interface ReachView {
   readonly budget?: number;
 }
 
+/**
+ * Illumination's reach, a pass before the chain: its paths (`paths`: a bounce starts where the last hit, the rays'
+ * distance projected at the nearest depth a bounce, a texel's read) and its denoise (`denoise`: ±6 texels, read in the
+ * tile); the paths past a budget read the frame's context, past the frame its guard band
+ */
+export function illuminationReach(
+  props: { readonly rayDistance: number; readonly bounces: number; readonly denoise: boolean },
+  ppu: number,
+) {
+  return { paths: texelReach(props.rayDistance * ppu * props.bounces) + 1, denoise: props.denoise ? 6 : 0 };
+}
+
 /** A reach of a level texel `texel` frame pixels wide reading `texels` of them: whole pixels, rounded up */
 export function texelReach(texels: number, texel = 1) {
   return Math.ceil(texels * texel - 1e-9);

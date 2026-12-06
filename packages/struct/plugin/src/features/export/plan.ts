@@ -12,7 +12,8 @@
 import type { CommandRefusal } from '@molstar/ui/commands/types';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
-import { chainReach } from '@molstar/graphics/canvas3d/effects/reach';
+import { chainReach, illuminationReach } from '@molstar/graphics/canvas3d/effects/reach';
+import { IlluminationParams } from '@molstar/graphics/canvas3d/passes/params';
 import { ImageTiles, type TileView } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import type { CanvasConfig } from '../canvas/config.js';
 import type { CanvasLook } from '../canvas/look.js';
@@ -47,7 +48,8 @@ export interface ImageRequest {
   /**
    * The path tracer, when the look's illumination is on (v5's screenshot options): `extraIterations` doubles its
    * iterations that many times over the canvas's (0–5; none: `config.illumination.exportIterations`),
-   * `targetIterationTimeMs` the time an iteration may take (100–3,000).
+   * `targetIterationTimeMs` the time an iteration may take (100–3,000; unused: an image traces at the quality its
+   * iteration sets).
    */
   illumination?: { extraIterations?: number; targetIterationTimeMs?: number };
   signal?: AbortSignal;
@@ -112,9 +114,18 @@ const refusal = (code: string, message: string, field: string, data: object): Co
   data,
 });
 
-/** The effects of the look a tiled render cannot draw: progressive illumination (its accumulation). */
-export function untileableOf(look: CanvasLook): string[] {
-  return look.illumination.on ? ['illumination'] : [];
+/**
+ * The effects of the look a tiled render cannot draw: none (illumination tiles, its paths past a tile reading the
+ * frame's context; an effect reaching past what a tile can overlap at a zoom is `gridOf`'s `off`)
+ */
+export function untileableOf(_look: CanvasLook): string[] {
+  return [];
+}
+
+/** Illumination's reach (the engine's `illuminationReach`), where the look's is on */
+function illuminationOf(look: CanvasLook, ppu: number) {
+  if (!look.illumination.on) return undefined;
+  return illuminationReach({ ...PD.getDefaultValues(IlluminationParams), ...look.illumination.params }, ppu);
 }
 
 /** The look's effects by their post-processing ids (the engine's), each on with its params over the defaults. */
@@ -144,7 +155,8 @@ function postprocessingOf(look: CanvasLook) {
  * The frame's tile grid: one tile within the device's render target (capped by `config.export.tile.maxTargetPx`); past
  * it, tiles overlapping by the effects' reach at the camera (the engine's `chainReach`; `config.export.tile.overlapPx`
  * the floor). An effect that reaches past what a tile can overlap (a quarter of it stays its own) reads the frame's
- * context where it can (occlusion, shadows, bloom); the others cannot tile at this zoom: they are `off`, the others'
+ * context where it can (occlusion, shadows, bloom, illumination's paths: `traced`, the context keeping its tracing
+ * input); the others cannot tile at this zoom: they are `off`, the others'
  * reach the overlap. The guard band (`config.export.image.guardBand`: `auto`, `band` frame pixels a side, the effects'
  * whole reach, at most an eighth of the longer side): the frame rendered past its edges (one tile only where it fits
  * with it), the context's depths (`contextScale`, else 0) covering `contextGuard` past them where an effect reaches
@@ -154,7 +166,7 @@ export function gridOf(w: number, h: number, env: PlanEnv) {
   const cap = env.config.export.tile.maxTargetPx;
   const device = env.maxTarget ?? Number.POSITIVE_INFINITY;
   const maxSide = cap > 0 ? Math.min(cap, device) : device;
-  const none = { off: [] as string[], contextScale: 0, contextGuard: 0, band: 0, frameLevels: false };
+  const none = { off: [] as string[], contextScale: 0, contextGuard: 0, band: 0, frameLevels: false, traced: false };
   if (!Number.isFinite(maxSide)) return { tiles: 1, maxSide, overlap: 0, ...none };
   const c = env.camera;
   const view = {
@@ -165,10 +177,11 @@ export function gridOf(w: number, h: number, env: PlanEnv) {
   };
   const most = ImageTiles.maxOverlap(maxSide);
   const values = postprocessingOf(env.look);
+  const ill = illuminationOf(env.look, view.ppu);
   const banded = env.config.export.image.guardBand === 'auto';
-  const band = banded
-    ? Math.min(chainReach(DefaultCanvasEffects, values, view, 0).overlap, ImageTiles.maxGuard(w, h))
-    : 0;
+  const full = chainReach(DefaultCanvasEffects, values, view, 0);
+  const illFull = ill ? Math.max(full.overlap - full.chain, ill.paths + ill.denoise) + full.chain : 0;
+  const band = banded ? Math.min(Math.max(full.overlap, illFull), ImageTiles.maxGuard(w, h)) : 0;
   const whole = w + 2 * band <= maxSide && h + 2 * band <= maxSide;
   if (whole && !banded) return { tiles: 1, maxSide, overlap: 0, ...none };
   const off: string[] = [];
@@ -178,15 +191,21 @@ export function gridOf(w: number, h: number, env: PlanEnv) {
     for (const id of off) values[id] = { name: 'off', params: {} };
   }
   const reach = chainReach(DefaultCanvasEffects, values, view, 0, undefined, most);
+  // illumination's paths past what the chain leaves of the budget read the context, its denoise in the tile
+  const illTiled = ill && ill.paths + ill.denoise > most - reach.chain;
+  const illOwn = ill ? (illTiled ? ill.denoise + 1 : ill.paths + ill.denoise) : 0;
   // bloom keeps the frame's coarser levels, gathered by a first pass over the tiles; the others read its depths, as
   // does an effect reading past the frame's band
   const frameLevels = !whole && reach.context.includes('bloom');
-  const guard = banded ? reach.guard : 0;
-  const depths = guard > band || (!whole && reach.context.some((id) => id !== 'bloom'));
+  const guard = banded ? Math.max(reach.guard, ill?.paths ?? 0) : 0;
+  const depths = guard > band || (!whole && (!!illTiled || reach.context.some((id) => id !== 'bloom')));
   const context = depths ? ImageTiles.context(w, h, maxSide, guard) : { scale: 0, guard: 0 };
-  const rest = { off, contextScale: context.scale, contextGuard: context.guard, band, frameLevels };
+  // with illumination, the context keeps its tracing input too
+  const traced = depths && !!ill;
+  const rest = { off, contextScale: context.scale, contextGuard: context.guard, band, frameLevels, traced };
   if (whole) return { tiles: 1, maxSide, overlap: 0, ...rest };
-  const overlap = Math.min(Math.max(env.config.export.tile.overlapPx, reach.overlap), most);
+  const own = Math.max(reach.overlap - reach.chain, illOwn) + reach.chain;
+  const overlap = Math.min(Math.max(env.config.export.tile.overlapPx, own), most);
   const tiles = ImageTiles.grid(w, h, maxSide, overlap, 1, false, band).tiles.length;
   return { tiles, maxSide, overlap, ...rest };
 }
@@ -194,7 +213,8 @@ export function gridOf(w: number, h: number, env: PlanEnv) {
 /**
  * The memory the export holds at its peak, in bytes (plugin › Canvas › Image, Memory): the frame as RGBA; a tile's
  * read-back beside it when tiled or with a guard band (the frame and its band), and the frame's context where an
- * effect reads it (its two depths over the frame and its guard band, 4 bytes a texel each; bloom's frame levels, at
+ * effect reads it (its two depths over the frame and its guard band, 4 bytes a texel each, with illumination its
+ * tracing input, 16 more; bloom's frame levels, at
  * most a sixteenth of the frame's texels at 8 bytes, a third more for the coarser; the band's too); an auto crop's
  * copy; for PNG the filtered rows and the deflate's buffer. Streaming the crop and the rows would bring it to about the
  * frame (TODO).
@@ -210,6 +230,7 @@ export function peakBytes(
     contextGuard?: number;
     band?: number;
     frameLevels?: boolean;
+    traced?: boolean;
   },
 ) {
   const frame = w * h * 4;
@@ -218,7 +239,8 @@ export function peakBytes(
   // a tile's read-back (the whole frame and its band where one)
   const b = 2 * (grid.band ?? 0);
   const read = grid.tiles > 1 || b > 0 ? Math.min(grid.maxSide, w + b) * Math.min(grid.maxSide, h + b) * 4 : 0;
-  const tile = read + cw * ch * 8;
+  // the context's two depths, and with illumination its tracing input (colour as half floats, normals, thickness)
+  const tile = read + cw * ch * (grid.traced ? 24 : 8);
   const frameLevels = grid.frameLevels ? Math.ceil((((w + b) * (h + b)) / 16) * 8 * (4 / 3)) : 0;
   const crop = req.crop === 'auto' ? frame : 0;
   const format = req.format ?? 'png';

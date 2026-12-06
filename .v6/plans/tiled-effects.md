@@ -1,8 +1,8 @@
 # Tiled images: every effect
 
 An image past the render target's side renders as tiles (`ImagePass.getPixels`, `ImageTiles`): sub-frusta of one camera
-(`Camera.Crop`), each with an overlap, stitched. Today illumination is refused or turned off (`ImagePass.untileable`,
-`struct.export.untileable`, `effects-off`), as is an effect whose reach passes the overlap's cap (multi-scale occlusion,
+(`Camera.Crop`), each with an overlap, stitched. Illumination was refused or turned off (`ImagePass.untileable`,
+`struct.export.untileable`, `effects-off`), as was an effect whose reach passes the overlap's cap (multi-scale occlusion,
 occlusion's radius close in). Goal: every effect tiles, and a tiled image equals the same frame rendered whole.
 
 ## Principle
@@ -267,6 +267,35 @@ Left:
   `refineSteps`, `rendersPerFrame`), so every tile runs the same samples.
 - Denoise's ±6 and the compose chain count in the overlap (step 4); rays past it read the context (step 5).
 - Out of `untileable`.
+
+Done:
+
+- An image traces at `targetFps` 0 (`ImagePass.illuminationProps`): the steps raised by one an iteration from the same
+  start in every render and tile (`restart(true)` per render), whole and tiled alike. The context's render one
+  iteration (`maxIterations` 0): its tracing input is what it keeps.
+- Reach (`illuminationReach`, shared with Struct\*'s plan): a path of `bounces` rays, each `rayDistance` projected at
+  the nearest depth (a bounce starts where the last hit; one ray measured short: a forced overlap of 48 instead of 16
+  took 71 pixels to 7), and the denoise's ±6. Past what the chain leaves of the budget the paths read the context, the
+  denoise stays in the tile (`denoise + 1`); past the frame its guard band (`guard`). The bound is at the camera's near
+  plane, so in practice the paths always read the context.
+- The context keeps the tracing input (`FrameContext.trace`, `TraceInput`): colour (half float where it renders, else
+  bytes), normals and thickness copied after its iteration, with its depth. The trace shaders (GLSL, WGSL,
+  `dFrameContext`): a hit's depth, thickness, colour and normal outside the tile read the context at the frame's uv,
+  the march clamped to the frame and its band (`uReadBounds`); bounce 0 reads its own pixel.
+- Struct\*: `untileableOf` empty; `gridOf` counts illumination's overlap and context (`traced`: `peakBytes` 16 bytes a
+  context texel more).
+
+Measured on Dawn (240², targets of 128, 9 tiles, overlap 16; 4 iterations): rays of 4 Å, 71 pixels past a level (max
+44), a line of 6; of 64 Å, 271, a line of 11 (a ray's hit against the context's coarser input, scattered, no seam).
+Each render deterministic (twice the same: 0). The visual `tiles/illumination` (256², 8 iterations, 4 Å) within a bar
+of 0.5% and a line of 12 on WebGL2, WebGL1 and WebGPU; the illumination visual cases unchanged on all three.
+
+Left:
+
+- The context at a half: its coarser input is the whole difference. A larger overlap (paths kept in the tile) costs
+  tiles where each traces every iteration (48 at 240²: 64 tiles for 9).
+- v5's screenshot `targetIterationTimeMs` (plugin core, Struct\*'s request) no longer has an effect in an image: keep
+  it adaptive for a whole image (tiled and whole then differ), or retire the option.
 
 ### 6b. The guard band, optional, for every effect
 

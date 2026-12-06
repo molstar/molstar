@@ -224,7 +224,7 @@ describe("a tile's camera: a sub-frustum of the frame's (`Camera.Crop`)", () => 
 });
 
 describe('what tiles', () => {
-  it("only illumination cannot tile; the others overlap by their reach: the scene passes' largest and the chain added", () => {
+  it("every pass tiles, overlapping by its reach: the scene passes' largest and the chain added", () => {
     const props = PD.getDefaultValues(ImageParams);
     expect(ImagePass.untileable(props)).toEqual([]);
     const on = {
@@ -240,9 +240,8 @@ describe('what tiles', () => {
         antialiasing: { name: 'fxaa', params: { iterations: 12 } },
         sharpening: { name: 'on', params: {} },
       },
-      illumination: { ...props.illumination, enabled: true },
     } as unknown as typeof props;
-    expect(ImagePass.untileable(on)).toEqual(['illumination']);
+    expect(ImagePass.untileable({ ...on, illumination: { ...props.illumination, enabled: true } })).toEqual([]);
     const view = { ppu: 10, pixelRatio: 1, frameWidth: 1000, frameHeight: 1000 };
     const { reaches, overlap } = ImagePass.tileReach(on, DefaultCanvasEffects, view);
     expect(reaches).toEqual({
@@ -298,6 +297,24 @@ describe('what tiles', () => {
     // past the frame's edge, occlusion's samples (2^5 Å at 10 px an Å, its largest) and the shadows' rays read the
     // context's guard band
     expect(budgeted.guard).toBe(320);
+    // illumination, a scene pass: its paths (16 Å at 10 px an Å a bounce, a texel's read) and its denoise (±6); past
+    // the budget the paths read the context, the denoise stays in the tile; past the frame, they read its guard band
+    const lit = { ...on, illumination: { ...on.illumination, enabled: true, rayDistance: 16, bounces: 1 } };
+    const traced = ImagePass.tileReach(lit, DefaultCanvasEffects, view);
+    expect([traced.reaches.illumination, traced.context, traced.guard]).toEqual([161 + 6, [], 320]);
+    // a bounce starts where the last hit
+    const bounced = { ...lit, illumination: { ...lit.illumination, bounces: 2 } };
+    expect(ImagePass.tileReach(bounced, DefaultCanvasEffects, view).reaches.illumination).toBe(321 + 6);
+    expect(traced.overlap).toBe(362 + 5 + 28 + 1);
+    const far = { ...lit, illumination: { ...lit.illumination, rayDistance: 64 } };
+    const unbudgeted = ImagePass.tileReach(far, DefaultCanvasEffects, view);
+    expect([unbudgeted.reaches.illumination, unbudgeted.overlap, unbudgeted.guard]).toEqual([647, 647 + 34, 641]);
+    const tiled = ImagePass.tileReach(far, DefaultCanvasEffects, view, undefined, 100);
+    expect([tiled.reaches.illumination, tiled.context, tiled.overlap]).toEqual([
+      7,
+      ['occlusion', 'bloom', 'illumination'],
+      140,
+    ]);
   });
 
   it("a tiled frame's context: the largest power-of-two fraction, at most a half, fitting the target", () => {

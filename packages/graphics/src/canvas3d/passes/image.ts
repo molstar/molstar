@@ -44,7 +44,7 @@ import type { TextureReader } from '@molstar/graphics/gl/texture-reader';
 import { ValueCell } from '@molstar/core/util';
 import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { type ImageRect, type ImageTileGrid, ImageTiles } from './image-tiles.js';
-import { chainReach, type ReachView } from '../effects/reach.js';
+import { chainReach, illuminationReach, type ReachView } from '../effects/reach.js';
 import { FrameContext } from './frame-context.js';
 
 export const ImageParams = {
@@ -143,6 +143,8 @@ export class ImagePass {
   private _camera = new Camera();
   /** where the render is a tile of a larger frame (`getPixels`); disabled otherwise */
   private readonly _crop = Camera.Crop();
+  /** the frame's context renders (`renderContext`): illumination traces once, for its input */
+  private contextRender = false;
   /** bumped once per render() call, shared by every sub-render issued during that call */
   private _frame: Frame = createFrame();
 
@@ -478,20 +480,33 @@ export class ImagePass {
     };
   }
 
+  /**
+   * The props an image traces with: its quality not adapted to the frame times (`targetFps` 0: the steps raised by one
+   * an iteration, the same in every render and tile), one iteration for the frame's context (`renderContext`: its
+   * tracing input is what it keeps)
+   */
+  private illuminationProps(): ImageProps {
+    const i = this.props.illumination;
+    const maxIterations = this.contextRender ? 0 : i.maxIterations;
+    if (i.targetFps === 0 && i.maxIterations === maxIterations) return this.props;
+    return { ...this.props, illumination: { ...i, targetFps: 0, maxIterations } };
+  }
+
   /** Renders on the context of `version`, returning early when it changed (`setContext`) */
   private async renderOnce(runtime: RuntimeContext, version: number) {
     const ctx = this.getRenderContext();
     const { illuminationPass, multiSamplePass, multiSampleHelper } = this;
     if (illuminationPass?.supported && this.props.illumination.enabled) {
+      const props = this.illuminationProps();
       await runtime.update({
         message: 'Tracing...',
         current: 1,
-        max: illuminationPass.getMaxIterations(this.props.illumination),
+        max: illuminationPass.getMaxIterations(props.illumination),
       });
       illuminationPass.restart(true);
-      while (illuminationPass.shouldRender(this.props.illumination)) {
+      while (illuminationPass.shouldRender(props.illumination)) {
         if (isTimingMode) this.graphics.timer.group('ImagePass.render', { captureStats: true });
-        illuminationPass.render(ctx, this.props);
+        illuminationPass.render(ctx, props);
         if (isTimingMode) this.graphics.timer.groupEnd('ImagePass.render');
         if (runtime.shouldUpdate) {
           await runtime.update({ current: illuminationPass.getIteration() });
@@ -534,11 +549,13 @@ export class ImagePass {
   }
 
   /**
-   * The effects on in `props` that cannot render as tiles: progressive illumination (its accumulation); a tiled render
-   * turns them off or refuses. The others tile with an overlap of their reach (`tileReach`)
+   * The effects on in `props` that cannot render as tiles (none: every effect tiles with an overlap of its reach,
+   * `tileReach`, past it reading the frame's context); a tiled render turns them off or refuses
    */
-  static untileable(props: Pick<ImageProps, 'illumination'>): 'illumination'[] {
-    return props.illumination.enabled ? ['illumination'] : [];
+  static untileable(_props: Pick<ImageProps, 'illumination'>): 'illumination'[] {
+    // illumination tiles: its quality fixed by the iteration (`illuminationProps`), its rays past the tile reading the
+    // frame's context (`tileReach`)
+    return [];
   }
 
   /**
@@ -597,11 +614,13 @@ export class ImagePass {
    * reaching past `budget` that reads the frame's context counts what stays in the tile (`chainReach`)
    */
   static tileReach(
-    props: Pick<ImageProps, 'postprocessing' | 'marking' | 'clipGhost' | 'volumeResolutionScale'>,
+    props: Pick<ImageProps, 'postprocessing' | 'marking' | 'clipGhost' | 'volumeResolutionScale'> & {
+      readonly illumination?: ImageProps['illumination'];
+    },
     effects: readonly CanvasEffect[],
     view: ReachView,
     scene?: Scene,
-    budget?: number,
+    budget = Number.POSITIVE_INFINITY,
   ) {
     let base = 0;
     if (props.marking.enabled) base = Math.max(base, Math.ceil(props.marking.edgeScale * view.pixelRatio) + 1);
@@ -609,7 +628,23 @@ export class ImagePass {
       base = Math.max(base, 2 / ImageTiles.reducedScale(props.clipGhost.params.resolution));
     if (!scene || scene.volumes.renderables.length > 0)
       base = Math.max(base, 1 / ImageTiles.reducedScale(props.volumeResolutionScale));
-    return chainReach(effects, props.postprocessing, view, base, scene, budget);
+    const reach = chainReach(effects, props.postprocessing, view, base, scene, budget);
+    const ill = props.illumination;
+    if (!ill?.enabled) return reach;
+    // illumination, a pass before the chain (`illuminationReach`): its paths past what the chain leaves of the budget
+    // read the frame's context, past the frame its guard band; the denoise stays in the tile
+    const { paths: rays, denoise } = illuminationReach(ill, view.ppu);
+    let own = rays + denoise;
+    if (own > budget - reach.chain) {
+      own = denoise + 1;
+      reach.context.push('illumination');
+    }
+    reach.reaches.illumination = own;
+    return {
+      ...reach,
+      overlap: Math.max(reach.overlap - reach.chain, own) + reach.chain,
+      guard: Math.max(reach.guard, rays),
+    };
   }
 
   /**
@@ -878,17 +913,26 @@ export class ImagePass {
       Camera.setCrop(this._crop, c.fullWidth, c.fullHeight, c.offsetX, c.offsetY);
       this.setSize(w, h);
       beforeRender?.();
-      await this.renderUnreleased(runtime);
+      this.contextRender = true;
+      try {
+        await this.renderUnreleased(runtime);
+      } finally {
+        this.contextRender = false;
+      }
       if (version !== this.contextVersion) {
         if (changes < MaxContextChanges) continue;
         return;
       }
+      // with illumination, its tracing input too (rays past a tile read it)
+      const { illuminationPass } = this;
+      const trace =
+        this.props.illumination.enabled && illuminationPass?.supported ? illuminationPass.traceInput : undefined;
       // the copies' pipelines ready (WebGPU compiles them on first use), then drawn
       const prepare = createPrepareBuilder(this.graphics, this.renderer);
-      context.plan(prepare, this.drawPass);
+      context.plan(prepare, this.drawPass, trace);
       await prepare.whenReady();
       if (version !== this.contextVersion) continue;
-      context.plan(this.targets.createRenderBuilder(), this.drawPass);
+      context.plan(this.targets.createRenderBuilder(), this.drawPass, trace);
       return;
     }
   }

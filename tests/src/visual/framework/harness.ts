@@ -438,7 +438,7 @@ export async function renderTest(
       const whole = new ImageData(new Uint8ClampedArray(image.data), image.width, image.height);
       const tiled = await imagePass.getImageData(SyncRuntimeContext, imageWidth, imageHeight, undefined, test.tiled);
       await context.graphics.waitForGpuCommandsComplete();
-      log.errors.push(...tiledImageErrors(whole, tiled));
+      log.errors.push(...tiledImageErrors(whole, tiled, test.tiled));
       image.data.set(whole.data);
     }
     if (options.drawLists && drawLists.replayed === replayed)
@@ -467,11 +467,15 @@ export async function renderTest(
 }
 
 /**
- * Where a tiled image is not the whole one (`VisualTestCase.tiled`): more than 0.1% of the pixels off by more than one
- * level in a channel (a silhouette's coverage flips under a tile's projection: a few), or a seam (more than 4 of them
- * on one row or column: a tile's edge)
+ * Where a tiled image is not the whole one (`VisualTestCase.tiled`): more than 0.1% of the pixels (`limits.pixels`) off
+ * by more than one level in a channel (a silhouette's coverage flips under a tile's projection: a few), or a seam (more
+ * than 4 of them, `limits.line`, on one row or column: a tile's edge)
  */
-export function tiledImageErrors(whole: ImageData, tiled: ImageData): string[] {
+export function tiledImageErrors(
+  whole: ImageData,
+  tiled: ImageData,
+  limits: { readonly pixels?: number; readonly line?: number } = {},
+): string[] {
   const { width, height } = whole;
   const a = whole.data;
   const b = tiled.data;
@@ -494,8 +498,8 @@ export function tiledImageErrors(whole: ImageData, tiled: ImageData): string[] {
   }
   const line = Math.max(0, ...rows, ...cols);
   const errors: string[] = [];
-  if (pixels > width * height * 0.001)
+  if (pixels > width * height * (limits.pixels ?? 0.001))
     errors.push(`tiled: ${pixels} pixels more than a level off the whole image (max ${max})`);
-  if (line > 4) errors.push(`tiled: a seam, ${line} pixels off on one row or column`);
+  if (line > (limits.line ?? 4)) errors.push(`tiled: a seam, ${line} pixels off on one row or column`);
   return errors;
 }

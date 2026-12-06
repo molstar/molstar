@@ -26,6 +26,7 @@ import { PostprocessingPass, type PostprocessingProps } from './postprocessing.j
 import type { DrawPass } from './draw.js';
 import { type MarkingProps, type MarkingShading, SingleSample } from './marking.js';
 import { TraceShaderCode, TracingHistory, TracingPass } from './tracing.js';
+import type { TraceInput } from './frame-context.js';
 import { ViewHistory, type ViewHistoryEntry } from '../view-history.js';
 import type { PassTargets } from './pass-targets.js';
 import { getJitterOffsets, setJitter, clearJitter } from './jitter.js';
@@ -208,6 +209,16 @@ export class IlluminationPass {
     this.current = this.stateOf(history);
     if (this.initialized) this.tracing.use(this.current.tracing);
     return this.current;
+  }
+
+  /**
+   * What a ray reads where it hits (the tracing's input: colour, normal, the back faces' depth; with the draw pass's
+   * opaque depth), for the frame's context of a tiled image (`FrameContext.plan`)
+   */
+  get traceInput(): TraceInput {
+    if (!this.initialized) this.init();
+    const t = this.tracing;
+    return { color: t.colorTextureOpaque, normal: t.normalTextureOpaque, thickness: t.thicknessTexture };
   }
 
   getMaxIterations(props: IlluminationProps) {

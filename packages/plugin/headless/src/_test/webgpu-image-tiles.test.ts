@@ -13,6 +13,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { PostprocessingParams, type PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
+import type { IlluminationProps } from '@molstar/graphics/canvas3d/passes/illumination';
 import type { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
@@ -101,12 +102,16 @@ interface Case {
   readonly size?: readonly [frame: number, target: number];
   /** the levels a pixel may be off by (default 1), with why */
   readonly levels?: readonly [levels: number, why: string];
+  /** the share of the pixels that may be off (default 0.1%), with why */
+  readonly pixels?: readonly [share: number, why: string];
   /** the most pixels off on a row or column (default 4), with why */
   readonly line?: readonly [pixels: number, why: string];
   /** the background's colour (default white) */
   readonly background?: number;
   /** the guard band on (`ImageParams.guardBand`, `auto`): the tiles on the frame's edges render past it */
   readonly guardBand?: boolean;
+  /** illumination on (its quality fixed by the iteration in an image), with these props */
+  readonly illumination?: Partial<IlluminationProps>;
 }
 
 const Cases: Case[] = [
@@ -225,6 +230,22 @@ const Cases: Case[] = [
     line: [6, "a silhouette pixel flipping under the tile's projection glows: a blob of a few pixels"],
   },
   {
+    // the noise the frame's pixels', the quality the iteration's; its denoise within the overlap, its paths (their
+    // reach bounded at the near plane) past the tile reading the frame's context's tracing input: short rays, most
+    // within the tile
+    name: 'illumination',
+    illumination: { maxIterations: 2, rayDistance: 4 },
+    pixels: [0.002, "a ray's hit tested against the context's coarser input, a pixel's sample off"],
+    line: [8, "a ray's hit tested against the context's coarser input, a pixel's sample off"],
+  },
+  {
+    // long rays: many past the tile
+    name: 'illumination, past the tile',
+    illumination: { maxIterations: 2, rayDistance: 64 },
+    pixels: [0.006, "a ray's hit tested against the context's coarser input, a pixel's sample off"],
+    line: [12, "a ray's hit tested against the context's coarser input, a pixel's sample off"],
+  },
+  {
     // its reach (two levels) within the overlap
     name: 'bloom, short reach',
     postprocessing: on('bloom', { mode: 'luminosity', threshold: 0, reach: 0.02 }),
@@ -273,7 +294,7 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
     pass.setProps({
       multiSample: { ...pass.props.multiSample, mode: 'off' },
       postprocessing: PD.merge(PostprocessingParams, pass.props.postprocessing, { ...Plain, ...c.postprocessing }),
-      illumination: { ...pass.props.illumination, enabled: false },
+      illumination: { ...pass.props.illumination, enabled: !!c.illumination, ...c.illumination },
       guardBand: { name: c.guardBand ? 'auto' : 'off', params: {} },
     });
     await pass.updateBackground();
@@ -294,7 +315,7 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
       expect(tiled.grid.tiles.length).toBeGreaterThan(1);
       expect(whole.grid.tiles.length).toBe(1);
       expect(new Set(whole.data).size).toBeGreaterThan(4);
-      expect(d.pixels, JSON.stringify(d)).toBeLessThanOrEqual(size * size * 0.001);
+      expect(d.pixels, JSON.stringify(d)).toBeLessThanOrEqual(size * size * (c.pixels?.[0] ?? 0.001));
       expect(d.line, JSON.stringify(d)).toBeLessThanOrEqual(c.line?.[0] ?? 4);
       if (c.exact) expect(d.differ, JSON.stringify(d)).toBeLessThanOrEqual(size * size * 0.001);
     });

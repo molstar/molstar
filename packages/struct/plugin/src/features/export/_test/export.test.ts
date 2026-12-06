@@ -98,7 +98,7 @@ describe('tiles: past the render target, known before any render', () => {
   });
   afterAll(() => t.dispose());
 
-  it('8,192² on targets capped at 4,096 is a grid of 9; bloom tiles by its reach, illumination is turned off', async () => {
+  it('8,192² on targets capped at 4,096 is a grid of 9; bloom tiles by its reach, illumination by the context', async () => {
     // the engine's occlusion (on by default) reaches past a 4,096 tile's overlap at this zoom: off here, see below
     await t.run('canvas.set', { look: { occlusion: { on: false } } });
     const r = resolved(t, { size: { width: 8192, height: 8192 }, format: 'rgba' });
@@ -109,8 +109,10 @@ describe('tiles: past the render target, known before any render', () => {
     const bloom = resolved(t, { size: { width: 8192, height: 8192 } });
     expect(bloom).toMatchObject({ ok: true, value: { tiles: 16, off: [] } });
     await t.run('canvas.set', { look: { bloom: { on: false }, illumination: { on: true } } });
-    const off = resolved(t, { size: { width: 8192, height: 8192 } });
-    expect(off.ok && (off.value as ExportPlan).off).toEqual(['illumination']);
+    // its paths past the tile read the frame's context, which keeps its tracing input: more memory
+    const lit = resolved(t, { size: { width: 8192, height: 8192 } });
+    expect(lit).toMatchObject({ ok: true, value: { tiles: 9, off: [] } });
+    expect(lit.ok && (lit.value as ExportPlan).bytes).toBeGreaterThan((8192 * 8192 + 4096 * 4096) * 4);
     await t.run('canvas.set', { look: { illumination: { on: false } } });
   });
 
@@ -133,12 +135,19 @@ describe('tiles: past the render target, known before any render', () => {
 
   it('with `config.export.tile.untileable: refuse` such a request is invalid', async () => {
     const q = await sceneTestPlugin({
-      config: { export: { tile: { maxTargetPx: 4096, untileable: 'refuse' } } },
+      config: { export: { tile: { maxTargetPx: 256, untileable: 'refuse' } } },
     });
     try {
-      await q.run('canvas.set', { look: { illumination: { on: true } } });
-      const r = resolved(q, { size: { width: 8192, height: 8192 } });
-      expect(r).toMatchObject({ ok: false, code: 'invalid', detail: { code: 'struct.export.untileable' } });
+      // depth of field at its widest (155 px) past what a tile of 256 can overlap (96), reading no context
+      await q.run('canvas.set', {
+        look: { occlusion: { on: false }, depthOfField: { on: true, params: { blurSize: 32, blurSpread: 10 } } },
+      });
+      const r = resolved(q, { size: { width: 1024, height: 1024 } });
+      expect(r).toMatchObject({
+        ok: false,
+        code: 'invalid',
+        detail: { code: 'struct.export.untileable', data: { off: ['dof'] } },
+      });
     } finally {
       await q.dispose();
     }
@@ -509,8 +518,11 @@ describe("the overlap follows the effects' reach at the camera", () => {
     t.models.export.edit({ size: { width: 8192, height: 8192 } });
     expect(t.models.export.plan.value).toMatchObject({ off: [] });
     t.models.export.setPreview('settled');
+    const before = t.models.export.plan.value;
     await t.run('canvas.set', { look: { illumination: { on: true } } });
-    expect(t.models.export.plan.value).toMatchObject({ off: ['illumination'] });
+    // its paths past a tile read the frame's context (its tracing input kept: more memory)
+    expect(t.models.export.plan.value).toMatchObject({ off: [] });
+    expect(t.models.export.plan.value).not.toEqual(before);
     // a settled preview of another plan is stale (EC-195)
     expect(t.models.export.preview.value).toBe('stale');
     await t.run('canvas.set', { look: { illumination: { on: false } } });

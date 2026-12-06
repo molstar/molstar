@@ -10,7 +10,7 @@
   look.
 - Occlusion below the full resolution samples the depth at a pixel's center, no longer between pixels.
 - Bloom and depth of field render in tiled images (no longer turned off or refused); bloom's levels and reach are the
-  frame's. Only illumination, and an effect reaching past what a tile can overlap, are turned off.
+  frame's. Only an effect reaching past what a tile can overlap (and reading no context) is turned off.
 - Each effect states how far it reads past a pixel (`reach` on `ScreenEffect` and `ComposeProducer`, `chainReach`):
   the tiles' overlap is the compose effects' largest reach plus the output chain's, screen effects of extensions
   included.
@@ -29,3 +29,7 @@
   `config.export.image.guardBand`), so that occlusion, shadows, outlines, bloom, depth of field and antialiasing shade
   the edges by what lies just outside the view: `auto` as far as the effects reach, at most an eighth of the frame's
   longer side; occlusion and shadows reaching farther read the frame's context's depth there.
+- Illumination renders in tiled images (no longer turned off or refused; Struct\*: no longer `untileable`): its noise
+  is the frame's, its rays past a tile read the frame's context (its depth, colour, normals and thickness), and an
+  image traces at the quality its iteration sets, never adapted to the frame time (`targetFps`; v5's screenshot
+  `targetIterationTimeMs` no longer has an effect), so that every tile traces the same samples.

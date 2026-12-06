@@ -34,6 +34,15 @@ export function setFrameBounds(
   return out;
 }
 
+/** What a ray of illumination reads where it hits (`IlluminationPass.traceInput`): the tracing's input */
+export interface TraceInput {
+  readonly color: Texture;
+  /** packed (`packNormalToRGBA`), the emissive strength in alpha */
+  readonly normal: Texture;
+  /** the farthest back faces' depth, packed */
+  readonly thickness: Texture;
+}
+
 /** What a context is captured from: a draw pass's depths after a whole render at the context's size */
 export interface FrameContextSource {
   readonly packedDepth: boolean;
@@ -57,6 +66,11 @@ export class FrameContext {
   private depthTransparentCopy: CopyRenderable | undefined;
   /** what effects keep of the context's render for the tiles (`target`), by name */
   private readonly targetsByName = new Map<string, RenderTarget>();
+  /** illumination's tracing input (`TraceInput`), made at its first capture */
+  private traceTargets: { color: RenderTarget; normal: RenderTarget; thickness: RenderTarget } | undefined;
+  private traceCopies: CopyRenderable[] = [];
+  /** whether the context holds illumination's tracing input (`plan` with one): its rays past a tile read it */
+  traced = false;
 
   /** whether the opaque depth is packed RGBA (SSAO's `dPackedDepthLevels`) */
   readonly packedLevels: boolean;
@@ -83,6 +97,13 @@ export class FrameContext {
    * it: bloom's frame levels cover it
    */
   band = 0;
+  /** the tracing input's textures (`traced`) */
+  get trace(): TraceInput | undefined {
+    const t = this.traceTargets;
+    return t && this.traced
+      ? { color: t.color.texture, normal: t.normal.texture, thickness: t.thickness.texture }
+      : undefined;
+  }
   /** whether the frame's depths are rendered (`plan`): SSAO reads them past a tile */
   rendered = false;
   /**
@@ -135,6 +156,7 @@ export class FrameContext {
     this.guard = guard;
     this.band = band;
     this.rendered = false;
+    this.traced = false;
     this.gathering = false;
     this.tile = undefined;
     this.outer = undefined;
@@ -148,6 +170,7 @@ export class FrameContext {
     this.depthTransparentTarget.setSize(width, height);
     this.levels.setSize(width, height);
     this.levelsTransparent.setSize(width, height);
+    if (this.traceTargets) for (const t of Object.values(this.traceTargets)) t.setSize(width, height);
   }
 
   /**
@@ -170,8 +193,11 @@ export class FrameContext {
     return this.targetsByName.get(name);
   }
 
-  /** Plans the copy of `source`'s depths, of a whole render at the context's size, into the context */
-  plan(b: PassBuilder, source: FrameContextSource) {
+  /**
+   * Plans the copy of `source`'s depths, of a whole render at the context's size, into the context; with `trace`,
+   * illumination's tracing input too (`traced`)
+   */
+  plan(b: PassBuilder, source: FrameContextSource, trace?: TraceInput) {
     const { graphics } = this.targets;
     const w = this.width;
     const h = this.height;
@@ -205,7 +231,42 @@ export class FrameContext {
     }
     this.levels.plan(b, this.depthTarget.texture);
     this.levelsTransparent.plan(b, this.depthTransparentTarget.texture);
-    if (b.drawing) this.rendered = true;
+    if (trace) this.planTrace(b, trace);
+    if (b.drawing) {
+      this.rendered = true;
+      this.traced = !!trace;
+    }
+  }
+
+  /** The copies of illumination's tracing input: its colour as the chain's light (half-float where it can), the rest packed */
+  private planTrace(b: PassBuilder, trace: TraceInput) {
+    const { graphics } = this.targets;
+    const w = this.width;
+    const h = this.height;
+    if (!this.traceTargets) {
+      const { halfFloatRenderTarget } = graphics.capabilities;
+      const make = (type: RenderTargetType) => this.targets.createRenderTarget(w, h, 'none', type, 'nearest');
+      this.traceTargets = {
+        color: make(halfFloatRenderTarget ? 'fp16' : 'uint8'),
+        normal: make('uint8'),
+        thickness: make('uint8'),
+      };
+    }
+    const targets = [this.traceTargets.color, this.traceTargets.normal, this.traceTargets.thickness];
+    const sources = [trace.color, trace.normal, trace.thickness];
+    for (let i = 0; i < 3; ++i) {
+      const copy = (this.traceCopies[i] ??= createCopyRenderable(graphics, sources[i]));
+      ValueCell.updateIfChanged(copy.values.tColor, sources[i]);
+      const size = copy.values.uTexSize.ref.value;
+      if (size[0] !== w || size[1] !== h) ValueCell.update(copy.values.uTexSize, Vec2.set(size, w, h));
+      copy.update();
+      b.begin(targets[i], { label: 'frame context trace input' });
+      if (b.drawing) {
+        graphics.setViewport(0, 0, w, h);
+        graphics.setScissor(0, 0, w, h);
+      }
+      b.quad(copy, RenderState.Default);
+    }
   }
 
   getByteCount() {
@@ -214,7 +275,8 @@ export class FrameContext {
       this.depthTransparentTarget.getByteCount() +
       this.levels.getByteCount() +
       this.levelsTransparent.getByteCount() +
-      [...this.targetsByName.values()].reduce((sum, t) => sum + t.getByteCount(), 0)
+      [...this.targetsByName.values()].reduce((sum, t) => sum + t.getByteCount(), 0) +
+      (this.traceTargets ? Object.values(this.traceTargets).reduce((sum, t) => sum + t.getByteCount(), 0) : 0)
     );
   }
 
@@ -227,5 +289,9 @@ export class FrameContext {
     this.levelsTransparent.destroy();
     for (const t of this.targetsByName.values()) t.destroy();
     this.targetsByName.clear();
+    if (this.traceTargets) for (const t of Object.values(this.traceTargets)) t.destroy();
+    this.traceTargets = undefined;
+    for (const c of this.traceCopies) c.dispose();
+    this.traceCopies = [];
   }
 }
