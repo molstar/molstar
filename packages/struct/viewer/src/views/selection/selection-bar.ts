@@ -227,17 +227,17 @@ export class SelectionBarModel {
   }
 
   /**
-   * Whether a thing (a pick's target) has atoms in the selection: a right-click on it opens the selection's menu
-   * (viewer › Selection › Menus). Any atom in common counts (a residue of a selected range, a selected atom's residue);
-   * a target that resolves to no structure (a volume's, a shape's) is not in it.
+   * Whether the atom under the pointer is in the selection: a right-click there opens the selection's menu (viewer ›
+   * Selection › Menus). The picked atom, never the whole pick (a residue sharing one selected atom, a chain with one
+   * selected residue: their Color… would color something else than what was pointed at).
    */
-  holds(target: Target): boolean {
+  holds(atom: Target): boolean {
     const { plugin } = this.#host;
     if (plugin.models.selection.summary.value.empty) return false;
     try {
       const both = plugin.targets.resolve({
-        ...(target.structures ? { structures: target.structures } : {}),
-        select: { combine: 'intersect', of: [target.select, { selection: true }] },
+        ...(atom.structures ? { structures: atom.structures } : {}),
+        select: { combine: 'intersect', of: [atom.select, { selection: true }] },
       });
       return both.count.atoms > 0;
     } catch {

@@ -79,22 +79,22 @@ const rightClick = (x: number, y: number) => {
 const menuKey = (x: number, y: number) =>
   canvas().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
 
-/** A residue and its CA as targets (as a pick has them: exact atoms of one structure). */
-function residueTargets(address: string): { residue: Target; atom: Target } {
+/** A residue and one of its atoms (its CA by default) as targets (as a pick has them: exact atoms of one structure). */
+function residueTargets(address: string, atomName = 'CA'): { residue: Target; atom: Target } {
   const [ref, part] = [...plugin.targets.resolve(address).byStructure][0];
   const residue = { structures: [ref], select: { bundle: part.bundle } } as Target;
-  const [, atomPart] = [...plugin.targets.resolve(`${address}.CA`).byStructure][0];
+  const [, atomPart] = [...plugin.targets.resolve(`${address}.${atomName}`).byStructure][0];
   const atom = { structures: [ref], select: { bundle: atomPart.bundle } } as Target;
   return { residue, atom };
 }
 
 /**
- * `scene.pick` answers as over a residue (default A 12, its CA at `element`), as a view would: the stand-in for the
+ * `scene.pick` answers as over a residue (default A 12, its CA at `element`, or the atom named), as a view would: the stand-in for the
  * engine. Every other command run is recorded in `runs`.
  */
 let runs: { id: string; args?: object }[] = [];
-function overResidue(address = 'A:12', label = 'GLU 12 | A') {
-  const { residue, atom } = residueTargets(address);
+function overResidue(address = 'A:12', label = 'GLU 12 | A', atomName = 'CA') {
+  const { residue, atom } = residueTargets(address, atomName);
   const picks: { point: unknown; granularity?: string }[] = [];
   runs = [];
   vi.spyOn(plugin.views, 'value', 'get').mockReturnValue([{}] as never);
@@ -341,6 +341,33 @@ describe('the selection’s menu, on a thing in the selection', () => {
     overResidue();
     await runRow('Hide');
     expect(runs.find((r) => r.id === 'representation.hide')?.args).toEqual({ target: 'selection' });
+  });
+});
+
+// "In the selection" is the atom under the pointer, never the whole pick: a residue sharing one selected atom would
+// otherwise color more than what was pointed at.
+describe('in the selection: the atom under the pointer', () => {
+  it('a residue partly selected: on an unselected atom the atom menu, on a selected one the selection’s', async () => {
+    await plugin.api.selection.set({ target: 'A:12.CA', granularity: 'element' });
+    await settle();
+    overResidue('A:12', 'GLU 12 | A', 'CB');
+    rightClick(1, 1);
+    await settle();
+    expect(titleOf(menus()[0])).toBe('GLU 12 | A');
+    expect(rowsOf(menus()[0])[0].label).toBe('Select');
+    closeMenus();
+    await settle();
+    vi.restoreAllMocks();
+    overResidue('A:12', 'GLU 12 | A', 'CA');
+    rightClick(1, 1);
+    await settle();
+    expect(titleOf(menus()[0])).toBe(plugin.models.selection.summary.value.label);
+    expect(plugin.models.selection.summary.value.count.atoms).toBe(1);
+    expect(
+      rowsOf(menus()[0])
+        .slice(0, 2)
+        .map((r) => r.label),
+    ).toEqual(['Focus', 'Color…']);
   });
 });
 

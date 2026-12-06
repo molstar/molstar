@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The selection's menu on the canvas past its first cut (viewer › Selection › Menus): the thing's own rows a narrow
+// away (Alt+↓) and back (Alt+↑); the bar's summary menu uncut while the canvas's are cut at nine; the atom under the
+// pointer is what is "in the selection" (a selection in another structure, a selection of volume cells only: not);
+// a check that fails is said, a row whose selection was cleared while it was open says so. Two 1CBS and a CCP4 blob, a
+// viewer whose places add an atom-menu row and five summary rows.
+
+import type { ScenePick, StructPlugin, Target } from '@molstar/struct-plugin';
+import { ccp4Map } from '@molstar/struct-plugin/testing';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { DefaultStructViewerSpec, type StructViewerSpec } from '../index.js';
+import { SelectionBarModel } from '../views/selection/selection-bar.js';
+import { stageMenus } from '../views/selection/selection-bar-view.js';
+import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+
+let plugin: StructPlugin;
+type Mounted = Awaited<ReturnType<typeof mountViewer>>;
+let m: Mounted;
+let map: string;
+/** The two structures, in load order. */
+let refs: string[];
+
+const summaryRows = [1, 2, 3, 4, 5].map(
+  (i) => ({ place: 'summary-menu', id: `ext.summary-menu.${i}`, label: `Ext ${i}`, command: 'camera.reset' }) as const,
+);
+
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+  await load1cbs(plugin);
+  await load1cbs(plugin);
+  const r = await plugin.api.data.loadVolume({ file: ccp4Map('blob.ccp4') }, { origin: 'host' });
+  if (!r.ok) throw new Error(r.message);
+  map = r.value!.made.find((x) => x.kind === 'volume')!.ref;
+  await plugin.settle();
+  refs = [...plugin.targets.resolve('A:12').byStructure.keys()];
+  const d = DefaultStructViewerSpec();
+  const spec: StructViewerSpec = {
+    ...d,
+    places: [
+      ...d.places,
+      { place: 'atom-menu', id: 'ext.atom-menu.ping', label: 'Ping', command: 'camera.reset' },
+      ...summaryRows,
+    ],
+  };
+  m = await mountViewer(plugin, spec);
+});
+afterAll(async () => {
+  await m.close();
+  await plugin.dispose();
+});
+afterEach(async () => {
+  closeMenus();
+  vi.restoreAllMocks();
+  await plugin.api.selection.clear();
+  await settle();
+});
+
+const settle = async () => {
+  await m.viewer.settle();
+  await microtasks();
+};
+const canvas = () => m.el.querySelector('[data-struct-canvas]') as HTMLElement;
+const menus = () => [...document.querySelectorAll<HTMLElement>('[role="menu"]')];
+const rowEls = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')];
+const labelsOf = (menu: HTMLElement) => rowEls(menu).map((r) => r.textContent?.trim());
+const titleOf = (menu: HTMLElement) => menu.getAttribute('aria-label');
+function closeMenus() {
+  for (const menu of menus()) menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+}
+const rightClick = (x: number, y: number) => {
+  const el = canvas();
+  const p = (type: string) =>
+    el.dispatchEvent(
+      new PointerEvent(type, { button: 2, buttons: 2, clientX: x, clientY: y, pointerType: 'mouse', bubbles: true }),
+    );
+  p('pointerdown');
+  p('pointerup');
+  el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+};
+
+/** Exact atoms of one structure, as a pick has them. */
+const exact = (ref: string, address: string): Target => {
+  const part = plugin.targets.resolve({ structures: [ref], select: { address } }).byStructure.get(ref)!;
+  return { structures: [ref], select: { bundle: part.bundle } } as Target;
+};
+
+/** Every command run but `scene.pick`. */
+let runs: { id: string; args?: object }[] = [];
+/** `scene.pick` answers as over residue A 12 of the first structure (its CA at `element`). */
+function overResidue() {
+  const residue = exact(refs[0], 'A:12');
+  const atom = exact(refs[0], 'A:12.CA');
+  runs = [];
+  vi.spyOn(plugin.views, 'value', 'get').mockReturnValue([{}] as never);
+  const run = plugin.commands.run.bind(plugin.commands) as (id: string, args?: object, o?: object) => Promise<unknown>;
+  vi.spyOn(plugin.commands, 'run').mockImplementation(((id: string, args?: object, o?: object) => {
+    if (id !== 'scene.pick') {
+      runs.push({ id, ...(args ? { args } : {}) });
+      return run(id, args, o);
+    }
+    const a = args as { granularity?: string };
+    const value: ScenePick = {
+      target: a.granularity === 'element' ? atom : residue,
+      label: a.granularity === 'element' ? 'CA | GLU 12 | A' : 'GLU 12 | A',
+      position: [0, 0, 0],
+    };
+    return Promise.resolve({ ok: true, value });
+  }) as never);
+}
+
+const selectRange = async () => {
+  await plugin.api.selection.set({ target: { structures: [refs[0]], select: { address: 'A:10-14' } } });
+  await settle();
+};
+
+describe('in the selection: the atom under the pointer', () => {
+  const model = () => new SelectionBarModel({ plugin, run: async () => ({ ok: true }) as never });
+  const thing = (ref: string) => ({
+    kind: 'atom' as const,
+    target: exact(ref, 'A:12'),
+    label: 'GLU 12 | A',
+    atom: exact(ref, 'A:12.CA'),
+  });
+
+  it('a selection in another structure: the atom menu; in the same structure: the selection’s', async () => {
+    await plugin.api.selection.set({ target: { structures: [refs[1]], select: { address: 'A:12' } } });
+    await settle();
+    const bar = model();
+    const menus = stageMenus(bar);
+    expect(bar.holds(exact(refs[0], 'A:12.CA'))).toBe(false);
+    expect(menus.resolve(thing(refs[0]))?.kind).toBe('atom');
+    expect(bar.holds(exact(refs[1], 'A:12.CA'))).toBe(true);
+    expect(menus.resolve(thing(refs[1]))?.kind).toBe('selection');
+    bar.dispose();
+  });
+
+  it('a selection of volume cells only: the atom menu, nothing said', async () => {
+    await plugin.api.selection.set({ part: { node: map, cells: [[0, 2] as const] } });
+    await settle();
+    expect(plugin.models.selection.summary.value.empty).toBe(false);
+    const bar = model();
+    const before = plugin.models.log.entries.value.length;
+    expect(bar.holds(exact(refs[0], 'A:12.CA'))).toBe(false);
+    expect(stageMenus(bar).resolve(thing(refs[0]))?.kind).toBe('atom');
+    plugin.models.log.flush();
+    expect(plugin.models.log.entries.value.length).toBe(before);
+    bar.dispose();
+  });
+});
