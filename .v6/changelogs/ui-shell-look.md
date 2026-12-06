@@ -146,3 +146,7 @@
 - `cascadeShown`, a tree's cascading eye: a parent reads hidden when anything under it is, and one press shows or hides
   all of it in one call. A tree row's keyboard focus lands in one frame write, and a cut row shows its whole text on
   arrow focus. `pnpm -C packages/ui test:browser`: a by-hand Chromium tier.
+- `Kept` (`@molstar/ui/dom`): a part built the first time it shows, then shown and hidden, paused while hidden, the
+  focus placed when it hides; the shell's frames keep their view's body in it (a group folded to its header builds its
+  body when first unfolded; the focus stays on the fold button as it folds). `ShellModel.markChanged(ref)`: a dot on a
+  view's rail button, tab or folded button while it changed out of sight, read in its name, cleared when it shows.

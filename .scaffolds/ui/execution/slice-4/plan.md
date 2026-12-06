@@ -190,3 +190,6 @@ allocation guard's exit cut (question 7); C2's, C4's, C11's and C13's adoption f
 
 Re-planned 2026-12-06: GATE 1 agreed as recommended (the authors: "Yes, as recommended"); C2 and C4 amended; TREE's
 `test:browser` tier gains a cut-text and a sticky-head case (question 6); three items to FIXES (questions 3–5).
+
+Re-planned 2026-12-06: the shell view's budget raised from +2 to +2.5 kB (the authors: "Yes, raise and merge"): DOM's
+review fixes (five bugs, then four items) took it to +2.47 kB after a trim; no behaviour dropped for the budget.
