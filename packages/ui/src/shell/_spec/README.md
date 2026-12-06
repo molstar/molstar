@@ -769,12 +769,14 @@ keeps its state (a canvas is not rebuilt).
   open window, Remove from layout (single: `close`), then the layout rows (`layoutRows`, docking L1, D11): **Reset
   location** (`resetLocation`; greyed with `atHome`'s reason while the view is at its place; only for a view the person
   may move), **Layouts ›** (`ShellOptions.layouts`, each applying one, shown with two or more; a single choice: the one
-  applied last is checked, `ShellModel.currentLayout`, until the layout is edited in any way, then none; a reset is the
-  default's) and **Reset layout** (the last two not while locked), and Put back › (every hidden view; last, from every
-  frame). Its layout rows show only where the person may move the view there (`mayMove` and the view's `moves`: a target
-  never offered rather than refused); under `locked` a chosen view's menu has one greyed row, "The layout is locked", in
-  their place (a fixed view's menu: silent); every row is the person's (`by: 'person'`, one undo step). A tab's and a
-  rail button's menu (`railMenu`), a lone view's header's and a pane's (`paneMenu`) carry the same rows.
+  applied last is checked, `ShellModel.currentLayout`, until the person edits the layout (a move, fold, resize, close or
+  undo of theirs), then none; the app's writes (a late view, a part's fold, a refit on resize) keep it; the default is
+  the mark at a fresh start and after a reset) and **Reset layout** (the last two not while locked), and Put back ›
+  (every hidden view; last, from every frame). Its layout rows show only where the person may move the view there
+  (`mayMove` and the view's `moves`: a target never offered rather than refused); under `locked` a chosen view's menu
+  has one greyed row, "The layout is locked", in their place (a fixed view's menu: silent); every row is the person's
+  (`by: 'person'`, one undo step). A tab's and a rail button's menu (`railMenu`), a lone view's header's and a pane's
+  (`paneMenu`) carry the same rows.
 - **Splitters** sit on a sized node's edge toward the node that takes the rest (`role="separator"`, focusable): a drag
   (in the frame lane) or the arrows (16 px, Shift 64) resize it; the size is at least its level's least (`MinGroupSize`
   across, `MinPaneSize` down a column) and at most what leaves the main area `MinMainSize` (240) beside the rail; a

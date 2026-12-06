@@ -214,6 +214,7 @@ export class ShellModel {
         embedded: () => this.#chrome.modeOptionState.value === 'embedded',
       },
       options.layouts,
+      options.layout ? undefined : options.layouts?.[0]?.id,
     );
     // an undone value is placed as a restore places it (a view registered since keeps its place), the steps kept
     const persisted = () => this.#sizing.persisted(this.#layout.value);
@@ -224,6 +225,7 @@ export class ShellModel {
         removable: (r) => this.view(r)?.removable !== false,
         persisted,
         apply: this.#store.apply,
+        edited: () => this.#store.edited(),
       },
       options,
     );
@@ -381,7 +383,7 @@ export class ShellModel {
     return this.#store.layouts;
   }
 
-  /** The id of the named layout the layout still is (the one applied last, or the default after a reset), none after an edit. */
+  /** The id of the named layout the layout still is (the one applied last, the default at a fresh start or after a reset), none after the person's own edit (the app's writes keep it). */
   get currentLayout(): string | undefined {
     return this.#store.current();
   }
