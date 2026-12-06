@@ -605,11 +605,14 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     Why: words a person reads to act on the button (what a press agrees to) must be read whole without hover, which a
     touch screen never shows.
 - **A name holds the visible words** (WCAG 2.5.3, label in name): a control whose name differs from the words it shows
-  is named by both, the words whole. A toolbar button with a caption: its title alone when it says the caption as shown,
-  else the caption, ", ", the title ("12 picked, Pick"; a caption kept whole read whole). A `Select`'s button: its name,
-  then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button itself (its `aria-label`) and its label,
-  so a label the caller writes is read too. Why: a person who speaks a control's visible words to press it, or hears its
-  name while seeing it, met a name without them ("Pick" on a button showing "12 picked").
+  is named by both, the words whole. A toolbar or rail button with a caption (`captionName`): its title alone when it
+  says the caption as shown, else the caption, ", ", the title ("12 picked, Pick"; a caption kept whole read whole); a
+  title written to hold its caption reads best (the prefix is for one that does not). A caption that is a key (`⌘K`,
+  `Ctrl+Shift+Z`: `keyShortcutOf`) is not words to read: its `aria-keyshortcuts`, out of the name ("Theme", not "⌘T,
+  Theme"). A `Select`'s button: its name, then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button
+  itself (its `aria-label`) and its label, so a label the caller writes is read too. Why: a person who speaks a
+  control's visible words to press it, or hears its name while seeing it, met a name without them ("Pick" on a button
+  showing "12 picked").
 - **Small parts**: `Meter` (`components/meter`): a label muted, a bar 4px high (its track the sunken surface, its fill
   the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
   `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop. A

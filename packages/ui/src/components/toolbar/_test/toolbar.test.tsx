@@ -227,6 +227,30 @@ describe('Toolbar: a caption and a badge as one item', () => {
     t.dispose();
   });
 
+  it('a caption that is a key is its shortcut, out of its name: "Theme", not "⌘T, Theme"', () => {
+    const t = mount({
+      groups: [
+        {
+          id: 'g',
+          items: [
+            { id: 't', icon: 'sun', title: 'Theme', caption: '⌘T', run: vi.fn() },
+            { id: 'u', icon: 'box', title: 'Undo', caption: 'Ctrl+Shift+Z', run: vi.fn() },
+            { id: 'w', icon: 'box', title: 'Pick', caption: '12 picked', run: vi.fn() },
+          ],
+        },
+      ],
+    });
+    flush();
+    const [theme, undo, pick] = t.buttons();
+    expect(theme.textContent).toContain('⌘T');
+    expect(accessibleName(theme)).toBe('Theme');
+    expect(theme.getAttribute('aria-keyshortcuts')).toBe('Meta+T');
+    expect(accessibleName(undo)).toBe('Undo');
+    expect(undo.getAttribute('aria-keyshortcuts')).toBe('Control+Shift+Z');
+    expect(pick.hasAttribute('aria-keyshortcuts')).toBe(false);
+    t.dispose();
+  });
+
   it('its face changing keeps the badge (the icon is replaced, not the badge)', () => {
     const face = new State<ToolbarFace>({ icon: 'rotate-3d', title: 'Rotate' });
     const t = mount({

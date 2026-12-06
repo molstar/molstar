@@ -28,6 +28,7 @@ import { held, state } from '../../state.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { Floating } from '../select/floating.js';
+import { captionName } from './caption-name.js';
 import { classes } from './_generated/toolbar.module.css.js';
 
 // A toolbar (styles §4.1, Toolbars): groups of square icon buttons, each group a block of its own (a surface), the gaps
@@ -77,7 +78,10 @@ export interface ToolbarMenuRow {
 export interface ToolbarItem {
   id: string;
   icon: IconRef;
-  /** Its tooltip and accessible name (after its caption's words, when it has one: "12 picked, Pick"). */
+  /**
+   * Its tooltip and accessible name (after its caption's words, when it has one: "12 picked, Pick"; a caption that is a
+   * key, `⌘K`, is its `aria-keyshortcuts`, out of the name).
+   */
   title: string;
   /** Its icon and title when they change; `icon` and `title` are then what it starts with only in the types. */
   face?: ReadonlyState<ToolbarFace>;
@@ -493,7 +497,10 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     }
     const d = disabled ? disabled.value : item.disabled;
     const reason = typeof d === 'string' && d ? d : undefined;
-    setAttr(button, 'aria-label', nameOf(title, caption ? caption.value : (item.caption as string | undefined)));
+    // its caption's words in its name, a key as its shortcut (styles §10, a name holds the visible words)
+    const named = captionName(title, caption ? caption.value : (item.caption as string | undefined));
+    setAttr(button, 'aria-label', named.name);
+    setAttr(button, 'aria-keyshortcuts', named.keys);
     // A button with a menu shows the menu instead of a tooltip (both would open in the same spot); disabled, its reason.
     // Its caption, cut, still shows whole (`data-tip-overflow`, its own text while a part is cut), on the side away
     // from its menu (styles §10, cut text).
@@ -528,15 +535,6 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   if (sources.length) watch(sources, render);
   else render();
   return button;
-}
-
-/**
- * A button's name holds its caption whole (styles §10, a name holds the visible words; WCAG 2.5.3): the title alone when
- * it says the caption as shown, else the caption, ", ", the title ("12 picked, Pick").
- */
-function nameOf(title: string, caption: string | undefined): string {
-  if (!caption || title.toLocaleLowerCase().includes(caption.toLocaleLowerCase())) return title;
-  return `${caption}, ${title}`;
 }
 
 /** The open menu of a toolbar: its first level by its button, its submenus beside it. */
