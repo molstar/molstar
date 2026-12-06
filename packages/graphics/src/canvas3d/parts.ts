@@ -6,6 +6,7 @@
 
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Frame } from '@molstar/graphics/gl/renderable';
+import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { Camera } from './camera.js';
@@ -17,6 +18,8 @@ import type { ShaderManager } from './helper/shader-manager.js';
 import type { HiZPass } from './passes/hi-z.js';
 import type { MultiSampleHelper } from './passes/multi-sample.js';
 import type { Passes } from './passes/passes.js';
+import type { ViewHistory } from './view-history.js';
+import type { EffectList } from './effects/effect-list.js';
 
 /**
  * The parts of a canvas (`Canvas3D.create`) its modules work with, read when used: a context change (`setContext`)
@@ -27,7 +30,12 @@ export interface Canvas3DParts {
   readonly renderer: Renderer;
   readonly passes: Passes;
   readonly hiZ: HiZPass;
-  readonly multiSampleHelper: MultiSampleHelper;
+  /** the samples' order of the canvas, where the context's set has multi-sampling (`PassRegistry`) */
+  readonly multiSampleHelper: MultiSampleHelper | undefined;
+  /** what the canvas keeps across frames: the accumulating passes' state of it (`RenderContext.history`) */
+  readonly history: ViewHistory;
+  /** the effects the canvas draws (`Canvas3D.effects`, `RenderContext.effects`) */
+  readonly effects: EffectList;
   readonly pickHelper: PickHelper;
   readonly shaderManager: ShaderManager;
   readonly scene: Scene;
@@ -36,6 +44,8 @@ export interface Canvas3DParts {
   readonly stereoCamera: StereoCamera;
   /** the frame being drawn (`Renderer.update`) */
   readonly frame: Frame;
+  /** where frames go (`Canvas3D.setOutput`) */
+  readonly output: 'drawing-buffer' | RenderTarget;
   /** the canvas's props, changed in place by `setProps` */
   readonly props: Canvas3DProps;
   readonly attribs: Canvas3DAttribs;

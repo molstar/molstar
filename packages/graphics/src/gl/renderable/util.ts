@@ -127,6 +127,16 @@ export function releaseGpuData(data: DataArray<any> | undefined) {
   data?.gpu?.dispose();
 }
 
+/** Releases what writes the data arrays of `values` on the GPU (`DataArray.gpu`), where they are destroyed */
+export function releaseGpuDataArrays(values: object) {
+  for (const k in values) {
+    const cell = (values as { [k: string]: unknown })[k] as ValueCell<DataArray<any>> | undefined;
+    const data = cell && typeof cell === 'object' && 'ref' in cell ? cell.ref.value : undefined;
+    // data arrays only (other values may have a field of that name)
+    if (data && typeof data === 'object' && 'array' in data && 'count' in data) releaseGpuData(data);
+  }
+}
+
 /**
  * `values` with the data arrays written on the GPU (`DataArray.gpu`) read back, for CPU readers of them (the geometry
  * export): a view of `values` with those cells replaced, `values` itself unchanged

@@ -28,6 +28,8 @@ export interface Shader {
    * so asked once a program using it linked, not right after `compileShader` (which loses the parallel compile)
    */
   check: () => void;
+  /** The info log where the compile failed, undefined where it compiled (waits for the compile, as `check`) */
+  getErrorLog: () => string | undefined;
   destroy: () => void;
 }
 
@@ -66,6 +68,10 @@ export function createShader(gl: GLRenderingContext, props: ShaderProps): Shader
       gl.attachShader(program, shader);
     },
     check: () => checkShader(gl, shader, props),
+    getErrorLog: () => {
+      if (gl.getShaderParameter(shader, gl.COMPILE_STATUS) !== false) return undefined;
+      return gl.getShaderInfoLog(shader) ?? 'compile failed';
+    },
 
     destroy: () => {
       gl.deleteShader(shader);

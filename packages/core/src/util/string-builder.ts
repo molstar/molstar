@@ -1,10 +1,13 @@
 /**
- * Copyright (c) 2017 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * Adapted from CIFTools.js (https://github.com/dsehnal/CIFTools.js)
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Sebastian Bittrich <sebastian.m.bittrich@gmail.com>
  */
+
+import { utf8ByteCount } from './utf8.js';
 
 interface StringBuilder {
   current: string[];
@@ -39,10 +42,19 @@ namespace StringBuilder {
     return builder.chunks.join('');
   }
 
+  /** The length of the string, in UTF-16 code units (`getByteSize` for its size encoded). */
   export function getSize(builder: StringBuilder): number {
     let size = 0;
     for (const c of builder.chunks) size += c.length;
     for (let i = 0; i < builder.offset; i++) size += builder.current[i].length;
+    return size;
+  }
+
+  /** The size of the string encoded as UTF-8, in bytes: what writing it to a stream or file takes. */
+  export function getByteSize(builder: StringBuilder): number {
+    let size = 0;
+    for (const c of builder.chunks) size += utf8ByteCount(c);
+    for (let i = 0; i < builder.offset; i++) size += utf8ByteCount(builder.current[i]);
     return size;
   }
 

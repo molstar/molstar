@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The `export` feature (plugin › Canvas › Image, Export): `export.image`, the one image path (a screenshot, a preview,
@@ -16,6 +17,7 @@ import { optional } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import {
+  DefaultHdrHeadroom,
   DefaultImageQuality,
   type ExportPlan,
   type ImageRequest,
@@ -186,8 +188,9 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
       crop: optional(PD.Value<NonNullable<ImageRequest['crop']>>('none')),
       transparent: optional(PD.Boolean(false)),
       overlays: optional(PD.Value<NonNullable<ImageRequest['overlays']>>({})),
-      format: optional(PD.Select('png', PD.arrayToOptions(['png', 'jpeg', 'webp', 'rgba'] as const))),
+      format: optional(PD.Select('png', PD.arrayToOptions(['png', 'jpeg', 'webp', 'rgba', 'jpeg-hdr'] as const))),
       quality: optional(PD.Numeric(DefaultImageQuality, { min: 0, max: 1 })),
+      headroom: optional(PD.Numeric(DefaultHdrHeadroom, { min: 1.5, max: 16, step: 0.5 })),
       illumination: optional(PD.Value<NonNullable<ImageRequest['illumination']>>({})),
     }),
     // headless a dry run is `models.export.resolve` (the manager asks `when` of a dry run too); a second export waits
@@ -231,6 +234,12 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
               if (!options.quiet) model.setQueue({ ...model.queue.value, running: { label, done, of, unit: 'tiles' } });
               options.onProgress?.({ current: done, max: of, label: `Rendering ${done + 1} of ${of} tiles` });
             },
+            noHdr: (reason) =>
+              ctx.report({
+                code: 'struct.export.no-hdr',
+                severity: 'info',
+                message: `Saved as a standard JPEG: ${reason}`,
+              }),
             warn: (off) =>
               ctx.report({
                 code: 'struct.export.effects-off',

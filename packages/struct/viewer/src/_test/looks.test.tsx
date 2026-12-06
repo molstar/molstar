@@ -5,6 +5,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { State } from '@molstar/core/reactive';
@@ -132,6 +133,9 @@ const V5Rows: Readonly<Record<string, readonly [string, string, ('same' | 'varia
   'background.color': ['background', 'color'],
   'background.transparent': ['background', 'transparent'],
   'background.style': ['background', 'style', 'variant'],
+  'lighting.light': {
+    not: "v5's preset of the colour space and tone mapping (the look's lighting and tone mapping) and the display range (the device's)",
+  },
   'lighting.occlusion': ['occlusion', 'occlusion', 'same'],
   'lighting.shadow': ['shadow', 'shadow', 'same'],
   'lighting.outline': ['outline', 'outline', 'same'],
@@ -149,6 +153,9 @@ const V5Rows: Readonly<Record<string, readonly [string, string, ('same' | 'varia
   'advanced.hiZ': ['performance', 'hiZ', 'same'],
   'advanced.sharpening': ['performance', 'sharpening', 'same'],
   'advanced.bloom': ['bloom', 'bloom', 'same'],
+  'advanced.toneMapping': ['toneMapping', 'toneMapping', 'same'],
+  'advanced.colorSpace': ['lighting', 'colorSpace', 'same'],
+  'advanced.displayRange': ['backend', 'displayRange'],
   'advanced.resolutionMode': ['performance', 'resolutionMode'],
   'advanced.pixelScale': ['performance', 'pixelScale'],
   'advanced.transparency': ['performance', 'transparency'],

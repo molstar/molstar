@@ -159,4 +159,76 @@ describe.skipIf(!WebGPU.module)('merged objects of data per vertex and instance'
     },
     60_000,
   );
+
+  it('draw the layers their members were given before a scene added them, as their members alone', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+    try {
+      await plugin.init();
+      const graphics = plugin.canvas3d!.graphics;
+      const members = () => [createMember(3, 2, Vec3.create(-4, -3, 0)), createMember(2, 3, Vec3.create(0, -1, 0))];
+      /** an overpaint per instance, the members' second instances red */
+      const paint = (objects: GraphicsRenderObject[]) => {
+        for (const { values } of objects) {
+          const v = values as Mesh.Values;
+          createOverpaint(v.instanceCount.ref.value, 'instance', v);
+          v.tOverpaint.ref.value.array.set([255, 0, 0, 255], 4);
+        }
+      };
+      const unmerged = members();
+      paint(unmerged);
+      const merging = members();
+      const merged = createMergedRenderObject(merging);
+      // written after the merge, before a scene adds it (as a representation's `setState`): the records not read yet
+      paint(merging);
+      const scene = (objects: GraphicsRenderObject[]) => {
+        const s = Scene.create(graphics);
+        for (const o of objects) s.add(o);
+        s.commit();
+        return s;
+      };
+      const unmergedScene = scene(unmerged);
+      const mergedScene = scene([merged]);
+
+      const camera = new Camera();
+      Viewport.set(camera.viewport, 0, 0, Size, Size);
+      const { center, radius } = unmergedScene.boundingSphere;
+      camera.setState(camera.getFocus(center, radius), 0);
+      camera.update();
+      const renderer = Renderer.create(graphics);
+      const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+      for (const s of [unmergedScene, mergedScene]) {
+        await graphics.resources.preparePipelines(
+          renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
+        );
+      }
+      const frame = async (s: Scene) => {
+        renderer.update(camera, s, createFrame());
+        renderer.prepareCull(s);
+        graphics.beginRenderPass(target);
+        renderer.setViewport(0, 0, Size, Size);
+        renderer.clear(true);
+        renderer.renderOpaque(s, camera);
+        graphics.flush();
+        const pixels = Array.from(await graphics.readRenderTarget(target, 0, 0, Size, Size));
+        await graphics.resources.pending.whenReady();
+        return pixels;
+      };
+      const red = (pixels: number[]) => {
+        let n = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i] > 200 && pixels[i + 1] < 60 && pixels[i + 2] < 60) n++;
+        }
+        return n;
+      };
+      await frame(unmergedScene);
+      const expected = await frame(unmergedScene);
+      expect(red(expected)).toBeGreaterThan(0);
+      await frame(mergedScene);
+      expect(await frame(mergedScene)).toEqual(expected);
+      target.destroy();
+      expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    } finally {
+      plugin.dispose();
+    }
+  }, 60_000);
 });

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017-2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * Adapted from CIFTools.js (https://github.com/dsehnal/CIFTools.js)
  *
@@ -72,7 +72,7 @@ export class TextEncoder implements Encoder<string> {
   }
 
   getSize() {
-    return StringBuilder.getSize(this.builder);
+    return StringBuilder.getByteSize(this.builder);
   }
 
   getData() {

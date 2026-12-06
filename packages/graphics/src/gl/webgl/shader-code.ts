@@ -7,6 +7,7 @@
 
 import { assertUnreachable } from '@molstar/core/util/type-helpers';
 import type { DefineLookup } from '../renderable/schema.js';
+import { countLineBreaks } from '../runtime-program.js';
 import type { IgnoreDefine, ShaderCode, ShaderDefines, ShaderExtensions } from '../shader-code.js';
 import { type PreprocessorDefines, preprocessShader } from '../shader-preprocessor.js';
 import { isWebGL2, type GLRenderingContext } from './compat.js';
@@ -30,9 +31,12 @@ function getPreprocessorDefines(code: string, version: '100' | '300'): Preproces
   return defines;
 }
 
-/** Resolves the conditionals of `str` in TS, the active `#define`s are kept for the GLSL compiler */
-function preprocess(str: string, shaderDefines: ShaderDefines, defines: PreprocessorDefines) {
-  return preprocessShader(replaceCounts(str, shaderDefines), defines);
+/**
+ * Resolves the conditionals of `str` in TS, the active `#define`s are kept for the GLSL compiler; `keepLines`: the
+ * line count kept (`PreprocessOptions.keepLines`)
+ */
+function preprocess(str: string, shaderDefines: ShaderDefines, defines: PreprocessorDefines, keepLines = false) {
+  return preprocessShader(replaceCounts(str, shaderDefines), defines, { keepLines });
 }
 
 function getDefinesCode(defines: ShaderDefines, ignore?: IgnoreDefine) {
@@ -304,6 +308,11 @@ export function stripAttributeDeclarations(source: string, types: ReadonlyMap<st
 export interface GlslSources {
   readonly vert: string;
   readonly frag: string;
+  /**
+   * where the program's fragment source kept its lines (`GlslProgram.keepLines`, a runtime program): the line breaks
+   * before it in `frag` and its line count, for its compile errors in its own lines (`parseGlslErrors`)
+   */
+  readonly fragLines?: { readonly offset: number; readonly count: number };
 }
 
 /** The GLSL of `shaderCode` (see `getGlslProgram`) with prefixes for the context, defines and declarations */
@@ -327,8 +336,15 @@ export function addShaderDefines(
   const version = isWebGL2(gl) ? '300' : '100';
   const vertDefines = getPreprocessorDefines(`${vertPrefix}${vertHeader}`, version);
   const fragDefines = getPreprocessorDefines(`${fragPrefix}${fragHeader}`, version);
+  const keepLines = !!source.keepLines;
   let vert = preprocess(source.vert, defines, vertDefines);
-  let frag = preprocess(isWebGL2(gl) ? transformGlsl300Frag(source.frag) : source.frag, defines, fragDefines);
+  let frag = preprocess(
+    isWebGL2(gl) ? transformGlsl300Frag(source.frag) : source.frag,
+    defines,
+    fragDefines,
+    keepLines,
+  );
+  let fragBefore = `${fragPrefix}${fragHeader}`;
   if (declarations) {
     const { uniformTypes, samplerTypes, attributeTypes } = declarations;
     // counts may be ignored defines (e.g. `dLightCount`), see `replaceCounts`
@@ -336,10 +352,13 @@ export function addShaderDefines(
     const fragDeclarations = preprocess(declarations.frag, defines, fragDefines);
     vert = stripUniformDeclarations(stripSamplerDeclarations(vert, samplerTypes), uniformTypes);
     vert = `${vertDeclarations}\n${stripAttributeDeclarations(vert, attributeTypes)}`;
+    // the strips replace what they remove by nothing, its line breaks kept
     frag = `${fragDeclarations}\n${stripUniformDeclarations(stripSamplerDeclarations(frag, samplerTypes), uniformTypes)}`;
+    fragBefore += `${fragDeclarations}\n`;
   }
   return {
     vert: `${vertPrefix}${vertHeader}${vert}`,
     frag: `${fragPrefix}${fragHeader}${frag}`,
+    fragLines: keepLines ? { offset: countLineBreaks(fragBefore), count: countLineBreaks(source.frag) + 1 } : undefined,
   };
 }

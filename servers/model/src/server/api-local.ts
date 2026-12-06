@@ -10,7 +10,7 @@ import { ConsoleLogger } from '@molstar/core/util/console-logger';
 import { now } from '@molstar/core/util/now';
 import { PerformanceMonitor } from '@molstar/core/util/performance-monitor';
 import { FileResultWriter, TarballFileResultWriter } from '@molstar/model-server/utils/writer';
-import type { QueryName, QueryParams } from './api.js';
+import type { Encoding, QueryName, QueryParams } from './api.js';
 import { type Job, JobEntry, JobManager } from './jobs.js';
 import { resolveJob } from './query.js';
 import { StructureCache } from './structure-wrapper.js';
@@ -23,12 +23,16 @@ export type Entry<Q extends QueryName = QueryName> = {
   // column major 4x4 transformation matrix, provided as array of 16 float values
   transform?: number[];
   params?: QueryParams<Q>;
+  /** The name of the query's file in a tarball (`asTarGz`), as `filename` of a query-many query. */
+  filename?: string;
 };
 
 export type LocalInput = {
   queries: Entry[];
   output: string;
   binary?: boolean;
+  /** Default `bcif` for an output named `.bcif`, `cif` otherwise; `sdf`, `mol` and `mol2` for `ligand` queries. */
+  encoding?: Encoding;
   asTarGz?: boolean;
   gzipLevel?: number;
 }[];
@@ -50,12 +54,14 @@ export async function runLocal(input: LocalInput) {
           modelNums: q.modelNums,
           transform: (q.transform as Mat4) ?? Mat4.identity(),
           copyAllCategories: !!q.copyAllCategories,
+          filename: q.filename,
         }),
       ),
       writer: job.asTarGz ? new TarballFileResultWriter(job.output, job.gzipLevel) : new FileResultWriter(job.output),
       options: {
         outputFilename: job.output,
         binary,
+        encoding: job.encoding,
         tarball: job.asTarGz,
       },
     });

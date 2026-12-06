@@ -85,12 +85,21 @@ interface Scene extends Object3D {
   syncVisibility: () => boolean;
   setTransparency: (transparency: Transparency) => void;
   setGlobals: (values: GlobalDefines) => void;
+  /** the defines its renderables are made with (`setGlobals`) */
+  readonly globals: Readonly<GlobalDefines>;
   update: (objects: ArrayLike<GraphicsRenderObject> | undefined, keepBoundingSphere: boolean) => void;
   /**
    * `update` of the renderables whose values changed since the last `update` of all or of the changed ones (a change of
    * a few of many objects, e.g. markers on hover), `keepBoundingSphere` as for `update`
    */
   updateChanged: (keepBoundingSphere: boolean) => void;
+  /**
+   * `updateChanged` of the merged renderables alone (`Renderable.memberCells`): their observed member cells, written
+   * after the commit (an arena surface's count read back), before a frame or an image draws them. The others stay
+   * changed: their values are read when drawn, and an update of theirs outside `update` (it resets their culling and
+   * marked draws) is the marking's (`updateChanged`). Whether any were updated
+   */
+  updateChangedMembers: (keepBoundingSphere: boolean) => boolean;
   add: (o: GraphicsRenderObject) => void; // GraphicsRenderable
   remove: (o: GraphicsRenderObject) => void;
   commit: (maxTimeMs?: number) => boolean;
@@ -136,7 +145,7 @@ namespace Scene {
   export function create(
     _ctx: GraphicsContext,
     transparency: Transparency = 'blended',
-    globals: GlobalDefines = { dColorMarker: true, dLightCount: 1 },
+    globals: GlobalDefines = { dColorMarker: true, dLightCount: 1, dLinearColor: false },
   ): Scene {
     let ctx = _ctx;
     const renderableMap = new Map<GraphicsRenderObject, GraphicsRenderable>();
@@ -448,11 +457,23 @@ namespace Scene {
         primitivesTable.invalidate();
         volumesTable.invalidate();
       },
+      get globals() {
+        return globals;
+      },
       setGlobals: (values: GlobalDefines) => {
+        // as they are: nothing to update (helpers' scenes set each frame, `DrawPass`)
+        if (
+          globals.dColorMarker === values.dColorMarker &&
+          globals.dLightCount === values.dLightCount &&
+          globals.dLinearColor === values.dLinearColor
+        ) {
+          return;
+        }
         globals = values;
         for (const r of renderables) {
           ValueCell.updateIfChanged(r.values.dColorMarker, values.dColorMarker);
           ValueCell.updateIfChanged(r.values.dLightCount, values.dLightCount);
+          ValueCell.updateIfChanged(r.values.dLinearColor, values.dLinearColor);
           r.update();
         }
       },
@@ -481,6 +502,15 @@ namespace Scene {
         // only observed cells changed: a merged object's members read where theirs did
         for (let i = 0, il = slots.length; i < il; ++i) objects[slots[i]]?.update(true);
         updated(keepBoundingSphere);
+      },
+      updateChangedMembers(keepBoundingSphere) {
+        if (!renderablesTable.hasChanged) return false;
+        const { objects } = renderablesTable;
+        const slots = renderablesTable.takeChanged((slot) => !!objects[slot]?.memberCells);
+        if (slots.length === 0) return false;
+        for (let i = 0, il = slots.length; i < il; ++i) objects[slots[i]]?.update(true);
+        updated(keepBoundingSphere);
+        return true;
       },
       add: (o: GraphicsRenderObject) => commitQueue.add(o),
       remove: (o: GraphicsRenderObject) => commitQueue.remove(o),

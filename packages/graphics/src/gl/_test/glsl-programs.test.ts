@@ -6,6 +6,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { getGlslProgram, getGlslProgramNames, registerGlslProgram } from '../webgl/programs.js';
+// every pass's and effect's programs registered (their modules register them: `passes/programs/*`)
+import '../../canvas3d/passes/default-passes.js';
+import '../../canvas3d/effects/default.js';
 
 const Name = 'glsl-programs-test';
 

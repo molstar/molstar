@@ -14,6 +14,8 @@ export interface RangeAllocator {
   readonly used: number;
   /** the offset of a range of `size` units, -1 where none fits */
   allocate(size: number): number;
+  /** whether a range of `size` units fits, with the capacity grown to `capacity` (by default as it is) */
+  fits(size: number, capacity?: number): boolean;
   free(offset: number, size: number): void;
   /** `capacity` larger (none smaller): the units past the old free, merged with a free range ending there */
   grow(capacity: number): void;
@@ -46,6 +48,17 @@ export function createRangeAllocator(initialCapacity: number, alignment: number)
         return offset;
       }
       return -1;
+    },
+    fits(size, grownCapacity = capacity) {
+      const n = align(Math.max(size, 1));
+      const extra = Math.max(0, grownCapacity - capacity);
+      // the growth's units appended to the free range ending at the old capacity, or a range of their own
+      let tail = extra;
+      for (let i = 0, il = free.length; i < il; i += 2) {
+        if (free[i + 1] >= n) return true;
+        if (free[i] + free[i + 1] === capacity) tail += free[i + 1];
+      }
+      return tail >= n;
     },
     free(offset, size) {
       const n = align(Math.max(size, 1));

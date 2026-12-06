@@ -29,7 +29,7 @@ import {
   tracing_output_wgsl,
   wboit_output_wgsl,
 } from './chunks/output.wgsl.js';
-import { iso_vertex_wgsl } from './marching-cubes-chunks.wgsl.js';
+import { iso_local_index_wgsl, iso_vertex_wgsl } from './chunks/iso-vertex.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
 import { read_from_texture_wgsl } from './chunks/read-from-texture.wgsl.js';
 import { assign_varyings_wgsl, grid_functions_wgsl, vertex_output_wgsl } from './chunks/varyings.wgsl.js';
@@ -50,31 +50,43 @@ ${fragment_output_wgsl(`#if defined(dSolidInterior)
     @builtin(frag_depth) fragDepth: f32,
 #endif`)}
 
-#if defined(dGeometryType_textureMesh) && defined(dIsoChunks)
-${iso_vertex_wgsl('sIsoTable', 'sIsoVertices')}
+#if defined(dGeometryType_textureMesh) && defined(dIsoArena)
+/** the surface's page table's base in \`sIsoTable\`: the object's, or merged its segment's (set first) */
+var<private> isoTableBase: u32;
+${iso_vertex_wgsl('sIsoTable', 'sIsoVertices', 'isoTableBase')}
+${iso_local_index_wgsl('sIsoTable', 'sIsoPageIndex', 'isoTableBase')}
 #endif
 
 @vertex
 fn vertexMain(in: VertexInput) -> VertexOutput {
     var out: VertexOutput;
 
-    let vertexId = i32(in.vertexIndex);
-    #if defined(dGeometryType_textureMesh) && defined(dIsoChunks)
-        // unindexed, the vertex data in pages of the vertex arena; vertices beyond the drawn count (the page table's
-        // fourth word, e.g. of draws of the CPU's upper bound) are left out below
-        let isDrawn = in.vertexIndex < isoDrawn();
-        let slot = select(0u, isoSlot(in.vertexIndex), isDrawn);
+    #if defined(dGeometryType_textureMesh) && defined(dIsoArena)
+        // drawn indexed by the arena's triangles: the vertex index is the vertex's slot in pages of the vertex arena
+        // (a range's triangles past its count, of draws of the CPU's upper bound, degenerate). Merged, each segment's
+        // table at its base
+        #if defined(dSegmented)
+            isoTableBase = segmentIsoTableBase(in);
+        #else
+            isoTableBase = u32(uObject.uIsoTableBase);
+        #endif
+        let slot = in.vertexIndex;
+        // the data index of the vertex (\`vertex\`, \`vertexInstance\` data): its index in the surface, its data's stride
+        // the surface's vertex capacity (\`uIsoVertexCapacity\`)
+        let vertexId = i32(isoLocalIndex(slot));
         let group = i32(isoPackedGroup(slot)) - 1;
         let basePosition = isoPosition(slot);
         let baseNormal = isoNormal(slot);
     #elif defined(dGeometryType_textureMesh)
         // unindexed, the vertex data in textures (e.g. computed on the GPU)
+        let vertexId = i32(in.vertexIndex);
         // four bytes (as \`packPickId\`: the 24 low bits of group + 1 in rgb, the top byte in alpha)
         let packed = vec4<u32>(readFromTexture(tGroup, vertexId) * 255.0 + 0.5);
         let group = i32(((packed.a << 24u) | (packed.r << 16u) | (packed.g << 8u) | packed.b) - 1u);
         let basePosition = readFromTexture(tPosition, vertexId).xyz;
         let baseNormal = readFromTexture(tNormal, vertexId).xyz;
     #else
+        let vertexId = i32(in.vertexIndex);
         let group = i32(in.aGroup);
         let basePosition = in.aPosition;
         let baseNormal = octDecode(in.aNormal);
@@ -112,12 +124,6 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
             }
             let offsetPosition = uGlobal.uProjection * vec4<f32>(mvPosition.xy, offsetZ, 1.0);
             out.position.z = clamp(offsetPosition.z / offsetPosition.w, 1e-6, 1.0 - 1e-6) * out.position.w;
-        }
-    #endif
-    #if defined(dGeometryType_textureMesh) && defined(dIsoChunks)
-        if (!isDrawn) {
-            // outside the clip volume: whole triangles (the drawn count is a multiple of 3) are clipped
-            out.position = vec4<f32>(0.0, 0.0, 2.0, 1.0);
         }
     #endif
 

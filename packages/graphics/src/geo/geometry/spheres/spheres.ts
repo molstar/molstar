@@ -33,15 +33,10 @@ import { Sphere3D } from '@molstar/core/math/geometry';
 import { createSizes, getMaxSize, type SizeData } from '../size-data.js';
 import type { Color } from '@molstar/core/util/color';
 import { BaseGeometry, resolveInstanceGranularity } from '../base.js';
-import { createEmptyOverpaint } from '../overpaint-data.js';
-import { createEmptyTransparency } from '../transparency-data.js';
+import { createEmptyLayersMember, createEmptyLayersShared } from '../empty-layers.js';
 import type { GroupMapping } from '../../util.js';
-import { createEmptyClipping } from '../clipping-data.js';
 import { Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import type { RenderableState } from '@molstar/graphics/gl/renderable';
-import { createEmptySubstance } from '../substance-data.js';
-import { createEmptyEmissive } from '../emissive-data.js';
-import { createEmptyWiggle } from '../wiggle-data.js';
 import { createInteriorValues, getInteriorParam, updateInteriorValues } from '../interior.js';
 import { getAnimationParam, createAnimationValues, updateAnimationValues } from '../animation.js';
 import * as Lod from '../lod-levels.js';
@@ -293,10 +288,29 @@ export namespace Spheres {
   };
   export type Params = typeof Params;
 
+  /**
+   * The member cells that read props too (`createMemberValues`): by the instance granularity, the size factor (the
+   * sphere's own, its padding and bounds) and the levels of detail
+   */
+  const MemberPropKeys = [
+    'uInstanceGranularity',
+    'markerType',
+    'tMarker',
+    'uSizeFactor',
+    'padding',
+    'boundingSphere',
+    'invariantBoundingSphere',
+    'uInvariantBoundingSphere',
+    'lodLevels',
+  ];
+
   export const Utils: GeometryUtils<Spheres, Params> = {
     Params,
     createEmpty,
     createValues,
+    createMemberValues,
+    MemberPropKeys,
+    createTemplateValues: (props) => ({ ...createPropValues(props), ...createEmptyLayersShared() }),
     createValuesSimple,
     updateValues,
     updateBoundingSphere,
@@ -333,6 +347,25 @@ export namespace Spheres {
     theme: Theme,
     props: PD.Values<Params>,
   ): SpheresValues {
+    return {
+      ...createMemberValues(spheres, transform, locationIt, theme, props),
+      ...createPropValues(props),
+      ...createEmptyLayersShared(),
+    } as SpheresValues;
+  }
+
+  /**
+   * The cells of `createValues` from the spheres, their transform, locations and theme: a merged member's own (the rest
+   * its visual's template's, `createPropValues` and the empty layers' shared cells); those reading props too in
+   * `MemberPropKeys`
+   */
+  function createMemberValues(
+    spheres: Spheres,
+    transform: TransformData,
+    locationIt: LocationIterator,
+    theme: Theme,
+    props: PD.Values<Params>,
+  ) {
     const { instanceCount, groupCount } = locationIt;
     const positionIt = createPositionIterator(spheres, transform);
     // the sizes' largest for the levels of detail
@@ -346,12 +379,6 @@ export namespace Spheres {
     const marker = resolveInstanceGranularity(props.instanceGranularity, groupCount, instanceCount)
       ? createMarkers(instanceCount, 'instance')
       : createMarkers(instanceCount * groupCount, 'groupInstance');
-    const overpaint = createEmptyOverpaint();
-    const transparency = createEmptyTransparency();
-    const emissive = createEmptyEmissive();
-    const material = createEmptySubstance();
-    const clipping = createEmptyClipping();
-    const wiggle = createEmptyWiggle();
 
     const counts = {
       drawCount: spheres.sphereCount * 2 * 3,
@@ -366,8 +393,6 @@ export namespace Spheres {
     const boundingSphere = calculateTransformDataBoundingSphere(invariantBoundingSphere, transform);
 
     return {
-      dGeometryType: ValueCell.create('spheres'),
-
       tPositionGroup: spheres.shaderData.positionGroup,
       tSite: spheres.shaderData.sites,
       uSiteOrigin: spheres.shaderData.uSiteOrigin,
@@ -380,18 +405,24 @@ export namespace Spheres {
       ...color,
       ...size,
       ...marker,
-      ...overpaint,
-      ...transparency,
-      ...emissive,
-      ...material,
-      ...clipping,
-      ...wiggle,
+      ...createEmptyLayersMember(),
       ...transform,
 
       padding: ValueCell.create(padding),
 
-      ...BaseGeometry.createValues(props, counts),
+      ...BaseGeometry.createCountValues(props, counts),
       uSizeFactor: spheres.shaderData.sizeFactor,
+      lodLevels: spheres.shaderData.lodLevels,
+      // set by a particle target of sites (`setSitesTargetSiteColor`): a record's (`tSiteColor`)
+      ...createSiteColorValues(),
+    };
+  }
+
+  /** The cells of `createValues` from the props alone: a merged visual's template for its members */
+  function createPropValues(props: PD.Values<Params>) {
+    return {
+      dGeometryType: ValueCell.create('spheres'),
+      ...BaseGeometry.createPropValues(props),
       uDoubleSided: ValueCell.create(props.doubleSided),
       dIgnoreLight: ValueCell.create(props.ignoreLight),
       dCelShaded: ValueCell.create(props.celShaded),
@@ -406,15 +437,11 @@ export namespace Spheres {
       dBump: ValueCell.create(BaseGeometry.hasBump(props)),
       uBumpFrequency: ValueCell.create(props.bumpFrequency),
       uBumpAmplitude: ValueCell.create(props.bumpAmplitude),
-
-      lodLevels: spheres.shaderData.lodLevels,
       uLodStride: ValueCell.create(1),
 
       ...createInteriorValues(props.interior),
       ...createAnimationValues(props.animation),
       ...createSphereResolveValues(),
-      // set by a particle target of sites (`setSitesTargetSiteColor`)
-      ...createSiteColorValues(),
     };
   }
 

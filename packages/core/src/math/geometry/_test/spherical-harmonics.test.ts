@@ -16,6 +16,7 @@ import {
   buildRadiusLUT,
   sampleRadiusLUT,
   getNormFactors,
+  toSpherical,
 } from '../spherical-harmonics.js';
 
 describe('spherical-harmonics', () => {
@@ -183,6 +184,69 @@ describe('spherical-harmonics', () => {
     expect(reg.rMax).toBeCloseTo(dataMax, 5);
   });
 
+  // fewer samples than terms: solved in the samples' space, the normal equations' coefficients
+  it('a regularized fit of fewer samples than terms is the normal equations', () => {
+    let seed = 7;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647 - 0.5;
+    };
+    for (const [L, n] of [
+      [6, 1],
+      [6, 4],
+      [6, 30],
+      [3, 15],
+    ]) {
+      const K = shTermCount(L);
+      const pts = new Float64Array(n * 3);
+      for (let i = 0; i < n * 3; ++i) pts[i] = rnd() * 10;
+      const center = [0.3, -0.2, 0.1];
+      const regularization = 0.05;
+      const { coeffs } = fitSphericalHarmonics(pts, center, L, undefined, regularization);
+
+      // the normal equations, by Gaussian elimination
+      const A = new Float64Array(K * K);
+      const b = new Float64Array(K);
+      const basis = new Float64Array(K);
+      const legendre = new Float64Array(((L + 1) * (L + 2)) / 2);
+      const norm = getNormFactors(L);
+      for (let i = 0; i < n; ++i) {
+        const { r, cosTheta, phi } = toSpherical(
+          pts[i * 3] - center[0],
+          pts[i * 3 + 1] - center[1],
+          pts[i * 3 + 2] - center[2],
+        );
+        realSph(L, cosTheta, phi, basis, legendre, norm);
+        for (let a = 0; a < K; ++a) {
+          b[a] += basis[a] * r;
+          for (let c = 0; c < K; ++c) A[a * K + c] += basis[a] * basis[c];
+        }
+      }
+      let trace = 0;
+      for (let a = 0; a < K; ++a) trace += A[a * K + a];
+      for (let a = 0; a < K; ++a) {
+        const l = Math.floor(Math.sqrt(a));
+        A[a * K + a] += (regularization * trace * (1 + l * (l + 1))) / K;
+      }
+      for (let p = 0; p < K; ++p) {
+        for (let q = p + 1; q < K; ++q) {
+          const f = A[q * K + p] / A[p * K + p];
+          for (let c = p; c < K; ++c) A[q * K + c] -= f * A[p * K + c];
+          b[q] -= f * b[p];
+        }
+      }
+      const expected = new Float64Array(K);
+      for (let p = K - 1; p >= 0; --p) {
+        let s = b[p];
+        for (let c = p + 1; c < K; ++c) s -= A[p * K + c] * expected[c];
+        expected[p] = s / A[p * K + p];
+      }
+      let scale = 0;
+      for (let a = 0; a < K; ++a) scale = Math.max(scale, Math.abs(expected[a]));
+      for (let a = 0; a < K; ++a) expect(Math.abs(coeffs[a] - expected[a])).toBeLessThan(1e-9 * scale);
+    }
+  });
+
   it('RadiusLUT bilinearly approximates reconstructRadius closely, including at poles/phi wraparound', () => {
     const L = 4;
     const K = shTermCount(L);
@@ -245,5 +309,40 @@ describe('spherical-harmonics', () => {
       reconstructRadius(coeffsB, L, 0, 0, sphOut, legendreScratch, norm),
       6,
     );
+  });
+
+  it('RadiusLUT entries are the radius reconstructed at the table nodes', () => {
+    for (const L of [0, 1, 4, 9]) {
+      const K = shTermCount(L);
+      const coeffs = new Float64Array(K);
+      for (let k = 0; k < K; ++k) coeffs[k] = k === 0 ? 10 : Math.sin(k * 1.7) / (1 + k / 4);
+      const nTheta = 6 * (L + 1),
+        nPhi = 12 * (L + 1);
+      const lut = buildRadiusLUT(coeffs, L, nTheta, nPhi);
+      const sphOut = new Float64Array(K);
+      const legendreScratch = new Float64Array(((L + 1) * (L + 2)) / 2);
+      const norm = getNormFactors(L);
+      for (let it = 0; it <= nTheta; ++it) {
+        const cosTheta = Math.cos((it / nTheta) * Math.PI);
+        for (let ip = 0; ip < nPhi; ++ip) {
+          const phi = (ip / nPhi) * 2 * Math.PI - Math.PI;
+          const r = reconstructRadius(coeffs, L, cosTheta, phi, sphOut, legendreScratch, norm);
+          expect(Math.abs(lut.values[it * nPhi + ip] - r)).toBeLessThan(1e-12);
+        }
+      }
+    }
+  });
+
+  it('fits one sample when maxPoints is 0, as with 1', () => {
+    const pts: number[] = [];
+    for (let i = 0; i < 50; ++i) {
+      const t = ((i + 0.5) / 50) * Math.PI,
+        p = i * 2.4;
+      pts.push(7 * Math.sin(t) * Math.cos(p), 7 * Math.sin(t) * Math.sin(p), 7 * Math.cos(t));
+    }
+    const zero = fitSphericalHarmonics(pts, [0, 0, 0], 2, 0, 0.05);
+    const one = fitSphericalHarmonics(pts, [0, 0, 0], 2, 1, 0.05);
+    expect(Array.from(zero.coeffs)).toEqual(Array.from(one.coeffs));
+    for (const c of zero.coeffs) expect(Number.isFinite(c)).toBe(true);
   });
 });

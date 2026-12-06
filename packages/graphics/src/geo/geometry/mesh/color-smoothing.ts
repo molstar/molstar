@@ -15,15 +15,19 @@ import {
   createDataArray,
   type DataArray,
   type GpuDataWriter,
-  getDataTextureImage,
   getSharedZeros,
   isSharedZeros,
   type TextureImage,
 } from '@molstar/graphics/gl/renderable/util';
-import { computeLayerSampling, isComputeLayerSamplingSupported } from '@molstar/graphics/gl/compute/layer-sampling';
+import {
+  computeLayerSampling,
+  isComputeLayerSamplingSupported,
+  type LayerSamplingArenaVertices,
+  type LayerSamplingVertices,
+} from '@molstar/graphics/gl/compute/layer-sampling';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Texture } from '@molstar/graphics/gl/texture';
-import { Box3D, type Sphere3D } from '@molstar/core/math/geometry';
+import { Box3D, Sphere3D } from '@molstar/core/math/geometry';
 import { lerp } from '@molstar/core/math/interpolate';
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { getVolumeTexture2dLayout } from '@molstar/graphics/geo/util';
@@ -32,12 +36,14 @@ import { getInstanceMatrices, getInstanceMatricesById } from '../transform-data.
 import { type GpuMeshVertices, getGpuMeshVertices } from './gpu-vertices.js';
 import {
   computeMeshColorSmoothing,
+  fitsSmoothingGridScratch,
+  getSmoothingGridScratch,
   isComputeMeshColorSmoothingSupported,
+  type SmoothingGridRange,
+  writeSmoothingColors,
 } from '@molstar/graphics/gl/compute/color-smoothing';
-import { createScratch } from '@molstar/graphics/gl/scratch';
+import type { StorageBuffer } from '@molstar/graphics/gl/compute';
 
-/** The colors of the GPU splat (`computeMeshColorSmoothing`) by format, a texture each per context */
-const ScratchTextures = createScratch<Texture>('mesh/color-smoothing colors');
 /** The grids of the GPU splat: rgba for every layer */
 const RgbaGrids = new WeakSet<Texture>();
 
@@ -70,6 +76,11 @@ export type ColorSmoothingOptions = {
    * fragment shaders read a grid without a bounds check (`texture3dFrom2dLinear`), so theirs spans every instance
    */
   regionGrid?: boolean;
+  /**
+   * The grid's atlas into a storage buffer (`kind: 'buffer'`, `GpuLayerGrid`, a word a texel) with a graphics context of
+   * compute kernels, not a texture: for the sampling per vertex recorded right after (`createGpuLayerData`)
+   */
+  gridBuffer?: boolean;
 };
 
 /**
@@ -98,11 +109,6 @@ function getAccumulators(cellCount: number, itemSize: number) {
 
 function releaseAccumulators(data: Float32Array) {
   if (data === Scratch.data) Scratch.dirty = false;
-}
-
-function getTextureSide(gridDim: Vec3) {
-  const { width, height } = getVolumeTexture2dLayout(gridDim);
-  return Math.max(width, height);
 }
 
 /**
@@ -500,11 +506,18 @@ export function calcMeshColorSmoothing(
   const sphereBox = Box3D.fromSphere3D(Box3D(), isInstanceType ? input.boundingSphere : input.invariantBoundingSphere);
   const vertexBox = vertexCount > 0 ? Box3D.fromPositionArray(Box3D(), positionBuffer, vertexCount) : undefined;
   const box = getVertexBox(input, vertexBox, instanceCount, isInstanceType, sphereBox);
-  // the grid is uploaded into a texture with a graphics context: coarsen as `getFittingResolution`, on this grid
+  // the grid is uploaded into a texture, or written into a storage buffer (`gridBuffer`), with a graphics context:
+  // coarsen as `getFittingResolution`, on this grid
   let resolution = options.resolution;
   if (graphics) {
     const { maxTextureSize } = graphics.resources.limits;
-    while (getTextureSide(getGrid(sphereBox, box, resolution).gridDim) > maxTextureSize) resolution *= 1.1;
+    const bufferCompute = options.gridBuffer ? graphics.compute : undefined;
+    const fits = (gridDim: Vec3) => {
+      const { width, height } = getVolumeTexture2dLayout(gridDim);
+      if (Math.max(width, height) > maxTextureSize) return false;
+      return !bufferCompute || fitsSmoothingGridScratch(bufferCompute, width, height);
+    };
+    while (!fits(getGrid(sphereBox, box, resolution).gridDim)) resolution *= 1.1;
   }
   // the grid spans every instance, also where the layer is zero: the fragment shaders read it without a bounds check
   // (`texture3dFrom2dLinear` in WebGL and WebGPU), so a point beyond a smaller grid would read another slice; sampled
@@ -561,19 +574,18 @@ export function calcMeshColorSmoothing(
     gpuVertices.compute === graphics.compute &&
     isComputeMeshColorSmoothingSupported(graphics)
   ) {
-    // an rgba texture also for single-channel layers: `r8unorm` is no storage format in core WebGPU (the readers read
-    // red); a single-channel one of the CPU's (`r`) not reused
-    if (texture && itemSize === 1 && !RgbaGrids.has(texture)) texture = undefined;
-    if (!texture) {
-      texture = graphics.resources.texture('image-uint8', 'rgba', 'ubyte', 'linear');
-      RgbaGrids.add(texture);
+    // into a buffer (`gridBuffer`), or an rgba texture also for single-channel layers: `r8unorm` is no storage format
+    // in core WebGPU (the readers read red); a single-channel one of the CPU's (`r`) not reused
+    const gridRange = options.gridBuffer ? getSmoothingGridScratch(graphics.compute, width, height) : undefined;
+    if (!gridRange) {
+      if (texture && itemSize === 1 && !RgbaGrids.has(texture)) texture = undefined;
+      if (!texture) {
+        texture = graphics.resources.texture('image-uint8', 'rgba', 'ubyte', 'linear');
+        RgbaGrids.add(texture);
+      }
     }
-    const colorTexture = ScratchTextures.getOrCreate(
-      graphics,
-      () => graphics.resources.texture('image-uint8', itemSize === 4 ? 'rgba' : 'r', 'ubyte', 'nearest'),
-      itemSize === 4 ? 'rgba' : 'r',
-    );
-    colorTexture.load(getDataTextureImage(input.colorData, itemSize));
+    // the colors written for the splats of this submission (no buffer or texture a splat)
+    const colorData = writeSmoothingColors(graphics.compute, input.colorData, itemSize);
     let splatCount = 0;
     const splat = instances?.splat;
     for (let i = 0; i < instanceCount; ++i) if (!splat || splat[i]) splatCount += 1;
@@ -597,7 +609,7 @@ export function calcMeshColorSmoothing(
         groupCount,
         transformBuffer: transforms,
         instanceBuffer: rows,
-        colorData: colorTexture,
+        colorData,
         colorType,
         positions: gpuVertices.positions,
         groups: gpuVertices.groups,
@@ -613,8 +625,14 @@ export function calcMeshColorSmoothing(
         resolution,
         region: vertexBox && region ? region : empty,
       },
-      texture,
+      gridRange ?? texture!,
     );
+    const gridTexDim = Vec2.create(width, height);
+    const gridTransform = Vec4.create(min[0], min[1], min[2], scaleFactor);
+    if (gridRange) {
+      const grid: GpuLayerGrid = { grid: gridRange, gridDim, gridTexDim, gridTransform, reached: instances?.read };
+      return { kind: 'buffer' as const, ...grid, splatCount };
+    }
     return {
       kind: 'volume' as const,
       texture,
@@ -701,6 +719,15 @@ export function calcMeshColorSmoothing(
   const gridTransform = Vec4.create(min[0], min[1], min[2], scaleFactor);
   const type = isInstanceType ? ('volumeInstance' as const) : ('volume' as const);
 
+  if (graphics && options.gridBuffer && graphics.compute) {
+    // the CPU's grid written for the sampling recorded next: a word a texel (`r8` widened, red in the low byte)
+    const words =
+      itemSize === 4 ? new Uint32Array(grid.buffer, grid.byteOffset, width * height) : Uint32Array.from(grid);
+    const range = graphics.compute.writeTransient(words);
+    const gridRange = { buffer: range.buffer, offset: range.byteOffset / 4 };
+    const result: GpuLayerGrid = { grid: gridRange, gridDim, gridTexDim, gridTransform, reached: instances?.read };
+    return { kind: 'buffer' as const, ...result, splatCount };
+  }
   if (graphics) {
     if (!texture) {
       const format = itemSize === 4 ? 'rgba' : 'r';
@@ -900,85 +927,131 @@ export function getTrilinearlyInterpolated(input: ColorInterpolationInput): Data
 
 //
 
+/** The values `createGpuLayerData` reads: the instances, and the vertices of a mesh (not of an arena surface) */
+export type GpuLayerValues = Parameters<typeof getInstanceMatricesById>[0] &
+  Pick<MeshValues, 'uVertexCount' | 'uInstanceCount'> &
+  Partial<Pick<MeshValues, 'aPosition' | 'aGroup'>>;
+
 /**
- * A smoothed layer or color as `vertexInstance` data written on the GPU (`DataArray.gpu`): its grid (`smoothing`,
- * splatted on the CPU and uploaded) sampled per vertex and instance by `computeLayerSampling` into the storage its render
- * item draws it from; its array zeros (`getSharedZeros`). The positions those of the mesh on the GPU
- * (`getGpuMeshVertices`, once a version of them), resolved at each write; the transforms and reached flags the layer's.
- * Not `perInstance`: `vertex` data (colors by group, the instances alike), its grid in the mesh's own space sampled once
- * a vertex (one identity transform)
+ * The vertices of a surface in the vertex arena (a texture mesh, WebGPU) for `createGpuLayerData`: `vertexCount` its
+ * table's capacity (its data's vertices, indexed by a vertex's index in the surface), `vertices` its table and its
+ * arena's vertices as they are at a write (undefined: no longer drawn from the arena, nothing written)
  */
-function createGpuLayerData(
-  values: MeshValues,
-  smoothing: { texture: Texture; gridDim: Vec3; gridTexDim: Vec2; gridTransform: Vec4; reached?: Uint8Array },
+export interface GpuLayerArenaVertices {
+  readonly vertexCount: number;
+  readonly vertices: () => LayerSamplingArenaVertices | undefined;
+}
+
+/**
+ * A grid of a smoothed layer recorded for a write of `createGpuLayerData`: its atlas in a storage buffer (the context's
+ * grid scratch, `getSmoothingGridScratch`, or the CPU's splat written for the submission), read by the sampling
+ * recorded right after; the instances it reaches (`reached`, all where not given)
+ */
+export interface GpuLayerGrid {
+  readonly grid: SmoothingGridRange;
+  readonly gridDim: Vec3;
+  readonly gridTexDim: Vec2;
+  readonly gridTransform: Vec4;
+  readonly reached?: Uint8Array;
+}
+
+/**
+ * A smoothed layer or color as `vertexInstance` data written on the GPU (`DataArray.gpu`): at each write (or read) the
+ * grid recorded by `splat` (the splat of the run's inputs: undefined, nothing to splat, nothing written) and sampled
+ * per vertex and instance by `computeLayerSampling` into the storage its render item draws it from; its array zeros
+ * (`getSharedZeros`). No grid made by the build or kept: a merged object's members are splatted where their render
+ * item writes them, each grid in the context's scratch, overwritten by the next (no texture, no bind group a member).
+ * Why: a grid a surface was most of the memory of smoothed surfaces (about 0.7 MB a unit on 3j3q), and its textures
+ * and their bind groups most of the build's smoothing (thousands of surfaces). The positions those of the mesh on the
+ * GPU (`getGpuMeshVertices`, once a version of them), or of `arena`'s surface (its vertices by their index in it),
+ * resolved at each write; the transforms the layer's. Not `perInstance`: `vertex` data (colors by group, the instances
+ * alike), its grid in the mesh's own space sampled once a vertex (one identity transform)
+ */
+export function createGpuLayerData(
+  values: GpuLayerValues,
+  splat: () => GpuLayerGrid | undefined,
   itemSize: 1 | 4,
   graphics: GraphicsContext,
   /** the layer's data it was sampled from: kept for its next set (`DataArray.spare`) */
   source: DataArray<Uint8Array>,
   perInstance = true,
+  arena?: GpuLayerArenaVertices,
 ): DataArray<Uint8Array> {
   const compute = graphics.compute!;
-  const vertexCount = values.uVertexCount.ref.value;
+  const vertexCount = arena ? arena.vertexCount : values.uVertexCount.ref.value;
   const instanceCount = perInstance ? values.uInstanceCount.ref.value : 1;
   const count = vertexCount * instanceCount;
   // by instance, as the reached flags (`calcMeshColorSmoothing`) and the data read by `aInstance`
+  // a copy, kept for each write: the values' transforms may be written in place later (the buffer written once before)
   const matrices = perInstance
-    ? getInstanceMatricesById(values).subarray(0, instanceCount * 16)
+    ? getInstanceMatricesById(values).slice(0, instanceCount * 16)
     : (Mat4.toArray(Mat4.identity(), new Float32Array(16), 0) as Float32Array);
-  const transforms = compute.createBuffer(Math.max(64, matrices.byteLength), 'layer sampling transforms');
-  transforms.write(matrices);
   const flags = new Uint32Array(Math.max(1, instanceCount));
-  for (let i = 0; i < instanceCount; ++i) flags[i] = !smoothing.reached || smoothing.reached[i] ? 1 : 0;
-  const reached = compute.createBuffer(flags.byteLength, 'layer sampling reached');
-  reached.write(flags);
   // its mesh's cells, kept as they are now: `values` may be another's later (the values a merged segment was made with
   // are its part's shared values when it founds the part, which hold the part's first segment's cells, `bindShared`)
   const mesh = { aPosition: values.aPosition, aGroup: values.aGroup, uVertexCount: values.uVertexCount } as MeshValues;
-  const vertices = () => getGpuMeshVertices(mesh, compute).positions;
-  const input = {
-    vertexCount,
-    instanceCount,
-    positions: vertices(),
-    vertexOffset: 0,
-    transforms,
-    instanceOffset: 0,
-    reached,
-    grid: smoothing.texture,
-    gridDim: smoothing.gridDim,
-    gridTexDim: smoothing.gridTexDim,
-    gridTransform: smoothing.gridTransform,
-    itemSize,
+  const vertices = (): LayerSamplingVertices | undefined => {
+    if (!arena) return { positions: getGpuMeshVertices(mesh, compute).positions, vertexOffset: 0 };
+    const source = arena.vertices();
+    return source && { arena: source };
   };
   const byteLength = count * itemSize;
   // disposed (its segment dropped, e.g. while an export reads its members one by one): it writes nothing and reads as
-  // its zeros, its grid and buffers gone
+  // its zeros
   let disposed = false;
+  /** Splats and samples into `out` from element `offset`; false where nothing was */
+  const sample = (out: StorageBuffer, offset: number) => {
+    const source = disposed ? undefined : vertices();
+    if (!source) return false;
+    const grid = splat();
+    if (!grid) return false;
+    const { reached } = grid;
+    for (let i = 0; i < instanceCount; ++i) flags[i] = !reached || reached[i] ? 1 : 0;
+    // the transforms and reached flags for this write's dispatch (`writeTransient`: no buffers a writer)
+    const transforms = compute.writeTransient(matrices);
+    const reachedRange = compute.writeTransient(flags);
+    const input = {
+      vertexCount,
+      instanceCount,
+      transforms: transforms.buffer,
+      instanceOffset: transforms.byteOffset / 64,
+      reached: reachedRange.buffer,
+      reachedOffset: reachedRange.byteOffset / 4,
+      itemSize,
+      ...source,
+    };
+    computeLayerSampling(
+      compute,
+      {
+        ...input,
+        grid: grid.grid,
+        gridDim: grid.gridDim,
+        gridTexDim: grid.gridTexDim,
+        gridTransform: grid.gridTransform,
+      },
+      out,
+      offset,
+    );
+    return true;
+  };
   const writer: GpuDataWriter = {
     compute,
     elementBytes: itemSize,
     write: (buffer, byteOffset) => {
-      if (disposed) return;
-      input.positions = vertices();
-      computeLayerSampling(compute, input, buffer, byteOffset / itemSize);
+      sample(buffer, byteOffset / itemSize);
     },
     read: async () => {
-      if (disposed) return new Uint8Array(byteLength);
       // written into a buffer of its own: where the render item holds it may have moved since
       const out = compute.createBuffer(Math.max(4, Math.ceil(byteLength / 4) * 4), 'layer sampling read');
       try {
-        input.positions = vertices();
-        computeLayerSampling(compute, input, out, 0);
+        if (!sample(out, 0)) return new Uint8Array(byteLength);
         return new Uint8Array(await out.readAsync(), 0, byteLength).slice();
       } finally {
         out.destroy();
       }
     },
     dispose: () => {
-      if (disposed) return;
       disposed = true;
-      transforms.destroy();
-      reached.destroy();
-      smoothing.texture.destroy();
     },
   };
   const spare = source.spare ?? (isSharedZeros(source.array) ? undefined : source.array);
@@ -992,6 +1065,43 @@ function createGpuLayerData(
 function gpuVerticesOf(values: MeshValues, graphics: GraphicsContext | undefined) {
   if (!graphics || !isComputeMeshColorSmoothingSupported(graphics)) return undefined;
   return getGpuMeshVertices(values, graphics.compute);
+}
+
+/**
+ * The grid of a smoothed layer of a mesh for its data written on the GPU (`createGpuLayerData`), recorded at each
+ * write: the run's inputs splatted (on the GPU where it splats meshes, the mesh's vertices there as they are then;
+ * else on the CPU, written for the submission) into a grid in a storage buffer (`gridBuffer`)
+ */
+/**
+ * `input` placed as it is now: its transforms copied and its spheres cloned, for a splat recorded at each write of data
+ * sampled per vertex (`createGpuLayerData`), which samples at the matrices copied when it was made (the values'
+ * transforms are written in place by a later transform's update, the spheres replaced)
+ */
+export function getSplatPlacement<
+  T extends { transformBuffer: Float32Array; boundingSphere: Sphere3D; invariantBoundingSphere: Sphere3D },
+>(input: T): T {
+  return {
+    ...input,
+    transformBuffer: input.transformBuffer.slice(),
+    boundingSphere: Sphere3D.clone(input.boundingSphere),
+    invariantBoundingSphere: Sphere3D.clone(input.invariantBoundingSphere),
+  };
+}
+
+function createMeshGridSplat(
+  values: MeshValues,
+  input: ColorSmoothingInput,
+  options: ColorSmoothingOptions,
+  graphics: GraphicsContext,
+): () => GpuLayerGrid | undefined {
+  const mesh = { aPosition: values.aPosition, aGroup: values.aGroup, uVertexCount: values.uVertexCount } as MeshValues;
+  input = getSplatPlacement(input);
+  return () => {
+    const gpuVertices = gpuVerticesOf(mesh, graphics);
+    const options_ = { ...options, regionGrid: true, gridBuffer: true };
+    const smoothing = calcMeshColorSmoothing({ ...input, gpuVertices }, options_, graphics);
+    return smoothing.kind === 'buffer' ? smoothing : undefined;
+  };
 }
 
 function isSupportedColorType(x: string): x is 'group' | 'groupInstance' {
@@ -1016,37 +1126,34 @@ export function applyMeshColorSmoothing(
   const gpu = !!perVertexOnGpu && !!graphics && isComputeLayerSamplingSupported(graphics);
   // per vertex on the CPU where asked for without the GPU's sampling (no context given it)
   const context = gpu || !perVertexOnGpu ? graphics : undefined;
-  const smoothingData = calcMeshColorSmoothing(
-    {
-      vertexCount: values.uVertexCount.ref.value,
-      instanceCount: values.uInstanceCount.ref.value,
-      groupCount: values.uGroupCount.ref.value,
-      transformBuffer: getInstanceMatrices(values),
-      instanceBuffer: values.aInstance.ref.value,
-      positionBuffer: values.aPosition.ref.value,
-      groupBuffer: values.aGroup.ref.value,
-      colorData: values.tColor.ref.value,
-      colorType: values.colorType.ref.value,
-      boundingSphere: values.boundingSphere.ref.value,
-      invariantBoundingSphere: values.invariantBoundingSphere.ref.value,
-      itemSize: 4,
-      gpuVertices: gpuVerticesOf(values, context),
-    },
-    gpu ? { ...options, regionGrid: true } : options,
-    context,
-    gpu ? undefined : colorTexture,
-  );
-
-  if (gpu && smoothingData.kind === 'volume') {
-    // colors by group the instances alike: data per vertex alone; by instance per vertex and instance
-    const perInstance = smoothingData.type === 'volumeInstance';
+  const input: ColorSmoothingInput = {
+    vertexCount: values.uVertexCount.ref.value,
+    instanceCount: values.uInstanceCount.ref.value,
+    groupCount: values.uGroupCount.ref.value,
+    transformBuffer: getInstanceMatrices(values),
+    instanceBuffer: values.aInstance.ref.value,
+    positionBuffer: values.aPosition.ref.value,
+    groupBuffer: values.aGroup.ref.value,
+    colorData: values.tColor.ref.value,
+    colorType: values.colorType.ref.value,
+    boundingSphere: values.boundingSphere.ref.value,
+    invariantBoundingSphere: values.invariantBoundingSphere.ref.value,
+    itemSize: 4,
+    gpuVertices: gpu ? undefined : gpuVerticesOf(values, context),
+  };
+  if (gpu) {
+    // colors by group the instances alike: data per vertex alone; by instance per vertex and instance; splatted and
+    // sampled where written (`createGpuLayerData`), nothing on the GPU before
+    const perInstance = input.colorType === 'groupInstance';
     setColorType(values, perInstance ? 'vertexInstance' : 'vertex');
+    const splat = createMeshGridSplat(values, input, options, graphics!);
     ValueCell.update(
       values.tColor,
-      createGpuLayerData(values, smoothingData, 4, graphics!, values.tColor.ref.value, perInstance),
+      createGpuLayerData(values, splat, 4, graphics!, values.tColor.ref.value, perInstance),
     );
     return;
   }
+  const smoothingData = calcMeshColorSmoothing(input, options, context, colorTexture);
   if (smoothingData.kind === 'volume') {
     setColorType(values, smoothingData.type);
     ValueCell.update(values.tColorGrid, smoothingData.texture);
@@ -1074,34 +1181,29 @@ export function applyMeshOverpaintSmoothing(
 
   // per vertex: sampled on the GPU where it computes (its grid uploaded), else on the CPU (no context, no grid)
   const gpu = !!perVertexOnGpu && !!graphics && isComputeLayerSamplingSupported(graphics);
-  const smoothingData = calcMeshColorSmoothing(
-    {
-      vertexCount: values.uVertexCount.ref.value,
-      instanceCount: values.uInstanceCount.ref.value,
-      groupCount: values.uGroupCount.ref.value,
-      transformBuffer: getInstanceMatrices(values),
-      instanceBuffer: values.aInstance.ref.value,
-      positionBuffer: values.aPosition.ref.value,
-      groupBuffer: values.aGroup.ref.value,
-      colorData: values.tOverpaint.ref.value,
-      colorType: values.overpaintType.ref.value,
-      boundingSphere: values.boundingSphere.ref.value,
-      invariantBoundingSphere: values.invariantBoundingSphere.ref.value,
-      itemSize: 4,
-      gpuVertices: gpuVerticesOf(values, gpu || !perVertexOnGpu ? graphics : undefined),
-    },
-    gpu ? { ...options, regionGrid: true } : options,
-    gpu || !perVertexOnGpu ? graphics : undefined,
-    gpu ? undefined : colorTexture,
-  );
-  if (gpu && smoothingData.kind === 'volume') {
+  const input: ColorSmoothingInput = {
+    vertexCount: values.uVertexCount.ref.value,
+    instanceCount: values.uInstanceCount.ref.value,
+    groupCount: values.uGroupCount.ref.value,
+    transformBuffer: getInstanceMatrices(values),
+    instanceBuffer: values.aInstance.ref.value,
+    positionBuffer: values.aPosition.ref.value,
+    groupBuffer: values.aGroup.ref.value,
+    colorData: values.tOverpaint.ref.value,
+    colorType: values.overpaintType.ref.value,
+    boundingSphere: values.boundingSphere.ref.value,
+    invariantBoundingSphere: values.invariantBoundingSphere.ref.value,
+    itemSize: 4,
+    gpuVertices: gpu || perVertexOnGpu ? undefined : gpuVerticesOf(values, graphics),
+  };
+  if (gpu) {
+    // splatted and sampled where written (`createGpuLayerData`), nothing on the GPU before
     setOverpaintType(values, 'vertexInstance');
-    ValueCell.update(
-      values.tOverpaint,
-      createGpuLayerData(values, smoothingData, 4, graphics!, values.tOverpaint.ref.value),
-    );
+    const splat = createMeshGridSplat(values, input, options, graphics!);
+    ValueCell.update(values.tOverpaint, createGpuLayerData(values, splat, 4, graphics!, values.tOverpaint.ref.value));
     return;
   }
+  const smoothingData = calcMeshColorSmoothing(input, options, perVertexOnGpu ? undefined : graphics, colorTexture);
   if (smoothingData.kind === 'volume') {
     setOverpaintType(values, smoothingData.type);
     ValueCell.update(values.tOverpaintGrid, smoothingData.texture);
@@ -1129,34 +1231,32 @@ export function applyMeshTransparencySmoothing(
 
   // per vertex: sampled on the GPU where it computes (its grid uploaded), else on the CPU (no context, no grid)
   const gpu = !!perVertexOnGpu && !!graphics && isComputeLayerSamplingSupported(graphics);
-  const smoothingData = calcMeshColorSmoothing(
-    {
-      vertexCount: values.uVertexCount.ref.value,
-      instanceCount: values.uInstanceCount.ref.value,
-      groupCount: values.uGroupCount.ref.value,
-      transformBuffer: getInstanceMatrices(values),
-      instanceBuffer: values.aInstance.ref.value,
-      positionBuffer: values.aPosition.ref.value,
-      groupBuffer: values.aGroup.ref.value,
-      colorData: values.tTransparency.ref.value,
-      colorType: values.transparencyType.ref.value,
-      boundingSphere: values.boundingSphere.ref.value,
-      invariantBoundingSphere: values.invariantBoundingSphere.ref.value,
-      itemSize: 1,
-      gpuVertices: gpuVerticesOf(values, gpu || !perVertexOnGpu ? graphics : undefined),
-    },
-    gpu ? { ...options, regionGrid: true } : options,
-    gpu || !perVertexOnGpu ? graphics : undefined,
-    gpu ? undefined : colorTexture,
-  );
-  if (gpu && smoothingData.kind === 'volume') {
+  const input: ColorSmoothingInput = {
+    vertexCount: values.uVertexCount.ref.value,
+    instanceCount: values.uInstanceCount.ref.value,
+    groupCount: values.uGroupCount.ref.value,
+    transformBuffer: getInstanceMatrices(values),
+    instanceBuffer: values.aInstance.ref.value,
+    positionBuffer: values.aPosition.ref.value,
+    groupBuffer: values.aGroup.ref.value,
+    colorData: values.tTransparency.ref.value,
+    colorType: values.transparencyType.ref.value,
+    boundingSphere: values.boundingSphere.ref.value,
+    invariantBoundingSphere: values.invariantBoundingSphere.ref.value,
+    itemSize: 1,
+    gpuVertices: gpu || perVertexOnGpu ? undefined : gpuVerticesOf(values, graphics),
+  };
+  if (gpu) {
+    // splatted and sampled where written (`createGpuLayerData`), nothing on the GPU before
     setTransparencyType(values, 'vertexInstance');
+    const splat = createMeshGridSplat(values, input, options, graphics!);
     ValueCell.update(
       values.tTransparency,
-      createGpuLayerData(values, smoothingData, 1, graphics!, values.tTransparency.ref.value),
+      createGpuLayerData(values, splat, 1, graphics!, values.tTransparency.ref.value),
     );
     return;
   }
+  const smoothingData = calcMeshColorSmoothing(input, options, perVertexOnGpu ? undefined : graphics, colorTexture);
   if (smoothingData.kind === 'volume') {
     setTransparencyType(values, smoothingData.type);
     ValueCell.update(values.tTransparencyGrid, smoothingData.texture);
@@ -1184,34 +1284,29 @@ export function applyMeshEmissiveSmoothing(
 
   // per vertex: sampled on the GPU where it computes (its grid uploaded), else on the CPU (no context, no grid)
   const gpu = !!perVertexOnGpu && !!graphics && isComputeLayerSamplingSupported(graphics);
-  const smoothingData = calcMeshColorSmoothing(
-    {
-      vertexCount: values.uVertexCount.ref.value,
-      instanceCount: values.uInstanceCount.ref.value,
-      groupCount: values.uGroupCount.ref.value,
-      transformBuffer: getInstanceMatrices(values),
-      instanceBuffer: values.aInstance.ref.value,
-      positionBuffer: values.aPosition.ref.value,
-      groupBuffer: values.aGroup.ref.value,
-      colorData: values.tEmissive.ref.value,
-      colorType: values.emissiveType.ref.value,
-      boundingSphere: values.boundingSphere.ref.value,
-      invariantBoundingSphere: values.invariantBoundingSphere.ref.value,
-      itemSize: 1,
-      gpuVertices: gpuVerticesOf(values, gpu || !perVertexOnGpu ? graphics : undefined),
-    },
-    gpu ? { ...options, regionGrid: true } : options,
-    gpu || !perVertexOnGpu ? graphics : undefined,
-    gpu ? undefined : colorTexture,
-  );
-  if (gpu && smoothingData.kind === 'volume') {
+  const input: ColorSmoothingInput = {
+    vertexCount: values.uVertexCount.ref.value,
+    instanceCount: values.uInstanceCount.ref.value,
+    groupCount: values.uGroupCount.ref.value,
+    transformBuffer: getInstanceMatrices(values),
+    instanceBuffer: values.aInstance.ref.value,
+    positionBuffer: values.aPosition.ref.value,
+    groupBuffer: values.aGroup.ref.value,
+    colorData: values.tEmissive.ref.value,
+    colorType: values.emissiveType.ref.value,
+    boundingSphere: values.boundingSphere.ref.value,
+    invariantBoundingSphere: values.invariantBoundingSphere.ref.value,
+    itemSize: 1,
+    gpuVertices: gpu || perVertexOnGpu ? undefined : gpuVerticesOf(values, graphics),
+  };
+  if (gpu) {
+    // splatted and sampled where written (`createGpuLayerData`), nothing on the GPU before
     setEmissiveType(values, 'vertexInstance');
-    ValueCell.update(
-      values.tEmissive,
-      createGpuLayerData(values, smoothingData, 1, graphics!, values.tEmissive.ref.value),
-    );
+    const splat = createMeshGridSplat(values, input, options, graphics!);
+    ValueCell.update(values.tEmissive, createGpuLayerData(values, splat, 1, graphics!, values.tEmissive.ref.value));
     return;
   }
+  const smoothingData = calcMeshColorSmoothing(input, options, perVertexOnGpu ? undefined : graphics, colorTexture);
   if (smoothingData.kind === 'volume') {
     setEmissiveType(values, smoothingData.type);
     ValueCell.update(values.tEmissiveGrid, smoothingData.texture);
@@ -1239,34 +1334,29 @@ export function applyMeshSubstanceSmoothing(
 
   // per vertex: sampled on the GPU where it computes (its grid uploaded), else on the CPU (no context, no grid)
   const gpu = !!perVertexOnGpu && !!graphics && isComputeLayerSamplingSupported(graphics);
-  const smoothingData = calcMeshColorSmoothing(
-    {
-      vertexCount: values.uVertexCount.ref.value,
-      instanceCount: values.uInstanceCount.ref.value,
-      groupCount: values.uGroupCount.ref.value,
-      transformBuffer: getInstanceMatrices(values),
-      instanceBuffer: values.aInstance.ref.value,
-      positionBuffer: values.aPosition.ref.value,
-      groupBuffer: values.aGroup.ref.value,
-      colorData: values.tSubstance.ref.value,
-      colorType: values.substanceType.ref.value,
-      boundingSphere: values.boundingSphere.ref.value,
-      invariantBoundingSphere: values.invariantBoundingSphere.ref.value,
-      itemSize: 4,
-      gpuVertices: gpuVerticesOf(values, gpu || !perVertexOnGpu ? graphics : undefined),
-    },
-    gpu ? { ...options, regionGrid: true } : options,
-    gpu || !perVertexOnGpu ? graphics : undefined,
-    gpu ? undefined : colorTexture,
-  );
-  if (gpu && smoothingData.kind === 'volume') {
+  const input: ColorSmoothingInput = {
+    vertexCount: values.uVertexCount.ref.value,
+    instanceCount: values.uInstanceCount.ref.value,
+    groupCount: values.uGroupCount.ref.value,
+    transformBuffer: getInstanceMatrices(values),
+    instanceBuffer: values.aInstance.ref.value,
+    positionBuffer: values.aPosition.ref.value,
+    groupBuffer: values.aGroup.ref.value,
+    colorData: values.tSubstance.ref.value,
+    colorType: values.substanceType.ref.value,
+    boundingSphere: values.boundingSphere.ref.value,
+    invariantBoundingSphere: values.invariantBoundingSphere.ref.value,
+    itemSize: 4,
+    gpuVertices: gpu || perVertexOnGpu ? undefined : gpuVerticesOf(values, graphics),
+  };
+  if (gpu) {
+    // splatted and sampled where written (`createGpuLayerData`), nothing on the GPU before
     setSubstanceType(values, 'vertexInstance');
-    ValueCell.update(
-      values.tSubstance,
-      createGpuLayerData(values, smoothingData, 4, graphics!, values.tSubstance.ref.value),
-    );
+    const splat = createMeshGridSplat(values, input, options, graphics!);
+    ValueCell.update(values.tSubstance, createGpuLayerData(values, splat, 4, graphics!, values.tSubstance.ref.value));
     return;
   }
+  const smoothingData = calcMeshColorSmoothing(input, options, perVertexOnGpu ? undefined : graphics, colorTexture);
   if (smoothingData.kind === 'volume') {
     setSubstanceType(values, smoothingData.type);
     ValueCell.update(values.tSubstanceGrid, smoothingData.texture);

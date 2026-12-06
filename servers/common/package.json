@@ -8,6 +8,7 @@
     "node": ">=22.13.0"
   },
   "exports": {
+    "./_test/*": null,
     "./*": {
       "molstar-src": "./src/*.ts",
       "types": "./lib/*.d.ts",

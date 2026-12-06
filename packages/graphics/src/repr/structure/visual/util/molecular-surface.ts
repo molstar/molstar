@@ -10,13 +10,16 @@ import { Task, type RuntimeContext } from '@molstar/core/task';
 import {
   getUnitConformationAndRadius,
   type CommonSurfaceProps,
-  ensureReasonableResolution,
+  getReasonableResolution,
   getStructureConformationAndRadius,
 } from './common.js';
-import type { PositionData, DensityData, Box3D } from '@molstar/core/math/geometry';
+import { type PositionData, Box3D } from '@molstar/core/math/geometry';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import type { MolecularSurfaceAtoms, MolecularSurfaceGrid } from '@molstar/graphics/gl/compute/molecular-surface';
 import {
   MolecularSurfaceCalculationParams,
   type MolecularSurfaceCalculationProps,
+  type MolecularSurfaceData,
   calcMolecularSurface,
 } from '@molstar/core/math/geometry/molecular-surface';
 import { Interval, OrderedSet } from '@molstar/core/data/int';
@@ -28,7 +31,6 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 export const CommonMolecularSurfaceCalculationParams = {
   ...MolecularSurfaceCalculationParams,
   resolution: { ...MolecularSurfaceCalculationParams.resolution, ...BaseGeometry.CustomQualityParamInfo },
-  probePositions: { ...MolecularSurfaceCalculationParams.probePositions, ...BaseGeometry.CustomQualityParamInfo },
   floodfill: PD.Select('off', PD.arrayToOptions(['off', 'inside', 'outside']), {
     description: 'If and how to floodfill the molecular surface.',
   }),
@@ -68,16 +70,20 @@ function getUnitPositionDataAndMaxRadius(
   return { position: compact, boundary, maxRadius };
 }
 
+/** Banded (`bricks`): only the bricks the marching cubes read, for them alone (`calcMolecularSurface`) */
+export type MolecularSurfaceOptions = { bricks?: boolean };
+
 export function computeUnitMolecularSurface(
   structure: Structure,
   unit: Unit,
   sizeTheme: SizeTheme<any>,
   props: MolecularSurfaceProps,
+  options?: MolecularSurfaceOptions,
 ) {
   const { position, boundary, maxRadius } = getUnitPositionDataAndMaxRadius(structure, unit, sizeTheme, props);
-  const p = ensureReasonableResolution(boundary.box, props);
+  const p = getCalculationProps(boundary.box, props);
   return Task.create('Molecular Surface', async (ctx) => {
-    return await MolecularSurface(ctx, position, boundary, maxRadius, boundary.box, p);
+    return await MolecularSurface(ctx, position, boundary, maxRadius, boundary.box, p, options);
   });
 }
 
@@ -109,15 +115,24 @@ export function computeStructureMolecularSurface(
   structure: Structure,
   sizeTheme: SizeTheme<any>,
   props: MolecularSurfaceProps,
+  options?: MolecularSurfaceOptions,
 ) {
   const { position, boundary, maxRadius } = getStructurePositionDataAndMaxRadius(structure, sizeTheme, props);
-  const p = ensureReasonableResolution(boundary.box, props);
+  const p = getCalculationProps(boundary.box, props);
   return Task.create('Molecular Surface', async (ctx) => {
-    return await MolecularSurface(ctx, position, boundary, maxRadius, boundary.box, p);
+    return await MolecularSurface(ctx, position, boundary, maxRadius, boundary.box, p, options);
   });
 }
 
 //
+
+/**
+ * What the field reads of `props`, the resolution made reasonable for `box`: not a copy of all the props (per unit: the
+ * NPC's 92 k small units copied about 100 keys each, 0.8 s of its build)
+ */
+function getCalculationProps(box: Box3D, props: MolecularSurfaceCalculationProps): MolecularSurfaceCalculationProps {
+  return { probeRadius: props.probeRadius, resolution: getReasonableResolution(box, props.resolution) };
+}
 
 async function MolecularSurface(
   ctx: RuntimeContext,
@@ -126,6 +141,85 @@ async function MolecularSurface(
   maxRadius: number,
   box: Box3D | null,
   props: MolecularSurfaceCalculationProps,
-): Promise<DensityData> {
-  return calcMolecularSurface(ctx, position, boundary, maxRadius, box, props);
+  options?: MolecularSurfaceOptions,
+): Promise<MolecularSurfaceData> {
+  return calcMolecularSurface(ctx, position, boundary, maxRadius, box, props, options);
+}
+
+//
+
+/** The atoms and grid of the compute path's field: those of the CPU's (`calcMolecularSurface`), the same cells */
+export interface MolecularSurfaceComputeInput {
+  atoms: MolecularSurfaceAtoms;
+  grid: MolecularSurfaceGrid;
+  /** grid to model space */
+  transform: Mat4;
+  resolution: number;
+  /** the largest van der Waals radius */
+  maxRadius: number;
+}
+
+/**
+ * The atoms of `position` (their van der Waals radii by `radius`, an element index's) and their grid, in one pass into
+ * the arrays of the compute path (not the CPU's compact copy first: per unit and frame)
+ */
+function getComputeInput(
+  position: Pick<PositionData, 'indices' | 'x' | 'y' | 'z'> & { id: ArrayLike<number> },
+  radius: (index: number) => number,
+  probeRadius: number,
+  box: Box3D,
+  props: { resolution: number },
+): MolecularSurfaceComputeInput {
+  const { indices, x, y, z, id } = position;
+  const n = OrderedSet.size(indices);
+  const positions = new Float32Array(n * 3);
+  const radii = new Float32Array(n);
+  const groups = new Float32Array(n);
+  let maxRadius = 0;
+  for (let i = 0; i < n; ++i) {
+    const j = OrderedSet.getAt(indices, i);
+    const r = radius(j);
+    if (maxRadius < r) maxRadius = r;
+    positions[3 * i] = x[j];
+    positions[3 * i + 1] = y[j];
+    positions[3 * i + 2] = z[j];
+    radii[i] = r + probeRadius;
+    groups[i] = id[i];
+  }
+  const resolution = getReasonableResolution(box, props.resolution);
+  // as `calcMolecularSurface` lays out its grid
+  const pad = maxRadius + resolution;
+  const expandedBox = Box3D.expand(Box3D(), box, Vec3.create(pad, pad, pad));
+  const scaledBox = Box3D.scale(Box3D(), expandedBox, 1 / resolution);
+  const dim = Box3D.size(Vec3(), scaledBox);
+  Vec3.ceil(dim, dim);
+  const transform = Mat4.identity();
+  Mat4.fromScaling(transform, Vec3.create(resolution, resolution, resolution));
+  Mat4.setTranslation(transform, expandedBox.min);
+  return {
+    atoms: { count: n, positions, radii, groups },
+    grid: { min: Vec3.clone(expandedBox.min), dim, resolution },
+    transform,
+    resolution,
+    maxRadius,
+  };
+}
+
+export function getUnitMolecularSurfaceComputeInput(
+  structure: Structure,
+  unit: Unit,
+  sizeTheme: SizeTheme<any>,
+  props: MolecularSurfaceProps,
+) {
+  const { position, boundary, radius } = getUnitConformationAndRadius(structure, unit, sizeTheme, props);
+  return getComputeInput(position, radius, props.probeRadius, boundary.box, props);
+}
+
+export function getStructureMolecularSurfaceComputeInput(
+  structure: Structure,
+  sizeTheme: SizeTheme<any>,
+  props: MolecularSurfaceProps,
+) {
+  const { position, boundary, radius } = getStructureConformationAndRadius(structure, sizeTheme, props);
+  return getComputeInput(position, radius, props.probeRadius, boundary.box, props);
 }

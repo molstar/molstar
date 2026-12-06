@@ -13,7 +13,8 @@
 //                                   [--no-build] [--channel chrome] [--headed] [--profile <dir>] [--heap-profile <dir>]
 //
 //   --gpu-timing     GPU time per pass group of the render cases, per pass of the representation cases (timing mode,
-//                    timestamp queries), printed per case
+//                    timestamp queries), printed per case; with a render case's setup notes, its build's GPU time per
+//                    pass label (`build GPU`: compute passes included)
 //   --strict-math off  WebGPU shader modules without strict math (`strictMath: false` in their descriptors, a Chrome
 //                    developer option: launched with `--enable-webgpu-developer-features`), for comparisons with the
 //                    default (strict) run
@@ -141,6 +142,38 @@ function report(results, previous) {
   }
 }
 
+/**
+ * Waits for the page's cases, printing each result as it comes (a long run's partial results, and the case running
+ * when it hangs) and the case started; the full report follows at the end. The page blocks its event loop for long
+ * stretches: a poll waits for it
+ */
+async function followProgress(page, backend) {
+  const deadline = Date.now() + 60 * 60 * 1000;
+  let printed = 0;
+  let current;
+  for (;;) {
+    const state = await page.evaluate((from) => {
+      const s = window.__benchmark;
+      return s && { done: s.done, current: s.current, results: s.results.slice(from) };
+    }, printed);
+    for (const r of state?.results ?? []) {
+      const extra =
+        r.status === 'ok'
+          ? `median ${fmt(r.median)} ms${r.notes?.length ? `; ${r.notes[0]}` : ''}`
+          : `${r.status}: ${r.reason}`;
+      console.log(`  [${backend}] ${r.id} ${r.path}: ${extra}`);
+    }
+    printed += state?.results.length ?? 0;
+    if (state?.done) return;
+    if (state?.current && state.current !== current) {
+      current = state.current;
+      console.log(`  [${backend}] running ${current}`);
+    }
+    if (Date.now() > deadline) throw new Error(`${backend}: no end after an hour (running ${current})`);
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
 async function main() {
   if (!args.includes('--no-build')) {
     const r = spawnSync(process.execPath, ['scripts/esbuild/visual-tests.mjs', '--suite', 'benchmark', '--no-watch'], {
@@ -240,7 +273,7 @@ async function main() {
         });
       }
       await page.goto(`${origin}/tests/build/benchmark/index.html?${q}`);
-      await page.waitForFunction(() => window.__benchmark?.done, null, { timeout: 60 * 60 * 1000, polling: 1000 });
+      await followProgress(page, backend);
       if (traceDir) await browser.stopTracing();
       if (cdp && profileDir) {
         const { profile } = await cdp.send('Profiler.stop');

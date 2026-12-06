@@ -272,6 +272,11 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
             material = vec4<f32>(mix(material.rgb, overpaint.rgb, overpaint.a), material.a);
         #endif
 
+        // the colour in linear light (dLinearColor): the image's or its palette's
+        #if defined(dLinearColor)
+            material = vec4<f32>(sRGBToLinear3(material.rgb), material.a);
+        #endif
+
         var color = material;
         ${apply_marker_wgsl}
         #if defined(dRenderVariant_tracing)

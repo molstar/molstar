@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mol* canvas host: labels</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font: 14px system-ui, sans-serif;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        padding: 8px 12px;
+        border-bottom: 1px solid #ccc;
+      }
+      #app {
+        position: relative;
+        flex: 1;
+        overflow: hidden;
+      }
+      .label {
+        position: absolute;
+        left: 0;
+        top: 0;
+        padding: 1px 4px;
+        border-radius: 3px;
+        background: rgba(255, 255, 255, 0.85);
+        font-size: 11px;
+        white-space: nowrap;
+        pointer-events: none;
+        translate: -50% -130%;
+        transition: opacity 0.15s;
+      }
+      .label.hidden {
+        opacity: 0.15;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      Labels drawn by the page over the canvas, hidden behind the molecule ·
+      <a href="./composition.html">a plane drawn into the frame</a> · <span id="status"></span>
+    </header>
+    <div id="app"></div>
+    <script type="module" src="./src/labels.ts"></script>
+  </body>
+</html>

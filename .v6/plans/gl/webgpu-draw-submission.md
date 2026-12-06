@@ -217,7 +217,10 @@ clears included); the plan's key holds which caps each cap-drawing object draws 
 drawing: the near plane and the clip objects cutting it, camera dependent) with its values' version, so a cut object
 replays while its caps stay. A uniform arena growing (cap draw blocks are created on first use) replaces its buffer:
 `UniformRing.arenaReplacements` fails a recording it happens in and drops recordings made before it (they may bind the
-released buffer). Checked: `--draw-lists` 146 pass, the solid interior cases replayed; drawn without replay only
+released buffer). Likewise a slot read from the ring (its block changed after a draw of the submission read it: the
+later items of a shared material, written in turn after a value change) fails the recording it is read in
+(`UniformRing.arenaRingReads`): replayed, it would read what later submissions write there; drawn directly, recorded
+again once the block is in its slot. Checked: `--draw-lists` 146 pass, the solid interior cases replayed; drawn without replay only
 illumination (and cases whose pipelines compile while recording under load). Next: stencil bit planes per cap to avoid
 most clears.
 
@@ -322,6 +325,7 @@ draws, their pipelines, bind groups, offsets and buffers stay the same; data may
 | uniform writes in `render` (`materialBlock.write()`, `objectBlock.write()`)            | replay skips `render`, so changed values would not reach the GPU | dirty items flushed before replay (observers on the values), no per-draw loop        |
 | pipelines compiling in the background (`getPipeline` returns undefined)                | the draw is missing from the recording                      | record only when every draw's pipeline is ready (`pending.isReady`)                       |
 | arena growth (uniform slots or storage pages reallocated)                              | recorded bind groups and offsets point at old buffers       | an arena version in the validity key                                                      |
+| a slot changed after a draw of the submission read it (a shared material's items)      | its later draws bind a ring snapshot, gone after the submission | fail the recording reading one (`UniformRing.arenaRingReads`), record again next frame |
 
 The per-object bind groups themselves do not break replay: their offsets are persistent slots. The upper bound (step 1)
 replayed 1008 draws with per-object groups at 0.1 ms submit. Layer B (shared records, one group per program and page)

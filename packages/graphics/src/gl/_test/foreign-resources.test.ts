@@ -129,16 +129,16 @@ describe('foreign resources of render objects', () => {
 
   it('fills a texture mesh last filled into the vertex arena into textures', () => {
     const mesh = TextureMesh.createEmpty();
-    ValueCell.update(mesh.isoChunks, true);
-    ValueCell.update(mesh.isoTable, fakeBuffer());
-    ValueCell.update(mesh.isoVertices, fakeBuffer());
-    ValueCell.update(mesh.drawIndirect, { buffer: fakeBuffer(), byteOffset: 0 });
+    ValueCell.update(mesh.arena.active, true);
+    ValueCell.update(mesh.arena.table, fakeBuffer());
+    ValueCell.update(mesh.arena.vertices, fakeBuffer());
+    ValueCell.update(mesh.arena.drawIndirect, { buffer: fakeBuffer(), byteOffset: 0 });
     const texture = createNullTexture();
     TextureMesh.create(3, 1, texture, texture, texture, mesh.boundingSphere, mesh);
-    expect(mesh.isoChunks.ref.value).toBe(false);
-    expect(mesh.isoTable.ref.value).toBeUndefined();
-    expect(mesh.isoVertices.ref.value).toBeUndefined();
-    expect(mesh.drawIndirect.ref.value).toBeUndefined();
+    expect(mesh.arena.active.ref.value).toBe(false);
+    expect(mesh.arena.table.ref.value).toBeUndefined();
+    expect(mesh.arena.vertices.ref.value).toBeUndefined();
+    expect(mesh.arena.drawIndirect.ref.value).toBeUndefined();
   });
 });
 

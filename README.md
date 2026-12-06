@@ -71,6 +71,9 @@ pnpm dev:examples                  # all browser examples
 pnpm dev:examples -- basic-wrapper  # selected example
 ```
 
+A Vite example (`"molstar": { "builder": "vite" }`) runs its own dev server beside these, on the next port: its path on
+the dev server redirects there, and its address is printed.
+
 Run `pnpm check:workspace`, `pnpm test` and `pnpm --dir smoke smoke` to check package boundaries, existing behavior and
 packed ESM consumers. The smoke browser requires Chromium. Native GL is opt-in: `pnpm native:install` installs it
 separately, and `pnpm test:native` runs the PR's test lanes with it (`-- medium` for the GL suite alone). For capture,

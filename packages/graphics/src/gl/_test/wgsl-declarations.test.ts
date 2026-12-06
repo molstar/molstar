@@ -37,7 +37,12 @@ import { multi_sample_compose_wgsl } from '../webgpu/shader/multi-sample.wgsl.js
 import { illumination_compose_wgsl, trace_wgsl } from '../webgpu/shader/illumination.wgsl.js';
 import { smaa_blend_wgsl, smaa_edges_wgsl, smaa_weights_wgsl } from '../webgpu/shader/smaa.wgsl.js';
 import { dim_wgsl, overlay_wgsl } from '../webgpu/shader/marking.wgsl.js';
-import { bloom_blur_wgsl, bloom_composite_wgsl, bloom_luminosity_wgsl } from '../webgpu/shader/bloom.wgsl.js';
+import { bloom_down_wgsl, bloom_luminosity_wgsl, bloom_up_wgsl } from '../webgpu/shader/bloom.wgsl.js';
+import {
+  glow_light_down_wgsl,
+  glow_light_gather_wgsl,
+  glow_light_reduce_wgsl,
+} from '../webgpu/shader/glow-light.wgsl.js';
 import { outlines_wgsl } from '../webgpu/shader/outlines.wgsl.js';
 import { shadows_wgsl } from '../webgpu/shader/shadows.wgsl.js';
 import { background_wgsl } from '../webgpu/shader/background.wgsl.js';
@@ -62,6 +67,9 @@ import {
 } from '../webgpu/wgsl-declarations.js';
 import { getWgslDrawBinding, getWgslStorageBindings } from '../webgpu/uniform-declarations.js';
 import { StorageBufferSpec } from '../compute.js';
+// every pass's and effect's programs registered (their modules register them: `passes/programs/*`)
+import '../../canvas3d/passes/default-passes.js';
+import '../../canvas3d/effects/default.js';
 
 const MeshFullSchema = {
   ...GlobalUniformSchema,
@@ -174,6 +182,7 @@ describe('mesh wgsl', () => {
     dLightCount: 1,
     dClipObjectCount: 0,
     dColorMarker: true,
+    dLinearColor: true,
   };
   const cases: { [k: string]: string | number | boolean }[] = [
     base,
@@ -305,6 +314,7 @@ describe('quad wgsl', () => {
     dLightCount: 1,
     dClipObjectCount: 0,
     dColorMarker: true,
+    dLinearColor: true,
   };
   const cases: [string, WgslProgram['source'], { [k: string]: string | number | boolean }][] = [
     ['spheres', spheres_wgsl, { ...base, dGeometryType: 'spheres', dSolidInterior: true }],
@@ -476,6 +486,7 @@ describe('compute wgsl', () => {
     ['overlay', overlay_wgsl, { dMarkingShading: 'ssao', dOcclusionUpsample: true }],
     ['overlay', overlay_wgsl, { dMarkingShading: 'off' }],
     ['overlay', overlay_wgsl, { dMarkingShading: 'traced' }],
+    ['overlay', overlay_wgsl, { dMarkingShading: 'traced', dShadedLinear: true }],
     [
       'trace',
       trace_wgsl,
@@ -500,12 +511,24 @@ describe('compute wgsl', () => {
     ['evaluate-wboit', evaluate_wboit_wgsl, {}],
     ['evaluate-dpoit', evaluate_dpoit_wgsl, {}],
     ['blend-back-dpoit', blend_back_dpoit_wgsl, {}],
-    ['postprocessing', postprocessing_wgsl, { dOrthographic: 0, dBloomEnable: true }],
+    ['postprocessing', postprocessing_wgsl, { dOrthographic: 0, dBloomEnable: true, dGlowLightEnable: true }],
     ['Bloom Luminosity', bloom_luminosity_wgsl, { dMode: 'luminosity', dBlendTransparency: true }],
     ['Bloom Luminosity', bloom_luminosity_wgsl, { dMode: 'luminosity' }],
     ['Bloom Luminosity', bloom_luminosity_wgsl, { dMode: 'emissive', dBlendTransparency: true }],
-    ['Bloom Blur', bloom_blur_wgsl, { dKernelRadius: 5 }],
-    ['Bloom Composite', bloom_composite_wgsl, {}],
+    ['Bloom Down', bloom_down_wgsl, {}],
+    ['Bloom Up', bloom_up_wgsl, {}],
+    ['Glow Light Reduce', glow_light_reduce_wgsl, {}],
+    ['Glow Light Reduce', glow_light_reduce_wgsl, { dTransparency: true }],
+    ['Glow Light Reduce', glow_light_reduce_wgsl, { dTransparency: true, dPosition: true }],
+    ['Glow Light Down', glow_light_down_wgsl, {}],
+    ['Glow Light Gather', glow_light_gather_wgsl, {}],
+    ['Glow Light Gather', glow_light_gather_wgsl, { dTransparentReceiver: true }],
+    ['Glow Light Gather', glow_light_gather_wgsl, { dCellPositions: true }],
+    [
+      'postprocessing',
+      postprocessing_wgsl,
+      { dOrthographic: 0, dBlendTransparency: true, dGlowLightEnable: true, dGlowLightTransparent: true },
+    ],
     [
       'postprocessing',
       postprocessing_wgsl,

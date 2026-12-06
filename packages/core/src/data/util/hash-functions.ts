@@ -590,6 +590,17 @@ const PCG_MUL_LO_1 = PCG_MUL_LO >>> 16;
 const PCG_STREAM = 54;
 
 /**
+ * The PCG hash of a 32-bit unsigned integer (Jarzynski and Olano, "Hash Functions for GPU Rendering", JCGT 2020,
+ * https://jcgt.org/published/0009/03/02/): one LCG step and PCG's RXS-M-XS output, unsigned. Integer operations only,
+ * so a WGSL port (`u32` wrapping) gives the same values: what the CPU and GPU draw alike.
+ */
+export function pcgHash(v: number): number {
+  const state = (Math.imul(v >>> 0, 747796405) + 2891336453) >>> 0;
+  const word = Math.imul((state >>> ((state >>> 28) + 4)) ^ state, 277803737) >>> 0;
+  return ((word >>> 22) ^ word) >>> 0;
+}
+
+/**
  * PCG32 pseudo-random number generator: 64 bits of state, the XSH RR output step, 32 bits a draw
  * (`pcg32_random_r` of https://www.pcg-random.org/, see also https://jcgt.org/published/0009/03/02/).
  * The 64-bit state is two 32-bit halves, without `BigInt`; the seed is the 32-bit `initstate` and the stream is fixed

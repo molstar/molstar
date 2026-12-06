@@ -26,6 +26,7 @@ import {
   computeUnitBlobSurface,
   computeStructureBlobSurface,
   shouldUpdateBlobGeometry,
+  getBlobSurfaceBoundingSphere,
 } from './util/blob-surface.js';
 import { Sphere3D } from '@molstar/core/math/geometry';
 
@@ -57,13 +58,15 @@ async function createBlobSurfaceWireframe(
   props: PD.Values<BlobSurfaceWireframeParams>,
   lines?: Lines,
 ): Promise<Lines> {
-  const { smoothness, radiusOffset } = props;
-  const { transform, field, idField, radiusFactor, maxRadius } = await computeUnitBlobSurface(
-    structure,
-    unit,
-    theme.size,
-    props,
-  ).runInContext(ctx.runtime);
+  const { smoothness } = props;
+  const {
+    transform,
+    field,
+    idField,
+    radiusFactor,
+    maxAtomRadius,
+    resolution: gridResolution,
+  } = await computeUnitBlobSurface(structure, unit, theme.size, props).runInContext(ctx.runtime);
 
   const isoLevel = Math.exp(-smoothness) / radiusFactor;
   const wireframe = await computeMarchingCubesLines({ isoLevel, scalarField: field, idField }, lines).runAsChild(
@@ -72,8 +75,7 @@ async function createBlobSurfaceWireframe(
 
   Lines.transform(wireframe, transform);
 
-  const extraRadius = radiusOffset * (1 + Math.exp(-smoothness));
-  const sphere = Sphere3D.expand(Sphere3D(), unit.boundary.sphere, maxRadius + extraRadius);
+  const sphere = getBlobSurfaceBoundingSphere(Sphere3D(), unit.boundary.sphere, maxAtomRadius, props, gridResolution);
   wireframe.setBoundingSphere(sphere);
 
   return wireframe;
@@ -108,12 +110,15 @@ async function createStructureBlobSurfaceWireframe(
   props: PD.Values<StructureBlobSurfaceWireframeParams>,
   lines?: Lines,
 ): Promise<Lines> {
-  const { smoothness, radiusOffset } = props;
-  const { transform, field, idField, radiusFactor, maxRadius } = await computeStructureBlobSurface(
-    structure,
-    theme.size,
-    props,
-  ).runInContext(ctx.runtime);
+  const { smoothness } = props;
+  const {
+    transform,
+    field,
+    idField,
+    radiusFactor,
+    maxAtomRadius,
+    resolution: gridResolution,
+  } = await computeStructureBlobSurface(structure, theme.size, props).runInContext(ctx.runtime);
 
   const isoLevel = Math.exp(-smoothness) / radiusFactor;
   const wireframe = await computeMarchingCubesLines({ isoLevel, scalarField: field, idField }, lines).runAsChild(
@@ -122,8 +127,13 @@ async function createStructureBlobSurfaceWireframe(
 
   Lines.transform(wireframe, transform);
 
-  const extraRadius = radiusOffset * (1 + Math.exp(-smoothness));
-  const sphere = Sphere3D.expand(Sphere3D(), structure.boundary.sphere, maxRadius + extraRadius);
+  const sphere = getBlobSurfaceBoundingSphere(
+    Sphere3D(),
+    structure.boundary.sphere,
+    maxAtomRadius,
+    props,
+    gridResolution,
+  );
   wireframe.setBoundingSphere(sphere);
 
   return wireframe;

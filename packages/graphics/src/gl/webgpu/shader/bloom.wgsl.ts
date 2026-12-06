@@ -6,7 +6,7 @@
 
 import { depth_wgsl } from './chunks/depth.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
-import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
+import { quad_vert_wgsl, texture_read_bounded_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
 import type { DefineLookup } from '../../renderable/schema.js';
 
 /** The blended transparency of the luminosity seed, read with `dBlendTransparency` only */
@@ -57,6 +57,16 @@ fn isBackground(depth: f32) -> bool {
     return depth == 0.0;
 }
 
+// linear light to sRGB, the colour without its alpha (uDisplayValues: bloom in display values)
+fn bloomToDisplay(c: vec4<f32>) -> vec4<f32> {
+    if (uObject.uDisplayValues == 0u) {
+        return c;
+    }
+    let s = max(select(c.rgb, c.rgb / c.a, c.a > 0.0), vec3<f32>(0.0));
+    let e = select(pow(s, vec3<f32>(0.41666)) * 1.055 - vec3<f32>(0.055), s * 12.92, s <= vec3<f32>(0.0031308));
+    return vec4<f32>(select(e, e * c.a, c.a > 0.0), c.a);
+}
+
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let coords = fragmentUv(in.position, 1.0 / uObject.uTexSizeInv);
@@ -68,7 +78,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         opaqueTexel = vec4<f32>(opaqueTexel.rgb * (1.0 - smoothstep(uObject.uFogNear, uObject.uFogFar, abs(viewZ))), opaqueTexel.a);
     }
     // PMA OVER composite, matches postprocessing's final transparency blend
-    let texel = transparentTexel + opaqueTexel * (1.0 - transparentTexel.a);
+    let texel = bloomToDisplay(transparentTexel + opaqueTexel * (1.0 - transparentTexel.a));
     let depth = max(getDepthOpaque(coords), getDepthTransparent(coords));
 
     if (isBackground(depth)) {
@@ -76,73 +86,66 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     #if defined(dMode_luminosity)
-        let outputColor = vec4<f32>(uObject.uDefaultColor, uObject.uDefaultOpacity);
-        let luma = vec3<f32>(0.299, 0.587, 0.114);
-        let v = dot(texel.xyz, luma);
-        let alpha = smoothstep(uObject.uLuminosityThreshold, uObject.uLuminosityThreshold + uObject.uSmoothWidth, v);
-        return mix(outputColor, texel, alpha);
+        // the threshold with a soft knee (\`uKnee\`, a part of the threshold): the part above it, a quadratic ramp into
+        // it from below
+        let l = dot(texel.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let t = uObject.uLuminosityThreshold;
+        let k = t * uObject.uKnee;
+        var soft = clamp(l - t + k, 0.0, 2.0 * k);
+        soft = soft * soft / (4.0 * k + 1e-5);
+        return texel * (max(l - t, soft) / max(l, 1e-5));
     #else
         // the prepass already holds the fogged emissive color, free of lighting/exposure
-        return read_tEmissive(coords);
+        return bloomToDisplay(read_tEmissive(coords));
     #endif
 }
 `;
 
-/** Separable gaussian blur */
-export const bloom_blur_wgsl = /* wgsl */ `
+/** `down.frag.ts`'s: a level at half its input's size, the first Karis-weighted */
+export const bloom_down_wgsl = /* wgsl */ `
 ${quad_vert_wgsl}
-${texture_read_wgsl('tInput')}
+${texture_read_bounded_wgsl('tInput')}
 
-override oKernelRadius: i32 = 3;
+fn karis(c: vec4<f32>) -> f32 {
+    return 1.0 / (1.0 + dot(c.rgb, vec3<f32>(0.2126, 0.7152, 0.0722)));
+}
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
-    let texSizeInv = uObject.uTexSizeInv;
-    let coords = fragmentUv(in.position, 1.0 / texSizeInv);
-    var weightSum = uObject.uGaussianCoefficients[0].x;
-    var diffuseSum = read_tInput(coords) * weightSum;
-
-    for (var i = 1; i < oKernelRadius; i++) {
-        let x = f32(i);
-        let w = uObject.uGaussianCoefficients[i].x;
-        let offset = uObject.uDirection * texSizeInv * x;
-        let sample1 = read_tInput(coords + offset);
-        let sample2 = read_tInput(coords - offset);
-        diffuseSum += (sample1 + sample2) * w;
-        weightSum += 2.0 * w;
+    let uv = fragmentUv(in.position, 1.0 / uObject.uTexSizeInv);
+    let d = uObject.uInputTexSizeInv;
+    let c = read_tInput(uv);
+    let a = read_tInput(uv + vec2<f32>(-d.x, -d.y));
+    let b = read_tInput(uv + vec2<f32>(d.x, -d.y));
+    let e = read_tInput(uv + vec2<f32>(-d.x, d.y));
+    let f = read_tInput(uv + vec2<f32>(d.x, d.y));
+    if (uObject.uKaris != 0u) {
+        let wc = 4.0 * karis(c);
+        let wa = karis(a);
+        let wb = karis(b);
+        let we = karis(e);
+        let wf = karis(f);
+        return (c * wc + a * wa + b * wb + e * we + f * wf) / (wc + wa + wb + we + wf);
     }
-
-    return diffuseSum / weightSum;
+    return (4.0 * c + a + b + e + f) / 8.0;
 }
 `;
 
-/** Combines the blur levels */
-export const bloom_composite_wgsl = /* wgsl */ `
+/** `up.frag.ts`'s: a tent of the coarser level and the down chain's at this size, weighted */
+export const bloom_up_wgsl = /* wgsl */ `
 ${quad_vert_wgsl}
-${texture_read_wgsl('tBlur1')}
-${texture_read_wgsl('tBlur2')}
-${texture_read_wgsl('tBlur3')}
-${texture_read_wgsl('tBlur4')}
-${texture_read_wgsl('tBlur5')}
-
-fn lerpBloomFactor(factor: f32) -> f32 {
-    let mirrorFactor = 1.2 - factor;
-    return mix(factor, mirrorFactor, uObject.uBloomRadius);
-}
-
-fn level(i: i32) -> vec4<f32> {
-    return lerpBloomFactor(uObject.uBloomFactors[i].x) * vec4<f32>(uObject.uBloomTints[i].xyz, 1.0);
-}
+${texture_read_bounded_wgsl('tInput')}
+${texture_read_bounded_wgsl('tLevel')}
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
-    let coords = fragmentUv(in.position, 1.0 / uObject.uTexSizeInv);
-    return uObject.uBloomStrength * (
-        level(0) * read_tBlur1(coords) +
-        level(1) * read_tBlur2(coords) +
-        level(2) * read_tBlur3(coords) +
-        level(3) * read_tBlur4(coords) +
-        level(4) * read_tBlur5(coords)
-    );
+    let uv = fragmentUv(in.position, 1.0 / uObject.uTexSizeInv);
+    let d = uObject.uInputTexSizeInv * uObject.uSpread;
+    let h = 0.5 * d;
+    let sum = read_tInput(uv + vec2<f32>(-d.x, 0.0)) + read_tInput(uv + vec2<f32>(d.x, 0.0))
+        + read_tInput(uv + vec2<f32>(0.0, -d.y)) + read_tInput(uv + vec2<f32>(0.0, d.y))
+        + 2.0 * (read_tInput(uv + vec2<f32>(-h.x, -h.y)) + read_tInput(uv + vec2<f32>(h.x, -h.y))
+            + read_tInput(uv + vec2<f32>(-h.x, h.y)) + read_tInput(uv + vec2<f32>(h.x, h.y)));
+    return uObject.uInputWeight * sum / 12.0 + uObject.uLevelWeight * read_tLevel(uv);
 }
 `;

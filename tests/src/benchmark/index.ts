@@ -15,10 +15,28 @@ import { createWebGPUBackend } from '@molstar/graphics/gl/contexts/webgpu';
 import { isWebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { matchesAny } from '../visual/framework/test-case.js';
 import { ColorSmoothingCases } from './color-smoothing.js';
-import { type BenchmarkCase, BenchmarkEnv, type BenchmarkPath, type PathResult, runPath } from './framework.js';
+import {
+  type BenchmarkCase,
+  BenchmarkEnv,
+  type BenchmarkPath,
+  type PathResult,
+  releaseCaseResources,
+  runPath,
+} from './framework.js';
 import { GaussianSurfaceCases, GaussianSurfaceCutoffCases } from './gaussian-surface.js';
+import {
+  MolecularSurfaceCases,
+  MolecularSurfaceChainFrameCases,
+  MolecularSurfaceCutoffCases,
+  MolecularSurfaceFrameCases,
+  MolecularSurfaceWireframeCases,
+} from './molecular-surface.js';
 import { MarchingCubesCases } from './marching-cubes.js';
 import {
+  ArenaDrawCases,
+  ArenaSmoothColorCases,
+  NpcSurfaceCases,
+  BlobSurfaceCases,
   DrawTableCases,
   MergingCases,
   MergingMeshCases,
@@ -69,6 +87,8 @@ import { DirectVolumeCases } from './direct-volume.js';
 import { DrawOverheadCases } from './draw-overhead.js';
 import { PassCases } from './passes.js';
 import { RepresentationCases } from './representations.js';
+import { VideoCases, VideoSweepCases } from './video.js';
+import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 
 /**
  * Benchmark page: `backend` (`webgl2`, which also runs the CPU paths, `webgl2-no-ubo`, `webgl1` or `webgpu`), `paths` (default: all of the
@@ -79,6 +99,7 @@ import { RepresentationCases } from './representations.js';
 const AllCases: BenchmarkCase<any>[] = [
   ...MarchingCubesCases,
   ...GaussianSurfaceCases,
+  ...MolecularSurfaceCases,
   ...RepresentationCases,
   ...ColorSmoothingCases,
   ...RenderCases,
@@ -86,6 +107,7 @@ const AllCases: BenchmarkCase<any>[] = [
 
 /** Cases run only when a filter selects them (measurements for a decision, not the default run) */
 const OnDemandCases: BenchmarkCase<any>[] = [
+  ...VideoSweepCases,
   ...MergingYeastPackCases,
   ...MergingIsgPackCases,
   ...MergingIsgGridCases,
@@ -93,6 +115,14 @@ const OnDemandCases: BenchmarkCase<any>[] = [
   ...ParticleFrameCases,
   ...SphereRasterCases,
   ...GaussianSurfaceCutoffCases,
+  ...MolecularSurfaceCutoffCases,
+  ...MolecularSurfaceWireframeCases,
+  ...MolecularSurfaceChainFrameCases,
+  ...MolecularSurfaceFrameCases,
+  ...ArenaDrawCases,
+  ...ArenaSmoothColorCases,
+  ...NpcSurfaceCases,
+  ...BlobSurfaceCases,
   ...RenderBundleCases,
   ...PassCases,
   ...DrawTableCases,
@@ -134,6 +164,7 @@ const OnDemandCases: BenchmarkCase<any>[] = [
   ...ClipMeshCases,
   ...CelCases,
   ...DirectVolumeCases,
+  ...VideoCases,
 ];
 
 const BackendPaths: { [backend: string]: BenchmarkPath[] } = {
@@ -153,6 +184,8 @@ const Backends = {
 type BenchmarkState = {
   done: boolean;
   info: { [k: string]: string };
+  /** the case and step running, for the script's progress (`setup`, or a path) */
+  current?: string;
   results: PathResult[];
   images?: { [id: string]: string };
   error?: string;
@@ -182,7 +215,7 @@ async function createContext(backend: string, dataBinding?: number) {
     canvas,
     new DefaultAssetManager(),
     [descriptor],
-    {},
+    { passes: DefaultPasses },
     { pixelScale: 1, resolutionMode: 'native' },
   );
   BenchmarkEnv.context = context;
@@ -228,10 +261,15 @@ async function run() {
     if (casePaths.length === 0) continue;
     // yield between cases (CPU paths await nothing asynchronous)
     await new Promise((r) => setTimeout(r, 0));
+    state.current = `${c.id} setup`;
     const input = await c.setup();
     for (const path of casePaths) {
+      state.current = `${c.id} ${path}`;
       const result = await runPath(c, path, graphics, input, options);
-      if (path === casePaths[casePaths.length - 1]) disposeScene();
+      if (path === casePaths[casePaths.length - 1]) {
+        disposeScene();
+        releaseCaseResources();
+      }
       state.results.push(result);
       log(
         `${c.id} ${path}: ${result.status === 'ok' ? `median ${result.median!.toFixed(1)} ms` : `${result.status} ${result.reason}`}`,

@@ -9,7 +9,7 @@ import type { ComputeContext, StorageBuffer } from '../compute.js';
 /** How long a scratch buffer is kept after its last use */
 const IdleMs = 3000;
 
-type Scratch = { buffer: StorageBuffer; timer: ReturnType<typeof setTimeout> | undefined };
+type Scratch = { buffer: StorageBuffer; timer: ReturnType<typeof setTimeout> | undefined; lastUse: number };
 
 const scratches = new WeakMap<ComputeContext, Map<string, Scratch>>();
 
@@ -32,17 +32,44 @@ export function getScratchBuffer(compute: ComputeContext, key: string, byteLengt
       clearTimeout(scratch.timer);
       scratch.buffer.destroy();
     }
-    scratch = { buffer: compute.createBuffer(byteLength, key), timer: undefined };
+    scratch = { buffer: compute.createBuffer(byteLength, key), timer: undefined, lastUse: 0 };
     perContext.set(key, scratch);
   }
-  const current = scratch;
-  clearTimeout(current.timer);
-  current.timer = setTimeout(() => {
+  // the use noted, the timer armed once: not reset per call (thousands a frame, many units' fields)
+  scratch.lastUse = performance.now();
+  if (scratch.timer === undefined) armRelease(perContext, key, scratch, IdleMs);
+  return scratch.buffer;
+}
+
+/**
+ * Releases the scratch buffers of `compute` now, not once idle for a few seconds: what a benchmark does between builds,
+ * so that the next pays for its buffers as a first one does. Destroying waits for the submission of commands recorded
+ * with them; a later call creates its buffer again
+ */
+export function releaseScratchBuffers(compute: ComputeContext) {
+  const perContext = scratches.get(compute);
+  if (!perContext) return;
+  for (const scratch of perContext.values()) {
+    clearTimeout(scratch.timer);
+    scratch.buffer.destroy();
+  }
+  perContext.clear();
+}
+
+/** Released `delay` ms from now unless used meanwhile: then armed again for the rest of its idle time */
+function armRelease(perContext: Map<string, Scratch>, key: string, scratch: Scratch, delay: number) {
+  scratch.timer = setTimeout(() => {
+    scratch.timer = undefined;
+    if (perContext.get(key) !== scratch) return;
+    const idle = performance.now() - scratch.lastUse;
+    if (idle < IdleMs) {
+      armRelease(perContext, key, scratch, IdleMs - idle);
+      return;
+    }
     // destroying waits for the submission of commands recorded with it
-    if (perContext.get(key) === current) perContext.delete(key);
-    current.buffer.destroy();
-  }, IdleMs);
+    perContext.delete(key);
+    scratch.buffer.destroy();
+  }, delay);
   // not keeping Node (headless rendering, tests) alive: its timers are objects, browsers' numbers
-  if (typeof current.timer === 'object') current.timer.unref();
-  return current.buffer;
+  if (typeof scratch.timer === 'object') scratch.timer.unref();
 }

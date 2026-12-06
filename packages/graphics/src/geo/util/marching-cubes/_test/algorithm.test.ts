@@ -212,12 +212,12 @@ describe('marching cubes', () => {
     const reference = await mesh({ isoLevel: Iso, scalarField: field([0, 1, 2]), idField: idField([0, 1, 2]) });
     expect(reference).toMatchInlineSnapshot(`
       {
-        "groups": "aacc94be",
-        "indices": "0f128387",
-        "normals": "c95610fe",
-        "triangleCount": 1105,
-        "vertexCount": 573,
-        "vertices": "7b040041",
+        "groups": "d5b1e5f8",
+        "indices": "c8bc65d2",
+        "normals": "d7910d7f",
+        "triangleCount": 1102,
+        "vertexCount": 572,
+        "vertices": "e84a2e02",
       }
     `);
     for (const order of Orders) {
@@ -250,12 +250,12 @@ describe('marching cubes', () => {
     const withIds = await mesh({ isoLevel: Iso, scalarField: field([1, 2, 0]), idField: idField([2, 0, 1]), ...range });
     expect(withIds).toMatchInlineSnapshot(`
       {
-        "groups": "0c8332fe",
-        "indices": "917d772a",
-        "normals": "1d3d0c25",
-        "triangleCount": 885,
-        "vertexCount": 482,
-        "vertices": "3d71b98f",
+        "groups": "b928a783",
+        "indices": "4b928e8b",
+        "normals": "e0254694",
+        "triangleCount": 882,
+        "vertexCount": 481,
+        "vertices": "746ba7c6",
       }
     `);
   });
@@ -274,10 +274,10 @@ describe('marching cubes', () => {
     const ranged = await lines({ isoLevel: Iso, scalarField: field([0, 1, 2]), idField: idField([0, 1, 2]), ...range });
     expect(ranged).toMatchInlineSnapshot(`
       {
-        "ends": "7365e025",
-        "groups": "a1fc888d",
-        "lineCount": 919,
-        "starts": "09dd4f59",
+        "ends": "7b97c305",
+        "groups": "d7d6e05d",
+        "lineCount": 917,
+        "starts": "d408fa61",
       }
     `);
     const negated = await lines({ isoLevel: -Iso, scalarField: field([0, 1, 2], (i, j, k) => -value(i, j, k)) });

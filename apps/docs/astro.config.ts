@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { unified } from '@astrojs/markdown-remark';
@@ -56,7 +57,23 @@ export default defineConfig({
       sidebar: [
         {
           label: 'v6',
-          items: [{ slug: 'v6', label: 'Introduction' }],
+          items: [
+            { slug: 'v6', label: 'Introduction' },
+            {
+              label: 'Graphics',
+              items: [
+                { slug: 'v6/graphics/host-sync', label: 'Driving the canvas' },
+                { slug: 'v6/graphics/composition', label: 'Composition' },
+                { slug: 'v6/graphics/effects', label: 'Screen effects' },
+                { slug: 'v6/graphics/color-and-light', label: 'Colour and light' },
+                { slug: 'v6/graphics/video-export', label: 'Video export' },
+              ],
+            },
+            {
+              label: 'Representations',
+              items: [{ slug: 'v6/representations/blob-surface', label: 'Blob surface' }],
+            },
+          ],
         },
         {
           label: 'v5',

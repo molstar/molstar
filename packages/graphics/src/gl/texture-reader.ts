@@ -41,4 +41,9 @@ export interface TextureReader<A extends Uint8Array | Float32Array = Uint8Array>
 export interface TextureReaderOptions<F extends TextureReadFormat = TextureReadFormat> {
   /** `rgba8` by default */
   readonly format?: F;
+  /**
+   * The textures store their rows top to bottom (as a copy with `dTopDown` writes them; WebGPU's rendered content
+   * always does, WebGL's is bottom-up): the rectangle is taken in storage order, the rows read not flipped on the CPU
+   */
+  readonly topDown?: boolean;
 }

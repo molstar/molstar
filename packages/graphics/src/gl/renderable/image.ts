@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -77,6 +77,7 @@ export function ImageRenderable(
     uObjectId: ValueCell.create(id),
     dLightCount: ValueCell.create(globals.dLightCount),
     dColorMarker: ValueCell.create(globals.dColorMarker),
+    dLinearColor: ValueCell.create(globals.dLinearColor),
   };
   const shaderCode = ImageShaderCode;
   const renderItem = ctx.createGraphicsRenderItem(

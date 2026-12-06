@@ -1022,6 +1022,7 @@ export function createPagedMergedCuller(
 
   return {
     paged: true,
+    kernels: PagedCullKernels,
     values: culledValues,
     identityBase: 0,
     setIdentityOrder: () => {},

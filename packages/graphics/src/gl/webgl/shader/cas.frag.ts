@@ -130,8 +130,15 @@ vec3 FsrRcasF(
 }
 
 
+// the view's rectangle (\`uBounds\`, inset by half a texel of the texture read): no texel of another view sharing the
+// target is read, the clamp at the texture's edge where the view is the whole target
+vec2 bounded(vec2 uv) {
+    vec2 h = 0.5 * uTexSizeInv;
+    return clamp(uv, uBounds.xy + h, uBounds.zw - h);
+}
+
 vec4 FsrRcasLoadF(vec2 p) {
-    return texture2D(tColor, p * uTexSizeInv);
+    return texture2D(tColor, bounded(p * uTexSizeInv));
 }
 
 void main() {

@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ */
+
 export const assign_material_color = `
 #if defined(dNeedsMarker)
     float marker = uMarker;
@@ -23,6 +29,11 @@ export const assign_material_color = `
     // mix material with overpaint
     #if defined(dOverpaint)
         material.rgb = mix(material.rgb, vOverpaint.rgb, vOverpaint.a);
+    #endif
+
+    // the colour in linear light (dLinearColor): decoded once it is final
+    #ifdef dLinearColor
+        material.rgb = sRGBToLinear(material).rgb;
     #endif
 
     float emissive = uEmissive;
@@ -122,6 +133,9 @@ export const assign_material_color = `
     #endif
     #ifdef dOverpaint
         emissiveColor = mix(emissiveColor, vOverpaint.rgb, vOverpaint.a);
+    #endif
+    #ifdef dLinearColor
+        emissiveColor = sRGBToLinear(vec4(emissiveColor, 1.0)).rgb;
     #endif
     float e = emissive * emissiveAlpha;
     vec4 material = vec4(emissiveColor * e, e);

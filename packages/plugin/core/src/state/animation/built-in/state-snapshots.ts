@@ -3,12 +3,12 @@
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Adam Midlik <midlik@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
+import { normalizeCanvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
 import type { PluginContext } from '@molstar/plugin/context';
 import { PluginState } from '@molstar/plugin/state';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginStateSnapshotManager } from '../../manager/snapshots.js';
 import { PluginStateAnimation } from '../model.js';
 
@@ -37,7 +37,8 @@ async function setPartialSnapshot(
   }
 
   if (entry.canvas3d?.props) {
-    const settings = PD.normalizeParams(Canvas3DParams, entry.canvas3d.props, 'children');
+    // with the listed effects' params: the static ones drop the values of the effects not built in
+    const settings = normalizeCanvas3DProps(plugin.canvas3dEffects, entry.canvas3d.props);
     if (entry.camera?.current || entry.camera?.focus) {
       // Avoid multiple camera transitions (creates ugly cases when camera in old and new snapshot is the same)
       settings.camera = undefined;

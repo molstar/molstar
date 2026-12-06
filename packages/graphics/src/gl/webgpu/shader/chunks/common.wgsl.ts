@@ -73,6 +73,16 @@ fn luminance(c: vec3<f32>) -> f32 {
     return dot(c, vec3<f32>(0.2125, 0.7154, 0.0721));
 }
 
+// an sRGB colour decoded to linear light (\`dLinearColor\`, as GLSL's \`sRGBToLinear\`)
+fn sRGBToLinear3(c: vec3<f32>) -> vec3<f32> {
+    return select(pow(c * 0.9478672986 + vec3<f32>(0.0521327014), vec3<f32>(2.4)), c * 0.0773993808, c <= vec3<f32>(0.04045));
+}
+
+// linear light encoded to sRGB (as GLSL's linearTosRGB)
+fn linearToSRGB3(c: vec3<f32>) -> vec3<f32> {
+    return select(pow(c, vec3<f32>(0.41666)) * 1.055 - vec3<f32>(0.055), c * 12.92, c <= vec3<f32>(0.0031308));
+}
+
 ${depth_wgsl}
 
 ${pack_int_wgsl}

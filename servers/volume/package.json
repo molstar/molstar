@@ -12,7 +12,8 @@
       "molstar-src": "./src/*.ts",
       "types": "./lib/*.d.ts",
       "import": "./lib/*.js"
-    }
+    },
+    "./server/_test/*": null
   },
   "files": [
     "bin",

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The look's items as params (plugin › Canvas › Look and device): each section of `CanvasLook` as the engine's
@@ -30,6 +31,8 @@ export const CanvasLookSections = [
   'illumination',
   'depthOfField',
   'bloom',
+  'glowLight',
+  'toneMapping',
   'marking',
   'camera',
   'clipping',
@@ -43,6 +46,8 @@ const Effects = {
   outline: 'outline',
   depthOfField: 'dof',
   bloom: 'bloom',
+  glowLight: 'glowLight',
+  toneMapping: 'toneMapping',
 } as const;
 type EffectSection = keyof typeof Effects;
 const isEffect = (s: string): s is EffectSection => s in Effects;
@@ -75,6 +80,7 @@ export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
       ambientColor: R.ambientColor,
       ambientIntensity: R.ambientIntensity,
       exposure: R.exposure,
+      colorSpace: R.colorSpace,
       xrayEdgeFalloff: R.xrayEdgeFalloff,
       celSteps: R.celSteps,
     },
@@ -83,6 +89,8 @@ export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
     outline: { outline: PP.outline },
     depthOfField: { depthOfField: PP.dof },
     bloom: { bloom: PP.bloom },
+    glowLight: { glowLight: PP.glowLight },
+    toneMapping: { toneMapping: PP.toneMapping },
     fog: { fog: C.cameraFog },
     illumination: pickParams((C.illumination as Group).params, IlluminationLook),
     marking: {
@@ -107,7 +115,10 @@ export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
   };
 }
 
-const mapped = (e: LookEffect) => ({ name: e.on ? 'on' : 'off', params: e.on ? (e.params ?? {}) : {} });
+const mapped = (e: LookEffect | undefined = { on: false }) => ({
+  name: e.on ? 'on' : 'off',
+  params: e.on ? (e.params ?? {}) : {},
+});
 const effect = (m: { name: string; params?: object }): LookEffect =>
   m.name === 'on' ? { on: true, params: { ...(m.params ?? {}) } } : { on: false };
 
@@ -123,6 +134,7 @@ export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): 
         ambientColor: look.lighting.ambient.color,
         ambientIntensity: look.lighting.ambient.intensity,
         exposure: look.lighting.exposure,
+        colorSpace: look.lighting.colorSpace ?? R.colorSpace.defaultValue,
         ...look.lighting.params,
       };
     case 'fog':
@@ -161,9 +173,15 @@ export function canvasLookPatch(section: CanvasLookSection, v: Record<string, an
     case 'background':
       return { background: { color: v.color, transparent: v.transparent, style: v.style } };
     case 'lighting': {
-      const { light, ambientColor, ambientIntensity, exposure, ...params } = v;
+      const { light, ambientColor, ambientIntensity, exposure, colorSpace, ...params } = v;
       return {
-        lighting: { light, ambient: { color: ambientColor, intensity: ambientIntensity }, exposure, params },
+        lighting: {
+          light,
+          ambient: { color: ambientColor, intensity: ambientIntensity },
+          exposure,
+          colorSpace,
+          params,
+        },
       };
     }
     case 'fog':

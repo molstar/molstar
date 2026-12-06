@@ -6,7 +6,7 @@
 
 import { depth_wgsl } from './chunks/depth.wgsl.js';
 import { packing_wgsl } from './chunks/packing.wgsl.js';
-import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
+import { quad_vert_wgsl, texture_read_bounded_wgsl } from './chunks/quad.wgsl.js';
 
 /**
  * Depth of field: the color blurred by the circle of confusion of the nearest depth, planar or spherical around the
@@ -14,17 +14,19 @@ import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
  * WebGPU.
  *
  * The blur is a box weighted per sample, so it separates exactly: \`dDofPass\` 'horizontal' writes the weighted sums of
- * a row (rgb) and their weights (a), 'vertical' adds those of the column and mixes; 'single' does both in one pass
+ * a row (rgb) and their weights (a), 'vertical' adds those of the column and mixes; 'single' does both in one pass.
+ * Its reads stay within the view's rectangle (\`uBounds\`): the blur of one eye does not reach into the other's,
+ * which is not drawn yet or is the last frame's
  */
 export const dof_wgsl = /* wgsl */ `
 ${depth_wgsl}
 ${packing_wgsl}
 ${quad_vert_wgsl}
-${texture_read_wgsl('tColor')}
-${texture_read_wgsl('tDepthOpaque')}
-${texture_read_wgsl('tDepthTransparent')}
+${texture_read_bounded_wgsl('tColor')}
+${texture_read_bounded_wgsl('tDepthOpaque')}
+${texture_read_bounded_wgsl('tDepthTransparent')}
 #if defined(dDofPass_vertical)
-    ${texture_read_wgsl('tBlur')}
+    ${texture_read_bounded_wgsl('tBlur')}
 #endif
 
 override oBlurSize: i32 = 9;
@@ -47,7 +49,9 @@ fn getDepth(coords: vec2<f32>) -> f32 {
 fn getCOC(uv: vec2<f32>) -> f32 {
     let depth = getDepth(uv);
     let viewDist = getViewZ(depth);
-    let aposition = screenSpaceToViewSpace(vec3<f32>(uv, depth), uObject.uInvProjection);
+    // the view's own uv (\`uBounds\`: a stereo eye's half of the target), as its projection maps it
+    let viewUv = (uv - uObject.uBounds.xy) / (uObject.uBounds.zw - uObject.uBounds.xy);
+    let aposition = screenSpaceToViewSpace(vec3<f32>(viewUv, depth), uObject.uInvProjection);
     let focusDist = length(aposition - uObject.uCenter);
     var coc = 0.0;
     if (uObject.uMode == 0) {
