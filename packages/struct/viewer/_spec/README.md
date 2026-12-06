@@ -300,6 +300,15 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   listed, "Update Tree" never shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle
   (ui stage `reserve`), where the canvas draws the camera helper's scale line, so a long pill is cut (its label first,
   its words whole) before it runs under it.
+- **The scale bar** (`views/looks/scale-bar-box.ts`, `followScaleBar`): the camera helper's scale line is the engine's
+  drawing inside the canvas, so its box goes to the stage (`StageModel.setOverlayBox('scale-bar', box)`, ui stage §2,
+  Overlay boxes): its longest line (`maxWidth`: its length follows the zoom, its box does not), its ticks and its label
+  above it, where its `location` and offsets put it (`scaleBarBox`; the line's margin and ticks as graphics'
+  `scale-line.ts` draws them), told on each change of the stage's size, the device's `cameraHelper`, an attached view or
+  the canvas going quiet; `undefined` while it is not drawn (no view, off, the canvas under the empty mark). The bottom
+  row (the status, its notices, the row's bars, the toolbar) then lifts clear of it at every width, compact included,
+  where `reserve` is off. Why: the authors (GATE 2's look item a, "the stage keeps it clear"): at 800 px "Selection
+  cleared" lay over the 10 Å bar.
 - **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for a running root task that
   holds it (`StructTask.holds`, the task's choice: plugin › Reporting › Tasks; an export, a structural alignment), only
   once it has run the wait: a short one never flashes it, and a quiet run (the preview) is no task. Until then it is the
@@ -380,13 +389,15 @@ a press on a button that takes no focus (Safari) left it in the field that had i
 - **Opened while open**: the menu goes first, then opens where asked (the view closes the invocation it showed).
 - **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input); a key it took
   is prevented (mod+S, mod+O, mod+K never reach the browser); a chord a text field acts on itself (undo, redo, select
-  all, the clipboard) in a text field is the field's, never run on the scene (the viewer's own rule: ⌘ or Ctrl, no Alt,
-  Z Y A C V X, in a text input, a textarea or an editable element; a `<select>` keeps none). While the menu is open its
-  keys are its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). A press on the
-  viewer's own chrome where nothing takes the focus (a panel's text) leaves it on the page's body: the viewer's keys are
-  still its own there, run once (the canvas keeps its own path while the pointer is over it), until the focus goes
-  elsewhere or a press lands outside. Why: the author (2026-12-02), "Cmd + K only works when the canvas has focus". The
-  rail's corner item runs `view.open-commands`, as the key does.
+  all, the clipboard, paste as plain text) in a text field is the field's, never run on the scene (ui's shared rule,
+  `fieldKeepsChord`, commands §6.1: the platform's Mod only, Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, Mod+C, Mod+X,
+  Mod+V, Mod+Shift+V, no other modifier, the letter by `code` on a non-Latin layout; a text input, a textarea or an
+  editable element; a `<select>` and an `image` input keep none; GATE 2, question 3). While the menu is open its keys
+  are its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). A press on the viewer's
+  own chrome where nothing takes the focus (a panel's text) leaves it on the page's body: the viewer's keys are still
+  its own there, run once (the canvas keeps its own path while the pointer is over it), until the focus goes elsewhere
+  or a press lands outside. Why: the author (2026-12-02), "Cmd + K only works when the canvas has focus". The rail's
+  corner item runs `view.open-commands`, as the key does.
 - **Closed however the focus moved** (the author, 2026-11-26: "it's very hard to close the command menu if it doesn't
   have focus"): its scrim lets the pointer through (ui's `passThrough`), so the canvas behind stays usable. **Escape's
   one order** wherever the focus is in the viewer, or on nothing (a press on the canvas leaves it on the page's body):
@@ -1204,18 +1215,24 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
 
 ### Bar
 
-The stage's `selection` slot (F-SEL-10): while something is selected (any kind: its caption the summary's words), an
-elevated toolbar, made once (its items keyed by id, its caption, title and menu followed in place: a new pick keeps the
-focus and an open menu): the summary as a menu button (its caption the count; its menu its own rows, uncut, Menus:
-Focus, Make a component…, Measure…, Clip… open their section in the panel, More in Selection), then Color (the panel at
-Color: `view.show-section`, the one exception to the command-menu rule), Show as (the command menu on
-`representation.set` with the selection as its target), Hide (`representation.hide`), Clear (the focus is the toolbar's
-Clear focus: Stage). A clear of a selection leaves "Selection cleared" with Restore (`selection.previous`) in its place
-for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it): a toast (ui's `StatusPill`: Restore a button with its
-icon, the time a band at its foot, held while the pointer or the focus is on it, `SelectionBarModel.holdRestore`).
-Color, Show as and Hide read atoms: over other kinds only they are greyed "Select atoms first (the selection is 1 volume
-cell)" (`SelectionBarModel.atoms`), beside other kinds their title says what they act on ("Color the 1 residue …; leaves
-1 volume cell as is").
+The stage's `selection` slot (F-SEL-10): while something is selected (any kind), ui's `SelectionBar` (status §2; GATE 2,
+question 2: the bar the same in every app), made once (its actions keyed by id, its words followed in place: a new pick
+keeps the focus): the summary's words with its count (a press focuses the selection: `focus.set`), its ✕ right after
+them (Clear, `selection.clear`), Color (the panel at Color: `view.show-section`, the one exception to the command-menu
+rule), Show as (the panel at its Show as card), Hide (`representation.hide`), labelled buttons with no separators, then
+⋯, the selection's menu (Menus: its own rows, uncut: Focus, Make a component…, Measure…, Clip… open their section in the
+panel, an extension's `summary-menu` rows, More in Selection), opened above the bar (the stage's bottom row: `side`),
+its first row ringed from the keyboard. A toolbar: one Tab stop, ← → between its buttons. Its ✕ emptying it while it
+held the focus gives the focus to the canvas (`returnFocus`: the stage's canvas box). No Narrow to: no command narrows
+the selection to a kind. A clear of a selection leaves "Selection cleared" with Restore (`selection.previous`) in its
+place for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it): a toast (ui's `StatusPill`: Restore a button with
+its icon, the time a ring around it, held while the pointer or the focus is on it, `SelectionBarModel.holdRestore`),
+then its ✕ ("Dismiss", reached by Tab: `dismissRestore`, the toast and its time gone); a press elsewhere on it does
+nothing. Why the ✕: a notice with an action has one (ui status §1; the authors: "would work with toasts with undo as
+well"), and Restore stays safe from a stray click. Color, Show as and Hide read atoms: over other kinds only they are
+greyed "Select atoms first (the selection is 1 volume cell)" (`SelectionBarModel.atoms`), beside other kinds the
+sentence saying what they act on ("Color the 1 residue …; leaves 1 volume cell as is") is their accessible description
+and tip, their name their word.
 
 ### Tools
 
@@ -1253,8 +1270,9 @@ rest under More… (ui's default cut: the atom menu's nine rows, an extension's 
   pick of no structure, a node gone, `struct.target.no-structure`, `struct.scene.not-found`); any other failure false
   too, with a warning in the log, `struct.viewer.selection-check-failed`. A row of the selection's menu whose selection
   was cleared while it was open runs nothing and says so (a warning, `struct.selection.empty`, the selection's words).
-- **The bar's summary menu is not one of these**: its own rows (`menu`), uncut (its separated More in Selection last),
-  its Color, Show as and Hide the bar's buttons. Why: ui's cut is per `ContextMenus`, and the bar's menu was never cut.
+- **The bar's ⋯ menu is not one of these**: its own rows (`menu`) on a `ContextMenus` of its own (`mostRows` unbounded,
+  opened through `openRouteMenu`, so it is the one route menu open), uncut (its separated More in Selection last), its
+  Color, Show as and Hide the bar's buttons. Why: ui's cut is per `ContextMenus`, and the bar's menu was never cut.
 
 Why not `installMenuRoutes` on the canvas: its `find` is synchronous, and the canvas's kind is known only after
 `scene.pick` answers; its gesture is the canvas's own (below).
@@ -1383,7 +1401,9 @@ edits are saved, never undone (plugin › Session › Snapshots).
   row; ↑/↓, Home and End move the focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view
   switches in place: no row is made again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
-  (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
+  (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`), then its ✕ ("Dismiss",
+  reached by Tab: `dismissRestore`, the row and its time gone); a press elsewhere on the row does nothing. Why: a notice
+  with an action has one (ui status §1), and Restore stays safe from a stray click.
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
 - **Session** (the toolbar's More, v5's Save as File and Remote States): Save session (`session.save`, `archive`: with
   its data, v5's Session) and Save state (`tree`, v5's State) to the page's download, Open session… (`.molx`, `.molj`,
