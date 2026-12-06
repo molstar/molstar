@@ -448,9 +448,6 @@
   align-items: center;
   gap: var(--msui-space-1);
   max-width: 100%;
-  padding: 0 var(--msui-space-1);
-  border-radius: var(--msui-radius-sm);
-  background: var(--msui-band-ground);
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
@@ -459,6 +456,15 @@
   &:focus-within {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  /* no box of its own: each button its own see-through ground, as wide as its icon, the content showing past it */
+  & button {
+    background: color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 60%, transparent);
+  }
+
+  & button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 85%, transparent);
   }
 
   /* at the band's end corner, offset by the view's `band.end` (its content's own inset) */

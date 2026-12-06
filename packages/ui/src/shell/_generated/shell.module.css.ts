@@ -460,12 +460,9 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   z-index: 2;
   align-items: center;
   gap: var(--msui-space-1);
-  max-width: 100%;
-  padding: 0 var(--msui-space-1);
-  border-radius: var(--msui-radius-sm);
-  background: var(--msui-band-ground);
   opacity: 0;
   pointer-events: none;
+  max-width: 100%;
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
   display: flex;
   position: absolute;
@@ -473,6 +470,14 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   &[data-shown], &:focus-within {
     opacity: 1;
     pointer-events: auto;
+  }
+
+  & button {
+    background: color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 60%, transparent);
+  }
+
+  & button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 85%, transparent);
   }
 
   [data-edge="top"] > &, [data-edge="bottom"] > & {
