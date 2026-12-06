@@ -2,6 +2,8 @@
 
 ## Open
 
+- `stage/_test/stage-slots.test.tsx` injects the stage's CSS with its `&` rules stripped by a regex: jsdom still refuses
+  the sheet (four messages); the test reads the generated module instead (CARRIED).
 - A tree's rows moved back out of a closing fold's clip get no refocus: in Chrome a focused row there loses the focus
   to the page (the TREE lane, found in Chromium; dom § 7).
 - A hidden legend entry's mark and label in the muted ink (GATE 1 question 3, decided by the authors): FIXES.

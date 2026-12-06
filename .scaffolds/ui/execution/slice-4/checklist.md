@@ -16,7 +16,7 @@
 
 <!-- Stage 3: the runtime and the carried items -->
 - [ ] **DOM** (`briefs/dom.md`, strong) C10 `Kept`, the shell's frames on it; C13 `markChanged`
-- [ ] **CARRIED** (`briefs/carried.md`, fast) C9 reproduced first; the announcement test on fake timers
+- [x] **CARRIED** (`briefs/carried.md`, fast) C9 reproduced first; the announcement test on fake timers (`69a427462`)
 
 <!-- Stage 4: the words -->
 - [ ] **WORDS** (`briefs/words.md`, fast) C14 the specs' examples generic; the status line's app words
