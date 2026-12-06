@@ -2,25 +2,7 @@
 
 ## Open
 
-From the novice pass (2026-12-06: two agents, the stories and Struct\*'s viewer with a pasted structure; each bug below
-reproduced by the orchestrator in the pane):
-
-- `GroupedList`: Shift+↑↓ moves the focus but never extends the selection (Task 1 selected, the focus on Task 3);
-  Shift+click and Mod+click work. Check: an opened row's body is a `treeitem` and a focus stop. FIXES-2-UI.
-- A control whose `aria-label` hides its visible words: a toolbar item's caption ("12 picked" named "Pick"; a caption
-  kept whole named without its hosts), the speed button ("2×" named "Speed"), a `Select`'s button named without its
-  value. Its name holds its visible words (label in name). FIXES-2-UI.
-- The shell: a column folded into the rail by its header's Fold (a press or Enter) leaves the focus on the page body.
-  FIXES-2-UI.
-- `PlaybackBar` "disabled with why": the disabled clock and restart show their own tips ("Overview", "Play the
-  animation from here"), the reason only on their group; drawn at full contrast. FIXES-2-UI.
-- Struct\*'s inspector: a type switch then Undo does not restore the type's params as they were (Molecular Surface →
-  Gaussian Surface → Undo: Molecular Surface back with a Size row, a size factor it never had). Check: Mod+Z with the
-  focus on the type strip does nothing. FIXES-2-STRUCT.
-- Struct\*'s canvas legend for Element Symbol shows carbon grey while the canvas draws carbons by chain: check whose it
-  is (the theme's legend or the viewer's) and fix or file. FIXES-2-STRUCT.
-- LIST started Storybook from its worktree for a visual check; its update notice shows a version check likely reached
-  the network (the brief: never the network). The loop now says a lane never starts Storybook or a dev server.
+None.
 
 ## Done
 
@@ -42,6 +24,40 @@ Fixed by FIXES (`a6f718839`), each with a test or a checked story:
 - The legend's story installs no tooltip layer, so a cut entry's whole text cannot be seen there (played before GATE 1):
   FIXES.
 
+Found by the novice pass (2026-12-06: two agents, the stories and Struct\*'s viewer with a pasted structure; each bug
+below reproduced by the orchestrator in the pane):
+
+- `GroupedList`: Shift+↑↓ moves the focus but never extends the selection (Task 1 selected, the focus on Task 3);
+  Shift+click and Mod+click work. Check: an opened row's body is a `treeitem` and a focus stop. Fixed by FIXES-2-UI
+  (`dc143853b`).
+- A control whose `aria-label` hides its visible words: a toolbar item's caption ("12 picked" named "Pick"; a caption
+  kept whole named without its hosts), the speed button ("2×" named "Speed"), a `Select`'s button named without its
+  value. Its name holds its visible words (label in name). Fixed by FIXES-2-UI (`dc143853b`).
+- The shell: a column folded into the rail by its header's Fold (a press or Enter) leaves the focus on the page body.
+  Fixed by FIXES-2-UI (`dc143853b`).
+- `PlaybackBar` "disabled with why": the disabled clock and restart show their own tips ("Overview", "Play the animation
+  from here"), the reason only on their group; drawn at full contrast. Fixed by FIXES-2-UI (`dc143853b`).
+- Struct\*'s inspector: a type switch then Undo does not restore the type's params as they were (Molecular Surface →
+  Gaussian Surface → Undo: Molecular Surface back with a Size row, a size factor it never had). Check: Mod+Z with the
+  focus on the type strip does nothing. Fixed by FIXES-2-STRUCT (`e6887c8f5`): the inspector rereads at its own last
+  edit's end.
+- Struct\*'s canvas legend for Element Symbol shows carbon grey while the canvas draws carbons by chain: check whose it
+  is (the theme's legend or the viewer's) and fix or file. Graphics' theme legend, not the viewer's: filed in
+  `packages/struct/TODO.md` (FIXES-2-STRUCT).
+
+Carried into slice-4 and done there:
+
+- From slice-3: the command menu's announcement test (`command-menu/_test/a11y.test.tsx`, "says what a search found")
+  waits 0.8 s on real time: fake timers, CARRIED (`69a427462`).
+- From slice-3: app words left in the status line's tests, stories and spec ("Loaded 1tqn", "3 residues", `Cancel
+  Loading 1tqn`): generic words, WORDS (`8d3803f19`).
+
+From the lanes:
+
+- LIST started Storybook from its worktree for a visual check; its update notice shows a version check likely reached
+  the network (the brief: never the network). Placed: the loop says a lane never starts Storybook or a dev server; no
+  lane started one after.
+
 ## Carried
 
 - `Tree` and `VirtualList` have no Shift+↑↓ extend either (the grammar never said it): `ListSelection.extendFrom` is
@@ -52,10 +68,6 @@ Fixed by FIXES (`a6f718839`), each with a test or a checked story:
   rule (GATE 2 question 3): the next slice.
 - The package's domain words (`icon/molecular.ts`, `SnfgGlyph`, the stage's molecular placeholders, `forms/labels.ts`'s
   PDB words) and the tests' and stories' domain fixtures (GATE 2 question 4): a design item for the next slice.
-- From slice-3: the command menu's announcement test (`command-menu/_test/a11y.test.tsx`, "says what a search found")
-  waits 0.8 s on real time: CARRIED, fake timers.
-- From slice-3: app words left in the status line's tests, stories and spec ("Loaded 1tqn", "3 residues",
-  `Cancel Loading 1tqn`): WORDS.
 
 ## Fixed
 
