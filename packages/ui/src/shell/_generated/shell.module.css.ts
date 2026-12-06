@@ -12,8 +12,10 @@ export const classes = {
   'badge': 'msui-shell-badge',
   'band': 'msui-shell-band',
   'bandBody': 'msui-shell-bandBody',
+  'bandEnd': 'msui-shell-bandEnd',
   'bandFade': 'msui-shell-bandFade',
   'bandResize': 'msui-shell-bandResize',
+  'bandTitle': 'msui-shell-bandTitle',
   'bands': 'msui-shell-bands',
   'bottomHandle': 'msui-shell-bottomHandle',
   'busy': 'msui-shell-busy',
@@ -451,6 +453,50 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
       width: max-content;
       height: 100%;
     }
+  }
+}
+
+.msui-shell-bandEnd {
+  z-index: 2;
+  align-items: center;
+  gap: var(--msui-space-1);
+  max-width: 100%;
+  padding: 0 var(--msui-space-1);
+  border-radius: var(--msui-radius-sm);
+  background: var(--msui-band-ground);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+  display: flex;
+  position: absolute;
+
+  &[data-shown], &:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  [data-edge="top"] > &, [data-edge="bottom"] > & {
+    top: 0;
+    right: 0;
+  }
+
+  [data-edge="left"] > &, [data-edge="right"] > & {
+    flex-direction: column-reverse;
+    bottom: 0;
+    right: 0;
+  }
+}
+
+.msui-shell-bandTitle {
+  min-width: 0;
+  font-size: var(--msui-text-sm);
+  color: var(--msui-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+
+  [data-edge="left"] > .msui-shell-bandEnd > &, [data-edge="right"] > .msui-shell-bandEnd > & {
+    display: none;
   }
 }
 

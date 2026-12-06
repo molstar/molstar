@@ -10,7 +10,7 @@
 // the content (its backdrop the content's colour, fading past it over `--msui-stage-band-fade`, the faded part taking no
 // pointer) or pushing it (a pane at that edge, its hairline; the region's tree inset by the pushing bands).
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
   bind,
   drag,
@@ -25,7 +25,11 @@ import {
   watch,
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
+import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
+import { Button } from '../components/button/button.js';
+import { Icon, type IconName } from '../components/icon/icon.js';
 import { across, type BandBox, NoBands } from './bands.js';
+import { putBackMenu } from './view-menu.js';
 import { bandsOf, MinBandSize, type Side, type ViewRef } from './layout.js';
 import { KeptFrame } from './layer-hosts.js';
 import type { ShellModel } from './shell-model.js';
@@ -64,6 +68,7 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
   const box = derive(shell.bands.geometry, (g) => g.boxes.find((b) => b.ref === ref), sameBox);
   const mode = derive(box, (b) => b?.mode ?? 'over');
   const title = shell.paneTitle(ref);
+  const shown = new State(false);
   const el = (
     <section class={classes.band} data-band={ref}>
       <div class={classes.bandBody} data-band-body="">
@@ -80,8 +85,24 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
         {() => <div class={classes.bandFade} data-band-fade="" aria-hidden="true" />}
       </Show>
       <BandResize shell={shell} ref={ref} box={box} />
+      <BandEnd shell={shell} ref={ref} box={box} shown={shown} />
     </section>
   ) as HTMLElement;
+  // its end's chrome while the pointer is over it or the focus in it
+  const hovered = hoverOrFocus(el);
+  bind(hovered, (h) => shown.set(h));
+  // its menu on a right-click anywhere on it, and Shift+F10 (or the menu key) with the focus in it
+  on<MouseEvent>(el, 'contextmenu', (e) => {
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    openBandMenu(shell, ref, el, { x: e.clientX, y: e.clientY });
+  });
+  on<KeyboardEvent>(el, 'keydown', (e) => {
+    if (e.defaultPrevented || !((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu')) return;
+    e.preventDefault();
+    const r = (e.target as Element).getBoundingClientRect();
+    openBandMenu(shell, ref, el, { x: r.left, y: r.bottom });
+  });
   bind(title, (t) => setAttr(el, 'aria-label', t));
   // The fit (shell §2.1, Bands): what its content measures across its edge, told to the model while it shows (its size
   // is its content's, at most its cap, unless the person keeps one); one observer, its size read (no layout forced).
@@ -107,6 +128,180 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
     setStyle(el, 'height', `${b.rect.height}px`);
   });
   return el;
+}
+
+/** A band's fold button's icon: toward its edge. */
+export const foldIconOf = (edge: Side): IconName =>
+  edge === 'top'
+    ? 'chevron-up'
+    : edge === 'bottom'
+      ? 'chevron-down'
+      : edge === 'left'
+        ? 'chevron-left'
+        : 'chevron-right';
+
+const EdgeIcons: Record<Side, IconName> = {
+  top: 'panel-top',
+  bottom: 'panel-bottom',
+  left: 'panel-left',
+  right: 'panel-right',
+};
+
+/** A menu's rows are the person's acts (docking L1). */
+const P = { by: 'person' } as const;
+
+/**
+ * A band's menu (shell §2.1, Bands): Fold; Over the content or Pushing it (a choice); Move to › its other edges (a
+ * refused one greyed with its reason), Nearer the edge (not for the nearest); Hide (a view the person may remove; Put
+ * back returns it); Put back › every hidden view. The layout rows only where the person may move it.
+ */
+export function bandMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
+  const band = shell.bands.of(ref);
+  const def = shell.view(ref);
+  if (!band || !def) return [];
+  const t = shell.labels;
+  const items: ContextMenuItem[] = [];
+  items.push({
+    id: 'band-fold',
+    label: t.fold,
+    icon: foldIconOf(band.edge),
+    run: () => shell.bands.fold(ref, true, P),
+  });
+  if (shell.mayMove(ref)) {
+    const mode = shell.bands.modeOf(ref);
+    items.push(
+      {
+        id: 'band-over',
+        label: t.bandOver,
+        icon: 'layers',
+        checked: mode === 'over',
+        separated: true,
+        run: () => shell.bands.setMode(ref, 'over', P),
+      },
+      {
+        id: 'band-push',
+        label: t.bandPush,
+        icon: 'panel-top',
+        checked: mode === 'push',
+        run: () => shell.bands.setMode(ref, 'push', P),
+      },
+    );
+    const edges = (['top', 'bottom', 'left', 'right'] as const).filter((e) => e !== band.edge);
+    items.push({
+      id: 'band-move',
+      label: t.moveTo,
+      icon: 'move-3d',
+      separated: true,
+      run: () => {},
+      items: edges.map((edge) => {
+        const no = shell.placements.refusal(ref, 'band', edge);
+        return {
+          id: `band-edge:${edge}`,
+          label: t.bandEdge(edge),
+          icon: EdgeIcons[edge],
+          ...(no ? { disabled: no } : {}),
+          run: () => shell.place(ref, 'band', edge, P),
+        };
+      }),
+    });
+    if (!shell.bands.nearest(ref)) {
+      items.push({ id: 'band-nearer', label: t.bandNearer, icon: 'arrow-up', run: () => shell.bands.nearer(ref, P) });
+    }
+  }
+  if (def.removable !== false) {
+    items.push({ id: 'band-hide', label: t.hide, icon: 'eye-off', separated: true, run: () => shell.close(ref, P) });
+  }
+  const back = putBackMenu(shell);
+  if (back) items.push(back);
+  return items;
+}
+
+/** Opens a band's menu at `at` (its rows read now). */
+function openBandMenu(shell: ShellModel, ref: ViewRef, from: Element, at: { x: number; y: number }): void {
+  const items = bandMenu(shell, ref);
+  if (items.length) openContextMenu(from.closest<HTMLElement>('.msui-root') ?? document.body, at, items);
+}
+
+/**
+ * A band's little chrome (shell §2.1, Bands): no header; at its end its title, its menu (⋯) and its fold, shown while
+ * the pointer is over the band or the focus in it (`data-shown`; the keys reach them in the tab order).
+ */
+function BandEnd(props: {
+  shell: ShellModel;
+  ref: ViewRef;
+  box: ReadonlyState<BandBox | undefined>;
+  shown: ReadonlyState<boolean>;
+}) {
+  const { shell, ref, box } = props;
+  const t = shell.labels;
+  const title = shell.paneTitle(ref);
+  const edge = derive(box, (b) => b?.edge ?? 'top');
+  let menu!: HTMLElement;
+  const el = (
+    <div class={classes.bandEnd} data-band-end="">
+      <span class={classes.bandTitle} data-band-title="">
+        {title}
+      </span>
+      <span
+        data-band-menu=""
+        ref={(e: HTMLElement) => {
+          menu = e;
+          e.firstElementChild?.setAttribute('aria-haspopup', 'menu');
+        }}
+      >
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<Icon name="ellipsis" />}
+          title={derive(title, (x) => t.layoutMenu(x))}
+          onClick={() => {
+            const r = menu.getBoundingClientRect();
+            openBandMenu(shell, ref, menu, { x: r.left, y: r.bottom });
+          }}
+        />
+      </span>
+      <span data-band-fold="fold">
+        <Show when={edge}>
+          {(e) => (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon name={foldIconOf(e)} />}
+              title={derive(title, (x) => t.foldBand(x))}
+              onClick={() => shell.bands.fold(ref, true, P)}
+            />
+          )}
+        </Show>
+      </span>
+    </div>
+  ) as HTMLElement;
+  bind(props.shown, (on) => setAttr(el, 'data-shown', on));
+  return el;
+}
+
+/** Whether the pointer is over `band` or the focus in it: its end's chrome shows. */
+function hoverOrFocus(band: HTMLElement): ReadonlyState<boolean> {
+  const shown = new State(false);
+  let over = false;
+  let focused = false;
+  const show = () => shown.set(over || focused);
+  on(band, 'pointerenter', () => {
+    over = true;
+    show();
+  });
+  on(band, 'pointerleave', () => {
+    over = false;
+    show();
+  });
+  on(band, 'focusin', () => {
+    focused = true;
+    show();
+  });
+  on<FocusEvent>(band, 'focusout', (e) => {
+    focused = band.contains(e.relatedTarget as Node | null);
+    show();
+  });
+  return shown;
 }
 
 /** How a band grows along its axis as the pointer moves: away from its edge (+1 at the top and left, -1 else). */

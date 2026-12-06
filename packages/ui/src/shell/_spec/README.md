@@ -500,6 +500,13 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   line, `MinBandSize`, up to the cap; written once a frame, the gesture one undo step); a double-click fits it again
   (`bands.fit`: a view that fits itself does, `setFitter`, else the kept size is forgotten). `resize(band's id, px)`
   keeps a size too.
+- **Little chrome**: no frame header (its body the view's, `ViewPlacement` `band`); at its end (the right end across,
+  the bottom end upright) its title, its menu (⋯, `layoutMenu`) and its fold (`foldBand`), shown while the pointer is
+  over the band or the focus is in it (`data-shown`), in the tab order. Its menu (`bandMenu`, on ⋯, a right-click
+  anywhere on it, Shift+F10 or the menu key with the focus in it): Fold; Over the content or Pushing it (a choice,
+  `bandOver`, `bandPush`); Move to › its other edges (`bandEdge`, a refused one greyed with its reason); Nearer the edge
+  (not for the nearest, `bands.nearest`); Hide (a view the person may remove: hidden in place); Put back ›. The layout
+  rows only where the person may move it.
 - **Saved with the layout**: a band is a group of one view in `MainNode.bands` with its `edge`, its `mode` (the
   person's; none: the view's `band.mode`, else `over`), its `size` (a kept size; none: it fits) and `folded`; a stored
   band of a wrong shape refuses the layout (`validateLayout`).

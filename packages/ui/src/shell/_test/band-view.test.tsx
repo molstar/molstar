@@ -149,3 +149,89 @@ describe('the fit drawn', () => {
     expect(px(band(m, 'track'), 'height')).toBe(60);
   });
 });
+
+describe('little chrome', () => {
+  const end = (m: Mounted, ref: string) => band(m, ref).querySelector<HTMLElement>('[data-band-end]')!;
+  const rows = () => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
+  const row = (label: string) => rows().find((r) => r.textContent?.trim() === label);
+  const closeMenus = () => {
+    for (const el of document.querySelectorAll('[role="menu"]')) el.remove();
+  };
+  afterEach(closeMenus);
+
+  it('has no header: its title, menu and fold at its end, shown on hover or with the focus in it', () => {
+    const m = mountBands();
+    const track = band(m, 'track');
+    expect(track.querySelector('header:not([hidden])')).toBeNull();
+    expect(end(m, 'track').querySelector('[data-band-title]')!.textContent).toBe('Track');
+    expect(end(m, 'track').hasAttribute('data-shown')).toBe(false);
+    track.dispatchEvent(new PointerEvent('pointerenter'));
+    flush();
+    expect(end(m, 'track').hasAttribute('data-shown')).toBe(true);
+    track.dispatchEvent(new PointerEvent('pointerleave'));
+    flush();
+    expect(end(m, 'track').hasAttribute('data-shown')).toBe(false);
+    // the keys reach them: the focus in it shows them
+    const menuButton = end(m, 'track').querySelector<HTMLButtonElement>('[data-band-menu] button')!;
+    expect(menuButton.tabIndex).toBe(0);
+    expect(menuButton.getAttribute('aria-haspopup')).toBe('menu');
+    menuButton.focus();
+    flush();
+    expect(end(m, 'track').hasAttribute('data-shown')).toBe(true);
+    expect(end(m, 'track').querySelector('[data-band-fold] button')!.getAttribute('aria-label')).toBe('Fold Track');
+  });
+
+  it('opens its menu on a right-click anywhere on it: Fold, Over or Push, Move to, Nearer the edge, Hide', () => {
+    const m = mountBands();
+    // the app's move puts it at the top (a placement asked of the person would be refused there)
+    m.shell.move('bar', { kind: 'band', edge: 'top' });
+    flush();
+    band(m, 'bar').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40 }));
+    flush();
+    const labels = rows().map((r) => r.textContent?.trim());
+    expect(labels).toEqual(
+      expect.arrayContaining(['Fold', 'Over the content', 'Pushing it', 'Move to', 'Nearer the edge', 'Hide']),
+    );
+    expect(row('Over the content')!.getAttribute('aria-checked')).toBe('true');
+    row('Nearer the edge')!.click();
+    flush();
+    expect(m.shell.bands.list.map((b) => b.views[0])).toEqual(['bar', 'track']);
+  });
+
+  it('through the keys: Shift+F10 and the menu key open it from its controls; Move to greys a refused edge', () => {
+    const m = mountBands();
+    const menuButton = end(m, 'track').querySelector<HTMLButtonElement>('[data-band-menu] button')!;
+    menuButton.focus();
+    key(menuButton, 'F10', { shiftKey: true });
+    expect(row('Pushing it')).toBeDefined();
+    row('Pushing it')!.click();
+    flush();
+    expect(m.shell.bands.modeOf('track')).toBe('push');
+    closeMenus();
+    key(menuButton, 'ContextMenu');
+    row('Move to')!.click();
+    flush();
+    const left = row('Left')!;
+    expect(left.getAttribute('aria-disabled')).toBe('true');
+    expect(left.getAttribute('aria-description')).toContain('does not lie at the left');
+    row('Bottom')!.click();
+    flush();
+    expect(m.shell.placements.placed('track')).toEqual({ placement: 'band', side: 'bottom' });
+  });
+
+  it('Hide hides it in place; Put back returns it to its edge', () => {
+    const m = mountBands();
+    band(m, 'track').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    flush();
+    row('Hide')!.click();
+    flush();
+    expect(m.q('[data-band="track"]')).toBeNull();
+    band(m, 'bar').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    flush();
+    row('Put back')!.click();
+    flush();
+    row('Put back Track')!.click();
+    flush();
+    expect(m.shell.placements.placed('track')).toEqual({ placement: 'band', side: 'top' });
+  });
+});

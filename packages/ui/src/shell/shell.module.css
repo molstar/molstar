@@ -440,6 +440,56 @@
   }
 }
 
+/* Its little chrome (no header): at its end its title, its menu and its fold, shown while the pointer is over the band
+   or the focus in it; the end of a band across the content is its right end, of an upright one its bottom end. */
+.bandEnd {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  max-width: 100%;
+  padding: 0 var(--msui-space-1);
+  border-radius: var(--msui-radius-sm);
+  background: var(--msui-band-ground);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+
+  &[data-shown],
+  &:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  [data-edge="top"] > &,
+  [data-edge="bottom"] > & {
+    top: 0;
+    right: 0;
+  }
+
+  [data-edge="left"] > &,
+  [data-edge="right"] > & {
+    right: 0;
+    bottom: 0;
+    flex-direction: column-reverse;
+  }
+}
+
+.bandTitle {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--msui-text-sm);
+  color: var(--msui-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  [data-edge="left"] > .bandEnd > &,
+  [data-edge="right"] > .bandEnd > & {
+    display: none;
+  }
+}
+
 /* Its inner edge: a drag keeps a size, the arrows step it, a double-click fits it again; 6 px along the edge. */
 .bandResize {
   position: absolute;

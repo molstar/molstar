@@ -262,6 +262,21 @@ export class ShellBands {
     this.#write(options, (l) => setBand(l, ref, { size: undefined }));
   }
 
+  /**
+   * Folds it (it takes no room, its button waits in the corner stack) or unfolds it; a visibility act, the person's
+   * while locked too (docking L1), one undo step when theirs.
+   */
+  fold(ref: ViewRef, folded: boolean, options?: ActOptions): void {
+    if (!this.of(ref)) return;
+    this.#write(options, (l) => setBand(l, ref, { folded: folded ? true : undefined }));
+  }
+
+  /** Whether `ref`'s band is the nearest its edge (no band before it there). */
+  nearest(ref: ViewRef): boolean {
+    const b = this.of(ref);
+    return !b || this.list.find((x) => x.edge === b.edge) === b;
+  }
+
   /** One step nearer its edge (before the band before it there); nothing when it is the nearest. */
   nearer(ref: ViewRef, options?: ActOptions): void {
     if (!this.of(ref) || !this.#mayMove(ref, options)) return;
