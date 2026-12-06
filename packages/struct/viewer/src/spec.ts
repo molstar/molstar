@@ -119,7 +119,10 @@ export interface StageTopPart extends PartBase {
    * `maxShare` of the stage, until the person drags one (kept as `heightPx`'s), and follows it while shown.
    */
   contentHeight?(viewer: StructViewer): ReadonlyState<number | undefined>;
-  /** The most of the stage's height a band fitting its content takes (default `BandMaxShare`): past it, it scrolls. */
+  /**
+   * The most of the stage's height a band fitting its content takes (default the shell's 0.4; the shell's `band.maxShare`
+   * is one for every band: the least the parts give): past it, it scrolls.
+   */
   readonly maxShare?: number;
 }
 
@@ -311,7 +314,7 @@ export interface StructViewerExtension {
 /**
  * A lazy viewer part: its Scene other rows declared (`stub`), drawn as placeholders until its plugin part loads; then
  * `load` brings its rows (each over the stub of its id). Its other places are given whole in the stub, composed at
- * creation as an eager part's (their views the part's own chunks, `chunkView`: the start carries their ids, labels and
+ * creation as an eager part's (their views the part's own chunks, the shell's `lazyView`: the start carries their ids, labels and
  * `when`s only).
  */
 export interface LazyStructViewerExtension {

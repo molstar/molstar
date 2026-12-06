@@ -9,9 +9,16 @@
 // stops changing it (`viewerSpec.settings.debounceMs`), read back when the viewer is made. Never in a session or a
 // snapshot; an embedded viewer keeps nothing (F-SHELL-10).
 
-import type { ReadonlyState } from '@molstar/core/reactive';
-import { type AreaCorner, type Rect, clampRect, cornerRect, findView, railGroup } from '@molstar/ui/shell/layout';
+import {
+  type AreaCorner,
+  type Rect,
+  type ShellLayout,
+  cornerRect,
+  findView,
+  freeCorner,
+} from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
+import { UnmeasuredArea } from '@molstar/ui/shell/shell-types';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStagePaneBox } from './spec.js';
 
@@ -40,14 +47,6 @@ export interface LayoutKeeperOptions {
   readonly top?: () => number;
 }
 
-/** The corners a floating pane opens in, in order: the top ones (the bottom ones hold the status and the toolbar). */
-const PaneCorners: readonly AreaCorner[] = ['top-right', 'top-left', 'bottom-left', 'bottom-right'];
-
-/** The first corner not occupied (`PaneCorners`' order); the top right when every one is. */
-export function freeCorner(occupied: readonly AreaCorner[]): AreaCorner {
-  return PaneCorners.find((c) => !occupied.includes(c)) ?? 'top-right';
-}
-
 /** Reads the kept layout into the shell, writes the shell's and the panes' back; pops panes out and docks them. */
 export class LayoutKeeper {
   readonly #plugin: StructPlugin;
@@ -69,7 +68,10 @@ export class LayoutKeeper {
       shell.restore(kept.shell);
       this.#restoring = false;
     }
-    const sub = shell.layout.subscribe(() => this.#changed());
+    const sub = shell.layout.subscribe((l) => {
+      this.#afterReset(l);
+      this.#changed();
+    });
     this.#stop = () => sub.unsubscribe();
   }
 
@@ -83,29 +85,47 @@ export class LayoutKeeper {
   }
 
   /**
-   * The pane floated over the canvas: at its kept box, else in the stage's first free corner (`freeCorner`: the top
-   * right unless something shows there) below the bands over the canvas, `stagePane.floating`'s size.
+   * The pane floated over the canvas: at its kept box, else in the stage's first free corner (the shell's
+   * `freeCorner`, ui shell §2 Window geometry: the top right unless something shows there) below the bands over the
+   * canvas, `stagePane.floating`'s size.
    */
   popOut(id: string): void {
-    const box = this.#options.floating ?? DefaultStagePaneBox;
-    const corner = freeCorner(this.#options.occupied?.() ?? []);
-    const rect = this.#panes.get(id)?.rect ?? this.#cornerBox(box, corner);
+    const rect = this.#panes.get(id)?.rect ?? this.#cornerBox();
     // one move (the shell's `move`): out of the panel or its last window into a window at its box
     if (this.#shell.move(id, { kind: 'float', rect })) this.#shell.show(id);
     this.#panes.set(id, { floating: true, rect });
     this.#changed();
   }
 
-  /** A new pane's box: in the corner of the canvas below the bands over it (their divider never over the pane). */
-  #cornerBox(
-    box: { readonly width: number; readonly height: number; readonly inset: number },
-    corner: AreaCorner,
-  ): Rect {
-    const area = this.#shell.area.value;
+  /** A new pane's box: in a free corner of the canvas below the bands over it (their divider never over the pane). */
+  #cornerBox(): Rect {
+    const box = this.#options.floating ?? DefaultStagePaneBox;
+    const measured = this.#shell.area.value;
+    // the area `freeCorner` places in: before the stage is measured, its fallback (1200 x 800)
+    const area = measured.width > 0 ? measured : UnmeasuredArea;
     const top = Math.max(0, this.#options.top?.() ?? 0);
-    if (!top || !area.width) return cornerRect(area, box, corner, box.inset);
-    const r = cornerRect({ width: area.width, height: Math.max(0, area.height - top) }, box, corner, box.inset);
-    return clampRect({ ...r, y: r.y + top }, area);
+    const taken = this.#options.occupied?.() ?? [];
+    // narrower than the box and its insets, a row's left and right places coincide: a row is taken when both are
+    const narrow = area.width < box.width + 2 * box.inset;
+    const marked = narrow
+      ? taken.filter((c) =>
+          taken.includes(c.replace(/left|right/, (s) => (s === 'left' ? 'right' : 'left')) as AreaCorner),
+        )
+      : taken;
+    // a corner something shows in is taken: a point just inside it, where a pane there would lie
+    const at = (c: AreaCorner): Rect => ({
+      x: c.endsWith('left') ? box.inset : Math.max(0, area.width - box.inset - 1),
+      y: c.startsWith('top') ? top + box.inset : Math.max(0, area.height - box.inset - 1),
+      width: 1,
+      height: 1,
+    });
+    const options = { inset: box.inset, top };
+    // every corner taken: the top right, as when none is
+    return (
+      freeCorner(area, box, marked.map(at), options) ??
+      freeCorner(area, box, [], options) ??
+      cornerRect(area, box, 'top-right', box.inset)
+    );
   }
 
   /** The pane back in the panel (docked, on the rail), its floating box kept for the next Pop out. */
@@ -124,11 +144,27 @@ export class LayoutKeeper {
     else this.#shell.show(id);
   }
 
-  /** Reset layout: every pane's kept place forgotten (each opens at the spec's place again), the shell's default. */
-  reset(): void {
+  /**
+   * Every pane's kept place forgotten (each opens at the spec's place again): a reset of the layout (`view.reset-layout`)
+   * that ran. Kept aside until the next layout change: the layout back at `before` (the reset undone) brings them back,
+   * any other change drops them.
+   */
+  forget(before: ShellLayout): void {
+    this.#forgotten = { panes: new Map(this.#panes), before, reset: this.#shell.layout.value };
     this.#panes.clear();
-    this.#shell.resetLayout();
     this.#changed();
+  }
+
+  /** The places a reset forgot, while it may still be undone. */
+  #forgotten: { panes: Map<string, PanePlace>; before: ShellLayout; reset: ShellLayout } | undefined;
+
+  /** A layout change after a reset: its undo brings the forgotten places back; another change drops them. */
+  #afterReset(l: ShellLayout): void {
+    const f = this.#forgotten;
+    if (!f || l === f.reset) return;
+    this.#forgotten = undefined;
+    if (l === f.before || JSON.stringify(l) === JSON.stringify(f.before))
+      for (const [id, p] of f.panes) this.#panes.set(id, p);
   }
 
   /** Whether a pane is open now: docked and not hidden (on the rail, shown or under another panel), or in a window. */
@@ -184,42 +220,3 @@ const globalTimers = {
   setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
   clearTimeout: (id: unknown) => clearTimeout(id as ReturnType<typeof setTimeout>),
 };
-
-/**
- * A conditional tab whose `when` turns false while open gives way to the tab shown before it (EC-209; viewer ›
- * Layout): the rail's tabs are followed as they are shown, and the newest still present opens. Returns its stop.
- */
-export function conditionalTabs(
-  shell: ShellModel,
-  tabs: readonly { readonly id: string; readonly when?: ReadonlyState<boolean> }[],
-): () => void {
-  const ids = new Set(tabs.map((t) => t.id));
-  const shown: string[] = [];
-  const follow = shell.layout.subscribe((l) => {
-    const active = railGroup(l)?.active;
-    if (!active || !ids.has(active) || shown.at(-1) === active) return;
-    const at = shown.indexOf(active);
-    if (at >= 0) shown.splice(at, 1);
-    shown.push(active);
-  });
-  const stops = tabs
-    .filter((t) => t.when)
-    .map((t) =>
-      t.when!.subscribe((on) => {
-        const g = railGroup(shell.layout.value);
-        if (on || g?.active !== t.id) return;
-        const absent = shell.absent.value;
-        const present = (id: string) => id !== t.id && !absent.has(id);
-        // the newest shown before it, else the rail's first present tab (nothing recorded yet)
-        const before = [...shown].reverse().find(present) ?? tabs.find((x) => present(x.id))?.id;
-        if (!before) return;
-        shell.show(before);
-        // a folded rail stays folded: the tab it opens to is the one before
-        if (g.fold) shell.fold(g.id);
-      }),
-    );
-  return () => {
-    follow.unsubscribe();
-    for (const s of stops) s.unsubscribe();
-  };
-}

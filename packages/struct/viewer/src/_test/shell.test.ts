@@ -7,6 +7,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { isMac } from '@molstar/ui/commands/keys';
 import { DomCounts, domView, flush } from '@molstar/ui/dom';
 import { findView, viewOpen } from '@molstar/ui/shell/layout';
 import { viewMenu } from '@molstar/ui/shell/view-menu';
@@ -167,6 +168,44 @@ describe('the shell', () => {
     // nothing the person hid; the on-demand panels (Story, a plot) hidden until asked for (shell §2, hidden views)
     const shell = m.viewer.shell;
     expect(shell.hiddenViews.value.filter((id) => !shell.view(id)?.onDemand)).toHaveLength(0);
+  });
+
+  it("view.back, view.reset-layout and view.undo-layout are the shell's: its titles and icons; a reset the shell's layout undo takes back", async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    const shell = m.viewer.shell;
+    const labels = shell.labels;
+    expect(plugin.commands.get('view.back')).toMatchObject({ title: labels.backTitle, icon: 'chevron-left' });
+    expect(plugin.commands.get('view.reset-layout')).toMatchObject({
+      title: labels.resetLayoutTitle,
+      icon: 'list-restart',
+    });
+    shell.close('core.tab.snapshots');
+    const r = await plugin.commands.run('view.reset-layout', {}, { origin: 'person' });
+    expect(r).toMatchObject({ ok: true, message: labels.layoutResetMessage });
+    expect(shell.hiddenViews.value).not.toContain('core.tab.snapshots');
+    // the person's reset is one layout step back (ui shell §2, Resets): the shell's view.undo-layout, its title and key
+    expect(plugin.commands.get('view.undo-layout')).toMatchObject({
+      title: labels.undoLayout,
+      shortcut: { key: 'z', mod: true, alt: true },
+    });
+    expect(await plugin.commands.run('view.undo-layout', {}, { origin: 'person' })).toMatchObject({
+      ok: true,
+      message: labels.layoutUndoneMessage,
+    });
+    expect(shell.hiddenViews.value).toContain('core.tab.snapshots');
+    // its key on the viewer runs it, no other command (mod+Z is History's undo): reset again, the key takes it back
+    expect(plugin.commands.shortcuts(plugin.commands.get('view.undo-layout')!)).toEqual([
+      { key: 'z', mod: true, alt: true },
+    ]);
+    await plugin.commands.run('view.reset-layout', {}, { origin: 'person' });
+    expect(shell.hiddenViews.value).not.toContain('core.tab.snapshots');
+    const root = m.el.querySelector<HTMLElement>('.msui-root')!;
+    key(root, 'z', isMac() ? { metaKey: true, altKey: true } : { ctrlKey: true, altKey: true });
+    await m.viewer.settle();
+    expect(shell.hiddenViews.value).toContain('core.tab.snapshots');
+    // nothing to go back to: refused with its reason, the command's `when`
+    expect(plugin.commands.get('view.back')!.when?.({} as never)).toBe(labels.noBack);
   });
 
   it('F-SHELL-6: every side panel docks as Scene does: on the rail while open, another panel over it keeps it, ✕ back', async () => {

@@ -17,7 +17,7 @@ import { chordMatches, isMac } from '@molstar/ui/commands/keys';
 import { type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
-import { viewOpen } from '@molstar/ui/shell/layout';
+import { BandMaxShare, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { FoldedBands, ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
@@ -33,7 +33,7 @@ import {
 import { bindBand } from './bands.js';
 import type { DomCanvasOptions } from './dom-canvas-host.js';
 import { viewerExtension } from './commands.js';
-import { conditionalTabs, LayoutKeeper } from './layout.js';
+import { LayoutKeeper } from './layout.js';
 import { CornerOverlays } from './overlays.js';
 import { StagePanes } from './panes.js';
 import { composePlaces, partIdsOf, placeEditors, placeState, type ResolvedPlaces, sectionWhen } from './places.js';
@@ -155,8 +155,14 @@ export async function createStructViewer(
     defineViewerStyles();
     const { mode, compactWidth } = shellMode(spec);
     const embedded = mode === 'embedded';
-    // a folded band's button heads the stage's top-right column (viewer › Stage, Bands), never over it
-    const shell = new ShellModel({ mode, compactWidth, band: { foldTo: 'app' } });
+    // a folded band's button heads the stage's top-right column (viewer › Stage, Bands), never over it; the most of the
+    // stage a band takes, the least its parts ask, a part that asks nothing the shell's default (`band.maxShare` is one
+    // for every band)
+    const band = {
+      foldTo: 'app' as const,
+      maxShare: places.tops.length ? Math.min(...places.tops.map((t) => t.maxShare ?? BandMaxShare)) : BandMaxShare,
+    };
+    const shell = new ShellModel({ mode, compactWidth, band });
     const stage = new StageModel({
       empty: plugin.models.scene.roots.value.length === 0,
       mark: spec.splash !== false,
@@ -292,6 +298,7 @@ export async function createStructViewer(
           removable: false,
           place: t.dock ?? 'strip',
           compactBar: t.compactBar ?? t.dock !== 'foot',
+          // a conditional tab gone while open gives way to the one before it: the shell's (ui shell §2, Visible flags; EC-209)
           ...(tabWhen.get(t.id) ? { visible: tabWhen.get(t.id)! } : {}),
           ...(t.fill ? { fill: true } : {}),
           render: wrap(t.view, viewer),
@@ -329,7 +336,8 @@ export async function createStructViewer(
             render: wrap(p.view, viewer),
           }),
         ),
-      // the bands over the canvas: the shell's bands at the top, over it, no header (viewer › Sequence)
+      // the bands over the canvas: the shell's bands at the top, over it, no header (viewer › Sequence); out of the
+      // layout while not shown (its view unmounted, its brush with it), its kept size in the `layout` store (bands.ts)
       ...places.tops.map(
         (t): ShellViewDef => ({
           id: t.id,
@@ -347,24 +355,8 @@ export async function createStructViewer(
       ),
     ];
     undo.push(shell.registerViews(defs));
-    // a conditional tab gone while open gives way to the one before it (EC-209)
-    undo.push(
-      conditionalTabs(
-        shell,
-        places.tabs.map((t) => ({ id: t.id, ...(tabWhen.get(t.id) ? { when: tabWhen.get(t.id)! } : {}) })),
-      ),
-    );
-    // each band shows while its part says so, at its kept height, and leaves the layout when not (viewer › Stage)
-    for (const t of places.tops) {
-      const band = {
-        id: t.id,
-        shown: t.shown(viewer),
-        ...(t.heightPx ? { heightPx: t.heightPx } : {}),
-        ...(t.contentHeight ? { wanted: t.contentHeight(viewer) } : {}),
-        ...(t.maxShare !== undefined ? { maxShare: t.maxShare } : {}),
-      };
-      undo.push(bindBand(plugin, shell, band, options.timers));
-    }
+    // each band shows while its part says so, at its kept size, its content's height told to the shell (viewer › Stage)
+    for (const t of places.tops) undo.push(bindBand(plugin, shell, t, viewer, options.timers));
     // a section's `when` asked with the view's subject, a state answer followed (viewer › Places, sections)
     const whens = places.sections.map((s) => (s.when ? sectionWhen(plugin, s.id, s.when.bind(s)) : undefined));
     undo.push(() => whens.forEach((w) => w?.dispose()));
@@ -439,7 +431,7 @@ export async function createStructViewer(
         isPane: (id) => panes.isPane(id),
         popOut: (id) => panes.popOut(id),
         dock: (id) => panes.dock(id),
-        resetLayout: () => keeper.reset(),
+        forgetPlaces: (before) => keeper.forget(before),
         async legends(show) {
           const next = show ?? !legendsOn.value;
           await setLegendsShown(plugin, next);

@@ -9,13 +9,13 @@
 
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { StructViewContext } from '../../spec.js';
-import { chunkView } from '../../places.js';
+import { lazyView } from '@molstar/ui/shell/view-frame';
 
 /** Loads the panel's chunk (once; a test or a host may load it ahead). */
 export const loadSnapshotsPanel = () => import('./snapshots-view.js');
 
 // a chunk that fails to load (a redeploy since the page opened, the network) says so: never an empty panel
-export const SnapshotsView: ViewRenderer<StructViewContext> = chunkView(
+export const SnapshotsView: ViewRenderer<StructViewContext> = lazyView(
   () => loadSnapshotsPanel().then((m) => m.SnapshotsPanel),
-  'The Snapshots panel',
+  { what: 'The Snapshots panel' },
 );

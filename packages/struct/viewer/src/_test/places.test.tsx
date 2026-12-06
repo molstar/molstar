@@ -24,12 +24,13 @@ import {
   type PlaceContribution,
   resolvePlaces,
   type SectionPart,
+  type StructViewContext,
   type StructViewerSpec,
   type ToolbarPart,
 } from '../index.js';
 import { loadPaneChrome } from '../panes.js';
-import { chunkView, menuRows } from '../places.js';
-import { conditionalTabs } from '../layout.js';
+import { menuRows } from '../places.js';
+import { lazyView } from '@molstar/ui/shell/view-frame';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { railGroup, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel } from '@molstar/ui/shell/shell-model';
@@ -413,10 +414,9 @@ describe('the places, their edges', () => {
     });
     shell.registerViews([tab('a'), { ...tab('b'), visible: on }]);
     shell.show('b');
-    const stop = conditionalTabs(shell, [{ id: 'a' }, { id: 'b', when: on }]);
+    // the shell's own giving way (ui shell §2, Visible flags): nothing of the viewer's
     on.set(false);
     expect(railGroup(shell.layout.value)?.active).toBe('a');
-    stop();
   });
 
   it("never in the image export: the request names only the engine's overlays, the preview none of the corners'", async () => {
@@ -429,26 +429,39 @@ describe('the places, their edges', () => {
     expect(m.el.querySelectorAll('[data-struct-overlays] [data-struct-overlay]').length).toBeGreaterThan(0);
   });
 
-  it('a chunk that fails to load leaves one line in its place', async () => {
+  it("a chunk that fails to load leaves one line in its place, the shell's Retry beside it (lazyView)", async () => {
+    // a view's context as the shell gives it: the line's words are the shell's labels
+    const ctx = { shell: new ShellModel() } as unknown as StructViewContext;
     const host = document.createElement('div');
-    const view = chunkView<object>(() => Promise.reject(new Error('gone')), 'The Selection panel');
-    const stop = view.mount(host, {}, undefined as never);
+    let fail = true;
+    const panel = { mount: (el: HTMLElement) => (el.replaceChildren('the panel'), () => {}) };
+    const view = lazyView<StructViewContext>(
+      () => (fail ? Promise.reject(new Error('gone')) : Promise.resolve(panel)),
+      { what: 'The Selection panel' },
+    );
+    const stop = view.mount(host, ctx, undefined as never);
     await microtasks();
-    expect(host.textContent).toBe('The Selection panel could not load (gone): reload the page.');
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('The Selection panel could not loadRetry');
+    // Retry asks again: loaded now, the view in its place
+    fail = false;
+    host.querySelector('button')!.click();
+    await microtasks();
+    expect(host.textContent).toBe('the panel');
     stop();
     // a chunk that loads but whose mount throws: the same line
-    const throwing = chunkView<object>(
+    const throwing = lazyView<StructViewContext>(
       async () => ({
         mount: () => {
           throw new Error('broken');
         },
       }),
-      'The History panel',
+      { what: 'The History panel' },
     );
     const other = document.createElement('div');
-    const off = throwing.mount(other, {}, undefined as never);
+    const off = throwing.mount(other, ctx, undefined as never);
     await microtasks();
-    expect(other.textContent).toBe('The History panel could not load (broken): reload the page.');
+    expect(other.querySelector('[role="status"] span')?.textContent).toBe('The History panel could not load');
+    expect(other.querySelector('button')?.textContent).toBe('Retry');
     off();
   });
 });

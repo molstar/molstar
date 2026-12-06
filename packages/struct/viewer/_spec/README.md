@@ -24,7 +24,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `views/state-tree/` | the state tree page: `state-tree-model.ts` (headless), the chunk's `state-tree-page.tsx`, its loader `state-tree-view.ts` (State tree)                                                                                  |
 | `views/trajectory/` | the frames' timeline (`frames.ts`), the picked group rows and framed structures (`frame-rows.ts`), the frame row (`frame-row.tsx`), its inspector, the chip and bar (`frames-bar.tsx`, `frames-views.tsx`) (Trajectory) |
 | `stage.tsx`         | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                                                                                                     |
-| `bands.ts`          | the bands over the canvas: shown, closed, their kept height (Stage)                                                                                                                                                     |
+| `bands.ts`          | the bands over the canvas on the shell's bands: when they show, their content's height told, their kept size in the store (Stage)                                                                                       |
 | `status.ts`         | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage)                                                                                                                              |
 | `playback.tsx`      | the playback bar's host pieces (Stage › Playback)                                                                                                                                                                       |
 | `ports.ts`          | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                                                                                                        |
@@ -52,9 +52,11 @@ like any other; what it needs that the root lacks is the plugin's to add.
 
 - **A spec is plain data** (`StructViewerSpec`): `places` (the one list of contributions: the built-ins' parts, then a
   host's or an extension's), `tabs`, `cards`, `toolbar` (`PlaceOrder`: ids, `'...'` every entry not named, in the
-  places' order, at most one), `overrides` by part id (`null` removes, an object patches), `layout`, `theme`, `splash`,
-  `badge`, `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `overlay` (Places). The default is a fresh
-  value.
+  places' order, at most one; a list without it keeps only the parts it names, where the shell's `ordered` puts the
+  others last; an id named twice counts once), `overrides` by part id (`null` removes, an object patches; the shell's
+  `ordered` and `overridden` under both, ui shell §2 Contributions, their refusals the codes below), `layout`, `theme`,
+  `splash`, `badge`, `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `overlay` (Places). The default
+  is a fresh value.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.scene`). An id a list or an override names that no part has
   fails creation, `struct.viewer.unknown-part` / `unknown-override`, with `data.id` (EC-221), before anything is made;
   an id an override removes is skipped in a list; two parts with one id fail `struct.compose.duplicate-id` (the places
@@ -66,10 +68,10 @@ like any other; what it needs that the root lacks is the plugin's to add.
   placeholders; its chunk loads as its plugin part starts loading, and its rows replace the stubs (same id) once both
   are in: until then the owner reads `loading`, so a picked stub stays. Its other places are given whole in the stub (a
   stage pane, a toolbar button, a menu row) and composed at creation as an eager part's, owned by its id: their views
-  are the part's own chunks (`chunkView`), so the start carries their ids, labels and `when`s only. A chunk that fails,
-  or rows the model refuses (an id taken), leave the owner `failed` with the error: the stub says so with Retry, which
-  asks the chunk again; said once (`struct.place.view-threw`). A mounted extension removed from the plugin takes its
-  viewer part's entries with it.
+  are the part's own chunks (`chunkView`, the shell's `lazyView`), so the start carries their ids, labels and `when`s
+  only. A chunk that fails, or rows the model refuses (an id taken), leave the owner `failed` with the error: the stub
+  says so with Retry, which asks the chunk again; said once (`struct.place.view-threw`). A mounted extension removed
+  from the plugin takes its viewer part's entries with it.
 - **A part's view** is a `ViewRenderer<StructViewContext>`: the shell's context with `plugin` and `viewer`. Every view
   reads the plugin's models and runs its commands; none reaches the engine.
 - **Creation** (`createStructViewer(plugin, element, spec?, options?)`, after the plugin is made): resolve the places;
@@ -133,10 +135,14 @@ are `config.<area>.<item>` (plugin › Configuration).
 - **Moving between views is a command** (`view.open`, `view.show-section`, `view.back`, `view.close`, `view.pop-out`,
   `view.dock`, `view.expand`, `view.fullscreen`, `view.reset-layout`, `view.show-tabs`, `view.set-layout`, `view.xr`,
   `view.next-theme`, `view.legends` (show, hide, toggle; kept in the settings' `layout.legends` over
-  `viewerSpec.legends.show`); effect `view`, never a step). They are the page's: the viewer mounts them on its plugin as
-  the `viewer` extension and removes them with itself, so a headless plugin has none. A view is named by its part id or
-  its last segment (`scene`); an unknown one fails `struct.viewer.unknown-view`, one several parts end in
-  `struct.viewer.ambiguous-view` naming them. Why: a host's rail, a key and ours do the same.
+  `viewerSpec.legends.show`); effect `view`, never a step). `view.back`, `view.reset-layout` and `view.undo-layout`
+  (mod+alt+Z, no other command's key) are the shell's own (`shellCommands`, ui shell §3.9: their titles, icons and
+  rules; a person's reset one step of the shell's layout undo, the panes' kept places forgotten with it once it ran,
+  back with its undo); `view.expand` and `view.fullscreen` stay the viewer's while the shell's take no `on`. They are
+  the page's: the viewer mounts them on its plugin as the `viewer` extension and removes them with itself, so a headless
+  plugin has none. A view is named by its part id or its last segment (`scene`); an unknown one fails
+  `struct.viewer.unknown-view`, one several parts end in `struct.viewer.ambiguous-view` naming them. Why: a host's rail,
+  a key and ours do the same.
 - **Stage panes** (`stage-pane` parts, `panes.ts`, F-SHELL-17): docked in the panel (on-demand, above) or a window over
   the canvas, kept inside the stage when moved, resized or the stage shrinks (the shell's windows, EC-359); the bottom
   sheet when compact (never a third column). Their chrome (the title bar's buttons, the strip of names) is a chunk
@@ -157,7 +163,8 @@ are `config.<area>.<item>` (plugin › Configuration).
   switching keeps the others open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`.
   `view.reset-layout` forgets every kept place.
 - **A conditional tab** (`rail-tab` with `when`): on the rail while it holds; when it turns false while open, the tab
-  shown before it opens (`conditionalTabs`, EC-209); its place in a kept layout stays (EC-202).
+  shown before it opens (the shell's giving way, ui shell §2 Visible flags; EC-209); its place in a kept layout stays
+  (EC-202).
 - **Pages** (`page` parts): the full main area, opaque, over the stage (the shell's page layer), off the rail; opened by
   a command (`view.open` names one, its `context` the shell's subject); a page whose `command` the plugin lacks is not
   made. The default viewer has none (the state tree is a docked panel: State tree).
@@ -169,7 +176,9 @@ are `config.<area>.<item>` (plugin › Configuration).
   before the parts register, so they land where the person left them). Embedded keeps nothing (F-SHELL-10). Never in a
   session or a snapshot. `viewer.settle()` (after the plugin's) and `dispose()` write what waits: no write runs later
   from its timer, inside another test or after the viewer. Why: the debounce's timer outliving a settle put a
-  `settings.set` into other tests' recorded runs on a slow machine.
+  `settings.set` into other tests' recorded runs on a slow machine. Not the shell's `keepLayout` (ui shell §2,
+  Persistence) while that one runs on its own timer: the viewer's write runs on `StructViewerOptions.timers`. A new
+  floating pane's corner is the shell's `freeCorner` (ui shell §2, Window geometry), what shows in a corner taking it.
 
 ## Places
 
@@ -187,7 +196,8 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   places only keep a failing one from taking the shell down. A `when` factory (a tab's, a pane's, an overlay's) that
   throws leaves its entry out (`placeState`); a view whose mount throws draws nothing (`mountPlace`,
   `struct.place.view-threw`); a menu row whose `args` throw runs nothing (`struct.place.args-threw`); each said once a
-  plugin, a warning. A lazy chunk that fails to load leaves one line in its place (`chunkView`).
+  plugin, a warning. A lazy chunk that fails to load leaves one line in its place with Retry (the shell's `lazyView`, ui
+  shell §2 Lazy views; `chunkView` for an extension's part).
 - **One places model** (`viewer.places.model`, the plugin's `PlacesModel`, plugin › Extensions › Places): every entry,
   the spec's first (owner `viewer`), then each extension's, one id each. A per-context place (the menu rows, a scene row
   part, a Scene other row) is read from it (`placeEntries`, `shown`): its `when` asked there, again each time the place
@@ -315,15 +325,17 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   inner edge; the person may make it push the canvas from its menu); the stage keeps its chrome below it (the content
   pane's insets), and a folded band's button heads the stage's top-right column (`band.foldTo: 'app'`, `FoldedBands`);
   shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept layout
-  never brings back a band that should not show); shown at its last height, kept in the plugin's `layout` store
-  (`bands.<id>`, written 400 ms after a resize ends: `bands.ts`), else at what its content wants (`contentHeight`,
-  followed while shown and as the stage's size changes, at most `maxShare` of the stage, default `BandMaxShare` 0.4:
-  past it the band scrolls), else `heightPx` (a band hidden and shown again, a reload). A double-click on its resize bar
-  goes back to what its content wants and follows it again, the kept height forgotten (ui shell §3.3, `setFitter`). Why
-  its content's height: a fixed one cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of
-  the residues); why a share: many tracks never take the canvas. Open: `over` lies on the canvas's top, while the author
-  asked for a band never over the structure (`push` keeps all of the canvas); which is the default is the maintainers'
-  call.
+  never brings back a band that should not show, and its view unmounts with its brush); its size the shell's band's (ui
+  shell §2.1, Bands): what its content wants (`contentHeight`, told as the band's content, `bands.setContent`, as it
+  changes, as the band comes back and over any other measure told to the shell, its own observer's: the part's wins), at
+  most `band.maxShare` of the main area (the least its parts' `maxShare`, the shell's one for every band, default 0.4:
+  past it the band scrolls), else `heightPx` (its `region.size`); a size the person keeps (a drag on its inner edge)
+  kept in the plugin's `layout` store (`bands.<id>`, written 400 ms after it changes: `bands.ts`) and shown again at it
+  (a band hidden and shown again, a reload). A double-click on its resize bar fits it again (the shell's `bands.fit`),
+  the kept size forgotten in the store too. Why its content's height: a fixed one cut the band's tracks (the
+  orchestrator's look at 1TQN: the ruler and a sliver of the residues); why a share: many tracks never take the canvas.
+  Open: `over` lies on the canvas's top, while the author asked for a band never over the structure (`push` keeps all of
+  the canvas); which is the default is the maintainers' call.
 
 ## Command menu
 
@@ -904,10 +916,10 @@ code: `@molstar/struct-plugin/testing-picks`).
   Overlay).
 - **Hover label**: a residue hovered in the band shows the canvas's hover label (its lines the plugin's hover from the
   `sequence` surface), at the stage's corner or beside the pointer as the label's setting says (beside it: kept inside
-  the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed (`hoverRelay`):
-  its moves (the last one a frame) and its leaving dispatched from a hidden hover source in its stage
-  (`data-struct-hover-relay`, found once a mount), as the stage's own; the band unmounted relays a leave. Why one label:
-  the band and the canvas name a residue the same way, in one place.
+  the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed by the shell's
+  band (`relayHover`, ui shell §2.1 Bands): its moves (the last one a frame) and its leaving dispatched from a hidden
+  hover source in its stage, as the stage's own; the band unmounted relays a leave. Why one label: the band and the
+  canvas name a residue the same way, in one place.
 - **Brush** (`BandBrush`): the ruler's rail, always shown (Seq\*'s `navigator.rail.atFit: shown`, the plugin's viewer's
   config: drawn at the fit as at any zoom, a hover growing it), is the band's range brush: a sweep along it zooms to
   that range, its window's grips zoom, its body pans, a double-click fits. Seq\*'s `navigator` behavior, registered on
@@ -1262,7 +1274,7 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
 - **Legends** (`stage-looks.tsx`, in the stage's `topRight` column): the legends of the themes the visible
   representations are colored by (`lookMenu.legends`; uniform none), in the stage's top-right column, under the hover
   label's `top-right` place (stacked, never overlapping; a floating stage pane opens in another corner while they show,
-  `layout.ts` `freeCorner`), on the raised surface (the same in both UI themes), at most `viewerSpec.legends.max` (3),
+  the shell's `freeCorner`), on the raised surface (the same in both UI themes), at most `viewerSpec.legends.max` (3),
   each table at most 12 items then "… n more", a gradient a ramp, one with no entries never drawn;
   `viewerSpec.legends.show` is the default, **false** (legends off until asked for: the author, 2026-11-27), and the
   person's `view.legends` (the command menu's View group, the canvas menu's Hide legends) is kept over it in the
@@ -1474,18 +1486,18 @@ is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`ex
 ## State tree
 
 The plugin's cells for experts (F-TREE-1), a docked rail tab (`core.tab.state-tree`, list-tree, after Selection, while
-the plugin has `state.get`; a chunk loaded at its first open through `chunkView`, as Settings, Snapshots, Animation,
-Export and History are: a chunk that fails, one line saying so and to reload, never an empty panel (the review's empty
-first open: an app rebuilt under an open page, its chunk's old name gone; reproduced, the panel itself reads the tree as
-it is when it mounts); `core.page.state-tree` its retired name), **split as Scene** (the author, 2026-11-30; ui's
-`ViewSplit`, one ratio of the panel): the toolbar and the tree above, the picked cell below, the lower part's share kept
-(`keptSplit`, the `layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it is about, and had
-no rail icon. Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state commands
-do: not found and ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open` with
-`context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene is
-mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens the
-folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a command
-run as the person's.
+the plugin has `state.get`; a chunk loaded at its first open through the shell's `lazyView`, as Settings, Snapshots,
+Animation, Export and History are: a chunk that fails, one line saying so with Retry, never an empty panel (the review's
+empty first open: an app rebuilt under an open page, its chunk's old name gone; reproduced, the panel itself reads the
+tree as it is when it mounts); `core.page.state-tree` its retired name), **split as Scene** (the author, 2026-11-30;
+ui's `ViewSplit`, one ratio of the panel): the toolbar and the tree above, the picked cell below, the lower part's share
+kept (`keptSplit`, the `layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it is about, and
+had no rail icon. Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state
+commands do: not found and ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open`
+with `context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene
+is mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens
+the folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a
+command run as the person's.
 
 - **The tree** (`@molstar/ui`'s `Tree`, virtual): `plugin.models.stateTree`'s nodes, a level a step (12 px), the kind's
   icon (a scene kind's, else the object's type class), the label, the object's description muted, no transformer id; a

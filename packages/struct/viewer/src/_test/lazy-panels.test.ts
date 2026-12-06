@@ -8,6 +8,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import type { ViewRenderer } from '@molstar/ui/dom';
+import { ShellModel } from '@molstar/ui/shell/shell-model';
 import { StateTreeView } from '../views/state-tree/state-tree-view.js';
 import { SettingsView } from '../views/settings/settings-tab.js';
 import { SnapshotsView } from '../views/snapshots/snapshots-tab.js';
@@ -16,7 +17,7 @@ import { ExportView } from '../views/export/export-view.js';
 import { HistoryTabView } from '../views/history/history-tab.js';
 
 // A rail panel whose chunk fails to load (viewer › Places, a lazy chunk that fails: a redeploy since the page opened, the
-// network) says so and how to get it back, never an empty panel: the State tree's first open after the app was
+// network) says so with the shell's Retry (`lazyView`, ui shell §2 Lazy views), never an empty panel: the State tree's first open after the app was
 // rebuilt under an open page (slice-5's review: "the panel empty; after a page reload it shows the tree").
 
 // hoisted above the imports: each factory throws as a failed fetch of its chunk does
@@ -51,12 +52,13 @@ describe('a lazy panel whose chunk fails', () => {
     ['The History panel', HistoryTabView as ViewRenderer<never>],
   ];
   for (const [what, view] of panels) {
-    it(`${what}: one line saying it could not load and to reload, never empty`, async () => {
+    it(`${what}: one line saying it could not load, with Retry, never empty`, async () => {
       const host = document.createElement('div');
-      const stop = view.mount(host, {} as never, undefined as never);
+      const stop = view.mount(host, { shell: new ShellModel() } as never, undefined as never);
       await settle();
       await settle();
-      expect(host.textContent).toMatch(new RegExp(`^${what} could not load \\(.*\\): reload the page\\.$`));
+      expect(host.querySelector('[role="status"] span')?.textContent).toBe(`${what} could not load`);
+      expect(host.querySelector('[role="status"] button')?.textContent).toBe('Retry');
       stop();
     });
   }
