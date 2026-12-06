@@ -692,14 +692,16 @@ row has them.
   it here."; a node that goes closes it (EC-37). One `NodeInspector` per picked node, made again for another node and
   for a new definition (its `formShape`: the params, each choice list, the choices not loaded; a type or theme that
   loaded), else loaded in place; the node's params and definition read by `scene.read-node` (plugin › Scene › Read a
-  node), again each time its version moves; never made again under an open edit (`NodeInspector.editing`: a drag's
-  transaction, a picker's press), the node read again when the last one ends; a second pointer down while a press is
-  open ends that press first (committed), and a press ends at its own pointer's release only (`beginGesture`'s gesture
-  passed to `endGesture`); a press open when its inspector goes (another pick, the node removed: EC-37) or its view
-  unmounts is cancelled, never committed. Why: a replaced or abandoned press orphaned its transactions (`editing` stuck,
-  `transactions.idle()` never resolved). The full form's Type, Color theme and Size theme list the plugin's catalog
-  (plugin › Themes › Catalog), a pick of one not loaded registering it first. Why: a form kept from the first inspection
-  never offered what loaded after (§late-parts-read-now).
+  node), again each time its version moves, and once more when an edit of the node open as a read began has ended by its
+  end (its update lands with the version read, its overlay goes with no new one: what was read is the overlay's, a type
+  picked before it loaded with no params of its own); never made again under an open edit (`NodeInspector.editing`: a
+  drag's transaction, a picker's press), the node read again when the last one ends; a second pointer down while a press
+  is open ends that press first (committed), and a press ends at its own pointer's release only (`beginGesture`'s
+  gesture passed to `endGesture`); a press open when its inspector goes (another pick, the node removed: EC-37) or its
+  view unmounts is cancelled, never committed. Why: a replaced or abandoned press orphaned its transactions (`editing`
+  stuck, `transactions.idle()` never resolved). The full form's Type, Color theme and Size theme list the plugin's
+  catalog (plugin › Themes › Catalog), a pick of one not loaded registering it first. Why: a form kept from the first
+  inspection never offered what loaded after (§late-parts-read-now).
 - **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
   replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
@@ -727,8 +729,9 @@ row has them.
   `themes.appliesNow`, each painted with what it applies to what the node draws, Looks › Swatches; Uniform a dot on its
   own color, `NodeInspector.uniform`: the node's while uniform, else the theme's default; picked, a press opens its
   picker, ui's `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one gesture) under "Color
-  <current>"; opacity (%) and size (×, where the type has a size factor) as a small form, made again for a new type. A
-  theme runs `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
+  <current>"; opacity (%) and size (×, where the type has a size factor) as a small form, made again for a new type and
+  for a size factor that came or went (an undo back to a type reads the params it had: they and its rows as before the
+  switch). A theme runs `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
   `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
   carries over: the params both types have with one default (opacity, quality, …; EC-249); a param whose default differs
   is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a

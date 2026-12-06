@@ -211,6 +211,39 @@ describe('the scene inspector', () => {
     expect(params.params.sizeFactor).toBe(2);
   });
 
+  it('a type switch undone puts the type back as it was: its params deep-equal, its quick section the same rows (Molecular Surface → Gaussian Surface → Undo)', async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const typeOf = async () =>
+      ((await run('scene.read-node', { node: id })) as unknown as { value: { params: { type: unknown } } }).value.params
+        .type as { name: string; params: Record<string, unknown> };
+    const settled = async () => {
+      await read();
+      await plugin.settle();
+      await read();
+    };
+    // picked before its chunk loads: read first with no params of its own, then with them all once the update lands
+    m.current.value!.setType('molecular-surface');
+    await settled();
+    const before = await typeOf();
+    const rows = Object.keys(m.current.value!.quick.value!.params);
+    expect(before.name).toBe('molecular-surface');
+    // the quick section is what the type's params have (its size factor: the wireframe's line, 1.5)
+    expect(rows).toEqual('sizeFactor' in before.params ? ['opacity', 'size'] : ['opacity']);
+    m.current.value!.setType('gaussian-surface');
+    await settled();
+    expect((await typeOf()).name).toBe('gaussian-surface');
+    await run('history.undo');
+    await settled();
+    expect(await typeOf()).toEqual(before);
+    const i = m.current.value!;
+    expect(i.type.value).toBe('molecular-surface');
+    expect(Object.keys(i.quick.value!.params)).toEqual(rows);
+    expect(i.quick.value!.values.value).toEqual(
+      'sizeFactor' in before.params ? { opacity: 100, size: before.params.sizeFactor } : { opacity: 100 },
+    );
+  });
+
   it('F-REPR-3: opacity in percent, as alpha by its path', async () => {
     const m = make();
     const id = await inspectCartoon();

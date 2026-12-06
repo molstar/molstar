@@ -172,8 +172,9 @@ export class NodeInspector {
   readonly #open = new Set<Transaction<unknown>>();
   /** Called when the last open edit ends (the model reads the node again then). */
   idle: (() => void) | undefined;
-  /** The type the quick section was made for. */
+  /** What the quick section was made for: the type, and whether its params had a size factor. */
   #quickType: string | undefined;
+  #quickSize = false;
   #disposed = false;
 
   constructor(
@@ -241,6 +242,7 @@ export class NodeInspector {
   #quickForm(i: Inspection): ParamsFormModel {
     this.#quickType = ((i.params as Values | undefined)?.type as Mapped | undefined)?.name;
     const quick = this.#quickValues(i);
+    this.#quickSize = quick.size !== undefined;
     const params: PD.Params = { opacity: PD.Numeric(100, { min: 0, max: 100, step: 1 }, { label: 'Opacity' }) };
     // a volume representation's quick section is Opacity only: its size factor is a line's, in the full form
     if (quick.size !== undefined && i.node.kind !== 'volume-representation')
@@ -347,8 +349,11 @@ export class NodeInspector {
     const quick = this.#quick.value;
     if (!quick) return;
     const type = ((i.params as Values | undefined)?.type as Mapped | undefined)?.name;
-    // the quick section follows the type: made again for a new one (Size only where it has a size factor)
-    if (type !== this.#quickType) this.#quick.set(this.#quickForm(i));
+    // the quick section follows the type: made again for a new one (Size only where it has a size factor), and for
+    // the same type whose size factor came or went (a type picked before it loaded reads with no params of its own
+    // until its update lands; an undo back to it reads them all)
+    const size = this.#quickValues(i).size !== undefined;
+    if (type !== this.#quickType || size !== this.#quickSize) this.#quick.set(this.#quickForm(i));
     else quick.load({ ...quick.values.value, ...this.#quickValues(i) } as never);
   }
 
@@ -623,6 +628,9 @@ export class SceneInspectorModel {
 
   async #read(n: SceneNode) {
     const seq = ++this.#reads;
+    // an edit of the node open as the read starts is laid over what it reads (`scene.read-node`: committed ⊕ pending)
+    const overlaid = () => this.#overlaid(n.id);
+    const under = overlaid();
     const kinds = isEntitiesRow(n.kind);
     const r = kinds
       ? undefined
@@ -659,6 +667,17 @@ export class SceneInspectorModel {
       this.#current.set(next);
       now?.dispose();
     }
+    // the edit ended while the node was read: its update landed with the version read, its overlay went with no new
+    // one, so what was read is the overlay's (a type picked before it loaded: no params of its own); read again
+    if (under && !overlaid()) this.reading = this.#read(node);
+  }
+
+  /** An edit of the node's params is open (a transaction at `cell:<ref>/<form path>`, plugin › Models › Overlay). */
+  #overlaid(id: Ref) {
+    const prefix = `cell:${id}/`;
+    for (const k of this.host.plugin.commands.transactions.optimistic.keys())
+      if (k.startsWith(prefix) && k !== `${prefix}visible`) return true;
+    return false;
   }
 
   dispose() {
