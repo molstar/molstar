@@ -1,0 +1,126 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DomHost, domView, flush } from '../../../dom/index.js';
+import { type Mounted, microtasks, mountShell } from '../../../shell/_test/fixture.js';
+import { state } from '../../../state.js';
+import { Tree } from '../tree.js';
+
+// A row's focus (tree §1): a key moves the focus to the next row, and what follows a focus follows it: the pane it is
+// in is focused and active, its window raised. Frames are run by hand (a stub `DomHost.requestAnimationFrame`).
+
+interface Row {
+  readonly id: string;
+}
+
+const host = DomHost.requestAnimationFrame;
+let frames: ((t: number) => void)[] = [];
+/** Runs the frames asked for, and those they ask for, then the microtasks. */
+const runFrames = async () => {
+  for (let i = 0; i < 10 && frames.length; i++) for (const f of frames.splice(0)) f(0);
+  await microtasks();
+};
+let m: Mounted | undefined;
+beforeEach(() => {
+  frames = [];
+  DomHost.requestAnimationFrame = (f) => {
+    frames.push(f);
+  };
+});
+afterEach(() => {
+  m?.dispose();
+  m = undefined;
+  DomHost.requestAnimationFrame = host;
+  document.body.innerHTML = '';
+});
+
+/** A tree of `n` rows in a view `layers`, in a window; every row's label cut (its box narrower than its text). */
+async function mount(n = 30) {
+  const rows = state<readonly Row[]>(Array.from({ length: n }, (_, i) => ({ id: `r${i}` })));
+  const def = {
+    id: 'layers',
+    title: 'Layers',
+    icon: 'file' as const,
+    render: domView(() => (
+      <Tree
+        rows={rows}
+        rowKey={(r) => r.id}
+        level={() => 0}
+        aria-label="Layers"
+        render={(r) => ({ label: `Item ${r.id} with a label longer than its row` })}
+      />
+    )),
+  };
+  m = mountShell([{ def, probe: { mounts: 0, cleanups: 0 } }], { moves: 'all' });
+  m.shell.show('layers');
+  m.shell.float('layers');
+  flush();
+  await runFrames();
+  const tree = m.root.querySelector<HTMLElement>('[role="tree"]')!;
+  const item = (id: string) => tree.querySelector<HTMLElement>(`[data-tree-key="${id}"] [role="treeitem"]`)!;
+  const cut = () => {
+    for (const part of tree.querySelectorAll('[data-tip-part]')) {
+      Object.defineProperty(part, 'scrollWidth', { configurable: true, value: 300 });
+      Object.defineProperty(part, 'clientWidth', { configurable: true, value: 100 });
+    }
+  };
+  const focused = () => document.activeElement?.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
+  const tip = () => {
+    const t = m!.root.querySelector<HTMLElement>('[role="tooltip"]');
+    return t && !t.hidden ? t.textContent : undefined;
+  };
+  const key = async (k: string) => {
+    (document.activeElement as HTMLElement).dispatchEvent(
+      new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
+    );
+    flush();
+    await runFrames();
+    cut();
+  };
+  return { shell: m.shell, tree, item, cut, focused, tip, key };
+}
+
+describe('a row’s focus', () => {
+  it('a key moves it to the next row; the pane is focused and active, its window raised', async () => {
+    const t = await mount();
+    const other = await (async () => {
+      // another window over it: the focus in the tree raises the tree's
+      t.shell.registerViews([{ id: 'notes', title: 'Notes', icon: 'file', render: domView(() => <p>notes</p>) }]);
+      t.shell.show('notes');
+      t.shell.float('notes');
+      flush();
+      await runFrames();
+      return t.shell.layout.value.windows.find((w) => w.group.views.includes('notes'))!;
+    })();
+    const z = () => {
+      const ws = t.shell.layout.value.windows;
+      return ws.find((w) => w.group.views.includes('layers'))!.z > ws.find((w) => w.group.id === other.group.id)!.z;
+    };
+    expect(z()).toBe(false);
+    t.cut();
+    t.item('r0').focus();
+    flush();
+    await runFrames();
+    expect(t.focused()).toBe('r0');
+    expect(z()).toBe(true);
+    await t.key('ArrowDown');
+    expect(t.focused()).toBe('r1');
+    await t.key('ArrowDown');
+    await t.key('ArrowDown');
+    expect(t.focused()).toBe('r3');
+    expect(t.item('r3').tabIndex).toBe(0);
+    expect(t.item('r0').tabIndex).toBe(-1);
+    expect(t.shell.paneStatus('layers').value).toMatchObject({ active: true, focused: true });
+    await t.key('End');
+    expect(t.focused()).toBe('r29');
+    await t.key('Home');
+    expect(t.focused()).toBe('r0');
+  });
+});
