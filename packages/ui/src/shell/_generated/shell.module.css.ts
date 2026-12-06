@@ -170,10 +170,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 
   &[data-folded] {
     flex: none;
-
-    & [data-msui-view] > :not(header) {
-      display: none;
-    }
   }
 }
 

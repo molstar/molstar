@@ -66,7 +66,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `dock-folds.ts`                       | `DockFolds`: a folded part unfolded under a drag (§3.10)                                                                                     |
 | `dock-drag.tsx`                       | `DockDrag`: the press (slop, long press, locked and fixed), its one listener, the swallowed click (§3.10)                                    |
 | `dock-session.tsx`                    | `createDockSession`: the drag itself, the overlay it makes, the drop, Move to's read (the drag's chunk, §3.10)                               |
-| `layer-hosts.tsx`                     | `CardHost`, `PageHost`, `ModalHost`, `KeptFrame` (§3.6)                                                                                      |
+| `layer-hosts.tsx`                     | `CardHost`, `PageHost`, `ModalHost` (§3.6), `KeptFrame` (§3.1, on `Kept`)                                                                    |
 | `shell-overlays.tsx`                  | `BusyOverlay`, `FileDrop` (§3.6)                                                                                                             |
 | `compact-view.tsx`                    | `Compact`: the compact layout (§3.7)                                                                                                         |
 | `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                                                           |
@@ -681,8 +681,10 @@ keeps its state (a canvas is not rebuilt).
   window's rectangle, the bodies kept): a drag's frames write the layout, and only what the drag moves is written.
 - **Bodies are kept across moves** (`ViewBodies`): a view's body is made once, in a scope of its own, and handed to the
   frame that shows it now; released by every frame it is paused and detached, not disposed. It is disposed when the view
-  leaves the layout and every layer. Why: a scroll, a draft or a plot's zoom survives popping out, docking back and
-  folding.
+  leaves the layout and every layer. A frame (`KeptFrame`) holds the body in a `Kept` (dom §1): taken the first time the
+  frame shows it (`open`), hidden and paused while `open` is false (a group folded to its header, a band folded) or the
+  frame is paused, the focus in it then going to the header's fold button, else its first control. Why: a scroll, a
+  draft or a plot's zoom survives popping out, docking back and folding.
 - **What drags** (§3.10): a tab (its view), a docked view's header (its view), a group header's empty part (its group,
   `moveGroup`: a header with tabs), a rail button or a folded edge's button (its view), a band's end (its view: the band
   has no header and no title, D10, so its fold and ⋯ are its handle; a click on them stays theirs, a press moved past
@@ -776,8 +778,11 @@ keeps its state (a canvas is not rebuilt).
   showed last; where: `bottomFold` `rail` (the rail's foot; the handle when no rail shows) or `handle` (`BottomHandle`:
   a tab at the main area's bottom edge, 8 px in from the group's start, raised as the stage's pills); the main area at
   full height. **A lower group** folded on its own shows its 32 px header inside its column (its tabs, ✕ and its unfold
-  button); a press on the header's own part unfolds it. Desktop only (compact has the sheet). Why: a strip beside the
-  rail repeated its buttons, a band across the main area took its room (gate 0b, the authors).
+  button); a press on the header's own part unfolds it; its body is hidden and paused by its frame's kept part (`Kept`,
+  dom §1; made when the group first unfolds, if it started folded), and the focus in the group as it folds or unfolds
+  goes to the new header's fold button (the press's), else its selected tab (dom §7). Desktop only (compact has the
+  sheet). Why: a strip beside the rail repeated its buttons, a band across the main area took its room (gate 0b, the
+  authors).
 - **A kept body goes back to the frame it was taken from** (`ViewBodies`): a frame in a paused group (folded) does not
   follow the layout, so a pane can take the view's body meanwhile; when that pane lets go, the body returns to the frame
   still there (a mark holds its place). Why: a view moved back into a folded group after a restore showed its header

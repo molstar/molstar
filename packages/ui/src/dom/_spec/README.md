@@ -11,6 +11,7 @@ its sections (`dom §2.2`). The code is the truth for how.
 | `frame.ts`, `work.ts`, `host.ts`                                 | the frame lane, `FrameState`, frame callbacks; work queues, `latest`; `DomHost` (§3, §8)                           |
 | `jsx-runtime.ts`, `jsx-types.ts`, `render.ts`, `writes.ts`       | JSX, props, regions, event delegation, `render`; the writes (§4)                                                   |
 | `control-flow.ts`, `motion.ts`                                   | `Show`, `Switch`/`Match`, `Dynamic`, `For`, `activity`, time slicing; `Motion` (§5)                                |
+| `kept.ts`                                                        | `Kept` (§1)                                                                                                        |
 | `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `workQueue`, `latest`, `drag` (§6)                   |
 | `drop-target.ts`                                                 | `dropTarget`, `dragHasFiles` (§6)                                                                                  |
 | `long-press.ts`                                                  | `longPress` (§6)                                                                                                   |
@@ -36,6 +37,12 @@ its sections (`dom §2.2`). The code is the truth for how.
   Why: hidden UI that stays mounted does no work.
 - `onActive(fn)` is for what bindings cannot pause (observers, frame loops, timers); `scope.follow(state)` makes a scope
   active while a state is true (its own subscription never pauses).
+- **A kept part** (`Kept({ when, children, returnFocus? })`): `children` built the first time `when` holds, in a scope
+  of its own, then only shown (`display: contents`: no box of its own) and hidden (`display: none`, the scope paused, as
+  `activity`'s), never built again; it follows `when` while an outer scope is paused. A `when` that turns false during
+  the build lets it finish, then hides. Hidden with the focus inside, the focus goes to `returnFocus()`, else its
+  nearest focusable ancestor (§7). Why: a part hidden and shown again (a folded group's body, a tab's panel) keeps its
+  state and costs nothing while hidden, and one never shown is never built. `Show` is for what goes when hidden.
 
 ## 2. Updates
 

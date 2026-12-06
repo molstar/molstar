@@ -182,8 +182,22 @@
    definite one, so a content of `height: 100%` (a bar standing upright) draws at the band's height, not at none; a
    taller content grows it (`max-content`), so it scrolls with its padding. A band across the content keeps its
    content's height (the fit). */
-[data-band][data-edge="left"] > * > .frame[data-placement="band"] > .bodyWrap > .body > * > .bodyContent,
-[data-band][data-edge="right"] > * > .frame[data-placement="band"] > .bodyWrap > .body > * > .bodyContent {
+[data-band][data-edge="left"]
+  > *
+  > .frame[data-placement="band"]
+  > [data-msui-kept]
+  > .bodyWrap
+  > .body
+  > *
+  > .bodyContent,
+[data-band][data-edge="right"]
+  > *
+  > .frame[data-placement="band"]
+  > [data-msui-kept]
+  > .bodyWrap
+  > .body
+  > *
+  > .bodyContent {
   height: 100%;
   min-height: max-content;
 }

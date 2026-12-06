@@ -106,13 +106,9 @@
     display: none;
   }
 
-  /* A folded tab group: its header only (its view's body hidden, and paused by the view). */
+  /* A folded tab group: its header only (its view's body hidden and paused by its frame's kept part, shell §3.3). */
   &[data-folded] {
     flex: 0 0 auto;
-
-    & [data-msui-view] > :not(header) {
-      display: none;
-    }
   }
 }
 

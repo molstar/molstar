@@ -212,6 +212,7 @@ export function ViewFrame(props: ViewFrameProps) {
       icon={<Icon name={props.fold.icon} />}
       title={derive(title, (t) => (props.fold?.unfold ? shell.labels.unfoldGroup(t) : shell.labels.foldGroup(t)))}
       class={classes.headerButton}
+      data-fold=""
       onClick={() => props.fold?.run()}
     />
   ) : null;

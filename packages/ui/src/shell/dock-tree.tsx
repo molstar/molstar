@@ -13,6 +13,7 @@ import { fitSize } from './fit.js';
 import { Badge, badgedLabel } from './badge.js';
 import { columnFolded, foldIcon, foldPlace, isFolded } from './folds.js';
 import {
+  deepActiveElement,
   drag,
   effect,
   frameState,
@@ -527,53 +528,76 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
     (a, b) => a.active === b.active && a.rail === b.rail && a.fold === b.fold && sameList(a.views, b.views),
   );
   const key = derive(state, (s) => `${s.active}|${s.rail}|${s.fold}|${s.views.join(',')}`);
-  const open = derive(node, (g) => !g?.fold);
-  return (
+  // Its body shows unless the group is folded to its header (shell §3.3); folded whole (to its edge, into the rail) the
+  // group's node hides, and pauses it.
+  const open = derive(shell.layout, (l) => !(isFolded(l, id) && foldPlace(l, id)?.kind === 'header'));
+  // The frame is made anew when what its header shows changes (a fold's icon, the tabs): the focus that was in it goes
+  // to the new header (dom §7): to its fold button when it was on the old one (the press that folded or unfolded it),
+  // else to its selected tab, else its fold button.
+  let refocus: 'fold' | 'tab' | undefined;
+  const group =
     // A row's tooltip card goes outside the group, toward the roomier side (the main area).
-    <div class={classes.group} data-group={id} data-tip-edge="" data-msui-region="">
-      <Show when={key}>
-        {() => {
-          const s = state.value;
-          if (!s.active) return null;
-          const ref = s.active;
-          const tabs =
-            !s.rail && s.views.length > 1 ? (
-              <Tabs shell={shell} views={s.views} active={ref} menu={(r) => viewMenu(shell, r)} />
-            ) : undefined;
-          let header!: HTMLElement;
-          return (
-            <KeptFrame
-              shell={shell}
-              bodies={bodies}
-              ref={ref}
-              placement="docked"
-              head={s.rail ? 'rail' : 'header'}
-              tabs={tabs}
-              open={open}
-              headerRef={(el) => {
-                header = el;
-                // a press on a folded header's own part (not a tab or a button) unfolds it (shell §3.3)
-                on(el, 'click', (e) => {
-                  if (!(e.target as Element).closest('button') && isFolded(shell.layout.value, id))
-                    shell.unfold(id, undefined, { by: 'person' });
-                });
-              }}
-              // ✕ (docking L2, one close rule): the open view hidden where it is, in every group, the rail's too (✕
-              // never folds; the rail's button does); an on-demand view back to the view it was shown over (shell §2)
-              onClose={isRemovable(shell, ref) ? () => shell.close(ref, { by: 'person' }) : undefined}
-              // the fold button (shell §3.1): the group folds (the column into the rail, the left to its edge, …)
-              fold={
-                s.fold
-                  ? { icon: s.fold, unfold: s.fold === 'chevron-up', run: () => shell.toggleFold(id, { by: 'person' }) }
-                  : undefined
-              }
-              menu={() => viewMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
-            />
-          );
-        }}
-      </Show>
-    </div>
-  );
+    (
+      <div class={classes.group} data-group={id} data-tip-edge="" data-msui-region="">
+        <Show when={key}>
+          {() => {
+            onCleanup(() => {
+              const active = deepActiveElement(group.ownerDocument);
+              refocus = !active || !group.contains(active) ? undefined : active.closest('[data-fold]') ? 'fold' : 'tab';
+            });
+            const s = state.value;
+            if (!s.active) return null;
+            const ref = s.active;
+            const tabs =
+              !s.rail && s.views.length > 1 ? (
+                <Tabs shell={shell} views={s.views} active={ref} menu={(r) => viewMenu(shell, r)} />
+              ) : undefined;
+            let header!: HTMLElement;
+            return (
+              <KeptFrame
+                shell={shell}
+                bodies={bodies}
+                ref={ref}
+                placement="docked"
+                head={s.rail ? 'rail' : 'header'}
+                tabs={tabs}
+                open={open}
+                headerRef={(el) => {
+                  header = el;
+                  // a press on a folded header's own part (not a tab or a button) unfolds it (shell §3.3)
+                  on(el, 'click', (e) => {
+                    if (!(e.target as Element).closest('button') && isFolded(shell.layout.value, id))
+                      shell.unfold(id, undefined, { by: 'person' });
+                  });
+                }}
+                // ✕ (docking L2, one close rule): the open view hidden where it is, in every group, the rail's too (✕
+                // never folds; the rail's button does); an on-demand view back to the view it was shown over (shell §2)
+                onClose={isRemovable(shell, ref) ? () => shell.close(ref, { by: 'person' }) : undefined}
+                // the fold button (shell §3.1): the group folds (the column into the rail, the left to its edge, …)
+                fold={
+                  s.fold
+                    ? {
+                        icon: s.fold,
+                        unfold: s.fold === 'chevron-up',
+                        run: () => shell.toggleFold(id, { by: 'person' }),
+                      }
+                    : undefined
+                }
+                menu={() => viewMenu(shell, ref, { anchorRect: () => anchorIn(header, shell, bodies.ui.main) })}
+              />
+            );
+          }}
+        </Show>
+      </div>
+    ) as HTMLElement;
+  watch([key], () => {
+    if (!refocus) return;
+    const tab =
+      refocus === 'tab' ? group.querySelector<HTMLElement>('header [role="tab"][aria-selected="true"]') : null;
+    refocus = undefined;
+    (tab ?? group.querySelector<HTMLElement>('header [data-fold]'))?.focus({ preventScroll: true });
+  });
+  return group;
 }
 
 /**

@@ -10,11 +10,13 @@
 // A frame keeps its view's body (shell §3.1): made once, its state kept while it is hidden (a folded group, another tab
 // in front), paused meanwhile, resumed when it shows; and where the focus goes when it hides (dom §7).
 
+import { batch } from '@molstar/core/reactive';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { flush } from '../../dom/index.js';
+import { domView, flush } from '../../dom/index.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { findView } from '../layout.js';
-import { type Mounted, mountShell, probeView } from './fixture.js';
+import type { ShellModel } from '../shell-model.js';
+import { key, type Mounted, mountShell, probeView } from './fixture.js';
 
 beforeAll(() => stubPointerCapture());
 
@@ -84,5 +86,71 @@ describe('a kept frame (shell §3.1)', () => {
     flush();
     expect(m.probes.layers.scope!.active).toBe(true);
     expect(m.probes.layers.mounts).toBe(1);
+  });
+
+  it('a group that starts folded to its header makes its body when it first unfolds (dom §1)', () => {
+    m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      probeView('layers', { order: 1 }),
+      probeView('notes', { order: 2 }),
+    ]);
+    const shell = m.shell;
+    batch(() => {
+      shell.show('layers');
+      shell.splitBelow('notes');
+      shell.toggleFold(findView(shell.layout.value, 'notes')!.group.id);
+    });
+    flush();
+    const lower = findView(shell.layout.value, 'notes')!.group.id;
+    expect(m.groupNode(lower)!.hasAttribute('data-folded')).toBe(true);
+    expect(m.frame('notes')).not.toBeNull();
+    expect(m.probes.notes.mounts).toBe(0);
+    shell.toggleFold(lower);
+    flush();
+    expect(m.probes.notes.mounts).toBe(1);
+    expect(m.frame('notes')!.querySelector('[data-probe="notes"]')).not.toBeNull();
+  });
+
+  it('the fold pressed from the keyboard: the focus on the same header’s unfold button, and back (dom §7)', () => {
+    const { m } = mountColumn();
+    const fold = m.frame('notes')!.querySelector<HTMLElement>('[aria-label="Fold Notes"]')!;
+    fold.focus();
+    key(fold, 'Enter');
+    fold.click();
+    flush();
+    expect(document.activeElement).toBe(m.frame('notes')!.querySelector('[aria-label="Unfold Notes"]'));
+    const unfold = document.activeElement as HTMLElement;
+    key(unfold, 'Enter');
+    unfold.click();
+    flush();
+    expect(document.activeElement).toBe(m.frame('notes')!.querySelector('[aria-label="Fold Notes"]'));
+  });
+
+  it('a key in its body folds its group: the focus on the header’s unfold button, never the page (dom §7)', () => {
+    let shell!: ShellModel;
+    const notes = probeView('notes', {
+      order: 2,
+      // A view whose own key folds its group (an app's "Done").
+      render: domView(() => (
+        <button
+          type="button"
+          data-done=""
+          onKeyDown={(e: KeyboardEvent) => {
+            if (e.key === 'Escape') shell.toggleFold(findView(shell.layout.value, 'notes')!.group.id);
+          }}
+        >
+          Done
+        </button>
+      )),
+    });
+    m = mountShell([probeView('home', { place: 'head', order: 0 }), probeView('layers', { order: 1 }), notes]);
+    shell = m.shell;
+    shell.show('layers');
+    shell.splitBelow('notes');
+    flush();
+    const done = m.q<HTMLElement>('[data-done]')!;
+    done.focus();
+    key(done, 'Escape');
+    expect(document.activeElement).toBe(m.frame('notes')!.querySelector('[aria-label="Unfold Notes"]'));
   });
 });
