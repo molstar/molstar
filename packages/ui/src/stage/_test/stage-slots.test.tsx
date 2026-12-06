@@ -12,24 +12,17 @@ import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
+import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { SlotsDemo, SlotText } from '../_stories/slots.js';
 import { Stage, type StageInsets, type StageProps, type StageTool, ToolChip } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 
-const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
+const stageModule = path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts');
+const css = readFileSync(stageModule, 'utf8');
 
 // The stage's slots (stage §2): every slot keeps to the four-edge insets (the content's rectangle), each slot one line
 // that yields by cutting. jsdom lays nothing out: the boxes are the custom properties the stage writes and the rules its
 // generated CSS holds.
-
-/** The generated CSS as a style sheet jsdom reads: out of its layer, its nested rules left out. */
-const stageStyles = (() => {
-  const text = css.slice(
-    css.indexOf('`@layer msui.components {') + '`@layer msui.components {'.length,
-    css.lastIndexOf('}`'),
-  );
-  return text.replace(/&[^{]*\{[^}]*\}/g, '');
-})();
 
 /**
  * A slot's computed length in px: its value as the cascade gives it (jsdom resolves no `var()` nor `calc()`), each
@@ -138,10 +131,7 @@ describe('the insets on four edges', () => {
   it('every slot sits inside them: the band, the line, the lead’s line, the bottom row, the overlays, the chip', () => {
     // The stage's styles in the document (jsdom cascades them, but resolves no var() nor calc(): `px` does, from the
     // custom properties the slot inherits), the foundations' two tokens the stage uses.
-    const style = document.createElement('style');
-    style.textContent = stageStyles;
-    document.head.append(style);
-    disposers.push(() => style.remove());
+    disposers.push(applyGeneratedSheet(stageModule));
     const insets = new State<StageInsets>({ top: 40, right: 30, bottom: 20, left: 220, bottomLeft: 5, bottomRight: 6 });
     const tool = new State<StageTool | undefined>({ title: 'Pen', hint: 'Drag to draw' });
     const { root } = mount({ insets }, () => ({
@@ -199,10 +189,7 @@ describe('the insets on four edges', () => {
 
 describe('the top-right column and the bottom row', () => {
   it('the lead’s line ends above the bottom row (its height measured): a tall column scrolls before reaching it', () => {
-    const style = document.createElement('style');
-    style.textContent = stageStyles;
-    document.head.append(style);
-    disposers.push(() => style.remove());
+    disposers.push(applyGeneratedSheet(stageModule));
     const observed = new Map<Element, ResizeObserverCallback>();
     vi.stubGlobal(
       'ResizeObserver',
