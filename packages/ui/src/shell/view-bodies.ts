@@ -71,6 +71,7 @@ export class ViewBodies {
       this.#drop(ref);
       b = undefined;
     }
+    const made = !b;
     if (!b) {
       const scope = this.owner.child();
       const ctx = viewContext(this.shell, ref, () => this.#placements.get(ref) ?? placement);
@@ -88,7 +89,11 @@ export class ViewBodies {
     b.displaced.delete(owner);
     b.owner = owner;
     b.sync = sync;
-    b.scope.setActive(true);
+    // Its activity the frame's at once (a frame in a paused group never shows it, even for a moment: shell §3.2, a mark).
+    if (sync) sync();
+    else b.scope.setActive(true);
+    // Whether it shows, told to the marks (shell §3.2): its activity, after the frame's first.
+    if (made) b.scope.onActive((active) => this.shell.changedViews.shown(ref, active));
     return b.el;
   }
 
@@ -139,6 +144,7 @@ export class ViewBodies {
     const b = this.#bodies.get(ref);
     if (!b) return;
     b.scope.dispose();
+    this.shell.changedViews.shown(ref, false);
     b.el.remove();
     for (const d of b.displaced.values()) d.mark.remove();
     this.#bodies.delete(ref);
@@ -152,7 +158,10 @@ export class ViewBodies {
   }
 
   dispose(): void {
-    for (const b of this.#bodies.values()) b.scope.dispose();
+    for (const [ref, b] of this.#bodies) {
+      b.scope.dispose();
+      this.shell.changedViews.shown(ref, false);
+    }
     this.#bodies.clear();
   }
 }

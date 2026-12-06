@@ -26,6 +26,7 @@ export const classes = {
   'busyRow': 'msui-shell-busyRow',
   'card': 'msui-shell-card',
   'cardSlot': 'msui-shell-cardSlot',
+  'changedMark': 'msui-shell-changedMark',
   'compact': 'msui-shell-compact',
   'dock': 'msui-shell-dock',
   'drop': 'msui-shell-drop',
@@ -91,6 +92,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   --msui-shell-splitter: calc(2 * var(--msui-unit));
   --msui-shell-edge: calc(7 * var(--msui-unit));
   --msui-shell-badge: calc(3.5 * var(--msui-unit));
+  --msui-shell-mark: calc(1.5 * var(--msui-unit));
   --msui-shell-line: color-mix(in oklab, var(--msui-line) 60%, transparent);
   background: var(--msui-bg);
   width: 100%;
@@ -829,6 +831,17 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   position: absolute;
   top: -2px;
   right: -2px;
+}
+
+.msui-shell-changedMark {
+  top: var(--msui-space-1);
+  right: var(--msui-space-1);
+  width: var(--msui-shell-mark);
+  height: var(--msui-shell-mark);
+  background: var(--msui-accent);
+  pointer-events: none;
+  border-radius: 50%;
+  position: absolute;
 }
 
 .msui-shell-windows {

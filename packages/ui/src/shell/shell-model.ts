@@ -36,6 +36,7 @@ import { ViewRegistry } from './view-registry.js';
 import { ShellMoves } from './shell-moves.js';
 import { type PlaceResult, type StagePlacement, StagePlacements } from './placements.js';
 import { ShellBands } from './bands.js';
+import { ChangedViews } from './changed-views.js';
 import { PersonActs } from './person-acts.js';
 import { ViewState } from './view-state.js';
 import { hasShown } from './view-helpers.js';
@@ -111,6 +112,7 @@ export class ShellModel {
   readonly placements: StagePlacements;
   /** The bands along the content's edges (shell §2.1, Bands; `bands.ts`): their mode, order, size and fold. */
   readonly bands: ShellBands;
+  readonly changedViews = new ChangedViews(); // the views changed out of sight (`markChanged`, `changed-views.ts`)
   /** A view's own state (`view-state.ts`): its subject and section focus. */
   readonly #viewState = new ViewState();
   /** The panes' state (`pane-state.ts`); the model reads and writes the maximized and the active pane. */
@@ -674,6 +676,11 @@ export class ShellModel {
 
   raise(groupId: string): void {
     this.#setLayout(raiseWindow(this.#layout.value, groupId));
+  }
+
+  /** Marks `ref` changed out of sight (shell §3.2): a dot on its rail button and tab until it shows; none while it shows. */
+  markChanged(ref: ViewRef): void {
+    this.changedViews.mark(ref);
   }
 
   /** The views out of view by the person's choice (`close` of a docked single view; `show` brings one back). */

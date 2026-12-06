@@ -56,3 +56,23 @@ export function Badge(props: { value: ReadonlyState<BadgeValue> | undefined }) {
     </Show>
   );
 }
+
+/** A name with its view's changed mark read with it (shell §3.2, `markChanged`: "Notes, changed"), following both. */
+export function markedLabel(
+  labels: ShellLabels,
+  name: string | ReadonlyState<string>,
+  marked: ReadonlyState<boolean>,
+): ReadonlyState<string> {
+  if (typeof name === 'string') return derive(marked, (m) => (m ? labels.changed(name) : name));
+  return derive([name, marked], (n, m) => (m ? labels.changed(n) : n));
+}
+
+/**
+ * A view's changed mark on its button or tab (shell §3.2, `--msui-shell-mark`): a dot in the accent at its top right
+ * while the view changed out of sight, taking no pointer, hidden from assistive tech (the button's name reads it).
+ */
+export function ChangedMark(props: { marked: ReadonlyState<boolean> }) {
+  return (
+    <Show when={props.marked}>{() => <span class={classes.changedMark} data-changed="" aria-hidden="true" />}</Show>
+  );
+}

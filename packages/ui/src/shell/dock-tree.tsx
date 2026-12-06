@@ -10,7 +10,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
 import { fitSize } from './fit.js';
-import { Badge, badgedLabel } from './badge.js';
+import { Badge, badgedLabel, ChangedMark, markedLabel } from './badge.js';
 import { columnFolded, foldIcon, foldPlace, isFolded } from './folds.js';
 import {
   deepActiveElement,
@@ -684,14 +684,18 @@ export function Tabs(props: {
       {props.views.map((ref) => {
         const def = shell.view(ref)!;
         const label = def.heading && typeof def.heading === 'string' ? def.heading : shell.paneTitle(ref);
+        const marked = shell.changedViews.marked(ref);
+        // its badge and its changed mark read with its name (shell §2, badges; §3.2); its text alone without either
+        const named = def.badge ? badgedLabel(shell.labels, label, def.badge) : label;
+        const name = markedLabel(shell.labels, named, marked);
+        const ariaLabel = def.badge ? name : derive([name, marked], (n, m) => (m ? n : undefined));
         return (
           <button
             type="button"
             role="tab"
             class={classes.tab}
             data-ref={ref}
-            // its badge read with its name (shell §2, badges)
-            aria-label={def.badge ? badgedLabel(shell.labels, label, def.badge) : undefined}
+            aria-label={ariaLabel}
             aria-selected={String(ref === props.active)}
             tabIndex={ref === props.active ? 0 : -1}
             onClick={() => shell.select(ref, { by: 'person' })}
@@ -711,6 +715,7 @@ export function Tabs(props: {
             <span class={classes.tabLabel} data-tip-overflow="">
               {label}
             </span>
+            <ChangedMark marked={marked} />
             <Badge value={def.badge} />
           </button>
         );

@@ -55,7 +55,8 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `region-view.tsx`                     | `Region`, `MaximizedHost`, `OverHost`, `followPlacements`: the main area's region, the placed views (§2.1)                                   |
 | `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2)                                                                                                    |
 | `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                                    |
-| `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2)                                                                   |
+| `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2); `ChangedMark`, `markedLabel` (§3.2)                              |
+| `changed-views.ts`                    | `ChangedViews`: the views changed out of sight, `markChanged`'s (§3.2)                                                                       |
 | `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4)                                                                                                          |
 | `dock-targets.ts`                     | `dockTargets`, `hitZone`: the zones a drag offers, pure (§3.10)                                                                              |
 | `dock-clear.ts`                       | `clearGuides`, `clearShift`: the guides moved off the stage's chrome, pure (§3.10)                                                           |
@@ -730,6 +731,12 @@ keeps its state (a canvas is not rebuilt).
   column's views: its lower groups' views join as a section of their own (`column`, after the strip; a press unfolds the
   column on that view). Never a strip beside the rail: the rail is the column's edge already. The open view's button is
   its background only (`aria-selected`). A view's badge is on its button (§2, Badges), read in its name.
+- **A changed view's mark** (`ShellModel.markChanged(ref)`, `changedViews`, `changed-views.ts`): an app says something
+  changed in a view out of sight (a result arrived, a list grew); a 6 px accent dot (`--msui-shell-mark`) at the top
+  right of the view's rail button and of its tab, until the view shows; a view showing is never marked. Read in the
+  button's and the tab's name (`labels.changed`: "Notes, changed"); a badge drawn over it. Whether a view shows is its
+  body's activity (`ViewBodies`: in a frame that is shown and not paused), so a shell with no views drawn marks and
+  never clears. Why: a badge counts what the app counts; the mark only says "look here", and goes once looked at.
 - **The foot's bottom button**: with `ShellOptions.bottomFold` `rail` (default), the folded bottom group's one button
   (§3.3) is the foot's first section.
 - A view button's context menu (or Shift+F10, the menu key) is `railMenu`: Hide, **Put back <title>** for every hidden
@@ -1156,7 +1163,7 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `back(title)`, `loadFailed(what)`, `retry` (a lazy view that could not load), `fullscreenUnavailable`,
   `fullscreenNoApi`, `fullscreenNotAllowed`.
 - **Folds**: `foldedViews` (the left edge's toolbar), `foldGroup(title)`, `unfoldGroup(title)`, `fold` (⋯'s row),
-  `badged(title, count)`.
+  `badged(title, count)`, `changed(name)` (a changed view's mark, §3.2).
 - **The menus** (`viewMenu`, `paneMenu`, `railMenu`): `dock`, `moveWithKeyboard`, `resizeWithKeyboard`,
   `adjustHint(how)` (a window's hint while it moves by keys), `resetPosition`, `float`, `splitBelow`, `splitRight`,
   `moveUp`, `moveDown`, `dockRight`, `moveToWindow(title)`, `hide`, `removeFromLayout`, `putBack(title)`,

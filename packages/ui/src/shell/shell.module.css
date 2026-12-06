@@ -18,6 +18,7 @@
   --msui-shell-splitter: calc(2 * var(--msui-unit)); /* 8: the splitter's hit area, over the hairline */
   --msui-shell-edge: calc(7 * var(--msui-unit)); /* 28: a column folded to its edge (styles §8.1, shell §3.3) */
   --msui-shell-badge: calc(3.5 * var(--msui-unit)); /* 14: a badge's height (styles §8.1, shell §2 badges) */
+  --msui-shell-mark: calc(1.5 * var(--msui-unit)); /* 6: a changed view's dot (shell §3.2) */
   /* The shell's hairlines: half a line (styles §8.1). Its parts are told apart by their surfaces first; a line only
      where two of one surface meet (the column and the rail, the rail's sections). */
   --msui-shell-line: color-mix(in oklab, var(--msui-line) 60%, transparent);
@@ -851,6 +852,19 @@
   font-weight: var(--msui-weight-strong);
   line-height: var(--msui-shell-badge);
   text-align: center;
+  pointer-events: none;
+}
+
+/* A changed view's mark (shell §3.2): a dot in the accent at its button's top right, taking no pointer; a badge, drawn
+   after it, covers it. */
+.changedMark {
+  position: absolute;
+  top: var(--msui-space-1);
+  right: var(--msui-space-1);
+  width: var(--msui-shell-mark);
+  height: var(--msui-shell-mark);
+  border-radius: 50%;
+  background: var(--msui-accent);
   pointer-events: none;
 }
 
