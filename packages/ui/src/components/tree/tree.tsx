@@ -33,6 +33,7 @@ import { classes } from './_generated/tree.module.css.js';
 import { type Fold, foldOf } from './fold.js';
 import { RowHover } from './hover.js';
 
+export { type CascadePress, type CascadeShown, cascadeShown } from './cascade.js';
 export { type Fold, foldOf } from './fold.js';
 
 /** What a row shows (tree §2): a `ViewRow`'s parts (styles §8.5), so a tree row and a list row match. */

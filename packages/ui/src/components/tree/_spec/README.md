@@ -8,6 +8,7 @@ comments cite its sections (`tree §3`).
 | `tree.tsx`        | `Tree`, `TreeRowView`, `TreeProps`: the rows, the window, the fold           |
 | `fold.ts`         | `foldOf`: whether a change of the rows is one node's fold (pure)             |
 | `hover.ts`        | `RowHover`: the row under the pointer written to `hovered` (DOM-free)        |
+| `cascade.ts`      | `cascadeShown`: a tree's eyes as a cascade (states, DOM-free)                |
 | `tree.module.css` | the rows' placing, the fold's clip, the chevron, members, lit and muted rows |
 
 ## 1. The tree
@@ -83,6 +84,13 @@ comments cite its sections (`tree §3`).
   by the row's `aria-expanded` (−90° closed, 90° in RTL) at `--msui-motion-fast`, as `Expandable`'s; never swapped for
   another icon. It is the row's toggle: a press on it opens or closes without picking the row.
 - `muted` dims a row (a hidden object), `busy` marks a line that is not an item (Loading…: no pick).
+- **A cascading eye** (`cascadeShown(rows, shown, keyOf, childrenOf)`, exported beside the tree): a parent's eye reads
+  hidden when it or any descendant is hidden (its `shown`, `isShown(row)`); a press (`press(row)`) asks to show the row
+  and every descendant when any of them is hidden, else to hide them all, as one change (`{ keys, show }`) the app
+  applies in one call. A leaf, and a parent with nothing under it, read their own key. The rows are the roots and their
+  children (`childrenOf`), not the flattened rows: a closed parent's eye reads what is under it too. The walks take no
+  stack (a deep tree), and what reads shown is worked out once a change, for every row. Why: an eye that hides only its
+  own row leaves its children drawn, and a press that writes key by key wakes the app once a key.
 
 ## 3. The fold
 
