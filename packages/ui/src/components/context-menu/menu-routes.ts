@@ -83,11 +83,22 @@ function openAt<T>(
     };
     if (!openAt(root, menus, to, at, { ...options, keyboard, own: true }, next)) stepped = false;
   };
+  // the ways that open a menu: a step whose thing has none (no route, no rows) is greyed, its key left alone
+  const can = (d: -1 | 1) => {
+    const to = path && stepTarget(path, d);
+    return to !== undefined && !!menus.resolve(to, true);
+  };
+  const open = { [-1]: can(-1), 1: can(1) };
   const opts = {
     pointer: !options.keyboard,
     ...(menu.title ? { title: menu.title } : {}),
     ...(path
-      ? { titleTools: () => [stepButton(root, menus, path, -1, go), stepButton(root, menus, path, 1, go)] }
+      ? {
+          titleTools: () => [
+            stepButton(root, menus, path, -1, open[-1], go),
+            stepButton(root, menus, path, 1, open[1], go),
+          ],
+        }
       : {}),
   };
   const close =
@@ -100,9 +111,11 @@ function openAt<T>(
     const keys = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      const d = e.key === 'ArrowUp' ? -1 : 1;
+      if (!open[d]) return;
       e.preventDefault();
       e.stopPropagation();
-      go(e.key === 'ArrowUp' ? -1 : 1, true);
+      go(d, true);
     };
     const doc = root.ownerDocument;
     doc.addEventListener('keydown', keys, true);
@@ -130,6 +143,7 @@ function stepButton<T>(
   menus: ContextMenus<T>,
   path: MenuPath<T>,
   d: -1 | 1,
+  live: boolean,
   go: (d: -1 | 1, keyboard: boolean) => void,
 ) {
   const step = path.steps[path.at + d];
@@ -152,9 +166,10 @@ function stepButton<T>(
   button.setAttribute('aria-label', name);
   button.setAttribute('aria-keyshortcuts', d < 0 ? 'Alt+ArrowUp' : 'Alt+ArrowDown');
   button.dataset.tip = name;
+  if (!live) button.setAttribute('aria-disabled', 'true');
   button.addEventListener('click', (e) => {
     e.stopPropagation();
-    go(d, e.detail === 0);
+    if (live) go(d, e.detail === 0);
   });
   button.append(Icon({ name: d < 0 ? 'chevron-up' : 'chevron-down' }));
   return button;

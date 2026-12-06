@@ -135,10 +135,21 @@ function demo() {
     selectionKind: 'selection',
   });
   // the rows act on the thing the menu is for
-  const rows = (ids: readonly string[]) => (t: Thing) => {
+  // a menu's rows for a thing: built and run with it as the target (a menu built to check a step changes nothing)
+  const itemsFor = (t: Thing | undefined, ids: readonly string[]) => {
+    const was = target.value;
     target.set(t);
-    return commandItems(manager, ids);
+    const items = commandItems(manager, ids);
+    target.set(was);
+    return items.map((i) => ({
+      ...i,
+      run: () => {
+        target.set(t);
+        i.run();
+      },
+    }));
   };
+  const rows = (ids: readonly string[]) => (t: Thing) => itemsFor(t, ids);
   const steps = (t: Thing): MenuPath<Thing> => ({
     steps: pathOf(t).map((s) => ({ level: s.kind, id: s.id, label: s.name })),
     at: pathOf(t).length - 1,
@@ -163,10 +174,7 @@ function demo() {
   });
   menus.route('shape', { rows: rows(['select-file', 'recolor', 'front', 'duplicate', 'delete']), title, steps });
   menus.route('selection', {
-    rows: () => {
-      target.set(undefined);
-      return commandItems(manager, ['sel.archive', 'duplicate', 'sel.compare', 'copy-path', 'sel.clear']);
-    },
+    rows: () => itemsFor(undefined, ['sel.archive', 'duplicate', 'sel.compare', 'copy-path', 'sel.clear']),
     title: () => `${selected.value.size} items selected`,
   });
   manager.outcomes.subscribe((o) => {

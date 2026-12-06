@@ -326,7 +326,7 @@ describe('the title row', () => {
       expect(document.activeElement?.textContent).toBe('file row 1 (a.txt)');
       altKey('ArrowUp');
       expect(title().textContent).toBe('docs');
-      // at the end: taken, nothing moves
+      // at the end: not taken, nothing re-opens
       altKey('ArrowUp');
       expect(title().textContent).toBe('docs');
       altKey('ArrowDown');
@@ -341,6 +341,42 @@ describe('the title row', () => {
       expect(seen).toHaveBeenCalledTimes(1);
     } finally {
       document.removeEventListener('keydown', outer, true);
+    }
+  });
+
+  it('a step to a thing with no menu is greyed and its key not taken', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const model = new ContextMenus<Thing>({ kindOf: (t) => t.kind });
+    const steps = [
+      { level: 'group', id: 'g', label: 'g' },
+      { level: 'file', id: 'a', label: 'a' },
+      { level: 'empty', id: 'e', label: 'e' },
+    ];
+    const things: Thing[] = [
+      { kind: 'group', id: 'g' },
+      { kind: 'file', id: 'a' },
+      { kind: 'empty', id: 'e' },
+    ];
+    model.route('file', {
+      rows: () => [row('open')],
+      title: () => 'a',
+      steps: () => ({ steps, at: 1, target: (_s, i) => things[i] }),
+    });
+    model.route('empty', { rows: () => [] });
+    openRouteMenu(root, model, things[1], { x: 0, y: 0 }, { keyboard: true });
+    // `group` has no route, `empty` no rows
+    expect(step('widen')!.getAttribute('aria-disabled')).toBe('true');
+    expect(step('narrow')!.getAttribute('aria-disabled')).toBe('true');
+    step('widen')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(title().textContent).toBe('a');
+    for (const key of ['ArrowUp', 'ArrowDown']) {
+      const e = new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true });
+      const seen = vi.fn();
+      menus()[0].addEventListener('keydown', seen, { once: true });
+      document.activeElement!.dispatchEvent(e);
+      expect(seen).toHaveBeenCalledTimes(1);
+      expect(title().textContent).toBe('a');
     }
   });
 
