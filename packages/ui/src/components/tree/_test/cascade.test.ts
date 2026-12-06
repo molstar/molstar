@@ -121,4 +121,57 @@ describe('cascadeShown', () => {
     roots.set([{ id: 'n0' }]);
     expect(c.isShown(deep).value).toBe(true);
   });
+
+  it('asks a row for its children once a walk', () => {
+    const asked = new Map<string, number>();
+    const shown = state<ReadonlySet<string>>(new Set(ids(tree)));
+    const c = cascadeShown(
+      tree,
+      shown,
+      (n) => n.id,
+      (n) => {
+        asked.set(n.id, (asked.get(n.id) ?? 0) + 1);
+        return n.kids;
+      },
+    );
+    expect(c.shown.value.size).toBe(ids(tree).length);
+    expect([...asked.values()].every((n) => n === 1)).toBe(true);
+    expect(asked.size).toBe(ids(tree).length);
+  });
+
+  it('a key in two places: a parent reads hidden when its own copy has a hidden descendant', () => {
+    const x1: N = { id: 'x', kids: [{ id: 'y' }] };
+    const x2: N = { id: 'x', kids: [{ id: 'z' }] };
+    const roots: N[] = [
+      { id: 'p1', kids: [x1] },
+      { id: 'p2', kids: [x2] },
+    ];
+    const shown = state<ReadonlySet<string>>(new Set(['p1', 'p2', 'x', 'y']));
+    const c = cascadeShown(
+      roots,
+      shown,
+      (n) => n.id,
+      (n) => n.kids,
+    );
+    expect(c.isShown(roots[0]).value).toBe(true);
+    expect(c.isShown(roots[1]).value).toBe(false);
+    // the key reads shown only where every copy does
+    expect(c.isShown(x1).value).toBe(false);
+  });
+
+  it('a cycle in the children ends: a row under itself is not walked again', () => {
+    const a: { id: string; kids: unknown[] } = { id: 'a', kids: [] };
+    const b = { id: 'b', kids: [a] };
+    a.kids.push(b);
+    let calls = 0;
+    const childrenOf = (n: N) => {
+      if (++calls > 1000) throw new Error('the walk loops');
+      return n.kids;
+    };
+    const shown = state<ReadonlySet<string>>(new Set(['a', 'b']));
+    const c = cascadeShown([a as N], shown, (n) => n.id, childrenOf);
+    expect(c.isShown(a as N).value).toBe(true);
+    calls = 0;
+    expect(c.press(a as N)).toEqual({ keys: ['a', 'b'], show: false });
+  });
 });

@@ -104,8 +104,11 @@ comments cite its sections (`tree §3`).
   and every descendant when any of them is hidden, else to hide them all, as one change (`{ keys, show }`) the app
   applies in one call. A leaf, and a parent with nothing under it, read their own key. The rows are the roots and their
   children (`childrenOf`), not the flattened rows: a closed parent's eye reads what is under it too. The walks take no
-  stack (a deep tree), and what reads shown is worked out once a change, for every row. Why: an eye that hides only its
-  own row leaves its children drawn, and a press that writes key by key wakes the app once a key.
+  stack (a deep tree), end on a cycle (a row under itself is not walked again) and decide a row from its own copy's
+  children (a key in two places reads shown only where every copy does); each row's children are asked for once a walk,
+  and what reads shown is worked out once a change of the roots or `shown`, for every row: a change of what `childrenOf`
+  returns is not followed (the app gives new roots for it). Why: an eye that hides only its own row leaves its children
+  drawn, and a press that writes key by key wakes the app once a key.
 
 ## 3. The fold
 

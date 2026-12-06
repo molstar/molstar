@@ -29,7 +29,8 @@ export interface CascadeShown<R> {
  * all of them when any is hidden, else hides all, as one change the app applies (`press`, one call to the app's own
  * show or hide of many). `rows` are the roots; `shown` the app's shown keys; `childrenOf` a row's children (none, or an
  * empty list: a leaf, or a parent with nothing under it, reads its own key). The walks are iterative (a deep tree takes
- * no stack) and the shown rows are read once a change of `rows` or `shown`, for every row.
+ * no stack), end on a cycle and take a key in two places once; what reads shown is worked out once a change of `rows`
+ * or `shown`, for every row. A change of what `childrenOf` returns is not followed: the app gives new `rows` for it.
  */
 export function cascadeShown<R>(
   rows: ReadonlyState<readonly R[]> | readonly R[],
@@ -61,22 +62,40 @@ export function cascadeShown<R>(
   };
 }
 
-/** The row and its descendants' keys, the row first, in tree order (an explicit stack: no recursion). */
+/**
+ * The row and its descendants' keys, the row first, in tree order, each once (a key in two places, a cycle: an explicit
+ * stack, no recursion, a key seen is not walked again).
+ */
 function subtreeKeys<R>(row: R, keyOf: (row: R) => string, childrenOf: (row: R) => readonly R[] | undefined): string[] {
   const keys: string[] = [];
+  const seen = new Set<string>();
   const stack: R[] = [row];
   while (stack.length) {
     const r = stack.pop()!;
-    keys.push(keyOf(r));
+    const key = keyOf(r);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    keys.push(key);
     const kids = childrenOf(r);
     if (kids) for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
   }
   return keys;
 }
 
+/** A row being walked: its children, the next one to visit, and whether it and all under it read shown so far. */
+interface Visit<R> {
+  readonly key: string;
+  readonly kids: readonly R[];
+  next: number;
+  all: boolean;
+}
+
+const NoKids: readonly never[] = [];
+
 /**
  * The keys of the rows that read shown (each and every descendant in `shown`), by one post-order walk over the roots
- * (an explicit stack: a row is decided after its children).
+ * (an explicit stack; each row's children asked for once). A row decides from its own copy's children, so a key in two
+ * places reads shown only where every copy does; a child already on the path (a cycle) is not walked again.
  */
 function allShown<R>(
   roots: readonly R[],
@@ -85,35 +104,30 @@ function allShown<R>(
   childrenOf: (row: R) => readonly R[] | undefined,
 ): ReadonlySet<string> {
   const out = new Set<string>();
-  // A row is pushed once to visit its children, then decided once they are (`done`).
-  const stack: R[] = [];
-  const done: boolean[] = [];
-  for (let i = roots.length - 1; i >= 0; i--) {
-    stack.push(roots[i]);
-    done.push(false);
-  }
-  while (stack.length) {
-    const r = stack[stack.length - 1];
-    const kids = childrenOf(r);
-    if (!done[done.length - 1]) {
-      done[done.length - 1] = true;
-      if (kids) for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]), done.push(false);
-      continue;
-    }
-    stack.pop();
-    done.pop();
+  const notAll = new Set<string>();
+  const path = new Set<string>();
+  const stack: Visit<R>[] = [];
+  const enter = (r: R) => {
     const key = keyOf(r);
-    if (!shown.has(key)) continue;
-    let all = true;
-    if (kids) {
-      for (const k of kids) {
-        if (!out.has(keyOf(k))) {
-          all = false;
-          break;
-        }
+    if (path.has(key)) return;
+    path.add(key);
+    stack.push({ key, kids: childrenOf(r) ?? NoKids, next: 0, all: shown.has(key) });
+  };
+  for (const root of roots) {
+    enter(root);
+    while (stack.length) {
+      const v = stack[stack.length - 1];
+      if (v.next < v.kids.length) {
+        enter(v.kids[v.next++]);
+        continue;
       }
+      stack.pop();
+      path.delete(v.key);
+      if (v.all) out.add(v.key);
+      else notAll.add(v.key);
+      if (!v.all && stack.length) stack[stack.length - 1].all = false;
     }
-    if (all) out.add(key);
   }
+  for (const key of notAll) out.delete(key);
   return out;
 }
