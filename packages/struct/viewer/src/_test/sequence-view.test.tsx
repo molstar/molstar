@@ -130,6 +130,32 @@ describe('the band', () => {
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeDefined();
   });
 
+  it("the stage's chrome below it (its top corners, the hover label); folded, its button heads the top-right column", async () => {
+    stubCanvas();
+    m = await mountViewer(plugin);
+    m.viewer.shell.setArea(1000, 900);
+    await load1cbs(plugin);
+    await settle();
+    const shell = m.viewer.shell;
+    const size = shell.bands.boxOf('core.top.sequence')!.size;
+    expect(size).toBeGreaterThan(0);
+    const stage = m.el.querySelector<HTMLElement>('[data-msui-stage]')!;
+    // over the canvas: the stage keeps its chrome past it
+    expect(stage.style.getPropertyValue('--msui-stage-inset-top')).toBe(`${size}px`);
+    shell.bands.fold('core.top.sequence', true);
+    await settle();
+    expect(stage.style.getPropertyValue('--msui-stage-inset-top')).toBe('0px');
+    const column = stage.querySelector('[data-msui-stage-top-right]')!;
+    const button = column.querySelector('[data-band-fold="unfold"] button')!;
+    expect(button.getAttribute('aria-label')).toBe('Unfold Sequence');
+    // the first thing in the column, no stack of the shell's over it
+    expect(column.firstElementChild?.contains(button) || column.children[1]?.contains(button)).toBe(true);
+    expect(m.el.querySelector('[data-msui-bands] [data-band-stack]')).toBeNull();
+    (button as HTMLButtonElement).click();
+    await settle();
+    expect(shell.bands.folded()).toEqual([]);
+  });
+
   it("its pointer relayed to the canvas's hover label: a move over the band shows the label (one relayed a frame), its leaving and its going hide it", async () => {
     stubCanvas();
     await load1cbs(plugin);

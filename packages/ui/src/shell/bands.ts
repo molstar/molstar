@@ -186,7 +186,7 @@ export class ShellBands {
 
   readonly #maxShare: number;
   /** The corner the folded bands' buttons stack in (`ShellOptions.band.foldTo`, default the top right). */
-  readonly foldTo: ContentCorner;
+  readonly foldTo: ContentCorner | 'app';
 
   constructor(shell: ShellModel, states: BandStates, write: BandWrite, options: BandOptions = {}) {
     this.#shell = shell;

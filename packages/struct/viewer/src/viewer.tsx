@@ -19,7 +19,7 @@ import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
-import { ShellView } from '@molstar/ui/shell/shell-view';
+import { FoldedBands, ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { ParamsEditors } from '@molstar/ui/components/params/params-editors';
 import type { StatusModel } from '@molstar/ui/status/status-model';
@@ -155,7 +155,8 @@ export async function createStructViewer(
     defineViewerStyles();
     const { mode, compactWidth } = shellMode(spec);
     const embedded = mode === 'embedded';
-    const shell = new ShellModel({ mode, compactWidth });
+    // a folded band's button heads the stage's top-right column (viewer › Stage, Bands), never over it
+    const shell = new ShellModel({ mode, compactWidth, band: { foldTo: 'app' } });
     const stage = new StageModel({
       empty: plugin.models.scene.roots.value.length === 0,
       mark: spec.splash !== false,
@@ -505,7 +506,7 @@ export async function createStructViewer(
         storyOpen={storyOpen}
         row={{ ...chrome.row, ...frames.row, ...hosts.row }}
         framesLead={frames.lead}
-        topRight={<StageLooks plugin={plugin} spec={spec.legends} />}
+        topRight={[<FoldedBands shell={shell} />, <StageLooks plugin={plugin} spec={spec.legends} />]}
         corners={(corner) =>
           places.overlays.some((p) => p.corner === corner) ? (
             <CornerOverlays viewer={viewer} parts={places.overlays} corner={corner} max={overlayMax} pane={m.pane} />

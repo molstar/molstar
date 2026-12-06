@@ -7,7 +7,14 @@
 import { batch, derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { findView, type GroupNode, layoutIndex, mainNode, selectView, type ShellLayout } from './layout.js';
 import { cornerPanes, followPane, paneNodeIn, regionPanes } from './region-sizes.js';
-import { NoInsets, type PaneInsets, type PanePort, type PaneStatus, type ShellViewDef } from './shell-types.js';
+import {
+  type Insets,
+  NoInsets,
+  type PaneInsets,
+  type PanePort,
+  type PaneStatus,
+  type ShellViewDef,
+} from './shell-types.js';
 
 /** What the panes' state reads of the model and does to it (shell §2.1). */
 export interface PaneStateHost {
@@ -48,6 +55,8 @@ export class PaneState {
   readonly #insets = new Map<string, ReadonlyState<PaneInsets>>();
   /** The widths of the shell's chrome over the main area's bottom corners (`over`), the view's input. */
   readonly #overChrome = new State<PaneInsets>(NoInsets);
+  /** What the bands over the content cover of it (`setBandsOver`): the content's insets read it. */
+  #bandsOver: ReadonlyState<Insets> = new State<Insets>({ top: 0, right: 0, bottom: 0, left: 0 });
   /** Several panes show (in the main area's region, none maximized): every pane's `several`. */
   readonly #several: ReadonlyState<boolean>;
   /** The panes in the main area's bottom corners (or the one shown alone): every pane's insets read it. */
@@ -244,20 +253,40 @@ export class PaneState {
   insets(pane: string): ReadonlyState<PaneInsets> {
     let st = this.#insets.get(pane);
     if (!st) {
-      st = derive(
-        [this.#corners, this.#overChrome],
-        (corners, chrome): PaneInsets =>
-          !chrome.bottomLeft && !chrome.bottomRight
-            ? NoInsets
-            : {
-                bottomLeft: corners.left === pane ? chrome.bottomLeft : 0,
-                bottomRight: corners.right === pane ? chrome.bottomRight : 0,
+      const bottomOf = (corners: { left?: string; right?: string }, chrome: PaneInsets): PaneInsets =>
+        !chrome.bottomLeft && !chrome.bottomRight
+          ? NoInsets
+          : {
+              bottomLeft: corners.left === pane ? chrome.bottomLeft : 0,
+              bottomRight: corners.right === pane ? chrome.bottomRight : 0,
+            };
+      const same = (a: PaneInsets, b: PaneInsets) =>
+        a.bottomLeft === b.bottomLeft &&
+        a.bottomRight === b.bottomRight &&
+        a.top === b.top &&
+        a.right === b.right &&
+        a.bottom === b.bottom &&
+        a.left === b.left;
+      // the content's pane: the bands over it too, so what the app keeps clear (a stage's chrome) lies past them
+      st =
+        pane === 'content'
+          ? derive(
+              [this.#corners, this.#overChrome, this.#bandsOver],
+              (corners, chrome, o): PaneInsets => {
+                const b = bottomOf(corners, chrome);
+                return !o.top && !o.right && !o.bottom && !o.left ? b : { ...b, ...o };
               },
-        (a, b) => a.bottomLeft === b.bottomLeft && a.bottomRight === b.bottomRight,
-      );
+              same,
+            )
+          : derive([this.#corners, this.#overChrome], bottomOf, same);
       this.#insets.set(pane, st);
     }
     return st;
+  }
+
+  /** What the bands over the content cover of it (`FreeRect`'s geometry; shell §2.1, Bands). Set once, before a read. */
+  setBandsOver(over: ReadonlyState<Insets>): void {
+    this.#bandsOver = over;
   }
 
   setOverChrome(chrome: PaneInsets): void {

@@ -14,11 +14,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DomHost, flush, flushFrame } from '../../dom/index.js';
+import { DomHost, flush, flushFrame, render } from '../../dom/index.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import { bandMenu } from '../band-view.js';
+import { FoldedBands } from '../shell-view.js';
 import type { ShellOptions } from '../shell-model.js';
 import { key, type Mounted, mountShell, probeView, stubResizeObserver } from './fixture.js';
 
@@ -156,6 +157,29 @@ describe('along the content’s own edge', () => {
     flush();
     expect(band(m, 'track').hidden).toBe(false);
     expect(px(band(m, 'track'), 'width')).toBe(600);
+  });
+});
+
+describe('folded where the app places them', () => {
+  it('foldTo app: no stack of the shell’s; FoldedBands draws the buttons where the app puts it', () => {
+    m = mountShell([probeView('track', { region: { size: 60 }, moves: true })], {
+      moves: 'all',
+      band: { foldTo: 'app' },
+    });
+    const shell = m.shell;
+    const app = m.q<HTMLElement>('[data-app-main]')!;
+    const stop = render(() => <FoldedBands shell={shell} />, app);
+    m.shell.setArea(800, 400);
+    m.shell.place('track', 'band', 'top');
+    m.shell.bands.fold('track', true);
+    flush();
+    expect(m.q('[data-msui-bands] [data-band-stack]')).toBeNull();
+    const button = m.q<HTMLButtonElement>('[data-app-main] [data-band-fold="unfold"] button')!;
+    expect(button.getAttribute('aria-label')).toBe('Unfold Track');
+    button.click();
+    flush();
+    expect(m.shell.bands.folded()).toEqual([]);
+    stop();
   });
 });
 

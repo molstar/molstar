@@ -117,10 +117,11 @@ spec's sections (`stage §2`). The code is the truth for how.
   under the windows), outside the stage's element. Over the content a band's backdrop is the stage's color at 70 %
   (`--msui-stage-color`, the one the main area paints), fading past its inner edge over `--msui-stage-band-fade` (where
   the app sets it on the main area or above; else 8, `--msui-space-2`), the faded part taking no pointer; pushing it,
-  the band is opaque in that color, a hairline on its inner edge. Their hover drives this stage's label through the
-  relay (below); a folded band's button is a part of a `CornerStack` (below) the shell places at the free rectangle's
-  corner, `--msui-stage-edge` in. Why: a band at any edge, over or pushing, is the layout's; the stage keeps its chrome
-  and its colour the same.
+  the band is opaque in that color, a hairline on its inner edge. The content's pane insets carry the bands over it
+  (shell §2.1), so a stage given them (`insets`) keeps its chrome past them. Their hover drives this stage's label
+  through the relay (below); a folded band's button is a part of a `CornerStack` (below) the shell places at the
+  content's share's corner, `--msui-stage-edge` in. Why: a band at any edge, over or pushing, is the layout's; the stage
+  keeps its chrome and its colour the same.
 - **Sizes** (`styles §8`): the chrome keeps `--msui-stage-edge` (8) from the stage's edges; the bottom bar's columns a
   unit pair apart; compact (`StageModel.compact`, `data-compact`), or while the corner's row shows a bar (the selection
   bar: `:has`), the status takes a row of its own above the chips and the corner. Why: at a narrow pane a toast's text

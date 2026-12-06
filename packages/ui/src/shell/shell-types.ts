@@ -76,8 +76,11 @@ export type ContentCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-r
 export interface BandOptions {
   /** The most of the main area a band takes across its edge (default `BandMaxShare`, 0.4); past it, it scrolls. */
   readonly maxShare?: number;
-  /** The corner the folded bands' buttons stack in (default `top-right`), before the app's own parts there. */
-  readonly foldTo?: ContentCorner;
+  /**
+   * The corner the folded bands' buttons stack in (default `top-right`), before the app's own parts there; `app`: the
+   * shell draws no stack, the app places `FoldedBands` (in its stage's top-right column, say).
+   */
+  readonly foldTo?: ContentCorner | 'app';
 }
 
 /**
@@ -104,6 +107,11 @@ export interface PaneStatus {
 export interface PaneInsets {
   readonly bottomLeft: number;
   readonly bottomRight: number;
+  /** What the bands over the content cover of its edges (the content's pane only; shell §2.1, Bands). */
+  readonly top?: number;
+  readonly right?: number;
+  readonly bottom?: number;
+  readonly left?: number;
 }
 
 export const NoInsets: PaneInsets = { bottomLeft: 0, bottomRight: 0 };

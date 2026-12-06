@@ -40,6 +40,9 @@ import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
 import { overRung } from './placements.js';
 import { BandsLayer, followBands } from './band-view.js';
+
+// the folded bands' buttons where the app places them (`band.foldTo: 'app'`; shell §2.1, Bands)
+export { FoldedBands } from './band-view.js';
 import type { CornerPart } from '../stage/corner-stack.js';
 
 /**

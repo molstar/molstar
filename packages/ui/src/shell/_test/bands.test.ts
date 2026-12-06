@@ -115,6 +115,25 @@ describe('hidden in place', () => {
   });
 });
 
+describe('the content pane told', () => {
+  it('its insets cover what the bands over it take (its stage keeps its chrome past them); pushing, none', () => {
+    const s = shell();
+    s.move('track', { kind: 'band', edge: 'top', size: 50 });
+    s.move('bar', { kind: 'band', edge: 'right', size: 30 });
+    const insets = s.panePort('content').insets;
+    expect(insets.value).toMatchObject({ top: 50, right: 30, bottom: 0, left: 0 });
+    s.bands.setMode('track', 'push');
+    expect(insets.value).toMatchObject({ top: 0, right: 30 });
+    s.bands.fold('bar', true);
+    expect(insets.value.right ?? 0).toBe(0);
+  });
+
+  it('foldTo app: the app places the folded buttons', () => {
+    const s = shell({ band: { foldTo: 'app' } });
+    expect(s.bands.foldTo).toBe('app');
+  });
+});
+
 describe('over or replace and back', () => {
   /** A band-home view at the bottom, pushing, a kept size of 70. */
   function ruler() {

@@ -312,16 +312,18 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   playback, the position). The corner holds the story's bar first, else the playing frames' bar (Trajectory).
 - **Bands over the canvas** (`stage-top` parts, `StageTopPart`): each a view with `home: 'band'` at the top
   (`placements.edges: ['top']`), `band.mode: 'over'` and `canvas` (ui shell §2.1, Bands: no header, resizable by its
-  inner edge; the person may make it push the canvas from its menu); shown while its `shown(viewer)` holds and closed
-  otherwise (out of the layout; `remember: false`, so a kept layout never brings back a band that should not show);
-  shown at its last height, kept in the plugin's `layout` store (`bands.<id>`, written 400 ms after a resize ends:
-  `bands.ts`), else at what its content wants (`contentHeight`, followed while shown and as the stage's size changes, at
-  most `maxShare` of the stage, default `BandMaxShare` 0.4: past it the band scrolls), else `heightPx` (a band hidden
-  and shown again, a reload). A double-click on its resize bar goes back to what its content wants and follows it again,
-  the kept height forgotten (ui shell §3.3, `setFitter`). Why its content's height: a fixed one cut the band's tracks
-  (the orchestrator's look at 1TQN: the ruler and a sliver of the residues); why a share: many tracks never take the
-  canvas. Open: `over` lies on the canvas's top, while the author asked for a band never over the structure (`push`
-  keeps all of the canvas); which is the default is the maintainers' call.
+  inner edge; the person may make it push the canvas from its menu); the stage keeps its chrome below it (the content
+  pane's insets), and a folded band's button heads the stage's top-right column (`band.foldTo: 'app'`, `FoldedBands`);
+  shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept layout
+  never brings back a band that should not show); shown at its last height, kept in the plugin's `layout` store
+  (`bands.<id>`, written 400 ms after a resize ends: `bands.ts`), else at what its content wants (`contentHeight`,
+  followed while shown and as the stage's size changes, at most `maxShare` of the stage, default `BandMaxShare` 0.4:
+  past it the band scrolls), else `heightPx` (a band hidden and shown again, a reload). A double-click on its resize bar
+  goes back to what its content wants and follows it again, the kept height forgotten (ui shell §3.3, `setFitter`). Why
+  its content's height: a fixed one cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of
+  the residues); why a share: many tracks never take the canvas. Open: `over` lies on the canvas's top, while the author
+  asked for a band never over the structure (`push` keeps all of the canvas); which is the default is the maintainers'
+  call.
 
 ## Command menu
 

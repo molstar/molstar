@@ -193,6 +193,7 @@ export class ShellModel {
     this.#activePane = this.#panes.activeState;
     const f = new FreeRect(options, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
     ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
+    this.#panes.setBandsOver(derive(f.geometry, (g) => g.over));
     this.#store = new LayoutStore(
       {
         layout: this.#layout,

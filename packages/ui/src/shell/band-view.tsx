@@ -30,7 +30,7 @@ import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { across, type BandBox, type BandGeometry, NoBands } from './bands.js';
 import { putBackMenu } from './view-menu.js';
-import { type CornerPart, CornerStack } from '../stage/corner-stack.js';
+import { type CornerPart, CornerStack, type StageCorner } from '../stage/corner-stack.js';
 import { relayHover } from '../stage/hover-label.js';
 import { UnmeasuredArea } from './shell-types.js';
 import { bandsOf, MinBandSize, type Side, type ViewRef } from './layout.js';
@@ -74,19 +74,15 @@ export function BandsLayer(props: {
 const sameParts = (a: readonly CornerPart[], b: readonly CornerPart[]) =>
   a.length === b.length && a.every((p, i) => p === b[i]);
 
-/**
- * The folded bands' buttons (shell §2.1, Bands): one corner stack (`CornerStack`, stage §2) in the corner the app picks
- * (`band.foldTo`), `--msui-stage-edge` in from the content's share, over every band and its fade; the app's own parts in
- * it after the folded bands, in their order. A folded band always has its button (behind "N more" past `max`).
- */
-function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]> }) {
-  const { shell } = props;
-  const corner = shell.bands.foldTo;
-  // a part a folded band, made once per band while it is folded (a keyed list keeps its view)
+/** The folded bands' parts (one made per band while it is folded: a keyed list keeps its view), the app's after. */
+function foldedParts(
+  shell: ShellModel,
+  appParts?: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]>,
+): ReadonlyState<readonly CornerPart[]> {
   const made = new Map<ViewRef, CornerPart>();
   const folded = derive([shell.layout, shell.views, shell.absent], (l) => shell.bands.folded(l), sameRefs);
-  const own = props.parts === undefined ? undefined : 'value' in props.parts ? props.parts : new State(props.parts);
-  const parts = derive(
+  const own = appParts === undefined ? undefined : 'value' in appParts ? appParts : new State(appParts);
+  return derive(
     [folded, own ?? new State<readonly CornerPart[]>([])],
     (refs, app) => {
       for (const r of [...made.keys()]) if (!refs.includes(r)) made.delete(r);
@@ -99,6 +95,36 @@ function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | R
     },
     sameParts,
   );
+}
+
+/**
+ * The folded bands' buttons where the app places them (`band.foldTo: 'app'`; shell §2.1, Bands): a corner stack of its
+ * `corner` (default the top right), say first in its stage's top-right column; none under a `replace`.
+ */
+export function FoldedBands(props: { shell: ShellModel; corner?: StageCorner }) {
+  const { shell } = props;
+  const away = derive(shell.maximized, (m) => !!m && m !== 'content');
+  const parts = derive([foldedParts(shell), away], (p, a) => (a ? NoParts : p), sameParts);
+  return (
+    <div data-band-stack="" data-corner="app">
+      <CornerStack parts={parts} corner={props.corner ?? 'top-right'} />
+    </div>
+  );
+}
+
+const NoParts: readonly CornerPart[] = [];
+
+/**
+ * The folded bands' buttons (shell §2.1, Bands): one corner stack (`CornerStack`, stage §2) in the corner the app picks
+ * (`band.foldTo`), `--msui-stage-edge` in from the content's share, over every band and its fade; the app's own parts in
+ * it after the folded bands, in their order. A folded band always has its button (behind "N more" past `max`).
+ */
+function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]> }) {
+  const { shell } = props;
+  const corner = shell.bands.foldTo;
+  // the app places the folded bands itself (`FoldedBands`)
+  if (corner === 'app') return null;
+  const parts = foldedParts(shell, props.parts);
   const el = (
     <div class={classes.bandStack} data-band-stack="" data-corner={corner}>
       <CornerStack parts={parts} corner={corner} />
