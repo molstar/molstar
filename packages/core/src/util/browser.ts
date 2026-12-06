@@ -3,6 +3,7 @@
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Adam Midlik <midlik@gmail.com>
+ * @author Zuolin Cheng <zuolin8@vt.edu>
  */
 
 export function isMobileBrowser() {
@@ -32,6 +33,12 @@ export function is_iOS() {
   const isAppleDevice = navigator.userAgent.includes('Macintosh');
   const isTouchScreen = navigator.maxTouchPoints >= 4; // true for iOS 13 (and hopefully beyond)
   return !(window as any).MSStream && (isIOS || (isAppleDevice && isTouchScreen));
+}
+
+/** Mobile Safari can disable molecular file extensions it does not recognise. */
+export function filePickerAccept(accept: string | undefined) {
+  const hasExtension = accept?.split(',').some((part) => part.trim().startsWith('.'));
+  return hasExtension && is_iOS() && /Version\/.*\bSafari\//.test(navigator.userAgent) ? undefined : accept;
 }
 
 /**
