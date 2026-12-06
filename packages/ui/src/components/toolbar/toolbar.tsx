@@ -84,7 +84,8 @@ export interface ToolbarItem {
   /**
    * A short text under the icon (`captions: 'below'`) or beside it (`'beside'`): a key, a word; a state is followed in
    * place (a count: the button, its focus and its open menu stay). One line: past 240px it fades at its end, and the
-   * button's tip says it whole before the title while it is cut (styles §10, cut text).
+   * button's tip says it whole while it is cut, before its title (a button with a menu, which shows no title tip: alone,
+   * on the side away from the menu; styles §10, cut text).
    */
   caption?: string | ReadonlyState<string>;
   /** A toggle: `aria-pressed`, shown pressed while true. */
@@ -106,8 +107,9 @@ export interface ToolbarItem {
   /**
    * A small icon on the corner of the button's icon, in the button's color: a setting the button works at (a level a
    * mode works at); with a `caption` too, the caption stays clear of it and the button stays one item (one stop of the
-   * toolbar's Tab, its `title` its one accessible name, the caption and the badge hidden from a reader). On a button with a menu it takes the corner mark's place; a tap on it opens the menu as the mark's
-   * does, a mouse click on it runs the button's action (the menu opens on hover).
+   * toolbar's Tab, its `title` its one accessible name, the caption and the badge hidden from a reader). On a button
+   * with a menu it takes the corner mark's place; a tap on it opens the menu as the mark's does, a mouse click on it
+   * runs the button's action (the menu opens on hover).
    */
   badge?: IconRef | ReadonlyState<IconRef | undefined>;
 }
@@ -279,6 +281,7 @@ export function Toolbar(props: ToolbarProps) {
     menus,
     orientation,
     tipSide: side === 'above' ? 'top' : side === 'left' ? 'left' : 'bottom',
+    awaySide: side === 'above' ? 'bottom' : side === 'below' ? 'top' : side === 'left' ? 'right' : 'left',
     items: new WeakMap(),
     pointer: 'mouse',
   };
@@ -341,6 +344,8 @@ interface ButtonContext {
   readonly menus: ToolbarMenus;
   readonly orientation: 'horizontal' | 'vertical';
   readonly tipSide: 'top' | 'bottom' | 'left';
+  /** The side away from where menus open: a menu button's cut caption shows there, clear of its menu. */
+  readonly awaySide: 'top' | 'bottom' | 'left' | 'right';
   /** Each button's item (the hover listener's lookup). */
   readonly items: WeakMap<Element, ToolbarItem>;
   /** The last press's pointer type (`touch`: a tap opens a menu rather than running the button). */
@@ -387,7 +392,6 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
       // its press is its own (held for its menu, its click its action): not the shared menu press (context-menu §3)
       data-own-press=""
       data-captioned={item.caption ? '' : undefined}
-      data-tip-side={ctx.tipSide}
       aria-haspopup={hasMenu ? 'menu' : undefined}
       onPointerDown={
         hold
@@ -482,7 +486,12 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     const reason = typeof d === 'string' && d ? d : undefined;
     setAttr(button, 'aria-label', title);
     // A button with a menu shows the menu instead of a tooltip (both would open in the same spot); disabled, its reason.
-    setAttr(button, 'data-tip', reason ? `${title}: ${reason}` : hasMenu && !d ? undefined : title);
+    // Its caption, cut, still shows whole (`data-tip-overflow`, its own text while a part is cut), on the side away from
+    // its menu (styles §10, cut text).
+    const tip = reason ? `${title}: ${reason}` : hasMenu && !d ? undefined : title;
+    setAttr(button, 'data-tip', tip);
+    setAttr(button, 'data-tip-overflow', tip === undefined && item.caption ? '' : undefined);
+    setAttr(button, 'data-tip-side', tip === undefined ? ctx.awaySide : ctx.tipSide);
     setAttr(button, 'aria-disabled', d ? 'true' : undefined);
     // The reason, for assistive technology too (the tooltip is only seen).
     setAttr(button, 'aria-description', reason);

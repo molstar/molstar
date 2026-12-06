@@ -282,3 +282,38 @@ describe("a selection bar's words", () => {
     expect(shown()).toBe('4 files in a long folder · Focus the selection');
   });
 });
+
+describe("a menu button's caption (Toolbar)", () => {
+  it('a button with a menu shows no title tip, yet its cut caption shows whole, away from the menu; whole, nothing', () => {
+    const host = mount(() => (
+      <Toolbar
+        groups={[
+          {
+            id: 'g',
+            items: [
+              {
+                id: 'm',
+                icon: 'check',
+                title: 'Levels',
+                caption: 'Picking at the level of whole groups of things',
+                menu: [{ id: 'a', label: 'A', run() {} }],
+              },
+            ],
+          },
+        ]}
+      />
+    ));
+    const button = host.querySelector<HTMLElement>('[data-toolbar-button]')!;
+    const caption = button.querySelector<HTMLElement>('[data-tip-part]')!;
+    expect(button.hasAttribute('data-tip')).toBe(false);
+    // menus open below a horizontal bar: the caption's tip above
+    expect(button.dataset.tipSide).toBe('top');
+    box(caption, 150, 240);
+    hover(caption);
+    expect(shown()).toBeUndefined();
+    leave(caption);
+    box(caption, 300, 240);
+    hover(caption);
+    expect(shown()).toBe('Picking at the level of whole groups of things');
+  });
+});
