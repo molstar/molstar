@@ -65,6 +65,13 @@ export interface ContextMenuOptions {
    */
   readonly title?: string;
   /**
+   * Controls at the title row's end (a path's widen and narrow: `openRouteMenu`, context-menu §3): menu items marked
+   * `data-step`, reached by the arrows above the rows, never the row a level opens on.
+   */
+  readonly titleTools?: () => Child;
+  /** Opened by the pointer: the menu itself takes the focus and no row is ringed; ↓ goes to its first row. */
+  readonly pointer?: boolean;
+  /**
    * How long the pointer rests on a submenu's row before its flyout opens (with no flyout open); default 300 ms. 0 turns
    * resting off: a click or a key opens a flyout, and it stays until another opens or it is closed. With a flyout open,
    * another row of its level switches at once, unless the pointer heads into the flyout (menu aim, `aimsAt`: inside the
@@ -211,9 +218,10 @@ interface Flyout {
 /** Ids for the flyouts and their rows. */
 let flyoutIds = 0;
 
+/** A level's first usable row, else its first (the title row's tools are no rows to open on). */
 const firstRow = (el: HTMLElement) =>
-  el.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ??
-  el.querySelector<HTMLElement>('[role^="menuitem"]');
+  el.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"], [data-step])') ??
+  el.querySelector<HTMLElement>('[role^="menuitem"]:not([data-step])');
 
 /** Whether a level holds a choice with a chosen row that can be picked (a toggle on is none). */
 const hasChoice = (items: readonly ContextMenuItem[]) =>
@@ -320,6 +328,7 @@ function openMenu(
   const level = (list: readonly ContextMenuItem[], depth: number): HTMLElement => {
     const icons = list.some((i) => i.icon || i.picture);
     const title = depth === 0 ? options.title : undefined;
+    const tools = depth === 0 ? options.titleTools : undefined;
     const checks = list.some((i) => i.checked !== undefined);
     // a choice's rows keep the check's slot on every row (the labels hold their column); an on-off row's slot is its
     // own: a menu with one toggle gives the other rows no empty column
@@ -340,6 +349,11 @@ function openMenu(
         data-icons={icons ? '' : undefined}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.defaultPrevented) return;
+          // the menu itself focused (opened by the pointer): ↓ and Home go to the first row, past the title's tools
+          if (e.target === el && (e.key === 'ArrowDown' || e.key === 'Home')) {
+            e.preventDefault();
+            return firstRow(el)?.focus({ preventScroll: true });
+          }
           const row = (e.target as Element).closest?.('[role^="menuitem"]') ?? null;
           const item = row && rowOf.get(row);
           if (e.key === 'ArrowRight' && item?.items?.length && !item.disabled) {
@@ -361,9 +375,18 @@ function openMenu(
       >
         {title ? (
           <>
-            <div class={classes.title} role="presentation" title={title}>
-              {title}
-            </div>
+            {tools ? (
+              <div class={classes.title} role="presentation" data-tools="">
+                <span class={classes.titleText} title={title}>
+                  {title}
+                </span>
+                {tools()}
+              </div>
+            ) : (
+              <div class={classes.title} role="presentation" title={title}>
+                {title}
+              </div>
+            )}
             <div class={classes.separator} role="separator" />
           </>
         ) : null}
@@ -568,8 +591,11 @@ function openMenu(
       : left;
   const y = at.y + h > window.innerHeight - 4 ? Math.max(4, (at.bottom ?? at.y) - h) : at.y;
   menu.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-  // The chosen one of a choice first, else the first usable.
-  focusQuietly(startRow(menu));
+  // The chosen one of a choice first, else the first usable; opened by the pointer, the menu itself (no row ringed).
+  if (options.pointer) {
+    menu.tabIndex = -1;
+    menu.focus({ preventScroll: true });
+  } else focusQuietly(startRow(menu));
   if (options.anchor) openByAnchor.set(options.anchor, close);
   return close;
 }

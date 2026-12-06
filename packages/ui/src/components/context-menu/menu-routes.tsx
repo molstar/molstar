@@ -1,3 +1,5 @@
+/** @jsxImportSource @molstar/ui/dom */
+
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
@@ -7,9 +9,12 @@
 // The routes to a thing's menu (context-menu §3): a right-click, the menu key, a held press, a row's ⋯; each opens the
 // one menu its kind has (`ContextMenus`).
 
+import { keyHint } from '../../commands/keys.js';
 import { DomHost, on } from '../../dom/index.js';
+import { Icon } from '../icon/icon.js';
+import { classes } from './_generated/context-menu.module.css.js';
 import { DragSlopPx, openContextMenu, openMenuBelow } from './context-menu.js';
-import type { ContextMenus } from './routes.js';
+import type { ContextMenus, MenuPath } from './routes.js';
 
 /** How long a press is held before it opens the menu (ms): a press, not a click. */
 export const HoldMs = 500;
@@ -41,21 +46,114 @@ export function openRouteMenu<T>(
   at: MenuAt,
   options: OpenRouteOptions = {},
 ): (() => void) | undefined {
+  return openAt(root, menus, target, at, options);
+}
+
+/** `openRouteMenu`, with the path a step keeps (the one it came along: narrowing goes back down it). */
+function openAt<T>(
+  root: HTMLElement,
+  menus: ContextMenus<T>,
+  target: T,
+  at: MenuAt,
+  options: OpenRouteOptions,
+  along?: MenuPath<T>,
+): (() => void) | undefined {
   const menu = menus.resolve(target, options.own);
   if (!menu) return undefined;
   const token = ++tokens;
   current?.close();
+  // re-opened one step up or down: the caller's close is the last menu's
+  let stepped = false;
+  let offKeys = () => {};
   const closed = () => {
+    offKeys();
     if (current?.token === token) current = undefined;
-    options.onClose?.();
+    if (!stepped) options.onClose?.();
   };
-  const opts = { ...(menu.title ? { title: menu.title } : {}) };
+  const path = along ?? menu.path;
+  // one step up (-1) or down (1) the path: the thing there's own menu, at the same point, along the same path
+  const go = (d: -1 | 1, keyboard: boolean) => {
+    const to = path && stepTarget(path, d);
+    if (!path || !to) return;
+    stepped = true;
+    // its fields, not a spread: a path may be a class's (its methods on the prototype)
+    const next: MenuPath<T> = {
+      steps: path.steps,
+      at: path.at + d,
+      target: (s, i) => path.target(s, i),
+      ...(path.levelLabel ? { levelLabel: (l: unknown) => path.levelLabel!(l) } : {}),
+    };
+    if (!openAt(root, menus, to, at, { ...options, keyboard, own: true }, next)) stepped = false;
+  };
+  const opts = {
+    pointer: !options.keyboard,
+    ...(menu.title ? { title: menu.title } : {}),
+    ...(path ? { titleTools: () => [stepButton(menus, path, -1, go), stepButton(menus, path, 1, go)] } : {}),
+  };
   const close =
     'below' in at
       ? openMenuBelow(root, at.below, menu.rows, closed, opts)
       : openContextMenu(root, at, menu.rows, closed, opts);
   current = { token, close };
+  if (path) {
+    // Alt+↑ ↓ while it is open, before the menu's own arrows (the capture phase), only when it has a path
+    const keys = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      e.stopPropagation();
+      go(e.key === 'ArrowUp' ? -1 : 1, true);
+    };
+    const doc = root.ownerDocument;
+    doc.addEventListener('keydown', keys, true);
+    offKeys = () => doc.removeEventListener('keydown', keys, true);
+  }
   return close;
+}
+
+/** The keys that widen and narrow, as written once (shown per platform, `keyHint`). */
+const StepKeys = { [-1]: 'Alt+↑', 1: 'Alt+↓' } as const;
+
+/** The thing one step up (-1) or down (1) the path; none at its end. */
+function stepTarget<T>(path: MenuPath<T>, d: -1 | 1): T | undefined {
+  const i = path.at + d;
+  const step = path.steps[i];
+  return step ? path.target(step, i) : undefined;
+}
+
+/**
+ * A title row's widen (-1) or narrow (1) button: named with the level it goes to and its key; at the path's end an
+ * empty slot of its width (the title's words keep their place).
+ */
+function stepButton<T>(
+  menus: ContextMenus<T>,
+  path: MenuPath<T>,
+  d: -1 | 1,
+  go: (d: -1 | 1, keyboard: boolean) => void,
+) {
+  const step = path.steps[path.at + d];
+  if (!step || !stepTarget(path, d)) return <span class={classes.step} aria-hidden="true" />;
+  const level = path.levelLabel ? path.levelLabel(step.level) : String(step.level);
+  const key = keyHint(StepKeys[d]);
+  const name = d < 0 ? menus.labels.widen(level, key) : menus.labels.narrow(level, key);
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      tabIndex={-1}
+      class={classes.step}
+      data-step={d < 0 ? 'widen' : 'narrow'}
+      aria-label={name}
+      aria-keyshortcuts={d < 0 ? 'Alt+ArrowUp' : 'Alt+ArrowDown'}
+      data-tip={name}
+      onClick={(e: MouseEvent) => {
+        e.stopPropagation();
+        go(d, e.detail === 0);
+      }}
+    >
+      <Icon name={d < 0 ? 'chevron-up' : 'chevron-down'} />
+    </button>
+  );
 }
 
 /** What an event landed on: the thing, and the element a key's menu opens under. */

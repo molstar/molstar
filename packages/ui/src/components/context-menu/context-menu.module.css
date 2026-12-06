@@ -30,6 +30,11 @@
   --msui-rise-x: 0px;
   --msui-rise-y: calc(-1 * var(--msui-rise));
   animation: msui-float-in var(--msui-motion-fast) var(--msui-ease);
+
+  /* Focused itself (opened by the pointer): no ring; a row takes it from the arrows. */
+  &:focus {
+    outline: none;
+  }
 }
 
 /* A list row (styles §4, §5): the label at the inset, or after an icon slot when the menu has icons; the key at its end. */
@@ -109,6 +114,48 @@
   font-size: var(--msui-text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The title row with tools (a path's widen and narrow, at its end): the words cut, the tools whole. */
+.title[data-tools] {
+  display: flex;
+  align-items: center;
+  gap: var(--msui-space-1);
+  max-width: none;
+  padding-inline-end: 0;
+}
+
+.titleText {
+  flex: 1;
+  min-width: 0;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A title row's tool: an icon a slot wide, quiet until hovered or focused (the ring inside it, as a row's). */
+.step {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--msui-icon-slot);
+  height: var(--msui-icon-slot);
+  border-radius: var(--msui-radius-sm);
+  color: var(--msui-text-muted);
+
+  &:hover,
+  &:focus-visible {
+    background: var(--msui-control-hover);
+    color: var(--msui-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
 }
 
 /* A UI label: whole (styles §2), the menu as wide as its longest. */

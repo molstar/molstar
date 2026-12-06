@@ -72,7 +72,8 @@ function setup(options: MenuRoutesOptions = {}, selected: ReadonlySet<string> = 
 }
 
 const menus = () => [...document.querySelectorAll<HTMLElement>('[role="menu"]')];
-const labels = () => [...(menus()[0]?.querySelectorAll('[role^="menuitem"]') ?? [])].map((r) => r.textContent);
+const labels = () =>
+  [...(menus()[0]?.querySelectorAll('[role^="menuitem"]:not([data-step])') ?? [])].map((r) => r.textContent);
 const right = (el: Element, x = 30, y = 40) =>
   el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
 const pointer = (el: Element, type: string, init: PointerEventInit) =>
@@ -223,5 +224,142 @@ describe('installMenuRoutes', () => {
     dispose = undefined;
     right(rowEl('a.txt'));
     expect(menus()).toHaveLength(0);
+  });
+});
+
+describe('the title row', () => {
+  /** folder › file › line: each thing's path from the root, its menu titled with its path. */
+  function steps() {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const parents: Record<string, Thing | undefined> = {
+      docs: undefined,
+      'a.txt': { kind: 'folder', id: 'docs' },
+      'a.txt#1': { kind: 'file', id: 'a.txt' },
+    };
+    const pathOf = (t: Thing): Thing[] => {
+      const up = parents[t.id];
+      return up ? [...pathOf(up), t] : [t];
+    };
+    const byId = new Map<string, Thing>(
+      [
+        { kind: 'folder', id: 'docs' },
+        { kind: 'file', id: 'a.txt' },
+        { kind: 'line', id: 'a.txt#1' },
+      ].map((t) => [t.id, t]),
+    );
+    const menus = new ContextMenus<Thing>({ kindOf: (t) => t.kind });
+    for (const kind of ['folder', 'file', 'line'])
+      menus.route(kind, {
+        rows: (t) => [row(`${kind} row 1 (${t.id})`), row(`${kind} row 2`)],
+        title: (t) =>
+          pathOf(t)
+            .map((s) => s.id)
+            .join(' › '),
+        steps: (t) => {
+          const p = pathOf(t);
+          return {
+            steps: p.map((s) => ({ level: s.kind, id: s.id, label: s.id })),
+            at: p.length - 1,
+            target: (s) => byId.get(s.id),
+            levelLabel: (l) => `the ${l}`,
+          };
+        },
+      });
+    menus.route('plain', { rows: () => [row('only')], title: () => 'Plain' });
+    return { root, menus };
+  }
+  const title = () => menus()[0].querySelector('[role="presentation"]')!;
+  const step = (which: 'widen' | 'narrow') => menus()[0].querySelector<HTMLElement>(`[data-step="${which}"]`);
+  const altKey = (key: string) =>
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }),
+    );
+
+  it('says the app’s words; a path adds widen and narrow, named with the level and the key', () => {
+    const { root, menus: model } = steps();
+    openRouteMenu(root, model, { kind: 'file', id: 'a.txt' }, { x: 40, y: 50 });
+    expect(title().textContent).toBe('docs › a.txt');
+    expect(step('widen')!.getAttribute('aria-label')).toMatch(/^Widen to the folder \((Alt\+↑|⌥↑)\)$/);
+    expect(step('narrow')).toBeNull();
+    // at the path's end: an empty slot, no button
+    expect(title().querySelectorAll('span[aria-hidden="true"]')).toHaveLength(1);
+    openRouteMenu(root, model, { kind: 'plain', id: 'p' }, { x: 0, y: 0 });
+    expect(title().textContent).toBe('Plain');
+    expect(step('widen')).toBeNull();
+  });
+
+  it('the buttons re-open the menu one step up or down at the same point', () => {
+    const { root, menus: model } = steps();
+    const closed = vi.fn();
+    openRouteMenu(root, model, { kind: 'line', id: 'a.txt#1' }, { x: 40, y: 50 }, { onClose: closed });
+    expect(labels()[0]).toBe('line row 1 (a.txt#1)');
+    step('widen')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(menus()).toHaveLength(1);
+    expect(title().textContent).toBe('docs › a.txt');
+    expect(labels()).toEqual(['file row 1 (a.txt)', 'file row 2']);
+    expect(menus()[0].style.transform).toBe('translate(40px, 50px)');
+    step('narrow')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(title().textContent).toBe('docs › a.txt › a.txt#1');
+    // a step is no close: the caller hears the last menu's
+    expect(closed).not.toHaveBeenCalled();
+    menus()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('Alt+↑ ↓ re-open it, taken in the capture phase before the menu’s arrows, only when it has a path', () => {
+    const { root, menus: model } = steps();
+    const outer = vi.fn();
+    document.addEventListener('keydown', outer, true);
+    try {
+      openRouteMenu(root, model, { kind: 'line', id: 'a.txt#1' }, { x: 40, y: 50 }, { keyboard: true });
+      altKey('ArrowUp');
+      expect(title().textContent).toBe('docs › a.txt');
+      // from the keyboard: its first row takes the ring
+      expect(document.activeElement?.textContent).toBe('file row 1 (a.txt)');
+      altKey('ArrowUp');
+      expect(title().textContent).toBe('docs');
+      // at the end: taken, nothing moves
+      altKey('ArrowUp');
+      expect(title().textContent).toBe('docs');
+      altKey('ArrowDown');
+      expect(title().textContent).toBe('docs › a.txt');
+      // the menu's own arrows never saw them
+      expect(document.activeElement?.textContent).toBe('file row 1 (a.txt)');
+      // no path: the key is not taken
+      openRouteMenu(root, model, { kind: 'plain', id: 'p' }, { x: 0, y: 0 }, { keyboard: true });
+      const seen = vi.fn();
+      menus()[0].addEventListener('keydown', seen);
+      altKey('ArrowUp');
+      expect(seen).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('keydown', outer, true);
+    }
+  });
+
+  it('after another menu opened, the first one’s keys are gone', () => {
+    const { root, menus: model } = steps();
+    openRouteMenu(root, model, { kind: 'line', id: 'a.txt#1' }, { x: 0, y: 0 });
+    openRouteMenu(root, model, { kind: 'plain', id: 'p' }, { x: 0, y: 0 });
+    const seen = vi.fn();
+    menus()[0].addEventListener('keydown', seen);
+    altKey('ArrowUp');
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(title().textContent).toBe('Plain');
+  });
+
+  it('from the pointer rings no row (the menu holds the focus, ↓ goes to the first row); from the keyboard its first', () => {
+    const { root, menus: model } = steps();
+    openRouteMenu(root, model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 });
+    expect(document.activeElement).toBe(menus()[0]);
+    menus()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    expect(document.activeElement?.textContent).toBe('file row 1 (a.txt)');
+    // up from the first row: the title's tool, above the rows
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement?.getAttribute('data-step')).toBe('widen');
+    openRouteMenu(root, model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { keyboard: true });
+    expect(document.activeElement?.textContent).toBe('file row 1 (a.txt)');
   });
 });
