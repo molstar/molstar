@@ -86,7 +86,14 @@ export function placementItem(
   const def = shell.view(ref);
   const sources = placementSources(shell, ref);
   const placed = derive(sources, () => shell.placements.placementOf(ref) !== 'off');
-  const menu = derive(sources, () =>
+  // the rows made again only when what they show changes (a placement, a reason), not at every layout write
+  const shown = derive(sources, () =>
+    JSON.stringify([
+      shell.placements.placed(ref),
+      PlacementRows.map((r) => shell.placements.refusal(ref, r.placement, r.side)),
+    ]),
+  );
+  const menu = derive(shown, () =>
     PlacementRows.map((r): ToolbarMenuRow => {
       const row = placementRows(shell, ref, [r])[0];
       return {

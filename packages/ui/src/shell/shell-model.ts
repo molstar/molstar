@@ -241,7 +241,10 @@ export class ShellModel {
       },
     });
     giveWay(this.#layout, this.#absent, (l) => this.#setLayout(l)); // a conditional view gives way (`give-way.ts`)
-    this.placements = new StagePlacements(this);
+    this.placements = new StagePlacements(this, (ref) => {
+      this.#panes.forget(ref);
+      this.#viewState.forget(ref);
+    });
   }
 
   /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */
@@ -349,10 +352,7 @@ export class ShellModel {
     return this.#layout.asReadonly;
   }
 
-  /**
-   * Every layout write (shell §2, §2.1): the windows fitted, and what refers to the layout follows it in the same batch
-   * (the maximize and the active pane; what was kept for a ref that left the layout and every layer goes).
-   */
+  /** Every layout write (shell §2, §2.1): the windows fitted; what refers to the layout follows it in the same batch. */
   #setLayout(layout: ShellLayout, reveal?: ViewRef): void {
     const prev = this.#layout.value;
     const area = this.#chrome.areaState.value;

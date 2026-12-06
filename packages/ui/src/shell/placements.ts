@@ -123,22 +123,35 @@ export class StagePlacements {
   /** A `beside` asked before the main area was measured: its share taken again at the first size. */
   #pending: { readonly ref: ViewRef; readonly side: Side } | undefined;
 
-  constructor(shell: ShellModel) {
+  readonly #forget: ((ref: ViewRef) => void) | undefined;
+
+  /** `forget`: what the model keeps for a ref goes (its port, subject, focus), as at a layout write it leaves. */
+  constructor(shell: ShellModel, forget?: (ref: ViewRef) => void) {
     this.#shell = shell;
+    this.#forget = forget;
     // The `over` view placed in the layout again (shown, put back, an undo, a restore): no longer over.
     listen(shell.layout, () => {
       const l = shell.layout.value;
       const o = this.#over.value;
-      if (o && findView(l, o) && !l.hidden.includes(o)) this.#over.set(undefined);
+      if (o && findView(l, o) && !l.hidden.includes(o)) this.#setOver(undefined);
     });
     // unregistered, or flagged off (`visible` false: absent, shell §2): no longer over
     const gone = () => {
       const o = this.#over.value;
-      if (o && (!shell.view(o) || shell.absent.value.has(viewIdOf(o)))) this.#over.set(undefined);
+      if (o && (!shell.view(o) || shell.absent.value.has(viewIdOf(o)))) this.#setOver(undefined);
     };
     listen(shell.views, gone);
     listen(shell.absent, gone);
     listen(shell.area, () => this.#measured(shell.area.value.width));
+  }
+
+  /** A new `over` view, or none: the one before, in no place of the layout nor a layer, has what was kept for it go. */
+  #setOver(ref: ViewRef | undefined): void {
+    const s = this.#shell;
+    const prev = this.#over.value;
+    this.#over.set(ref);
+    if (!prev || prev === ref || findView(s.layout.value, prev)) return;
+    if (![s.card, s.page, s.modal].some((x) => x.value?.ref === prev)) this.#forget?.(prev);
   }
 
   /** The view over the content (one at a time), or none. */
@@ -234,7 +247,7 @@ export class StagePlacements {
       switch (placement) {
         case 'off':
           if (before.placement === 'over') {
-            this.#over.set(undefined);
+            this.#setOver(undefined);
             return undefined;
           }
           return s.close(ref, { by });
@@ -247,7 +260,7 @@ export class StagePlacements {
           // the move first: refused, nothing changed (over kept, the maximize too)
           const no = this.#beside(ref, to.side!, by);
           if (no) return no;
-          if (before.placement === 'over') this.#over.set(undefined);
+          if (before.placement === 'over') this.#setOver(undefined);
           if (before.placement === 'replace') s.maximize(undefined);
           return undefined;
         }
@@ -259,7 +272,7 @@ export class StagePlacements {
             const no = this.#beside(ref, this.#paneSide(ref) ?? this.lastBeside(ref), by);
             if (no) return no;
           }
-          if (before.placement === 'over') this.#over.set(undefined);
+          if (before.placement === 'over') this.#setOver(undefined);
           if (other) s.close(other);
           s.maximize(ref);
           return undefined;
@@ -270,8 +283,10 @@ export class StagePlacements {
           if (no) return no;
           // At most one over: the one before ends (it is in no place, so it is off). Over first, so the view's body
           // and what is kept for it stay through its close below.
-          this.#over.set(ref);
+          this.#setOver(ref);
           if (s.maximized.value === ref) s.maximize(undefined);
+          // open in a layer (a card, a page, a modal): it leaves it, so its body is drawn once
+          if ([s.card, s.page, s.modal].some((x) => x.value?.ref === ref)) s.close(ref);
           this.#hid = findView(l, ref) && !l.hidden.includes(ref) ? ref : undefined;
           if (this.#hid) s.close(ref);
           return undefined;

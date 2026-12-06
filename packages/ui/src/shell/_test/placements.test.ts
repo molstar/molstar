@@ -346,4 +346,36 @@ describe('review fixes', () => {
     s.place('chart', 'beside', 'right');
     expect(s.contentRect.value).not.toEqual(s.free.value);
   });
+
+  it('a view open as a card placed over leaves its card (its body is drawn once)', () => {
+    const s = shell();
+    s.registerViews([view('info', { home: 'card' })]);
+    s.show('info');
+    expect(s.card.value?.ref).toBe('info');
+    expect(s.place('info', 'over').ok).toBe(true);
+    expect(s.card.value).toBeUndefined();
+    expect(s.placements.over.value).toBe('info');
+  });
+
+  it('what is kept for a view over the content goes when it leaves the over placement for no place', () => {
+    const s = shell();
+    s.show('plot', { subject: 'x' });
+    s.place('plot', 'over');
+    expect(s.subject('plot').value).toBe('x');
+    s.place('plot', 'off');
+    expect(s.subject('plot').value).toBeUndefined();
+  });
+
+  it('a toolbar item’s menu keeps its rows while nothing they show changes (a splitter’s frames)', () => {
+    const s = shell();
+    s.place('chart', 'beside', 'right');
+    const item = placementItem(s, 'chart');
+    const menu = item.menu as unknown as { value: unknown };
+    const rows = menu.value;
+    s.resize(groupOf(s, 'chart').id, 250);
+    s.resize(groupOf(s, 'chart').id, 260);
+    expect(menu.value).toBe(rows);
+    s.place('chart', 'beside', 'left');
+    expect(menu.value).not.toBe(rows);
+  });
 });

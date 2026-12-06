@@ -436,8 +436,9 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   a window); the view placed over is hidden where it was, so shown again (Put back, `show`, an undo, a restore) it is
   back there and no longer over; `save()` writes it shown there (as a maximized view is saved shown;
   `placements.saved`), and a view flagged off (`visible` false) or unregistered is no longer over. Its body and what is
-  kept for it (subject, port) stay while it is over (`ViewBodies`). Why a state: a view over the content is a look at it
-  for now, not an arrangement to keep; the stored layout stays one tree.
+  kept for it (subject, port) stay while it is over (`ViewBodies`) and go when it leaves the placement for no place; a
+  view open in a layer (a card, a page, a modal) placed over leaves the layer, so its body is drawn once. Why a state: a
+  view over the content is a look at it for now, not an arrangement to keep; the stored layout stays one tree.
 - **Refusals**
   (`ShellViewDef.placements?: { sides?; refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>> }`,
   `placements.refusal(ref, placement, side?, by?)`): the view's own reason (read when asked: a state's reason comes and
@@ -451,8 +452,9 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   item.
 - **Toolbar items** (`placement-items.ts`, items only: the toolbar an app gives them to draws them):
   `placementItem(shell, ref, labels?)`, a press toggles the view (off to its last placement, else off), pressed while
-  placed, its menu the placements as a choice (refused rows greyed); `paneToggle(shell, ref)`, pressed while the view
-  shows (on screen where it is, or over), a press hides it where it is or shows it back there.
+  placed, its menu the placements as a choice (refused rows greyed; the rows made again only when a placement or a
+  reason changes, not at every layout write); `paneToggle(shell, ref)`, pressed while the view shows (on screen where it
+  is, or over), a press hides it where it is or shows it back there.
 - **Escape** (§4): one rung, the `over` view's: with a view over the content Escape places it off and stops there, the
   focus back on the content's group when it shows, else on what shows in its place (the maximized pane's first control),
   else the main area; then Expand, then a maximized pane. `overRung(shell)` gives the rung to an app's own Escape
