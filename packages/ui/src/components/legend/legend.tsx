@@ -14,7 +14,6 @@ import {
   effect,
   For,
   type MaybeReactive,
-  on,
   rovingFocus,
   Show,
 } from '../../dom/index.js';
@@ -51,7 +50,10 @@ export interface LegendRamp {
 export interface LegendMenuOpen {
   /** From the keyboard (the menu key, Shift+F10, a key's click on ⋯): the menu's first row takes the ring. */
   readonly keyboard: boolean;
-  /** Call when the menu closes, so the legend knows no menu of its is open. */
+  /**
+   * Call when the menu closes, so the legend knows no menu of its is open (the focus is no sign: a menu may leave it in
+   * the legend).
+   */
   readonly onClose: () => void;
 }
 
@@ -306,8 +308,6 @@ export function Legend(props: LegendProps) {
           itemControls: 'out',
           keepFocus: true,
         });
-        // the focus back in the legend: a menu of its closed
-        on(el, 'focusin', () => (menuOpen = undefined));
       }}
     >
       <Show when={props.title}>

@@ -36,8 +36,9 @@ what it lists when the app asks it to. Code comments cite its sections (`legend 
 - **Entries changing under an open menu close it** (the app's close), and the focus goes to the entry in its place: the
   same entry if it stays, else the one now at its place, else the last, else the title, else the legend itself; only
   when the focus is lost (on the page's body or a removed element), never taken from where the person moved it. A menu
-  closed before (`onClose`, or the focus back in the legend) is not closed again. Why: a menu on an entry that is gone
-  acts on nothing, and its close left the focus on the body (dom §7).
+  closed before (`onClose`) is not closed again; the focus is no sign a menu closed (one may leave it in the legend, the
+  arrows moving it). Why: a menu on an entry that is gone acts on nothing, and its close left the focus on the body (dom
+  §7).
 
 ## 2. Marks and size
 

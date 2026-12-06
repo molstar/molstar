@@ -236,6 +236,22 @@ describe('Legend, entries changing under an open menu', () => {
     expect(document.activeElement).not.toBe(before);
   });
 
+  it('a menu that leaves the focus in the legend is closed too, the focus left where the arrows put it', async () => {
+    const items = new State<readonly LegendItem[]>(Items);
+    const close = vi.fn();
+    const t = mount({ items, menu: () => close });
+    flush();
+    t.entry('Alpha').focus();
+    key(t.entry('Alpha'), 'ContextMenu');
+    key(t.entry('Alpha'), 'ArrowDown');
+    expect(document.activeElement).toBe(t.entry('Beta'));
+    items.set(Items.slice(1));
+    flush();
+    await Promise.resolve();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(t.entry('Beta'));
+  });
+
   it('a menu closed before the entries change leaves the focus where it is', async () => {
     const t = withMenu();
     flush();
