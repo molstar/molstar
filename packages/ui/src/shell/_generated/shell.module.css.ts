@@ -908,6 +908,10 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   text-align: center;
   pointer-events: none;
   position: absolute;
+
+  &:empty {
+    display: none;
+  }
 }
 
 .msui-shell-windowTabs, .msui-shell-tabs {

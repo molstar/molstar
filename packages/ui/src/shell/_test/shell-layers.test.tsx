@@ -323,7 +323,7 @@ describe('ShellView: windows', () => {
     expect(rectOf(w)).toEqual({ ...r0, x: r0.x + WindowKeyStep, y: r0.y + WindowKeyStepLarge });
     key(w, 'Enter');
     expect(w.hasAttribute('data-adjusting')).toBe(false);
-    expect(hint()).toBeUndefined();
+    expect(hint()).toBe('');
     key(w, 'ArrowRight');
     expect(rectOf(w).x).toBe(r0.x + WindowKeyStep);
     button(w, 'Layers: layout')!.click();
@@ -343,6 +343,61 @@ describe('ShellView: windows', () => {
     key(w, 'Escape');
     expect(m.win('layers')).not.toBeNull();
     expect(w.hasAttribute('data-adjusting')).toBe(false);
+    m.dispose();
+  });
+
+  const adjust = (m: ReturnType<typeof setup>['m']) => {
+    button(m.win('layers')!, 'Layers: layout')!.click();
+    flush();
+    menuItem('Move with the keyboard')!.click();
+    flush();
+    const w = m.win('layers')!;
+    expect(w.hasAttribute('data-adjusting')).toBe(true);
+    return w;
+  };
+
+  it('the keyboard adjusting ends when a press lands in the window and when the focus leaves it', () => {
+    const { m } = setup();
+    const w = adjust(m);
+    w.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    flush();
+    expect(w.hasAttribute('data-adjusting')).toBe(false);
+    adjust(m);
+    // the focus moving to another place in the window keeps it; out of it, ends it
+    w.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: w.querySelector('header') }));
+    flush();
+    expect(w.hasAttribute('data-adjusting')).toBe(true);
+    w.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: document.body }));
+    flush();
+    expect(w.hasAttribute('data-adjusting')).toBe(false);
+    const r = rectOf(w);
+    key(w, 'ArrowRight');
+    expect(rectOf(w)).toEqual(r);
+    m.dispose();
+  });
+
+  it('the arrows of a field in the window are the field’s while it adjusts', () => {
+    const { m } = setup();
+    const w = adjust(m);
+    const r = rectOf(w);
+    const field = document.createElement('input');
+    w.append(field);
+    key(field, 'ArrowRight');
+    expect(rectOf(w)).toEqual(r);
+    expect(w.hasAttribute('data-adjusting')).toBe(true);
+    m.dispose();
+  });
+
+  it('the hint is a live region present before its text: the text changes, the region stays', () => {
+    const { m } = setup();
+    const w = m.win('layers')!;
+    const region = w.querySelector('[data-adjust-hint]')!;
+    expect(region.getAttribute('role')).toBe('status');
+    expect(region.getAttribute('aria-live')).toBe('polite');
+    expect(region.textContent).toBe('');
+    const w2 = adjust(m);
+    expect(w2.querySelector('[data-adjust-hint]')).toBe(region);
+    expect(region.textContent).toContain('Arrow keys move the window');
     m.dispose();
   });
 

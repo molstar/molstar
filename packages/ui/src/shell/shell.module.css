@@ -939,6 +939,10 @@
   color: var(--msui-text-muted);
   text-align: center;
   pointer-events: none;
+
+  &:empty {
+    display: none;
+  }
 }
 
 .windowTabs,

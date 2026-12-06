@@ -172,10 +172,20 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
     ownsKey: () => false,
     refocus: () => props.bodies.ui.main,
   });
+  // A press in the window, or the focus leaving it, ends the adjusting: the arrows are the view's again.
+  on(el, 'pointerdown', () => adjusting.set(undefined), { capture: true });
+  on<FocusEvent>(el, 'focusout', (e) => {
+    if (!(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) adjusting.set(undefined);
+  });
   on<KeyboardEvent>(el, 'keydown', (e) => {
     const how = adjusting.value;
     const w = win.value;
     if (!how || !w) return;
+    // keys in a field of the window's views are the field's
+    if (
+      (e.target as Element | null)?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+    )
+      return;
     if (e.key === 'Enter') {
       e.preventDefault();
       adjusting.set(undefined);
@@ -291,13 +301,10 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
             return activity(notExpanded, () => frame) as Node;
           }}
         </Show>
-        <Show when={adjusting}>
-          {() => (
-            <div class={classes.adjustHint} role="status" data-adjust-hint="">
-              {shell.labels.adjustHint(adjusting.value ?? 'move')}
-            </div>
-          )}
-        </Show>
+        {/* a live region present before its text changes, so the hint is announced */}
+        <div class={classes.adjustHint} role="status" aria-live="polite" data-adjust-hint="">
+          {derive(adjusting, (how) => (how ? shell.labels.adjustHint(how) : ''))}
+        </div>
         {grip('right')}
         {grip('bottom')}
         {grip('corner')}
