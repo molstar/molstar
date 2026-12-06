@@ -7,7 +7,7 @@
 // The routes to a thing's menu (context-menu §3): a right-click, the menu key, a held press, a row's ⋯; each opens the
 // one menu its kind has (`ContextMenus`).
 
-import { keyHint } from '../../commands/keys.js';
+import { KeyPlatform, keyHint } from '../../commands/keys.js';
 import { DomHost, on } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/context-menu.module.css.js';
@@ -211,6 +211,14 @@ export function installMenuRoutes<T>(
       const found = find(e.target);
       if (!found) return;
       e.preventDefault();
+      // the browser's own long press (Android's, about 400 ms) or a Mac's ⌃-click came first: the hold opens nothing more
+      // and its ending click picks nothing
+      if (timer !== undefined) {
+        stop();
+        held = true;
+        openRouteMenu(root(), menus, found.target, { x: e.clientX, y: e.clientY });
+        return;
+      }
       if (held || panned || keyed) {
         keyed = false;
         return;
@@ -234,6 +242,8 @@ export function installMenuRoutes<T>(
       right = e.button === 2 ? { x: e.clientX, y: e.clientY } : undefined;
       const touch = e.pointerType === 'touch';
       if (!touch && !(options.hold && e.pointerType === 'mouse' && e.button === 0)) return;
+      // a Mac's ⌃-press is its context menu's (selection §1)
+      if (KeyPlatform.mac && e.ctrlKey) return;
       const found = find(e.target);
       if (!found) return;
       start = { x: e.clientX, y: e.clientY };

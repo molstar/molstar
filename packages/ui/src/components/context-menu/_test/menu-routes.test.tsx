@@ -7,6 +7,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { KeyPlatform } from '../../../commands/keys.js';
 import { createRoot } from '../../../dom/index.js';
 import { DragSlopPx } from '../context-menu.js';
 import { HoldMs, installMenuRoutes, type MenuRoutesOptions, openRouteMenu } from '../menu-routes.js';
@@ -361,5 +362,45 @@ describe('the title row', () => {
     expect(document.activeElement?.getAttribute('data-step')).toBe('widen');
     openRouteMenu(root, model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { keyboard: true });
     expect(document.activeElement?.textContent).toBe('file row 1 (a.txt)');
+  });
+});
+
+describe('a hold and the browser’s own menu', () => {
+  it('a contextmenu during a hold (Android’s long press) opens one menu, and the hold none after', () => {
+    vi.useFakeTimers();
+    const { rowEl } = setup();
+    const a = rowEl('a.txt');
+    pointer(a, 'pointerdown', { pointerType: 'touch', clientX: 20, clientY: 30 });
+    vi.advanceTimersByTime(400);
+    right(a, 20, 30);
+    expect(menus()).toHaveLength(1);
+    const first = menus()[0];
+    vi.advanceTimersByTime(HoldMs);
+    expect(menus()).toHaveLength(1);
+    expect(menus()[0]).toBe(first);
+    // its ending click picks nothing
+    const picked = vi.fn();
+    a.addEventListener('click', picked);
+    click(a);
+    expect(picked).not.toHaveBeenCalled();
+  });
+
+  it('on a Mac with `hold`, a ⌃-press arms no hold: its contextmenu opens the one menu', () => {
+    vi.useFakeTimers();
+    const mac = KeyPlatform.mac;
+    KeyPlatform.mac = true;
+    try {
+      const { rowEl } = setup({ hold: true });
+      const a = rowEl('a.txt');
+      pointer(a, 'pointerdown', { pointerType: 'mouse', button: 0, ctrlKey: true, clientX: 5, clientY: 5 });
+      right(a, 5, 5);
+      const first = menus()[0];
+      vi.advanceTimersByTime(HoldMs);
+      expect(menus()).toHaveLength(1);
+      expect(menus()[0]).toBe(first);
+      expect(first.isConnected).toBe(true);
+    } finally {
+      KeyPlatform.mac = mac;
+    }
   });
 });
