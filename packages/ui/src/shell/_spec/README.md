@@ -481,7 +481,9 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   (`placements.edges`, default `DefaultBandEdges`: the top and the bottom) and refuses the rest with its reason
   (`placements.offEdge`, else `notAtEdge`); a refusal changes nothing. `home: 'band'` places it at its first edge at
   `show`. Closed or `off`, it is hidden in place; Put back returns it to its edge, its mode and kept size (a view with
-  `remember: false` leaves the layout instead). Why: the person's Hide must not lose a band for good.
+  `remember: false` leaves the layout instead). Why: the person's Hide must not lose a band for good. Placed `over`, it
+  stays hidden in its band; placed `replace`, it leaves for a pane and its band is kept: placed `off` it goes back there
+  (hidden), laid at that edge again its mode and kept size come back.
 - **The order**: bands at one edge stack in the list's order, the first nearest the edge; a band moved to another edge
   goes last there (its mode kept, its kept size kept along the same axis); `bands.nearer(ref)` moves it one step nearer,
   past a band of its own mode only (pushing bands lie nearer the edge than those over the content, whatever the order),

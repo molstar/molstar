@@ -115,6 +115,44 @@ describe('hidden in place', () => {
   });
 });
 
+describe('over or replace and back', () => {
+  /** A band-home view at the bottom, pushing, a kept size of 70. */
+  function ruler() {
+    const s = shell({ moves: 'all' });
+    s.registerViews([view('ruler', { home: 'band' })]);
+    s.show('ruler');
+    s.move('ruler', { kind: 'band', edge: 'bottom' });
+    s.bands.setMode('ruler', 'push');
+    s.bands.setSize('ruler', 70);
+    return s;
+  }
+  const kept = (s: ShellModel) => [s.placements.placed('ruler'), s.bands.modeOf('ruler'), s.bands.of('ruler')?.size];
+  const back = [{ placement: 'band', side: 'bottom' }, 'push', 70];
+
+  it('over: its band kept while it is over; off, shown again, it is back with its edge, mode and kept size', () => {
+    const s = ruler();
+    s.place('ruler', 'over');
+    expect(s.placements.placementOf('ruler')).toBe('over');
+    expect(bandOf(s.layout.value, 'ruler')?.edge).toBe('bottom');
+    s.place('ruler', 'off');
+    s.show('ruler');
+    expect(kept(s)).toEqual(back);
+  });
+
+  it('replace: off, it goes back to its band (hidden there); laid at its edge again, its mode and size come back', () => {
+    const s = ruler();
+    s.place('ruler', 'replace');
+    expect(s.placements.placementOf('ruler')).toBe('replace');
+    s.place('ruler', 'off');
+    expect(s.layout.value.hidden).toContain('ruler');
+    s.show('ruler');
+    expect(kept(s)).toEqual(back);
+    s.place('ruler', 'replace');
+    s.place('ruler', 'band', 'bottom');
+    expect(kept(s)).toEqual(back);
+  });
+});
+
 describe('the order at an edge', () => {
   it('stacks bands at one edge in their order, the first nearest the edge; a moved band goes last', () => {
     const s = shell();

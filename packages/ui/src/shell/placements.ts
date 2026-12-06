@@ -12,6 +12,7 @@
 
 import { batch, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
+  type BandMode,
   bandOf,
   containsLeaf,
   findView,
@@ -122,6 +123,8 @@ export class StagePlacements {
   readonly #moved = new State<PlacementMove | undefined>(undefined);
   /** Each view's last placement that was not `off` (a toggle brings it back). */
   readonly #last = new Map<ViewRef, Placed>();
+  /** A band left for a `replace` (shell §2.1, Bands): what it returns to when the replace ends off, or laid again. */
+  readonly #bands = new Map<ViewRef, { readonly edge: Side; readonly mode?: BandMode; readonly size?: number }>();
   /** The `over` view when placing it hid it where it was (`saved` writes it shown there). */
   #hid: ViewRef | undefined;
   /** A `beside` asked before the main area was measured: its share taken again at the first size. */
@@ -268,12 +271,21 @@ export class StagePlacements {
     const by = rules.person ? 'person' : 'app';
     const refused = batch(() => {
       switch (placement) {
-        case 'off':
+        case 'off': {
           if (before.placement === 'over') {
             this.#setOver(undefined);
             return undefined;
           }
+          // a band left for the replace: back at its edge, its mode and kept size, hidden there
+          const band = this.#bands.get(ref);
+          this.#bands.delete(ref);
+          if (band && before.placement === 'replace') {
+            s.maximize(undefined);
+            s.move(ref, { kind: 'band', edge: band.edge, size: band.size }, { by: 'app' });
+            if (band.mode) s.bands.setMode(ref, band.mode);
+          }
           return s.close(ref, { by });
+        }
         case 'beside': {
           // Its pane maximized: shown beside again (at that side already, nothing else moves).
           if (before.placement === 'replace' && before.side === to.side) {
@@ -291,7 +303,10 @@ export class StagePlacements {
           // At most one replace: the one before ends (closed where it is), read before this view comes in.
           const m = s.maximized.value;
           const other = m && m !== ref && this.placementOf(m) === 'replace' ? m : undefined;
-          if (before.placement === 'off' || before.placement === 'over') {
+          // out of a band: what it keeps, for its way back (shell §2.1, Bands)
+          const band = bandOf(s.layout.value, ref);
+          if (band) this.#bands.set(ref, { edge: band.edge, mode: band.mode, size: band.size });
+          if (before.placement === 'off' || before.placement === 'over' || band) {
             const no = this.#beside(ref, this.#paneSide(ref) ?? this.lastBeside(ref), by);
             if (no) return no;
           }
@@ -302,8 +317,13 @@ export class StagePlacements {
         }
         case 'band': {
           // laid along its edge (shell §2.1, Bands), last in its stack: the move first, refused nothing changes
-          const no = s.move(ref, { kind: 'band', edge: to.side! }, { by });
+          // laid again at the edge it left for a replace: its mode and kept size back too
+          const kept = this.#bands.get(ref);
+          this.#bands.delete(ref);
+          const back = kept?.edge === to.side ? kept : undefined;
+          const no = s.move(ref, { kind: 'band', edge: to.side!, size: back?.size }, { by });
           if (no && no.refused !== 'unchanged') return no;
+          if (back?.mode) s.bands.setMode(ref, back.mode);
           if (before.placement === 'over') this.#setOver(undefined);
           if (s.maximized.value === ref) s.maximize(undefined);
           return undefined;
