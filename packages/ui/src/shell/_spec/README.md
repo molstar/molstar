@@ -463,8 +463,9 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
 - **Linked panes** (`PaneLinks`, `pane-map.ts`, app side, DOM-free): sets of pane ids the app keeps in step
   (`link(a, b)`, `unlink(pane)`, `linked(pane)`, `sets`); made with a shell (`new PaneLinks(shell)`, before or after its
   view), the shell draws a link mark on each linked pane (its top's end, named "Linked with …") and offers Link › (each
-  other pane that shows) and Unlink in the pane menu. What is kept in step (a camera, a selection, a range) is the
-  app's. Why: the shell knows panes, not what they show.
+  other pane that shows) and Unlink in the pane menu; a pane closed (hidden in its place, or out of the layout) leaves
+  its links, the view over the content keeps them. What is kept in step (a camera, a selection, a range) is the app's.
+  Why: the shell knows panes, not what they show.
 
 **The layout and the app meet at ports** (why: the shell is generic, the app's state stays the app's; neither reaches
 into the other):

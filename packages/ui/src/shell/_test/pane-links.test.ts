@@ -79,6 +79,25 @@ describe('PaneLinks', () => {
   });
 });
 
+describe('PaneLinks: a pane closed', () => {
+  it('leaves its links: hidden in its place, or out of the layout', () => {
+    const s = shell();
+    const links = new PaneLinks(s);
+    s.place('left', 'beside', 'left');
+    s.place('right', 'beside', 'right');
+    s.show('notes');
+    links.link('left', 'right');
+    links.link('left', 'content');
+    s.close('right');
+    expect(links.linked('left')).toEqual(['content']);
+    s.place('left', 'off');
+    expect(links.sets.value).toEqual([]);
+    // a view never placed is no pane: linking it is kept until it leaves (here: it is in the right column)
+    links.link('notes', 'content');
+    expect(links.linked('notes')).toEqual(['content']);
+  });
+});
+
 describe('placementItem', () => {
   it('a press toggles the view: off to its last placement, else off; pressed while placed', () => {
     const s = shell();

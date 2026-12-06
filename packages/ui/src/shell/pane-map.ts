@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import { findView } from './layout.js';
 import type { ShellModel } from './shell-model.js';
 
 /**
@@ -62,16 +63,22 @@ export function linksOf(shell: ShellModel): PaneLinks | undefined {
 /**
  * Linked panes (shell §2.1, app side, DOM-free): sets of pane ids (`content` or a view's ref) the app keeps in step; what
  * is kept in step (a camera, a selection, a range) is the app's. Made with a shell, the shell draws a link mark on each
- * linked pane and offers Link and Unlink in its pane menu. Why: the shell knows panes, not what they show.
+ * linked pane and offers Link and Unlink in its pane menu, and a pane closed leaves its links. Why: the shell knows panes, not what they show.
  */
 export class PaneLinks {
   readonly #sets = new State<readonly ReadonlySet<string>[]>([]);
 
   constructor(shell?: ShellModel) {
-    if (shell) {
-      linksState(shell);
-      shellLinks.get(shell)!.set(this);
-    }
+    if (!shell) return;
+    linksState(shell);
+    shellLinks.get(shell)!.set(this);
+    // a pane closed (hidden in its place, or out of the layout) leaves its links; the view over the content keeps them
+    listen(shell.layout, () => {
+      const l = shell.layout.value;
+      const gone = (p: string) =>
+        p !== 'content' && shell.placements.over.value !== p && (!findView(l, p) || l.hidden.includes(p));
+      for (const set of this.#sets.value) for (const p of set) if (gone(p)) this.unlink(p);
+    });
   }
 
   /** The sets of linked panes (each of two or more), a new value at each change. */
