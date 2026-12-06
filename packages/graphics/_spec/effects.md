@@ -24,6 +24,10 @@ large image's bloom: the chain's depth; the outlines' radius, occlusion's taps);
 window, at least a pixel. A kernel that follows the height is a uniform, its loop bound by a constant maximum, never a
 define: a resize then recompiles nothing.
 
+Not effects: the screen layer's overlays (the camera helper's axes, the scale line) are UI, sized in CSS pixels; an
+image draws them at the share of it they take on the canvas (`ScreenHelper.pixelScale`: the image's height over the
+canvas's, set by `ImagePass`), so an export looks like the canvas, larger.
+
 Quality settings (sample counts, iterations, the resolution an effect is computed at) may be the implementation's, but
 change only how faithfully the look is drawn, never its size or strength.
 

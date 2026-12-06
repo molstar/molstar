@@ -1,6 +1,6 @@
 # Physical params: the rest of the canvas
 
-Status: planned. Effects done: bloom `reach`, outline `width` and `depthGap`, depth of field's and occlusion's
+Status: done. Effects done: bloom `reach`, outline `width` and `depthGap`, depth of field's and occlusion's
 `blurReach`, marking `edgeWidth`, occlusion `distance` and `baseDistance`, depth of field `focusRange` (graphics spec,
 effects.md §1).
 
@@ -19,7 +19,7 @@ The canvas's params (`Canvas3DParams`: post-processing, marking, illumination, h
 | occlusion `radius`                                                                        | exponent: 2^x Å                                | done: `distance`                                                       |
 | occlusion multi-scale `baseRadius`                                                        | exponent: 2^x Å                                | done: `baseDistance`                                                   |
 | depth of field `PPM`                                                                      | Å (the in-focus range), an opaque name         | done: `focusRange`                                                     |
-| camera helper `scale`, `labelScale`; scale line `maxWidth`, `lineWidth`, `labelSize`      | CSS pixels                                     | **decide**: step 4                                                     |
+| camera helper `scale`, `labelScale`; scale line `maxWidth`, `lineWidth`, `labelSize`      | CSS pixels                                     | keep: UI, scaled in images (step 4)                                    |
 | occlusion multi-scale `spacing`                                                           | octaves (a ratio of radii)                     | keep: a ratio                                                          |
 | occlusion multi-scale `reach`                                                             | viewport heights                               | keep                                                                   |
 | occlusion `bias`, `blurDepthBias`; shadows `maxDistance`, `tolerance`; DOF `inFocus`      | strength; Å                                    | keep                                                                   |
@@ -48,11 +48,11 @@ geometry's params, not the canvas's; a later audit.
    `modifyCanvasProps`).
 3. **DOF's focus range named for what it is** (done). `PPM` is `focusRange` (Å, the depth of the sharp region,
    values unchanged; the uniform `uFocusRange`), the old value mapped on load (`migrateDofParams`).
-4. **Helpers: decide.** The camera helper and the scale line are drawn in CSS pixels: a fixed size on screen on the
-   canvas, a smaller share of a larger image. Either keep (an overlay keyed to the screen, as a UI element) or size them
-   in heights in images only. To ask the maintainers: an image 2160 pixels high draws them at half the share of the
-   image they take on a canvas 1080 pixels high.
-5. **Docs and records.** effects.md §1 lists each; `breaking-v6-changes.md`, a changelog entry per step; presets (Struct\*
+4. **Helpers: UI elements** (decided). The camera helper and the scale line stay in CSS pixels: a fixed size on screen,
+   as any UI. An image draws them at the share of it they take on the canvas, so an export looks like the canvas, larger:
+   its screen layer's CSS pixel is the image's height over the canvas's (`ScreenHelper.pixelScale`, set by `ImagePass`;
+   already so, the visual case `overlay` "an image twice the canvas"). Their params keep their names and values.
+5. **Docs and records** (done, with each step). effects.md §1 lists each; `breaking-v6-changes.md`, a changelog entry per step; presets (Struct\*
    styles, the classic quick styles, headless screenshot, mesoscale, examples) moved to the new names at the old look.
 
 ## Decisions
