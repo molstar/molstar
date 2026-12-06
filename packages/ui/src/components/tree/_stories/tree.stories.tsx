@@ -9,6 +9,7 @@
 import { derive } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../../_stories/support.js';
+import { ListSelection } from '../../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { Button } from '../../button/button.js';
 import { Icon } from '../../icon/icon.js';
@@ -55,7 +56,11 @@ const roots: readonly Node[] = [
 
 function Demo() {
   const expanded = state<ReadonlySet<string>>(new Set(['1cbs', '1cbs-model']));
-  const picked = state<string | undefined>(undefined);
+  const picked = state<ReadonlySet<string>>(new Set());
+  const selection = new ListSelection<string>({
+    port: { value: picked, set: (keys) => picked.set(new Set(keys)), clear: () => picked.set(new Set()) },
+    rows: () => rows.value.map((r) => r.id),
+  });
   const hidden = state<ReadonlySet<string>>(new Set());
   const keep = keepRows<Row>(
     (r) => r.id,
@@ -102,8 +107,7 @@ function Demo() {
             else next.delete(r.id);
             expanded.set(next);
           }}
-          selected={picked}
-          onPick={(r) => picked.set(r.id)}
+          selection={selection}
           aria-label="Structures"
           render={(r) => {
             const isHidden = derive(hidden, (h) => h.has(r.id));

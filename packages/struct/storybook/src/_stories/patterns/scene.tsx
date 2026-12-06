@@ -17,7 +17,7 @@ import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
+import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
 import { type Child, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -218,7 +218,15 @@ export function SceneTree(props: { scene: PatternScene }) {
             expandable={(r) => !!r.hasKids}
             expanded={scene.expanded}
             onToggle={(r, open) => scene.setOpen(r.id!, open)}
-            selected={derive([scene.picked, scene.query], (p, q) => (q.trim() && p ? `q:${p}` : p))}
+            selection={selectionOfOne(
+              derive([scene.picked, scene.query], (p, q) => (q.trim() && p ? `q:${p}` : p)),
+              {
+                rows: () => rows.value.map((r) => r.key),
+                pick: (key) => scene.picked.set(key.replace(/^q:/, '')),
+                unpick: () => scene.picked.set(undefined),
+              },
+            )}
+            single
             onPick={pick}
             onMenu={(r, at, anchor) => r.type === 'node' && openRowMenu(anchor, rowMenu(), at)}
             aria-label="Scene"

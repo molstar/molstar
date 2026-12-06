@@ -50,6 +50,11 @@ export class ListSelection<K> {
     this.#selectOne = options.selectOne;
   }
 
+  /** The app's selection, as the port reads it: what a list draws its members from (selection §1). */
+  get value(): ReadonlyState<ReadonlySet<K>> {
+    return this.#port.value;
+  }
+
   /** Where the next Shift ranges from: the last row clicked or toggled; none at first and after `escape`. */
   get anchor(): K | undefined {
     return this.#anchor;
