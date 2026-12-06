@@ -39,6 +39,8 @@ declare module '@molstar/struct-plugin' {
     'view.expand': { args: { on?: boolean }; result: void };
     'view.fullscreen': { args: { on?: boolean }; result: void };
     'view.reset-layout': { args: NoArgs; result: void };
+    /** The person's last layout step back (a reset, a move): the shell's layout undo. */
+    'view.undo-layout': { args: NoArgs; result: void };
     'view.show-tabs': { args: { on?: boolean }; result: void };
     /**
      * v5's layout (viewer › Layout, Layout modes): the controls' display (`auto` by the width, `desktop` beside the
@@ -282,6 +284,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
     }),
     // the shell's default, undoable by the shell's layout undo; the panes' kept places forgotten with it, once the shell
     // reset (not refused: locked, unchanged), and back with its undo
+    // the person's last layout step back (a reset, a move): the shell's, its key mod+alt+Z
+    fromShell('view.undo-layout'),
     fromShell('view.reset-layout', async (reset) => {
       const before = shell.layout.value;
       const r = await reset();
