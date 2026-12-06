@@ -122,8 +122,8 @@ const Cases: Case[] = [
   },
   {
     name: 'occlusion, multi-scale',
+    // its levels past the tile, and those whose grid the tile's origin misses, from the frame's context's pyramid
     postprocessing: on('occlusion', { multiScale: multiScaleOn() }),
-    known: "past a tile the context's depth, where the whole frame reads its half and quarter levels",
   },
   { name: 'shadow', postprocessing: on('shadow') },
   // long rays, many steps: shadows reach a tile's edge, where the fade is the frame's (`uFrameBounds`)

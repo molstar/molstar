@@ -73,9 +73,9 @@ Measured on Dawn (`plugin/headless`, `webgpu-image-tiles.test.ts`: 1CBS at 240²
 On WebGL (and WebGPU again) in Chrome, the visual suite's `tiles/` cases (`tests/src/visual/cases/tiles.ts`): a case
 with `tiled` renders its image again in tiles (`maxTargetSize`) and fails past the same bar, or with a seam (more than 4
 pixels off on one row or column). 1CBS, a cartoon in a half-transparent surface, at 256² against tiles of 128: no
-effects (perspective, orthographic), occlusion at a small radius (full and a quarter of the resolution), shadows,
-outlines, FXAA, SMAA, sharpening, depth of field, bloom at a short reach, a gradient, linear light. All within it on
-WebGL2, WebGL1 and WebGPU; multi-scale occlusion fails it (a seam), as on Dawn. The headless WebGL harness is not
+effects (perspective, orthographic), occlusion at a small radius (full and a quarter of the resolution), multi-scale
+occlusion (its far levels from the context, step 5), shadows, outlines, FXAA, SMAA, sharpening, depth of field, bloom at
+a short reach, a gradient, linear light. All within it on WebGL2, WebGL1 and WebGPU. The headless WebGL harness is not
 written: headless-gl is WebGL1 only.
 
 ### 2. Frame coordinates
@@ -181,7 +181,7 @@ count from the bottom-left in both backends: they stay as they are on the canvas
   - **Illumination**: a ray leaving the outer rect continues against the context's depth, normals and colour.
 - The context's memory counts in `ImagePass.getByteCount` and Struct\*'s export plan (`peakBytes`).
 
-Done (the context, SSAO's far samples):
+Done (the context, SSAO's far samples, the depth pyramid):
 
 - `FrameContext` (`passes/frame-context.ts`): when an effect that can read it reaches past the cap, `readTiled` renders
   the whole frame once at `ImageTiles.contextScale` (at most a half), copies its opaque depth (in SSAO's level format)
@@ -191,20 +191,29 @@ Done (the context, SSAO's far samples):
   effect in `context`. Occlusion's is its blur and upsampling; Struct\*'s plan no longer turns occlusion off.
 - SSAO (WGSL, GLSL, `dFrameContext`): a sample is clamped to the frame (`uFrameBounds`, the frame in the tile's uv, a
   `bounds` window rect); outside the tile it reads the context's depths at the frame's uv.
+- The depth pyramid (`passes/depth-levels.ts`, `DepthLevels`): multi-scale's half and quarter copies became levels 1 to
+  10 in one atlas texture a depth (the texture units as before), each copied from the full depth, the texel nearest its
+  center. A sample at `d` SSAO texels past 32 reads level `floor(log2(d / 16))` (as the half and quarter did up to 64,
+  continued). A tile reads its own levels where its origin falls on their grid (`uOwnLevels`, the tile grid aligns
+  to the quarter), the others and everything past the tile from the context's pyramid, the level as wide in the frame
+  (`uContextLevelShift`). The context builds its pyramid from its depth copies.
 
 Measured on Dawn (240², targets of 128: a context of 120², the overlap the floor, 16):
 
 - Occlusion at its defaults: 131 pixels off, a line of 8 (was 2755, 98). With a context at the frame's full size: 1
   pixel, so the binding is exact and what is left is the context's resolution. The overlap at the cap (48) instead of
   the floor: 68 pixels, a line of 6, at 64 tiles instead of 9.
-- Multi-scale: 98, a line of 5 (was 5006, 128); with a full-size context 49, a line of 6. Past the tile it reads the
-  context's depth where the whole frame reads its half and quarter levels: the depth pyramid below.
-- The visual `tiles/` cases with default occlusion (opaque, and its transparent variant) within the bar on WebGL2,
-  WebGL1 and WebGPU (256², tiles of 128): the GLSL variant compiles and reads.
+- Multi-scale: with the context's depth alone 98, a line of 5 (was 5006, 128); with the pyramid 23, a line of 3,
+  within the bar. Untiled, the levels past the quarter change its look little: the six multi-scale visual cases at
+  most 22 levels on 12% of the pixels (the ladder at its widest), the 256² ones 2 pixels; alike by eye.
+- The visual `tiles/` cases with default occlusion (opaque, and its transparent variant, not kept) and multi-scale
+  (kept) within the bar on WebGL2, WebGL1 and WebGPU (256², tiles of 128).
 
 Left:
 
-- The depth pyramid for multi-scale SSAO (its levels past the tile from the context's), shadows, bloom's coarse levels.
+- Shadows and bloom's coarse levels from the context.
+- A tile without a context (multi-scale reaching within the overlap) reads all its own levels, those past the quarter
+  off the frame's grid.
 - Occlusion at its defaults: the context at a half is coarser than the frame's depth the whole render reads (single
   scale reads its full depth at any distance). Either far samples read a level in both renders (the pyramid, as
   multi-scale), or the bar for a context reader is measured at export sizes (an overlap of hundreds of pixels, where

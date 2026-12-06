@@ -9,6 +9,9 @@
 
 import { common } from './chunks/common.glsl.js';
 
+/** the length of the level rectangles' uniforms (`MaxDepthLevels` of the SSAO pass's depth levels) */
+export const SsaoMaxDepthLevels = 10;
+
 export const ssao_frag = `
 precision highp float;
 precision highp int;
@@ -87,59 +90,112 @@ float getDepth(const in vec2 coords, const in int transparentFlag) {
     }
 #endif
 
-// multi-scale samples this far from the pixel (SSAO texels) read the half and the quarter depth copies: their texels
-// at most 1/16 of the offset wide, without rings where the copy changes; closer to the full depth than a fraction of
-// the screen (0.05 / 0.1) picked them on targets up to about 640 texels, a little coarser on larger ones
-#define dQuarterThreshold 64.0
-#define dHalfThreshold 32.0
+// a multi-scale sample past 2 * dLevelTexels (SSAO texels) from the pixel reads the depth's level whose texels are at
+// most 1/dLevelTexels of its offset wide (\`DepthLevels\`: level j a texel of 2^j), without rings where the level
+// changes; closer to the full depth than a fraction of the screen (0.05 / 0.1) picked them on targets up to about 640
+// texels, a little coarser on larger ones
+#define dLevelTexels 16.0
 
-float getLevelDepth(const in sampler2D tex, const in vec2 coords) {
+float getLevelDepth(const in vec4 v) {
     #ifdef dPackedDepthLevels
-        return unpackRGBAToDepth(texture2D(tex, coords));
+        return unpackRGBAToDepth(v);
     #else
-        return texture2D(tex, coords).r;
+        return v.r;
     #endif
 }
 
-float getMappedDepth(const in vec2 coords, const in vec2 selfCoords) {
-    float d = distance(coords * uTexSize, selfCoords * uTexSize);
-    if (d > dQuarterThreshold) {
-        return getLevelDepth(tDepthQuarter, coords);
-    } else if (d > dHalfThreshold) {
-        return getLevelDepth(tDepthHalf, coords);
-    } else {
-        return getDepth(coords, 0);
-    }
+// the rectangle of \`level\` (1 ..) in \`rects\` (constant indices, as GLSL ES 1.0 has them)
+#define LEVEL_RECT(rects, level, out) { out = vec4(0.0); for (int k = 0; k < ${SsaoMaxDepthLevels}; ++k) { if (k == level - 1) out = rects[k]; } }
+
+// texel \`t\` (floored, clamped to the level) of the level at \`rect\` of the atlas \`tex\` of \`size\` texels
+vec4 loadLevel(const in sampler2D tex, const in vec4 rect, const in vec2 size, const in vec2 t) {
+    vec2 texel = clamp(floor(t), vec2(0.0), rect.zw - 1.0);
+    return texture2D(tex, (rect.xy + texel + 0.5) / size);
 }
 
-#if defined(dIncludeTransparent)
-    vec2 getMappedDepthTransparentWithAlpha(const in vec2 coords, const in vec2 selfCoords) {
-        float d = distance(coords * uTexSize, selfCoords * uTexSize);
-        if (d > dQuarterThreshold) {
-            return unpackRGBAToDepthWithAlpha(texture2D(tDepthQuarterTransparent, coords));
-        } else if (d > dHalfThreshold) {
-            return unpackRGBAToDepthWithAlpha(texture2D(tDepthHalfTransparent, coords));
-        } else {
-            return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, coords));
-        }
+// the level a multi-scale sample at \`coords\` reads (dLevelTexels), 0 the full depth
+int getSampleLevel(const in vec2 coords, const in vec2 selfCoords) {
+    float d = distance(coords * uTexSize, selfCoords * uTexSize);
+    if (d <= 2.0 * dLevelTexels) return 0;
+    return int(min(floor(log2(d / dLevelTexels)), float(uLevelCount)));
+}
+
+#ifdef dFrameContext
+    // the context's level of the pass's \`level\` (as wide in the frame), clamped to its pyramid
+    int getContextLevel(const in int level) {
+        return int(clamp(float(level + uContextLevelShift), 0.0, float(uContextLevelCount)));
     }
+
+    // whether a sample at \`coords\` of \`level\` reads the context: past the tile, or a level not the tile's own
+    bool readsContext(const in vec2 coords, const in int level) {
+        return !isInTile(coords) || level > uOwnLevels;
+    }
+
+    float getContextDepth(const in vec2 uv, const in int level) {
+        int c = getContextLevel(level);
+        #ifdef dMultiScale
+            if (c > 0) {
+                vec4 rect;
+                LEVEL_RECT(uContextLevelRects, c, rect);
+                return getLevelDepth(loadLevel(tContextLevels, rect, uContextLevelsSize, uv * uContextSize / exp2(float(c))));
+            }
+        #endif
+        return getLevelDepth(texture2D(tContextDepth, uv));
+    }
+
+    #if defined(dIncludeTransparent)
+        vec2 getContextDepthTransparentWithAlpha(const in vec2 uv, const in int level) {
+            int c = getContextLevel(level);
+            #ifdef dMultiScale
+                if (c > 0) {
+                    vec4 rect;
+                    LEVEL_RECT(uContextLevelRects, c, rect);
+                    return unpackRGBAToDepthWithAlpha(loadLevel(tContextLevelsTransparent, rect, uContextLevelsSize, uv * uContextSize / exp2(float(c))));
+                }
+            #endif
+            return unpackRGBAToDepthWithAlpha(texture2D(tContextDepthTransparent, uv));
+        }
+    #endif
 #endif
 
-// a sample's opaque depth: from the context past a tile, else the full depth or (\`mapped\`) its level
+// a sample's opaque depth: the full depth, or (\`mapped\`, multi-scale) its level (\`getSampleLevel\`); in a tile with
+// the frame's context, the context's past the tile or where the level is not the tile's own
 float getSampleDepth(const in vec2 coords, const in vec2 selfCoords, const in bool mapped) {
-    #ifdef dFrameContext
-        if (!isInTile(coords)) return getLevelDepth(tContextDepth, frameUv(coords));
+    int level = 0;
+    #ifdef dMultiScale
+        if (mapped) level = getSampleLevel(coords, selfCoords);
     #endif
-    return mapped ? getMappedDepth(coords, selfCoords) : getDepth(coords, 0);
+    #ifdef dFrameContext
+        if (readsContext(coords, level)) return getContextDepth(frameUv(coords), level);
+    #endif
+    #ifdef dMultiScale
+        if (level > 0) {
+            vec4 rect;
+            LEVEL_RECT(uLevelRects, level, rect);
+            return getLevelDepth(loadLevel(tDepthLevels, rect, uLevelsSize, coords * uTexSize / exp2(float(level))));
+        }
+    #endif
+    return getDepth(coords, 0);
 }
 
 #if defined(dIncludeTransparent)
     // a sample's transparent depth and alpha, as \`getSampleDepth\`
     vec2 getSampleDepthTransparentWithAlpha(const in vec2 coords, const in vec2 selfCoords, const in bool mapped) {
-        #ifdef dFrameContext
-            if (!isInTile(coords)) return unpackRGBAToDepthWithAlpha(texture2D(tContextDepthTransparent, frameUv(coords)));
+        int level = 0;
+        #ifdef dMultiScale
+            if (mapped) level = getSampleLevel(coords, selfCoords);
         #endif
-        return mapped ? getMappedDepthTransparentWithAlpha(coords, selfCoords) : getDepthTransparentWithAlpha(coords);
+        #ifdef dFrameContext
+            if (readsContext(coords, level)) return getContextDepthTransparentWithAlpha(frameUv(coords), level);
+        #endif
+        #ifdef dMultiScale
+            if (level > 0) {
+                vec4 rect;
+                LEVEL_RECT(uLevelRects, level, rect);
+                return unpackRGBAToDepthWithAlpha(loadLevel(tDepthLevelsTransparent, rect, uLevelsSize, coords * uTexSize / exp2(float(level))));
+            }
+        #endif
+        return getDepthTransparentWithAlpha(coords);
     }
 #endif
 

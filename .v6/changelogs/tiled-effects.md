@@ -18,3 +18,5 @@
 - Occlusion reaching past what a tile can overlap renders in tiled images (no longer turned off): the whole frame is
   rendered once at a power-of-two fraction (`FrameContext`), and a sample past its tile reads that render's depths.
   An effect states what of its reach stays in the tile (`contextReach` on `ComposeProducer`).
+- Multi-scale occlusion reads a depth pyramid: a sample's level by its distance (the half and quarter levels continued
+  to coarser ones), in a tiled image the far levels from the frame's context.

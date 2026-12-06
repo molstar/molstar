@@ -14,6 +14,7 @@ import {
   OutlineParams,
   ShadowParams,
   SmaaParams,
+  SsaoMultiScaleParams,
   SsaoParams,
 } from '@molstar/graphics/canvas3d/passes/params';
 import { CartoonRepresentationProvider } from '@molstar/graphics/repr/structure/representation/cartoon';
@@ -23,8 +24,8 @@ import type { SceneContext, VisualTestCase } from '../framework/test-case.js';
 import { exampleStructure, structureRepr } from '../scenes/structure.js';
 
 // A tiled image equals the frame rendered whole, on every backend: the image of 256² rendered again as tiles of 128 a
-// side (`VisualTestCase.tiled`), on WebGL with its targets' texels from the bottom-left. The effects whose reach passes
-// what a tile overlaps today (occlusion at its defaults, multi-scale) are not here: the WebGPU tiles test lists them
+// side (`VisualTestCase.tiled`), on WebGL with its targets' texels from the bottom-left. Multi-scale occlusion reaches
+// past what a tile overlaps: its far levels from the frame's context (`FrameContext`)
 
 const ssao = PD.getDefaultValues(SsaoParams);
 const bloom = PD.getDefaultValues(BloomParams);
@@ -65,6 +66,15 @@ export const TileCases: VisualTestCase[] = [
   tiles(
     'occlusion/quarter-scale',
     pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurKernelSize: 5, resolutionScale: 0.25 } } }),
+  ),
+  tiles(
+    'occlusion/multi-scale',
+    pp({
+      occlusion: {
+        name: 'on',
+        params: { ...ssao, multiScale: { name: 'on', params: PD.getDefaultValues(SsaoMultiScaleParams) } },
+      },
+    }),
   ),
   tiles('shadow', pp({ shadow: { name: 'on', params: { ...PD.getDefaultValues(ShadowParams), steps: 16 } } })),
   tiles('outline', pp({ outline: { name: 'on', params: PD.getDefaultValues(OutlineParams) } })),

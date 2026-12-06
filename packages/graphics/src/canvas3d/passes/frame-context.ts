@@ -10,6 +10,7 @@ import { type CopyRenderable, createCopyRenderable } from '@molstar/graphics/gl/
 import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import type { Texture } from '@molstar/graphics/gl/texture';
+import { DepthLevels } from './depth-levels.js';
 import type { PassBuilder } from './pass-builder.js';
 import type { PassTargets } from './pass-targets.js';
 
@@ -36,6 +37,9 @@ export class FrameContext {
 
   /** whether the opaque depth is packed RGBA (SSAO's `dPackedDepthLevels`) */
   readonly packedLevels: boolean;
+  /** the depths' pyramids (`DepthLevels`): a multi-scale SSAO level past a tile reads the context's as wide */
+  readonly levels: DepthLevels;
+  readonly levelsTransparent: DepthLevels;
   /** the context's scale: its pixels per frame pixel */
   scale = 1;
 
@@ -62,12 +66,18 @@ export class FrameContext {
       ? targets.createRenderTarget(1, 1, 'none', 'uint8', 'nearest', 'rgba')
       : targets.createRenderTarget(1, 1, 'none', 'float32', 'nearest', 'r');
     this.depthTransparentTarget = targets.createRenderTarget(1, 1, 'none', 'uint8', 'nearest', 'rgba');
+    const fromBottom = targets.graphics.capabilities.backend !== 'webgpu';
+    // from the copies, already in the levels' format
+    this.levels = new DepthLevels(targets, this.packedLevels, false, fromBottom);
+    this.levelsTransparent = new DepthLevels(targets, true, false, fromBottom);
   }
 
   setSize(width: number, height: number, scale: number) {
     this.scale = scale;
     this.depthTarget.setSize(width, height);
     this.depthTransparentTarget.setSize(width, height);
+    this.levels.setSize(width, height);
+    this.levelsTransparent.setSize(width, height);
   }
 
   /** Plans the copy of `source`'s depths, of a whole render at the context's size, into the context */
@@ -103,10 +113,17 @@ export class FrameContext {
       }
       b.quad(copy, RenderState.Default);
     }
+    this.levels.plan(b, this.depthTarget.texture);
+    this.levelsTransparent.plan(b, this.depthTransparentTarget.texture);
   }
 
   getByteCount() {
-    return this.depthTarget.getByteCount() + this.depthTransparentTarget.getByteCount();
+    return (
+      this.depthTarget.getByteCount() +
+      this.depthTransparentTarget.getByteCount() +
+      this.levels.getByteCount() +
+      this.levelsTransparent.getByteCount()
+    );
   }
 
   destroy() {
@@ -114,5 +131,7 @@ export class FrameContext {
     this.depthTransparentTarget.destroy();
     this.depthCopy?.dispose();
     this.depthTransparentCopy?.dispose();
+    this.levels.destroy();
+    this.levelsTransparent.destroy();
   }
 }

@@ -9,7 +9,7 @@
 
 import type { PassBuilder } from './pass-builder.js';
 import { ImageTiles } from './image-tiles.js';
-import { type CopyRenderable, createCopyRenderable, QuadSchema, QuadValues } from '@molstar/graphics/gl/compute/util';
+import { QuadSchema, QuadValues } from '@molstar/graphics/gl/compute/util';
 import { TextureSpec, type Values, UniformSpec, DefineSpec } from '@molstar/graphics/gl/renderable/schema';
 import { ShaderCode } from '@molstar/graphics/gl/shader-code';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
@@ -18,7 +18,6 @@ import type { Texture } from '@molstar/graphics/gl/texture';
 import { ValueCell } from '@molstar/core/util';
 import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphics/gl/renderable';
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
-import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { Camera, type ICamera } from '../camera.js';
 import { Viewport } from '../camera/util.js';
 import type { Scene } from '@molstar/graphics/gl/scene';
@@ -29,6 +28,7 @@ import { PCG } from '@molstar/core/data/util/hash-functions';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PassTargets } from './pass-targets.js';
 import type { FrameContext } from './frame-context.js';
+import { type DepthLevelLayout, DepthLevels, MaxDepthLevels } from './depth-levels.js';
 import { SsaoParams, SsaoMultiScaleParams, MaxSamples, MaxBlurKernelSize, type SsaoProps } from './params.js';
 import { isSsaoEnabled, isTransparentSsaoEnabled } from '../effects/params.js';
 import { type OcclusionUpsampleValues, updateOcclusionUpsample } from './occlusion-upsample.js';
@@ -166,20 +166,12 @@ export class SsaoPass {
 
   /** no depth textures, the opaque depth itself is packed */
   private readonly packedDepth: boolean;
-  /** half and quarter depth targets are packed into RGBA8, without float render targets */
+  /** the depth levels are packed into RGBA8, without float render targets */
   private readonly packedDepthLevels: boolean;
 
-  private readonly depthHalfTargetOpaque: RenderTarget;
-  private readonly depthHalfRenderableOpaque: CopyRenderable;
-
-  private readonly depthQuarterTargetOpaque: RenderTarget;
-  private readonly depthQuarterRenderableOpaque: CopyRenderable;
-
-  private readonly depthHalfTargetTransparent: RenderTarget;
-  private readonly depthHalfRenderableTransparent: CopyRenderable;
-
-  private readonly depthQuarterTargetTransparent: RenderTarget;
-  private readonly depthQuarterRenderableTransparent: CopyRenderable;
+  /** multi-scale's depth pyramids (opaque, transparent), at the pass's resolution (`DepthLevels`) */
+  private readonly levels: DepthLevels;
+  private readonly levelsTransparent: DepthLevels;
 
   readonly ssaoDepthTexture: Texture;
   readonly ssaoDepthTransparentTexture: Texture;
@@ -225,9 +217,18 @@ export class SsaoPass {
 
   private updatePackedDepth() {
     ValueCell.updateIfChanged(this.renderable.values.dPackedDepth, this.packedDepth);
-    ValueCell.updateIfChanged(
-      this.depthHalfRenderableOpaque.values.dPackDepth,
-      this.packedDepthLevels && !this.packedDepth,
+  }
+
+  /** the levels of a `sw` × `sh` pass, their rectangles in the atlases */
+  private updateLevels(sw: number, sh: number) {
+    this.levels.setSize(sw, sh);
+    this.levelsTransparent.setSize(sw, sh);
+    const v = this.renderable.values;
+    setLevelRects(v.uLevelRects, this.levels.layout);
+    ValueCell.updateIfChanged(v.uLevelCount, this.levels.count);
+    ValueCell.update(
+      v.uLevelsSize,
+      Vec2.set(v.uLevelsSize.ref.value, this.levels.layout.width, this.levels.layout.height),
     );
   }
 
@@ -240,7 +241,7 @@ export class SsaoPass {
     depthTextureTransparent: Texture,
   ) {
     const graphics = (this.graphics = targets.graphics);
-    const { floatRenderTarget, floatTextureLinear } = graphics.capabilities;
+    const { floatRenderTarget } = graphics.capabilities;
 
     this.packedDepth = packedDepth;
     this.packedDepthLevels = packedDepth || !floatRenderTarget;
@@ -256,30 +257,12 @@ export class SsaoPass {
     const sw = Math.floor(width * this.ssaoScale);
     const sh = Math.floor(height * this.ssaoScale);
 
-    const hw = Math.max(1, Math.floor(sw * 0.5));
-    const hh = Math.max(1, Math.floor(sh * 0.5));
-
-    const qw = Math.max(1, Math.floor(sw * 0.25));
-    const qh = Math.max(1, Math.floor(sh * 0.25));
-
-    const filter = floatTextureLinear ? 'linear' : 'nearest';
-    const createDepthTarget = (w: number, h: number) =>
-      this.packedDepthLevels
-        ? targets.createRenderTarget(w, h, 'none', 'uint8', 'nearest', 'rgba')
-        : targets.createRenderTarget(w, h, 'none', 'float32', filter, 'r');
+    // a target's texels from its bottom-left on WebGL: the levels' rows too
+    const fromBottom = graphics.capabilities.backend !== 'webgpu';
     const depthTexture = this.getDepthTexture();
-    this.depthHalfTargetOpaque = createDepthTarget(hw, hh);
-    this.depthHalfRenderableOpaque = createCopyRenderable(graphics, depthTexture);
-
-    this.depthQuarterTargetOpaque = createDepthTarget(qw, qh);
-    this.depthQuarterRenderableOpaque = createCopyRenderable(graphics, this.depthHalfTargetOpaque.texture);
-
+    this.levels = new DepthLevels(targets, this.packedDepthLevels, this.packedDepthLevels && !packedDepth, fromBottom);
     const transparentDepthTexture = this.getTransparentDepthTexture();
-    this.depthHalfTargetTransparent = targets.createRenderTarget(hw, hh, 'none', 'uint8', 'linear', 'rgba');
-    this.depthHalfRenderableTransparent = createCopyRenderable(graphics, transparentDepthTexture);
-
-    this.depthQuarterTargetTransparent = targets.createRenderTarget(qw, qh, 'none', 'uint8', 'linear', 'rgba');
-    this.depthQuarterRenderableTransparent = createCopyRenderable(graphics, this.depthHalfTargetTransparent.texture);
+    this.levelsTransparent = new DepthLevels(targets, true, false, fromBottom);
 
     this.ssaoDepthTexture = targets.texture('image-uint8', 'rgba', 'ubyte', 'linear');
     this.ssaoDepthTexture.define(sw, sh);
@@ -296,11 +279,9 @@ export class SsaoPass {
     this.renderable = getSsaoRenderable(
       graphics,
       depthTexture,
-      this.depthHalfTargetOpaque.texture,
-      this.depthQuarterTargetOpaque.texture,
+      this.levels.texture,
       transparentDepthTexture,
-      this.depthHalfTargetTransparent.texture,
-      this.depthQuarterTargetTransparent.texture,
+      this.levelsTransparent.texture,
       this.packedDepthLevels,
     );
     this.blurFirstPassRenderable = getSsaoBlurRenderable(graphics, this.ssaoDepthTransparentTexture, 'horizontal');
@@ -308,7 +289,6 @@ export class SsaoPass {
 
     this.updatePackedDepth();
     this.renderable.update();
-    this.depthHalfRenderableOpaque.update();
 
     // the sizes of the level copies, the passes and the blur as after any resize (the renderables above take the sizes
     // of their inputs)
@@ -318,21 +298,11 @@ export class SsaoPass {
 
   /** Frees its programs, the targets and textures it made (not the depths it reads) */
   dispose() {
-    for (const renderable of [
-      this.depthHalfRenderableOpaque,
-      this.depthQuarterRenderableOpaque,
-      this.depthHalfRenderableTransparent,
-      this.depthQuarterRenderableTransparent,
-    ]) {
-      renderable.dispose();
-    }
     this.renderable.dispose();
     this.blurFirstPassRenderable.dispose();
     this.blurSecondPassRenderable.dispose();
-    this.depthHalfTargetOpaque.destroy();
-    this.depthQuarterTargetOpaque.destroy();
-    this.depthHalfTargetTransparent.destroy();
-    this.depthQuarterTargetTransparent.destroy();
+    this.levels.destroy();
+    this.levelsTransparent.destroy();
     for (const attachments of [this.ssaoTarget, this.ssaoTransparentTarget, this.blurTarget]) attachments.destroy();
     this.ssaoDepthTexture.destroy();
     this.ssaoDepthTransparentTexture.destroy();
@@ -341,10 +311,8 @@ export class SsaoPass {
 
   getByteCount() {
     return (
-      this.depthHalfTargetOpaque.getByteCount() +
-      this.depthQuarterTargetOpaque.getByteCount() +
-      this.depthHalfTargetTransparent.getByteCount() +
-      this.depthQuarterTargetTransparent.getByteCount() +
+      this.levels.getByteCount() +
+      this.levelsTransparent.getByteCount() +
       this.ssaoDepthTexture.getByteCount() +
       this.ssaoDepthTransparentTexture.getByteCount() +
       this.depthBlurProxyTexture.getByteCount()
@@ -364,34 +332,7 @@ export class SsaoPass {
       this.ssaoDepthTransparentTexture.define(sw, sh);
       this.depthBlurProxyTexture.define(sw, sh);
 
-      const hw = Math.max(1, Math.floor(sw * 0.5));
-      const hh = Math.max(1, Math.floor(sh * 0.5));
-      const qw = Math.max(1, Math.floor(sw * 0.25));
-      const qh = Math.max(1, Math.floor(sh * 0.25));
-
-      this.depthHalfTargetOpaque.setSize(hw, hh);
-      this.depthQuarterTargetOpaque.setSize(qw, qh);
-
-      ValueCell.update(
-        this.depthHalfRenderableOpaque.values.uTexSize,
-        Vec2.set(this.depthHalfRenderableOpaque.values.uTexSize.ref.value, hw, hh),
-      );
-      ValueCell.update(
-        this.depthQuarterRenderableOpaque.values.uTexSize,
-        Vec2.set(this.depthQuarterRenderableOpaque.values.uTexSize.ref.value, qw, qh),
-      );
-
-      this.depthHalfTargetTransparent.setSize(hw, hh);
-      this.depthQuarterTargetTransparent.setSize(qw, qh);
-
-      ValueCell.update(
-        this.depthHalfRenderableTransparent.values.uTexSize,
-        Vec2.set(this.depthHalfRenderableTransparent.values.uTexSize.ref.value, hw, hh),
-      );
-      ValueCell.update(
-        this.depthQuarterRenderableTransparent.values.uTexSize,
-        Vec2.set(this.depthQuarterRenderableTransparent.values.uTexSize.ref.value, qw, qh),
-      );
+      this.updateLevels(sw, sh);
 
       ValueCell.update(this.renderable.values.uTexSize, Vec2.set(this.renderable.values.uTexSize.ref.value, sw, sh));
       ValueCell.update(
@@ -406,14 +347,9 @@ export class SsaoPass {
       const depthTexture = this.getDepthTexture();
       const transparentDepthTexture = this.getTransparentDepthTexture();
 
-      ValueCell.update(this.depthHalfRenderableOpaque.values.tColor, depthTexture);
-      ValueCell.update(this.depthHalfRenderableTransparent.values.tColor, transparentDepthTexture);
-
       ValueCell.update(this.renderable.values.tDepth, depthTexture);
       ValueCell.update(this.renderable.values.tDepthTransparent, transparentDepthTexture);
 
-      this.depthHalfRenderableOpaque.update();
-      this.depthHalfRenderableTransparent.update();
       this.renderable.update();
     }
   }
@@ -421,7 +357,6 @@ export class SsaoPass {
   update(camera: ICamera, scene: Scene, props: SsaoProps, illuminationMode = false) {
     let needsUpdateSsao = false;
     let needsUpdateSsaoBlur = false;
-    let needsUpdateDepthHalf = false;
 
     const orthographic = camera.state.mode === 'orthographic' ? 1 : 0;
     const invProjection = Mat4.invert(this.invProjection, camera.projection);
@@ -456,8 +391,21 @@ export class SsaoPass {
     if (fo[0] !== fx || fo[1] !== fy) ValueCell.update(this.renderable.values.uFrameOffset, Vec2.set(fo, fx, fy));
     ValueCell.updateIfChanged(this.renderable.values.uSampleShift, (s - 1) / 2);
 
-    // a tile's samples past it read the frame's context (`FrameContext`), the frame in the tile's uv
+    // a tile's samples past it read the frame's context (`FrameContext`), the frame in the tile's uv; of its own levels
+    // those on whose grid its origin falls (from the target's first texel: its top-left on WebGPU, else bottom-left)
     const context = crop?.enabled ? this.frameContext : undefined;
+    const levelCount = this.renderable.values.uLevelCount.ref.value;
+    const ox = crop?.enabled ? crop.offsetX * s : 0;
+    const oy = crop?.enabled
+      ? (this.graphics.capabilities.backend === 'webgpu' ? crop.offsetY : crop.fullHeight - crop.offsetY - v.height) * s
+      : 0;
+    const own =
+      context && Number.isInteger(ox) && Number.isInteger(oy)
+        ? Math.min(alignedLevels(ox, levelCount), alignedLevels(oy, levelCount))
+        : context
+          ? 0
+          : levelCount;
+    ValueCell.updateIfChanged(this.renderable.values.uOwnLevels, own);
     if (this.renderable.values.dFrameContext.ref.value !== !!context) {
       needsUpdateSsao = true;
       ValueCell.update(this.renderable.values.dFrameContext, !!context);
@@ -471,6 +419,22 @@ export class SsaoPass {
         needsUpdateSsao = true;
         ValueCell.update(this.renderable.values.tContextDepthTransparent, context.depthTransparent);
       }
+      if (this.renderable.values.tContextLevels.ref.value !== context.levels.texture) {
+        needsUpdateSsao = true;
+        ValueCell.update(this.renderable.values.tContextLevels, context.levels.texture);
+      }
+      if (this.renderable.values.tContextLevelsTransparent.ref.value !== context.levelsTransparent.texture) {
+        needsUpdateSsao = true;
+        ValueCell.update(this.renderable.values.tContextLevelsTransparent, context.levelsTransparent.texture);
+      }
+      const cv = this.renderable.values;
+      setLevelRects(cv.uContextLevelRects, context.levels.layout);
+      ValueCell.updateIfChanged(cv.uContextLevelCount, context.levels.count);
+      const { width: lw, height: lh } = context.levels.layout;
+      ValueCell.update(cv.uContextLevelsSize, Vec2.set(cv.uContextLevelsSize.ref.value, lw, lh));
+      ValueCell.update(cv.uContextSize, Vec2.set(cv.uContextSize.ref.value, context.width, context.height));
+      // a level j texel is 2^j / s frame pixels, a context level c one 2^c / scale: c = j + log2(scale / s)
+      ValueCell.updateIfChanged(cv.uContextLevelShift, Math.round(Math.log2(context.scale / s)));
       const fb = this.renderable.values.uFrameBounds;
       Vec4.set(
         fb.ref.value,
@@ -550,7 +514,6 @@ export class SsaoPass {
     const ssaoScale = this.calcSsaoScale(props.resolutionScale);
     if (this.ssaoScale !== ssaoScale) {
       needsUpdateSsao = true;
-      needsUpdateDepthHalf = true;
 
       this.ssaoScale = ssaoScale;
 
@@ -560,49 +523,11 @@ export class SsaoPass {
       this.ssaoDepthTransparentTexture.define(sw, sh);
       this.depthBlurProxyTexture.define(sw, sh);
 
-      const hw = Math.max(1, Math.floor(sw * 0.5));
-      const hh = Math.max(1, Math.floor(sh * 0.5));
-      const qw = Math.max(1, Math.floor(sw * 0.25));
-      const qh = Math.max(1, Math.floor(sh * 0.25));
-
-      this.depthHalfTargetOpaque.setSize(hw, hh);
-      this.depthQuarterTargetOpaque.setSize(qw, qh);
-
       const depthTexture = this.getDepthTexture();
-      ValueCell.update(this.depthHalfRenderableOpaque.values.tColor, depthTexture);
       ValueCell.update(this.renderable.values.tDepth, depthTexture);
       this.updatePackedDepth();
-
-      ValueCell.update(this.renderable.values.tDepthHalf, this.depthHalfTargetOpaque.texture);
-      ValueCell.update(this.renderable.values.tDepthQuarter, this.depthQuarterTargetOpaque.texture);
-
-      ValueCell.update(
-        this.depthHalfRenderableOpaque.values.uTexSize,
-        Vec2.set(this.depthHalfRenderableOpaque.values.uTexSize.ref.value, hw, hh),
-      );
-      ValueCell.update(
-        this.depthQuarterRenderableOpaque.values.uTexSize,
-        Vec2.set(this.depthQuarterRenderableOpaque.values.uTexSize.ref.value, qw, qh),
-      );
-
-      this.depthHalfTargetTransparent.setSize(hw, hh);
-      this.depthQuarterTargetTransparent.setSize(qw, qh);
-
-      const transparentDepthTexture = this.getTransparentDepthTexture();
-      ValueCell.update(this.depthHalfRenderableTransparent.values.tColor, transparentDepthTexture);
-      ValueCell.update(this.renderable.values.tDepthTransparent, transparentDepthTexture);
-
-      ValueCell.update(this.renderable.values.tDepthHalfTransparent, this.depthHalfTargetTransparent.texture);
-      ValueCell.update(this.renderable.values.tDepthQuarterTransparent, this.depthQuarterTargetTransparent.texture);
-
-      ValueCell.update(
-        this.depthHalfRenderableTransparent.values.uTexSize,
-        Vec2.set(this.depthHalfRenderableTransparent.values.uTexSize.ref.value, hw, hh),
-      );
-      ValueCell.update(
-        this.depthQuarterRenderableTransparent.values.uTexSize,
-        Vec2.set(this.depthQuarterRenderableTransparent.values.uTexSize.ref.value, qw, qh),
-      );
+      ValueCell.update(this.renderable.values.tDepthTransparent, this.getTransparentDepthTexture());
+      this.updateLevels(sw, sh);
 
       ValueCell.update(this.renderable.values.uTexSize, Vec2.set(this.renderable.values.uTexSize.ref.value, sw, sh));
       ValueCell.update(
@@ -663,11 +588,6 @@ export class SsaoPass {
       this.blurFirstPassRenderable.update();
       this.blurSecondPassRenderable.update();
     }
-
-    if (needsUpdateDepthHalf) {
-      this.depthHalfRenderableOpaque.update();
-      this.depthHalfRenderableTransparent.update();
-    }
   }
 
   render(b: PassBuilder, camera: ICamera) {
@@ -695,29 +615,11 @@ export class SsaoPass {
     if (b.drawing) setScaledViewport(this.ssaoScale, this.ssaoDepthTexture);
 
     if (multiScale) {
-      // half-resolution viewport (matches dimensions of depthHalfTarget*)
-      if (b.drawing) setScaledViewport(this.ssaoScale * 0.5, this.depthHalfTargetOpaque);
-
-      if (timing) graphics.timer.group('SSAO.half');
-      b.begin(this.depthHalfTargetOpaque, { label: 'ssao half' });
-      b.quad(this.depthHalfRenderableOpaque, state);
-      if (includeTransparent) {
-        b.begin(this.depthHalfTargetTransparent, { label: 'ssao half transparent' });
-        b.quad(this.depthHalfRenderableTransparent, state);
-      }
-      if (timing) graphics.timer.groupEnd('SSAO.half');
-
-      // quarter-resolution viewport (matches dimensions of depthQuarterTarget*)
-      if (b.drawing) setScaledViewport(this.ssaoScale * 0.25, this.depthQuarterTargetOpaque);
-
-      if (timing) graphics.timer.group('SSAO.quarter');
-      b.begin(this.depthQuarterTargetOpaque, { label: 'ssao quarter' });
-      b.quad(this.depthQuarterRenderableOpaque, state);
-      if (includeTransparent) {
-        b.begin(this.depthQuarterTargetTransparent, { label: 'ssao quarter transparent' });
-        b.quad(this.depthQuarterRenderableTransparent, state);
-      }
-      if (timing) graphics.timer.groupEnd('SSAO.quarter');
+      // the depth pyramids (`DepthLevels`), the viewports their levels'
+      if (timing) graphics.timer.group('SSAO.levels');
+      this.levels.plan(b, this.getDepthTexture());
+      if (includeTransparent) this.levelsTransparent.plan(b, this.getTransparentDepthTexture());
+      if (timing) graphics.timer.groupEnd('SSAO.levels');
 
       // restore full-scale viewport for SSAO + blur passes
       if (b.drawing) setScaledViewport(this.ssaoScale, this.ssaoDepthTexture);
@@ -762,8 +664,16 @@ export class SsaoPass {
 export const SsaoSchema = {
   ...QuadSchema,
   tDepth: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
-  tDepthHalf: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
-  tDepthQuarter: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
+  /** multi-scale's depth pyramid (`DepthLevels`): level j (1 ..) at `uLevelRects[j - 1]`, in its texels */
+  tDepthLevels: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  uLevelRects: UniformSpec('v4[]', undefined, undefined, MaxDepthLevels),
+  uLevelCount: UniformSpec('i'),
+  uLevelsSize: UniformSpec('v2'),
+  /**
+   * the levels a tile reads of its own (those on whose grid its origin falls: their texels the frame's), the others
+   * from the frame's context; all where untiled
+   */
+  uOwnLevels: UniformSpec('i'),
   dPackedDepth: DefineSpec('boolean'),
   dPackedDepthLevels: DefineSpec('boolean'),
 
@@ -771,8 +681,7 @@ export const SsaoSchema = {
   uTransparencyFlag: UniformSpec('i'),
   dIncludeTransparent: DefineSpec('boolean'),
   tDepthTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
-  tDepthHalfTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
-  tDepthQuarterTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'linear'),
+  tDepthLevelsTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
 
   uSamples: UniformSpec('v3[]', undefined, undefined, MaxSamples, 'dNSamples'),
   dNSamples: DefineSpec('number'),
@@ -820,27 +729,62 @@ export const SsaoSchema = {
   tContextDepthTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   /** the frame in the tile's uv, as `uBounds` (a sample is clamped to it) */
   uFrameBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+  /** the context's pyramid, as `tDepthLevels`; its level 0 `tContextDepth` */
+  tContextLevels: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  tContextLevelsTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  uContextLevelRects: UniformSpec('v4[]', undefined, undefined, MaxDepthLevels),
+  uContextLevelCount: UniformSpec('i'),
+  uContextLevelsSize: UniformSpec('v2'),
+  /** the context's size, in its texels */
+  uContextSize: UniformSpec('v2'),
+  /** the context's level of the pass's level j: j + `uContextLevelShift` (its texel as wide in the frame) */
+  uContextLevelShift: UniformSpec('i'),
 };
 export const SsaoShaderCode = ShaderCode('ssao');
+
+/** `cell` (`uLevelRects`) the rectangles of `layout`'s levels, updated where they changed */
+function setLevelRects(cell: ValueCell<number[]>, layout: DepthLevelLayout) {
+  const a = cell.ref.value;
+  let changed = false;
+  for (let i = 0; i < MaxDepthLevels; ++i) {
+    const r = layout.rects[i];
+    for (let k = 0; k < 4; ++k) {
+      const v = r ? r[k] : 0;
+      if (a[i * 4 + k] !== v) {
+        a[i * 4 + k] = v;
+        changed = true;
+      }
+    }
+  }
+  if (changed) ValueCell.update(cell, a);
+}
+
+/** The trailing zero bits of `n` (whole, ≥ 0), at most `max`: the levels of 2^j a whole multiple of which `n` is */
+function alignedLevels(n: number, max: number) {
+  let j = 0;
+  while (j < max && n % 2 ** (j + 1) === 0) ++j;
+  return j;
+}
 
 type SsaoRenderable = ComputeRenderable<Values<typeof SsaoSchema>>;
 
 function getSsaoRenderable(
   ctx: GraphicsContext,
   depthTexture: Texture,
-  depthHalfTexture: Texture,
-  depthQuarterTexture: Texture,
+  depthLevelsTexture: Texture,
   transparentDepthTexture: Texture,
-  transparentDepthHalfTexture: Texture,
-  transparentDepthQuarterTexture: Texture,
+  transparentDepthLevelsTexture: Texture,
   packedDepthLevels: boolean,
 ): SsaoRenderable {
   const drawingBufferSize = ctx.getDrawingBufferSize();
   const values: Values<typeof SsaoSchema> = {
     ...QuadValues,
     tDepth: ValueCell.create(depthTexture),
-    tDepthHalf: ValueCell.create(depthHalfTexture),
-    tDepthQuarter: ValueCell.create(depthQuarterTexture),
+    tDepthLevels: ValueCell.create(depthLevelsTexture),
+    uLevelRects: ValueCell.create(new Array(MaxDepthLevels * 4).fill(0)),
+    uLevelCount: ValueCell.create(0),
+    uLevelsSize: ValueCell.create(Vec2.create(1, 1)),
+    uOwnLevels: ValueCell.create(0),
     dPackedDepth: ValueCell.create(false),
     dPackedDepthLevels: ValueCell.create(packedDepthLevels),
 
@@ -848,8 +792,7 @@ function getSsaoRenderable(
     dIncludeTransparent: ValueCell.create(true),
     uTransparencyFlag: ValueCell.create(0),
     tDepthTransparent: ValueCell.create(transparentDepthTexture),
-    tDepthHalfTransparent: ValueCell.create(transparentDepthHalfTexture),
-    tDepthQuarterTransparent: ValueCell.create(transparentDepthQuarterTexture),
+    tDepthLevelsTransparent: ValueCell.create(transparentDepthLevelsTexture),
 
     uSamples: ValueCell.create(getSamples(32)),
     dNSamples: ValueCell.create(32),
@@ -876,9 +819,16 @@ function getSsaoRenderable(
     uPixelScale: ValueCell.create(1),
 
     dFrameContext: ValueCell.create(false),
-    tContextDepth: ValueCell.create(depthHalfTexture),
-    tContextDepthTransparent: ValueCell.create(transparentDepthHalfTexture),
+    tContextDepth: ValueCell.create(depthLevelsTexture),
+    tContextDepthTransparent: ValueCell.create(transparentDepthLevelsTexture),
     uFrameBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
+    tContextLevels: ValueCell.create(depthLevelsTexture),
+    tContextLevelsTransparent: ValueCell.create(transparentDepthLevelsTexture),
+    uContextLevelRects: ValueCell.create(new Array(MaxDepthLevels * 4).fill(0)),
+    uContextLevelCount: ValueCell.create(0),
+    uContextLevelsSize: ValueCell.create(Vec2.create(1, 1)),
+    uContextSize: ValueCell.create(Vec2.create(1, 1)),
+    uContextLevelShift: ValueCell.create(0),
   };
 
   const schema = { ...SsaoSchema };

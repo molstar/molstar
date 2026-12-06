@@ -8,9 +8,22 @@ import { packing_wgsl } from './chunks/packing.wgsl.js';
 import { quad_vert_wgsl, texture_read_wgsl } from './chunks/quad.wgsl.js';
 import type { DefineLookup } from '../../renderable/schema.js';
 
-const DepthTextures = ['tDepth', 'tDepthHalf', 'tDepthQuarter'];
+const DepthTextures = ['tDepth'];
 /** read with `dIncludeTransparent` */
-const TransparentDepthTextures = ['tDepthTransparent', 'tDepthHalfTransparent', 'tDepthQuarterTransparent'];
+const TransparentDepthTextures = ['tDepthTransparent'];
+
+/**
+ * `load_<name>(rect, t)`: texel `t` (floored, clamped to the level) of the level at `rect` (its texels in the atlas
+ * `name`, `DepthLevels`)
+ */
+function level_load_wgsl(name: string) {
+  return /* wgsl */ `
+fn load_${name}(rect: vec4<f32>, t: vec2<f32>) -> vec4<f32> {
+    let texel = clamp(floor(t), vec2<f32>(0.0), rect.zw - 1.0);
+    return textureLoad(${name}, vec2<i32>(rect.xy + texel), 0);
+}
+`;
+}
 
 /**
  * Screen space ambient occlusion (StarCraft II AO, Filion and McNaughton 2008) into packed occlusion (rg) and depth
@@ -23,16 +36,20 @@ ${DepthTextures.map(texture_read_wgsl).join('\n')}
 ${d('dIncludeTransparent') ? TransparentDepthTextures.map(texture_read_wgsl).join('\n') : ''}
 ${d('dFrameContext') ? texture_read_wgsl('tContextDepth') : ''}
 ${d('dFrameContext') && d('dIncludeTransparent') ? texture_read_wgsl('tContextDepthTransparent') : ''}
+${d('dMultiScale') ? level_load_wgsl('tDepthLevels') : ''}
+${d('dMultiScale') && d('dIncludeTransparent') ? level_load_wgsl('tDepthLevelsTransparent') : ''}
+${d('dMultiScale') && d('dFrameContext') ? level_load_wgsl('tContextLevels') : ''}
+${d('dMultiScale') && d('dFrameContext') && d('dIncludeTransparent') ? level_load_wgsl('tContextLevelsTransparent') : ''}
 
 override oNSamples: i32 = 32;
 override oLevels: i32 = 4;
 
 const PI = 3.14159265;
-// multi-scale samples this far from the pixel (SSAO texels) read the half and the quarter depth copies: their texels
-// at most 1/16 of the offset wide, without rings where the copy changes; closer to the full depth than a fraction of
-// the screen (0.05 / 0.1) picked them on targets up to about 640 texels, a little coarser on larger ones
-const QuarterThreshold = 64.0;
-const HalfThreshold = 32.0;
+// a multi-scale sample past 2 * \`LevelTexels\` (SSAO texels) from the pixel reads the depth's level whose texels are at
+// most 1/\`LevelTexels\` of its offset wide (\`DepthLevels\`: level j a texel of 2^j), without rings where the level
+// changes; closer to the full depth than a fraction of the screen (0.05 / 0.1) picked them on targets up to about 640
+// texels, a little coarser on larger ones
+const LevelTexels = 16.0;
 
 fn smootherstep(edge0: f32, edge1: f32, x: f32) -> f32 {
     let t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
@@ -107,56 +124,102 @@ fn getLevelDepth(v: vec4<f32>) -> f32 {
     #endif
 }
 
-fn getMappedDepth(coords: vec2<f32>, selfCoords: vec2<f32>) -> f32 {
-    let d = distance(coords * uObject.uTexSize, selfCoords * uObject.uTexSize);
-    if (d > QuarterThreshold) {
-        return getLevelDepth(read_tDepthQuarter(coords));
-    } else if (d > HalfThreshold) {
-        return getLevelDepth(read_tDepthHalf(coords));
-    }
-    return getDepth(coords, 0);
-}
-
 #if defined(dIncludeTransparent)
     fn getDepthTransparentWithAlpha(coords: vec2<f32>) -> vec2<f32> {
         return unpackRGBAToDepthWithAlpha(read_tDepthTransparent(coords));
     }
-
-    fn getMappedDepthTransparentWithAlpha(coords: vec2<f32>, selfCoords: vec2<f32>) -> vec2<f32> {
-        let d = distance(coords * uObject.uTexSize, selfCoords * uObject.uTexSize);
-        if (d > QuarterThreshold) {
-            return unpackRGBAToDepthWithAlpha(read_tDepthQuarterTransparent(coords));
-        } else if (d > HalfThreshold) {
-            return unpackRGBAToDepthWithAlpha(read_tDepthHalfTransparent(coords));
-        }
-        return unpackRGBAToDepthWithAlpha(read_tDepthTransparent(coords));
-    }
 #endif
 
-/** a sample's opaque depth: from the context past a tile, else the full depth or (\`mapped\`) its level */
-fn getSampleDepth(coords: vec2<f32>, selfCoords: vec2<f32>, mapped: bool) -> f32 {
-    #if defined(dFrameContext)
-        if (!isInTile(coords)) {
-            return getLevelDepth(read_tContextDepth(frameUv(coords)));
+/** the level a multi-scale sample at \`coords\` reads (\`LevelTexels\`), 0 the full depth */
+fn getSampleLevel(coords: vec2<f32>, selfCoords: vec2<f32>) -> i32 {
+    let d = distance(coords * uObject.uTexSize, selfCoords * uObject.uTexSize);
+    if (d <= 2.0 * LevelTexels) {
+        return 0;
+    }
+    return min(i32(floor(log2(d / LevelTexels))), uObject.uLevelCount);
+}
+
+#if defined(dFrameContext)
+    /** the context's level of the pass's \`level\` (as wide in the frame), clamped to its pyramid */
+    fn getContextLevel(level: i32) -> i32 {
+        return clamp(level + uObject.uContextLevelShift, 0, uObject.uContextLevelCount);
+    }
+
+    /** whether a sample at \`coords\` of \`level\` reads the context: past the tile, or a level not the tile's own */
+    fn readsContext(coords: vec2<f32>, level: i32) -> bool {
+        return !isInTile(coords) || level > uObject.uOwnLevels;
+    }
+
+    fn getContextDepth(uv: vec2<f32>, level: i32) -> f32 {
+        let c = getContextLevel(level);
+        #if defined(dMultiScale)
+            if (c > 0) {
+                let t = uv * uObject.uContextSize / exp2(f32(c));
+                return getLevelDepth(load_tContextLevels(uObject.uContextLevelRects[c - 1], t));
+            }
+        #endif
+        return getLevelDepth(read_tContextDepth(uv));
+    }
+
+    #if defined(dIncludeTransparent)
+        fn getContextDepthTransparentWithAlpha(uv: vec2<f32>, level: i32) -> vec2<f32> {
+            let c = getContextLevel(level);
+            #if defined(dMultiScale)
+                if (c > 0) {
+                    let t = uv * uObject.uContextSize / exp2(f32(c));
+                    return unpackRGBAToDepthWithAlpha(load_tContextLevelsTransparent(uObject.uContextLevelRects[c - 1], t));
+                }
+            #endif
+            return unpackRGBAToDepthWithAlpha(read_tContextDepthTransparent(uv));
         }
     #endif
-    if (mapped) {
-        return getMappedDepth(coords, selfCoords);
-    }
+#endif
+
+/**
+ * a sample's opaque depth: the full depth, or (\`mapped\`, multi-scale) its level (\`getSampleLevel\`); in a tile with
+ * the frame's context, the context's past the tile or where the level is not the tile's own
+ */
+fn getSampleDepth(coords: vec2<f32>, selfCoords: vec2<f32>, mapped: bool) -> f32 {
+    var level = 0;
+    #if defined(dMultiScale)
+        if (mapped) {
+            level = getSampleLevel(coords, selfCoords);
+        }
+    #endif
+    #if defined(dFrameContext)
+        if (readsContext(coords, level)) {
+            return getContextDepth(frameUv(coords), level);
+        }
+    #endif
+    #if defined(dMultiScale)
+        if (level > 0) {
+            let t = coords * uObject.uTexSize / exp2(f32(level));
+            return getLevelDepth(load_tDepthLevels(uObject.uLevelRects[level - 1], t));
+        }
+    #endif
     return getDepth(coords, 0);
 }
 
 #if defined(dIncludeTransparent)
     /** a sample's transparent depth and alpha, as \`getSampleDepth\` */
     fn getSampleDepthTransparentWithAlpha(coords: vec2<f32>, selfCoords: vec2<f32>, mapped: bool) -> vec2<f32> {
-        #if defined(dFrameContext)
-            if (!isInTile(coords)) {
-                return unpackRGBAToDepthWithAlpha(read_tContextDepthTransparent(frameUv(coords)));
+        var level = 0;
+        #if defined(dMultiScale)
+            if (mapped) {
+                level = getSampleLevel(coords, selfCoords);
             }
         #endif
-        if (mapped) {
-            return getMappedDepthTransparentWithAlpha(coords, selfCoords);
-        }
+        #if defined(dFrameContext)
+            if (readsContext(coords, level)) {
+                return getContextDepthTransparentWithAlpha(frameUv(coords), level);
+            }
+        #endif
+        #if defined(dMultiScale)
+            if (level > 0) {
+                let t = coords * uObject.uTexSize / exp2(f32(level));
+                return unpackRGBAToDepthWithAlpha(load_tDepthLevelsTransparent(uObject.uLevelRects[level - 1], t));
+            }
+        #endif
         return getDepthTransparentWithAlpha(coords);
     }
 #endif

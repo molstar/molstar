@@ -47,7 +47,10 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
   `ImageTiles.contextScale`; its opaque and transparent depths, bound as the draw pass's `frameContext` while the tiles
   render; the frame's uv is the context's). It states what stays in the tile (`contextReach`); `chainReach` with a
   budget counts that and lists it. SSAO: a sample outside the tile and inside the frame reads the context's depths, its
-  blur and upsampling stay in the tile.
+  blur and upsampling stay in the tile. Multi-scale reads a depth pyramid (`DepthLevels`), the level by the sample's
+  distance in both renders: a tile its own levels on whose grid its origin falls, the others from the context's pyramid
+  as wide in the frame. Why: whole and tiled one computation, but for the context's texels being rendered at its scale
+  rather than taken from the frame's.
 
 Why: an effect that keys anything to the target draws a different image in each tile (seams, a pattern that jumps at a
 tile edge); one whose reach is not known gets an overlap too small, or an image of many more tiles than needed. Stated
