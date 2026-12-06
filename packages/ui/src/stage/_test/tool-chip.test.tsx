@@ -88,4 +88,27 @@ describe('ToolChip', () => {
     radios[0].click();
     expect(onMode).toHaveBeenCalledWith('distance');
   });
+
+  it('keeps its modes’ strip on one line: the strip does not shrink with the chip (never a select)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const tool = new State<StageTool | undefined>({
+      title: 'Measure',
+      hint: 'Click',
+      modes: {
+        options: [
+          { value: 'a', label: 'A' },
+          { value: 'b', label: 'B' },
+        ],
+        value: new State('a'),
+      },
+    } as StageTool);
+    const { chip } = mount(tool);
+    const strip = chip()!.querySelector<HTMLElement>('[data-strip]')!;
+    expect(strip.classList.contains('msui-stage-hintModes')).toBe(true);
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
+    const at = css.indexOf('.msui-stage-hintModes {');
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(css.slice(at, css.indexOf('}', at))).toContain('flex: none');
+  });
 });

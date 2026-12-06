@@ -343,6 +343,11 @@
 
 /* First on the toolbar line (`placement: 'line'`): in the line's flow, its height, one line and never cut (the line's
    other segments yield to it). */
+.hintModes {
+  /* The modes' strip keeps its line: the chip's text wraps at the chip's width, the strip never narrows to a select. */
+  flex: none;
+}
+
 .hint[data-placement="line"] {
   position: relative;
   top: auto;

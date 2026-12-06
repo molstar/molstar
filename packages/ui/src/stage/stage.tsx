@@ -493,6 +493,7 @@ export function ToolChip(props: ToolChipProps) {
                 options={tool.modes.options}
                 value={tool.modes.value}
                 onChange={(v) => props.onMode?.(v)}
+                class={classes.hintModes}
                 aria-label={`${tool.title} mode`}
               />
             ) : null}
