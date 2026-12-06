@@ -2,23 +2,21 @@
 
 ## Open
 
-- **The stage's lead stacks its items** (CHROME's review): D6 makes `lead` one line; Struct\*'s viewer gives it a
-  column (its story bar, frames bar and corner parts), so the lead stacks its items, each one line that cuts.
-  **GATE 2**: keep the column, or Struct\* moves its parts.
-- **A band dragged by its title** (the bands mock had it; BANDS built no drag source): **GATE 2**, or slice-3.
 - **Three side columns at 800 px** (CARRIED): the content falls under `MinMainSize` when more columns are open than
-  their least sizes leave room for (`normalize` bakes in `MinGroupSize`). **GATE 2**: fold a column past the least, or
-  accept.
-- **Struct\*'s order rules differ from the shell's** (STRUCT): an order list without the rest marker (the shell puts
-  the rest last, Struct\* drops it), an id listed twice (refused, taken once), an override of an unknown id (ignored,
-  refused); Struct\*'s kept, a test each. **GATE 2**: one rule, or two.
-
+  their least sizes leave room for. GATE 2: the crowded rule folds the last-opened column past its least. **FIXES.**
 - **A view's toolbar item does nothing when its default placement is refused** (the orchestrator's play of
   Shell/Placements at GATE 2): Properties refuses `beside`, and `lastOf` falls back to `beside`, so a press is a silent
   refusal. The press takes the view's first placement it allows (else says the reason). **FIXES.**
 
+## Carried
+
+- A band dragged by its title: to slice-3, with the drag's other sources (GATE 2).
+- Struct\*'s order rules beside the shell's (no rest marker drops the rest; an id twice taken once; an unknown
+  override refused): kept, a test each (GATE 2).
+
 ## Fixed
 
+- The stage's lead a column of lines (CHROME's fix, D6 gains it at GATE 2).
 - Strong labels back at 600 (sections' headers, the action), titles and tabs at 500 (`--msui-weight-title`; slice-1's
   `f642051b3` had lowered every strong label); `.msui-muted` defined (used by ten callers, never defined): the
   authors at GATE 2's look.

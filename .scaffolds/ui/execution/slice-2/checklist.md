@@ -18,7 +18,7 @@
 - [x] **CARRIED** (`briefs/carried.md`, fast) slice-1's carried items (`fixes.md`); the shell mock deleted after its twins are ported (`28ecac5a8`)
 
 <!-- Last stage: use, measure, finalize -->
-- [ ] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer and touch); the default docking
+- [x] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer and touch); the default docking (agreed 2026-12-06 as recommended, the authors: "Yes, as recommended"; question 3 `push`; `gate-2.md`)
 - [ ] **FIXES** `fixes.md`'s open items after GATE 2
 - [ ] **The novice pass** after FIXES, its bugs reproduced before they are placed
 - [ ] **The measurements**: the shell view loaded first (bound set at the first drawing lane's merge), a drag's frame and the free rectangle 0 B warm

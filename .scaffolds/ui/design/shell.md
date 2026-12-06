@@ -175,7 +175,8 @@ it. An app keeps its content, its tools, its views, its words and where it store
   cutting (`overflow: clip`, its text with an ellipsis and whole on hover, components C1), never by overlapping or
   wrapping, in an order per line (the bottom row: `status`, then the `row` slots; the top: `lead` before `top`);
   `corner`, `toolbar`'s chip and the hover label never yield, and `topRight` never cuts: it scrolls in its own column
-  (stage › 2). Why per line: slots on different lines never compete for the same width.
+  (stage › 2). `lead` is a column of lines: its items stack, each one line that cuts on its own (an app's bars under
+  each other, GATE 2). Why per line: slots on different lines never compete for the same width.
 - **Offsets by the free rectangle and what is placed**: every slot keeps to the content's rectangle (`contentRect`,
   D1, D4) through the stage's `insets` on all four edges (stage › 2's bottom insets, widened to `{ top, right, bottom,
   left }`). Why: chrome over a docked part or a placed view would be under it.

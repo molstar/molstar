@@ -37,6 +37,14 @@ view's toolbar item whose default placement is refused does nothing on a press (
    **Recommended**: two rules for now, Struct\*'s kept; the shell's stays as GATE 1 agreed (a part registered late may be
    overridden before it exists).
 
+## Answered
+
+2026-12-06, the authors: "Yes, as recommended" (question 3 answered before: `push`). The default docking stays
+`beside`; the lead a column of lines (D6 gains it); a band dragged by its title carried to slice-3; the crowded rule
+folds the last-opened column past its least (FIXES); Struct\*'s order rules kept beside the shell's. Answered during the
+look, before the gate: a band's end only its fold (⋯ when its menu has rows), no box, placed by the view; strong labels
+back at 600 with titles and tabs at 500; `.msui-muted` defined.
+
 ## Then
 
 FIXES (the answers' items), the novice pass, the measurements, FINALIZE.

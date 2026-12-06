@@ -9,13 +9,12 @@ slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
-- GATE 2 (`gate-2.md`): the look played, the sheet to the authors. Every drawing and app lane merged (STRUCT's keeper
-  `c04383e18`).
+- FIXES (`ui/fixes`): GATE 2's two open items. GATE 2 agreed 2026-12-06 as recommended.
 
 ## Next
 
-1. GATE 2's answers.
-2. FIXES, the novice pass, the measurements, FINALIZE.
+1. FIXES reviewed and merged.
+2. The novice pass, the measurements, FINALIZE.
 
 ## Blockers and open questions
 
