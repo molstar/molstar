@@ -5,6 +5,12 @@
 - With a range selected, a right-click on a residue in it and Color… or Show as… acted on that residue alone (the
   authors, at GATE 2; on the base too: Struct\*'s atom menu never took the selection's): FIXES-STRUCT, the selection's
   menu (M1).
+- The selection bar's "Selection cleared · Restore" notice (the authors, with a screenshot): it lies over the stage's
+  scale bar (GATE 2's look item a), and it can only be left to expire (8 s): it gains a ✕ after Restore ("Dismiss"), a
+  click elsewhere on it doing nothing (Restore stays safe from a stray click): the follow-up after FIXES-UI, with
+  Struct\*'s bar on `SelectionBar`.
+- With a selection, the selection's menu's Focus focuses the selection (the authors): FIXES-STRUCT, with Color… and Show
+  as….
 - GATE 2's items: the shared bar's gaps, Mod+Shift+V kept, five look items: FIXES-UI; nine rows in the atom menu:
   FIXES-STRUCT; then Struct\*'s bar on `SelectionBar` and the shared field rule (a follow-up after FIXES-UI).
 
