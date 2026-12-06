@@ -22,9 +22,9 @@ a document). Code comments cite its sections (`breadcrumb §1`).
   a person needs least at a glance.
 - **The focus stays on the line**: a step's button, its chevron and the ellipsis are kept by the step's id, made once
   and never moved while they stay (a fit or a new path adds and removes around them), so a pressed step that stays (it
-  becomes the last) keeps its element and the focus. A focused step removed (a widen dropping the last steps) gives the
-  focus to the new last step. Why: a step pressed by Enter left the focus on the page's body, and the path's keys
-  (widen, narrow) then had no target.
+  becomes the last) keeps its element and the focus. A focused step that moves (the steps reordered) gets the focus
+  back; a focused step removed (a widen dropping the last steps) gives the focus to the new last step. Why: a step
+  pressed by Enter left the focus on the page's body, and the path's keys (widen, narrow) then had no target.
 - **Words** through `labels` (`BreadcrumbLabels`: `path`, the nav's name; `more(n)`), `DefaultBreadcrumbLabels` English.
 
 ## 2. Fitting

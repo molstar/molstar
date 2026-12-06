@@ -181,6 +181,21 @@ describe('Breadcrumb', () => {
     expect(steps()).toEqual(['Workspace', 'source']);
   });
 
+  it('a focused step that moves (the steps reordered) keeps the focus', async () => {
+    const steps = new State<readonly BreadcrumbStep[]>(Path.slice(0, 3));
+    const t = mount(steps);
+    await Promise.resolve();
+    const step = (label: string) =>
+      [...t.nav.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === label)!;
+    const chain = step('Chain A');
+    chain.focus();
+    steps.set([Path[2], Path[0], Path[1]]);
+    flush();
+    expect(t.labels()).toEqual(['Chain A', 'Scene', 'Model 1']);
+    expect(step('Chain A')).toBe(chain);
+    expect(document.activeElement).toBe(chain);
+  });
+
   it('a step never shrinks (the overflow cuts the line), the last alone may', () => {
     const css = readFileSync(path.resolve(import.meta.dirname, '../breadcrumb.module.css'), 'utf8');
     // a selector's own top-level rule, its nested rules left out

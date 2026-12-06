@@ -120,7 +120,7 @@ export function Breadcrumb<S extends BreadcrumbStep>(props: BreadcrumbProps<S>) 
     k.button.dataset.tip = step.label;
     return k;
   };
-  /** The nav's children made `out`, the ones that stay never moved (a move takes the focus away). */
+  /** The nav's children made `out`, the ones that stay never moved while their order holds (a move takes the focus). */
   const place = (out: readonly Node[]) => {
     const want = new Set(out);
     for (const c of [...nav.childNodes]) if (!want.has(c)) c.remove();
@@ -169,6 +169,9 @@ export function Breadcrumb<S extends BreadcrumbStep>(props: BreadcrumbProps<S>) 
     const active = deepActiveElement(nav.ownerDocument);
     const lost = !!active && nav.contains(active) && !out.includes(active);
     place(out);
+    // a focused step that stays but moved (the steps reordered: a move takes the focus away) gets it back
+    if (active && !lost && nav.contains(active) && deepActiveElement(nav.ownerDocument) !== active)
+      active.focus({ preventScroll: true });
     if (lost) {
       const steps = nav.querySelectorAll<HTMLElement>('[data-step]');
       steps[steps.length - 1]?.focus({ preventScroll: true });
