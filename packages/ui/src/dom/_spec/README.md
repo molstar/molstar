@@ -174,6 +174,11 @@ its sections (`dom §2.2`). The code is the truth for how.
   the first one it saw; a picker lists the whole catalog, the choices not loaded yet by name, never only what has
   loaded. A chunk that fails to load says so in its place, never an empty view. Why: forms and a panel showed only what
   had loaded before them.
+- **A removal says where the focus goes**: a part whose action removes the focused element (its ✕, a Dismiss, a Remove,
+  a step pressed, a mode left) gives the focus to a named place: the app's `returnFocus`, the next control, the list
+  (`keepFocus` for an item in a roving group); never the page. Its test reads `document.activeElement` after a keyboard
+  press. Why: a selection bar's and a status line's ✕, two notices' Dismiss, a list's Remove and a breadcrumb step each
+  left the focus on `body`, where the app's keys go unheard.
 - **Focus and keys**: `trapTab`, `rememberFocus`, `menuKeys`, `rovingFocus` (one Tab stop, arrows on an axis; `dir=rtl`
   swaps ← and →; a modified arrow left to the item; the stop written as the `tabindex` attribute, so an item that is no
   control is focusable; `itemControls: 'out'` takes the controls inside an item out of the Tab order; `keepFocus` gives

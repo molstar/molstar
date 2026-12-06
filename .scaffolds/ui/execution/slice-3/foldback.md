@@ -98,3 +98,16 @@ holds the focus, leaves the focus on the page.
 1. B1–B5 as proposed? (Recommended: merged.)
 
 ## Decided by the authors
+
+Decided by the author, 2026-12-06: merged: "Merge all five" (B1–B5).
+
+Applied:
+
+- B1: `packages/ui/src/dom/_spec/README.md` § 7 ("A removal says where the focus goes"); `_method/brief.md`, Items;
+  the instance's principles ({#focus-after-removal}).
+- B2: `_method/plan.md`, Gate 0 (each design API's adopter, or none); `_method/brief.md`, Items.
+- B3: `_method/brief.md`, Items and Report (every composition site of a changed shared part; an app's test on the real
+  part); the instance's principles ({#app-behaviour-kept}, slice-2's B2 widened from moves to changes).
+- B4: built in FIXES-2 (`packages/ui/src/_test/stories.test.ts`, Struct\*'s storybook test): kept as is.
+- B5: `_method/plan.md`, Measurements (a budget names what it counts).
+

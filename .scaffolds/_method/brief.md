@@ -26,7 +26,13 @@ the rule sections by id>.
      contradicts, or asks: a designed part read as a bug is the brief's error. An item that moves an app onto a shared
      part says "as it behaves now" for every mode the part offers, and the lane records the app's before (a mode, a
      size, a corner) in a test before it switches; a different mode is the author's word, never the plan's pick
-     (slice-2: a band planned `over` had pushed the canvas, and the camera framed under it). -->
+     (slice-2: a band planned `over` had pushed the canvas, and the camera framed under it). An item whose action
+     removes the focused element names where the focus goes, and its test reads `activeElement` after a keyboard press
+     (slice-3: six parts dropped it to the page). An item that adds a design API an app could take names the app that
+     takes it in this work and its test, or says "none this work" (slice-3: a selection's menu built and never wired
+     in the app). An item that changes a shared part's behaviour lists every app that composes it (a search, not a
+     memory) and what changes there; an app's test of a shared behaviour drives the real part, never a stand-in
+     element with its attributes (slice-3: a field's Escape reached an app behind a raw input's test). -->
 
 1. **<item>**: <what, where>. Proof: <the test, the output, the section>.
 2. ...
@@ -71,6 +77,7 @@ system (report the action and why; don't work around it).
 **Report** (under <n> words): commits; each item with its proof; each check with its exit code and test count;
 every allocation or size row that moved past its baseline (a "moved" row is a finding even at exit 0: a re-set
 baseline only with its cause; slice-2's layout write grew 296 B unseen until the close);
-assertions deleted, skipped or weakened, and every changed expectation with why; what you left out, refused or fell
+every composition site of a shared part whose behaviour changed, and what changes there; assertions deleted,
+skipped or weakened, and every changed expectation with why; what you left out, refused or fell
 back on; drift, gaps and followups (you don't write the work folder); the changelog text; what to look at; for a
 rewrite across many files, the identifiers before and after and each one gone.

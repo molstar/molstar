@@ -64,6 +64,13 @@ applies them.
 - **A look correction is as narrow as it was asked** {#narrow-look-fix}: a change the authors ask for some elements
   (titles, tabs) gets a token of their own, and a shared token changes only with all its uses listed and agreed. Why:
   a weight lowered for titles and tabs lightened every section header and action (slice-1 to slice-2).
+- **An app keeps its behaviour** {#app-behaviour-kept}: a shared part an app moves onto, or a shared part's change,
+  keeps every app's behaviour as it was, recorded in the app's test on the real part before the change; a difference
+  is the authors' word, asked, never a lane's. Why: a plan picked a band's mode the app had never had (slice-2), and a
+  field's Escape reached an app's search behind a test on a stand-in input (slice-3).
+- **A removal says where the focus goes** {#focus-after-removal}: a part that removes the focused element gives the
+  focus to a named place, never the page, and its test reads `activeElement` (dom § 7). Why: six parts dropped the
+  focus to the page in slice-3, each found by use.
 - **Composers stay green**: every step keeps Struct\*'s and Seq\*'s viewers, their stories and their apps passing
   (`pnpm test:unit packages/ui packages/struct packages/seq`, their builds). Why: the package is under every app; a
   change that only its own tests see is not done.
