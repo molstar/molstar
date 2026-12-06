@@ -44,6 +44,36 @@ const domBaseline = (): DomBaseline | undefined => {
 };
 domBaseline();
 
+// jsdom's parser refuses the nested rules of `@molstar/ui`'s stylesheets whose selector does not begin with `&`
+// (`[data-x] > &`, `.a:hover &`: valid CSS nesting, read by every browser), drops them from the computed styles and
+// prints "Could not parse CSS stylesheet" for each sheet a file adopts. The message is dropped when the refused sheet is
+// the UI registry's own (it starts with its layer order) and the parser says "Identifier is expected" (the nesting);
+// any other refused sheet still prints, as the environment prints it (to the console as it is when the error comes).
+// Once per environment: its virtual console is the worker's, kept across files.
+const UiSheetsFiltered = Symbol.for('molstar.test.uiSheetsFiltered');
+{
+  type Refusal = { type?: string; message?: string; sheetText?: string; cause?: { message?: string; stack?: string } };
+  type VirtualConsole = {
+    removeAllListeners(name: string): void;
+    on(name: string, listener: (e: Refusal) => void): void;
+  };
+  const virtualConsole = (globalThis as { jsdom?: { virtualConsole: VirtualConsole } }).jsdom?.virtualConsole;
+  const flagged = virtualConsole as unknown as Record<symbol, boolean> | undefined;
+  if (virtualConsole && flagged && !flagged[UiSheetsFiltered]) {
+    flagged[UiSheetsFiltered] = true;
+    virtualConsole.removeAllListeners('jsdomError');
+    virtualConsole.on('jsdomError', (e) => {
+      if (
+        e.type === 'css-parsing' &&
+        e.cause?.message === 'Identifier is expected' &&
+        e.sheetText?.startsWith('@layer msui.reset')
+      )
+        return;
+      console.error(e.type === 'unhandled-exception' ? e.cause?.stack : e.message);
+    });
+  }
+}
+
 function restoreAttributes(el: Element, base: Map<string, string>) {
   for (const a of [...el.attributes]) if (!base.has(a.name)) el.removeAttribute(a.name);
   for (const [name, value] of base) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
