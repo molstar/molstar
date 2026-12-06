@@ -56,7 +56,7 @@ describe('the shell', () => {
     shell.show('core.tab.scene');
     flush();
     const rows = (ref: string) => viewMenu(shell, ref).map((i) => i.id);
-    expect(rows('ext.card.plot')).toEqual(expect.arrayContaining(['float', 'stage-right']));
+    expect(rows('ext.card.plot')).toEqual(expect.arrayContaining(['float', 'move-to']));
     expect(rows('core.tab.scene')).not.toContain('float');
     // the person's move of a built-in panel is refused; the viewer's own calls still move it
     expect(shell.move('core.tab.scene', { kind: 'edge', home: 'left' }, { by: 'person' })).toMatchObject({

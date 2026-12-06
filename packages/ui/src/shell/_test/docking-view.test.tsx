@@ -145,6 +145,54 @@ describe('docking over', () => {
     expect(block('.msui-shell-windows')).toContain('z-index: 3');
   });
 
+  it('the region’s panes lie in the free rectangle: a split pane never under a column or the rail', () => {
+    const m = mount({ docking: 'over' });
+    m.shell.split('outline', 'right', 'content', 160);
+    flush();
+    const region = m.q('.msui-shell-ground > .msui-shell-main > .msui-shell-region')!;
+    // the content on a ground filling the main area; the tree over it, inset by the free rectangle
+    const ground = region.querySelector(':scope > .msui-shell-regionGround')!;
+    const tree = region.querySelector(':scope > .msui-shell-regionTree')!;
+    expect(ground.querySelector('[data-app-main]')).not.toBeNull();
+    expect(tree.querySelector('[data-app-main]')).toBeNull();
+    expect(block('.msui-shell-regionGround')).toMatch(/position: absolute;\s*inset: 0;/);
+    expect(block('.msui-shell-regionTree')).toMatch(
+      /inset: var\(--msui-shell-free-top, 0\) var\(--msui-shell-free-right, 0\) var\(--msui-shell-free-bottom, 0\)\s*var\(--msui-shell-free-left, 0\);/,
+    );
+    expect(block('.msui-shell-regionTree')).toMatch(/pointer-events: none;/);
+    expect(block('.msui-shell-regionTree')).toMatch(
+      /& \.msui-shell-group, & \.msui-shell-splitter \{\s*pointer-events: auto;/,
+    );
+    // the pane in the tree, beside the content's slot (its share: contentRect)
+    const pane = tree.querySelector('[data-pane]:not([data-pane="content"])')!;
+    expect(pane.querySelector('[data-msui-view="outline"]')).not.toBeNull();
+    const slot = tree.querySelector('[data-pane="content"] > [data-msui-content-slot]')!;
+    expect(slot.childElementCount).toBe(0);
+    const free = m.shell.free.value;
+    expect(m.shell.contentRect.value).toEqual({ ...free, width: free.width - 160 });
+    // a press on the content makes it the active pane, as its leaf did
+    m.shell.setActivePane('outline');
+    m.q('[data-app-main]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(m.shell.activePane.value).toBe('content');
+  });
+
+  it('a maximized pane fills the free rectangle, its header never under the left column; the content away', () => {
+    const m = mount({ docking: 'over' });
+    m.shell.split('outline', 'right', 'content', 160);
+    flush();
+    m.shell.maximize('outline');
+    flush();
+    const ground = m.q('.msui-shell-regionGround')!;
+    expect(ground.hasAttribute('hidden')).toBe(true);
+    const tree = m.q('.msui-shell-regionTree')!;
+    const header = tree.querySelector('[data-msui-view="outline"]')!;
+    expect(header.closest('[hidden]')).toBeNull();
+    expect(m.main().style.getPropertyValue('--msui-shell-free-left')).toBe('200px');
+    m.shell.maximize(undefined);
+    flush();
+    expect(ground.hasAttribute('hidden')).toBe(false);
+  });
+
   it('compact draws the main area as before (nothing docked over it)', () => {
     const m = mount({ docking: 'over', mode: 'compact' });
     expect(m.q('.msui-shell-ground')).toBeNull();

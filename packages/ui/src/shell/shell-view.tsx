@@ -28,7 +28,7 @@ import { classes } from './_generated/shell.module.css.js';
 import { layoutIndex, railGroup } from './layout.js';
 import { type PanePort, type ShellModel } from './shell-model.js';
 import { DockTree } from './dock-tree.js';
-import { Region, TopOverlay, MaximizedHost } from './region-view.js';
+import { followPlacements, Region, TopOverlay, MaximizedHost, OverHost } from './region-view.js';
 import { MainCorner, Rail } from './rail-view.js';
 import { WindowsLayer } from './windows-view.js';
 import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
@@ -38,6 +38,7 @@ import { DockDrag } from './dock-drag.js';
 import { BottomHandle, LeftEdge } from './folds-view.js';
 import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
+import { overRung } from './placements.js';
 
 /**
  * What holds the app (shell §3.6, busy): a label, a progress 0–1 (none: indeterminate), a cancel. The overlay shows the
@@ -144,6 +145,9 @@ export function ShellView(props: ShellViewProps) {
   // The main area's region: the content and the views docked beside it (shell §2.1); the app's chrome over it.
   const paneMark = props.paneMark === true ? () => true : props.paneMark || undefined;
   mainArea.append(Region({ shell, bodies, content: mainContent, mark: paneMark }));
+  // A view placed over the content (shell §2.1, Placements).
+  mainArea.append((<OverHost shell={shell} bodies={bodies} />) as Node);
+  followPlacements(shell, mainArea);
   if (props.over) {
     const status = (<div class={classes.overStatus}>{props.over.status?.() ?? null}</div>) as HTMLElement;
     const corner = (<div class={classes.overCorner}>{props.over.corner?.() ?? null}</div>) as HTMLElement;
@@ -193,11 +197,15 @@ export function ShellView(props: ShellViewProps) {
     setAttr(root, 'data-expanded', shell.expanded.value);
     setAttr(root, 'data-fill', shell.expanded.value && props.fill === 'page' ? 'page' : false);
   });
-  // Escape steps back, after whatever is inside took it (a menu, a card: they prevent its default): out of Expand, then
-  // out of a maximized pane.
+  // Escape steps back one rung a press, after whatever is inside took it (a menu, a card: they prevent its default): a
+  // view over the content off (the focus back to the content), then out of Expand, then out of a maximized pane.
+  const over = overRung(shell);
   on<KeyboardEvent>(root, 'keydown', (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    if (shell.expanded.value) shell.toggleExpanded(false);
+    if (over.active()) {
+      over.run();
+      focusShown(shell, mainArea, mainContent);
+    } else if (shell.expanded.value) shell.toggleExpanded(false);
     else if (shell.maximized.value) shell.maximize(undefined);
     else return;
     e.preventDefault();
@@ -286,6 +294,21 @@ export function ShellView(props: ShellViewProps) {
     ) as Node,
   );
   return root;
+}
+
+/**
+ * The focus after the view over the content went (shell §4): the content's group when it shows, else what shows in its
+ * place (the maximized pane's first control), else the main area.
+ */
+function focusShown(shell: ShellModel, main: HTMLElement, content: HTMLElement): void {
+  const away = (el: Element) => !!el.closest('[hidden], [data-shown="false"]');
+  const group = content.querySelector<HTMLElement>('[role="group"][tabindex]:not([tabindex="-1"])');
+  const m = shell.maximized.value;
+  const pane = [...main.querySelectorAll<HTMLElement>('[data-msui-view]')].find(
+    (el) => el.getAttribute('data-msui-view') === m && !away(el),
+  );
+  const target = group && !away(group) ? group : pane ? (focusables(pane)[0] ?? main) : main;
+  target.focus({ preventScroll: true });
 }
 
 function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLElement; props: ShellViewProps }) {

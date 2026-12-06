@@ -9,7 +9,9 @@ import {
   allGroups,
   columnOf,
   type DockTarget,
+  findGroup,
   findView,
+  layoutIndex,
   inRegion,
   mainNode,
   moveInColumnTarget,
@@ -23,6 +25,7 @@ import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 import { dockTarget } from './shell-moves.js';
 import { foldIcon, foldPlace, isFolded } from './folds.js';
 import { moveToMenu } from './move-to.js';
+import { linksOf } from './pane-map.js';
 
 /** Any rectangle: a window target's place does not change whether a view may float. */
 const SomeRect = { x: 0, y: 0, width: 0, height: 0 };
@@ -49,7 +52,7 @@ export type WindowAdjust = 'move' | 'resize';
  * A view's layout menu (shell §2, §3.3: pop out and dock back are moves; D2's order): Fold (its docked group open, shell
  * §3.1); Move to › (every place a drag offers, docking L5); a docked view's Float, Split below, Move up, Move down (in a
  * column), Dock right (away from the right group); a window's Dock (to its home), Move and Resize (from the keyboard),
- * Reset position; then into the main area's region (§2.1), Move to each other window (the short ways); Remove from
+ * Reset position; then onto the content's top (§2.1, the `top` home), Move to each other window (the short ways); Remove from
  * layout (a single view docked: `close`); the layout rows (`layoutRows`: Reset location, Layouts ›, Reset layout);
  * Put back › (§3.1). The layout rows only where the person may move the view there (docking L1), the reset ones only
  * while the layout is not locked; every row is the person's act.
@@ -139,41 +142,16 @@ export function viewMenu(
 }
 
 /**
- * Into the main area's region (shell §2.1): beside the app's content, above it, on its top (as the shell's `top`
- * option allows). Not for a view already there (its pane menu moves it).
+ * Onto the top of the main area's content (shell §2.1, the `top` home): the one stage row left beside Move to, where the
+ * shell's `top` option overlays (the placements beside, over and instead of the content are Move to's rows). It stays
+ * until bands take the `top` home's place. Not for a view already in the region (its pane menu moves it).
  */
 function stageItems(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
   const l = shell.layout.value;
   const place = findView(l, ref);
   if (place && !place.window && inRegion(l, place.group.id)) return [];
-  const t = shell.labels;
-  if (!offers(shell, ref)({ kind: 'region', side: 'right' })) return [];
-  const items: ContextMenuItem[] = [
-    {
-      id: 'stage-right',
-      label: t.besideMain,
-      icon: 'panel-right',
-      run: () => shell.split(ref, 'right', undefined, undefined, P),
-    },
-    {
-      id: 'stage-below',
-      label: t.belowMain,
-      icon: 'panel-bottom',
-      run: () => shell.split(ref, 'bottom', undefined, undefined, P),
-    },
-  ];
-  if (shell.top !== 'overlay') {
-    items.push({
-      id: 'stage-above',
-      label: t.aboveMain,
-      icon: 'panel-top',
-      run: () => shell.split(ref, 'top', undefined, undefined, P),
-    });
-  }
-  if (shell.top !== 'split') {
-    items.push({ id: 'stage-top', label: t.overMainTop, icon: 'panel-top', run: () => shell.toTop(ref, P) });
-  }
-  return items;
+  if (shell.top === 'split' || !offers(shell, ref)({ kind: 'region', side: 'top' })) return [];
+  return [{ id: 'stage-top', label: shell.labels.overMainTop, icon: 'panel-top', run: () => shell.toTop(ref, P) }];
 }
 
 /**
@@ -284,11 +262,43 @@ export function paneMenu(
   if (offered(dockTarget(l, ref, def, (id) => shell.view(id), RightGroup))) {
     items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
   }
+  items.push(...linkRows(shell, ref));
   if (def.removable !== false)
     items.push({ id: 'close', label: t.closePane, icon: 'x', run: () => shell.close(ref, P) });
   items.push(...layoutRows(shell, ref));
   const back = putBackMenu(shell);
   if (back) items.push(back);
+  return items;
+}
+
+/**
+ * Link and Unlink (shell §2.1, `PaneLinks`): with the app's links made for this shell, Link › a row each other pane that
+ * shows (the content, the region's panes) not linked with this one yet, and Unlink while it is linked.
+ */
+export function linkRows(shell: ShellModel, pane: string): ContextMenuItem[] {
+  const links = linksOf(shell);
+  if (!links) return [];
+  const t = shell.labels;
+  const l = shell.layout.value;
+  const linked = links.linked(pane);
+  const panes = ['content'];
+  for (const g of layoutIndex(l).regionGroups) {
+    const a = findGroup(l, g)?.group.active;
+    if (a && shell.shows(a) && mainNode(l).top?.id !== g) panes.push(a);
+  }
+  const others = panes.filter((p) => p !== pane && !linked.includes(p));
+  const items: ContextMenuItem[] = [];
+  if (others.length) {
+    const rows = others.map(
+      (p): ContextMenuItem => ({
+        id: `link:${p}`,
+        label: t.linkWith(shell.paneTitle(p).value),
+        run: () => links.link(pane, p),
+      }),
+    );
+    items.push({ id: 'link', label: t.linkMenu, icon: 'link', items: rows, run: () => {} });
+  }
+  if (linked.length) items.push({ id: 'unlink', label: t.unlink, icon: 'x', run: () => links.unlink(pane) });
   return items;
 }
 

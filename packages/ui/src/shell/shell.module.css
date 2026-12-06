@@ -210,13 +210,90 @@
   inset: 0;
 }
 
-/* The app's content: its pane of the region (the whole main area while nothing is docked beside it). */
+/* Docking `over` (shell §2.1): the content on a ground filling the main area (never resized by a pane beside it), the
+   region's tree in the free rectangle over it (`--msui-shell-free-*`), so a pane beside the content never lies under a
+   column or the rail, a maximized pane's header never under the left column. The content's leaf in the tree is an
+   empty slot (its share, `contentRect`); the tree takes no pointer but its panes' groups and splitters. */
+.regionGround {
+  position: absolute;
+  inset: 0;
+  display: flex;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.regionTree {
+  position: absolute;
+  inset: var(--msui-shell-free-top, 0) var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0)
+    var(--msui-shell-free-left, 0);
+  pointer-events: none;
+
+  & .group,
+  & .splitter {
+    pointer-events: auto;
+  }
+}
+
+.regionSlot {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
+/* The app's content: its pane of the region (the whole main area while nothing is docked beside it). Dimmed while a
+   view is over it (shell §2.1, Placements: `--msui-stage-over-dim`, 0.6), readable under the view. */
 .mainContent {
   position: relative;
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+
+  &[data-dimmed] {
+    opacity: var(--msui-stage-over-dim, 0.6);
+  }
+}
+
+/* A linked pane's mark (shell §2.1, `PaneLinks`): a small link at its top's end, in its header's row, over what it shows;
+   named by the panes it is linked with. */
+.linkMark {
+  position: absolute;
+  top: var(--msui-space-1);
+  right: calc(var(--msui-space-1) + var(--msui-header));
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--msui-control-height);
+  height: var(--msui-control-height);
+  color: var(--msui-accent);
+  --msui-icon-size: var(--msui-icon-sm);
+  pointer-events: auto;
+}
+
+/* A view over the content (shell §2.1, Placements): a raised frame inside the content's share of the free rectangle
+   (`--msui-over-*`, the view's), `--msui-stage-edge` in from it; over the panes and the shell's chrome, under the
+   windows. */
+.overView {
+  --msui-over-edge: var(--msui-stage-edge, var(--msui-space-2));
+  position: absolute;
+  left: calc(var(--msui-over-x, 0px) + var(--msui-over-edge));
+  top: calc(var(--msui-over-y, 0px) + var(--msui-over-edge));
+  width: calc(var(--msui-over-w, 100%) - 2 * var(--msui-over-edge));
+  height: calc(var(--msui-over-h, 100%) - 2 * var(--msui-over-edge));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface);
+  box-shadow: var(--msui-edge), var(--msui-shadow-float);
+  pointer-events: auto;
+  overflow: hidden;
 }
 
 /* Panes side by side or stacked: a hairline between them, over what they show (a canvas runs to its pane's edge). */

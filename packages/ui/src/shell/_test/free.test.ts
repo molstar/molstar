@@ -160,3 +160,33 @@ describe('free rectangle: over', () => {
     expect(s.free.value).toEqual({ x: 200, y: 0, width: 0, height: 0 });
   });
 });
+
+describe('the content’s share (contentRect)', () => {
+  it('in over: the free rectangle less the panes placed beside the content, each at its size', () => {
+    const s = shell({ docking: 'over' });
+    const free = s.free.value;
+    expect(s.contentRect.value).toBe(free);
+    s.split('outline', 'right', 'content', 150);
+    expect(s.contentRect.value).toEqual({ ...free, width: free.width - 150 });
+    // a pane beside a pane: both take their part (the right column left empty: the free rectangle grows)
+    s.split('properties', 'bottom', 'content', 100);
+    const f = s.free.value;
+    expect(f.width).toBe(1000 - 200);
+    expect(s.contentRect.value).toEqual({ ...f, width: f.width - 150, height: f.height - 100 });
+    // a pane of only hidden views takes none
+    s.close('properties');
+    expect(s.contentRect.value).toEqual({ ...f, width: f.width - 150 });
+    // the free rectangle moving moves the content's share with it
+    s.fold(groupOf(s, 'files'));
+    expect(s.contentRect.value.x).toBe(EdgeWidth);
+  });
+
+  it('in beside: the whole main area less the panes beside the content; the same object while none', () => {
+    const s = shell();
+    const free = s.free.value;
+    s.fold(groupOf(s, 'files'));
+    expect(s.contentRect.value).toBe(free);
+    s.split('outline', 'left', 'content', 240);
+    expect(s.contentRect.value).toEqual({ x: 240, y: 0, width: 760, height: 600 });
+  });
+});

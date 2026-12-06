@@ -34,6 +34,7 @@ import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 import { type PlacementHost, placeMissing, placementOf, type WindowHost } from './view-placement.js';
 import { ViewRegistry } from './view-registry.js';
 import { ShellMoves } from './shell-moves.js';
+import { type PlaceResult, type StagePlacement, StagePlacements } from './placements.js';
 import { PersonActs } from './person-acts.js';
 import { ViewState } from './view-state.js';
 import { hasShown } from './view-helpers.js';
@@ -107,6 +108,8 @@ export class ShellModel {
   readonly #moves: ShellMoves;
   /** The person's acts (`person-acts.ts`): the chosen views, the lock, the rules, the layout's undo. */
   readonly #acts: PersonActs;
+  /** The views placed on the stage (shell §2.1, `placements.ts`): `over`, the last placements, the motion. */
+  readonly placements: StagePlacements;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
   readonly #viewState = new ViewState();
   /** The panes' state (`pane-state.ts`); the model reads and writes the maximized and the active pane. */
@@ -135,7 +138,7 @@ export class ShellModel {
   readonly free: ReadonlyState<Rect>;
   /** What the docked parts cover of each edge of the main area: `free`'s distance from them. */
   readonly freeInsets: ReadonlyState<Insets>;
-  /** The content's share of the free rectangle (shell §2.1): `free`. */
+  /** The content's share of the free rectangle (shell §2.1): `free` less the panes placed beside the content. */
   readonly contentRect: ReadonlyState<Rect>;
 
   constructor(options: ShellOptions = {}) {
@@ -167,9 +170,6 @@ export class ShellModel {
       (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
     );
     this.#railShown = derive(this.#layout, (l) => l.rail);
-    const free = new FreeRect(this.docking, this.#layout, this.#chrome, this.#registry, this.#groupShows);
-    this.free = this.contentRect = free.free;
-    this.freeInsets = free.insets;
     this.#sizing = new RegionSizing({
       layout: this.#layout,
       area: this.#chrome.areaState,
@@ -192,6 +192,8 @@ export class ShellModel {
     });
     this.#maximized = this.#panes.maximizedState;
     this.#activePane = this.#panes.activeState;
+    const f = new FreeRect(this.docking, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
+    ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
     this.#store = new LayoutStore(
       {
         layout: this.#layout,
@@ -239,6 +241,10 @@ export class ShellModel {
       },
     });
     giveWay(this.#layout, this.#absent, (l) => this.#setLayout(l)); // a conditional view gives way (`give-way.ts`)
+    this.placements = new StagePlacements(this, (ref) => {
+      this.#panes.forget(ref);
+      this.#viewState.forget(ref);
+    });
   }
 
   /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */
@@ -346,10 +352,7 @@ export class ShellModel {
     return this.#layout.asReadonly;
   }
 
-  /**
-   * Every layout write (shell §2, §2.1): the windows fitted, and what refers to the layout follows it in the same batch
-   * (the maximize and the active pane; what was kept for a ref that left the layout and every layer goes).
-   */
+  /** Every layout write (shell §2, §2.1): the windows fitted; what refers to the layout follows it in the same batch. */
   #setLayout(layout: ShellLayout, reveal?: ViewRef): void {
     const prev = this.#layout.value;
     const area = this.#chrome.areaState.value;
@@ -360,7 +363,7 @@ export class ShellModel {
       this.#panes.follow(prev, next, reveal);
       const ix = layoutIndex(next);
       for (const ref of layoutIndex(prev).views.keys()) {
-        if (ix.views.has(ref) || this.#chrome.layered(ref)) continue;
+        if (ix.views.has(ref) || this.#chrome.layered(ref) || this.placements.over.value === ref) continue;
         this.#panes.forget(ref);
         this.#viewState.forget(ref);
       }
@@ -369,7 +372,7 @@ export class ShellModel {
 
   /** The layout as a value to keep (shell §2, Persistence; `LayoutStore.save`): the app stores it. */
   save(): ShellLayout {
-    return this.#store.save();
+    return this.placements.saved(this.#store.save());
   }
 
   /** A stored layout back (validated: another version or a wrong shape is ignored); returns whether it was taken. */
@@ -436,18 +439,12 @@ export class ShellModel {
     return this.#chrome.backTarget(open);
   }
 
-  /**
-   * The card's Back (shell §3.6): the card it was opened from opens again in its place (with the one that card came
-   * from). False when the card came from no other (a registration gone since is skipped).
-   */
+  /** The card's Back (shell §3.6): the card it came from opens again in its place; false when it came from none. */
   back(): boolean {
     return this.#chrome.back();
   }
 
-  /**
-   * A press on a view's button in its strip: shows it, or folds its group when it is the open one of an open docked
-   * group (the rail's: the column into the rail). A pane's tab and a window's never fold: a pane has no strip.
-   */
+  /** A press on a strip button: shows the view, or folds its open docked group (a pane's or a window's tab never folds). */
   select(ref: ViewRef, options?: ActOptions): void {
     const l = this.#layout.value;
     const place = findView(l, ref);
@@ -550,6 +547,11 @@ export class ShellModel {
    */
   split(ref: ViewRef, side: StageSide, of = 'content', size?: number, options?: ActOptions): void {
     this.#act(options, (rules) => batch(() => this.#moves.split(ref, side, of, size, rules)));
+  }
+
+  /** Places a view on the stage (shell §2.1): `beside` the content at `side`, `replace` it, `over` it, or `off`. */
+  place(ref: ViewRef, placement: StagePlacement, side?: StageSide, options?: ActOptions): PlaceResult {
+    return this.#act(options, (rules) => this.placements.place(ref, placement, side, rules))!;
   }
 
   /** The main area's panes as a grid (shell §2.1): equal cells, `columns` defaulting to the square root of the panes. */
@@ -708,10 +710,7 @@ export class ShellModel {
   // ---------------------------------------------------------------------------------------------------------------
   // Expand and Fullscreen (shell §3.9)
 
-  /**
-   * Expanded (shell §3.9): the shell's own chrome away (hidden, paused), the main area takes the shell; the layers still
-   * open over it. Not a pane's maximize (§2.1); not saved. Showing a docked view or a window leaves it.
-   */
+  /** Expanded (shell §3.9): the shell's chrome away, the main area takes the shell; not saved, left by a docked show. */
   get expanded(): ReadonlyState<boolean> {
     return this.#chrome.expandedState.asReadonly;
   }
@@ -731,7 +730,7 @@ export class ShellModel {
     return this.#chrome.fullscreenRequest;
   }
 
-  /** Whether fullscreen can be asked for here, and if not, why (an iframe that forbids it; headless: no screen). */
+  /** Whether fullscreen can be asked for here, or why not (an iframe that forbids it; headless: no screen). */
   get fullscreenAvailable(): ReadonlyState<true | string> {
     return this.#chrome.fullscreenAvailable;
   }

@@ -9,6 +9,8 @@ import type { CommandDefinition, CommandResult, CommandRunOptions } from '../com
 import { findView, mainNode, placedViews, type Refusal } from './layout.js';
 import { movePlaces, moveToPending, moveToReady, moveToZone } from './move-to.js';
 import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
+import { placementLabel, PlacementRows } from './placement-items.js';
+import { isLayerHome } from './shell-types.js';
 
 /**
  * The shell's own commands (shell §3.9, headless §0.1): what its controls do, so the command menu, a key and an agent
@@ -48,6 +50,12 @@ export function shellCommands<Ctx = unknown>(
   // The view a reset-location run is about: the argument, else the active pane.
   const refOf = (args: Readonly<Record<string, unknown>>) => String(args.ref || shell.activePane.value);
   const layoutRows = () => shell.layouts.map((l): [string, string] => [l.id, l.label]);
+  // The views a placement is for: registered, not a layer's (a card, a page, a modal), single.
+  const placeable = () =>
+    [...shell.views.value.values()]
+      .filter((d) => !isLayerHome(d.home) && (d.instances ?? 'single') === 'single')
+      .map((d) => d.id);
+  const rowOf = (args: Readonly<Record<string, unknown>>) => PlacementRows.find((r) => r.id === args.placement);
   return [
     {
       // Back in a card (shell §3.6): a command, so a host binds its key through the keymap (none by default).
@@ -246,6 +254,46 @@ export function shellCommands<Ctx = unknown>(
             : { message: t.moved(titleOf(ref), place.label), undoable: true, changed: true };
         };
         return pending ? pending.then(go) : go();
+      },
+    },
+    {
+      // a view placed on the stage (shell §2.1, Placements): a row a placement and side for each view, a refused one
+      // saying why (its reason the row's description, and the run blocked with it)
+      id: 'view.place',
+      title: t.placeViewTitle,
+      category,
+      icon: 'panel-right',
+      alias: ['place view', 'beside', 'over the content', 'replace the content'],
+      params: () => {
+        const views = placeable().map((r): [string, string] => [r, titleOf(r)]);
+        const at = views.find(([r]) => r === shell.activePane.value)?.[0] ?? views[0]?.[0] ?? '';
+        const rows = PlacementRows.map((r): [string, string] => [r.id, placementLabel(shell, r)]);
+        return { ref: PD.Select(at, views), placement: PD.Select('beside-right', rows) };
+      },
+      presets: () =>
+        placeable().flatMap((ref) =>
+          PlacementRows.map((r) => ({
+            id: `${ref}:${r.id}`,
+            title: `${titleOf(ref)}: ${placementLabel(shell, r)}`,
+            values: { ref, placement: r.id },
+            description: shell.placements.refusal(ref, r.placement, r.side),
+          })),
+        ),
+      check: (args) => {
+        const row = rowOf(args);
+        return row ? shell.placements.refusal(String(args.ref ?? ''), row.placement, row.side) : t.noSuchPlace;
+      },
+      run: (args, _ctx, _signal, options) => {
+        const ref = String(args.ref ?? '');
+        const row = rowOf(args);
+        if (!shell.view(ref)) return { message: t.noSuchView, changed: false };
+        if (!row) return { message: t.noSuchPlace, changed: false };
+        const r = shell.place(ref, row.placement, row.side, { by: by(options) });
+        if (!r.ok) return { message: r.reason, changed: false };
+        const where = placementLabel(shell, row);
+        return r.changed
+          ? { message: t.placedMessage(titleOf(ref), where), undoable: true, changed: true }
+          : { message: t.layoutUnchanged, changed: false };
       },
     },
     {
