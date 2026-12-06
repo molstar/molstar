@@ -202,6 +202,7 @@ export class TreeNavigation<R> {
   /** A move not landed yet is dropped (a pointer press, a focus from elsewhere, the tree gone). */
   readonly #drop = (): void => {
     this.#want = undefined;
+    this.#redirect = undefined;
     if (this.#frame !== undefined) cancelFrameCallback(this.#frame);
     this.#frame = undefined;
   };
@@ -279,6 +280,8 @@ export class TreeNavigation<R> {
 
   /** A row leaves the DOM (scrolled away, closed, removed): if it had the focus, the tree keeps it. */
   #leave(key: string, el: HTMLElement): void {
+    // a key read as this row's holds no element that left
+    if (this.#redirect && el.contains(this.#redirect.to)) this.#redirect = undefined;
     const current = this.#elements.get(key);
     if (current === el) {
       this.#elements.delete(key);
