@@ -116,6 +116,14 @@ describe('PickPath', () => {
     expect(q.step?.label).toBe('notes.txt');
   });
 
+  it('refuses a level not in the levels; an auto() level outside them keeps the current level', () => {
+    expect(() => new PickPath({ levels: Levels, level: 'page' as Level })).toThrow(/level/);
+    const p = new PickPath({ levels: Levels, level: 'file', auto: () => 'page' as Level });
+    p.pick(path, { metric: 1 });
+    expect(p.step?.label).toBe('notes.txt');
+    expect(p.level).toBe('file');
+  });
+
   it('tells its value on each move, and never writes a selection (it holds none)', () => {
     const p = new PickPath({ levels: Levels });
     const seen: number[] = [];

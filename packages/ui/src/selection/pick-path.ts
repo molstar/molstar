@@ -45,6 +45,7 @@ export class PickPath<L> {
     this.levels = options.levels;
     this.#auto = options.auto;
     const level = options.level ?? options.levels[options.levels.length - 1];
+    if (!options.levels.includes(level)) throw new Error('PickPath: the level is not one of the levels');
     this.#value = new State<PickPathValue<L>>({ steps: NoSteps, at: -1, level });
   }
 
@@ -79,7 +80,9 @@ export class PickPath<L> {
     }
     let at = options?.at;
     if (at === undefined) {
-      const level = options?.metric !== undefined && this.#auto ? this.#auto(options.metric) : this.#value.value.level;
+      // An `auto` level outside the levels is ignored: the current level stays (selection §2).
+      const auto = options?.metric !== undefined && this.#auto ? this.#auto(options.metric) : undefined;
+      const level = auto !== undefined && this.levels.includes(auto) ? auto : this.#value.value.level;
       at = this.#landing(steps, this.levels.indexOf(level));
     }
     at = Math.max(0, Math.min(steps.length - 1, at));

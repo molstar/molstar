@@ -41,7 +41,9 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 - **A pick is a path from the root** (`steps: readonly PickStep<L>[]`, each `{ level, id, label }`) **and the step it is
   at** (`at`, -1 with no pick); the app gives the levels in order, the widest first (`levels`), the level picks land on
   at first (`level`, the finest by default) and, optionally, a level by its measure (`auto(metric) → L`, its thresholds
-  the app's). Why: what was picked is one thing at several depths (an atom, its residue, its chain); the depth is a
+  the app's). A starting level not in `levels` is refused (an error); an `auto` level not in them is ignored, the
+  current level kept. Why: a level outside the order has no wider or narrower one, and moved from it the pick jumped to
+  an end. Why the path: what was picked is one thing at several depths (an atom, its residue, its chain); the depth is a
   choice made after the click.
 - **`widen()` and `narrow()`** move `at` one step along the path with no second click and return false at its ends;
   `wider()` and `narrower()` name the level each goes to (a button's name), none at an end. With no pick they move the
