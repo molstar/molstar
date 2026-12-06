@@ -973,15 +973,16 @@ person's.
   only): the point is the topmost window's, never a lower one's strip under it. A window's drag takes guides only.
 - **What shows** (`DockOverlay`, `dock.module.css`): from the start every group, the content and the rail outlined (a 1
   px dashed edge, the ink at 40 %), the edge guides and the rail's slot; over a group or the content its compass (32 px
-  guides, 8 apart, each a pictogram of its result); the hit guide in the accent, the preview (the accent at 16 %, a 2 px
-  edge, a group's radius; a caret for a tab's place) and its label in a pill, moving in `--msui-motion-fast` (none under
-  reduced motion); a ghost of the tab at the pointer. The pill never covers a guide that shows: at its preview's top,
-  else moved past the guides in its way (down inside the preview, else up). Over the main area holding the stage, a
-  guide takes the canvas's ink (the stage's chrome `data-msui-theme`, stage §2), not over a view in it (a pane, a
-  window). A refused target: its guide greyed, `no-drop`, its reason in a quiet pill, no preview. The overlay takes the
-  pointer for the drag (nothing under it hovers). Nothing in the layout moves before the drop: the main area is never
-  resized mid-drag. The overlay's parts are made once, the guides once a drag; a frame writes the ghost's transform and,
-  when the target changes, the guides, the preview and the pill (0 B warm, `dock-drag.quick.ts`).
+  guides, 8 apart, each a pictogram of its result); the hit guide in the accent, the preview (the accent's muted wash,
+  `--msui-accent-muted` at 70 %: a quiet tint on dark chrome too, a 2 px edge, a group's radius; a caret for a tab's
+  place) and its label in a pill, moving in `--msui-motion-fast` (none under reduced motion); a ghost of the tab at the
+  pointer. The pill never covers a guide that shows: at its preview's top, else moved past the guides in its way (down
+  inside the preview, else up). Over the main area holding the stage, a guide takes the canvas's ink (the stage's chrome
+  `data-msui-theme`, stage §2), not over a view in it (a pane, a window). A refused target: its guide greyed, `no-drop`,
+  its reason in a quiet pill, no preview. The overlay takes the pointer for the drag (nothing under it hovers). Nothing
+  in the layout moves before the drop: the main area is never resized mid-drag. The overlay's parts are made once, the
+  guides once a drag; a frame writes the ghost's transform and, when the target changes, the guides, the preview and the
+  pill (0 B warm, `dock-drag.quick.ts`).
 - **Drop**: the target's move, the person's (one undo step); the view active and focused in its group (its tab, its rail
   button, its frame's first control); the status says where (`labels.moved(title, where)`, polite). Outside every
   target, a window at the pointer (`ShellOptions.dropOutside`: `float`, default; `cancel`), a zone as any other: refused

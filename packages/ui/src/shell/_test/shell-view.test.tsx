@@ -999,6 +999,24 @@ describe('ShellView: the bottom group folds to one button (shell §3.3)', () => 
     expect(n.q('[data-bottom-handle] [data-bottom-fold]')).not.toBeNull();
     n.dispose();
   });
+
+  it('a view registered late at the folded bottom joins it folded: the active view stays, its badge is on the fold button', () => {
+    const m = mountShell(views().slice(0, 2), {}, { viewMenu: false });
+    m.shell.show('output');
+    m.shell.fold('bottom');
+    flush();
+    m.shell.registerViews([
+      probeView('late', { home: 'bottom', order: 1, badge: new State<number | string | undefined>(1) }).def,
+    ]);
+    flush();
+    const group = findView(m.shell.layout.value, 'late')!.group;
+    expect(group).toMatchObject({ id: 'bottom', views: ['output', 'late'], active: 'output' });
+    expect(group.fold).toEqual({ by: 'person' });
+    expect(m.groupNode('bottom')!.getAttribute('data-shown')).toBe('false');
+    const button = m.q('nav [data-rail-section="bottom"] [data-bottom-fold]')!;
+    expect(button.getAttribute('aria-label')).toBe('Output · Late, 4');
+    expect(button.querySelector('[data-badge]')!.textContent).toBe('4');
+  });
 });
 
 describe('ShellView: a view moved into a folded group after a restore', () => {
