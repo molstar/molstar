@@ -133,6 +133,38 @@ describe('the tile grid', () => {
     expect(band({ name: 'on', params: { size: 0.125 } })).toBe(100);
   });
 
+  it("the guard band's period: the grids', with `auto` bloom's no coarser than the band rounded up to a power of two", () => {
+    const props = PD.getDefaultValues(ImageParams);
+    const bloom = (guardBand: unknown) => ({
+      ...props,
+      guardBand: guardBand as typeof props.guardBand,
+      postprocessing: {
+        ...props.postprocessing,
+        enabled: true,
+        bloom: { name: 'on' as const, params: { ...props.postprocessing.bloom.params, mode: 'luminosity' as const } },
+      },
+    });
+    const auto = bloom({ name: 'auto', params: {} });
+    const align = ImagePass.tileAlign(auto, 1);
+    expect(align).toBe(128);
+    // 60 at 480²: 64, not 128 (the whole period: up to twice the band)
+    expect(ImagePass.guardAlign(auto, 1, 60)).toBe(64);
+    expect(ImageTiles.grid(480, 480, 512, 64, align, false, 60, ImagePass.guardAlign(auto, 1, 60)).band).toBe(64);
+    expect(ImagePass.guardAlign(auto, 1, 64)).toBe(64);
+    expect(ImagePass.guardAlign(auto, 1, 300)).toBe(128);
+    // a size asked for (`on`): the whole period
+    expect(ImagePass.guardAlign(bloom({ name: 'on', params: { size: 0.05 } }), 1, 60)).toBe(128);
+    // the other grids' periods kept: occlusion's 16 at a quarter (bloom's 4 for a band of 3)
+    const occlusion = {
+      ...auto,
+      postprocessing: {
+        ...auto.postprocessing,
+        occlusion: { name: 'on' as const, params: { ...ssaoOn, resolutionScale: 0.25 } },
+      },
+    };
+    expect(ImagePass.guardAlign(occlusion, 1, 3)).toBe(16);
+  });
+
   it('rounds reduced scales down to powers of two', () => {
     expect([1, 2, 0.75, 0.5, 0.3, 0.25, 0.1].map(ImageTiles.reducedScale)).toEqual([
       1, 1, 0.5, 0.5, 0.25, 0.25, 0.0625,

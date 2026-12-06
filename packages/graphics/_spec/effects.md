@@ -73,16 +73,20 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
   (`targetFps` 0 in an image render), so that every tile traces the same samples.
 - **A guard band past the frame, optional** (`ImageParams.guardBand`: `off` by default, `auto` the effects' whole reach,
   `on` a share of the longer side; at most an eighth of it, `ImageTiles.maxGuard`, rounded up to the frame's grids'
-  period, `align`, so that it is the same however the frame tiles; past a quarter of the target cut to the largest grid
-  within it, a tiled image then differing at its edges): the frame rendered past its edges at full resolution, its
-  pixels the frame's (`ImageTiles.grid`'s `band`: the tiles on its edges reach past it, the whole frame one tile only
-  where it fits with it; `Camera.Crop`'s `band`). Every effect with a reach reads real pixels there; bloom's frame
-  levels cover it (`FrameContext.band`). Past the band, SSAO's samples and the shadows' rays read the context's depths
+  period, `align`, so that it is the same however the frame tiles, with `auto` bloom's no coarser than the band rounded
+  up to a power of two, `ImagePass.guardAlign`; past a quarter of the target cut to the largest grid within it, a tiled
+  image then differing at its edges): the frame rendered past its edges at full resolution, its pixels the frame's
+  (`ImageTiles.grid`'s `band`: the tiles on its edges reach past it, the whole frame one tile only where it fits with
+  it; `Camera.Crop`'s `band`). Every effect with a reach reads real pixels there; bloom's frame levels cover it
+  (`FrameContext.band`). Past the band, SSAO's samples and the shadows' rays read the context's depths
   (`ImageTiles.context`, the effects' `guardReach`, `chainReach`'s `guard`; `uReadBounds`, the shadows' fade at its
   edges). Off: what reads past the frame clamps at its edge, as the canvas does. Why: an effect reading past the edge
   otherwise sees the edge's depth or nothing (occlusion and shadows lost where a caster lies outside the view, no glow
   or blur from there); optional, because it costs pixels (a band of an eighth: +56% of a square frame) and the canvas
-  has none.
+  has none. Bloom's period in `auto`: its frame levels cover any band, only the level a tile gathers into them needs the
+  band in its period, and that is within the band rounded up to a power of two (the band is bloom's reach past the
+  tile's budget, or an eighth of a frame that tiles with it); the whole period (128) overshot the band up to twice,
+  where the power of two reads the same at the edges for fewer pixels (60 at 480²: 64, a third fewer pixels than 128).
 - **Gathered from the tiles**: bloom past the overlap draws in the tile the levels whose reach fits the budget the
   output chain leaves (`getBloomTileLevels`); a first pass over every tile copies its inner part of the next level into
   a frame-wide level kept with the context (`FrameContext.gathering`, `target`), the chain from it runs once on the

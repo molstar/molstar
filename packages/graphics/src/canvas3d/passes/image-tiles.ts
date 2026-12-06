@@ -176,9 +176,10 @@ export namespace ImageTiles {
    * `align`: a reduced target's texels are the whole frame's. Where tiles of `maxSide` cannot keep `align`, it is
    * halved.
    *
-   * A guard band (`band` frame pixels, rounded up to `align`, so that it is the same however the frame tiles): the rendered parts on the frame's edges reach past
-   * it by the band, so that an effect reads there what lies past the frame (the frame is then one tile only where it
-   * fits with its band); the pixels kept are the frame's.
+   * A guard band (`band` frame pixels, rounded up to `bandAlign`, by default `align`, so that it is the same however
+   * the frame tiles): the rendered parts on the frame's edges reach past it by the band, so that an effect reads there
+   * what lies past the frame (the frame is then one tile only where it fits with its band); the pixels kept are the
+   * frame's.
    */
   export function grid(
     width: number,
@@ -188,6 +189,7 @@ export namespace ImageTiles {
     align = 1,
     alignFromBottom = false,
     band = 0,
+    bandAlign = align,
   ): ImageTileGrid {
     if (!(width > 0 && height > 0)) throw new Error(`ImageTiles: a frame of ${width} × ${height}`);
     const whole = { x: 0, y: 0, width, height };
@@ -195,13 +197,14 @@ export namespace ImageTiles {
       const tiles = [{ column: 0, row: 0, inner: whole, outer: whole }];
       return { width, height, columns: 1, rows: 1, maxSide, overlap: 0, align: 1, band: 0, tiles };
     }
-    // the band in whole periods of the frame's grids (`align`, not halved): the same band however the frame tiles; past
-    // a quarter of the target, cut to whole periods of the largest grid within it (the tiled image then differs from
-    // the whole one at its edges)
-    let g = band > 0 ? Math.ceil(band / Math.max(1, align)) * Math.max(1, align) : 0;
+    // the band in whole periods of the frame's grids (`bandAlign`, not halved): the same band however the frame tiles;
+    // past a quarter of the target, cut to whole periods of the largest grid within it (the tiled image then differs
+    // from the whole one at its edges)
+    const ba = Math.max(1, bandAlign);
+    let g = band > 0 ? Math.ceil(band / ba) * ba : 0;
     const cap = Math.floor(maxSide / 4);
     if (g > cap) {
-      let q = Math.max(1, align);
+      let q = ba;
       while (q > 1 && q > cap) q /= 2;
       g = Math.floor(cap / q) * q;
     }

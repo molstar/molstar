@@ -567,12 +567,13 @@ export class ImagePass {
    * The coarsest grid, in frame pixels, of the passes in `props` that render at a reduced scale (`ImageTiles.grid`'s
    * `align`): occlusion at its scale (its depth's levels keyed by a tile's offset, `DepthLevels`), direct volumes when
    * `scene` has any, the clip ghost, bloom's mip chain, the glow light gathered at half the resolution (its cells are
-   * the frame's at any offset: `GlowLightPass`); 1 when none
+   * the frame's at any offset: `GlowLightPass`); 1 when none. Bloom's at `bloomPeriod` (`guardAlign`)
    */
   static tileAlign(
     props: Pick<ImageProps, 'postprocessing' | 'volumeResolutionScale' | 'clipGhost'>,
     pixelRatio: number,
     scene?: Pick<Scene, 'volumes' | 'emissiveAverage'>,
+    bloomPeriod: number = BloomPeriod,
   ): number {
     const pp = props.postprocessing;
     let align = 1;
@@ -588,7 +589,7 @@ export class ImagePass {
     if (props.clipGhost.name === 'on')
       align = Math.max(align, 1 / ImageTiles.reducedScale(props.clipGhost.params.resolution));
     const bloom = scene ? isBloomActive(scene as Scene, pp) : isBloomEnabled(pp);
-    if (bloom) align = Math.max(align, BloomPeriod);
+    if (bloom) align = Math.max(align, bloomPeriod);
     if (pp.enabled && pp.glowLight.name === 'on' && pp.glowLight.params.halfResolution) align = Math.max(align, 2);
     return align;
   }
@@ -659,6 +660,28 @@ export class ImagePass {
     const b = props.guardBand;
     const px = b.name === 'auto' ? reach : b.name === 'on' ? Math.round(b.params.size * Math.max(width, height)) : 0;
     return Math.max(0, Math.min(px, ImageTiles.maxGuard(width, height)));
+  }
+
+  /**
+   * The period a guard band of `band` frame pixels is rounded up to (`ImageTiles.grid`'s `bandAlign`): the grids'
+   * (`tileAlign`), with `auto` bloom's no coarser than the band rounded up to a power of two. Bloom's frame levels
+   * cover the frame and its band at any band (`FrameContext.band`); only the level a tile gathers into them needs the
+   * band in its period (`getBloomTileLevels`: at most an eighth of the target, where bloom reaches past the tile's
+   * budget), and that power of two is within the band's: the band is that reach, or an eighth of a frame that tiles
+   * with it (over 7/8 of the target where the band is under a sixteenth of it). The whole period (128) overshoots the
+   * band up to twice (60 at 480² to 128); at 64 the edges read the same (bloom at reach 0.13 against the middle of a
+   * frame larger by 128: no pixel off by more than 8 levels at 64 or 128, 2926 at 32), for two thirds the pixels
+   */
+  static guardAlign(
+    props: Pick<ImageProps, 'postprocessing' | 'volumeResolutionScale' | 'clipGhost' | 'guardBand'>,
+    pixelRatio: number,
+    band: number,
+    scene?: Pick<Scene, 'volumes' | 'emissiveAverage'>,
+  ): number {
+    if (props.guardBand.name !== 'auto' || !(band > 0)) return ImagePass.tileAlign(props, pixelRatio, scene);
+    let period = 1;
+    while (period < BloomPeriod && period < band) period *= 2;
+    return ImagePass.tileAlign(props, pixelRatio, scene, period);
   }
 
   /**
@@ -805,7 +828,8 @@ export class ImagePass {
     const full =
       this.props.guardBand.name === 'auto' ? ImagePass.tileReach(this.props, effects, view, this.scene) : reach;
     const band = ImagePass.guardBand(this.props, width, height, full.overlap);
-    const grid = ImageTiles.grid(width, height, maxSide, overlap, align, fromBottom, band);
+    const bandAlign = ImagePass.guardAlign(this.props, this.graphics.pixelRatio, band, this.scene);
+    const grid = ImageTiles.grid(width, height, maxSide, overlap, align, fromBottom, band, bandAlign);
 
     // the frame's context (`FrameContext`): its depths, rendered at a fraction of its size, where an effect reads them
     // past a tile, or past the frame and its band with the band on (the context's own band); bloom past the overlap

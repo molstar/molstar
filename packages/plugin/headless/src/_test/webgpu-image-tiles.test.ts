@@ -290,15 +290,16 @@ const Cases: Case[] = [
   { name: 'outline, guard band', postprocessing: on('outline'), guardBand: true },
   { name: 'depth of field, guard band', postprocessing: on('dof'), guardBand: true },
   {
-    // its frame's levels cover the band: the tiles on the frame's edges gather its part; the band in bloom's period
-    // (128), at most a quarter of the target: targets of 512 (the frame and its band past one)
+    // its frame's levels cover the band: the tiles on the frame's edges gather its part; the band (60, an eighth) in
+    // bloom's period no coarser than it rounded up to a power of two (64); targets of 512 (the frame and its band past
+    // one)
     name: 'bloom, emissive, largest reach, guard band',
     size: [480, 512],
     background: 0x000000,
     repr: { type: 'ball-and-stick', typeParams: { emissive: 1, sizeFactor: 0.1 } },
     postprocessing: on('bloom', { mode: 'emissive', strength: 2, reach: 0.25 }),
     guardBand: true,
-    line: [6, "a silhouette pixel flipping under the tile's projection glows: a blob of a few pixels"],
+    line: [8, "a silhouette pixel flipping under the tile's projection glows: a blob of a few pixels"],
   },
   {
     // the noise the frame's pixels', the quality the iteration's (32 iterations, the default); its denoise within the

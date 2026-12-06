@@ -419,10 +419,11 @@ Done:
   `tileReach` without a budget, so the same however the frame tiles), `on` with `size` a share of the longer side; at
   most an eighth of it (`ImageTiles.maxGuard`, `ImagePass.guardBand`).
 - Overscan: `ImageTiles.grid`'s `band`, rounded up to the requested `align` (not the halved one: whole and tiled the
-  same band); the edge tiles' outer rects reach past the frame by it, the whole frame one tile where it fits with it
-  (`2·max(overlap, band)` in a tile's step). A band past a quarter of the target is cut to whole periods of the largest
-  grid within it (no failure; the tiled image then differs at its edges). `Camera.Crop`'s `band` tells the passes: the shadows' read bounds and fade
-  at the band's edges, SSAO's clamp the larger of the band and the context's. Frame coordinates stay the frame's.
+  same band; bloom's part of it below, `auto`); the edge tiles' outer rects reach past the frame by it, the whole frame
+  one tile where it fits with it (`2·max(overlap, band)` in a tile's step). A band past a quarter of the target is cut
+  to whole periods of the largest grid within it (no failure; the tiled image then differs at its edges).
+  `Camera.Crop`'s `band` tells the passes: the shadows' read bounds and fade at the band's edges, SSAO's clamp the
+  larger of the band and the context's. Frame coordinates stay the frame's.
 - The context's band only with the option on, and only where an effect reaches past the overscan
   (`guard > band`).
 - Bloom's frame levels cover the frame and its band (`FrameContext.band`): sized as the extended frame, an edge tile
@@ -433,18 +434,28 @@ Done:
 Measured on Dawn (pixels past 8 levels against the middle of a frame 120 px larger a side, 480², 1CBS past every edge;
 the band off → on): occlusion 569 → 4 (band 64), shadows at 20 Å 25466 → 5863 (60; what is left reaches past the
 cap), outlines 13 → 0, depth of field 103 → 0. Tiled with the band equals whole with it within the bar (occlusion,
-shadows past the tile, outlines, depth of field; bloom at its largest reach: a silhouette pixel's blob, a line of 5,
-on targets of 512: its band in bloom's period, 128). The visual `tiles/guard-band/` cases (occlusion, shadows,
-outlines, depth of field) within the bar on WebGL2, WebGL1 and WebGPU.
+shadows past the tile, outlines, depth of field; bloom at its largest reach: silhouette pixels' blobs, a line of 8, on
+targets of 512: its band 64, below). The visual `tiles/guard-band/` cases (occlusion, shadows, outlines, depth of
+field, bloom) within the bar on WebGL2, WebGL1 and WebGPU.
 
 Left:
 
 - Whether the interactive canvas gets the band too (a larger drawing buffer, the viewport its middle; costs every
   frame, so likely not).
-- Bloom's band in its period (128) is twice the cap at 480², and past a quarter of a target of 384 or less (cut there):
-  whether `auto` should round down where that overshoots.
 
 Done: the image panel's control in Struct\*'s viewer (Guard band, the config's at first; `ImageRequest.guardBand`).
+
+Done: bloom's period in `auto`'s band no coarser than the band rounded up to a power of two (`ImagePass.guardAlign`,
+`ImageTiles.grid`'s `bandAlign`), not its whole period (128). Its frame levels cover any band; only the level a tile
+gathers needs the band in its period, at most an eighth of the target, within the band's power of two (the band is
+bloom's reach past the tile's budget, or an eighth of a frame tiling with it: over 7/8 of the target). Measured on Dawn
+(480², bloom emissive at reach 0.13, against the middle of a frame 128 px larger a side, the reference that 128 equals;
+pixels off by more than 8 levels): off 27649, rounded down to the period within the cap (32) 2926, the reach unrounded
+(60) 3 but tiled ≠ whole (at reach 0.25: 18566 pixels, a line of 141; not in the tiles' period), 64 0 (max 6), 128 0; by
+eye 64 and 128 the same, 32 dims the corners. 64 renders 608² against 736². Tiled equals whole at reaches 0.25, 0.13,
+0.02 on targets of 512, 384 and 256 (at 384 and 256 the band was cut to 64 in the tiles, 128 whole: now 64 in both). The
+Dawn case at its largest reach: 12 pixels, a line of 5 → 46, a line of 8 (a second silhouette pixel flipping under the
+tile's projection, its glow a blob, where the tiles' rects moved with the band; its bar 6 → 8).
 
 ### 7. Removals
 

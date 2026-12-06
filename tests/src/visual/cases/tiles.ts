@@ -187,4 +187,6 @@ export const TileCases: VisualTestCase[] = [
   banded('shadow', pp({ shadow: { name: 'on', params: { ...PD.getDefaultValues(ShadowParams), steps: 16 } } })),
   banded('outline', pp({ outline: { name: 'on', params: PD.getDefaultValues(OutlineParams) } })),
   banded('dof', pp({ dof: { name: 'on', params: PD.getDefaultValues(DofParams) } })),
+  // the band (32: an eighth) in bloom's period no coarser than it: the same whole and tiled, its frame levels cover it
+  banded('bloom', pp({ bloom: { name: 'on', params: { ...bloom, mode: 'luminosity', threshold: 0, reach: 0.25 } } })),
 ];
