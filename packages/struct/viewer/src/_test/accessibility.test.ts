@@ -8,7 +8,7 @@
 
 import axe from 'axe-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isMac } from '@molstar/ui/commands/keys';
+import { isMac, keyShortcutOf } from '@molstar/ui/commands/keys';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewer } from '../index.js';
@@ -31,18 +31,65 @@ const Off = [
   'bypass',
 ];
 
+// a name holds the visible words (WCAG 2.5.3, label in name), as `@molstar/ui`'s views' helper runs it: enabled by id,
+// with the 2D canvas axe reads text through (jsdom has none: the check threw, filed as incomplete, reported nothing)
+const On = ['label-content-name-mismatch'];
+
 async function violations(root: Element): Promise<string> {
   const rules: axe.RuleObject = {};
   for (const id of Off) rules[id] = { enabled: false };
-  const r = await axe.run(root, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
-    rules,
-    iframes: false,
-    resultTypes: ['violations'],
-  });
-  return r.violations
+  for (const id of On) rules[id] = { enabled: true };
+  const r = await withTextCanvas(() =>
+    axe.run(root, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] },
+      rules,
+      iframes: false,
+      resultTypes: ['violations', 'incomplete'],
+      elementRef: true,
+    }),
+  );
+  // the listed exception (ui's styles §10): a control showing only the key it lists in `aria-keyshortcuts`
+  const violations = r.violations
+    .map((v) => (v.id === On[0] ? { ...v, nodes: v.nodes.filter((n) => !showsItsShortcut(n.element)) } : v))
+    .filter((v) => v.nodes.length);
+  // a check that threw is incomplete, not a violation: reported, or it would pass unchecked
+  const failed = r.incomplete
+    .map((v) => ({
+      ...v,
+      nodes: v.nodes.filter((n) => [...n.none, ...n.all, ...n.any].some((c) => c.id === 'error-occurred')),
+    }))
+    .filter((v) => v.nodes.length);
+  return [...violations, ...failed]
     .map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.html.slice(0, 160)}`).join('\n')}`)
     .join('\n');
+}
+
+function showsItsShortcut(el: Element | undefined): boolean {
+  const keys = el ? keyShortcutOf(el.textContent ?? '') : undefined;
+  return !!keys && !!el?.getAttribute('aria-keyshortcuts')?.split(' ').includes(keys);
+}
+
+/** A 2D context drawing every character as ink of one width, so no text reads as an icon font's ligature. */
+async function withTextCanvas<T>(run: () => Promise<T>): Promise<T> {
+  const proto = HTMLCanvasElement.prototype;
+  const own = proto.getContext;
+  proto.getContext = function (this: HTMLCanvasElement, id: string) {
+    if (id !== '2d') return own.call(this, id as '2d');
+    return {
+      canvas: this,
+      measureText: (text: string) => ({ width: 10 * [...text].length }),
+      fillText() {},
+      clearRect() {},
+      getImageData: (_x: number, _y: number, w: number, h: number) => ({
+        data: new Uint8ClampedArray(Math.max(1, Math.ceil(w)) * Math.max(1, Math.ceil(h)) * 4).fill(255),
+      }),
+    } as unknown as CanvasRenderingContext2D;
+  } as typeof proto.getContext;
+  try {
+    return await run();
+  } finally {
+    proto.getContext = own;
+  }
 }
 
 let plugin: StructPlugin;
@@ -73,6 +120,22 @@ describe('the shell, by axe', () => {
     for (const view of ['scene', 'settings', 'history', 'help']) {
       await open(view);
       expect(`${view}: ${await violations(viewer.root)}`).toBe(`${view}: `);
+    }
+  });
+
+  it('a name without the words its control shows is reported (WCAG 2.5.3), a key caption its shortcut is not', async () => {
+    const probe = document.createElement('div');
+    probe.innerHTML =
+      '<button type="button" aria-label="Speed">2×</button>' +
+      '<button type="button" aria-label="Search" aria-keyshortcuts="Control+K">Ctrl+K</button>';
+    viewer.root.append(probe);
+    try {
+      expect(await violations(probe)).toBe(
+        'label-content-name-mismatch: Elements must have their visible text as part of their accessible name\n' +
+          '  <button type="button" aria-label="Speed">2×</button>',
+      );
+    } finally {
+      probe.remove();
     }
   });
 
