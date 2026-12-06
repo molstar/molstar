@@ -27,10 +27,13 @@ under their heads and its rows opening a body in place. Code comments cite its s
   ends as the list now is; any other change, or a scroll, ends it at once. Only a fold whose head is on screen plays; a
   group closed while its head sticks (§2) scrolls back to its head, instantly. Under reduced motion, or without Web
   Animations, nothing plays. Why: motion for what the person did and watches (styles §7).
-- **A row that opens in place** (`detail(row)`): its body under it, its own height, measured; a chevron at the row's end
-  (a press on it opens or closes without pressing the row), `aria-expanded` on the row; `opens(row)` says which rows can
-  (default every row). One row open at a time: opening one closes the other; `openMany` keeps each. The open keys are
-  the host's when it gives `opened`. Why one: a list stays scannable with one body open (the configuration).
+- **A row that opens in place** (`detail(record)`, the row's record as a state): its body under it, its own height,
+  measured; kept while its row's key stays, a new record set into its state (a field in it keeps what was typed and its
+  focus: a body made anew for a new record lost both, a row's field updating the app's record being the common case); a
+  chevron at the row's end (a press on it opens or closes without pressing the row), `aria-expanded` on the row;
+  `opens(row)` says which rows can (default every row). One row open at a time: opening one closes the other; `openMany`
+  keeps each. The open keys are the host's when it gives `opened`. Why one: a list stays scannable with one body open
+  (the configuration).
 - **Filtered to nothing**: no group with a row shows its empty line once (`empty`, the muted ink, a row high), never a
   line per group.
 

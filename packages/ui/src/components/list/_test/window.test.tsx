@@ -64,7 +64,7 @@ describe('GroupedList window', () => {
   });
 
   it('a tree’s keys: ↑ ↓ Home End move over heads and rows; → opens, ← closes or goes to the head', () => {
-    const t = mountList({ a: 2, b: 2 }, { detail: (r) => r.id });
+    const t = mountList({ a: 2, b: 2 }, { detail: (r) => r.value.id });
     t.head('a')!.focus();
     press(document.activeElement, 'ArrowDown');
     expect(document.activeElement).toBe(t.item('a0'));
@@ -159,7 +159,7 @@ describe('GroupedList window', () => {
               if (e.key === 'Enter') opened.set(new Set());
             }}
           >
-            Done with {r.id}
+            Done with {r.value.id}
           </button>
         ),
       },

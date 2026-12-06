@@ -68,8 +68,11 @@ export interface GroupedListProps<R> {
   readonly rowKey: (row: R) => string;
   /** What the row shows; called once per row element (a row follows its own record by key for changes). */
   readonly render: (row: R) => ListRowView;
-  /** The body a row opens in place, under it (list §1); none: rows do not open. */
-  readonly detail?: (row: R) => Child;
+  /**
+   * The body a row opens in place, under it (list §1); none: rows do not open. Called once per body with its row's record
+   * as a state: a new record under the row's key updates it in place, so what it holds (a field, its focus) stays.
+   */
+  readonly detail?: (row: ReadonlyState<R>) => Child;
   /** Whether a row opens (default: every row, with `detail`). */
   readonly opens?: (row: R) => boolean;
   /** Several rows open at once; default one, opening a row closes the other (list §1). */
@@ -121,7 +124,9 @@ interface Box<R> {
 /** A row or an open body in the window. */
 interface Entry<R> {
   readonly key: string;
-  readonly item: R;
+  item: R;
+  /** A body's record: set anew when its row's record changes under its key (the body kept, list §1). */
+  readonly record?: State<R>;
   readonly el: HTMLElement;
   readonly scope: ViewScope;
   box: Box<R>;
@@ -326,11 +331,12 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     const el = document.createElement('div');
     el.className = detail ? classes.detail : classes.row;
     el.dataset.entry = key;
+    const record = detail ? new State(item) : undefined;
     runInScope(scope, () => {
-      if (detail) {
+      if (record) {
         el.setAttribute('role', 'group');
         el.dataset.detail = keyOf(item);
-        insert(el, props.detail!(item), null);
+        insert(el, props.detail!(record), null);
         sizes?.observe(el);
       } else {
         el.dataset.rowKey = keyOf(item);
@@ -344,7 +350,7 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       }
     });
     box.rows.append(el);
-    return { key, item, el, scope, box, y: Number.NaN };
+    return { key, item, record, el, scope, box, y: Number.NaN };
   };
   const dropEntry = (e: Entry<R>) => {
     e.scope.dispose();
@@ -417,8 +423,14 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       const key = detail ? detailKey(keyOf(item)) : rowKey(keyOf(item));
       let e = next.get(key) ?? entries.get(key);
       if (e && e.item !== item) {
-        dropEntry(e);
-        e = undefined;
+        // a row is made anew for a new record (tree §1); a body is kept and told it, or a field in it would go with
+        // what was typed and its focus (list §1)
+        e.item = item;
+        if (e.record) e.record.set(item);
+        else {
+          dropEntry(e);
+          e = undefined;
+        }
       }
       if (!e) e = makeEntry(key, item, b, detail);
       else if (e.box !== b) {

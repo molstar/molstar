@@ -9,6 +9,7 @@
 // The grouped list (list §1–§3): groups that fold under their heads, rows that open a body in place, the selection
 // grammar, a long list virtualized with its heads sticking; light and dark.
 
+import { derive } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
@@ -50,7 +51,7 @@ function Demo(props: { groups: number; per: number; height: number }) {
         render={(t) => ({ icon: 'circle', label: t.title, description: t.owner })}
         detail={(t) => (
           <div class="msui-muted">
-            {t.title}, owned by {t.owner}. A body opened in place: its own height, measured.
+            {derive(t, (x) => `${x.title}, owned by ${x.owner}`)}. A body opened in place: its own height, measured.
           </div>
         )}
         selection={{

@@ -7,9 +7,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flush } from '../../../dom/index.js';
+import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
+import { GroupedList } from '../grouped-list.js';
 import { click, mountList } from './mount.js';
 
 // The grouped list (list §1): groups under heads (a label, a count, a fold chevron), open by default and folding; rows
@@ -96,7 +98,7 @@ describe('GroupedList', () => {
   });
 
   it('a row opens its body in place, under it; one open at a time', () => {
-    const t = mountList({ a: 3 }, { detail: (r) => <p>About {r.id}</p> });
+    const t = mountList({ a: 3 }, { detail: (r) => <p>About {derive(r, (x) => x.id)}</p> });
     const row = t.item('a1')!;
     expect(row.getAttribute('aria-expanded')).toBe('false');
     click(row.querySelector('[data-tree-toggle]'));
@@ -117,7 +119,7 @@ describe('GroupedList', () => {
   });
 
   it('openMany keeps every opened row open', () => {
-    const t = mountList({ a: 3 }, { detail: (r) => r.id, openMany: true });
+    const t = mountList({ a: 3 }, { detail: (r) => r.value.id, openMany: true });
     click(t.item('a0')!.querySelector('[data-tree-toggle]'));
     click(t.item('a2')!.querySelector('[data-tree-toggle]'));
     expect(t.detail('a0')).not.toBeNull();
@@ -126,7 +128,7 @@ describe('GroupedList', () => {
   });
 
   it('a row that does not open has no chevron and no aria-expanded', () => {
-    const t = mountList({ a: 2 }, { detail: (r) => r.id, opens: (r) => r.id === 'a0' });
+    const t = mountList({ a: 2 }, { detail: (r) => r.value.id, opens: (r) => r.id === 'a0' });
     expect(t.item('a0')!.getAttribute('aria-expanded')).toBe('false');
     expect(t.item('a1')!.hasAttribute('aria-expanded')).toBe(false);
     expect(t.item('a1')!.querySelector('[data-tree-toggle]')).toBeNull();
@@ -190,5 +192,61 @@ describe('GroupedList', () => {
     flush();
     expect(animate).not.toHaveBeenCalled();
     t.dispose();
+  });
+});
+
+describe('GroupedList body', () => {
+  it('keeps a body while its row’s key stays: a new record updates it, its field, value and focus stay', () => {
+    interface Note {
+      readonly id: string;
+      readonly text: string;
+    }
+    const groups = state<readonly { key: string; label: string; rows: readonly Note[] }[]>([
+      {
+        key: 'a',
+        label: 'A',
+        rows: [
+          { id: 'n0', text: '' },
+          { id: 'n1', text: '' },
+        ],
+      },
+    ]);
+    const write = (id: string, text: string) =>
+      groups.set([{ ...groups.value[0], rows: groups.value[0].rows.map((n) => (n.id === id ? { id, text } : n)) }]);
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(
+      () => (
+        <GroupedList
+          groups={groups}
+          rowKey={(n) => n.id}
+          render={(n) => ({ label: n.text || n.id })}
+          opened={state<ReadonlySet<string>>(new Set(['n0']))}
+          detail={(n) => (
+            <div>
+              <input
+                aria-label="Text"
+                value={derive(n, (x) => x.text)}
+                onInput={(e: Event) => write(n.value.id, (e.target as HTMLInputElement).value)}
+              />
+              <span data-echo="">{derive(n, (x) => x.text)}</span>
+            </div>
+          )}
+        />
+      ),
+      container,
+    );
+    flush();
+    const input = container.querySelector('input')!;
+    input.focus();
+    input.value = 'hello';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    // the app made a new record: the same field, its value and the focus stay; the body shows the new record
+    expect(container.querySelector('input')).toBe(input);
+    expect(input.value).toBe('hello');
+    expect(document.activeElement).toBe(input);
+    expect(container.querySelector('[data-echo]')!.textContent).toBe('hello');
+    dispose();
   });
 });
