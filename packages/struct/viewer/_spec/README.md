@@ -1380,12 +1380,14 @@ edits are saved, never undone (plugin › Session › Snapshots).
 
 - **Split as Scene** (the author, 2026-11-30; ui's `ViewSplit`): the rows above, the picked step's editor below ("Pick a
   snapshot to edit it here." with none), the lower part's share kept (`keptSplit`, `splits.snapshots`).
-- **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", then applied and picked, so its
-  editor shows), what Add includes beside it (a popover of the session's levels, at least one; `config.snapshot.include`
-  until the person picks), Play (from two steps; none with none: EC-180), the Story (docked: Story), the list's view (an
-  icon-only `Segmented`, compact or expanded). The view and what Add includes are kept per viewer in the `layout` store
-  (`snapshots.view`, `snapshots.include`), never in a session or a snapshot. Clear all is the command menu's only
-  (`snapshot.clear`). More (⋯) opens its menu under the button (ui's `openMenuBelow`, its `aria-expanded`).
+- **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", n the next number from the count
+  that no step's name uses, nor the removed one's while it can be restored (neither a remove nor a Restore makes one
+  repeat), then applied and picked, so its editor shows), what Add includes beside it (a popover of the session's
+  levels, at least one; `config.snapshot.include` until the person picks), Play (from two steps; none with none:
+  EC-180), the Story (docked: Story), the list's view (an icon-only `Segmented`, compact or expanded). The view and what
+  Add includes are kept per viewer in the `layout` store (`snapshots.view`, `snapshots.include`), never in a session or
+  a snapshot. Clear all is the command menu's only (`snapshot.clear`). More (⋯) opens its menu under the button (ui's
+  `openMenuBelow`, its `aria-expanded`).
 - **Rows** (`role="option"`, numbered, `#key` · the description's first line as text): compact, one line, its icon slot
   kept empty (the titles on the text column under the toolbar's labels) and the shared grip (`ReorderGrip`: drag, or its
   arrows) among the trailing actions before Retake, as every reorderable list's (the author: "maybe we should show the
@@ -1405,7 +1407,11 @@ edits are saved, never undone (plugin › Session › Snapshots).
   (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`), then its ✕ ("Dismiss",
   reached by Tab: `dismissRestore`, the row and its time gone; the focus in it goes to the list's Tab stop, else the
   list); a press elsewhere on the row does nothing. Why: a notice with an action has one (ui status §1), and Restore
-  stays safe from a stray click.
+  stays safe from a stray click. The focus (`removeRow`): a row's Remove with it in the row (itself or its ⋯, where the
+  menu gives it back) or lost on the page goes to the row now at the removed one's place, else the previous row, else
+  the list, with no row left the notice's Restore; Restore from the notice gives it to the restored row; elsewhere (a
+  field, Add, the canvas) it stays, and a failed remove moves nothing. Why: the row and its menu go with the focus,
+  which a keyboard user would find on the page (`body`); a focus the person put elsewhere is theirs.
 - **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
 - **Session** (the toolbar's More, v5's Save as File and Remote States): Save session (`session.save`, `archive`: with
   its data, v5's Session) and Save state (`tree`, v5's State) to the page's download, Open session… (`.molx`, `.molj`,

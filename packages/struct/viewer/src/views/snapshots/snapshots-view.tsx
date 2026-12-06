@@ -26,7 +26,7 @@ import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
 import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { deepActiveElement, domView, For, onCleanup, rovingOptions, Show, watch } from '@molstar/ui/dom';
+import { deepActiveElement, domView, flush, For, onCleanup, rovingOptions, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { PinnedHeader, RowMore, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { SessionLevel, StructResult } from '@molstar/struct-plugin';
@@ -38,6 +38,48 @@ import { readFiles } from '../home/home-model.js';
 import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } from './snapshots-model.js';
 
 const rootOf = (el: Element) => el.closest<HTMLElement>('.msui-root') ?? document.body;
+
+/**
+ * The focus is in `el` (a row and its own controls, the Restore notice: where a closed menu gives it back), or lost on
+ * the page (a closed menu's, a removed node's): one that goes with `el`. Elsewhere it is the person's, kept.
+ */
+function focusLostOrIn(el: HTMLElement | null | undefined): boolean {
+  const doc = el?.ownerDocument;
+  const active = doc && deepActiveElement(doc);
+  return !!el && (!active || active === doc.body || el.contains(active));
+}
+
+/** The list's focus: its Tab stop, else its first row, else the list itself. */
+function focusList(list: HTMLElement) {
+  const to = list.querySelector<HTMLElement>('[data-id][tabindex="0"]') ?? list.querySelector<HTMLElement>('[data-id]');
+  if (!to && !list.hasAttribute('tabindex')) list.tabIndex = -1;
+  (to ?? list).focus({ preventScroll: true });
+}
+
+/**
+ * A row's Remove (its "…" menu, a right-click): with the focus in the row (itself or its ⋯, where the menu gives it
+ * back) or lost on the page, the focus goes to the row now at the removed one's place, else the previous row, else the
+ * list; with no row left, the notice's Restore (viewer › Snapshots, Remove). Elsewhere (a field, Add, the canvas), or
+ * moved there meanwhile, it stays; a failed remove moves nothing.
+ */
+async function removeRow(model: SnapshotsPanelModel, key: string, from: HTMLElement) {
+  const panel = from.closest<HTMLElement>('[data-snapshots-panel]');
+  const row = from.closest<HTMLElement>('[data-id]');
+  const had = focusLostOrIn(row);
+  const at = model.rows.value.findIndex((r) => r.key === key);
+  const r = await model.remove(key);
+  if (!had || !r.ok || !panel?.isConnected) return;
+  flush();
+  if (!focusLostOrIn(row)) return;
+  const rows = model.rows.value;
+  const to = rows[Math.min(at, rows.length - 1)];
+  const list = panel.querySelector<HTMLElement>('[role="listbox"]');
+  const el = to && list?.querySelector<HTMLElement>(`[data-id="${CSS.escape(to.key)}"]`);
+  if (el) el.focus({ preventScroll: true });
+  else if (list) focusList(list);
+  // the notice's first button: Restore
+  else panel.querySelector<HTMLElement>('[data-snapshots-restore] button')?.focus({ preventScroll: true });
+}
 
 /** A picture's object URL, made once per file and revoked when the file is collected (a row may draw it again). */
 const urls = new WeakMap<Blob, string>();
@@ -92,7 +134,13 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
   const row = derive(model.rows, (rows) => rows.find((r) => r.key === key) ?? props.row);
   const title = (r: SnapshotRow) => r.title || r.key;
   // its "…" and a right-click on it: the same menu
-  const menu = (el: HTMLElement, at: { x: number; y: number }) => openContextMenu(rootOf(el), at, model.rowMenu(key));
+  // (its Remove keeps the focus in the list: `removeRow`)
+  const menu = (el: HTMLElement, at: { x: number; y: number }) =>
+    openContextMenu(
+      rootOf(el),
+      at,
+      model.rowMenu(key).map((i) => (i.id === 'remove' ? { ...i, run: () => void removeRow(model, key, el) } : i)),
+    );
   return (
     <ViewRow
       role="option"
@@ -343,10 +391,21 @@ function RestoreRow(props: { model: SnapshotsPanelModel }) {
           const list = row?.closest('[data-snapshots-panel]')?.querySelector<HTMLElement>('[role="listbox"]');
           model.dismissRestore();
           if (!had || !list) return;
-          const to =
-            list.querySelector<HTMLElement>('[data-id][tabindex="0"]') ?? list.querySelector<HTMLElement>('[data-id]');
-          if (!to && !list.hasAttribute('tabindex')) list.tabIndex = -1;
-          (to ?? list).focus({ preventScroll: true });
+          focusList(list);
+        };
+        // Restore with the focus in the notice (or lost on the page, a press that focuses no button): the focus to
+        // the restored row, not lost with the notice; elsewhere it stays
+        const restore = async () => {
+          const panel = row?.closest<HTMLElement>('[data-snapshots-panel]');
+          const notice = row;
+          const had = focusLostOrIn(notice);
+          const res = await model.restore();
+          if (!had || !res.ok || !panel?.isConnected) return;
+          flush();
+          if (!focusLostOrIn(notice)) return;
+          panel
+            .querySelector<HTMLElement>(`[role="listbox"] [data-id="${CSS.escape(r.key)}"]`)
+            ?.focus({ preventScroll: true });
         };
         return (
           <div data-snapshots-restore="" ref={(el: HTMLElement) => (row = el)}>
@@ -360,7 +419,7 @@ function RestoreRow(props: { model: SnapshotsPanelModel }) {
                     size="xs"
                     rowState
                     icon={<Icon name="undo-2" />}
-                    onClick={() => void model.restore()}
+                    onClick={() => void restore()}
                   >
                     Restore
                   </Button>
