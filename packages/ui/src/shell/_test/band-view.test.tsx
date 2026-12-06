@@ -18,6 +18,7 @@ import { DomHost, flush, flushFrame, render } from '../../dom/index.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
+import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { bandMenu } from '../band-view.js';
 import { FoldedBands } from '../shell-view.js';
 import type { ShellOptions } from '../shell-model.js';
@@ -85,7 +86,13 @@ describe('bands drawn', () => {
     const track = band(m, 'track');
     expect(track.dataset.mode).toBe('push');
     expect(track.querySelector('[data-band-fade]')).toBeNull();
-    expect(css).toContain('[data-mode="push"][data-edge="top"]');
+    // its hairline on its inner edge: a top band's under it
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated/shell.module.css.ts'));
+    try {
+      expect(getComputedStyle(track).getPropertyValue('box-shadow')).toMatch(/^inset 0 -1px 0\b/);
+    } finally {
+      remove();
+    }
     expect(m.main().style.getPropertyValue('--msui-shell-push-top')).toBe('60px');
     // the content's own box inset, not the panes beside it
     expect(css).toMatch(/\.msui-shell-mainContent \{[^}]*margin: var\(--msui-shell-push-top, 0\)/);
