@@ -30,10 +30,12 @@ under their heads and its rows opening a body in place. Code comments cite its s
 - **A row that opens in place** (`detail(record)`, the row's record as a state): its body under it, its own height,
   measured; kept while its row's key stays, a new record set into its state (a field in it keeps what was typed and its
   focus: a body made anew for a new record lost both, a row's field updating the app's record being the common case); a
-  chevron at the row's end (a press on it opens or closes without pressing the row), `aria-expanded` on the row;
-  `opens(row)` says which rows can (default every row). One row open at a time: opening one closes the other; `openMany`
-  keeps each. The open keys are the host's when it gives `opened`. Why one: a list stays scannable with one body open
-  (the configuration).
+  chevron at the row's end (a press on it opens or closes without pressing the row), `aria-expanded` on the row and the
+  chevron turned as a head's, down while open; a head's and a row's chevron turned by their own `aria-expanded` only,
+  never an element's around the list (why: a descendant rule would turn an open row's chevron under any closed element
+  around it); `opens(row)` says which rows can (default every row). One row open at a time: opening one closes the
+  other; `openMany` keeps each. The open keys are the host's when it gives `opened`. Why one: a list stays scannable
+  with one body open (the configuration).
 - **Filtered to nothing**: no group with a row shows its empty line once (`empty`, the muted ink, a row high), never a
   line per group.
 

@@ -163,14 +163,14 @@ defineStyles('components/list/grouped-list.module.css', `@layer msui.components 
 .msui-list-grouped-list-chevron {
   color: var(--msui-text-subtle);
   transition: transform var(--msui-motion-fast) var(--msui-ease);
+}
 
-  [aria-expanded="false"] & {
-    transform: rotate(-90deg);
-  }
+:is([aria-expanded="false"] > .msui-list-grouped-list-toggle, [aria-expanded="false"] > * > .msui-list-grouped-list-toggle) > .msui-list-grouped-list-chevron {
+  transform: rotate(-90deg);
+}
 
-  [dir="rtl"] [aria-expanded="false"] & {
-    transform: rotate(90deg);
-  }
+[dir="rtl"] :is([aria-expanded="false"] > .msui-list-grouped-list-toggle, [aria-expanded="false"] > * > .msui-list-grouped-list-toggle) > .msui-list-grouped-list-chevron {
+  transform: rotate(90deg);
 }
 
 .msui-list-grouped-list-empty {

@@ -7,10 +7,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import path from 'node:path';
 import { derive } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
+import { applyGeneratedSheet } from '../../../testing/sheet.js';
 import { GroupedList } from '../grouped-list.js';
 import { click, mountList } from './mount.js';
 
@@ -116,6 +118,27 @@ describe('GroupedList', () => {
     click(t.item('a2')!.querySelector('[data-tree-toggle]'));
     expect(t.detail('a2')).toBeNull();
     t.dispose();
+  });
+
+  it('a chevron turns by its own row’s aria-expanded: down while open, to the side while closed, whatever holds the list', () => {
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '../_generated/grouped-list.module.css.ts'));
+    try {
+      const t = mountList({ a: 2 }, { detail: (r) => r.value.id });
+      const turn = (el: HTMLElement) => getComputedStyle(el.querySelector('[data-tree-toggle] > svg')!).transform;
+      const closed = 'rotate(-90deg)';
+      expect([turn(t.head('a')!), turn(t.item('a0')!), turn(t.item('a1')!)]).toEqual(['none', closed, closed]);
+      click(t.item('a0')!.querySelector('[data-tree-toggle]'));
+      expect(t.item('a0')!.getAttribute('aria-expanded')).toBe('true');
+      expect([turn(t.item('a0')!), turn(t.item('a1')!)]).toEqual(['none', closed]);
+      // an element around the list that says it is closed (a disclosure holding it) turns no open row's chevron
+      t.list.closest('body > *')!.setAttribute('aria-expanded', 'false');
+      expect([turn(t.head('a')!), turn(t.item('a0')!), turn(t.item('a1')!)]).toEqual(['none', 'none', closed]);
+      click(t.head('a'));
+      expect(turn(t.head('a')!)).toBe(closed);
+      t.dispose();
+    } finally {
+      remove();
+    }
   });
 
   it('openMany keeps every opened row open', () => {

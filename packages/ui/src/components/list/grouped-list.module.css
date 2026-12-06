@@ -154,14 +154,17 @@
 .chevron {
   color: var(--msui-text-subtle);
   transition: transform var(--msui-motion-fast) var(--msui-ease);
+}
 
-  [aria-expanded="false"] & {
-    transform: rotate(-90deg);
-  }
+/* Turned by its own row's `aria-expanded` only, as `Expandable`'s by its header's (list §1): a head's toggle is its
+   child, a row's sits in the row's trailing slot. An element around the list that says `aria-expanded="false"` (a
+   disclosure that holds it) never turns an open row's chevron. */
+:is([aria-expanded="false"] > .toggle, [aria-expanded="false"] > * > .toggle) > .chevron {
+  transform: rotate(-90deg);
+}
 
-  [dir="rtl"] [aria-expanded="false"] & {
-    transform: rotate(90deg);
-  }
+[dir="rtl"] :is([aria-expanded="false"] > .toggle, [aria-expanded="false"] > * > .toggle) > .chevron {
+  transform: rotate(90deg);
 }
 
 /* Filtered to nothing: one line in the muted ink, a row high (list §1). */
