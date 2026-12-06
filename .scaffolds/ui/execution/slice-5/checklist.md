@@ -4,7 +4,7 @@
 - [x] GATE 0: the plan agreed, its nine questions answered
 
 <!-- Stage 1: the checks and the sheets -->
-- [ ] **NAMES** (`briefs/names.md`, strong) axe's `label-content-name-mismatch` in the helper; what it reports fixed or listed
+- [x] **NAMES** (`briefs/names.md`, strong) axe's `label-content-name-mismatch` in the helper; what it reports fixed or listed
 - [ ] **GRAMMAR** (`briefs/grammar.md`, strong) the selection grammar's table over every list; `Tree`'s and `VirtualList`'s Shift+↑↓
 - [ ] **SHEETS** (`briefs/sheets.md`, fast) the test setup's sheets flattened; jsdom's filter removed
 - [ ] **PASSES' inventory** (`briefs/passes.md`, strong) graphics' settings against Struct\*'s Canvas settings, a table

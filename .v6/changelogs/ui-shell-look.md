@@ -162,3 +162,6 @@
   and a select's button, are named with the words they show; a caption that shows a key is announced as the button's
   keyboard shortcut (`aria-keyshortcuts`), not in its name. Folding a column into the rail or to its edge moves the focus
   to the button that brings it back. The playback bar's disabled controls give their reason and look disabled.
+- Playback: the step position buttons are named with the position they show first (e.g. "1 / 20, Steps: Intro"), so
+  voice control and screen readers match what is seen (WCAG 2.5.3); the views' accessibility tests check that every
+  control's name holds its visible words.
