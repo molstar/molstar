@@ -94,12 +94,11 @@
   many chains read as clutter by default). Measure the description's cost on a large structure first.
 - **The band's shell workarounds** (SEQUENCE, slice-5): the seamless join is viewer CSS; `@molstar/ui`'s shell should
   offer a seamless band view, replacing it (the hover label is the shell's band relay now).
-- **The shared parts Struct\* does not compose yet** (the shell's reconciliation): the kept layout stays the viewer's
-  `LayoutKeeper` while the shell's `keepLayout` runs on its own timer (the viewer's tests and hosts drive the write on
-  theirs: `StructViewerOptions.timers`); `view.expand` and `view.fullscreen` stay the viewer's while the shell's take no
-  `on`; the corner overlays stay `CornerOverlays` (`CornerStack` reverses a bottom corner: its own chrome at the edge,
-  "N more" farthest); a pane's toolbar button stays the viewer's (`paneToggle` reveals the view, past the panes' open
-  list and kept place); a band's kept size is mirrored to the `layout` store while a band leaves the layout hidden.
+- **The shared parts Struct\* does not compose yet** (the shell's reconciliation): `view.expand` and `view.fullscreen`
+  stay the viewer's while the shell's take no `on`; the corner overlays stay `CornerOverlays` (`CornerStack` reverses a
+  bottom corner: its own chrome at the edge, "N more" farthest); a pane's toolbar button stays the viewer's
+  (`paneToggle` reveals the view, past the panes' open list and kept place); a band's kept size is mirrored to the
+  `layout` store while a band leaves the layout hidden.
 - **The Copies control** (SEQUENCE, slice-5; FIX-1, slice-6): an assembly's copies of a chain show as one row (`A ×60`)
   whose hover and selection reach every copy; a choice of one copy in the Sequence inspector is not built.
 - **A lazy part's settings** (EXT-DATA, slice-6): the host doesn't apply a lazy extension part's `settings` (PDBe's and
