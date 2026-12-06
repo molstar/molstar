@@ -12,7 +12,7 @@ slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2
 
 ## Next
 
-1. Review and merge FIXES-2-UI and FIXES-2-STRUCT; the authors' answer on the bar's count; the measurements, FINALIZE.
+1. Review and merge FIXES-2-UI and FIXES-2-STRUCT; the measurements, FINALIZE.
 
 ## Blockers and open questions
 

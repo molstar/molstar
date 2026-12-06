@@ -37,6 +37,10 @@ a field, a tool, a selection).
    `returnFocus` (the list); Mixed kinds' hint matches the story's start (or the story starts where the hint says);
    Narrow's ⋯ opens a menu (or its note says it is a static bar).
 
+6. **The selection bar's yield order** (decided by the authors, 2026-12-06, "Actions drop words first"): when the
+   bar does not fit, its actions drop their words first (icon only, the label its accessible name and tip), then its
+   words cut, then a Narrow to; the ✕ and ⋯ never shrink (status § 2, "One line", and its Why).
+
 Check and fix if real (each with a test when real; say what you found when not): Shift+click on a tree row and a
 `selectionOfOne` list leaves the browser's text selection on the labels (story Tree/Selection; a press with Shift
 should not select text).

@@ -17,7 +17,8 @@ The novice pass (2026-12-06), each reproduced in the pane by the orchestrator:
   take a name already used ("Snapshot 2" twice); Struct\*'s storybook exports a helper from a story file
   (`viewerHostStyle`): FIXES-2-STRUCT.
 - The selection bar at 800 px in Struct\*'s viewer: "49 re…" while Color, Show as and Hide keep their words: the words
-  cut first, as status § 2 says, but here the words are the count: asked of the authors.
+  cut first, as status § 2 says, but here the words are the count. Decided by the authors, 2026-12-06: "Actions drop
+  words first" (icon only, then the words cut): FIXES-2-UI.
 
 ## Carried
 
