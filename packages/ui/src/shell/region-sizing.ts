@@ -27,6 +27,8 @@ export interface RegionSizingHost {
   setLayout(layout: ShellLayout): void;
   /** Whether the write in flight is the person's act (the crowded rule's fold is then theirs: shell §3.3). */
   readonly personAct: () => boolean;
+  /** Whether the shell is in its desktop mode (the crowded rule is the desktop layout's: shell §3.3, §3.7). */
+  readonly desktop: () => boolean;
   /** Ends a maximize (a grid shows every pane). */
   unmaximize(): void;
 }
@@ -66,6 +68,7 @@ export class RegionSizing {
    */
   clampRegion(l: ShellLayout): ShellLayout {
     const { layout, width, groupShows } = this.#host;
+    if (!this.#host.desktop()) return clampRegion(l, this.#host.area.value);
     const crowded = this.#crowded.apply(layout.value, l, width.value, groupShows, this.#host.personAct());
     const sized = crowded.changed ? this.clampSizes(crowded.layout) : crowded.layout;
     return clampRegion(sized, this.#host.area.value);
@@ -126,7 +129,8 @@ export class RegionSizing {
       // A narrower shell: a side column folds when the columns' least sizes crowd the main area (the shell's fold: no
       // undo step, never saved, unfolded as it widens), the docked sizes give way so the main area keeps its least width.
       const l = this.#host.layout.value;
-      this.#host.setLayout(this.clampSizes(this.#crowded.apply(l, l, width, this.#host.groupShows).layout));
+      const crowded = this.#host.desktop() ? this.#crowded.apply(l, l, width, this.#host.groupShows).layout : l;
+      this.#host.setLayout(this.clampSizes(crowded));
     });
   }
 

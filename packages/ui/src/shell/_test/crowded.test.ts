@@ -135,3 +135,30 @@ describe('the crowded rule (800 px, three columns)', () => {
     expect(foldOf(one.layout.value, 'right')).toBeUndefined();
   });
 });
+
+describe('the crowded rule is the desktop layout’s', () => {
+  it('below the compact width two columns fold nothing; back at 1440 and saved, unchanged', () => {
+    const s = new ShellModel({ docking: 'over', moves: 'all' });
+    s.registerViews([view('files', { home: 'left' }), view('notes', { home: 'right' })]);
+    s.setWidth(1440);
+    s.show('files');
+    s.show('notes');
+    const saved = JSON.stringify(s.save());
+    s.setWidth(600);
+    expect(s.mode.value).toBe('compact');
+    expect(foldOf(s.layout.value, 'left')).toBeUndefined();
+    expect(foldOf(s.layout.value, 'right')).toBeUndefined();
+    s.setWidth(1440);
+    expect(foldOf(s.layout.value, 'left')).toBeUndefined();
+    expect(foldOf(s.layout.value, 'right')).toBeUndefined();
+    expect(JSON.stringify(s.save())).toBe(saved);
+  });
+
+  it('embedded: three columns at 800 fold nothing', () => {
+    const s = crowded('over', 800);
+    s.setModeOption('embedded');
+    third(s);
+    expect(foldOf(s.layout.value, 'left')).toBeUndefined();
+    expect(foldOf(s.layout.value, 'right')).toBeUndefined();
+  });
+});
