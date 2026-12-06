@@ -2,6 +2,12 @@
 
 ## Open
 
+- With a range selected, a right-click on a residue in it and Color… or Show as… acted on that residue alone (the
+  authors, at GATE 2; on the base too: Struct\*'s atom menu never took the selection's): FIXES-STRUCT, the selection's
+  menu (M1).
+- GATE 2's items: the shared bar's gaps, Mod+Shift+V kept, five look items: FIXES-UI; nine rows in the atom menu:
+  FIXES-STRUCT; then Struct\*'s bar on `SelectionBar` and the shared field rule (a follow-up after FIXES-UI).
+
 
 ## Carried
 

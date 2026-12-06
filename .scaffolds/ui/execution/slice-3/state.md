@@ -8,11 +8,12 @@ slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2
 
 ## In progress
 
-- GATE 2's play (the parts inside Struct\*'s viewer and the stories, 1440 and 800, light and dark); every lane merged.
+- FIXES-UI and FIXES-STRUCT side by side; GATE 2 agreed.
 
 ## Next
 
-1. GATE 2's sheet; then FIXES, the novice pass, the measurements, FINALIZE.
+1. Review and merge both; a follow-up from the scaffold: Struct\*'s bar on `SelectionBar` and the shared field rule; then the
+   novice pass, the measurements, FINALIZE.
 
 ## Blockers and open questions
 
