@@ -336,15 +336,16 @@ export async function createStructViewer(
             render: wrap(p.view, viewer),
           }),
         ),
-      // the bands over the canvas: the shell's bands at the top, over it, no header (viewer › Sequence); out of the
-      // layout while not shown (its view unmounted, its brush with it), its kept size in the `layout` store (bands.ts)
+      // the bands above the canvas: the shell's bands at the top, pushing it (the camera never framed under them), no
+      // header (viewer › Sequence); out of the layout while not shown (its view unmounted, its brush with it), its kept
+      // size in the `layout` store (bands.ts)
       ...places.tops.map(
         (t): ShellViewDef => ({
           id: t.id,
           title: t.label,
           icon: t.icon,
           home: 'band',
-          band: { mode: 'over', ...(t.endInset ? { end: t.endInset } : {}) },
+          band: { mode: 'push', ...(t.endInset ? { end: t.endInset } : {}) },
           placements: { edges: ['top'] },
           removable: false,
           canvas: true,

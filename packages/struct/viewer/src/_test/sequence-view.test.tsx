@@ -131,7 +131,7 @@ describe('the band', () => {
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeDefined();
   });
 
-  it("the stage's chrome below it (its top corners, the hover label); folded, its button heads the top-right column", async () => {
+  it('pushes the canvas: the stage starts below it (nothing framed under it); folded, its button heads the top-right column', async () => {
     stubCanvas();
     m = await mountViewer(plugin);
     m.viewer.shell.setArea(1000, 900);
@@ -141,11 +141,13 @@ describe('the band', () => {
     const size = shell.bands.boxOf('core.top.sequence')!.size;
     expect(size).toBeGreaterThan(0);
     const stage = m.el.querySelector<HTMLElement>('[data-msui-stage]')!;
-    // over the canvas: the stage keeps its chrome past it
-    expect(stage.style.getPropertyValue('--msui-stage-inset-top')).toBe(`${size}px`);
+    // pushing the canvas: the content's box starts below it, so the stage needs no inset past it
+    expect(shell.bands.modeOf('core.top.sequence')).toBe('push');
+    expect(shell.contentRect.value.y).toBe(size);
+    expect(stage.style.getPropertyValue('--msui-stage-inset-top') || '0px').toBe('0px');
     shell.bands.fold('core.top.sequence', true);
     await settle();
-    expect(stage.style.getPropertyValue('--msui-stage-inset-top')).toBe('0px');
+    expect(shell.contentRect.value.y).toBe(0);
     const column = stage.querySelector('[data-msui-stage-top-right]')!;
     const button = column.querySelector('[data-band-fold="unfold"] button')!;
     expect(button.getAttribute('aria-label')).toBe('Unfold Sequence');

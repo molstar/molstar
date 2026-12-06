@@ -5,8 +5,6 @@
 - **The stage's lead stacks its items** (CHROME's review): D6 makes `lead` one line; Struct\*'s viewer gives it a
   column (its story bar, frames bar and corner parts), so the lead stacks its items, each one line that cuts.
   **GATE 2**: keep the column, or Struct\* moves its parts.
-- **The sequence band over the structure** (BANDS): Struct\*'s spec records its author wanting the band never over
-  the structure; it is `over` (as the old `top` overlay was). **GATE 2**: keep `over`, or `push` (the whole canvas kept).
 - **A band dragged by its title** (the bands mock had it; BANDS built no drag source): **GATE 2**, or slice-3.
 - **Three side columns at 800 px** (CARRIED): the content falls under `MinMainSize` when more columns are open than
   their least sizes leave room for (`normalize` bakes in `MinGroupSize`). **GATE 2**: fold a column past the least, or
@@ -21,6 +19,8 @@
 
 ## Fixed
 
+- Struct\*'s sequence band pushes the canvas (the authors: "before it took normal space ... in this case it should be
+  taking space"; `over` let a structure's default zoom go behind it); GATE 2's question 3 answered.
 - A band's end chrome trimmed (the authors at GATE 2's look): no title; Fold only its button (out of the menu); ⋯
   only while its menu has rows; placed by the view's `band.end` (Struct\*'s sequence band in the ruler's well). The folded
   button 24 px, its ring inside its box, the stage's top-right column given shadow room (it cut the ring).
