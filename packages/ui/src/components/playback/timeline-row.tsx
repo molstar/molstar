@@ -92,7 +92,11 @@ function Scrubbed(props: TimelineRowProps) {
   return (
     <div class={classes.bar} role="group" aria-label={label} data-row="">
       {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
-      {props.label === undefined ? null : <span class={classes.label}>{label}</span>}
+      {props.label === undefined ? null : (
+        <span class={classes.label} data-tip-overflow="">
+          {label}
+        </span>
+      )}
       <span class={classes.counter}>{position}</span>
       <input
         class={classes.scrubber}
@@ -142,7 +146,11 @@ function Durationless(props: TimelineRowProps) {
   return (
     <div class={classes.bar} role="group" aria-label={label} data-row="">
       {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
-      {props.label === undefined ? null : <span class={classes.label}>{label}</span>}
+      {props.label === undefined ? null : (
+        <span class={classes.label} data-tip-overflow="">
+          {label}
+        </span>
+      )}
       {/* Indeterminate progress (no end): its value said as text, not live (it changes every step). */}
       <span
         class={classes.status}
