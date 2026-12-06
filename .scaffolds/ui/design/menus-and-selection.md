@@ -54,8 +54,8 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
   changes nothing. Why a port: the selection is the app's (a canvas, a sequence and a list share it); the list only
   says what the person did.
 - **`fromPointer(e)` and `fromKey(e)`** map an event to the call by the platform's Mod (`KeyPlatform.mac`); a Mac's
-  ⌃-press (with any other modifier) is the context menu's; a non-primary button, a key repeat, an IME's key and a key
-  another handler took are never taken; a text
+  ⌃-press (with any other modifier) is the context menu's; a non-primary button, an IME's key and a key another handler
+  took are never taken, nor a repeat of Mod+A or Escape (a held Shift+↑↓ steps a row a repeat); a text
   field's keys are never taken.
 - **`Tree` and the lists take it**: `Tree`'s `selected` (one key) is replaced by `selection?: ListSelection<string>`
   (`aria-multiselectable`, `aria-selected` per row, each member lit); one key is a selection of one, its callers in

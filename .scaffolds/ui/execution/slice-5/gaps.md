@@ -22,3 +22,11 @@ where. Nothing here is final until the authors read it.
 - Deferred to the authors: the screen-effects extension's effects and shader backgrounds in Struct\* (a generic effects
   look section and two app dependencies; origin/master's changelog says Struct\* shows shader backgrounds, not true on
   this branch).
+- NAMES' key-caption exception (a control showing only a key it lists in `aria-keyshortcuts`, the rail's "Ctrl+K"):
+  kept, as styles § 10 decided before; the alternative a name like "Search commands, Ctrl+K".
+- GRAMMAR, a stale anchor: the anchor is forgotten when the selection changes from outside the list (the canvas, a
+  command); Shift+↑↓ then starts from the focused row. M2 said only "the anchor kept".
+- GRAMMAR: Shift+Home and Shift+End stay moves (M2 names no range to the ends); a question for the authors.
+- M2 amended: a held Shift+↑↓ steps a row a repeat; "never a key repeat" scoped to Mod+A and Escape
+  (`design/menus-and-selection.md`).
+- GRAMMAR: a `VirtualList` with a selection gets one Tab stop (the last selected row, else the first), as M2 says.
