@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { SortedArray } from '@molstar/core/data/int/sorted-array';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
   bind,
   type FrameState,
@@ -25,8 +26,11 @@ export const DefaultRowHeight = 24;
 
 /** What a virtual list lets its owner do (its `ref`). */
 export interface VirtualListHandle {
-  /** Brings the row at `index` into view (to the nearest edge) and renders it before returning. */
-  scrollToIndex(index: number): void;
+  /**
+   * Brings the row at `index` into view (to the nearest edge) and renders it before returning; `inset` px at the top
+   * that the row must clear (a sticky head over it), default none.
+   */
+  scrollToIndex(index: number, inset?: number): void;
 }
 
 /** The rows in the DOM, [first, last). */
@@ -48,8 +52,16 @@ export interface ListWindow {
   setRowHeight(h: number): void;
   /** Attaches the scroll, wheel, touch and size listeners to the viewport (scoped, dom §6). */
   attach(viewport: HTMLElement): void;
+  /**
+   * Reads the rows now and places the window at rest: for an owner that changed them inside a binding of its own, where
+   * the window's binding runs only after it returns, and that lays out at once.
+   */
+  update(): void;
   readonly handle: VirtualListHandle;
 }
+
+/** No rows (a window given neither `items` nor `offsets`). */
+const NoRows: ReadonlyState<readonly unknown[]> = new State<readonly unknown[]>([]);
 
 /** Before the first measure (no height yet), a screenful. */
 export const viewHeight = (h: number) => h || 800;
@@ -67,7 +79,14 @@ const RestMs = 120;
  * `onRest` when it rests (the nodes into screen order).
  */
 export function listWindow(options: {
-  items: ReadonlyState<readonly unknown[]>;
+  /** The rows (their count), of one height (`rowHeight`, measured). */
+  items?: ReadonlyState<readonly unknown[]>;
+  /**
+   * Or rows of their own heights: each row's top and, last, the column's height (`count + 1` offsets, nondecreasing; a
+   * new array a change). The window is placed over them as over rows of one height: its margins in rows of the mean
+   * height, a row found by its offsets (core's `SortedArray` search).
+   */
+  offsets?: ReadonlyState<ArrayLike<number>>;
   rowHeight?: number;
   overscan?: number;
   onScroll?(): void;
@@ -80,6 +99,19 @@ export function listWindow(options: {
   const win = state<ListRange>({ first: 0, last: 0 });
   let viewport: HTMLElement | undefined;
   let count = 0;
+  let offsets: ArrayLike<number> | undefined;
+  // A row of its own height (`offsets`): the row at `y` (the last whose top is at or above it) and the first whose top
+  // is at or below it, both within [0, count]; of one height, `floor` and `ceil` of `y / rh`.
+  const rowAt = (y: number, rh: number) => {
+    if (!offsets) return Math.floor(y / rh);
+    const i = SortedArray.findPredecessorIndex(offsets as SortedArray, y);
+    return i <= count && offsets[i] === y ? i : Math.max(0, i - 1);
+  };
+  const rowFrom = (y: number, rh: number) =>
+    offsets ? Math.min(count, SortedArray.findPredecessorIndex(offsets as SortedArray, y)) : Math.ceil(y / rh);
+  const topOf = (i: number, rh: number) => (offsets ? offsets[i] : i * rh);
+  /** The rows' height: measured, or the mean of rows of their own heights (the margins' unit). */
+  const unit = () => (offsets && count ? offsets[count] / count : rowHeight.value) || rowHeight.value;
   let lastTop = 0;
   // When the wheel or a touch last moved it: the compositor scrolls those before the list hears (a thumb's drag and
   // `scrollToIndex` set the position themselves, and need no margin for speed).
@@ -98,10 +130,10 @@ export function listWindow(options: {
   };
   const place = (rest: boolean) => {
     const n = count;
-    const rh = rowHeight.value;
+    const rh = unit();
     const t = top.value;
-    const screenFirst = Math.min(n, Math.floor(t / rh));
-    const screenLast = Math.min(n, Math.ceil((t + viewHeight(height.value)) / rh));
+    const screenFirst = Math.min(n, rowAt(t, rh));
+    const screenLast = Math.min(n, rowFrom(t + viewHeight(height.value), rh));
     const screen = screenLast - screenFirst;
     const down = t >= lastTop;
     // Its speed (px since the last frame), when the compositor moves it.
@@ -138,12 +170,17 @@ export function listWindow(options: {
     place(true);
     options.onRest?.();
   });
+  const source = options.offsets ?? options.items ?? NoRows;
+  const read = (list: ArrayLike<unknown>) => {
+    if (options.offsets) {
+      offsets = list as ArrayLike<number>;
+      count = Math.max(0, offsets.length - 1);
+    } else count = list.length;
+    place(true);
+  };
   bind(
-    derive([options.items, height.asReadonly, rowHeight.asReadonly], (list, h, rh) => ({ list, h, rh })),
-    ({ list }) => {
-      count = list.length;
-      place(true);
-    },
+    derive([source, height.asReadonly, rowHeight.asReadonly], (list, h, rh) => ({ list, h, rh })),
+    ({ list }) => read(list),
   );
   bind(top, () => {
     options.onScroll?.();
@@ -158,6 +195,7 @@ export function listWindow(options: {
     setRowHeight: (h) => {
       if (h > 0 && Math.abs(h - rowHeight.value) > 0.5) rowHeight.set(h);
     },
+    update: () => read(source.value),
     attach(el) {
       viewport = el;
       on(el, 'scroll', measure, { passive: true });
@@ -167,13 +205,15 @@ export function listWindow(options: {
       queueMicrotask(measure);
     },
     handle: {
-      scrollToIndex(index) {
-        const rh = rowHeight.value;
+      scrollToIndex(index, inset = 0) {
+        const rh = unit();
         const view = viewHeight(height.value);
-        const y = Math.max(0, Math.min(index, count - 1)) * rh;
+        const i = Math.max(0, Math.min(index, count - 1));
+        const y = topOf(i, rh);
+        const h = offsets ? topOf(i + 1, rh) - y : rh;
         let t = top.value;
-        if (y < t) t = y;
-        else if (y + rh > t + view) t = y + rh - view;
+        if (y - inset < t) t = Math.max(0, y - inset);
+        else if (y + h > t + view) t = y + h - view;
         if (t !== top.value) {
           // A jump, not a motion: no speed (the margin ahead stays what it is at rest).
           lastTop = t;
