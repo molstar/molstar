@@ -8,11 +8,11 @@ slice-3 closed 2026-12-06; its carried items for the package are in `fixes.md`. 
 
 ## In progress
 
-- GATE 1 asked (`gate-1.md`, six questions); ROWS, LEGEND and LIST merged.
+- GATE 1 agreed; TREE, PLAYBACK and FORMS running (`briefs/tree.md`, `playback.md`, `forms.md`).
 
 ## Next
 
-1. GATE 1's answers; TREE, PLAYBACK and FORMS's briefs; their lanes.
+1. TREE, PLAYBACK and FORMS reviewed and merged; then DOM and CARRIED.
 
 ## Blockers and open questions
 
