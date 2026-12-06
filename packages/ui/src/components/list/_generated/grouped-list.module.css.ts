@@ -107,8 +107,16 @@ defineStyles('components/list/grouped-list.module.css', `@layer msui.components 
 .msui-list-grouped-list-item {
   cursor: default;
 
+  &[data-lit], &[data-hover] {
+    background: var(--msui-control-lit);
+  }
+
   &:hover {
     background: var(--msui-control-hover);
+  }
+
+  &[aria-selected="true"] {
+    background: var(--msui-control-active);
   }
 
   &:focus-visible {
@@ -118,6 +126,24 @@ defineStyles('components/list/grouped-list.module.css', `@layer msui.components 
   &[data-muted] {
     opacity: .55;
   }
+}
+
+.msui-list-grouped-list-item[data-block="first"] {
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.msui-list-grouped-list-item[data-block="middle"] {
+  border-radius: 0;
+}
+
+.msui-list-grouped-list-item[data-block="last"] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.msui-list-grouped-list-content[data-pressed] :is(.msui-list-grouped-list-item, .msui-list-grouped-list-head):focus-visible {
+  outline: none;
 }
 
 .msui-list-grouped-list-toggle {

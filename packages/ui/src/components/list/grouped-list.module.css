@@ -89,12 +89,22 @@
   padding-inline: var(--msui-inner);
 }
 
-/* A row: the pointer's hover the hover step; dimmed when what it stands for is hidden. */
+/* The selection drawn (list §3, styles §8.5): a member the selected fill and nothing else; a row lit from elsewhere the
+   lit step; the focus a ring inside the focused row only. */
 .item {
   cursor: default;
 
+  &[data-lit],
+  &[data-hover] {
+    background: var(--msui-control-lit);
+  }
+
   &:hover {
     background: var(--msui-control-hover);
+  }
+
+  &[aria-selected="true"] {
+    background: var(--msui-control-active);
   }
 
   &:focus-visible {
@@ -104,6 +114,26 @@
   &[data-muted] {
     opacity: 0.55;
   }
+}
+
+/* Members next to each other are one block: their corners square where their fills meet (`data-block`, list §3). */
+.item[data-block="first"] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.item[data-block="middle"] {
+  border-radius: 0;
+}
+
+.item[data-block="last"] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+/* After a pointer press the ring hides until a key (list §3). */
+.content[data-pressed] :is(.item, .head):focus-visible {
+  outline: none;
 }
 
 .toggle {

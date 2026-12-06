@@ -13,19 +13,21 @@ import {
   insert,
   type MaybeReactive,
   observeResize,
+  on,
   onCleanup,
   requireScope,
   runInScope,
   type ViewScope,
 } from '../../dom/index.js';
+import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
 import { ViewRow } from '../../shell/view-frame.js';
 import { held, state } from '../../state.js';
 import type { IconRef } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { DefaultRowHeight, viewHeight } from '../virtual-list/list-window.js';
 import { classes } from './_generated/grouped-list.module.css.js';
-import { FoldChevron, type FoldTiming, foldTiming, ListHead } from './parts.js';
-import { DetailEntry, HeadEntry, ListLayout } from './list-layout.js';
+import { FoldChevron, type FoldTiming, foldTiming, HoverWriter, ListHead } from './parts.js';
+import { DetailEntry, HeadEntry, ListLayout, RowEntry } from './list-layout.js';
 
 /** A group of rows (list §1): its key, the label its head shows, its rows. */
 export interface ListGroup<R> {
@@ -45,6 +47,8 @@ export interface ListRowView {
   readonly trailing?: Child;
   /** Dimmed: what it stands for is hidden. */
   readonly muted?: MaybeReactive<boolean>;
+  /** Lit from elsewhere (a member of a selected parent the app reports): the lit step, never an edge (list §3). */
+  readonly lit?: MaybeReactive<boolean>;
 }
 
 export interface GroupedListProps<R> {
@@ -63,6 +67,15 @@ export interface GroupedListProps<R> {
   readonly folded?: State<ReadonlySet<string>>;
   /** The open rows' keys: the host's to keep; default the list's own (none open). */
   readonly opened?: State<ReadonlySet<string>>;
+  /**
+   * The app's selection (list §3, selection §1): the list builds its grammar over the rows it shows (open groups, in
+   * order); each row `aria-selected`, members one block.
+   */
+  readonly selection?: SelectionPort<string>;
+  /** A click's selection of one, when the app's differs (`ListSelectionOptions.selectOne`). */
+  readonly selectOne?: (key: string) => void;
+  /** The hovered row, the app's (list §3): written on a pointer over a row, read back to light the row it names. */
+  readonly hovered?: State<string | undefined>;
   /** Enter and a double-click: what the row opens elsewhere (a view of its own). Without it Enter presses the row. */
   readonly onActivate?: (row: R) => void;
   /** Its menu: a right-click (at the pointer), Shift+F10 or the menu key (under the row). */
@@ -108,6 +121,7 @@ interface Fold {
   readonly anims: Animation[];
 }
 
+const RowControls = 'button, [tabindex], input, select, textarea, a[href], [contenteditable]';
 const Empty: ReadonlySet<string> = new Set();
 // Entry keys: a head's, a row's and a body's, apart from each other whatever the app's keys are.
 const headKey = (k: string) => `g:${k}`;
@@ -116,7 +130,7 @@ const detailKey = (k: string) => `d:${k}`;
 
 /**
  * A grouped list (list §1): groups under heads (a label, a count, a fold chevron) that fold as a tree's nodes do, rows
- * that open a body in place, over a column of two heights (list §2).
+ * that open a body in place, the selection grammar (list §3), over a column of two heights (list §2).
  */
 export function GroupedList<R>(props: GroupedListProps<R>) {
   const owner = requireScope('GroupedList');
@@ -128,8 +142,10 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   const heights = new Map<string, number>();
   let headH = props.headHeight ?? DefaultRowHeight;
   let rowH = props.rowHeight ?? DefaultRowHeight;
-  // What shows, as of the last build: the drawn groups.
+  // What shows, as of the last build: the drawn groups, the keyboard's keys, the rows' keys (the selection's rows).
   let groups: readonly ListGroup<R>[] = [];
+  let shownRows: string[] = [];
+  let groupOf = new Map<string, string>();
   const groupCount = state(0);
 
   let content: HTMLElement | undefined;
@@ -138,6 +154,12 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   let entries = new Map<string, Entry<R>>();
   let fold: Fold | undefined;
   let asked: { key: string; closing: boolean } | undefined;
+
+  // What this list wrote to `hovered`: cleared when its row leaves the rows, and when the list goes (list §3)
+  const hover = props.hovered ? new HoverWriter(props.hovered) : undefined;
+  const selection = props.selection
+    ? new ListSelection<string>({ port: props.selection, rows: () => shownRows, selectOne: props.selectOne })
+    : undefined;
 
   // --- What shows (list §2): the column built from the groups, the folds, the open rows and the heights ---
   const build = () => {
@@ -156,6 +178,16 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       rowHeight: rowH,
       detailHeight: (g, r) => heights.get(keyOf(groups[g].rows[r])) ?? rowH,
     });
+    shownRows = [];
+    groupOf = new Map();
+    for (let k = 0; k < layout.navCount; k++) {
+      const i = layout.nav[k];
+      const g = groups[layout.group[i]];
+      if (layout.row[i] < 0) continue;
+      const rk = keyOf(g.rows[layout.row[i]]);
+      shownRows.push(rk);
+      groupOf.set(rk, g.key);
+    }
     groupCount.set(groups.length);
   };
   // Every entry made (no window yet).
@@ -183,6 +215,7 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       build();
       place(true);
       render();
+      hover?.keepIf((k) => groupOf.has(k));
     },
   );
 
@@ -368,6 +401,8 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
         cursor.set(parent, e.el.nextSibling);
       }
     }
+    markBlocks();
+    lightHover();
   };
 
   // --- Folds (list §1): a group's rows come out of, or go back under, its head as one block; the groups below move
@@ -473,6 +508,9 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     else s.add(key);
     opened.set(s);
   };
+  const pick = (key: string, e: MouseEvent | KeyboardEvent) => {
+    selection?.fromPointer(e, key);
+  };
   function rowView(item: R) {
     const key = keyOf(item);
     const v = props.render(item);
@@ -492,11 +530,20 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
         class={classes.item}
         aria-level="2"
         aria-expanded={open ? derive(open, String) : undefined}
+        aria-selected={selection ? derive(selection.value, (s) => String(s.has(key))) : undefined}
         data-muted={v.muted === undefined ? undefined : derive(held(v.muted, false), (m) => (m ? '' : undefined))}
+        data-lit={v.lit === undefined ? undefined : derive(held(v.lit, false), (m) => (m ? '' : undefined))}
         icon={v.icon}
         label={v.label}
         description={v.description}
         trailing={v.trailing !== undefined || chevron ? [v.trailing ?? null, chevron] : undefined}
+        onClick={(e: MouseEvent) => {
+          // the focus on the pressed row, its ring hidden (list §3); a press on a control in it leaves the focus there
+          const row = e.currentTarget as HTMLElement;
+          const on = e.target instanceof Element ? e.target.closest(RowControls) : row;
+          if (on === row) row.focus({ preventScroll: true });
+          pick(key, e);
+        }}
         onDblClick={() => {
           if (props.onActivate) props.onActivate(item);
           else if (open) toggleRow(key);
@@ -504,14 +551,58 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
         onContextMenu={(e: MouseEvent) => menu(e, { x: e.clientX, y: e.clientY })}
         onKeyDown={(e: KeyboardEvent) => {
           if (e.target !== e.currentTarget) return;
-          if (e.key === 'Enter' && props.onActivate) {
+          if (e.key === 'Enter') {
             e.preventDefault();
-            props.onActivate(item);
+            if (props.onActivate) props.onActivate(item);
+            else pick(key, e);
+          } else if (e.key === ' ') {
+            e.preventDefault();
+            pick(key, e);
           } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e);
         }}
       />
     );
   }
+
+  // --- Members as one block (list §3): each member's place in its run among the entries as shown (`data-block`) ---
+  function markBlocks() {
+    const members = selection?.value.value;
+    if (!members) return;
+    const L = layout;
+    const memberAt = (i: number) => {
+      if (i < 0 || i >= L.count || L.kinds[i] !== RowEntry) return false;
+      return members.has(keyOf(groups[L.group[i]].rows[L.row[i]]));
+    };
+    for (let i = L.first; i < L.last; i++) {
+      if (L.kinds[i] !== RowEntry) continue;
+      const k = keyOf(groups[L.group[i]].rows[L.row[i]]);
+      const item = entries.get(rowKey(k))?.el.firstElementChild;
+      if (!item) continue;
+      let at: string | null = null;
+      if (members.has(k)) {
+        const up = memberAt(i - 1);
+        const down = memberAt(i + 1);
+        at = up && down ? 'middle' : up ? 'last' : down ? 'first' : null;
+      }
+      if (item.getAttribute('data-block') === at) continue;
+      if (at === null) item.removeAttribute('data-block');
+      else item.setAttribute('data-block', at);
+    }
+  }
+  if (selection) bind(selection.value, () => markBlocks());
+
+  // --- The hovered row (list §3): written on a pointer over a row (only when it changes), read back to light it ---
+  let lit: Element | undefined;
+  function lightHover() {
+    const key = props.hovered?.value;
+    const el = (key === undefined ? undefined : entries.get(rowKey(key))?.el.firstElementChild) ?? undefined;
+    if (el === lit) return;
+    lit?.removeAttribute('data-hover');
+    el?.setAttribute('data-hover', '');
+    lit = el;
+  }
+  if (props.hovered) bind(props.hovered, () => lightHover());
+  if (hover) onCleanup(() => hover.release());
 
   return (
     <ScrollArea
@@ -524,8 +615,28 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       }}
       role="tree"
       aria-label={props['aria-label']}
+      aria-multiselectable={selection ? 'true' : undefined}
       ref={(el: HTMLElement) => {
         content = el;
+        // Mod+A and Escape are the selection's (selection §1); an Escape with nothing selected goes on (keys K2)
+        on<KeyboardEvent>(el, 'keydown', (e) => {
+          el.removeAttribute('data-pressed');
+          if (!selection?.fromKey(e)) return;
+          e.preventDefault();
+          e.stopPropagation();
+        });
+        // a pointer press: the focus it moves is the pressed row's, its ring hidden until a key (list §3)
+        on(el, 'pointerdown', () => el.setAttribute('data-pressed', ''));
+        // a Shift press on a row extends the selection, not the page's text (selection §1)
+        on<MouseEvent>(el, 'mousedown', (e) => {
+          if (!e.shiftKey || e.button !== 0 || !(e.target instanceof Element)) return;
+          const row = e.target.closest('[role="treeitem"]');
+          if (row && e.target.closest(RowControls) === row) e.preventDefault();
+        });
+        if (hover) {
+          on<PointerEvent>(el, 'pointerover', (e) => hover.over(e.target as Element | null));
+          on(el, 'pointerleave', () => hover.leave());
+        }
         render();
       }}
     />
