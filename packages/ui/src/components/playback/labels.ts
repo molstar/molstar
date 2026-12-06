@@ -26,6 +26,8 @@ export interface PlaybackLabels {
   next: string;
   play: string;
   pause: string;
+  /** A timeline row's line when it has no clock (no model to play): what stands in place of its controls. */
+  noClock: string;
   /** A timed row's name when given none. */
   timeline: string;
   /** A counted row's name when given none. */
@@ -112,6 +114,7 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   next: 'Next',
   play: 'Play',
   pause: 'Pause',
+  noClock: 'Nothing to play',
   timeline: 'Timeline',
   frames: 'Frames',
   durationless: 'Playback',

@@ -123,3 +123,21 @@ describe('the positions a row shows and says', () => {
     c.dispose();
   });
 });
+
+describe('a row with no clock', () => {
+  it('is one line in the row’s place, with no control that cannot act', () => {
+    const c = mount(() => (
+      <TimelineRow model={undefined} label="Simulation" actions={() => <button type="button" />} />
+    ));
+    const row = c.querySelector('[data-row]')!;
+    expect(row.getAttribute('aria-label')).toBe('Simulation');
+    expect(row.textContent).toBe('Nothing to play');
+    expect(row.querySelector('button, input, select, [role=progressbar]')).toBeNull();
+  });
+
+  it('says its line through the labels', () => {
+    const c = mount(() => <TimelineRow model={undefined} lead={false} labels={{ noClock: 'Keine Wiedergabe' }} />);
+    expect(c.querySelector('[data-row]')?.textContent).toBe('Keine Wiedergabe');
+    expect(c.querySelector('[data-row]')?.getAttribute('aria-label')).toBe('Timeline');
+  });
+});

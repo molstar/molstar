@@ -84,6 +84,9 @@ story's scenes, a structure's models, a spin) is the app's.
   (`position`: "0.4 s / 2.0 s", `timedValue`: "1.2 s of 4.0 s"), never add a unit. Why: a unit is the app's (a
   simulation's picoseconds, a recording's timecode); words stay the labels'. A durationless row's elapsed time and steps
   are not positions: `labels.elapsed`, `labels.stepCount`.
+- **No clock** (`model` undefined: a simulation not started, nothing loaded): one muted line, `labels.noClock`, in the
+  row's place at its height, behind its leading icon; no control (not the host's `actions` either), since none can act.
+  Why: a row that appears and vanishes moves what is under it; a row of dead controls says play is possible.
 - A row's leading icon is shown unless `lead={false}`: a host whose row already has the icon in its slot (a tree row)
   turns it off, so the row has one icon.
 - Play is one button whose name says what a press does (Play, Pause). Buttons are sm ghost, muted over content.

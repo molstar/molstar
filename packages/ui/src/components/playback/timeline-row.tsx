@@ -30,7 +30,8 @@ import {
 
 /** A timeline row's props. */
 export interface TimelineRowProps {
-  model: TimelineModel;
+  /** What it plays; none (no clock yet): one line, `labels.noClock`, in the row's place, no control that cannot act. */
+  model: TimelineModel | undefined;
   /**
    * What it plays ("Spin", "Simulation"): the row's name, also shown at its start. Without one the row is named by
    * its kind (`labels.timeline`, `frames`, `durationless`) and shows no name.
@@ -55,17 +56,34 @@ export interface TimelineRowProps {
  */
 export function TimelineRow(props: TimelineRowProps) {
   const { model } = props;
+  if (!model) return <NoClock {...props} />;
   const kind = timelineKind(model);
   const shown =
     kind === 'durationless'
       ? true
       : derive(kind === 'timed' ? model.duration! : model.count!, () => timelineShown(model));
   return (
-    <Show when={shown}>{() => (kind === 'durationless' ? <Durationless {...props} /> : <Scrubbed {...props} />)}</Show>
+    <Show when={shown}>
+      {() =>
+        kind === 'durationless' ? <Durationless {...props} model={model} /> : <Scrubbed {...props} model={model} />
+      }
+    </Show>
   );
 }
 
-function Scrubbed(props: TimelineRowProps) {
+/** A row with no clock: its leading icon and one muted line, the row's own height; the row stays a row of its deck. */
+function NoClock(props: TimelineRowProps) {
+  const labels = labelsOf(props.labels);
+  const label = held(props.label, labels.timeline);
+  return (
+    <div class={classes.bar} role="group" aria-label={label} data-row="">
+      {props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />}
+      <span class={classes.empty}>{labels.noClock}</span>
+    </div>
+  );
+}
+
+function Scrubbed(props: TimelineRowProps & { model: TimelineModel }) {
   const { model } = props;
   const labels = labelsOf(props.labels);
   const timed = timelineKind(model) === 'timed';
@@ -139,7 +157,7 @@ function Scrubbed(props: TimelineRowProps) {
   );
 }
 
-function Durationless(props: TimelineRowProps) {
+function Durationless(props: TimelineRowProps & { model: TimelineModel }) {
   const { model } = props;
   const labels = labelsOf(props.labels);
   const label = held(props.label, labels.durationless);
