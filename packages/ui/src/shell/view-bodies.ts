@@ -49,9 +49,9 @@ export class ViewBodies {
     // registered and layered (compared, not keyed by a string: not every layout write, a drag's sizes, sweeps).
     effect(
       derive(
-        [shell.layout, shell.views, shell.card, shell.page, shell.modal],
-        (l, v, c, p, m) => ({ l, v, c: c?.ref, p: p?.ref, m: m?.ref }),
-        (a, b) => a.v === b.v && a.c === b.c && a.p === b.p && a.m === b.m && samePlaced(a.l, b.l),
+        [shell.layout, shell.views, shell.card, shell.page, shell.modal, shell.placements.over],
+        (l, v, c, p, m, o) => ({ l, v, c: c?.ref, p: p?.ref, m: m?.ref, o }),
+        (a, b) => a.v === b.v && a.c === b.c && a.p === b.p && a.m === b.m && a.o === b.o && samePlaced(a.l, b.l),
       ),
       () => this.#sweep(),
     );
@@ -125,12 +125,14 @@ export class ViewBodies {
     if (this.#gone(ref)) this.#drop(ref);
   }
 
-  /** Whether `ref` left the layout and every layer, or is no longer registered (or registered anew). */
+  /** Whether `ref` left the layout, every layer and the `over` placement, or is no longer registered (or anew). */
   #gone(ref: ViewRef): boolean {
     const b = this.#bodies.get(ref);
     if (b && this.shell.view(ref) !== b.def) return true;
     const layered = [this.shell.card.value, this.shell.page.value, this.shell.modal.value].some((x) => x?.ref === ref);
-    return !layered && !findView(this.shell.layout.value, ref);
+    // over the content (shell §2.1, Placements): in no place of the layout, its body kept
+    if (layered || this.shell.placements.over.value === ref) return false;
+    return !findView(this.shell.layout.value, ref);
   }
 
   #drop(ref: ViewRef): void {

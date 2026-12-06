@@ -1,0 +1,189 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Views placed on the stage (shell §2.1, Placements), headless: one operation `place` over the region's own, each
+// placement and side, at most one `over` and one `replace`, the edge cases (before the area is measured, a refusal
+// changes nothing, the over view put back).
+
+import { describe, expect, it } from 'vitest';
+import { findView, mainNode } from '../layout.js';
+import { BesideShare, motionOf, sideOf } from '../placements.js';
+import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
+
+const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
+  id,
+  title: id[0].toUpperCase() + id.slice(1),
+  icon: 'box',
+  render: { mount: () => () => {} },
+  ...extra,
+});
+
+/** Files at the left (200 px); Chart and Notes in the right column (220 px); Plot a stage view (placed at show). */
+function shell(options: ShellOptions = {}, area = true) {
+  const s = new ShellModel({ moves: 'all', sizes: { left: 200, right: 220 }, ...options });
+  if (area) s.setArea(1000, 600);
+  s.registerViews([
+    view('files', { home: 'left' }),
+    view('chart'),
+    view('notes'),
+    view('plot', { home: 'stage' }),
+    view('sized', { home: 'stage', region: { side: 'bottom', size: 150 } }),
+  ]);
+  return s;
+}
+
+const groupOf = (s: ShellModel, ref: string) => findView(s.layout.value, ref)!.group;
+const sizeOf = (s: ShellModel, ref: string) => groupOf(s, ref).size;
+
+describe('place: beside', () => {
+  it('splits the view beside the content at each side, 40 % of the free rectangle along it', () => {
+    const s = shell();
+    const free = s.free.value;
+    expect(s.place('chart', 'beside', 'right')).toEqual({ ok: true, changed: true });
+    expect(s.placements.placed('chart')).toEqual({ placement: 'beside', side: 'right' });
+    expect(sizeOf(s, 'chart')).toBe(Math.round(BesideShare * free.width));
+    for (const side of ['left', 'bottom', 'top'] as const) {
+      expect(s.place('chart', 'beside', side).ok).toBe(true);
+      expect(s.placements.placed('chart')).toEqual({ placement: 'beside', side });
+      const along = side === 'left' ? free.width : free.height;
+      expect(sizeOf(s, 'chart')).toBe(Math.round(BesideShare * along));
+    }
+    // at its side already: nothing changes
+    expect(s.place('chart', 'beside', 'top')).toEqual({ ok: true, changed: false });
+  });
+
+  it('the side defaults to the view’s first (its `region.side`), else the right; `region.size` wins over the share', () => {
+    const s = shell();
+    s.place('plot', 'beside');
+    expect(s.placements.placed('plot')).toEqual({ placement: 'beside', side: 'right' });
+    s.place('sized', 'beside');
+    expect(s.placements.placed('sized')).toEqual({ placement: 'beside', side: 'bottom' });
+    expect(sizeOf(s, 'sized')).toBe(150);
+  });
+
+  it('asked before the main area is measured, it takes its share at the first size', () => {
+    const s = shell({}, false);
+    s.place('chart', 'beside', 'left');
+    expect(s.placements.placementOf('chart')).toBe('beside');
+    s.setArea(800, 500);
+    expect(sizeOf(s, 'chart')).toBe(Math.round(BesideShare * s.free.value.width));
+  });
+});
+
+describe('place: replace, over, off', () => {
+  it('replace is the maximize of the view’s pane; from off the view comes beside first', () => {
+    const s = shell();
+    expect(s.place('chart', 'replace')).toEqual({ ok: true, changed: true });
+    expect(s.maximized.value).toBe('chart');
+    expect(s.placements.placementOf('chart')).toBe('replace');
+    // back beside at its side: the maximize ends, the pane stays
+    s.place('chart', 'beside', 'right');
+    expect(s.maximized.value).toBeUndefined();
+    expect(s.placements.placed('chart')).toEqual({ placement: 'beside', side: 'right' });
+  });
+
+  it('over: the view leaves its place and lies over the content; off removes it; shown again it is back in its place', () => {
+    const s = shell();
+    s.show('chart');
+    expect(s.place('chart', 'over')).toEqual({ ok: true, changed: true });
+    expect(s.placements.over.value).toBe('chart');
+    expect(s.placements.placementOf('chart')).toBe('over');
+    // hidden where it was: the layout keeps its place
+    expect(s.layout.value.hidden).toContain('chart');
+    expect(s.place('chart', 'off')).toEqual({ ok: true, changed: true });
+    expect(s.placements.over.value).toBeUndefined();
+    s.place('chart', 'over');
+    s.show('chart');
+    expect(s.placements.over.value).toBeUndefined();
+    expect(groupOf(s, 'chart').id).toBe('right');
+  });
+
+  it('a stage view never placed lies over the content, and comes beside from there', () => {
+    const s = shell();
+    s.place('plot', 'over');
+    expect(s.placements.placementOf('plot')).toBe('over');
+    expect(findView(s.layout.value, 'plot')).toBeUndefined();
+    s.place('plot', 'beside', 'left');
+    expect(s.placements.over.value).toBeUndefined();
+    expect(s.placements.placed('plot')).toEqual({ placement: 'beside', side: 'left' });
+    s.place('plot', 'over');
+    s.place('plot', 'replace');
+    expect(s.placements.placementOf('plot')).toBe('replace');
+  });
+
+  it('at most one over and one replace: a new one ends the one before', () => {
+    const s = shell();
+    s.place('chart', 'over');
+    s.place('plot', 'over');
+    expect(s.placements.placementOf('chart')).toBe('off');
+    expect(s.placements.placementOf('plot')).toBe('over');
+    s.place('chart', 'replace');
+    s.place('notes', 'replace');
+    expect(s.placements.placementOf('chart')).toBe('off');
+    expect(s.placements.placementOf('notes')).toBe('replace');
+    expect(s.maximized.value).toBe('notes');
+  });
+
+  it('off closes a view beside the content (hidden in its pane); off when off changes nothing', () => {
+    const s = shell();
+    s.place('chart', 'beside', 'bottom');
+    expect(s.place('chart', 'off')).toEqual({ ok: true, changed: true });
+    expect(s.placements.placementOf('chart')).toBe('off');
+    expect(s.layout.value.hidden).toContain('chart');
+    expect(s.place('chart', 'off')).toEqual({ ok: true, changed: false });
+    // beside again: back in a pane, shown
+    s.place('chart', 'beside', 'right');
+    expect(s.placements.placed('chart')).toEqual({ placement: 'beside', side: 'right' });
+  });
+
+  it('the person’s placement under the lock and a view’s moves is refused, and changes nothing', () => {
+    const s = shell({ locked: true });
+    const before = s.layout.value;
+    const r = s.place('chart', 'beside', 'left', { by: 'person' });
+    expect(r).toEqual({ ok: false, reason: s.labels.layoutLocked });
+    expect(s.place('chart', 'over', undefined, { by: 'person' })).toEqual({ ok: false, reason: s.labels.layoutLocked });
+    expect(s.layout.value).toBe(before);
+    expect(s.placements.over.value).toBeUndefined();
+    // the app's own call places it
+    expect(s.place('chart', 'beside', 'left').ok).toBe(true);
+    const t = new ShellModel({ moves: 'all' });
+    t.registerViews([view('fixed', { moves: { region: false } })]);
+    expect(t.place('fixed', 'over')).toEqual({ ok: false, reason: t.labels.cannotMove('Fixed') });
+    expect(t.place('fixed', 'beside')).toEqual({ ok: false, reason: t.labels.cannotMove('Fixed') });
+  });
+
+  it('a placement is one undo step of the person’s; undone, the over view is back in its place', () => {
+    const s = shell();
+    s.show('chart');
+    s.place('chart', 'over', undefined, { by: 'person' });
+    expect(s.undoLayout()).toBe(true);
+    expect(s.placements.over.value).toBeUndefined();
+    expect(s.layout.value.hidden).not.toContain('chart');
+  });
+
+  it('the side of a pane is read from the region: the first split on the way to the content where they part', () => {
+    const s = shell();
+    s.place('chart', 'beside', 'left');
+    s.place('notes', 'beside', 'bottom');
+    const l = s.layout.value;
+    expect(sideOf(l, groupOf(s, 'chart').id)).toBe('left');
+    expect(sideOf(l, groupOf(s, 'notes').id)).toBe('bottom');
+    expect(mainNode(l).root?.kind).toBe('split');
+  });
+
+  it('the motion by what changes: a cut to or from off, a fade into or out of over, a slide between beside and replace', () => {
+    expect(motionOf({ placement: 'off' }, { placement: 'beside', side: 'right' })).toBe('cut');
+    expect(motionOf({ placement: 'over' }, { placement: 'off' })).toBe('cut');
+    expect(motionOf({ placement: 'beside', side: 'right' }, { placement: 'over' })).toBe('fade');
+    expect(motionOf({ placement: 'beside', side: 'right' }, { placement: 'replace', side: 'right' })).toBe('slide');
+    expect(motionOf({ placement: 'beside', side: 'right' }, { placement: 'beside', side: 'left' })).toBe('slide');
+    const s = shell();
+    s.place('chart', 'beside', 'right');
+    expect(s.placements.moved.value).toMatchObject({ ref: 'chart', motion: 'cut' });
+    s.place('chart', 'over');
+    expect(s.placements.moved.value).toMatchObject({ ref: 'chart', motion: 'fade' });
+  });
+});

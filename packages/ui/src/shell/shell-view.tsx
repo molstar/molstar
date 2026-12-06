@@ -28,7 +28,7 @@ import { classes } from './_generated/shell.module.css.js';
 import { layoutIndex, railGroup } from './layout.js';
 import { type PanePort, type ShellModel } from './shell-model.js';
 import { DockTree } from './dock-tree.js';
-import { Region, TopOverlay, MaximizedHost } from './region-view.js';
+import { Region, TopOverlay, MaximizedHost, OverHost } from './region-view.js';
 import { MainCorner, Rail } from './rail-view.js';
 import { WindowsLayer } from './windows-view.js';
 import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
@@ -144,6 +144,8 @@ export function ShellView(props: ShellViewProps) {
   // The main area's region: the content and the views docked beside it (shell §2.1); the app's chrome over it.
   const paneMark = props.paneMark === true ? () => true : props.paneMark || undefined;
   mainArea.append(Region({ shell, bodies, content: mainContent, mark: paneMark }));
+  // A view placed over the content (shell §2.1, Placements).
+  mainArea.append((<OverHost shell={shell} bodies={bodies} />) as Node);
   if (props.over) {
     const status = (<div class={classes.overStatus}>{props.over.status?.() ?? null}</div>) as HTMLElement;
     const corner = (<div class={classes.overCorner}>{props.over.corner?.() ?? null}</div>) as HTMLElement;

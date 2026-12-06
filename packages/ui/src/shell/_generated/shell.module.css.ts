@@ -39,6 +39,7 @@ export const classes = {
   'over': 'msui-shell-over',
   'overCorner': 'msui-shell-overCorner',
   'overStatus': 'msui-shell-overStatus',
+  'overView': 'msui-shell-overView',
   'page': 'msui-shell-page',
   'progress': 'msui-shell-progress',
   'rail': 'msui-shell-rail',
@@ -279,6 +280,29 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   min-height: 0;
   display: flex;
   position: relative;
+
+  &[data-dimmed] {
+    opacity: var(--msui-stage-over-dim, .6);
+  }
+}
+
+.msui-shell-overView {
+  --msui-over-edge: var(--msui-stage-edge, var(--msui-space-2));
+  left: calc(var(--msui-over-x, 0px) + var(--msui-over-edge));
+  top: calc(var(--msui-over-y, 0px) + var(--msui-over-edge));
+  width: calc(var(--msui-over-w, 100%) - 2 * var(--msui-over-edge));
+  height: calc(var(--msui-over-h, 100%) - 2 * var(--msui-over-edge));
+  z-index: 2;
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface);
+  min-width: 0;
+  min-height: 0;
+  box-shadow: var(--msui-edge), var(--msui-shadow-float);
+  pointer-events: auto;
+  flex-direction: column;
+  display: flex;
+  position: absolute;
+  overflow: hidden;
 }
 
 .msui-shell-region [data-dir] > .msui-shell-node + .msui-shell-node:before {

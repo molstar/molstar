@@ -112,7 +112,44 @@ export function Region(props: {
   on(host, 'pointerover', (e: Event) => shell.setPaneHovered(paneOf(e.target)));
   on(host, 'pointerleave', () => shell.setPaneHovered(undefined));
   watch([marked, several], () => mark(tree));
+  // A view over the content (shell §2.1, Placements): the content dimmed under it (`--msui-stage-over-dim`).
+  watch([shell.placements.over], () => setAttr(props.content, 'data-dimmed', !!shell.placements.over.value));
   return host;
+}
+
+/**
+ * The view over the content (shell §2.1, Placements): its frame inside the content's share of the free rectangle
+ * (`contentRect`), inset by `--msui-stage-edge`, over the panes and the shell's chrome, under the windows. Its ✕ places
+ * it off.
+ */
+export function OverHost(props: { shell: ShellModel; bodies: ViewBodies }) {
+  const { shell, bodies } = props;
+  const box = derive(
+    shell.contentRect,
+    (c) =>
+      `--msui-over-x: ${c.x}px; --msui-over-y: ${c.y}px; --msui-over-w: ${c.width}px; --msui-over-h: ${c.height}px;`,
+  );
+  return (
+    <Show when={shell.placements.over}>
+      {(ref) => (
+        <div
+          class={classes.overView}
+          data-over-view={ref}
+          style={box}
+          ref={(el: HTMLElement) => paneInputs(shell, el, () => ref)}
+        >
+          <KeptFrame
+            shell={shell}
+            bodies={bodies}
+            ref={ref}
+            placement="stage"
+            head="header"
+            onClose={() => shell.place(ref, 'off', undefined, { by: 'person' })}
+          />
+        </div>
+      )}
+    </Show>
+  );
 }
 
 /**
