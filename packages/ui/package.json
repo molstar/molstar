@@ -374,6 +374,7 @@
     "./components/layer-row/_stories/*": null,
     "./components/layer-row/_test/*": null,
     "./components/legend/_stories/*": null,
+    "./components/legend/_test/*": null,
     "./components/logo/_stories/*": null,
     "./components/logo/_test/*": null,
     "./components/markdown/_stories/*": null,
