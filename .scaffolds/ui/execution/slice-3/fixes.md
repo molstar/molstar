@@ -13,9 +13,6 @@ The novice pass (2026-12-06), each reproduced in the pane by the orchestrator:
 - A params form's text field: Escape keeps the typed draft and the focus (Struct\*'s snapshot Name): FIXES-2-UI.
 - Story gaps: the selection bar's Default story passes no `returnFocus` (its ✕ leaves the focus on the page); Mixed
   kinds' hint names a state the story does not start from; Narrow's ⋯ opens nothing: FIXES-2-UI.
-- Struct\*'s snapshots: Remove from a row's menu leaves the focus on the page (by keyboard: `BODY`); a new snapshot can
-  take a name already used ("Snapshot 2" twice); Struct\*'s storybook exports a helper from a story file
-  (`viewerHostStyle`): FIXES-2-STRUCT.
 - The selection bar at 800 px in Struct\*'s viewer: "49 re…" while Color, Show as and Hide keep their words: the words
   cut first, as status § 2 says, but here the words are the count. Decided by the authors, 2026-12-06: "Actions drop
   words first" (icon only, then the words cut): FIXES-2-UI.
@@ -37,6 +34,10 @@ The novice pass (2026-12-06), each reproduced in the pane by the orchestrator:
   (LISTS' lane), passing alone and in three runs of its package: watched; a second failure goes to its authors.
 
 ## Fixed
+
+- Struct\*'s snapshots: Remove and Restore keep the focus in the list (only from the removed row or the page); a new
+  snapshot's name and key skip every step's and the restorable removed one's; Struct\*'s storybook exports only stories
+  from its story files (a quick and a medium check): FIXES-2-STRUCT (`62ce83d66`).
 
 - A right-click in a selected range and Color…, Show as… or Focus acting on one residue (the authors, at GATE 2):
   FIXES-STRUCT (`bbf3fb35f`, the selection's menu; its narrow step to the thing's own); a scene node's Focus on the

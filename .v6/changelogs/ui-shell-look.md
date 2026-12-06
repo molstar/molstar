@@ -118,3 +118,5 @@
 - Struct\* viewer: the selection bar is `@molstar/ui`'s `SelectionBar` (one Tab stop, arrows, its actions
   described); its text fields keep the shared editing chords; the Restore notices (a cleared selection, a removed
   snapshot) have a ✕, the focus staying in the viewer; the stage keeps the scale bar clear of its bottom row.
+- Struct\* viewer, Snapshots: Remove from a row's menu and Restore keep the focus in the list; a new snapshot never
+  repeats a name or key, a removed one that can still be restored included.
