@@ -1237,8 +1237,8 @@ is known only after `scene.pick` answers; its gesture is the canvas's own (below
 
 A right-click on the canvas (A5; `rightClick`, `views/selection/canvas-menu.ts`: a right press within the click slop,
 `config.interaction.clickSlopPx`, the canvas's one click rule; a right drag, a pan, opens nothing; the browser's menu
-suppressed on the canvas either way; `contextmenu` at the press, macOS, waits for the release; a `contextmenu` with no
-press, the menu key's or Shift+F10's, rings its first row, from the pointer none), or a press held on touch
+suppressed on the canvas either way; `contextmenu` at the press, macOS, waits for the release; a right press released
+off the canvas is forgotten; the menu's first row takes the focus on every path), or a press held on touch
 (`@molstar/ui`'s `longPress`: iOS sends no `contextmenu`; a touch's `contextmenu` is left to it), listened once a canvas
 (attached again, it moves), asks `scene.pick` at the point (CSS px from the canvas's top-left; no view, none): on
 something, the atom menu, titled by its label (the route's `title`): Select, Add to selection, Focus, Show surroundings
