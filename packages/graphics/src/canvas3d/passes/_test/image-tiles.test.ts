@@ -154,15 +154,15 @@ describe('the tile grid', () => {
     expect(ImagePass.guardAlign(auto, 1, 300)).toBe(128);
     // a size asked for (`on`): the whole period
     expect(ImagePass.guardAlign(bloom({ name: 'on', params: { size: 0.05 } }), 1, 60)).toBe(128);
-    // the other grids' periods kept: occlusion's 16 at a quarter (bloom's 4 for a band of 3)
+    // the other grids' periods kept: occlusion's texel, 8 at an eighth (bloom's 4 for a band of 3)
     const occlusion = {
       ...auto,
       postprocessing: {
         ...auto.postprocessing,
-        occlusion: { name: 'on' as const, params: { ...ssaoOn, resolutionScale: 0.25 } },
+        occlusion: { name: 'on' as const, params: { ...ssaoOn, resolutionScale: 0.125 } },
       },
     };
-    expect(ImagePass.guardAlign(occlusion, 1, 3)).toBe(16);
+    expect(ImagePass.guardAlign(occlusion, 1, 3)).toBe(8);
   });
 
   it('rounds reduced scales down to powers of two', () => {
