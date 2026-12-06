@@ -198,4 +198,72 @@ describe('GroupedList window', () => {
     expect(document.activeElement).toBe(t.item('a0'));
     t.dispose();
   });
+
+  describe('a focused body whose row leaves gives the focus to a named place (dom §7)', () => {
+    const setup = (spec: Record<string, number>) => {
+      const t = mountList(spec, {
+        opened: state<ReadonlySet<string>>(new Set(['a1'])),
+        detail: () => (
+          <button type="button" aria-label="Edit">
+            Edit
+          </button>
+        ),
+      });
+      const button = t.detail('a1')!.querySelector('button')!;
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      return t;
+    };
+    const rows = (key: string, ids: string[]) => ({ key, label: key, rows: ids.map((id) => ({ id })) });
+
+    it('its row filtered out: the row now in its place', () => {
+      const t = setup({ a: 3, b: 1 });
+      t.groups.set([rows('a', ['a0', 'a2']), rows('b', ['b0'])]);
+      flush();
+      expect(document.activeElement).toBe(t.item('a2'));
+      t.dispose();
+    });
+
+    it('its row removed last in its group: the row before it', () => {
+      const t = setup({ a: 2, b: 1 });
+      t.groups.set([rows('a', ['a0']), rows('b', ['b0'])]);
+      flush();
+      expect(document.activeElement).toBe(t.item('a0'));
+      t.dispose();
+    });
+
+    it('its group folded: the head', () => {
+      const t = setup({ a: 2 });
+      t.head('a')!.click();
+      flush();
+      expect(document.activeElement).toBe(t.head('a'));
+      t.dispose();
+    });
+
+    it('its group removed: the list (its first row)', () => {
+      const t = setup({ a: 2, b: 1 });
+      t.groups.set([rows('b', ['b0'])]);
+      flush();
+      expect(document.activeElement).toBe(t.head('b'));
+      t.dispose();
+    });
+
+    it('scrolled out of the window: kept made, its focus kept', () => {
+      let handle!: GroupedListHandle;
+      const t = mountList(
+        { a: 1000 },
+        {
+          ref: (h) => (handle = h),
+          opened: state<ReadonlySet<string>>(new Set(['a1'])),
+          detail: () => <button type="button">Edit</button>,
+        },
+      );
+      const button = t.detail('a1')!.querySelector('button')!;
+      button.focus();
+      handle.scrollToRow('a900');
+      expect(t.item('a900')).not.toBeNull();
+      expect(document.activeElement).toBe(button);
+      t.dispose();
+    });
+  });
 });

@@ -130,6 +130,8 @@ interface Entry<R> {
   readonly el: HTMLElement;
   readonly scope: ViewScope;
   box: Box<R>;
+  /** Its row's place in its group, as last laid out: where the focus goes when the row leaves (list §3). */
+  at: number;
   y: number;
 }
 
@@ -350,7 +352,7 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       }
     });
     box.rows.append(el);
-    return { key, item, record, el, scope, box, y: Number.NaN };
+    return { key, item, record, el, scope, box, at: 0, y: Number.NaN };
   };
   const dropEntry = (e: Entry<R>) => {
     e.scope.dispose();
@@ -378,7 +380,7 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       return;
     }
     laying = true;
-    let lost: string | undefined;
+    let lost: Entry<R> | undefined;
     try {
       do {
         again = false;
@@ -389,15 +391,16 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     }
     if (lost !== undefined) refocus(lost);
   }
-  const renderOnce = (box: HTMLElement, carry: string | undefined): string | undefined => {
+  const renderOnce = (box: HTMLElement, carry: string | undefined): Entry<R> | undefined => {
     const L = layout;
     const active = deepActiveElement(box.ownerDocument);
     const focused =
       active && box.contains(active) ? active.closest<HTMLElement>('[data-entry]')?.dataset.entry : undefined;
     box.style.height = `${L.total}px`;
+    const lostEntry = focused === undefined ? undefined : entries.get(focused);
     const nextBoxes = new Map<string, Box<R>>();
     const next = new Map<string, Entry<R>>();
-    for (let i = L.first; i < L.last; i++) {
+    const lay = (i: number) => {
       const g = L.group[i];
       const grp = groups[g];
       let b = nextBoxes.get(grp.key);
@@ -417,7 +420,7 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
           b.body.style.height = `${b.h - headH}px`;
         }
       }
-      if (L.kinds[i] === HeadEntry) continue;
+      if (L.kinds[i] === HeadEntry) return;
       const item = grp.rows[L.row[i]];
       const detail = L.kinds[i] === DetailEntry;
       const key = detail ? detailKey(keyOf(item)) : rowKey(keyOf(item));
@@ -438,8 +441,16 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
         b.rows.append(e.el);
       }
       next.set(key, e);
+      e.at = L.row[i];
       const y = L.offsets[i] - L.offsets[L.heads[g]] - headH;
       if (e.y !== y) translate(e.el, (e.y = y));
+    };
+    for (let i = L.first; i < L.last; i++) lay(i);
+    // A focused row or body scrolled out of the window stays made where it is (its focus kept, list §3)
+    if (focused !== undefined && !next.has(focused)) {
+      const k = focused.charCodeAt(0) === 103 ? undefined : navIndex.get(rowKey(focused.slice(2)));
+      const i = k === undefined ? -1 : L.nav[k] + (focused.charCodeAt(0) === 100 ? 1 : 0);
+      if (i >= 0 && i < L.count && L.kinds[i] !== HeadEntry && keyOfEntry(i) === focused) lay(i);
     }
     // A fold closing keeps its rows where they were until it ends (list §1).
     if (carry !== undefined) {
@@ -469,30 +480,43 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     }
     markBlocks();
     lightHover();
-    return focused !== undefined && !next.has(focused) ? focused : undefined;
+    if (focused === undefined || next.has(focused)) return undefined;
+    return lostEntry;
   };
 
   /**
-   * The focus of an entry that left (dom §7): a row folded away goes to its group's head, a body closed to its row; one
-   * only scrolled away stays with the list (the navigation's own rule, the list the tab stop).
+   * The focus of an entry that left (dom §7), to a named place: a body closed to its row; a row folded away (or a body
+   * with it) to its group's head; a row filtered out or removed (or a body with it) to the row now in its place in its
+   * group, else, its group gone, to the list (its active row, else the first). One scrolled away is kept made, never
+   * lost (`renderOnce`).
    */
-  const refocus = (lost: string) => {
-    const kind = lost.charCodeAt(0);
-    const key = lost.slice(2);
-    if (kind === 100 /* d */) {
-      const row = navIndex.get(rowKey(key));
-      if (row !== undefined && !opened.value.has(key)) nav.focusIndex(row);
-      else if (row !== undefined) content?.focus({ preventScroll: true });
-      else toHead(key);
-    } else if (kind === 114 /* r */ && !navIndex.has(lost)) toHead(key);
-  };
-  const toHead = (row: string) => {
-    for (const g of groups) {
-      if (!g.rows.some((r) => keyOf(r) === row)) continue;
-      const head = navIndex.get(headKey(g.key));
-      if (head !== undefined && folded.value.has(g.key)) nav.focusIndex(head);
+  const refocus = (lost: Entry<R>) => {
+    const kind = lost.key.charCodeAt(0);
+    const key = keyOf(lost.item);
+    if (kind === 103 /* g */) return;
+    const row = navIndex.get(rowKey(key));
+    if (row !== undefined) {
+      if (kind === 100 /* d */) nav.focusIndex(row);
       return;
     }
+    const g = groups.findIndex((x) => x.key === lost.box.key);
+    if (g < 0) {
+      content?.focus({ preventScroll: true });
+      return;
+    }
+    const grp = groups[g];
+    const to = folded.value.has(grp.key)
+      ? navIndex.get(headKey(grp.key))
+      : navIndex.get(rowKey(keyOf(grp.rows[Math.min(lost.at, grp.rows.length - 1)])));
+    if (to !== undefined) nav.focusIndex(to);
+  };
+
+  /** The key of entry `i` (a row's or a body's; a head's). */
+  const keyOfEntry = (i: number) => {
+    const grp = groups[layout.group[i]];
+    if (layout.kinds[i] === HeadEntry) return headKey(grp.key);
+    const k = keyOf(grp.rows[layout.row[i]]);
+    return layout.kinds[i] === DetailEntry ? detailKey(k) : rowKey(k);
   };
 
   /** Brings entry `i` into view (a row below the sticking head) and renders it before returning. */

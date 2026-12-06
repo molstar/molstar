@@ -70,9 +70,11 @@ under their heads and its rows opening a body in place. Code comments cite its s
   opens a folded head or a closed row, on an open head goes to its first row; ← closes an open row or head, on a closed
   row goes to its head. A move scrolls its entry into view below the sticking head. Enter is `onActivate`, else the
   row's press; Space the press; a right-click, Shift+F10 and the menu key `onMenu`.
-- **A removal says where the focus goes** (dom §7): a focused row folded away gives the focus to its group's head; a
-  focused body closed gives it to its row; an entry only scrolled out of the window leaves it with the list (the tab
-  stop), as the tree's.
+- **A removal says where the focus goes** (dom §7), always to a named place: a focused body closed gives the focus to
+  its row; a focused row folded away (or a body with it) to its group's head; a focused row filtered out or removed (or
+  a body with it) to the row now in its place in its group (the one before it when it was last), else, its group gone,
+  to the list (its active row, else the first). A focused row or body scrolled out of the window is kept made where it
+  is, its focus kept. Why: each of these left the focus on the page's body, where the keys go unheard.
 
 ## 4. Performance
 
