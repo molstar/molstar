@@ -27,6 +27,8 @@ Fixed by FIXES (`a6f718839`), each with a test or a checked story:
 
 ## Carried
 
+- Struct\*'s UI for graphics' modular render passes (outside targets, host composition, the HDR and linear colour chain,
+  `origin/master` merged 2026-12-06, `5031dda0e`): the next slice, with the other tweaks (the authors, 2026-12-06).
 - The test setup's sheets flattened for jsdom (the shipped CSS unchanged), so the tests' computed styles see every
   rule (GATE 2 question 3): the next slice.
 - The package's domain words (`icon/molecular.ts`, `SnfgGlyph`, the stage's molecular placeholders, `forms/labels.ts`'s
