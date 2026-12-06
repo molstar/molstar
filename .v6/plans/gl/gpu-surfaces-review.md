@@ -5,7 +5,12 @@
 - **Current**: all done; after them the spherical harmonics' degree from the device: the fit's layout in a neutral
   module (`compute/blob-sh-layout.ts`), `getBlobShMaxDegree` from `ComputeContext.maxWorkgroupStorageSize` (8 in
   32 KiB, 10 in 48 KiB), kernels compiled per degree past 6 registered with the others (the default ones' WGSL
-  unchanged); 1cbs at degree 8 as the CPU's on Dawn. Not measured: a degree-8 surface's GPU time against degree 6's.
+  unchanged); 1cbs at degree 8 as the CPU's on Dawn. Measured on Dawn (its adapter's 32 KiB: degree 8), 4v6x as one
+  surface, after the first: ellipsoids and degree 2 about 3 ms, 4 15 ms, 6 45 ms, 7 85 ms, 8 160 ms (about twice a
+  degree past 6); 3j3q as one surface: ellipsoids 35 ms, degree 2 50 ms, 4 93 ms, 6 345 ms, 8 past the device's brick
+  slots (its blobs' reach larger: the CPU's then, by the limit error). Not taken: kernels compiled for each degree up
+  to 6 (degree 2 and 4 as fast as with the default ones, only their compiles added), a smaller tile for degree 9 in
+  32 KiB (twice degree 8's time, its grids past the slots sooner).
   9: the spherical-harmonics fit's sizes derived from its largest degree and workgroup size
   (`getBlobShFitLayout`, `BlobShFitMaxDegree`; the same WGSL), a test of both bounds (degree 6: 14,572 B, degree 7
   past 16,384); the blob surfaces in the changelog's id fix with 1 to 5; the merged changed slots' list not taken (not
