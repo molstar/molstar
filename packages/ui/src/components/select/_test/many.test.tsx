@@ -12,7 +12,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyPlatform } from '../../../commands/keys.js';
 import { flush, render } from '../../../dom/index.js';
-import { ListSelection } from '../../../selection/list-selection.js';
+import type { SelectionPort } from '../../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { OptionList, type SelectOption } from '../select.js';
 
@@ -39,10 +39,11 @@ afterEach(() => {
 
 function mount(members: string[] = []) {
   const selected = state<ReadonlySet<string>>(new Set(members));
-  const selection = new ListSelection<string>({
-    port: { value: selected, set: (keys) => selected.set(new Set(keys)), clear: () => selected.set(new Set()) },
-    rows: () => options.map((o) => o[0]),
-  });
+  const selection: SelectionPort<string> = {
+    value: selected,
+    set: (keys) => selected.set(new Set(keys)),
+    clear: () => selected.set(new Set()),
+  };
   const close = vi.fn();
   const container = document.createElement('div');
   document.body.append(container);
@@ -87,22 +88,24 @@ describe('OptionList of many', () => {
   it('Mod+A selects every option; Escape closes the list and keeps the members', () => {
     const t = mount();
     t.key({ key: 'a', ctrlKey: true });
-    expect([...t.selected.value]).toEqual(['a', 'b', 'c', 'd']);
+    // the shown options (Greek is closed)
+    expect([...t.selected.value]).toEqual(['a', 'b']);
     // no claim on the layers' Escape (dismiss.ts)
     expect(t.listbox.closest('[data-msui-escape]')).toBeNull();
     expect(t.key({ key: 'Escape' }).defaultPrevented).toBe(true);
     expect(t.close).toHaveBeenCalledTimes(1);
-    expect(t.selected.value.size).toBe(4);
+    expect(t.selected.value.size).toBe(2);
     t.dispose();
   });
 
   it('a long list: Escape in its empty search field closes it, the members kept', () => {
     const long: SelectOption[] = Array.from({ length: 14 }, (_, i) => [`o${i}`, `Option ${i}`]);
     const selected = state<ReadonlySet<string>>(new Set(['o1', 'o2']));
-    const selection = new ListSelection<string>({
-      port: { value: selected, set: (keys) => selected.set(new Set(keys)), clear: () => selected.set(new Set()) },
-      rows: () => long.map((o) => o[0]),
-    });
+    const selection: SelectionPort<string> = {
+      value: selected,
+      set: (keys) => selected.set(new Set(keys)),
+      clear: () => selected.set(new Set()),
+    };
     const close = vi.fn();
     const container = document.createElement('div');
     document.body.append(container);
@@ -117,6 +120,45 @@ describe('OptionList of many', () => {
     flush();
     expect(close).toHaveBeenCalledTimes(1);
     expect([...selected.value]).toEqual(['o1', 'o2']);
+    dispose();
+  });
+
+  it('ranges and Mod+A take the options as shown: a closed group’s are not', () => {
+    const t = mount();
+    // Greek (Gamma, Delta) is closed: no member of it is current
+    t.click('Alpha');
+    t.click('Beta', { shiftKey: true });
+    expect([...t.selected.value]).toEqual(['a', 'b']);
+    t.key({ key: 'a', ctrlKey: true });
+    expect([...t.selected.value]).toEqual(['a', 'b']);
+    t.dispose();
+  });
+
+  it('ranges take a search’s matches only', () => {
+    const long: SelectOption[] = Array.from({ length: 14 }, (_, i) => [`o${i}`, `Option ${i}`]);
+    const selected = state<ReadonlySet<string>>(new Set());
+    const selection: SelectionPort<string> = {
+      value: selected,
+      set: (keys) => selected.set(new Set(keys)),
+      clear: () => selected.set(new Set()),
+    };
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(
+      () => <OptionList options={long} selection={selection} onClose={() => {}} aria-label="Many" />,
+      container,
+    );
+    flush();
+    const field = container.querySelector<HTMLInputElement>('input')!;
+    field.value = 'Option 1';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    const option = (label: string) =>
+      [...container.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === label)!;
+    option('Option 1').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    option('Option 12').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    flush();
+    expect([...selected.value]).toEqual(['o1', 'o10', 'o11', 'o12']);
     dispose();
   });
 

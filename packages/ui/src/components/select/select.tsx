@@ -22,7 +22,7 @@ import {
   uniqueId,
   watch,
 } from '../../dom/index.js';
-import type { ListSelection } from '../../selection/list-selection.js';
+import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
 import { held, state } from '../../state.js';
 import { Icon } from '../icon/icon.js';
 import { dismissable, ownsEscape, refocusFrom } from '../popover/dismiss.js';
@@ -174,13 +174,14 @@ export function OptionList(props: {
   /** A press on an option, Enter: the list closes on it (one picked); none with `selection`. */
   onPick?(value: string): void;
   /**
-   * A list of many (styles §10): the options' members drawn and picked through the grammar (selection §1, as a tree's
-   * rows: tree §1), the list staying open. `aria-multiselectable`; each member `aria-selected`, the selected fill only;
+   * A list of many (styles §10): the app's selection (its port); the options' members drawn and picked through the
+   * grammar (selection §1, as a tree's rows: tree §1) over the options as shown (a search's matches, open groups; not
+   * the unavailable), built here, where the shown options are known; the list staying open. `aria-multiselectable`; each member `aria-selected`, the selected fill only;
    * a press is `fromPointer` (Shift extends, Mod toggles, else a click), Mod+A `fromKey`. Escape closes the list and
    * keeps the selection: the list is a layer, and its dismissal comes first (keys K2, shell §4); the selection is the
    * app's (often the canvas's), never wiped from a popup.
    */
-  selection?: ListSelection<string>;
+  selection?: SelectionPort<string>;
   onClose(): void;
   /** Floating over the page (a popover): the wheel stays in it. Inline (default), at its ends it scrolls the panel. */
   floating?: boolean;
@@ -198,7 +199,18 @@ export function OptionList(props: {
   /** A long list's search field's placeholder (`SelectProps.search`); its name adds the list's. */
   search?: string;
 }) {
-  const many = props.selection;
+  // The grammar over the options as shown, in their order (selection §1: a range never takes a hidden row).
+  const optionValues = new Map<Element, string>();
+  const shownValues = () => {
+    const out: string[] = [];
+    for (const b of list.querySelectorAll<HTMLElement>('[role="option"]')) {
+      if (b.closest('[hidden]') || b.getAttribute('aria-disabled') === 'true') continue;
+      const v = optionValues.get(b);
+      if (v !== undefined) out.push(v);
+    }
+    return out;
+  };
+  const many = props.selection ? new ListSelection({ port: props.selection, rows: shownValues }) : undefined;
   // The current value when opened (with many, the last member): its group starts open, its option takes the focus.
   const current = many ? lastOf(many.value.value) : props.value?.value;
   // The marked option: one selector over the value, so a change rewrites two options, not all.
@@ -258,6 +270,7 @@ export function OptionList(props: {
       </button>
     ) as HTMLButtonElement;
     parts?.bind(button);
+    optionValues.set(button, value);
     if (many) {
       const members = many.value;
       watch([members], () => setAttr(button, 'aria-selected', String(members.value.has(value))));
