@@ -184,7 +184,16 @@ export function VirtualList<T, K = unknown>(props: {
    * control in a row is the control's.
    */
   const rowKey = (e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || !(e.target instanceof Element) || !rowKeys.has(e.target)) return false;
+    // a key another handler took (the row's own) is not the list's
+    if (
+      e.defaultPrevented ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      !(e.target instanceof Element) ||
+      !rowKeys.has(e.target)
+    )
+      return false;
     const items = props.items.value;
     const from = rowKeys.get(e.target) as K;
     const at = indexOf(items, from);

@@ -255,6 +255,24 @@ const Rows = [
     },
   },
   {
+    name: 'a key another handler took is not taken',
+    async run(t, a) {
+      await a.click(t.keys[2]);
+      await a.focus(t.keys[2]);
+      // the row's own handler takes its keys first (a control of the host's on the row)
+      t.row(t.keys[2]).addEventListener('keydown', (e) => e.preventDefault());
+      for (const init of [
+        { key: 'ArrowDown' },
+        { key: 'ArrowDown', shiftKey: true },
+        { key: 'ArrowUp', shiftKey: true },
+      ]) {
+        await a.key(init);
+        expect(t.focused()).toBe(t.keys[2]);
+        expectMembers(t, k(t, 2));
+      }
+    },
+  },
+  {
     name: "a text field's keys are the field's",
     mac: 'both',
     async run(t, a) {

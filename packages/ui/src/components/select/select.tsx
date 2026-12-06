@@ -437,6 +437,8 @@ export function OptionList(props: {
     });
   }
   on<KeyboardEvent>(list, 'keydown', (e) => {
+    // a key another handler took is not the list's
+    if (e.defaultPrevented) return;
     if (many?.fromKey(e)) {
       e.preventDefault();
       e.stopPropagation();

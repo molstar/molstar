@@ -208,7 +208,14 @@ export function listEvents(
     const at = e.target as Element;
     if (at !== el && (at.getAttribute('role') !== 'treeitem' || at.hasAttribute('data-detail'))) return;
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (step && e.shiftKey && !(e.altKey || e.ctrlKey || e.metaKey) && at !== el && o.selection && o.extend) {
+    if (
+      step &&
+      e.shiftKey &&
+      !(e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) &&
+      at !== el &&
+      o.selection &&
+      o.extend
+    ) {
       // the move is the selection's, not the tree's plain one (a listener on this element after this one)
       e.preventDefault();
       e.stopImmediatePropagation();

@@ -370,6 +370,8 @@ export class TreeNavigation<R> {
       this.#taken = undefined;
       return;
     }
+    // a key a row's own handler took (a control of the host's on the row) is not the tree's
+    if (e.defaultPrevented) return;
     // The rows' DOM as their state is now (a row's `aria-expanded` is read below; `watch` renders in a microtask).
     flush();
     const tree = e.currentTarget as HTMLElement;
