@@ -119,6 +119,16 @@ describe('ListSelection', () => {
     expect(port.clear).toHaveBeenCalledTimes(1);
   });
 
+  it('all passes the shown rows in their order, a copy of the app’s array', () => {
+    const rows = ['b', 'a', 'c'];
+    const { port } = app();
+    const list = new ListSelection({ port, rows: () => rows });
+    list.all();
+    const passed = vi.mocked(port.set).mock.calls[0][0];
+    expect(passed).toEqual(['b', 'a', 'c']);
+    expect(passed).not.toBe(rows);
+  });
+
   it('Escape forgets the anchor: the next Shift acts as a click', () => {
     const { list, sel } = app();
     list.click('docs/notes.txt');

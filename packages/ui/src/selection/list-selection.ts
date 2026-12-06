@@ -87,9 +87,9 @@ export class ListSelection<K> {
     this.#port.set(a <= b ? rows.slice(a, b + 1) : rows.slice(b, a + 1));
   }
 
-  /** The shown rows. */
+  /** The shown rows, in their order: a copy (the app may keep what it is given; the rows are the list's). */
   all(): void {
-    this.#port.set(this.#rows());
+    this.#port.set(this.#rows().slice());
   }
 
   /** Clears the selection and the anchor; false when already empty, so Escape goes on to the next rung (keys K2). */

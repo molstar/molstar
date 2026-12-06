@@ -20,9 +20,9 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 - **The calls**: `click(key)` selects it alone (the app's `selectOne` when given: it picks a parent, it flies there) and
   sets the anchor; `toggle(key)` (Mod) adds or removes it and sets the anchor, keeping members another writer added;
   `extend(key)` (Shift) selects the shown rows from the anchor to it in the rows' order, the anchor kept, so a second
-  Shift ranges from the same row; with no anchor, or one the filter hides, it is a click. `all()` (Mod+A) the shown
-  rows. `escape()` clears the selection and forgets the anchor, and returns false when already empty, so Escape goes on
-  to the next rung of the app's ladder. Why: Finder's, Figma's and VS Code's lists, one grammar everywhere.
+  Shift ranges from the same row; with no anchor, or one the filter hides, it is a click. `all()` (Mod+A) a copy of the
+  shown rows. `escape()` clears the selection and forgets the anchor, and returns false when already empty, so Escape
+  goes on to the next rung of the app's ladder. Why: Finder's, Figma's and VS Code's lists, one grammar everywhere.
 - **Events to calls** (`fromPointer(e, key, mac?)`, `fromKey(e, mac?)`, true when taken; `mac` defaults to
   `KeyPlatform.mac`): Mod is ⌘ on a Mac, Ctrl elsewhere. A press: Shift extends (over Mod), Mod toggles, else a click; a
   button other than the primary is not taken, nor any press with ⌃ on a Mac, whatever else is held (macOS opens its
