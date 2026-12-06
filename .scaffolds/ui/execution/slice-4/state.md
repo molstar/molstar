@@ -12,7 +12,7 @@ slice-3 closed 2026-12-06; its carried items for the package are in `fixes.md`. 
 
 ## Next
 
-1. The novice pass, the measurements, FINALIZE (`origin/master` merged in, `5031dda0e`).
+1. The measurements, FINALIZE (the novice pass placed and fixed).
 
 ## Blockers and open questions
 

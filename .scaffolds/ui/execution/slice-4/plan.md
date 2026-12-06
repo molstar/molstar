@@ -150,7 +150,7 @@ rows in place, and every form control has a name.
 
 | What | Path and test | Budget | Stage |
 |---|---|---|---|
-| the shell view, loaded first | `pnpm -C packages/ui size` | 265.7 kB now; at most +2.5 kB (`Kept`, the changed mark; raised from +2 by the authors), bound 291 | 3 |
+| the shell view, loaded first | `pnpm -C packages/ui size` | 265.7 kB now; at most +4.2 kB (`Kept`, the changed mark, the novice pass's name and focus fixes; raised from +2, then +2.5, by the authors), bound 291 | 3 |
 | the stage view | `pnpm -C packages/ui size` | 207.5 kB now; at most +3 kB (the legend's acting parts, cut text), bound 225 | 1 |
 | headless models, commands alone | `pnpm -C packages/ui size` | not grown (217.1, 189.9 kB; bounds 220, 193) | each merge |
 | a grouped list's scroll frame | `components/list/_test/grouped-list.quick.ts` (`test:perf`) | 0 B warm, counting everything the frame allocates | 1 |
@@ -196,3 +196,6 @@ review fixes (five bugs, then four items) took it to +2.47 kB after a trim; no b
 
 Re-planned 2026-12-06: GATE 2 agreed as recommended (the authors: "Yes, as recommended"); FIXES carries the look items
 and `fixes.md`'s open ones, one lane (`briefs/fixes.md`, strong); the jsdom flattening and the domain words to the next slice.
+
+Re-planned 2026-12-07: the shell view's budget raised to +4.2 kB (the authors: "Undo trim, raise budget"): FIXES-2-UI's
+names and the fold's focus kept synchronous rather than loaded on first use (a trim of 1.5 kB reverted).

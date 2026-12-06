@@ -158,3 +158,7 @@
   keeps a caption whole, wrapping in a narrow slot. Struct\*: the unknown-hosts prompt's Allow once caption is never cut.
 - Struct\*: the inspector's quick section shows a type's rows as it has them after a type picked before it loaded, so an
   undo back to it no longer changes them; the hosts prompt's Allow once is named by its caption once.
+- Shift+↑↓ in a grouped list extends the selection (`ListSelection.extendFrom`). A toolbar or rail button with a caption,
+  and a select's button, are named with the words they show; a caption that shows a key is announced as the button's
+  keyboard shortcut (`aria-keyshortcuts`), not in its name. Folding a column into the rail or to its edge moves the focus
+  to the button that brings it back. The playback bar's disabled controls give their reason and look disabled.
