@@ -263,6 +263,7 @@
       "types": "./lib/components/transfer-function/transfer-function.d.ts",
       "import": "./lib/components/transfer-function/transfer-function.js"
     },
+    "./components/tree/row": null,
     "./components/tree/tree": {
       "molstar-src": "./src/components/tree/tree.tsx",
       "types": "./lib/components/tree/tree.d.ts",
@@ -492,6 +493,7 @@
     "build": "tsc -b",
     "typecheck": "tsc -b",
     "test:perf": "vitest run --config vitest.perf.config.ts",
+    "test:browser": "tsc -p tsconfig.browser.json && vitest run --config vitest.browser.config.ts",
     "typecheck:storybook": "tsc -p tsconfig.storybook.json",
     "styles": "node scripts/css.mjs",
     "styles:check": "node scripts/css.mjs --check",
@@ -527,6 +529,7 @@
     "react-dom": "catalog:",
     "preact": "catalog:",
     "axe-core": "catalog:",
-    "playwright": "catalog:"
+    "playwright": "catalog:",
+    "vite": "catalog:"
   }
 }

@@ -10,7 +10,7 @@
 - [x] GATE 1: LEGEND's and LIST's API read against C2 and C4 (agreed 2026-12-06 as recommended, the authors: "Yes, as recommended"; `gate-1.md`)
 
 <!-- Stage 2: the tree, playback, forms -->
-- [ ] **TREE** (`briefs/tree.md`, strong) C5 a row's focus in one frame write and its browser budget; C11 `cascadeShown`
+- [x] **TREE** (`briefs/tree.md`, strong) C5 a row's focus in one frame write and its browser budget; C11 `cascadeShown` (`fb3dd7f98`)
 - [x] **PLAYBACK** (`briefs/playback.md`, fast) C3 timeline rows (`3d93734c2`)
 - [x] **FORMS** (`briefs/forms.md`, fast) C6 every control named; C8 `Segmented` narrow (`e7fd30635`)
 

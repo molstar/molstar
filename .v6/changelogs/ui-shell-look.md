@@ -143,3 +143,6 @@
 - `Segmented`: a strip narrower than its segments becomes a `Select` of the same options (loaded when first needed),
   its label above it; `SegmentedStrip` is the strip with no fallback; `segmentedFits` takes an optional container
   width. Every params control is named by its row's label (pinned by a test).
+- `cascadeShown`, a tree's cascading eye: a parent reads hidden when anything under it is, and one press shows or hides
+  all of it in one call. A tree row's keyboard focus lands in one frame write, and a cut row shows its whole text on
+  arrow focus. `pnpm -C packages/ui test:browser`: a by-hand Chromium tier.
