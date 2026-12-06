@@ -108,9 +108,12 @@ export class FrameContext {
   rendered = false;
   /**
    * The tiles' first pass (bloom's coarser levels reaching past the overlap): each keeps its part of what the frame's
-   * coarser levels are made from (`target`), its image not read
+   * coarser levels are made from (`target`), its image not read: a tile draws only what that producer
+   * (`Gatherer`) reads, the scene's passes and it (`DrawPass`: no other producer, no compose, no output)
    */
   gathering = false;
+  /** the compose producer the tiles' first pass draws for (`gathering`), by id */
+  static readonly Gatherer = 'bloom';
   /** the tile rendering: the part it contributes and the part it renders, in frame pixels (top-left origin) */
   tile: ImageRect | undefined = undefined;
   outer: ImageRect | undefined = undefined;

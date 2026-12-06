@@ -318,11 +318,15 @@ export class ComposeProducers implements EffectHolder {
     return false;
   }
 
-  /** Draws the producers active with `props` (in order), those of `io.phase`; the active ones bound after (`bind`) */
-  plan(b: PassBuilder, io: ComposeIO, props: PostprocessingProps) {
+  /**
+   * Draws the producers active with `props` (in order), those of `io.phase`; the active ones bound after (`bind`).
+   * `only`: the producer of that id alone (a tiled image's gathering pass, `FrameContext.gathering`)
+   */
+  plan(b: PassBuilder, io: ComposeIO, props: PostprocessingProps, only?: string) {
     for (const entry of this.all) entry.active = false;
     this.ctx.emissive.reset();
     for (const producer of this.producers) {
+      if (only !== undefined && producer.id !== only) continue;
       const entry = this.entryOf(producer);
       entry.active = producer.isActive(props, io);
       if (!entry.active) continue;

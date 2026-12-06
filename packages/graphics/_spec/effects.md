@@ -77,7 +77,9 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
   a frame-wide level kept with the context (`FrameContext.gathering`, `target`), the chain from it runs once on the
   whole frame, and the tiles' up chains read it by the frame's uv. Why: the whole render's computation at the whole
   render's sizes; the context's render at a fraction of the size glows differently where a feature is a pixel or two,
-  worse than a cut reach but at the largest reaches. A second render of every tile.
+  worse than a cut reach but at the largest reaches. A second render of every tile, the first drawing only bloom's input
+  and bloom (`FrameContext.Gatherer`: the scene's passes, no other producer, compose or output chain). Why: bloom reads
+  the scene's colour, depths and emitters, never the composed image.
 
 Why: an effect that keys anything to the target draws a different image in each tile (seams, a pattern that jumps at a
 tile edge); one whose reach is not known gets an overlap too small, or an image of many more tiles than needed. Stated

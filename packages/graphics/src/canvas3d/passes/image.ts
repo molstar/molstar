@@ -868,7 +868,7 @@ export class ImagePass {
     });
   }
 
-  /** Renders at `width` × `height`, nothing read (a tile's gathering pass, `FrameContext.gathering`) */
+  /** Renders at `width` × `height`, nothing read: a tile's gathering pass (`FrameContext.gathering`: what bloom reads) */
   private async renderOnly(runtime: RuntimeContext, width: number, height: number, beforeRender?: () => void) {
     this.setSize(width, height);
     beforeRender?.();

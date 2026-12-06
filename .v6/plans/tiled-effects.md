@@ -265,10 +265,26 @@ Measured on Dawn (240², targets of 128: a context of 120², the overlap the flo
 - The visual `tiles/` cases with default occlusion (opaque, and its transparent variant, not kept), multi-scale and
   bloom at its largest reach (kept) within the bar on WebGL2, WebGL1 and WebGPU (256², tiles of 128).
 
+The gathering pass drawing only what bloom reads (`FrameContext.gathering`, `FrameContext.Gatherer`): a tile draws the
+scene's passes (bloom's input: the opaque and transparent colour and depths, the emissive render) and bloom's producer
+alone (`ComposeProducers.plan`'s `only`); the other producers (SSAO, shadows, outlines, the glow light), the compose
+program, the clip ghost, the helpers, the output chain and marking are skipped (`DrawPass.planEye`,
+`renderPostprocessing`), and nothing read (as before). Every effect of the chain's output reads the composed image, not
+bloom's input, so none must stay.
+
+- Measured on Dawn (1CBS with emissive ball-and-stick, 960² on targets of 256, before and after interleaved in one
+  process, 7 runs each, medians; other GPU suites running): bloom alone at its largest reach (225 tiles) 974 → 844 ms;
+  with occlusion, outlines and FXAA (900 tiles) 5943 → 5058 ms; luminosity mode with occlusion and outlines 7478 →
+  6287 ms. The images bit-identical to before (their hashes), the guard band's case (480×512 on 512) too. What is left
+  of the gathering pass is the scene's draw and the per-render overhead.
+- The Dawn bloom cases unchanged (largest reach: 0 pixels off; with the guard band 12, a line of 5); the visual `tiles/`
+  and `postprocessing/bloom/` cases pass on WebGL2, WebGL1 and WebGPU.
+
 Left:
 
-- The gathering pass renders every tile whole (the scene, every effect) for bloom's level: a pass drawing only what
-  bloom's luminosity reads would cost less.
+- The gathering pass with illumination traces every tile whole (`IlluminationPass` plans its own frame): only the
+  draw pass's frames (`DrawPass.planEye`, multi-sampling's samples) draw the lighter pass. In emissive mode the scene's
+  colour is drawn for its depth alone: a depth-only scene pass would cost less again.
 - A tile without a context (multi-scale reaching within the overlap) reads all its own levels, those past the quarter
   off the frame's grid.
 - The near zone (32 SSAO texels) in what stays in the tile raises the overlap: at 240² with targets of 128 the small

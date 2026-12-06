@@ -47,7 +47,7 @@ import type { ClipGhostOption, ClipGhostPass } from './clip-ghost.js';
 import type { RenderContext } from '../util.js';
 import { createPrepareBuilder, type PassBuilder } from './pass-builder.js';
 import { ImageTiles } from './image-tiles.js';
-import type { FrameContext } from './frame-context.js';
+import { FrameContext } from './frame-context.js';
 import type { PassTargets } from './pass-targets.js';
 import { colorEncoding, FrameProductTable, type FrameProducts } from './products.js';
 import { getHdrColorType, isHdrRequired } from './hdr.js';
@@ -221,6 +221,13 @@ export class DrawPass {
    * reads leave the tile (SSAO's samples, bloom's coarse levels); none but while a tiled image renders its tiles
    */
   frameContext: FrameContext | undefined = undefined;
+  /**
+   * Whether this render is a tiled image's gathering pass (`FrameContext.gathering`): the scene's passes and the
+   * gathering producer only (`planEye`, `renderPostprocessing`), its image not read
+   */
+  private get gathering() {
+    return !!this.frameContext?.gathering;
+  }
   /** the target the last eye's finished image is in (`_renderOutput`), none where it was drawn into the drawing buffer */
   private imageTarget: RenderTarget | undefined;
   /** the eye the chain draws the helpers' overlay for (`drawOverlay`), while it plans */
@@ -607,6 +614,11 @@ export class DrawPass {
     // opaque only: the transparent targets are neither drawn nor read
     io.blendTransparency = scene.opacityAverage < 1;
     io.reuseOcclusion = postprocessing.reusesOcclusion;
+    // a tiled image's gathering pass: the gathering producer alone, nothing composed (its image not read)
+    if (this.gathering) {
+      postprocessing.producers.plan(b, io, postprocessingProps, FrameContext.Gatherer);
+      return;
+    }
     postprocessing.producers.plan(b, io, postprocessingProps);
     const { backgroundColor, colorSpace } = renderer.props;
     postprocessing.render(b, camera, scene, transparentBackground, backgroundColor, colorSpace, postprocessingProps);
@@ -1075,7 +1087,7 @@ export class DrawPass {
         ? this.colorTarget
         : this.drawTarget;
 
-    if (spec.clipGhost && props.clipGhost.name === 'on') {
+    if (spec.clipGhost && props.clipGhost.name === 'on' && !this.gathering) {
       // after the scene's passes (its depths written), before the helpers and the overlay
       const ghost = props.clipGhost.params;
       this.clipGhost.render(b, renderer, camera, scene, ghost);
@@ -1254,6 +1266,15 @@ export class DrawPass {
   ) {
     const spec = this.planFrame(ctx, props, { skipMarking, asIfMarked });
     const target = this.planScene(b, ctx, spec, props);
+    // a tiled image's gathering pass: what the gathering producer reads, drawn with the scene (`planScene`); no image
+    if (this.gathering) {
+      this.layerContext = undefined;
+      if (b.drawing) {
+        this.marking.invalidate();
+        this.graphics.flush();
+      }
+      return;
+    }
     this.planHelpers(b, ctx, spec, target);
     const image = this.planOutput(b, ctx, spec, props);
     this.planAfterChain(b, ctx, image);
