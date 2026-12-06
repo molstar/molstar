@@ -746,19 +746,21 @@ row has them.
   `themes.appliesNow`, each painted with what it applies to what the node draws, Looks › Swatches; Uniform a dot on its
   own color, `NodeInspector.uniform`: the node's while uniform, else the theme's default; picked, a press opens its
   picker, ui's `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one gesture) under "Color
-  <current>"; opacity (%) and size (×, where the type has a size factor) as a small form, made again for a new type and
-  for a size factor that came or went, never under an open edit (made again when the last one ends; an undo back to a
-  type reads the params it had: they and its rows as before the switch). A theme runs `representation.update` at
-  `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at `type.params.sizeFactor`. A type (the strip's or
-  the form's) runs it at `type` with the new type's defaults and what carries over: the params both types have with one
-  default (opacity, quality, …; EC-249); a param whose default differs is the type's own scale (`sizeFactor`: a
-  cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a switched type draws as Show as draws it (a
-  spacefill from a cartoon drew dots); a scale changed on purpose carries as a ratio to the old type's default, within
-  the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2); the size theme follows the type where it was
-  the old type's default (plugin › Scene › Commands: a spacefill's physical). Its message is a sentence in the person's
-  terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No theme help here: a theme's description, its
-  legend and its canvas toggle are under the full form's Color theme (Looks › Theme help). Why (the author, 2026-11-27):
-  the legend under the swatches crowded the quick edits; it belongs where a theme's params are.
+  <current>"; opacity (%) and size (×, where the type has a size factor that draws: a molecular surface's is its
+  wireframe's line, so its Size is out while only the mesh draws, the full form keeping the factor) as a small form,
+  made again for a new type and for a size factor that came or went, never under an open edit (made again when the last
+  one ends; an undo back to a type reads the params it had: they and its rows as before the switch). A theme runs
+  `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
+  `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
+  carries over: the params both types have with one default (opacity, quality, …; EC-249); a param whose default differs
+  is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a
+  switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed on purpose carries as
+  a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2); the
+  size theme follows the type where it was the old type's default (plugin › Scene › Commands: a spacefill's physical).
+  Its message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No
+  theme help here: a theme's description, its legend and its canvas toggle are under the full form's Color theme (Looks
+  › Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits; it belongs where a
+  theme's params are.
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
   `color-theme:<name>`, `size-theme:<name>`); Color theme's help is the viewer's (`help`, ui's param help over the
