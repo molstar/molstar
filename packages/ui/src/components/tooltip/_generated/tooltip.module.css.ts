@@ -40,10 +40,11 @@ defineStyles('components/tooltip/tooltip.module.css', `@layer msui.components {
 }
 
 .msui-tooltip-tooltip[data-kind="overflow"] {
+  max-height: calc(100vh - 2 * var(--msui-space-1));
   white-space: normal;
   text-overflow: clip;
   overflow-wrap: anywhere;
-  overflow: visible;
+  overflow: hidden;
 }
 
 .msui-tooltip-tooltip[data-kind="row"] {

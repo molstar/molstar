@@ -34,8 +34,11 @@
 /* A cut element's own text (`data-tip-overflow`): whole, wrapping where long, never cut again by the tip's one line (a
    pill cut by its line, stage §2: whole on hover). */
 .tooltip[data-kind="overflow"] {
+  /* never past the window: a text taller than it is clamped there (the tip takes no pointer, so it cannot scroll), its
+     placement keeping it inside */
+  max-height: calc(100vh - 2 * var(--msui-space-1));
   white-space: normal;
-  overflow: visible;
+  overflow: hidden;
   text-overflow: clip;
   /* a long word with no space (an address, a path) breaks where it must */
   overflow-wrap: anywhere;

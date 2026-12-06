@@ -375,6 +375,9 @@ describe('the Slots story', () => {
     const rule = tooltipCss.slice(at, tooltipCss.indexOf('}', at));
     expect(rule).toMatch(/white-space: normal/);
     expect(rule).toMatch(/text-overflow: clip/);
+    // never past the window's bottom: a text taller than it is clamped inside it
+    expect(rule).toMatch(/max-height: calc\(100vh - /);
+    expect(rule).toMatch(/overflow: hidden/);
     vi.useRealTimers();
   });
 });
