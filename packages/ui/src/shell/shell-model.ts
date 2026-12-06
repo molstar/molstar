@@ -249,7 +249,7 @@ export class ShellModel {
       this.#panes.forget(ref);
       this.#viewState.forget(ref);
     });
-    this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op));
+    this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op), options.band?.maxShare);
   }
 
   /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */
@@ -651,10 +651,10 @@ export class ShellModel {
 
   /**
    * Fits a docked node to its content (a splitter's double-click, shell §3.3): a view of it that fits itself (`setFitter`)
-   * does it; else the node takes `measured` (`fitSize`), clamped as a resize.
+   * does it; else the node takes `measured` (`fitSize`), clamped as a resize. Whether either did.
    */
-  fit(nodeId: string, measured?: number, options?: ActOptions): void {
-    this.#act(options, () => this.#sizing.fit(nodeId, measured), true);
+  fit(nodeId: string, measured?: number, options?: ActOptions): boolean {
+    return !!this.#act(options, () => this.#sizing.fit(nodeId, measured), true);
   }
 
   /** How a view fits its node to its content (`fit`): true when it did. Returns the removal. */

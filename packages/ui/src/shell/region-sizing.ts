@@ -80,11 +80,14 @@ export class RegionSizing {
     });
   }
 
-  fit(nodeId: string, measured?: number): void {
+  /** Fits a node to its content: a view of it that fits itself (`setFitter`), else `measured`; whether either did. */
+  fit(nodeId: string, measured?: number): boolean {
     const node = nodeOf(this.#host.layout.value, nodeId);
     const views = node?.kind === 'group' ? node.views : [];
-    for (const ref of views) if (this.#fitters.get(ref)?.()) return;
-    if (measured !== undefined) this.resize(nodeId, measured);
+    for (const ref of views) if (this.#fitters.get(ref)?.()) return true;
+    if (measured === undefined) return false;
+    this.resize(nodeId, measured);
+    return true;
   }
 
   setFitter(ref: ViewRef, fit: () => boolean): () => void {

@@ -492,6 +492,14 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   region's box less the panes beside the content, within `free`. The shell's own layers keep to the docked parts
   (`--msui-shell-free-*`, `bands.dockedInsets`). A layout write that moves no band computes no geometry
   (`_test/free.quick.ts`).
+- **Its size is its content's** (the fit): the view measures what its content takes across the edge (its frame at its
+  own extent, one observer: `bands.setContent`, an input; before it, the view's `region.size`, else
+  `DefaultBandSize` 96) and the band takes it, at most `band.maxShare` (`ShellOptions.band.maxShare`, 0.4) of the whole
+  main area along it (not of what other bands leave; `bands.capOf`), the rest scrolling inside it. A drag on its inner
+  edge (a `separator`, the arrows by 16 px, 64 with Shift) sets a size the person keeps (`bands.setSize`: from one 24 px
+  line, `MinBandSize`, up to the cap; written once a frame, the gesture one undo step); a double-click fits it again
+  (`bands.fit`: a view that fits itself does, `setFitter`, else the kept size is forgotten). `resize(band's id, px)`
+  keeps a size too.
 - **Saved with the layout**: a band is a group of one view in `MainNode.bands` with its `edge`, its `mode` (the
   person's; none: the view's `band.mode`, else `over`), its `size` (a kept size; none: it fits) and `folded`; a stored
   band of a wrong shape refuses the layout (`validateLayout`).

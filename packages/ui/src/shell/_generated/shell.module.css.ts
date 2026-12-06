@@ -13,6 +13,7 @@ export const classes = {
   'band': 'msui-shell-band',
   'bandBody': 'msui-shell-bandBody',
   'bandFade': 'msui-shell-bandFade',
+  'bandResize': 'msui-shell-bandResize',
   'bands': 'msui-shell-bands',
   'bottomHandle': 'msui-shell-bottomHandle',
   'busy': 'msui-shell-busy',
@@ -430,12 +431,69 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 
 .msui-shell-bandBody {
   overscroll-behavior: contain;
-  flex-direction: column;
   flex: auto;
   min-width: 0;
   min-height: 0;
-  display: flex;
   overflow: auto;
+
+  [data-edge="top"] > &, [data-edge="bottom"] > & {
+    overflow-x: hidden;
+
+    & > * {
+      height: max-content;
+    }
+  }
+
+  [data-edge="left"] > &, [data-edge="right"] > & {
+    overflow-y: hidden;
+
+    & > * {
+      width: max-content;
+      height: 100%;
+    }
+  }
+}
+
+.msui-shell-bandResize {
+  z-index: 1;
+  touch-action: none;
+  position: absolute;
+
+  [data-edge="top"] > & {
+    cursor: ns-resize;
+    height: 6px;
+    bottom: -3px;
+    left: 0;
+    right: 0;
+  }
+
+  [data-edge="bottom"] > & {
+    cursor: ns-resize;
+    height: 6px;
+    top: -3px;
+    left: 0;
+    right: 0;
+  }
+
+  [data-edge="left"] > & {
+    cursor: ew-resize;
+    width: 6px;
+    top: 0;
+    bottom: 0;
+    right: -3px;
+  }
+
+  [data-edge="right"] > & {
+    cursor: ew-resize;
+    width: 6px;
+    top: 0;
+    bottom: 0;
+    left: -3px;
+  }
+
+  &:focus-visible, &[data-dragging] {
+    background: var(--msui-accent);
+  }
 }
 
 .msui-shell-bandFade {

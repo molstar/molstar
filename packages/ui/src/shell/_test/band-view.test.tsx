@@ -14,9 +14,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { flush } from '../../dom/index.js';
+import { flush, flushFrame } from '../../dom/index.js';
+import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import type { ShellOptions } from '../shell-model.js';
-import { type Mounted, mountShell, probeView } from './fixture.js';
+import { key, type Mounted, mountShell, probeView, stubResizeObserver } from './fixture.js';
 
 let m: Mounted | undefined;
 afterEach(() => {
@@ -98,5 +99,53 @@ describe('bands drawn', () => {
     m.shell.place('track', 'off');
     flush();
     expect(m.q('[data-band="track"]')).toBeNull();
+  });
+});
+
+describe('the fit drawn', () => {
+  it("takes its content's measured extent, at most 0.4 of the main area, the body scrolling past it", () => {
+    const ro = stubResizeObserver();
+    const m = mountBands();
+    const frame = band(m, 'track').querySelector<HTMLElement>('[data-band-body] > *')!;
+    ro.resize(frame, { height: 80 });
+    expect(px(band(m, 'track'), 'height')).toBe(80);
+    ro.resize(frame, { height: 500 });
+    expect(px(band(m, 'track'), 'height')).toBe(160);
+    expect(css).toMatch(/\.msui-shell-bandBody \{[^}]*overflow: auto/);
+  });
+
+  it('a drag on its inner edge keeps a size, written once a frame; a double-click fits again; the arrows step it', () => {
+    stubPointerCapture();
+    const m = mountBands();
+    const handle = band(m, 'track').querySelector<HTMLElement>('[data-band-resize]')!;
+    expect(handle.getAttribute('role')).toBe('separator');
+    expect(handle.getAttribute('aria-label')).toBe('Resize Track');
+    let writes = 0;
+    const sub = m.shell.layout.subscribe(() => writes++);
+    writes = 0;
+    handle.dispatchEvent(pointer('pointerdown', { x: 10, y: 60 }));
+    handle.dispatchEvent(pointer('pointermove', { x: 10, y: 70 }));
+    handle.dispatchEvent(pointer('pointermove', { x: 10, y: 80 }));
+    handle.dispatchEvent(pointer('pointermove', { x: 10, y: 96 }));
+    expect(writes).toBe(0);
+    flushFrame();
+    flush();
+    // three moves, one frame: one layout write
+    expect(writes).toBe(1);
+    handle.dispatchEvent(pointer('pointerup', { x: 10, y: 96 }));
+    flush();
+    expect(m.shell.bands.of('track')?.size).toBe(96);
+    expect(px(band(m, 'track'), 'height')).toBe(96);
+    sub.unsubscribe();
+    // the gesture is one undo step
+    m.shell.undoLayout();
+    flush();
+    expect(m.shell.bands.of('track')?.size).toBeUndefined();
+    key(handle, 'ArrowDown');
+    expect(m.shell.bands.of('track')?.size).toBe(76);
+    handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    flush();
+    expect(m.shell.bands.of('track')?.size).toBeUndefined();
+    expect(px(band(m, 'track'), 'height')).toBe(60);
   });
 });

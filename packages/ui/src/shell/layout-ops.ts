@@ -313,9 +313,13 @@ export function setFold(layout: ShellLayout, groupId: string, fold: GroupFold | 
 
 /**
  * A docked node's size (px, the node that takes the rest has none): at least `MinGroupSize` across (a docked width), a
- * pane's `MinPaneSize` in the main area's region and down a column (a height: a column's groups, the bottom group).
+ * pane's `MinPaneSize` in the main area's region and down a column (a height: a column's groups, the bottom group); a
+ * band's kept size at least `MinBandSize`.
  */
 export function resizeNode(layout: ShellLayout, id: string, size: number): ShellLayout {
+  // a band keeps the size it is given (shell §2.1, Bands): one line at least, its cap the geometry's
+  const band = mainNode(layout).bands?.find((b) => b.id === id);
+  if (band) return setBand(layout, band.views[0], { size: Math.max(MinBandSize, Math.round(size)) });
   const parent = layoutIndex(layout).parents.get(id);
   const height = parent?.kind === 'split' && parent.dir === 'column';
   const s = Math.max(height || regionHas(layout, id) ? MinPaneSize : MinGroupSize, Math.round(size));

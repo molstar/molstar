@@ -175,10 +175,13 @@ export class ShellBands {
   readonly #write: BandWrite;
   readonly #states: BandStates;
 
-  constructor(shell: ShellModel, states: BandStates, write: BandWrite) {
+  readonly #maxShare: number;
+
+  constructor(shell: ShellModel, states: BandStates, write: BandWrite, maxShare = BandMaxShare) {
     this.#shell = shell;
     this.#states = states;
     this.#write = write;
+    this.#maxShare = maxShare;
   }
 
   /** Where the bands lie (their boxes in the main area's px; what they take of its edges). */
@@ -230,6 +233,33 @@ export class ShellBands {
   setMode(ref: ViewRef, mode: BandMode, options?: ActOptions): void {
     if (!this.of(ref) || !this.#mayMove(ref, options)) return;
     this.#write(options, (l) => setBand(l, ref, { mode }));
+  }
+
+  /** The most `ref`'s band takes across its edge now (`maxShare` of the main area along it). */
+  capOf(ref: ViewRef): number {
+    const b = this.of(ref);
+    return b ? bandCap(b.edge, this.#shell.area.value, this.#maxShare) : MinBandSize;
+  }
+
+  /**
+   * A size the person keeps (a drag on its inner edge, its keys): from one line (`MinBandSize`) up to its cap; kept
+   * with the layout, so its content growing no longer grows it. The person's not while locked.
+   */
+  setSize(ref: ViewRef, px: number, options?: ActOptions): void {
+    if (!this.of(ref) || (options?.by === 'person' && this.#shell.locked.value)) return;
+    const size = Math.round(Math.max(MinBandSize, Math.min(this.capOf(ref), px)));
+    this.#write(options, (l) => setBand(l, ref, { size }));
+  }
+
+  /**
+   * Fits it to its content again (a double-click on its inner edge): a view that fits itself does (`setFitter`), else
+   * the kept size is forgotten and it takes its content's extent. The person's not while locked.
+   */
+  fit(ref: ViewRef, options?: ActOptions): void {
+    const b = this.of(ref);
+    if (!b || (options?.by === 'person' && this.#shell.locked.value)) return;
+    if (this.#shell.fit(b.id, undefined, options)) return;
+    this.#write(options, (l) => setBand(l, ref, { size: undefined }));
   }
 
   /** One step nearer its edge (before the band before it there); nothing when it is the nearest. */

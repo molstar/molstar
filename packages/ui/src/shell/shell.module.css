@@ -410,15 +410,78 @@
   }
 }
 
-/* Its body: the view's, scrolling along the band's axis once its content is larger than the band. */
+/* Its body: the view's, scrolling along the band's axis once its content is larger than the band (its size at most
+   `band.maxShare` of the main area). The view takes its content's extent across the edge (measured: the fit), the
+   whole band along it. */
 .bandBody {
-  display: flex;
   flex: 1 1 auto;
-  flex-direction: column;
   min-width: 0;
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+
+  [data-edge="top"] > &,
+  [data-edge="bottom"] > & {
+    overflow-x: hidden;
+
+    & > * {
+      height: max-content;
+    }
+  }
+
+  [data-edge="left"] > &,
+  [data-edge="right"] > & {
+    overflow-y: hidden;
+
+    & > * {
+      width: max-content;
+      height: 100%;
+    }
+  }
+}
+
+/* Its inner edge: a drag keeps a size, the arrows step it, a double-click fits it again; 6 px along the edge. */
+.bandResize {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+
+  [data-edge="top"] > & {
+    right: 0;
+    bottom: -3px;
+    left: 0;
+    height: 6px;
+    cursor: ns-resize;
+  }
+
+  [data-edge="bottom"] > & {
+    top: -3px;
+    right: 0;
+    left: 0;
+    height: 6px;
+    cursor: ns-resize;
+  }
+
+  [data-edge="left"] > & {
+    top: 0;
+    right: -3px;
+    bottom: 0;
+    width: 6px;
+    cursor: ew-resize;
+  }
+
+  [data-edge="right"] > & {
+    top: 0;
+    bottom: 0;
+    left: -3px;
+    width: 6px;
+    cursor: ew-resize;
+  }
+
+  &:focus-visible,
+  &[data-dragging] {
+    background: var(--msui-accent);
+  }
 }
 
 .bandFade {

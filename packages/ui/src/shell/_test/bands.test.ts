@@ -235,3 +235,69 @@ describe('over or pushing', () => {
     expect(s.free.value).toBe(docked);
   });
 });
+
+describe('the fit', () => {
+  function fitted(options: ShellOptions = {}) {
+    const s = new ShellModel({ moves: 'all', ...options });
+    s.setArea(1000, 600);
+    s.registerViews([view('track'), view('bar', { placements: { edges: ['left', 'right'] } })]);
+    s.place('track', 'band', 'top');
+    return s;
+  }
+  const size = (s: ShellModel, ref: string) => s.bands.boxOf(ref)?.size;
+
+  it("takes its content's extent, at most `maxShare` of the main area along it (not of what other bands leave)", () => {
+    const s = fitted();
+    s.bands.setContent('track', 70);
+    expect(size(s, 'track')).toBe(70);
+    s.bands.setContent('track', 400);
+    expect(size(s, 'track')).toBe(240);
+    expect(s.bands.capOf('track')).toBe(240);
+    // the content larger than the band: it scrolls inside
+    expect(s.bands.boxOf('track')?.content).toBe(400);
+    s.place('bar', 'band', 'right');
+    s.bands.setContent('bar', 900);
+    expect(size(s, 'bar')).toBe(400);
+    const narrow = fitted({ band: { maxShare: 0.25 } });
+    narrow.bands.setContent('track', 400);
+    expect(size(narrow, 'track')).toBe(150);
+  });
+
+  it('keeps a size the person sets, from one line up to its cap; its content growing no longer grows it', () => {
+    const s = fitted();
+    s.bands.setContent('track', 70);
+    s.bands.setSize('track', 100, { by: 'person' });
+    expect(s.bands.of('track')?.size).toBe(100);
+    s.bands.setContent('track', 90);
+    expect(size(s, 'track')).toBe(100);
+    s.bands.setSize('track', 4, { by: 'person' });
+    expect(size(s, 'track')).toBe(24);
+    s.bands.setSize('track', 5000, { by: 'person' });
+    expect(size(s, 'track')).toBe(240);
+    // one undo step each
+    s.undoLayout();
+    expect(size(s, 'track')).toBe(24);
+    // the person's not while locked
+    s.locked.set(true);
+    s.bands.setSize('track', 80, { by: 'person' });
+    expect(size(s, 'track')).toBe(24);
+  });
+
+  it('fits its content again: the kept size forgotten, unless the view fits itself', () => {
+    const s = fitted();
+    s.bands.setContent('track', 70);
+    s.bands.setSize('track', 120);
+    s.bands.fit('track', { by: 'person' });
+    expect(s.bands.of('track')?.size).toBeUndefined();
+    expect(size(s, 'track')).toBe(70);
+    // a view that fits itself (`setFitter`): its own size, the shell's resize of the band
+    const undo = s.setFitter('track', () => {
+      s.resize(s.bands.of('track')!.id, 55);
+      return true;
+    });
+    s.bands.setSize('track', 120);
+    s.bands.fit('track', { by: 'person' });
+    expect(size(s, 'track')).toBe(55);
+    undo();
+  });
+});

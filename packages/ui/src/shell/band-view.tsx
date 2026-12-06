@@ -11,10 +11,22 @@
 // pointer) or pushing it (a pane at that edge, its hairline; the region's tree inset by the pushing bands).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { bind, For, Show, setAttr, setStyle, watch } from '../dom/index.js';
+import {
+  bind,
+  drag,
+  For,
+  frameState,
+  observeResize,
+  on,
+  onCleanup,
+  Show,
+  setAttr,
+  setStyle,
+  watch,
+} from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { type BandBox, NoBands } from './bands.js';
-import { bandsOf, type ViewRef } from './layout.js';
+import { across, type BandBox, NoBands } from './bands.js';
+import { bandsOf, MinBandSize, type Side, type ViewRef } from './layout.js';
 import { KeptFrame } from './layer-hosts.js';
 import type { ShellModel } from './shell-model.js';
 import type { ViewBodies } from './view-bodies.js';
@@ -67,9 +79,21 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
       <Show when={derive(mode, (m) => m === 'over')}>
         {() => <div class={classes.bandFade} data-band-fade="" aria-hidden="true" />}
       </Show>
+      <BandResize shell={shell} ref={ref} box={box} />
     </section>
   ) as HTMLElement;
   bind(title, (t) => setAttr(el, 'aria-label', t));
+  // The fit (shell §2.1, Bands): what its content measures across its edge, told to the model while it shows (its size
+  // is its content's, at most its cap, unless the person keeps one); one observer, its size read (no layout forced).
+  const frame = el.querySelector<HTMLElement>('[data-band-body] > *') ?? undefined;
+  const measure = () => {
+    const b = box.value;
+    if (!b || !frame) return;
+    const px = across(b.edge) ? frame.clientHeight : frame.clientWidth;
+    if (px > 0) shell.bands.setContent(ref, px);
+  };
+  observeResize(frame, measure);
+  onCleanup(() => shell.bands.setContent(ref, undefined));
   watch([box], () => {
     const b = box.value;
     // folded (no box): it takes no room, its button is in the corner stack
@@ -81,6 +105,77 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
     setStyle(el, 'top', `${b.rect.y}px`);
     setStyle(el, 'width', `${b.rect.width}px`);
     setStyle(el, 'height', `${b.rect.height}px`);
+  });
+  return el;
+}
+
+/** How a band grows along its axis as the pointer moves: away from its edge (+1 at the top and left, -1 else). */
+const growth = (edge: Side) => (edge === 'top' || edge === 'left' ? 1 : -1);
+
+/**
+ * A band's inner edge (shell §2.1, Bands): a drag sets a size the person keeps (a layout write a frame at most, the
+ * gesture one undo step), the arrows by 16 px (64 with Shift), a double-click fits it to its content again.
+ */
+function BandResize(props: { shell: ShellModel; ref: ViewRef; box: ReadonlyState<BandBox | undefined> }) {
+  const { shell, ref, box } = props;
+  const t = shell.labels;
+  const el = (
+    <div
+      class={classes.bandResize}
+      data-band-resize=""
+      role="separator"
+      tabIndex={0}
+      aria-label={derive(shell.paneTitle(ref), (title) => t.resizeBand(title))}
+      aria-valuemin={String(MinBandSize)}
+    />
+  ) as HTMLElement;
+  watch([box], () => {
+    const b = box.value;
+    if (!b) return;
+    setAttr(el, 'aria-orientation', across(b.edge) ? 'horizontal' : 'vertical');
+    setAttr(el, 'aria-valuenow', String(b.size));
+    setAttr(el, 'aria-valuemax', String(shell.bands.capOf(ref)));
+  });
+  const next = frameState(0);
+  watch([next], () => {
+    if (next.value > 0) shell.bands.setSize(ref, next.value, { by: 'person' });
+  });
+  on<KeyboardEvent>(el, 'keydown', (e) => {
+    const b = box.value;
+    if (!b) return;
+    const keys = across(b.edge) ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+    const i = keys.indexOf(e.key);
+    if (i < 0) return;
+    e.preventDefault();
+    const step = (e.shiftKey ? 64 : 16) * (i === 0 ? -1 : 1) * growth(b.edge);
+    shell.bands.setSize(ref, b.size + step, { by: 'person' });
+  });
+  on(el, 'dblclick', () => shell.bands.fit(ref, { by: 'person' }));
+  // the drag is one act of the person's: one undo step, at its end (docking L2)
+  let act: (() => void) | undefined;
+  onCleanup(() => act?.());
+  drag(el, {
+    start: (e) => {
+      const b = box.value;
+      if (!b) return undefined;
+      e.preventDefault();
+      act = shell.layoutStep();
+      el.setAttribute('data-dragging', '');
+      return {
+        from: across(b.edge) ? e.clientY : e.clientX,
+        size: b.size,
+        sign: growth(b.edge),
+        across: across(b.edge),
+      };
+    },
+    move: (e, s) => next.offer(s.size + ((s.across ? e.clientY : e.clientX) - s.from) * s.sign),
+    end: (_s, how) => {
+      el.removeAttribute('data-dragging');
+      // the size at its end written now (the frame lane would a frame later), then the step taken
+      if (how === 'up' && next.latest > 0) shell.bands.setSize(ref, next.latest, { by: 'person' });
+      act?.();
+      act = undefined;
+    },
   });
   return el;
 }
