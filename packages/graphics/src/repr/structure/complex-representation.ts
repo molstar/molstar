@@ -68,20 +68,31 @@ export function ComplexRepresentation<P extends StructureParams>(
 
     const task = Task.create('Creating or updating ComplexRepresentation', async (runtime) => {
       let newVisual = false;
-      if (!visual) {
-        visual = createVisual(visualCtor, materialId, _structure, _props, graphics);
-        newVisual = true;
-      } else if (visual.mustRecreate?.(_structure, _props, graphics)) {
-        visual.destroy();
-        visual = createVisual(visualCtor, materialId, _structure, _props, graphics);
-        newVisual = true;
+      // twice at most: a visual whose update chose another variant, or failed choosing it (`selectVisual`: a surface
+      // the GPU could not draw), is recreated as that once
+      let current: ComplexVisual<P> | undefined = visual;
+      for (let pass = 0; pass < 2; ++pass) {
+        if (!current) {
+          current = createVisual(visualCtor, materialId, _structure, _props, graphics);
+          newVisual = true;
+        } else if (current.mustRecreate?.(_structure, _props, graphics)) {
+          current.destroy();
+          current = createVisual(visualCtor, materialId, _structure, _props, graphics);
+          newVisual = true;
+        } else if (pass > 0) break;
+        visual = current;
+        const data = pass > 0 ? _structure : structure;
+        try {
+          const promise = current.createOrUpdate({ graphics, runtime }, _theme, _props, data);
+          if (promise) await promise;
+        } catch (e) {
+          if (pass > 0 || !current.mustRecreate?.(_structure, _props, graphics)) throw e;
+        }
       }
-      const promise = visual.createOrUpdate({ graphics, runtime }, _theme, _props, structure);
-      if (promise) await promise;
       if (newVisual)
         setState(_state); // current state for new visual
       // a render object made anew has the identity: the transient transform as set
-      else Visual.setPreviewTransform(visual.renderObject, _state.previewTransform);
+      else Visual.setPreviewTransform(current!.renderObject, _state.previewTransform);
       // update list of renderObjects
       renderObjects.length = 0;
       if (visual && visual.renderObject) {

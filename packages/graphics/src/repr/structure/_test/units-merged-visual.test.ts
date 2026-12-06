@@ -1200,6 +1200,64 @@ describe('the merged units visual', async () => {
     repr.destroy();
   });
 
+  for (const fail of [false, true]) {
+    it(`recreates a visual whose update ${fail ? 'failed choosing' : 'chose'} another variant once`, async () => {
+      const plain = ElementSphereImpostorVisual(-1).builder as UnitsVisualGeometryBuilder<ElementSphereParams, Spheres>;
+      // the protein's 'gpu' visual marks it unfit by its update (as a surface past the storage buffers): 'cpu' after
+      const unfit = new Set<number>();
+      const created: string[] = [];
+      const factory = selectVisual(
+        {
+          gpu: (id: number) => {
+            const visual = perGroup(UnitsVisual(plain, id));
+            const createOrUpdate = visual.createOrUpdate;
+            visual.createOrUpdate = (ctx, theme, props, structureGroup) => {
+              const unit = structureGroup?.group.units[0];
+              const updated = createOrUpdate(ctx, theme, props, structureGroup);
+              if (unit !== protein) return updated;
+              unfit.add(unit.id);
+              // failing, as a surface found past the GPU's limits computing it, or drawn empty
+              return fail ? Promise.reject(new Error('past the limits')) : updated;
+            };
+            return visual;
+          },
+          cpu: (id: number) => perGroup(UnitsVisual(plain, id)),
+        },
+        ({ group }: StructureGroup) => {
+          const kind = unfit.has(group.units[0].id) ? 'cpu' : 'gpu';
+          created.push(`${kind} ${group.units[0].id}`);
+          return kind;
+        },
+        () => ['gpu', 'cpu'],
+      );
+      const graphics = { capabilities: { fragDepth: true } } as any;
+      const repr = UnitsRepresentation(
+        'selected',
+        { graphics, ...registries } as any,
+        () => ElementSphereParams,
+        factory,
+      );
+      repr.setTheme(
+        Theme.create(
+          registries as any,
+          { structure },
+          { colorTheme: { name: 'uniform' }, sizeTheme: { name: 'physical' } },
+        ),
+      );
+      await repr.createOrUpdate(PD.getDefaultValues(ElementSphereParams), structure).run();
+      // made by the first update: the protein's 'gpu' visual recreated as 'cpu' once, the others kept
+      expect(unfit.has(protein.id)).toBe(true);
+      const made = (kind: string) => created.filter((c) => c === `${kind} ${protein.id}`).length;
+      expect(made('cpu')).toBeGreaterThan(0);
+      const before = created.length;
+      await repr.createOrUpdate({}, structure).run();
+      // nothing recreated by the next update
+      expect(repr.renderObjects.length).toBe(structure.unitSymmetryGroups.length);
+      expect(created.slice(before).every((c) => !c.startsWith('gpu') || !c.endsWith(` ${protein.id}`))).toBe(true);
+      repr.destroy();
+    });
+  }
+
   /**
    * the split spheres batched (`batched`): each geometry a member of the open batch (`joinComputeBatch`), made once
    * the batch runs; `log` its joins and runs by unit, `fail` a unit whose geometry throws once its batch runs (each

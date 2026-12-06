@@ -1252,6 +1252,11 @@ fn main(
                     let d = p - centre;
                     var qd: f32;
                     if (degree < 0) {
+                        // a zero semi-axis (radii and offset 0: one atom, collinear or coplanar ones): no finite
+                        // q, as the CPU's, which skips it (not left to a NaN's comparison)
+                        if (any(vec3<f32>(blobs[o + 1u].w, blobs[o + 2u].w, blobs[o + 3u].w) <= vec3<f32>(0.0))) {
+                            continue;
+                        }
                         let l0 = dot(d, blobs[o + 1u].xyz);
                         let l1 = dot(d, blobs[o + 2u].xyz);
                         let l2 = dot(d, blobs[o + 3u].xyz);
@@ -1260,7 +1265,7 @@ fn main(
                         // the radius in the cell's direction from the coefficients, within its fit's clamp
                         let radius = blobs[o].w;
                         let dist = length(d);
-                        if (dist > 2.0 * radius) {
+                        if (!(radius > 0.0) || dist > 2.0 * radius) {
                             continue;
                         }
                         let dir = select(vec3<f32>(0.0, 0.0, 1.0), d / dist, dist > 1e-12);

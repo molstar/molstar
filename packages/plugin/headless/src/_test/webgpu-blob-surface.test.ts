@@ -20,6 +20,7 @@ import type { TimerResult } from '@molstar/graphics/gl/timer';
 import type { WebGPUContext } from '@molstar/graphics/gl/webgpu/context';
 import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import { openComputeBatch } from '@molstar/graphics/gl/compute/batch';
+import { releaseScratchBuffers, ScratchIdleMs } from '@molstar/graphics/gl/compute/scratch';
 import { UnitsRepresentation } from '@molstar/graphics/repr/structure/units-representation';
 import {
   BlobSurfaceMeshParams,
@@ -349,6 +350,54 @@ describe.skipIf(!WebGPU.module)('blob surfaces on WebGPU', () => {
     } finally {
       setTimingMode(false);
       log.mockRestore();
+      plugin.dispose();
+    }
+  });
+
+  // radii and offset 0: blobs of one atom, or of collinear or coplanar atoms, have a zero semi-axis; the CPU's `q`
+  // there is not finite and they add nothing, the GPU's skip them too (no NaN in the field, no vertex of one)
+  it('leaves out blobs with a zero semi-axis, as the CPU', async () => {
+    const { plugin, graphics, structure } = await load1cbs();
+    try {
+      const size = { ...physicalSize(structure), size: () => 0 };
+      for (const blobShape of [{ name: 'ellipsoid', params: {} } as const, Sh4]) {
+        const props = defaults({ blobSize: 3, radiusOffset: 0, blobShape });
+        const c = await compare(graphics, structure, props, undefined, size);
+        expect(c.errors).toEqual([]);
+        const { vertices, vertexCount } = (await c.mesh.arena.read(graphics.compute!, c.mesh.vertexCount))!;
+        for (let i = 0; i < 4 * vertexCount; ++i) expect(Number.isFinite(vertices[i])).toBe(true);
+        // the ellipsoids' as the CPU's; spherical harmonics of radii 0 a few triangles apart (degenerate fits)
+        if (blobShape.name === 'ellipsoid') expect(c.gpuTriangles).toBe(c.cpuTriangles);
+      }
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  // the clustering's buffers (grown to the largest stack) released once no stack ran for a while, as scratch buffers
+  it('releases its clustering buffers once idle', async () => {
+    const { plugin, graphics, structure } = await load1cbs();
+    // the release armed after the extraction: faked from before it
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      const compute = graphics.compute!;
+      const theme = { size: physicalSize(structure) } as Theme;
+      const mesh = await createStructureBlobSurfaceTextureMesh(
+        { runtime: SyncRuntimeContext, graphics },
+        structure,
+        theme,
+        defaults({}),
+      );
+      await mesh.arena.extracted;
+      await graphics.resources.pending.whenReady();
+      // the scratch buffers released first: what drops after is the clustering's
+      releaseScratchBuffers(compute);
+      const held = compute.getStorageBufferByteCount();
+      vi.advanceTimersByTime(ScratchIdleMs + 100);
+      // at least its atoms' (16 B each)
+      expect(held - compute.getStorageBufferByteCount()).toBeGreaterThanOrEqual(16 * structure.elementCount);
+    } finally {
+      vi.useRealTimers();
       plugin.dispose();
     }
   });

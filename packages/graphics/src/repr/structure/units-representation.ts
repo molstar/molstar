@@ -319,27 +319,36 @@ export function UnitsRepresentation<P extends StructureParams>(
    * `visual` updated, or a visual of `structureGroup` created when there is none or it must be recreated
    * (`mustRecreate`); `withData` false updates `visual` by the props and theme only, its group unchanged. A promise
    * only where the visual's update is one: a recolor of many units updates them all synchronously, without a promise
-   * each (callers await only a promise)
+   * each (callers await only a promise). A visual whose update chose another variant, or failed choosing it
+   * (`selectVisual`: a surface the GPU could not draw), is recreated as that once, `again` false then
    */
   function createOrUpdateVisual(
     runtime: RuntimeContext,
     visual: UnitsVisual<P> | undefined,
     structureGroup: StructureGroup,
     withData = true,
+    again = true,
   ): UnitsVisual<P> | Promise<UnitsVisual<P>> {
     const ctx = getVisualContext(runtime);
+    const recreate = (v: UnitsVisual<P>) => again && !!v.mustRecreate?.(structureGroup, _props, graphics);
+    const settled = (v: UnitsVisual<P>) =>
+      recreate(v) ? createOrUpdateVisual(runtime, v, structureGroup, true, false) : v;
+    const failed = (v: UnitsVisual<P>) => (e: unknown) => {
+      if (!recreate(v)) throw e;
+      return createOrUpdateVisual(runtime, v, structureGroup, true, false);
+    };
     if (visual && !visual.mustRecreate?.(structureGroup, _props, graphics)) {
       const promise = visual.createOrUpdate(ctx, _theme, _props, withData ? structureGroup : undefined);
-      return promise ? promise.then(() => visual) : visual;
+      return promise ? promise.then(() => settled(visual), failed(visual)) : visual;
     }
     visual?.destroy();
     const created = createVisual(visualCtor, materialId, structureGroup, _props, graphics);
     const finish = () => {
       setVisualState(created, structureGroup.group, _state, true); // current state for new visual
-      return created;
+      return settled(created);
     };
     const promise = created.createOrUpdate(ctx, _theme, _props, structureGroup);
-    return promise ? promise.then(finish) : finish();
+    return promise ? promise.then(finish, failed(created)) : finish();
   }
 
   /** updates one after another, see `Representation.createUpdateQueue` */

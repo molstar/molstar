@@ -362,6 +362,27 @@ export interface BlobGridSegment {
   readonly box: Box3D;
 }
 
+/** The grid cells and atoms of a clustering's segments (`getBlobClusteringBytes`), summed over a stack's */
+export interface BlobClusteringSize {
+  cells: number;
+  atoms: number;
+}
+
+/** The grid cells of a segment of `atomCount` atoms in `box` (`getBlobGridSegmentRecords`), its atoms */
+export function getBlobClusteringSize(box: Box3D, atomCount: number, blobSize: number): BlobClusteringSize {
+  if (atomCount === 0) return { cells: 0, atoms: 0 };
+  const { size } = getGridLookup3DLayout(box, Vec3.create(blobSize, blobSize, blobSize), atomCount);
+  return { cells: size[0] * size[1] * size[2], atoms: atomCount };
+}
+
+/**
+ * The largest buffer of a clustering, its fits and their field's groups (`createBlobClustering`) for `size`: the atoms
+ * (16 B each), the cells' (4 B), the blobs' (`getBlobVec4s` of `degree`, for as many groups as cells or atoms)
+ */
+export function getBlobClusteringBytes({ cells, atoms }: BlobClusteringSize, degree?: number) {
+  return Math.max(16 * atoms, 4 * (cells + 1), 16 * getBlobVec4s(degree) * Math.min(cells, atoms));
+}
+
 /** u32 words of a segment's record (`BlobBinSchema.segments`) */
 export const BlobGridSegmentWords = 12;
 
@@ -474,7 +495,8 @@ export interface BlobClustering {
    * (`clustering`: `kMeans3D` without reseeding empty clusters, its early stop a fixed point the passes past it keep)
    * or e-means epochs (`emeans`: `eMeans3D` as the blob grouping runs it, `BlobEMeansBatches` batches an epoch, no
    * revival; the groups those of the last epoch's assignment). In its own compute passes, not submitted; nothing is
-   * read back. An atom with a non-finite coordinate is in no group
+   * read back. An atom with a non-finite coordinate is in no group. None for no atoms, or buffers past a storage
+   * buffer (`getBlobClusteringBytes`)
    */
   run: (
     atoms: StorageBuffer,
@@ -504,6 +526,8 @@ export interface BlobClustering {
     /** per atom of the batch its group in the field, else its index in its segment */
     atomGroups?: StorageBuffer,
   ) => BlobDensityBricks | undefined;
+  /** its buffers released (made again by the next run), its kernels kept: after the last run's commands are recorded */
+  releaseBuffers: () => void;
   destroy: () => void;
 }
 
@@ -786,6 +810,9 @@ export function createBlobClustering(compute: ComputeContext): BlobClustering {
         cellCount,
         segments.reduce((n, s) => n + s.atomCount, 0),
       );
+      // its buffers within a storage buffer (the fits' of their shape checked by the caller: `getBlobClusteringBytes`)
+      if (getBlobClusteringBytes({ cells: cellCount, atoms: atomCount }) > compute.maxStorageBufferSize)
+        return undefined;
 
       const segmentBuffer = buffer('segments', records.byteLength);
       segmentBuffer.write(records);
@@ -1087,6 +1114,12 @@ export function createBlobClustering(compute: ComputeContext): BlobClustering {
       }).dispatchIndirect(args, 0);
       compute.endComputePass();
       return { brickDim, capacity, meta, data, args, segments: { table, args: segmentArgs, metaSegments }, records };
+    },
+    releaseBuffers: () => {
+      for (const b of buffers.values()) b.destroy();
+      buffers.clear();
+      lastRun = undefined;
+      lastFit = undefined;
     },
     destroy: () => {
       for (const k of kernels) k.destroy();

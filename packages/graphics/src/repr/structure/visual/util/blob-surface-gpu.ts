@@ -21,11 +21,14 @@ import {
   BlobFieldRecordWords,
   type BlobShShape,
   createBlobClustering,
+  getBlobClusteringBytes,
+  getBlobClusteringSize,
   readBlobFieldRecord,
 } from '@molstar/graphics/gl/compute/blob-surface';
 import { getBatchedIsosurfaceKernels, IsosurfaceBrickSize } from '@molstar/graphics/gl/compute/marching-cubes/compute';
 import type { ArenaExtractionResult } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { getSegmentBrickSlack } from '@molstar/graphics/gl/compute/molecular-surface';
+import { ScratchIdleMs } from '@molstar/graphics/gl/compute/scratch';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import {
   computeTextureMeshIsosurface,
@@ -209,18 +212,51 @@ function setNeeds(key: object, needs: Needs) {
   lastNeeds.set(key, list);
 }
 
-/** A context's clustering and its buffers, one stack at a time: used until its extraction is recorded */
-type Shared = { clustering: BlobClustering; atoms?: StorageBuffer; groups?: StorageBuffer; queue: Promise<unknown> };
+/**
+ * A context's clustering and its buffers, one stack at a time: used until its extraction is recorded. Its buffers
+ * released once no stack ran for a while (`ScratchIdleMs`, as scratch buffers), the clustering's kernels kept
+ */
+type Shared = {
+  clustering: BlobClustering;
+  atoms?: StorageBuffer;
+  groups?: StorageBuffer;
+  queue: Promise<unknown>;
+  /** the stacks queued or running */
+  pending: number;
+  release?: ReturnType<typeof setTimeout>;
+};
 const shared = new WeakMap<ComputeContext, Shared>();
 function getShared(compute: ComputeContext) {
   let s = shared.get(compute);
-  if (!s) shared.set(compute, (s = { clustering: createBlobClustering(compute), queue: Promise.resolve() }));
+  if (!s) {
+    s = { clustering: createBlobClustering(compute), queue: Promise.resolve(), pending: 0 };
+    shared.set(compute, s);
+  }
   return s;
 }
 function runExclusive<T>(s: Shared, fn: () => Promise<T>): Promise<T> {
-  const run = s.queue.then(fn, fn);
+  clearTimeout(s.release);
+  s.release = undefined;
+  s.pending += 1;
+  const run = s.queue.then(fn, fn).finally(() => {
+    s.pending -= 1;
+    if (s.pending === 0) armRelease(s);
+  });
   s.queue = run.catch(() => {});
   return run;
+}
+/** The buffers released once idle: destroying waits for the submission of the commands recorded with them */
+function armRelease(s: Shared) {
+  s.release = setTimeout(() => {
+    s.release = undefined;
+    if (s.pending > 0) return;
+    s.clustering.releaseBuffers();
+    s.atoms?.destroy();
+    s.groups?.destroy();
+    s.atoms = s.groups = undefined;
+  }, ScratchIdleMs);
+  // not keeping Node (headless rendering, tests) alive: its timers are objects, browsers' numbers
+  if (typeof s.release === 'object') s.release.unref();
 }
 
 /** A buffer of `shared` holding `data`, grown as needed */
@@ -285,13 +321,14 @@ export function isBlobSurfaceGpuSupported(compute: ComputeContext) {
 }
 
 /**
- * Why the first grid of atoms in `box` (radii up to `maxRadius`) doesn't fit the GPU, if it doesn't: its bricks past
- * the flags' limit, or past the device's slots (a field's marked bricks are nearly all of a dense grid's: past them,
- * drawn incomplete)
+ * Why the first grid of `atomCount` atoms in `box` (radii up to `maxRadius`) doesn't fit the GPU, if it doesn't: its
+ * bricks past the flags' limit, or past the device's slots (a field's marked bricks are nearly all of a dense grid's:
+ * past them, drawn incomplete), or its clustering's buffers past a storage buffer
  */
 export function getBlobSurfaceGpuGridFit(
   box: Box3D,
   maxRadius: number,
+  atomCount: number,
   props: BlobSurfaceGpuProps,
   compute: ComputeContext,
 ) {
@@ -299,7 +336,14 @@ export function getBlobSurfaceGpuGridFit(
   const { bricks } = getGrid({ box, maxRadius }, props, undefined, maxSlots);
   if (bricks > MaxBricks) return `the grid has ${bricks} bricks, at most ${MaxBricks}`;
   if (bricks > maxSlots) return `the grid has ${bricks} bricks, past the device's ${maxSlots} slots`;
+  const bytes = getBlobClusteringBytes(getBlobClusteringSize(box, atomCount, props.blobSize), props.sh?.degree);
+  if (bytes > compute.maxStorageBufferSize) {
+    return `its clustering needs a buffer of ${bytes} bytes, past the device's ${compute.maxStorageBufferSize}`;
+  }
 }
+
+/** A blob surface past the GPU's limits, found computing it: on the CPU from then on (`markBlobSurfaceGpuUnfit`) */
+export class BlobSurfaceGpuLimitError extends Error {}
 
 /** Whether the blobs of a field's record are within its grid, its marks too */
 function isWithin(beg: Vec3, end: Vec3, dim: Vec3) {
@@ -368,7 +412,12 @@ async function extractStacked(
     count += requests[k].atoms.count;
     if (requests[k].atoms.groups) mapped = true;
   }
-  if (bx * by * bz > MaxBricks) throw new Error('blob surface grid exceeds the GPU limits');
+  if (bx * by * bz > MaxBricks) throw new BlobSurfaceGpuLimitError('blob surface grid exceeds the GPU limits');
+  const size = { cells: 0, atoms: 0 };
+  for (const { atoms } of requests) addClusteringSize(size, atoms, props);
+  if (getBlobClusteringBytes(size, props.sh?.degree) > compute.maxStorageBufferSize) {
+    throw new BlobSurfaceGpuLimitError('blob surface clustering exceeds a storage buffer');
+  }
 
   // a unit's atoms after the previous unit's; groups where any unit's are not their places
   let data = requests[0].atoms.data;
@@ -413,14 +462,14 @@ async function extractStacked(
   let bricks: ReturnType<typeof clustering.field>;
   try {
     if (!clustering.run(atomBuffer, segments, props.blobSize, iterations, method)) {
-      throw new Error('blob surface clustering exceeds the GPU limits');
+      throw new BlobSurfaceGpuLimitError('blob surface clustering exceeds the GPU limits');
     }
     clustering.fit(props.radiusOffset, props.sh);
     bricks = clustering.field(layout, resolution, smoothness, groupBuffer);
   } finally {
     if (isTimingMode) graphics.timer.groupEnd('computeBlobSurfaceField');
   }
-  if (!bricks) throw new Error('blob surface field exceeds a storage buffer');
+  if (!bricks) throw new BlobSurfaceGpuLimitError('blob surface field exceeds a storage buffer');
 
   const units = requests.map(({ holder, target }, k) => {
     const { min, dim } = grids[k];
@@ -507,13 +556,27 @@ async function computeBatch(entries: readonly BatchEntry[]) {
   }
 }
 
+/** `size` grown by the clustering's of `atoms` (`getBlobClusteringSize`) */
+function addClusteringSize(
+  size: { cells: number; atoms: number },
+  atoms: BlobSurfaceAtoms,
+  props: BlobSurfaceGpuProps,
+) {
+  const { cells } = getBlobClusteringSize(atoms.box, atoms.count, props.blobSize);
+  size.cells += cells;
+  size.atoms += atoms.count;
+  return size;
+}
+
 /**
- * `list` in runs whose stack is within `MaxStackCells` along z and `MaxBricks`, and whose slots are within the
- * device's (`getMaxSlots`)
+ * `list` in runs whose stack is within `MaxStackCells` along z and `MaxBricks`, whose slots are within the device's
+ * (`getMaxSlots`), and whose clustering's buffers within a storage buffer (`getBlobClusteringBytes`)
  */
 function chunkStacks(list: readonly BatchEntry[]) {
   const grids = list.map((e) => getRequestGrid(e.request));
-  const maxSlots = getMaxSlots(list[0].request.graphics.compute);
+  const { compute } = list[0].request.graphics;
+  const maxSlots = getMaxSlots(compute);
+  const degree = list[0].request.props.sh?.degree;
   let bx = 1;
   let by = 1;
   for (const { brickDim } of grids) {
@@ -524,18 +587,23 @@ function chunkStacks(list: readonly BatchEntry[]) {
   let chunk: (typeof chunks)[number] = { entries: [], grids: [] };
   let z = 0;
   let slots = 0;
+  let size = { cells: 0, atoms: 0 };
   for (let k = 0; k < list.length; ++k) {
     const slab = grids[k].brickDim[2];
+    const { atoms, props } = list[k].request;
+    const next = addClusteringSize({ ...size }, atoms, props);
     const over =
       (z + slab) * IsosurfaceBrickSize > MaxStackCells ||
       (z + slab) * bx * by > MaxBricks ||
-      slots + grids[k].capacity > maxSlots;
+      slots + grids[k].capacity > maxSlots ||
+      getBlobClusteringBytes(next, degree) > compute.maxStorageBufferSize;
     if (chunk.entries.length > 0 && over) {
       chunks.push(chunk);
       chunk = { entries: [], grids: [] };
       z = 0;
       slots = 0;
-    }
+      size = addClusteringSize({ cells: 0, atoms: 0 }, atoms, props);
+    } else size = next;
     chunk.entries.push(list[k]);
     chunk.grids.push(grids[k]);
     z += slab;

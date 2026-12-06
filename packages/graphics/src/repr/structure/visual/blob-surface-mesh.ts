@@ -49,6 +49,7 @@ import {
   type BlobSurfaceAtoms,
   type BlobSurfaceMeta,
   type BlobSurfaceGpuProps,
+  BlobSurfaceGpuLimitError,
   computeArenaBlobSurface,
   estimateBlobSurfaceVertexCount,
   getBlobSurfaceAtoms,
@@ -284,8 +285,16 @@ function computeGathered(
   const gpuProps = getGpuProps(props, resolution);
   // the CPU's sphere: of the unit's or structure's boundary, the atoms' largest radius and the props
   const { unit, structure, atoms } = gathered;
-  const boundary = (unit ?? structure).boundary.sphere;
+  const target = unit ?? structure;
+  const boundary = target.boundary.sphere;
   const sphere = getBlobSurfaceBoundingSphere(Sphere3D(), boundary, atoms.maxRadius, props, resolution);
+  const compute = graphics.compute!;
+  // the first grid by the atoms' radii, not their bound (`MaxRadiusBound`), and their count: past the limits on the CPU
+  const unfit = getBlobSurfaceGpuGridFit(gathered.box, atoms.maxRadius, atoms.count, gpuProps, compute);
+  if (unfit) {
+    setBlobGpuUnfit(target, props);
+    return Promise.reject(new BlobSurfaceGpuLimitError(`blob surface: ${unfit}`));
+  }
   return computeArenaBlobSurface(
     graphics as typeof graphics & { compute: NonNullable<typeof graphics.compute> },
     atoms,
@@ -295,7 +304,47 @@ function computeGathered(
     estimateBlobSurfaceVertexCount(gathered.box, resolution),
     textureMesh,
     batched,
-  );
+  ).catch((e) => {
+    // its representation recreates the visual as the CPU's (`selectVisual`)
+    if (e instanceof BlobSurfaceGpuLimitError) setBlobGpuUnfit(target, props);
+    throw e;
+  });
+}
+
+/**
+ * Surfaces found past the GPU's limits computing them (`BlobSurfaceGpuLimitError`): the CPU's for them, at their
+ * element count or more (`getBlobSurfaceGpuFallbackReason`). Keyed by the model's hierarchy (kept across a trajectory's
+ * frames), the unit's invariant id or the structure's, and the props the grid and clustering depend on
+ */
+const blobGpuUnfit = new WeakMap<object, Map<string, number>>();
+
+function getBlobGpuUnfitKey(target: Structure | Unit, props: BlobDensityProps) {
+  const isStructure = 'units' in target;
+  const model = isStructure ? target.models[0] : target.model;
+  const shape = props.blobShape.name === 'sphericalHarmonics' ? `sh ${props.blobShape.params.degree}` : 'ellipsoid';
+  const where = isStructure ? 'structure' : `unit ${target.invariantId}`;
+  return {
+    owner: (model?.atomicHierarchy ?? target) as object,
+    key: `${where} ${props.blobSize} ${props.radiusOffset} ${props.resolution} ${props.adjustResolution} ${shape}`,
+  };
+}
+
+function getElementCount(target: Structure | Unit) {
+  return 'units' in target ? target.elementCount : target.elements.length;
+}
+
+function setBlobGpuUnfit(target: Structure | Unit, props: BlobDensityProps) {
+  const { owner, key } = getBlobGpuUnfitKey(target, props);
+  let keys = blobGpuUnfit.get(owner);
+  if (!keys) blobGpuUnfit.set(owner, (keys = new Map()));
+  const count = getElementCount(target);
+  keys.set(key, Math.min(count, keys.get(key) ?? count));
+}
+
+function isBlobGpuUnfit(target: Structure | Unit, props: BlobDensityProps) {
+  const { owner, key } = getBlobGpuUnfitKey(target, props);
+  const count = blobGpuUnfit.get(owner)?.get(key);
+  return count !== undefined && getElementCount(target) >= count;
 }
 
 /**
@@ -446,9 +495,10 @@ export function getBlobSurfaceGpuFallbackReason(
   const isUnit = !('units' in target);
   const { box } = target.boundary;
   const gpuProps = getGpuProps(props, getBlobSurfaceResolution(box, props));
-  const unfit = getBlobSurfaceGpuGridFit(box, MaxRadiusBound, gpuProps, graphics.compute);
+  const elementCount = getElementCount(target);
+  const unfit = getBlobSurfaceGpuGridFit(box, MaxRadiusBound, elementCount, gpuProps, graphics.compute);
   if (unfit) return unfit;
-  const elementCount = isUnit ? target.elements.length : target.elementCount;
+  if (isBlobGpuUnfit(target, props)) return 'past the GPU limits before';
   // without the counts: logged once, not once per small unit (`logGpuFallback`)
   if (!(isUnit && isBatchedSurfaceScale(groups)) && elementCount < SmallSurfaceAtoms) {
     return `small (under ${SmallSurfaceAtoms} atoms): about as fast on the CPU`;

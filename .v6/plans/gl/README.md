@@ -264,6 +264,12 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
   preset (an app adds its own), as an extension on the screen-effect API (time, pointer and camera inputs; GLSL on
   WebGL, WGSL on WebGPU), with generic additions in graphics: underlay effects, the pointer in `EffectView`, runtime
   programs with a compile status, and output-only frames that keep the scene's image and accumulation.
+- [idle-shader-precompile.md](idle-shader-precompile.md): planned: the likely next programs, pipelines and kernels
+  (the current props' toggles, layers of the drawn objects, representations not drawn yet, GPU surface kernels)
+  compiled in idle time, bounded, in a background lane that never holds a frame and yields to what frames need.
+- [gpu-surfaces-review.md](gpu-surfaces-review.md): planned: follow-ups from the review of the GPU surfaces (a
+  molecular surface too large for the GPU left empty, the blob bounding sphere by smoothness, the blob GPU buffers and
+  limits, incomplete fields reported, NaN blobs, a destroyed visual's pending geometry, CPU time and memory).
 - [material-layers.md](material-layers.md): planned (from modular-passes): material layers as registered kinds (a
   `LayerKind` descriptor, the schema cells, accessors and `Visual.setLayer` generated from it) replacing the per-layer
   API across graphics, repr, the plugin, MVS and Prism; then transmission per group as a kind.
