@@ -35,6 +35,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `free-rect.ts`                        | `FreeRect`, `overInsets`, `freeRectOf`, `EdgeWidth`: the free rectangle, from the main area's size, the layout and the bands (§2.1, Docking) |
 | `pane-state.ts`                       | `PaneState`: a pane's status, port, title and insets; active, hovered, focused, maximized (§2.1)                                             |
 | `shell-chrome.ts`                     | `ShellChrome`: the card, page and modal; expanded, fullscreen, the width, the area, the mode (§3.6, §3.9)                                    |
+| `shell-presentation.ts`               | `ShellPresentation`: the base of `ShellModel` reading its chrome (the layers, Back, Expand, Fullscreen, the sizes, the mode)                 |
 | `view-state.ts`                       | `ViewState`: a view's subject and section focus (§2)                                                                                         |
 | `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`: the rail's order, steps and More (§3.2)                                                               |
 | `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                                          |
