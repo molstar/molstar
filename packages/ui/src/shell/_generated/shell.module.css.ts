@@ -831,7 +831,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   right: -2px;
 }
 
-[data-changed] {
+.msui-shell-shell [data-changed] {
   position: relative;
 
   &:before {
@@ -843,6 +843,13 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
     background: var(--msui-accent);
     border-radius: 50%;
     position: absolute;
+  }
+}
+
+@media (forced-colors: active) {
+  .msui-shell-shell [data-changed]:before {
+    forced-color-adjust: none;
+    background: canvastext;
   }
 }
 

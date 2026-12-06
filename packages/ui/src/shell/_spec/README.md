@@ -735,16 +735,17 @@ keeps its state (a canvas is not rebuilt).
   column on that view). Never a strip beside the rail: the rail is the column's edge already. The open view's button is
   its background only (`aria-selected`). A view's badge is on its button (§2, Badges), read in its name.
 - **A changed view's mark** (`ShellModel.markChanged(ref)`, `changedViews`, `changed-views.ts`): an app says something
-  changed in a view out of sight (a result arrived, a list grew); a 6 px accent dot (`data-changed`, drawn by the style)
-  at the top right of wherever the view's button or header stands: its rail button and its tab, the left edge's folded
-  button, the compact bar's button, the fold button of its group folded to its header (a single view has no tab), and a
-  button that stands for several views when any of them is marked (the folded bottom's, the rail's and the compact bar's
-  More, whose menu rows read it too); until the view shows; a view showing is never marked. Read in the button's name
-  (`labels.changed`: "Notes, changed"); a badge drawn over it. Whether a view shows is its body's activity
-  (`ViewBodies`: in a frame that is shown and not paused), so a shell with no views drawn marks and never clears. A mark
-  goes with its view: unregistered, or out of the layout and every layer (an instance closed), it is forgotten, so the
-  view shown again is not marked from before; a ref that is not there is not marked (an unknown one warned). Why: a
-  badge counts what the app counts; the mark only says "look here", and goes once looked at.
+  changed in a view out of sight (a result arrived, a list grew); a 6 px accent dot (`data-changed`, drawn by the
+  shell's style: inside the shell only; `CanvasText` in forced colors) at the top right of wherever the view's button or
+  header stands: its rail button and its tab, the left edge's folded button, the compact bar's button, the fold button
+  of its group folded to its header (a single view has no tab), and a button that stands for several views when any of
+  them is marked (the folded bottom's, the rail's and the compact bar's More, whose menu rows read it too); until the
+  view shows; a view showing is never marked. Read in the button's name (`labels.changed`: "Notes, changed"); a badge
+  drawn over it. Whether a view shows is its body's activity (`ViewBodies`: in a frame that is shown and not paused), so
+  a shell with no views drawn marks and never clears. A mark goes with its view: unregistered, or out of the layout and
+  every layer (an instance closed), it is forgotten, so the view shown again is not marked from before; a ref that is
+  not there is not marked (an unknown one warned). Why: a badge counts what the app counts; the mark only says "look
+  here", and goes once looked at.
 - **The foot's bottom button**: with `ShellOptions.bottomFold` `rail` (default), the folded bottom group's one button
   (§3.3) is the foot's first section.
 - A view button's context menu (or Shift+F10, the menu key) is `railMenu`: Hide, **Put back <title>** for every hidden

@@ -855,8 +855,9 @@
 }
 
 /* A changed view's mark (shell §3.2): a 6 px dot in the accent at its button's top right (`data-changed`), part of
-   the button (a press on it is the button's); a badge, drawn after it, covers it. */
-[data-changed] {
+   the button (a press on it is the button's); a badge, drawn after it, covers it. The shell's own: a page's
+   `data-changed` elsewhere is not marked. */
+.shell [data-changed] {
   position: relative;
 
   &::before {
@@ -868,6 +869,14 @@
     aspect-ratio: 1;
     border-radius: 50%;
     background: var(--msui-accent);
+  }
+}
+
+/* Forced colors drop the accent's background: the dot in the text's system color. */
+@media (forced-colors: active) {
+  .shell [data-changed]::before {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }
 
