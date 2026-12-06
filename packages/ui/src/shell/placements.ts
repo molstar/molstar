@@ -53,6 +53,9 @@ export interface PlacementMove {
   readonly motion: PlacementMotion;
 }
 
+/** The sides `beside` tries in a press's order after the view's first (shell §2.1, Toolbar items). */
+const AllSides: readonly Side[] = ['right', 'left', 'bottom', 'top'];
+
 /** `beside`'s share of the free rectangle (its width at the right or left, its height at the top or bottom): 40 %. */
 export const BesideShare = 0.4;
 
@@ -208,6 +211,25 @@ export class StagePlacements {
   /** The last placement of `ref` that was not `off`; `beside` at its first side when it had none. */
   lastOf(ref: ViewRef): Placed {
     return this.#last.get(ref) ?? { placement: 'beside', side: this.firstSide(ref) };
+  }
+
+  /**
+   * Where a press brings `ref` from off (shell §2.1, Toolbar items), for the person: its last placement when it is
+   * allowed now, else the first it allows (`beside` at its sides, its first side first; then `over`; then `replace`);
+   * every one refused, the last placement's reason. Why: a press never silently does nothing.
+   */
+  pressTarget(ref: ViewRef): Placed | { readonly reason: string } {
+    const last = this.lastOf(ref);
+    const reason = this.refusal(ref, last.placement, last.side);
+    if (!reason) return last;
+    const first = this.firstSide(ref);
+    const sides = this.#shell.view(ref)?.placements?.sides ?? [first, ...AllSides.filter((x) => x !== first)];
+    const tries: Placed[] = [
+      ...sides.map((side): Placed => ({ placement: 'beside', side })),
+      { placement: 'over' },
+      { placement: 'replace' },
+    ];
+    return tries.find((p) => !this.refusal(ref, p.placement, p.side)) ?? { reason };
   }
 
   /** The edge a band takes when none is given: the view's first (`placements.edges`), else the top. */

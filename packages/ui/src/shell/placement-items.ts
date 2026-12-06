@@ -74,8 +74,9 @@ function placementSources(shell: ShellModel, ref: ViewRef): ReadonlyState<unknow
 }
 
 /**
- * A view's item for a toolbar's view segment (shell §2.1, Placements): a press toggles it (off to its last placement,
- * else off), pressed while it is placed; its menu offers the placements as a choice, a refused one greyed with its
+ * A view's item for a toolbar's view segment (shell §2.1, Placements): a press toggles it (off to its last placement
+ * when allowed now, else to the first it allows: `StagePlacements.pressTarget`; placed, off), pressed while it is placed,
+ * greyed with the reason while off with every placement refused; its menu offers the placements as a choice, a refused one greyed with its
  * reason. Every act the person's. `labels`: the words of its menu button (`placeView`), the shell's by default.
  */
 export function placementItem(
@@ -108,17 +109,26 @@ export function placementItem(
       };
     }),
   );
+  // off with every placement refused: greyed with the reason, as `view.place` greys a row
+  const disabled = derive(sources, () => {
+    if (shell.placements.placementOf(ref) !== 'off') return false;
+    const to = shell.placements.pressTarget(ref);
+    return 'reason' in to ? to.reason : false;
+  });
   return {
     id: `place:${ref}`,
     icon: def?.icon ?? 'panel-right',
     title: def ? labels.placeView(def.title) : ref,
     pressed: placed,
+    disabled,
     menu,
     run: () => {
-      const now = shell.placements.placed(ref);
-      const back = shell.placements.lastOf(ref);
-      if (now.placement === 'off') shell.place(ref, back.placement, back.side, { by: 'person' });
-      else shell.place(ref, 'off', undefined, { by: 'person' });
+      if (shell.placements.placementOf(ref) !== 'off') {
+        shell.place(ref, 'off', undefined, { by: 'person' });
+        return;
+      }
+      const to = shell.placements.pressTarget(ref);
+      if (!('reason' in to)) shell.place(ref, to.placement, to.side, { by: 'person' });
     },
   };
 }
