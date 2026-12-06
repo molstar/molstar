@@ -38,8 +38,8 @@ describe('StatusModel messages', () => {
   it('shows a message until it fades; an error stays until dismissed', () => {
     const t = manualTimers();
     const status = new StatusModel({ timers: t.timers, fadeMs: 1000 });
-    status.post('Loaded 1tqn', 'success');
-    expect(status.current.value).toMatchObject({ text: 'Loaded 1tqn', kind: 'success' });
+    status.post('Loaded notes', 'success');
+    expect(status.current.value).toMatchObject({ text: 'Loaded notes', kind: 'success' });
     t.advance(999);
     expect(status.current.value).toBeDefined();
     t.advance(1);
@@ -93,15 +93,15 @@ describe('StatusModel messages', () => {
 
   it('says each message, a repeat again (a no-break space), and announces without showing or logging', () => {
     const status = new StatusModel({ timers: manualTimers().timers });
-    status.post('Colored the polymer', 'info', { detail: '12 ms' });
-    expect(status.spoken.value).toBe('Colored the polymer');
-    status.post('Colored the polymer');
-    expect(status.spoken.value).toBe('Colored the polymer ');
-    status.announce('3 residues selected');
-    expect(status.spoken.value).toBe('3 residues selected');
-    expect(status.current.value?.text).toBe('Colored the polymer');
+    status.post('Colored the layer', 'info', { detail: '12 ms' });
+    expect(status.spoken.value).toBe('Colored the layer');
+    status.post('Colored the layer');
+    expect(status.spoken.value).toBe('Colored the layer ');
+    status.announce('3 items selected');
+    expect(status.spoken.value).toBe('3 items selected');
+    expect(status.current.value?.text).toBe('Colored the layer');
     status.log.flush();
-    expect(status.log.entries.value.map((e) => e.text)).toEqual(['Colored the polymer', 'Colored the polymer']);
+    expect(status.log.entries.value.map((e) => e.text)).toEqual(['Colored the layer', 'Colored the layer']);
     expect(status.log.entries.value[0]).toMatchObject({ detail: '12 ms' });
     expect(status.log.entries.value[0].source).toBeUndefined();
   });
@@ -121,7 +121,7 @@ describe('StatusModel messages', () => {
   it('shows and says a message without logging it (`log: false`: logged already, or a cancel)', () => {
     const log = new LogModel({ now: () => 1234 });
     const status = new StatusModel({ log, timers: manualTimers().timers });
-    const m = status.post('Cancelled loading 4HHB · nothing changed', 'info', { log: false });
+    const m = status.post('Cancelled loading archive · nothing changed', 'info', { log: false });
     // the log's clock (injected), not the wall's
     expect(m.time).toBe(1234);
     const n = status.post('Could not load', 'error', { log: false, detail: 'Check the id.' });
@@ -194,7 +194,7 @@ describe('StatusModel tasks', () => {
 
   it('sets the chips', () => {
     const status = new StatusModel();
-    status.setChips([{ id: 'sel', label: '3 residues' }]);
-    expect(status.chips.value.map((c) => c.label)).toEqual(['3 residues']);
+    status.setChips([{ id: 'sel', label: '3 items' }]);
+    expect(status.chips.value.map((c) => c.label)).toEqual(['3 items']);
   });
 });

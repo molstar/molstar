@@ -23,8 +23,8 @@ const source = `## Binding site
 
 This snapshot shows the **heme** pocket of *CYP3A4*, colored by \`element-symbol\`.
 
-- Select the ligand
-- Focus it with [the camera](#focus-ligand)
+- Select the layer
+- Focus it with [the camera](#focus-layer)
 - Compare with [the apo state](#snapshot-2)
 
 1. Load the structure

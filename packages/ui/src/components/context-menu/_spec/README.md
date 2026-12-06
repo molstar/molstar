@@ -17,7 +17,8 @@ below are here; the rest is in the code's comments and the styles spec (styles Â
   slot, so the labels hold one column. Why: a choice reads as one list, and the person starts from what is chosen.
 - **An on-off row** (`toggle: true`, `checked` its state): `menuitemcheckbox`, a check at its end when on, not the
   accent (no choice is made). It is not focused first. Only the toggle rows take the check's slot: a menu with one
-  toggle (Scene's "Show legend") gives the other rows no empty column. Why: a toggle is one row's state, not a list's.
+  toggle (a layer list's "Show legend") gives the other rows no empty column. Why: a toggle is one row's state, not a
+  list's.
 - A run closes the menu either way; the host reads the state again the next time it opens the menu.
 
 ## 2. Submenus: menu aim

@@ -13,7 +13,7 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 
 - **The selection is the app's, behind a port** (`SelectionPort<K>`: `value`, a `ReadonlyState<ReadonlySet<K>>`;
   `set(keys)`; `clear()`). A `ListSelection<K>` per list says what the person did and holds no copy: its only state is
-  the anchor. Why: a canvas, a sequence and two lists share one selection; a model inside each list held a copy, and the
+  the anchor. Why: a canvas, a band and two lists share one selection; a model inside each list held a copy, and the
   copies drifted.
 - **Over the rows as shown** (`rows: () => readonly K[]`, in order, a filter's hits): Shift ranges over them and Mod+A
   takes them; a hidden row is never selected by a range. Why: what the person sees is what a range means.
@@ -52,7 +52,7 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   at first (`level`, the finest by default) and, optionally, a level by its measure (`auto(metric) → L`, its thresholds
   the app's). A starting level not in `levels` is refused (an error); an `auto` level not in them is ignored, the
   current level kept. Why: a level outside the order has no wider or narrower one, and moved from it the pick jumped to
-  an end. Why the path: what was picked is one thing at several depths (an atom, its residue, its chain); the depth is a
+  an end. Why the path: what was picked is one thing at several depths (an item, its group, its folder); the depth is a
   choice made after the click.
 - **`widen()` and `narrow()`** move `at` one step along the path with no second click and return false at its ends;
   `wider()` and `narrower()` name the level each goes to (a button's name), none at an end. With no pick they move the
