@@ -62,6 +62,7 @@ import {
 } from './views/looks/stage-looks.js';
 import { CommandMenuLayer } from './views/menu/menu-view.js';
 import { selectionChrome } from './views/selection/selection-bar-view.js';
+import { followScaleBar } from './views/looks/scale-bar-box.js';
 import { framesChrome } from './views/trajectory/frames-bar.js';
 import { closeNarrationWhenHidden, openStoryOnLoad, StoryCardId } from './views/story/story-card-view.js';
 import { hostsPromptChrome } from './hosts-prompt.js';
@@ -171,6 +172,8 @@ export async function createStructViewer(
       hoverPlacement: hoverPlacement(spec.hoverLabel),
     });
     undo.push(() => stage.dispose());
+    // the canvas's scale bar declared to the stage: the bottom row keeps clear of it (viewer › Stage, The scale bar)
+    undo.push(followScaleBar(plugin, stage));
     // a lazy viewer part loads once its plugin part has (viewer › Places)
     undo.push(composed.follow());
     const run = (id: string, args: object = {}, options?: { gesture?: string }) =>
