@@ -7,9 +7,9 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
-import { formatChord, keyHint } from '../keys.js';
+import { chordId, fieldKeepsChord, formatChord, keyHint, parseChord } from '../keys.js';
 import { CommandManager } from '../manager.js';
-import type { CommandDefinition } from '../types.js';
+import type { CommandDefinition, KeyChord } from '../types.js';
 
 interface Ctx {
   log: string[];
@@ -194,5 +194,89 @@ describe('chord display', () => {
     expect(keyHint('Meta+Z', true)).toBe('⌘Z');
     expect(keyHint('mod++', true)).toBe('⌘+');
     expect(keyHint('mod++', false)).toBe('Ctrl++');
+  });
+});
+
+describe('the chord rules (commands §6.1, §6.5)', () => {
+  // every chord the keymap's tests use, and the edge cases of an id: the plus key, a symbol, a named key, Shift alone
+  const chords: KeyChord[] = [
+    { key: 'x' },
+    { key: 'y' },
+    { key: 'z' },
+    { key: 'a' },
+    { key: 'b' },
+    { key: 'c' },
+    { key: 'j' },
+    { key: 'k' },
+    { key: '?' },
+    { key: '?', shift: true },
+    { key: 'ArrowRight' },
+    { key: 'ArrowLeft' },
+    { key: 'arrowleft', alt: true },
+    { key: 'K', mod: true },
+    { key: 'k', mod: true },
+    { key: 'q', mod: true },
+    { key: 'd', mod: true },
+    { key: 'a', alt: true },
+    { key: 'b', alt: true },
+    { key: 'j', alt: true },
+    { key: 'k', alt: true },
+    { key: 'l', alt: true },
+    { key: 'q', alt: true },
+    { key: 't', alt: true },
+    { key: ' ' },
+    { key: '+', mod: true },
+    { key: 'z', mod: true, shift: true },
+    { key: 'p', mod: true, alt: true, shift: true },
+    { key: 'Shift' },
+    { key: 'Escape' },
+  ];
+
+  it('parseChord is the inverse of chordId', () => {
+    for (const c of chords) {
+      const id = chordId(c);
+      expect(chordId(parseChord(id)), id).toBe(id);
+    }
+    expect(parseChord('mod+shift+z')).toEqual({ key: 'z', mod: true, shift: true });
+    expect(parseChord('mod++')).toEqual({ key: '+', mod: true });
+    expect(parseChord('alt+arrowleft')).toEqual({ key: 'arrowleft', alt: true });
+    expect(parseChord('shift')).toEqual({ key: 'shift' });
+  });
+
+  it('a text field keeps undo, redo, select all, copy, cut and paste; not elsewhere, not other chords', () => {
+    const input = field('input');
+    const div = document.createElement('div');
+    const at = (target: EventTarget, init: Partial<KeyboardEventInit>) => ({ key: 'z', target, ...init }) as never;
+    for (const key of ['z', 'y', 'a', 'c', 'x', 'v'])
+      expect(fieldKeepsChord(at(input, { key, metaKey: true }), true)).toBe(true);
+    expect(fieldKeepsChord(at(input, { key: 'z', metaKey: true, shiftKey: true }), true)).toBe(true);
+    expect(fieldKeepsChord(at(input, { key: 'z', ctrlKey: true }), false)).toBe(true);
+    // the platform's other modifier, Alt, another letter, no modifier, not a text field
+    expect(fieldKeepsChord(at(input, { key: 'z', ctrlKey: true }), true)).toBe(false);
+    expect(fieldKeepsChord(at(input, { key: 'z', metaKey: true, altKey: true }), true)).toBe(false);
+    expect(fieldKeepsChord(at(input, { key: 's', metaKey: true }), true)).toBe(false);
+    expect(fieldKeepsChord(at(input, { key: 'z' }), true)).toBe(false);
+    expect(fieldKeepsChord(at(div, { key: 'z', metaKey: true }), true)).toBe(false);
+  });
+
+  it('a command on an editing chord does not run from a text field, and runs elsewhere', async () => {
+    const context = new State<Ctx>({ log: [] });
+    const manager = new CommandManager<Ctx>({ context: context.asReadonly, formats: { get: () => undefined } });
+    manager.register([
+      {
+        id: 'history.undo',
+        title: 'Undo',
+        category: 'History',
+        shortcut: { key: 'z', mod: true },
+        run: (_v, c) => {
+          c.log.push('undo');
+          return {};
+        },
+      },
+    ]);
+    expect(manager.handleKey({ key: 'z', metaKey: true, target: field('textarea') }, true)).toBe(false);
+    expect(manager.handleKey({ key: 'z', metaKey: true, target: document.body }, true)).toBe(true);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(context.value.log).toEqual(['undo']);
   });
 });

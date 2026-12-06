@@ -8,7 +8,17 @@
 // in. DOM-free: targets are read through `getAttribute`, `tagName`, `parentNode` where they have them.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import { chordId, chordMatches, codeKey, isPlainChord, type KeyEventLike, typesNothing } from './keys.js';
+import {
+  attributeOf,
+  chordId,
+  chordMatches,
+  codeKey,
+  isFieldChord,
+  isPlainChord,
+  type KeyEventLike,
+  typesNothing,
+  typesText,
+} from './keys.js';
 import type { CommandDefinition, KeyBindings, KeyChord, KeymapStore } from './types.js';
 
 /** The attribute that names a key scope on an element around the focus (commands §6.2). */
@@ -308,7 +318,7 @@ export class KeyIndex<Ctx> {
 
   /**
    * The command the event runs (commands §6.1–6.2): among those on its key that the target allows (a text field takes
-   * only ⌘/Ctrl chords without Alt; a control that steps with arrows
+   * only ⌘/Ctrl chords without Alt and keeps its editing chords, `fieldKeepsChord`; a control that steps with arrows
    * keeps plain keys), whose scope is around it and whose context is active: element scopes nearest first, then the
    * contexts as `active` lists them (the last entered first), global last, then the first registered. The first that can
    * run takes it; one that cannot stops there (refused) unless it `yields`; a scoped or global one always hands on.
@@ -331,6 +341,8 @@ export class KeyIndex<Ctx> {
     const path = e.composedPath?.();
     const target = path?.length ? path[0] : e.target;
     const typing = typesText(target);
+    // a text field keeps its editing chords (`fieldKeepsChord`, commands §6.1)
+    if (typing && isFieldChord(e, mac)) return undefined;
     const owns = !typing && usesKeys(target);
     let hit: KeyEntry<Ctx> | undefined;
     let hitRank = 0;
@@ -394,49 +406,22 @@ function before(rank: number, a: KeyEntry<unknown>, bRank: number, b: KeyEntry<u
   return rank < bRank || (rank === bRank && a.order < b.order);
 }
 
-type Node = {
-  tagName?: string;
-  type?: string;
-  isContentEditable?: boolean;
-  getAttribute?(name: string): string | null;
-  parentNode?: unknown;
-  host?: unknown;
-};
-
-function attribute(node: unknown, name: string): string | null {
-  const n = node as Node | null | undefined;
-  return n && typeof n.getAttribute === 'function' ? n.getAttribute(name) : null;
-}
-
 /**
  * How near the scope is to the target (commands §6.2): the index of the first element naming it on the event's composed
  * path (across shadow roots), or, without a path, among the target and its ancestors; -1 when it is not around.
  */
 function scopeRank(path: readonly unknown[] | undefined, target: unknown, scope: string): number {
   if (path?.length) {
-    for (let i = 0; i < path.length; i++) if (attribute(path[i], ScopeAttribute) === scope) return i;
+    for (let i = 0; i < path.length; i++) if (attributeOf(path[i], ScopeAttribute) === scope) return i;
     return -1;
   }
-  let node = target as Node | null | undefined;
+  type Up = { parentNode?: unknown; host?: unknown };
+  let node = target as Up | null | undefined;
   for (let i = 0; node && i < 256; i++) {
-    if (attribute(node, ScopeAttribute) === scope) return i;
-    node = (node.parentNode ?? node.host) as Node | null | undefined;
+    if (attributeOf(node, ScopeAttribute) === scope) return i;
+    node = (node.parentNode ?? node.host) as Up | null | undefined;
   }
   return -1;
-}
-
-const NotText = new Set(['button', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'reset', 'submit']);
-
-/** Does the target take typed text (a text input, a textarea, a select, an editable element)? */
-function typesText(target: unknown): boolean {
-  if (!target || typeof target !== 'object') return false;
-  const t = target as Node;
-  if (t.isContentEditable) return true;
-  const editable = attribute(t, 'contenteditable');
-  if (editable !== null && editable !== 'false') return true;
-  const tag = t.tagName?.toUpperCase();
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return tag === 'INPUT' && !NotText.has((t.type ?? 'text').toLowerCase());
 }
 
 const KeyRoles = new Set(['slider', 'spinbutton', 'radio', 'tab', 'menuitem', 'option', 'treeitem', 'listbox']);
@@ -444,11 +429,11 @@ const KeyRoles = new Set(['slider', 'spinbutton', 'radio', 'tab', 'menuitem', 'o
 /** Does the target move with the arrow keys itself (a range or radio input, a widget with a role that does)? */
 function usesKeys(target: unknown): boolean {
   if (!target || typeof target !== 'object') return false;
-  const t = target as Node;
+  const t = target as { tagName?: string; type?: string };
   if (t.tagName?.toUpperCase() === 'INPUT') {
     const type = (t.type ?? '').toLowerCase();
     if (type === 'range' || type === 'radio') return true;
   }
-  const role = attribute(t, 'role');
+  const role = attributeOf(t, 'role');
   return role !== null && KeyRoles.has(role);
 }

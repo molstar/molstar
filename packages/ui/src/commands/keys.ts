@@ -155,6 +155,31 @@ export function chordId(chord: KeyChord): string {
   return `${chord.mod ? 'mod+' : ''}${chord.alt ? 'alt+' : ''}${shift ? 'shift+' : ''}${key}`;
 }
 
+/**
+ * A chord id back as its chord (commands §6.5): the inverse of `chordId` (`mod+shift+z`, `alt+arrowleft`, `mod++`), the
+ * key in lower case as the id has it; `chordId(parseChord(id)) === id` for every id `chordId` writes.
+ */
+export function parseChord(id: string): KeyChord {
+  let rest = id;
+  let mod = false;
+  let alt = false;
+  let shift = false;
+  // the modifiers in `chordId`'s order; one left with nothing after it is the key (`shift` alone, `+`)
+  if (rest.startsWith('mod+') && rest.length > 4) {
+    mod = true;
+    rest = rest.slice(4);
+  }
+  if (rest.startsWith('alt+') && rest.length > 4) {
+    alt = true;
+    rest = rest.slice(4);
+  }
+  if (rest.startsWith('shift+') && rest.length > 6) {
+    shift = true;
+    rest = rest.slice(6);
+  }
+  return { key: rest, ...(mod ? { mod: true } : {}), ...(alt ? { alt: true } : {}), ...(shift ? { shift: true } : {}) };
+}
+
 /** No modifier at all (an arrow, a letter alone). */
 export function isPlainChord(chord: KeyChord): boolean {
   return !chord.mod && !chord.alt && !chord.shift;
@@ -163,6 +188,55 @@ export function isPlainChord(chord: KeyChord): boolean {
 /** ⌘ or Ctrl without Alt never types a character (Alt does on macOS; Ctrl+Alt is AltGr). */
 export function typesNothing(chord: KeyChord): boolean {
   return !!chord.mod && !chord.alt;
+}
+
+type Node = {
+  tagName?: string;
+  type?: string;
+  isContentEditable?: boolean;
+  getAttribute?(name: string): string | null;
+};
+
+/** An element's attribute where the node has `getAttribute` (DOM-free), else null. */
+export function attributeOf(node: unknown, name: string): string | null {
+  const n = node as Node | null | undefined;
+  return n && typeof n.getAttribute === 'function' ? n.getAttribute(name) : null;
+}
+
+const NotText = new Set(['button', 'checkbox', 'radio', 'range', 'color', 'file', 'image', 'reset', 'submit']);
+
+/** Does the target take typed text (a text input, a textarea, a select, an editable element)? */
+export function typesText(target: unknown): boolean {
+  if (!target || typeof target !== 'object') return false;
+  const t = target as Node;
+  if (t.isContentEditable) return true;
+  const editable = attributeOf(t, 'contenteditable');
+  if (editable !== null && editable !== 'false') return true;
+  const tag = t.tagName?.toUpperCase();
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  return tag === 'INPUT' && !NotText.has((t.type ?? 'text').toLowerCase());
+}
+
+/** The keys of the chords a text field acts on itself: undo and redo (⌘Y, ⇧⌘Z), select all, copy, cut, paste. */
+const FieldKeys = new Set(['z', 'y', 'a', 'c', 'x', 'v']);
+
+/** Is the event an editing chord a text field keeps (⌘/Ctrl, no Alt, on Z, Y, A, C, X or V), wherever it went? */
+export function isFieldChord(e: KeyEventLike, mac = isMac()): boolean {
+  const mod = mac ? !!e.metaKey : !!e.ctrlKey;
+  if (!mod || e.altKey || (mac ? e.ctrlKey : e.metaKey)) return false;
+  const key = e.key.toLowerCase();
+  return FieldKeys.has(key) || FieldKeys.has(codeKey(e, key) ?? '');
+}
+
+/**
+ * Does a text field keep this chord (commands §6.1): an editing chord (undo, redo, select all, copy, cut, paste) whose
+ * target takes typed text. A host forwarding keys leaves it to the field; `handleKey` never runs a command on it. The
+ * target is the composed path's first (across shadow roots), else `target`.
+ */
+export function fieldKeepsChord(e: KeyEventLike, mac = isMac()): boolean {
+  if (!isFieldChord(e, mac)) return false;
+  const path = e.composedPath?.();
+  return typesText(path?.length ? path[0] : e.target);
 }
 
 const PlainKey = /^[a-z0-9]$/;

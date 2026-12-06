@@ -19,11 +19,13 @@ export {
   chordKeys,
   ariaKeyShortcut,
   chordMatches,
+  fieldKeepsChord,
   formatChord,
   isMac,
   isSymbolKey,
   KeyPlatform,
   type KeyEventLike,
+  parseChord,
 } from './keys.js';
 export {
   DefaultKeysLabels,
