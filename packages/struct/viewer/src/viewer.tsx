@@ -568,15 +568,11 @@ export async function createStructViewer(
       { id: 'tool', title: 'Tool', active: () => chrome.toolOn(), run: () => chrome.endTool() },
       { id: 'command-menu', title: 'Command menu', active: () => !!menu.opened.value, run: () => menu.close() },
     ];
-    // The viewer's order before the ladder heard an Escape the ladder leaves (one ending an IME composition, one from a
-    // search field with text that claims it, `data-msui-escape="own"`, mid-composition): the same rungs, as before.
-    // Whether the viewer takes the ladder's rule is asked of the authors. Heard first (registered before the ladder).
+    // An Escape ending an IME composition, which the ladder leaves, runs the same rungs (viewer › Command menu,
+    // Escape's one order). A field's own Escape (a search's text, a draft) is the field's: the ladder's rule, decided
+    // by the authors. Heard first (registered before the ladder).
     const unladdered = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      const claimed = e
-        .composedPath()
-        .some((n) => n instanceof Element && n.getAttribute('data-msui-escape') === 'own');
-      if (!e.isComposing && !claimed) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || !e.isComposing) return;
       const rung = rungs.find((r) => r.active());
       if (!rung) return;
       e.preventDefault();
