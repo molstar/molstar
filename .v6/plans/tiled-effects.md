@@ -1,5 +1,8 @@
 # Tiled images: every effect
 
+Status: done. Every effect tiles, a tiled image equals the whole within the bar; what was measured and not changed is
+under step 5, the choices under Decisions.
+
 An image past the render target's side renders as tiles (`ImagePass.getPixels`, `ImageTiles`): sub-frusta of one camera
 (`Camera.Crop`), each with an overlap, stitched. Illumination was refused or turned off (`ImagePass.untileable`,
 `struct.export.untileable`, `effects-off`), as was an effect whose reach passes the overlap's cap (multi-scale occlusion,
