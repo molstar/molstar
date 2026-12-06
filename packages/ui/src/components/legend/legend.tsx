@@ -29,8 +29,11 @@ export interface LegendItem {
   label: string;
   /** A CSS color; `null` for "no color" (missing data), drawn as a quiet empty mark. */
   color: string | null;
-  /** The mark: a square (default), a dot or a line. */
-  glyph?: 'swatch' | 'dot' | 'line';
+  /**
+   * The mark: a square (default), a dot, a line, a square's outline (a boundary, an unfilled class) or a hatched square
+   * (a pattern: "not stated", a value no source gives).
+   */
+  glyph?: 'swatch' | 'dot' | 'line' | 'outline' | 'hatched';
 }
 
 /** A continuous scale: the colors along it and what its two ends stand for. */
@@ -185,7 +188,9 @@ export function Legend(props: LegendProps) {
       return (
         <div class={classes.item}>
           {mark}
-          <span class={classes.label}>{item.label}</span>
+          <span class={classes.label} data-tip-overflow="">
+            {item.label}
+          </span>
         </div>
       );
     const selected = props.selected ? derive(props.selected, (s) => s === id) : undefined;
@@ -209,11 +214,18 @@ export function Legend(props: LegendProps) {
       >
         {mark}
         {props.select ? (
-          <button type="button" class={`${classes.label} ${classes.pick}`} onClick={() => props.select!(id)}>
+          <button
+            type="button"
+            class={`${classes.label} ${classes.pick}`}
+            data-tip-overflow=""
+            onClick={() => props.select!(id)}
+          >
             {item.label}
           </button>
         ) : (
-          <span class={classes.label}>{item.label}</span>
+          <span class={classes.label} data-tip-overflow="">
+            {item.label}
+          </span>
         )}
         {props.menu
           ? (() => {

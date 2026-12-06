@@ -16,6 +16,7 @@ export const classes = {
   'ends': 'msui-legend-ends',
   'eye': 'msui-legend-eye',
   'fold': 'msui-legend-fold',
+  'hatched': 'msui-legend-hatched',
   'header': 'msui-legend-header',
   'item': 'msui-legend-item',
   'label': 'msui-legend-label',
@@ -24,6 +25,7 @@ export const classes = {
   'mark': 'msui-legend-mark',
   'more': 'msui-legend-more',
   'none': 'msui-legend-none',
+  'outline': 'msui-legend-outline',
   'pick': 'msui-legend-pick',
   'ramp': 'msui-legend-ramp',
   'slot': 'msui-legend-slot',
@@ -35,11 +37,19 @@ export const classes = {
 defineStyles('components/legend/legend.module.css', `@layer msui.components {
 .msui-legend-legend {
   gap: var(--msui-space-1);
-  min-width: 0;
+  min-inline-size: var(--msui-legend-min, 180px);
+  max-inline-size: var(--msui-legend-max, 240px);
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  box-sizing: content-box;
+  max-block-size: 100%;
+  padding: var(--msui-space-1);
+  margin: calc(-1 * var(--msui-space-1));
   color: var(--msui-text);
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
   flex-direction: column;
   display: flex;
+  overflow: hidden auto;
 }
 
 .msui-legend-title {
@@ -115,10 +125,6 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
   border-radius: var(--msui-radius-sm);
   grid-auto-columns: auto;
   grid-auto-flow: column;
-
-  &:focus-visible {
-    outline-offset: -2px;
-  }
 }
 
 .msui-legend-pick {
@@ -179,6 +185,23 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
 
 .msui-legend-none {
   background: color-mix(in oklab, currentColor, transparent 85%);
+}
+
+.msui-legend-outline {
+  border-radius: var(--msui-radius-sm);
+  width: 12px;
+  height: 12px;
+  box-shadow: inset 0 0 0 2px var(--msui-legend-color, color-mix(in oklab, currentColor, transparent 60%));
+  background: none;
+}
+
+.msui-legend-hatched {
+  --msui-legend-ink: var(--msui-legend-color, color-mix(in oklab, currentColor, transparent 40%));
+  border-radius: var(--msui-radius-sm);
+  background: repeating-linear-gradient(-45deg, var(--msui-legend-ink) 0 2px, transparent 2px 4px);
+  width: 12px;
+  height: 12px;
+  box-shadow: inset 0 0 0 1px var(--msui-legend-ink);
 }
 
 .msui-legend-ramp {
