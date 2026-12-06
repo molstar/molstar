@@ -100,6 +100,17 @@ describe('find in the command menu', () => {
     expect(t.input().getAttribute('aria-label')).toBe('Command');
   });
 
+  it('before a query a find mode says what it finds, and lists nothing; the answers come under their captions', async () => {
+    const t = open({}, { findMode: 'files' });
+    expect(t.input().getAttribute('placeholder')).toBe('Find in Files');
+    expect(t.note()?.textContent).toBe('A file’s name');
+    expect(t.options()).toHaveLength(0);
+    expect(t.captions()).toEqual([]);
+    t.type('t');
+    expect(t.captions()).toEqual(['Files6']);
+    expect(t.note()?.textContent).toBe('A file’s name');
+  });
+
   it('a parse error under the box, and no search; nothing found said', () => {
     const t = open();
     t.type('/(al');
