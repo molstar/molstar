@@ -8,11 +8,11 @@ slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2
 
 ## In progress
 
-- MOCK (the selection mock's twins checked, then the mock deleted); MENUS, LISTS and BAR merged.
+- MOCK (the selection mock's twins checked, then the mock deleted), STRUCT and CARRIED, side by side; stage 2 merged.
 
 ## Next
 
-1. LISTS merged; the selection mock deleted (a follow-up from the scaffold); STRUCT's and CARRIED's briefs.
+1. Review and merge the three; then GATE 2 (the look: the parts played inside Struct\*'s viewer first).
 
 ## Blockers and open questions
 
