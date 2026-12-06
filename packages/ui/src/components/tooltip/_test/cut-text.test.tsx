@@ -317,3 +317,31 @@ describe("a menu button's caption (Toolbar)", () => {
     expect(shown()).toBe('Picking at the level of whole groups of things');
   });
 });
+
+describe('a row reads its own parts', () => {
+  it('a titled control in the row keeps its words: the card says the row’s label, not the control’s caption', () => {
+    const host = mount(() => (
+      <ViewRow
+        label="A long name of a thing"
+        trailing={
+          <button type="button" data-tip="Open">
+            <span data-tip-part="">3 more</span>
+          </button>
+        }
+      />
+    ));
+    const label = host.querySelector<HTMLElement>('[data-tip-row] > * [data-tip-part]')!;
+    const caption = host.querySelector<HTMLElement>('button [data-tip-part]')!;
+    expect(label.textContent).toBe('A long name of a thing');
+    box(label, 140, 80);
+    box(caption, 40, 40);
+    hover(label);
+    expect(shown()).toBe('A long name of a thing');
+    leave(label);
+    // the control's caption cut alone: the row's card does not show (its own parts fit), the control's tip does
+    box(label, 60, 80);
+    box(caption, 80, 40);
+    hover(caption);
+    expect(shown()).toBe('3 more · Open');
+  });
+});

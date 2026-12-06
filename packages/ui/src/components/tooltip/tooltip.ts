@@ -307,7 +307,7 @@ function cutWords(el: HTMLElement, title: string): string {
 function fillRow(tip: HTMLElement, row: HTMLElement) {
   tip.textContent = '';
   let first = true;
-  for (const part of row.querySelectorAll<HTMLElement>('[data-tip-part]')) {
+  for (const part of partsOf(row)) {
     const text = part.textContent?.trim();
     if (!text) continue;
     const span = document.createElement('span');
