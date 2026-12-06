@@ -226,6 +226,34 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(panel().querySelector('[data-snapshots-restore]')).toBeNull();
   });
 
+  it('"Removed … · Restore" has a ✕ after Restore ("Dismiss", by keyboard); a press elsewhere on the row does nothing', async () => {
+    button(rows()[1], 'More for Ligand')!.click();
+    flush();
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((i) => i.textContent?.includes('Remove'))!
+      .click();
+    await settle();
+    const restore = () => panel().querySelector<HTMLElement>('[data-snapshots-restore]');
+    const buttons = [...restore()!.querySelectorAll<HTMLButtonElement>('button')];
+    const dismiss = button(restore()!, 'Dismiss')!;
+    expect(buttons.indexOf(dismiss)).toBe(buttons.indexOf(button(restore()!, 'Restore')!) + 1);
+    expect(dismiss.tabIndex).not.toBe(-1);
+    // a press on its words: nothing
+    restore()!.querySelector<HTMLElement>('[data-tip-part]')?.click();
+    restore()!.click();
+    await settle();
+    expect(restore()).not.toBeNull();
+    // its ✕ from the keyboard (a key's click): gone, nothing restored
+    dismiss.focus();
+    dismiss.click();
+    await settle();
+    expect(restore()).toBeNull();
+    expect(labels()).toEqual(['1. Snapshot 1', '2. Site']);
+    // the rows as the tests after it expect them
+    await plugin.commands.run('snapshot.restore-removed');
+    await settle();
+  });
+
   it('the editor: a taken key is said at the field as typed and never set (EC-181); no Preview', async () => {
     rows()[2].click();
     await settle();

@@ -329,7 +329,7 @@ function Toolbar(props: { model: SnapshotsPanelModel }) {
   );
 }
 
-/** "Removed "View 3" · Restore" for `viewerSpec.restoreMs` (never an undo step). */
+/** "Removed "View 3" · Restore ✕" for `viewerSpec.restoreMs` (never an undo step). */
 function RestoreRow(props: { model: SnapshotsPanelModel }) {
   const { model } = props;
   return (
@@ -340,15 +340,26 @@ function RestoreRow(props: { model: SnapshotsPanelModel }) {
             icon="trash-2"
             label={`Removed "${r.title}"`}
             trailing={
-              <Button
-                variant="ghost"
-                size="xs"
-                rowState
-                icon={<Icon name="undo-2" />}
-                onClick={() => void model.restore()}
-              >
-                Restore
-              </Button>
+              <>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  rowState
+                  icon={<Icon name="undo-2" />}
+                  onClick={() => void model.restore()}
+                >
+                  Restore
+                </Button>
+                {/* its ✕ after Restore (status §1: a notice with an action has one); a press elsewhere does nothing */}
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  rowState
+                  icon="x"
+                  title="Dismiss"
+                  onClick={() => model.dismissRestore()}
+                />
+              </>
             }
           />
         </div>

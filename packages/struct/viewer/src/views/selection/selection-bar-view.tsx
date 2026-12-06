@@ -98,13 +98,14 @@ function BarSlot(props: { model: SelectionBarModel; root: HTMLElement; canvas: (
             <Bar {...props} />
           ) : (
             // a clear's Restore: a toast (ui's StatusPill), its action a button, its time a ring around it held on hover
-            // and focus
+            // and focus; its ✕ after Restore ("Dismiss", status §1), a press elsewhere on it doing nothing
             <StatusPill
               icon={<Icon name="mouse-pointer-click" />}
               text="Selection cleared"
               actions={[{ label: 'Restore', icon: 'undo-2', run: () => void model.restore() }]}
               countdown={model.restoreMs}
               onHold={(on) => model.holdRestore(on)}
+              onDismiss={() => model.dismissRestore()}
             />
           )
         }

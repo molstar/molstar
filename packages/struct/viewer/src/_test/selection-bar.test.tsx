@@ -13,6 +13,7 @@
 
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -177,5 +178,55 @@ describe('the selection bar', () => {
     await settle();
     expect(ran.map((r) => r.id)).toContain('focus.set');
     await plugin.commands.run('focus.clear');
+  });
+
+  it('"Selection cleared · Restore" has a ✕ after Restore ("Dismiss", by keyboard); a press elsewhere on it does nothing', async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await settle();
+    button('Clear the selection')!.click();
+    await settle();
+    const notice = () => (bar()?.textContent?.includes('Selection cleared') ? bar() : null);
+    expect(notice()).not.toBeNull();
+    const buttons = [...bar()!.querySelectorAll<HTMLButtonElement>('button')];
+    const restore = buttons.find((b) => b.textContent?.trim() === 'Restore')!;
+    const dismiss = button('Dismiss')!;
+    expect(buttons.indexOf(dismiss)).toBe(buttons.indexOf(restore) + 1);
+    expect(dismiss.tabIndex).toBe(0);
+    // a press on its words: nothing
+    bar()!.querySelector<HTMLElement>('[class*="text"]')!.click();
+    await settle();
+    expect(notice()).not.toBeNull();
+    // its ✕ from the keyboard (a key's click): gone, nothing restored
+    dismiss.focus();
+    dismiss.click();
+    await settle();
+    expect(notice()).toBeNull();
+    expect(plugin.models.selection.summary.value.empty).toBe(true);
+  });
+
+  it('the ✕ ends Restore’s time with it; without it the time-out still sends it away', async () => {
+    const timers = new Map<number, () => void>();
+    let n = 0;
+    const model = new SelectionBarModel({
+      plugin,
+      run: (id, args) => (plugin.commands as never as { run: (i: string, a?: object) => never }).run(id, args),
+      restoreMs: 10,
+      timers: { setTimeout: (fn) => (timers.set(++n, fn), n), clearTimeout: (id) => timers.delete(id as number) },
+    });
+    try {
+      await plugin.api.selection.set({ target: 'A:10' });
+      await plugin.api.selection.clear();
+      expect(model.state.value).toEqual({ kind: 'restore' });
+      model.dismissRestore();
+      expect(model.state.value).toBeUndefined();
+      expect(timers.size).toBe(0);
+      await plugin.api.selection.set({ target: 'A:10' });
+      await plugin.api.selection.clear();
+      expect(model.state.value).toEqual({ kind: 'restore' });
+      for (const fn of [...timers.values()]) fn();
+      expect(model.state.value).toBeUndefined();
+    } finally {
+      model.dispose();
+    }
   });
 });

@@ -203,6 +203,13 @@ export class SelectionBarModel {
   }
 
   restore = () => this.#run('selection.previous');
+  /** Restore's ✕ (status §1: a notice with an action has one): the toast goes now, its time with it. */
+  dismissRestore() {
+    if (this.#timer !== undefined) this.#timers.clearTimeout(this.#timer);
+    this.#timer = undefined;
+    this.#held = false;
+    this.#restore.set(false);
+  }
   endTool = () => this.#run('tool.clear');
   /** Another mode of the tool on (its kind): the tool again in that mode. */
   toolMode = (value: string) => {
