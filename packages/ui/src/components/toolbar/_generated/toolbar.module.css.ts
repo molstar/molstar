@@ -195,6 +195,12 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   overflow: hidden;
 }
 
+.msui-toolbar-button[data-caption-whole] > .msui-toolbar-caption {
+  max-width: none;
+  animation: none;
+  mask-image: none;
+}
+
 .msui-toolbar-mark {
   right: var(--msui-space-1);
   bottom: var(--msui-space-1);

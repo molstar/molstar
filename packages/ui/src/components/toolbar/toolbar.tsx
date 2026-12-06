@@ -88,6 +88,12 @@ export interface ToolbarItem {
    * alone, on the side away from the menu; styles §10, cut text).
    */
   caption?: string | ReadonlyState<string>;
+  /**
+   * The caption never cut: its whole text on one line at any length, past 240px too, no fade and no tip for it (styles
+   * §10, a caption kept whole). For words the person reads to act on the button, which a tip on hover never shows on a
+   * touch screen (what a press agrees to); the bar is as wide as they are, the host gives it the room.
+   */
+  captionWhole?: boolean;
   /** A toggle: `aria-pressed`, shown pressed while true. */
   pressed?: ReadonlyState<boolean>;
   /**
@@ -392,6 +398,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
       // its press is its own (held for its menu, its click its action): not the shared menu press (context-menu §3)
       data-own-press=""
       data-captioned={item.caption ? '' : undefined}
+      data-caption-whole={item.caption && item.captionWhole ? '' : undefined}
       aria-haspopup={hasMenu ? 'menu' : undefined}
       onPointerDown={
         hold
@@ -490,7 +497,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     // from its menu (styles §10, cut text).
     const tip = reason ? `${title}: ${reason}` : hasMenu && !d ? undefined : title;
     setAttr(button, 'data-tip', tip);
-    setAttr(button, 'data-tip-overflow', tip === undefined && item.caption ? '' : undefined);
+    setAttr(button, 'data-tip-overflow', tip === undefined && item.caption && !item.captionWhole ? '' : undefined);
     setAttr(button, 'data-tip-side', tip === undefined ? ctx.awaySide : ctx.tipSide);
     setAttr(button, 'aria-disabled', d ? 'true' : undefined);
     // The reason, for assistive technology too (the tooltip is only seen).

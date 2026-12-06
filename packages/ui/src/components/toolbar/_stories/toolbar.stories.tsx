@@ -413,7 +413,7 @@ export const Pill: StoryObj = {
 /**
  * A caption and a badge as one item: the badge on the icon's corner, the caption beside it (a row) or under it (a
  * column), clear of the badge. One Tab stop, the title its name; a caption past 240px fades and the button's tip says
- * it whole before the title. Light and dark.
+ * it whole before the title. Last, a caption kept whole (`captionWhole`): never cut, at any length. Light and dark.
  */
 export const CaptionAndBadge: StoryObj = {
   render: () =>
@@ -445,6 +445,26 @@ export const CaptionAndBadge: StoryObj = {
               <Toolbar groups={groups(false)} aria-label="Beside" />
               <Toolbar groups={groups(true)} aria-label="Beside, long" />
               <Toolbar groups={groups(false)} orientation="vertical" aria-label="Below" />
+              <Toolbar
+                groups={[
+                  {
+                    id: 'agree',
+                    items: [
+                      {
+                        id: 'agree',
+                        icon: 'shield',
+                        title: 'Agree to these, once',
+                        caption: 'Agree once: north.example, south.example, east.example, west.example',
+                        captionWhole: true,
+                        run() {},
+                      },
+                      { id: 'cancel', icon: 'x', title: 'Cancel', caption: 'Cancel', run() {} },
+                    ],
+                  },
+                ]}
+                grouping="separators"
+                aria-label="Kept whole"
+              />
             </div>
           );
         }}

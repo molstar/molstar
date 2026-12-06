@@ -598,6 +598,10 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   words, " · ", the title (`titleWithCut`). Never over a native `title` the element has, or that an element under the
   pointer inside it has (a summary's in a cut header). Why: a name is data a person needs whole, and a tip over text
   that is whole only repeats it; a native `title` shows always, ignores the group and is not the package's look.
+  - **A caption kept whole**: a toolbar button's caption can say it is never cut (`captionWhole`): its whole text on one
+    line at any length, past 240px too, no fade and no tip for it; the bar is as wide as it, the host gives it the room.
+    Every other caption is cut at 240px. Why: words a person reads to act on the button (what a press agrees to) must be
+    read whole without hover, which a touch screen never shows.
 - **Small parts**: `Meter` (`components/meter`): a label muted, a bar 4px high (its track the sunken surface, its fill
   the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
   `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop. A

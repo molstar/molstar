@@ -7,10 +7,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from '../../../dom/index.js';
 import { state } from '../../../state.js';
+import { applyGeneratedSheet } from '../../../testing/sheet.js';
 import { type ToolbarFace } from '../toolbar.js';
 import { groups, key, mount, toolbarFixtures } from './toolbar-kit.js';
 
@@ -98,6 +100,43 @@ describe('Toolbar: a caption that changes', () => {
     expect(t.button('The selection')).toBe(b);
     expect(b.textContent).toContain('1 atom');
     expect(document.activeElement).toBe(b);
+  });
+});
+
+describe('Toolbar: a caption kept whole (styles §10)', () => {
+  it('an item’s caption can say it is never cut: its whole text past 240px, no fade, no tip for it; every other cut', () => {
+    const long = 'A caption far longer than the bar’s 240 pixels allow before it cuts the rest of these words off';
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '../_generated/toolbar.module.css.ts'));
+    try {
+      const t = mount({
+        captions: 'beside',
+        groups: [
+          {
+            id: 'g',
+            items: [
+              { id: 'whole', icon: 'shield', title: 'Agree', caption: long, captionWhole: true, run: vi.fn() },
+              { id: 'cut', icon: 'box', title: 'Other', caption: long, run: vi.fn() },
+              { id: 'menu', icon: 'box', title: 'Menu', caption: long, captionWhole: true, menu: [{ label: 'One' }] },
+            ],
+          },
+        ],
+      });
+      flush();
+      const [whole, cut, menu] = t.buttons();
+      const caption = (b: HTMLElement) => getComputedStyle(b.querySelector<HTMLElement>('.msui-toolbar-caption')!);
+      expect(whole.hasAttribute('data-caption-whole')).toBe(true);
+      expect(cut.hasAttribute('data-caption-whole')).toBe(false);
+      // the whole one: no bound and no fade; the other bounded at 60 units (240px) and faded
+      expect(caption(whole).maxWidth).toBe('none');
+      expect(caption(whole).getPropertyValue('mask-image')).toBe('none');
+      expect(caption(cut).maxWidth).toBe('calc(60 * var(--msui-unit))');
+      expect(caption(cut).getPropertyValue('mask-image')).toMatch(/^linear-gradient/);
+      // never cut, so no tip says it whole: on a menu button (no title tip) none either
+      expect(menu.hasAttribute('data-tip-overflow')).toBe(false);
+      expect(whole.getAttribute('data-tip')).toBe('Agree');
+    } finally {
+      remove();
+    }
   });
 });
 

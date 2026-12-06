@@ -192,6 +192,13 @@
   animation-timeline: scroll(self inline);
 }
 
+/* A caption kept whole (`captionWhole`, styles §10): never cut, its whole text on one line at any length. */
+.button[data-caption-whole] > .caption {
+  max-width: none;
+  mask-image: none;
+  animation: none;
+}
+
 /* A button with a menu: a small corner mark in place of a tooltip. A press on it opens the menu (a button with its
    own action runs on a press elsewhere): its hit area is the button's corner quarter, a unit's mark drawn in it. */
 .mark {
