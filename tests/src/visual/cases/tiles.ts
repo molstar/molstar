@@ -176,11 +176,11 @@ export const TileCases: VisualTestCase[] = [
   tiles('gradient', pp({ background: { variant: { name: 'horizontalGradient', params: {} } } as never })),
   tiles('linear-light', { renderer: { colorSpace: 'linear' } }),
   // its noise the frame's pixels', its quality the iteration's; its paths past the tile read the frame's context's
-  // tracing input, coarser: a pixel's sample off here and there
+  // tracing input, coarser: a pixel's sample off here and there, within the bar
   tiles(
     'illumination',
     { illumination: { enabled: true, maxIterations: 3, rayDistance: 4 } },
-    { tiled: { maxTargetSize: 128, pixels: 0.005, line: 12 } },
+    { tiled: { maxTargetSize: 128 } },
   ),
   // the guard band: the frame rendered past its edges as far as the effects reach, the tiles on its edges too
   banded('occlusion', pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurKernelSize: 5 } } })),

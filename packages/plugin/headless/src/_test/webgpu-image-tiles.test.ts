@@ -294,20 +294,18 @@ const Cases: Case[] = [
     line: [6, "a silhouette pixel flipping under the tile's projection glows: a blob of a few pixels"],
   },
   {
-    // the noise the frame's pixels', the quality the iteration's; its denoise within the overlap, its paths (their
-    // reach bounded at the near plane) past the tile reading the frame's context's tracing input: short rays, most
-    // within the tile
+    // the noise the frame's pixels', the quality the iteration's (32 iterations, the default); its denoise within the
+    // overlap, its paths (their reach bounded at the near plane) past the tile reading the frame's context's tracing
+    // input: short rays, most within the tile
     name: 'illumination',
-    illumination: { maxIterations: 2, rayDistance: 4 },
-    pixels: [0.002, "a ray's hit tested against the context's coarser input, a pixel's sample off"],
-    line: [8, "a ray's hit tested against the context's coarser input, a pixel's sample off"],
+    illumination: { maxIterations: 5, rayDistance: 4 },
+    line: [6, "a ray's hit tested against the context's coarser input: a pixel's sample off, scattered"],
   },
   {
-    // long rays: many past the tile
+    // long rays (the default distance): many past the tile
     name: 'illumination, past the tile',
-    illumination: { maxIterations: 2, rayDistance: 64 },
-    pixels: [0.006, "a ray's hit tested against the context's coarser input, a pixel's sample off"],
-    line: [12, "a ray's hit tested against the context's coarser input, a pixel's sample off"],
+    illumination: { maxIterations: 5, rayDistance: 256 },
+    line: [6, "a ray's hit tested against the context's coarser input: a pixel's sample off, scattered"],
   },
   {
     // its reach (two levels) within the overlap

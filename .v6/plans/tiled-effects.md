@@ -346,13 +346,28 @@ Done:
 
 Measured on Dawn (240², targets of 128, 9 tiles, overlap 16; 4 iterations): rays of 4 Å, 71 pixels past a level (max
 44), a line of 6; of 64 Å, 271, a line of 11 (a ray's hit against the context's coarser input, scattered, no seam).
-Each render deterministic (twice the same: 0). The visual `tiles/illumination` (256², 8 iterations, 4 Å) within a bar
-of 0.5% and a line of 12 on WebGL2, WebGL1 and WebGPU; the illumination visual cases unchanged on all three.
+Each render deterministic (twice the same: 0). The visual `tiles/illumination` (256², 8 iterations, 4 Å) within the
+default bar on WebGL2, WebGL1 and WebGPU; the illumination visual cases unchanged on all three.
 
-Left:
+The context stays at a half (measured on Dawn, 240², targets of 128; pixels past a level, the longest line):
 
-- The context at a half: its coarser input is the whole difference. A larger overlap (paths kept in the tile) costs
-  tiles where each traces every iteration (48 at 240²: 64 tiles for 9).
+| Context, overlap               | 4 Å, 4 iterations | 64 Å, 4 | 4 Å, 32 (the default) | 256 Å (the default), 32 | Tiles |
+| ------------------------------ | ----------------- | ------- | --------------------- | ----------------------- | ----- |
+| Half, 16 (kept)                | 71, 6             | 271, 11 | 38, 4                 | 33, 4                   | 9     |
+| Half, 48 (the cap)             | 7, 2              | 180, 7  | 16, 1                 | 19, 3                   | 64    |
+| The frame's size, 16 (a probe) | 3, 2              | 6, 4    | 1, 1                  | 2, 1                    | 9     |
+
+- At the frame's size the binding is exact: the half's coarser input is the whole difference. Not taken: a frame
+  tiles where it passes the device's target (the default cap), so a context at its size passes the texture limit too
+  (a half is the largest that fits up to twice it), and it holds 24 bytes a frame pixel (a frame of 16k² 6 GB). A
+  frame-wide input gathered from the tiles (their input is a pixel's own) would be exact for frames within the
+  texture limit only: a tile cap below the device's (`maxTargetPx`), not the default.
+- A larger overlap keeps short paths in the tile at 7× the tiles, each tracing every iteration, and does not help
+  the long rays (the default distance, 256 Å).
+- What is left: a ray's hit tested against the coarser input, single pixels scattered, no seam; alike by eye. The
+  iterations average it: at the default 32 within the bar (0.1%, a line of 4). The Dawn cases trace 32 iterations
+  at the bar (a line of 6 allowed); the visual `tiles/illumination` (8 iterations, 4 Å) at most 5 pixels, a line
+  of 2, on WebGL2, WebGL1 and WebGPU: at the default bar.
 
 ### 6b. The guard band, optional, for every effect
 
