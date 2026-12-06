@@ -372,7 +372,7 @@ export class ShellModel {
 
   /** The layout as a value to keep (shell §2, Persistence; `LayoutStore.save`): the app stores it. */
   save(): ShellLayout {
-    return this.#store.save();
+    return this.placements.saved(this.#store.save());
   }
 
   /** A stored layout back (validated: another version or a wrong shape is ignored); returns whether it was taken. */

@@ -289,4 +289,20 @@ describe('review fixes', () => {
     expect(s.placements.over.value).toBeUndefined();
     expect(s.placements.placementOf('chart')).toBe('off');
   });
+
+  it('save writes the over view shown in its place (as a maximized view is saved shown); restored, it is there', () => {
+    const s = shell();
+    s.show('chart');
+    s.place('chart', 'over');
+    const saved = s.save();
+    expect(saved.hidden).not.toContain('chart');
+    expect(findView(saved, 'chart')!.group.id).toBe('right');
+    const t = shell();
+    t.restore(saved);
+    expect(t.layout.value.hidden).not.toContain('chart');
+    // a view hidden by the person before it went over stays hidden in the saved layout
+    s.place('chart', 'off');
+    s.place('notes', 'over');
+    expect(s.save().hidden).toContain('chart');
+  });
 });

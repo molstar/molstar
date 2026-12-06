@@ -431,8 +431,10 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   `--msui-stage-over-dim` (0.6); its ✕ places it off. A state of the model (`placements.over`), like the maximize: never
   a place in the layout value nor a drop target (docking L2: a drag onto the content's centre makes a window); the view
   placed over is hidden where it was, so shown again (Put back, `show`, an undo, a restore) it is back there and no
-  longer over. Its body and what is kept for it (subject, port) stay while it is over (`ViewBodies`). Why a state: a
-  view over the content is a look at it for now, not an arrangement to keep; the stored layout stays one tree.
+  longer over; `save()` writes it shown there (as a maximized view is saved shown; `placements.saved`), and a view
+  flagged off (`visible` false) or unregistered is no longer over. Its body and what is kept for it (subject, port) stay
+  while it is over (`ViewBodies`). Why a state: a view over the content is a look at it for now, not an arrangement to
+  keep; the stored layout stays one tree.
 - **Refusals**
   (`ShellViewDef.placements?: { sides?; refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>> }`,
   `placements.refusal(ref, placement, side?, by?)`): the view's own reason (read when asked: a state's reason comes and

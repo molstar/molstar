@@ -118,6 +118,8 @@ export class StagePlacements {
   readonly #moved = new State<PlacementMove | undefined>(undefined);
   /** Each view's last placement that was not `off` (a toggle brings it back). */
   readonly #last = new Map<ViewRef, Placed>();
+  /** The `over` view when placing it hid it where it was (`saved` writes it shown there). */
+  #hid: ViewRef | undefined;
   /** A `beside` asked before the main area was measured: its share taken again at the first size. */
   #pending: { readonly ref: ViewRef; readonly side: Side } | undefined;
 
@@ -142,6 +144,15 @@ export class StagePlacements {
   /** The view over the content (one at a time), or none. */
   get over(): ReadonlyState<ViewRef | undefined> {
     return this.#over.asReadonly;
+  }
+
+  /**
+   * The layout as saved (`ShellModel.save`): the `over` view shown in the place it was hidden in to go over, as a
+   * maximized view is saved shown (a placement is not part of the layout).
+   */
+  saved(l: ShellLayout): ShellLayout {
+    const o = this.#over.value;
+    return o && o === this.#hid && l.hidden.includes(o) ? { ...l, hidden: l.hidden.filter((h) => h !== o) } : l;
   }
 
   /** The last placement change (the view's motion follows it). */
@@ -252,7 +263,8 @@ export class StagePlacements {
           // and what is kept for it stay through its close below.
           this.#over.set(ref);
           if (s.maximized.value === ref) s.maximize(undefined);
-          if (findView(l, ref) && !l.hidden.includes(ref)) s.close(ref);
+          this.#hid = findView(l, ref) && !l.hidden.includes(ref) ? ref : undefined;
+          if (this.#hid) s.close(ref);
           return undefined;
         }
       }
