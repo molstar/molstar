@@ -108,9 +108,11 @@ right); the views are standalone.
   drop their words first (icon only, `data-compact`: the label still its accessible name and its tip; an action without
   an icon keeps them), then its words cut (an ellipsis), then a Narrow to (its words before its count, clipped: never
   over the next button); the ✕ and ⋯ never shrink. Measured, not estimated (the words whole and nothing past the bar's
-  width, with the actions' words), again when what it shows or its slot's width changes. Why: the shell's slots yield by
-  cutting, never by wrapping or overlapping; the words carry the count ("49 residues" was cut to "49 re…" while Color,
-  Show as and Hide kept their labels), and an action's icon and tip still say what it does.
+  width, with the actions' words): again when what it shows changes (a microtask), and when the room it has does, once a
+  frame (every box it sits in up to the page's is observed: a stage's row sizes to its content and never sees the room
+  it gains); one forced layout while its actions show their words, two while icon only. Why: the shell's slots yield by
+  cutting, never by wrapping or overlapping; the words carry the count (a count cut to "49 fi…" while the actions kept
+  their labels), and an action's icon and tip still say what it does.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
   `TaskPills`, `TaskPill`, `StatusChips`, `SelectionBar`, one prop on each (no per-string props); parametrized ones are
   functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading 1tqn`): two running tasks'

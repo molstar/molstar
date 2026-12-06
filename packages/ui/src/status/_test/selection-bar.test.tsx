@@ -348,16 +348,16 @@ describe('SelectionBar', () => {
     }
   });
 
-  it('one line short of room: the actions drop their words first (icon only), the words with the count stay whole', async () => {
-    // the slot's ResizeObserver, called by hand (jsdom has none)
-    let resized: (() => void) | undefined;
+  it('one line short of room: the actions drop their words first (icon only), the words with the count stay whole; with room again they come back', async () => {
+    // a ResizeObserver told by hand (jsdom has none): `grow(box)` tells the observers of that box only
+    const observed = new Map<Element, (() => void)[]>();
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(fn: () => void) {
-          resized = fn;
+        constructor(private fn: () => void) {}
+        observe(el: Element) {
+          observed.set(el, [...(observed.get(el) ?? []), this.fn]);
         }
-        observe() {}
         unobserve() {}
         disconnect() {}
       },
@@ -374,18 +374,28 @@ describe('SelectionBar', () => {
       act('hide', 'Hide', 'eye-off'),
       act('apply', 'Apply'),
     ]);
-    const { host } = mount(() => (
-      <SelectionBar
-        count={new State(49)}
-        label={new State('49 residues')}
-        clear={() => {}}
-        actions={actions}
-        onMore={() => {}}
-      />
-    ));
-    const el = bar(host)!;
-    // a flex line laid out by hand: 8 px a character plus 16, an icon button 24; the words shrink, nothing else does
-    let width = 300;
+    // a stage's layout: a container whose width changes, a slot inside it sized to its content (a stage's row), the bar
+    const container = document.createElement('div');
+    const slot = document.createElement('div');
+    container.append(slot);
+    document.body.append(container);
+    render(
+      () => (
+        <SelectionBar
+          count={new State(49)}
+          label={new State('49 files')}
+          clear={() => {}}
+          actions={actions}
+          onMore={() => {}}
+        />
+      ),
+      slot,
+    );
+    flush();
+    const el = bar(slot)!;
+    // laid out by hand: 8 px a character plus 16, an icon button 24; the words shrink, nothing else does; the slot as
+    // wide as the bar wants, at most the container
+    let room = 300;
     const compact = () => el.hasAttribute('data-compact');
     const button = (b: HTMLElement) => {
       const words = b.textContent ?? '';
@@ -393,39 +403,47 @@ describe('SelectionBar', () => {
       if (b.dataset.part === 'more' || !words) return 24;
       return compact() && b.hasAttribute('data-has-icon') ? 24 : 24 + 8 * words.length;
     };
-    const fixed = () => [...el.querySelectorAll<HTMLElement>(':scope > button')].reduce((w, b) => w + button(b), 0);
     const text = el.querySelector<HTMLElement>('[data-part="focus"] span')!;
-    Object.defineProperty(el, 'clientWidth', { configurable: true, get: () => width });
-    Object.defineProperty(el, 'scrollWidth', { configurable: true, get: () => Math.max(width, fixed()) });
-    Object.defineProperty(text, 'scrollWidth', { configurable: true, get: () => 16 + 8 * text.textContent!.length });
+    const natural = () => 16 + 8 * text.textContent!.length;
+    const fixed = () => [...el.querySelectorAll<HTMLElement>(':scope > button')].reduce((w, b) => w + button(b), 0);
+    const width = () => Math.min(room, fixed() + natural());
+    let slotWas = width();
+    Object.defineProperty(el, 'clientWidth', { configurable: true, get: width });
+    Object.defineProperty(el, 'scrollWidth', { configurable: true, get: () => Math.max(width(), fixed()) });
+    Object.defineProperty(text, 'scrollWidth', { configurable: true, get: natural });
     Object.defineProperty(text, 'clientWidth', {
       configurable: true,
-      get: () => Math.min(16 + 8 * text.textContent!.length, Math.max(0, width - fixed())),
+      get: () => Math.min(natural(), Math.max(0, width() - fixed())),
     });
+    /** The container's width changes: its observers told, and the slot's when its own width changed. */
+    const resize = async (to: number) => {
+      room = to;
+      for (const fn of observed.get(container) ?? []) fn();
+      if (width() !== slotWas) for (const fn of observed.get(slot) ?? []) fn();
+      // the re-fit waits for the page's frame
+      await new Promise((r) => setTimeout(r, 40));
+      flush();
+      slotWas = width();
+    };
     await Promise.resolve();
     await Promise.resolve();
     flush();
-    // the old order cut the words here ("49 re…": 104 px wanted, 68 left beside the actions' words)
+    // the old order cut the words here ("49 fi…": 80 px wanted, 68 left beside the actions' words)
     expect(compact()).toBe(true);
     expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+    slotWas = width();
     const named = (n: string) => el.querySelector<HTMLElement>(`button[aria-label="${n}"]`)!;
     // icon only: the label kept as its name and its tip; an action without an icon keeps its words
     expect(named('Color').hasAttribute('data-has-icon')).toBe(true);
     expect(named('Color').getAttribute('data-tip')).toBe('Color');
     expect(named('Hide').getAttribute('data-tip')).toBe('Hide');
     expect(named('Apply').hasAttribute('data-has-icon')).toBe(false);
-    // wider: the actions' words come back, their tip the hint again
-    width = 500;
-    resized?.();
-    await Promise.resolve();
-    flush();
+    // the container wider: the slot (sized to the bar) does not change, the room above it does: the words come back
+    await resize(500);
     expect(compact()).toBe(false);
     expect(named('Color').getAttribute('data-tip')).toBe('Color the selection');
     // the words would cut even icon only: still icon only, the words cut by their flex
-    width = 140;
-    resized?.();
-    await Promise.resolve();
-    flush();
+    await resize(140);
     expect(compact()).toBe(true);
     expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
   });

@@ -11,12 +11,14 @@ import type { CommandItem } from '../commands/items.js';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import {
+  cancelFrameCallback,
   DomHost,
   deepActiveElement,
   For,
   observeResize,
   on,
   onCleanup,
+  requestFrameCallback,
   rovingFocus,
   Show,
   setAttr,
@@ -218,12 +220,15 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels; stop: { at: numb
   // One line (status §2): the actions keep their words while everything fits whole, else drop them (icon only); the
   // words and a Narrow to then cut by their flex. Measured, not estimated: the words are the app's, the font the theme's.
   const cut = (el: Element) => el.scrollWidth > el.clientWidth + 1;
+  const whole = () => !cut(bar) && ![...bar.querySelectorAll(`.${classes.text}`)].some(cut);
+  // one forced layout while the words show whole with the actions' words, two while icon only (their words measured)
   const fit = () => {
     if (!bar.isConnected) return;
+    if (!compact.value && whole()) return;
     setAttr(bar, 'data-compact', false);
-    const whole = !cut(bar) && ![...bar.querySelectorAll(`.${classes.text}`)].some(cut);
-    setAttr(bar, 'data-compact', whole ? false : '');
-    compact.set(!whole);
+    const fits = whole();
+    setAttr(bar, 'data-compact', fits ? false : '');
+    compact.set(!fits);
   };
   let fitting = false;
   const refit = () => {
@@ -234,11 +239,22 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels; stop: { at: numb
       fit();
     });
   };
-  // again when what it shows changes and when its slot's width does (the bar sizes to its content, its slot does not)
+  // a resize: once a frame (a drag of a splitter resizes every frame), never in the observer's own turn (its loop)
+  let resizing = 0;
+  onCleanup(() => cancelFrameCallback(resizing));
+  const resized = () => {
+    if (resizing) return;
+    resizing = requestFrameCallback(() => {
+      resizing = 0;
+      fit();
+    });
+  };
+  // again when what it shows changes, and when the room it has does: every box it sits in, up to the page's, since a
+  // slot (a stage's row) may size to its content and never see the room it gains (the room is a box above it)
   watch([words, ...(kinds ? [kinds] : []), ...(actions ? [actions] : [])], refit);
-  const resize = observeResize(undefined, refit);
+  const resize = observeResize(undefined, resized);
   DomHost.queueMicrotask(() => {
-    if (bar.parentElement) resize?.observe(bar.parentElement);
+    for (let box = boxAbove(bar); box; box = boxAbove(box)) resize?.observe(box);
   });
   // One Tab stop (dom §7, `rovingFocus`): the arrows move between the bar's buttons, wrapping; a press that removes
   // its own button (a Narrow to that leaves one kind, an action gone) gives the focus to the next, else the previous
@@ -279,5 +295,9 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels; stop: { at: numb
   });
   return bar;
 }
+
+/** The box an element sits in: its parent, across a shadow root to its host. */
+const boxAbove = (el: Element): Element | null =>
+  el.parentElement ?? ((el.parentNode as ShadowRoot | null)?.host as Element | undefined) ?? null;
 
 const sameIds = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
