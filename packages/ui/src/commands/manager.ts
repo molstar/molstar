@@ -11,6 +11,7 @@
 import { type Observable, type ReadonlyState, ReactiveModel, State, Subject } from '@molstar/core/reactive';
 import { argsFor } from '../forms/flat-fields.js';
 import { type CommandBrowse, CommandBrowser } from './browse.js';
+import { KeyContexts } from './contexts.js';
 import { CommandInvocation } from './invocation.js';
 import { errorMessage } from './invocation-model.js';
 import { isMac, isPlainChord, type KeyEventLike } from './keys.js';
@@ -105,6 +106,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
   readonly #registry: CommandRegistry<Ctx>;
   /** Which key runs which command: the commands' own, the app's, the person's (commands §6.3). */
   readonly keymap: Keymap;
+  /** The key contexts the app enters and leaves (commands §6.2): a command's `context` works only while it is active. */
+  readonly contexts: KeyContexts = new KeyContexts();
   readonly #keys: KeyIndex<Ctx>;
   readonly #active = new State<CommandInvocation<Ctx> | undefined>(undefined);
   readonly #queue = new RunQueue<Ctx>();
@@ -620,7 +623,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
 
   /**
    * Runs a command's key from a keydown the host forwards while the menu is closed; true when it took the event. A
-   * refused command is a `blocked` outcome, except on a plain key, which is then not taken.
+   * refused command is a `blocked` outcome, except on a plain key, which is then not taken. Among the commands on its
+   * key: element scopes, then the active contexts, then global (commands §6.2).
    */
   handleKey(e: KeyEventLike, mac = isMac()): boolean {
     if (e.defaultPrevented || e.repeat || e.isComposing || e.key === 'Process') return false;
@@ -628,7 +632,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
     // A key the app or the person bound may name a lazy command that is not made yet: made first. An unbound key
     // makes nothing (this runs at every keystroke).
     if (registry.anyStale && this.#keys.bound(registry.commands.value, e, mac)) registry.fresh();
-    const hit = this.#keys.find(registry.commands.value, e, mac, this.#blocked);
+    const hit = this.#keys.find(registry.commands.value, e, mac, this.#blocked, this.contexts.active.value);
     if (!hit) return false;
     const { command } = hit;
     // A plain key (an arrow: the next snapshot) is ambient: where its command cannot run, the key is not taken.

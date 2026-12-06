@@ -7,6 +7,7 @@
 // The command layer (`_spec/README.md`): DOM-free. Named re-exports only (no `export *`: the cycle rule).
 
 export { type BrowseHost, type CommandBrowse, CommandBrowser } from './browse.js';
+export { KeyContexts } from './contexts.js';
 export { CommandInvocation } from './invocation.js';
 export { type FieldControl, InvocationModel } from './invocation-model.js';
 export type { InvocationError, InvocationInit, InvocationState, InvocationStatus } from './invocation-state.js';

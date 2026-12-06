@@ -222,6 +222,8 @@ interface KeyEntry<Ctx> {
   command: CommandDefinition<Ctx>;
   chord: KeyChord;
   scope: string;
+  /** The key context it works in (commands §6.2), if any. */
+  context: string | undefined;
   /** Its place in the list of commands: the order among hits of one rank. */
   order: number;
 }
@@ -255,7 +257,13 @@ export class KeyIndex<Ctx> {
     for (let order = 0; order < commands.length; order++) {
       const command = commands[order];
       for (const chord of this.#keymap.shortcuts(command))
-        push(byKey, chord.key.toLowerCase(), { command, chord, scope: scopeOf(command), order });
+        push(byKey, chord.key.toLowerCase(), {
+          command,
+          chord,
+          scope: scopeOf(command),
+          context: command.context || undefined,
+          order,
+        });
     }
     const bound = new Map<string, KeyChord[]>();
     for (const layer of [layers.user, layers.app])
@@ -278,14 +286,18 @@ export class KeyIndex<Ctx> {
 
   /**
    * The command the event runs (commands §6.1–6.2): among those on its key that the target allows (a text field takes
-   * only ⌘/Ctrl chords without Alt; a control that steps with arrows keeps plain keys) and whose scope is around it,
-   * the nearest scope first, global last, then the first registered; the first that can run, else the nearest.
+   * only ⌘/Ctrl chords without Alt; a control that steps with arrows
+   * keeps plain keys), whose scope is around it and whose context is active: element scopes nearest first, then the
+   * contexts as `active` lists them (the last entered first), global last, then the first registered. The first that can
+   * run takes it; one that cannot stops there (refused) unless it `yields`; a scoped or global one always hands on.
+   * None stopping, the nearest (refused). The hit is the index's own entry: a keydown allocates nothing.
    */
   find(
     commands: readonly CommandDefinition<Ctx>[],
     e: KeyEventLike,
     mac: boolean,
     blocked: (c: CommandDefinition<Ctx>) => string | undefined,
+    contexts: readonly string[] = NoContexts,
   ): KeyHit<Ctx> | undefined {
     this.#at(commands);
     const key = e.key.toLowerCase();
@@ -300,29 +312,48 @@ export class KeyIndex<Ctx> {
     const owns = !typing && usesKeys(target);
     let hit: KeyEntry<Ctx> | undefined;
     let hitRank = 0;
-    let runnable: KeyEntry<Ctx> | undefined;
-    let runnableRank = 0;
+    let stop: KeyEntry<Ctx> | undefined;
+    let stopRank = 0;
     for (let pass = 0; pass < 2; pass++) {
       const bucket = pass === 0 ? first : second;
       if (!bucket) continue;
       for (const at of bucket) {
         const { chord } = at;
         if ((typing && !typesNothing(chord)) || (owns && isPlainChord(chord)) || !chordMatches(chord, e, mac)) continue;
-        const rank = at.scope === 'global' ? Number.POSITIVE_INFINITY : scopeRank(path, target, at.scope);
+        const rank = rankOf(at, path, target, contexts);
         if (rank < 0) continue;
         if (!hit || before(rank, at, hitRank, hit)) {
           hit = at;
           hitRank = rank;
         }
-        if ((!runnable || before(rank, at, runnableRank, runnable)) && !blocked(at.command)) {
-          runnable = at;
-          runnableRank = rank;
+        if (stop && !before(rank, at, stopRank, stop)) continue;
+        // A context's command that cannot run stops the walk (refused) unless it yields (commands §6.2).
+        if (!blocked(at.command) || (at.context !== undefined && at.scope === 'global' && !at.command.yields)) {
+          stop = at;
+          stopRank = rank;
         }
       }
     }
-    const found = runnable ?? hit;
-    return found ? { command: found.command, chord: found.chord } : undefined;
+    return stop ?? hit;
   }
+}
+
+const NoContexts: readonly string[] = [];
+
+/** Where an entry's scope ranks: nearest scopes from 0, then contexts (the last entered first), global last; -1 not. */
+const ContextRanks = 1 << 20;
+function rankOf(
+  at: KeyEntry<unknown>,
+  path: readonly unknown[] | undefined,
+  target: unknown,
+  contexts: readonly string[],
+): number {
+  if (at.context !== undefined) {
+    const c = contexts.indexOf(at.context);
+    if (c < 0) return -1;
+    if (at.scope === 'global') return ContextRanks + c;
+  }
+  return at.scope === 'global' ? Number.POSITIVE_INFINITY : scopeRank(path, target, at.scope);
 }
 
 function push<T>(map: Map<string, T[]>, key: string, value: T): void {

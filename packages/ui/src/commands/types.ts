@@ -201,6 +201,16 @@ export interface CommandDefinition<Ctx> {
    */
   scope?: string;
   /**
+   * The key context its shortcut works in (commands §6.2): only while the app has that context entered
+   * (`manager.contexts.enter`), before the global commands on its key, the last entered context first.
+   */
+  context?: string;
+  /**
+   * Where its key cannot run (its `when` refuses), the next command on the key takes it (commands §6.2); default off:
+   * a context's command that cannot run refuses the key (a chord taken, `blocked`; a plain key left).
+   */
+  yields?: boolean;
+  /**
    * Can it run now? A string says why not; the command stays listed, greyed. `{ message, code, data? }` says why for a
    * program too: the menu shows `message`, a host's run is `blocked` with `detail` `{ code, data }` (commands §4.6).
    */
