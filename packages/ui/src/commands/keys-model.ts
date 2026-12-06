@@ -95,12 +95,22 @@ export function keymapEdits(keymap: Keymap): KeyEdits {
 
 /** The listed commands of one area (the command's category) in one key scope: what Help draws under a heading. */
 export interface KeyArea<Ctx> {
-  /** `<category> <scope>`. */
+  /** `<category> <scope>`, then ` <context>` for a context's commands. */
   readonly id: string;
   readonly title: string;
   readonly scope: string;
+  /** The key context of its commands (commands §6.2), if any. */
+  readonly context?: string;
   readonly commands: readonly CommandDefinition<Ctx>[];
 }
+
+/** A context's command Help lists under the command that has its key elsewhere (commands §6.6). */
+export interface KeyInContext<Ctx> {
+  readonly context: string;
+  readonly command: CommandDefinition<Ctx>;
+}
+
+const NoneInContexts: ReadonlyMap<string, readonly KeyInContext<any>[]> = new Map();
 
 export interface KeysModelOptions {
   readonly labels?: Partial<KeysLabels>;
@@ -166,8 +176,16 @@ export class KeysModel<Ctx> {
   readonly recordMode: ReadonlyState<RecordMode | undefined>;
   /** Commands with a key, those the person remapped or cleared (to reset them), and the one being recorded. */
   readonly listed: ReadonlyState<readonly CommandDefinition<Ctx>[]>;
-  /** The listed commands the search takes, by area and scope, in the order of their first command. */
+  /**
+   * The listed commands the search takes, by area, scope and context, in the order of their first command; a context's
+   * command listed under another (`inContexts`) is not in them.
+   */
   readonly areas: ReadonlyState<readonly KeyArea<Ctx>[]>;
+  /**
+   * A key listed once (commands §6.6): by a global command's id, the contexts' commands on its key, listed under it
+   * ("Space: Play · in Recording: Mark the take"). None while changing keys: every command has its own row then.
+   */
+  readonly inContexts: ReadonlyState<ReadonlyMap<string, readonly KeyInContext<Ctx>[]>>;
   /** Commands on one key in one scope (commands §6.4), the one that runs first. */
   readonly conflicts: ReadonlyState<readonly KeyConflict<Ctx>[]>;
   /** Keys a scoped command takes inside its scope before the global ones on them (commands §6.4): said, not conflicts. */
@@ -188,16 +206,43 @@ export class KeysModel<Ctx> {
     this.listed = derive([manager.commands, keymap.layers, edits.remapped, this.recording], (all, _, remapped, rec) =>
       all.filter((c) => manager.shortcuts(c).length > 0 || remapped.has(c.id) || c.id === rec),
     );
-    this.areas = derive([this.listed, this.query, this.recording], (list, q, rec) => {
-      const by = new Map<string, { id: string; title: string; scope: string; commands: CommandDefinition<Ctx>[] }>();
+    // the keymap's `scopeOf`, inline: Help's chunk then reaches no runtime of the keymap (an app's start budget)
+    const scopeOf = (c: CommandDefinition<Ctx>) =>
+      edits.scopeOf?.(c.id) ?? (c.scope && c.scope !== 'global' ? c.scope : 'global');
+    // the contexts' titles too: a row names them
+    this.inContexts = derive([this.listed, this.#editing, manager.contexts.registered], (list, editing) => {
+      if (editing || !list.some((c) => c.context)) return NoneInContexts;
+      const hosts = new Map<string, CommandDefinition<Ctx>>();
+      for (const c of list)
+        if (!c.context && scopeOf(c) === 'global')
+          for (const k of manager.shortcuts(c)) if (!hosts.has(chordId(k))) hosts.set(chordId(k), c);
+      const out = new Map<string, KeyInContext<Ctx>[]>();
       for (const c of list) {
-        if (c.id !== rec && !searchTakes(keySearchText(c, manager.shortcuts(c)), q)) continue;
-        // the keymap's `scopeOf`, inline: Help's chunk then reaches no runtime of the keymap (an app's start budget)
-        const scope = edits.scopeOf?.(c.id) ?? (c.scope && c.scope !== 'global' ? c.scope : 'global');
-        const id = `${c.category} ${scope}`;
+        if (!c.context || scopeOf(c) !== 'global') continue;
+        const host = manager
+          .shortcuts(c)
+          .map((k) => hosts.get(chordId(k)))
+          .find((h) => !!h);
+        if (!host) continue;
+        const at = out.get(host.id);
+        if (at) at.push({ context: c.context, command: c });
+        else out.set(host.id, [{ context: c.context, command: c }]);
+      }
+      return out;
+    });
+    this.areas = derive([this.listed, this.query, this.recording, this.inContexts], (list, q, rec, inContexts) => {
+      const folded = new Set<CommandDefinition<Ctx>>();
+      for (const under of inContexts.values()) for (const x of under) folded.add(x.command);
+      const takes = (c: CommandDefinition<Ctx>) => searchTakes(keySearchText(c, manager.shortcuts(c)), q);
+      const by = new Map<string, KeyArea<Ctx> & { commands: CommandDefinition<Ctx>[] }>();
+      for (const c of list) {
+        if (folded.has(c)) continue;
+        if (c.id !== rec && !takes(c) && !inContexts.get(c.id)?.some((x) => takes(x.command))) continue;
+        const scope = scopeOf(c);
+        const id = c.context ? `${c.category} ${scope} ${c.context}` : `${c.category} ${scope}`;
         const at = by.get(id);
         if (at) at.commands.push(c);
-        else by.set(id, { id, title: c.category, scope, commands: [c] });
+        else by.set(id, { id, title: c.category, scope, ...(c.context ? { context: c.context } : {}), commands: [c] });
       }
       return [...by.values()];
     });

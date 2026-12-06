@@ -26,19 +26,26 @@ export interface KeymapLayers {
   readonly user: KeyBindings;
 }
 
-/** Commands on one key in one scope: only the first that can run takes it. */
+/** Commands on one key in one scope and context: only the first that can run takes it. */
 export interface KeyConflict<Ctx> {
   chord: KeyChord;
   scope: string;
+  /** The key context they share (commands §6.2), if any. */
+  context?: string;
   commands: readonly CommandDefinition<Ctx>[];
 }
 
 type Keyed = Pick<CommandDefinition<unknown>, 'id' | 'shortcut'>;
 
-/** One key in a scope and globally: inside the scope `runs` takes it first, `shadowed` only elsewhere (commands §6.4). */
+/**
+ * One key in a scope (or a context) and globally: inside the scope (while the context is active) `runs` takes it first,
+ * `shadowed` only elsewhere (commands §6.4).
+ */
 export interface KeyShadow<Ctx> {
   chord: KeyChord;
   scope: string;
+  /** The key context `runs` works in (`scope` then `global`), if the shadow is a context's. */
+  context?: string;
   runs: CommandDefinition<Ctx>;
   shadowed: readonly CommandDefinition<Ctx>[];
 }
@@ -46,6 +53,11 @@ export interface KeyShadow<Ctx> {
 /** Where a command's key works: `global` unless it names a scope. */
 export function scopeOf(command: { scope?: string }): string {
   return command.scope && command.scope !== 'global' ? command.scope : 'global';
+}
+
+/** The key context a command's key works in (commands §6.2), if any. */
+export function contextOf(command: { context?: string }): string | undefined {
+  return command.context || undefined;
 }
 
 /** A chord as stored, or undefined when it is none (an object with a non-empty string `key`). */
@@ -153,26 +165,33 @@ export class Keymap {
     this.#setUser({});
   }
 
-  /** Commands sharing a key in one scope; a scoped command over a global one is not a conflict (commands §6.4). */
+  /**
+   * Commands sharing a key in one scope and context; a scoped or a context's command over a global one is not a
+   * conflict (commands §6.4).
+   */
   conflicts<Ctx>(commands: readonly CommandDefinition<Ctx>[]): KeyConflict<Ctx>[] {
-    const by = new Map<string, { chord: KeyChord; scope: string; commands: CommandDefinition<Ctx>[] }>();
+    const by = new Map<string, KeyConflict<Ctx> & { commands: CommandDefinition<Ctx>[] }>();
     for (const c of commands) {
       const scope = scopeOf(c);
+      const context = contextOf(c);
       for (const chord of this.shortcuts(c)) {
-        const k = `${scope} ${chordId(chord)}`;
+        const k = `${scope} ${context ?? ''} ${chordId(chord)}`;
         const at = by.get(k);
-        if (!at) by.set(k, { chord, scope, commands: [c] });
+        if (!at) by.set(k, { chord, scope, ...(context ? { context } : {}), commands: [c] });
         else if (!at.commands.includes(c)) at.commands.push(c);
       }
     }
     return [...by.values()].filter((x) => x.commands.length > 1);
   }
 
-  /** Keys a scoped command takes inside its scope before the global commands on them (not conflicts). */
+  /**
+   * Keys a scoped command takes inside its scope, or a context's while it is active, before the global commands on them
+   * (not conflicts).
+   */
   shadows<Ctx>(commands: readonly CommandDefinition<Ctx>[]): KeyShadow<Ctx>[] {
     const global = new Map<string, CommandDefinition<Ctx>[]>();
     for (const c of commands)
-      if (scopeOf(c) === 'global')
+      if (scopeOf(c) === 'global' && !contextOf(c))
         for (const k of this.shortcuts(c)) {
           const id = chordId(k);
           const at = global.get(id);
@@ -183,25 +202,28 @@ export class Keymap {
     const seen = new Set<string>();
     for (const c of commands) {
       const scope = scopeOf(c);
-      if (scope === 'global') continue;
+      const context = scope === 'global' ? contextOf(c) : undefined;
+      if (scope === 'global' && !context) continue;
       for (const chord of this.shortcuts(c)) {
         const id = chordId(chord);
         const shadowed = global.get(id);
-        if (!shadowed || seen.has(`${scope} ${id}`)) continue;
-        seen.add(`${scope} ${id}`);
-        out.push({ chord, scope, runs: c, shadowed });
+        const k = `${scope} ${context ?? ''} ${id}`;
+        if (!shadowed || seen.has(k)) continue;
+        seen.add(k);
+        out.push({ chord, scope, ...(context ? { context } : {}), runs: c, shadowed });
       }
     }
     return out;
   }
 
-  /** The other commands that a key would share with this one, in its scope. */
+  /** The other commands that a key would share with this one, in its scope and context. */
   sharing<Ctx>(id: string, chord: KeyChord, commands: readonly CommandDefinition<Ctx>[]): CommandDefinition<Ctx>[] {
     const self = commands.find((c) => c.id === id);
     const scope = self ? scopeOf(self) : 'global';
+    const context = self ? contextOf(self) : undefined;
     const want = chordId(chord);
     return commands.filter((c) => {
-      if (c.id === id || scopeOf(c) !== scope) return false;
+      if (c.id === id || scopeOf(c) !== scope || contextOf(c) !== context) return false;
       return this.shortcuts(c).some((k) => chordId(k) === want);
     });
   }
@@ -261,7 +283,7 @@ export class KeyIndex<Ctx> {
           command,
           chord,
           scope: scopeOf(command),
-          context: command.context || undefined,
+          context: contextOf(command),
           order,
         });
     }

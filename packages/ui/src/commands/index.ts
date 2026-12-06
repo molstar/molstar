@@ -7,7 +7,7 @@
 // The command layer (`_spec/README.md`): DOM-free. Named re-exports only (no `export *`: the cycle rule).
 
 export { type BrowseHost, type CommandBrowse, CommandBrowser } from './browse.js';
-export { KeyContexts } from './contexts.js';
+export { type KeyContext, KeyContexts } from './contexts.js';
 export { CommandInvocation } from './invocation.js';
 export { type FieldControl, InvocationModel } from './invocation-model.js';
 export type { InvocationError, InvocationInit, InvocationState, InvocationStatus } from './invocation-state.js';
@@ -31,6 +31,7 @@ export {
   type InputBindingTable,
   type KeyArea,
   type KeyEdits,
+  type KeyInContext,
   type KeysLabels,
   KeysModel,
   type KeysModelOptions,
@@ -40,6 +41,7 @@ export {
   ReservedChords,
 } from './keys-model.js';
 export {
+  contextOf,
   type KeyConflict,
   KeyIndex,
   type KeyShadow,

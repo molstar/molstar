@@ -111,6 +111,26 @@ describe('keymap layers', () => {
     expect(keymap.sharing('a', { key: 'k', mod: true }, defs).map((c) => c.id)).toEqual(['b']);
     expect(keymap.sharing('c', { key: 'k', mod: true }, defs)).toEqual([]);
   });
+
+  it('reports two commands on one key in one context; a context’s key a global one has is a shadow', () => {
+    const keymap = new Keymap();
+    const defs = [
+      cmd('play', { shortcut: { key: ' ' } }),
+      cmd('rec.mark', { shortcut: { key: ' ' }, context: 'recording' }),
+      cmd('rec.pause', { shortcut: { key: ' ' }, context: 'recording' }),
+      cmd('edit.toggle', { shortcut: { key: ' ' }, context: 'editing' }),
+      cmd('edit.only', { shortcut: { key: 'e' }, context: 'editing' }),
+    ];
+    expect(keymap.conflicts(defs).map((c) => [c.scope, c.context, c.commands.map((x) => x.id)])).toEqual([
+      ['global', 'recording', ['rec.mark', 'rec.pause']],
+    ]);
+    expect(keymap.shadows(defs).map((s) => [s.context, s.runs.id, s.shadowed.map((x) => x.id)])).toEqual([
+      ['recording', 'rec.mark', ['play']],
+      ['editing', 'edit.toggle', ['play']],
+    ]);
+    expect(keymap.sharing('rec.mark', { key: ' ' }, defs).map((c) => c.id)).toEqual(['rec.pause']);
+    expect(keymap.sharing('play', { key: ' ' }, defs)).toEqual([]);
+  });
 });
 
 describe('chords from events', () => {

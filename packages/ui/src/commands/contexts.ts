@@ -9,17 +9,31 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 
+/** A context as Help names it (commands §6.6): its title, and what says when it is on. */
+export interface KeyContext {
+  readonly id: string;
+  readonly title: string;
+  /** When it is on ("While a take is being made"): Help's caption. */
+  readonly caption?: string;
+}
+
 const None: readonly string[] = [];
 
 /** The active key contexts of a command manager (`manager.contexts`). */
 export class KeyContexts {
   readonly #active = new State<readonly string[]>(None);
+  readonly #registered = new State<readonly KeyContext[]>([]);
   /** How many times each active context was entered and not yet left. */
   readonly #counts = new Map<string, number>();
 
   /** The active contexts, the last entered first; a new list on each change. */
   get active(): ReadonlyState<readonly string[]> {
     return this.#active.asReadonly;
+  }
+
+  /** The contexts the app named for Help (`register`), in order. */
+  get registered(): ReadonlyState<readonly KeyContext[]> {
+    return this.#registered.asReadonly;
   }
 
   /**
@@ -48,5 +62,16 @@ export class KeyContexts {
   /** Is the context active? */
   isActive(id: string): boolean {
     return this.#counts.has(id);
+  }
+
+  /** Names contexts for Help (their titles and captions); the returned function takes them away. */
+  register(contexts: readonly KeyContext[]): () => void {
+    this.#registered.set([...this.#registered.value.filter((c) => !contexts.some((x) => x.id === c.id)), ...contexts]);
+    return () => this.#registered.set(this.#registered.value.filter((c) => !contexts.includes(c)));
+  }
+
+  /** The context's title: the app's (`register`), else its id. */
+  contextTitle(id: string): string {
+    return this.#registered.value.find((c) => c.id === id)?.title ?? id;
   }
 }
