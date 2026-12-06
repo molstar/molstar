@@ -8,12 +8,11 @@ slice-2 closed 2026-12-06; its carried items are in `fixes.md`. Gate 0 agreed (2
 
 ## In progress
 
-- FIXES-STRUCT, FIXES-UI and FIXES-STRUCT-2 merged (`bbf3fb35f`, `2d50dc167`, `f1e72c0da`); next the novice pass.
+- FIXES-STRUCT, FIXES-UI and FIXES-STRUCT-2 merged (`bbf3fb35f`, `2d50dc167`, `f1e72c0da`); the novice pass done (`fixes.md`); FIXES-2-UI and FIXES-2-STRUCT side by side.
 
 ## Next
 
-1. The novice pass (its bugs reproduced before placing; the status line's ✕ and the focus after it), FIXES-2 if it
-   finds any, the measurements, FINALIZE.
+1. Review and merge FIXES-2-UI and FIXES-2-STRUCT; the authors' answer on the bar's count; the measurements, FINALIZE.
 
 ## Blockers and open questions
 

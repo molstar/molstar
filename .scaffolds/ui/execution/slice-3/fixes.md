@@ -2,6 +2,23 @@
 
 ## Open
 
+The novice pass (2026-12-06), each reproduced in the pane by the orchestrator:
+
+- The status line's ✕ (a message with Retry, Undo or Show) by keyboard leaves the focus on the page (story Stage/Status,
+  Failed command: `BODY`): FIXES-2-UI.
+- A breadcrumb step pressed leaves the focus on the page (story Breadcrumb, Default: `BODY`); ⌥↓ then has no target:
+  FIXES-2-UI.
+- Four story files export their bench (`SelectionBench`, `CrumbBench`, `FindStage`, `keysDemo` and two views): each
+  draws as a broken story ("created outside a render scope", "Expecting an HTML snippet"): FIXES-2-UI, with a check.
+- A params form's text field: Escape keeps the typed draft and the focus (Struct\*'s snapshot Name): FIXES-2-UI.
+- Story gaps: the selection bar's Default story passes no `returnFocus` (its ✕ leaves the focus on the page); Mixed
+  kinds' hint names a state the story does not start from; Narrow's ⋯ opens nothing: FIXES-2-UI.
+- Struct\*'s snapshots: Remove from a row's menu leaves the focus on the page (by keyboard: `BODY`); a new snapshot can
+  take a name already used ("Snapshot 2" twice); Struct\*'s storybook exports a helper from a story file
+  (`viewerHostStyle`): FIXES-2-STRUCT.
+- The selection bar at 800 px in Struct\*'s viewer: "49 re…" while Color, Show as and Hide keep their words: the words
+  cut first, as status § 2 says, but here the words are the count: asked of the authors.
+
 ## Carried
 
 - Struct\*'s Snapshots view tests build one scenario across a describe (`{ shuffle: false }`, each test on the rows the
