@@ -42,9 +42,11 @@ const settle = async () => {
   await new Promise((r) => setTimeout(r, 0));
   flush();
 };
+// a bar's action by its words (ui's `SelectionBar`: a labelled button, its name its words, what it acts on its
+// accessible description: GATE 2, question 2)
 const barButton = (label: string) =>
-  [...el.querySelectorAll<HTMLButtonElement>('[data-selection-bar] button')].find((b) =>
-    b.getAttribute('aria-label')?.startsWith(label),
+  [...el.querySelectorAll<HTMLButtonElement>('[data-selection-bar] button')].find(
+    (b) => b.textContent?.trim() === label,
   )!;
 const section = (id: string) => el.querySelector<HTMLElement>(`[data-section="${id}"]`)!;
 const apply = (id: string) =>
@@ -91,7 +93,9 @@ describe('the app: a selection of volume cells', () => {
     await openPanel();
     const b = barButton('Color');
     expect(b.getAttribute('aria-disabled')).not.toBe('true');
-    expect(b.getAttribute('aria-label')).toMatch(/^Color the 1 residue .*; leaves 1 volume cell as is$/);
+    // its name the word, its sentence the description
+    expect(b.getAttribute('aria-label') ?? b.textContent?.trim()).toBe('Color');
+    expect(b.getAttribute('aria-description')).toMatch(/^Color the 1 residue .*; leaves 1 volume cell as is$/);
     expect(section('color').querySelector('[data-uses]')?.textContent).toMatch(/1 volume cell: not colored/);
   });
 

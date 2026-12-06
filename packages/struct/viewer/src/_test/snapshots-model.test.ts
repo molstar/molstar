@@ -226,6 +226,28 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     m.dispose();
   });
 
+  it('Restore’s ✕ ends it and its time; without it the time-out stays', async () => {
+    await reset();
+    const t = manualTimers();
+    let cleared = 0;
+    const m = model({
+      timers: { setTimeout: t.timers.setTimeout, clearTimeout: () => (cleared++, t.timers.clearTimeout()) },
+      restoreMs: 8000,
+    });
+    await plugin.commands.run('snapshot.add', { title: 'One' });
+    await plugin.commands.run('snapshot.add', { title: 'Two' });
+    await m.remove('two');
+    m.dismissRestore();
+    expect(m.removed.value).toBeUndefined();
+    expect(cleared).toBe(1);
+    expect(plugin.models.snapshots.steps.value.map((s) => s.key)).toEqual(['one']);
+    await m.remove('one');
+    expect(m.removed.value?.key).toBe('one');
+    t.fire();
+    expect(m.removed.value).toBeUndefined();
+    m.dispose();
+  });
+
   it('the row menu: Retake, Move up and down (greyed at the ends with why), Remove; Alt+arrows move by one', async () => {
     await reset();
     const m = model();

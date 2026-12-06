@@ -81,6 +81,29 @@ describe('opening (F-CMD-1)', () => {
     expect(dialog()).toBeNull();
   });
 
+  it("the shared field rule (ui's `fieldKeepsChord`, commands §6.1): mod+Shift+V and a non-Latin layout's mod+V stay the field's; an image input keeps none", () => {
+    const field = document.createElement('input');
+    const image = document.createElement('input');
+    image.type = 'image';
+    viewer.root.append(field, image);
+    const handled = vi.spyOn(plugin.commands, 'handleKey');
+    try {
+      // paste as plain text (GATE 2, question 3)
+      expect(key(field, 'V', { ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
+      // a Cyrillic layout's V key: its letter by `code`
+      expect(key(field, 'м', { ctrlKey: true, code: 'KeyV' }).defaultPrevented).toBe(false);
+      expect(handled).not.toHaveBeenCalled();
+      // an image input edits no text: mod+Z is the plugin's
+      key(image, 'z', { ctrlKey: true });
+      expect(handled).toHaveBeenCalledTimes(1);
+    } finally {
+      handled.mockRestore();
+      field.remove();
+      image.remove();
+      viewer.menu.close();
+    }
+  });
+
   it("a text field's own chords stay the field's: mod+Z in an input runs nothing on the scene", () => {
     const field = document.createElement('input');
     viewer.root.append(field);

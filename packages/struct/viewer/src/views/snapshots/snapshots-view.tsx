@@ -26,7 +26,7 @@ import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
 import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { domView, For, onCleanup, rovingOptions, Show, watch } from '@molstar/ui/dom';
+import { deepActiveElement, domView, For, onCleanup, rovingOptions, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { PinnedHeader, RowMore, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { SessionLevel, StructResult } from '@molstar/struct-plugin';
@@ -329,30 +329,49 @@ function Toolbar(props: { model: SnapshotsPanelModel }) {
   );
 }
 
-/** "Removed "View 3" · Restore" for `viewerSpec.restoreMs` (never an undo step). */
+/** "Removed "View 3" · Restore ✕" for `viewerSpec.restoreMs` (never an undo step). */
 function RestoreRow(props: { model: SnapshotsPanelModel }) {
   const { model } = props;
   return (
     <Show when={model.removed}>
-      {(r) => (
-        <div data-snapshots-restore="">
-          <ViewRow
-            icon="trash-2"
-            label={`Removed "${r.title}"`}
-            trailing={
-              <Button
-                variant="ghost"
-                size="xs"
-                rowState
-                icon={<Icon name="undo-2" />}
-                onClick={() => void model.restore()}
-              >
-                Restore
-              </Button>
-            }
-          />
-        </div>
-      )}
+      {(r) => {
+        let row: HTMLElement | undefined;
+        // its ✕ with the focus in the row: the focus to the list (its Tab stop, else the list), not lost on the body
+        const dismiss = () => {
+          const doc = row?.ownerDocument;
+          const had = !!row && !!doc && row.contains(deepActiveElement(doc) ?? null);
+          const list = row?.closest('[data-snapshots-panel]')?.querySelector<HTMLElement>('[role="listbox"]');
+          model.dismissRestore();
+          if (!had || !list) return;
+          const to =
+            list.querySelector<HTMLElement>('[data-id][tabindex="0"]') ?? list.querySelector<HTMLElement>('[data-id]');
+          if (!to && !list.hasAttribute('tabindex')) list.tabIndex = -1;
+          (to ?? list).focus({ preventScroll: true });
+        };
+        return (
+          <div data-snapshots-restore="" ref={(el: HTMLElement) => (row = el)}>
+            <ViewRow
+              icon="trash-2"
+              label={`Removed "${r.title}"`}
+              trailing={
+                <>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    rowState
+                    icon={<Icon name="undo-2" />}
+                    onClick={() => void model.restore()}
+                  >
+                    Restore
+                  </Button>
+                  {/* its ✕ after Restore (status §1: a notice with an action has one); a press elsewhere does nothing */}
+                  <Button variant="ghost" size="xs" rowState icon="x" title="Dismiss" onClick={dismiss} />
+                </>
+              }
+            />
+          </div>
+        );
+      }}
     </Show>
   );
 }

@@ -352,6 +352,11 @@ export class SnapshotsPanelModel {
     return r;
   }
 
+  /** Restore's ✕ (status §1: a notice with an action has one): the row goes now, its time with it. */
+  dismissRestore() {
+    this.#dropRestore();
+  }
+
   #dropRestore() {
     if (this.#timer !== undefined) this.#timers.clearTimeout(this.#timer);
     this.#timer = undefined;
