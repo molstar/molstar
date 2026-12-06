@@ -67,15 +67,16 @@ describe('the selection bar', () => {
     expect(bar()!.textContent).not.toContain('8 residues');
   });
 
-  it('Color, Show as and Hide in that order, then Clear; each runs its command', async () => {
+  it('Color, Show as, Hide, then Clear last, in that order; each runs its command', async () => {
     await plugin.api.selection.set({ target: 'A:10-17' });
     await settle();
-    const names = ['Color', 'Show as', 'Hide'];
+    const names = ['Color', 'Show as', 'Hide', 'Clear the selection'];
     const all = [...bar()!.querySelectorAll<HTMLButtonElement>('button')];
     const at = names.map((n) => all.indexOf(button(n)!));
     expect(at.every((i) => i >= 0)).toBe(true);
+    // in this order, Clear last
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(button('Clear the selection')).toBeDefined();
+    expect(at.at(-1)).toBe(Math.max(...all.map((b) => all.indexOf(b))));
     // what a press ran (opening the panel runs its own beside it)
     const press = async (name: string) => {
       ran = [];
