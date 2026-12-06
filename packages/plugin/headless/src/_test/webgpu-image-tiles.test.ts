@@ -11,9 +11,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
-import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { PostprocessingParams, type PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
 import type { IlluminationProps } from '@molstar/graphics/canvas3d/passes/illumination';
+import { ImageParams, type ImageProps } from '@molstar/graphics/canvas3d/passes/image';
+import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
 import type { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
@@ -87,13 +89,31 @@ function multiScaleOn() {
   return { name: 'on', params: PD.getDefaultValues(ssao.multiScale.map('on').params) };
 }
 
+/** a plane through `center`, tilted to the view: what it removes nearer than what is left */
+function clipThrough(center: Vec3) {
+  const plane = {
+    type: 'plane',
+    invert: false,
+    position: Vec3.clone(center),
+    rotation: { axis: Vec3.create(0, 1, 0), angle: 60 },
+    scale: Vec3.create(1, 1, 1),
+    transform: Mat4.identity(),
+  };
+  return { variant: 'pixel', objects: [plane] };
+}
+
 interface Case {
   readonly name: string;
   readonly postprocessing?: Partial<PostprocessingProps>;
   readonly pixelRatio?: number;
   readonly orthographic?: boolean;
-  /** a representation added for the case (removed after it): `type` and its params */
-  readonly repr?: { readonly type: string; readonly typeParams: object };
+  /**
+   * a representation added for the case (removed after it): `type` and its params, or a function of the structure's
+   * center giving them
+   */
+  readonly repr?: { readonly type: string; readonly typeParams: object | ((center: Vec3) => object) };
+  /** the image's direct volumes' resolution (default 0.5, the pass's) and its clip ghost (default off) */
+  readonly image?: Partial<Pick<ImageProps, 'volumeResolutionScale' | 'clipGhost'>>;
   /** differs today, with why */
   readonly known?: string;
   /** off at all in at most 0.1% of the pixels: a pattern within a level (a dither) keyed to the frame, not the tile */
@@ -138,6 +158,22 @@ const Cases: Case[] = [
     // a side no multiple of a texel (58.5 at a quarter): the frame's last texel in part, each `1 / scale` pixels
     name: 'occlusion, small radius, quarter scale, odd size',
     postprocessing: on('occlusion', { radius: 1, blurKernelSize: 5, resolutionScale: 0.25 }),
+    size: [234, TileTarget],
+  },
+  {
+    // a direct volume at a quarter of the resolution, a side no multiple of a texel (58.5): its texels the frame's,
+    // the last in part, upsampled by the frame's grid
+    name: 'direct volume, quarter scale, odd size',
+    repr: { type: 'gaussian-volume', typeParams: {} },
+    image: { volumeResolutionScale: 0.25 },
+    size: [234, TileTarget],
+  },
+  {
+    // the ghost of a spacefill's half a plane removes over the rest, at a quarter of the resolution, a side no
+    // multiple of a texel (58.5)
+    name: 'clip ghost, quarter scale, odd size',
+    repr: { type: 'spacefill', typeParams: (center) => ({ clip: clipThrough(center) }) },
+    image: { clipGhost: { name: 'on', params: { ...PD.getDefaultValues(ClipGhostParams), resolution: 0.25 } } },
     size: [234, TileTarget],
   },
   {
@@ -288,9 +324,11 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
   async function render(c: Case) {
     if (!c.repr) return renderCase(c);
     const structure = plugin.managers.structure.hierarchy.current.structures[0].cell;
+    const { typeParams } = c.repr;
+    const center = structure.obj!.data.boundary.sphere.center;
     const repr = await plugin.builders.structure.representation.addRepresentation(structure, {
       type: c.repr.type as any,
-      typeParams: c.repr.typeParams as any,
+      typeParams: (typeof typeParams === 'function' ? typeParams(center) : typeParams) as any,
     });
     try {
       return await renderCase(c);
@@ -311,6 +349,8 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
       postprocessing: PD.merge(PostprocessingParams, pass.props.postprocessing, { ...Plain, ...c.postprocessing }),
       illumination: { ...pass.props.illumination, enabled: !!c.illumination, ...c.illumination },
       guardBand: { name: c.guardBand ? 'auto' : 'off', params: {} },
+      volumeResolutionScale: c.image?.volumeResolutionScale ?? ImageParams.volumeResolutionScale.defaultValue,
+      clipGhost: c.image?.clipGhost ?? { name: 'off', params: {} },
     });
     await pass.updateBackground();
     const [size, target] = c.size ?? [Size, TileTarget];

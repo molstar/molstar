@@ -41,6 +41,11 @@ export interface RenderCamera {
   readonly cullView?: CullView;
   /** where the viewport is a tile of a larger frame (an image's, `Camera.Crop`): what screen sizes count in */
   readonly crop?: RenderCrop;
+  /**
+   * Drawn at this scale of the viewport's resolution, the projection mapping the viewport onto `scale` of it exactly in
+   * a target of whole texels (`ReducedCamera`): the frame rect's offset in those texels for its draws
+   */
+  readonly targetScale?: number;
 }
 
 /** A tile of a frame: its offset in the frame (from the frame's top-left) and the frame's size, in pixels */

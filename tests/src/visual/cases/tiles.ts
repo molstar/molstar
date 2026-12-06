@@ -18,12 +18,19 @@ import {
   SsaoMultiScaleParams,
   SsaoParams,
 } from '@molstar/graphics/canvas3d/passes/params';
+import { ClipGhostParams } from '@molstar/graphics/canvas3d/passes/clip-ghost';
+import { DirectVolumeRepresentationProvider } from '@molstar/graphics/repr/volume/direct-volume';
+import { IsosurfaceRepresentationProvider } from '@molstar/graphics/repr/volume/isosurface';
+import { Volume } from '@molstar/model/model/volume';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
 import { BallAndStickRepresentationProvider } from '@molstar/graphics/repr/structure/representation/ball-and-stick';
 import { CartoonRepresentationProvider } from '@molstar/graphics/repr/structure/representation/cartoon';
 import { MolecularSurfaceRepresentationProvider } from '@molstar/graphics/repr/structure/representation/molecular-surface';
 import type { PartialCanvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
 import type { SceneContext, VisualTestCase } from '../framework/test-case.js';
 import { exampleStructure, structureRepr } from '../scenes/structure.js';
+import { blobVolume, volumeRepr } from '../scenes/volume.js';
+import { meshPrimitives, shapeRepr } from '../scenes/primitives.js';
 
 // A tiled image equals the frame rendered whole, on every backend: the image of 256² rendered again as tiles of 128 a
 // side (`VisualTestCase.tiled`), on WebGL with its targets' texels from the bottom-left. Multi-scale occlusion and bloom
@@ -55,6 +62,33 @@ async function glowScene({ graphics }: SceneContext) {
     await structureRepr(graphics, CartoonRepresentationProvider, structure, {}),
     await structureRepr(graphics, BallAndStickRepresentationProvider, structure, { emissive: 1, sizeFactor: 0.1 }),
   ];
+}
+
+/** blobs drawn as a direct volume around an opaque isosurface: the rays stop at its depth */
+async function volumeScene({ graphics }: SceneContext) {
+  const volume = blobVolume(32);
+  return [
+    await volumeRepr(graphics, IsosurfaceRepresentationProvider, volume, { isoValue: Volume.IsoValue.absolute(1.15) }),
+    await volumeRepr(graphics, DirectVolumeRepresentationProvider, volume, {}),
+  ];
+}
+
+/** mesh primitives, a tilted plane through their middle removing the half nearer the view */
+async function clipScene() {
+  const clip = {
+    variant: 'pixel' as const,
+    objects: [
+      {
+        type: 'plane' as const,
+        invert: false,
+        position: Vec3.create(0, 0, 0),
+        rotation: { axis: Vec3.create(0, 1, 0), angle: 60 },
+        scale: Vec3.create(1, 1, 1),
+        transform: Mat4.identity(),
+      },
+    ],
+  };
+  return [await shapeRepr('mesh', meshPrimitives(), { props: { clip } })];
 }
 
 function tiles(id: string, canvasProps: PartialCanvas3DProps = {}, extra?: Partial<VisualTestCase>): VisualTestCase {
@@ -89,6 +123,19 @@ export const TileCases: VisualTestCase[] = [
     'occlusion/odd-size',
     pp({ occlusion: { name: 'on', params: { ...ssao, radius: 1, blurKernelSize: 5, resolutionScale: 0.25 } } }),
     { size: { width: 250, height: 250 } },
+  ),
+  // a direct volume and the clip ghost at a quarter of the resolution, a side no multiple of a texel (62.5): their
+  // texels the frame's, the last in part, upsampled by the frame's grid. The ghost's rows odd in neither: its texels
+  // (nearest) start at the frame's top on WebGPU, its bottom on WebGL, half a texel apart at an odd height
+  tiles(
+    'direct-volume/odd-size',
+    { volumeResolutionScale: 0.25 },
+    { scene: volumeScene, size: { width: 250, height: 250 } },
+  ),
+  tiles(
+    'clip-ghost/odd-size',
+    { clipGhost: { name: 'on', params: { ...PD.getDefaultValues(ClipGhostParams), resolution: 0.25 } } },
+    { scene: clipScene, size: { width: 250, height: 256 } },
   ),
   tiles(
     'occlusion/multi-scale',

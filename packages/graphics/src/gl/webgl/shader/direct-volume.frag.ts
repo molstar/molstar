@@ -176,8 +176,11 @@ vec4 raymarch(vec3 startLoc, vec3 step, vec3 rayDir) {
     float stepLength = length(step);
     endT = min(endT, (uFar - uNear) / stepLength);
 
-    // before the opaque depth (depth is reversed: a sample is behind it where its view z is smaller)
-    float opaqueViewZ = depthToViewZ(uIsOrtho, getDepth(gl_FragCoord.xy / uDrawingBufferSize), uNear, uFar);
+    // before the opaque depth (depth is reversed: a sample is behind it where its view z is smaller), at the fragment's
+    // position over the drawing buffer size (at a reduced scale the frame's grid, \`VolumePass\`): a texel's center
+    // falls on a pixel's edge there (its \`1 / scale\` pixels even), so read inside the pixel past it, as the composite
+    // takes it (an eighth of a texel on: a division's rounding moves no pixel, at any scale down to a quarter)
+    float opaqueViewZ = depthToViewZ(uIsOrtho, getDepth((gl_FragCoord.xy + 0.125) / uDrawingBufferSize), uNear, uFar);
     if (viewStep.z < 0.0) {
         endT = min(endT, (opaqueViewZ - viewStart.z) / viewStep.z);
     } else if (viewStart.z < opaqueViewZ) {

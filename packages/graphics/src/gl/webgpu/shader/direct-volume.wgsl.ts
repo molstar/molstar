@@ -200,7 +200,8 @@ const GradOffset = 0.5;
  * that multi-sampling averages the noise out
  */
 fn rayJitter(fragCoord: vec2<f32>) -> f32 {
-    let coord = vec2<f32>(fragCoord.x, uGlobal.uDrawingBufferSize.y - fragCoord.y) + uGlobal.uFrameRect.xy;
+    // the target's rows: at a reduced scale the frame's grid is the drawing buffer's size, the last row in part
+    let coord = vec2<f32>(fragCoord.x, ceil(uGlobal.uDrawingBufferSize.y) - fragCoord.y) + uGlobal.uFrameRect.xy;
     let noise = fract(52.9829189 * fract(dot(coord, vec2<f32>(0.06711056, 0.00583715))));
     return fract(noise + fract(sin(dot(uGlobal.uViewOffset, vec2<f32>(12.9898, 78.233))) * 43758.5453));
 }
@@ -277,8 +278,12 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
 
     // before the opaque depth (depth is reversed: a sample is behind it where its view z is smaller)
     // at the fragment's position over the drawing buffer size: volumes may be drawn at a lower resolution than the depth
+    // (the frame's grid, VolumePass), where a texel's center falls on a pixel's edge (its 1 / scale pixels even): read
+    // inside the pixel past it, as the composite takes it (an eighth of a texel on: a division's rounding moves no
+    // pixel, at any scale down to a quarter), within the frame (a texel's center past its edge)
     let depthSize = vec2<f32>(textureDimensions(tDepth));
-    let opaqueDepth = textureLoad(tDepth, vec2<i32>(fragCoord / uGlobal.uDrawingBufferSize * depthSize), 0);
+    let depthPixel = min((fragCoord + 0.125) * depthSize / uGlobal.uDrawingBufferSize, depthSize - 1.0);
+    let opaqueDepth = textureLoad(tDepth, vec2<i32>(depthPixel), 0);
     let opaqueViewZ = depthToViewZ(uGlobal.uIsOrtho, opaqueDepth, uGlobal.uNear, uGlobal.uFar);
     if (viewStep.z < 0.0) {
         endT = min(endT, (opaqueViewZ - viewStart.z) / viewStep.z);

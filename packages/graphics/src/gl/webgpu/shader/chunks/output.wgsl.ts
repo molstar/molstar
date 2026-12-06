@@ -68,11 +68,13 @@ export const wboit_output_wgsl = /* wgsl */ `
                 discard;
             }
         } else if (uGlobal.uRenderMask == MaskTransparent) {
-            let opaqueDepth = ${fragment_texel_wgsl('tDepth')};
             // opaque fragments are drawn in the opaque pass; direct volumes have none: drawn here also where opaque
             #if defined(dGeometryType_directVolume)
+                // the pixel the ray read: a reduced scale draws on the frame's grid (the drawing buffer's size)
+                let opaqueDepth = ${fragment_texel_wgsl('tDepth', 'vec2<i32>((in.position.xy + 0.125) * vec2<f32>(textureDimensions(tDepth)) / uGlobal.uDrawingBufferSize)')};
                 let wboitOpaque = false;
             #else
+                let opaqueDepth = ${fragment_texel_wgsl('tDepth')};
                 let wboitOpaque = preFogAlpha == 1.0;
             #endif
             if (!wboitOpaque && fragmentDepth > opaqueDepth) {

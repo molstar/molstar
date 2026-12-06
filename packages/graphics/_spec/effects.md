@@ -37,7 +37,10 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
 - **Keyed to the frame**: noise, dither and patterns at the frame's pixel (`uFrameRect`, a pass's `uFrameOffset`), sizes
   and level counts by the frame's height (`Camera.getFrame`), never the target's or the tile's.
 - **Reduced resolutions in powers of two** (`ImageTiles.reducedScale`), the tiles aligned to the coarsest grid on
-  (`ImagePass.tileAlign`): a texel covers the same frame pixels in every tile.
+  (`ImagePass.tileAlign`): a texel covers the same frame pixels in every tile. A reduced target is `ceil(W·s)` texels of
+  exactly `1/s` pixels (`reducedSize`), the last in part, read by the frame's grid (`W·s`), never by its size; a
+  rasterizing pass draws by a `ReducedCamera` (its projection onto that grid). Why: `W / floor(W·s)`-wide texels put a
+  tile's a fraction of a texel off the whole frame's at the far edge.
 - **Its reach stated**: `reach(value, view)` on the descriptor (`ScreenEffect`, `ComposeProducer`), how far it reads
   past a pixel in frame pixels at `view` (pixels per Å at the nearest depth, the pixel ratio, the frame's size), an
   upper bound; none for an effect reading its own pixel only. The overlap is `chainReach`: the compose producers'

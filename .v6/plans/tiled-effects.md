@@ -31,7 +31,7 @@ of the tiled one. Three things break it today, each with its fix:
 | Bloom                    | `(spread + 3)·2^(levels+1)`: up to 7 levels by `reach` of the frame's height             | its level count by the target's height (fixed: the frame's)                                      |
 | Depth of field           | `(round(blurSize·pr)−1)/2·blurSpread`, ≤ ~155·pr                                         | none (focus from the scene and camera)                                                           |
 | Illumination             | unbounded: rays and bounces cross the frame; denoise ±6                                  | RNG on `gl_FragCoord` (WebGPU: tile height too); clamp to the tile; quality adapts to frame time |
-| Clip ghost, volumes      | `1/r`, `1/volumeResolutionScale`                                                         | `round`/`floor` grids; volume jitter hashed with the cropped projection's off-centre terms       |
+| Clip ghost, volumes      | `1/r`, `1/volumeResolutionScale`                                                         | none (fixed: their texels and the jitter's noise the frame's)                                    |
 | Background               | 0                                                                                        | crop handled, except the ortho skybox (uncropped) and the gradient dither                        |
 | Lines, points (attenuated) | 0                                                                                      | sized by the renderer's `uViewport.w`: the tile's height                                         |
 | LOD fade                 | 0                                                                                        | 4×4 Bayer on `gl_FragCoord`                                                                      |
@@ -86,8 +86,9 @@ count from the bottom-left in both backends: they stay as they are on the canvas
 - Done:
   - The renderer's global `uFrameRect`: xy what a fragment's coordinates from the target's bottom-left add to be the
     frame's (0 but in a tile), zw the frame's size; `RenderCamera.crop` sets it. In the target's pixels: a pass at a
-    reduced scale (picking, volumes, the clip ghost) gets it scaled as its viewport is to the camera's, so attenuated
-    sizes there stay what its viewport gave. It sizes attenuated points and lines (were the tile's height: ~20k pixels
+    reduced scale gets its offset in that pass's texels: picking scaled as its viewport is to the camera's, the volumes
+    and the clip ghost by their camera per draw (`RenderCamera.targetScale`, the WebGL row rounded up as occlusion's);
+    its size stays the frame's in pixels, so attenuated sizes there stay what its viewport gave. It sizes attenuated points and lines (were the tile's height: ~20k pixels
     off, now 0 and 3) and keys the LOD fade's Bayer pattern.
   - Shadows: `uFrameBounds` (a `bounds` window rect, the frame in uv of the target), the screen fade at the frame's
     edges (a long-ray case: 66 pixels in a line of 8 along a tile edge, now 1).
@@ -101,7 +102,7 @@ count from the bottom-left in both backends: they stay as they are on the canvas
     (step 6).
   - The orthographic skybox's camera copies the crop, as the perspective one already did.
 - Left: the output dither (on `modular-render-passes-pr`); SSAO's `uPixelScale` (multi-scale, on `ssao-multiscale`)
-  goes with that branch. A volume at a reduced scale is exact only where a tile's origin is a whole texel (step 3).
+  goes with that branch.
 
 ### 3. Alignment and reduced grids
 
@@ -126,8 +127,16 @@ count from the bottom-left in both backends: they stay as they are on the canvas
 - Exact texels at any size: SSAO's targets are `ceil(W·s)` texels of exactly `1/s` pixels, the last in part; its
   passes and the upsampling map uv by the frame's grid (`W·s`, `uGridSize`, `uOcclusionGridSize`), not the target's
   size (they had `W / floor(W·s)`-wide texels: the whole and the tiled image a fraction of a texel apart at the far
-  edge). Odd size at a quarter scale on Dawn: 5895 pixels → 0. Left as rasterized: the volumes' and the clip ghost's
-  reduced targets (their edges by `round`/`floor`, within the bar so far).
+  edge). Odd size at a quarter scale on Dawn: 5895 pixels → 0.
+- The same for the rasterizing passes, the direct volumes (`volumeResolutionScale`) and the clip ghost
+  (`resolution`): targets of `ceil(W·s)` texels (`reducedSize`), drawn by a `ReducedCamera` (the viewport rounded out
+  to whole texels, never past the target; the projection mapping the camera's viewport onto `W·s` texels exactly in
+  clip space, as a WebGL viewport is whole texels); the composites read by the frame's grid (`uVolumeScale`,
+  `uGhostScale`). The renderer sets the projection and the frame rect's offset per draw (`RenderCamera.targetScale`):
+  they drew with the main camera's projection and the frame's offset in pixels. The ray reads the opaque depth an
+  eighth of a texel inside the pixel past a texel's center (it falls on a pixel's edge; WGSL's `110 / 55` came out
+  under 2), the composite's depth-aware upsampling takes the same pixel. Odd size (234) at a quarter scale on Dawn:
+  the direct volume 26138 pixels (204 in a line) → 0, the clip ghost 2626 (105) → 0; at half scale 1694 → 0.
 
 ### 4. Reach as a pass contract
 
