@@ -17,7 +17,7 @@ import {
   type ParticleTarget,
   ParticleValues,
 } from '../particle-list.js';
-import { ParticleNesting, type ParticlePath } from '../particle-nesting.js';
+import { MaxExpandedCount, ParticleNesting, type ParticlePath } from '../particle-nesting.js';
 import { ParticleDensityGrid } from '../particle-tile-opaque.js';
 
 /** a leaf target (never drawn here) */
@@ -165,25 +165,31 @@ describe('particle nesting', () => {
     expect(flat.getParticleLabel(6)).toBe('particle 3');
   });
 
-  it('says how many particles a flattening too large for memory has, not a bare allocation failure', () => {
-    // 100,000 copies of 50,000 particles: 5 billion, past what an array holds
-    const t = 50_000;
+  it('refuses a flattening past the int32 indices before allocating it, saying how many particles it has', () => {
+    // the smallest lists whose product is past the limit (⌈√2³¹⌉ each: about 1.5 MB in all), their targets one run
+    const n = Math.ceil(Math.sqrt(MaxExpandedCount + 1));
+    const run = (id: number) => ({ kind: 'runs' as const, offsets: Int32Array.of(0, n), values: Int32Array.of(id) });
     const template = createList({
       label: 'large',
-      count: t,
-      coordinates: new Float32Array(t * 3),
-      targets: new Int32Array(t),
+      count: n,
+      coordinates: new Float32Array(n * 3),
+      targets: run(0),
       targetMapping: new Map([[0, leaf('a')]]),
     });
-    const copies = 100_000;
     const top = createList({
       label: 'grid',
-      count: copies,
-      coordinates: new Float32Array(copies * 3),
-      targets: new Int32Array(copies),
+      count: n,
+      coordinates: new Float32Array(n * 3),
+      targets: run(0),
       targetMapping: new Map<number, ParticleTarget>([[0, { kind: 'particles', particles: template }]]),
     });
-    expect(() => ParticleNesting.flatten(top)).toThrow(/'grid': its 5,000,000,000 particles flattened are too many/);
+    expect(ParticleNesting.getExpandedCount(top)).toBe(n * n);
+    expect(n * n).toBeGreaterThan(MaxExpandedCount);
+    expect(() => ParticleNesting.flatten(top)).toThrow(
+      `particle list 'grid': its ${(n * n).toLocaleString('en')} particles flattened are too many (at most 2,147,483,647)`,
+    );
+    // nothing kept of it: refused again
+    expect(() => ParticleNesting.flatten(top)).toThrow(/too many/);
   });
 
   it('places a template about its center: given, or its boundary’s by default', () => {

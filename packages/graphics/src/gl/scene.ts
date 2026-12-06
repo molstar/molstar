@@ -93,6 +93,13 @@ interface Scene extends Object3D {
    * a few of many objects, e.g. markers on hover), `keepBoundingSphere` as for `update`
    */
   updateChanged: (keepBoundingSphere: boolean) => void;
+  /**
+   * `updateChanged` of the merged renderables alone (`Renderable.memberCells`): their observed member cells, written
+   * after the commit (an arena surface's count read back), before a frame or an image draws them. The others stay
+   * changed: their values are read when drawn, and an update of theirs outside `update` (it resets their culling and
+   * marked draws) is the marking's (`updateChanged`). Whether any were updated
+   */
+  updateChangedMembers: (keepBoundingSphere: boolean) => boolean;
   add: (o: GraphicsRenderObject) => void; // GraphicsRenderable
   remove: (o: GraphicsRenderObject) => void;
   commit: (maxTimeMs?: number) => boolean;
@@ -495,6 +502,15 @@ namespace Scene {
         // only observed cells changed: a merged object's members read where theirs did
         for (let i = 0, il = slots.length; i < il; ++i) objects[slots[i]]?.update(true);
         updated(keepBoundingSphere);
+      },
+      updateChangedMembers(keepBoundingSphere) {
+        if (!renderablesTable.hasChanged) return false;
+        const { objects } = renderablesTable;
+        const slots = renderablesTable.takeChanged((slot) => !!objects[slot]?.memberCells);
+        if (slots.length === 0) return false;
+        for (let i = 0, il = slots.length; i < il; ++i) objects[slots[i]]?.update(true);
+        updated(keepBoundingSphere);
+        return true;
       },
       add: (o: GraphicsRenderObject) => commitQueue.add(o),
       remove: (o: GraphicsRenderObject) => commitQueue.remove(o),

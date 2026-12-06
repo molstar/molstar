@@ -7,7 +7,12 @@
  */
 
 import type { ComputeContext, StorageBuffer } from '@molstar/graphics/gl/compute';
-import { isComputeIsosurfaceSupported } from '@molstar/graphics/gl/compute/marching-cubes/compute';
+import {
+  getIsosurfaceKernels,
+  getPrimitiveVertices,
+  type IsosurfacePrimitive,
+  isComputeIsosurfaceSupported,
+} from '@molstar/graphics/gl/compute/marching-cubes/compute';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Grid, Volume } from '@molstar/model/model/volume';
 import type { VisualContext } from '../visual.js';
@@ -35,9 +40,12 @@ import {
 } from './util.js';
 import { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import {
+  computeLinesIsosurface,
   computeTextureMeshIsosurface,
   extractIsosurface,
+  type IsosurfaceExtraction,
 } from '@molstar/graphics/geo/geometry/texture-mesh/compute-isosurface';
+import type { Sphere3D } from '@molstar/core/math/geometry';
 import { getAtlasIsosurfaceExtraction } from '@molstar/graphics/gl/compute/marching-cubes/atlas';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
@@ -99,7 +107,10 @@ function getIsosurfaceFields(volume: Volume, isoLevel: number, props: VolumeIsos
   return { scalarField, idField };
 }
 
-function getPropsGpuFallbackReason(props: PD.Values<IsosurfaceMeshParams>, graphics?: GraphicsContext) {
+function getPropsGpuFallbackReason(
+  props: Pick<PD.Values<IsosurfaceMeshParams>, 'tryUseGpu' | 'floodfill'>,
+  graphics?: GraphicsContext,
+) {
   if (!props.tryUseGpu) return 'tryUseGpu is off';
   if (!graphics) return 'no graphics context';
   if (props.floodfill !== 'off') return `floodfill is '${props.floodfill}'`;
@@ -308,12 +319,28 @@ namespace VolumeIsosurfaceBuffer {
   }
 }
 
-/** Marching cubes with compute kernels on the volume values (WebGPU) */
-async function createVolumeIsosurfaceComputeMesh(
+/** The vertex arena's lifecycle of a geometry (`computeTextureMeshIsosurface`, `computeLinesIsosurface`) */
+type ArenaIsosurface<G> = (
+  graphics: GraphicsContext & { compute: ComputeContext },
+  extract: IsosurfaceExtraction,
+  groupCount: number,
+  boundingSphere: Sphere3D,
+  geometry: G | undefined,
+  estimate: () => number,
+) => Promise<G>;
+
+/**
+ * Marching cubes with compute kernels on the volume values (WebGPU), into `geometry` by `isosurface`: the surface's
+ * triangles, or the wireframe's lines (`primitive`: about a line a triangle, 6 vertices a line against 3, so twice the
+ * surface's estimated vertices)
+ */
+function createVolumeIsosurfaceCompute<G>(
   graphics: GraphicsContext & { compute: ComputeContext },
   volume: Volume,
-  props: VolumeIsosurfaceTextureProps,
-  textureMesh?: TextureMesh,
+  props: VolumeIsosurfaceProps,
+  primitive: IsosurfacePrimitive,
+  isosurface: ArenaIsosurface<G>,
+  geometry?: G,
 ) {
   const value = Volume.IsoValue.toAbsolute(props.isoValue, volume.grid.stats).absoluteValue;
   const { space, data } = volume.grid.cells;
@@ -331,13 +358,13 @@ async function createVolumeIsosurfaceComputeMesh(
   const boundingSphere = Grid.getBoundingSphere(volume.grid);
   // sized exactly when created, drawn indirectly on updates; the arena grown for the surface beforehand, so that the
   // first extraction gets all its pages
-  return computeTextureMeshIsosurface(
+  return isosurface(
     graphics,
     (target) => extractIsosurface(graphics, input, gridDim, value, transform, value < 0, target),
     data.length,
     boundingSphere,
-    textureMesh,
-    () => estimateIsosurfaceVertexCount(data, gridDim, strides, value, dataDim),
+    geometry,
+    () => (estimateIsosurfaceVertexCount(data, gridDim, strides, value, dataDim) * getPrimitiveVertices(primitive)) / 3,
   );
 }
 
@@ -352,7 +379,14 @@ function createVolumeIsosurfaceTextureMesh(
   const graphics = ctx.graphics;
   if (graphics && isComputeIsosurfaceSupported(graphics)) {
     if (volume.grid.cells.data.length <= 1) return TextureMesh.createEmpty(textureMesh);
-    return createVolumeIsosurfaceComputeMesh(graphics, volume, props, textureMesh);
+    return createVolumeIsosurfaceCompute(
+      graphics,
+      volume,
+      props,
+      'triangles',
+      computeTextureMeshIsosurface,
+      textureMesh,
+    );
   }
   const atlas = graphics && getAtlasIsosurfaceExtraction(graphics);
   if (!graphics || !atlas) {
@@ -442,7 +476,7 @@ export function IsosurfaceTextureMeshVisual(materialId: number): VolumeVisual<Is
         geometry.vertexTexture.ref.value.destroy();
         geometry.groupTexture.ref.value.destroy();
         geometry.normalTexture.ref.value.destroy();
-        geometry.doubleBuffer.destroy();
+        TextureMesh.destroy(geometry);
       },
     },
     materialId,
@@ -484,10 +518,11 @@ export const IsosurfaceWireframeParams = {
   ...VolumeIsosurfaceParams,
   quality: { ...Lines.Params.quality, isEssential: false },
   sizeFactor: PD.Numeric(3, { min: 0, max: 10, step: 0.1 }),
+  tryUseGpu: VolumeIsosurfaceTextureParams.tryUseGpu,
 };
 export type IsosurfaceWireframeParams = typeof IsosurfaceWireframeParams;
 
-export function IsosurfaceWireframeVisual(materialId: number): VolumeVisual<IsosurfaceWireframeParams> {
+export function IsosurfaceCpuWireframeVisual(materialId: number): VolumeVisual<IsosurfaceWireframeParams> {
   return VolumeVisual<Lines, IsosurfaceWireframeParams>(
     {
       defaultProps: PD.getDefaultValues(IsosurfaceWireframeParams),
@@ -512,6 +547,95 @@ export function IsosurfaceWireframeVisual(materialId: number): VolumeVisual<Isos
     materialId,
   );
 }
+
+// GPU: the lines of the compute marching cubes on the volume values in the vertex arena (`computeLinesIsosurface`);
+// WebGL keeps the CPU lines (its fragment-shader marching cubes emit triangles only)
+
+function isComputeLinesSupported(graphics: GraphicsContext): graphics is GraphicsContext & { compute: ComputeContext } {
+  return (
+    isComputeIsosurfaceSupported(graphics) &&
+    getIsosurfaceKernels({ kind: 'buffer' }, 'lines').every((k) => graphics.compute.isKernelSupported(k.code, k.schema))
+  );
+}
+
+function getPropsLinesGpuFallbackReason(props: PD.Values<IsosurfaceWireframeParams>, graphics?: GraphicsContext) {
+  const reason = getPropsGpuFallbackReason(props, graphics);
+  if (reason || !graphics) return reason;
+  if (!isComputeLinesSupported(graphics)) return 'no compute kernels (WebGL computes it on the CPU)';
+}
+
+/** Why the wireframe of `volume` is computed on the CPU, if it is (the props, the context, the size) */
+export function getIsosurfaceWireframeGpuFallbackReason(
+  volume: Volume,
+  props: PD.Values<IsosurfaceWireframeParams>,
+  graphics?: GraphicsContext,
+) {
+  const reason = getPropsLinesGpuFallbackReason(props, graphics);
+  if (reason || !graphics) return reason;
+  if (shouldWrap(volume, props.wrap)) volume = createWrappedVolume(volume);
+  // the compute path's: by the size of the values
+  return getVolumeGpuFallbackReason(volume, graphics, Padding, []);
+}
+
+function useLinesGpu(volume: Volume, props: PD.Values<IsosurfaceWireframeParams>, graphics?: GraphicsContext) {
+  const reason = getIsosurfaceWireframeGpuFallbackReason(volume, props, graphics);
+  if (reason && props.tryUseGpu) logGpuFallback('Volume isosurface wireframe', reason);
+  return !reason;
+}
+
+function createVolumeIsosurfaceComputeWireframe(
+  ctx: VisualContext,
+  volume: Volume,
+  key: number,
+  theme: Theme,
+  props: VolumeIsosurfaceProps,
+  lines?: Lines,
+): Lines | Promise<Lines> {
+  const graphics = ctx.graphics;
+  if (!graphics || !isComputeLinesSupported(graphics)) {
+    throw new Error('compute kernels required to create volume isosurface lines in the vertex arena');
+  }
+  if (volume.grid.cells.data.length <= 1) return Lines.createEmpty(lines);
+  return createVolumeIsosurfaceCompute(graphics, volume, props, 'lines', computeLinesIsosurface, lines);
+}
+
+export function IsosurfaceComputeWireframeVisual(materialId: number): VolumeVisual<IsosurfaceWireframeParams> {
+  return VolumeVisual<Lines, IsosurfaceWireframeParams>(
+    {
+      defaultProps: PD.getDefaultValues(IsosurfaceWireframeParams),
+      // lines in the vertex arena (`Lines.createFromArena`)
+      arena: true,
+      createGeometry: createVolumeIsosurfaceComputeWireframe,
+      createLocationIterator: createVolumeCellLocationIterator,
+      getLoci: getIsosurfaceLoci,
+      eachLocation: eachIsosurface,
+      setUpdateState: (
+        state: VisualUpdateState,
+        newVolume: Volume,
+        currentVolume: Volume,
+        newProps: PD.Values<IsosurfaceWireframeParams>,
+        currentProps: PD.Values<IsosurfaceWireframeParams>,
+      ) => {
+        state.createGeometry =
+          !Volume.IsoValue.areSame(newProps.isoValue, currentProps.isoValue, newVolume.grid.stats) ||
+          newProps.wrap !== currentProps.wrap;
+      },
+      geometryUtils: Lines.Utils,
+      // the pages of the lines in the vertex arena returned (none where the first geometry failed)
+      dispose: (lines: Lines | undefined) => {
+        if (lines) Lines.destroy(lines);
+      },
+    },
+    materialId,
+  );
+}
+
+export const IsosurfaceWireframeVisual = selectVisual(
+  { gpu: IsosurfaceComputeWireframeVisual, cpu: IsosurfaceCpuWireframeVisual },
+  ({ volume }: VolumeKey, props: PD.Values<IsosurfaceWireframeParams>, graphics?: GraphicsContext) =>
+    useLinesGpu(volume, props, graphics) ? 'gpu' : 'cpu',
+  (props, graphics) => (getPropsLinesGpuFallbackReason(props, graphics) ? ['cpu'] : ['gpu', 'cpu']),
+);
 
 //
 

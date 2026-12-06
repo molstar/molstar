@@ -99,6 +99,24 @@ export interface GeometryUtils<
     theme: Theme,
     props: PD.Values<P>,
   ): V;
+  /**
+   * The cells of `createValues` a merged member owns: from the geometry, its transform, locations and theme (the
+   * rest from `createTemplateValues`); kinds that do not split omit both
+   */
+  createMemberValues?(
+    geometry: G,
+    transform: TransformData,
+    locationIt: LocationIterator,
+    theme: Theme,
+    props: PD.Values<P>,
+  ): Partial<V>;
+  /** The member cells that read props too (`createMemberValues`): made again per member where these props change */
+  readonly MemberPropKeys?: readonly string[];
+  /**
+   * The cells of `createValues` not a member's (`createMemberValues`): from the props alone, and the empty layers'
+   * beside their record cells; a merged visual's template for its members, the same for each of these props
+   */
+  createTemplateValues?(props: PD.Values<P>): Partial<V>;
   createValuesSimple(
     geometry: G,
     props: Partial<PD.Values<P>>,
@@ -196,6 +214,7 @@ export namespace Geometry {
       case 'cylinders':
         return getPositionGroupGroupCount(geometry.cylinderData.ref.value, geometry.cylinderCount, CylinderStride);
       case 'lines':
+        if (geometry.arena.active.ref.value) return geometry.arena.groupCount;
         return getPositionGroupGroupCount(geometry.lineData.ref.value, geometry.lineCount, LineStride);
       case 'text':
         return getPositionGroupGroupCount(geometry.textData.ref.value, geometry.charCount, TextStride);

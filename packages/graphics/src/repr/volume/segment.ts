@@ -425,7 +425,7 @@ export function SegmentTextureMeshVisual(materialId: number): VolumeVisual<Segme
         geometry.vertexTexture.ref.value.destroy();
         geometry.groupTexture.ref.value.destroy();
         geometry.normalTexture.ref.value.destroy();
-        geometry.doubleBuffer.destroy();
+        TextureMesh.destroy(geometry);
       },
     },
     materialId,

@@ -314,10 +314,11 @@ void main(void) {
             gl_FragData[1] = getGroup(coord3d);
         #endif
     #else
+        // of the nearer end: the vertex at \`-t\` from \`b0\` (\`t\` <= 0)
         #ifdef dPackedGroup
-            gl_FragData[1] = vec4(t < 0.5 ? d0.rgb : d1.rgb, 0.0);
+            gl_FragData[1] = vec4(-t < 0.5 ? d0.rgb : d1.rgb, 0.0);
         #else
-            gl_FragData[1] = getGroup(t < 0.5 ? b0 : b1);
+            gl_FragData[1] = getGroup(-t < 0.5 ? b0 : b1);
         #endif
     #endif
 

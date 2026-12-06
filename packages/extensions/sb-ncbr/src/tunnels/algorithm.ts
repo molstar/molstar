@@ -1,8 +1,9 @@
 import * as ShapeUtils from '@molstar/graphics/geo/shape/shape';
 /**
- * Copyright (c) 2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Dušan Veľký <dvelky@mail.muni.cz>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { OrderedSet } from '@molstar/core/data/int';
@@ -25,6 +26,9 @@ import { Task, RuntimeContext } from '@molstar/core/task';
 import { ValueCell } from '@molstar/core/util';
 import { Color } from '@molstar/core/util/color';
 import type { Tunnel, Profile } from './data-model.js';
+
+/** The molecular surface's props and the probe positions per circle of this copy of its former sampled algorithm */
+type TunnelSurfaceProps = MolecularSurfaceCalculationProps & { probePositions: number };
 
 type MolecularSurfaceMeta = {
   resolution?: number;
@@ -205,8 +209,9 @@ async function createTunnelMesh(
     prev?: Mesh;
   },
 ) {
-  const props = {
+  const props: TunnelSurfaceProps = {
     ...DefaultMolecularSurfaceCalculationProps,
+    probePositions: 36,
   };
   const preprocessedData = interpolateTunnel(data, options.sampleRate);
   const positions = convertToPositionData(preprocessedData, props.probeRadius);
@@ -264,7 +269,7 @@ function computeTunnelSurface(surfaceData: {
   boundary: Boundary;
   maxRadius: number;
   box: Box3D | null;
-  props: MolecularSurfaceCalculationProps;
+  props: TunnelSurfaceProps;
 }) {
   return Task.create('Tunnel Surface', async (ctx) => {
     return await calcTunnelSurface(ctx, surfaceData);
@@ -294,7 +299,7 @@ async function calcTunnelSurface(
     boundary: Boundary;
     maxRadius: number;
     box: Box3D | null;
-    props: MolecularSurfaceCalculationProps;
+    props: TunnelSurfaceProps;
   },
 ) {
   // Field generation method adapted from AstexViewer (Mike Hartshorn) by Fred Ludlow.

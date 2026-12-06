@@ -212,8 +212,7 @@ export function fitSphericalHarmonics(
   regularization = 0,
 ): SphericalHarmonicFit {
   const K = shTermCount(L);
-  const A = Matrix.create(K, K, Float64Array); // K x K, symmetric
-  const rhs = new Float64Array(K);
+  const { A, rhs, basis, legendre: legendreScratch } = getFitTerms(L); // A: K x K, symmetric
 
   const cx = center[0],
     cy = center[1],
@@ -221,8 +220,6 @@ export function fitSphericalHarmonics(
   const pointCount = Math.floor(points.length / 3);
   const stride = Math.max(1, Math.ceil(pointCount / maxPoints));
 
-  const basis = new Float64Array(K);
-  const legendreScratch = new Float64Array(((L + 1) * (L + 2)) / 2);
   const sc: SphericalCoord = { r: 0, cosTheta: 1, phi: 0 };
   let rMax = 0;
   // fetched once and reused for every sample - `realSph` would otherwise redo this lookup
@@ -249,6 +246,15 @@ export function fitSphericalHarmonics(
     for (let a = 0; a < K; ++a) phi[a * capacity + n] = basis[a];
     rs[n] = sc.r;
     ++n;
+  }
+
+  // Fewer samples than terms, regularized: solved in the samples' space, by the push-through identity
+  // `(Phi^T Phi + D)^-1 Phi^T = D^-1 Phi^T (Phi D^-1 Phi^T + I)^-1` (`Phi` the samples' basis, `D` the Tikhonov
+  // diagonal below): an n x n solve for the K x K one, the same coefficients up to round-off (a small group's fit, a
+  // few atoms against 49 terms at degree 6, is most of a blob surface's solves)
+  if (regularization > 0 && n < K) {
+    const coeffs = fitInSampleSpace(phi, capacity, rs, n, L, regularization);
+    if (coeffs) return { coeffs, L, rMax };
   }
 
   const Ad = A.data;
@@ -352,6 +358,26 @@ export function fitSphericalHarmonics(
 }
 
 /**
+ * `fitSphericalHarmonics`'s per-degree scratch (its normal matrix, right-hand side, basis and Legendre values), each
+ * entry written before it is read: a blob surface fits thousands of groups
+ */
+type FitTerms = { A: Matrix<number, number>; rhs: Float64Array; basis: Float64Array; legendre: Float64Array };
+const fitTerms: (FitTerms | undefined)[] = [];
+function getFitTerms(L: number): FitTerms {
+  let t = fitTerms[L];
+  if (!t) {
+    const K = shTermCount(L);
+    t = fitTerms[L] = {
+      A: Matrix.create(K, K, Float64Array),
+      rhs: new Float64Array(K),
+      basis: new Float64Array(K),
+      legendre: new Float64Array(((L + 1) * (L + 2)) / 2),
+    };
+  }
+  return t;
+}
+
+/**
  * `fitSphericalHarmonics`'s sample basis values and radii, reused across fits (a blob surface fits
  * thousands of groups) and grown when too small, kept only up to `FitScratchRetained` values: a
  * fit of 8192 samples at degree 12 needs 11 MB, which would otherwise stay allocated
@@ -381,8 +407,63 @@ function fitRadiusScratch(size: number) {
  * pseudo-inverse - and the fit runs once per unit, so the solve dominates representation
  * build/update time on large multi-chain structures.
  */
+/**
+ * `fitSphericalHarmonics`'s regularized fit of `n` samples (fewer than its terms) in their space: `y` of
+ * `(Phi D^-1 Phi^T + I) y = r`, then the coefficients `D^-1 Phi^T y`, `D` its diagonal (`regularization` times the
+ * normal matrix's mean diagonal, `1 + l(l + 1)` a band). Undefined where its mean diagonal is not positive or the
+ * system not positive definite: the caller's normal equations then
+ */
+function fitInSampleSpace(
+  phi: Float64Array,
+  capacity: number,
+  rs: Float64Array,
+  n: number,
+  L: number,
+  regularization: number,
+): Float64Array | undefined {
+  const K = shTermCount(L);
+  let trace = 0;
+  for (let a = 0; a < K; ++a) {
+    const oa = a * capacity;
+    for (let j = 0; j < n; ++j) trace += phi[oa + j] * phi[oa + j];
+  }
+  const meanDiag = trace / K;
+  if (!(meanDiag > 0)) return;
+  if (sampleGram.length < n * n) sampleGram = new Float64Array(n * n);
+  const G = sampleGram;
+  G.fill(0, 0, n * n);
+  for (let a = 0; a < K; ++a) {
+    const l = Math.floor(Math.sqrt(a));
+    const inv = 1 / (regularization * meanDiag * (1 + l * (l + 1)));
+    const oa = a * capacity;
+    for (let i = 0; i < n; ++i) {
+      const pi = phi[oa + i] * inv;
+      for (let j = 0; j <= i; ++j) G[i * n + j] += pi * phi[oa + j];
+    }
+  }
+  for (let i = 0; i < n; ++i) {
+    G[i * n + i] += 1;
+    for (let j = 0; j < i; ++j) G[j * n + i] = G[i * n + j];
+  }
+  const y = choleskySolveSymmetric(G, n, rs);
+  if (!y) return;
+  const coeffs = new Float64Array(K);
+  for (let a = 0; a < K; ++a) {
+    const l = Math.floor(Math.sqrt(a));
+    const oa = a * capacity;
+    let sum = 0;
+    for (let j = 0; j < n; ++j) sum += phi[oa + j] * y[j];
+    coeffs[a] = sum / (regularization * meanDiag * (1 + l * (l + 1)));
+  }
+  return coeffs;
+}
+let sampleGram = new Float64Array(0);
+
+let choleskyFactor = new Float64Array(0);
 function choleskySolveSymmetric(A: ArrayLike<number>, K: number, rhs: ArrayLike<number>): Float64Array | undefined {
-  const Lm = new Float64Array(K * K); // lower-triangular Cholesky factor
+  // lower-triangular Cholesky factor, reused (each entry at or below the diagonal written before it is read)
+  if (choleskyFactor.length < K * K) choleskyFactor = new Float64Array(K * K);
+  const Lm = choleskyFactor;
   for (let i = 0; i < K; ++i) {
     for (let j = 0; j <= i; ++j) {
       let sum = A[i * K + j];
@@ -458,6 +539,53 @@ export interface RadiusLUT {
 }
 
 /**
+ * A table's columns: `cos(m phi)`, `sin(m phi)` for `m` up to `L` (`ip * (L + 1) + m`), by `realSph`'s recurrence;
+ * the same for every table of `L` and `nPhi`, so kept (a blob surface builds one table a blob)
+ */
+const lutColumns = new Map<string, { cosM: Float64Array; sinM: Float64Array }>();
+function getLUTColumns(L: number, nPhi: number) {
+  const key = `${L} ${nPhi}`;
+  let c = lutColumns.get(key);
+  if (c) return c;
+  const L1 = L + 1;
+  const cosM = new Float64Array(nPhi * L1),
+    sinM = new Float64Array(nPhi * L1);
+  for (let ip = 0; ip < nPhi; ++ip) {
+    const phi = (ip / nPhi) * 2 * Math.PI - Math.PI;
+    const cos1 = fastCos(phi),
+      sin1 = fastSin(phi);
+    let cm = 1,
+      sm = 0;
+    cosM[ip * L1] = 1;
+    for (let m = 1; m <= L; ++m) {
+      const cmNext = cos1 * cm - sin1 * sm;
+      const smNext = sin1 * cm + cos1 * sm;
+      cm = cmNext;
+      sm = smNext;
+      cosM[ip * L1 + m] = cm;
+      sinM[ip * L1 + m] = sm;
+    }
+  }
+  lutColumns.set(key, (c = { cosM, sinM }));
+  return c;
+}
+
+/** A table row's scratch by `L`: its Legendre values and per-order weights, each written before it is read */
+const lutTerms: ({ legendre: Float64Array; A: Float64Array; B: Float64Array } | undefined)[] = [];
+function getLUTTerms(L: number) {
+  let t = lutTerms[L];
+  if (!t) {
+    const L1 = L + 1;
+    t = lutTerms[L] = {
+      legendre: new Float64Array((L1 * (L + 2)) / 2),
+      A: new Float64Array(L1),
+      B: new Float64Array(L1),
+    };
+  }
+  return t;
+}
+
+/**
  * Precomputes a `RadiusLUT` for the fitted radial boundary `R(theta, phi) = sum coeffs[k] *
  * Y_k(theta, phi)`.
  *
@@ -498,29 +626,9 @@ export function buildRadiusLUT(
   // O(L^2), and each entry a sum over m, O(L); `realSph` per entry is O(L^2), the Legendre values
   // recomputed for every phi. cos(m phi), sin(m phi) per column, by `realSph`'s recurrence.
   const L1 = L + 1;
-  const cosM = new Float64Array(nPhi * L1),
-    sinM = new Float64Array(nPhi * L1);
-  for (let ip = 0; ip < nPhi; ++ip) {
-    const phi = (ip / nPhi) * 2 * Math.PI - Math.PI;
-    const cos1 = fastCos(phi),
-      sin1 = fastSin(phi);
-    let cm = 1,
-      sm = 0;
-    cosM[ip * L1] = 1;
-    for (let m = 1; m <= L; ++m) {
-      const cmNext = cos1 * cm - sin1 * sm;
-      const smNext = sin1 * cm + cos1 * sm;
-      cm = cmNext;
-      sm = smNext;
-      cosM[ip * L1 + m] = cm;
-      sinM[ip * L1 + m] = sm;
-    }
-  }
-
-  const legendreScratch = new Float64Array(((L + 1) * (L + 2)) / 2);
+  const { cosM, sinM } = getLUTColumns(L, nPhi);
+  const { legendre: legendreScratch, A, B } = getLUTTerms(L);
   const norm = getNormFactors(L);
-  const A = new Float64Array(L1),
-    B = new Float64Array(L1);
   const sqrt2 = Math.SQRT2;
 
   for (let it = 0; it <= nTheta; ++it) {

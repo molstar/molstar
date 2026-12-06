@@ -8,6 +8,18 @@ import type { Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { TimerResult } from '@molstar/graphics/gl/timer';
 import { isWebGLContext } from '@molstar/graphics/gl/contexts/webgl';
+import type { ComputeContext } from '@molstar/graphics/gl/compute';
+import type { IsosurfacePrimitive } from '@molstar/graphics/gl/compute/marching-cubes/compute';
+import {
+  type ArenaExtractionResult,
+  type ArenaAllocation,
+  type ArenaExtractionCount,
+  destroyArenaAllocation,
+  getIsosurfaceSize,
+  type IsosurfaceEstimate,
+  reserveVertexArenaPages,
+  type VertexArenaReservation,
+} from '@molstar/graphics/gl/compute/marching-cubes/arena';
 
 /** CPU, or the GPU path of a backend */
 export type BenchmarkPath = 'cpu' | 'webgl' | 'webgpu';
@@ -132,6 +144,48 @@ export async function withGpuPasses<T>(
   }
   gpuPasses.total = total;
   return { result: result!, gpuPasses };
+}
+
+/** The counts of the last extraction of a case, by its key (as a visual's geometry keeps its last) */
+const lastIsosurfaceCounts = new WeakMap<object, IsosurfaceEstimate>();
+
+/**
+ * An extraction into the vertex arena sized as the representation sizes it (`computeTextureMeshIsosurface`): its page
+ * table and the arena's pages reserved for the last counts of `key` (a case's input, kept across its runs), extracted
+ * again with the counts read where pages were missing (a case's first run: no counts yet). Unsized, a large surface
+ * gets the pages of the page table's initial size and is timed cut short
+ */
+export async function extractIsosurfaceSized(
+  compute: ComputeContext,
+  key: object,
+  primitive: IsosurfacePrimitive,
+  extract: (estimate?: IsosurfaceEstimate, reservation?: VertexArenaReservation) => Promise<ArenaExtractionResult>,
+): Promise<({ readonly surface: ArenaAllocation } & ArenaExtractionCount) | string> {
+  for (let i = 0; i < 3; ++i) {
+    const estimate = lastIsosurfaceCounts.get(key);
+    const reservation = estimate
+      ? await reserveVertexArenaPages(compute, getIsosurfaceSize(estimate, primitive))
+      : undefined;
+    const result = await extract(estimate, reservation);
+    const count = await result.count;
+    lastIsosurfaceCounts.set(key, { count: count.count, vertices: count.vertices });
+    if (count.missingPages === 0) return { surface: result.surface, ...count };
+    destroyArenaAllocation(compute, result.surface);
+  }
+  return 'pages missing after extracting again';
+}
+
+/** What a case's paths keep across their runs (a representation played or updated), released after the case */
+const caseResources: (() => void)[] = [];
+
+/** `release` called once the current case's paths have run (`releaseCaseResources`) */
+export function keepUntilCaseEnd(release: () => void) {
+  caseResources.push(release);
+}
+
+/** Releases what the case's paths kept (`keepUntilCaseEnd`): their GPU memory not carried into the next case */
+export function releaseCaseResources() {
+  for (const release of caseResources.splice(0)) release();
 }
 
 export interface BenchmarkCase<I = unknown> {

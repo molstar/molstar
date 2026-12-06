@@ -33,6 +33,7 @@
     "./geo/util/_test/*": null,
     "./geo/util/marching-cubes/_test/*": null,
     "./gl/_test/*": null,
+    "./gl/compute/_test/*": null,
     "./gl/compute/marching-cubes/_test/*": null,
     "./gl/webgl/_test/*": null,
     "./props/computed/representations/_test/*": null,

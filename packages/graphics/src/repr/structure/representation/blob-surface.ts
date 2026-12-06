@@ -7,9 +7,9 @@
 
 import {
   BlobSurfaceMeshParams,
-  BlobSurfaceMeshVisual,
+  BlobSurfaceVisual,
   type StructureBlobSurfaceMeshParams,
-  StructureBlobSurfaceMeshVisual,
+  StructureBlobSurfaceVisual,
 } from '../visual/blob-surface-mesh.js';
 import {
   BlobSurfaceWireframeParams,
@@ -34,11 +34,11 @@ const BlobSurfaceVisuals = {
   'blob-surface-mesh': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, BlobSurfaceMeshParams>,
-  ) => UnitsRepresentation('Blob surface mesh', ctx, getParams, BlobSurfaceMeshVisual),
+  ) => UnitsRepresentation('Blob surface mesh', ctx, getParams, BlobSurfaceVisual),
   'structure-blob-surface-mesh': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, StructureBlobSurfaceMeshParams>,
-  ) => ComplexRepresentation('Structure Blob surface mesh', ctx, getParams, StructureBlobSurfaceMeshVisual),
+  ) => ComplexRepresentation('Structure Blob surface mesh', ctx, getParams, StructureBlobSurfaceVisual),
   'blob-surface-wireframe': (
     ctx: RepresentationContext,
     getParams: RepresentationParamsGetter<Structure, BlobSurfaceWireframeParams>,

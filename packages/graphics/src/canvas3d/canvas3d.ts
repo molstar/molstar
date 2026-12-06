@@ -1733,6 +1733,9 @@ namespace Canvas3D {
       }
 
       const markingUpdated = marks.resolve() && (renderer.props.colorMarker || p.marking.enabled);
+      // the frame's draw of them requested by what changed them (a read back settled: `requestDraw`), not forced here:
+      // a mark's values are drawn by its marking alone
+      applyChangedValues();
 
       controls.update(currentTime);
       const cameraChanged = camera.update();
@@ -1886,8 +1889,12 @@ namespace Canvas3D {
       preparer.scheduleWarmUp();
       const { pending } = graphics.resources;
       const trackedCount = pending.trackedCount;
-      const ready = preparer.prepare();
+      preparer.prepare();
       if (pending.trackedCount === trackedCount && !(inFlight && !pending.isReady())) return;
+      // the work pending once prepared (what the props need, requested by the prepare), not what is tracked after:
+      // waiting until nothing is pending (`whenReady`) never settled while a trajectory played (each frame's reads),
+      // and every frame held to `MaxFrameHoldMs` while the hold was renewed by each commit (`commitScene`)
+      const ready = pending.whenSettled();
       propsPreparing += 1;
       let held = true;
       const release = () => {
@@ -2149,6 +2156,15 @@ namespace Canvas3D {
         }
         commited.next(now());
       }
+    }
+
+    /**
+     * Merged objects' member cells changed outside an update of their objects, applied (`Scene.updateChangedMembers`):
+     * e.g. an arena surface's count read back, or its triangles extracted again into another range, before a frame or
+     * an image draws them; whether any were
+     */
+    function applyChangedValues() {
+      return scene.updateChangedMembers(true);
     }
 
     const sceneCommitTimeoutMs = 250;
@@ -2819,8 +2835,9 @@ namespace Canvas3D {
           passes.set,
           effects,
           () => {
-            if (!scene.needsCommit && !helper.overlay.scene.needsCommit) return false;
+            if (!scene.needsCommit && !helper.overlay.scene.needsCommit) return applyChangedValues();
             commit(true);
+            applyChangedValues();
             return true;
           },
         );

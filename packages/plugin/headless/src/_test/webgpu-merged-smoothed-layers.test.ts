@@ -7,9 +7,10 @@
 
 // a smoothed layer on a merged surface: drawn as the per-group visuals' (their grids), not as the plain layer; sampled
 // per vertex by a kernel into the storage the merged object draws it from
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { Color } from '@molstar/core/util/color';
-import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { StructureUnitTransforms } from '@molstar/model/model/structure/structure/util/unit-transforms';
 import { Interval } from '@molstar/core/data/int';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type Structure, StructureElement } from '@molstar/model/model/structure';
@@ -21,6 +22,7 @@ import { SegmentedArray } from '@molstar/graphics/gl/segmented-array';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { asWebGPUStorageBuffer } from '@molstar/graphics/gl/webgpu/compute';
 import { KernelCode, type StorageBuffer, StorageBufferSpec } from '@molstar/graphics/gl/compute';
+import { releaseScratchBuffers } from '@molstar/graphics/gl/compute/scratch';
 import { LayerSamplingKernels, MeshLayerSmoothingKernels } from '@molstar/graphics/gl/compute/layer-sampling';
 import { getGpuMeshVertices } from '@molstar/graphics/geo/geometry/mesh/gpu-vertices';
 import { UniformSpec } from '@molstar/graphics/gl/renderable/schema';
@@ -204,6 +206,115 @@ describe.skipIf(!WebGPU.module)('smoothed layers on merged surfaces (WebGPU)', (
     expect(plainToPerGroup).toBeGreaterThan(150);
     expect(toPerGroup).toBeLessThan(plainToPerGroup / 4);
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  }, 60_000);
+
+  it('draws a layer smoothed before a unit moves where the plain layer is: splatted where it samples', async () => {
+    const plugin = await sharedPlugin();
+    const graphics = plugin.canvas3d!.graphics;
+    const { structure, registries, overpaint } = await setup(plugin);
+    // chain A moved after the layer was set (as an explode or spin writes the transforms in place), before written
+    const move = async (repr: any) => {
+      const transforms = new StructureUnitTransforms(structure);
+      transforms.setTransform(Mat4.fromTranslation(Mat4(), Vec3.create(0, 10, 0)), structure.units[0]);
+      repr.setState({ unitTransforms: transforms });
+    };
+    const merged = await image(graphics, registries, structure, 'merged', overpaint, { after: move });
+    const plain = await image(graphics, registries, structure, 'merged', overpaint, {
+      smoothColors: { name: 'off', params: {} },
+      after: move,
+    });
+    // the layer on the moved chain's atoms as the plain one's (the per-group grids', splatted before the move, are
+    // not), not lost outside its splat's box: measured 1154 red pixels against 1204, 265 differing (the soft edge)
+    const red = (pixels: Uint8Array) => {
+      let n = 0;
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > 150 && pixels[i + 1] < 90) n++;
+      return n;
+    };
+    expect(red(plain.pixels)).toBeGreaterThan(500);
+    expect(red(merged.pixels)).toBeGreaterThan(red(plain.pixels) * 0.8);
+    expect(differing(merged.pixels, plain.pixels)).toBeLessThan(red(plain.pixels) / 3);
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  }, 60_000);
+
+  it('draws the per-group grids of a layer smoothed where their unit moved, set before or with the move', async () => {
+    const plugin = await sharedPlugin();
+    const graphics = plugin.canvas3d!.graphics;
+    const { structure, registries, overpaint } = await setup(plugin);
+    // chain A moved after the layer was set (its grid splatted where the chain was), or with it (in one state)
+    const moveBy = (withLayer: boolean) => async (repr: any) => {
+      const transforms = new StructureUnitTransforms(structure);
+      transforms.setTransform(Mat4.fromTranslation(Mat4(), Vec3.create(0, 10, 0)), structure.units[0]);
+      repr.setState(withLayer ? { overpaint, unitTransforms: transforms } : { unitTransforms: transforms });
+    };
+    const plain = await image(graphics, registries, structure, 'per-group', overpaint, {
+      smoothColors: { name: 'off', params: {} },
+      after: moveBy(false),
+    });
+    expect(gridRed(plain.pixels)).toBeGreaterThan(500);
+    for (const withLayer of [true, false]) {
+      const smoothed = await image(graphics, registries, structure, 'per-group', overpaint, {
+        after: moveBy(withLayer),
+      });
+      // the layer on the moved chain's atoms as the plain one's (measured 846 red pixels against 1202, 2289 differing,
+      // with the grid left where the chain was)
+      expect(gridRed(smoothed.pixels)).toBeGreaterThan(gridRed(plain.pixels) * 0.8);
+      expect(differing(smoothed.pixels, plain.pixels)).toBeLessThan(gridRed(plain.pixels) / 3);
+    }
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  }, 60_000);
+
+  it('draws the per-group grids of colors smoothed by instance where their unit moved, as the merged ones', async () => {
+    const plugin = await sharedPlugin();
+    const graphics = plugin.canvas3d!.graphics;
+    const { structure, registries } = await setup(plugin);
+    const none = { kind: 'empty-loci', layers: [] };
+    const move = async (repr: any) => {
+      const transforms = new StructureUnitTransforms(structure);
+      transforms.setTransform(Mat4.fromTranslation(Mat4(), Vec3.create(0, 10, 0)), structure.units[0]);
+      repr.setState({ unitTransforms: transforms });
+    };
+    // colors by element and instance (`groupInstance`): smoothed per group into a grid of the instances
+    const colorTheme = 'element-index';
+    const types: string[] = [];
+    const perGroup = await image(graphics, registries, structure, 'per-group', none, {
+      colorTheme,
+      after: move,
+      inspect: async (repr) => {
+        for (const o of repr.renderObjects) types.push(o.values.colorType.ref.value);
+      },
+    });
+    const merged = await image(graphics, registries, structure, 'merged', none, { colorTheme, after: move });
+    expect(new Set(types)).toEqual(new Set(['volumeInstance']));
+    expect(covered(merged.pixels)).toBeGreaterThan(2000);
+    // smoothed again where the chain moved: measured 10 pixels apart (2665 with the grid left where it was)
+    expect(differing(perGroup.pixels, merged.pixels)).toBeLessThan(100);
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  }, 60_000);
+
+  it("coarsens a layer's grid in a storage buffer to the buffers' size limit: still drawn smoothed", async () => {
+    const plugin = await createPlugin();
+    try {
+      const graphics = plugin.canvas3d!.graphics;
+      const compute = graphics.compute!;
+      const { structure, registries, overpaint } = await setup(plugin);
+      const limit = 4096;
+      const grids: number[] = [];
+      const createBuffer = compute.createBuffer;
+      Object.assign(compute, {
+        maxStorageBufferSize: limit,
+        createBuffer: (byteLength: number, label?: string) => {
+          if (label === 'color smoothing grid') grids.push(byteLength);
+          return createBuffer(byteLength, label);
+        },
+      });
+      const merged = await image(graphics, registries, structure, 'merged', overpaint);
+      expect(grids.length).toBeGreaterThan(0);
+      for (const bytes of grids) expect(bytes).toBeLessThanOrEqual(limit);
+      expect(gridRed(merged.pixels)).toBeGreaterThan(300);
+      expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    } finally {
+      plugin.dispose();
+    }
   }, 60_000);
 
   it('reads the layer back as drawn, and samples it again for a geometry made again', async () => {
@@ -450,12 +561,27 @@ describe.skipIf(!WebGPU.module)('smoothed layers on merged surfaces (WebGPU)', (
     const plugin = await sharedPlugin();
     const { structureCell, overpaint } = await setup(plugin);
     const compute = plugin.canvas3d!.graphics.compute!;
-    const before = compute.getStorageBufferByteCount();
+    // the storage buffers made from here on, by label, until destroyed: the context's own (its transient ring) not
+    // made through `createBuffer`, its scratches (the smoothing's grid and sums) released by `releaseScratchBuffers`
+    const live = new Map<StorageBuffer, string>();
+    const createBuffer = compute.createBuffer;
+    vi.spyOn(compute, 'createBuffer').mockImplementation((byteLength, label) => {
+      const buffer = createBuffer(byteLength, label);
+      live.set(buffer, `${label} (${byteLength} bytes)`);
+      const destroy = buffer.destroy;
+      buffer.destroy = () => {
+        live.delete(buffer);
+        destroy();
+      };
+      return buffer;
+    });
     const cell = await addSmoothedSurface(plugin, structureCell);
     const repr = cell!.obj!.data.repr;
     repr.setState({ overpaint });
     plugin.canvas3d!.update(repr);
     await plugin.getImageRaw({ width: Size, height: Size });
+    // the context's scratches apart: kept by size, grown by whichever use came first
+    releaseScratchBuffers(compute);
     const drawn = compute.getStorageBufferByteCount();
     // another instance granularity, merged as well: its segments made again, the layer applied to their values as made
     // (before their record), then written again
@@ -471,9 +597,12 @@ describe.skipIf(!WebGPU.module)('smoothed layers on merged surfaces (WebGPU)', (
     await plugin.getImageRaw({ width: Size, height: Size });
     expect(gpuMembers(repr).length).toBeGreaterThan(0);
     // the old segments' vertices gone, the new ones' uploaded once
+    releaseScratchBuffers(compute);
     expect(compute.getStorageBufferByteCount()).toBe(drawn);
     await plugin.build().delete(cell!).commit();
-    expect(compute.getStorageBufferByteCount()).toBe(before);
+    releaseScratchBuffers(compute);
+    // none of the representation's left, whichever test ran before (a fresh context's first scratches too)
+    expect([...live.values()]).toEqual([]);
   }, 60_000);
 
   it(
@@ -545,6 +674,13 @@ async function readPage(graphics: GraphicsContext, page: StorageBuffer, offset: 
 }
 
 /** pixels of `a` and `b` that differ by more than 24 summed over rgb */
+/** the pixels of `pixels` red (the overpaint) */
+function gridRed(pixels: Uint8Array) {
+  let n = 0;
+  for (let i = 0; i < pixels.length; i += 4) if (pixels[i] > 150 && pixels[i + 1] < 90) n++;
+  return n;
+}
+
 function differing(a: Uint8Array, b: Uint8Array) {
   let n = 0;
   for (let i = 0; i < a.length; i += 4) {

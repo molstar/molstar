@@ -33,6 +33,7 @@ import {
   canCullOnGpu,
   canMergeValues,
   getMergeKey,
+  sharesMergeKey,
   withMergeLodKey,
   createEmptyMergeMember,
   getMergeSegmentKeys,
@@ -44,7 +45,10 @@ import {
 import { RenderableState } from '@molstar/graphics/gl/renderable';
 import { type DataArray, releaseGpuData } from '@molstar/graphics/gl/renderable/util';
 import { prepareLayerSampling } from '@molstar/graphics/gl/compute/layer-sampling';
+import { type ComputeBatchScope, ComputeBatchWindow, openComputeBatch } from '@molstar/graphics/gl/compute/batch';
+import { expectVertexArenaSurfaces, holdVertexArena } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import { releaseGpuMeshVertices } from '@molstar/graphics/geo/geometry/mesh/gpu-vertices';
+import type { VertexArena } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import { Overpaint } from '@molstar/graphics/theme/overpaint';
@@ -52,6 +56,8 @@ import { Transparency } from '@molstar/graphics/theme/transparency';
 import { Emissive } from '@molstar/graphics/theme/emissive';
 import { Substance } from '@molstar/graphics/theme/substance';
 import type { LocationIterator } from '@molstar/graphics/geo/util/location-iterator';
+import type { TransformData } from '@molstar/graphics/geo/geometry/transform-data';
+import { type LayerKind, ownLayerCells } from '@molstar/graphics/geo/geometry/empty-layers';
 import { Visual, type VisualContext } from '../visual.js';
 import { type LocationCallback, VisualUpdateState } from '../util.js';
 import { resolveMergedCulling } from '../merged.js';
@@ -134,6 +140,14 @@ const SmoothedLayerSetters = {
   substance: Visual.setSubstance,
 } as unknown as { [K in SmoothedLayerKind]: LayerSetter };
 
+/**
+ * Whether objects of `type` smooth their colors and layers per vertex merged: meshes, and texture meshes (in the vertex
+ * arena, the only ones merged)
+ */
+function isSmoothedType(type: string) {
+  return type === 'mesh' || type === 'texture-mesh';
+}
+
 /** Whether `a` and `b` smooth alike (`smoothColors`: its name and params) */
 function isSameSmoothing(a: PD.Values<any>, b: PD.Values<any>) {
   const x = a.smoothColors;
@@ -163,6 +177,13 @@ type Part<G extends Geometry> = {
   /** the segment whose own cells the shared values hold (`bindShared`) */
   sharedFrom: Segment<G> | undefined;
   /**
+   * of surfaces in the vertex arena: the arena its object draws from, its segments' (`regroupByKey`); the shared
+   * values bind its buffers and name it (`bindArena`), not a segment's, which may move to another arena
+   */
+  isoArena: VertexArena | undefined;
+  /** the shared `meta` naming `isoArena` (what the merged object's drawn counts and merge key read of it) */
+  isoMeta: ValueCell<{ readonly arena: { readonly vertexArena: VertexArena } }> | undefined;
+  /**
    * a record of `recordKeys` as a fast object to copy (`JSON.parse`'s): a record built key by key is a dictionary
    * (some 40 keys), its properties 1.6 KB a segment
    */
@@ -182,6 +203,11 @@ type Part<G extends Geometry> = {
   /** the visual's `recordsVersion` and the `gpuCulling` prop the object was last updated with (`updateObject`) */
   objectRecordsVersion: number;
   objectCulling: GpuCullingValue | undefined;
+  /**
+   * lets go of `isoArena` as its object bound it (`holdVertexArena`): kept while the object draws, whose members may
+   * all move to another arena before an update binds that one (the arena released idle would be drawn destroyed)
+   */
+  objectArenaRelease: (() => void) | undefined;
 };
 
 /** A symmetry group of a merged units visual: its record and what its updates read */
@@ -257,7 +283,43 @@ export interface UnitsMergedVisual<P extends StructureParams> {
 }
 
 /** What the loci of a segment are applied by: its group and its location iterator's counts */
+/** A segment of a window: its geometry being made, then its segment (`settle`) and its place in order (`place`) */
+type WindowItem<G extends Geometry> = {
+  readonly making: Promise<void> | void;
+  readonly settle: () => Segment<G>;
+  /** false: its part does not merge */
+  readonly place: () => boolean;
+};
+
 type SegmentPlace = { readonly group: Unit.SymmetryGroup; readonly groupCount: number; readonly instanceCount: number };
+
+/**
+ * The vertex arena `seg`'s surface is drawn from (its geometry's `ArenaSurface`), while drawn from one (`dIsoArena`)
+ */
+function getSegmentArena(seg: { readonly geometry: Geometry; readonly values: object }): VertexArena | undefined {
+  if (!(seg.values as { dIsoArena?: ValueCell<boolean> }).dIsoArena?.ref.value) return;
+  return (seg.geometry as { arena?: { readonly vertexArena?: object } }).arena?.vertexArena as VertexArena | undefined;
+}
+
+/** The shared values' keys a part of surfaces in the vertex arena binds to its arena (`bindArena`) */
+const ArenaBoundKeys: ReadonlySet<string> = new Set([
+  'sIsoVertices',
+  'sIsoPageIndex',
+  'sIsoTable',
+  'isoIndices',
+  'sIsoTriangles',
+  'meta',
+]);
+
+const arenaIds = new WeakMap<object, number>();
+let nextArenaId = 0;
+/** `arena` as a number for a key, -1 for none */
+function getArenaId(arena: object | undefined) {
+  if (!arena) return -1;
+  let id = arenaIds.get(arena);
+  if (id === undefined) arenaIds.set(arena, (id = nextArenaId++));
+  return id;
+}
 
 function createSegmentMap<G extends Geometry>() {
   return new HashMap<Unit.SymmetryGroup, Segment<G>>(
@@ -441,11 +503,69 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     return old.geometry;
   }
 
-  /** The part of `values`' merge key, a new one (`values` its shared values) where there is none */
+  /**
+   * The part of `values`' merge key, a new one where there is none: compared by its cells (`sharesMergeKey`), the key of
+   * a member's new values not computed. Member values over the template (`createSegmentValues`) found a part over fresh
+   * template values: its shared cells its own, not every member's
+   */
   function getPart(values: MergeableValues, props: PD.Values<P>): Part<G> {
-    const key = getMergeKey(values);
-    for (const part of parts) if (getMergeKey(part.shared) === key) return part;
-    return createPart(values, getMergeSegmentKeys(type, values), props);
+    const overTemplate = Object.getPrototypeOf(values) === template?.values;
+    for (const part of parts) if (sharesMergeKey(values, part.shared, overTemplate)) return part;
+    const shared = overTemplate
+      ? (Object.assign(utils.createTemplateValues!(props), values) as unknown as MergeableValues)
+      : values;
+    return createPart(shared, getMergeSegmentKeys(type, shared), props);
+  }
+
+  /**
+   * The template of the current props (`GeometryUtils.createTemplateValues`): the prototype of every new member's
+   * values, the cells a member does not own; made again with other props. `keys` and `versions`: its cells' as made
+   * (`keepTemplate`)
+   */
+  let template: { props: PD.Values<P>; values: object; keys: string[]; versions: number[] } | undefined;
+
+  /**
+   * The template as made after a builder's `processValues` on member `values` over it: a cell it wrote (a define its
+   * geometry decides, per segment) the member's, the template's made again (`createTemplateValues`); not every
+   * member's. Its cells' versions compared, not read through a proxy: smoothing reads the values often
+   */
+  function keepTemplate(values: MergeableValues) {
+    const t = template;
+    if (!t || Object.getPrototypeOf(values) !== t.values) return;
+    const cells = t.values as { [k: string]: ValueCell<unknown> };
+    let fresh: { [k: string]: ValueCell<unknown> } | undefined;
+    for (let i = 0, il = t.keys.length; i < il; ++i) {
+      const k = t.keys[i];
+      if (cells[k].ref.version === t.versions[i]) continue;
+      (values as { [k: string]: ValueCell<unknown> })[k] = cells[k];
+      fresh ??= utils.createTemplateValues!(t.props) as { [k: string]: ValueCell<unknown> };
+      cells[k] = fresh[k];
+      t.versions[i] = fresh[k].ref.version;
+    }
+  }
+
+  /**
+   * A new segment's values: its member values over the template where its kind splits them (the cells of the props and
+   * the empty layers made once, not per member: a member's own are its record's and those the writers before its part
+   * is picked write), else whole
+   */
+  function createSegmentValues(
+    geometry: G,
+    transform: TransformData,
+    locationIt: LocationIterator,
+    theme: Theme,
+    props: PD.Values<P>,
+  ): MergeableValues {
+    if (!utils.createMemberValues || !utils.createTemplateValues) {
+      return utils.createValues(geometry, transform, locationIt, theme, props) as unknown as MergeableValues;
+    }
+    if (template?.props !== props) {
+      const values = utils.createTemplateValues(props) as { [k: string]: ValueCell<unknown> };
+      const keys = Object.keys(values);
+      template = { props, values, keys, versions: keys.map((k) => values[k].ref.version) };
+    }
+    const member = utils.createMemberValues(geometry, transform, locationIt, theme, props);
+    return Object.setPrototypeOf(member, template.values) as MergeableValues;
   }
 
   /** A part of the shared values `shared`, its segments' own keys `recordKeys` */
@@ -455,6 +575,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       recordKeys,
       recordKeySet: new Set(recordKeys),
       sharedFrom: undefined,
+      isoArena: undefined,
+      isoMeta: undefined,
       recordTemplate: JSON.parse(JSON.stringify(Object.fromEntries(recordKeys.map((k) => [k, null])))),
       sharedExtra: state.unitTransforms
         ? undefined
@@ -468,6 +590,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       objectGraphics: undefined,
       objectRecordsVersion: -1,
       objectCulling: undefined,
+      objectArenaRelease: undefined,
     };
     parts.push(part);
     applyPartState(part);
@@ -490,9 +613,12 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       props.cellSize,
       props.batchSize,
     );
-    const values = utils.createValues(geometry, transform, locationIt, theme, props) as unknown as MergeableValues;
+    const values = createSegmentValues(geometry, transform, locationIt, theme, props);
     // smoothing per vertex, merged (`UnitsVisualGeometryBuilder.processValues`): sampled on the GPU where it computes
-    builder.processValues?.(values as any, geometry, props, theme, ctx.graphics, true);
+    if (builder.processValues) {
+      builder.processValues(values as any, geometry, props, theme, ctx.graphics, true);
+      keepTemplate(values);
+    }
     // the kept state on its values before its part is picked: their layers' defines as its part's (one made with them),
     // its merge key that of the segments made before it
     const place: SegmentPlace = {
@@ -551,6 +677,35 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
   }
 
   /**
+   * `part`'s shared values binding its arena's buffers (`isoArena`: of surfaces in the vertex arena) and naming it in
+   * their `meta`: not its first segment's, whose surface moved to another arena switched the object to that arena's
+   * buffers (every other segment drawn from the wrong ones until an update); its object made again where they changed
+   */
+  function bindArena(part: Part<G>) {
+    const arena = part.isoArena;
+    if (!arena) return;
+    const shared = part.shared as unknown as { [k: string]: ValueCell<unknown> | undefined };
+    let changed = false;
+    const bind = (key: string, cell: ValueCell<unknown>) => {
+      if (!(key in shared) || shared[key] === cell) return;
+      shared[key] = cell;
+      changed = true;
+    };
+    // `ArenaBoundKeys`
+    bind('sIsoVertices', arena.vertices);
+    bind('sIsoPageIndex', arena.pageIndex);
+    bind('sIsoTable', arena.tables);
+    // the triangles: of texture meshes their index buffer, of lines read in the shader
+    bind('isoIndices', arena.triangles);
+    bind('sIsoTriangles', arena.triangles);
+    if (part.isoMeta?.ref.value.arena.vertexArena !== arena) {
+      part.isoMeta = ValueCell.create({ arena: { vertexArena: arena } });
+    }
+    bind('meta', part.isoMeta);
+    if (changed) disposeObject(part);
+  }
+
+  /**
    * Every segment in the part of its merge key, after an update that changed segments' levels (a size theme or a level
    * setting: each segment's own, its key's levels, `withMergeLodKey`): a segment whose key left its part's moves to a
    * part of its key, its record the same (its cells, markers and layers kept) over that part's shared values; parts of
@@ -563,7 +718,9 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     let moved = false;
     for (const seg of segments) {
       const from = seg.part;
-      const key = withMergeLodKey(getMergeKey(from.shared), seg.record.lodLevels);
+      // the segment's own arena (the shared values' is the part's: `bindArena`)
+      const arena = getSegmentArena(seg);
+      const key = `${withMergeLodKey(getMergeKey(from.shared), seg.record.lodLevels)}|arena:${getArenaId(arena)}`;
       let to = byKey.get(key);
       if (!to) {
         if (!claimed.has(from)) {
@@ -572,6 +729,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
           const shared = createEmptyMergeMember(type, from.shared);
           to = createPart(shared, [...from.recordKeys], props);
         }
+        to.isoArena = arena;
         byKey.set(key, to);
         claimed.add(to);
       }
@@ -591,7 +749,10 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     for (const seg of segments) seg.part.segments.push(seg);
     for (const part of parts) if (part.segments.length === 0) disposeObject(part);
     parts = parts.filter((part) => part.segments.length > 0);
-    for (const part of parts) bindShared(part);
+    for (const part of parts) {
+      bindShared(part);
+      bindArena(part);
+    }
   }
 
   /** The parts' merged objects, made where their records changed, as the visual's render objects */
@@ -619,7 +780,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
   }
 
   function smoothsOn(seg: Segment<G>, layers: LayersOf) {
-    if (layers.layers.length === 0 || seg.geometry.kind !== 'mesh') return false;
+    if (layers.layers.length === 0 || !isSmoothedType(seg.geometry.kind)) return false;
     const props = seg.props as PD.Values<any>;
     if (!hasColorSmoothingProp(props)) return false;
     if ((seg.values as MergeableValues).uInstanceGranularity.ref.value) return false;
@@ -646,9 +807,10 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     const kinds = SmoothedLayerKinds.filter((k) => layers[k] !== undefined);
     if (kinds.length === 0 || segments.length === 0) return false;
     for (const kind of kinds) layersWritten[kind] = { layer: layers[kind]!, geometry: geometryVersion };
-    // smoothing per vertex: meshes alone (the surfaces merged on the CPU path), where a layer may smooth or a segment's
-    // did (its types back); else not grouped and regrouped by it (a cartoon's every layer change: a pass over its segments)
-    const flags = type === 'mesh' && maySmooth() ? new Int32Array(segments.length) : undefined;
+    // smoothing per vertex: surfaces alone (meshes, and texture meshes in the vertex arena), where a layer may smooth
+    // or a segment's did (its types back); else not grouped and regrouped by it (a cartoon's every layer change: a pass
+    // over its segments)
+    const flags = isSmoothedType(type) && maySmooth() ? new Int32Array(segments.length) : undefined;
     let split = false;
     if (flags) {
       const byPart = new Map<Part<G>, Map<number, Segment<G>[]>>();
@@ -735,6 +897,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     let values = written.get(seg.part);
     if (!values) written.set(seg.part, (values = new Map()));
     for (const [k, version] of before) {
+      // its arena's cells (`bindArena`): written by the arena as it grows, not by a segment
+      if (seg.part.isoArena && ArenaBoundKeys.has(k)) continue;
       const cell = shared[k];
       if (!cell?.ref || cell.ref.version === version) continue;
       const fingerprint = writeFingerprint(cell.ref.value);
@@ -762,6 +926,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     props: PD.Values<P>,
     theme: Theme,
     sharedAlone = false,
+    /** called once its values are written (its apply: a window's may run after its later segments') */
+    applied?: () => void,
   ): Promise<void> | void {
     const current: StructureGroup = { group: seg.group, structure: seg.structure };
     const currentProps = seg.props as PD.Values<P>;
@@ -795,6 +961,9 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       return;
     }
     segmentWrites += 1;
+    // this segment's flags: its apply may run once its geometry is made, after a window's later segments reset and
+    // filled the visual's state for theirs
+    const state: VisualUpdateState = { ...updateState };
     const apply = (newGeometry?: G) => {
       // the position iterator made where a writer reads it (vertex colors and sizes; not a recolor of a uniform color)
       let positionIt: LocationIterator | undefined;
@@ -809,7 +978,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       };
       updateUnitsValues(
         builder,
-        updateState,
+        state,
         values,
         its,
         newGeometry,
@@ -832,8 +1001,9 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       seg.groupCount = its.locationIt.groupCount;
       seg.instanceCount = its.locationIt.instanceCount;
       builder.processValues?.(values, seg.geometry, props, theme, ctx.graphics, true);
+      applied?.();
     };
-    if (updateState.createGeometry) {
+    if (state.createGeometry) {
       const geometry = createGeometry(ctx, structureGroup, props, theme, seg.geometry);
       return Visual.withPreparedGeometry(geometry, utils, theme, ctx.graphics, apply);
     }
@@ -857,6 +1027,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     }
     part.object = undefined;
     part.objectRecords = [];
+    part.objectArenaRelease?.();
+    part.objectArenaRelease = undefined;
   }
 
   function reset() {
@@ -901,13 +1073,35 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     const { overpaint, transparency, emissive, substance, clipping, wiggle, transform, unitTransforms } = state;
     if (transform && !Mat4.isIdentity(transform)) Visual.setTransform(o, transform);
     if (unitTransforms) Visual.setTransform(o, undefined, unitTransforms.getSymmetryGroupTransforms(seg.group));
-    // its values its own: smoothed where reached, its part then of those types (`getPart`, `writeLayers`)
-    if (overpaint?.layers.length) Visual.setOverpaint(o, overpaint, lociApply(seg), true, smoothing);
-    if (transparency?.layers.length) Visual.setTransparency(o, transparency, lociApply(seg), true, smoothing);
-    if (emissive?.layers.length) Visual.setEmissive(o, emissive, lociApply(seg), true, smoothing);
-    if (substance?.layers.length) Visual.setSubstance(o, substance, lociApply(seg), true, smoothing);
-    if (clipping?.layers.length) Visual.setClipping(o, clipping, lociApply(seg), true);
-    if (wiggle?.layers.length) Visual.setWiggle(o, wiggle, lociApply(seg), true);
+    // its values its own: smoothed where reached, its part then of those types (`getPart`, `writeLayers`); a layer's
+    // cells beside its record's the member's own before it is written (else the template's, every member's)
+    const own = (kind: LayerKind) => {
+      if (Object.getPrototypeOf(o.values) === template?.values) ownLayerCells(o.values, kind);
+    };
+    if (overpaint?.layers.length) {
+      own('overpaint');
+      Visual.setOverpaint(o, overpaint, lociApply(seg), true, smoothing);
+    }
+    if (transparency?.layers.length) {
+      own('transparency');
+      Visual.setTransparency(o, transparency, lociApply(seg), true, smoothing);
+    }
+    if (emissive?.layers.length) {
+      own('emissive');
+      Visual.setEmissive(o, emissive, lociApply(seg), true, smoothing);
+    }
+    if (substance?.layers.length) {
+      own('substance');
+      Visual.setSubstance(o, substance, lociApply(seg), true, smoothing);
+    }
+    if (clipping?.layers.length) {
+      own('clipping');
+      Visual.setClipping(o, clipping, lociApply(seg), true);
+    }
+    if (wiggle?.layers.length) {
+      own('wiggle');
+      Visual.setWiggle(o, wiggle, lociApply(seg), true);
+    }
   }
 
   /** The kept state on `part`'s object and shared values: visibility, pickability, theme strength */
@@ -969,6 +1163,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       rasterOnly,
       recordsVersion,
     });
+    part.objectArenaRelease = part.isoArena ? holdVertexArena(part.isoArena) : undefined;
     part.objectRecords = records;
     part.objectKey = key;
     part.objectGraphics = graphics;
@@ -1084,8 +1279,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
      */
     const firstKeys = builder.processValues ? new Map<Part<G>, string>() : undefined;
     let keySplit = false;
-    const checkKey = (seg: Segment<G>) => {
-      const key = getMergeKey(seg.part.shared);
+    /** `key` the shared values' as the segment's apply left them (a window's later segments write theirs after) */
+    const checkKey = (seg: Segment<G>, key = getMergeKey(seg.part.shared)) => {
       const first = firstKeys!.get(seg.part);
       if (first === undefined) firstKeys!.set(seg.part, key);
       else if (key !== first) keySplit = true;
@@ -1093,11 +1288,54 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     /** debug mode: the shared cells written in this update, by part (`checkSharedWrites`) */
     const sharedWrites = isDebugMode ? new Map<Part<G>, Map<string, unknown>>() : undefined;
     let completed = false;
+    /**
+     * a batched builder's segments (`batched`): their geometries started a window at a time in a compute batch
+     * (`openComputeBatch`: their compute work recorded together), each segment's rest (what its update wrote, its merge
+     * check, its place) applied in the groups' order once the window's geometries are made (`flush`)
+     */
+    const windowSize = builder.batched && graphics?.compute && !sharedWrites ? ComputeBatchWindow : 0;
+    const window: WindowItem<G>[] = [];
+    let batch: ComputeBatchScope | undefined;
+    // the new surfaces announced to the vertex arenas, reserved a window at a time: grown for all of them, not again
+    // each window (`expectVertexArenaSurfaces`)
+    let newGroups = 0;
+    if (windowSize > 0 && !sameGroups) {
+      for (const group of groups) if (!previous.get(group) && !oldByGroup.get(group)) newGroups += 1;
+    }
+    const releaseExpected =
+      newGroups > windowSize ? expectVertexArenaSurfaces(graphics!.compute!, newGroups) : undefined;
+    /**
+     * the window's segments applied in order once all its geometries are made: false where one does not merge (the
+     * update ends there); `discard` (the update ends): the made ones' segments only, disposed with the update's
+     */
+    const flush = async (discard = false) => {
+      batch?.close();
+      batch = undefined;
+      const items = window.splice(0);
+      const results = await Promise.allSettled(items.map((item) => item.making));
+      let failure: { reason: unknown } | undefined;
+      let merging = !discard;
+      for (let k = 0, kl = items.length; k < kl; ++k) {
+        const result = results[k];
+        if (result.status === 'rejected') failure ??= { reason: result.reason };
+        else if (failure || !merging) items[k].settle();
+        else merging = items[k].place();
+      }
+      if (failure && !discard) throw failure.reason;
+      return merging;
+    };
     try {
       for (let i = 0, il = groups.length; i < il; ++i) {
         const group = groups[i];
         const structureGroup: StructureGroup = { group, structure };
-        let seg = sameGroups ? segments[i] : previous.get(group);
+        if (windowSize > 0 && !batch) batch = openComputeBatch(graphics!.compute!);
+        const seg = sameGroups ? segments[i] : previous.get(group);
+        /** its geometry and its values made (a window's awaited with the others') */
+        let making: Promise<void> | void = undefined;
+        /** the segment once made (a new one from its geometry) */
+        let settle = () => seg!;
+        /** what its update wrote, once applied */
+        let wrote: (() => void) | undefined;
         if (seg) {
           if (!sameGroups) kept.add(seg);
           if (propsOnly && seg.group === group) {
@@ -1108,6 +1346,12 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
               continue;
             }
             if (probed === undefined) {
+              // the parts' segments after it read what it wrote: the window before it applied first, and it made
+              // alone (awaited here: a member of an open batch would wait for its close)
+              if (batch && !(await flush())) {
+                unmergeable = true;
+                return;
+              }
               const versions = recordVersions(seg);
               const before = sharedWrites && sharedVersions(seg.part);
               const updating = updateSegment(ctx, seg, structureGroup, props, theme);
@@ -1131,44 +1375,80 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
             const before = sharedWrites && sharedVersions(seg.part);
             const writes = segmentWrites;
             const sharedAlone = propsOnly && seg.group === group && sharedOnly.get(seg.part) === true;
-            const updating = updateSegment(ctx, seg, structureGroup, props, theme, sharedAlone);
-            if (isPromiseLike(updating)) await updating;
-            if (segmentWrites !== writes) {
-              written = true;
-              if (firstKeys) checkKey(seg);
-            }
-            if (before) checkSharedWrites(seg, before, sharedWrites!);
-            if ((seg.record.lodLevels?.ref.version ?? -1) !== lodVersion) levelsChanged = true;
+            // its merge key as its own apply wrote it, not as the window's last one left the shared values
+            let key: string | undefined;
+            const applied = firstKeys ? () => (key = getMergeKey(seg.part.shared)) : undefined;
+            making = updateSegment(ctx, seg, structureGroup, props, theme, sharedAlone, applied);
+            // counted before its geometry is made
+            const writing = segmentWrites !== writes;
+            wrote = () => {
+              if (writing) {
+                written = true;
+                if (firstKeys) checkKey(seg, key);
+              }
+              if (before) checkSharedWrites(seg, before, sharedWrites!);
+              if ((seg.record.lodLevels?.ref.version ?? -1) !== lodVersion) levelsChanged = true;
+            };
           }
         } else {
           // a rebuild's: the replaced segment's geometry where it stands (a new one not made)
           const kept = rebuild ? keepGeometry(ctx, oldByGroup.get(group), structureGroup, props, theme) : undefined;
           const geometry = kept ?? createGeometry(ctx, structureGroup, props, theme);
-          let segment: Segment<G> | undefined;
-          const preparing = Visual.withPreparedGeometry(geometry, utils, theme, graphics, (g) => {
-            segment = createSegment(ctx, structureGroup, g, props, theme);
+          let prepared: G | undefined;
+          making = Visual.withPreparedGeometry(geometry, utils, theme, graphics, (g) => {
+            prepared = g;
           });
-          if (isPromiseLike(preparing)) await preparing;
-          seg = segment!;
-          made.push(seg);
-          if (!kept) geometryVersion += 1;
-          // a new segment of a marked representation: its markers as made, clear (as a new units visual's)
+          settle = () => {
+            const segment = createSegment(ctx, structureGroup, prepared!, props, theme);
+            made.push(segment);
+            if (!kept) geometryVersion += 1;
+            // a new segment of a marked representation: its markers as made, clear (as a new units visual's)
+            return segment;
+          };
         }
-        if (!merges(seg)) {
-          unmergeable = true;
-          return;
-        }
-        if (!sameGroups) {
-          next.set(group, seg);
-          nextSegments.push(seg);
+        const place = () => {
+          const segment = settle();
+          wrote?.();
+          if (!merges(segment)) return false;
+          if (!sameGroups) {
+            next.set(group, segment);
+            nextSegments.push(segment);
+          }
+          return true;
+        };
+        if (windowSize > 0) {
+          // handled at once, its rejection still the flush's: it may reject while the loop yields before then
+          if (isPromiseLike(making)) Promise.resolve(making).catch(() => {});
+          window.push({ making, settle, place });
+          if (window.length >= windowSize && !(await flush())) {
+            unmergeable = true;
+            return;
+          }
+        } else {
+          if (isPromiseLike(making)) await making;
+          if (!place()) {
+            unmergeable = true;
+            return;
+          }
         }
         if (ctx.runtime.shouldUpdate) {
           await ctx.runtime.update({ message: 'Creating or updating merged units visual', current: i, max: il });
         }
       }
+      if (window.length > 0 && !(await flush())) {
+        unmergeable = true;
+        return;
+      }
       completed = true;
     } finally {
+      // a batch opened for a window that stayed empty (its segments skipped): closed with no members, or it stays
+      // the compute's open one and every later member waits on it
+      batch?.close();
+      batch = undefined;
+      releaseExpected?.();
       if (!completed) {
+        // a window's geometries still being made: made, then disposed with the update's
+        if (window.length > 0) await flush(true);
         if (rebuildAsked) rebuildNext = true;
         for (const seg of made) disposeSegment(seg);
         // the geometries kept for segments not made (the update ended before them) the old segments' alone
@@ -1199,8 +1479,11 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       byGroup = next;
       segments = nextSegments;
     }
-    if (levelsChanged) regroupByKey(props);
-    if (!sameGroups || levelsChanged) relistParts();
+    // surfaces in the vertex arena: a segment in another arena than its part's (its surface made in another, or a part
+    // new) to a part of its arena, its object binding that arena's buffers alone
+    const arenaChanged = segments.some((seg) => getSegmentArena(seg) !== seg.part.isoArena);
+    if (levelsChanged || arenaChanged) regroupByKey(props);
+    if (!sameGroups || levelsChanged || arenaChanged) relistParts();
     currentGroups = groups;
 
     for (const part of parts) {
@@ -1209,7 +1492,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     }
     // smoothed layers written again where what they were smoothed by changed: a geometry made again (its vertex data
     // the old one's), the smoothing props (on or off: the layers' types, and the segments' parts, with them)
-    const smoothedLayers = type === 'mesh' ? getSmoothedLayers(state) : undefined;
+    const smoothedLayers = isSmoothedType(type) ? getSmoothedLayers(state) : undefined;
     const resmooth =
       !!smoothedLayers &&
       Object.keys(smoothedLayers).length > 0 &&
@@ -1224,8 +1507,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     currentGraphics = graphics;
     consistent = true;
     // the per-vertex sampling's kernels ahead of a smoothed layer (`perVertexOnGpu`), not at its first
-    if (type === 'mesh' && graphics && hasColorSmoothingProp(props) && props.smoothColors.name !== 'off') {
-      prepareLayerSampling(graphics);
+    if (isSmoothedType(type) && graphics && hasColorSmoothingProp(props) && props.smoothColors.name !== 'off') {
+      prepareLayerSampling(graphics, type === 'texture-mesh');
     }
     if (keySplit) {
       // a part's segments of other keys: made again, each in the part of its own (their geometries kept), the

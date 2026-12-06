@@ -17,6 +17,8 @@ import {
 import {
   ColorAccumulateKernel,
   ColorAccumulateSchema,
+  ColorNormalizeBufferKernel,
+  ColorNormalizeBufferSchema,
   ColorNormalizeKernel,
   ColorNormalizeSchema,
 } from '../compute/color-smoothing.js';
@@ -29,19 +31,22 @@ import {
   GdWriteSchema,
 } from '../compute/gaussian-density.js';
 import {
+  McBricksInput,
   McBufferInput,
-  McChunkAllocateKernel,
-  McChunkAllocateSchema,
-  McChunkCountKernel,
-  McChunkCountOutput,
-  McChunkEmitKernel,
-  McChunkEmitOutput,
-  McChunkFreeKernel,
-  McChunkFreeSchema,
-  McChunkPushKernel,
-  McChunkPushSchema,
+  McArenaAllocateKernel,
+  McArenaAllocateSchema,
+  McArenaCountKernel,
+  McArenaCountOutput,
+  McArenaEmitKernel,
+  McArenaEmitOutput,
+  McArenaFreeKernel,
+  McArenaFreeSchema,
+  McArenaPushKernel,
+  McArenaPushSchema,
   McTextureInput,
 } from '../compute/marching-cubes/compute.js';
+// registered by what extracts isosurfaces, which this test does not import
+import '../extend/marching-cubes-wgsl.js';
 import {
   SphereRasterArgsKernel,
   SphereRasterArgsSchema,
@@ -60,6 +65,9 @@ import {
 } from '../compute/scene-cells.js';
 import { CulledPosesKernel, CulledPosesSchema } from '../compute/culled-poses.js';
 import { U32RunsKernel, U32RunsSchema } from '../compute/u32-runs.js';
+import { MolecularSurfaceDenseKernels, MolecularSurfaceKernels } from '../compute/molecular-surface.js';
+import { BlobClusteringKernels } from '../compute/blob-surface.js';
+import { PrefixSumKernels } from '../compute/prefix-sum.js';
 import { DefineSpec, TextureSpec, UniformSpec } from '../renderable/schema.js';
 import type { DefineValues } from '../shader-code.js';
 import { preprocessShader } from '../shader-preprocessor.js';
@@ -84,20 +92,27 @@ const Limits = {
 const BuiltInKernels: [KernelCode, KernelSchema, { [k: string]: string | boolean }][] = [
   [ScanBlockKernel, ScanBlockSchema, {}],
   [ScanAddKernel, ScanAddSchema, {}],
-  [McChunkCountKernel, { ...McBufferInput, ...McChunkCountOutput }, { dInput: 'buffer' }],
-  [McChunkCountKernel, { ...McTextureInput, ...McChunkCountOutput }, { dInput: 'texture', dChannel: 'alpha' }],
-  [McChunkAllocateKernel, McChunkAllocateSchema, {}],
-  [McChunkEmitKernel, { ...McBufferInput, ...McChunkEmitOutput }, { dInput: 'buffer' }],
+  [McArenaCountKernel, { ...McBufferInput, ...McArenaCountOutput }, { dInput: 'buffer' }],
+  [McArenaCountKernel, { ...McTextureInput, ...McArenaCountOutput }, { dInput: 'texture', dChannel: 'alpha' }],
+  [McArenaAllocateKernel, McArenaAllocateSchema, {}],
+  [McArenaEmitKernel, { ...McBufferInput, ...McArenaEmitOutput }, { dInput: 'buffer' }],
   [
-    McChunkEmitKernel,
-    { ...McTextureInput, ...McChunkEmitOutput },
+    McArenaEmitKernel,
+    { ...McTextureInput, ...McArenaEmitOutput },
     { dInput: 'texture', dChannel: 'alpha', dPackedGroup: true },
   ],
-  [McChunkFreeKernel, McChunkFreeSchema, {}],
-  [McChunkPushKernel, McChunkPushSchema, {}],
+  // the molecular surface's bricks: two input buffers, the emit kernel at the core's 8
+  [McArenaCountKernel, { ...McBricksInput, ...McArenaCountOutput }, { dInput: 'bricks' }],
+  [McArenaEmitKernel, { ...McBricksInput, ...McArenaEmitOutput }, { dInput: 'bricks' }],
+  // the lines of the lines marching cubes
+  [McArenaCountKernel, { ...McBricksInput, ...McArenaCountOutput }, { dInput: 'bricks', dPrimitive: 'lines' }],
+  [McArenaEmitKernel, { ...McBufferInput, ...McArenaEmitOutput }, { dInput: 'buffer', dPrimitive: 'lines' }],
+  [McArenaFreeKernel, McArenaFreeSchema, {}],
+  [McArenaPushKernel, McArenaPushSchema, {}],
   [ColorAccumulateKernel, ColorAccumulateSchema, { dColorType: 'group' }],
   [ColorAccumulateKernel, ColorAccumulateSchema, { dColorType: 'groupInstance' }],
   [ColorNormalizeKernel, ColorNormalizeSchema, {}],
+  [ColorNormalizeBufferKernel, ColorNormalizeBufferSchema, {}],
   [GdAccumulateKernel, GdAccumulateSchema, {}],
   [GdGroupKernel, GdGroupSchema, {}],
   [GdWriteKernel, GdWriteSchema, {}],
@@ -109,6 +124,10 @@ const BuiltInKernels: [KernelCode, KernelSchema, { [k: string]: string | boolean
   [SceneCellSpheresKernel, SceneCellSpheresSchema, {}],
   [CulledPosesKernel, CulledPosesSchema, {}],
   [U32RunsKernel, U32RunsSchema, {}],
+  // the prefix sum's kernels listed above
+  ...[...MolecularSurfaceKernels, ...MolecularSurfaceDenseKernels, ...BlobClusteringKernels]
+    .filter((k) => !PrefixSumKernels.includes(k))
+    .map((k) => [k.code, k.schema, k.defines ?? {}] as [KernelCode, KernelSchema, { [k: string]: string | boolean }]),
 ];
 
 describe('webgpu compute', () => {

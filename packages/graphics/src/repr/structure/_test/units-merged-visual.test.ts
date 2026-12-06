@@ -32,6 +32,13 @@ import { SizeTheme } from '@molstar/graphics/theme/size';
 import { BuiltInSizeThemes } from '@molstar/graphics/theme/size/catalog';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { Overpaint } from '@molstar/graphics/theme/overpaint';
+import { Transparency } from '@molstar/graphics/theme/transparency';
+import { Emissive } from '@molstar/graphics/theme/emissive';
+import { Substance } from '@molstar/graphics/theme/substance';
+import { Clipping } from '@molstar/graphics/theme/clipping';
+import { Wiggle } from '@molstar/graphics/theme/wiggle';
+import { Material } from '@molstar/core/util/material';
+import { joinComputeBatch } from '@molstar/graphics/gl/compute/batch';
 import { UnitsRepresentation } from '../units-representation.js';
 import { UnitsVisual, type UnitsVisualGeometryBuilder } from '../units-visual.js';
 import { selectVisual } from '../../visual-factory.js';
@@ -80,20 +87,35 @@ function perGroup<V extends object>(visual: V): V {
   return new Proxy(visual, { get: (t, k) => (k === 'builder' ? undefined : Reflect.get(t, k)) });
 }
 
+/**
+ * `visual` whose builder is of a type that does not merge: per-group visuals as `perGroup`'s, its builder's other
+ * fields read (`batched`)
+ */
+function unmergedType<V extends { builder?: UnitsVisualGeometryBuilder<any, any> }>(visual: V): V {
+  const { builder } = visual;
+  const unmerged = builder && {
+    ...builder,
+    geometryUtils: { ...builder.geometryUtils, createEmpty: () => ({ kind: 'unmerged' }) },
+  };
+  return new Proxy(visual, { get: (t, k) => (k === 'builder' ? unmerged : Reflect.get(t, k)) });
+}
+
 /** `merged`: the representation's merged visual, else per-group visuals (`perGroup`) */
 async function createRepr(
   structure: Structure,
   merged: boolean,
   props: Partial<PD.Values<ElementSphereParams>> = {},
   builder: UnitsVisualGeometryBuilder<ElementSphereParams, Spheres> = splitBuilder(),
-) {
   // the capabilities the impostors' choice reads (no device)
-  const graphics = { capabilities: { fragDepth: true } } as any;
+  graphics: any = { capabilities: { fragDepth: true } },
+  /** the per-group visuals' (`merged` false) */
+  unmerged: <V extends UnitsVisual<any>>(visual: V) => V = perGroup,
+) {
   const repr = UnitsRepresentation(
     'split spheres',
     { graphics, ...registries } as any,
     () => ElementSphereParams,
-    (id) => (merged ? UnitsVisual(builder, id) : perGroup(UnitsVisual(builder, id))),
+    (id) => (merged ? UnitsVisual(builder, id) : unmerged(UnitsVisual(builder, id))),
   );
   repr.setTheme(
     Theme.create(
@@ -107,10 +129,14 @@ async function createRepr(
 }
 
 /**
- * whether `values` are a segment's as made (`processValues` of a new segment, a rebuild's: plain values), not a record
- * of one updated (its part's shared values its prototype)
+ * whether `values` are a segment's as made (`processValues` of a new segment, a rebuild's: plain values, or its member
+ * values over its visual's template, which holds no member's cells), not a record of one updated (its part's shared
+ * values its prototype, which hold them)
  */
-const isMade = (values: object) => Object.getPrototypeOf(values) === Object.prototype;
+const isMade = (values: object) => {
+  const proto = Object.getPrototypeOf(values);
+  return proto === Object.prototype || !Object.hasOwn(proto, 'instanceCount');
+};
 
 /** each values' color type before `setUnmergeable` first changed it */
 const colorTypes = new WeakMap<object, string>();
@@ -333,6 +359,24 @@ describe('the merged units visual', async () => {
     version = 2;
     await repr.createOrUpdate({}, structure).run();
     expect(made.length).toBe(groups);
+    repr.destroy();
+  });
+
+  it('makes no merged visual of texture meshes on a context without the vertex arena: each group made once', async () => {
+    let made = 0;
+    const base = splitBuilder();
+    // a builder of texture meshes (WebGL's GPU surfaces, in textures: no compute isosurfaces), its geometry the spheres'
+    const builder: UnitsVisualGeometryBuilder<ElementSphereParams, Spheres> = {
+      ...base,
+      geometryUtils: { ...base.geometryUtils, createEmpty: () => ({ kind: 'texture-mesh' }) as any },
+      createGeometry: (...args) => {
+        made += 1;
+        return base.createGeometry(...args);
+      },
+    };
+    const repr = await createRepr(structure, true, {}, builder);
+    expect(repr.renderObjects.some((o) => isMergedRenderObject(o))).toBe(false);
+    expect(made).toBe(structure.unitSymmetryGroups.length);
     repr.destroy();
   });
 
@@ -704,6 +748,67 @@ describe('the merged units visual', async () => {
     // another geometry: another version
     await repr.createOrUpdate({ ...props, resolution: 1.2 }, structure).run();
     expect(repr.geometryVersion).not.toBe(version);
+    repr.destroy();
+  });
+
+  it("leaves its template's cells as they are: every layer, smoothing and the transform written on new members", async () => {
+    const base = MolecularSurfaceMeshVisual(-1).builder as UnitsVisualGeometryBuilder<MolecularSurfaceMeshParams, any>;
+    // each template seen (a prototype without a member's cells: not a part's shared values, a record's) by its cells'
+    // versions then (before its members' layers, smoothing and transform)
+    const templates = new Map<object, Map<string, number>>();
+    const builder: UnitsVisualGeometryBuilder<MolecularSurfaceMeshParams, any> = {
+      ...base,
+      processValues: (values: any, ...rest: any[]) => {
+        const proto = Object.getPrototypeOf(values);
+        if (proto !== Object.prototype && !Object.hasOwn(proto, 'instanceCount') && !templates.has(proto)) {
+          templates.set(
+            proto,
+            new Map(Object.entries(proto).map(([k, c]) => [k, (c as ValueCell<unknown>).ref.version])),
+          );
+        }
+        (base.processValues as any)(values, ...rest);
+      },
+    };
+    const graphics = { capabilities: { fragDepth: true } } as any;
+    const repr = UnitsRepresentation(
+      'surface',
+      { graphics, ...registries } as any,
+      () => MolecularSurfaceMeshParams,
+      (id) => UnitsVisual(builder, id),
+    );
+    const props = {
+      ...PD.getDefaultValues(MolecularSurfaceMeshParams),
+      resolution: 1,
+      smoothColors: { name: 'on', params: { resolutionFactor: 2, sampleStride: 3 } },
+    } as PD.Values<MolecularSurfaceMeshParams>;
+    repr.setTheme(
+      Theme.create(
+        registries as any,
+        { structure },
+        { colorTheme: { name: 'chain-id' }, sizeTheme: { name: 'physical' } },
+      ),
+    );
+    await repr.createOrUpdate(props, structure).run();
+    const loci = unitLoci(protein);
+    repr.setState({
+      overpaint: Overpaint(loci.kind, [{ loci, color: Color(0xff0000), clear: false }]),
+      transparency: Transparency(loci.kind, [{ loci, value: 0.5 }]),
+      emissive: Emissive(loci.kind, [{ loci, value: 0.5 }]),
+      substance: Substance(loci.kind, [{ loci, material: Material({ metalness: 1 }), clear: false }]),
+      clipping: Clipping(loci.kind, [{ loci, groups: Clipping.Groups.Flag.One }]),
+      wiggle: Wiggle(loci.kind, [{ loci, value: 0.5 }]),
+      transform: Mat4.fromTranslation(Mat4(), Vec3.create(1, 2, 3)),
+    });
+    // another instance granularity: every segment made again (new members, the state written on each)
+    await repr.createOrUpdate({ ...props, instanceGranularity: true }, structure).run();
+    expect(templates.size).toBeGreaterThan(0);
+    for (const [template, versions] of templates) {
+      const changed = [...versions].filter(([k, v]) => (template as any)[k].ref.version !== v).map(([k]) => k);
+      expect(changed).toEqual([]);
+    }
+    // the layers written indeed (merged, the protein's part)
+    expect(repr.renderObjects.some((o) => isMergedRenderObject(o) && o.values.dOverpaint.ref.value)).toBe(true);
+    expect(repr.renderObjects.some((o) => o.values.dClipping?.ref.value)).toBe(true);
     repr.destroy();
   });
 
@@ -1092,6 +1197,211 @@ describe('the merged units visual', async () => {
     expect(isEmptyLoci(otherLoci)).toBe(false);
     expect(repr.mark(unitLoci(protein), MarkerAction.Highlight)).toBe(true);
     expect(alone[0].values.markerAverage.ref.value).toBeGreaterThan(0);
+    repr.destroy();
+  });
+
+  /**
+   * the split spheres batched (`batched`): each geometry a member of the open batch (`joinComputeBatch`), made once
+   * the batch runs; `log` its joins and runs by unit, `fail` a unit whose geometry throws once its batch runs (each
+   * geometry made again by an update while there is one)
+   */
+  function batchedBuilder(log: string[], fail?: () => number | undefined) {
+    const base = splitBuilder();
+    const made = new Set<Spheres>();
+    const disposed = new Set<Spheres>();
+    const builder: UnitsVisualGeometryBuilder<ElementSphereParams, Spheres> = {
+      ...base,
+      batched: true,
+      setUpdateState: (state, ...rest) => {
+        base.setUpdateState(state, ...rest);
+        if (fail?.() !== undefined) state.createGeometry = true;
+      },
+      createGeometry: async (ctx, unit, ...rest) => {
+        const ticket = joinComputeBatch(ctx.graphics!.compute!);
+        log.push(`join ${unit.id}`);
+        await ticket?.wait();
+        log.push(`run ${unit.id}`);
+        if (unit.id === fail?.()) throw new Error('failed');
+        const geometry = (await base.createGeometry(ctx, unit, ...rest)) as Spheres;
+        made.add(geometry);
+        return geometry;
+      },
+      dispose: (geometry) => {
+        disposed.add(geometry);
+      },
+    };
+    const undisposed = () => [...made].filter((g) => !disposed.has(g)).length;
+    return { builder, undisposed };
+  }
+  /** a context with compute (none of it used: the batches the builder's own) */
+  const computeGraphics = () => ({ capabilities: { fragDepth: true }, compute: {} }) as any;
+
+  it("makes a batched builder's geometries a window at a time: started together, made in the groups' order", async () => {
+    const ids = structure.unitSymmetryGroups.map((g) => g.units[0].id);
+    expect(ids.length).toBeGreaterThan(2);
+    const read = (repr: Awaited<ReturnType<typeof createRepr>>) =>
+      (repr.renderObjects as MergedGraphicsRenderObject[])
+        .flatMap((o) => [...getMergedMembers(o)])
+        .map((m) => (m.values as any).drawCount.ref.value + ':' + (m.values as any).uGroupCount.ref.value)
+        .sort();
+    const plain = await createRepr(structure, true);
+    for (const merged of [true, false]) {
+      const log: string[] = [];
+      const repr = await createRepr(
+        structure,
+        merged,
+        {},
+        batchedBuilder(log).builder,
+        computeGraphics(),
+        unmergedType,
+      );
+      // every group's geometry joined before any is made (one window), made in the order they joined
+      expect(log).toEqual([...ids.map((id) => `join ${id}`), ...ids.map((id) => `run ${id}`)]);
+      if (merged) expect(read(repr)).toEqual(read(plain));
+      else expect(repr.renderObjects.length).toBe(ids.length);
+      repr.destroy();
+    }
+    plain.destroy();
+  });
+
+  it('disposes the geometries a window made where one of them fails, its groups kept as they were', async () => {
+    let failing: number | undefined;
+    const log: string[] = [];
+    const { builder, undisposed } = batchedBuilder(log, () => failing);
+    const repr = await createRepr(structure, true, {}, builder, computeGraphics());
+    const before = repr.renderObjects.slice();
+    // each geometry made again, the last group's failing: the window's others made before it fails
+    failing = structure.unitSymmetryGroups.at(-1)!.units[0].id;
+    log.length = 0;
+    await expect(repr.createOrUpdate({ sizeFactor: 2 }).run()).rejects.toThrow('failed');
+    expect(log.filter((l) => l.startsWith('run')).length).toBe(structure.unitSymmetryGroups.length);
+    expect(repr.renderObjects).toEqual(before);
+    failing = undefined;
+    await repr.createOrUpdate({ sizeFactor: 3 }).run();
+    expect(repr.renderObjects.some((o) => isMergedRenderObject(o))).toBe(true);
+    repr.destroy();
+    expect(undisposed()).toBe(0);
+  });
+
+  it('handles a window geometry failing while the update yields: rejected by the update, not unhandled', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      for (const merged of [true, false]) {
+        let failing: number | undefined;
+        const base = batchedBuilder([]).builder;
+        const builder: typeof base = {
+          ...base,
+          setUpdateState: (state, ...rest) => {
+            base.setUpdateState(state, ...rest);
+            if (failing !== undefined) state.createGeometry = true;
+          },
+          // rejected at once, before its window is flushed
+          createGeometry: async (ctx, unit, ...rest) => {
+            if (unit.id === failing) throw new Error('failed early');
+            return base.createGeometry(ctx, unit, ...rest);
+          },
+        };
+        const repr = await createRepr(structure, merged, {}, builder, computeGraphics(), unmergedType);
+        failing = structure.unitSymmetryGroups[0].units[0].id;
+        // a progress update after every group: the update yields to the event loop (a macrotask) each time
+        const update = repr.createOrUpdate({ sizeFactor: 2 }).run(() => {}, -1);
+        await expect(update).rejects.toThrow('failed early');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(unhandled).toEqual([]);
+        repr.destroy();
+      }
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('leaves no batch open after an update whose window stays empty (props its parts write alike)', async () => {
+    const log: string[] = [];
+    const graphics = computeGraphics();
+    let remake: number | undefined;
+    const repr = await createRepr(structure, true, {}, batchedBuilder(log, () => remake).builder, graphics);
+    // the shared values' alone: every group after its part's first skipped, no geometry made
+    log.length = 0;
+    await repr.createOrUpdate({ alpha: 0.5 }).run();
+    expect(log).toEqual([]);
+    expect(joinComputeBatch(graphics.compute)).toBeUndefined();
+    // a batched update after it, each geometry made again (no unit fails): its members' batch runs
+    remake = -1;
+    await repr.createOrUpdate({ sizeFactor: 2 }).run();
+    expect(log.filter((l) => l.startsWith('run')).length).toBe(structure.unitSymmetryGroups.length);
+    repr.destroy();
+  });
+
+  it("applies each segment of a window with its own update's flags: a geometry made again its bounds updated", async () => {
+    const log: string[] = [];
+    const base = batchedBuilder(log).builder;
+    // every group but the last made again: their geometries deferred to the batch, the last applied before them
+    const ids = structure.unitSymmetryGroups.map((g) => g.units[0].id);
+    const last = ids.at(-1)!;
+    let remake = false;
+    const made = new Map<number, Spheres>();
+    const bounded = new Set<Spheres>();
+    const builder: UnitsVisualGeometryBuilder<ElementSphereParams, Spheres> = {
+      ...base,
+      setUpdateState: (state, newProps, currentProps, newTheme, currentTheme, newGroup, ...rest) => {
+        base.setUpdateState(state, newProps, currentProps, newTheme, currentTheme, newGroup, ...rest);
+        if (remake && newGroup.group.units[0].id !== last) state.createGeometry = true;
+      },
+      createGeometry: async (ctx, unit, ...rest) => {
+        const geometry = (await base.createGeometry(ctx, unit, ...rest)) as Spheres;
+        made.set(unit.id, geometry);
+        return geometry;
+      },
+      geometryUtils: {
+        ...base.geometryUtils,
+        updateBoundingSphere: (values, geometry) => {
+          bounded.add(geometry);
+          base.geometryUtils.updateBoundingSphere(values, geometry);
+        },
+      },
+    };
+    const repr = await createRepr(structure, true, {}, builder, computeGraphics());
+    remake = true;
+    made.clear();
+    bounded.clear();
+    // a theme of its own (not props alone: no part's first segment updated apart), every segment in the window
+    repr.setTheme(
+      Theme.create(
+        registries as any,
+        { structure },
+        { colorTheme: { name: 'uniform' }, sizeTheme: { name: 'uniform' } },
+      ),
+    );
+    await repr.createOrUpdate().run();
+    expect(made.size).toBe(ids.length - 1);
+    for (const geometry of made.values()) expect(bounded.has(geometry)).toBe(true);
+    repr.destroy();
+  });
+
+  it("splits a part whose segments of one window write other keys: each segment's key as its apply wrote it", async () => {
+    // lit apart by size under one theme alone (as the per-segment split above), its segments a window at a time
+    const base = batchedBuilder([]).builder;
+    const builder: UnitsVisualGeometryBuilder<ElementSphereParams, Spheres> = {
+      ...base,
+      processValues: (values: any, geometry: Spheres, _props, theme) => {
+        const split = theme.color.factory === BuiltInColorThemes['element-symbol'].factory;
+        ValueCell.updateIfChanged(values.dIgnoreLight, split && geometry.sphereCount > 500);
+      },
+    };
+    const theme = Theme.create(
+      registries as any,
+      { structure },
+      { colorTheme: { name: 'element-symbol' }, sizeTheme: { name: 'physical' } },
+    );
+    const lit = (r: Awaited<ReturnType<typeof createRepr>>) =>
+      (r.renderObjects as MergedGraphicsRenderObject[]).map((o) => o.values.dIgnoreLight.ref.value).sort();
+    const repr = await createRepr(structure, true, {}, builder, computeGraphics());
+    expect(lit(repr)).toEqual([false]);
+    repr.setTheme(theme);
+    await repr.createOrUpdate({}, structure).run();
+    expect(lit(repr)).toEqual([false, true]);
     repr.destroy();
   });
 

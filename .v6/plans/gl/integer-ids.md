@@ -115,7 +115,7 @@
      the arena's layout and size as before. Not a fourth word: the arena is one pool of pages for all surfaces, triangles
      and vertices alike 3 words; a stride per surface splits it. The normal's 16 bits by eye (7QPD's Gaussian surface,
      WebGPU, 1280×720: 4.6 % of the pixels differ, by 0.05 levels on average, single pixels up to 57; the shading the
-     same). The CPU readback (`readChunkedVertices`) gives the group's top byte in alpha, the exporter decodes it.
+     same). The CPU readback (`readArenaVertices`) gives the group's top byte in alpha, the exporter decodes it.
    - **As built (WebGL)**: as above; Gaussian surfaces' packed groups (`dPackedGroup`, 24 bits from the volume) written
      with alpha 0.
    - **On the CPU** (meshes): the index in JS, stored in `aGroup` `float32`. As built: `aGroup` `uint32` for meshes

@@ -117,19 +117,32 @@ export function createEmptyTransparency(transparencyData?: TransparencyData): Tr
     ValueCell.update(transparencyData.tTransparency, emptyTransparencyTexture);
     return transparencyData;
   } else {
-    return {
-      tTransparency: ValueCell.create(emptyTransparencyTexture),
-      dTransparency: ValueCell.create(false),
-      transparencyAverage: ValueCell.create(0),
-      transparencyMin: ValueCell.create(1),
-
-      tTransparencyGrid: ValueCell.create(NoLayerGrid.texture),
-      uTransparencyGridDim: ValueCell.create(NoLayerGrid.dim),
-      uTransparencyGridTexDim: ValueCell.create(NoLayerGrid.texDim),
-      uTransparencyGridTransform: ValueCell.create(NoLayerGrid.transform),
-      transparencyType: ValueCell.create<string>('groupInstance'),
-      dTransparencyType: ValueCell.create(getLayerTypeDefine('groupInstance')),
-      uTransparencyStrength: ValueCell.create(1),
-    };
+    return { ...createEmptyTransparencyMember(), ...createEmptyTransparencyShared() };
   }
+}
+
+/** The empty layer's cells a merged member owns: its record's (`MergeRecordKeys`, its texture and aggregates) */
+export function createEmptyTransparencyMember() {
+  return {
+    tTransparency: ValueCell.create(emptyTransparencyTexture),
+    transparencyAverage: ValueCell.create(0),
+    transparencyMin: ValueCell.create(1),
+  };
+}
+
+/**
+ * The empty layer's other cells (`createEmptyTransparency`: both): a merged visual's template's for its members,
+ * a member's own once its layer is written
+ */
+export function createEmptyTransparencyShared() {
+  return {
+    dTransparency: ValueCell.create(false),
+    tTransparencyGrid: ValueCell.create(NoLayerGrid.texture),
+    uTransparencyGridDim: ValueCell.create(NoLayerGrid.dim),
+    uTransparencyGridTexDim: ValueCell.create(NoLayerGrid.texDim),
+    uTransparencyGridTransform: ValueCell.create(NoLayerGrid.transform),
+    transparencyType: ValueCell.create<string>('groupInstance'),
+    dTransparencyType: ValueCell.create(getLayerTypeDefine('groupInstance')),
+    uTransparencyStrength: ValueCell.create(1),
+  };
 }
