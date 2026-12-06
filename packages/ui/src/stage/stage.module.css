@@ -341,6 +341,11 @@
   width: max-content;
 }
 
+.hintModes {
+  /* The modes' strip keeps its line: the chip's text wraps at the chip's width, the strip never narrows to a select. */
+  flex: none;
+}
+
 /* First on the toolbar line (`placement: 'line'`): in the line's flow, its height, one line and never cut (the line's
    other segments yield to it). */
 .hint[data-placement="line"] {

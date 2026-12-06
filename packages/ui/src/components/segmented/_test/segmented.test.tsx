@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { Segmented, type SegmentedOption } from '../segmented.js';
+import { selectLoader } from '../select-load.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -24,10 +25,12 @@ const types: SegmentedOption<string>[] = [
   { value: 'surface', label: 'Surface', icon: 'surface' },
 ];
 
+let disposeLast: () => void = () => {};
+
 function mount(content: () => Node) {
   const container = document.createElement('div');
   document.body.append(container);
-  render(content, container);
+  disposeLast = render(content, container);
   return container;
 }
 
@@ -145,5 +148,235 @@ describe('Segmented', () => {
     c.querySelectorAll<HTMLButtonElement>('[role=radio]')[3].click();
     expect(onChange).toHaveBeenCalledWith('surface');
     expect(source.value).toBe('cartoon');
+  });
+});
+
+describe('Segmented in a narrow container (styles §5)', () => {
+  const names = [
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Beta' },
+    { value: 'c', label: 'Gamma' },
+  ];
+
+  const nextFrame = () => new Promise((r) => setTimeout(r, 50));
+
+  /** A strip whose resize callbacks the test fires, the segments measured at 80px each (a line of 240). */
+  function narrowable(options: { value?: State<string>; parent?: string } = {}) {
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn: ResizeObserverCallback) {
+          callbacks.push(fn);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const value = options.value ?? state('b');
+    const onChange = vi.fn();
+    const container = mount(() =>
+      options.parent ? (
+        <div role={options.parent}>
+          <Segmented label="Kind" options={names} value={value} onChange={onChange} />
+        </div>
+      ) : (
+        <Segmented label="Kind" options={names} value={value} onChange={onChange} />
+      ),
+    );
+    flush();
+    const strip = container.querySelector<HTMLElement>('[data-strip]')!;
+    const well = strip.querySelector<HTMLElement>('[role=radiogroup]')!;
+    for (const c of well.querySelectorAll<HTMLElement>('[role=radio] > span'))
+      c.getBoundingClientRect = () => ({ width: 80 }) as DOMRect;
+    /** The well's own width; the strip's is wider by its padding (a strip in a block has 8px a side). */
+    const resize = async (width: number, frame = true) => {
+      Object.defineProperty(well, 'clientWidth', { configurable: true, value: width });
+      Object.defineProperty(strip, 'clientWidth', { configurable: true, value: width + 16 });
+      for (const fn of callbacks) fn([], {} as ResizeObserver);
+      if (frame) await nextFrame();
+    };
+    return { container, strip, well, resize, value, onChange, dispose: disposeLast };
+  }
+
+  it('keeps the label above the strip at every width, never beside it', async () => {
+    await selectLoader.load();
+    const { strip, resize } = narrowable();
+    for (const width of [400, 250, 100]) {
+      await resize(width);
+      expect(strip.firstElementChild!.textContent).toContain('Kind');
+      expect(strip.firstElementChild!.querySelector('[role=radiogroup]')).toBeNull();
+      expect(strip.hasAttribute('data-labelled')).toBe(true);
+    }
+  });
+
+  it('is a strip while its line (three 80px segments) fits the well, a Select named by the label below it', async () => {
+    await selectLoader.load();
+    const { strip, well, resize, value, onChange } = narrowable();
+    await resize(300);
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(strip.querySelector('[aria-haspopup]')).toBeNull();
+    await resize(238);
+    expect(strip.hasAttribute('data-narrow')).toBe(true);
+    const button = strip.querySelector<HTMLButtonElement>('[aria-haspopup]')!;
+    expect(button.getAttribute('aria-label')).toBe('Kind');
+    expect(button.textContent).toContain('Beta');
+    expect(well.parentElement).toBe(strip);
+    // a pick in the select is the strip's pick
+    button.click();
+    flush();
+    const option = [...document.querySelectorAll<HTMLElement>('[role=option]')].find((o) => o.textContent === 'Gamma')!;
+    option.click();
+    flush();
+    expect(value.value).toBe('c');
+    expect(onChange).toHaveBeenCalledWith('c');
+    await resize(300);
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+  });
+
+  it('reads the well’s own width, not the strip’s: its padding does not count', async () => {
+    await selectLoader.load();
+    const { strip, resize } = narrowable();
+    // the strip is 16px wider than the well (padding): 250 against a line of 240 is a strip, 230 is not
+    await resize(230);
+    expect(strip.clientWidth).toBe(246);
+    expect(strip.hasAttribute('data-narrow')).toBe(true);
+  });
+
+  it('decides nothing at no width: a hidden strip builds no select and starts no load', async () => {
+    selectLoader.reset();
+    const { strip, resize } = narrowable();
+    await resize(0);
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(strip.querySelector('[aria-haspopup]')).toBeNull();
+    expect(selectLoader.loads).toBe(0);
+  });
+
+  it('loads the select only near its width, and is narrow once it is there; not if the strip has left', async () => {
+    selectLoader.reset();
+    const { strip, resize } = narrowable();
+    await resize(400);
+    expect(selectLoader.loads).toBe(0);
+    await resize(200, false);
+    // the module is on its way: the strip stays as it is
+    expect(selectLoader.loads).toBe(1);
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    await selectLoader.load();
+    await nextFrame();
+    expect(strip.hasAttribute('data-narrow')).toBe(true);
+    // one that left the document while the module loaded is left alone
+    selectLoader.reset();
+    const other = narrowable();
+    await other.resize(200, false);
+    other.strip.remove();
+    await selectLoader.load();
+    await Promise.resolve();
+    await nextFrame();
+    expect(other.strip.hasAttribute('data-narrow')).toBe(false);
+  });
+
+  it('swaps in the next frame, not inside the observer’s callback (the well’s height changes with it)', async () => {
+    await selectLoader.load();
+    const { strip, resize } = narrowable();
+    await resize(100, false);
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    await nextFrame();
+    expect(strip.hasAttribute('data-narrow')).toBe(true);
+  });
+
+  it('moves the focus with the strip: a segment’s to the select’s button after a key press, and back', async () => {
+    await selectLoader.load();
+    const { strip, well, resize } = narrowable();
+    await resize(300);
+    const radios = [...well.querySelectorAll<HTMLButtonElement>('[role=radio]')];
+    radios[1].focus();
+    key(radios[1], 'ArrowRight');
+    flush();
+    expect(document.activeElement).toBe(radios[2]);
+    await resize(100);
+    expect(document.activeElement).toBe(strip.querySelector('[aria-haspopup]'));
+    await resize(300);
+    expect(document.activeElement).toBe(radios[2]);
+  });
+
+  it('is never a select in a toolbar (one line by its role), at any width', async () => {
+    await selectLoader.load();
+    const { strip, resize } = narrowable({ parent: 'toolbar' });
+    expect(strip.parentElement!.getAttribute('role')).toBe('toolbar');
+    await resize(100);
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(strip.querySelector('[aria-haspopup]')).toBeNull();
+  });
+
+  it('drops a swap still waiting when the width comes back before the frame', async () => {
+    await selectLoader.load();
+    const { strip, resize } = narrowable();
+    await resize(300);
+    const radios = [...strip.querySelectorAll<HTMLButtonElement>('[role=radio]')];
+    radios[0].focus();
+    // narrow, then wide again, both inside one frame: nothing swaps and the focus stays where it is
+    await resize(100, false);
+    await resize(300, false);
+    await nextFrame();
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(strip.querySelector('[aria-haspopup]')).toBeNull();
+    expect(document.activeElement).toBe(radios[0]);
+  });
+
+  it('leaves the focus where it moved before the frame, and a disposed or removed strip alone', async () => {
+    await selectLoader.load();
+    const a = narrowable();
+    const other = document.createElement('input');
+    document.body.append(other);
+    const radio = a.strip.querySelector<HTMLButtonElement>('[role=radio]')!;
+    radio.focus();
+    await a.resize(100, false);
+    other.focus();
+    await nextFrame();
+    expect(a.strip.hasAttribute('data-narrow')).toBe(true);
+    expect(document.activeElement).toBe(other);
+    const b = narrowable();
+    await b.resize(100, false);
+    b.dispose();
+    await nextFrame();
+    expect(b.strip.hasAttribute('data-narrow')).toBe(false);
+    expect(b.strip.querySelector('[aria-haspopup]')).toBeNull();
+  });
+
+  it('tries a failed load again in the next frame, once, then at the next resize', async () => {
+    selectLoader.reset();
+    const load = vi.spyOn(selectLoader, 'load');
+    load.mockRejectedValueOnce(new Error('network')).mockRejectedValueOnce(new Error('network'));
+    const { strip, resize } = narrowable();
+    await resize(100, false);
+    expect(load).toHaveBeenCalledTimes(1);
+    await nextFrame();
+    // the one retry, in the next frame
+    expect(load).toHaveBeenCalledTimes(2);
+    await nextFrame();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    // the next resize asks again (the real load now) and the strip is narrow
+    load.mockRestore();
+    await resize(100, false);
+    await nextFrame();
+    await nextFrame();
+    expect(strip.hasAttribute('data-narrow')).toBe(true);
+  });
+
+  it('closes an open list when the strip returns: no list outlives its select', async () => {
+    await selectLoader.load();
+    const { strip, well, resize } = narrowable();
+    await resize(100);
+    const button = strip.querySelector<HTMLButtonElement>('[aria-haspopup]')!;
+    button.click();
+    flush();
+    expect(document.querySelector('[role=option]')).not.toBeNull();
+    await resize(300);
+    flush();
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(document.querySelector('[role=option]')).toBeNull();
+    expect(well.contains(document.activeElement)).toBe(true);
   });
 });

@@ -16,6 +16,7 @@ export const classes = {
   'corner': 'msui-stage-corner',
   'hint': 'msui-stage-hint',
   'hintKey': 'msui-stage-hintKey',
+  'hintModes': 'msui-stage-hintModes',
   'hintStatus': 'msui-stage-hintStatus',
   'hintText': 'msui-stage-hintText',
   'hintTitle': 'msui-stage-hintTitle',
@@ -316,6 +317,10 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+}
+
+.msui-stage-hintModes {
+  flex: none;
 }
 
 .msui-stage-hint[data-placement="line"] {

@@ -221,10 +221,30 @@ Things that belong together visually share a column; each column is a token, so 
   a strip that does not fit wraps to lines on the same columns, the last one left on them, never stretched or one choice
   centred alone. A strip of names fits one line or is a `Select` (when a strip fits, above); wrapping is the narrowest
   widths' last resort (under 180 px). Why: a flex row that wrapped left "Plane" alone in the middle of a second line,
-  and shares by content made segments of every width (the author: "a wrapped strip looks broken"). `Segmented` is one
-  line (`grid-auto-flow: column`) and wraps (`data-wrap`, the grid above) only when its measured line is past its width:
-  a strip whose width is its content's (in a flex row, a corner) has no width for `auto-fit` to fill, and collapsed to
-  one choice a line.
+  and shares by content made segments of every width (the author: "a wrapped strip looks broken"). `Choices` wraps so;
+  `Segmented` never does: it is one line (`grid-auto-flow: column`).
+- **A strip in a narrow container** (`Segmented`): its label (the caption) is a row above it at every width, never
+  beside it. The strip's line (the even columns, `segmentedFits`' width in pixels a name: seven a character, a side pad
+  each) is compared with the width of its well, not of the strip: the well is what the container gives it inside its
+  padding (a block's strip has some). Past it (a pixel's hysteresis) the strip is narrow (`data-narrow`) and a `Select`
+  of the same options, named by the same label, the pick kept, takes its place; the well stays hidden in its cell, so
+  the width read is the same either way. Nothing is decided at no width (a hidden strip: it builds and loads nothing). A
+  strip of content width (a flex row's item, a corner) is that line and never narrow; one in a toolbar is one line by
+  its role and never a select. Why: a strip squeezed to wraps left one choice alone on a line; a select keeps every
+  option and one row.
+  - **Lazy**: the select's module loads (`select-load.ts`, one load shared by every strip) when the line comes within a
+    tenth of the width, and the strip is narrow only once it is there; until then it stays as it is and the arrival
+    measures again. A failed load is tried again once in the next frame, then at the next measure. A strip that left the
+    document while it loaded is left alone. Why: a strip that always fits never pays for the select.
+  - **The swap is in the next frame**, never in the observer's callback (it changes the observed well's height, a
+    resize-observer loop). A measure that answers as the strip already stands drops a swap still waiting (a width that
+    came back inside the frame); one disposed or removed before the frame never swaps.
+  - **The focus follows**: a segment's to the select's button, and back to the picked segment, only when the focus is
+    there at the swap (it moved elsewhere: left alone); an open list is closed when the strip returns.
+  - **Two parts**: `SegmentedStrip` is the strip with no fallback (never a select: a strip of content width carries
+    nothing of the fallback); `narrowFallback` (`narrow.tsx`: the measure, the load, the swap, the focus) is what
+    `Segmented` hands it as its `fallback`. `segmentedFits(options, iconOnly, width)` answers whether names fit for a
+    host that knows the width.
 - **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
   own; a caption over it names the control muted and its current value strong ("Type **Cartoon**"), on the strip's
   column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). It is one
@@ -359,16 +379,16 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   `ViewError`, `ViewHeading`) pads `--msui-inner` inside the body's padding; any other block (a strip under its caption,
   a caption, a plot, a preview), in a body or a section's well, takes `.msui-block`, which pads the same; a strip
   (`Segmented`, `Swatches`: `data-strip` on its root) that is a direct child of a `ViewStack` or a section's body gets
-  it from the container, so a section's strips, forms and footer share one left edge. A strip that does not fit wraps as
-  an even grid (§5, strips that wrap), never overflows. A view never pads its own content again. **A slot that takes
-  another's content** (a section's body, a popover, the command menu's own form) pads as the view does, never zero, so a
-  form or a row lands on the column and a `.msui-block` with it; a block that pads nothing (a bare strip) is the one
-  mistake left, and it shows as a block left of the column. Why: the container owns the column; a slot that leaves it to
-  its content puts the content on its edge. A field at either end of a `ViewToolbar` (a search) is the exception: it
-  pads its own text, so its box sits at the block edge, in line with the sections' wells, and its text still lands on
-  the column; so does a labelled button at its start (its icon on the column, over the rows' icons). It is the toolbar's
-  direct child, never wrapped (the toolbar stretches it): a wrapper hides it from the rule and puts its box on the
-  column, its text a step right of it.
+  it from the container, so a section's strips, forms and footer share one left edge. A strip that does not fit becomes
+  a select (§5, a strip in a narrow container), never overflows. A view never pads its own content again. **A slot that
+  takes another's content** (a section's body, a popover, the command menu's own form) pads as the view does, never
+  zero, so a form or a row lands on the column and a `.msui-block` with it; a block that pads nothing (a bare strip) is
+  the one mistake left, and it shows as a block left of the column. Why: the container owns the column; a slot that
+  leaves it to its content puts the content on its edge. A field at either end of a `ViewToolbar` (a search) is the
+  exception: it pads its own text, so its box sits at the block edge, in line with the sections' wells, and its text
+  still lands on the column; so does a labelled button at its start (its icon on the column, over the rows' icons). It
+  is the toolbar's direct child, never wrapped (the toolbar stretches it): a wrapper hides it from the rule and puts its
+  box on the column, its text a step right of it.
 - **Trailing controls end on one column**, a unit inside the text column's mirror (18 from the right edge): where a
   field's chevron ends (the view's padding, the form's `--msui-inner`, the unit a field keeps after its chevron: 6 + 8 +
   4). The header pads its end by the same 14 and a sm icon button's 12 icon sits 4 inside it; an `Expandable`'s chevron:

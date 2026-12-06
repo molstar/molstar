@@ -22,7 +22,7 @@ import {
   setStyle,
 } from '../dom/index.js';
 import { Button } from '../components/button/button.js';
-import { Segmented } from '../components/segmented/segmented.js';
+import { SegmentedStrip } from '../components/segmented/strip.js';
 import { onThemeChange } from '../components/logo/theme-change.js';
 import { ScopeAttribute } from '../commands/keymap.js';
 import { classes } from './_generated/stage.module.css.js';
@@ -489,10 +489,11 @@ export function ToolChip(props: ToolChipProps) {
         return (
           <div class={classes.hint} data-stage-hint="" data-tool-chip="" data-placement={props.placement ?? 'over'}>
             {tool.modes ? (
-              <Segmented
+              <SegmentedStrip
                 options={tool.modes.options}
                 value={tool.modes.value}
                 onChange={(v) => props.onMode?.(v)}
+                class={classes.hintModes}
                 aria-label={`${tool.title} mode`}
               />
             ) : null}
