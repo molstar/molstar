@@ -5,7 +5,8 @@
  */
 
 // A grouped list's entries as one flat column (list §2): heads, rows and the bodies opened under rows, each with its
-// height and offset. DOM-free: typed arrays rebuilt on a change of what shows.
+// height and offset, and the window of entries to have in the DOM. DOM-free: typed arrays rebuilt on a change of what
+// shows, read on a scroll without allocating (list §4).
 
 /** An entry's kind: a group's head. */
 export const HeadEntry = 0;
@@ -29,7 +30,8 @@ export interface LayoutSource {
 
 /**
  * The flat column of a grouped list (list §2): each entry's kind, group, row and offset; the heads and rows as the
- * keyboard walks them (`nav`: no bodies); the entries made `[first, last)`. Built on a change of what shows.
+ * keyboard walks them (`nav`: no bodies); the window `[first, last)`. Built on a change of what shows; `place` on a scroll
+ * only reads.
  */
 export class ListLayout {
   /** The entries. */
@@ -46,7 +48,7 @@ export class ListLayout {
   /** The heads and rows as the keyboard walks them: their entries, in order. */
   nav = new Int32Array(16);
   navCount = 0;
-  /** The entries to have in the DOM. */
+  /** The window: the entries to have in the DOM. */
   first = 0;
   last = 0;
 
@@ -100,6 +102,41 @@ export class ListLayout {
     this.navCount = k;
     this.first = Math.min(this.first, n);
     this.last = Math.min(this.last, n);
+  }
+
+  /** The entry at `y` (px): the last whose top is at or above it, within the column. */
+  indexAt(y: number): number {
+    const n = this.count;
+    if (n === 0) return 0;
+    const o = this.offsets;
+    let lo = 0;
+    let hi = n - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (o[mid] <= y) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  /**
+   * Places the window for a scroll at `top` over a view `view` high (list §2): kept while what shows and `ahead` px each
+   * way past it are in it, so a scroll within it reads two offsets and returns; past that (or at `rest`), a screenful each
+   * way. `extend` px more below (a fold that plays: what it uncovers is made). True when the window moved.
+   */
+  place(top: number, view: number, ahead: number, rest: boolean, extend = 0): boolean {
+    const n = this.count;
+    const o = this.offsets;
+    const total = o[n];
+    const lo = Math.max(0, top - ahead);
+    const hi = Math.min(total, top + view + extend + ahead);
+    if (!rest && this.last <= n && o[this.first] <= lo && (this.last === n || o[this.last] >= hi)) return false;
+    const first = n ? this.indexAt(top - view) : 0;
+    const last = n ? Math.min(n, this.indexAt(top + 2 * view + extend) + 1) : 0;
+    if (first === this.first && last === this.last) return false;
+    this.first = first;
+    this.last = last;
+    return true;
   }
 
   #reserve(n: number, groups: number): void {

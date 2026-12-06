@@ -10,6 +10,9 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
   bind,
   type Child,
+  deepActiveElement,
+  flush,
+  flushFrame,
   insert,
   type MaybeReactive,
   observeResize,
@@ -17,6 +20,7 @@ import {
   onCleanup,
   requireScope,
   runInScope,
+  TreeNavigation,
   type ViewScope,
 } from '../../dom/index.js';
 import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
@@ -26,8 +30,9 @@ import type { IconRef } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { DefaultRowHeight, viewHeight } from '../virtual-list/list-window.js';
 import { classes } from './_generated/grouped-list.module.css.js';
-import { FoldChevron, type FoldTiming, foldTiming, HoverWriter, ListHead } from './parts.js';
+import { FoldChevron, type FoldTiming, foldTiming, HoverWriter, ListHead, lastOf } from './parts.js';
 import { DetailEntry, HeadEntry, ListLayout, RowEntry } from './list-layout.js';
+import { listScroll } from './scroll.js';
 
 /** A group of rows (list §1): its key, the label its head shows, its rows. */
 export interface ListGroup<R> {
@@ -49,6 +54,12 @@ export interface ListRowView {
   readonly muted?: MaybeReactive<boolean>;
   /** Lit from elsewhere (a member of a selected parent the app reports): the lit step, never an edge (list §3). */
   readonly lit?: MaybeReactive<boolean>;
+}
+
+/** What a grouped list lets its owner do (its `ref`). */
+export interface GroupedListHandle {
+  /** Brings the row of `key` into view (its group opened) and renders it before returning. */
+  scrollToRow(key: string): void;
 }
 
 export interface GroupedListProps<R> {
@@ -80,6 +91,8 @@ export interface GroupedListProps<R> {
   readonly onActivate?: (row: R) => void;
   /** Its menu: a right-click (at the pointer), Shift+F10 or the menu key (under the row). */
   readonly onMenu?: (row: R, at: { x: number; y: number }, anchor: HTMLElement) => void;
+  /** The one line shown when no group has a row (list §1). */
+  readonly empty?: MaybeReactive<string>;
   /** A head's and a row's height (px) until they lay out (default 24, `--msui-row`); measured from then on. */
   readonly headHeight?: number;
   readonly rowHeight?: number;
@@ -87,6 +100,7 @@ export interface GroupedListProps<R> {
   readonly class?: string;
   /** Reaches into its parent's side padding (`ScrollArea`'s `edge`): a list that fills a panel. */
   readonly edge?: boolean;
+  readonly ref?: (list: GroupedListHandle) => void;
 }
 
 /** A group in the window: its element (as tall as the group), its head, the clip its rows sit in. */
@@ -123,6 +137,9 @@ interface Fold {
 
 const RowControls = 'button, [tabindex], input, select, textarea, a[href], [contenteditable]';
 const Empty: ReadonlySet<string> = new Set();
+/** Kept made past what shows each way before the window moves: eight rows (px). */
+const Ahead = 8 * DefaultRowHeight;
+
 // Entry keys: a head's, a row's and a body's, apart from each other whatever the app's keys are.
 const headKey = (k: string) => `g:${k}`;
 const rowKey = (k: string) => `r:${k}`;
@@ -130,7 +147,8 @@ const detailKey = (k: string) => `d:${k}`;
 
 /**
  * A grouped list (list §1): groups under heads (a label, a count, a fold chevron) that fold as a tree's nodes do, rows
- * that open a body in place, the selection grammar (list §3), over a column of two heights (list §2).
+ * that open a body in place, the selection grammar (list §3), virtualized over a column of two heights (list §2, a
+ * head sticking while its group scrolls) with a tree's keys.
  */
 export function GroupedList<R>(props: GroupedListProps<R>) {
   const owner = requireScope('GroupedList');
@@ -144,12 +162,16 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   let rowH = props.rowHeight ?? DefaultRowHeight;
   // What shows, as of the last build: the drawn groups, the keyboard's keys, the rows' keys (the selection's rows).
   let groups: readonly ListGroup<R>[] = [];
+  let navKeys: string[] = [];
+  let navIndex = new Map<string, number>();
   let shownRows: string[] = [];
   let groupOf = new Map<string, string>();
+  const isEmpty = state(true);
   const groupCount = state(0);
 
   let content: HTMLElement | undefined;
   let viewport: HTMLElement | undefined;
+  let emptyLine: HTMLElement | undefined;
   let boxes = new Map<string, Box<R>>();
   let entries = new Map<string, Entry<R>>();
   let fold: Fold | undefined;
@@ -160,6 +182,24 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   const selection = props.selection
     ? new ListSelection<string>({ port: props.selection, rows: () => shownRows, selectOne: props.selectOne })
     : undefined;
+
+  const win = listScroll({
+    layout,
+    ahead: Ahead,
+    onScroll: () => settle(),
+    onMove: () => render(),
+  });
+
+  const nav = new TreeNavigation<string>({
+    rows: () => navKeys,
+    key: (k) => k,
+    level: (k) => (k.charCodeAt(0) === 103 /* g */ ? 1 : 2),
+    scrollTo: (i) => scrollToEntry(layout.nav[i]),
+    selected: () => {
+      const last = lastOf(selection?.value.value);
+      return last === undefined ? undefined : rowKey(last);
+    },
+  });
 
   // --- What shows (list §2): the column built from the groups, the folds, the open rows and the heights ---
   const build = () => {
@@ -178,23 +218,29 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       rowHeight: rowH,
       detailHeight: (g, r) => heights.get(keyOf(groups[g].rows[r])) ?? rowH,
     });
+    navKeys = [];
     shownRows = [];
+    navIndex = new Map();
     groupOf = new Map();
     for (let k = 0; k < layout.navCount; k++) {
       const i = layout.nav[k];
       const g = groups[layout.group[i]];
-      if (layout.row[i] < 0) continue;
-      const rk = keyOf(g.rows[layout.row[i]]);
-      shownRows.push(rk);
-      groupOf.set(rk, g.key);
+      let key: string;
+      if (layout.row[i] < 0) key = headKey(g.key);
+      else {
+        const rk = keyOf(g.rows[layout.row[i]]);
+        shownRows.push(rk);
+        groupOf.set(rk, g.key);
+        key = rowKey(rk);
+      }
+      navIndex.set(key, k);
+      navKeys.push(key);
     }
+    isEmpty.set(groups.length === 0);
     groupCount.set(groups.length);
   };
-  // Every entry made (no window yet).
-  const place = (_rest: boolean, _extend = 0) => {
-    layout.first = 0;
-    layout.last = layout.count;
-  };
+  const place = (rest: boolean, extend = 0) =>
+    layout.place(win.top.value, viewHeight(win.height.value), Ahead, rest, extend);
 
   bind(
     derive([props.groups, folded, opened], (g, f, o) => ({ g, f, o })),
@@ -264,6 +310,7 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     runInScope(scope, () => {
       head = headView(g.key, group, place) as HTMLElement;
       head.dataset.entry = headKey(g.key);
+      nav.row(headKey(g.key))(head);
     });
     body.setAttribute('aria-label', g.label);
     el.append(head, body);
@@ -288,6 +335,7 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       } else {
         el.dataset.rowKey = keyOf(item);
         insert(el, rowView(item), null);
+        nav.row(key)(el);
         if (!measuredRow && sizes) {
           measuredRow = true;
           el.dataset.measure = 'row';
@@ -312,8 +360,8 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
 
   /**
    * The window laid out (no fold playing, or a fold setting up): its groups placed (each as tall as its head and rows),
-   * its rows placed in their group's clip; what left the window dropped; screen order kept. Not re-entered: it runs
-   * again once done.
+   * its rows placed in their group's clip; what left the window dropped; screen order kept. A focus whose row folded
+   * away or whose body closed goes to its head (list §3, dom §7). Not re-entered: it runs again once done.
    */
   let laying = false;
   let again = false;
@@ -324,17 +372,22 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       return;
     }
     laying = true;
+    let lost: string | undefined;
     try {
       do {
         again = false;
-        renderOnce(content, carry);
+        lost = renderOnce(content, carry) ?? lost;
       } while (again);
     } finally {
       laying = false;
     }
+    if (lost !== undefined) refocus(lost);
   }
-  const renderOnce = (box: HTMLElement, carry: string | undefined) => {
+  const renderOnce = (box: HTMLElement, carry: string | undefined): string | undefined => {
     const L = layout;
+    const active = deepActiveElement(box.ownerDocument);
+    const focused =
+      active && box.contains(active) ? active.closest<HTMLElement>('[data-entry]')?.dataset.entry : undefined;
     box.style.height = `${L.total}px`;
     const nextBoxes = new Map<string, Box<R>>();
     const next = new Map<string, Entry<R>>();
@@ -349,7 +402,8 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
         nextBoxes.set(grp.key, b);
         const y = L.offsets[L.heads[g]];
         const end = g + 1 < groups.length ? L.offsets[L.heads[g + 1]] : L.total;
-        if (b.y !== y) translate(b.el, (b.y = y));
+        // by its top, not a transform: a sticky head reads its box's place in the layout, which a transform leaves
+        if (b.y !== y) b.el.style.top = `${(b.y = y)}px`;
         if (b.h !== end - y && carry !== grp.key) {
           b.h = end - y;
           b.el.style.height = `${b.h}px`;
@@ -386,7 +440,7 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     entries = next;
     boxes = nextBoxes;
     // In screen order in the DOM (what a screen reader walks): only what is out of place moves.
-    let at: Node | null = box.firstChild;
+    let at: Node | null = emptyLine ? emptyLine.nextSibling : box.firstChild;
     for (const b of nextBoxes.values()) {
       if (b.el === at) at = at.nextSibling;
       else box.insertBefore(b.el, at);
@@ -403,7 +457,50 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     }
     markBlocks();
     lightHover();
+    return focused !== undefined && !next.has(focused) ? focused : undefined;
   };
+
+  /**
+   * The focus of an entry that left (dom §7): a row folded away goes to its group's head, a body closed to its row; one
+   * only scrolled away stays with the list (the navigation's own rule, the list the tab stop).
+   */
+  const refocus = (lost: string) => {
+    const kind = lost.charCodeAt(0);
+    const key = lost.slice(2);
+    if (kind === 100 /* d */) {
+      const row = navIndex.get(rowKey(key));
+      if (row !== undefined && !opened.value.has(key)) nav.focusIndex(row);
+      else if (row !== undefined) content?.focus({ preventScroll: true });
+      else toHead(key);
+    } else if (kind === 114 /* r */ && !navIndex.has(lost)) toHead(key);
+  };
+  const toHead = (row: string) => {
+    for (const g of groups) {
+      if (!g.rows.some((r) => keyOf(r) === row)) continue;
+      const head = navIndex.get(headKey(g.key));
+      if (head !== undefined && folded.value.has(g.key)) nav.focusIndex(head);
+      return;
+    }
+  };
+
+  /** Brings entry `i` into view (a row below the sticking head) and renders it before returning. */
+  function scrollToEntry(i: number) {
+    const L = layout;
+    if (i < 0 || i >= L.count) return;
+    const y = L.offsets[i];
+    const h = L.offsets[i + 1] - y;
+    const view = viewHeight(win.height.value);
+    const cover = L.kinds[i] === HeadEntry ? 0 : headH;
+    let t = win.top.value;
+    if (y - cover < t) t = Math.max(0, y - cover);
+    else if (y + h > t + view) t = y + h - view;
+    if (t !== win.top.value) {
+      if (viewport) viewport.scrollTop = t;
+      win.top.offer(t);
+    }
+    flushFrame();
+    flush();
+  }
 
   // --- Folds (list §1): a group's rows come out of, or go back under, its head as one block; the groups below move
   // with them. Only a fold pressed plays; anything else is instant. ---
@@ -421,8 +518,8 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     if (!content || typeof content.animate !== 'function') return undefined;
     const t = foldTiming(content, open);
     if (!t.duration) return undefined;
-    const top = viewport?.scrollTop ?? 0;
-    const bottom = top + viewHeight(viewport?.clientHeight ?? 0);
+    const top = win.top.value;
+    const bottom = top + viewHeight(win.height.value);
     const y = layout.offsets[layout.heads[g]];
     if (y < top || y >= bottom) return undefined;
     const end = g + 1 < groups.length ? layout.offsets[layout.heads[g + 1]] : layout.total;
@@ -455,8 +552,17 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   }
   function closeFold(key: string): boolean {
     const g = groups.findIndex((x) => x.key === key);
-    const r = g < 0 ? undefined : reach(g, false);
+    const y = g < 0 ? 0 : layout.offsets[layout.heads[g]];
+    const stuck = g >= 0 && y < win.top.value;
+    const r = g < 0 || stuck ? undefined : reach(g, false);
     build();
+    if (stuck) {
+      // its head stuck at the top: the list scrolls back to it, or the groups after it would jump past the view
+      place(true);
+      render();
+      scrollTo(y);
+      return true;
+    }
     if (!r || !boxes.has(key)) return false;
     place(true);
     render(key);
@@ -467,6 +573,12 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
     start({ key, closing: true, anims });
     return true;
   }
+  const scrollTo = (t: number) => {
+    if (viewport) viewport.scrollTop = t;
+    win.top.offer(t);
+    flushFrame();
+    flush();
+  };
   const start = (f: Fold) => {
     fold = f;
     f.anims[0].finished.then(
@@ -474,6 +586,9 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       () => {},
     );
   };
+  function settle() {
+    if (fold) end(fold, true);
+  }
   function end(f: Fold, relayout: boolean) {
     if (fold !== f) return;
     fold = undefined;
@@ -604,6 +719,21 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   if (props.hovered) bind(props.hovered, () => lightHover());
   if (hover) onCleanup(() => hover.release());
 
+  props.ref?.({
+    scrollToRow(key) {
+      const g = groupOf.get(key) ?? groups.find((x) => x.rows.some((r) => keyOf(r) === key))?.key;
+      if (g === undefined) return;
+      if (folded.value.has(g)) {
+        const s = new Set(folded.value);
+        s.delete(g);
+        folded.set(s);
+      }
+      const k = navIndex.get(rowKey(key));
+      if (k !== undefined) scrollToEntry(layout.nav[k]);
+    },
+  });
+
+  const emptyText = held(props.empty, 'Nothing to show');
   return (
     <ScrollArea
       class={props.class ? `${classes.list} ${props.class}` : classes.list}
@@ -612,12 +742,19 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
       fade={false}
       viewportRef={(el) => {
         viewport = el;
+        win.attach(el);
       }}
       role="tree"
       aria-label={props['aria-label']}
       aria-multiselectable={selection ? 'true' : undefined}
       ref={(el: HTMLElement) => {
         content = el;
+        emptyLine = (
+          <div class={classes.empty} hidden={derive(isEmpty, (e) => !e)}>
+            {emptyText}
+          </div>
+        ) as HTMLElement;
+        el.prepend(emptyLine);
         // Mod+A and Escape are the selection's (selection §1); an Escape with nothing selected goes on (keys K2)
         on<KeyboardEvent>(el, 'keydown', (e) => {
           el.removeAttribute('data-pressed');
@@ -626,17 +763,36 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
           e.stopPropagation();
         });
         // a pointer press: the focus it moves is the pressed row's, its ring hidden until a key (list §3)
-        on(el, 'pointerdown', () => el.setAttribute('data-pressed', ''));
+        let pressing = false;
+        on(el, 'pointerdown', () => {
+          pressing = true;
+          el.setAttribute('data-pressed', '');
+        });
+        on(el.ownerDocument, 'pointerup', () => (pressing = false), { capture: true });
+        on(el.ownerDocument, 'pointercancel', () => (pressing = false), { capture: true });
         // a Shift press on a row extends the selection, not the page's text (selection §1)
         on<MouseEvent>(el, 'mousedown', (e) => {
           if (!e.shiftKey || e.button !== 0 || !(e.target instanceof Element)) return;
           const row = e.target.closest('[role="treeitem"]');
           if (row && e.target.closest(RowControls) === row) e.preventDefault();
         });
+        // Tab into the list (not a press, not a move inside it) rings the last member when one is shown (list §3)
+        on<FocusEvent>(el, 'focusin', (e) => {
+          const from = e.relatedTarget;
+          if ((from instanceof Node && el.contains(from)) || pressing) return;
+          el.removeAttribute('data-pressed');
+          const last = lastOf(selection?.value.value);
+          const k = last === undefined ? undefined : navIndex.get(rowKey(last));
+          const at = (e.target as HTMLElement).closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
+          if (k === undefined || at === undefined || at === rowKey(last!)) return;
+          e.stopImmediatePropagation();
+          nav.focusIndex(k);
+        });
         if (hover) {
           on<PointerEvent>(el, 'pointerover', (e) => hover.over(e.target as Element | null));
           on(el, 'pointerleave', () => hover.leave());
         }
+        nav.tree(el);
         render();
       }}
     />

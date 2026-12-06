@@ -8,7 +8,7 @@
   flex: 1 1 0;
 }
 
-/* As tall as the column; its groups each placed by its own transform (list §2). */
+/* As tall as the column; only the window's groups are in it, each placed by its top (list §2). */
 .content {
   position: relative;
   width: auto;
@@ -16,7 +16,8 @@
   padding-bottom: var(--msui-space-2);
 }
 
-/* A group: as tall as its head and its rows (list §2). */
+/* A group in the window: as tall as its head and its rows, so its head sticks while the group scrolls and leaves
+   with its last row (list §2). */
 .group {
   position: absolute;
   inset: 0 0 auto;
@@ -27,15 +28,18 @@
 }
 
 /* A head (list §1): a row high, in the label style (the muted ink), its count after a gap, its chevron at the end as
-   `Expandable`'s. */
+   `Expandable`'s; on the list's surface while it sticks, over the rows passing under it. */
 .head {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: var(--msui-space-2);
   height: var(--msui-row);
   padding-inline: var(--msui-inner);
   border-radius: var(--msui-radius-md);
+  background: var(--msui-surface);
   color: var(--msui-text-muted);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
@@ -154,4 +158,13 @@
   [dir="rtl"] [aria-expanded="false"] & {
     transform: rotate(90deg);
   }
+}
+
+/* Filtered to nothing: one line in the muted ink, a row high (list §1). */
+.empty {
+  display: flex;
+  align-items: center;
+  height: var(--msui-row);
+  padding-inline: var(--msui-inner);
+  color: var(--msui-text-muted);
 }

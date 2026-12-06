@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { DetailEntry, HeadEntry, type LayoutSource, ListLayout, RowEntry } from '../list-layout.js';
 
-// The column (list §2): heads, rows and open bodies of their own heights; the keyboard's entries.
+// The column (list §2): heads, rows and open bodies of their own heights; the keyboard's entries; the window.
 
 function source(rows: number[], o: Partial<LayoutSource> & { fold?: number[]; open?: [number, number][] } = {}) {
   return {
@@ -40,5 +40,38 @@ describe('ListLayout', () => {
     l.build(source([3, 2], { fold: [0] }));
     expect([...l.kinds.subarray(0, l.count)]).toEqual([HeadEntry, HeadEntry, RowEntry, RowEntry]);
     expect(l.total).toBe(20 + 20 + 48);
+  });
+
+  it('finds the entry at a height', () => {
+    const l = new ListLayout();
+    l.build(source([2, 1], { open: [[0, 1]] }));
+    expect(l.indexAt(-5)).toBe(0);
+    expect(l.indexAt(19)).toBe(0);
+    expect(l.indexAt(20)).toBe(1);
+    expect(l.indexAt(100)).toBe(3);
+    expect(l.indexAt(10_000)).toBe(5);
+  });
+
+  it('keeps the window while a scroll stays in it, moves it a screenful each way past it', () => {
+    const l = new ListLayout();
+    l.build(source([1000]));
+    expect(l.place(0, 240, 96, false)).toBe(true);
+    expect(l.first).toBe(0);
+    const last = l.last;
+    expect(l.offsets[last]).toBeGreaterThanOrEqual(240 * 2);
+    // within the window: nothing moves
+    expect(l.place(48, 240, 96, false)).toBe(false);
+    expect(l.place(100, 240, 96, false)).toBe(false);
+    // past it: a screenful behind, two ahead
+    expect(l.place(2400, 240, 96, false)).toBe(true);
+    expect(l.offsets[l.first]).toBeLessThanOrEqual(2400 - 240);
+    expect(l.offsets[l.last]).toBeGreaterThanOrEqual(2400 + 480);
+  });
+
+  it('an empty column has an empty window', () => {
+    const l = new ListLayout();
+    l.build(source([]));
+    l.place(0, 240, 96, true);
+    expect([l.count, l.first, l.last, l.total]).toEqual([0, 0, 0, 0]);
   });
 });

@@ -14,6 +14,7 @@ export const classes = {
   'content': 'msui-list-grouped-list-content',
   'count': 'msui-list-grouped-list-count',
   'detail': 'msui-list-grouped-list-detail',
+  'empty': 'msui-list-grouped-list-empty',
   'group': 'msui-list-grouped-list-group',
   'head': 'msui-list-grouped-list-head',
   'headLabel': 'msui-list-grouped-list-headLabel',
@@ -46,17 +47,20 @@ defineStyles('components/list/grouped-list.module.css', `@layer msui.components 
 }
 
 .msui-list-grouped-list-head {
+  z-index: 1;
   align-items: center;
   gap: var(--msui-space-2);
   height: var(--msui-row);
   padding-inline: var(--msui-inner);
   border-radius: var(--msui-radius-md);
+  background: var(--msui-surface);
   color: var(--msui-text-muted);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
   cursor: default;
   display: flex;
-  position: relative;
+  position: sticky;
+  top: 0;
 
   &:hover {
     color: var(--msui-text);
@@ -163,6 +167,14 @@ defineStyles('components/list/grouped-list.module.css', `@layer msui.components 
   [dir="rtl"] [aria-expanded="false"] & {
     transform: rotate(90deg);
   }
+}
+
+.msui-list-grouped-list-empty {
+  height: var(--msui-row);
+  padding-inline: var(--msui-inner);
+  color: var(--msui-text-muted);
+  align-items: center;
+  display: flex;
 }
 }
 `);

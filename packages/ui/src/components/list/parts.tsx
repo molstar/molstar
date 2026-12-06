@@ -90,6 +90,13 @@ export function foldTiming(el: Element, open: boolean): FoldTiming {
   };
 }
 
+/** The last member of a selection (the last added), if any. */
+export function lastOf<K>(keys: ReadonlySet<K> | undefined): K | undefined {
+  let last: K | undefined;
+  if (keys) for (const k of keys) last = k;
+  return last;
+}
+
 /**
  * Writes the row under the pointer into the app's `hovered` (list §3), only when it changes; clears only what it wrote
  * (a hover another writer set is never its to clear).
