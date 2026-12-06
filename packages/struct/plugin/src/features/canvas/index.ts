@@ -14,6 +14,7 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
 import { DefaultEffects } from '@molstar/plugin/registry/effects';
+import { DefaultPasses } from '@molstar/plugin/registry/passes';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -201,9 +202,10 @@ export const CanvasFeature: StructFeature = {
   title: 'Canvas',
   settings: DeviceParams,
   settingsArea: DeviceArea,
-  // the canvas's post-processing effects (occlusion, shadows, outlines, bloom, depth of field, antialiasing, ...): the
-  // engine's canvas draws those its registry lists, none else
-  engine: { registry: [DefaultEffects] },
+  // the canvas's post-processing effects (occlusion, shadows, outlines, bloom, depth of field, antialiasing, ...) and
+  // its context's optional passes (multi-sampling, WBOIT and DPOIT transparency, the volume pass, the clip ghost,
+  // illumination): the engine's canvas draws those its registry lists, none else
+  engine: { registry: [DefaultEffects, DefaultPasses] },
   models(ctx) {
     const model = new CanvasModel(() => lookDefaults(ctx), DefaultView);
     // a look's open edit is every reader's look at once; the engine draws the committed one (plugin › Models › Overlay)

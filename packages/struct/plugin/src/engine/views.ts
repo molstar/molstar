@@ -67,7 +67,7 @@ export class EngineViews {
     try {
       canvas = await this.bridge.run(
         'struct.view.create-failed',
-        () => host.create({ effects: this.engine.canvas3dEffects }),
+        () => host.create({ effects: this.engine.canvas3dEffects, passes: this.engine.canvas3dPasses }),
         'The canvas could not be made',
       );
     } finally {

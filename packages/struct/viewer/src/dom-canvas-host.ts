@@ -85,6 +85,9 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
           backendsOf(options.backend),
           {
             handleResize: resize,
+            // the engine's optional passes (its registry's): without them no multi-sampling, WBOIT or DPOIT
+            // transparency, volume pass, clip ghost or illumination
+            ...(createOptions?.passes ? { passes: createOptions.passes } : {}),
             ...(options.powerPreference ? { powerPreference: options.powerPreference } : {}),
             ...(options.failIfMajorPerformanceCaveat !== undefined
               ? { failIfMajorPerformanceCaveat: options.failIfMajorPerformanceCaveat }
