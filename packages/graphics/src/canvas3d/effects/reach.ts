@@ -51,8 +51,9 @@ export function texelReach(texels: number, texel = 1) {
  * another on the composed image, theirs add up. Infinite where one reaches the whole frame. With `scene`, only the
  * effects that draw in it count (bloom's emissive mode where nothing is emissive does not). An effect reaching past
  * `budget` that can read the frame's context (`contextReach`, `FrameContext`) counts what stays in the tile and is
- * listed in `context`; a compose producer's budget is what the output chain (`chain`) leaves of it. `guard`: how far
- * past the frame the effects read the context's depths (`guardReach`)
+ * listed in `context`; one whose context is gathered from the tiles (`contextGathers`: bloom's, a render of every tile)
+ * reads it only past `gatherBudget`, then keeping what `budget` does in the tile; a compose producer's budget is what the output chain (`chain`) leaves of it.
+ * `guard`: how far past the frame the effects read the context's depths (`guardReach`)
  */
 export function chainReach(
   effects: readonly CanvasEffect[],
@@ -61,6 +62,7 @@ export function chainReach(
   base = 0,
   scene?: Scene,
   budget = Number.POSITIVE_INFINITY,
+  gatherBudget = budget,
 ) {
   const reaches: Record<string, number> = {};
   const context: string[] = [];
@@ -69,14 +71,16 @@ export function chainReach(
   let guard = 0;
   if (values.enabled) {
     // the output chain's first: what is left of the budget is the compose producers'
-    const reach = (e: CanvasEffect, b: number) => {
+    const reach = (e: CanvasEffect, less: number) => {
       const v = values[e.id];
       if (!e.reach || v === undefined || v?.name === 'off') return 0;
       if (scene && !drawsIn(e, v, values as PostprocessingProps, scene)) return 0;
       let r = Math.max(0, e.reach(v, view));
       const contextReach = 'contextReach' in e ? e.contextReach : undefined;
-      if (r > b && contextReach) {
-        r = Math.max(0, contextReach(v, { ...view, budget: b }));
+      // a context gathered from the tiles (a render of each) only past `gatherBudget`; read, it takes what the budget does
+      const past = ('contextGathers' in e && e.contextGathers ? gatherBudget : budget) - less;
+      if (r > past && contextReach) {
+        r = Math.max(0, contextReach(v, { ...view, budget: budget - less }));
         context.push(e.id);
       }
       reaches[e.id] = r;
@@ -84,8 +88,8 @@ export function chainReach(
       if (guardReach) guard = Math.max(guard, guardReach(v, view));
       return r;
     };
-    for (const e of effects) if (isScreenEffect(e)) chain += reach(e, budget);
-    for (const e of effects) if (!isScreenEffect(e)) passes = Math.max(passes, reach(e, budget - chain));
+    for (const e of effects) if (isScreenEffect(e)) chain += reach(e, 0);
+    for (const e of effects) if (!isScreenEffect(e)) passes = Math.max(passes, reach(e, chain));
   }
   return { reaches, overlap: passes + chain, context, chain, guard };
 }

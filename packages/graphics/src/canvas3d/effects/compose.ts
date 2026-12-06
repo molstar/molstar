@@ -48,6 +48,12 @@ export interface ComposeProducer<V = any> {
    */
   contextReach?(props: V, view: ReachView): number;
   /**
+   * whether the context it reads is gathered from the tiles (bloom's frame levels: a first render of every tile) rather
+   * than the context's one render: it reads it only past `chainReach`'s `gatherBudget`, then keeping in the tile what
+   * its budget does
+   */
+  readonly contextGathers?: boolean;
+  /**
    * how far past the frame it reads the context's depths with `props` (on), in frame pixels: the guard band an image
    * renders its context with (`FrameContext.guard`, at most `ImageTiles.maxGuard`); none where it reads none there
    */

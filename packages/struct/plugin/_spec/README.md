@@ -2526,9 +2526,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   camera (the engine's `chainReach`: each effect states its own, `reach(value, view)` in frame pixels; the scene's
   passes side by side, the largest counts, the output chain's added), at least `config.export.tile.overlapPx` (64), at
   most three eighths of the target. Bloom in emissive mode counts at render only (it draws with something emissive). An
-  effect that reaches farther reads the frame's context past a tile where it can (occlusion's samples, the shadows' and
+  effect that reaches past an eighth of the target (raised to what the tiles overlap anyway: the engine's
+  `ImageTiles.tileBudget`) reads the frame's context past a tile where it can (occlusion's samples, the shadows' and
   illumination's rays: the whole frame rendered once at a power-of-two fraction, its depths and with illumination its
-  tracing input, counted in the memory estimate); one that cannot (depth of field at its widest on a small target) is
+  tracing input, counted in the memory estimate); bloom past three eighths, its coarser levels gathered from the tiles.
+  One that cannot (depth of field at its widest on a small target) keeps its reach up to three eighths, past it it is
   turned off for that render with one warning (`struct.export.effects-off`). The grid is known when the frame resolves.
   `config.export.image.guardBand: 'auto'` renders past the frame's edges as far as the effects reach (the engine's
   `ImageParams.guardBand`, at most an eighth of the longer side), so that its edges are shaded by what lies outside the

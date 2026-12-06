@@ -162,8 +162,8 @@ count from the bottom-left in both backends: they stay as they are on the canvas
 - Measured (240², targets of 128): bloom 1 pixel past a level (was 29,758; its reach of 61 px past the 48 px cap, what
   it reads there faint), bloom at a short reach 1 (92 before the dither fix), DOF and FXAA within the bar. Left as
   known: occlusion at the defaults and multi-scale, their reach past the cap (step 5).
-- Not done here: **the budget stays three eighths** until the context frame (step 5) reads what reaches past it: an
-  eighth before that turns every reach between the two into a seam.
+- The budget stayed three eighths until the context frame (step 5) read what reaches past it: an eighth before that
+  turned every reach between the two into a seam. Lowered in step 5 (The budget an eighth).
 - The glow light's cells are the frame's (`8·2^level` pixels): each pass keys them by the tile's offset in the frame
   (the reduce's `uCellOffset`, a halving's `uInShift` where the level below starts at an odd cell, the gather's
   `uCellOffset`), a tile's cells one more than it covers; no `tileAlign` (its level is a view's). At half resolution
@@ -173,9 +173,9 @@ count from the bottom-left in both backends: they stay as they are on the canvas
 
 ### 5. The context frame
 
-- **The overlap budget an eighth of the target's side** (`maxOverlap`, three eighths today), with the context reading
-  past it. Why: a tile's own share of what it renders is `(S − 2o)² / S²`, 56% at `S/8`, 6% at `3S/8` (about 9× the
-  renders).
+- **The overlap budget an eighth of the target's side** (`overlapBudget`; `maxOverlap`, three eighths, what an effect
+  reading no context may take), with the context reading past it. Why: a tile's own share of what it renders is
+  `(S − 2o)² / S²`, 56% at `S/8`, 6% at `3S/8` (about 9× the renders).
 - Multi-resolution passes split by level: **a level at scale `2^−j` with `j ≥ k` (the context's) reads the context;
   the finer levels render in the tile** and their reach counts in the overlap. Bloom: its levels to the context's scale
   in the tile, the coarser (the bulk of its reach) from the context; SSAO: below.
@@ -305,6 +305,47 @@ Measured on Dawn (pixels past a level, a line):
   the tiles' edges elsewhere), no seam. The visual `tiles/**` and `postprocessing/occlusion*` cases pass on WebGL2,
   WebGL1 and WebGPU.
 
+Done (the budget an eighth):
+
+- `ImageTiles.overlapBudget` (an eighth of the target): past it an effect reads the context's one render where it can
+  (occlusion, shadows, illumination's paths). The overlap's cap stays three eighths (`maxOverlap`) for what reads no
+  context: outlines, depth of field, the glow light (144 px at 720² on targets of 512, past that target's eighth),
+  FXAA, SMAA, bloom within its reach; cutting them at an eighth would seam them or turn them off, and they have no far
+  read to move to. Why the split: the context covers a reach at the cost of one render of at most a target, so the
+  budget can drop to where tiles are cheap; a context-less reach either fits the tile or is lost.
+- The budget raised to what the tiles overlap anyway (`ImageTiles.tileBudget`: the effects' overlap at the eighth, the
+  floor, at most `maxOverlap`): an effect within that stays in the tile, exact and with no context render. With
+  `overlap` ≤ the first's, the raise never adds tiles.
+- Bloom: its levels are gathered by a render of every tile, not the context's one render, so it gathers only past
+  `maxOverlap` (the descriptor's `contextGathers`, `chainReach`'s `gatherBudget`); gathering anyway, it keeps in the
+  tile the levels within the budget (`FrameContext.budget` the budget less the chain), not three eighths. Lowering its
+  gathering threshold too would add a second render of every tile where it now has none.
+- Struct\*'s plan the same (`gridOf`: `tileBudget`, bloom's gather budget `maxOverlap`).
+
+Measured: the Dawn suite (240², targets of 128: the eighth is 16, the floor) unchanged in every case but bloom, whose
+overlap halves at the same difference (31 → 16, 60 → 30 at 480² on 256; 64 tiles both, the bloom grid's alignment
+kept at a larger period); a new case, shadows of 0.25 Å (31 px at the near plane, between the eighth and three
+eighths): 16 tiles → 9 reading the context, within the bar (1 pixel). Occlusion's near zone (64 px at half
+resolution, step 5 Left) keeps it at 48 on targets of 128. Tile counts by `ImagePass.tileReach` and `ImageTiles.grid`
+(bloom on luminosity; pixels per Å at the nearest depth):
+
+| Frame on target | ppu | Effects                    | Overlap (context) before | Tiles | After                  | Tiles |
+| --------------- | --- | -------------------------- | ------------------------ | ----- | ---------------------- | ----- |
+| 8192² on 4096   | 20  | occlusion                  | 656                      | 9     | 80 (occlusion)         | 9     |
+| 8192² on 4096   | 40  | occlusion                  | 1296                     | 36    | 80 (occlusion)         | 9     |
+| 8192² on 4096   | 40  | occlusion, shadow, outline | 1296                     | 36    | 121 (occlusion)        | 9     |
+| 8192² on 4096   | 40  | occlusion, bloom           | 1296                     | 64    | 960 (occlusion)        | 25    |
+| 16384² on 4096  | 20  | occlusion                  | 656                      | 36    | 80 (occlusion)         | 25    |
+| 16384² on 4096  | 40  | occlusion                  | 1296                     | 144   | 80 (occlusion)         | 25    |
+| 16384² on 4096  | 40  | occlusion, bloom           | 1296                     | 225   | 960 (occlusion)        | 81    |
+| 8192² on 2048   | 20  | occlusion                  | 656                      | 144   | 80 (occlusion)         | 25    |
+| 8192² on 2048   | 2   | bloom                      | 480 (bloom)              | 121   | 240 (bloom)            | 49    |
+| 8192² on 2048   | 20  | occlusion, bloom           | 656 (bloom)              | 484   | 240 (occlusion, bloom) | 49    |
+| 4096² on 1024   | 2   | bloom                      | 240 (bloom)              | 256   | 120 (bloom)            | 64    |
+
+Unchanged: what fits the eighth (occlusion far away, shadows within it), what already read the context (occlusion close
+in on small targets, illumination), what reads none.
+
 Left:
 
 - The gathering pass with illumination traces every tile whole (`IlluminationPass` plans its own frame): only the
@@ -316,9 +357,7 @@ Left:
   (no context) then seams: 512² on targets of 384, `reach` 0.25, full resolution, 5385 pixels, a line of 155 (exact
   with 30% more overlap). Bounding both needs the canvas's height and the field of view in `ReachView`.
 - The near zone (32 SSAO texels) in what stays in the tile raises the overlap: at 240² with targets of 128 the small
-  radius and multi-scale cases past the cap, 64 tiles (within the bar). With the cap at an eighth, more frames read
-  the context.
-- The cap lowered to an eighth.
+  radius and multi-scale cases past the cap, 64 tiles (within the bar); the budget an eighth is raised to it there.
 
 ### 6. Illumination, deterministic
 
@@ -428,7 +467,8 @@ Done:
 
 - Reduced scales: powers of two, always, rounded down (step 3).
 - The whole render is the one-tile case: SSAO's coarse levels through the same pyramid (step 5).
-- Overlap budget: an eighth of the target; levels at or below the context's scale read the context (step 5, with the
-  context: until then three eighths).
+- Overlap budget: an eighth of the target, raised to what the tiles overlap anyway; levels at or below the context's
+  scale read the context (step 5). What reads no context, and bloom's gathering (a render of every tile), keep three
+  eighths.
 - Tolerance: at most 1 level for 99.9% of the pixels, a few at silhouettes, the same for the context's effects; the
   multi-resolution tradeoffs also judged by eye (step 1).

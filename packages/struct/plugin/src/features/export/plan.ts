@@ -150,10 +150,10 @@ function postprocessingOf(look: CanvasLook) {
 /**
  * The frame's tile grid: one tile within the device's render target (capped by `config.export.tile.maxTargetPx`); past
  * it, tiles overlapping by the effects' reach at the camera (the engine's `chainReach`; `config.export.tile.overlapPx`
- * the floor). An effect that reaches past what a tile can overlap (a quarter of it stays its own) reads the frame's
- * context where it can (occlusion, shadows, bloom, illumination's paths: `traced`, the context keeping its tracing
- * input); the others cannot tile at this zoom: they are `off`, the others'
- * reach the overlap. The guard band (`guardBand`, the request's or `config.export.image.guardBand`: `auto`, `band` frame pixels a side, the effects'
+ * the floor). An effect that reaches past the overlap's budget (an eighth of the target, `ImageTiles.tileBudget`)
+ * reads the frame's context where it can (occlusion, shadows, illumination's paths: `traced`, the context keeping its
+ * tracing input); bloom past what a tile can overlap (a quarter of it stays its own: `maxOverlap`), its levels gathered
+ * from the tiles; the others, past that, cannot tile at this zoom: they are `off`, the others' reach the overlap. The guard band (`guardBand`, the request's or `config.export.image.guardBand`: `auto`, `band` frame pixels a side, the effects'
  * whole reach, at most an eighth of the longer side): the frame rendered past its edges (one tile only where it fits
  * with it), the context's depths (`contextScale`, else 0) covering `contextGuard` past them where an effect reaches
  * farther (`ImageTiles.context`). The engine rounds the band up to its passes' grids: an estimate.
@@ -186,10 +186,17 @@ export function gridOf(w: number, h: number, env: PlanEnv, guardBand = env.confi
     for (const [id, px] of Object.entries(first.reaches)) if (px > most) off.push(id);
     for (const id of off) values[id] = { name: 'off', params: {} };
   }
-  const reach = chainReach(DefaultCanvasEffects, values, view, 0, undefined, most);
-  // illumination's paths past what the chain leaves of the budget read the context, its denoise in the tile
-  const illTiled = ill && ill.paths + ill.denoise > most - reach.chain;
-  const illOwn = ill ? (illTiled ? ill.denoise + 1 : ill.paths + ill.denoise) : 0;
+  // past the budget (an eighth of the target, raised to what the tiles overlap anyway: `ImageTiles.tileBudget`) an
+  // effect reads the context's one render; bloom's levels, gathered from the tiles, past what a tile can overlap
+  const floor = env.config.export.tile.overlapPx;
+  const reachAt = (budget: number) => {
+    const reach = chainReach(DefaultCanvasEffects, values, view, 0, undefined, budget, most);
+    // illumination's paths past what the chain leaves of the budget read the context, its denoise in the tile
+    const illTiled = ill && ill.paths + ill.denoise > budget - reach.chain;
+    const illOwn = ill ? (illTiled ? ill.denoise + 1 : ill.paths + ill.denoise) : 0;
+    return { reach, illTiled, own: Math.max(reach.overlap - reach.chain, illOwn) + reach.chain };
+  };
+  const { reach, illTiled, own } = reachAt(ImageTiles.tileBudget(maxSide, (b) => Math.max(floor, reachAt(b).own)));
   // bloom keeps the frame's coarser levels, gathered by a first pass over the tiles; the others read its depths, as
   // does an effect reading past the frame's band
   const frameLevels = !whole && reach.context.includes('bloom');
@@ -200,8 +207,7 @@ export function gridOf(w: number, h: number, env: PlanEnv, guardBand = env.confi
   const traced = depths && !!ill;
   const rest = { off, contextScale: context.scale, contextGuard: context.guard, band, frameLevels, traced };
   if (whole) return { tiles: 1, maxSide, overlap: 0, ...rest };
-  const own = Math.max(reach.overlap - reach.chain, illOwn) + reach.chain;
-  const overlap = Math.min(Math.max(env.config.export.tile.overlapPx, own), most);
+  const overlap = Math.min(Math.max(floor, own), most);
   const tiles = ImageTiles.grid(w, h, maxSide, overlap, 1, false, band).tiles.length;
   return { tiles, maxSide, overlap, ...rest };
 }

@@ -293,6 +293,14 @@ describe('what tiles', () => {
     expect(budgeted.context).toEqual(['occlusion', 'bloom']);
     expect([budgeted.reaches.occlusion, budgeted.reaches.bloom, budgeted.chain]).toEqual([64 + 42, 62, 5 + 28 + 1]);
     expect(budgeted.overlap).toBe(64 + 42 + 5 + 28 + 1);
+    // bloom's coarser levels are gathered from the tiles (a render of each): past its own budget only (300 − 34), here
+    // within it; past it (200 − 34), its levels within the budget in the tile, as above
+    const within = ImagePass.tileReach(on, DefaultCanvasEffects, view, undefined, 100, 300);
+    expect(within.context).toEqual(['occlusion']);
+    expect([within.reaches.occlusion, within.reaches.bloom]).toEqual([64 + 42, 247]);
+    const past = ImagePass.tileReach(on, DefaultCanvasEffects, view, undefined, 100, 200);
+    expect(past.context).toEqual(['occlusion', 'bloom']);
+    expect(past.reaches.bloom).toBe(62);
     // past the frame's edge, occlusion's samples (2^5 Å at 10 px an Å, its largest) and the shadows' rays read the
     // context's guard band
     expect(budgeted.guard).toBe(320);
@@ -343,6 +351,16 @@ describe('what tiles', () => {
     expect(ImageTiles.pixelsPerUnit({ ...v, mode: 'perspective' })).toBeCloseTo(10);
     expect(ImageTiles.pixelsPerUnit({ ...v, mode: 'orthographic' })).toBeCloseTo(5);
     expect(ImageTiles.maxOverlap(4096)).toBe(1536);
+  });
+
+  it("the overlap's budget an eighth of the target, raised to what the tiles overlap anyway, at most `maxOverlap`", () => {
+    expect(ImageTiles.overlapBudget(4096)).toBe(512);
+    // within it: the eighth
+    expect(ImageTiles.tileBudget(4096, () => 200)).toBe(512);
+    // an effect reading no context takes 900 anyway: the others keep up to it in the tile
+    expect(ImageTiles.tileBudget(4096, (b) => (b === 512 ? 900 : 0))).toBe(900);
+    // past what a tile can overlap: `maxOverlap`
+    expect(ImageTiles.tileBudget(4096, () => 2000)).toBe(1536);
   });
 });
 

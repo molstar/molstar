@@ -79,9 +79,32 @@ export namespace ImageTiles {
     return v.frameHeight / (2 * half * depth);
   }
 
-  /** The widest overlap a tile of `maxSide` takes: a quarter of it stays its own */
+  /**
+   * The widest overlap a tile of `maxSide` takes: a quarter of it stays its own. Only what reads no context past a tile
+   * (outlines, depth of field, the glow light, antialiasing) or a context gathered from the tiles (bloom's levels, a
+   * render of every tile) takes it; what reads the context's one render does past `overlapBudget`
+   */
   export function maxOverlap(maxSide: number) {
     return Math.floor((maxSide * 3) / 8);
+  }
+
+  /**
+   * The overlap budget of tiles of `maxSide`: an eighth of it. An effect reaching past it reads the frame's context
+   * where its one render covers the reach (occlusion, shadows, illumination's paths): a tile's own share of what it
+   * renders is `(S − 2o)² / S²`, 56% at an eighth, 6% at `maxOverlap` (about 9× the renders)
+   */
+  export function overlapBudget(maxSide: number) {
+    return Math.floor(maxSide / 8);
+  }
+
+  /**
+   * The budget the tiles of `maxSide` take (`overlapBudget`), raised to the overlap they take anyway at it
+   * (`overlapAt(budget)`: the effects' reach, its floor; at most `maxOverlap`), so that an effect within what the
+   * tiles overlap stays in the tile rather than reading the context
+   */
+  export function tileBudget(maxSide: number, overlapAt: (budget: number) => number) {
+    const budget = overlapBudget(maxSide);
+    return Math.max(budget, Math.min(maxOverlap(maxSide), overlapAt(budget)));
   }
 
   /**

@@ -44,6 +44,8 @@ export const BloomProducer: ComposeProducer<BloomEffectProps> = {
     const tile = getBloomTileLevels(levels, spread, budget ?? Number.POSITIVE_INFINITY);
     return getBloomPixelReach(tile, spread);
   },
+  // its coarser levels gathered by a first render of every tile: only past what a tile can overlap
+  contextGathers: true,
   compositesBackground: true,
   create({ drawPass, emissive, placeholder, width, height }) {
     const bloom = new BloomPass(drawPass.targets, width, height);

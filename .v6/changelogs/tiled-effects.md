@@ -37,3 +37,7 @@
 - Struct\*: `config.export.tile.untileable` and the `struct.export.untileable` refusal are removed: every effect tiles,
   and one reaching past what a tile can overlap without reading the frame's context (depth of field at its widest on a
   small target) is turned off for that render with one warning, as before.
+- Tiled images take fewer tiles: an effect that reads the frame's context (occlusion, shadows, illumination's rays)
+  reads it past an eighth of the render target (`ImageTiles.overlapBudget`, was three eighths), so the tiles overlap
+  less (e.g. occlusion close in at 16384² on targets of 4096: 25 tiles, was 144); what reads none keeps its reach up to
+  three eighths, and bloom gathers its levels only past that, keeping an eighth's in the tile.

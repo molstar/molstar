@@ -203,6 +203,13 @@ const Cases: Case[] = [
   // long rays, many steps: shadows reach a tile's edge, where the fade is the frame's (`uFrameBounds`)
   { name: 'shadow, long', postprocessing: on('shadow', { steps: 16, maxDistance: 12 }) },
   {
+    // short rays (31 px at the near plane) past the overlap's budget (an eighth of the target, 16) but within what a
+    // tile can overlap (48): past the tile they read the frame's context's depth, at the budget's overlap
+    name: 'shadow, past the budget',
+    postprocessing: on('shadow', { steps: 16, maxDistance: 0.25 }),
+    line: [8, "a ray's hit tested against the context's coarser depth, along a shadow's edge"],
+  },
+  {
     // rays far past the overlap: past the tile they read the frame's context's depth
     name: 'shadow, past the tile',
     postprocessing: on('shadow', { steps: 32, maxDistance: 40 }),

@@ -598,7 +598,8 @@ export class ImagePass {
    * (`chainReach`: the compose producers side by side, the output chain's effects added), after the passes before
    * the chain: marking's edges, the clip ghost's edges at its resolution, the direct volumes' upsampling; with `scene`,
    * only what draws in it (volumes where it has any, bloom's emissive mode where something is emissive); an effect
-   * reaching past `budget` that reads the frame's context counts what stays in the tile (`chainReach`)
+   * reaching past `budget` that reads the frame's context counts what stays in the tile (`chainReach`; past
+   * `gatherBudget` where its context is gathered from the tiles)
    */
   static tileReach(
     props: Pick<ImageProps, 'postprocessing' | 'marking' | 'clipGhost' | 'volumeResolutionScale'> & {
@@ -608,6 +609,7 @@ export class ImagePass {
     view: ReachView,
     scene?: Scene,
     budget = Number.POSITIVE_INFINITY,
+    gatherBudget = budget,
   ) {
     let base = 0;
     if (props.marking.enabled) base = Math.max(base, Math.ceil(props.marking.edgeScale * view.pixelRatio) + 1);
@@ -615,7 +617,7 @@ export class ImagePass {
       base = Math.max(base, 2 / ImageTiles.reducedScale(props.clipGhost.params.resolution));
     if (!scene || scene.volumes.renderables.length > 0)
       base = Math.max(base, 1 / ImageTiles.reducedScale(props.volumeResolutionScale));
-    const reach = chainReach(effects, props.postprocessing, view, base, scene, budget);
+    const reach = chainReach(effects, props.postprocessing, view, base, scene, budget, gatherBudget);
     const ill = props.illumination;
     if (!ill?.enabled) return reach;
     // illumination, a pass before the chain (`illuminationReach`): its paths past what the chain leaves of the budget
@@ -783,8 +785,16 @@ export class ImagePass {
       frameHeight: height,
     };
     const most = ImageTiles.maxOverlap(maxSide);
-    // the effects reaching past what a tile overlaps read the frame's context where they can (`FrameContext`)
-    const reach = ImagePass.tileReach(this.props, this.effects?.all ?? [], view, this.scene, most);
+    // the effects reaching past the overlap's budget read the frame's context where its one render covers them
+    // (`FrameContext`), past what a tile can overlap where it is gathered from the tiles (bloom's levels, keeping the
+    // budget's in the tile then); the budget raised to what the others take anyway (`ImageTiles.tileBudget`)
+    const effects = this.effects?.all ?? [];
+    const reachAt = (budget: number) => ImagePass.tileReach(this.props, effects, view, this.scene, budget, most);
+    const budget = ImageTiles.tileBudget(
+      maxSide,
+      (b) => options?.overlap ?? Math.max(MinTileOverlap, reachAt(b).overlap),
+    );
+    const reach = reachAt(budget);
     const overlap = Math.min(options?.overlap ?? Math.max(MinTileOverlap, reach.overlap), most);
     const align = ImagePass.tileAlign(this.props, this.graphics.pixelRatio, this.scene);
     // WebGL's targets count texels from their bottom-left: the tiles keep the frame's grid from its bottom
@@ -793,9 +803,7 @@ export class ImagePass {
     // or a share of its longer side, at most an eighth of it; the tiles on its edges reach past it (whole: one tile)
     // (their whole reach, not what a tile keeps of it: the same band however the frame tiles)
     const full =
-      this.props.guardBand.name === 'auto'
-        ? ImagePass.tileReach(this.props, this.effects?.all ?? [], view, this.scene)
-        : reach;
+      this.props.guardBand.name === 'auto' ? ImagePass.tileReach(this.props, effects, view, this.scene) : reach;
     const band = ImagePass.guardBand(this.props, width, height, full.overlap);
     const grid = ImageTiles.grid(width, height, maxSide, overlap, align, fromBottom, band);
 
@@ -813,7 +821,7 @@ export class ImagePass {
         if (depths || gather) {
           context = this.frameContext ??= new FrameContext(this.targets, this.drawPass.packedDepth);
           const c = ImageTiles.context(width, height, maxSide, depths ? guard : 0);
-          context.begin(width, height, most - reach.chain, c.guard, grid.band);
+          context.begin(width, height, budget - reach.chain, c.guard, grid.band);
           if (depths) await this.renderContext(runtime, context, width, height, c.scale, c.guard, beforeRender);
           this.drawPass.frameContext = context;
         }

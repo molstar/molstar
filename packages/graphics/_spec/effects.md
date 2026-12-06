@@ -45,7 +45,16 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
   past a pixel in frame pixels at `view` (pixels per Å at the nearest depth, the pixel ratio, the frame's size), an
   upper bound; none for an effect reading its own pixel only. The overlap is `chainReach`: the compose producers'
   largest (they read the scene side by side) plus the output chain's effects' sum (each reads the last's output).
-- **Far reads from the context**: an effect reaching past what a tile can overlap reads the frame's context there
+- **The overlap's budget an eighth of the target** (`ImageTiles.overlapBudget`), raised to what the tiles overlap anyway
+  (`tileBudget`: an effect reading no context, the floor), the overlap at most three eighths (`maxOverlap`: a quarter of
+  a tile its own). Past the budget an effect reads the context's one render where it can; one reading no context
+  (outlines, depth of field, the glow light, antialiasing) keeps its reach up to `maxOverlap`, past it cut; bloom
+  gathers its levels from the tiles only past `maxOverlap`, then keeping the budget's in the tile (`chainReach`'s
+  `gatherBudget`, the descriptor's `contextGathers`). Why: a tile's own share of what it renders is `(S − 2o)² / S²`,
+  56% at an eighth, 6% at three eighths (about 9× the renders); the context is one render of at most a target, but
+  bloom's gathering a second render of every tile, worth it only where it gathers anyway; what the tiles overlap anyway
+  costs nothing, and in the tile an effect is exact.
+- **Far reads from the context**: an effect reaching past the overlap's budget reads the frame's context there
   (`FrameContext`: the whole frame rendered once at the largest power-of-two fraction fitting the target,
   `ImageTiles.contextScale`, its sides rounded up, `contextView`; its opaque and transparent depths, bound as the draw
   pass's `frameContext` while the tiles render; a frame's uv mapped to its). It states what stays in the tile
