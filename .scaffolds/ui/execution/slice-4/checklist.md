@@ -5,7 +5,7 @@
 
 <!-- Stage 1: the new APIs and the rows -->
 - [ ] **ROWS** (`briefs/rows.md`, strong) C1 cut text in the rows, the toolbar, the selection bar; C7 `data-*`; C12 `Meter`, a toolbar's caption and badge, `StepCard`'s `textSize`
-- [ ] **LEGEND** (`briefs/legend.md`, strong) C2 a legend that acts; the legend `_spec`
+- [x] **LEGEND** (`briefs/legend.md`, strong) C2 a legend that acts; the legend `_spec` (`2de3f2137`)
 - [ ] **LIST** (`briefs/list.md`, strong) C4 `GroupedList`; the list `_spec`; its quick case
 - [ ] GATE 1: LEGEND's and LIST's API read against C2 and C4
 

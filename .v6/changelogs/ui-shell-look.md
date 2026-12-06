@@ -125,3 +125,7 @@
   selection bar's actions drop their words before its count is cut; a Shift press on a tree or list row selects no
   text.
 - Struct\* viewer: Escape in a search field with text clears the text only; the next Escape ends the tool.
+- `Legend` can act on its entries: an eye per entry (`shown`, `toggle`), a selected entry (`selected`, `select`), a menu
+  per entry (`menu`) and a `header`, with one Tab stop and arrows; two glyphs, `outline` and `hatched`; an acting legend
+  is bounded in width (`--msui-legend-min`, `--msui-legend-max`) and scrolls past its slot's height. A legend with none
+  of them draws as before.
