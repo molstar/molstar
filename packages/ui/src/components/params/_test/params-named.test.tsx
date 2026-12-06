@@ -111,20 +111,35 @@ describe('ParamsForm: every control is named by its row', () => {
     expect(controls.length).toBeGreaterThan(20);
     const unnamed = controls.filter((c) => nameOf(c) === '').map((c) => c.outerHTML);
     expect(unnamed).toEqual([]);
-    // Every name starts with its row's label, but for the rows nested in a compound control, which carry a label of
-    // their own (a script's expression, a conditioned value's case): each is named by that label.
+    // Every control is named by the label of its own row (the field it sits in): the label its name is made from is in
+    // that field, and the name begins with it. Rows nested in a compound control carry a label of their own (a script's
+    // expression, a conditioned value's case) and are named by it.
+    const field = '.msui-params-params-form-field';
     const heads = Object.values(labels);
     const nested = ['Expression', 'A'];
-    const stray = controls.map(nameOf).filter((n) => !heads.some((h) => n.startsWith(h)) && !nested.includes(n));
-    expect(stray).toEqual([]);
+    const fieldLabel = (f: Element) => f.querySelector('[id^=msui-field]')!.textContent!.trim();
+    const wrong: string[] = [];
+    for (const c of controls) {
+      const f = c.closest(field)!;
+      const own = fieldLabel(f);
+      const by = c.getAttribute('aria-labelledby')?.split(/\s+/)[0];
+      const named = nameOf(c);
+      const ownRow = nested.includes(named) || named.startsWith(own);
+      const sameField = !by || document.getElementById(by)?.closest(field) === f;
+      if (!ownRow || !sameField) wrong.push(`${named} in the row of ${own}`);
+    }
+    expect(wrong).toEqual([]);
+    // The rows are the declared ones, in order.
+    const rows = [...container.querySelectorAll(field)].filter((f) => !f.parentElement!.closest(field));
+    expect(rows.map(fieldLabel)).toEqual(heads);
     // A slider and its text field are both named by the label, with or without a unit.
     for (const h of ['Level', 'Sized', 'Count'])
       expect(controls.filter((c) => nameOf(c) === h).length, h).toBe(h === 'Count' ? 1 : 2);
-    // (An object list's row has actions, not a field: its items' own forms are named when opened.)
-    for (const h of heads.filter((x) => x !== 'Items'))
+    // Every row but an object list's (it has actions: its items' own forms are named when opened) has a control.
+    for (const f of [...container.querySelectorAll(field)].filter((x) => fieldLabel(x) !== 'Items'))
       expect(
-        controls.some((c) => nameOf(c).startsWith(h)),
-        h,
+        controls.some((c) => f.contains(c)),
+        fieldLabel(f),
       ).toBe(true);
     container.remove();
   });
