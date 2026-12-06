@@ -303,8 +303,8 @@ describe.skipIf(!WebGPU.module)('blob surface clustering on WebGPU', () => {
   // table of them). Quick: the grid's ellipsoids and spherical harmonics of degree 6, the single atom's and the dense
   // unit's checked; medium: the clustering's, every unit
   for (const [iterations, checked, minCells, options, sh] of [
-    [0, [2, 3], 2000, {}, undefined],
-    [0, [2, 3], 2000, {}, { degree: 6, regularization: 0.05 }],
+    [0, [2, 3], 500, {}, undefined],
+    [0, [2, 3], 500, {}, { degree: 6, regularization: 0.05 }],
     [2, [0, 1, 2, 3], 100_000, { tags: ['medium'] }, undefined],
     [2, [0, 1, 2, 3], 100_000, { tags: ['medium'] }, { degree: 4, regularization: 0.05 }],
   ] as const) {
@@ -313,7 +313,7 @@ describe.skipIf(!WebGPU.module)('blob surface clustering on WebGPU', () => {
       options,
       async () => {
         const { units, data, segments } = batch();
-        const resolution = 1.5;
+        const resolution = 2;
         const smoothness = DefaultBlobSurfaceProps.smoothness;
         const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
         try {
@@ -347,6 +347,9 @@ describe.skipIf(!WebGPU.module)('blob surface clustering on WebGPU', () => {
               ),
             ),
           );
+
+          // within WebGPU's default storage binding (128 MiB, a software Vulkan's), not only this device's
+          expect(padded.capacity * 8 ** 3 * 8).toBeLessThanOrEqual(128 * 2 ** 20);
 
           const clustering = createBlobClustering(compute);
           const run = clustering.run(atoms, segments, BlobSize, iterations)!;
