@@ -2,23 +2,22 @@
 
 ## Open
 
-Carried from slice-1 (the novice pass and GATE 2), for CARRIED unless a lane names it:
-
-- **Layouts › marks no current layout**: the layout applied marked, none after an edit.
-- **The window's keyboard move has no hint**: a step (arrows 3 px a press today) and an on-screen hint.
-- **Narrow widths** (800 px): the columns leave the content its least; no tab cut against its ✕; the bottom group
-  not clipped (shell › 3.3's crowded rule).
-- **Dark colours**: the stand-in canvas in dark; the drop preview's wash on dark chrome.
-
 - **The stage's lead stacks its items** (CHROME's review): D6 makes `lead` one line; Struct\*'s viewer gives it a
   column (its story bar, frames bar and corner parts), so the lead stacks its items, each one line that cuts.
   **GATE 2**: keep the column, or Struct\* moves its parts.
-
 - **The sequence band over the structure** (BANDS): Struct\*'s spec records its author wanting the band never over
   the structure; it is `over` (as the old `top` overlay was). **GATE 2**: keep `over`, or `push` (the whole canvas kept).
 - **A band dragged by its title** (the bands mock had it; BANDS built no drag source): **GATE 2**, or slice-3.
+- **Three side columns at 800 px** (CARRIED): the content falls under `MinMainSize` when more columns are open than
+  their least sizes leave room for (`normalize` bakes in `MinGroupSize`). **GATE 2**: fold a column past the least, or
+  accept.
+- **Struct\*'s order rules differ from the shell's** (STRUCT): an order list without the rest marker (the shell puts
+  the rest last, Struct\* drops it), an id listed twice (refused, taken once), an override of an unknown id (ignored,
+  refused); Struct\*'s kept, a test each. **GATE 2**: one rule, or two.
 
 ## Fixed
 
+- Layouts marks the current layout; a window's keyboard step and hint; narrow widths' tabs; dark colours (CARRIED,
+  `28ecac5a8`).
 - The `stage-*` rows folded into Move to (PLACEMENTS, `cf61f2432`).
 - In `over`, panes beside the content inside the free rectangle (PLACEMENTS, `cf61f2432`).

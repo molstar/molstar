@@ -61,3 +61,6 @@
 - Bands: a view laid along an edge of the content, over it or pushing it (`place(ref, 'band', edge)`), sized to its
   content up to a share of the main area, with little chrome, folded into a corner stack taking no room, placed by
   drag or Move to. The region's `top` home, `TopMode` and `toTop` are removed: a band at the top replaces them.
+- Layouts marks the layout applied until the person edits it; a window moved by keys steps 8 px (Shift 32) and says
+  so; at narrow widths a tab's title ends in an ellipsis with its ✕ whole; the drop preview's wash is a light tint on
+  any canvas. `keepLayout` waits on the timers it is given.

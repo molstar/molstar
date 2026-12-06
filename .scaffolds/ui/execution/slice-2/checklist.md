@@ -15,7 +15,7 @@
 
 <!-- Stage 3: the apps -->
 - [ ] **STRUCT** (`briefs/struct.md`, strong) Struct\*'s viewer on `keepLayout`, the shared bands, `ordered`; its own copies deleted
-- [ ] **CARRIED** (`briefs/carried.md`, fast) slice-1's carried items (`fixes.md`); the shell mock deleted after its twins are ported
+- [x] **CARRIED** (`briefs/carried.md`, fast) slice-1's carried items (`fixes.md`); the shell mock deleted after its twins are ported (`28ecac5a8`)
 
 <!-- Last stage: use, measure, finalize -->
 - [ ] GATE 2: the look (the built stories and Struct\*'s viewer, 1440 and 800, light and dark, pointer and touch); the default docking
