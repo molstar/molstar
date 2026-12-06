@@ -170,8 +170,6 @@ export class ShellModel {
       (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
     );
     this.#railShown = derive(this.#layout, (l) => l.rail);
-    const free = new FreeRect(this.docking, this.#layout, this.#chrome, this.#registry, this.#groupShows);
-    ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = free);
     this.#sizing = new RegionSizing({
       layout: this.#layout,
       area: this.#chrome.areaState,
@@ -194,6 +192,8 @@ export class ShellModel {
     });
     this.#maximized = this.#panes.maximizedState;
     this.#activePane = this.#panes.activeState;
+    const f = new FreeRect(this.docking, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
+    ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
     this.#store = new LayoutStore(
       {
         layout: this.#layout,

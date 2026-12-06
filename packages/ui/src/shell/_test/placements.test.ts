@@ -336,4 +336,14 @@ describe('review fixes', () => {
     expect(s.placements.over.value).toBe('plot');
     move.mockRestore();
   });
+
+  it('under replace the content’s share is the free rectangle (the replaced view takes it)', () => {
+    const s = shell();
+    s.place('chart', 'beside', 'right');
+    expect(s.contentRect.value).not.toEqual(s.free.value);
+    s.place('chart', 'replace');
+    expect(s.contentRect.value).toEqual(s.free.value);
+    s.place('chart', 'beside', 'right');
+    expect(s.contentRect.value).not.toEqual(s.free.value);
+  });
 });

@@ -200,7 +200,7 @@ export interface FreeSources {
 export class FreeRect {
   readonly insets: ReadonlyState<Insets>;
   readonly free: ReadonlyState<Rect>;
-  /** The content's share of `free` (shell §2.1): less the panes placed beside it in the region. */
+  /** The content's share of `free` (shell §2.1): less the panes placed beside it in the region; `free` under a maximize. */
   readonly contentRect: ReadonlyState<Rect>;
 
   constructor(
@@ -209,6 +209,7 @@ export class FreeRect {
     chrome: FreeSources,
     registry: { readonly views: ReadonlyState<unknown>; readonly absent: ReadonlyState<unknown> },
     groupShows: (g: GroupNode) => boolean,
+    maximized?: ReadonlyState<string | undefined>,
   ) {
     const away = derive([chrome.expandedState, chrome.modeState], (e, m) => e || m === 'compact');
     this.insets =
@@ -221,6 +222,8 @@ export class FreeRect {
         : new State(NoFreeInsets).asReadonly;
     this.free = derive([chrome.areaState, this.insets], freeRectOf, sameRect);
     const beside = derive([layout, registry.views, registry.absent], (l) => regionInsets(l, groupShows), sameInsets);
-    this.contentRect = derive([this.free, beside], contentRectOf, sameRect);
+    // a pane other than the content maximized (`replace`): it takes the free rectangle, the content's share is all of it
+    const alone = derive(maximized ?? new State(undefined), (m) => !!m && m !== 'content');
+    this.contentRect = derive([this.free, beside, alone], (f, b, a) => (a ? f : contentRectOf(f, b)), sameRect);
   }
 }

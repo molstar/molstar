@@ -371,18 +371,18 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   part opening never resizes the canvas or drops a frame. Compact (§3.7) and Expand (§3.9) dock nothing over it.
 - **The free rectangle** (`ShellModel.free: ReadonlyState<Rect>`, `freeInsets: ReadonlyState<Insets>`, its distance from
   each edge of the main area; `contentRect`, the content's share: `free` less the panes beside the content, along the
-  path from the region's root to it each pane that shows at its size, `free` itself while none): the part of the main
-  area no docked part covers, in the main area's coordinates. Computed from the main area's size (`setArea`; before it,
-  the unmeasured area) and the layout's sizes and folds, never measured. `beside`: the whole main area, insets 0.
-  `over`: along the path from the root to the main area, each sibling that shows at its size (a column, the bottom
-  group, a group beside the main area); a left column folded whole as its edge (`EdgeWidth`, 28 px,
-  `--msui-shell-edge`); the bottom group folded as nothing (its button is the rail's, or a handle over the main area);
-  the rail at the right (`RailWidth`: the right column's fold); a lower group folded to its header moves no edge; a
-  column whose views are all hidden, nothing. Every part folded: the main area less the edges. A new value only at a
-  write that moves an edge (an unrelated write, a drag's frame keep the same object, 0 B a frame; a splitter's frame,
-  which writes the layout, makes its two new values only, the tree read in place: `_test/free.quick.ts`). Why a state:
-  what to do with it is the app's (a camera's centre slides to its middle, a document pads by its insets); the shell
-  does not know what the content is.
+  path from the region's root to it each pane that shows at its size, `free` itself while none, and `free` while a pane
+  other than the content is maximized: a replaced view takes the free rectangle): the part of the main area no docked
+  part covers, in the main area's coordinates. Computed from the main area's size (`setArea`; before it, the unmeasured
+  area) and the layout's sizes and folds, never measured. `beside`: the whole main area, insets 0. `over`: along the
+  path from the root to the main area, each sibling that shows at its size (a column, the bottom group, a group beside
+  the main area); a left column folded whole as its edge (`EdgeWidth`, 28 px, `--msui-shell-edge`); the bottom group
+  folded as nothing (its button is the rail's, or a handle over the main area); the rail at the right (`RailWidth`: the
+  right column's fold); a lower group folded to its header moves no edge; a column whose views are all hidden, nothing.
+  Every part folded: the main area less the edges. A new value only at a write that moves an edge (an unrelated write, a
+  drag's frame keep the same object, 0 B a frame; a splitter's frame, which writes the layout, makes its two new values
+  only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it is the app's (a camera's centre
+  slides to its middle, a document pads by its insets); the shell does not know what the content is.
 - **Drawn** (`over`): the docked parts are opaque surfaces after the ground (they paint over it); the docked tree takes
   no pointer except its parts (groups, splitters, the card), the edge and the rail beside it take it, the main area the
   rest. The main area is no stacking context there (no size containment), so the windows rise over the parts (they stay
@@ -423,20 +423,21 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   layout; the `over` view leaves its placement). At most one `over` and one `replace`: a new one ends the one before
   (the replaced view closed where it is). A placement asked before the main area is measured takes its share at the
   first size. Each a move of the person's or the app's (`ActOptions`: one undo step, the lock and the chosen views,
-  docking L1). It answers `{ ok: true, changed }` (`changed` false: it was so already) or `{ ok: false, reason }`.
+  docking L1). A placement's layout write is the undo step; the maximize is not undoable, so an undo does not bring a
+  `replace` back. It answers `{ ok: true, changed }` (`changed` false: it was so already) or `{ ok: false, reason }`.
 - **Where a view is** (`placements.placed(ref)`, `placementOf`): `over`; on screen in a pane of the region (its group's
   active view, the group open: a background tab is `off`) `beside` at its side (`sideOf`: the first split on the way to
   the content where they part), or `replace` while maximized; else `off`. `lastOf(ref)` is its last placement that was
   not off.
-- **The `over` home**: the view over the content's share (`contentRect`) inset by `--msui-stage-edge` (8), a raised
-  frame over the panes and the shell's chrome, under the windows (`OverHost`); the content dimmed to
-  `--msui-stage-over-dim` (0.6); its ✕ places it off. A state of the model (`placements.over`), like the maximize: never
-  a place in the layout value nor a drop target (docking L2: a drag onto the content's centre makes a window); the view
-  placed over is hidden where it was, so shown again (Put back, `show`, an undo, a restore) it is back there and no
-  longer over; `save()` writes it shown there (as a maximized view is saved shown; `placements.saved`), and a view
-  flagged off (`visible` false) or unregistered is no longer over. Its body and what is kept for it (subject, port) stay
-  while it is over (`ViewBodies`). Why a state: a view over the content is a look at it for now, not an arrangement to
-  keep; the stored layout stays one tree.
+- **The `over` home**: the view over the content's share (`contentRect`; the free rectangle under a `replace`) inset by
+  `--msui-stage-edge` (8), a raised frame over the panes and the shell's chrome, under the windows (`OverHost`); the
+  content dimmed to `--msui-stage-over-dim` (0.6); its ✕ places it off. A state of the model (`placements.over`), like
+  the maximize: never a place in the layout value nor a drop target (docking L2: a drag onto the content's centre makes
+  a window); the view placed over is hidden where it was, so shown again (Put back, `show`, an undo, a restore) it is
+  back there and no longer over; `save()` writes it shown there (as a maximized view is saved shown;
+  `placements.saved`), and a view flagged off (`visible` false) or unregistered is no longer over. Its body and what is
+  kept for it (subject, port) stay while it is over (`ViewBodies`). Why a state: a view over the content is a look at it
+  for now, not an arrangement to keep; the stored layout stays one tree.
 - **Refusals**
   (`ShellViewDef.placements?: { sides?; refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>> }`,
   `placements.refusal(ref, placement, side?, by?)`): the view's own reason (read when asked: a state's reason comes and
