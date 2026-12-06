@@ -67,8 +67,10 @@ describe('drag targets in over', () => {
     const content = zones.filter((z) => z.owner === 'content');
     expect(content.length).toBeGreaterThan(0);
     for (const z of content) {
-      expect(z.hit.x).toBeGreaterThanOrEqual(210);
-      expect(z.hit.x + z.hit.width).toBeLessThanOrEqual(750);
+      // a band's guide has no area (shell §3.10)
+      if (z.target.kind === 'band') expect(z.hit.width).toBe(0);
+      else expect(z.hit.x).toBeGreaterThanOrEqual(210);
+      if (z.target.kind !== 'band') expect(z.hit.x + z.hit.width).toBeLessThanOrEqual(750);
       expect(z.preview.x).toBeGreaterThanOrEqual(210);
       expect(z.preview.x + z.preview.width).toBeLessThanOrEqual(750);
     }

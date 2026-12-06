@@ -476,7 +476,8 @@ const Pictograms = new Map<string, string>();
 
 /**
  * A guide's pictogram (docking L3): a 20 px frame with the landing part filled (a split's half, the whole with a tab for
- * a join, a small window, an edge's column or band, the rail's buttons and its slot), in `currentColor`. Made once each.
+ * a join, a small window, an edge's column or band, the rail's buttons and its slot, a band's strip and the content's
+ * dashed edge), in `currentColor`. Made once each.
  */
 function pictogram(p: DockPictogram | undefined): string {
   const key = p ?? '';
@@ -484,6 +485,9 @@ function pictogram(p: DockPictogram | undefined): string {
   if (svg !== undefined) return svg;
   const fill = (x: number, y: number, w: number, h: number) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1" fill="currentColor" fill-opacity="0.55"/>`;
+  // a band's content edge: dashed, the content running on under it
+  const band = (x1: number, y1: number, x2: number, y2: number) =>
+    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-dasharray="1.5 1.5"/>`;
   const parts: Record<string, string> = {
     left: fill(2, 2, 8, 16),
     right: fill(10, 2, 8, 16),
@@ -499,6 +503,10 @@ function pictogram(p: DockPictogram | undefined): string {
     'edge-left': fill(2, 2, 5, 16),
     'edge-right': fill(13, 2, 5, 16),
     'edge-bottom': fill(2, 13, 16, 5),
+    'band-left': `${fill(2, 2, 4, 16)}${band(8, 3, 8, 17)}`,
+    'band-right': `${fill(14, 2, 4, 16)}${band(12, 3, 12, 17)}`,
+    'band-top': `${fill(2, 2, 16, 4)}${band(3, 8, 17, 8)}`,
+    'band-bottom': `${fill(2, 14, 16, 4)}${band(3, 12, 17, 12)}`,
   };
   const dash = p === 'window' ? ' stroke-dasharray="2 2"' : '';
   svg =

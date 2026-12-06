@@ -514,6 +514,9 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
   (`ShellOptions.band.foldTo`, default the top right; `bands.foldTo`), `--msui-stage-edge` in, over every band and its
   fade; the app's own parts (`ShellView`'s `bandCorner`) in it after the folded bands, in their order. Never gone: a
   folded band always has its button (past `max`, behind "N more").
+- **By drag and Move to**: the content's compass has an outer guide at each edge, a band there (its pictogram a strip
+  and the content's dashed edge, "Band at the top"; greyed with its reason where refused), and Move to a row for each
+  band edge (§3.10).
 - **Hover from a band**: the pointer over a band drives the hover label of the content's stage (`relayHover`, stage §2,
   The relay; the stage found in the main area as the pointer comes, made again when it changed), so what the band points
   at is labelled where the content's own hover is.
@@ -933,7 +936,10 @@ person's.
 - **The targets** (`dockTargets(layout, dragged, boxes, context)`, pure): from the layout and one box per group, pane,
   tab strip, the rail and the shell, read once at the drag's start (`dockBoxes`), each a `DockZone` (`target`, `guide?`,
   `hit`, `preview`, `label`, `refused?` and its `reason`): each group's compass (four splits and the join; a window's
-  splits refused), the content's compass (four `region` sides and Window, a window at the pointer), the three edge
+  splits refused), the content's compass (four `region` sides and Window, a window at the pointer; for a view's drag,
+  its outer guide at each edge a band, `{ kind: 'band', edge }`, one step past the side's guide, a guide only, no area,
+  its preview a strip along that edge of the content, `DefaultBandSize` under the cap, "Band at the top"; an edge the
+  view may not lie at greyed with its reason, `notAtEdge`, from `DockContext.bandRefusal`: §2.1, Bands), the three edge
   guides (the left, the right beside the rail, the bottom; their bands 32 px along the shell's edge, the right one under
   the rail's buttons), each tab strip's carets, the rail's carets between its view buttons (its head's and its strip's)
   and its slot under the last of them (the rail's words: "Into the rail, at the end", its column folded or not). A
@@ -977,8 +983,9 @@ person's.
   lists its presets again then (`CommandDefinition.presetsChanged`, `moveToReady`) and runs after it (`moveToPending`),
   so `viewMenu` stays a function of the shell; none where no frame shows (compact, headless). A folded group (no box) is
   listed too (Join X, Beside X ›: `DockGroupBox.unboxed`, `DockZone.unboxed`), without a preview; the move unfolds it.
-  Its preview is the drag's overlay made `quiet` (`DockOverlayOptions.quiet`: no outlines, guides or ghost, the pointer
-  the menu's) and `DockOverlay.preview(zone)`; a refused row shows none.
+  The band edges are rows of their own after Beside the content (an edge refused greyed with its reason; the band's own
+  edge, unchanged, not listed). Its preview is the drag's overlay made `quiet` (`DockOverlayOptions.quiet`: no outlines,
+  guides or ghost, the pointer the menu's) and `DockOverlay.preview(zone)`; a refused row shows none.
 - **Folded parts** (`DockFolds`, docking L4): rested on for `DockHoverMs` (500 ms), a folded header, the left edge
   strip's group, the folded bottom's button (in the rail's foot or its handle), or the rail while its group is folded,
   unfolds through `unfold` (the app's call, no undo step) so its groups take drops, the boxes and targets read again

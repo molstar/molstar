@@ -72,6 +72,10 @@ describe('Move to: the rows', () => {
       '  Split right of the content',
       '  Above the content',
       '  Below the content',
+      'Band at the left [Files does not lie at the left]',
+      'Band at the right [Files does not lie at the right]',
+      'Band at the top',
+      'Band at the bottom',
       'Replace the content',
       'Over the content',
       'Window',
@@ -187,6 +191,18 @@ describe('Move to: the preview and the move', () => {
     find(moveTo(m, 'properties')!.items, 'Into the rail, at the end').run();
     expect(railGroup(m.shell.layout.value)?.views).toEqual(['notes', 'outline', 'properties']);
     expect(status(m)).toBe('Moved Properties: Into the rail, at the end');
+  });
+
+  it('a band edge’s row lays the band there, said, one undo step; at that edge already it is not listed', () => {
+    const m = mount();
+    find(moveTo(m, 'files')!.items, 'Band at the bottom').run();
+    flush();
+    expect(m.shell.bands.of('files')?.edge).toBe('bottom');
+    expect(status(m)).toBe('Moved Files: Band at the bottom');
+    expect(words(moveTo(m, 'files')!.items!)).not.toContain('Band at the bottom');
+    expect(words(moveTo(m, 'files')!.items!)).toContain('Band at the top');
+    m.shell.undoLayout();
+    expect(m.shell.bands.of('files')).toBeUndefined();
   });
 
   it('through a real menu: the pointer on a row previews it, Escape closes with nothing moved and no preview left', () => {

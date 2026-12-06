@@ -368,15 +368,50 @@ describe('dock-drag: the rest of the docking mock’s cases, on the built shell'
     });
   }
 
-  it('a view kept out of the region: the content’s four splits greyed, Window offered', () => {
+  it('a view kept out of the region: the content’s four splits and its four bands greyed, Window offered', () => {
     const m = mount({ moves: 'all' }, { properties: { moves: { region: false } } });
     drag(m, tab(m, 'Properties'), [130, 16], [430, 300], false);
     expect(overlay(m).getAttribute('data-zone')).toBe('float');
     const refused = [...overlay(m).querySelectorAll('[data-pictogram][data-refused]')].filter(
       (g) => !(g as HTMLElement).hidden,
     );
-    expect(refused.length).toBe(4);
+    const kinds = refused.map((g) => g.getAttribute('data-pictogram')).sort();
+    expect(kinds).toEqual(['band-bottom', 'band-left', 'band-right', 'band-top', 'bottom', 'left', 'right', 'top']);
     expect(lit(m)).toBe('window');
+  });
+
+  it('a band guide at each edge of the content’s compass: aimed at, lit, and a drop lays the band; one undo step', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    const top = guide(m, 'band-top');
+    // the outer guide: one step past the content's own top guide
+    expect(top[1]).toBeLessThan(guide(m, 'top')[1]);
+    tab(m, 'Files').dispatchEvent(pointer('pointermove', ...top));
+    flushFrame();
+    expect(lit(m)).toBe('band-top');
+    expect(label(m)).toBe('Band at the top');
+    expect(overlay(m).querySelector<HTMLElement>('[class*="preview"]')!.hidden).toBe(false);
+    up(m, tab(m, 'Files'), top);
+    expect(m.shell.placements.placementOf('files')).toBe('band');
+    expect(m.shell.bands.of('files')?.edge).toBe('top');
+    expect(status(m)).toBe('Moved Files: Band at the top');
+    m.shell.undoLayout();
+    expect(m.shell.placements.placementOf('files')).not.toBe('band');
+  });
+
+  it('a band guide at an edge the view does not lie at: greyed with its reason; a drop there moves nothing', () => {
+    const m = mount();
+    drag(m, tab(m, 'Files'), [40, 16], [430, 300], false);
+    const g = [...overlay(m).querySelectorAll<HTMLElement>('[data-pictogram="band-left"]')].find((e) => !e.hidden)!;
+    expect(g.hasAttribute('data-refused')).toBe(true);
+    const left = guide(m, 'band-left');
+    tab(m, 'Files').dispatchEvent(pointer('pointermove', ...left));
+    flushFrame();
+    expect(overlay(m).hasAttribute('data-refused')).toBe(true);
+    expect(label(m)).toBe('Band at the left: Files does not lie at the left');
+    const before = m.shell.layout.value;
+    up(m, tab(m, 'Files'), left);
+    expect(m.shell.layout.value).toBe(before);
   });
 
   it('a group by its header’s empty part, outside the shell: one window holding the group', () => {

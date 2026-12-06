@@ -10,6 +10,8 @@
 // reason. `hitZone` finds the zone under a point, allocation-free (once a frame). Move to (docking L5) reads the same.
 
 import {
+  BandMaxShare,
+  DefaultBandSize,
   DefaultBottomSize,
   DefaultColumnSize,
   DefaultWindowSize,
@@ -73,7 +75,7 @@ export interface DockBoxes {
 
 /**
  * Why a zone is refused: a `Refusal`'s key, or `tooSmall` (a group under `MinGroupSize`, or under 48 px wide: no
- * split). Each comes with its `reason`, in the shell's words.
+ * split), or `notAtEdge` (a band at an edge the view may not lie at). Each comes with its `reason`, in the shell's words.
  */
 export type DockRefusal =
   | 'layoutLocked'
@@ -82,10 +84,22 @@ export type DockRefusal =
   | 'cannotRemove'
   | 'unchanged'
   | 'nowhere'
-  | 'tooSmall';
+  | 'tooSmall'
+  | 'notAtEdge';
 
-/** A guide's pictogram: a split's half, a join, a window, an edge's new column or bottom group, the rail's slot. */
-export type DockPictogram = Side | 'join' | 'window' | 'edge-left' | 'edge-right' | 'edge-bottom' | 'rail';
+/** A guide's pictogram: a split's half, a join, a window, an edge's new column or bottom group, the rail's slot, a band. */
+export type DockPictogram =
+  | Side
+  | 'join'
+  | 'window'
+  | 'edge-left'
+  | 'edge-right'
+  | 'edge-bottom'
+  | 'rail'
+  | 'band-left'
+  | 'band-right'
+  | 'band-top'
+  | 'band-bottom';
 
 export interface DockZone {
   readonly target: DockTarget;
@@ -120,6 +134,8 @@ export interface DockContext {
   readonly title?: (ref: ViewRef) => string;
   /** A view's window size (`ShellViewDef.size`). */
   readonly windowSize?: (ref: ViewRef) => { readonly width: number; readonly height: number } | undefined;
+  /** Why a view may not lie as a band at an edge (`placements.refusal`, shell §2.1, Bands); unset: it may. */
+  readonly bandRefusal?: (ref: ViewRef, edge: Side) => string | undefined;
 }
 
 /** A guide's size, the gap between a compass's guides, an edge guide's inset (docking Defaults). */
@@ -448,6 +464,7 @@ export function dockTargets(
         owner: 'content',
       });
     }
+    if (dragged.kind === 'view') bandZones(c, dragged.ref);
     // Window (docking L2: over the content is not a drag target): a window at the pointer, its preview its size.
     const ref = dragged.kind === 'view' ? dragged.ref : from?.group.active;
     const size = (ref && context.windowSize?.(ref)) || DefaultWindowSize;
@@ -466,6 +483,36 @@ export function dockTargets(
       owner: 'content',
       atPointer: true,
     });
+  }
+
+  /**
+   * The compass's outer guide at each edge (shell §3.10): the view laid as a band there, its preview a strip along that
+   * edge of the content; a guide only (no area), greyed with the view's reason where it may not lie.
+   */
+  function bandZones(c: Rect, ref: ViewRef): void {
+    for (const side of Sides) {
+      const target: DockTarget = { kind: 'band', edge: side };
+      const reason = context.bandRefusal?.(ref, side);
+      const across = side === 'left' || side === 'right' ? c.width : c.height;
+      const d = Math.min(DefaultBandSize, Math.floor(across * BandMaxShare));
+      const outer = compassGuide(c, side);
+      const step = GuidePx + GuideGapPx;
+      const dx = side === 'left' ? -step : side === 'right' ? step : 0;
+      const dy = side === 'top' ? -step : side === 'bottom' ? step : 0;
+      zone(
+        {
+          target,
+          guide: rect(outer.x + dx, outer.y + dy, GuidePx, GuidePx),
+          pictogram: `band-${side}`,
+          hit: None,
+          preview: sideHit(c, side, d),
+          label: t.placeBand(side),
+          rank: DockRank.contentEdge,
+          owner: 'content',
+        },
+        refusal(target) ?? (reason ? { refused: 'notAtEdge', reason } : undefined),
+      );
+    }
   }
 }
 

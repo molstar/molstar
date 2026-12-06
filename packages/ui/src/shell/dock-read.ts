@@ -159,6 +159,8 @@ export function dockPlaces(
     labels: shell.labels,
     title: (r) => shell.paneTitle(r).value,
     windowSize: (r) => shell.view(r)?.size,
+    // the view's own refusal of an edge (shell §2.1, Bands); the lock and the rules are the zone's own
+    bandRefusal: (r, edge) => shell.placements.refusal(r, 'band', edge, 'app'),
   });
   return { boxes, zones };
 }

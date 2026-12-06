@@ -106,7 +106,7 @@ it('frame', ({ task }) => {
     windowLabel: 'Window',
     floatOutside: true,
   });
-  // A walk over the shell: groups, their guides and edges, the strip, the bands, the content, outside.
+  // A walk over the shell: groups, their guides and edges, the strip, the edge bands, the content's band guides, outside.
   const step = (i: number) => overlay.frame((i * 37) % 1020, (i * 53) % 620);
   // The walk crosses every kind of target (checked once, outside the measure).
   const seen = new Set<string>();
@@ -114,7 +114,7 @@ it('frame', ({ task }) => {
     const k = step(i);
     seen.add(k === zones.length ? 'float' : k < 0 ? 'none' : zones[k].target.kind);
   }
-  expect([...seen].sort()).toEqual(['edge', 'float', 'region', 'split', 'tab']);
+  expect([...seen].sort()).toEqual(['band', 'edge', 'float', 'region', 'split', 'tab']);
   quickCase(task, 'dock drag: frame', step);
   expect(writes).toBeGreaterThan(0);
 });
