@@ -7,7 +7,7 @@
  */
 
 import { isState } from '@molstar/core/reactive';
-import { type MaybeReactive, observeResize, onCleanup, watch } from '../../dom/index.js';
+import { deepActiveElement, type MaybeReactive, observeResize, onCleanup, watch } from '../../dom/index.js';
 import { openContextMenu } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/breadcrumb.module.css.js';
@@ -96,43 +96,83 @@ export function Breadcrumb<S extends BreadcrumbStep>(props: BreadcrumbProps<S>) 
     b.append(text);
     return b;
   };
+  // A step's button and the chevron before it, kept by the step's id (breadcrumb §1: a pressed step that stays keeps
+  // its element, so the focus on it stays); `step` is the latest record the click goes to.
+  interface Kept {
+    step: S;
+    button: HTMLButtonElement;
+    chevron: HTMLElement;
+  }
+  let kept = new Map<string, Kept>();
+  const keptFor = (step: S) => {
+    let k = kept.get(step.id);
+    if (!k) {
+      const b = button(step.label, classes.step);
+      const made: Kept = { step, button: b, chevron: chevron() };
+      b.dataset.step = step.id;
+      b.addEventListener('click', () => props.go(made.step));
+      kept.set(step.id, made);
+      k = made;
+    }
+    k.step = step;
+    const text = k.button.firstChild as HTMLElement;
+    if (text.textContent !== step.label) text.textContent = step.label;
+    k.button.dataset.tip = step.label;
+    return k;
+  };
+  /** The nav's children made `out`, the ones that stay never moved (a move takes the focus away). */
+  const place = (out: readonly Node[]) => {
+    const want = new Set(out);
+    for (const c of [...nav.childNodes]) if (!want.has(c)) c.remove();
+    let at = nav.firstChild;
+    for (const n of out) {
+      if (n === at) at = at.nextSibling;
+      else nav.insertBefore(n, at);
+    }
+  };
+  // the ellipsis, one element (the focus on it stays through a fit); `hidden` is what its menu lists now
+  let hidden: readonly S[] = [];
+  const more = button('…', `${classes.step} ${classes.more}`);
+  more.setAttribute('aria-haspopup', 'menu');
+  more.dataset.ellipsis = '';
+  more.addEventListener('click', () => {
+    const r = more.getBoundingClientRect();
+    closeMenu?.();
+    closeMenu = openContextMenu(
+      nav,
+      { x: r.left, y: r.bottom + 2 },
+      hidden.map((s) => ({ id: s.id, label: s.label, run: () => props.go(s) })),
+      () => {
+        closeMenu = undefined;
+      },
+    );
+  });
   /** The line with `cut`'s steps behind the ellipsis. */
   const lay = (cut: BreadcrumbCut) => {
     const out: Node[] = [];
     shown.forEach((step, i) => {
       if (i > cut.from && i < cut.from + cut.n) return;
-      if (i > 0) out.push(chevron());
+      const k = keptFor(step);
+      if (i > 0) out.push(k.chevron);
       if (cut.n && i === cut.from) {
-        const hidden = shown.slice(cut.from, cut.from + cut.n);
-        const more = button('…', `${classes.step} ${classes.more}`);
-        more.setAttribute('aria-haspopup', 'menu');
+        hidden = shown.slice(cut.from, cut.from + cut.n);
         more.setAttribute('aria-label', labels.more(cut.n));
         more.dataset.tip = hidden.map((s) => s.label).join(' › ');
-        more.dataset.ellipsis = '';
-        more.addEventListener('click', () => {
-          const r = more.getBoundingClientRect();
-          closeMenu?.();
-          closeMenu = openContextMenu(
-            nav,
-            { x: r.left, y: r.bottom + 2 },
-            hidden.map((s) => ({ id: s.id, label: s.label, run: () => props.go(s) })),
-            () => {
-              closeMenu = undefined;
-            },
-          );
-        });
         out.push(more);
         return;
       }
-      const last = i === shown.length - 1;
-      const b = button(step.label, classes.step);
-      b.dataset.tip = step.label;
-      b.dataset.step = step.id;
-      if (last) b.setAttribute('aria-current', 'page');
-      b.addEventListener('click', () => props.go(step));
-      out.push(b);
+      if (i === shown.length - 1) k.button.setAttribute('aria-current', 'page');
+      else k.button.removeAttribute('aria-current');
+      out.push(k.button);
     });
-    nav.replaceChildren(...out);
+    // a focused step removed (a widen dropping the last steps) gives the focus to the new last step, never the body
+    const active = deepActiveElement(nav.ownerDocument);
+    const lost = !!active && nav.contains(active) && !out.includes(active);
+    place(out);
+    if (lost) {
+      const steps = nav.querySelectorAll<HTMLElement>('[data-step]');
+      steps[steps.length - 1]?.focus({ preventScroll: true });
+    }
   };
   const fit = () => {
     if (!nav.isConnected) return lay({ from: 0, n: 0 });
@@ -144,6 +184,8 @@ export function Breadcrumb<S extends BreadcrumbStep>(props: BreadcrumbProps<S>) 
   if (isState(source))
     watch([source], () => {
       shown = read();
+      const ids = new Set(shown.map((x) => x.id));
+      kept = new Map([...kept].filter(([id]) => ids.has(id)));
       fit();
     });
   else shown = read();
