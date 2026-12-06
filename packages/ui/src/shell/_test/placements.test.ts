@@ -9,8 +9,11 @@
 // changes nothing, the over view put back).
 
 import { describe, expect, it } from 'vitest';
+import { State } from '@molstar/core/reactive';
 import { findView, mainNode } from '../layout.js';
+import { placementRows } from '../placement-items.js';
 import { BesideShare, motionOf, sideOf } from '../placements.js';
+import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
@@ -185,5 +188,93 @@ describe('place: replace, over, off', () => {
     expect(s.placements.moved.value).toMatchObject({ ref: 'chart', motion: 'cut' });
     s.place('chart', 'over');
     expect(s.placements.moved.value).toMatchObject({ ref: 'chart', motion: 'fade' });
+  });
+});
+
+describe('refusals', () => {
+  /** Properties refuses beside (too wide); Chart sits only at the right or the bottom; Notes refuses over by a state. */
+  function refusing() {
+    const busy = new State<string | undefined>(undefined);
+    const s = new ShellModel({ moves: 'all' });
+    s.setArea(1000, 600);
+    s.registerViews([
+      view('properties', { placements: { refuse: { beside: 'Properties is too wide to sit beside the content' } } }),
+      view('chart', { placements: { sides: ['bottom', 'right'] } }),
+      view('notes', { placements: { refuse: { over: busy } } }),
+    ]);
+    return { s, busy };
+  }
+
+  it('place returns the view’s reason and changes nothing', () => {
+    const { s } = refusing();
+    const before = s.layout.value;
+    expect(s.place('properties', 'beside', 'right')).toEqual({
+      ok: false,
+      reason: 'Properties is too wide to sit beside the content',
+    });
+    expect(s.layout.value).toBe(before);
+    // its other placements are taken
+    expect(s.place('properties', 'over')).toEqual({ ok: true, changed: true });
+  });
+
+  it('a side the view does not take is refused; its first side is the default', () => {
+    const { s } = refusing();
+    expect(s.place('chart', 'beside', 'left')).toEqual({ ok: false, reason: s.labels.notAtSide('Chart', 'left') });
+    expect(s.place('chart', 'beside').ok).toBe(true);
+    expect(s.placements.placed('chart')).toEqual({ placement: 'beside', side: 'bottom' });
+  });
+
+  it('a reason that is a state is read when asked: it comes and goes', () => {
+    const { s, busy } = refusing();
+    expect(s.placements.refusal('notes', 'over')).toBeUndefined();
+    busy.set('Notes is saving');
+    expect(s.place('notes', 'over')).toEqual({ ok: false, reason: 'Notes is saving' });
+    busy.set(undefined);
+    expect(s.place('notes', 'over').ok).toBe(true);
+  });
+
+  it('the rows (a menu’s): the placement checked, a refused one greyed with its reason, flipping with its state', () => {
+    const { s, busy } = refusing();
+    s.place('chart', 'beside', 'right');
+    const rows = placementRows(s, 'chart');
+    expect(rows.find((r) => r.id === 'place:beside-right')!.checked).toBe(true);
+    expect(rows.find((r) => r.id === 'place:beside-left')!.disabled).toBe(s.labels.notAtSide('Chart', 'left'));
+    const over = () => placementRows(s, 'notes').find((r) => r.id === 'place:over')!;
+    expect(over().disabled).toBeUndefined();
+    busy.set('Notes is saving');
+    expect(over().disabled).toBe('Notes is saving');
+    over().run();
+    expect(s.placements.placementOf('notes')).toBe('off');
+  });
+
+  it('view.place: a row a placement and side for each view, a refused one saying why; its run blocked by it', async () => {
+    const { s, busy } = refusing();
+    const place = shellCommands(s).find((c) => c.id === 'view.place')!;
+    const rows = place.presets!(undefined);
+    const props = rows.filter((r) => r.values.ref === 'properties');
+    expect(props.map((r) => r.title)).toEqual([
+      'Properties: Replace the content',
+      'Properties: Beside the content, right',
+      'Properties: Beside the content, left',
+      'Properties: Beside the content, bottom',
+      'Properties: Beside the content, top',
+      'Properties: Over the content',
+      'Properties: Off',
+    ]);
+    expect(props[1].description).toBe('Properties is too wide to sit beside the content');
+    expect(props[5].description).toBeUndefined();
+    // a reason flipping flips the row
+    const notesOver = () => place.presets!(undefined).find((r) => r.id === 'notes:over')!;
+    expect(notesOver().description).toBeUndefined();
+    busy.set('Notes is saving');
+    expect(notesOver().description).toBe('Notes is saving');
+    expect(place.check!({ ref: 'notes', placement: 'over' }, undefined)).toBe('Notes is saving');
+    busy.set(undefined);
+    expect(place.check!({ ref: 'notes', placement: 'over' }, undefined)).toBeUndefined();
+    const ran = await place.run({ ref: 'chart', placement: 'beside-right' }, undefined, new AbortController().signal, {
+      origin: 'person',
+    });
+    expect(ran).toMatchObject({ message: 'Chart: Beside the content, right', changed: true });
+    expect(s.placements.placed('chart')).toEqual({ placement: 'beside', side: 'right' });
   });
 });

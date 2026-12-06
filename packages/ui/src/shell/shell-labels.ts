@@ -91,6 +91,19 @@ export interface ShellLabels {
   readonly moveBeside: (title: string) => string;
   readonly moveOutOfGroup: string;
   readonly moveBesideContent: string;
+  /**
+   * The placements on the stage (shell §2.1, Placements): a row each (Move to, `view.place`, a view's toolbar item), a
+   * side a view does not take, the command and what it says.
+   */
+  readonly placeReplace: string;
+  readonly placeBeside: (side: Side) => string;
+  readonly placeOver: string;
+  readonly placeOff: string;
+  readonly notAtSide: (title: string, side: Side) => string;
+  readonly placeViewTitle: string;
+  readonly placedMessage: (title: string, where: string) => string;
+  /** A view's toolbar item's menu button (`placementItem`): "Place Chart". */
+  readonly placeView: (title: string) => string;
   /** `view.move`: its title, its param's label, why it cannot run or did not. */
   readonly moveViewTitle: string;
   readonly noSuchPlace: string;
@@ -236,6 +249,14 @@ export const DefaultShellLabels: ShellLabels = {
   moveBeside: (title) => `Beside ${title}`,
   moveOutOfGroup: 'Out of its group',
   moveBesideContent: 'Beside the content',
+  placeReplace: 'Replace the content',
+  placeBeside: (side) => `Beside the content, ${side}`,
+  placeOver: 'Over the content',
+  placeOff: 'Off',
+  notAtSide: (title, side) => `${title} does not sit at the ${side}`,
+  placeViewTitle: 'Place a view on the stage',
+  placedMessage: (title, where) => `${title}: ${where}`,
+  placeView: (title) => `Place ${title}`,
   moveViewTitle: 'Move a view to a place',
   noSuchPlace: 'No such place',
   besideMain: 'Beside the main view',

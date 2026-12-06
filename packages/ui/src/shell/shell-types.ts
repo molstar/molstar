@@ -7,7 +7,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '../components/context-menu/context-menu.js';
 import type { IconRef } from '../components/icon/icon.js';
-import type { Child } from '../dom/index.js';
+import type { Child, MaybeReactive } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
 import type { DockTarget, Rect, ShellLayout, Side, ViewMoves, ViewRef } from './layout.js';
 import type { ShellLabels } from './shell-labels.js';
@@ -46,6 +46,19 @@ export type ViewHome = string | 'left' | 'right' | 'bottom' | 'float' | 'card' |
 
 /** A side of a node in the main area's region. */
 export type StageSide = Side;
+
+/** Where a view is placed on the stage (shell §2.1, Placements): instead of the content, beside it, over it, or not. */
+export type StagePlacement = 'replace' | 'beside' | 'over' | 'off';
+
+/**
+ * Where a view may be placed on the stage (shell §2.1, Placements): `sides`, where it may lie beside the content (the
+ * first the default; none: every side); `refuse`, a placement it cannot take now, with the reason in the app's words
+ * (a state followed: a reason that comes and goes greys a row and gives it back).
+ */
+export interface ViewPlacements {
+  readonly sides?: readonly StageSide[];
+  readonly refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>>;
+}
 
 /**
  * A pane's status as the layout knows it (shell §2.1), for the pane's own content to react to (a stage shows its
@@ -152,6 +165,8 @@ export interface ShellViewDef {
    * default `DefaultGroupSize`) and `home: 'top'` in a split (`size`, default `DefaultTopSize`; shell §2.1).
    */
   readonly region?: { readonly side?: StageSide; readonly size?: number };
+  /** Where it may be placed on the stage, and what it refuses with its reason (`ShellModel.place`, shell §2.1). */
+  readonly placements?: ViewPlacements;
   /** `many`: the app opens instances by a key, each its own place and state (two plots side by side). */
   readonly instances?: 'single' | 'many';
   /** False: its geometry is not part of a saved layout (it opens at its default place and size each time). */

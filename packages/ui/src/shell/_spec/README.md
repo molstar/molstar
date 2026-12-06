@@ -954,6 +954,9 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `aboveMain`, `overMainTop`, `maximize`, `showEveryPane`, `arrangeGrid`, `closePane`; the layout rows (D2, D11):
   `resetLocation`, `layoutsMenu`, `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)` ("Beside Notes"),
   `moveOutOfGroup`, `moveBesideContent`.
+- **Placements** (§2.1): a row each, `placeReplace`, `placeBeside(side)`, `placeOver`, `placeOff`; a side a view does
+  not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the command,
+  `placeViewTitle`, `placedMessage(title, where)`.
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
   `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,

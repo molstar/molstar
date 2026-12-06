@@ -24,9 +24,9 @@ import {
   type ViewRef,
 } from './layout.js';
 import type { ShellModel } from './shell-model.js';
+import type { StagePlacement } from './shell-types.js';
 
-/** Where a view is placed on the stage (shell §2.1): instead of the content, beside it, over it, or not at all. */
-export type StagePlacement = 'replace' | 'beside' | 'over' | 'off';
+export type { StagePlacement, ViewPlacements } from './shell-types.js';
 
 /** What `place` did: moved (`changed`) or already so, or refused with the reason in the app's words. */
 export type PlaceResult =
@@ -76,6 +76,15 @@ export function sideOf(l: ShellLayout, group: string): Side | undefined {
     n = n.children[at];
   }
   return undefined;
+}
+
+/** A reason as it is now: a plain value, or a state's (or a state holder's) value; a bare stream reads as none. */
+function reasonNow(r: unknown): string | undefined {
+  if (typeof r === 'string') return r || undefined;
+  if (!r || typeof r !== 'object') return undefined;
+  const state = 'asReadonly' in r ? (r as { asReadonly: unknown }).asReadonly : r;
+  const v = state && typeof state === 'object' && 'value' in state ? (state as { value: unknown }).value : undefined;
+  return typeof v === 'string' && v ? v : undefined;
 }
 
 function holdsGroup(n: LayoutNode, id: string): boolean {
@@ -146,15 +155,46 @@ export class StagePlacements {
     return this.#last.get(ref) ?? { placement: 'beside', side: this.firstSide(ref) };
   }
 
-  /** The side `beside` takes when none is given: the view's first (`region.side`), else the right. */
+  /** The side `beside` takes when none is given: the view's first (`placements.sides`, `region.side`), else the right. */
   firstSide(ref: ViewRef): Side {
-    return this.#shell.view(ref)?.region?.side ?? 'right';
+    const def = this.#shell.view(ref);
+    return def?.placements?.sides?.[0] ?? def?.region?.side ?? 'right';
+  }
+
+  /**
+   * Why `ref` cannot be placed so now, in the app's words, or undefined (shell §2.1, Refusals): the view's own reason
+   * (`placements.refuse`, read now), a side it does not take; for the person, the lock, a view not chosen or kept out
+   * of the region (docking L1), a view they cannot remove taken off.
+   */
+  refusal(ref: ViewRef, placement: StagePlacement, side?: Side, by: 'person' | 'app' = 'person'): string | undefined {
+    const s = this.#shell;
+    const def = s.view(ref);
+    if (!def) return s.labels.noSuchView;
+    const own = reasonNow(def.placements?.refuse?.[placement]);
+    if (own) return own;
+    const sides = def.placements?.sides;
+    if (placement === 'beside' && sides && !sides.includes(side ?? this.firstSide(ref))) {
+      return s.labels.notAtSide(def.title, side ?? this.firstSide(ref));
+    }
+    const title = s.paneTitle(ref).value;
+    if (placement === 'off') {
+      const away = this.placementOf(ref);
+      return by === 'person' && def.removable === false && away !== 'over' && away !== 'off'
+        ? s.labels.cannotRemove(title)
+        : undefined;
+    }
+    if (by === 'person' && s.locked.value) return s.labels.layoutLocked;
+    if (by === 'person' && !s.mayMove(ref, true)) return s.labels.cannotMove(title);
+    const moves = def.moves;
+    return moves && moves !== true && moves.region === false ? s.labels.cannotMove(title) : undefined;
   }
 
   /** Places `ref` (shell §2.1, `ShellModel.place`), under `rules`. */
   place(ref: ViewRef, placement: StagePlacement, side: Side | undefined, rules: MoveRules): PlaceResult {
     const s = this.#shell;
-    if (!s.view(ref)) return { ok: false, reason: s.labels.noSuchView };
+    // a refusal changes nothing (shell §2.1, Refusals)
+    const reason = this.refusal(ref, placement, side, rules.person ? 'person' : 'app');
+    if (reason) return { ok: false, reason };
     const before = this.placed(ref);
     const to: Placed = placement === 'beside' ? { placement, side: side ?? this.firstSide(ref) } : { placement };
     if (motionOf(before, to) === 'none') return { ok: true, changed: false };
