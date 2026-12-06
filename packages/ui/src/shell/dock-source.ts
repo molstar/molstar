@@ -65,10 +65,12 @@ export function dockSource(shell: ShellModel, root: Element, target: Element): D
     const ref = refOf(shell, edge);
     return ref ? { dragged: { kind: 'view', ref }, el: edge, header: false } : undefined;
   }
-  // A band's end (shell D10: no header, no title): its fold and ⋯ are its handle; a click on them stays theirs, a press
+  // A band's end (shell D10: no header, no title): its fold is its handle (the ⋯ is the menu's: it opens on the press), a press
   // moved past the slop drags the band's view.
   const end = target.closest<HTMLElement>('[data-band-end]');
   if (end) {
+    // not the ⋯ (it opens its menu on the press: the row it is released on is that gesture's)
+    if (target.closest('[aria-haspopup]')) return undefined;
     const ref = end.closest('[data-band]')?.getAttribute('data-band');
     return ref && findView(shell.layout.value, ref)
       ? { dragged: { kind: 'view', ref }, el: end, header: false }

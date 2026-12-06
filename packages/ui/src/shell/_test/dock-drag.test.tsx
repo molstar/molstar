@@ -587,14 +587,40 @@ describe('dock-drag: a band', () => {
     expect(m.shell.bands.of('files')?.edge).toBe('bottom');
   });
 
-  it('a click on the fold still folds, with no drag', () => {
+  it('pressing ⋯ and moving 20 px opens the menu and drags nothing; released on a row, the row runs', () => {
+    const { m, end } = banded();
+    const menu = end.querySelector<HTMLElement>('[data-band-menu] button')!;
+    const before = m.shell.layout.value;
+    menu.dispatchEvent(pointer('pointerdown', 600, 10));
+    flush();
+    const row = [
+      ...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]'),
+    ].find((r) => r.textContent?.includes('Push'))!;
+    expect(row).toBeDefined();
+    menu.dispatchEvent(pointer('pointermove', 620, 12));
+    flushFrame();
+    expect(m.q('[data-msui-dock]')?.hasAttribute('data-zone') && overlay(m).hidden === false).toBe(false);
+    row.dispatchEvent(pointer('pointerup', 620, 12));
+    row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    flush();
+    expect(m.shell.layout.value).not.toBe(before);
+    expect(m.shell.bands.modeOf('files')).toBe('push');
+  });
+
+  it('the fold: a press moved under the slop folds; a drag released over it does not', () => {
     const { m, fold } = banded();
     fold.dispatchEvent(pointer('pointerdown', 600, 10));
-    fold.dispatchEvent(pointer('pointerup', 600, 10));
+    fold.dispatchEvent(pointer('pointermove', 602, 11));
+    fold.dispatchEvent(pointer('pointerup', 602, 11));
     fold.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     flush();
     expect(m.shell.bands.of('files')?.folded).toBe(true);
-    expect(overlay(m).hidden).toBe(true);
+    m.dispose();
+    const { m: n, fold: f2 } = banded();
+    drag(n, f2, [600, 10], [430, 300], false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    up(n, f2, [600, 10]);
+    expect(n.shell.bands.of('files')?.folded).toBeFalsy();
   });
 });
 
