@@ -53,13 +53,17 @@ export interface ExportPorts {
 }
 
 /** The request's options a view may leave out, each cleared when it does (`ExportModel.edit` merges). */
-const cleared: Pick<ImageRequest, 'crop' | 'transparent' | 'overlays' | 'quality' | 'headroom' | 'illumination'> = {
+const cleared: Pick<
+  ImageRequest,
+  'crop' | 'transparent' | 'overlays' | 'quality' | 'headroom' | 'illumination' | 'guardBand'
+> = {
   crop: undefined,
   transparent: undefined,
   overlays: undefined,
   quality: undefined,
   headroom: undefined,
   illumination: undefined,
+  guardBand: undefined,
 };
 
 // the image's options, from their own module (`image-options.ts`)
@@ -144,6 +148,8 @@ export class ExportImageModel {
   readonly name = new State('');
   /** v5's path tracer option, sent with the look's illumination on. */
   readonly illumination = new State({ extraIterations: 1 });
+  /** The frame rendered past its edges (`ImageRequest.guardBand`): first the config's, sent where it differs. */
+  readonly guardBand: State<boolean>;
   /**
    * v5's Auto-crop switch: on, every render crops to its content (the box shown follows it); on for a new export (the
    * author's default, viewer › Export). Set through `setAutoCrop`.
@@ -205,9 +211,15 @@ export class ExportImageModel {
     );
     this.#lit = lookState ? derive(lookState, (l) => !!l.illumination?.on) : new State(false);
     const params = imageParams(options.formats ?? AllFormats);
-    this.form = new ParamsFormModel(params, PD.getDefaultValues(params), {
-      onChange: (v, changed) => this.#fromForm(v, changed),
-    });
+    const banded = plugin.config.export.image.guardBand === 'auto';
+    this.guardBand = new State(banded);
+    this.form = new ParamsFormModel(
+      params,
+      { ...PD.getDefaultValues(params), guardBand: banded },
+      {
+        onChange: (v, changed) => this.#fromForm(v, changed),
+      },
+    );
     const part = (except: boolean) => {
       const sub = pickParams(params, FrameKeys, except);
       const pick = (v: Record<string, unknown>) => Object.fromEntries(Object.keys(sub).map((k) => [k, v[k]]));
@@ -235,6 +247,7 @@ export class ExportImageModel {
         crop: this.crop,
         illumination: this.illumination,
         lit: this.#lit,
+        guardBand: this.guardBand,
       },
       (v) => {
         const size: ImageRequest['size'] =
@@ -257,6 +270,7 @@ export class ExportImageModel {
           ...(Object.keys(overlays).length ? { overlays } : {}),
           ...(v.autoCrop ? { crop: 'auto' as const } : v.crop ? { crop: { ...v.crop } } : {}),
           ...(v.lit ? { illumination: { ...v.illumination } } : {}),
+          ...(v.guardBand !== banded ? { guardBand: v.guardBand ? ('auto' as const) : ('off' as const) } : {}),
         };
       },
     );
@@ -490,6 +504,7 @@ export class ExportImageModel {
     this.legend.set(v.legend);
     this.name.set(v.name);
     this.illumination.set({ extraIterations: v.extraIterations });
+    this.guardBand.set(v.guardBand);
   }
 
   /** The smallest crop a side, as fractions of the frame: `config.export.crop.minPx` of its pixels. */

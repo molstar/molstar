@@ -50,6 +50,12 @@ export interface ImageRequest {
    * iterations that many times over the canvas's (0–5; none: `config.illumination.exportIterations`).
    */
   illumination?: { extraIterations?: number };
+  /**
+   * The frame rendered past its edges, so that the effects reading there (occlusion, shadows, outlines, bloom) see what
+   * lies outside the view (the engine's `ImageParams.guardBand`): `auto` as far as they reach; default
+   * `config.export.image.guardBand`.
+   */
+  guardBand?: 'off' | 'auto';
   signal?: AbortSignal;
 }
 
@@ -147,12 +153,12 @@ function postprocessingOf(look: CanvasLook) {
  * the floor). An effect that reaches past what a tile can overlap (a quarter of it stays its own) reads the frame's
  * context where it can (occlusion, shadows, bloom, illumination's paths: `traced`, the context keeping its tracing
  * input); the others cannot tile at this zoom: they are `off`, the others'
- * reach the overlap. The guard band (`config.export.image.guardBand`: `auto`, `band` frame pixels a side, the effects'
+ * reach the overlap. The guard band (`guardBand`, the request's or `config.export.image.guardBand`: `auto`, `band` frame pixels a side, the effects'
  * whole reach, at most an eighth of the longer side): the frame rendered past its edges (one tile only where it fits
  * with it), the context's depths (`contextScale`, else 0) covering `contextGuard` past them where an effect reaches
  * farther (`ImageTiles.context`). The engine rounds the band up to its passes' grids: an estimate.
  */
-export function gridOf(w: number, h: number, env: PlanEnv) {
+export function gridOf(w: number, h: number, env: PlanEnv, guardBand = env.config.export.image.guardBand) {
   const cap = env.config.export.tile.maxTargetPx;
   const device = env.maxTarget ?? Number.POSITIVE_INFINITY;
   const maxSide = cap > 0 ? Math.min(cap, device) : device;
@@ -168,7 +174,7 @@ export function gridOf(w: number, h: number, env: PlanEnv) {
   const most = ImageTiles.maxOverlap(maxSide);
   const values = postprocessingOf(env.look);
   const ill = illuminationOf(env.look, view.ppu);
-  const banded = env.config.export.image.guardBand === 'auto';
+  const banded = guardBand === 'auto';
   const full = chainReach(DefaultCanvasEffects, values, view, 0);
   const illFull = ill ? Math.max(full.overlap - full.chain, ill.paths + ill.denoise) + full.chain : 0;
   const band = banded ? Math.min(Math.max(full.overlap, illFull), ImageTiles.maxGuard(w, h)) : 0;
@@ -281,10 +287,15 @@ export function resolvePlan(req: ImageRequest, env: PlanEnv): ExportPlan | Comma
         },
       );
   }
-  const grid = gridOf(w, h, env);
+  const grid = gridOf(w, h, env, guardBandOf(req, env));
   // what reaches past a tile's overlap at this zoom and reads no context: turned off for the render, one warning
   const off = grid.tiles > 1 ? grid.off : [];
   return { width: w, height: h, tiles: grid.tiles, off, bytes: peakBytes(w, h, req, grid) };
+}
+
+/** The request's guard band, else the config's. */
+export function guardBandOf(req: ImageRequest, env: PlanEnv) {
+  return req.guardBand ?? env.config.export.image.guardBand;
 }
 
 export function isRefusal(v: ExportPlan | CommandRefusal): v is CommandRefusal {

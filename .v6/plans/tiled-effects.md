@@ -328,11 +328,12 @@ outlines, depth of field) within the bar on WebGL2, WebGL1 and WebGPU.
 
 Left:
 
-- The image panel's control in Struct\*'s viewer (the config only today).
 - Whether the interactive canvas gets the band too (a larger drawing buffer, the viewport its middle; costs every
   frame, so likely not).
 - Bloom's band in its period (128) is twice the cap at 480², and past a quarter of a target of 384 or less (cut there):
   whether `auto` should round down where that overshoots.
+
+Done: the image panel's control in Struct\*'s viewer (Guard band, the config's at first; `ImageRequest.guardBand`).
 
 ### 7. Removals
 

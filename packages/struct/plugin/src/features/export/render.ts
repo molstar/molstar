@@ -24,7 +24,7 @@ import {
   type ImageRequest,
   type ImageResult,
 } from './plan.js';
-import { gridOf, type PlanEnv } from './plan.js';
+import { gridOf, guardBandOf, type PlanEnv } from './plan.js';
 import { drawLegends, type ImageLegend } from './legend-overlay.js';
 
 /** The image pass of each canvas, made once and kept (its targets are released after each render). */
@@ -73,7 +73,7 @@ function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly
     clipGhost: p.clipGhost,
     dpoitIterations: p.dpoitIterations,
     volumeResolutionScale: p.volumeResolutionScale,
-    guardBand: { name: env.config.export.image.guardBand, params: {} },
+    guardBand: { name: guardBandOf(req, env), params: {} },
     illumination: {
       ...p.illumination,
       maxIterations: iterations,
@@ -228,7 +228,12 @@ function overlayInto(hdr: Float32Array, before: Uint8Array, after: Uint8Array) {
 /** The pass made ready for `plan` (props once: what reaches past a tile's overlap turned off with one warning). */
 function prepare(req: ImageRequest, plan: ExportPlan, env: RenderEnv) {
   const c = env.canvas3d;
-  const grid = gridOf(plan.width, plan.height, { ...env, maxTarget: ImagePass.maxTargetSize(c.graphics) });
+  const grid = gridOf(
+    plan.width,
+    plan.height,
+    { ...env, maxTarget: ImagePass.maxTargetSize(c.graphics) },
+    guardBandOf(req, env),
+  );
   let pass = Passes.get(c);
   if (!pass) Passes.set(c, (pass = c.getImagePass({})));
   // what reaches past a tile's overlap at this zoom and reads no context (`gridOf`): turned off for the render

@@ -128,6 +128,9 @@ describe('tiles: past the render target, known before any render', () => {
       expect((fits.ok && (fits.value as ExportPlan).bytes)!).toBeGreaterThan(2048 * 2048 * 4 * 2);
       const edge = resolved(q, { size: { width: 4096, height: 4096 }, format: 'rgba' });
       expect(edge).toMatchObject({ ok: true, value: { tiles: 4 } });
+      // the request's over the config's
+      const off = resolved(q, { size: { width: 4096, height: 4096 }, format: 'rgba', guardBand: 'off' });
+      expect(off).toMatchObject({ ok: true, value: { tiles: 1 } });
     } finally {
       await q.dispose();
     }

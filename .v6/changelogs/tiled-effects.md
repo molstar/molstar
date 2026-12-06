@@ -28,7 +28,8 @@
 - Images (whole or tiled) can render past the frame's edges (`ImageParams.guardBand`, off by default; Struct\*:
   `config.export.image.guardBand`), so that occlusion, shadows, outlines, bloom, depth of field and antialiasing shade
   the edges by what lies just outside the view: `auto` as far as the effects reach, at most an eighth of the frame's
-  longer side; occlusion and shadows reaching farther read the frame's context's depth there.
+  longer side; occlusion and shadows reaching farther read the frame's context's depth there. Struct\*'s image panel
+  sets it per image (Guard band; `ImageRequest.guardBand`).
 - Illumination renders in tiled images (no longer turned off or refused; Struct\*: no longer `untileable`): its noise
   is the frame's, its rays past a tile read the frame's context (its depth, colour, normals and thickness), and an
   image traces at the quality its iteration sets, never adapted to the frame time (`targetFps`; the screenshot's

@@ -2532,7 +2532,8 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   turned off for that render with one warning (`struct.export.effects-off`). The grid is known when the frame resolves.
   `config.export.image.guardBand: 'auto'` renders past the frame's edges as far as the effects reach (the engine's
   `ImageParams.guardBand`, at most an eighth of the longer side), so that its edges are shaded by what lies outside the
-  view: the frame one tile only where it fits with its band, the band counted in the estimate.
+  view: the frame one tile only where it fits with its band, the band counted in the estimate. A request's `guardBand`
+  overrides the config's (the image panel's Guard band, sent where it differs).
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
   canvas's props (the image as the canvas draws it), the look's background asked for (the pass draws the canvas's: the
   shown one, `drawnBackground`), the request's transparency and overlays (axes, scale drawn into the pixels; the Legend,

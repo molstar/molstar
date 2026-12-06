@@ -167,6 +167,17 @@ describe("v5's screenshot (packages/plugin/core/src/util/viewport-screenshot.ts)
     expect([ImageParams.width.min, ImageParams.height.min]).toEqual([128, 128]);
   });
 
+  it('Guard band (not v5’s): the config’s at first, sent where it differs, the image pass rendering past the edges', async () => {
+    const m = image();
+    expect(m.form.values.value.guardBand).toBe(false);
+    expect(m.request.value.guardBand).toBeUndefined();
+    m.form.set('guardBand', true);
+    expect(m.request.value.guardBand).toBe('auto');
+    await m.render();
+    expect(fake.props.at(-1)!.guardBand).toEqual({ name: 'auto', params: {} });
+    m.dispose();
+  });
+
   it('v5 camera info (Position … Radius) and Copy MVS JSON', async () => {
     const r = await plugin.commands.run('camera.snapshot', {});
     const f = cameraFacts(r.value!);

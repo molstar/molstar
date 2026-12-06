@@ -186,6 +186,12 @@ export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
         description: "The path tracer's iterations doubled this many times (with the look's illumination on)",
       },
     ),
+    // the engine's guard band (`ImageRequest.guardBand`); the form's default the config's (`ExportImageModel`)
+    guardBand: PD.Boolean(false, {
+      label: 'Guard band',
+      description:
+        'Renders past the image edges, so that occlusion, shadows, outlines and bloom near them see what lies outside (slower)',
+    }),
   };
 }
 /**
