@@ -28,7 +28,7 @@ describe('flattenSheet', () => {
 
   it('crosses the selector lists, splitting at the commas outside parentheses and strings', () => {
     expect(squash(flattenSheet('.a, .b { :is(.c, .d) & { top: 0; } &[title="x,y"] { left: 0; } }'))).toBe(
-      ':is(.c, .d) .a, :is(.c, .d) .b {top: 0;} .a[title="x,y"], .b[title="x,y"] {left: 0;}',
+      ':is(.c, .d) :is(.a, .b) {top: 0;} :is(.a, .b)[title="x,y"] {left: 0;}',
     );
   });
 
@@ -70,5 +70,42 @@ describe('flattenSheet', () => {
     expect(squash(flattenSheet('.a { /* a { b } */ content: "{"; & .b { top: 0; } left: 1; }'))).toBe(
       '.a {content: "{"; left: 1;} .a .b {top: 0;}',
     );
+  });
+
+  it('does not take a comment marker inside a string for a comment', () => {
+    expect(squash(flattenSheet('.a { content: "/*"; & .b { top: 0; } } /* x */ .c { left: 0; }'))).toBe(
+      '.a {content: "/*";} .a .b {top: 0;} .c {left: 0;}',
+    );
+  });
+
+  it('writes a later `&` as the element the parent matches, only a leading one as the parent itself', () => {
+    expect(squash(flattenSheet('.p .a { & + & { top: 0; } }'))).toBe('.p .a + :is(.p .a) {top: 0;}');
+    expect(squash(flattenSheet('div { .x& { top: 0; } }'))).toBe('.x:is(div) {top: 0;}');
+  });
+
+  it('leaves a `&` inside a string or an attribute value alone', () => {
+    expect(squash(flattenSheet('.a { &[title="&"] { top: 0; } [title="&"] { left: 0; } }'))).toBe(
+      '.a[title="&"] {top: 0;} .a [title="&"] {left: 0;}',
+    );
+  });
+
+  it('takes a parent list as one `:is()`, as browsers do, whatever its members’ specificities', () => {
+    expect(squash(flattenSheet('.a, #b { &:hover { top: 0; } .c { left: 0; } }'))).toBe(
+      ':is(.a, #b):hover {top: 0;} :is(.a, #b) .c {left: 0;}',
+    );
+  });
+
+  it('keeps the declarations of a layer block nested in a rule', () => {
+    expect(squash(flattenSheet('.a { @layer x { color: red; } }'))).toBe('.a {color: red;}');
+  });
+
+  it('orders the rules by the layers’ order statement, not by where they come, the unlayered rules last', () => {
+    expect(
+      squash(
+        flattenSheet(
+          '@layer low, high; .free { top: 3; } @layer high { .h { top: 2; } } @layer low { .l { top: 1; } }',
+        ),
+      ),
+    ).toBe('.l {top: 1;} .h {top: 2;} .free {top: 3;}');
   });
 });

@@ -7,8 +7,9 @@
 // A stylesheet's text written for jsdom: jsdom's parser refuses a nested rule whose selector does not begin with `&`
 // (`[data-x] > &`, `.a:hover &`: valid CSS nesting that browsers read) and applies no rule inside an `@layer`. The text
 // returned has every nested rule written flat (its selector resolved against its parents', a nested at-rule wrapping
-// the rule it sits in) and every layer unwrapped, so the computed styles hold every rule the browser applies, in source
-// order (the layers' priority order is not kept). Pure and dependency free: the test setup loads it for every file.
+// the rule it sits in) and every layer unwrapped, so the computed styles hold every rule the browser applies. The rules of a layer
+// come in the order the sheet's `@layer a, b;` statement gives (the later layer wins at equal specificity, whatever the
+// order the sheet's pieces were registered in), the unlayered rules last. Pure and dependency free: the test setup loads it for every file.
 
 interface Block {
   readonly prelude: string;
@@ -17,9 +18,30 @@ interface Block {
   readonly children: Block[];
 }
 
-/** The blocks of a CSS text, comments taken out; braces inside a string do not open a block. */
-function parse(text: string): Block[] {
-  const source = text.replace(/\/\*[\s\S]*?\*\//g, '');
+/** The text without its comments: those inside a string are text. */
+function stripComments(text: string): string {
+  let out = '';
+  let quote = '';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      out += ch;
+      if (ch === '\\' && i + 1 < text.length) out += text[++i];
+      else if (ch === quote) quote = '';
+    } else if (ch === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      i = end < 0 ? text.length : end + 1;
+    } else {
+      if (ch === '"' || ch === "'") quote = ch;
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/** The blocks of a CSS text, and the declarations (statements) outside them; braces inside a string open nothing. */
+function parse(text: string): { declarations: string; children: Block[] } {
+  const source = stripComments(text);
   let at = 0;
   const level = (): { declarations: string; children: Block[] } => {
     let declarations = '';
@@ -53,7 +75,7 @@ function parse(text: string): Block[] {
     declarations += source.slice(start);
     return { declarations, children };
   };
-  return level().children;
+  return level();
 }
 
 /** A selector list's members: split at the commas outside parentheses, brackets and strings. */
@@ -79,6 +101,10 @@ function splitList(list: string): string[] {
   return out.filter(Boolean);
 }
 
+/** The selectors as one parent: a list is `:is(list)`, which takes the specificity of its most specific member. */
+const asParent = (selectors: readonly string[]): string =>
+  selectors.length > 1 ? `:is(${selectors.join(', ')})` : selectors[0];
+
 /** Whether a selector has a combinator outside parentheses, brackets and strings: more than one compound. */
 function isComplex(selector: string): boolean {
   let depth = 0;
@@ -97,23 +123,36 @@ function isComplex(selector: string): boolean {
 }
 
 /**
- * A nested rule's selectors against its parents': `&` is each parent, no `&` is a descendant (or the combinator's). A
- * complex parent written where `&` does not begin the selector is wrapped in `:is()`, as `&` stands for the element it
- * matches: `.a & ` under `.b .c` is `.a :is(.b .c)`, and the `.a` may be the `.b`.
+ * A nested selector against its parent: a leading `&` is the parent itself (`&:hover` is the parent's last compound
+ * with `:hover`); any other `&` (outside a string) stands for the element the parent matches: the parent where it is a
+ * compound and begins one (`.x &`), else `:is(parent)` (`& + &` under `.p .a` is `.p .a + :is(.p .a)`, `.x&` under
+ * `div` is `.x:is(div)`); no `&` is a descendant (a leading combinator is its own).
  */
-function resolve(parents: readonly string[] | undefined, list: string): string[] {
+function resolveOne(parent: string, selector: string): string {
+  let out = '';
+  let quote = '';
+  let used = false;
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i];
+    if (quote) {
+      out += ch;
+      if (ch === '\\' && i + 1 < selector.length) out += selector[++i];
+      else if (ch === quote) quote = '';
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+      out += ch;
+    } else if (ch === '&') {
+      used = true;
+      const begins = i === 0 || /[\s>+~(,]/.test(selector[i - 1]);
+      out += i === 0 || (begins && !isComplex(parent)) ? parent : `:is(${parent})`;
+    } else out += ch;
+  }
+  return used ? out : `${parent} ${selector}`;
+}
+
+function resolve(parent: string | undefined, list: string): string[] {
   const own = splitList(list);
-  if (!parents) return own;
-  const out: string[] = [];
-  for (const parent of parents)
-    for (const selector of own) {
-      if (!selector.includes('&')) out.push(`${parent} ${selector}`);
-      else {
-        const inner = selector.startsWith('&') || !isComplex(parent) ? parent : `:is(${parent})`;
-        out.push(selector.replaceAll('&', inner));
-      }
-    }
-  return out;
+  return parent === undefined ? own : own.map((selector) => resolveOne(parent, selector));
 }
 
 const Verbatim = /^@(?:keyframes|-webkit-keyframes|font-face|property|counter-style|font-feature-values|page)\b/i;
@@ -123,28 +162,48 @@ function verbatim(b: Block): string {
   return `${b.prelude} {${[b.declarations.trim(), inner].filter(Boolean).join('\n')}}`;
 }
 
-function write(blocks: readonly Block[], parents: readonly string[] | undefined, out: string[]) {
+/** The rules written so far by layer ('' for no layer), in the order each layer was first met. */
+type Sink = Map<string, string[]>;
+const lines = (sink: Sink, layer: string): string[] => {
+  let l = sink.get(layer);
+  if (!l) sink.set(layer, (l = []));
+  return l;
+};
+
+let anonymous = 0;
+
+function write(blocks: readonly Block[], parent: string | undefined, layer: string, sink: Sink) {
   for (const b of blocks) {
-    if (b.prelude.startsWith('@layer')) write(b.children, parents, out);
-    else if (Verbatim.test(b.prelude)) out.push(verbatim(b));
+    if (b.prelude.startsWith('@layer')) {
+      const name = b.prelude.slice('@layer'.length).trim() || `\0${anonymous++}`;
+      const own = b.declarations.trim();
+      const full = layer ? `${layer}.${name}` : name;
+      if (parent && own) lines(sink, full).push(`${parent} {${own}}`);
+      write(b.children, parent, full, sink);
+    } else if (Verbatim.test(b.prelude)) lines(sink, layer).push(verbatim(b));
     else if (b.prelude.startsWith('@')) {
-      const inner: string[] = [];
+      const inner: Sink = new Map();
       const own = b.declarations.trim();
-      if (parents && own) inner.push(`${parents.join(', ')} {${own}}`);
-      write(b.children, parents, inner);
-      if (inner.length) out.push(`${b.prelude} {\n${inner.join('\n')}\n}`);
+      if (parent && own) lines(inner, layer).push(`${parent} {${own}}`);
+      write(b.children, parent, layer, inner);
+      for (const [l, rules] of inner) if (rules.length) lines(sink, l).push(`${b.prelude} {\n${rules.join('\n')}\n}`);
     } else {
-      const selectors = resolve(parents, b.prelude);
+      const selectors = resolve(parent, b.prelude);
       const own = b.declarations.trim();
-      if (own) out.push(`${selectors.join(', ')} {${own}}`);
-      write(b.children, selectors, out);
+      if (own) lines(sink, layer).push(`${selectors.join(', ')} {${own}}`);
+      write(b.children, asParent(selectors), layer, sink);
     }
   }
 }
 
-/** The stylesheet text with its nesting written flat and its layers unwrapped. */
+/** The stylesheet text with its nesting written flat and its layers unwrapped, in their order. */
 export function flattenSheet(text: string): string {
-  const out: string[] = [];
-  write(parse(text), undefined, out);
-  return out.join('\n');
+  const root = parse(text);
+  const sink: Sink = new Map();
+  write(root.children, undefined, '', sink);
+  const declared: string[] = [];
+  for (const m of root.declarations.matchAll(/@layer\s+([^;{]+);/g))
+    for (const name of splitList(m[1])) if (!declared.includes(name)) declared.push(name);
+  const order = [...declared, ...[...sink.keys()].filter((k) => k && !declared.includes(k)), ''];
+  return order.flatMap((l) => sink.get(l) ?? []).join('\n');
 }
