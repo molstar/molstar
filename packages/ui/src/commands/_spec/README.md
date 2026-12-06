@@ -548,8 +548,9 @@ The keys for what is active (the list's, or the sentence's), as caps.
 - **A find mode**, by a source's prefix typed in the list (that source alone; the prefix removed, back to the list with
   the text), or opened for it (`findMode`: `true` every source, or a source's id; `initial` its query; a prefix typed
   still narrows to its source). The query in its own box (the head; its name `labels.find`, its placeholder the
-  source's); under it one line: the source's `hint` (else `labels.hint`), or the query's parse error (`check`) in the
-  danger ink, the box's `aria-describedby`; a parse error runs no search.
+  source's); under it one line: the source's `hint` while the query is empty or fine (its language), `labels.hint`
+  ("Type to find.") only while it is empty, or the query's parse error (`check`) in the danger ink, the box's
+  `aria-describedby`; empty, the line keeps its height; a parse error runs no search.
 - **Prefixes never shadow**: a find source whose prefix starts, or is started by, one of the menu's prefixes (`?` help
   included) is refused when the menu is made (`checkFindPrefixes`, an error naming both). Why: typed, one would open and
   the other could never be reached.

@@ -124,6 +124,20 @@ describe('find in the command menu', () => {
     expect(t.status()).toBe('Nothing found.');
   });
 
+  it('find’s own hint ("Type to find.") only under an empty query; a source without one leaves the line empty', () => {
+    const t = open({}, { findMode: true });
+    expect(t.note()?.textContent).toBe('Type to find.');
+    t.type('a');
+    expect(t.note()?.textContent).toBe('');
+    t.type('');
+    expect(t.note()?.textContent).toBe('Type to find.');
+    // a source without a hint (Symbols): its find mode as every source's
+    t.type('@');
+    expect(t.note()?.textContent).toBe('Type to find.');
+    t.type('@e');
+    expect(t.note()?.textContent).toBe('');
+  });
+
   it('searches once a frame after the keys, says Searching… until the async source answers', async () => {
     const t = open();
     t.type('@');

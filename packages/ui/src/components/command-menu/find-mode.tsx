@@ -130,10 +130,12 @@ export function FindMode(props: FindModeProps) {
     pending = undefined;
     pickOnLand = undefined;
     const { sources: from, query: q } = parseFind(sources, t, props.scope);
-    const hint = (from.length === 1 ? from[0].hint : undefined) ?? labels.hint;
+    // a source's hint (its query's language) while the query is empty or fine; find's own ("Type to find.") only
+    // while it is empty (commands §5.6)
+    const own = from.length === 1 ? from[0].hint : undefined;
     if (!q) {
       groups.set([]);
-      note.set({ text: hint });
+      note.set({ text: own ?? labels.hint });
       spoken.set('');
       return;
     }
@@ -141,7 +143,7 @@ export function FindMode(props: FindModeProps) {
       const error = s.check?.(q);
       if (error) return fail(new Error(error));
     }
-    note.set({ text: hint });
+    note.set({ text: own ?? '' });
     const mine = new AbortController();
     running = mine;
     const outcomes = from.map((s): Outcome | Promise<Outcome> => {
