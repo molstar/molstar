@@ -381,7 +381,8 @@ describe.skipIf(!WebGPU.module)('blob surfaces on WebGPU', () => {
         expect(c.errors).toEqual([]);
         const { vertices, vertexCount } = (await c.mesh.arena.read(graphics.compute!, c.mesh.vertexCount))!;
         for (let i = 0; i < 4 * vertexCount; ++i) expect(Number.isFinite(vertices[i])).toBe(true);
-        // the ellipsoids' as the CPU's; spherical harmonics of radii 0 a few triangles apart (degenerate fits)
+        // the ellipsoids' as the CPU's; spherical harmonics of radii 0 a few triangles apart: the CPU's radius table
+        // (rows by the blob's size), radii near the clamp making the density steep (the GPU's from the coefficients)
         if (blobShape.name === 'ellipsoid') expect(c.gpuTriangles).toBe(c.cpuTriangles);
       }
     } finally {

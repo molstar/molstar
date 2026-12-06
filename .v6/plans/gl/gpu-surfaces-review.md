@@ -28,8 +28,10 @@
   after the extractions again reported on its own
   (`reportIncompleteSurface`'s `inputIncomplete`), no unfit marking (the next update sizes the field by its needs). 5:
   the GPU field skips a blob with a zero semi-axis (ellipsoids: the CPU's triangles exactly) or a zero radius
-  (spherical harmonics); open: spherical harmonics of radii 0 still a few triangles apart from the CPU's (1cbs: 3068
-  against 3000), degenerate fits. 2: a representation checks its visuals' choice again once an update settles or
+  (spherical harmonics); spherical harmonics of radii 0 a few triangles apart from the CPU's (1cbs: 3068 against
+  3000): the CPU's radius table (`buildRadiusLUT`, rows by the blob's reach in cells, 9 at the smallest), not the GPU
+  (its radius from the coefficients per cell): the table at 30 rows 3056, at 120 and 480 3060, the rest the CPU's
+  `fastAcos` / `fastAtan2`; radii near the `1e-3` clamp make `q` steep. Kept: the table's size is the CPU's speed. 2: a representation checks its visuals' choice again once an update settles or
   fails (`selectVisual`), recreating a visual once as the other variant; `gpuUnfit` keeps the element count that
   failed. 3: the margin's atom radius and `radiusOffset` times `min(2, sqrt(1 + ln 8 / smoothness))`; a 6000-atom ball
   at `blobSize` 8 to 30, `radiusOffset` 0 to 10, `smoothness` 1 to 3 inside by 0.85 Å or more. 4: the clustering's
