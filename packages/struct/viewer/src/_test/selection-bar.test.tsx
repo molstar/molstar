@@ -7,9 +7,9 @@
  */
 
 // The selection bar as the person meets it (viewer › Selection › Bar): hidden with nothing selected; the selection's
-// words with its count; Color, Show as, Hide and Clear, each its command, the ones that read atoms saying what they act
-// on; the selection's menu from its menu button (Focus, Make a component…, Measure…, Clip…, More in Selection). Recorded
-// before the bar moved onto ui's `SelectionBar`, so the move keeps them.
+// words with its count (a press focuses it), its ✕, Color, Show as and Hide, each its command; one Tab stop; the
+// selection's menu from ⋯ (Focus, Make a component…, Measure…, Clip…, More in Selection), above the bar. Recorded before
+// the bar moved onto ui's `SelectionBar`; its order and parts are GATE 2's decided ones (question 2).
 
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -67,16 +67,24 @@ describe('the selection bar', () => {
     expect(bar()!.textContent).not.toContain('8 residues');
   });
 
-  it('Color, Show as, Hide, then Clear last, in that order; each runs its command', async () => {
+  it('the words, its ✕ right after them, Color, Show as and Hide labelled, then ⋯, in that order; each runs its command', async () => {
+    // the decided order (GATE 2, question 2: the bar on ui's `SelectionBar`)
     await plugin.api.selection.set({ target: 'A:10-17' });
     await settle();
-    const names = ['Color', 'Show as', 'Hide', 'Clear the selection'];
     const all = [...bar()!.querySelectorAll<HTMLButtonElement>('button')];
-    const at = names.map((n) => all.indexOf(button(n)!));
-    expect(at.every((i) => i >= 0)).toBe(true);
-    // in this order, Clear last
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(at.at(-1)).toBe(Math.max(...all.map((b) => all.indexOf(b))));
+    const words = bar()!.querySelector<HTMLButtonElement>('[data-part="focus"]')!;
+    const more = bar()!.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+    expect(all).toEqual([
+      words,
+      button('Clear the selection'),
+      button('Color'),
+      button('Show as'),
+      button('Hide'),
+      more,
+    ]);
+    // labelled buttons, no separators between them
+    for (const name of ['Color', 'Show as', 'Hide']) expect(button(name)!.textContent?.trim()).toBe(name);
+    expect(bar()!.querySelector('[role="separator"]')).toBeNull();
     // what a press ran (opening the panel runs its own beside it)
     const press = async (name: string) => {
       ran = [];
@@ -99,6 +107,60 @@ describe('the selection bar', () => {
     expect(plugin.models.selection.summary.value.empty).toBe(true);
     // Restore in its place
     expect(bar()!.textContent).toContain('Selection cleared');
+  });
+
+  it('a press on the words focuses the selection', async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await settle();
+    ran = [];
+    bar()!.querySelector<HTMLButtonElement>('[data-part="focus"]')!.click();
+    await settle();
+    expect(ran).toContainEqual({ id: 'focus.set', args: expect.objectContaining({ target: 'selection' }) });
+    await plugin.commands.run('focus.clear');
+  });
+
+  it('one Tab stop, the arrows between its buttons', async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await settle();
+    const all = [...bar()!.querySelectorAll<HTMLButtonElement>('button')];
+    expect(all.filter((b) => b.tabIndex === 0)).toHaveLength(1);
+    all[0].focus();
+    all[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    await settle();
+    expect(document.activeElement).toBe(button('Clear the selection'));
+  });
+
+  it('⋯’s menu opens above the bar, its first row ringed from the keyboard (none from the pointer)', async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await settle();
+    const more = bar()!.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!;
+    more.getBoundingClientRect = () =>
+      ({ left: 100, right: 124, top: 500, bottom: 524, width: 24, height: 24, x: 100, y: 500, toJSON() {} }) as DOMRect;
+    // a key's click (no press count)
+    more.click();
+    await settle();
+    const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
+    const y = Number(/translate\([-\d.]+px, ([-\d.]+)px\)/.exec(menu.style.transform)?.[1]);
+    expect(y).toBeLessThan(500);
+    expect(document.activeElement).toBe(menu.querySelector('[role^="menuitem"]'));
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    // the pointer's click: the menu itself takes the focus, no row
+    more.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    const again = document.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(document.activeElement).toBe(again);
+  });
+
+  it('its ✕ from the keyboard empties it and gives the focus to the canvas', async () => {
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await settle();
+    const clear = button('Clear the selection')!;
+    clear.focus();
+    clear.click();
+    await settle();
+    expect(plugin.models.selection.summary.value.empty).toBe(true);
+    expect(document.activeElement).toBe(m.el.querySelector('[data-msui-stage-canvas]'));
   });
 
   it('the selection’s menu from its menu button: Focus, Make a component…, Measure…, Clip…, More in Selection', async () => {
