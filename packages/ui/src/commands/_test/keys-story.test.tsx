@@ -9,7 +9,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../dom/index.js';
-import { ContextsView, keysDemo, LadderView } from '../_stories/keys.stories.js';
+import { ContextsView, keysDemo, LadderView } from '../_stories/keys-demo.js';
 
 // The keys story plays through the real manager and ladder: contexts sharing Space, Help's one row, three rungs.
 

@@ -17,7 +17,7 @@ import { SelectionBar, type SelectionKindCount } from '../selection-bar.js';
 import { DefaultStatusLabels } from '../status-line.js';
 import { KeyPlatform } from '../../commands/keys.js';
 import { axeViolations } from '../../testing/axe.js';
-import { SelectionBench } from '../_stories/selection-bar.stories.js';
+import { SelectionBench } from '../_stories/selection-bench.js';
 
 // The selection bar (status §2): the count in words, a press focuses, ✕ clears, Narrow to per kind, the app's actions
 // with their reasons, ⋯ for the selection's menu; nothing while nothing is selected.

@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
 import { Breadcrumb, type BreadcrumbStep, cutToFit } from '../breadcrumb.js';
-import { CrumbBench } from '../_stories/breadcrumb.stories.js';
+import { CrumbBench } from '../_stories/crumb-bench.js';
 
 // The breadcrumb (breadcrumb §1): a nav of buttons, the last the current page, a chevron between; cut from the middle
 // behind an ellipsis whose menu lists the hidden steps when it does not fit; the whole label on hover.
