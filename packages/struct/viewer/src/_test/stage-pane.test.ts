@@ -153,7 +153,7 @@ describe('the stage pane', () => {
     const shell = m.viewer.shell;
     await plugin.settle();
     await microtasks();
-    const band = findView(shell.layout.value, 'core.top.sequence')?.group.size;
+    const band = shell.bands.boxOf('core.top.sequence')?.size;
     expect(band).toBeGreaterThan(0);
     await run('view.open', { view: 'dist' });
     await run('view.pop-out', { pane: 'dist' });

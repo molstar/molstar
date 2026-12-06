@@ -24,7 +24,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `views/state-tree/` | the state tree page: `state-tree-model.ts` (headless), the chunk's `state-tree-page.tsx`, its loader `state-tree-view.ts` (State tree)                                                                                  |
 | `views/trajectory/` | the frames' timeline (`frames.ts`), the picked group rows and framed structures (`frame-rows.ts`), the frame row (`frame-row.tsx`), its inspector, the chip and bar (`frames-bar.tsx`, `frames-views.tsx`) (Trajectory) |
 | `stage.tsx`         | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                                                                                                     |
-| `bands.ts`          | the bands over the canvas: shown, closed, their kept height (Stage)                                                                                                                                                     |
+| `bands.ts`          | the bands over the canvas on the shell's bands: when they show, their content's height told, their kept size in the store (Stage)                                                                                       |
 | `status.ts`         | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage)                                                                                                                              |
 | `playback.tsx`      | the playback bar's host pieces (Stage › Playback)                                                                                                                                                                       |
 | `ports.ts`          | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                                                                                                        |
@@ -319,15 +319,16 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   inner edge; the person may make it push the canvas from its menu); the stage keeps its chrome below it (the content
   pane's insets), and a folded band's button heads the stage's top-right column (`band.foldTo: 'app'`, `FoldedBands`);
   shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept layout
-  never brings back a band that should not show); shown at its last height, kept in the plugin's `layout` store
-  (`bands.<id>`, written 400 ms after a resize ends: `bands.ts`), else at what its content wants (`contentHeight`,
-  followed while shown and as the stage's size changes, at most `maxShare` of the stage, default `BandMaxShare` 0.4:
-  past it the band scrolls), else `heightPx` (a band hidden and shown again, a reload). A double-click on its resize bar
-  goes back to what its content wants and follows it again, the kept height forgotten (ui shell §3.3, `setFitter`). Why
-  its content's height: a fixed one cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of
-  the residues); why a share: many tracks never take the canvas. Open: `over` lies on the canvas's top, while the author
-  asked for a band never over the structure (`push` keeps all of the canvas); which is the default is the maintainers'
-  call.
+  never brings back a band that should not show, and its view unmounts with its brush); its size the shell's band's (ui
+  shell §2.1, Bands): what its content wants (`contentHeight`, told as the band's content, `bands.setContent`, as it
+  changes and as the band comes back), at most `band.maxShare` of the main area (the least its parts' `maxShare`, the
+  shell's one for every band, default 0.4: past it the band scrolls), else `heightPx` (its `region.size`); a size the
+  person keeps (a drag on its inner edge) kept in the plugin's `layout` store (`bands.<id>`, written 400 ms after it
+  changes: `bands.ts`) and shown again at it (a band hidden and shown again, a reload). A double-click on its resize bar
+  fits it again (the shell's `bands.fit`), the kept size forgotten in the store too. Why its content's height: a fixed
+  one cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of the residues); why a share: many
+  tracks never take the canvas. Open: `over` lies on the canvas's top, while the author asked for a band never over the
+  structure (`push` keeps all of the canvas); which is the default is the maintainers' call.
 
 ## Command menu
 
@@ -908,10 +909,10 @@ code: `@molstar/struct-plugin/testing-picks`).
   Overlay).
 - **Hover label**: a residue hovered in the band shows the canvas's hover label (its lines the plugin's hover from the
   `sequence` surface), at the stage's corner or beside the pointer as the label's setting says (beside it: kept inside
-  the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed (`hoverRelay`):
-  its moves (the last one a frame) and its leaving dispatched from a hidden hover source in its stage
-  (`data-struct-hover-relay`, found once a mount), as the stage's own; the band unmounted relays a leave. Why one label:
-  the band and the canvas name a residue the same way, in one place.
+  the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed by the shell's
+  band (`relayHover`, ui shell §2.1 Bands): its moves (the last one a frame) and its leaving dispatched from a hidden
+  hover source in its stage, as the stage's own; the band unmounted relays a leave. Why one label: the band and the
+  canvas name a residue the same way, in one place.
 - **Brush** (`BandBrush`): the ruler's rail, always shown (Seq\*'s `navigator.rail.atFit: shown`, the plugin's viewer's
   config: drawn at the fit as at any zoom, a hover growing it), is the band's range brush: a sweep along it zooms to
   that range, its window's grips zoom, its body pans, a double-click fits. Seq\*'s `navigator` behavior, registered on

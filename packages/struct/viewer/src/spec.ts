@@ -119,7 +119,10 @@ export interface StageTopPart extends PartBase {
    * `maxShare` of the stage, until the person drags one (kept as `heightPx`'s), and follows it while shown.
    */
   contentHeight?(viewer: StructViewer): ReadonlyState<number | undefined>;
-  /** The most of the stage's height a band fitting its content takes (default `BandMaxShare`): past it, it scrolls. */
+  /**
+   * The most of the stage's height a band fitting its content takes (default the shell's 0.4; the shell's `band.maxShare`
+   * is one for every band: the least the parts give): past it, it scrolls.
+   */
   readonly maxShare?: number;
 }
 

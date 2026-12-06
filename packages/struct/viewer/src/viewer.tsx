@@ -155,8 +155,11 @@ export async function createStructViewer(
     defineViewerStyles();
     const { mode, compactWidth } = shellMode(spec);
     const embedded = mode === 'embedded';
-    // a folded band's button heads the stage's top-right column (viewer › Stage, Bands), never over it
-    const shell = new ShellModel({ mode, compactWidth, band: { foldTo: 'app' } });
+    // a folded band's button heads the stage's top-right column (viewer › Stage, Bands), never over it; the most of the
+    // stage a band takes, the least its parts ask (the shell's `band.maxShare` is one for every band)
+    const shares = places.tops.flatMap((t) => (t.maxShare !== undefined ? [t.maxShare] : []));
+    const band = { foldTo: 'app' as const, ...(shares.length ? { maxShare: Math.min(...shares) } : {}) };
+    const shell = new ShellModel({ mode, compactWidth, band });
     const stage = new StageModel({
       empty: plugin.models.scene.roots.value.length === 0,
       mark: spec.splash !== false,
@@ -330,7 +333,8 @@ export async function createStructViewer(
             render: wrap(p.view, viewer),
           }),
         ),
-      // the bands over the canvas: the shell's bands at the top, over it, no header (viewer › Sequence)
+      // the bands over the canvas: the shell's bands at the top, over it, no header (viewer › Sequence); out of the
+      // layout while not shown (its view unmounted, its brush with it), its kept size in the `layout` store (bands.ts)
       ...places.tops.map(
         (t): ShellViewDef => ({
           id: t.id,
@@ -348,17 +352,8 @@ export async function createStructViewer(
       ),
     ];
     undo.push(shell.registerViews(defs));
-    // each band shows while its part says so, at its kept height, and leaves the layout when not (viewer › Stage)
-    for (const t of places.tops) {
-      const band = {
-        id: t.id,
-        shown: t.shown(viewer),
-        ...(t.heightPx ? { heightPx: t.heightPx } : {}),
-        ...(t.contentHeight ? { wanted: t.contentHeight(viewer) } : {}),
-        ...(t.maxShare !== undefined ? { maxShare: t.maxShare } : {}),
-      };
-      undo.push(bindBand(plugin, shell, band, options.timers));
-    }
+    // each band shows while its part says so, at its kept size, its content's height told to the shell (viewer › Stage)
+    for (const t of places.tops) undo.push(bindBand(plugin, shell, t, viewer, options.timers));
     // a section's `when` asked with the view's subject, a state answer followed (viewer › Places, sections)
     const whens = places.sections.map((s) => (s.when ? sectionWhen(plugin, s.id, s.when.bind(s)) : undefined));
     undo.push(() => whens.forEach((w) => w?.dispose()));

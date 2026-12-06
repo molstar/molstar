@@ -20,7 +20,6 @@ import { defineViewerExtension } from '@molstar/seq-viewer/extension';
 import { mountCanvas } from '@molstar/seq-viewer/mount';
 import { mountLegend } from '@molstar/seq-viewer/mount-legend';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { hoverRelay } from '../../stage.js';
 import { bandContentHeight } from './sequence-band.js';
 import type {} from '@molstar/struct-plugin/default';
 
@@ -134,18 +133,6 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
   /** Says the band's room again (its inset or its pane moved): set once the viewer is mounted. */
   let roomChanged = () => {};
   if (stage) {
-    // the canvas's hover label for the band's hover too (viewer › Sequence, Hover label): its pointer relayed to the
-    // stage; a leave relayed when the band goes under the pointer
-    const relay = hoverRelay(el);
-    const move = (e: PointerEvent) => relay.move(e.clientX, e.clientY, e.buttons);
-    const leave = () => relay.leave();
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerleave', leave);
-    offs.push(() => {
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerleave', leave);
-      relay.dispose();
-    });
     // the canvas's color and ink: Seq* reads its tokens from the nearest `data-msui-theme` (its theme's source), and
     // again here at each ink (a color of the same theme moves no attribute it watches)
     const sub = stage.ink.subscribe((ink) => {
