@@ -765,6 +765,17 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
             return last === undefined || !navIndex.has(rowKey(last)) ? undefined : rowKey(last);
           },
           focus: (key) => nav.focusIndex(navIndex.get(key)!),
+          extend: (from, step) => {
+            // to the next row that way, over heads and bodies (heads are never members, list §3)
+            const k = from.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
+            const i = k === undefined ? undefined : navIndex.get(k);
+            if (i === undefined || !selection) return;
+            let j = i + step;
+            while (j >= 0 && j < navKeys.length && navKeys[j].charCodeAt(0) !== 114 /* r */) j += step;
+            if (j < 0 || j >= navKeys.length) return;
+            nav.focusIndex(j);
+            selection.extendFrom(k!.charCodeAt(0) === 114 ? k!.slice(2) : undefined, navKeys[j].slice(2));
+          },
         });
         nav.tree(el);
         render();

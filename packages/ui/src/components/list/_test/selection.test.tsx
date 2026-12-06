@@ -78,6 +78,50 @@ describe('GroupedList selection', () => {
     t.dispose();
   });
 
+  it('Shift+↑↓ moves the focus row by row, over heads, extending the selection from the anchor', () => {
+    const t = mountSelecting({ a: 3, b: 2, c: 1 });
+    const key = (k: string, init: KeyboardEventInit = {}) =>
+      t.key(document.activeElement as HTMLElement, { key: k, ...init });
+    t.press('a0');
+    // the focus moved on by plain arrows: the range starts at the anchor, not where the focus is
+    key('ArrowDown');
+    key('ArrowDown');
+    expect(document.activeElement).toBe(t.item('a2'));
+    expect(key('ArrowDown', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(t.item('b0'));
+    expect(t.members()).toEqual(['a0', 'a1', 'a2', 'b0']);
+    key('ArrowUp', { shiftKey: true });
+    key('ArrowUp', { shiftKey: true });
+    expect(document.activeElement).toBe(t.item('a1'));
+    expect(t.members()).toEqual(['a0', 'a1']);
+    // a folded group's rows are not shown: a Shift move passes over them and its head
+    t.head('b')!.click();
+    flush();
+    t.press('a2');
+    key('ArrowDown', { shiftKey: true });
+    expect(document.activeElement).toBe(t.item('c0'));
+    expect(t.members()).toEqual(['a2', 'c0']);
+    // past the last row it stays
+    key('ArrowDown', { shiftKey: true });
+    expect(document.activeElement).toBe(t.item('c0'));
+    t.dispose();
+  });
+
+  it('Shift+↑↓ with no anchor ranges from the row the focus was on; from a head, it selects the row moved to', () => {
+    const t = mountSelecting({ a: 3, b: 1 });
+    const key = (k: string, init: KeyboardEventInit = {}) =>
+      t.key(document.activeElement as HTMLElement, { key: k, ...init });
+    t.item('a1')!.focus();
+    key('ArrowDown', { shiftKey: true });
+    expect(t.members()).toEqual(['a1', 'a2']);
+    key('Escape');
+    t.head('b')!.focus();
+    key('ArrowDown', { shiftKey: true });
+    expect(document.activeElement).toBe(t.item('b0'));
+    expect(t.members()).toEqual(['b0']);
+    t.dispose();
+  });
+
   it('Mod+A takes every shown row; Escape clears, then goes on', () => {
     const t = mountSelecting({ a: 2, b: 1 });
     t.press('a0');

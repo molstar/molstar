@@ -128,6 +128,24 @@ describe('ListSelection', () => {
     expect(list.anchor).toBeUndefined();
   });
 
+  it('a Shift move (extendFrom) ranges from the anchor; with none shown, from the row moved from', () => {
+    const { list, shown, sel } = app();
+    list.extendFrom('docs/plan.txt', 'docs/todo.txt');
+    expect(sel()).toEqual(['docs/plan.txt', 'docs/todo.txt']);
+    expect(list.anchor).toBe('docs/plan.txt');
+    // the anchor kept: the next move ranges from it, not from the row moved from
+    list.extendFrom('docs/todo.txt', 'pictures/cover.png');
+    expect(sel()).toEqual(['docs/plan.txt', 'docs/todo.txt', 'pictures/cover.png']);
+    // the anchor filtered out: from the row moved from
+    shown.filter = 'pictures';
+    list.extendFrom('pictures/cover.png', 'pictures/map.png');
+    expect(sel()).toEqual(['pictures/cover.png', 'pictures/map.png']);
+    // no row moved from (a head): a click
+    list.escape();
+    list.extendFrom(undefined, 'pictures/map.png');
+    expect(sel()).toEqual(['pictures/map.png']);
+  });
+
   it('Mod+A selects the shown rows; Escape clears and then goes on', () => {
     const { list, shown, sel, port } = app();
     shown.filter = 'source';

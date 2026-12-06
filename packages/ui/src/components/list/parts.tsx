@@ -182,16 +182,21 @@ export function ListRow(props: {
 }
 
 /**
- * The list's own listeners on its content (list §3): Mod+A and Escape the selection's, from the list, a head or a row
- * itself only (from a body, or a control in it or in a row, they are theirs); a pointer press hides the ring until a key;
- * a Shift press selects no page text; Tab into the list (not a press, not a move inside it) rings `ring()`'s entry; the
- * hovered row written.
+ * The list's own listeners on its content (list §3): Shift+↑↓, Mod+A and Escape the selection's, from the list, a head
+ * or a row itself only (from a body, or a control in it or in a row, they are theirs); a pointer press hides the ring
+ * until a key; a Shift press selects no page text; Tab into the list (not a press, not a move inside it) rings
+ * `ring()`'s entry; the hovered row written.
  */
 export function listEvents(
   el: HTMLElement,
   o: {
     selection?: ListSelection<string>;
     hover?: HoverWriter;
+    /**
+     * A Shift+↑↓ from the head or row `from` (`step` 1 down, -1 up): the focus to the next row that way and the selection
+     * extended to it (list §3).
+     */
+    extend?(from: HTMLElement, step: 1 | -1): void;
     /** The entry Tab rings (the last member, when shown), by its key. */
     ring(): string | undefined;
     focus(key: string): void;
@@ -202,6 +207,14 @@ export function listEvents(
     el.removeAttribute('data-pressed');
     const at = e.target as Element;
     if (at !== el && (at.getAttribute('role') !== 'treeitem' || at.hasAttribute('data-detail'))) return;
+    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (step && e.shiftKey && !(e.altKey || e.ctrlKey || e.metaKey) && at !== el && o.selection && o.extend) {
+      // the move is the selection's, not the tree's plain one (a listener on this element after this one)
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      o.extend(at as HTMLElement, step);
+      return;
+    }
     if (!o.selection?.fromKey(e)) return;
     e.preventDefault();
     e.stopPropagation();

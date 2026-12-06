@@ -35,8 +35,8 @@ export interface ListSelectionOptions<K> {
 }
 
 /**
- * One list's gestures on the app's selection (selection §1): click, toggle (Mod), extend (Shift), all (Mod+A),
- * escape. Its only state is the anchor.
+ * One list's gestures on the app's selection (selection §1): click, toggle (Mod), extend (Shift, Shift+↑↓), all
+ * (Mod+A), escape. Its only state is the anchor.
  */
 export class ListSelection<K> {
   readonly #port: SelectionPort<K>;
@@ -91,6 +91,17 @@ export class ListSelection<K> {
       return;
     }
     this.#port.set(a <= b ? rows.slice(a, b + 1) : rows.slice(b, a + 1));
+  }
+
+  /**
+   * A Shift+↑↓ move from the row `from` to the row `to` (selection §1): `extend(to)`, the anchor first set to `from` when
+   * there is none shown (the range starts where the focus was). `from` undefined or not shown: `extend(to)` alone.
+   */
+  extendFrom(from: K | undefined, to: K): void {
+    const rows = this.#rows();
+    const anchored = this.#anchor !== undefined && rows.indexOf(this.#anchor) >= 0;
+    if (!anchored && from !== undefined && rows.indexOf(from) >= 0) this.#anchor = from;
+    this.extend(to);
   }
 
   /** The shown rows, in their order: a copy (the app may keep what it is given; the rows are the list's). */
