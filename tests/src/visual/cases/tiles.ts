@@ -24,8 +24,9 @@ import type { SceneContext, VisualTestCase } from '../framework/test-case.js';
 import { exampleStructure, structureRepr } from '../scenes/structure.js';
 
 // A tiled image equals the frame rendered whole, on every backend: the image of 256² rendered again as tiles of 128 a
-// side (`VisualTestCase.tiled`), on WebGL with its targets' texels from the bottom-left. Multi-scale occlusion reaches
-// past what a tile overlaps: its far levels from the frame's context (`FrameContext`)
+// side (`VisualTestCase.tiled`), on WebGL with its targets' texels from the bottom-left. Multi-scale occlusion and bloom
+// at its largest reach read past what a tile overlaps: occlusion's far levels from the frame's context (`FrameContext`),
+// bloom's coarser levels the frame's
 
 const ssao = PD.getDefaultValues(SsaoParams);
 const bloom = PD.getDefaultValues(BloomParams);
@@ -84,6 +85,11 @@ export const TileCases: VisualTestCase[] = [
   tiles('dof', pp({ dof: { name: 'on', params: PD.getDefaultValues(DofParams) } })),
   // its chain's levels the frame's, its output (half-float) dithered at the frame's pixel
   tiles('bloom', pp({ bloom: { name: 'on', params: { ...bloom, mode: 'luminosity', threshold: 0, reach: 0.02 } } })),
+  // its largest reach, far past the overlap: its coarser levels the frame's, gathered by a first pass over the tiles
+  tiles(
+    'bloom/largest-reach',
+    pp({ bloom: { name: 'on', params: { ...bloom, mode: 'luminosity', threshold: 0, reach: 0.25 } } }),
+  ),
   // the dither of a gradient, and the output step's in linear light, at the frame's pixel
   tiles('gradient', pp({ background: { variant: { name: 'horizontalGradient', params: {} } } as never })),
   tiles('linear-light', { renderer: { colorSpace: 'linear' } }),

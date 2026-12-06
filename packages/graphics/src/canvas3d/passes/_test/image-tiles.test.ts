@@ -235,13 +235,19 @@ describe('what tiles', () => {
     expect(ImagePass.tileReach(multiScale, DefaultCanvasEffects, view).reaches.occlusion).toBe(3000 + 42);
     // off: nothing reaches but the passes before the chain (the volumes' upsampling at half resolution, marking's edges)
     const off = { ...on, postprocessing: { ...on.postprocessing, enabled: false } };
-    expect(ImagePass.tileReach(off, DefaultCanvasEffects, view)).toEqual({ reaches: {}, overlap: 2, context: [] });
+    expect(ImagePass.tileReach(off, DefaultCanvasEffects, view)).toEqual({
+      reaches: {},
+      overlap: 2,
+      context: [],
+      chain: 0,
+    });
     // past a budget, occlusion's far samples read the frame's context: its near samples (the full depth, 32 SSAO texels
-    // at half resolution), blur and upsampling stay in the tile; the others count their reach
+    // at half resolution), blur and upsampling stay in the tile; bloom's levels within what the chain leaves of it
+    // (100 − 34: three, 62 px) in the tile, the coarser the frame's; the chain counts its reach
     const budgeted = ImagePass.tileReach(on, DefaultCanvasEffects, view, undefined, 100);
-    expect(budgeted.context).toEqual(['occlusion']);
-    expect([budgeted.reaches.occlusion, budgeted.reaches.bloom]).toEqual([64 + 42, 247]);
-    expect(budgeted.overlap).toBe(247 + 5 + 28 + 1);
+    expect(budgeted.context).toEqual(['occlusion', 'bloom']);
+    expect([budgeted.reaches.occlusion, budgeted.reaches.bloom, budgeted.chain]).toEqual([64 + 42, 62, 5 + 28 + 1]);
+    expect(budgeted.overlap).toBe(64 + 42 + 5 + 28 + 1);
   });
 
   it("a tiled frame's context: the largest power-of-two fraction, at most a half, fitting the target", () => {

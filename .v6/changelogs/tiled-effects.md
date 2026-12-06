@@ -21,3 +21,5 @@
 - Occlusion reads a depth pyramid for its far samples: past 32 texels a sample's level by its distance (multi-scale:
   its half and quarter levels continued to coarser ones; single-scale: was the full depth at any distance), in a tiled
   image the far levels from the frame's context.
+- Bloom at a large reach renders tiled images without seams: past what a tile overlaps, a first pass over the tiles
+  gathers the frame's coarser levels, the tiles then render again reading them.

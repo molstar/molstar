@@ -144,7 +144,7 @@ function postprocessingOf(look: CanvasLook) {
  * The frame's tile grid: one tile within the device's render target (capped by `config.export.tile.maxTargetPx`); past
  * it, tiles overlapping by the effects' reach at the camera (the engine's `chainReach`; `config.export.tile.overlapPx`
  * the floor). An effect that reaches past what a tile can overlap (a quarter of it stays its own) reads the frame's
- * context where it can (occlusion: `contextScale`, the context's scale, else 0); the others cannot tile at this zoom:
+ * context where it can (occlusion, bloom: `contextScale`, the context's scale, else 0); the others cannot tile at this zoom:
  * they are `off`, the others' reach the overlap.
  */
 export function gridOf(w: number, h: number, env: PlanEnv) {
@@ -152,7 +152,7 @@ export function gridOf(w: number, h: number, env: PlanEnv) {
   const device = env.maxTarget ?? Number.POSITIVE_INFINITY;
   const maxSide = cap > 0 ? Math.min(cap, device) : device;
   if (!Number.isFinite(maxSide) || (w <= maxSide && h <= maxSide))
-    return { tiles: 1, maxSide, overlap: 0, off: [] as string[], contextScale: 0 };
+    return { tiles: 1, maxSide, overlap: 0, off: [] as string[], contextScale: 0, frameLevels: false };
   const c = env.camera;
   const view = {
     ppu: c ? ImageTiles.pixelsPerUnit({ ...c, frameHeight: h }) : 0,
@@ -169,32 +169,38 @@ export function gridOf(w: number, h: number, env: PlanEnv) {
   for (const id of off) values[id] = { name: 'off', params: {} };
   const reach = chainReach(DefaultCanvasEffects, values, view, 0, undefined, most);
   const overlap = Math.min(Math.max(env.config.export.tile.overlapPx, reach.overlap), most);
-  const contextScale = reach.context.length > 0 ? ImageTiles.contextScale(w, h, maxSide) : 0;
-  return { tiles: ImageTiles.grid(w, h, maxSide, overlap).tiles.length, maxSide, overlap, off, contextScale };
+  // bloom keeps the frame's coarser levels, gathered by a first pass over the tiles; the others read its depths
+  const frameLevels = reach.context.includes('bloom');
+  const depths = reach.context.some((id) => id !== 'bloom');
+  const contextScale = depths ? ImageTiles.contextScale(w, h, maxSide) : 0;
+  const tiles = ImageTiles.grid(w, h, maxSide, overlap).tiles.length;
+  return { tiles, maxSide, overlap, off, contextScale, frameLevels };
 }
 
 /**
  * The memory the export holds at its peak, in bytes (plugin › Canvas › Image, Memory): the frame as RGBA; a tile's
  * read-back beside it when tiled, and the frame's context where an effect reads it (its two depths, 4 bytes a texel
- * each); an auto crop's copy; for PNG the filtered rows and the deflate's buffer. Streaming the crop and the rows would
- * bring it to about the frame (TODO).
+ * each; bloom's frame levels, at most a sixteenth of the frame's texels at 8 bytes, a third more for the coarser); an
+ * auto crop's copy; for PNG the filtered rows and the deflate's buffer. Streaming the crop and the rows would bring it
+ * to about the frame (TODO).
  */
 export function peakBytes(
   w: number,
   h: number,
   req: ImageRequest,
-  grid: { tiles: number; maxSide: number; contextScale?: number },
+  grid: { tiles: number; maxSide: number; contextScale?: number; frameLevels?: boolean },
 ) {
   const frame = w * h * 4;
   const [cw, ch] = grid.contextScale ? ImageTiles.contextSize(w, h, grid.contextScale) : [0, 0];
   const tile = (grid.tiles > 1 ? Math.min(grid.maxSide, w) * Math.min(grid.maxSide, h) * 4 : 0) + cw * ch * 8;
+  const frameLevels = grid.frameLevels ? Math.ceil(((w * h) / 16) * 8 * (4 / 3)) : 0;
   const crop = req.crop === 'auto' ? frame : 0;
   const format = req.format ?? 'png';
   const rows = (w * 4 + 1) * h;
   const png = format === 'png' ? rows + 50 + Math.floor(rows * 1.1) : format === 'rgba' ? 0 : frame;
   // JPEG HDR: the frame again as floats (and a tile of them), its crop, the gain map and its log2 gains
   const hdr = format === 'jpeg-hdr' ? (frame + tile + crop) * 4 + frame + w * h * 12 : 0;
-  return frame + tile + crop + png + hdr;
+  return frame + tile + frameLevels + crop + png + hdr;
 }
 
 /** The request resolved, or why not (an `invalid` run's refusal with the bound). */

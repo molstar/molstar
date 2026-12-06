@@ -218,7 +218,7 @@ export class DrawPass {
   readonly overlay: OverlayPass;
   /**
    * The context of the tiled image this pass renders a tile of (`ImagePass.getPixels`): its passes read it where their
-   * reads leave the tile (SSAO's samples); none but while a tiled image renders its tiles
+   * reads leave the tile (SSAO's samples, bloom's coarse levels); none but while a tiled image renders its tiles
    */
   frameContext: FrameContext | undefined = undefined;
   /** the target the last eye's finished image is in (`_renderOutput`), none where it was drawn into the drawing buffer */

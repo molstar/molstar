@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { Color } from '@molstar/core/util/color';
 import { PostprocessingParams, type PostprocessingProps } from '@molstar/graphics/canvas3d/passes/postprocessing';
 import type { HeadlessPluginContext } from '@molstar/plugin-headless/context';
 import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
@@ -99,6 +100,8 @@ interface Case {
   readonly size?: readonly [frame: number, target: number];
   /** the levels a pixel may be off by (default 1), with why */
   readonly levels?: readonly [levels: number, why: string];
+  /** the background's colour (default white) */
+  readonly background?: number;
 }
 
 const Cases: Case[] = [
@@ -170,9 +173,18 @@ const Cases: Case[] = [
   { name: 'depth of field', postprocessing: on('dof') },
   {
     // its chain's levels the frame's (`Camera.getFrame`), its output dithered at the frame's pixels; its reach (61 px,
-    // an upper bound) past the overlap's cap (48), what it reads there faint
+    // an upper bound) past the overlap's cap (48): its coarser levels the frame's (`getBloomTileLevels`)
     name: 'bloom',
     postprocessing: on('bloom', { mode: 'luminosity', threshold: 0 }),
+  },
+  {
+    // emitters on black at its largest reach (a quarter of the height), far past the overlap: its coarser levels the
+    // frame's, from the level a first pass over the tiles gathers
+    name: 'bloom, emissive, largest reach',
+    size: [480, 256],
+    background: 0x000000,
+    repr: { type: 'ball-and-stick', typeParams: { emissive: 1, sizeFactor: 0.1 } },
+    postprocessing: on('bloom', { mode: 'emissive', strength: 2, reach: 0.25 }),
   },
   {
     // its reach (two levels) within the overlap
@@ -218,6 +230,7 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
     const pass = plugin.renderer.imagePass;
     canvas.graphics.setPixelScale(c.pixelRatio ?? 1);
     canvas.camera.setState({ mode: c.orthographic ? 'orthographic' : 'perspective' });
+    canvas.setProps({ renderer: { ...canvas.props.renderer, backgroundColor: Color(c.background ?? 0xffffff) } });
     canvas.commit(true);
     pass.setProps({
       multiSample: { ...pass.props.multiSample, mode: 'off' },

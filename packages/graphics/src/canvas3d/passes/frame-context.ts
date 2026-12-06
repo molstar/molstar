@@ -9,8 +9,10 @@ import { ValueCell } from '@molstar/core/util';
 import { type CopyRenderable, createCopyRenderable } from '@molstar/graphics/gl/compute/util';
 import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
+import type { RenderTargetType } from '@molstar/graphics/gl/context';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import { DepthLevels } from './depth-levels.js';
+import type { ImageRect } from './image-tiles.js';
 import type { PassBuilder } from './pass-builder.js';
 import type { PassTargets } from './pass-targets.js';
 
@@ -35,6 +37,8 @@ export class FrameContext {
   private readonly depthTransparentTarget: RenderTarget;
   private depthCopy: CopyRenderable | undefined;
   private depthTransparentCopy: CopyRenderable | undefined;
+  /** what effects keep of the context's render for the tiles (`target`), by name */
+  private readonly targetsByName = new Map<string, RenderTarget>();
 
   /** whether the opaque depth is packed RGBA (SSAO's `dPackedDepthLevels`) */
   readonly packedLevels: boolean;
@@ -43,6 +47,26 @@ export class FrameContext {
   readonly levelsTransparent: DepthLevels;
   /** the context's scale: its pixels per frame pixel */
   scale = 1;
+  /**
+   * What of its reach a compose producer reading the context keeps in the tile (`ReachView.budget`: the tiles' overlap
+   * budget less the output chain's reach), in frame pixels
+   */
+  budget = Number.POSITIVE_INFINITY;
+  /** the frame's size, in its pixels */
+  frameWidth = 0;
+  frameHeight = 0;
+  /** whether the frame's depths are rendered (`plan`): SSAO reads them past a tile */
+  rendered = false;
+  /**
+   * The tiles' first pass (bloom's coarser levels reaching past the overlap): each keeps its part of what the frame's
+   * coarser levels are made from (`target`), its image not read
+   */
+  gathering = false;
+  /** the tile rendering: the part it contributes and the part it renders, in frame pixels (top-left origin) */
+  tile: ImageRect | undefined = undefined;
+  outer: ImageRect | undefined = undefined;
+  /** what effects did once for the tiles of the image (bloom's frame chain), by name */
+  readonly done = new Set<string>();
   /** what a frame's uv (from a target's first texel) maps to the context's by (`ImageTiles.contextView`) */
   readonly uv: [number, number, number, number] = [1, 1, 0, 0];
 
@@ -75,6 +99,18 @@ export class FrameContext {
     this.levelsTransparent = new DepthLevels(targets, true, false, fromBottom);
   }
 
+  /** Starts a tiled image of `width` × `height`: nothing rendered, gathered or done for it yet */
+  begin(width: number, height: number, budget: number) {
+    this.frameWidth = width;
+    this.frameHeight = height;
+    this.budget = budget;
+    this.rendered = false;
+    this.gathering = false;
+    this.tile = undefined;
+    this.outer = undefined;
+    this.done.clear();
+  }
+
   setSize(width: number, height: number, scale: number, uv: readonly [number, number, number, number]) {
     this.scale = scale;
     for (let i = 0; i < 4; ++i) this.uv[i] = uv[i];
@@ -82,6 +118,26 @@ export class FrameContext {
     this.depthTransparentTarget.setSize(width, height);
     this.levels.setSize(width, height);
     this.levelsTransparent.setSize(width, height);
+  }
+
+  /**
+   * A target of `name` kept with the context (made at its first use, sized `width` × `height`): what an effect keeps
+   * for the tiles to read (bloom's frame levels)
+   */
+  target(name: string, width: number, height: number, type: RenderTargetType) {
+    let target = this.targetsByName.get(name);
+    if (!target) {
+      target = this.targets.createRenderTarget(width, height, 'none', type, 'linear');
+      this.targetsByName.set(name, target);
+    } else if (target.getWidth() !== width || target.getHeight() !== height) {
+      target.setSize(width, height);
+    }
+    return target;
+  }
+
+  /** The target of `name` (`target`), when kept */
+  getTarget(name: string): RenderTarget | undefined {
+    return this.targetsByName.get(name);
   }
 
   /** Plans the copy of `source`'s depths, of a whole render at the context's size, into the context */
@@ -119,6 +175,7 @@ export class FrameContext {
     }
     this.levels.plan(b, this.depthTarget.texture);
     this.levelsTransparent.plan(b, this.depthTransparentTarget.texture);
+    if (b.drawing) this.rendered = true;
   }
 
   getByteCount() {
@@ -126,7 +183,8 @@ export class FrameContext {
       this.depthTarget.getByteCount() +
       this.depthTransparentTarget.getByteCount() +
       this.levels.getByteCount() +
-      this.levelsTransparent.getByteCount()
+      this.levelsTransparent.getByteCount() +
+      [...this.targetsByName.values()].reduce((sum, t) => sum + t.getByteCount(), 0)
     );
   }
 
@@ -137,5 +195,7 @@ export class FrameContext {
     this.depthTransparentCopy?.dispose();
     this.levels.destroy();
     this.levelsTransparent.destroy();
+    for (const t of this.targetsByName.values()) t.destroy();
+    this.targetsByName.clear();
   }
 }

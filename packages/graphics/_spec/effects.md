@@ -52,6 +52,12 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
   context's pyramid as wide in the frame; its near samples, blur and upsampling stay in the tile. Why: whole and tiled
   one computation, but for the context's texels being rendered at its scale rather than taken from the frame's; a far
   sample reading a level, not the full depth, is what makes the context's coarser depth the same input.
+- **Gathered from the tiles**: bloom past the overlap draws in the tile the levels whose reach fits the budget the
+  output chain leaves (`getBloomTileLevels`); a first pass over every tile copies its inner part of the next level into
+  a frame-wide level kept with the context (`FrameContext.gathering`, `target`), the chain from it runs once on the
+  whole frame, and the tiles' up chains read it by the frame's uv. Why: the whole render's computation at the whole
+  render's sizes; the context's render at a fraction of the size glows differently where a feature is a pixel or two,
+  worse than a cut reach but at the largest reaches. A second render of every tile.
 
 Why: an effect that keys anything to the target draws a different image in each tile (seams, a pattern that jumps at a
 tile edge); one whose reach is not known gets an overlap too small, or an image of many more tiles than needed. Stated

@@ -11,6 +11,7 @@ import {
   getBloomLevelCount,
   getBloomPixelReach,
   getBloomReach,
+  getBloomTileLevels,
   LuminosityShaderCode,
   UpShaderCode,
 } from '../passes/bloom.js';
@@ -34,6 +35,14 @@ export const BloomProducer: ComposeProducer<BloomEffectProps> = {
     const p = props.params;
     const { levels, spread } = getBloomReach(p.reach, getBloomLevelCount(frameHeight), frameHeight);
     return getBloomPixelReach(levels, spread);
+  },
+  // the levels within the budget in the tile, the coarser the frame's, gathered from the tiles (`getBloomTileLevels`)
+  contextReach: (props, { frameHeight, budget }) => {
+    if (props.name !== 'on') return 0;
+    const p = props.params;
+    const { levels, spread } = getBloomReach(p.reach, getBloomLevelCount(frameHeight), frameHeight);
+    const tile = getBloomTileLevels(levels, spread, budget ?? Number.POSITIVE_INFINITY);
+    return getBloomPixelReach(tile, spread);
   },
   compositesBackground: true,
   create({ drawPass, emissive, placeholder, width, height }) {
@@ -62,6 +71,7 @@ export const BloomProducer: ComposeProducer<BloomEffectProps> = {
           io.opaqueFogged,
           io.blendTransparency,
           (linear = renderer.props.colorSpace === 'linear'),
+          drawPass.frameContext,
         );
         bloom.render(b, camera.viewport);
       },

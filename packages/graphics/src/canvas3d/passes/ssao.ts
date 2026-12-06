@@ -399,7 +399,7 @@ export class SsaoPass {
 
     // a tile's samples past it read the frame's context (`FrameContext`), the frame in the tile's uv; of its own levels
     // those on whose grid its origin falls (from the target's first texel: its top-left on WebGPU, else bottom-left)
-    const context = crop?.enabled ? this.frameContext : undefined;
+    const context = crop?.enabled && this.frameContext?.rendered ? this.frameContext : undefined;
     const levelCount = this.renderable.values.uLevelCount.ref.value;
     const ox = crop?.enabled ? crop.offsetX * s : 0;
     const oy = crop?.enabled

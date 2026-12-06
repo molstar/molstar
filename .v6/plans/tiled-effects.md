@@ -176,7 +176,7 @@ count from the bottom-left in both backends: they stay as they are on the canvas
     every level itself; a tiled one builds the levels finer than `2^−k` per tile and takes the rest from the context.
     Same inputs, same level choice: tiled and whole are one computation, no special case. The overlap holds every
     level finer than the context (step 4).
-  - **Bloom**: levels 3–4 from the context (step 4).
+  - **Bloom**: its coarser levels the frame's (below: gathered from the tiles, not the context's render).
   - **Shadows** past the overlap: the ray continues in the context's depth.
   - **Illumination**: a ray leaving the outer rect continues against the context's depth, normals and colour.
 - The context's memory counts in `ImagePass.getByteCount` and Struct\*'s export plan (`peakBytes`).
@@ -205,6 +205,18 @@ Done (the context, SSAO's far samples, the depth pyramid):
 - The context's view (`ImageTiles.contextView`): its sides rounded up, the frame at its scale cropped from the first
   texel, a frame's uv mapped to the context's (`uContextUv`). A shift aligning their sample points by half a texel was
   measured worse (216 against 93) and dropped.
+- Bloom past the overlap, two passes over the tiles: a tile draws the levels whose reach fits what the output chain
+  leaves of the budget (`getBloomTileLevels`, `ReachView.budget`, `FrameContext.budget`); a first pass over every tile
+  (`FrameContext.gathering`, nothing read) copies its inner part of the next level into a frame-wide one
+  (`FrameContext.target`); the first tile of the second pass runs the chain from it once on the whole frame, at the
+  whole render's sizes and weights; each tile's up chain reads that level by the frame's uv (`dContextInput`). Whole
+  and tiled one computation. Taking the coarser levels from the context's render instead (at a half or a quarter) was
+  measured worse than cutting the reach at the overlap except at bloom's largest reach: a feature a pixel or two wide
+  glows differently at the context's resolution (exact with a context at the frame's size). Costs a second render of
+  every tile; Struct\*'s `peakBytes` counts the frame's levels. The context's render only where an effect reads its
+  depths (`FrameContext.rendered`: SSAO reads them only then).
+- The compose producers' budget is what the output chain leaves of it (`chainReach`'s `chain`), so that a producer
+  keeping part of its reach in the tile fits with the chain.
 
 Measured on Dawn (240², targets of 128: a context of 120², the overlap the floor, 16):
 
@@ -212,17 +224,24 @@ Measured on Dawn (240², targets of 128: a context of 120², the overlap the flo
   pixel, so the binding is exact and what is left is the context's resolution. With far samples reading levels (480²,
   targets of 256, 36 tiles): at most 2 levels, none past the bar's 2. Untiled, the levels change its look little:
   2 levels at its defaults, 3 with transparency, 9 on 0.8% of the pixels unblurred (sample noise the blur hides); the
-  other occlusion visual cases unchanged; alike by eye. The overlap at the cap (48) instead of
-  the floor: 68 pixels, a line of 6, at 64 tiles instead of 9.
+  other occlusion visual cases unchanged; alike by eye. The overlap at the cap (48) instead of the floor: 68 pixels, a
+  line of 6, at 64 tiles instead of 9.
 - Multi-scale: with the context's depth alone 98, a line of 5 (was 5006, 128); with the pyramid 23, a line of 3,
-  within the bar (28, a line of 3, with the near zone in the tile). Untiled, the levels past the quarter change its look little: the six multi-scale visual cases at
-  most 22 levels on 12% of the pixels (the ladder at its widest), the 256² ones 2 pixels; alike by eye.
-- The visual `tiles/` cases with default occlusion (opaque, and its transparent variant, not kept) and multi-scale
-  (kept) within the bar on WebGL2, WebGL1 and WebGPU (256², tiles of 128).
+  within the bar (28, a line of 3, with the near zone in the tile). Untiled, the levels past the quarter change its
+  look little: the six multi-scale visual cases at most 22 levels on 12% of the pixels (the ladder at its widest), the
+  256² ones 2 pixels; alike by eye.
+- Bloom (pixels past a level): threshold 0 at 240², 1 (its reach cut at the cap: 1; from the context's render:
+  2071); emitters on black at its largest reach, 480² on targets of 256: 0. At 960² on targets of 256, emitters at
+  the largest reach: 1 (cut: 74% of the pixels, seams at the tiles' edges; the context's render: 51%, no seams, at
+  most 25 levels). A silhouette pixel flipping under the tile's projection glows: a blob of a few pixels.
+- The visual `tiles/` cases with default occlusion (opaque, and its transparent variant, not kept), multi-scale and
+  bloom at its largest reach (kept) within the bar on WebGL2, WebGL1 and WebGPU (256², tiles of 128).
 
 Left:
 
-- Shadows and bloom's coarse levels from the context.
+- Shadows from the context.
+- The gathering pass renders every tile whole (the scene, every effect) for bloom's level: a pass drawing only what
+  bloom's luminosity reads would cost less.
 - A tile without a context (multi-scale reaching within the overlap) reads all its own levels, those past the quarter
   off the frame's grid.
 - The near zone (32 SSAO texels) in what stays in the tile raises the overlap: at 240² with targets of 128 the small

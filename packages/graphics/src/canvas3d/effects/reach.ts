@@ -19,6 +19,11 @@ export interface ReachView {
   readonly pixelRatio: number;
   readonly frameWidth: number;
   readonly frameHeight: number;
+  /**
+   * What of its reach an effect reading the context may keep in the tile (`contextReach`): `chainReach`'s budget, less
+   * the output chain's reach for a compose producer; unbounded where unknown
+   */
+  readonly budget?: number;
 }
 
 /** A reach of a level texel `texel` frame pixels wide reading `texels` of them: whole pixels, rounded up */
@@ -34,7 +39,7 @@ export function texelReach(texels: number, texel = 1) {
  * another on the composed image, theirs add up. Infinite where one reaches the whole frame. With `scene`, only the
  * effects that draw in it count (bloom's emissive mode where nothing is emissive does not). An effect reaching past
  * `budget` that can read the frame's context (`contextReach`, `FrameContext`) counts what stays in the tile and is
- * listed in `context`
+ * listed in `context`; a compose producer's budget is what the output chain (`chain`) leaves of it
  */
 export function chainReach(
   effects: readonly CanvasEffect[],
@@ -49,22 +54,24 @@ export function chainReach(
   let passes = base;
   let chain = 0;
   if (values.enabled) {
-    for (const e of effects) {
+    // the output chain's first: what is left of the budget is the compose producers'
+    const reach = (e: CanvasEffect, b: number) => {
       const v = values[e.id];
-      if (!e.reach || v === undefined || v?.name === 'off') continue;
-      if (scene && !drawsIn(e, v, values as PostprocessingProps, scene)) continue;
+      if (!e.reach || v === undefined || v?.name === 'off') return 0;
+      if (scene && !drawsIn(e, v, values as PostprocessingProps, scene)) return 0;
       let r = Math.max(0, e.reach(v, view));
       const contextReach = 'contextReach' in e ? e.contextReach : undefined;
-      if (r > budget && contextReach) {
-        r = Math.max(0, contextReach(v, view));
+      if (r > b && contextReach) {
+        r = Math.max(0, contextReach(v, { ...view, budget: b }));
         context.push(e.id);
       }
       reaches[e.id] = r;
-      if (isScreenEffect(e)) chain += r;
-      else passes = Math.max(passes, r);
-    }
+      return r;
+    };
+    for (const e of effects) if (isScreenEffect(e)) chain += reach(e, budget);
+    for (const e of effects) if (!isScreenEffect(e)) passes = Math.max(passes, reach(e, budget - chain));
   }
-  return { reaches, overlap: passes + chain, context };
+  return { reaches, overlap: passes + chain, context, chain };
 }
 
 /** Whether `effect` of value `value` draws in `scene` (the draw path's) */
