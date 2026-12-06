@@ -411,18 +411,20 @@ a press on a button that takes no focus (Safari) left it in the field that had i
   the selection (`focus.escape`, plugin › Focus › Escape). On the page's body too, one press one rung: after a press on
   the viewer's chrome the same ladder then the keymap; with the menu open the ladder (the tool, then the menu); taken
   there, the engine's window listener, the canvas's keys, never sees it; with the menu closed and the pointer over the
-  canvas, its keys run the same keymap. An Escape the ladder leaves (one ending an IME composition, one from a search
-  field with text claiming it, `data-msui-escape="own"`, unprevented mid-composition) runs the same rungs, as before the
-  ladder (asked whether the ladder's rule is taken). The shell's Expand is not the body's (its rung is not `unfocused`).
-  Why a ladder of the viewer's own, beside the shell's: the shell's rungs act first wherever the focus is inside it, and
-  the body's rules (a press on the chrome, the orphaned menu key) are the viewer's. Never in a text field (the key
-  input's rule). Why the focus and the selection on two presses: one press is one rung everywhere in the order, and the
-  focus (what a click made) goes before the selection (what the person built, which Escape should not lose with it); the
-  cleared selection's Restore stays in the bar's place. **A press outside it** closes it and does nothing else: on the
-  page's chrome (a panel, the toolbar, the rail, its own corner item) the press and its click are held; on the canvas a
-  click is taken by the plugin's `canvasClicks` port (the viewer extension's), no binding run; a drag is no click: it
-  turns the camera and leaves the menu. **Not modal** (no `aria-modal`, no Tab trap): with the focus on the page's body,
-  Tab or the menu's key goes back into its input; closing gives the focus back to what opened it.
+  canvas, its keys run the same keymap. An Escape ending an IME composition, which the ladder leaves (unprevented
+  mid-composition), runs the same rungs, as before the ladder. A field's own Escape is the field's (the ladder's rule,
+  decided by the authors): a search with text clears it, a draft reverts (ui params §2, `data-msui-escape="own"`), and
+  the tool stays; the next Escape, the field empty, ends it. Why: one Escape backs out one layer, and the text is the
+  nearest. The shell's Expand is not the body's (its rung is not `unfocused`). Why a ladder of the viewer's own, beside
+  the shell's: the shell's rungs act first wherever the focus is inside it, and the body's rules (a press on the chrome,
+  the orphaned menu key) are the viewer's. Never in a text field (the key input's rule). Why the focus and the selection
+  on two presses: one press is one rung everywhere in the order, and the focus (what a click made) goes before the
+  selection (what the person built, which Escape should not lose with it); the cleared selection's Restore stays in the
+  bar's place. **A press outside it** closes it and does nothing else: on the page's chrome (a panel, the toolbar, the
+  rail, its own corner item) the press and its click are held; on the canvas a click is taken by the plugin's
+  `canvasClicks` port (the viewer extension's), no binding run; a drag is no click: it turns the camera and leaves the
+  menu. **Not modal** (no `aria-modal`, no Tab trap): with the focus on the page's body, Tab or the menu's key goes back
+  into its input; closing gives the focus back to what opened it.
 - **Centred on the stage's own rect** (`within`: the scrim, which fills the stage's overlays; ui's `placeWhenLaid`:
   placed once laid out, never from a zero rect, again at each resize), not the viewport's nor the shell's; below the
   stage's narrow width (`layout.cornerRowBelowPx`, 560) it takes the stage's whole width.

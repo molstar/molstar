@@ -7,12 +7,14 @@
  */
 
 // Escape's one order in the viewer (viewer › Command menu, Escape's one order), one rung a press, recorded before the
-// order became a ladder, so the move keeps it: what has the focus first (a text field that takes its Escape, an open
-// menu), then the shell's rungs (Expand), the tool, the command menu, then the keymap's last rung (the focus, else the
-// selection); with the focus inside the viewer and on the page's body (a press on its chrome, or on nothing).
+// order became a ladder, so the move keeps it: what has the focus first (a text field that takes its Escape: a search's
+// text, a draft; an open menu), then the shell's rungs (Expand), the tool, the command menu, then the keymap's last
+// rung (the focus, else the selection); with the focus inside the viewer and on the page's body (a press on its chrome,
+// or on nothing).
 
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { loadSnapshotsPanel } from '../views/snapshots/snapshots-tab.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -42,11 +44,13 @@ const settle = async () => {
   await m.viewer.settle();
   await microtasks();
 };
-/** A button inside the viewer, outside any overlay: the toolbar's Reset the camera. */
-const inside = () =>
-  [...m.el.querySelectorAll<HTMLButtonElement>('button')].find(
-    (b) => b.getAttribute('aria-label') === 'Reset the camera' || b.dataset.tip === 'Reset the camera',
+/** A button by its name (its label, tip or title). */
+const button = (root: ParentNode, name: string) =>
+  [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+    (b) => b.getAttribute('aria-label') === name || b.dataset.tip === name || b.title === name,
   )!;
+/** A button inside the viewer, outside any overlay: the toolbar's Reset the camera. */
+const inside = () => button(m.el, 'Reset the camera');
 /** Everything Escape may take, as it stands. */
 const state = () => ({
   expanded: m.viewer.shell.expanded.value,
@@ -55,6 +59,11 @@ const state = () => ({
   focus: !!plugin.models.focus.current.value,
   selected: !plugin.models.selection.summary.value.empty,
 });
+/** Text typed into a field, as the person types it. */
+const type = (field: HTMLInputElement, text: string) => {
+  field.value = text;
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+};
 const escape = async (target: EventTarget, init: KeyboardEventInit = {}) => {
   const e = key(target, 'Escape', init);
   await settle();
@@ -104,18 +113,56 @@ describe('Escape with the focus inside the viewer', () => {
     field.remove();
   });
 
-  it('an Escape ending a composition, or from a field claiming it unprevented, still ends the tool', async () => {
+  it('an Escape ending a composition still ends the tool', async () => {
     await plugin.api.tool.set({ tool: 'measure' });
     const field = document.createElement('input');
     m.viewer.root.append(field);
     field.focus();
     expect((await escape(field, { isComposing: true })).defaultPrevented).toBe(true);
     expect(state()).toMatchObject({ tool: undefined });
-    await plugin.api.tool.set({ tool: 'measure' });
-    field.setAttribute('data-msui-escape', 'own');
-    expect((await escape(field)).defaultPrevented).toBe(true);
-    expect(state()).toMatchObject({ tool: undefined });
     field.remove();
+  });
+
+  it('the scene’s search with text: one Escape clears it, the tool stays; the next ends the tool', async () => {
+    await m.viewer.run('view.open', { view: 'scene' });
+    await settle();
+    const scene = () => m.el.querySelector<HTMLElement>('[data-msui-view="core.tab.scene"]')!;
+    button(scene(), 'Search the scene').click();
+    await settle();
+    const search = scene().querySelector<HTMLInputElement>('input[aria-label="Search the scene"]')!;
+    search.focus();
+    type(search, 'heme');
+    await plugin.api.tool.set({ tool: 'measure' });
+    await settle();
+    expect((await escape(search)).defaultPrevented).toBe(true);
+    expect(search.value).toBe('');
+    expect(state()).toMatchObject({ tool: 'measure' });
+    expect((await escape(search)).defaultPrevented).toBe(true);
+    expect(state()).toMatchObject({ tool: undefined });
+  });
+
+  it('a snapshot’s Name with a draft: one Escape reverts it, the tool stays; the next ends the tool', async () => {
+    await loadSnapshotsPanel();
+    expect((await m.viewer.run('view.open', { view: 'core.tab.snapshots' })).ok).toBe(true);
+    await settle();
+    await loadSnapshotsPanel();
+    await plugin.commands.run('snapshot.add', { title: 'Site' });
+    await settle();
+    m.el.querySelector<HTMLElement>('[data-snapshots-list] [data-id="site"]')!.click();
+    await settle();
+    const name = [...m.el.querySelectorAll<HTMLInputElement>('[data-snapshots-editor] input')].find(
+      (i) => i.value === 'Site',
+    )!;
+    name.focus();
+    type(name, 'Site 2');
+    await plugin.api.tool.set({ tool: 'measure' });
+    await settle();
+    expect((await escape(name)).defaultPrevented).toBe(true);
+    expect(name.value).toBe('Site');
+    expect(state()).toMatchObject({ tool: 'measure' });
+    expect((await escape(name)).defaultPrevented).toBe(true);
+    expect(state()).toMatchObject({ tool: undefined });
+    await plugin.commands.run('snapshot.clear', { confirm: true });
   });
 
   it('an open menu’s Escape is its own: the menu closes, the tool and the selection stay', async () => {
