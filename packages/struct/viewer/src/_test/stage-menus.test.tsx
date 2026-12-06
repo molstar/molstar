@@ -14,7 +14,10 @@
 // and Show as… on a selected range colored the one residue); nine rows at most, the rest under More….
 
 import type { ScenePick, StructPlugin, Target } from '@molstar/struct-plugin';
+import { MoreRowId } from '@molstar/ui/components/context-menu/routes';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { SelectionBarModel } from '../views/selection/selection-bar.js';
+import { stageMenus } from '../views/selection/selection-bar-view.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -314,6 +317,38 @@ describe('the selection’s menu, on a thing in the selection', () => {
     }
     expect(runs.find((r) => r.id === 'focus.set')?.args).toMatchObject({ target: 'selection' });
     expect(runs.find((r) => r.id === 'representation.hide')?.args).toMatchObject({ target: 'selection' });
+  });
+});
+
+describe('nine rows at most', () => {
+  it('an extension’s tenth row on the atom menu goes under More…', () => {
+    const ext = { id: 'ext.ping', label: 'Ping', run() {} };
+    const model = new SelectionBarModel({
+      plugin,
+      run: async () => ({ ok: true, value: undefined }) as never,
+      rows: (place) => (place === 'atom-menu' ? [ext] : []),
+    });
+    try {
+      const { residue, atom } = residueTargets('A:12');
+      const menu = stageMenus(model).resolve({ kind: 'atom', target: residue, label: 'GLU 12 | A', atom })!;
+      expect(menu.rows.map((r) => r.label)).toEqual([
+        'Select',
+        'Add to selection',
+        'Focus',
+        'Show surroundings',
+        'Color…',
+        'Show as…',
+        'Measure from here',
+        'Make a component',
+        'Copy address',
+        'More…',
+      ]);
+      const more = menu.rows.at(-1)!;
+      expect(more.id).toBe(MoreRowId);
+      expect(more.items?.map((r) => r.id)).toEqual(['ext.ping']);
+    } finally {
+      model.dispose();
+    }
   });
 });
 

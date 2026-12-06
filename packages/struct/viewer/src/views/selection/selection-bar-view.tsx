@@ -127,14 +127,14 @@ const SelectionTarget: StageMenuTarget = { kind: 'selection' };
  * The stage's menus by kind (context-menu §3): the atom menu titled by its label, the canvas menu, the selection's menu.
  * A right-click on a thing in the selection (`inSelection`: `SelectionBarModel.holds`) opens the selection's menu, titled
  * in the bar's words, its rows on the set (`selectionMenu`); the bar's summary menu is the same route on the selection
- * itself (`menu`: its Color, Show as and Hide are the bar's buttons). No row is cut under More….
+ * itself (`menu`: its Color, Show as and Hide are the bar's buttons). At most nine rows show, the rest under More… (the
+ * default cut: GATE 2, question 4).
  */
 export function stageMenus(model: SelectionBarModel, copy?: (text: string) => void): ContextMenus<StageMenuTarget> {
   const menus = new ContextMenus<StageMenuTarget>({
     kindOf: (t) => t.kind,
     inSelection: (t) => t.kind === 'atom' && model.holds(t.target),
     selectionKind: 'selection',
-    mostRows: Number.POSITIVE_INFINITY,
   });
   menus.route('atom', {
     rows: (t) =>
