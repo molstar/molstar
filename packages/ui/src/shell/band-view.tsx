@@ -28,7 +28,7 @@ import { classes } from './_generated/shell.module.css.js';
 import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
-import { across, type BandBox, NoBands } from './bands.js';
+import { across, type BandBox, type BandGeometry, NoBands } from './bands.js';
 import { putBackMenu } from './view-menu.js';
 import { type CornerPart, CornerStack } from '../stage/corner-stack.js';
 import { relayHover } from '../stage/hover-label.js';
@@ -76,7 +76,7 @@ const sameParts = (a: readonly CornerPart[], b: readonly CornerPart[]) =>
 
 /**
  * The folded bands' buttons (shell §2.1, Bands): one corner stack (`CornerStack`, stage §2) in the corner the app picks
- * (`band.foldTo`), `--msui-stage-edge` in from the free rectangle, over every band and its fade; the app's own parts in
+ * (`band.foldTo`), `--msui-stage-edge` in from the content's share, over every band and its fade; the app's own parts in
  * it after the folded bands, in their order. A folded band always has its button (behind "N more" past `max`).
  */
 function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]> }) {
@@ -104,9 +104,14 @@ function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | R
       <CornerStack parts={parts} corner={corner} />
     </div>
   ) as HTMLElement;
-  // its corner of the free rectangle, `--msui-stage-edge` (8) in: computed from the model (never measured)
-  watch([shell.free, shell.area], () => {
-    const f = shell.free.value;
+  // none under a `replace` (the content away under the view: its bands too)
+  const away = derive(shell.maximized, (m) => !!m && m !== 'content');
+  const shown = derive([parts, away], (p, a) => p.length > 0 && !a);
+  // its corner of the content's share (the content's own edge, past the bands), `--msui-stage-edge` (8) in: computed
+  // from the model (never measured), followed only while it shows (a layout write with nothing folded reads nothing)
+  watch([shown, shell.layout, shell.bands.geometry, shell.area], () => {
+    if (!shown.value) return;
+    const f = shell.contentRect.value;
     const a = shell.area.value;
     const width = a.width > 0 ? a.width : UnmeasuredArea.width;
     const height = a.height > 0 ? a.height : UnmeasuredArea.height;
@@ -118,7 +123,7 @@ function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | R
     setStyle(el, 'right', left ? '' : `${width - f.x - f.width + Edge}px`);
   });
   setAttr(el, 'hidden', true);
-  watch([parts], () => setAttr(el, 'hidden', parts.value.length === 0));
+  watch([shown], () => setAttr(el, 'hidden', !shown.value));
   return el;
 }
 
@@ -502,11 +507,37 @@ function sameBox(a: BandBox | undefined, b: BandBox | undefined): boolean {
  * (`--msui-shell-push-*`), so the region's tree (the content and the panes beside it) ends where they begin.
  */
 export function followBands(shell: ShellModel, main: HTMLElement): void {
-  const push = derive(shell.bands.geometry, (g) => (g === NoBands ? NoBands.push : g.push));
+  // The content's own box ends at the pushing bands' inner edges (shell §2.1, Bands): in `beside` the content's pane is
+  // that box, so the pushing insets; in `over` the content fills the main area, so the inner edges from its edges.
+  const over = shell.docking === 'over';
+  const push = derive(
+    [shell.bands.geometry, shell.area],
+    (g, a) => (g === NoBands ? NoBands.push : over ? pushFromMain(g, a) : g.push),
+    (x, y) => x.top === y.top && x.right === y.right && x.bottom === y.bottom && x.left === y.left,
+  );
   bind(push, (p) => {
     setStyle(main, '--msui-shell-push-top', `${p.top}px`);
     setStyle(main, '--msui-shell-push-right', `${p.right}px`);
     setStyle(main, '--msui-shell-push-bottom', `${p.bottom}px`);
     setStyle(main, '--msui-shell-push-left', `${p.left}px`);
   });
+}
+
+/** The pushing bands' inner edges from the main area's edges (`over`: the content fills the main area). */
+function pushFromMain(g: BandGeometry, area: { width: number; height: number }) {
+  const width = area.width > 0 ? area.width : UnmeasuredArea.width;
+  const height = area.height > 0 ? area.height : UnmeasuredArea.height;
+  let top = 0;
+  let right = 0;
+  let bottom = 0;
+  let left = 0;
+  for (const b of g.boxes) {
+    if (b.mode !== 'push') continue;
+    const r = b.rect;
+    if (b.edge === 'top') top = Math.max(top, r.y + r.height);
+    else if (b.edge === 'bottom') bottom = Math.max(bottom, height - r.y);
+    else if (b.edge === 'left') left = Math.max(left, r.x + r.width);
+    else right = Math.max(right, width - r.x);
+  }
+  return { top, right, bottom, left };
 }

@@ -489,15 +489,17 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
 - **Over or pushing** (`band.mode`: the view's default, `over` unless it says; the person's in its menu,
   `bands.setMode`): `over` lies on the content, its backdrop the content's colour at 70 % (`--msui-stage-color`) fading
   past its inner edge over `--msui-stage-band-fade` (8), the faded part taking no pointer; `push` is a pane at that
-  edge, opaque in the content's colour, a hairline on its inner edge, the region's tree (the content and the panes
-  beside it) inset by it (`--msui-shell-push-*` on the main area). Where they lie is the model's (`bands.geometry`,
-  `band-view.tsx` draws it): in the part of the main area no docked part covers (`bands.docked`), the pushing bands
-  first from its edges (nearer the edge than the bands over the content), then the bands over the content from what they
-  leave; at an edge in their order; top and bottom the whole width, the sides the height between. The free rectangle
-  (`free`, `freeInsets`) is the docked one less every band that shows (folded or hidden: none); `contentRect` is the
-  region's box less the panes beside the content, within `free`. The shell's own layers keep to the docked parts
-  (`--msui-shell-free-*`, `bands.dockedInsets`). A layout write that moves no band computes no geometry
-  (`_test/free.quick.ts`).
+  edge, opaque in the content's colour, a hairline on its inner edge, the content's own box inset by it, never a pane
+  beside it (`--msui-shell-push-*` on the main area, the content's margins: in `beside` the pushing insets, in `over`
+  the bands' inner edges from the main area's). Where they lie is the model's (`bands.geometry`, `band-view.tsx` draws
+  it): along the content's own box (the docked rectangle less the panes beside the content), in both dockings, so a band
+  never covers a pane beside the content; the pushing bands first from its edges (nearer the edge than the bands over
+  the content), then the bands over the content from what they leave; at an edge in their order; top and bottom the
+  box's whole width, the sides the height between. `contentRect` is that box less the bands that show (folded or hidden:
+  none); the free rectangle (`free`, `freeInsets`) is the docked one less their insets. The shell's own layers keep to
+  the docked parts (`--msui-shell-free-*`, `bands.dockedInsets`). Under a `replace` the content is away (paused under
+  the view) and so are its bands and their stack, back when it ends. A layout write that moves no band computes no
+  geometry (`_test/free.quick.ts`).
 - **Its size is its content's** (the fit): the view measures what its content takes across the edge (its frame at its
   own extent, one observer: `bands.setContent`, an input; before it, the view's `region.size`, else
   `DefaultBandSize` 96) and the band takes it, at most `band.maxShare` (`ShellOptions.band.maxShare`, 0.4) of the whole
@@ -516,10 +518,10 @@ part of the stage rather than a panel beside it (a track over a scene, a ruler, 
 - **Folded, it takes no room** (`bands.fold(ref, folded)`, a visibility act: the person's while locked too, one undo
   step): the content gets its height (or width) back, the free rectangle is not inset by it, and its 24 px icon button
   (the view's `icon`, its title the tip, `unfoldBand` its name; a press unfolds it, its menu on a right-click or
-  Shift+F10, Unfold first) joins one corner stack (`CornerStack`, stage §2) at the app's corner of the free rectangle
-  (`ShellOptions.band.foldTo`, default the top right; `bands.foldTo`), `--msui-stage-edge` in, over every band and its
-  fade; the app's own parts (`ShellView`'s `bandCorner`) in it after the folded bands, in their order. Never gone: a
-  folded band always has its button (past `max`, behind "N more").
+  Shift+F10, Unfold first) joins one corner stack (`CornerStack`, stage §2) at the app's corner of the content's share
+  (`contentRect`) (`ShellOptions.band.foldTo`, default the top right; `bands.foldTo`), `--msui-stage-edge` in, over
+  every band and its fade; the app's own parts (`ShellView`'s `bandCorner`) in it after the folded bands, in their
+  order. Never gone: a folded band always has its button (past `max`, behind "N more").
 - **By drag and Move to**: the content's compass has an outer guide at each edge, a band there (its pictogram a strip
   and the content's dashed edge, "Band at the top"; greyed with its reason where refused), and Move to a row for each
   band edge (§3.10).

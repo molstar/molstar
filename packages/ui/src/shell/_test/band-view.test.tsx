@@ -86,7 +86,8 @@ describe('bands drawn', () => {
     expect(track.querySelector('[data-band-fade]')).toBeNull();
     expect(css).toContain('[data-mode="push"][data-edge="top"]');
     expect(m.main().style.getPropertyValue('--msui-shell-push-top')).toBe('60px');
-    expect(css).toMatch(/\n\.msui-shell-region \{\s*inset: var\(--msui-shell-push-top, 0\)/);
+    // the content's own box inset, not the panes beside it
+    expect(css).toMatch(/\.msui-shell-mainContent \{[^}]*margin: var\(--msui-shell-push-top, 0\)/);
   });
 
   it('keeps the body as the band moves to another edge; hidden, it is gone and the region whole', () => {
@@ -102,6 +103,59 @@ describe('bands drawn', () => {
     m.shell.place('track', 'off');
     flush();
     expect(m.q('[data-band="track"]')).toBeNull();
+  });
+});
+
+describe('along the content’s own edge', () => {
+  function withPane(options: ShellOptions = {}) {
+    m = mountShell(
+      [
+        probeView('track', { region: { size: 60 }, moves: true }),
+        probeView('plot', { home: 'stage', region: { side: 'right', size: 200 } }),
+      ],
+      { moves: 'all', ...options },
+    );
+    m.shell.setArea(800, 400);
+    m.shell.show('plot');
+    m.shell.place('track', 'band', 'top');
+    flush();
+    return m;
+  }
+
+  for (const docking of ['beside', 'over'] as const) {
+    it(`${docking}: a band and the folded stack lie along the content, never over a pane beside it`, () => {
+      const m = withPane({ docking });
+      const c = m.shell.contentRect.value;
+      const track = band(m, 'track');
+      expect([px(track, 'left'), px(track, 'top'), px(track, 'width')]).toEqual([0, 0, 600]);
+      expect(c).toEqual({ x: 0, y: 60, width: 600, height: 340 });
+      m.shell.bands.fold('track', true);
+      flush();
+      const stack = m.q<HTMLElement>('[data-band-stack]')!;
+      // the content's top right, 8 px in: left of the pane beside it
+      expect(stack.style.right).toBe(`${800 - 600 + 8}px`);
+      expect(stack.style.top).toBe('8px');
+    });
+  }
+
+  it('pushing: only the content is inset (beside: its pane; over: from the main area’s edges)', () => {
+    const m = withPane();
+    m.shell.bands.setMode('track', 'push');
+    flush();
+    expect(m.main().style.getPropertyValue('--msui-shell-push-top')).toBe('60px');
+    expect(m.shell.contentRect.value).toEqual({ x: 0, y: 60, width: 600, height: 340 });
+  });
+
+  it('under a replace the bands and their stack are away; back when it ends', () => {
+    const m = withPane();
+    m.shell.place('plot', 'replace');
+    flush();
+    expect(band(m, 'track').hidden).toBe(true);
+    expect(m.shell.bands.geometry.value.boxes).toEqual([]);
+    m.shell.place('plot', 'beside', 'right');
+    flush();
+    expect(band(m, 'track').hidden).toBe(false);
+    expect(px(band(m, 'track'), 'width')).toBe(600);
   });
 });
 

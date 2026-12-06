@@ -205,16 +205,6 @@ function sum(...list: readonly Insets[]): Insets {
   return top || right || bottom || left ? { top, right, bottom, left } : NoFreeInsets;
 }
 
-/** The part of both rectangles (axis-aligned), never negative; `a` when it lies inside `b`. */
-function intersect(a: Rect, b: Rect): Rect {
-  const x = Math.max(a.x, b.x);
-  const y = Math.max(a.y, b.y);
-  const right = Math.min(a.x + a.width, b.x + b.width);
-  const bottom = Math.min(a.y + a.height, b.y + b.height);
-  if (x === a.x && y === a.y && right === a.x + a.width && bottom === a.y + a.height) return a;
-  return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
-}
-
 const sameContent = (a: ReadonlyMap<ViewRef, number>, b: ReadonlyMap<ViewRef, number>) => a === b;
 
 /** What the free rectangle reads of the model's chrome (`ShellChrome`) and registry (`ViewRegistry`). */
@@ -269,21 +259,34 @@ export class FreeRect implements BandStates {
     this.docked = derive([chrome.areaState, this.dockedInsets], freeRectOf, sameRect);
     const { views, absent } = registry;
     const content = this.#content;
-    // The bands' list and the hidden views, kept while unchanged (a splitter's frame writes neither), and the docked
-    // rectangle followed only while there are bands: a layout write that moves no band computes no geometry (0 B).
+    // the panes beside the content (its box in the region), and a pane other than the content maximized (`replace`)
+    const beside = derive([layout, views, absent], (l) => regionInsets(l, groupShows), sameInsets);
+    const alone = derive(maximized ?? new State(undefined), (m) => !!m && m !== 'content');
+    // The content's own box (the docked rectangle less the panes beside it): the bands lie along its edges, in both
+    // dockings. The bands' list and the hidden views kept while unchanged (a splitter's frame writes neither), the box
+    // followed only while there are bands: a layout write that moves no band computes no geometry (0 B). Under a
+    // `replace` the content is away (paused under the view): no band shows.
     const bands = derive(layout, (l) => mainNode(l).bands ?? NoBandList);
     const hidden = derive(layout, (l) => l.hidden);
     const docked = this.docked;
-    const dockedIfBands = derive(docked, (d) => (bands.value.length ? d : undefined));
+    // the panes beside the content read only while there are bands (a window's move asks no view whether it shows)
+    const besideIfBands = derive(
+      [layout, views, absent],
+      (l) => (bands.value.length ? regionInsets(l, groupShows) : NoFreeInsets),
+      sameInsets,
+    );
+    const box = derive(
+      [docked, alone, bands, besideIfBands],
+      (d, a, list, b) => (a || !list.length ? undefined : contentRectOf(d, b)),
+      (x, y) => x === y || (!!x && !!y && sameRect(x, y)),
+    );
     this.geometry = derive(
-      [dockedIfBands, bands, hidden, chrome.areaState, views, absent, content],
-      (_d, b, _h, area, v, a, c) =>
-        b.length
-          ? bandGeometry(docked.value, area, layout.value, { views: v, absent: a, content: c, maxShare })
-          : NoBands,
+      [box, bands, hidden, chrome.areaState, views, absent, content],
+      (c, b, _h, area, v, a, m) =>
+        c && b.length ? bandGeometry(c, area, layout.value, { views: v, absent: a, content: m, maxShare }) : NoBands,
       sameBands,
     );
-    // the free rectangle: the docked parts' less the pushing bands (the region's box), less the bands over the content
+    // the free rectangle: the docked parts' less the bands' insets (the pushing ones, then those over the content)
     this.free = derive(
       [docked, this.geometry],
       (d, g) => (g === NoBands ? d : insetRect(insetRect(d, g.push), g.over)),
@@ -294,13 +297,14 @@ export class FreeRect implements BandStates {
       (di, g) => (g === NoBands ? di : sum(di, g.push, g.over)),
       sameInsets,
     );
-    const region = derive([docked, this.geometry], (d, g) => insetRect(d, g.push), sameRect);
-    const beside = derive([layout, views, absent], (l) => regionInsets(l, groupShows), sameInsets);
-    // a pane other than the content maximized (`replace`): it takes the free rectangle, the content's share is all of it
-    const alone = derive(maximized ?? new State(undefined), (m) => !!m && m !== 'content');
+    // the content's share: its box less the bands along it; under a `replace`, the free rectangle
     this.contentRect = derive(
-      [this.free, region, beside, alone],
-      (f, r, b, a) => (a ? f : r === f ? contentRectOf(f, b) : intersect(contentRectOf(r, b), f)),
+      [this.free, docked, beside, alone, this.geometry],
+      (f, d, b, a, g) => {
+        if (a) return f;
+        const c = contentRectOf(d, b);
+        return g === NoBands ? c : insetRect(insetRect(c, g.push), g.over);
+      },
       sameRect,
     );
   }

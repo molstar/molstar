@@ -172,7 +172,6 @@
 
     & > .region {
       z-index: 0;
-      inset: 0;
     }
 
     & > .over {
@@ -205,12 +204,10 @@
   min-height: 0;
 }
 
-/* The main area's region (shell §2.1): the app's content and the panes docked beside it, under the windows; inside the
-   pushing bands (`--msui-shell-push-*`, shell §2.1, Bands), so the content's box ends where they begin. */
+/* The main area's region (shell §2.1): the app's content and the panes docked beside it, under the windows. */
 .region {
   position: absolute;
-  inset: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
-    var(--msui-shell-push-left, 0);
+  inset: 0;
 }
 
 /* Docking `over` (shell §2.1): the content on a ground filling the main area (never resized by a pane beside it), the
@@ -229,10 +226,8 @@
 
 .regionTree {
   position: absolute;
-  inset: calc(var(--msui-shell-free-top, 0px) + var(--msui-shell-push-top, 0px))
-    calc(var(--msui-shell-free-right, 0px) + var(--msui-shell-push-right, 0px))
-    calc(var(--msui-shell-free-bottom, 0px) + var(--msui-shell-push-bottom, 0px))
-    calc(var(--msui-shell-free-left, 0px) + var(--msui-shell-push-left, 0px));
+  inset: var(--msui-shell-free-top, 0px) var(--msui-shell-free-right, 0px) var(--msui-shell-free-bottom, 0px)
+    var(--msui-shell-free-left, 0px);
   pointer-events: none;
 
   & .group,
@@ -250,12 +245,16 @@
 
 /* The app's content: its pane of the region (the whole main area while nothing is docked beside it). Dimmed while a
    view is over it (shell §2.1, Placements: `--msui-stage-over-dim`, 0.6), readable under the view. */
+/* Inside the pushing bands (`--msui-shell-push-*`, shell §2.1, Bands): the content's own box ends where they begin, the
+   panes beside it untouched. */
 .mainContent {
   position: relative;
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
+  margin: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
+    var(--msui-shell-push-left, 0);
 
   &[data-dimmed] {
     opacity: var(--msui-stage-over-dim, 0.6);
