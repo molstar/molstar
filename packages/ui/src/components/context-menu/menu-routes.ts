@@ -199,8 +199,6 @@ export function installMenuRoutes<T>(
   // a right press, and whether it moved past the slop (a pan: its `contextmenu` opens nothing)
   let right: { x: number; y: number } | undefined;
   let panned = false;
-  // the menu key opened a menu: the `contextmenu` the browser sends after it is the key's
-  let keyed = false;
   const stop = () => {
     if (timer !== undefined) DomHost.clearTimeout(timer);
     timer = undefined;
@@ -221,10 +219,7 @@ export function installMenuRoutes<T>(
         openRouteMenu(root(), menus, found.target, { x: e.clientX, y: e.clientY });
         return;
       }
-      if (held || panned || keyed) {
-        keyed = false;
-        return;
-      }
+      if (held || panned) return;
       openRouteMenu(root(), menus, found.target, { x: e.clientX, y: e.clientY });
     }),
     on<KeyboardEvent>(el, 'keydown', (e) => {
@@ -236,12 +231,13 @@ export function installMenuRoutes<T>(
       if (!found) return;
       e.preventDefault();
       const r = found.anchor.getBoundingClientRect();
-      if (openRouteMenu(root(), menus, found.target, { x: r.left, y: r.bottom }, { keyboard: true })) keyed = true;
+      // the menu takes the focus as it opens: the `contextmenu` the browser sends after the key is the menu's own
+      openRouteMenu(root(), menus, found.target, { x: r.left, y: r.bottom }, { keyboard: true });
     }),
     on<PointerEvent>(el, 'pointerdown', (e) => {
       if (timer !== undefined && e.pointerId !== holder) return stop();
       stop();
-      held = panned = keyed = false;
+      held = panned = false;
       right = e.button === 2 ? { x: e.clientX, y: e.clientY } : undefined;
       const touch = e.pointerType === 'touch';
       if (!touch && !(options.hold && e.pointerType === 'mouse' && e.button === 0)) return;

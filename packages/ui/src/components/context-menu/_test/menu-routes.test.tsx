@@ -119,11 +119,17 @@ describe('installMenuRoutes', () => {
     a.focus();
     a.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }));
     expect(menus()[0].style.transform).toBe('translate(12px, 124px)');
-    right(a, 0, 0);
+    // the browser's contextmenu after the key goes to the focused menu: nothing more opens
+    expect(menus()[0].contains(document.activeElement)).toBe(true);
+    right(document.activeElement!, 0, 0);
     expect(menus()).toHaveLength(1);
     expect(menus()[0].style.transform).toBe('translate(12px, 124px)');
     menus()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(menus()).toHaveLength(0);
+    // a later contextmenu with no pointer (VoiceOver's VO+Shift+M on the row) opens the row's menu
+    right(a, 0, 0);
+    expect(labels()).toEqual(['open a.txt', 'rename']);
+    menus()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     rowEl('docs').dispatchEvent(
       new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true, cancelable: true }),
     );
