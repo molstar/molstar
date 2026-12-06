@@ -10,6 +10,7 @@ here.
 
 ## [Unreleased]
 
+- Keep molecular files selectable in the mobile Safari file picker.
 - Fix auto quality's resolution of sparse structures (e.g. a simulation box with its solvent removed): the volume that
   clamps it is at most what the structure's elements fill densely, no longer its whole box (an NPC of 525 k beads: 20 Å
   → 3 Å)
