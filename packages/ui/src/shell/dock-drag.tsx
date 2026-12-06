@@ -66,7 +66,7 @@ interface Waiting {
 export const DockIdleMs = 200;
 
 /** What marks a header, a tab or a button of a frame that may be pressed on to drag or to open its menu. */
-const Pressable = '[data-msui-view] > header, [data-rail-button], [data-edge-button], [role="tab"]';
+const Pressable = '[data-msui-view] > header, [data-rail-button], [data-edge-button], [role="tab"], [data-band-end]';
 
 /**
  * The drag's one listener (shell §3.10): made once with the desktop layout. Returns the polite status that says where a

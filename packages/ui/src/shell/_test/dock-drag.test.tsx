@@ -468,6 +468,59 @@ describe('dock-drag: the rest of the docking mock’s cases, on the built shell'
   });
 });
 
+describe('dock-drag: a band', () => {
+  /** Files as a band at the top, its end (the ⋯ and fold) at the right of the main area. */
+  function banded() {
+    const m = mount({ moves: 'all' }, { files: { placements: { edges: ['top', 'bottom'] } } });
+    m.shell.place('files', 'band', 'top');
+    flush();
+    const end = m.q<HTMLElement>('[data-band="files"] [data-band-end]')!;
+    return { m, end, fold: end.querySelector<HTMLElement>('[data-band-fold="fold"] button')! };
+  }
+
+  it('dragged by its end to a window: the same targets as a view’s; one undo step', () => {
+    const { m, end } = banded();
+    drag(m, end, [600, 10], [430, 300], false);
+    expect(overlay(m).getAttribute('data-zone')).toBe('float');
+    up(m, end, [430, 300]);
+    expect(findView(m.shell.layout.value, 'files')!.window).toBeDefined();
+    expect(m.shell.placements.placementOf('files')).not.toBe('band');
+    m.shell.undoLayout();
+    expect(m.shell.placements.placementOf('files')).toBe('band');
+  });
+
+  it('dragged by the fold button: another edge’s band; Escape cancels', () => {
+    const { m, fold } = banded();
+    drag(m, fold, [600, 10], [430, 300], false);
+    const g = [...overlay(m).querySelectorAll<HTMLElement>('[data-pictogram="band-bottom"]')].find((e) => !e.hidden)!;
+    const at: [number, number] = [
+      parseFloat(g.style.left) + parseFloat(g.style.width) / 2,
+      parseFloat(g.style.top) + parseFloat(g.style.height) / 2,
+    ];
+    fold.dispatchEvent(pointer('pointermove', ...at));
+    flushFrame();
+    const before = m.shell.layout.value;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    up(m, fold, at);
+    expect(m.shell.layout.value).toBe(before);
+    drag(m, fold, [600, 10], [430, 300], false);
+    fold.dispatchEvent(pointer('pointermove', ...at));
+    flushFrame();
+    up(m, fold, at);
+    expect(m.shell.bands.of('files')?.edge).toBe('bottom');
+  });
+
+  it('a click on the fold still folds, with no drag', () => {
+    const { m, fold } = banded();
+    fold.dispatchEvent(pointer('pointerdown', 600, 10));
+    fold.dispatchEvent(pointer('pointerup', 600, 10));
+    fold.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    flush();
+    expect(m.shell.bands.of('files')?.folded).toBe(true);
+    expect(overlay(m).hidden).toBe(true);
+  });
+});
+
 describe('dock-drag: a window’s header', () => {
   /** Outline in a window at 40, 40 (the main area's px), 360 × 320; its header pressed 40 px in, 10 down. */
   function floated() {
