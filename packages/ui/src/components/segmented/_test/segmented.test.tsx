@@ -370,12 +370,16 @@ describe('Segmented in a narrow container (styles §5)', () => {
     const { strip, resize } = narrowable();
     await resize(100, false);
     expect(load).toHaveBeenCalledTimes(1);
+    // clipped while the select may still come
+    expect(strip.hasAttribute('data-narrow-pending')).toBe(true);
     await nextFrame();
     // the one retry, in the next frame
     expect(load).toHaveBeenCalledTimes(2);
     await nextFrame();
     expect(load).toHaveBeenCalledTimes(2);
     expect(strip.hasAttribute('data-narrow')).toBe(false);
+    // the last retry failed: no select is coming, so the strip is no longer clipped (its focus ring whole)
+    expect(strip.hasAttribute('data-narrow-pending')).toBe(false);
     // the next resize asks again (the real load now) and the strip is narrow
     load.mockRestore();
     await resize(100, false);

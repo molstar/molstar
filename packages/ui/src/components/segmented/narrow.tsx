@@ -122,7 +122,9 @@ export function narrowFallback<T>(parts: StripParts<T>): (well: HTMLElement) => 
   let retried = false;
   const again = () => root.isConnected && measure?.();
   const failed = () => {
-    if (retried) return;
+    // the last retry failed: no select is coming until the next measure, so the line is not kept clipped (its focus
+    // ring cut); the next measure clips it again while it loads
+    if (retried) return setAttr(root, 'data-narrow-pending', false);
     retried = true;
     requestFrameCallback(again);
   };

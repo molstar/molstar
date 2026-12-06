@@ -236,9 +236,10 @@ Things that belong together visually share a column; each column is a token, so 
     tenth of the width, and the strip is narrow only once it is there; until then it stays as it is and the arrival
     measures again. A line past the well before the select takes its place (the load, the swap's frame) is clipped to
     the well (`data-narrow-pending`), never drawn past its box; the swap, or the line fitting again, takes it off. A
-    failed load is tried again once in the next frame, then at the next measure. A strip that left the document while it
-    loaded is left alone. Why: a strip that always fits never pays for the select, and a cold first paint never spills
-    the strip over its neighbours.
+    failed load is tried again once in the next frame, then at the next measure; the retry failing too takes the clip
+    off (no select is coming until then: the strip is not kept cut, nor its focus ring), the next measure clipping again
+    while it loads. A strip that left the document while it loaded is left alone. Why: a strip that always fits never
+    pays for the select, and a cold first paint never spills the strip over its neighbours.
   - **The swap is in the next frame**, never in the observer's callback (it changes the observed well's height, a
     resize-observer loop). A measure that answers as the strip already stands drops a swap still waiting (a width that
     came back inside the frame); one disposed or removed before the frame never swaps.
