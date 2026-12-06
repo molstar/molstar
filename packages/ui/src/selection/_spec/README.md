@@ -1,0 +1,73 @@
+# Selection: the specification
+
+`packages/ui/src/selection/`: how a person selects in a list, and a pick that widens and narrows along a path. Both
+DOM-free models; nothing here draws (a list draws its members, an app its canvas). Code comments cite its sections
+(`selection §1`).
+
+| File                | What                                                                         |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `list-selection.ts` | `ListSelection`, `SelectionPort`, `ListSelectionOptions`, `PointerLike` (§1) |
+| `pick-path.ts`      | `PickPath`, `PickStep`, `PickPathOptions`, `PickPathValue` (§2)              |
+
+## 1. The grammar
+
+- **The selection is the app's, behind a port** (`SelectionPort<K>`: `value`, a `ReadonlyState<ReadonlySet<K>>`;
+  `set(keys)`; `clear()`). A `ListSelection<K>` per list says what the person did and holds no copy: its only state is
+  the anchor. Why: a canvas, a sequence and two lists share one selection; a model inside each list held a copy, and the
+  copies drifted.
+- **Over the rows as shown** (`rows: () => readonly K[]`, in order, a filter's hits): Shift ranges over them and Mod+A
+  takes them; a hidden row is never selected by a range. Why: what the person sees is what a range means.
+- **The calls**: `click(key)` selects it alone (the app's `selectOne` when given: it picks a parent, it flies there) and
+  sets the anchor; `toggle(key)` (Mod) adds or removes it and sets the anchor, keeping members another writer added;
+  `extend(key)` (Shift) selects the shown rows from the anchor to it in the rows' order, the anchor kept, so a second
+  Shift ranges from the same row; with no anchor, or one the filter hides, it is a click. A `key` not shown changes
+  nothing (no selection, no anchor on a hidden row): a range needs both ends in view. `all()` (Mod+A) a copy of the
+  shown rows. `escape()` clears the selection and forgets the anchor, and returns false when already empty, so Escape
+  goes on to the next rung of the app's ladder. Why: Finder's, Figma's and VS Code's lists, one grammar everywhere.
+- **Events to calls** (`fromPointer(e, key, mac?)`, `fromKey(e, mac?)`, true when taken; `mac` defaults to
+  `KeyPlatform.mac`): Mod is ⌘ on a Mac, Ctrl elsewhere. A press: Shift extends (over Mod: Shift+Mod replaces the
+  selection with the range, as a plain Shift does; Finder's and Explorer's adding the range to it is not taken), Mod
+  toggles, else a click; a button other than the primary is not taken, nor any press with ⌃ on a Mac, whatever else is
+  held (macOS opens its context menu on it). A key: Mod+A (by `code` on another layout, never with Shift or Alt) and
+  Escape (no modifier). A text field's keys (a text input, a textarea, a select, contenteditable; the composed path's
+  first item across a shadow root), an IME's (composing, `Process`), a repeat and a key another handler took
+  (`defaultPrevented`) are never taken, as the command manager's keys (commands §6.1). Why: the field owns its
+  select-all and its Escape; a held key acts once, and a held Escape does not run the next rung. The text-field rule is
+  the keymap's (commands §6.1), repeated until `commands/keys` exports it.
+- **Performance**: `extend` is one `set` with the slice of the rows it passes and nothing a row besides (no set built,
+  no per-row state): 100k rows allocate their array only (`_test/list-selection.quick.ts`). Why: a list of every item in
+  a large document is that long, and Shift is pressed on it.
+- **Not here**: how members are drawn (the lists', styles), a hover the app sets (the lists'), ranges on a canvas (a
+  canvas has no order: Shift adds, Mod toggles, the app's binding).
+
+## 2. A pick along a path
+
+- **A pick is a path from the root** (`steps: readonly PickStep<L>[]`, each `{ level, id, label }`) **and the step it is
+  at** (`at`, -1 with no pick); the app gives the levels in order, the widest first (`levels`), the level picks land on
+  at first (`level`, the finest by default) and, optionally, a level by its measure (`auto(metric) → L`, its thresholds
+  the app's). A starting level not in `levels` is refused (an error); an `auto` level not in them is ignored, the
+  current level kept. Why: a level outside the order has no wider or narrower one, and moved from it the pick jumped to
+  an end. Why the path: what was picked is one thing at several depths (an atom, its residue, its chain); the depth is a
+  choice made after the click.
+- **`widen()` and `narrow()`** move `at` one step along the path with no second click and return false at its ends;
+  `wider()` and `narrower()` name the level each goes to (a button's name), none at an end. With no pick they move the
+  level the next pick lands on, within the levels. Why: Blender's and Figma's selection depth; depth by repeated clicks
+  was slow and could not go back up.
+- **`pick(steps, { at?, metric? })`** lands on `at` if given, else on `auto(metric)`'s level for a measure, else on the
+  current level; a path not that deep lands on its deepest step above it. An explicit `at` is an integer, clamped into
+  the path (past the end, the last step; below zero, the root); a non-integer (`NaN`, 1.5) is refused with an error and
+  the pick is unchanged. Why: a step index off by one from a shorter path is ordinary, a `NaN` is a bug to surface. The
+  level becomes the step's, so the next pick lands at the depth the person left. `clear()` drops the pick and keeps the
+  level.
+- **It never writes a selection**: it holds none; `value` (a `ReadonlyState`, told on a pick, a clear, a move taken) is
+  read by the app, which writes its selection from `step` through its own command. Why: one owner of the selection (§1).
+
+## Configuration
+
+| Item                    | Default               | Why                                | Alternatives      |
+| ----------------------- | --------------------- | ---------------------------------- | ----------------- |
+| `selectOne`             | `set([key])`          | a click selects what was pressed   | the app's         |
+| Shift with no anchor    | a click               | nothing to range from              | none              |
+| `KeyPlatform.mac` (Mod) | detected (⌘ on a Mac) | the platform's own key             | a forced platform |
+| `PickPath` `level`      | the finest level      | a click lands on what was under it | any level         |
+| `auto`                  | none                  | the level as left                  | the app's measure |
