@@ -371,13 +371,19 @@ Done (multi-scale's reach bounded):
   Since the budget an eighth, a reach past it reads the context anyway: the bound matters where the overlap is raised
   (asked for, or by another effect).
 
-Left:
+Measured, not changed:
 
-- In emissive mode the gathering pass draws the scene's colour for its depth alone: a depth-only scene pass would cost
-  less again (what is left of it is the scene's draw and the per-render overhead: a few ms a tile).
-- Illumination on thin emitters (emissive ball-and-stick at a tenth of the size, 3 iterations, rays of 4 Å): 745
-  pixels off at 240² on targets of 128, scattered (0.1% is the bar), bloom or not; the context's half-size input misses
-  what is a pixel or two wide.
+- In emissive mode the gathering pass draws the scene's colour for its depth alone (bloom reads the emissive render and
+  the depths). Its whole opaque colour draw skipped (an upper bound for a depth-only one) on Dawn (960² on targets of
+  256, 225 tiles, emissive ball-and-stick, bloom at its largest reach): the gathering pass 175 → 157 ms, the image 470
+  → 448 ms. A depth-only scene pass in the three transparency paths (and WebGL1's packed depth) for under 5%: not
+  worth it.
+- Illumination on thin geometry (ball-and-stick at a tenth of the size, 240² on targets of 128): a ray past the tile
+  tests the context's half-size input, where a stick a pixel or two wide is partly lost, and hits differently. Without
+  emitters that is noise: at 3 iterations 641 pixels off (rays of 4 Å) and 8234 (256 Å), at 12 iterations 26 and 19,
+  within the bar (a line of 6, as the other illumination cases). With emitters (emissive sticks) a hit's light is far
+  brighter: 745 pixels at 3 iterations, 1418 at 12, scattered, as many brighter as darker, alike by eye. The context at
+  the frame's size would be exact but does not fit where a frame tiles (step 6's measurements).
 
 ### 6. Illumination, deterministic
 
