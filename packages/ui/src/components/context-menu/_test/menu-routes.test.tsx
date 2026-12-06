@@ -109,11 +109,11 @@ describe('installMenuRoutes', () => {
     rowEl('b.txt').dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }));
     expect(menus()).toHaveLength(1);
     expect(menus()[0].getAttribute('data-msui-theme')).toBe('dark');
-    // under or over an element: that element's
+    // under or over an element: that element's; the root's own theme is not written again (it inherits it)
     const other = document.createElement('button');
     root.append(other);
     openRouteMenu(root, setupMenus(), { kind: 'file', id: 'a.txt' }, { above: other });
-    expect(menus()[0].getAttribute('data-msui-theme')).toBe('light');
+    expect(menus()[0].hasAttribute('data-msui-theme')).toBe(false);
   });
 
   it('nothing under the pointer: the browser keeps its own menu', () => {

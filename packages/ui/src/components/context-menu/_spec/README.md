@@ -89,7 +89,8 @@ below are here; the rest is in the code's comments and the styles spec (styles Â
 ## 5. The theme of where it opens from
 
 - A menu and its flyouts take the theme of the element they open from (`from`, else `anchor`:
-  `closest('[data-msui-theme]')`, set on each level); the routes pass the thing's anchor (`find`'s) and `{ below }`'s or
-  `{ above }`'s element. Neither: the theme of where it is put (`root`). Why: a menu is put in the UI root, and one
-  opened from a dark part of a light page (a stage's chrome in the canvas's ink, a dark pane) drew light; the dock's
-  preview takes the canvas's theme the same way.
+  `closest('[data-msui-theme]')`, set on each level only where it differs from the theme where the menu is put: the
+  attribute re-declares the theme's tokens, which would drop a host's overrides on the UI root); the routes pass the
+  thing's anchor (`find`'s) and `{ below }`'s or `{ above }`'s element. Neither: the theme of where it is put (`root`).
+  Why: a menu is put in the UI root, and one opened from a dark part of a light page (a stage's chrome in the canvas's
+  ink, a dark pane) drew light; the dock's preview takes the canvas's theme the same way.

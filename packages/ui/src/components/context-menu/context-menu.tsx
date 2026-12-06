@@ -299,8 +299,11 @@ function openMenu(
   // where its levels go: `root`, or a wrapper outside the ancestor that would make its `fixed` offset (`mountFor`)
   const { mount, unmount } = mountFor(root);
   // the theme of what it opens from, on each level (context-menu §5), as the dock's preview takes the canvas's
-  const theme =
-    (options.from ?? options.anchor)?.closest('[data-msui-theme]')?.getAttribute('data-msui-theme') ?? undefined;
+  // only where it differs from the theme where the menu is put: an attribute re-declares the theme's tokens, which
+  // would drop a host's overrides on the UI root (its accent, its font) that the menu inherits
+  const themeOf = (el: Element | undefined) => el?.closest('[data-msui-theme]')?.getAttribute('data-msui-theme');
+  const opener = themeOf(options.from ?? options.anchor);
+  const theme = opener != null && opener !== themeOf(mount) ? opener : undefined;
   // The open flyouts: `flyouts[d]` hangs from a row of level `d` (the menu is level 0).
   const flyouts: Flyout[] = [];
   let timer: unknown;

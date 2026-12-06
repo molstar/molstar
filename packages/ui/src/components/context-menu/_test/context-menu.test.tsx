@@ -309,6 +309,30 @@ describe('the theme of where a menu opens from (context-menu §5)', () => {
     expect(level()[0].hasAttribute('data-msui-theme')).toBe(false);
     close();
   });
+
+  it('a menu from a part in the root’s own theme writes none: it keeps the host’s token overrides', () => {
+    const root = document.createElement('div');
+    root.className = 'msui-root';
+    root.setAttribute('data-msui-theme', 'light');
+    root.style.setProperty('--msui-accent', 'rgb(1, 2, 3)');
+    document.body.append(root);
+    const tool = document.createElement('button');
+    root.append(tool);
+    const items: ContextMenuItem[] = [{ id: 'a', label: 'A', run: () => {} }];
+    let close = openMenuBelow(root, tool, items);
+    const menu = () => root.ownerDocument.querySelector<HTMLElement>('[role="menu"]')!;
+    expect(menu().hasAttribute('data-msui-theme')).toBe(false);
+    // the host's accent reaches it (inherited, not re-declared by a theme on the menu)
+    expect(menu().closest('[data-msui-theme]')).toBe(root);
+    expect(getComputedStyle(menu()).getPropertyValue('--msui-accent').trim()).toBe('rgb(1, 2, 3)');
+    close();
+    // inside an ancestor that skews `fixed` (a wrapper in the body carries the root's theme and tokens): still none
+    root.style.transform = 'translate(1px, 1px)';
+    close = openMenuBelow(root, tool, items);
+    expect(menu().hasAttribute('data-msui-theme')).toBe(false);
+    expect(menu().parentElement?.getAttribute('data-msui-theme')).toBe('light');
+    close();
+  });
 });
 
 describe('a submenu (a flyout)', () => {
