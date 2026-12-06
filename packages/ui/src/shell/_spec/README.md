@@ -956,7 +956,8 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `moveOutOfGroup`, `moveBesideContent`.
 - **Placements** (§2.1): a row each, `placeReplace`, `placeBeside(side)`, `placeOver`, `placeOff`; a side a view does
   not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the command,
-  `placeViewTitle`, `placedMessage(title, where)`.
+  `placeViewTitle`, `placedMessage(title, where)`; linked panes (`PaneLinks`), the pane menu's `linkMenu`,
+  `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
   `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,

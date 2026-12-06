@@ -6,12 +6,16 @@
 
 // The placements as rows (shell §2.1, Placements): a row a placement and side, read when a menu opens (a reason that
 // came or went since is current), a refused row greyed with its reason; for Move to, a view's toolbar item and
-// `view.place` alike.
+// `view.place` alike. The toolbar's items for the stage's views (`placementItem`, `paneToggle`): items only, drawn by
+// whichever toolbar an app gives them to.
 
+import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '../components/context-menu/context-menu.js';
 import type { IconName } from '../components/icon/icon.js';
-import type { Side, ViewRef } from './layout.js';
+import type { ToolbarItem, ToolbarMenuRow } from '../components/toolbar/toolbar.js';
+import { type Side, type ViewRef, viewOpen } from './layout.js';
 import type { StagePlacement } from './placements.js';
+import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
 
 /** A row's placement and side, by id (`replace`, `beside-right` …, `over`, `off`). */
@@ -60,4 +64,75 @@ export function placementRows(shell: ShellModel, ref: ViewRef, rows = PlacementR
     separated: r.placement === 'off',
     run: () => shell.place(ref, r.placement, r.side, { by: 'person' }),
   }));
+}
+
+/** What the stage's placements depend on: a new value at each change that may move one (and the view's own reasons). */
+function placementSources(shell: ShellModel, ref: ViewRef): ReadonlyState<unknown>[] {
+  const refuse = shell.view(ref)?.placements?.refuse ?? {};
+  const reasons = Object.values(refuse).filter((r): r is ReadonlyState<string | undefined> => isState(r));
+  return [shell.layout, shell.views, shell.absent, shell.maximized, shell.placements.over, shell.locked, ...reasons];
+}
+
+/**
+ * A view's item for a toolbar's view segment (shell §2.1, Placements): a press toggles it (off to its last placement,
+ * else off), pressed while it is placed; its menu offers the placements as a choice, a refused one greyed with its
+ * reason. Every act the person's. `labels`: the words of its menu button (`placeView`), the shell's by default.
+ */
+export function placementItem(
+  shell: ShellModel,
+  ref: ViewRef,
+  labels: Pick<ShellLabels, 'placeView'> = shell.labels,
+): ToolbarItem {
+  const def = shell.view(ref);
+  const sources = placementSources(shell, ref);
+  const placed = derive(sources, () => shell.placements.placementOf(ref) !== 'off');
+  const menu = derive(sources, () =>
+    PlacementRows.map((r): ToolbarMenuRow => {
+      const row = placementRows(shell, ref, [r])[0];
+      return {
+        id: row.id,
+        label: row.label,
+        icon: r.icon,
+        group: r.placement === 'off' ? 'off' : 'on',
+        choice: true,
+        pressed: new State(!!row.checked).asReadonly,
+        ...(row.disabled ? { disabled: row.disabled } : {}),
+        run: row.run,
+      };
+    }),
+  );
+  return {
+    id: `place:${ref}`,
+    icon: def?.icon ?? 'panel-right',
+    title: def ? labels.placeView(def.title) : ref,
+    pressed: placed,
+    menu,
+    run: () => {
+      const now = shell.placements.placed(ref);
+      const back = shell.placements.lastOf(ref);
+      if (now.placement === 'off') shell.place(ref, back.placement, back.side, { by: 'person' });
+      else shell.place(ref, 'off', undefined, { by: 'person' });
+    },
+  };
+}
+
+/**
+ * A toolbar item bound to a pane (shell §2.1): pressed while the view shows (on screen where it is, or placed on the
+ * stage); a press hides it where it is, or shows it (back in its place, or at its home). The person's.
+ */
+export function paneToggle(shell: ShellModel, ref: ViewRef): ToolbarItem {
+  const def = shell.view(ref);
+  const shows = () => shell.placements.over.value === ref || (shell.shows(ref) && viewOpen(shell.layout.value, ref));
+  const pressed = derive([shell.layout, shell.views, shell.absent, shell.placements.over], shows);
+  return {
+    id: `pane:${ref}`,
+    icon: def?.icon ?? 'panel-right',
+    title: def?.title ?? ref,
+    pressed,
+    run: () => {
+      if (!shows()) shell.reveal(ref, { by: 'person' });
+      else if (shell.placements.over.value === ref) shell.place(ref, 'off', undefined, { by: 'person' });
+      else shell.close(ref, { by: 'person' });
+    },
+  };
 }

@@ -257,6 +257,23 @@
   }
 }
 
+/* A linked pane's mark (shell §2.1, `PaneLinks`): a small link at its top's end, in its header's row, over what it shows;
+   named by the panes it is linked with. */
+.linkMark {
+  position: absolute;
+  top: var(--msui-space-1);
+  right: calc(var(--msui-space-1) + var(--msui-header));
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--msui-control-height);
+  height: var(--msui-control-height);
+  color: var(--msui-accent);
+  --msui-icon-size: var(--msui-icon-sm);
+  pointer-events: auto;
+}
+
 /* A view over the content (shell §2.1, Placements): a raised frame inside the content's share of the free rectangle
    (`--msui-over-*`, the view's), `--msui-stage-edge` in from it; over the panes and the shell's chrome, under the
    windows. */

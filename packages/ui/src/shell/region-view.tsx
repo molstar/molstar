@@ -6,8 +6,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive } from '@molstar/core/reactive';
-import { on, Show, setAttr, watch } from '../dom/index.js';
+import { derive, listen } from '@molstar/core/reactive';
+import { effect, on, onCleanup, Show, setAttr, watch } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import { TopGroup, findGroup, findView, layoutIndex, mainNode } from './layout.js';
 import { type ShellModel } from './shell-model.js';
@@ -16,6 +16,8 @@ import { DockTree, groupNode, shownState, Tabs } from './dock-tree.js';
 import { KeptFrame } from './layer-hosts.js';
 import { holds, isRemovable, activeOf } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';
+import { linksOf, linksState } from './pane-map.js';
+import { Icon } from '../components/icon/icon.js';
 import type { Side } from './layout.js';
 import type { PlacementMotion } from './placements.js';
 import { milliseconds } from '../styles/transitions.js';
@@ -33,6 +35,7 @@ export function Region(props: {
   mark: ((pane: string) => boolean) | undefined;
 }) {
   const { shell, bodies } = props;
+  const t = shell.labels;
   // The region's node shown alone: the maximized pane's, when it is the region's (a window's comes out over it
   // instead).
   const alone = (): string | undefined => {
@@ -56,6 +59,28 @@ export function Region(props: {
     const on = peers.length >= 2;
     for (const el of els)
       setAttr(el, 'data-active', on && peers.includes(el) && el.getAttribute('data-pane') === marked.value);
+    linkMarks(els);
+  };
+  // Linked panes (shell §2.1, `PaneLinks`): a link mark on each linked pane, named by the panes it is linked with.
+  const linkMarks = (els: readonly HTMLElement[]) => {
+    const links = linksOf(shell);
+    for (const el of els) {
+      const pane = paneIdOf(el);
+      const linked = links && pane ? links.linked(pane) : [];
+      const name = linked.length ? t.linkedWith(linked.map((p) => shell.paneTitle(p).value).join(', ')) : undefined;
+      let markEl = el.querySelector<HTMLElement>(':scope > [data-link-mark]');
+      if (!name) {
+        markEl?.remove();
+        continue;
+      }
+      if (!markEl) {
+        markEl = (<span class={classes.linkMark} data-link-mark="" role="img" />) as HTMLElement;
+        markEl.append(Icon({ name: 'link' }));
+        el.prepend(markEl);
+      }
+      markEl.setAttribute('aria-label', name);
+      markEl.setAttribute('data-tip', name);
+    }
   };
   // Docking `over` (shell §2.1): the content on a ground filling the main area, never resized; the region's tree in the
   // free rectangle over it, the content's leaf an empty slot (its share, `contentRect`), so a pane beside the content
@@ -115,6 +140,14 @@ export function Region(props: {
   on(host, 'pointerover', (e: Event) => shell.setPaneHovered(paneOf(e.target)));
   on(host, 'pointerleave', () => shell.setPaneHovered(undefined));
   watch([marked, several], () => mark(tree));
+  // the app's links, made before or after this view: their sets followed
+  let unlisten: (() => void) | undefined;
+  effect(linksState(shell), (links) => {
+    unlisten?.();
+    unlisten = links ? listen(links.sets, () => mark(tree)) : undefined;
+    mark(tree);
+  });
+  onCleanup(() => unlisten?.());
   // A view over the content (shell §2.1, Placements): the content dimmed under it (`--msui-stage-over-dim`).
   watch([shell.placements.over], () => setAttr(props.content, 'data-dimmed', !!shell.placements.over.value));
   return host;

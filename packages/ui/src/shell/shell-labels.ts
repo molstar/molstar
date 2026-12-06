@@ -104,6 +104,11 @@ export interface ShellLabels {
   readonly placedMessage: (title: string, where: string) => string;
   /** A view's toolbar item's menu button (`placementItem`): "Place Chart". */
   readonly placeView: (title: string) => string;
+  /** Linked panes (`PaneLinks`, shell §2.1): the pane menu's Link › and its rows, Unlink, the mark's name. */
+  readonly linkMenu: string;
+  readonly linkWith: (title: string) => string;
+  readonly unlink: string;
+  readonly linkedWith: (titles: string) => string;
   /** `view.move`: its title, its param's label, why it cannot run or did not. */
   readonly moveViewTitle: string;
   readonly noSuchPlace: string;
@@ -257,6 +262,10 @@ export const DefaultShellLabels: ShellLabels = {
   placeViewTitle: 'Place a view on the stage',
   placedMessage: (title, where) => `${title}: ${where}`,
   placeView: (title) => `Place ${title}`,
+  linkMenu: 'Link',
+  linkWith: (title) => `Link with ${title}`,
+  unlink: 'Unlink',
+  linkedWith: (titles) => `Linked with ${titles}`,
   moveViewTitle: 'Move a view to a place',
   noSuchPlace: 'No such place',
   besideMain: 'Beside the main view',

@@ -9,7 +9,9 @@ import {
   allGroups,
   columnOf,
   type DockTarget,
+  findGroup,
   findView,
+  layoutIndex,
   inRegion,
   mainNode,
   moveInColumnTarget,
@@ -23,6 +25,7 @@ import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 import { dockTarget } from './shell-moves.js';
 import { foldIcon, foldPlace, isFolded } from './folds.js';
 import { moveToMenu } from './move-to.js';
+import { linksOf } from './pane-map.js';
 
 /** Any rectangle: a window target's place does not change whether a view may float. */
 const SomeRect = { x: 0, y: 0, width: 0, height: 0 };
@@ -284,11 +287,43 @@ export function paneMenu(
   if (offered(dockTarget(l, ref, def, (id) => shell.view(id), RightGroup))) {
     items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
   }
+  items.push(...linkRows(shell, ref));
   if (def.removable !== false)
     items.push({ id: 'close', label: t.closePane, icon: 'x', run: () => shell.close(ref, P) });
   items.push(...layoutRows(shell, ref));
   const back = putBackMenu(shell);
   if (back) items.push(back);
+  return items;
+}
+
+/**
+ * Link and Unlink (shell §2.1, `PaneLinks`): with the app's links made for this shell, Link › a row each other pane that
+ * shows (the content, the region's panes) not linked with this one yet, and Unlink while it is linked.
+ */
+export function linkRows(shell: ShellModel, pane: string): ContextMenuItem[] {
+  const links = linksOf(shell);
+  if (!links) return [];
+  const t = shell.labels;
+  const l = shell.layout.value;
+  const linked = links.linked(pane);
+  const panes = ['content'];
+  for (const g of layoutIndex(l).regionGroups) {
+    const a = findGroup(l, g)?.group.active;
+    if (a && shell.shows(a) && mainNode(l).top?.id !== g) panes.push(a);
+  }
+  const others = panes.filter((p) => p !== pane && !linked.includes(p));
+  const items: ContextMenuItem[] = [];
+  if (others.length) {
+    const rows = others.map(
+      (p): ContextMenuItem => ({
+        id: `link:${p}`,
+        label: t.linkWith(shell.paneTitle(p).value),
+        run: () => links.link(pane, p),
+      }),
+    );
+    items.push({ id: 'link', label: t.linkMenu, icon: 'link', items: rows, run: () => {} });
+  }
+  if (linked.length) items.push({ id: 'unlink', label: t.unlink, icon: 'x', run: () => links.unlink(pane) });
   return items;
 }
 
