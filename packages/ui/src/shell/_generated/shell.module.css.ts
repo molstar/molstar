@@ -73,6 +73,7 @@ export const classes = {
   'split': 'msui-shell-split',
   'splitter': 'msui-shell-splitter',
   'tab': 'msui-shell-tab',
+  'tabLabel': 'msui-shell-tabLabel',
   'tabs': 'msui-shell-tabs',
   'tree': 'msui-shell-tree',
   'window': 'msui-shell-window',
@@ -922,6 +923,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-tab {
+  min-width: calc(var(--msui-icon-sm) + 2 * var(--msui-space-2) + 3ch);
   align-items: center;
   gap: var(--msui-space-1);
   padding-inline: var(--msui-space-2);
@@ -930,7 +932,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   white-space: nowrap;
   cursor: pointer;
   --msui-icon-size: var(--msui-icon-sm);
-  flex: none;
+  flex: 0 auto;
   display: flex;
   position: relative;
 
@@ -941,7 +943,14 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   &[aria-selected="true"] {
     color: var(--msui-text);
     box-shadow: inset 0 -2px 0 var(--msui-accent);
+    flex-shrink: .2;
   }
+}
+
+.msui-shell-tabLabel {
+  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .msui-shell-grip {

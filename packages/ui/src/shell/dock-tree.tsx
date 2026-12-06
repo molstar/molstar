@@ -684,7 +684,7 @@ export function Tabs(props: {
             }}
           >
             <Icon name={def.icon} />
-            {label}
+            <span class={classes.tabLabel}>{label}</span>
             <Badge value={def.badge} />
           </button>
         );
