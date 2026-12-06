@@ -219,3 +219,50 @@ describe('the atom menu, on something', () => {
     expect(rowsOf(menus()[0])[0].label).toBe('Select');
   });
 });
+
+describe('the menus’ first focus', () => {
+  /** The focused element's words: the menu row that has the focus. */
+  const focused = () =>
+    (document.activeElement as HTMLElement | null)?.closest('[role^="menuitem"]')?.textContent?.trim();
+  /** A press held on touch (`longPress`), its wait run on fake timers. */
+  const hold = (x: number, y: number) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      canvas().dispatchEvent(
+        new PointerEvent('pointerdown', {
+          clientX: x,
+          clientY: y,
+          pointerType: 'touch',
+          isPrimary: true,
+          bubbles: true,
+        }),
+      );
+      vi.advanceTimersByTime(600);
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('the canvas menu rings its first row: right-click, the menu key, a long press', async () => {
+    for (const open of [() => rightClick(10, 10), () => menuKey(10, 10), () => hold(10, 10)]) {
+      open();
+      await settle();
+      expect(menus()).toHaveLength(1);
+      expect(focused()).toBe('Reset camera');
+      closeMenus();
+      await settle();
+    }
+  });
+
+  it('the atom menu rings its first row: right-click, the menu key, a long press', async () => {
+    overResidue();
+    for (const open of [() => rightClick(10, 10), () => menuKey(10, 10), () => hold(10, 10)]) {
+      open();
+      await settle();
+      expect(menus()).toHaveLength(1);
+      expect(focused()).toBe('Select');
+      closeMenus();
+      await settle();
+    }
+  });
+});

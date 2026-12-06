@@ -242,14 +242,15 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
        * The menu at a client point: the atom menu on something, else the canvas menu, through their routes. The kind is
        * known only after `scene.pick` answers, so the canvas opens it itself (`openRouteMenu`) rather than through
        * `installMenuRoutes`, whose `find` is synchronous; its gesture is the canvas's own (`rightClick`, `longPress`).
+       * Its first row takes the focus on every path, as the canvas's menus always did (no `pointer` opening).
        */
-      const open = (at: { x: number; y: number }, ask?: { keyboard: boolean }) => {
+      const open = (at: { x: number; y: number }) => {
         const rect = canvas.getBoundingClientRect();
         const point = [at.x - rect.left, at.y - rect.top] as const;
-        const keyboard = { keyboard: !!ask?.keyboard };
+        const ringed = { keyboard: true };
         void (async () => {
           const hit = await pick(point);
-          if (!hit) return void openRouteMenu(viewer.root, menus, CanvasTarget, at, keyboard);
+          if (!hit) return void openRouteMenu(viewer.root, menus, CanvasTarget, at, ringed);
           const atom = await pick(point, 'element');
           const target: StageMenuTarget = {
             kind: 'atom',
@@ -257,7 +258,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
             label: hit.label,
             ...(atom ? { atom: atom.target } : {}),
           };
-          openRouteMenu(viewer.root, menus, target, at, keyboard);
+          openRouteMenu(viewer.root, menus, target, at, ringed);
         })();
       };
       // a right click within the click slop, never a right drag (a pan); the browser's menu suppressed on the canvas
