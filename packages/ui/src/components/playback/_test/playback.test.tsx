@@ -152,6 +152,21 @@ describe('the step card', () => {
   });
 });
 
+describe("the step card's text size", () => {
+  it('the UI’s by default; `md` reads its description at 14/20, markdown or plain text', () => {
+    const plain = (m: ReturnType<typeof mount>) => m.container.querySelector<HTMLElement>('p[data-size]');
+    const md = (m: ReturnType<typeof mount>) => m.container.querySelector<HTMLElement>('[data-size]');
+    const small = mount(() => <StepCard model={new Stepper({ steps: steps(2) })} />);
+    expect(md(small)?.dataset.size).toBe('sm');
+    const reading = mount(() => <StepCard model={new Stepper({ steps: steps(2) })} textSize="md" />);
+    expect(md(reading)?.dataset.size).toBe('md');
+    expect(md(reading)?.textContent).toContain('Text 1');
+    const text = mount(() => <StepCard model={new Stepper({ steps: steps(2), plainText: true })} textSize="md" />);
+    expect(plain(text)?.dataset.size).toBe('md');
+    expect(plain(text)?.textContent).toContain('Text 1');
+  });
+});
+
 describe("the step card's slots (playback §4)", () => {
   it('a step row in place of its controls, a footer under the description, the title left to the frame', () => {
     const s = new Stepper({ steps: steps(3) });

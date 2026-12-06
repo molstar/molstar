@@ -95,7 +95,8 @@ right); the views are standalone.
   selection of many is the selection bar's.
 - **`SelectionBar`** (`selection-bar.tsx`, a module of its own), for a stage's `row` slot (stage §2): the selection in
   the app's words (`label`, a state; empty or none: `labels.count(n)`, "3 items", plurals by `Intl.PluralRules`) with
-  its count (`count`), whole on hover; a press on them runs the app's `focus` (none: `aria-disabled`, so their tip still
+  its count (`count`), whole on hover while cut (styles §10, cut text: with a `focus`, the tip says what a press does
+  and the cut words before it); a press on them runs the app's `focus` (none: `aria-disabled`, so their tip still
   shows), its ✕ `clear`; past one kind (`kinds`: `{ id, label, count }`), a **Narrow to** button per kind with its count
   (`narrow(id)`); then the app's first actions (`actions`, a state of `CommandItem`s, commands §7: greyed with their
   reason while blocked, made once per id so a reason that clears keeps the button and its focus; an action's sentence,

@@ -397,8 +397,15 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 }
 
 .msui-playback-plain {
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
   white-space: pre-wrap;
   margin: 0;
+
+  &[data-size="md"] {
+    font-size: var(--msui-text-md);
+    line-height: var(--msui-leading-md);
+  }
 }
 
 @container msui-row-content (width < 200px) {

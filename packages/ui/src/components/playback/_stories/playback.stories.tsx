@@ -162,6 +162,16 @@ export const StepCard: StoryObj = {
     )),
 };
 
+/** A step's card read for itself (`textSize: 'md'`): its description at reading size, 14/20, its headings a step up. */
+export const StepCardReading: StoryObj = {
+  render: () =>
+    story(() => (
+      <Backdrop>
+        <StepCardView model={owned(new StepperRef({ steps: Tour }))} label="Tour" textSize="md" />
+      </Backdrop>
+    )),
+};
+
 /** The deck with all three kinds, a row each. */
 export const Deck: StoryObj = {
   render: () =>

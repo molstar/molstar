@@ -396,10 +396,18 @@
   overflow-wrap: anywhere;
 }
 
-/* A plain-text description: its line breaks kept. */
+/* A plain-text description: its line breaks kept; at the card's text size (`textSize`: the UI's 12/16, or reading text
+   at 14/20). */
 .plain {
   margin: 0;
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
   white-space: pre-wrap;
+
+  &[data-size="md"] {
+    font-size: var(--msui-text-md);
+    line-height: var(--msui-leading-md);
+  }
 }
 
 /* A timeline in a row's text column (`ViewRow`'s `content`, styles §8.5) at a narrow panel's width (styles §8.4: 180):

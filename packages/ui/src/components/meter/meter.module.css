@@ -1,0 +1,44 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A small meter (styles §10, small parts): one line a row high, the label muted at its start, the bar taking the room
+   between, the value at its end in tabular figures. */
+.meter {
+  display: grid;
+  grid-template-columns: auto minmax(var(--msui-space-6), 1fr) auto;
+  align-items: center;
+  column-gap: var(--msui-space-2);
+  min-width: 0;
+  height: var(--msui-row);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+}
+
+.label {
+  color: var(--msui-text-muted);
+  white-space: nowrap;
+}
+
+/* The bar: 4px high, its track the sunken surface, its ends round. */
+.track {
+  display: block;
+  height: var(--msui-unit);
+  overflow: hidden;
+  border-radius: var(--msui-unit);
+  background: var(--msui-surface-sunken);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--msui-accent);
+}
+
+.value {
+  color: var(--msui-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

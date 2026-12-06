@@ -457,11 +457,12 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
 - **A row** (`ViewRow`): the `.msui-row` columns (a slot kept when empty, the text, what trails), `level` indenting a
   slot per level; its text one line, the label then a muted description, each fading where it is cut off, the label
   keeping its width first. It carries the side tooltip (`data-tip-row`, its parts `data-tip-part`): while a part is cut
-  off, a card beside the view shows the whole text, at the row's height and the parts' sizes and weights. Why: a name is
-  data a person needs whole; a card beside the panel shows it without covering the next rows. A row of the host's own
-  (`content`: a playback bar in a tree) fills the text column in place of the label and description and shrinks with it,
-  never in the trailing column (which keeps its width and would run past the row's edge). A list of facts (label and
-  value, no icons) is `plain`: no slot, its text on the column; a list of things keeps the slot even when empty.
+  off, a card beside the view shows the whole text, the parts joined by " · ", at the row's height and the parts' sizes
+  and weights (§10, cut text). Why: a name is data a person needs whole; a card beside the panel shows it without
+  covering the next rows. A row of the host's own (`content`: a playback bar in a tree) fills the text column in place
+  of the label and description and shrinks with it, never in the trailing column (which keeps its width and would run
+  past the row's edge). A list of facts (label and value, no icons) is `plain`: no slot, its text on the column; a list
+  of things keeps the slot even when empty.
 - **A row that turns a thing on or off** (`SwitchRow`): a plain row, its label the row's width, what it does or runs on
   as the description, its actions (Reset, an options fold's toggle) trailing, the switch last and always shown. Never a
   form's one-row form: a form gives the label its label column (half the row at most) and the switch the value column,
@@ -564,6 +565,23 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   option made a long list (a Color theme) hard to read. A list of `SearchFrom` (12) options or more has a search field
   above the listbox: a letter typed in the list goes to it, the matches (by label or group) show with their groups open,
   ArrowDown enters them, Enter picks the first.
+- **Cut text** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover only while they
+  are cut, after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
+  `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a caption's
+  value, a header's title, a selection bar's words without a press); a titled control's own words (`data-tip-part`
+  inside a `data-tip`: a toolbar button's caption, past 240px, alone and away from its menu on a menu button, which has
+  no title tip; a selection bar's words, whose title says what a press does) with its title, never a word twice: the
+  title alone when it has every cut word, the cut words alone when they have every word of the title, else the cut
+  words, " · ", the title (`titleWithCut`). Never over a native `title` the element has, or that an element under the
+  pointer inside it has (a summary's in a cut header). Why: a name is data a person needs whole, and a tip over text
+  that is whole only repeats it; a native `title` shows always, ignores the group and is not the package's look.
+- **Small parts**: `Meter` (`components/meter`): a label muted, a bar 4px high (its track the sunken surface, its fill
+  the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
+  `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop. A
+  toolbar button holding a caption and a badge (`Toolbar`'s `caption` and `badge`) is one item: one Tab stop, its title
+  its one accessible name (the caption and the badge hidden from a reader), the badge on its icon's corner and the
+  caption clear of it, beside or under the icon. A step's card reads at the UI's size or at reading size (`StepCard`'s
+  `textSize`, playback §3). Why: each is drawn once here, so no view draws its own bar, badge or card text.
 - **Submenu aim** (every menu's flyouts, `openMenu`): context-menu §2.
 - **Menus open on the press**, a drag onto a row and release runs it: context-menu §3. A row's "…" is `RowMore`
   (`shell/view-frame`): a menu button whose slot stays when the row has no menu.

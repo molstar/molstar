@@ -107,16 +107,17 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels; stop: { at: numb
       data-part="focus"
       // without a focus nothing to press, but still hovered for its whole words (a disabled button takes no pointer)
       aria-disabled={props.focus ? undefined : 'true'}
+      // its tip what a press does; the words whole on hover only while cut (styles §10, cut text: before the title)
+      data-tip={props.focus ? labels.focus : undefined}
+      data-tip-overflow={props.focus ? undefined : ''}
       onClick={() => props.focus?.()}
     >
-      <span class={classes.text}>{text}</span>
+      <span class={classes.text} data-tip-part="">
+        {text}
+      </span>
     </button>
   ) as HTMLElement;
-  // the words whole on hover (cut on a narrow stage), and what a press does
-  watch([words], () => {
-    setText(text, words.value);
-    setAttr(focus, 'data-tip', props.focus ? `${words.value}: ${labels.focus}` : words.value);
-  });
+  watch([words], () => setText(text, words.value));
   // past one kind, a Narrow to each (one kind needs none)
   const kinds = props.kinds ? derive(props.kinds, (k) => (k.length > 1 ? k : NoKinds)) : undefined;
   const kindIds = kinds ? derive(kinds, (k) => k.map((x) => x.id), sameIds) : undefined;

@@ -103,6 +103,11 @@ export function StepCard(props: {
   footer?: () => Child;
   /** The description's images at most this high (px), a click to see one whole (`Markdown`'s `maxImageHeight`). */
   maxImageHeight?: number;
+  /**
+   * The description's text size (styles §2): `sm`, the UI's 12/16 (default, a card beside the work), or `md`, reading
+   * text at 14/20 (a card read for itself: a tour, a story); its headings a step up (`Markdown`'s `size`).
+   */
+  textSize?: 'sm' | 'md';
 }) {
   const { model } = props;
   const label = held(props.label, labelsOf(props.labels).steps);
@@ -141,11 +146,16 @@ export function StepCard(props: {
                       source={source}
                       onLink={(href) => model.openLink?.(href)}
                       host={model.markdown}
+                      size={props.textSize ?? 'sm'}
                       {...(props.maxImageHeight ? { maxImageHeight: props.maxImageHeight } : {})}
                     />
                   )}
                 >
-                  {() => <p class={classes.plain}>{source}</p>}
+                  {() => (
+                    <p class={classes.plain} data-size={props.textSize ?? 'sm'}>
+                      {source}
+                    </p>
+                  )}
                 </Show>
               </ScrollArea>
             )}

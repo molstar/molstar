@@ -17,6 +17,7 @@ export const classes = {
   'divider': 'msui-toolbar-divider',
   'end': 'msui-toolbar-end',
   'face': 'msui-toolbar-face',
+  'glyph': 'msui-toolbar-glyph',
   'group': 'msui-toolbar-group',
   'heading': 'msui-toolbar-heading',
   'hint': 'msui-toolbar-hint',
@@ -158,6 +159,10 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 
 [data-captions="beside"] .msui-toolbar-button[data-captioned] {
   padding-inline: var(--msui-space-2);
+
+  &[data-badged] {
+    gap: var(--msui-space-2);
+  }
 }
 
 [data-captions="below"] .msui-toolbar-button[data-captioned] {
@@ -169,12 +174,25 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 
 .msui-toolbar-face {
   display: inline-flex;
+  position: relative;
+}
+
+.msui-toolbar-glyph {
+  display: inline-flex;
 }
 
 .msui-toolbar-caption {
+  min-width: 0;
+  max-width: calc(60 * var(--msui-unit));
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+  overflow: hidden;
 }
 
 .msui-toolbar-mark {
@@ -199,12 +217,17 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   --msui-icon-size: var(--msui-icon-sm);
   display: inline-flex;
   position: absolute;
-  bottom: 2px;
-  right: 2px;
+  bottom: -6px;
+  right: -6px;
 
   &:empty {
     display: none;
   }
+}
+
+[data-captions="below"] .msui-toolbar-button[data-captioned] .msui-toolbar-badge {
+  top: calc(-1 * var(--msui-space-1));
+  bottom: auto;
 }
 
 .msui-toolbar-menuRoot, .msui-toolbar-level {
