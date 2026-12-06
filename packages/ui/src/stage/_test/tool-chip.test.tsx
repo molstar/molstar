@@ -111,4 +111,43 @@ describe('ToolChip', () => {
     expect(at).toBeGreaterThanOrEqual(0);
     expect(css.slice(at, css.indexOf('}', at))).toContain('flex: none');
   });
+
+  it('draws its modes as a strip with no narrow fallback: a narrow well never loads or builds a select', async () => {
+    const { selectLoader } = await import('../../components/segmented/select-load.js');
+    selectLoader.reset();
+    const callbacks: ResizeObserverCallback[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn: ResizeObserverCallback) {
+          callbacks.push(fn);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const tool = new State<StageTool | undefined>({
+      title: 'Measure',
+      hint: 'Click',
+      modes: {
+        options: [
+          { value: 'a', label: 'A' },
+          { value: 'b', label: 'B' },
+        ],
+        value: new State('a'),
+      },
+    } as StageTool);
+    const { chip } = mount(tool);
+    const strip = chip()!.querySelector<HTMLElement>('[data-strip]')!;
+    const well = strip.querySelector<HTMLElement>('[role=radiogroup]')!;
+    for (const c of well.querySelectorAll<HTMLElement>('[role=radio] > span'))
+      c.getBoundingClientRect = () => ({ width: 80 }) as DOMRect;
+    Object.defineProperty(well, 'clientWidth', { configurable: true, value: 50 });
+    for (const fn of callbacks) fn([], {} as ResizeObserver);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(strip.hasAttribute('data-narrow')).toBe(false);
+    expect(strip.querySelector('[aria-haspopup]')).toBeNull();
+    expect(selectLoader.loads).toBe(0);
+  });
 });
