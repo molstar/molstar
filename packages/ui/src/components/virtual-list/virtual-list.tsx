@@ -41,6 +41,9 @@ export function listHeight(count: number): string {
  * What would make a row taller (an inline menu, a body opened under it) goes elsewhere (a popover, the inspector), and a
  * tree's extra lines (Show all, Loading…) are rows of their own.
  */
+/** What in a row is a control of its own (a press on it is the control's, not the row's). */
+const RowControls = 'button, [tabindex], input, select, textarea, a[href], [contenteditable]';
+
 export function VirtualList<T, K = unknown>(props: {
   items: ReadonlyState<readonly T[]>;
   /**
@@ -196,7 +199,12 @@ export function VirtualList<T, K = unknown>(props: {
             on<MouseEvent>(el, 'click', press(el));
             // a Shift press extends the selection, not the page's text (selection §1): no text selected on its rows
             on<MouseEvent>(el, 'mousedown', (e) => {
-              if (e.shiftKey && e.button === 0) e.preventDefault();
+              if (!e.shiftKey || e.button !== 0 || !(e.target instanceof Element)) return;
+              let row: Element | null = e.target;
+              while (row && row.parentElement !== el) row = row.parentElement;
+              // on the row itself or its words, not a control in it (a field keeps its caret, a button its focus)
+              const control = e.target.closest(RowControls);
+              if (row && (!control || control === row || !row.contains(control))) e.preventDefault();
             });
           }
           // The rows' height: the window's over the rows made (not the rows planned: `For` time-slices new rows, and

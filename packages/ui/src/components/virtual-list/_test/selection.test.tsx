@@ -99,6 +99,14 @@ describe('VirtualList selection', () => {
     };
     expect(down('a')).toBe(false);
     expect(down('c', { shiftKey: true })).toBe(true);
+    // a control in a row keeps its own press (a field its caret and Shift selection, a button its focus)
+    for (const tag of ['input', 'button']) {
+      const control = document.createElement(tag);
+      t.row('b').append(control);
+      const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true, shiftKey: true });
+      control.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(false);
+    }
     t.dispose();
   });
 

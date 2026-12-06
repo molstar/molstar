@@ -269,6 +269,12 @@ describe('selectionOfOne', () => {
     };
     expect(down('b')).toBe(false);
     expect(down('d', { shiftKey: true })).toBe(true);
+    // a control in a row keeps its own press (a field its caret and Shift selection, a button its focus)
+    const field = document.createElement('input');
+    t.item('c').append(field);
+    const inField = new MouseEvent('mousedown', { bubbles: true, cancelable: true, shiftKey: true });
+    field.dispatchEvent(inField);
+    expect(inField.defaultPrevented).toBe(false);
     // a selection of one too
     t.dispose();
     const picked = state<string | undefined>(undefined);
