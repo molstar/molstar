@@ -9,7 +9,7 @@ slice-1 closed 2026-12-06; its carried items are in `fixes.md`.
 
 ## In progress
 
-- none
+- PLACEMENTS (`ui/placements`) and CHROME (`ui/chrome`), launched 2026-12-06
 
 ## Next
 
