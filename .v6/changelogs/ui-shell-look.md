@@ -84,3 +84,6 @@
 - Menus: rows that can run read in the text ink (not the muted one); a choice menu opens with the focus on its checked
   row, and opening a menu never previews a row. A cut item's tip shows its whole text, wrapped. A band at the left or
   right shows its view at the band's full height.
+- Selection: `ListSelection`, one selection grammar for every list over the app's own selection (click, Mod to toggle,
+  Shift for a range from an anchor, Mod+A, Escape; a Mac's ⌃-press left to the context menu), and `PickPath`, a pick
+  that widens and narrows along a path with no second click.

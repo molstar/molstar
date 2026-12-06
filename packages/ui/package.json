@@ -407,6 +407,7 @@
     "./log/_test/*": null,
     "./react/_test/*": null,
     "./shell/_stories/*": null,
+    "./selection/_test/*": null,
     "./shell/_test/*": null,
     "./shell/badge": null,
     "./shell/compact-view": null,
