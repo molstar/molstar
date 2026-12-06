@@ -120,6 +120,68 @@ const selectRange = async () => {
   await settle();
 };
 
+describe('the thing’s own rows, a narrow away', () => {
+  it('narrow (its button) opens the thing’s atom menu at the same point: Measure from here, the extension’s row; widen returns', async () => {
+    await selectRange();
+    overResidue();
+    rightClick(30, 20);
+    await settle();
+    const [menu] = menus();
+    expect(titleOf(menu)).toMatch(/^5 residues/);
+    const narrow = menu.querySelector<HTMLElement>('[data-step="narrow"]')!;
+    expect(narrow.getAttribute('aria-label')).toMatch(/^Narrow to GLU 12 \(/);
+    expect(narrow.getAttribute('aria-disabled')).toBeNull();
+    narrow.click();
+    await settle();
+    expect(menus()).toHaveLength(1);
+    const own = menus()[0];
+    expect(titleOf(own)).toBe('GLU 12 | A');
+    expect(own.style.transform).toBe('translate(30px, 20px)');
+    const labels = labelsOf(own);
+    expect(labels).toContain('Measure from here');
+    expect(labels).toContain('Copy address');
+    // the tenth row, the extension's, under More…
+    expect(labels.at(-1)).toBe('More…');
+    rowEls(own).at(-1)!.click();
+    await settle();
+    expect(menus().some((x) => labelsOf(x).includes('Ping'))).toBe(true);
+    closeMenus();
+    await settle();
+    // and back: the widen button re-opens the selection's menu
+    rightClick(30, 20);
+    await settle();
+    menus()[0].querySelector<HTMLElement>('[data-step="narrow"]')!.click();
+    await settle();
+    menus()[0].querySelector<HTMLElement>('[data-step="widen"]')!.click();
+    await settle();
+    expect(titleOf(menus()[0])).toMatch(/^5 residues/);
+    expect(labelsOf(menus()[0]).slice(0, 4)).toEqual(['Focus', 'Color…', 'Show as…', 'Hide']);
+  });
+
+  it('Alt+↓ and Alt+↑ do the same from the keyboard; Measure from here runs on the atom picked', async () => {
+    await selectRange();
+    overResidue();
+    rightClick(30, 20);
+    await settle();
+    const alt = (key: string) =>
+      menus()[0].dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }));
+    alt('ArrowDown');
+    await settle();
+    expect(titleOf(menus()[0])).toBe('GLU 12 | A');
+    alt('ArrowUp');
+    await settle();
+    expect(titleOf(menus()[0])).toMatch(/^5 residues/);
+    alt('ArrowDown');
+    await settle();
+    rowEls(menus()[0])
+      .find((r) => r.textContent?.trim() === 'Measure from here')!
+      .click();
+    await settle();
+    expect(runs.find((r) => r.id === 'tool.pick')?.args).toEqual({ target: exact(refs[0], 'A:12.CA') });
+    await plugin.api.tool.clear();
+  });
+});
+
 describe('the bar’s summary menu, uncut', () => {
   it('its ten rows all show, More in Selection last (the canvas’s selection menu cuts at nine)', async () => {
     await selectRange();

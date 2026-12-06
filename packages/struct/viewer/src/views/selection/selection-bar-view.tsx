@@ -8,10 +8,11 @@
 
 // The selection's chrome on the stage (viewer › Selection › Bar, Tools, Menus): the selection bar in the stage's
 // bottom-row slot `selection`, the active tool's chip over the canvas (`ToolChip` in the stage's overlays; Clipping's draw
-// gesture's layer under it while Draw is armed, `clip-draw-layer.tsx`), and the canvas's
-// right-click or a long press on touch: `scene.pick` under the pointer, then the atom menu (its title the target's
-// label), the selection's menu on a thing in the selection, or the canvas menu. The menus are routes by kind on ui's `ContextMenus` (context-menu §3): `atom`, `canvas`
-// and `selection` (the bar's), each its `SelectionBarModel` rows. All state is `SelectionBarModel`'s.
+// gesture's layer under it while Draw is armed, `clip-draw-layer.tsx`), and the canvas's right-click or a long press on
+// touch: `scene.pick` under the pointer, then the atom menu (its title the target's label), the selection's menu where
+// the atom under the pointer is selected, or the canvas menu. The canvas's menus are routes by kind on ui's
+// `ContextMenus` (context-menu §3): `atom`, `canvas` and `selection`, each its `SelectionBarModel` rows; the bar's
+// summary menu is its own (uncut). All state is `SelectionBarModel`'s.
 
 import { derive } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
@@ -112,22 +113,39 @@ function SelectionBar(props: { model: SelectionBarModel }) {
   );
 }
 
+/** The thing a canvas menu opened on: the pick, its label, the atom under the pointer (Measure from here, `holds`). */
+export interface StageThing {
+  readonly kind: 'atom';
+  readonly target: Target;
+  readonly label: string;
+  readonly atom?: Target;
+}
+
 /**
- * What a stage menu is about (viewer › Selection › Menus): a thing on the canvas (the pick, its label, the atom under
- * the pointer for Measure from here), the canvas itself, or the selection (the bar's ⋯).
+ * What a stage menu is about (viewer › Selection › Menus): a thing on the canvas, the canvas itself, or the selection
+ * the thing is in (`on`: the step one up from the thing's own menu).
  */
 export type StageMenuTarget =
-  | { readonly kind: 'atom'; readonly target: Target; readonly label: string; readonly atom?: Target }
+  | StageThing
   | { readonly kind: 'canvas' }
-  | { readonly kind: 'selection' };
+  | { readonly kind: 'selection'; readonly on?: StageThing };
 
 const CanvasTarget: StageMenuTarget = { kind: 'canvas' };
 
+/** The thing a selection's menu opened on: the pick itself (opened on it), or the one it widened from. */
+const thingOf = (t: StageMenuTarget): StageThing | undefined =>
+  t.kind === 'atom' ? t : t.kind === 'selection' ? t.on : undefined;
+
+/** A pick's label in the narrow button's words: its first part ("GLU 12" of "GLU 12 | A"). */
+const shortLabel = (label: string) => label.split(' | ')[0] || label;
+
 /**
- * The stage's menus by kind (context-menu §3): the atom menu titled by its label, the canvas menu, the selection's menu.
- * A right-click where the atom picked is selected (`inSelection`: `holds` of `atom`) opens the selection's menu, titled
- * in the bar's words, its rows on the set (`selectionMenu`). At most nine rows show, the rest under More… (the default
- * cut: GATE 2, question 4). The bar's summary menu is not one of these (uncut: `SelectionBar`, `menu`).
+ * The canvas's menus by kind (context-menu §3): the atom menu titled by its label, the canvas menu, the selection's
+ * menu, at most nine rows each, the rest under More… (the default cut: GATE 2, question 4). A right-click where the atom
+ * under the pointer is in the selection (`inSelection`: `SelectionBarModel.holds` of `atom`) opens the selection's menu,
+ * titled in the bar's words, its rows on the set (`selectionMenu`); its path is [the selection, the thing], so the title
+ * row's narrow (Alt+↓) opens the thing's own atom menu at the same point, and its widen (Alt+↑) comes back. The bar's
+ * summary menu is not one of these (uncut: `SelectionBar`).
  */
 export function stageMenus(model: SelectionBarModel, copy?: (text: string) => void): ContextMenus<StageMenuTarget> {
   const menus = new ContextMenus<StageMenuTarget>({
@@ -144,8 +162,21 @@ export function stageMenus(model: SelectionBarModel, copy?: (text: string) => vo
   });
   menus.route('canvas', { rows: () => model.canvasMenu() });
   menus.route('selection', {
-    rows: () => model.selectionMenu(),
-    title: (t) => (t.kind === 'atom' ? model.label : undefined),
+    rows: (t) => (thingOf(t) ? model.selectionMenu() : model.menu()),
+    title: (t) => (thingOf(t) ? model.label : undefined),
+    steps: (t) => {
+      const thing = thingOf(t);
+      if (!thing) return undefined;
+      const selection = model.label;
+      return {
+        steps: [
+          { level: selection, id: 'selection', label: selection },
+          { level: shortLabel(thing.label), id: 'thing', label: thing.label },
+        ],
+        at: 0,
+        target: (_step, i) => (i === 0 ? { kind: 'selection', on: thing } : thing),
+      };
+    },
   });
   return menus;
 }
