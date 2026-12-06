@@ -52,3 +52,5 @@
   `blurKernelSize` is `blurReach`; saved values of the old params are dropped and the defaults (the old look at 1080
   pixels) taken. On the canvas an outline gets thinner as the window gets shorter, at least a pixel wide; resizing
   recompiles no shader.
+- The edges of what is highlighted or selected have a width in heights of the image too (marking `edgeScale` is
+  `edgeWidth`, default the old 2 pixels at 1080): a larger image draws them as wide a share of it.

@@ -1,7 +1,7 @@
 # Physical params: the rest of the canvas
 
 Status: planned. Effects done: bloom `reach`, outline `width` and `depthGap`, depth of field's and occlusion's
-`blurReach` (graphics spec, effects.md §1).
+`blurReach`, marking `edgeWidth` (graphics spec, effects.md §1).
 
 The rule (effects.md §1): a look is set in quantities of what is shown (Å of the scene, heights of the image, light
 ratios), never in the algorithm's terms (taps, levels, exponents of a curve) or pixels; quality settings change only how
@@ -14,7 +14,7 @@ The canvas's params (`Canvas3DParams`: post-processing, marking, illumination, h
 
 | Param                                                                                     | Unit now                                       | Verdict                                                                |
 | ----------------------------------------------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------- |
-| marking `edgeScale`                                                                       | CSS pixels (× pixel ratio, `MarkingPass`)      | **change**: the image's, step 1                                        |
+| marking `edgeScale`                                                                       | CSS pixels (× pixel ratio, `MarkingPass`)      | done: `edgeWidth`                                                   |
 | occlusion `radius`                                                                        | exponent: 2^x Å                                | **change**: Å, step 2                                                  |
 | occlusion multi-scale `baseRadius`                                                        | exponent: 2^x Å                                | **change**: Å, step 2                                                  |
 | depth of field `PPM`                                                                      | Å (the in-focus range), an opaque name         | **rename**: step 3                                                     |
@@ -35,10 +35,10 @@ geometry's params, not the canvas's; a later audit.
 
 ## Steps
 
-1. **Marking edges in heights of the image.** `edgeScale` (CSS pixels, 1–3) becomes `edgeWidth` (default 0.001: a pixel
-   at 1080, at least a pixel), by the frame's height as the outline's (`getOutlineRadius`); its loop on a uniform if the
-   width is a loop's bound. Reach of the marking pass in `chainReach`'s `base` updated. Tests: the 1080 default, a
-   tiled marking case.
+1. **Marking edges in heights of the image** (done). `edgeScale` (CSS pixels, half the edge's width, 1–3) is
+   `edgeWidth` (default 0.0019: the old 2 pixels at 1080), the overlay's mask reads half of it apart
+   (`getMarkingEdgeOffset`, by the frame's height, at least a pixel; a uniform already), the image pass's marking reach
+   by it.
 2. **Occlusion radii in Å.** `radius` (2^x Å, default 5: 32 Å, 0–20) and multi-scale `baseRadius` (2^x Å, default 2:
    4 Å) become lengths in Å under new names (default 32 and 4; the range today's, 1 to 2^20 Å, a logarithmic slider if
    the params form offers one). The passes take Å already (`Math.pow(2, radius)`): only the params, the reaches

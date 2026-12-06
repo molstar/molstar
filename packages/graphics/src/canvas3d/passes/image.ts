@@ -28,7 +28,7 @@ import type { Helper } from '../helper/helper.js';
 import { CameraAxes, CameraHelperParams } from '../helper/camera-helper.js';
 import { ScaleLine } from '../helper/scale-line.js';
 import { ScreenHelper } from '../helper/screen-helper.js';
-import { MarkingParams } from './marking.js';
+import { getMarkingEdgeOffset, MarkingParams } from './marking.js';
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { IlluminationPass } from './illumination.js';
 import type { RuntimeContext } from '@molstar/core/task';
@@ -616,7 +616,8 @@ export class ImagePass {
     gatherBudget = budget,
   ) {
     let base = 0;
-    if (props.marking.enabled) base = Math.max(base, Math.ceil(props.marking.edgeScale * view.pixelRatio) + 1);
+    if (props.marking.enabled)
+      base = Math.max(base, Math.ceil(getMarkingEdgeOffset(props.marking.edgeWidth, view.frameHeight)) + 1);
     if (props.clipGhost.name === 'on')
       base = Math.max(base, 2 / ImageTiles.reducedScale(props.clipGhost.params.resolution));
     if (!scene || scene.volumes.renderables.length > 0)

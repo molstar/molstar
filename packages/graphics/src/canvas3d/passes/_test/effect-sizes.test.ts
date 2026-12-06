@@ -17,6 +17,7 @@ import {
   OutlineParams,
   SsaoParams,
 } from '../params.js';
+import { getMarkingEdgeOffset, MarkingParams } from '../marking.js';
 
 // sizes in heights of the image (graphics spec, effects.md §1): the defaults draw master's look at 1080 pixels, the
 // same share of a larger or smaller image
@@ -38,6 +39,14 @@ describe('effect sizes in heights of the image', () => {
     const { depthGap } = PD.getDefaultValues(OutlineParams);
     // `OutlinePass`: the gap in pixels' widths at its depth, the frame's height of them the image's
     expect(Math.abs(depthGap * 1080 - 50 * 0.33) / (50 * 0.33)).toBeLessThan(0.02);
+  });
+
+  it("marking's edges: master's 2 pixels at 1080 (its reads a pixel apart), as wide a share of a larger image", () => {
+    const { edgeWidth } = PD.getDefaultValues(MarkingParams);
+    expect(getMarkingEdgeOffset(edgeWidth, 1080)).toBeCloseTo(1.026, 3);
+    expect(getMarkingEdgeOffset(edgeWidth, 4320)).toBeCloseTo(4.104, 3);
+    // at least a pixel apart
+    expect(getMarkingEdgeOffset(edgeWidth, 200)).toBe(1);
   });
 
   it("depth of field: master's 9 samples a pixel apart at 1080, spread past its samples", () => {

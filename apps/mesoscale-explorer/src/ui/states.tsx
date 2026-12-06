@@ -78,7 +78,7 @@ function adjustPluginProps(ctx: PluginContext) {
       selectEdgeStrength: 1,
       ghostEdgeStrength: 1,
       innerEdgeFactor: 2.5,
-      edgeScale: 2,
+      edgeWidth: 0.0037,
     },
     postprocessing: {
       occlusion: {

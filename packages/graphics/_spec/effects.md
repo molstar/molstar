@@ -10,8 +10,9 @@ An effect's look is set in quantities of what is shown, never in terms of the al
 - **the scene's**: lengths in Å (the glow light's `radius`, SSAO's radius, DOF's focus);
 - **the image's**: sizes as fractions of its height (bloom's `reach`: how far the glow reaches, in heights of the image;
   the outlines' `width` and `depthGap` (the least gap outlined, of the image's height at its depth), depth of field's
-  and occlusion's blur `blurReach`; the screen effects' pixelate `blockSize`), not in pixels; a shape of the frame by
-  its shorter side (the vignette's `radius`: round, reaching the edges in a portrait view too);
+  and occlusion's blur `blurReach`, the marking edges' `edgeWidth`; the screen effects' pixelate `blockSize`), not in
+  pixels; a shape of the frame by its shorter side (the vignette's `radius`: round, reaching the edges in a portrait
+  view too);
 - **light and colour**: intensities, colours, ratios (strength, threshold, knee; chromatic aberration's `strength`, a
   magnification about the view's center).
 

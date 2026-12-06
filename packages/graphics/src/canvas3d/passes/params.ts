@@ -215,7 +215,7 @@ export const SsaoParams = {
   // not master's `blurKernelSize` (taps of the occlusion's texels): a size of the image (graphics spec, effects.md §1)
   blurReach: PD.Numeric(
     0.013,
-    { min: 0, max: 0.05, step: 0.001 },
+    { min: 0, max: 0.1, step: 0.001 },
     {
       description:
         'How far the blur of the occlusion reaches, in heights of the image (0.013: about 14 pixels at 1080 pixels); ' +
