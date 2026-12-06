@@ -17,7 +17,7 @@ import { chordMatches, isMac } from '@molstar/ui/commands/keys';
 import { type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
-import { viewOpen } from '@molstar/ui/shell/layout';
+import { BandMaxShare, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { FoldedBands, ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
@@ -156,9 +156,12 @@ export async function createStructViewer(
     const { mode, compactWidth } = shellMode(spec);
     const embedded = mode === 'embedded';
     // a folded band's button heads the stage's top-right column (viewer › Stage, Bands), never over it; the most of the
-    // stage a band takes, the least its parts ask (the shell's `band.maxShare` is one for every band)
-    const shares = places.tops.flatMap((t) => (t.maxShare !== undefined ? [t.maxShare] : []));
-    const band = { foldTo: 'app' as const, ...(shares.length ? { maxShare: Math.min(...shares) } : {}) };
+    // stage a band takes, the least its parts ask, a part that asks nothing the shell's default (`band.maxShare` is one
+    // for every band)
+    const band = {
+      foldTo: 'app' as const,
+      maxShare: places.tops.length ? Math.min(...places.tops.map((t) => t.maxShare ?? BandMaxShare)) : BandMaxShare,
+    };
     const shell = new ShellModel({ mode, compactWidth, band });
     const stage = new StageModel({
       empty: plugin.models.scene.roots.value.length === 0,

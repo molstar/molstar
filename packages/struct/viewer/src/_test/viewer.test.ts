@@ -9,6 +9,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import { ordered, overridden } from '@molstar/ui/shell/contributions';
+import { BandMaxShare } from '@molstar/ui/shell/layout';
+import { State } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
@@ -160,6 +162,29 @@ describe('createStructViewer', () => {
     expect(() => resolvePlaces({ ...d, overrides: { 'core.tab.nope': null } })).toThrow(
       expect.objectContaining({ code: 'struct.viewer.unknown-override' }),
     );
+  });
+
+  it("the bands' one cap is the least their parts give, a part without one the shell's 0.4", async () => {
+    const el = host();
+    const d = DefaultStructViewerSpec();
+    const top = {
+      place: 'stage-top' as const,
+      id: 'host.top.ruler',
+      label: 'Ruler',
+      icon: 'ruler' as const,
+      view: { mount: () => () => {} },
+      shown: () => new State(true),
+      maxShare: 0.6,
+    };
+    const viewer = await createStructViewer(plugin, el, { ...d, places: [...d.places, top] });
+    try {
+      viewer.shell.setArea(1000, 500);
+      // the sequence band gives none: the shell's default, not the ruler's 0.6
+      expect(viewer.shell.bands.capOf('host.top.ruler')).toBe(Math.floor(500 * BandMaxShare));
+    } finally {
+      await viewer.dispose();
+      el.remove();
+    }
   });
 
   it('a second viewer over one plugin fails with its code, the first untouched', async () => {
