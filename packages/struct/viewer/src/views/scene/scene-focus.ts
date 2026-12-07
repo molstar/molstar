@@ -6,8 +6,9 @@
 
 // Scene's Focus group (viewer › Scene › Focus), headless: what is focused (`plugin.models.focus`) as its row (its
 // name; Keep this view and Unfocus on it; picked, its options in Scene's inspector) and, folded under it, a few recent
-// foci, same names told apart (Focus again). Nothing else: what is focused is picked in Entities (a row's Focus, a
-// double-click) or on the canvas (the author: "the focus menu is prolly too overcomplicated").
+// foci, same names told apart (picked, their facts; Focus again by the menu, a double-click or the inspector). Nothing
+// else: what is focused is picked in Entities (a row's Focus, a double-click) or on the canvas (the author: "the focus
+// menu is prolly too overcomplicated").
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
@@ -29,7 +30,14 @@ const Section = 'section:focus';
 const RecentKey = 'focus:recent';
 export const RecentLimit = 5;
 
-/** A recent focus: its target, its name, its place in the history (`focus.again`). */
+/** A recent row's key (`focus:recent:<target key>`): picked, its facts in the inspector. */
+const RecentMark = `${RecentKey}:`;
+export const isRecentFocusKey = (key: string | undefined): key is string => !!key?.startsWith(RecentMark);
+
+/**
+ * A recent focus: its target, its name, its place in the history as read (`focus.again` asks it again by `key`, the
+ * target's identity: a focus between shifts the places).
+ */
 export interface RecentFocus {
   readonly key: string;
   readonly label: string;
@@ -161,7 +169,7 @@ export class SceneFocus {
       if (gone(plugin, t)) continue;
       const key = targetKey(plugin, t);
       if (key === now) continue;
-      found.push({ key: `focus:recent:${key}`, label: focusLabel(plugin, t, this.#named), target: t, index });
+      found.push({ key: `${RecentMark}${key}`, label: focusLabel(plugin, t, this.#named), target: t, index });
     }
     const named = [
       ...(current ? [{ id: FocusKey, label: current.label }] : []),
@@ -174,7 +182,14 @@ export class SceneFocus {
   // --- the rows' words and actions ---
 
   label(row: SceneRow): ReadonlyState<string> {
-    if (row.recent) return new State(row.recent.label);
+    // a recent row's name as it reads now (a kept row's copy may be older), by its target
+    if (row.recent) {
+      const fallback = row.recent.label;
+      return derive(
+        [this.current, this.host.plugin.models.focus.history],
+        () => this.recentOf(row.key)?.label ?? fallback,
+      );
+    }
     if (row.focus === 'recent-fold') return new State('Recent');
     return derive(this.current, (c) => c?.label ?? '');
   }
@@ -191,9 +206,23 @@ export class SceneFocus {
     return row.focus === 'current' ? 'focus' : 'history';
   }
 
-  /** A click on a recent focus: focused again, by its name. */
-  pick(row: SceneRow) {
-    const r = row.recent;
+  /** A recent focus by its row's key, while it is listed. */
+  recentOf(key: string): RecentFocus | undefined {
+    return this.recent().find((r) => r.key === key);
+  }
+
+  /** Whether the recent row of `key` is what is focused now (Focus again ran): its place taken by the focused row. */
+  isCurrent(key: string): boolean {
+    const c = this.current.value;
+    return !!c && `${RecentMark}${targetKey(this.host.plugin, c.target)}` === key;
+  }
+
+  /**
+   * Focus again (a recent row's menu, its double-click, its inspector's action), by the recent target's key: its place
+   * in the history and its name asked now (a focus since shifted both); gone, nothing runs.
+   */
+  again(key: string) {
+    const r = this.recentOf(key);
     if (!r) return;
     return this.#namedRun(r.label, 'focus.again', { index: r.index });
   }
@@ -236,7 +265,7 @@ export class SceneFocus {
   menu(row: SceneRow): ContextMenuItem[] {
     if (row.focus === 'current') return this.actions();
     if (!row.recent) return [];
-    return [{ id: 'again', label: 'Focus again', icon: 'focus', run: () => void this.pick(row) }];
+    return [{ id: 'again', label: 'Focus again', icon: 'focus', run: () => void this.again(row.key) }];
   }
 
   /** The focused row's actions: Frame again, Keep this view, Unfocus, and v5's Reset (Unfocus, the camera reset). */

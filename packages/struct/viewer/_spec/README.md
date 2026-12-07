@@ -122,7 +122,10 @@ are `config.<area>.<item>` (plugin › Configuration).
 - **The shell is `@molstar/ui`'s** (`ShellModel`, `ShellView`): the right group docked beside the stage, the rail its
   strip (head: Home; strip: the work; foot: History, Settings, Help; the Theme item under the foot), compact below
   `layout.compactBelowPx` (720) of the viewer's own width, embedded by `layout.mode` only. A tab's `dock` is its part of
-  the rail; its order the `tabs` list's.
+  the rail; its order the `tabs` list's, an extension's after the viewer's own in its part (the PyMOL / VMD console: the
+  strip, after Export). The foot is the viewer's (History, Settings, Help); a tool to work with is in the strip. The
+  compact bar holds a tab with `compactBar` (default: not at the foot), the rest under its More (the console:
+  `compactBar: false`).
 - **Every side panel docks as Scene does** (the author, 2026-11-30): the `card` parts (Story, an extension's) and the
   docked stage panes are the shell's on-demand views (ui shell §2, hidden views): in the panel, hidden until opened, on
   the rail (after the tabs) while open, resizable with the panel, one at a time; another panel shown over one leaves it
@@ -374,6 +377,10 @@ a press on a button that takes no focus (Safari) left it in the field that had i
   opened from that menu where its params take them, the family's target), a row's menu on one command
   (`open({ command, values })`: its sentence is the menu, Esc closes it, EC-7). Why the stage: the canvas stays live for
   previews, and a menu anchored to its button ends up too small.
+- **Its icon is `command`** wherever the menu is drawn or named: the rail's corner item, `view.open-commands`' own row
+  (the `?` keys' list, the menu's rows) and Home's footer; the console keeps `terminal`, a search field (the menu's own,
+  Scene's) keeps `search`. Why: one menu, one icon (the authors: the corner drew `search`, Home's footer `command`);
+  `search` is a field's.
 - **The plugin's menu model** (`createStructMenu`, plugin › Commands › Menu), made with the viewer and released with it:
   the formats port (`target`), the groups shown from `viewerSpec.menu.groupMin` (3: a group of fewer lists under its
   area; a group the plugin does not show opens the menu at the top), the parts' prefixes, the commands' own forms
@@ -529,10 +536,10 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   a particle list; the rest closed. The tree is at least five rows tall, then as tall as its rows (a `fit` view part
   that shrinks to scroll; ui's tree §1: a short tree keeps its place, a step of padding under its last row), the
   inspector right under it.
-- **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)", which stays open (a
-  search too); shown in full, a "Show fewer" row after it folds it back (the author: "now ability to collapse subtree
-  once show more was clicked"). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows,
-  drawn by window.
+- **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)" (a link row: Other
+  rows, the one exception), which stays open (a search too); shown in full, a "Show fewer" row after it folds it back
+  (the author: "now ability to collapse subtree once show more was clicked"). The tree is `@molstar/ui`'s virtual
+  `Tree`: 2,000 chains shown in full are 2,000 rows, drawn by window.
 - **Following the plugin**: the model reads only what is open (the lists, the lazy group's state, the facts it shows)
   and makes the rows again once per burst of changes (a microtask), keeping a row whose shape is the same, so its
   element stays; what a pass did not read is let go.
@@ -627,22 +634,30 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   residue's or an entity's label, a chain's with its entity's) or a recent one's, else as v5's focus named it
   (`REA 200 | A`, the model's `label`), never the keyword it was asked by; a refocus of the same target (its options)
   keeps the name, the same atoms focused anew from elsewhere name themselves. Its facts the surroundings' radius. A
-  click picks it (its options in the inspector) and frames the camera on it again (`camera.frame` of the live focus);
-  Keep this view (`focus.keep`) and Unfocus (`focus.clear`) trail it and are its menu with Frame again and, with a view,
-  Unfocus and reset the camera (v5's Reset: `focus.clear`, `camera.reset`). Nothing focused any more unpicks it.
+  click picks it only (its options in the inspector; the camera stays: a tree row is data, Other rows); Frame again
+  (`camera.frame` of the live focus) is its menu's, a double-click's and the inspector's footer's. Keep this view
+  (`focus.keep`) and Unfocus (`focus.clear`) trail it and are its menu with Frame again and, with a view, Unfocus and
+  reset the camera (v5's Reset: `focus.clear`, `camera.reset`). Nothing focused any more unpicks it.
 - **Recent**: a fold, closed until opened, its facts the count: the focus history but the current one
   (`plugin.models.focus.history`), newest first, each target its own row (never one hidden behind another of the same
   name), same names told apart as Scene tells copies apart (`sceneDisplayLabels`: `heme`, `heme (2)`, the focused one
-  counted first; the names kept from when each was focused), at most `RecentLimit` (5); a click Focus again
-  (`focus.again { index }`); one in a structure now gone, or selecting nothing now, is not shown.
-- **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header; the focus's options as the one
-  form, from `focus.set`'s own params (surroundings in Å, showInteractions, frame), each change a `focus.set` of the
-  same target with the other options kept; the camera stays (plugin › Focus), Frame again frames. Below it the
-  surroundings' drawing (`focus.behavior.surroundings`, plugin › Focus › Surroundings) through the generic behavior
-  commands Settings uses: its switch the first row, on or off (drawn or off, Turn off or Turn on:
+  counted first; the names kept from when each was focused), at most `RecentLimit` (5); a click picks it only (its key
+  `focus:recent:<target>`, the target's identity; its inspector: its name as it reads now, the target printed, its
+  residues and atoms), Focus again its menu's, a double-click's and its inspector's footer's, by that key: its place in
+  the history (`focus.again { index }`) and its name asked when it runs. Why: a focus between shifts the history, and an
+  index read earlier focused another entry under the first one's name. Focused again, the focused row is picked in its
+  place, and a keyboard's press in the inspector leaves the focus on that inspector's first action (dom §7); gone from
+  Recent otherwise, unpicked (EC-37). One in a structure now gone, or selecting nothing now, is not shown. Keys as every
+  row's (Enter picks).
+- **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header, Frame again its footer
+  (`ActionFooter`, in a block of its own: Enter in the options' fields refocuses with them and never moves the camera);
+  the focus's options as the one form, from `focus.set`'s own params (surroundings in Å, showInteractions, frame), each
+  change a `focus.set` of the same target with the other options kept; the camera stays (plugin › Focus), Frame again
+  frames. Below it the surroundings' drawing (`focus.behavior.surroundings`, plugin › Focus › Surroundings) through the
+  generic behavior commands Settings uses: its switch the first row, on or off (drawn or off, Turn off or Turn on:
   `behavior.set-enabled`), then, on, v5's params as a form over `behavior.params`, each change a `behavior.update`. Why
   generic: Settings lists the same toggle by its category, and one path keeps the two in step.
-- **Its inspector is a chunk** (`scene-focus-view.tsx`, `loadFocusView`), loaded when the Focus row is first picked.
+- **Its inspectors are a chunk** (`scene-focus-view.tsx`, `loadFocusView`), loaded when a Focus row is first picked.
   Why: the app's start carries none of it (−1.9 kB, room for the places model).
 - The Selection panel has no Focus card (decided, 2026-11-30): the selection header's Focus is the way in, Scene's Focus
   row the place to keep it.
@@ -671,8 +686,9 @@ row has them.
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
 - **Unavailable** (`unavailable(on)`, a state of a reason or none; ui tree §4): an answer found only by running leaves
   the row, muted, its description "Not available: <reason>", Open and the eye disabled with it (`refused`, `Eye`'s
-  `disabled`), its compact body not mounted and its inspector body replaced by the reason; the status line says it once
-  (`SceneOtherHost.say`); its ⋯ › Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load
+  `disabled`), its inspector body replaced by the reason; the status line says it once, as soon as it is known
+  (`SceneOtherHost.say`: the row drawn with the answer, or the answer arriving while it is drawn, as Assembly symmetry's
+  after its eye's fetch); its ⋯ › Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load
   asks again). What is cheaply known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model
   Archive entry). Assembly symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
 - **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
@@ -692,15 +708,14 @@ row has them.
   cancelled as the body unmounts: unpicked, the structure gone (EC-224). A row gone (`when` false, its structure
   removed) is unpicked. Why the body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body
   of its own height lives where the picked row's details do.
-- **A compact body** (`compact`, optional): the extension's view under its row in the tree, one row high (a select, a
-  line with a button: `place-body`, its key `<row key>:compact`), shown whenever its row is (folded only with the
-  structure's Other group: the row itself does not open and keeps its icon); never empty (a state in words while there
-  is nothing to choose); a placeholder has none. Mounted while drawn (the tree's window), with the body's context;
-  `edit` waits once a row and command, shared with the inspector's body (the last call runs), and a body's unmount
-  cancels what it armed (EC-224). A press on one of its controls is the control's (stopped, as a trailing button's: ui
-  tree, `TreeRowView`); one on its text picks its row. The full body stays the inspector's. Why both: the tree's row is
-  where a quick choice is made without picking (Assembly symmetry's symmetry select, PAE's Open), the inspector where
-  the whole of it is read; one row high keeps the tree virtualized (ui tree §1).
+- **A tree row is data**: its name, its line, its eye, its trailing buttons (Open) and its "…" menu; nothing is drawn
+  under it (no body, no action row) and a click on it picks it (no action). Its actions are those buttons, the menu, a
+  double-click (`opens`), Enter (it picks: the inspector) and the inspector's footer (`ActionFooter`); an extension's
+  body is the inspector's only (`view`). Why: an action drawn as a row under the row (PAE's "Open the PAE plot")
+  repeated the row's Open and the inspector's, and read as data (the authors: "an action does not belong in the tree as
+  a row"). The rule is every Scene row's (the Focus rows too: Focus). **The one exception**: "Show all (N)" and "Show
+  fewer" (Long lists) stay rows, drawn as links (ui tree §2, `link`: the action's color, no eye, no menu), a click
+  paging the list. Why: they page the tree and act on no data.
 - **A lazy part's stub** (Composition): its label, "Loads when opened" (then "Loading…", or "Could not load: …" with
   Retry); picked or opened, it loads (its first use); its loaded row then takes its place.
 

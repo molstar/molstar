@@ -305,7 +305,7 @@ export const Failed = story({ step: 'offer', service: 'fails' }, [
 /** Scene's Other group: the row "PAE" picked. */
 export const Row = story({ step: 'row' }, [
   'check: Other, opened: "PAE" with its line "Not loaded · AlphaFold DB" and Open (panel-right); the inspector\'s primary action "Fetch PAE (AlphaFold DB)".',
-  'check: under the row, its compact body on one row: the line whole, then "Fetch PAE (AlphaFold DB)" as a small button; the row keeps its icon (no chevron).',
+  'check: nothing under the row (a tree row is data): the row keeps its icon (no chevron), the next row at its level or above; Open on the row, a double-click and the inspector open the plot.',
 ]);
 
 /** The band's confidence track under the letters. */

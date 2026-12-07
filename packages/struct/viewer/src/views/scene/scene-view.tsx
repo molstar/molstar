@@ -33,7 +33,7 @@ import { LookParams, type LookValues, type StructResult } from '@molstar/struct-
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import { SourceView, StructureFacts } from './scene-source-view.js';
-import { FocusKey, type SceneFocusHost } from './scene-focus.js';
+import { FocusKey, isRecentFocusKey, type SceneFocusHost } from './scene-focus.js';
 import { DoubleClickMs } from './scene-pick.js';
 import { nodeIcon, type SceneRow, SceneTreeModel, shareScenePicked } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
@@ -103,11 +103,11 @@ function LiveIcon(props: { name: ReadonlyState<string> }) {
 }
 
 /** What a row shows: its icon, label, facts, the marks, the eye and "…" (its key marked for the one pointer listener). */
-function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): TreeRowView {
+function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
   if (row.type === 'loading') return { icon: 'loader-circle', label: 'Loading…', busy: true };
-  if (row.type === 'show-all') return { label: model.label(row) };
+  // the one row that is not data: it pages the tree (a link: no eye, no menu; viewer › Scene › Other rows)
+  if (row.type === 'show-all') return { label: model.label(row), link: true };
   if (row.type === 'place') return model.other.rows!.view(row, model.eyeName(row));
-  if (row.type === 'place-body') return model.other.rows!.compact(row, ctx);
   const node = row.id ? model.node(row.id) : undefined;
   const visible = model.visible(row);
   const label = model.label(row);
@@ -248,7 +248,7 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       onMenu={(r, at, el) => menuAt(model, r, el, at)}
       aria-label="Scene"
       edge
-      render={(r) => rowView(model, r, ctx)}
+      render={(r) => rowView(model, r)}
     />
   );
   // one pointer listener for the whole window of rows: the row under the pointer lights its target (no listener a row)
@@ -653,11 +653,24 @@ let focusChunk: Promise<typeof import('./scene-focus-view.js')> | undefined;
 /** The Focus inspector's chunk (the tests preload it): the app's start carries none of it. */
 export const loadFocusView = () => (focusChunk ??= import('./scene-focus-view.js'));
 
-/** The Focus row's inspector, drawn once its chunk is in. */
-function LazyFocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; run: SceneFocusHost['run'] }) {
+/** A Focus row's inspector (the focused row's, a recent one's), drawn once its chunk is in. */
+function LazyFocusView(props: {
+  tree: SceneTreeModel;
+  ctx: StructViewContext;
+  run: SceneFocusHost['run'];
+  picked: string;
+}) {
   const chunk = new State<typeof import('./scene-focus-view.js') | undefined>(undefined);
   void loadFocusView().then((m) => chunk.set(m));
-  return <Show when={chunk}>{(m) => m.FocusView(props)}</Show>;
+  return (
+    <Show when={chunk}>
+      {(m) =>
+        props.picked === FocusKey
+          ? m.FocusView(props)
+          : m.RecentFocusView({ tree: props.tree, ctx: props.ctx, recentKey: props.picked })
+      }
+    </Show>
+  );
 }
 
 /**
@@ -700,12 +713,13 @@ function Inspector(props: {
   );
   return (
     <section aria-label="Inspector" data-scene-inspector="" {...viewPart(true)} style="box-sizing: border-box;">
-      <Show
-        when={derive(props.tree.picked, (p) => p === FocusKey)}
+      <For
+        each={derive(props.tree.picked, (p) => (p === FocusKey || isRecentFocusKey(p) ? [p] : []))}
+        by={(p) => p}
         fallback={() => <DensityOr tree={props.tree} fallback={orNodes} />}
       >
-        {() => <LazyFocusView tree={props.tree} ctx={props.ctx} run={props.run} />}
-      </Show>
+        {(p) => <LazyFocusView tree={props.tree} ctx={props.ctx} run={props.run} picked={p} />}
+      </For>
     </section>
   );
 }

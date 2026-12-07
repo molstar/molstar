@@ -88,6 +88,17 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
   &[data-muted] {
     opacity: .55;
   }
+
+  &[data-link] {
+    color: var(--msui-accent);
+    cursor: pointer;
+  }
+
+  &[data-link]:hover, &[data-link]:focus-visible {
+    color: var(--msui-accent-strong);
+    text-underline-offset: 3px;
+    text-decoration: underline;
+  }
 }
 
 .msui-tree-item[data-block="first"] {

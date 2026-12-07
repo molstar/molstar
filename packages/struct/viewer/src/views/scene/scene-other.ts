@@ -31,14 +31,6 @@ const Mark = '/place:';
 /** An other row's key: `<structure>/place:<id>` (its structure's, so the state tree opens at it). */
 export const placeKey = (structure: Ref, id: string) => `${structure}${Mark}${id}`;
 
-const BodyMark = ':compact';
-
-/** An other row's compact body's key: under its row's (viewer › Scene › Other rows). */
-export const placeBodyKey = (key: string) => `${key}${BodyMark}`;
-
-/** The row's key of a compact body's key. */
-export const placeOfBody = (key: string) => key.slice(0, -BodyMark.length);
-
 /** An other row's key read back; undefined for another row's. */
 export function placeOf(key: string | undefined): { structure: Ref; id: string } | undefined {
   const i = key ? key.indexOf(Mark) : -1;
@@ -87,14 +79,6 @@ export class SceneOther {
       this.rows = new arrivedChunk.OtherRows(this.host, (st, id) => this.dismiss(st, id));
     if (items.length && !this.rows) this.#load();
     return this.rows ? items : [];
-  }
-
-  /** Whether the row has a compact body under it: its entry has one, and the row is not unavailable (nothing to choose). */
-  hasCompact(key: string, structure: Ref, item: OtherItem, watch: (state: ReadonlyState<unknown>) => void): boolean {
-    if (item.kind !== 'entry' || !(item.entry as { compact?: unknown }).compact) return false;
-    const gone = this.rows?.unavailableFor(key, structure, item);
-    if (gone) watch(gone);
-    return gone?.value === undefined;
   }
 
   /** ⋯ › Hide: the row is dismissed (an unavailable one; a later load asks again). */

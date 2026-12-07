@@ -56,6 +56,11 @@ export interface TreeRowView {
   /** A line that is not an item to pick (Loading…): `aria-busy`, a click picks nothing. */
   readonly busy?: boolean;
   /**
+   * A link (tree §2): a row that acts on the tree's own rows, never on data (a pager: Show all): drawn in the action's
+   * color, underlined on hover; the host gives it no eye and no menu.
+   */
+  readonly link?: boolean;
+  /**
    * Work the row's control started runs (styles §8.5, a row's async state: `Pending`): `aria-busy` while it does, the
    * row still an item to pick; its control shows the spinner (`Button`'s `busy`).
    */

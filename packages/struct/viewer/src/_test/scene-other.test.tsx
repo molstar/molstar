@@ -20,7 +20,7 @@ import { railGroup } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { DefaultStructViewerSpec, type SceneOtherRowContext, type StructViewerSpec, UnitCellRow } from '../index.js';
+import { DefaultStructViewerSpec, type StructViewerSpec, UnitCellRow } from '../index.js';
 import { key, load1cbs, microtasks, mountViewer } from './fixture.js';
 import {
   lazyMarker,
@@ -472,108 +472,27 @@ describe('A click on a Scene row right after a load', () => {
   });
 });
 
-// viewer › Scene › Other rows: an extension's compact body under its row whenever the row shows (the row does not open:
-// it keeps its icon); its controls' presses are theirs; one wait a row and command, shared with the inspector's body.
-describe("An other row's compact body", () => {
-  const compactRow = () => {
-    const row = standInOtherRow(standInSwitches());
-    return {
-      ...row,
-      compact: domView<SceneOtherRowContext>(({ ctx }) => {
-        const host = document.createElement('span');
-        const text = document.createElement('span');
-        text.textContent = `Compact ${ctx.structure === structure() ? 'here' : 'elsewhere'}`;
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = 'Act';
-        b.setAttribute('data-stand-compact', '');
-        b.onclick = () => ctx.edit('stand.ping', { on: 'compact' }, 50);
-        host.append(text, b);
-        return host;
-      }),
-    };
-  };
-  const compact = () =>
-    scene().querySelector('[data-struct-other-compact="stand.row.other"]')?.closest<HTMLElement>('[role="treeitem"]');
-  const act = () => compact()!.querySelector<HTMLButtonElement>('[data-stand-compact]')!;
-  const other = () => rowOf(`${structure()}/other`);
-
-  it('under its row whenever it shows: the row keeps its icon and does not open; folded with the Other group', async () => {
-    await open(plugin, { extensions: [{ id: 'stand', places: [compactRow()] }] });
-    const row = placeRow('stand.row.other');
-    expect(row.getAttribute('aria-expanded')).toBeNull();
-    expect(row.querySelector('[data-tree-toggle]')).toBeNull();
-    expect(compact()!.textContent).toContain('Compact here');
-    expect(compact()!.getAttribute('aria-level')).toBe(String(Number(row.getAttribute('aria-level')) + 1));
-    await click(other()!.querySelector<HTMLElement>('[data-tree-toggle]')!);
-    expect(compact()).toBeFalsy();
-    await click(other()!.querySelector<HTMLElement>('[data-tree-toggle]')!);
-    expect(compact()).toBeTruthy();
-  });
-
-  it("a press on its control is the control's (nothing picked); a press on its text picks its row", async () => {
-    await open(plugin, { extensions: [{ id: 'stand', places: [compactRow()] }] });
-    // the control's edit waits 50 ms: on a clock of the test's, never one a slow settle outlasts
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      act().click();
-      flush();
-      expect(placeRow('stand.row.other').getAttribute('aria-selected')).toBe('false');
-      act().dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-      flush();
-      // the timers run: the control's own edit is the only run (a double-click on it opens nothing)
-      vi.advanceTimersByTime(100);
-      flush();
-      expect(pings()).toEqual(['compact']);
-    } finally {
-      vi.useRealTimers();
-    }
-    await click(compact()!.querySelector<HTMLElement>('span > span')!);
-    expect(placeRow('stand.row.other').getAttribute('aria-selected')).toBe('true');
-    expect(inspector().querySelector('[data-struct-other-body="stand.row.other"] [data-stand]')).toBeTruthy();
-  });
-
-  it("one wait a row and command, shared with the inspector's body: two bodies' edits run once", async () => {
-    await open(plugin, { extensions: [{ id: 'stand', places: [compactRow()] }] });
-    await click(placeRow('stand.row.other'));
-    const inBody = () => inspector().querySelector<HTMLButtonElement>('[data-stand] button')!;
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      act().click();
-      inBody().click();
-      vi.advanceTimersByTime(100);
-      // the inspector's call came last: its args run, once
-      expect(pings()).toEqual(['edit']);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('EC-224: an edit pending as its Other group folds is cancelled; one left alone runs once', async () => {
-    await open(plugin, { extensions: [{ id: 'stand', places: [compactRow()] }] });
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      act().click();
-      act().click();
-      vi.advanceTimersByTime(100);
-      expect(pings()).toEqual(['compact']);
-      act().click();
-      other()!.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
-      flush();
-      expect(compact()).toBeFalsy();
-      vi.advanceTimersByTime(100);
-      expect(pings()).toEqual(['compact']);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('a row without one has none under it', async () => {
-    await open();
-    expect(placeRow('stand.row.other').getAttribute('aria-expanded')).toBeNull();
-    expect(compact()).toBeFalsy();
+// viewer › Scene › Other rows: a tree row is data (its name, its line, its eye, its trailing buttons and menu); its
+// actions are those buttons, the menu, Enter, a double-click and the inspector. Nothing is drawn under it.
+describe('An other row is data', () => {
+  it('nothing under the row: the next row is not deeper, even for a part that carries a view for the tree', async () => {
+    // a part carrying a view under another name (as one written for a tree body would): the tree draws none of it
+    const row = { ...standInOtherRow(standInSwitches()), compact: domView(() => document.createElement('button')) };
+    await open(plugin, { extensions: [{ id: 'stand', places: [row] }] });
+    const place = placeRow('stand.row.other');
+    expect(place.getAttribute('aria-expanded')).toBeNull();
+    expect(rowsUnder(scene(), place)).toEqual([]);
   });
 });
+
+/** The tree rows drawn under `row` (deeper, before the next row at its level or above): none for a data row. */
+function rowsUnder(tree: HTMLElement, row: HTMLElement): HTMLElement[] {
+  const items = [...tree.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+  const level = (r: HTMLElement) => Number(r.getAttribute('aria-level'));
+  const after = items.slice(items.indexOf(row) + 1);
+  const end = after.findIndex((r) => level(r) <= level(row));
+  return end < 0 ? after : after.slice(0, end);
+}
 
 /** A unit cell node's opacity as its cell has it. */
 async function alphaOf(id: string): Promise<number> {

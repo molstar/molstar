@@ -89,6 +89,21 @@ async function open(options: { load?: boolean } = {}) {
 }
 
 describe('the Console on Struct*', () => {
+  it('its rail tab is at the top with the views (after them), never at the foot with History, Settings and Help', async () => {
+    const { el } = await open({ load: false });
+    const labels = [...el.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
+    const at = labels.indexOf('PyMOL / VMD console');
+    expect(at).toBeGreaterThan(labels.indexOf('Export'));
+    expect(at).toBeLessThan(labels.indexOf('History'));
+    // in the rail's part of the views (`strip`), not the foot's
+    const section = (label: string) =>
+      el
+        .querySelector(`nav button[aria-label="${label}"]`)
+        ?.closest('[data-rail-section]')
+        ?.getAttribute('data-rail-section');
+    expect([section('PyMOL / VMD console'), section('Export'), section('History')]).toEqual(['strip', 'strip', 'foot']);
+  });
+
   it('is a rail tab named "PyMOL / VMD console"; empty, one muted line and the examples (a press fills the field, nothing runs)', async () => {
     const { el, q, input, model, live } = await open();
     expect(el.querySelector(`[data-view-id="${ConsoleTabId}"], [aria-label="PyMOL / VMD console"]`)).toBeTruthy();
@@ -239,6 +254,27 @@ describe('the Console on Struct*', () => {
     edits[0].click();
     flush();
     expect(input.value).toBe('color red, chain A');
+  });
+
+  it('narrow: the compact bar holds no console button; More lists it and opens it', async () => {
+    const { el, viewer } = await open({ load: false });
+    viewer.shell.setWidth(390);
+    await tick();
+    expect(viewer.shell.mode.value).toBe('compact');
+    const bar = el.querySelector<HTMLElement>('[role="tablist"][aria-label="Views"]')!;
+    expect([...bar.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('PyMOL / VMD console');
+    const more = [...el.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')].find(
+      (b) => b.parentElement === bar.parentElement,
+    )!;
+    more.click();
+    flush();
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) =>
+      i.textContent?.includes('PyMOL / VMD console'),
+    )!;
+    expect(item).toBeTruthy();
+    item.click();
+    await tick();
+    expect(el.querySelector('[data-console-input]')).toBeTruthy();
   });
 
   it('compact: the composer and the last entry', async () => {
