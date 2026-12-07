@@ -10,6 +10,7 @@
 // the rule it sits in) and every layer unwrapped, so the computed styles hold every rule the browser applies. The rules of a layer
 // come in the order the sheet's `@layer a, b;` statement gives (the later layer wins at equal specificity, whatever the
 // order the sheet's pieces were registered in), the unlayered rules last. Pure and dependency free: the test setup loads it for every file.
+// Its canary, over the setup's hook: `_test/sheets-canary.test.ts` (dom § Tests).
 
 interface Block {
   readonly prelude: string;

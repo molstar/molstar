@@ -41,6 +41,9 @@ measurement moves on a new Node is measured again before it changes.
   passes every baseline.
 - **The leak replaces one object of eight small integers** (`leak`, 88 bytes: `LEAK_BYTES`), never grows a list. Why: a
   growing list read 88–141 bytes a step (its backing store regrows), replacing read 88.0 (±0.02).
+- **The guard has a canary in a package's tier** (`@molstar/ui`'s `testing/_test/alloc-canary.quick.ts`, run by
+  `pnpm -C packages/ui test:perf`): a frame allocating on purpose reads over what a baseline of 0 allows, one allocating
+  nothing is held to 0. Why: a change to the flags or the reading that blinds every case passes every baseline.
 - **The control is warmed by count, from a cold start** (`warmSteps = maxWarmSteps = max(steps, 40)`): its step is
   already warm from the case.
 - **A scaled leak for a noisy or large step**: above `SPREAD_ABOVE` (32 bytes) of spread between windows or

@@ -6,7 +6,7 @@
 
 // A generated style module's CSS as jsdom can apply it: written flat (`flattenSheet`), so a test that asks
 // `getComputedStyle` what a rule sets reads every rule the module holds, nested or in a layer. jsdom lays out nothing: a
-// size, a scroll or a hit is not computed.
+// size, a scroll or a hit is not computed. The flattening's canary: `_test/sheets-canary.test.ts` (dom § Tests).
 
 import { readFileSync } from 'node:fs';
 import { flattenSheet } from './flatten.js';
