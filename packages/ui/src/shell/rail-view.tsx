@@ -87,11 +87,16 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     const h = Math.round(rail.clientHeight);
     if (h !== height.value) height.set(h);
   });
-  // One Tab stop (shell §4): the selected view's button, else the first; it follows the selection
+  // One Tab stop (shell §4): the selected view's button (More when it is under More), else the first; it follows the
+  // selection
   rovingFocus(rail, {
     items: '[data-rail-button]',
     axis: 'vertical',
-    preferred: (all) => all.find((b) => b.getAttribute('aria-selected') === 'true'),
+    preferred: (all) =>
+      all.find((b) => b.getAttribute('aria-selected') === 'true') ??
+      (rail.querySelector('[data-rail-button][aria-selected="true"]')
+        ? all.find((b) => b.hasAttribute('data-rail-more'))
+        : undefined),
     attributes: ['aria-selected'],
     resetOnLeave: true,
   });

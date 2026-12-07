@@ -13,7 +13,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '../../dom/index.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
-import { key, type Mounted, microtasks, mountShell, probeView } from './fixture.js';
+import { key, type Mounted, microtasks, mountShell, probeView, stubResizeObserver } from './fixture.js';
 
 beforeAll(() => stubPointerCapture());
 
@@ -83,5 +83,20 @@ describe('the rail’s Tab stop (shell §4)', () => {
     const first = m.root.querySelector<HTMLElement>('nav [data-rail-button]:not([hidden])')!;
     expect(first.getAttribute('tabindex')).toBe('0');
     expect(stops()).toHaveLength(1);
+  });
+
+  it('a selected view whose button is under More: More is the stop', async () => {
+    const ro = stubResizeObserver();
+    m = mountShell([
+      probeView('home', { place: 'head', order: 0 }),
+      ...['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id, i) => probeView(id, { order: i + 1 })),
+    ]);
+    m.shell.show('h');
+    flush();
+    ro.resize(m.rail()!, { height: 150 });
+    flush();
+    await microtasks();
+    expect(button('h').hasAttribute('hidden')).toBe(true);
+    expect(stops()).toEqual([m.q('nav [data-rail-more]')!.getAttribute('aria-label')]);
   });
 });
