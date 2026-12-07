@@ -164,6 +164,30 @@ describe("the effects' order's names", () => {
   });
 });
 
+describe('the canvas settings read in sentence case', () => {
+  it('no row of a look section is labelled in title case (the engine labels over)', async () => {
+    const m = await on(Everything);
+    const labels: string[] = [];
+    const walk = (params: PD.Params) => {
+      for (const p of Object.values(params) as PD.Any[]) {
+        if (p.label) labels.push(p.label);
+        if (p.type === 'group') walk(p.params);
+        if (p.type === 'mapped') for (const g of Object.values(p.map ?? {})) walk((g as PD.Group<PD.Params>).params ?? {});
+      }
+    };
+    for (const s of m.card.sections.filter((s) => !s.device)) {
+      labels.push(s.title);
+      for (const f of s.forms) {
+        labels.push(f.title);
+        walk(f.form.params as PD.Params);
+      }
+    }
+    expect(labels).toEqual(expect.arrayContaining(['Glow light', 'Tone mapping', 'Field of view']));
+    // a capital after the first word, except an acronym
+    expect(labels.filter((l) => /\s\p{Lu}\p{Ll}/u.test(l))).toEqual([]);
+  });
+});
+
 describe('the display range says what is in effect', () => {
   it("its row's help ends with the status, followed in place: no form made again, a held row kept", async () => {
     const m = await on({ effects: [] });

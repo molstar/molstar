@@ -1405,7 +1405,8 @@ edited. The background's style carries the offered background styles (plugin ›
 Presets: a flat group around the style (v5's Presets menu over it), none offered no group; followed (`sectionList`: a
 style offered or taken while the card is open makes the Background section again). Every v5 canvas setting is a row (a
 test reads v5's `SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near
-beside Far, the engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the
+beside Far, the engine's `cameraClipping.near`), their labels in sentence case where the engine's are not (Glow light,
+Tone mapping, Field of view: Struct\*'s labels over graphics' params, graphics untouched), the device's v5's groups; the trackball's spin is the device's (and the
 toolbar's Spin), the layout the shell's.
 
 **What the canvas draws** (`views/looks/canvas-drawn.ts`, over `models.canvas.drawn`, plugin › Canvas › Look and device;
@@ -1415,7 +1416,8 @@ illumination's budget and pace with it; sharpening and antialiasing where it doe
 cannot draw is disabled with the device's reason (`ParamsFormModel.disable`: an effect's row, illumination's whole
 section, the device's rows), the display range's row's help ends with what is in effect ("HDR: not available (this
 screen is not HDR)": `SettingsViewModel.help`, the form's host help, followed in place). The effects' order (Effect
-order, after tone mapping) is a row per effect of the output chain the canvas lists, the engine's own param (its own
+order, after tone mapping) is a row per effect of the output chain the canvas lists, each named as its section reads
+(Depth of field, Tone mapping, Antialiasing, Sharpening: `EffectNames`, never the id in words), the engine's own param (its own
 order by default, why its place is decided in the description), the look's `effectOrder` over it. With no canvas every
 row shows and the order has none. The card's sections and Settings' device groups are made again where the rows change
 (a canvas attached, another: the effects, passes and order listed, never the display range, so a screen change replaces

@@ -120,14 +120,15 @@ function v5Items(): { path: string; param?: PD.Any }[] {
 
 /**
  * Where the card has each v5 item: a look section or a device group and its key (`pick` a param inside the card's: the
- * style's variant), or why it is not the card's. Look items are the engine's own params (`same`).
+ * style's variant), or why it is not the card's. Look items are the engine's own params (`same`), or the same with the
+ * label in sentence case (`relabelled`).
  */
-const V5Rows: Readonly<Record<string, readonly [string, string, ('same' | 'variant')?] | { not: string }>> = {
+const V5Rows: Readonly<Record<string, readonly [string, string, ('same' | 'variant' | 'relabelled')?] | { not: string }>> = {
   animate: ['controls', 'animate', 'same'],
   'camera.mode': ['camera', 'projection', 'same'],
   'camera.helper': ['controls', 'cameraHelper', 'same'],
   'camera.stereo': ['xr', 'stereo'],
-  'camera.fov': ['camera', 'fov', 'same'],
+  'camera.fov': ['camera', 'fov', 'relabelled'],
   'camera.manualReset': { not: "the engine's own flag (hidden in v5)" },
   'background.color': ['background', 'color'],
   'background.transparent': ['background', 'transparent'],
@@ -152,7 +153,7 @@ const V5Rows: Readonly<Record<string, readonly [string, string, ('same' | 'varia
   'advanced.hiZ': ['performance', 'hiZ', 'same'],
   'advanced.sharpening': ['performance', 'sharpening', 'same'],
   'advanced.bloom': ['bloom', 'bloom', 'same'],
-  'advanced.toneMapping': ['toneMapping', 'toneMapping', 'same'],
+  'advanced.toneMapping': ['toneMapping', 'toneMapping', 'relabelled'],
   'advanced.colorSpace': ['lighting', 'colorSpace', 'same'],
   'advanced.displayRange': ['backend', 'displayRange'],
   'advanced.resolutionMode': ['performance', 'resolutionMode'],
@@ -181,6 +182,7 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
       const params = card.form(section as never).params as Record<string, PD.Any>;
       expect(params[key], `${path} → ${section}.${key}`).toBeDefined();
       if (how === 'same') expect(params[key], path).toBe(param);
+      if (how === 'relabelled') expect(params[key], path).toEqual({ ...param, label: params[key].label });
       if (how === 'variant') expect(params[key], path).toBe(group(param!).variant);
     }
   });
