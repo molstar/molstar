@@ -542,6 +542,8 @@ namespace Renderer {
     const cameraTarget = Vec3();
     const cameraPlane = Plane3D();
     const viewOffset = Vec2();
+    /** the frame rect's offset `update` set: a camera drawing at its `targetScale` sets its own for its draws */
+    const frameOffset = Vec2();
     const frustum = Frustum3D();
     /**
      * `cameraPlane` and `frustum` in the unscaled world (their constants over the camera scale), the instances' culling's
@@ -673,6 +675,7 @@ namespace Renderer {
 
       uXrayEdgeFalloff: ValueCell.create(p.xrayEdgeFalloff),
       uCssHeight: ValueCell.create(1),
+      uFrameRect: ValueCell.create(Vec4.create(0, 0, 1, 1)),
       uOccluderNear: ValueCell.create(1),
       uOccluderFar: ValueCell.create(10000),
       uCelSteps: ValueCell.create(p.celSteps),
@@ -1112,6 +1115,22 @@ namespace Renderer {
       if (cullView) Frustum3D.copy(frustum, cullView.frustum);
       else Frustum3D.fromProjectionMatrix(frustum, camera.projectionView);
       ValueCell.updateIfChanged(globalUniforms.uCssHeight, camera.viewport.height / ctx.pixelRatio);
+      // the frame a tile is part of (`RenderCamera.crop`), else the viewport its own: the tile's offset from the frame's
+      // bottom-left (the crop's is from its top-left), as fragment coordinates count; in the target's pixels, scaled as
+      // the renderer's viewport is to the camera's (picking at a reduced scale; the volumes' and the clip ghost's
+      // offsets their camera's, `setFrameOffset`)
+      const { crop } = camera;
+      const frameRect = globalUniforms.uFrameRect.ref.value;
+      const cropped = !!crop?.enabled;
+      const s = camera.viewport.height > 0 ? viewport.height / camera.viewport.height : 1;
+      const fx = cropped ? Math.round(crop.offsetX * s) : 0;
+      const fy = cropped ? Math.round((crop.fullHeight - crop.offsetY - camera.viewport.height) * s) : 0;
+      const fw = cropped ? crop.fullWidth * s : viewport.width;
+      const fh = cropped ? crop.fullHeight * s : viewport.height;
+      if (frameRect[0] !== fx || frameRect[1] !== fy || frameRect[2] !== fw || frameRect[3] !== fh) {
+        ValueCell.update(globalUniforms.uFrameRect, Vec4.set(frameRect, fx, fy, fw, fh));
+      }
+      Vec2.set(frameOffset, fx, fy);
       // levels of detail by size on screen: in CSS pixels, of the camera's viewport (not a pass's target)
       LodView.set(
         lodView,
@@ -1201,6 +1220,12 @@ namespace Renderer {
       updateArray(globalUniforms.uInvModelView, Mat4.invert(invModelView, modelView));
       updateArray(globalUniforms.uModelViewProjection, Mat4.mul(modelViewProjection, modelView, camera.projection));
       updateArray(globalUniforms.uInvModelViewProjection, Mat4.invert(invModelViewProjection, modelViewProjection));
+      // the projection of the camera drawn with (a pass at a reduced scale has its own: `RenderCamera.targetScale`)
+      if (!Mat4.areEqual(globalUniforms.uProjection.ref.value, camera.projection, 0)) {
+        updateArray(globalUniforms.uProjection, camera.projection);
+        updateArray(globalUniforms.uInvProjection, Mat4.invert(invProjection, camera.projection));
+      }
+      setFrameOffset(camera);
 
       ValueCell.updateIfChanged(globalUniforms.uRenderMask, renderMask);
       ValueCell.updateIfChanged(globalUniforms.uMarkingDepthTest, markingDepthTest);
@@ -1221,6 +1246,26 @@ namespace Renderer {
       ctx.setScissor(x, y, width, height);
 
       globals.invalidate();
+    };
+
+    /**
+     * The frame rect's offset for `camera`'s draws: at its `targetScale` in its target's texels (whole where a tile's
+     * origin is a texel's; the frame's last row in part where rows count from the target's top, WebGPU, so up), else
+     * `update`'s. Its size stays the frame's in pixels: sizes count with the pass's pixel ratio (`renderClipGhost`)
+     */
+    const setFrameOffset = (camera: RenderCamera) => {
+      const { crop, targetScale: s } = camera;
+      let fx = frameOffset[0];
+      let fy = frameOffset[1];
+      if (s !== undefined) {
+        const cropped = !!crop?.enabled;
+        fx = cropped ? Math.round(crop.offsetX * s) : 0;
+        fy = cropped ? Math.ceil((crop.fullHeight - crop.offsetY - camera.viewport.height) * s) : 0;
+      }
+      const frameRect = globalUniforms.uFrameRect.ref.value;
+      if (frameRect[0] !== fx || frameRect[1] !== fy) {
+        ValueCell.update(globalUniforms.uFrameRect, Vec4.set(frameRect, fx, fy, frameRect[2], frameRect[3]));
+      }
     };
 
     /** draws the objects of `group` as `pass` describes: from its table's rows where it has one */

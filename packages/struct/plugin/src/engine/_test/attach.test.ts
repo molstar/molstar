@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { createRequire } from 'node:module';
@@ -11,7 +12,7 @@ import { Task } from '@molstar/core/task';
 import type { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import type { Representation } from '@molstar/graphics/repr/representation';
 import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { type CanvasHost, headlessCanvasHost } from '../canvas-host.js';
+import { type CanvasHost, type CanvasHostCreateOptions, headlessCanvasHost } from '../canvas-host.js';
 import { createEngineHost, type EngineHost } from '../host.js';
 import { EngineViews } from '../views.js';
 import { load1cbs, MinimalParts } from './fixture.js';
@@ -20,6 +21,7 @@ import { load1cbs, MinimalParts } from './fixture.js';
 function standInHost(options?: { failAdd?: boolean }) {
   const added: Representation.Any[] = [];
   const removed: Representation.Any[] = [];
+  const created: (CanvasHostCreateOptions | undefined)[] = [];
   let disposed = 0;
   const subject = () => new Subject<never>();
   const resize = { pipe: () => ({ subscribe: () => ({ unsubscribe() {} }) }) };
@@ -48,11 +50,12 @@ function standInHost(options?: { failAdd?: boolean }) {
   const host: CanvasHost = {
     kind: 'headless',
     size: new State<readonly [number, number]>([64, 64]).asReadonly,
-    async create() {
+    async create(options) {
+      created.push(options);
       return { canvas3d, context: {} as Canvas3DContext, dispose: () => disposed++ };
     },
   };
-  return { host, canvas3d, added, removed, disposed: () => disposed };
+  return { host, canvas3d, added, removed, created, disposed: () => disposed };
 }
 
 let host: EngineHost;
@@ -77,6 +80,9 @@ describe('views: attach after load, detach', () => {
     expect(host.views.views.value).toEqual([view]);
     expect(host.engine.canvas3d).toBe(standIn.canvas3d);
     expect(standIn.added).toEqual([cartoonRepr()]);
+    // the engine's effects and optional passes (its registry's): without them no post-processing, multi-sampling,
+    // WBOIT or DPOIT, volume pass, clip ghost or illumination
+    expect(standIn.created).toEqual([{ effects: host.engine.canvas3dEffects, passes: host.engine.canvas3dPasses }]);
     expect(host.bridge.liveSubscriptions).toBeGreaterThan(0);
     view.dispose();
   });

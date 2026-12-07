@@ -27,7 +27,7 @@ float getOcclusion(const in vec2 coords) {
             float depth = texture2D(tDepth, coords).r;
         #endif
         float viewZ = depthToViewZ(uIsOrtho, depth, uNear, uFar);
-        return getSsaoUpsampled(tSsaoDepth, uOcclusionTexSize, coords + uOcclusionOffset, viewZ, uNear, uFar);
+        return getSsaoUpsampled(tSsaoDepth, uOcclusionGridSize, uOcclusionTexSize, coords + uOcclusionOffset, viewZ, uNear, uFar);
     #else
         return unpackSsao(texture2D(tSsaoDepth, coords + uOcclusionOffset));
     #endif
@@ -38,7 +38,7 @@ float getOcclusionTransparent(const in vec2 coords, const in float depth) {
     if (!uHasSsaoTransparent || depth == 0.0) return 1.0;
     #ifdef dOcclusionUpsample
         float viewZ = depthToViewZ(uIsOrtho, depth, uNear, uFar);
-        return getSsaoUpsampled(tSsaoDepthTransparent, uOcclusionTexSize, coords + uOcclusionOffset, viewZ, uNear, uFar);
+        return getSsaoUpsampled(tSsaoDepthTransparent, uOcclusionGridSize, uOcclusionTexSize, coords + uOcclusionOffset, viewZ, uNear, uFar);
     #else
         return unpackSsao(texture2D(tSsaoDepthTransparent, coords + uOcclusionOffset));
     #endif

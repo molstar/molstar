@@ -51,8 +51,11 @@ void main(){
 
     ${assign_size}
 
-    #ifdef dPointSizeAttenuation
-        float pointSize = size * uPixelRatio * ((uViewport.w / 2.0) / -mvPosition.z) * 5.0;
+    #if defined(dPointSizeUnit_angstrom)
+        // Å: the pixels an Å spans at the point's depth (the projection's y scale over half the viewport's height, by
+        // the depth under a perspective: an orthographic projection's [2][3] is 0); a tile's projection and viewport
+        // give the frame's
+        float pointSize = size * uProjection[1][1] * uViewport.w * 0.5 / (uProjection[2][3] == 0.0 ? 1.0 : -mvPosition.z);
     #else
         float pointSize = size * uPixelRatio;
     #endif

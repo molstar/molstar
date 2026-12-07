@@ -15,10 +15,13 @@ export const wboit_write = `
         // opaque fragments are drawn in the opaque pass; direct volumes have none: drawn here also where opaque
         #ifdef dGeometryType_directVolume
             bool wboitOpaque = false;
+            // the pixel the ray read: inside the one a texel's center falls on the edge of (\`direct-volume.frag\`)
+            vec2 opaqueCoords = (gl_FragCoord.xy + 0.125) / uDrawingBufferSize;
         #else
             bool wboitOpaque = preFogAlpha == 1.0;
+            vec2 opaqueCoords = gl_FragCoord.xy / uDrawingBufferSize;
         #endif
-        if (!wboitOpaque && fragmentDepth > getDepth(gl_FragCoord.xy / uDrawingBufferSize)) {
+        if (!wboitOpaque && fragmentDepth > getDepth(opaqueCoords)) {
             #ifdef dTransparentBackfaces_off
                 if (interior) discard;
             #endif

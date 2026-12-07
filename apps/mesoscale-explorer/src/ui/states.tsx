@@ -78,7 +78,7 @@ function adjustPluginProps(ctx: PluginContext) {
       selectEdgeStrength: 1,
       ghostEdgeStrength: 1,
       innerEdgeFactor: 2.5,
-      edgeScale: 2,
+      edgeWidth: 0.0037,
     },
     postprocessing: {
       occlusion: {
@@ -88,19 +88,14 @@ function adjustPluginProps(ctx: PluginContext) {
           multiScale: {
             name: 'on',
             params: {
-              levels: [
-                { radius: 2, bias: 1.0 },
-                { radius: 5, bias: 1.0 },
-                { radius: 8, bias: 1.0 },
-                { radius: 11, bias: 1.0 },
-              ],
-              nearThreshold: 10,
-              farThreshold: 1500,
+              baseDistance: 4,
+              spacing: 3,
+              reach: 3,
             },
           },
-          radius: 5,
+          distance: 32,
           bias: 1,
-          blurKernelSize: 11,
+          blurReach: 0.0046,
           blurDepthBias: 0.5,
           resolutionScale: 1,
           color: Color(0x000000),
@@ -118,8 +113,8 @@ function adjustPluginProps(ctx: PluginContext) {
       outline: {
         name: 'on',
         params: {
-          scale: 1,
-          threshold: 0.15,
+          width: 0.001,
+          depthGap: 0.007,
           color: Color(0x000000),
           includeTransparent: false,
         },
@@ -831,8 +826,8 @@ export class MesoQuickStyles extends PluginUIComponent {
         outline: {
           name: 'on',
           params: {
-            scale: 1,
-            threshold: 0.15,
+            width: 0.001,
+            depthGap: 0.007,
             color: Color(0x000000),
             includeTransparent: false,
           },
@@ -898,10 +893,9 @@ export class MesoQuickStyles extends PluginUIComponent {
         dof: {
           name: 'on',
           params: {
-            blurSize: 9,
-            blurSpread: 1.0,
+            blurReach: 0.004,
             inFocus: 0.0,
-            PPM: 200.0,
+            focusRange: 200.0,
             center: 'camera-target',
             mode: 'sphere',
           },
@@ -936,8 +930,8 @@ export class MesoQuickStyles extends PluginUIComponent {
         outline: {
           name: 'on',
           params: {
-            scale: 1,
-            threshold: 0.15,
+            width: 0.001,
+            depthGap: 0.007,
             color: Color(0x000000),
             includeTransparent: false,
           },
@@ -995,8 +989,8 @@ export class MesoQuickStyles extends PluginUIComponent {
         outline: {
           name: 'on',
           params: {
-            scale: 1,
-            threshold: 0.15,
+            width: 0.001,
+            depthGap: 0.007,
             color: Color(0x000000),
             includeTransparent: false,
           },

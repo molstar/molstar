@@ -15,7 +15,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { DrawPass } from './draw.js';
 import { getHdrColorType } from './hdr.js';
 import { PostprocessingParams } from './postprocessing.js';
-import { isBloomActive, isBloomEnabled } from '../effects/params.js';
+import { BloomPeriod, isBloomActive, isBloomEnabled } from '../effects/params.js';
 import type { MultiSamplePass, MultiSampleHelper } from './multi-sample.js';
 import { ClipGhostOptionParams, IlluminationParams, MultiSampleParams } from './params.js';
 import type { PassRegistry } from './pass-set.js';
@@ -28,7 +28,7 @@ import type { Helper } from '../helper/helper.js';
 import { CameraAxes, CameraHelperParams } from '../helper/camera-helper.js';
 import { ScaleLine } from '../helper/scale-line.js';
 import { ScreenHelper } from '../helper/screen-helper.js';
-import { MarkingParams } from './marking.js';
+import { getMarkingEdgeOffset, MarkingParams } from './marking.js';
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { IlluminationPass } from './illumination.js';
 import type { RuntimeContext } from '@molstar/core/task';
@@ -43,7 +43,9 @@ import { RenderState } from '@molstar/graphics/gl/render-state';
 import type { TextureReader } from '@molstar/graphics/gl/texture-reader';
 import { ValueCell } from '@molstar/core/util';
 import { Vec2 } from '@molstar/core/math/linear-algebra';
-import { type ImageRect, type ImageTileGrid, ImageTiles, type TileEffects } from './image-tiles.js';
+import { type ImageRect, type ImageTileGrid, ImageTiles } from './image-tiles.js';
+import { chainReach, illuminationReach, type ReachView } from '../effects/reach.js';
+import { FrameContext } from './frame-context.js';
 
 export const ImageParams = {
   transparentBackground: PD.Boolean(false),
@@ -53,8 +55,8 @@ export const ImageParams = {
     { min: 0.25, max: 1, step: 0.05 },
     {
       description:
-        'Resolution of direct volumes relative to the drawing buffer, upsampled with the depth (volumes are smooth, ' +
-        'their cost is per pixel)',
+        'Resolution of direct volumes relative to the drawing buffer, rounded down to a power of two (0.5, 0.25), ' +
+        'upsampled with the depth (volumes are smooth, their cost is per pixel)',
     },
   ),
   multiSample: PD.Group(MultiSampleParams),
@@ -62,6 +64,22 @@ export const ImageParams = {
   marking: PD.Group(MarkingParams),
   clipGhost: ClipGhostOptionParams,
   illumination: PD.Group(IlluminationParams),
+  guardBand: PD.MappedStatic(
+    'off',
+    {
+      off: PD.EmptyGroup(),
+      auto: PD.EmptyGroup(),
+      on: PD.Group({
+        size: PD.Numeric(0.05, { min: 0.005, max: 0.125, step: 0.005 }, { description: "Of the frame's longer side" }),
+      }),
+    },
+    {
+      description:
+        "Render past the frame's edges, so that effects reading there (occlusion, shadows, outlines, bloom, depth of " +
+        'field, antialiasing) see what lies outside the view: `auto` as far as they reach, at most an eighth of the ' +
+        "frame's longer side",
+    },
+  ),
 
   cameraHelper: PD.Group(CameraHelperParams),
   overlay: PD.Boolean(false, { description: 'Draw the overlay layer (gizmos) into the image' }),
@@ -125,6 +143,8 @@ export class ImagePass {
   private _camera = new Camera();
   /** where the render is a tile of a larger frame (`getPixels`); disabled otherwise */
   private readonly _crop = Camera.Crop();
+  /** the frame's context renders (`renderContext`): illumination traces once, for its input */
+  private contextRender = false;
   /** bumped once per render() call, shared by every sub-render issued during that call */
   private _frame: Frame = createFrame();
 
@@ -179,6 +199,8 @@ export class ImagePass {
   /** the canvas a video frame is taken from (`getVideoFrame`) and the copy into it, made at its first use */
   private canvasOutput: CanvasOutput | undefined;
   private canvasCopy: CopyRenderable | undefined;
+  /** the context of a tiled image (`renderContext`), made at its first use */
+  private frameContext: FrameContext | undefined;
 
   get width() {
     return this._width;
@@ -223,6 +245,8 @@ export class ImagePass {
     this.readTarget = this.readCopy = this.readCopyHdr = this.reader = this.readTargetHdr = undefined;
     this.canvasOutput?.destroy();
     this.canvasOutput = this.canvasCopy = undefined;
+    this.frameContext?.destroy();
+    this.frameContext = undefined;
     this.drawPass = new DrawPass(this.targets, this.assetManager, 128, 128, this.scene.transparency, this.passes);
     // the accumulating passes made again on the new draw pass where used
     this._illumination = this._multiSample = this._multiSampleHelper = undefined;
@@ -272,7 +296,8 @@ export class ImagePass {
     return (
       this.drawPass.getByteCount() +
       (this._illumination?.getByteCount() ?? 0) +
-      (this._multiSample?.getByteCount() ?? 0)
+      (this._multiSample?.getByteCount() ?? 0) +
+      (this.frameContext?.getByteCount() ?? 0)
     );
   }
 
@@ -414,7 +439,9 @@ export class ImagePass {
     if (illuminationPass?.supported && this.props.illumination.enabled) {
       illuminationPass.plan(b, ctx, this.props);
     } else if (multiSampleHelper && this.props.multiSample.mode !== 'off') {
-      multiSampleHelper.plan(b, ctx, this.props);
+      // forced on: an image is one render, `temporal` (the default) has no later frames to add its samples in, and its
+      // helper (no `update` here) would draw none
+      multiSampleHelper.plan(b, ctx, this.props, true);
     } else {
       this.drawPass.plan(b, ctx, this.props);
     }
@@ -431,6 +458,9 @@ export class ImagePass {
     const canvasHeight = this.camera.viewport.height;
     const frameHeight = this._crop.enabled ? this._crop.fullHeight : this._height;
     this.helper.screen.pixelScale = canvasHeight > 0 ? frameHeight / canvasHeight : 1;
+    // multi-scale occlusion's levels as on the canvas, by the same scale: an image of twice the canvas's height runs
+    // them twice as large in its pixels, the device's pixel ratio aside
+    this.drawPass.postprocessing.screenScale = this.helper.screen.pixelScale;
     // the scale line at this camera (the image's size, not the canvas's)
     this.helper.scaleLine.update(this._camera, this.helper.screen.pixelRatio);
     // culled against no pyramid: the canvas's is of its last frame's view, and an image has no second phase to bring
@@ -451,20 +481,35 @@ export class ImagePass {
     };
   }
 
+  /**
+   * The props an image traces with: its quality not adapted to the frame times (`targetFps` 0: the steps raised by one
+   * an iteration, the same in every render and tile), one iteration for the frame's context (`renderContext`: its
+   * tracing input is what it keeps) and for a tile's gathering pass (`FrameContext.gathering`: bloom reads the
+   * tracing input's shading, the same in every iteration, not the traced light)
+   */
+  private illuminationProps(): ImageProps {
+    const i = this.props.illumination;
+    const once = this.contextRender || !!this.drawPass.frameContext?.gathering;
+    const maxIterations = once ? 0 : i.maxIterations;
+    if (i.targetFps === 0 && i.maxIterations === maxIterations) return this.props;
+    return { ...this.props, illumination: { ...i, targetFps: 0, maxIterations } };
+  }
+
   /** Renders on the context of `version`, returning early when it changed (`setContext`) */
   private async renderOnce(runtime: RuntimeContext, version: number) {
     const ctx = this.getRenderContext();
     const { illuminationPass, multiSamplePass, multiSampleHelper } = this;
     if (illuminationPass?.supported && this.props.illumination.enabled) {
+      const props = this.illuminationProps();
       await runtime.update({
         message: 'Tracing...',
         current: 1,
-        max: illuminationPass.getMaxIterations(this.props.illumination),
+        max: illuminationPass.getMaxIterations(props.illumination),
       });
       illuminationPass.restart(true);
-      while (illuminationPass.shouldRender(this.props.illumination)) {
+      while (illuminationPass.shouldRender(props.illumination)) {
         if (isTimingMode) this.graphics.timer.group('ImagePass.render', { captureStats: true });
-        illuminationPass.render(ctx, this.props);
+        illuminationPass.render(ctx, props);
         if (isTimingMode) this.graphics.timer.groupEnd('ImagePass.render');
         if (runtime.shouldUpdate) {
           await runtime.update({ current: illuminationPass.getIteration() });
@@ -476,8 +521,10 @@ export class ImagePass {
       this._colorTarget = illuminationPass.colorTarget;
     } else {
       if (isTimingMode) this.graphics.timer.group('ImagePass.render', { captureStats: true });
-      if (multiSamplePass && multiSampleHelper && this.props.multiSample.mode !== 'off') {
-        multiSampleHelper.render(ctx, this.props);
+      // the frame's context once, unjittered: its depths are what a tile reads, a sample's jitter (in context pixels,
+      // `1 / scale` frame pixels) would move them off the frame's (`ImageTiles.contextView`)
+      if (multiSamplePass && multiSampleHelper && this.props.multiSample.mode !== 'off' && !this.contextRender) {
+        multiSampleHelper.render(ctx, this.props, true);
         this._colorTarget = multiSamplePass.colorTarget;
       } else {
         this.drawPass.render(ctx, this.props);
@@ -507,24 +554,6 @@ export class ImagePass {
   }
 
   /**
-   * The effects on in `props` that cannot render as tiles: bloom (its mip chain spans the frame; in emissive mode only
-   * when `scene` has something emissive), depth of field (its blur over the whole frame), progressive illumination
-   * (its accumulation); a tiled render turns them off or refuses
-   */
-  static untileable(
-    props: Pick<ImageProps, 'postprocessing' | 'illumination'>,
-    scene?: Pick<Scene, 'emissiveAverage'>,
-  ): ('bloom' | 'dof' | 'illumination')[] {
-    const out: ('bloom' | 'dof' | 'illumination')[] = [];
-    const pp = props.postprocessing;
-    const bloom = scene ? isBloomActive(scene as Scene, pp) : isBloomEnabled(pp);
-    if (bloom) out.push('bloom');
-    if (pp.enabled && pp.dof.name === 'on') out.push('dof');
-    if (props.illumination.enabled) out.push('illumination');
-    return out;
-  }
-
-  /**
    * The background colour (0xRRGGBB) as an opaque image of `width` × `height` (rgba bytes) has it: its four corners'
    * where they agree within `tolerance` levels, else `fallback` (the renderer's background colour). Tone mapping and
    * the output step leave a background a value other than the one set, which a crop to what is drawn compares against
@@ -539,37 +568,134 @@ export class ImagePass {
     return (data[o] << 16) | (data[o + 1] << 8) | data[o + 2];
   }
 
-  /** The effects on in this pass's props that cannot render as tiles, in its scene (`ImagePass.untileable`) */
-  untileableEffects() {
-    return ImagePass.untileable(this.props, this.scene);
+  /**
+   * The coarsest grid, in frame pixels, of the passes in `props` that render at a reduced scale (`ImageTiles.grid`'s
+   * `align`): occlusion at its scale (its depth's levels keyed by a tile's offset, `DepthLevels`), direct volumes when
+   * `scene` has any, the clip ghost, bloom's mip chain, the glow light gathered at half the resolution (its cells are
+   * the frame's at any offset: `GlowLightPass`); 1 when none. Bloom's at `bloomPeriod` (`guardAlign`)
+   */
+  static tileAlign(
+    props: Pick<ImageProps, 'postprocessing' | 'volumeResolutionScale' | 'clipGhost'>,
+    pixelRatio: number,
+    scene?: Pick<Scene, 'volumes' | 'emissiveAverage'>,
+    bloomPeriod: number = BloomPeriod,
+  ): number {
+    const pp = props.postprocessing;
+    let align = 1;
+    if (pp.enabled && pp.occlusion.name === 'on') {
+      const o = pp.occlusion.params;
+      const s = ImageTiles.reducedScale(Math.min(1, o.resolutionScale, 1 / pixelRatio));
+      // its texels whole in the frame; its depth's levels the frame's cells at any whole offset (`DepthLevels`)
+      align = Math.max(align, 1 / s);
+    }
+    if (!scene || scene.volumes.renderables.length > 0) {
+      align = Math.max(align, 1 / ImageTiles.reducedScale(props.volumeResolutionScale));
+    }
+    if (props.clipGhost.name === 'on')
+      align = Math.max(align, 1 / ImageTiles.reducedScale(props.clipGhost.params.resolution));
+    const bloom = scene ? isBloomActive(scene as Scene, pp) : isBloomEnabled(pp);
+    if (bloom) align = Math.max(align, bloomPeriod);
+    if (pp.enabled && pp.glowLight.name === 'on' && pp.glowLight.params.halfResolution) align = Math.max(align, 2);
+    return align;
   }
 
-  /** The screen-space effects on in `props`, by what decides their reach (`ImageTiles.reach`) */
-  static tileEffects(props: Pick<ImageProps, 'postprocessing'>): TileEffects {
-    const { occlusion, shadow, outline } = props.postprocessing;
+  /**
+   * How far the passes on in `props` read past a pixel, in frame pixels, at `view`: the effects of `effects`
+   * (`chainReach`: the compose producers side by side, the output chain's effects added), after the passes before
+   * the chain: marking's edges, the clip ghost's edges at its resolution, the direct volumes' upsampling; with `scene`,
+   * only what draws in it (volumes where it has any, bloom's emissive mode where something is emissive); an effect
+   * reaching past `budget` that reads the frame's context counts what stays in the tile (`chainReach`; past
+   * `gatherBudget` where its context is gathered from the tiles)
+   */
+  static tileReach(
+    props: Pick<ImageProps, 'postprocessing' | 'marking' | 'clipGhost' | 'volumeResolutionScale'> & {
+      readonly illumination?: ImageProps['illumination'];
+    },
+    effects: readonly CanvasEffect[],
+    view: ReachView,
+    scene?: Scene,
+    budget = Number.POSITIVE_INFINITY,
+    gatherBudget = budget,
+  ) {
+    let base = 0;
+    if (props.marking.enabled)
+      base = Math.max(base, Math.ceil(getMarkingEdgeOffset(props.marking.edgeWidth, view.frameHeight)) + 1);
+    if (props.clipGhost.name === 'on')
+      base = Math.max(base, 2 / ImageTiles.reducedScale(props.clipGhost.params.resolution));
+    if (!scene || scene.volumes.renderables.length > 0)
+      base = Math.max(base, 1 / ImageTiles.reducedScale(props.volumeResolutionScale));
+    const reach = chainReach(effects, props.postprocessing, view, base, scene, budget, gatherBudget);
+    const ill = props.illumination;
+    if (!ill?.enabled) return reach;
+    // illumination, a pass before the chain (`illuminationReach`): its paths past what the chain leaves of the budget
+    // read the frame's context, past the frame its guard band; the denoise stays in the tile
+    const { paths: rays, denoise } = illuminationReach(ill, view.ppu);
+    let own = rays + denoise;
+    if (own > budget - reach.chain) {
+      own = denoise + 1;
+      reach.context.push('illumination');
+    }
+    reach.reaches.illumination = own;
     return {
-      ...(occlusion.name === 'on' ? { occlusion: occlusion.params } : {}),
-      ...(shadow.name === 'on' ? { shadow: shadow.params } : {}),
-      ...(outline.name === 'on' ? { outline: outline.params } : {}),
+      ...reach,
+      overlap: Math.max(reach.overlap - reach.chain, own) + reach.chain,
+      guard: Math.max(reach.guard, rays),
     };
   }
 
   /**
-   * The overlap tiles need for the screen-space effects on in `props`, at least `floor`, in pixels: each effect's reach
-   * (`ImageTiles.reach`) at `ppu` pixels per world unit (`ImageTiles.pixelsPerUnit`; without it, only the blur and
-   * the outline's scale count)
+   * The overlap tiles need for the passes on in `props` (`tileReach`, past `budget` reading the context), at least
+   * `floor`, in pixels
    */
-  static tileOverlap(props: Pick<ImageProps, 'postprocessing'>, floor = MinTileOverlap, ppu = 0) {
-    const r = ImageTiles.reach(ImagePass.tileEffects(props), ppu);
-    return Math.max(floor, r.occlusion ?? 0, r.shadow ?? 0, r.outline ?? 0);
+  static tileOverlap(
+    props: Pick<ImageProps, 'postprocessing' | 'marking' | 'clipGhost' | 'volumeResolutionScale'>,
+    effects: readonly CanvasEffect[],
+    view: ReachView,
+    scene?: Scene,
+    floor = MinTileOverlap,
+    budget?: number,
+  ) {
+    return Math.max(floor, ImagePass.tileReach(props, effects, view, scene, budget).overlap);
+  }
+  /**
+   * The guard band of a `width` × `height` image (`ImageParams.guardBand`), frame pixels a side: `auto` the effects'
+   * reach (`reach`, the tiles' overlap: `tileReach`), `on` a share of the frame's longer side; at most an eighth of it
+   * (`ImageTiles.maxGuard`)
+   */
+  static guardBand(props: Pick<ImageProps, 'guardBand'>, width: number, height: number, reach: number) {
+    const b = props.guardBand;
+    const px = b.name === 'auto' ? reach : b.name === 'on' ? Math.round(b.params.size * Math.max(width, height)) : 0;
+    return Math.max(0, Math.min(px, ImageTiles.maxGuard(width, height)));
+  }
+
+  /**
+   * The period a guard band of `band` frame pixels is rounded up to (`ImageTiles.grid`'s `bandAlign`): the grids'
+   * (`tileAlign`), with `auto` bloom's no coarser than the band rounded up to a power of two. Bloom's frame levels
+   * cover the frame and its band at any band (`FrameContext.band`); only the level a tile gathers into them needs the
+   * band in its period (`getBloomTileLevels`: at most an eighth of the target, where bloom reaches past the tile's
+   * budget), and that power of two is within the band's: the band is that reach, or an eighth of a frame that tiles
+   * with it (over 7/8 of the target where the band is under a sixteenth of it). The whole period (128) overshoots the
+   * band up to twice (60 at 480² to 128); at 64 the edges read the same (bloom at reach 0.13 against the middle of a
+   * frame larger by 128: no pixel off by more than 8 levels at 64 or 128, 2926 at 32), for two thirds the pixels
+   */
+  static guardAlign(
+    props: Pick<ImageProps, 'postprocessing' | 'volumeResolutionScale' | 'clipGhost' | 'guardBand'>,
+    pixelRatio: number,
+    band: number,
+    scene?: Pick<Scene, 'volumes' | 'emissiveAverage'>,
+  ): number {
+    if (props.guardBand.name !== 'auto' || !(band > 0)) return ImagePass.tileAlign(props, pixelRatio, scene);
+    let period = 1;
+    while (period < BloomPeriod && period < band) period *= 2;
+    return ImagePass.tileAlign(props, pixelRatio, scene, period);
   }
 
   /**
    * The frame of `width` × `height` as pixels (`ImagePixels`): rendered whole, or past the render target's limit
    * (`options.maxTargetSize`) as tiles, each a sub-frustum of the one camera with an overlap (`options.overlap`) for
    * screen-space effects, stitched without seams. Read through a copy on the GPU (`readImage`), so whatever the type
-   * of the rendered image (8-bit or half-float, the HDR colour chain). Effects that cannot tile
-   * (`ImagePass.untileable`) are the caller's to turn off.
+   * of the rendered image (8-bit or half-float, the HDR colour chain). Every effect tiles (`tileReach`); one whose
+   * reach passes what a tile can overlap and that reads no context is cut there, the caller's to turn off.
    */
   async getPixels(
     runtime: RuntimeContext,
@@ -681,36 +807,98 @@ export class ImagePass {
       mode: s.mode,
       frameHeight: height,
     });
-    const overlap = Math.min(
-      options?.overlap ?? ImagePass.tileOverlap(this.props, MinTileOverlap, ppu),
-      ImageTiles.maxOverlap(maxSide),
+    const view = {
+      ppu,
+      pixelRatio: this.graphics.pixelRatio,
+      frameWidth: width,
+      frameHeight: height,
+      // the canvas the frame's CSS pixels are counted by (`getRenderContext`'s screen scale)
+      canvasHeight: this.camera.viewport.height,
+      fov: s.mode === 'perspective' ? s.fov : 0,
+    };
+    const most = ImageTiles.maxOverlap(maxSide);
+    // the effects reaching past the overlap's budget read the frame's context where its one render covers them
+    // (`FrameContext`), past what a tile can overlap where it is gathered from the tiles (bloom's levels, keeping the
+    // budget's in the tile then); the budget raised to what the others take anyway (`ImageTiles.tileBudget`)
+    const effects = this.effects?.all ?? [];
+    const reachAt = (budget: number) => ImagePass.tileReach(this.props, effects, view, this.scene, budget, most);
+    const budget = ImageTiles.tileBudget(
+      maxSide,
+      (b) => options?.overlap ?? Math.max(MinTileOverlap, reachAt(b).overlap),
     );
-    const grid = ImageTiles.grid(width, height, maxSide, overlap);
+    const reach = reachAt(budget);
+    const overlap = Math.min(options?.overlap ?? Math.max(MinTileOverlap, reach.overlap), most);
+    const align = ImagePass.tileAlign(this.props, this.graphics.pixelRatio, this.scene);
+    // WebGL's targets count texels from their bottom-left: the tiles keep the frame's grid from its bottom
+    const fromBottom = this.graphics.capabilities.backend !== 'webgpu';
+    // the guard band (`ImageParams.guardBand`): the frame rendered past its edges, as far as the effects reach (`auto`)
+    // or a share of its longer side, at most an eighth of it; the tiles on its edges reach past it (whole: one tile)
+    // (their whole reach, not what a tile keeps of it: the same band however the frame tiles)
+    const full =
+      this.props.guardBand.name === 'auto' ? ImagePass.tileReach(this.props, effects, view, this.scene) : reach;
+    const band = ImagePass.guardBand(this.props, width, height, full.overlap);
+    const bandAlign = ImagePass.guardAlign(this.props, this.graphics.pixelRatio, band, this.scene);
+    const grid = ImageTiles.grid(width, height, maxSide, overlap, align, fromBottom, band, bandAlign);
+
+    // the frame's context (`FrameContext`): its depths, rendered at a fraction of its size, where an effect reads them
+    // past a tile, or past the frame and its band with the band on (the context's own band); bloom past the overlap
+    // gathers its coarser levels by a first pass over every tile
+    const tiled = grid.tiles.length > 1;
+    const guard = band > 0 ? reach.guard : 0;
+    const gather = tiled && reach.context.includes('bloom');
+    const depths = guard > grid.band || (tiled && reach.context.some((id) => id !== 'bloom'));
 
     return this.holdingTargets(async () => {
+      let context: FrameContext | undefined;
       try {
-        if (grid.tiles.length === 1) {
+        if (depths || gather) {
+          context = this.frameContext ??= new FrameContext(this.targets, this.drawPass.packedDepth);
+          const c = ImageTiles.context(width, height, maxSide, depths ? guard : 0);
+          context.begin(width, height, budget - reach.chain, c.guard, grid.band);
+          if (depths) await this.renderContext(runtime, context, width, height, c.scale, c.guard, beforeRender);
+          this.drawPass.frameContext = context;
+        }
+
+        if (!tiled && grid.band === 0) {
           await options?.onTile?.(0, 1);
+          // with a context, the whole frame as a crop of itself: its passes read the context past it
+          if (context) Camera.setCrop(this._crop, width, height, 0, 0);
           const data = await this.renderAndRead(runtime, width, height, region, read, beforeRender);
           return { data, width: region.width, height: region.height, grid };
         }
 
         const out = create(region.width * region.height * 4);
         const tiles = grid.tiles.filter((t) => ImageTiles.intersect(t.inner, region));
-        try {
-          for (let i = 0; i < tiles.length; ++i) {
-            const { inner, outer } = tiles[i];
-            await options?.onTile?.(i, tiles.length);
-            Camera.setCrop(this._crop, width, height, outer.x, outer.y);
-            const rect = { x: 0, y: 0, width: outer.width, height: outer.height };
-            const pixels = await this.renderAndRead(runtime, outer.width, outer.height, rect, read, beforeRender);
-            ImageTiles.blit(out, region, pixels, outer, ImageTiles.intersect(inner, region)!);
+        const total = (gather ? grid.tiles.length : 0) + tiles.length;
+        if (context && gather) {
+          context.gathering = true;
+          for (let i = 0; i < grid.tiles.length; ++i) {
+            const { inner, outer } = grid.tiles[i];
+            await options?.onTile?.(i, total);
+            Camera.setCrop(this._crop, width, height, outer.x, outer.y, grid.band);
+            context.tile = inner;
+            context.outer = outer;
+            await this.renderOnly(runtime, outer.width, outer.height, beforeRender);
           }
-        } finally {
-          this._crop.enabled = false;
+          context.gathering = false;
+        }
+        const first = total - tiles.length;
+        for (let i = 0; i < tiles.length; ++i) {
+          const { inner, outer } = tiles[i];
+          await options?.onTile?.(first + i, total);
+          Camera.setCrop(this._crop, width, height, outer.x, outer.y, grid.band);
+          if (context) {
+            context.tile = inner;
+            context.outer = outer;
+          }
+          const rect = { x: 0, y: 0, width: outer.width, height: outer.height };
+          const pixels = await this.renderAndRead(runtime, outer.width, outer.height, rect, read, beforeRender);
+          ImageTiles.blit(out, region, pixels, outer, ImageTiles.intersect(inner, region)!);
         }
         return { data: out, width: region.width, height: region.height, grid };
       } finally {
+        this._crop.enabled = false;
+        this.drawPass.frameContext = undefined;
         // the largest read: the region where whole, else at most a tile's
         const read = grid.tiles.length === 1 ? region.width * region.height : maxSide * maxSide;
         if (options?.release || read > MaxKeptReadPixels) {
@@ -721,7 +909,62 @@ export class ImagePass {
     });
   }
 
-  /** Renders at `width` × `height` and reads `rect` by `read`; a read across a context change renders again */
+  /** Renders at `width` × `height`, nothing read: a tile's gathering pass (`FrameContext.gathering`: what bloom reads) */
+  private async renderOnly(runtime: RuntimeContext, width: number, height: number, beforeRender?: () => void) {
+    this.setSize(width, height);
+    beforeRender?.();
+    await this.renderUnreleased(runtime);
+  }
+
+  /**
+   * Renders the whole `width` × `height` frame and its guard band (`guard` frame pixels a side) at the context's
+   * `scale` (`ImageTiles.context`, `contextView`) and keeps its depths in `context` for the renders next (`FrameContext`)
+   */
+  private async renderContext(
+    runtime: RuntimeContext,
+    context: FrameContext,
+    width: number,
+    height: number,
+    scale: number,
+    guard: number,
+    beforeRender?: () => void,
+  ) {
+    const fromBottom = this.graphics.capabilities.backend !== 'webgpu';
+    const view = ImageTiles.contextView(width, height, scale, fromBottom, guard);
+    const { width: w, height: h } = view;
+    context.setSize(w, h, scale, view.uv, view.cellUv);
+    for (let changes = 0; ; ++changes) {
+      const version = this.contextVersion;
+      // the context's own render reads none; the frame and its band at its scale, its sides rounded up (`contextView`)
+      this.drawPass.frameContext = undefined;
+      const c = view.crop;
+      Camera.setCrop(this._crop, c.fullWidth, c.fullHeight, c.offsetX, c.offsetY);
+      this.setSize(w, h);
+      beforeRender?.();
+      this.contextRender = true;
+      try {
+        await this.renderUnreleased(runtime);
+      } finally {
+        this.contextRender = false;
+      }
+      if (version !== this.contextVersion) {
+        if (changes < MaxContextChanges) continue;
+        return;
+      }
+      // with illumination, its tracing input too (rays past a tile read it)
+      const { illuminationPass } = this;
+      const trace =
+        this.props.illumination.enabled && illuminationPass?.supported ? illuminationPass.traceInput : undefined;
+      // the copies' pipelines ready (WebGPU compiles them on first use), then drawn
+      const prepare = createPrepareBuilder(this.graphics, this.renderer);
+      context.plan(prepare, this.drawPass, trace);
+      await prepare.whenReady();
+      if (version !== this.contextVersion) continue;
+      context.plan(this.targets.createRenderBuilder(), this.drawPass, trace);
+      return;
+    }
+  }
+
   private async renderAndRead<T>(
     runtime: RuntimeContext,
     width: number,

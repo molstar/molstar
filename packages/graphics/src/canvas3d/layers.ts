@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { Subject } from 'rxjs';
 import type { GraphicsContext, HostDrawDepth, HostDrawTarget, RenderPassTarget } from '@molstar/graphics/gl/context';
 import type { ICamera } from './camera.js';
 import type { PassBuilder } from './passes/pass-builder.js';
@@ -65,10 +66,18 @@ export class Canvas3DLayers {
     this.callback!(this.call);
   };
 
+  /**
+   * Emits when a point gets or loses its callback (not when one replaces another): the frame's plan may change, e.g.
+   * the image drawn offscreen for `afterChain`, with pipelines the frames wait for
+   */
+  readonly changed = new Subject<void>();
+
   /** `callback` drawn at `point` from the next frame, none where undefined */
   set(point: LayerPoint, callback: LayerCallback | undefined) {
+    const had = this.callbacks.has(point);
     if (callback) this.callbacks.set(point, callback);
     else this.callbacks.delete(point);
+    if (had !== !!callback) this.changed.next();
   }
 
   has(point: LayerPoint) {

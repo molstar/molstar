@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The canvas's configuration (plugin › Canvas): `config.camera.*`, `config.canvas.*`, `config.illumination.*` and
@@ -40,16 +41,22 @@ export interface CanvasConfig {
     readonly image: {
       /** The sizes offered by name, in pixels (`viewport`: the view's). */
       readonly sizes: Readonly<Record<Exclude<ImageSizeName, 'viewport'>, readonly [number, number]>>;
-      /** The one bound: a frame's pixel count (RGBA costs 4 bytes a pixel before encoding). */
+      /**
+       * The one bound: a frame's pixel count (RGBA costs 4 bytes a pixel before encoding). The default, 16384², is a
+       * canvas's largest area (JPEG and WebP are encoded by one) and past most devices' render target: it tiles.
+       */
       readonly maxPixels: number;
       /** A print size's resolution when it names none. */
       readonly dpi: number;
+      /**
+       * Render past the frame's edges, so that effects reading there see what lies outside the view (the engine's
+       * `ImageParams.guardBand`): `off`, or `auto` as far as they reach (at most an eighth of the longer side).
+       */
+      readonly guardBand: 'off' | 'auto';
     };
     readonly tile: {
       /** The overlap of tiles, a floor: each effect's own kernel when wider. */
       readonly overlapPx: number;
-      /** A tiled render with an effect that cannot tile: `off` (the effect off, one warning) or `refuse`. */
-      readonly untileable: 'off' | 'refuse';
       /** A cap on the render target's side below the device's (0: the device's); what the tiled tests set. */
       readonly maxTargetPx: number;
     };
@@ -80,10 +87,11 @@ export function DefaultCanvasConfig(): CanvasConfig {
     export: {
       image: {
         sizes: { hd: [1280, 720], 'full-hd': [1920, 1080], uhd: [3840, 2160], '8k': [7680, 4320] },
-        maxPixels: 8192 * 8192,
+        maxPixels: 16384 * 16384,
         dpi: 300,
+        guardBand: 'off',
       },
-      tile: { overlapPx: 64, untileable: 'off', maxTargetPx: 0 },
+      tile: { overlapPx: 64, maxTargetPx: 0 },
       crop: { minPx: 32, autoMargin: 0.05 },
       queue: 'wait',
     },

@@ -131,7 +131,6 @@ const NumberDefines: { [k: string]: number } = {
   dMaxSearchSteps: 16,
   dEdgeThreshold: 0.1,
   dLightCount: 2,
-  dOutlineScale: 2,
   dSteps: 4,
 };
 

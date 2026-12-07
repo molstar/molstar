@@ -43,14 +43,16 @@ bool isEdge(const in vec2 coords, const in float viewZ) {
 
 void main() {
     vec2 coords = gl_FragCoord.xy * uTexSizeInv;
-    float depth = getGhostDepth(coords);
+    // the ghost's texels by the frame's grid (exactly \`1 / uGhostScale\` pixels, the target's last in part)
+    vec2 ghostCoords = gl_FragCoord.xy * uGhostScale * uGhostTexSizeInv;
+    float depth = getGhostDepth(ghostCoords);
     // nothing removed here (cleared to 0.0, the far plane), or behind the scene (depth is reversed)
     if (depth <= 0.0 || depth < getSceneDepth(coords)) discard;
 
     float viewZ = depthToViewZ(uIsOrtho, depth, uNear, uFar);
     vec2 step = uGhostTexSizeInv;
-    bool edge = isEdge(coords + vec2(step.x, 0.0), viewZ) || isEdge(coords - vec2(step.x, 0.0), viewZ)
-        || isEdge(coords + vec2(0.0, step.y), viewZ) || isEdge(coords - vec2(0.0, step.y), viewZ);
+    bool edge = isEdge(ghostCoords + vec2(step.x, 0.0), viewZ) || isEdge(ghostCoords - vec2(step.x, 0.0), viewZ)
+        || isEdge(ghostCoords + vec2(0.0, step.y), viewZ) || isEdge(ghostCoords - vec2(0.0, step.y), viewZ);
     float alpha = edge ? uEdgeAlpha : uAlpha;
     gl_FragColor = vec4(uColor * alpha, alpha);
 }

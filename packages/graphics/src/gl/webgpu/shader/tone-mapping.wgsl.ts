@@ -131,7 +131,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         if (inputLinear) {
             cs = linearToSrgb(cs);
         }
-        return vec4<f32>(ditherDisplay(cs, in.position.xy) * ca, ca);
+        return vec4<f32>(ditherDisplay(cs, in.position.xy + uObject.uFrameOffset) * ca, ca);
     }
     let a = clamp(color.a, 0.0, 1.0);
     // mapped without the alpha (premultiplied colour), premultiplied again after; light above 1 kept (HDR); decoded
@@ -142,7 +142,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let s = uObject.uScale;
     c = toneMap(c * s) / max(toneMap(vec3<f32>(s * uObject.uWhite)), vec3<f32>(1e-4));
     // dithered for the 8 bits it is written to: the gradients of the light (a glow, fog) not stepped
-    let shown = ditherDisplay(linearToSrgb(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))), in.position.xy);
+    let shown = ditherDisplay(linearToSrgb(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))), in.position.xy + uObject.uFrameOffset);
     return vec4<f32>(shown * a, a);
 }
 `;

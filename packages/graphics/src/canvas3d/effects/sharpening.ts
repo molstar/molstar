@@ -21,6 +21,8 @@ export const SharpeningEffect: ScreenEffect<SharpeningProps> = {
   reads: [],
   programs: [CasShaderCode],
   isEnabled: (props) => props.name === 'on',
+  // CAS: the 3x3 about each pixel
+  reach: () => 1,
   create(ctx) {
     const cas = new CasPass(ctx.graphics, ctx.input);
     return {

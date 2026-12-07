@@ -160,6 +160,7 @@ function planEnv(ctx: StructFeatureContext): PlanEnv {
       : {}),
     ...(view ? { viewSize: view.size.value } : {}),
     ...(limits ? { maxTarget: Math.min(limits.maxRenderbufferSize, limits.maxTextureSize) } : {}),
+    ...(c ? { pixelRatio: c.graphics.pixelRatio } : {}),
   };
 }
 
@@ -192,6 +193,7 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
       quality: optional(PD.Numeric(DefaultImageQuality, { min: 0, max: 1 })),
       headroom: optional(PD.Numeric(DefaultHdrHeadroom, { min: 1.5, max: 16, step: 0.5 })),
       illumination: optional(PD.Value<NonNullable<ImageRequest['illumination']>>({})),
+      guardBand: optional(PD.Select('off', PD.arrayToOptions(['off', 'auto'] as const))),
     }),
     // headless a dry run is `models.export.resolve` (the manager asks `when` of a dry run too); a second export waits
     // in the lane (`config.export.queue: 'wait'`) or is blocked while one is in flight (`refuse`)

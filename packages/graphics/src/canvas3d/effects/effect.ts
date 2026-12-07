@@ -19,6 +19,7 @@ import type { Viewport } from '../camera/util.js';
 import type { PassBuilder } from '../passes/pass-builder.js';
 import type { PassTargets } from '../passes/pass-targets.js';
 import type { FrameProductKey, FrameProducts } from '../passes/products.js';
+import type { ReachView } from './reach.js';
 
 /**
  * Where in the output chain an effect runs, its group, in this order (as the standard chains: camera optics, colour,
@@ -161,6 +162,11 @@ export interface ScreenEffect<V = any> {
   programsFor?(props: V): readonly ShaderCode[];
   /** whether it draws with `props`, its value in the post-processing props */
   isEnabled(props: V, scene: Scene): boolean;
+  /**
+   * how far it reads past a pixel with `props` (on), in frame pixels: what a tile of an image renders past its own part
+   * for it (`chainReach`); none where it reads only its own pixel, infinite where it reads the whole frame
+   */
+  reach?(props: V, view: ReachView): number;
   create(ctx: EffectContext): EffectInstance<V>;
 }
 

@@ -30,7 +30,7 @@ const v3add = Vec3.add;
 
 export const ElementPointParams = {
   ...UnitsPointsParams,
-  pointSizeAttenuation: PD.Boolean(false),
+  pointSizeUnit: Points.Params.pointSizeUnit,
   ignoreHydrogens: PD.Boolean(false),
   ignoreHydrogensVariant: PD.Select('all', PD.arrayToOptions(['all', 'non-polar'] as const)),
   traceOnly: PD.Boolean(false),
@@ -202,7 +202,7 @@ export function createStructureElementPoint(
 
 export const StructureElementPointParams = {
   ...ComplexPointsParams,
-  pointSizeAttenuation: PD.Boolean(false),
+  pointSizeUnit: Points.Params.pointSizeUnit,
   ignoreHydrogens: PD.Boolean(false),
   ignoreHydrogensVariant: PD.Select('all', PD.arrayToOptions(['all', 'non-polar'] as const)),
   traceOnly: PD.Boolean(false),

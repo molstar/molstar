@@ -1,6 +1,6 @@
 import * as ShapeUtils from '@molstar/graphics/geo/shape/shape';
 /**
- * Copyright (c) 2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Sebastian Bittrich <sebastian.bittrich@rcsb.org>
@@ -56,7 +56,7 @@ export type BilayerPlanesProps = PD.Values<BilayerPlanesParams>;
 const BilayerRimsParams = {
   ...Lines.Params,
   ...SharedParams,
-  lineSizeAttenuation: PD.Boolean(false),
+  lineSizeUnit: Lines.Params.lineSizeUnit,
   linesSize: PD.Numeric(0.5, { min: 0.01, max: 50, step: 0.01 }),
   dashedLines: PD.Boolean(false),
 };

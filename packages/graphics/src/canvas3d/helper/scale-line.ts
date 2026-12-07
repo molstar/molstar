@@ -167,7 +167,7 @@ function createLinesRenderObject(props: ScaleLineProps) {
   return ShapeUtils.createRenderObject(shape, {
     ...PD.getDefaultValues(Lines.Params),
     sizeFactor: 1,
-    lineSizeAttenuation: false,
+    lineSizeUnit: 'pixel',
   });
 }
 

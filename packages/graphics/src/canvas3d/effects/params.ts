@@ -234,6 +234,12 @@ export function isGlowLightTransparent(scene: Scene, props: GlowLightEffectProps
   return props.name === 'on' && props.params.transparency && blendTransparency && scene.opacityAverage < 1;
 }
 
+/** The most levels of bloom's chain: a 1080p image's at about 4 texels high */
+export const BloomMaxLevels = 7;
+
+/** The coarsest level's texel of bloom's chain in frame pixels: the grid a tile keeps (`ImagePass.tileAlign`) */
+export const BloomPeriod = 2 ** BloomMaxLevels;
+
 /** Whether bloom draws: enabled, and in emissive mode (the default) something in the scene is emissive */
 export function isBloomActive(scene: Scene, props: PostprocessingProps) {
   return (

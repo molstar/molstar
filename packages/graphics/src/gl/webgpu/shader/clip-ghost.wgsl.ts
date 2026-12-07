@@ -49,15 +49,17 @@ fn isEdge(coords: vec2<f32>, viewZ: f32) -> bool {
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let coords = in.position.xy * uObject.uTexSizeInv;
-    let depth = getGhostDepth(coords);
+    // the ghost's texels by the frame's grid (exactly 1 / uGhostScale pixels, the target's last in part)
+    let ghostCoords = in.position.xy * uObject.uGhostScale * uObject.uGhostTexSizeInv;
+    let depth = getGhostDepth(ghostCoords);
     // nothing removed here (cleared to 0.0, the far plane), or behind the scene (depth is reversed)
     if (depth <= 0.0 || depth < getSceneDepth(coords)) {
         discard;
     }
     let viewZ = depthToViewZ(uObject.uIsOrtho, depth, uObject.uNear, uObject.uFar);
     let step = uObject.uGhostTexSizeInv;
-    let edge = isEdge(coords + vec2<f32>(step.x, 0.0), viewZ) || isEdge(coords - vec2<f32>(step.x, 0.0), viewZ)
-        || isEdge(coords + vec2<f32>(0.0, step.y), viewZ) || isEdge(coords - vec2<f32>(0.0, step.y), viewZ);
+    let edge = isEdge(ghostCoords + vec2<f32>(step.x, 0.0), viewZ) || isEdge(ghostCoords - vec2<f32>(step.x, 0.0), viewZ)
+        || isEdge(ghostCoords + vec2<f32>(0.0, step.y), viewZ) || isEdge(ghostCoords - vec2<f32>(0.0, step.y), viewZ);
     let alpha = select(uObject.uAlpha, uObject.uEdgeAlpha, edge);
     return vec4<f32>(uObject.uColor * alpha, alpha);
 }

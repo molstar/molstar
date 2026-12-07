@@ -17,5 +17,8 @@ export const SmaaMode: AntialiasingMode<'smaa'> = {
   name: 'smaa',
   programs: [EdgesShaderCode, WeightsShaderCode, BlendShaderCode],
   defaults: PD.getDefaultValues(SmaaParams),
+  // the weights' search along an edge, two pixels a step (and the bilinear fetch at its end), the edges a pixel about
+  // each, the blend a pixel past
+  reach: (params) => 2 * params.maxSearchSteps + 6,
   create: (ctx) => new SmaaPass(ctx.targets, ctx.input),
 };

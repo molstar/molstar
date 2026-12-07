@@ -24,7 +24,7 @@ import type { Renderbuffer } from '@molstar/graphics/gl/renderbuffer';
 import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Viewport } from '../camera/util.js';
+import { Viewport } from '../camera/util.js';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
 import { Color } from '@molstar/core/util/color';
 import { isTimingMode } from '@molstar/core/util/debug';
@@ -48,11 +48,32 @@ function setTone(fill: ValueCell<Vec3>, edge: ValueCell<Vec3>, color: Color) {
   ValueCell.update(edge, Color.toVec3Normalized(edge.ref.value, Color.darken(color, 1.0)));
 }
 
+/** scratch for `Camera.getFrame` */
+const tmpFrame = Viewport.zero();
+
+/**
+ * The marking edge's width (`MarkingParams.edgeWidth`, in heights of the frame `frameHeight`, device pixels) as how far
+ * apart in pixels the overlay reads the mask (`uEdgeScale`): the edge is the band where those reads straddle the
+ * boundary, twice as wide; at least a pixel
+ */
+export function getMarkingEdgeOffset(edgeWidth: number, frameHeight: number) {
+  return Math.max(1, (edgeWidth * frameHeight) / 2);
+}
+
 export const MarkingParams = {
   enabled: PD.Boolean(true),
   highlightEdgeColor: PD.Color(Color.darken(Color.fromNormalizedRgb(1.0, 0.4, 0.6), 1.0)),
   selectEdgeColor: PD.Color(Color.darken(Color.fromNormalizedRgb(0.2, 1.0, 0.1), 1.0)),
-  edgeScale: PD.Numeric(1, { min: 1, max: 3, step: 0.1 }, { description: 'Thickness of the edge.' }),
+  // not master's `edgeScale` (CSS pixels, half the edge's width): a size of the image (graphics spec, effects.md §1)
+  edgeWidth: PD.Numeric(
+    0.0019,
+    { min: 0, max: 0.006, step: 0.0001 },
+    {
+      description:
+        'Width of the edge of what is highlighted or selected, in heights of the image (0.0019: 2 pixels at 1080 ' +
+        'pixels); at least 2 pixels',
+    },
+  ),
   highlightEdgeStrength: PD.Numeric(1.0, { min: 0, max: 1, step: 0.1 }),
   selectEdgeStrength: PD.Numeric(1.0, { min: 0, max: 1, step: 0.1 }),
   ghostEdgeStrength: PD.Numeric(
@@ -288,7 +309,7 @@ export class MarkingPass {
     const {
       highlightEdgeColor,
       selectEdgeColor,
-      edgeScale,
+      edgeWidth,
       innerEdgeFactor,
       ghostEdgeStrength,
       highlightEdgeStrength,
@@ -296,7 +317,9 @@ export class MarkingPass {
     } = props.marking;
 
     const { values: overlayValues } = this.overlay;
-    ValueCell.updateIfChanged(overlayValues.uEdgeScale, Math.max(1, edgeScale * this.graphics.pixelRatio));
+    // by the frame's height (`Camera.getFrame`: a tile's whole frame), not the target's (graphics spec, effects.md §2)
+    const edgeOffset = getMarkingEdgeOffset(edgeWidth, Camera.getFrame(tmpFrame, camera).height);
+    ValueCell.updateIfChanged(overlayValues.uEdgeScale, edgeOffset);
     ValueCell.update(
       overlayValues.uHighlightEdgeColor,
       Color.toVec3Normalized(overlayValues.uHighlightEdgeColor.ref.value, highlightEdgeColor),
@@ -562,7 +585,7 @@ export class MarkingPass {
     const { x, y, width, height } = camera.viewport;
 
     renderer.setDrawingBufferSize(this.maskTarget.getWidth(), this.maskTarget.getHeight());
-    renderer.setPixelRatio(this.graphics.pixelRatio);
+    renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
     renderer.setViewport(x, y, width, height);
     this.update(props, renderer.props, dim, depthTest, shading, base.texture, transparentDepth, camera);
 
@@ -960,6 +983,8 @@ export const OverlaySchema = {
   /** the SSAO targets have a lower resolution, see `getSsaoUpsampled`; with the scene's opaque depth */
   dOcclusionUpsample: DefineSpec('boolean'),
   uOcclusionTexSize: UniformSpec('v2'),
+  /** the frame's size in the SSAO targets' texels (`updateOcclusionUpsample`) */
+  uOcclusionGridSize: UniformSpec('v2'),
   tDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   dPackedDepth: DefineSpec('boolean'),
   uIsOrtho: UniformSpec('f'),
@@ -1014,6 +1039,7 @@ function getOverlayRenderable(ctx: GraphicsContext, maskTexture: Texture): Overl
     uOcclusionOffset: ValueCell.create(Vec2()),
     dOcclusionUpsample: ValueCell.create(false),
     uOcclusionTexSize: ValueCell.create(Vec2()),
+    uOcclusionGridSize: ValueCell.create(Vec2()),
     tDepth: ValueCell.create(maskTexture),
     dPackedDepth: ValueCell.create(false),
     uIsOrtho: ValueCell.create(0),

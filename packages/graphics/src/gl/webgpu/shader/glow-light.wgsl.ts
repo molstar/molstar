@@ -14,18 +14,18 @@ const reduce_transparent_wgsl = /* wgsl */ `
 ${texture_read_wgsl('tEmissiveTransparent')}
 ${texture_read_wgsl('tDepthTransparent')}
 
-fn transparentLight(uv: vec2<f32>) -> vec4<f32> {
+fn transparentLight(uv: vec2<f32>, duv: vec2<f32>) -> vec4<f32> {
     let e = read_tEmissiveTransparent(uv).rgb;
     let w = dot(e, vec3<f32>(0.2126, 0.7152, 0.0722));
     if (w <= 0.0) {
         return vec4<f32>(0.0);
     }
-    return lightAt(e, w, unpackRGBAToDepthWithAlpha(read_tDepthTransparent(uv)).x);
+    return lightAt(e, w, unpackRGBAToDepthWithAlpha(read_tDepthTransparent(duv)).x);
 }
 `;
 
 const reduce_opaque_wgsl = /* wgsl */ `
-fn transparentLight(uv: vec2<f32>) -> vec4<f32> {
+fn transparentLight(uv: vec2<f32>, duv: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(0.0);
 }
 `;
@@ -67,7 +67,11 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     var positionSum = vec2<f32>(0.0);
     for (var y = 0; y < 8; y++) {
         for (var x = 0; x < 8; x++) {
-            let uv = (cell * uObject.uCellSize + (vec2<f32>(f32(x), f32(y)) + 0.5) * uObject.uStride) * uObject.uTexSizeInv;
+            let px = cell * uObject.uCellSize - uObject.uCellOffset + vec2<f32>(f32(x), f32(y)) * uObject.uStride;
+            let uv = (px + 0.5 * uObject.uStride) * uObject.uTexSizeInv;
+            // the depths (nearest) at the first pixel's centre: at the filtered read's corner the one read is decided by
+            // rounding, which the target's size changes
+            let duv = (px + 0.5) * uObject.uTexSizeInv;
             // within the view's rectangle (\`uBounds\`): a cell at a stereo seam holds its own view's emitters alone
             let b = uObject.uBounds;
             if (uv.x < b.x || uv.y < b.y || uv.x > b.z || uv.y > b.w) {
@@ -75,10 +79,10 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             }
             let e = read_tEmissive(uv).rgb;
             let w = dot(e, vec3<f32>(0.2126, 0.7152, 0.0722));
-            var l = transparentLight(uv);
+            var l = transparentLight(uv, duv);
             if (w > 0.0) {
                 // depth textures are always available on WebGPU
-                l += lightAt(e, w, read_tDepth(uv).r);
+                l += lightAt(e, w, read_tDepth(duv).r);
             }
             sum += l.rgb;
             distanceSum += l.a;
@@ -96,12 +100,13 @@ ${texture_read_wgsl('tIn')}
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
-    let base = floor(in.position.xy) * 2.0;
+    // the pair from the frame's grid (\`uInShift\`): none before the first
+    let base = floor(in.position.xy) * 2.0 - uObject.uInShift;
     var sum = vec4<f32>(0.0);
     for (var j = 0; j < 2; j++) {
         for (var i = 0; i < 2; i++) {
             let c = base + vec2<f32>(f32(i), f32(j));
-            if (c.x < uObject.uInSize.x && c.y < uObject.uInSize.y) {
+            if (c.x >= 0.0 && c.y >= 0.0 && c.x < uObject.uInSize.x && c.y < uObject.uInSize.y) {
                 sum += read_tIn((c + 0.5) / uObject.uInSize);
             }
         }
@@ -159,8 +164,10 @@ fn positionAt(uv: vec2<f32>) -> vec3<f32> {
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
-    // the full-size uv of this pixel of the target (half the size, or the full)
-    let uv = in.position.xy * uObject.uOutSizeInv;
+    // the full-size uv of this pixel of the target (half the size, or the full), at the centre of the first full-size
+    // pixel it covers (\`uSampleShift\`): at half the size its centre falls between four, the one a read takes there
+    // decided by rounding, which a tile's size changes
+    let uv = (in.position.xy + uObject.uSampleShift) * uObject.uOutSizeInv;
     let depth = getDepth(uv);
     // the background (the far plane, depth is reversed): nothing lit, at the far plane for the upsampling
     if (depth == 0.0) {
@@ -186,10 +193,12 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     // the cells' count, whole: the inverse of the inverse lands above an integer (61.0000038 for 61), a phantom cell past
     // the last when the image is a multiple of the cell's size
     let cellCount = round(1.0 / uObject.uCellTexSizeInv);
-    let cellPos = uv * uObject.uCellScale * cellCount;
+    // the frame's cells (\`uCellOffset\`: the target's first pixel into its first cell)
+    let cellShift = uObject.uCellOffset / uObject.uCellSize;
+    let cellPos = uv * uObject.uCellScale * cellCount + cellShift;
     let cell0 = floor(cellPos);
-    let boundsMin = b.xy * uObject.uCellScale * cellCount;
-    let boundsMax = b.zw * uObject.uCellScale * cellCount;
+    let boundsMin = b.xy * uObject.uCellScale * cellCount + cellShift;
+    let boundsMax = b.zw * uObject.uCellScale * cellCount + cellShift;
     let radius = uObject.uRadius;
     var sum = vec3<f32>(0.0);
     for (var j = -3; j <= 3; j++) {
@@ -214,7 +223,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             }
             let lz = uObject.uNear + light.a / w * (uObject.uFar - uObject.uNear);
             // the light where its emitters are in the cell: the same at any cell size
-            ${d('dCellPositions') ? 'let puv = read_tCellPositions(cuv).rg / w;' : 'let puv = center / (uObject.uCellScale * cellCount);'}
+            ${d('dCellPositions') ? 'let puv = read_tCellPositions(cuv).rg / w;' : 'let puv = (center - cellShift) / (uObject.uCellScale * cellCount);'}
             let v = viewPosition(puv, lz) - p;
             let d = length(v);
             let q = d / radius;

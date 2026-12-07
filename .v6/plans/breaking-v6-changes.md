@@ -571,7 +571,16 @@ output is given, `plan` in place of `render`, `isEnabled` with the scene). Antia
 `BlurSchema`/`BlurShaderCode` and `CompositeSchema`/`CompositeShaderCode` (`passes/bloom`) are `DownSchema`/
 `DownShaderCode` and `UpSchema`/`UpShaderCode`; `BloomParams.radius` is `reach`, how far the glow reaches in heights of the image (default 0.035, at most 0.25;
 `radius` mixed five fixed levels' weights: a saved one, of which 0 was the default and a full bloom, is dropped, the
-default taken), `knee` is new and `strength` goes to 5. Luminosity mode seeds the part of the luminance above the threshold, softened below it by the knee (a part of the threshold), where v5 faded the light in over one unit above it (`smoothstep(threshold, threshold + 1, luma)`): at the default threshold 0 every lit pixel now seeds at full strength, the darks and mid tones too; and the luminance takes the Rec. 709 weights, not Rec. 601's. SSAO, outline and shadow are compose
+default taken), `knee` is new and `strength` goes to 5. The outlines', depth of field's and SSAO's sizes are in heights
+of the image too, their old values dropped and the defaults (master's look at 1080 pixels) taken: `OutlineParams.scale`
+(CSS pixels) is `width` (default 0.001, at most 0.01; drawn the odd number of pixels nearest it, 1 to 33: the old `scale`
+`s` was `2s − 1` pixels wide) and `threshold` (a depth step in
+CSS pixels' widths) is `depthGap` (the least depth step outlined, in heights of the image at its depth, default 0.015), `DofParams.blurSize` and
+`blurSpread` (taps in CSS pixels, their spacing) are `blurReach` (how far the blur reaches, default 0.004, at most
+0.15), `SsaoParams.blurKernelSize` (taps of the occlusion's texels) is `blurReach` (default 0.013, at most 32 of its
+texels); `MaxBlurKernelSize` is `MaxBlurReach`, and the defines `dOutlineScale`, `dBlurSize` and
+`dOcclusionKernelSize` (with SSAO's `uKernel`) are the uniforms `uOutlineRadius`, `uBlurSamples` and `uBlurTexels`. `MarkingParams.edgeScale` (CSS pixels,
+half the edge's width) is `edgeWidth` (the edge's width in heights of the image, default 0.0019: 2 pixels at 1080). `SsaoParams.radius` (an exponent: 2^x Å) is `distance` (Å, default 32, 1 to 2^20) and the multi-scale `baseRadius` is `baseDistance` (Å, default 4, 1/16 to 2^20), on log sliders: code setting `radius: x` sets `distance: 2 ** x`. Saved props and MVS files' `ssao_params` are mapped so on load (`migrateSsaoParams`). `DofParams.PPM` is `focusRange` (the same length in Å, the depth of the sharp region; mapped on load by `migrateDofParams`), the uniform `uPPM` is `uFocusRange`. Luminosity mode seeds the part of the luminance above the threshold, softened below it by the knee (a part of the threshold), where v5 faded the light in over one unit above it (`smoothstep(threshold, threshold + 1, luma)`): at the default threshold 0 every lit pixel now seeds at full strength, the darks and mid tones too; and the luminance takes the Rec. 709 weights, not Rec. 601's. SSAO, outline and shadow are compose
 producers too (`OcclusionProducer`, `OutlineProducer`, `ShadowProducer`; `PostprocessingParams.occlusion`, `outline`
 and `shadow` are `OcclusionParam`, `OutlineParam`, `ShadowParam`): `PostprocessingPass.ssao`, `outline` and `shadow`
 are gone, and `PostprocessingPass.render` and `updateState` lost `light` and `ambientColor`.
@@ -1755,3 +1764,33 @@ Renamed before release (Struct\* slice-7): `@molstar/seqx-core`, `@molstar/seqx-
 SeqViewSpec archive keeps `seqx` (`.seqx`, `archive: 'seqx'`), the pages recording
 format is `seq-pages/1`, the licence ref is `LicenseRef-seq-generated`, the GFF3 source column of the generated plasmid fixtures is `seq`, the Storybook group is `Seq*` (was `Seq* (next)`). Why: the first Seq\* is removed, the names
 are free and "next" no longer distinguishes anything.
+
+## Multi-scale SSAO levels
+
+`SsaoParams.multiScale.on` (`PostprocessingProps.occlusion`) has `baseDistance` and `spacing` instead of `levels` (a
+list of `{ radius, bias }`): the levels are every radius `baseDistance · 2^(k * spacing)` (Å), those a pixel runs chosen by
+their size on screen, so occlusion stays at any distance. The per-level bias is gone, the top-level `bias` applies.
+`nearThreshold` and `farThreshold` (SSAO texels) are gone: the smallest level on screen follows from the kernel's
+resolution (16 CSS pixels, at least 8 SSAO texels), the largest is `reach` viewport heights (default 3). Code setting
+`levels` sets `baseDistance` (the smallest radius) and `spacing` (the octaves between radii); the old default list
+is `baseDistance: 4, spacing: 3`; code setting `farThreshold` sets `reach` (or leaves the default). A stored `levels`
+list and stored thresholds are ignored.
+
+## Screenshot iteration time
+
+`ViewportScreenshotHelper`'s `illumination.targetIterationTimeMs` is gone (`extraIterations` stays). An image render
+traces at the quality its iteration sets, never adapted to the frame time (`ImagePass` renders at `targetFps` 0), so
+that a tiled image traces the same samples in every tile and equals the whole one. Code setting it drops it; a stored
+value is ignored.
+
+## Line and point size unit
+
+`Lines.Params.lineSizeAttenuation` and `Points.Params.pointSizeAttenuation` (booleans) are `lineSizeUnit` and
+`pointSizeUnit` (`'pixel'`, the default, or `'angstrom'`; `SizeUnitParam` in `geo/geometry/size-unit`), the defines
+`dLineSizeAttenuation` and `dPointSizeAttenuation` are `dLineSizeUnit` and `dPointSizeUnit` (strings). An attenuated
+size was `size × pixelRatio × (frameHeight / 2) / depth × 5` pixels: neither Å nor pixels (twice the share of the image
+on a 2× display, the field of view not in it, changing with the distance in orthographic projection). In Å a size is
+projected as a sphere's radius is. Code setting `lineSizeAttenuation: true` sets `lineSizeUnit: 'angstrom'` and about
+twice the size (2.07: the old look at 45° and a pixel ratio of 1); saved booleans are dropped (no exact conversion) and
+the defaults taken. The defaults that were attenuated keep their look so: the distance measurement's `linesSize` 0.15
+(was 0.075), the angle's and dihedral's 0.08 (was 0.04), particle fibers' `sizeFactor` 1 (was 0.5).

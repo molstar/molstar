@@ -179,8 +179,10 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     }
 
     // calculate linewidth
-    #if defined(dLineSizeAttenuation)
-        var linewidth = size * uGlobal.uPixelRatio * ((viewport.w / 2.0) / -start.z) * 5.0;
+    #if defined(dLineSizeUnit_angstrom)
+        // Å: the pixels an Å spans at the start's depth (the projection's y scale over half the viewport's height, by
+        // the depth under a perspective); a tile's projection and viewport give the frame's
+        var linewidth = size * uGlobal.uProjection[1][1] * viewport.w * 0.5 / select(1.0, -start.z, perspective);
     #else
         var linewidth = size * uGlobal.uPixelRatio;
     #endif

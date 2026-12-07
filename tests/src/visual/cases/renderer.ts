@@ -456,6 +456,9 @@ export const RendererCases: VisualTestCase[] = [
               ...PD.getDefaultValues(SsaoParams),
               multiScale: { name: 'on', params: SsaoParams.multiScale.map('on').defaultValue },
               resolutionScale,
+              // the old blur of 15 taps at half resolution, 7 texels a side of 256 pixels: the default's (14 pixels at
+              // 1080) are 2 texels here, its noise then past the backends' tolerance
+              blurReach: 7 / 128,
             },
           },
         },

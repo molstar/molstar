@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // What an invocation shows, computed from its values (commands §3.2–3.4): its params split into the sentence and the
@@ -206,12 +207,20 @@ export interface FieldRange {
   min: number;
   max: number;
   step?: number;
+  /** `log`: the track spread over orders of magnitude (`PD.Numeric.scale`) */
+  scale?: 'log';
 }
 
 /** The field's range when it is a slider with both bounds; none otherwise. */
 export function fieldRange(f: FormFieldView | undefined): FieldRange | undefined {
   if (!f || f.kind !== 'slider' || f.min === undefined || f.max === undefined) return undefined;
-  return { field: f.id, min: f.min, max: f.max, ...(f.step !== undefined ? { step: f.step } : {}) };
+  return {
+    field: f.id,
+    min: f.min,
+    max: f.max,
+    ...(f.step !== undefined ? { step: f.step } : {}),
+    ...(f.scale ? { scale: f.scale } : {}),
+  };
 }
 
 /** Options first that the text names exactly, by value or label. */

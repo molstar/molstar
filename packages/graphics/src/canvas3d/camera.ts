@@ -450,18 +450,31 @@ export namespace Camera {
     /** where the viewport starts in the frame (window coordinates: top-left origin, y down) */
     offsetX: number;
     offsetY: number;
+    /**
+     * The frame's pixels rendered past its edges, a side (an image's guard band, `ImageParams.guardBand`): what reads
+     * past the frame reads there; none where absent
+     */
+    band?: number;
   }
 
   export function Crop(): Crop {
-    return { enabled: false, fullWidth: 1, fullHeight: 1, offsetX: 0, offsetY: 0 };
+    return { enabled: false, fullWidth: 1, fullHeight: 1, offsetX: 0, offsetY: 0, band: 0 };
   }
 
-  export function setCrop(out: Crop, fullWidth: number, fullHeight: number, offsetX: number, offsetY: number) {
+  export function setCrop(
+    out: Crop,
+    fullWidth: number,
+    fullHeight: number,
+    offsetX: number,
+    offsetY: number,
+    band = 0,
+  ) {
     out.enabled = true;
     out.fullWidth = fullWidth;
     out.fullHeight = fullHeight;
     out.offsetX = offsetX;
     out.offsetY = offsetY;
+    out.band = band;
   }
 
   export function copyCrop(out: Crop, crop: Crop) {
@@ -470,6 +483,7 @@ export namespace Camera {
     out.fullHeight = crop.fullHeight;
     out.offsetX = crop.offsetX;
     out.offsetY = crop.offsetY;
+    out.band = crop.band ?? 0;
   }
 
   /**

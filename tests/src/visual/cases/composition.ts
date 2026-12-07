@@ -125,7 +125,11 @@ async function stateReset(ctx: SceneContext) {
   return errors;
 }
 
-const StrongDof = { name: 'on', params: { ...PD.getDefaultValues(DofParams), blurSize: 16, PPM: 1 } } as const;
+// a blur 16 pixels at 256, sharp only near the focus
+const StrongDof = {
+  name: 'on',
+  params: { ...PD.getDefaultValues(DofParams), blurReach: 0.0625, focusRange: 1 },
+} as const;
 
 const transparentSphere = async () => [
   await shapeRepr('sphere', sphereGrid(1, 0), { colors: [Color(0x377eb8)], size: 4, props: { alpha: 0.5 } }),

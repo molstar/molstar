@@ -86,7 +86,7 @@ The signatures the visual suite's cases draw (WebGPU profile, 127 cases with obj
 case): 54 distinct signatures, i.e. programs per variant (mesh 20, texture mesh 10, points 7, spheres 7, cylinders,
 lines, direct volume, image, text). Ignoring one define at a time saves few, as each case varies one feature:
 `dColorType` 5, `dClipObjectCount` 5, `dPointStyle` 3, `dXrayShaded` 2, and 1 each for `dApproximate`, `dCelShaded`,
-`dClipVariant`, `dFlatShaded`, `dIgnoreLight`, `dPointSizeAttenuation`, `dSizeType`, `dSolidInterior`,
+`dClipVariant`, `dFlatShaded`, `dIgnoreLight`, `dPointSizeUnit`, `dSizeType`, `dSolidInterior`,
 `dTransparentBackfaces`. Ignoring groups: the layers 54 → 51, the shading switches 54 → 46, the color and size types
 54 → 48, all candidates 54 → 29.
 

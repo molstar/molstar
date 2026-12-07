@@ -134,18 +134,34 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
 /** `up.frag.ts`'s: a tent of the coarser level and the down chain's at this size, weighted */
 export const bloom_up_wgsl = /* wgsl */ `
 ${quad_vert_wgsl}
-${texture_read_bounded_wgsl('tInput')}
 ${texture_read_bounded_wgsl('tLevel')}
+
+#if defined(dContextInput)
+    /** the coarser level from a tiled frame's context: the tile's uv mapped to it (\`uInputUv\`), within the frame */
+    fn inputUv(uv: vec2<f32>) -> vec2<f32> {
+        return uv * uObject.uInputUv.xy + uObject.uInputUv.zw;
+    }
+    fn read_tInput(coords: vec2<f32>) -> vec4<f32> {
+        let h = 0.5 * uObject.uInputTexSizeInv;
+        return textureSampleLevel(tInput, sLinear, clamp(coords, uObject.uInputBounds.xy + h, uObject.uInputBounds.zw - h), 0.0);
+    }
+#else
+    fn inputUv(uv: vec2<f32>) -> vec2<f32> {
+        return uv;
+    }
+    ${texture_read_bounded_wgsl('tInput')}
+#endif
 
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let uv = fragmentUv(in.position, 1.0 / uObject.uTexSizeInv);
+    let p = inputUv(uv);
     let d = uObject.uInputTexSizeInv * uObject.uSpread;
     let h = 0.5 * d;
-    let sum = read_tInput(uv + vec2<f32>(-d.x, 0.0)) + read_tInput(uv + vec2<f32>(d.x, 0.0))
-        + read_tInput(uv + vec2<f32>(0.0, -d.y)) + read_tInput(uv + vec2<f32>(0.0, d.y))
-        + 2.0 * (read_tInput(uv + vec2<f32>(-h.x, -h.y)) + read_tInput(uv + vec2<f32>(h.x, -h.y))
-            + read_tInput(uv + vec2<f32>(-h.x, h.y)) + read_tInput(uv + vec2<f32>(h.x, h.y)));
+    let sum = read_tInput(p + vec2<f32>(-d.x, 0.0)) + read_tInput(p + vec2<f32>(d.x, 0.0))
+        + read_tInput(p + vec2<f32>(0.0, -d.y)) + read_tInput(p + vec2<f32>(0.0, d.y))
+        + 2.0 * (read_tInput(p + vec2<f32>(-h.x, -h.y)) + read_tInput(p + vec2<f32>(h.x, -h.y))
+            + read_tInput(p + vec2<f32>(-h.x, h.y)) + read_tInput(p + vec2<f32>(h.x, h.y)));
     return uObject.uInputWeight * sum / 12.0 + uObject.uLevelWeight * read_tLevel(uv);
 }
 `;

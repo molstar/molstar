@@ -66,7 +66,7 @@ describe.skipIf(!WebGPU.module)('points on WebGPU', () => {
         pointStyle: 'ring' as const,
         pointRingWidth: 0.3,
         sizeFactor: Diameter,
-        pointSizeAttenuation: false,
+        pointSizeUnit: 'pixel',
       };
       await ring.createOrUpdate(props, {}).run();
       canvas.add(ring);
@@ -121,7 +121,7 @@ describe.skipIf(!WebGPU.module)('points on WebGPU', () => {
         ...PD.getDefaultValues(Points.Params),
         pointStyle: 'circle' as const,
         sizeFactor: Diameter,
-        pointSizeAttenuation: false,
+        pointSizeUnit: 'pixel',
       };
       const a = pointRepr(0x377eb8);
       const b = pointRepr(0xe41a1c);

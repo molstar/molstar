@@ -99,10 +99,13 @@ Follow-ups from the review of the WebGPU branch (correctness, memory, one decisi
 
 ## In progress or paused
 
+- [ssao-scales.md](ssao-scales.md): done but for review: multi-scale SSAO as a lattice of radii in a window that
+  slides with the pixel size (CSS pixels): occlusion at any distance, levels faded in and out (no jumps); the window
+  from the kernel's resolution to `reach` viewport heights; its blur and depth-copy picking by size on screen; the JBU
+  range kernel for the upsampling measured no better and dropped.
 - [hdr-chain.md](hdr-chain.md): steps 1 to 10 and 12 done: half-float colour targets on demand up to an output step in
   core (tone mapping or a clamp), the linear colour space, the extended range on HDR screens, the light modes (Classic,
   Natural, HDR); of the HDR exports the gain-map JPEG done, OpenEXR, video and Display P3 deferred.
-
 - [load-time.md](load-time.md): the yeast cell's load, 14.2 s of CPU to the first frame, now first drawn 2.47 s after
   navigation in Prism (the GPU-side structures built on the GPU or not at all, uploads of runs and colors cut, the
   precompile complete); stopped, what is left of the 1.7 s from the data listed in its Status.

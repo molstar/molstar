@@ -10,6 +10,7 @@ import { type GraphicsContext } from '@molstar/graphics/gl/context';
 import { type WebGLContext } from '@molstar/graphics/gl/contexts/webgl';
 import { Representation } from '@molstar/graphics/repr/representation';
 import { type CapabilityKey } from './capabilities.js';
+import type { ImageProps } from '@molstar/graphics/canvas3d/passes/image';
 import type { BackendProfile } from './backend.js';
 import { type Tolerance } from './compare.js';
 import type { Sphere3D } from '@molstar/core/math/geometry';
@@ -90,6 +91,14 @@ export interface VisualTestCase {
   readonly imageScale?: number;
   /** Images an image pass renders before the capture, for what compiles for its target in the background */
   readonly imagePassRepeats?: number;
+  /**
+   * The image (`capture: 'image-pass'`) rendered again as tiles of at most `maxTargetSize` a side
+   * (`ImagePass.getPixels`): an error where the tiled image is not the whole one (`tiledImageErrors`); `pixels` the share
+   * of the pixels that may be off (default 0.1%), `line` the most of them on a row or column (default 4)
+   */
+  readonly tiled?: { readonly maxTargetSize: number; readonly pixels?: number; readonly line?: number };
+  /** The image pass's guard band (`ImageParams.guardBand`; default off): its whole and tiled images render past the frame */
+  readonly guardBand?: ImageProps['guardBand'];
   /** Errors of the captured image itself, for what comparing with the reference cannot see (both alike wrong) */
   readonly checkImage?: (image: ImageData) => string[];
   /** Called once per backend; GPU resources are per context */

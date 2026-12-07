@@ -195,14 +195,15 @@ const GradOffset = 0.5;
 
 /**
  * The offset of a pixel's samples in [0, 1) steps, against the banding of samples at the same depths: interleaved
- * gradient noise (Jimenez 2014), varied by the projection's off-center terms (the sub-pixel offset of multi-sampling,
- * 0 otherwise) so that multi-sampling averages the noise out
+ * gradient noise (Jimenez 2014) in the frame's pixels from its bottom-left, as WebGL counts (uFrameRect: a tile of an
+ * image draws the whole frame's noise), varied by the sub-pixel offset of multi-sampling (uViewOffset, 0 otherwise) so
+ * that multi-sampling averages the noise out
  */
 fn rayJitter(fragCoord: vec2<f32>) -> f32 {
-    let noise = fract(52.9829189 * fract(dot(fragCoord, vec2<f32>(0.06711056, 0.00583715))));
-    let projection = uGlobal.uProjection;
-    let offset = vec4<f32>(projection[2].xy, projection[3].xy);
-    return fract(noise + fract(sin(dot(offset, vec4<f32>(12.9898, 78.233, 37.719, 4.581))) * 43758.5453));
+    // the target's rows: at a reduced scale the frame's grid is the drawing buffer's size, the last row in part
+    let coord = vec2<f32>(fragCoord.x, ceil(uGlobal.uDrawingBufferSize.y) - fragCoord.y) + uGlobal.uFrameRect.xy;
+    let noise = fract(52.9829189 * fract(dot(coord, vec2<f32>(0.06711056, 0.00583715))));
+    return fract(noise + fract(sin(dot(uGlobal.uViewOffset, vec2<f32>(12.9898, 78.233))) * 43758.5453));
 }
 
 /** the edge of a brick in cells, \`BrickSize\` of the direct-volume geometry */
@@ -277,8 +278,12 @@ fn raymarch(startLoc: vec3<f32>, step: vec3<f32>, fragCoord: vec2<f32>, instance
 
     // before the opaque depth (depth is reversed: a sample is behind it where its view z is smaller)
     // at the fragment's position over the drawing buffer size: volumes may be drawn at a lower resolution than the depth
+    // (the frame's grid, VolumePass), where a texel's center falls on a pixel's edge (its 1 / scale pixels even): read
+    // inside the pixel past it, as the composite takes it (an eighth of a texel on: a division's rounding moves no
+    // pixel, at any scale down to a quarter), within the frame (a texel's center past its edge)
     let depthSize = vec2<f32>(textureDimensions(tDepth));
-    let opaqueDepth = textureLoad(tDepth, vec2<i32>(fragCoord / uGlobal.uDrawingBufferSize * depthSize), 0);
+    let depthPixel = min((fragCoord + 0.125) * depthSize / uGlobal.uDrawingBufferSize, depthSize - 1.0);
+    let opaqueDepth = textureLoad(tDepth, vec2<i32>(depthPixel), 0);
     let opaqueViewZ = depthToViewZ(uGlobal.uIsOrtho, opaqueDepth, uGlobal.uNear, uGlobal.uFar);
     if (viewStep.z < 0.0) {
         endT = min(endT, (opaqueViewZ - viewStart.z) / viewStep.z);

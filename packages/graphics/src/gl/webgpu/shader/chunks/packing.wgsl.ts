@@ -56,13 +56,13 @@ fn ssaoUpsampleTexel(tex: texture_2d<f32>, size: vec2<i32>, texel: vec2<i32>, bi
 }
 
 /**
- * occlusion of a packed SSAO target of a lower resolution at \`coords\` (top-left origin), for a pixel at view z
- * \`viewZ\`: the four nearest texels weighted bilinearly and by their depth, so that occlusion does not bleed across
- * depth edges
+ * occlusion of a packed SSAO target of a lower resolution (the frame \`grid\` of its texels: the last in part) at
+ * \`coords\` (top-left origin), for a pixel at view z \`viewZ\`: the four nearest texels weighted bilinearly and by
+ * their depth, so that occlusion does not bleed across depth edges
  */
-fn getSsaoUpsampled(tex: texture_2d<f32>, coords: vec2<f32>, viewZ: f32, near: f32, far: f32) -> f32 {
+fn getSsaoUpsampled(tex: texture_2d<f32>, grid: vec2<f32>, coords: vec2<f32>, viewZ: f32, near: f32, far: f32) -> f32 {
     let size = vec2<i32>(textureDimensions(tex));
-    let p = coords * vec2<f32>(size) - 0.5;
+    let p = coords * grid - 0.5;
     let i = vec2<i32>(floor(p));
     let f = p - floor(p);
     var s = ssaoUpsampleTexel(tex, size, i, (1.0 - f.x) * (1.0 - f.y), viewZ, near, far);

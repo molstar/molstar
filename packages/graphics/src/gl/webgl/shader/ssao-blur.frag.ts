@@ -35,12 +35,12 @@ bool outsideBounds(const in vec2 p) {
     return p.x < uBounds.x || p.y < uBounds.y || p.x > uBounds.z || p.y > uBounds.w;
 }
 
-// view space size of a pixel at view z
+// view space size of a texel at view z (\`uGridSize\`: the frame's width in texels, the target's rounded up)
 float getPixelSize(const in float viewZ) {
     #if dOrthographic == 1
-        return 2.0 * uInvProjection[0][0] / uTexSize.x;
+        return 2.0 * uInvProjection[0][0] / uGridSize.x;
     #else
-        return 2.0 * uInvProjection[0][0] * -viewZ / uTexSize.x;
+        return 2.0 * uInvProjection[0][0] * -viewZ / uGridSize.x;
     #endif
 }
 
@@ -69,10 +69,17 @@ void main(void) {
 
     float sum = 0.0;
     float kernelSum = 0.0;
-    const int halfKernelSize = dOcclusionKernelSize / 2;
-    // only if kernelSize is odd
-    for (int i = -halfKernelSize; i <= halfKernelSize; i++) {
-        if (abs(float(i)) > 1.0 && abs(float(i)) * pixelSize > 0.8) continue;
+    // \`uBlurTexels\` a side, a Gaussian of a third of its size; the loop's bound a constant (WebGL1)
+    const int MaxBlurReach = 32; // the passes' params' \`MaxBlurReach\`
+    int h = uBlurTexels;
+    float sigma = float(2 * h + 1) / 3.0;
+    float invTwoSigmaSq = 1.0 / (2.0 * sigma * sigma);
+    for (int j = 0; j <= 2 * MaxBlurReach; j++) {
+        if (j > 2 * h) break;
+        int i = j - h;
+        // no taps beyond \`uBlurMaxDistance\` in view space (single scale: the occlusion's detail is of a fixed size)
+        // nor beyond \`uBlurMaxTexels\` (multi-scale: of a size on screen)
+        if (abs(float(i)) > 1.0 && (abs(float(i)) * pixelSize > uBlurMaxDistance || abs(float(i)) > uBlurMaxTexels)) continue;
 
         vec2 sampleCoords = coords + float(i) * offset;
         if (outsideBounds(sampleCoords)) {
@@ -87,11 +94,12 @@ void main(void) {
         }
 
         float sampleViewZ = getViewZ(sampleDepth);
-        if (abs(selfViewZ - sampleViewZ) >= uBlurDepthBias) {
+        // the bias grows with the tap's distance on sloped surfaces (\`uBlurDepthSlope\`, multi-scale)
+        if (abs(selfViewZ - sampleViewZ) >= max(uBlurDepthBias, uBlurDepthSlope * abs(float(i)) * pixelSize)) {
             continue;
         }
 
-        float kernel = uKernel[int(abs(float(i)))]; // abs is not defined for int in webgl1
+        float kernel = exp(-float(i * i) * invTwoSigmaSq);
         float sampleValue = unpackRGToUnitInterval(sampleSsaoDepth.xy);
 
         sum += kernel * sampleValue;

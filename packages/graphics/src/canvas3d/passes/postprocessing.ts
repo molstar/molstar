@@ -74,6 +74,8 @@ export const PostprocessingSchema = {
   dGlowLightEnable: DefineSpec('boolean'),
   /** the glow light target's size (half the canvas's, or the full), see `getGlowLight` */
   uGlowLightTexSize: UniformSpec('v2'),
+  /** the canvas's size in the glow light's pixels (`GlowLightPass.gridSize`): its target's, rounded up, may hold more */
+  uGlowLightGridSize: UniformSpec('v2'),
   /** the glow light on the transparent front surface, added to the transparent colour before its blend */
   tGlowLightTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   dGlowLightTransparent: DefineSpec('boolean'),
@@ -88,6 +90,8 @@ export const PostprocessingSchema = {
   uFogFar: UniformSpec('f'),
   uFogColor: UniformSpec('v3'),
   uOutlineColor: UniformSpec('v3'),
+  /** the outlines' edges widened by this many pixels (`getOutlineRadius`) */
+  uOutlineRadius: UniformSpec('i'),
   uOcclusionColor: UniformSpec('v3'),
   uTransparentBackground: UniformSpec('b'),
 
@@ -99,11 +103,12 @@ export const PostprocessingSchema = {
   /** the SSAO targets have a lower resolution, see `getSsaoUpsampled` */
   dOcclusionUpsample: DefineSpec('boolean'),
   uOcclusionTexSize: UniformSpec('v2'),
+  /** the frame's size in the SSAO targets' texels (`updateOcclusionUpsample`) */
+  uOcclusionGridSize: UniformSpec('v2'),
 
   dShadowEnable: DefineSpec('boolean'),
 
   dOutlineEnable: DefineSpec('boolean'),
-  dOutlineScale: DefineSpec('number'),
   dTransparentOutline: DefineSpec('boolean'),
 };
 export const PostprocessingShaderCode = ShaderCode('postprocessing');
@@ -140,6 +145,7 @@ function getPostprocessingRenderable(
     tGlowLight: ValueCell.create(bloomTexture),
     dGlowLightEnable: ValueCell.create(false),
     uGlowLightTexSize: ValueCell.create(Vec2.create(1, 1)),
+    uGlowLightGridSize: ValueCell.create(Vec2.create(1, 1)),
     tGlowLightTransparent: ValueCell.create(bloomTexture),
     dGlowLightTransparent: ValueCell.create(false),
     uTexSize: ValueCell.create(Vec2.create(colorTexture.getWidth(), colorTexture.getHeight())),
@@ -163,11 +169,12 @@ function getPostprocessingRenderable(
     uOcclusionOffset: ValueCell.create(Vec2.create(0, 0)),
     dOcclusionUpsample: ValueCell.create(false),
     uOcclusionTexSize: ValueCell.create(Vec2()),
+    uOcclusionGridSize: ValueCell.create(Vec2()),
 
     dShadowEnable: ValueCell.create(false),
 
     dOutlineEnable: ValueCell.create(false),
-    dOutlineScale: ValueCell.create(1),
+    uOutlineRadius: ValueCell.create(0),
     dTransparentOutline: ValueCell.create(transparentOutline),
   };
 
@@ -343,6 +350,12 @@ export class PostprocessingPass {
       this.renderable.update();
     }
   }
+
+  /**
+   * how many of the canvas's pixels a pixel of the frame is (an image's frame height over the canvas's, set by the
+   * image pass): producers sized in CSS pixels (multi-scale occlusion's levels, `SsaoPass.screenScale`) read it
+   */
+  screenScale = 1;
 
   private occlusionOffset: [x: number, y: number] = [0, 0];
   /** whether the occlusion drawn is reused, shifted (`setOcclusionOffset`): multi-sampling's samples after the first */

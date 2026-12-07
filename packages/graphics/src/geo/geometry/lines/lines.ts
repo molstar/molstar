@@ -12,6 +12,7 @@ import type { GeometryUtils } from '../geometry.js';
 import { createColors } from '../color-data.js';
 import { createMarkers } from '../marker-data.js';
 import { createSizes } from '../size-data.js';
+import { SizeUnitParam } from '../size-unit.js';
 import { type TransformData, getInstanceRows } from '../transform-data.js';
 import { LocationIterator, PositionLocation } from '../../util/location-iterator.js';
 import { NullLocation } from '@molstar/model/model/location';
@@ -240,7 +241,7 @@ export namespace Lines {
   export const Params = {
     ...BaseGeometry.Params,
     sizeFactor: PD.Numeric(2, { min: 0, max: 10, step: 0.1 }),
-    lineSizeAttenuation: PD.Boolean(false),
+    lineSizeUnit: SizeUnitParam('line'),
     animation: getAnimationParam(),
   };
   export type Params = typeof Params;
@@ -387,7 +388,7 @@ export namespace Lines {
       dGeometryType: ValueCell.create('lines'),
       ...BaseGeometry.createPropValues(props),
       uSizeFactor: ValueCell.create(props.sizeFactor),
-      dLineSizeAttenuation: ValueCell.create(props.lineSizeAttenuation),
+      dLineSizeUnit: ValueCell.create(props.lineSizeUnit),
       uDoubleSided: ValueCell.create(true),
       dFlipSided: ValueCell.create(false),
       ...createAnimationValues(props.animation),
@@ -409,7 +410,7 @@ export namespace Lines {
   function updateValues(values: LinesValues, props: PD.Values<Params>) {
     BaseGeometry.updateValues(values, props);
     ValueCell.updateIfChanged(values.uSizeFactor, props.sizeFactor);
-    ValueCell.updateIfChanged(values.dLineSizeAttenuation, props.lineSizeAttenuation);
+    ValueCell.updateIfChanged(values.dLineSizeUnit, props.lineSizeUnit);
     updateAnimationValues(values, props.animation);
   }
 
