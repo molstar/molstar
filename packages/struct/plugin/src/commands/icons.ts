@@ -7,7 +7,7 @@
 // Struct*'s named glyphs (plugin › Commands, Icons): the molecular concepts no generic icon set covers, registered with
 // `@molstar/ui`'s `Icon` (`registerIcons`) where the plugin's commands carry them. Drawn on the same 24x24 grid and in
 // the same stroke style as Lucide (2px round strokes, no fill; `Icon` sets the stroke attributes on the root), so they
-// sit next to Lucide icons. Drawn to Lucide's optical size (ui's styles §4.1): a compact shape about 18 of the 24 units,
+// sit next to Lucide icons. Drawn to Lucide's optical size (ui's styles §4.1): a compact shape about 18 of 24 units,
 // a round or wide one up to 20-22, and about the ink of a Lucide icon, so a row of them reads even at 12-20 px. Nothing
 // finer than reads at 12 px: no hollow circle under r 1.75, a unit clear between parallel strokes. A tiny square of
 // stroke 2 (3 units) reads as a solid block. A glyph of an extension (an `IconGlyph`: this markup, as a string starting
@@ -92,8 +92,9 @@ declare module '@molstar/ui/icons' {
 }
 
 /**
- * Registers Struct*'s glyphs with `Icon` (plugin › Commands, Icons): the plugin before its commands are made, the viewer
- * at its start, the tests' and stories' setups. Again is a no-op (the same glyphs under the same names).
+ * Registers Struct*'s glyphs with `Icon` (plugin › Commands, Icons): the plugin before its commands are made, the
+ * viewer at its start, the Struct* stories' preview (a mock draws without a plugin; a test's plugin registers them
+ * itself). Again is a no-op (the same glyphs under the same names).
  */
 export function registerStructIcons(): void {
   registerIcons(StructIcons);

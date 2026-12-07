@@ -549,8 +549,9 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   (the representation types, the scene's kinds, the measurements, the picking levels), drawn to ui's rule for an app's
   glyphs (styles §4.1) and registered for ui's `Icon` (`@molstar/ui/icons`' `registerIcons`, headless) by
   `registerStructIcons()`: `createStructPlugin` before its commands are made (a command's `icon` names them), the viewer
-  at its start, the tests' and stories' setups. Again is a no-op. Their names type-check by augmenting ui's
-  `AppIconNames`. Why: `@molstar/ui` names no app's concept; commands, menus and toolbars carry icon names as data.
+  at its start, the Struct* stories' preview (a mock draws without a plugin; a test's plugin registers them itself).
+  Again is a no-op. Their names type-check by augmenting ui's `AppIconNames`. Why: `@molstar/ui` names no app's concept;
+  commands, menus and toolbars carry icon names as data.
 
 ### Label words
 

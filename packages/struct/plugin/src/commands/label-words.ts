@@ -21,7 +21,8 @@ export const StructLabelWords = {
 
 /**
  * Adds Struct*'s words to ui's labels (plugin › Commands, Label words): the plugin before its commands are made, the
- * viewer at its start, the tests' and stories' setups. Again is a no-op.
+ * viewer at its start, the Struct* stories' preview (a mock draws without a plugin; a test's plugin registers them
+ * itself). Again is a no-op.
  */
 export function addStructLabelWords(): void {
   addLabelWords(StructLabelWords);

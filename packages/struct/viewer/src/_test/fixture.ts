@@ -12,8 +12,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { registerStructIcons } from '@molstar/struct-plugin/commands/icons';
-import { addStructLabelWords } from '@molstar/struct-plugin/commands/label-words';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { loadPaneChrome } from '../panes.js';
@@ -24,10 +22,6 @@ import { loadFocusView } from '../views/scene/scene-view.js';
 import { setImmediate } from 'node:timers/promises';
 import { loadSequenceBand } from '../views/sequence/sequence-band.js';
 import { createStructViewer, type StructViewer, type StructViewerOptions, type StructViewerSpec } from '../index.js';
-
-// Struct*'s glyphs and label words for a view drawn without a viewer (plugin › Commands, Icons, Label words).
-registerStructIcons();
-addStructLabelWords();
 
 export const defaultPlugin = () => testStructPlugin({ features: DefaultStructPluginSpec().features, replace: true });
 
