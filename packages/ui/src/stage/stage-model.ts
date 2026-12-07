@@ -89,53 +89,6 @@ export const StageCompactWidth = 480;
  */
 export const StageShortHeight = 360;
 
-/**
- * A box over the canvas the app draws itself (stage §2, Overlay boxes: a scale bar, axes), px from the stage's top left
- * corner: the bottom row never covers it.
- */
-export interface StageOverlayBox {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-}
-
-/** A box on the stage, px from its top left (the bottom row's parts as laid out, before the lift). */
-export interface StageRect {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-}
-
-/**
- * How far the bottom row moves up (px) so none of its parts (`parts`, as laid out without a lift) covers an overlay
- * box (stage §2, Overlay boxes): the least lift that puts every part a column of which a box shares above that box,
- * `gap` clear of it; a part already above a box, or beside it, needs none. DOM-free: the view measures, this decides.
- */
-export function bottomLift(parts: readonly StageRect[], boxes: readonly StageOverlayBox[], gap = 4): number {
-  let lift = 0;
-  // a lift can bring a part onto a box higher up: again until nothing covers (each round only raises it)
-  for (let round = 0; round < 8; round++) {
-    let need = lift;
-    for (const p of parts) {
-      if (p.right <= p.left || p.bottom <= p.top) continue;
-      for (const b of boxes) {
-        if (b.width <= 0 || b.height <= 0) continue;
-        if (p.right <= b.x || p.left >= b.x + b.width) continue;
-        const top = p.top - lift;
-        const bottom = p.bottom - lift;
-        // above the box (by the gap) or wholly below it: clear
-        if (bottom + gap <= b.y || top >= b.y + b.height) continue;
-        need = Math.max(need, p.bottom - b.y + gap);
-      }
-    }
-    if (need === lift) return lift;
-    lift = need;
-  }
-  return lift;
-}
-
 export interface StageModelOptions {
   /** The canvas's background, a CSS color (default white). */
   background?: string;
@@ -180,7 +133,6 @@ export class StageModel {
   );
   readonly #mark = new State<StageMarkPhase>('gone');
   readonly #row = new State<readonly string[]>([]);
-  readonly #overlays = new State<ReadonlyMap<string, StageOverlayBox>>(new Map(), Object.is);
   /** Whether the canvas shows: false while the mark is up, and before anything was drawn. */
   readonly #shown: State<boolean>;
 
@@ -218,8 +170,6 @@ export class StageModel {
    * newest last, nearest the toolbar. One slot each, side by side; what comes never moves what is there.
    */
   readonly row: ReadonlyState<readonly string[]>;
-  /** The boxes the app draws over the canvas itself (`setOverlayBox`): the bottom row keeps clear of them. */
-  readonly overlayBoxes: ReadonlyState<readonly StageOverlayBox[]>;
 
   /** How long the mark fades out (ms, `StageMarkFadeOutMs` by default): the view's transition takes it. */
   readonly markFadeOutMs: number;
@@ -268,7 +218,6 @@ export class StageModel {
     this.mark = this.#mark;
     this.quiet = derive(this.#shown, (s) => !s);
     this.row = this.#row;
-    this.overlayBoxes = derive(this.#overlays, (m) => [...m.values()]);
     this.#decide();
   }
 
@@ -278,22 +227,6 @@ export class StageModel {
     const at = row.indexOf(id);
     if (shown === at >= 0) return;
     this.#row.set(shown ? [...row, id] : row.filter((x) => x !== id));
-  }
-
-  /**
-   * Declares a box the app draws over the canvas (stage §2, Overlay boxes: its scale bar), px from the stage's top left;
-   * `undefined` takes it back. The bottom row (the status, its notices, the row's bars, the toolbar) moves up clear of
-   * it at every width, compact included. An equal box set anew changes nothing.
-   */
-  setOverlayBox(id: string, box: StageOverlayBox | undefined): void {
-    const was = this.#overlays.value.get(id);
-    if (!box && !was) return;
-    if (box && was && box.x === was.x && box.y === was.y && box.width === was.width && box.height === was.height)
-      return;
-    const next = new Map(this.#overlays.value);
-    if (box) next.set(id, { x: box.x, y: box.y, width: box.width, height: box.height });
-    else next.delete(id);
-    this.#overlays.set(next);
   }
 
   /** The canvas's background, a CSS color: the chrome follows it (`ink`). */

@@ -143,12 +143,11 @@
 - **Viewer followups (menus, selection, keys)**: the scene search's Escape with the field empty closes it and ends the
   tool in one press (its close does not prevent the key, `views/scene/scene-view.tsx`), and the focus falls to the page:
   one press one layer, the focus back to the search button. The Snapshots view's tests build one scenario across a
-  describe (`{ shuffle: false }`): each its own fixture. The scale bar's box (`views/looks/scale-bar-box.ts`) copies
-  graphics' scale-line geometry (margin, tick height, label gap, line): graphics exports it. A removed snapshot's notice
-  expires before a keyboard reaches its Restore (a hold while the panel has the focus, or a longer time). The canvas
-  menu's title words ("ASP 194 label 173 Chain A …"), the command search's matches on scattered letters ("color" finding
-  "Build a chemical component's …"), a scene node's Focus (Polymer zooming deep, Cartoon with none): for the authors.
-  `scene-view-actions` › the inspector's representative saw 3 renders for 1 once in a full quick run: watched.
+  describe (`{ shuffle: false }`): each its own fixture. A removed snapshot's notice expires before a keyboard reaches
+  its Restore (a hold while the panel has the focus, or a longer time). The canvas menu's title words ("ASP 194 label
+  173 Chain A …"), the command search's matches on scattered letters ("color" finding "Build a chemical component's …"),
+  a scene node's Focus (Polymer zooming deep, Cartoon with none): for the authors. `scene-view-actions` › the
+  inspector's representative saw 3 renders for 1 once in a full quick run: watched.
 - **The novice pass's viewer notes (2026-12-06)**: a parent row's eye stays open with its only child hidden (until the
   scene tree takes `cascadeShown`); the eyes' and rail buttons' state not read (`aria-pressed`); Opacity 0 hides a
   representation with nothing on its row; the selection bar's Color gives no feedback by keyboard, Hide's notice says
