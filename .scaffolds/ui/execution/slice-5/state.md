@@ -11,7 +11,9 @@ drafted, not merged. Decisions and questions in `gaps.md`.
 
 ## In progress
 
-- Nothing running. Waiting on the authors: GATE 1 (the words design), GATE 2's use, `gaps.md`, the fold-back.
+- Nothing running. The authors' morning feedback collected and decided (`gaps.md`), sorted into stage 3's lanes
+  (`plan.md`: FORMS-SWITCH, MENUS, VIDEO; then CANVAS, STAGE, CROP; then ROWS); their briefs not written yet.
+- Still waiting on the authors: GATE 1 (the words design: MOVES), the fold-back.
 
 ## Next
 

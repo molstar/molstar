@@ -134,6 +134,41 @@ canvas settings show what its canvas draws.
 - **ADOPT** (`briefs/adopt.md`, fast): the cascade, the mark, Gate 0's other adopters; Molecular Surface's Size row.
   Owns Struct\*'s scene tree and its views' registration.
 
+### Stage 3: the authors' feedback (2026-12-07, `gaps.md` › The authors' morning feedback, every item decided)
+
+- **FORMS-SWITCH** (strong): a group switched by its boolean as an explicit PD hint (core's `param-definition`, an
+  optional info field, additive); ui's params form draws such a group as the on/off shape (its switch, its rows behind
+  the sliders button, none while off); graphics' illumination group, and its shadow inside it, carry the hint, their
+  few main rows `isEssential` (the rest under Advanced). Owns core's PD, graphics' `passes/params.ts`, ui's
+  `forms/` and `components/params/`.
+- **MENUS** (strong): the toolbar's menu levels on `ContextMenu`'s (one implementation), menu aim by the four-corner
+  area for every flyout; every menu of the package with flyouts checked. Owns `components/toolbar/`,
+  `components/context-menu/`.
+- **VIDEO** (strong): MP4 is H.264 unless another codec is chosen (its label saying so): the sides rounded to even
+  before H.264 is probed; past the browser's H.264, the H.264 WASM encoder; the saved file on the footer's row (Save
+  again its `secondary`, an `x` to clear). Owns `extensions/video-export/` but `struct/run.ts`'s crop.
+- **CANVAS** (strong, after FORMS-SWITCH): a person's background edit marked by the run's resolved origin; the
+  checkers while transparent; `StructViewerSpec.canvas` (`effects`, `passes`, the full sets by default; the page host
+  reads it); the effect order as one row opening a reorder list; illumination's "Turn on Illumination" reasons gone
+  (its rows are behind its switch); Storage lists the kept theme, with Forget (the app tells the viewer what its page
+  keeps). Owns Struct\*'s `features/canvas/`, `views/looks/`, `views/settings/`, the app's `theme.ts` and
+  `compose.ts`.
+- **STAGE** (fast): the bottom row's lift over overlay boxes removed (`setOverlayBox`, `bottomLift`: no other use;
+  ui unreleased, no shim), `reserve` kept; Struct\*'s `followScaleBar` caller removed with it; the rail's hide button a
+  panel icon by the rail's side. Owns `stage/`, `shell/rail-view.tsx`, Struct\*'s `scale-bar-box.ts`.
+- **CROP** (strong, after VIDEO): a video's crop box rounded to even sides outward (inward only at the frame's edge);
+  an Expand margin on the crop (images and video); an Auto-crop fitting the animation (the scene's bounding sphere as
+  drawn for a spin or a rock, the union of sampled frames' drawn boxes for a story or a trajectory). Owns Struct\*'s
+  `features/export/`, `views/export/`, the video's `struct/run.ts`.
+- **ROWS** (fast, after CANVAS: both edit `spec.ts`): a tree row is data: `SceneOtherRowPart.compact` removed, PAE's
+  compact body gone, every tree row audited for a row or a click that acts; the console's rail tab with the views at
+  the top; the `command` icon for the command menu everywhere (the rail's corner, `view.open-commands`, Home). Owns
+  Struct\*'s `spec.ts` (Other rows), `views/scene/scene-other-rows.tsx`, `commands.ts`, `views.tsx`, the
+  model-archive and command-language extensions' viewer parts.
+- Order: FORMS-SWITCH, MENUS and VIDEO together; then CANVAS, STAGE and CROP; then ROWS. MOVES still waits on GATE 1
+  (the words design, not yet agreed) and runs beside the third wave when agreed (it touches `icon/` and Struct\*'s icon
+  imports; ROWS only the command menu's icon name).
+
 ### Last stage: use, measure, finalize
 
 - **GATE 2** (the look): the built stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer,
