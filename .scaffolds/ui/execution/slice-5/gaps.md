@@ -41,3 +41,6 @@ where. Nothing here is final until the authors read it.
 - Asked of the authors from the novice pass: Shift+Home/End as moves; a select opening with the focus on its option,
   not its search; "⌘F" and "⌘K" captions named "Search", "Commands" under the key exception; a partly hidden parent's
   eye reading hidden (the tree spec's two states).
+- An eye's name and `aria-pressed` both encode its state ("Show X", pressed while hidden), in ui's legend and now in
+  Struct\*'s Scene eyes, against WAI-ARIA's toggle practice (a constant name with `aria-pressed`): kept consistent with
+  the legend; a question for the authors (both change together).
