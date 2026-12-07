@@ -115,6 +115,52 @@ describe('the stepper row', () => {
     expect(m.container.querySelector('ul')).toBeNull();
   });
 
+  it('the list: ↓ and ↑ in its filter go to the current step, one Tab stop there, the arrows from it', async () => {
+    const s = new Stepper({ steps: steps(32) });
+    s.goTo(19);
+    const m = mount(() => <StepperRow model={s} />);
+    m.container.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await tick();
+    flush();
+    const filter = m.container.querySelector<HTMLInputElement>('input[aria-label="Filter steps"]')!;
+    const items = () => [...m.container.querySelectorAll<HTMLButtonElement>('ul button')];
+    const key = (k: string, init: KeyboardEventInit = {}) => {
+      const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
+      document.activeElement!.dispatchEvent(e);
+      flush();
+      return e;
+    };
+    expect(document.activeElement).toBe(filter);
+    // Tab from the filter lands on the current step: the rows' one stop
+    expect(items().filter((b) => b.tabIndex === 0)).toEqual([items()[19]]);
+    expect(key('ArrowDown').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(items()[19]);
+    key('ArrowDown');
+    expect(document.activeElement).toBe(items()[20]);
+    key('Home');
+    expect(document.activeElement).toBe(items()[0]);
+    // ↑ on the first row goes back to the filter; ↑ there goes to the current step too
+    key('ArrowUp');
+    expect(document.activeElement).toBe(filter);
+    key('ArrowUp');
+    expect(document.activeElement).toBe(items()[19]);
+    // filtered, the current step hidden: ↓ goes to the first match, ↑ to the last
+    filter.focus();
+    filter.value = 'step 1';
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    key('ArrowDown');
+    expect(document.activeElement?.textContent).toBe('1Step 1');
+    filter.focus();
+    key('ArrowUp');
+    expect(document.activeElement?.textContent).toBe('19Step 19');
+    // Shift+↓ is the field's own (its text selection)
+    filter.focus();
+    expect(key('ArrowDown', { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(filter);
+    s.dispose();
+  });
+
   it('ends with its actions: a mute', () => {
     const muted = new State(false);
     const m = mount(() => (
