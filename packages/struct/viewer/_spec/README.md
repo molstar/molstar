@@ -548,26 +548,29 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   eye disabled, the row `aria-busy` (the model's `pending`, by row key); the extensions' rows and the state tree's cells
   the same. Why: Density's eye starts a load that may take a while, and the row said nothing (the author: "maybe some
   "async/active" state for the rows?"). A saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon
-  (`@molstar/ui`'s `SnfgGlyph` from the node's `saccharide`: the plugin maps the residue to its symbol), its name in the
-  icon's tooltip (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate that". A hidden
-  node's row dims. **A parent's eye** (the Components group, a component, a volume, a particle list; `scene-cascade.ts`)
-  is ui's cascading eye (ui tree §2, `cascadeShown`): it reads shown only while it and everything under it is shown
-  (hidden otherwise: the tree spec has no mixed state), and a press shows all of them when any is hidden, else hides
-  all, as one gesture of `scene.set-visibility` runs, asked at once, through the viewer's `run` (one undo step while the
-  command is a commit, none with `scene.visibilityUndoable` off, as a leaf's; only the nodes that differ run); the
-  status line says the row pressed, once ("Shown the components of '1CBS'", "Hidden 'Ligand'": `gesture-words.ts`, the
-  words of the gesture the status bridge puts over each run's own), a leaf's press its own words, Undo as for a leaf;
-  the row dims by its own eye only. A child shown alone under a hidden parent reads shown, its parent hidden. A particle
-  list's press leaves its cell box as it is (a helper, not content); a volume's reaches its representations as a
-  component's. The cascade follows every pass of the tree, a search's too, from the lists and nodes the pass watches (a
-  change anywhere makes it again: about 1 ms a change at 150 components). A Components group with no component has no
-  eye. Why: an eye that hid only its own row left its children drawn, and the parent read open beside its hidden child.
-  The group's command keeps no memory of what it hid (plugin › Scene). A structure's and a leaf's eye are their own
-  cell's. The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its
-  component's), leaving it `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part
-  carries (no listener a row). Its kind icon follows the node (a representation's type). "…" is decided by the kind,
-  without making the menu. The actions show on hover for a fine pointer, always on a coarse one and on the picked row
-  (`@molstar/ui`'s row, styles §8.5).
+  (`SnfgGlyph`, `views/scene/snfg.ts`, from the node's `saccharide`: the plugin maps the residue to its symbol), its
+  name in the icon's tooltip (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate
+  that". **SNFG symbols** (`SnfgGlyph`): a saccharide's symbol from a shape and colors (a divided shape in two, SNFG's
+  halves), outlined in `currentColor`, drawn through ui's `Icon` as a glyph of the viewer's (its fills its own colors,
+  escaped), so sized as an icon (ui's styles §4.1); a tree row, a band and a hover label share it. Why the viewer's: its
+  one caller; ui names no domain. A hidden node's row dims. **A parent's eye** (the Components group, a component, a
+  volume, a particle list; `scene-cascade.ts`) is ui's cascading eye (ui tree §2, `cascadeShown`): it reads shown only
+  while it and everything under it is shown (hidden otherwise: the tree spec has no mixed state), and a press shows all
+  of them when any is hidden, else hides all, as one gesture of `scene.set-visibility` runs, asked at once, through the
+  viewer's `run` (one undo step while the command is a commit, none with `scene.visibilityUndoable` off, as a leaf's;
+  only the nodes that differ run); the status line says the row pressed, once ("Shown the components of '1CBS'", "Hidden
+  'Ligand'": `gesture-words.ts`, the words of the gesture the status bridge puts over each run's own), a leaf's press
+  its own words, Undo as for a leaf; the row dims by its own eye only. A child shown alone under a hidden parent reads
+  shown, its parent hidden. A particle list's press leaves its cell box as it is (a helper, not content); a volume's
+  reaches its representations as a component's. The cascade follows every pass of the tree, a search's too, from the
+  lists and nodes the pass watches (a change anywhere makes it again: about 1 ms a change at 150 components). A
+  Components group with no component has no eye. Why: an eye that hid only its own row left its children drawn, and the
+  parent read open beside its hidden child. The group's command keeps no memory of what it hid (plugin › Scene). A
+  structure's and a leaf's eye are their own cell's. The pointer over a row runs
+  `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's), leaving it `hover.clear`: one
+  pointer listener for the tree, the row found by the key its trailing part carries (no listener a row). Its kind icon
+  follows the node (a representation's type). "…" is decided by the kind, without making the menu. The actions show on
+  hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
   inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click

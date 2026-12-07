@@ -96,7 +96,8 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   (`IconGlyph`), parsed once and cloned like a name; drawn to the rule above. Why: an extension's toolbar button must
   read as its own, and the set cannot name what only an extension has; a glyph is parsed as SVG and cut to an allowlist
   (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke attributes), so a script, image, use,
-  handler or href throws instead of rendering. Parts' `icon` fields take either.
+  handler or href throws instead of rendering. A glyph may fill its shapes in colors of its own (an app's symbols:
+  `fill`, an unstroked shape `stroke-width="0"`), sized as any icon. Parts' `icon` fields take either.
 - **An app registers its named glyphs** (`registerIcons(glyphs)`, `@molstar/ui/icons`: headless, no DOM and no set's
   markup, so a headless host registers without a view), once at its composition; `IconName` widens by `AppIconNames`, an
   interface the app augments with its names, so a registered name type-checks and a misspelt one does not. A name taken
@@ -467,9 +468,6 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   scroll when the parts under it leave less), the room left under the last part; `ViewPart fill`
   (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list of a few rows filling its
   part left an empty band over its editor (a list of notes).
-- **SNFG symbols** (`SnfgGlyph`, `components/icon/snfg.ts`): a saccharide's symbol as an inline SVG from a shape and
-  colors (a divided shape in two, SNFG's halves), outlined in `currentColor`, sized as an icon (§4.1); the mapping from
-  an item to its symbol is the host's (no model in ui), so a tree row, a band and a hover label share it.
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on

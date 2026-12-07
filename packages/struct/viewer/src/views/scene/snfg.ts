@@ -4,22 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { classes } from './_generated/icon.module.css.js';
+// SNFG's symbols (https://www.ncbi.nlm.nih.gov/glycans/snfg.html) for the scene's sugar rows (viewer › Scene › Tree,
+// SNFG symbols): drawn through ui's `Icon` as a caller's glyph, so sized as an icon (ui's styles §4.1).
 
-/** SNFG's symbol shapes (https://www.ncbi.nlm.nih.gov/glycans/snfg.html); `flat-hexagon` is its unknown. */
-export type SnfgShape =
-  | 'sphere'
-  | 'cube'
-  | 'crossed-cube'
-  | 'divided-diamond'
-  | 'cone'
-  | 'divided-cone'
-  | 'flat-box'
-  | 'star'
-  | 'diamond'
-  | 'flat-diamond'
-  | 'flat-hexagon'
-  | 'pentagon';
+import type { SnfgShape } from '@molstar/struct-plugin';
+import { Icon } from '@molstar/ui/components/icon/icon';
 
 export interface SnfgGlyphProps {
   readonly shape: SnfgShape;
@@ -30,8 +19,6 @@ export interface SnfgGlyphProps {
   /** Width and height in pixels; without it sized as an icon by its context (styles §4.1). */
   readonly size?: number;
 }
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 type Points = readonly (readonly [number, number])[];
 
@@ -151,48 +138,34 @@ const Shapes: Readonly<Record<SnfgShape, { outline: Points | 'circle'; first?: P
   pentagon: { outline: pentagon },
 };
 
-function shape(points: Points | 'circle', fill: string): SVGElement {
-  if (points === 'circle') {
-    const c = document.createElementNS(SVG_NS, 'circle');
-    c.setAttribute('cx', '12');
-    c.setAttribute('cy', '12');
-    c.setAttribute('r', '8');
-    c.setAttribute('fill', fill);
-    return c;
-  }
-  const p = document.createElementNS(SVG_NS, 'polygon');
-  p.setAttribute('points', points.map(([x, y]) => `${+x.toFixed(2)},${+y.toFixed(2)}`).join(' '));
-  p.setAttribute('fill', fill);
-  return p;
+/** A CSS color as an attribute's value: what would end the attribute or start markup is escaped. */
+const attr = (value: string) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+/** A shape's markup: filled and unstroked, or (`fill` none) the outline in the glyph's `currentColor`. */
+function shape(points: Points | 'circle', fill: string, outline = false): string {
+  const paint = outline
+    ? 'fill="none" stroke-width="1.5" stroke-linejoin="round"'
+    : `fill="${attr(fill)}" stroke-width="0"`;
+  if (points === 'circle') return `<circle cx="12" cy="12" r="8" ${paint}/>`;
+  return `<polygon points="${points.map(([x, y]) => `${+x.toFixed(2)},${+y.toFixed(2)}`).join(' ')}" ${paint}/>`;
 }
 
 /**
  * A saccharide's SNFG symbol as an inline SVG (its shape, its colors, a divided shape in two), outlined in
- * `currentColor`; sized as an icon (styles §4.1) or by `size`. The mapping from a residue to its symbol is the host's.
+ * `currentColor`; sized as an icon (ui's styles §4.1) or by `size`. The mapping from a residue to its symbol is the
+ * plugin's (`SceneSaccharide`).
  */
 export function SnfgGlyph(props: SnfgGlyphProps): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('focusable', 'false');
-  svg.setAttribute('class', classes.icon);
-  svg.dataset.snfg = props.shape;
-  if (props.size !== undefined) {
-    svg.style.width = `${props.size}px`;
-    svg.style.height = `${props.size}px`;
-  }
   const def = Shapes[props.shape] ?? Shapes['flat-hexagon'];
   const [first, second = '#ffffff'] = props.colors;
-  if (def.first) {
-    svg.append(shape(def.outline, second), shape(def.first, first ?? second));
-  } else svg.append(shape(def.outline, first ?? '#ffffff'));
-  const outline = shape(def.outline, 'none');
-  outline.setAttribute('stroke', 'currentColor');
-  outline.setAttribute('stroke-width', '1.5');
-  outline.setAttribute('stroke-linejoin', 'round');
-  svg.append(outline);
-  if (props.label !== undefined) {
-    svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', props.label);
-  } else svg.setAttribute('aria-hidden', 'true');
+  const fills = def.first
+    ? shape(def.outline, second) + shape(def.first, first ?? second)
+    : shape(def.outline, first ?? '#ffffff');
+  const svg = Icon({
+    name: `${fills}${shape(def.outline, 'none', true)}` as `<${string}`,
+    ...(props.size !== undefined ? { size: props.size } : {}),
+    ...(props.label !== undefined ? { label: props.label } : {}),
+  });
+  svg.dataset.snfg = props.shape;
   return svg;
 }
