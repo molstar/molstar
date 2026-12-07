@@ -769,14 +769,15 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
             // to the next row that way, or the first or last row, over heads and bodies (heads are never members, list §3)
             const k = from.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
             const i = k === undefined ? undefined : navIndex.get(k);
-            if (i === undefined || !selection) return;
+            // from the list itself (no row): an end only, from the anchor
+            if ((i === undefined && typeof step === 'number') || !selection) return;
             // Shift+Home and Shift+End: from the first or last entry, inward to the nearest row
             const by = step === 'first' ? 1 : step === 'last' ? -1 : step;
-            let j = step === 'first' ? 0 : step === 'last' ? navKeys.length - 1 : i + by;
+            let j = step === 'first' ? 0 : step === 'last' ? navKeys.length - 1 : i! + by;
             while (j >= 0 && j < navKeys.length && navKeys[j].charCodeAt(0) !== 114 /* r */) j += by;
             if (j < 0 || j >= navKeys.length) return;
             nav.focusIndex(j);
-            selection.extendFrom(k!.charCodeAt(0) === 114 ? k!.slice(2) : undefined, navKeys[j].slice(2));
+            selection.extendFrom(k?.charCodeAt(0) === 114 ? k.slice(2) : undefined, navKeys[j].slice(2));
           },
         });
         nav.tree(el);

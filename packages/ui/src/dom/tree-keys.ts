@@ -250,12 +250,16 @@ export class TreeNavigation<R> {
     return t?.matches?.(Item) ? t : undefined;
   }
 
-  /** A Shift+↑↓, Home or End from the row at `from` to the one at `to` (`extend`): told when both are rows and differ. */
+  /**
+   * A Shift+↑↓, Home or End from the row at `from` to the one at `to` (`extend`): told when both are rows, and for ↑↓
+   * when they differ; a Shift+Home or End is told with the focus already at that end too (it ranges from the anchor).
+   */
   #extend(e: KeyboardEvent, from: number, to: number): void {
     const extend = this.#o.extend;
     if (!extend || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || !Moves.has(e.key)) return;
     const rows = this.#o.rows();
-    if (from === to || from < 0 || to < 0 || from >= rows.length || to >= rows.length) return;
+    const end = e.key === 'Home' || e.key === 'End';
+    if ((from === to && !end) || from < 0 || to < 0 || from >= rows.length || to >= rows.length) return;
     extend(this.#o.key(rows[from]), this.#o.key(rows[to]));
   }
 

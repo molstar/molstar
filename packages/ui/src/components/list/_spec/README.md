@@ -69,10 +69,10 @@ under their heads and its rows opening a body in place. Code comments cite its s
   A press: alone, Shift ranges from the anchor (across groups, over no folded row), Mod toggles; Shift+↑↓ moves the
   focus to the next row that way, over heads and bodies, and ranges to it (`extendFrom`: from the anchor, else from the
   row the focus left; from a head, a click); Shift+Home and Shift+End move to the first and last row (never a head) and
-  range to it the same; Mod+A every shown row; Escape clears, and with nothing selected goes on to the next rung (keys
-  K2), taken from the list, a head or a row itself only: from a body (or a control in it) or a control in a row (a
-  trailing button) they are theirs. A Shift press selects no page text. The grammar's table (selection §1) runs against
-  the list.
+  range to it the same, from a row, a head or the list itself (its focused row gone); Mod+A every shown row; Escape
+  clears, and with nothing selected goes on to the next rung (keys K2), taken from the list, a head or a row itself
+  only: from a body (or a control in it) or a control in a row (a trailing button) they are theirs. A Shift press
+  selects no page text. The grammar's table (selection §1) runs against the list.
 - **Drawn as the tree's** (tree §1, styles §8.5): a member the selected fill and nothing else; members next to each
   other one block, the corners square where they meet (`data-block`, written from the column: a head or an open body
   between two members breaks the run); a row lit from elsewhere (`lit`, the row `hovered` names) the lit step; the focus

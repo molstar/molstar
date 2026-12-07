@@ -21,7 +21,7 @@ import { DomHost, flush, render } from '../../dom/index.js';
 import { ViewRow } from '../../shell/view-frame.js';
 import { state } from '../../state.js';
 import { ListSelection, type SelectionPort } from '../list-selection.js';
-import { type GrammarList, grammarCases, type MountedList } from './grammar-table.js';
+import { type GrammarList, grammarCases, type MountedList, type MountOptions } from './grammar-table.js';
 
 const Keys = Array.from({ length: 12 }, (_, i) => `k${i}`);
 
@@ -143,15 +143,25 @@ function mountTree(one: boolean): MountedList {
   });
 }
 
-function mountVirtualList(): MountedList {
+function mountVirtualList(_members?: readonly string[], o: MountOptions = {}): MountedList {
   const items = state<readonly string[]>(Keys);
   const { selected, port } = portOf([]);
-  const selection = new ListSelection<string>({ port, rows: () => items.value });
+  const off = o.disabledAt === undefined ? undefined : Keys[o.disabledAt];
+  const selection = new ListSelection<string>({ port, rows: () => items.value, disabled: (k) => k === off });
   const c = container();
   const dispose = render(
     () => (
       <VirtualList items={items.asReadonly} itemKey={(k) => k} selection={selection} role="listbox" aria-label="Rows">
-        {(k) => <ViewRow role="option" tabIndex={-1} label={k} data-k={k} trailing={k === Keys[1] ? field() : null} />}
+        {(k) => (
+          <ViewRow
+            role="option"
+            tabIndex={-1}
+            label={k}
+            data-k={k}
+            aria-disabled={k === off ? 'true' : undefined}
+            trailing={k === Keys[1] ? field() : null}
+          />
+        )}
       </VirtualList>
     ),
     c.el,
@@ -167,7 +177,7 @@ function mountVirtualList(): MountedList {
   });
 }
 
-function mountOptionList(many: boolean): MountedList {
+function mountOptionList(many: boolean, o: MountOptions = {}): MountedList {
   // twelve options: a long list, its search field on top (`SearchFrom`)
   const options: SelectOption[] = Keys.map((k) => [k, `Option ${k}`]);
   const { selected, port } = portOf([]);
@@ -177,6 +187,7 @@ function mountOptionList(many: boolean): MountedList {
     () => (
       <OptionList
         options={options}
+        {...(o.disabledAt === undefined ? {} : { disabled: { [Keys[o.disabledAt]]: 'Not now' } })}
         {...(many ? { selection: port } : { value, onPick: (v: string) => value.set(v) })}
         onClose={vi.fn()}
         aria-label="Options"
@@ -237,19 +248,26 @@ const OnePick = {
   'Shift+↑↓ with no anchor range from the row the focus was on; a held key goes on': 'one pick: Shift+↑↓ is a move',
   'Shift+Home and Shift+End range from the anchor to the first and last row; with no anchor, from the focus':
     'one pick: Shift+Home and Shift+End are moves',
+  'Shift+Home and Shift+End with the focus already at that end range from the anchor, the focus kept':
+    'one pick: no range',
+  'a range never takes a disabled row: Shift+End over it, Shift+↓ across it': 'one pick: no range',
   'Mod+A selects every shown row': 'one pick: it takes no list key',
   'a change of the selection from outside forgets the anchor': 'one pick: no range, no anchor to forget',
 } as const;
+
+/** The disabled-row row, and why a list without disabled rows opts out of it. */
+const Disabled = 'a range never takes a disabled row: Shift+End over it, Shift+↓ across it';
+const NoDisabled = 'no disabled row: a row it cannot take is muted, still a row (tree §4)';
 
 /** A list in a layer: Escape is the layer's dismissal (it closes, the selection kept: keys K2, shell §4). */
 const InLayer = 'a layer: Escape closes it and keeps the selection, its dismissal first';
 
 const Lists: GrammarList[] = [
-  { name: 'Tree', mount: () => mountTree(false) },
+  { name: 'Tree', mount: () => mountTree(false), optOut: { [Disabled]: NoDisabled } },
   { name: 'VirtualList', mount: mountVirtualList },
   {
     name: 'OptionList (many)',
-    mount: () => mountOptionList(true),
+    mount: (_, o) => mountOptionList(true, o),
     optOut: { 'Escape clears and forgets the anchor; with nothing selected it goes on': InLayer },
   },
   {
@@ -263,7 +281,7 @@ const Lists: GrammarList[] = [
       'a button other than the primary is not taken': 'one pick: a click picks (another button sends no click)',
     },
   },
-  { name: 'GroupedList', mount: mountGroupedList },
+  { name: 'GroupedList', mount: mountGroupedList, optOut: { [Disabled]: NoDisabled } },
   {
     name: 'Tree (one pick)',
     mount: () => mountTree(true),

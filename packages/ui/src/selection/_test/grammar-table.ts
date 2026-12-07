@@ -36,10 +36,15 @@ export interface MountedList {
   dispose(): void;
 }
 
+/** How a row asks the list mounted: `disabledAt`, the index of a row drawn `aria-disabled` (it cannot be selected). */
+export interface MountOptions {
+  readonly disabledAt?: number;
+}
+
 /** A list the table runs against: how to mount it, and the rows it opts out of, each with why. */
 export interface GrammarList {
   readonly name: string;
-  mount(members?: readonly string[]): MountedList;
+  mount(members?: readonly string[], options?: MountOptions): MountedList;
   readonly optOut?: Partial<Record<GrammarRowName, string>>;
   /** Rows that fail on what stands, marked as expected failures until fixed (none once the lists take the grammar). */
   readonly fails?: readonly GrammarRowName[];
@@ -75,6 +80,8 @@ interface GrammarRow {
   readonly name: string;
   /** Runs on each platform (Mod is ⌘ on a Mac, Ctrl elsewhere); else off a Mac only, or on one only. */
   readonly mac?: boolean | 'both';
+  /** The list mounted with these options (a disabled row). */
+  readonly mount?: MountOptions;
   run(t: MountedList, a: Actions): Promise<void>;
 }
 
@@ -255,6 +262,45 @@ const Rows = [
     },
   },
   {
+    name: 'Shift+Home and Shift+End with the focus already at that end range from the anchor, the focus kept',
+    async run(t, a) {
+      const n = t.keys.length;
+      await a.click(t.keys[n - 1]);
+      await a.click(t.keys[4], a.mod());
+      // the anchor on row 4, the focus on the last row: Shift+End ranges from the anchor and stays
+      await a.focus(t.keys[n - 1]);
+      await a.key({ key: 'End', shiftKey: true });
+      expect(t.focused()).toBe(t.keys[n - 1]);
+      expectMembers(t, range(t, 4, n - 1));
+      // and at the first row, Shift+Home the same
+      await a.click(t.keys[0]);
+      await a.click(t.keys[4], a.mod());
+      await a.click(t.keys[4], a.mod());
+      await a.focus(t.keys[0]);
+      await a.key({ key: 'Home', shiftKey: true });
+      expect(t.focused()).toBe(t.keys[0]);
+      expectMembers(t, range(t, 0, 4));
+    },
+  },
+  {
+    name: 'a range never takes a disabled row: Shift+End over it, Shift+↓ across it',
+    mount: { disabledAt: 6 },
+    async run(t, a) {
+      const n = t.keys.length;
+      const without = (keys: readonly string[]) => keys.filter((key) => key !== t.keys[6]);
+      await a.click(t.keys[3]);
+      await a.focus(t.keys[3]);
+      await a.key({ key: 'End', shiftKey: true });
+      expectMembers(t, without(range(t, 3, n - 1)));
+      // Shift+↓ from row 5 across the disabled row (a list that focuses it, and one that skips it): it is never taken
+      await a.click(t.keys[5]);
+      await a.focus(t.keys[5]);
+      for (let i = 0; i < 2 && t.focused() !== t.keys[7]; i++) await a.key({ key: 'ArrowDown', shiftKey: true });
+      expect(t.focused()).toBe(t.keys[7]);
+      expectMembers(t, k(t, 5, 7));
+    },
+  },
+  {
     name: 'Mod+A selects every shown row',
     mac: 'both',
     async run(t, a) {
@@ -377,7 +423,7 @@ export function grammarCases(list: GrammarList): {
         run: async () => {
           const was = KeyPlatform.mac;
           KeyPlatform.mac = mac;
-          const t = list.mount();
+          const t = list.mount(undefined, row.mount);
           try {
             await t.settle();
             await row.run(t, actions(t));

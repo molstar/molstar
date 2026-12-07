@@ -222,7 +222,8 @@ export function listEvents(
       step &&
       e.shiftKey &&
       !(e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) &&
-      at !== el &&
+      // from the list itself (its focused row gone): Shift+Home and Shift+End range; Shift+↑↓ has no row to step from
+      (at !== el || typeof step === 'string') &&
       o.selection &&
       o.extend
     ) {
