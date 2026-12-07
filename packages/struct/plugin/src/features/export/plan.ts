@@ -219,20 +219,22 @@ export function resolvePlan(req: ImageRequest, env: PlanEnv): ExportPlan | Comma
       { maxPixels, pixels: w * h, ...(maxDpi ? { maxDpi } : {}) },
     );
   }
-  // a drawn box inside the frame, at least `minPx` a side; an Expand of 0 or more pixels
+  // an Expand of 0 or more pixels; a drawn box inside the frame, at least `minPx` a side
   const expand = typeof req.crop === 'object' ? (req.crop.expand ?? 0) : 0;
+  if (!(Number.isFinite(expand) && expand >= 0))
+    return refusal('struct.export.bad-crop', `Expand is a number of pixels, 0 or more, not ${expand}`, 'crop', {
+      expand,
+    });
   const crop = drawnCrop(req.crop);
   const ok =
-    Number.isFinite(expand) &&
-    expand >= 0 &&
-    (!crop ||
-      ([crop.x, crop.y, crop.width, crop.height].every(Number.isFinite) &&
-        crop.x >= 0 &&
-        crop.y >= 0 &&
-        crop.x + crop.width <= 1 + 1e-9 &&
-        crop.y + crop.height <= 1 + 1e-9 &&
-        crop.width * w >= minPx &&
-        crop.height * h >= minPx));
+    !crop ||
+    ([crop.x, crop.y, crop.width, crop.height].every(Number.isFinite) &&
+      crop.x >= 0 &&
+      crop.y >= 0 &&
+      crop.x + crop.width <= 1 + 1e-9 &&
+      crop.y + crop.height <= 1 + 1e-9 &&
+      crop.width * w >= minPx &&
+      crop.height * h >= minPx);
   if (!ok)
     return refusal('struct.export.bad-crop', `A crop is a box inside the frame, at least ${minPx} px a side`, 'crop', {
       minPx,

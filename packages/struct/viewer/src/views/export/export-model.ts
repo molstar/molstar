@@ -173,6 +173,12 @@ export class ExportImageModel {
   readonly previewImage = new State<PreviewImage | undefined>(undefined);
   /** Auto-crop's box, claimed only once the preview settled (EC-195); none meanwhile. */
   readonly autoBox: ReadonlyState<CropBox | undefined>;
+  /**
+   * The region encoded where it is not the box shown (the one the person moves): the box with its Expand, or another
+   * output's region (`models.export.region`: an animation's drawn crop made even, its fitted Auto-crop); none where
+   * they are the same. The preview outlines it.
+   */
+  readonly encoded: ReadonlyState<CropBox | undefined>;
   readonly #exp: StructPlugin['models']['export'];
   readonly #subs: { unsubscribe(): void }[] = [];
   readonly #options: Required<ExportImageOptions>;
@@ -302,6 +308,47 @@ export class ExportImageModel {
       auto && state === 'settled' && img ? this.#contentCrop(img, plugin.config.export.crop.autoMargin) : undefined,
     );
     this.cropped = derive([this.autoCrop, this.crop], (auto, crop) => !auto && !!crop);
+    // Expand is shown only with a crop (Auto-crop on, or a box): the form's hidden `hasCrop`
+    this.#subs.push(
+      derive([this.autoCrop, this.crop], (auto, crop) => auto || !!crop).subscribe((has) => {
+        if (this.form.values.value.hasCrop !== has) this.form.set('hasCrop', has);
+      }),
+    );
+    this.encoded = derive(
+      {
+        mode: this.mode,
+        region: exp.region,
+        auto: this.autoCrop,
+        crop: this.crop,
+        autoBox: this.autoBox,
+        expand: this.expand,
+        plan: this.plan,
+      },
+      (v) => {
+        const shown = v.auto ? v.autoBox : v.crop;
+        let r: CropBox | undefined;
+        if (v.mode !== 'image' && v.region) r = v.region;
+        else if (shown && v.expand > 0 && isPlan(v.plan)) {
+          // the Expand in fractions of the frame, kept inside it
+          const ex = v.expand / v.plan.width;
+          const ey = v.expand / v.plan.height;
+          const x = Math.max(0, shown.x - ex);
+          const y = Math.max(0, shown.y - ey);
+          r = {
+            x,
+            y,
+            width: Math.min(1, shown.x + shown.width + ex) - x,
+            height: Math.min(1, shown.y + shown.height + ey) - y,
+          };
+        }
+        const same = (a: CropBox, b: CropBox) =>
+          Math.abs(a.x - b.x) < Eps &&
+          Math.abs(a.y - b.y) < Eps &&
+          Math.abs(a.width - b.width) < Eps &&
+          Math.abs(a.height - b.height) < Eps;
+        return r && !(shown && same(r, shown)) ? r : undefined;
+      },
+    );
     this.reason = derive([this.plan, this.#blocked], (p, blocked) => ('refused' in p ? p.refused : blocked));
     this.output = derive([this.plan, this.format, this.autoCrop, this.request], (p, f, auto, request) => {
       if (!isPlan(p)) return p.refused;
@@ -479,6 +526,8 @@ export class ExportImageModel {
 
   #fromForm(v: ImageValues, changed: string) {
     if (changed === 'unit') return this.setUnit(v.unit);
+    // the model's own (whether there is a crop), written from the crop's states
+    if (changed === 'hasCrop') return;
     this.resolution.set(v.resolution);
     this.custom.set({ width: v.width, height: v.height });
     // the exact size kept unless the person typed a side (the form's numbers are rounded)

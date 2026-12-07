@@ -152,11 +152,17 @@ export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
       { min: 36, max: 2400, step: 1 },
       { label: 'DPI', hideIf: (v: any) => v.resolution !== 'print' },
     ),
+    // whether there is a crop (Auto-crop on, or a box): the model's, not drawn; Expand shown only with one
+    hasCrop: PD.Boolean(true, { isHidden: true }),
     // the crop's margin, Auto-crop's and a drawn box's: frame pixels, the same on every side whatever the box's shape
     expand: PD.Numeric(
       0,
       { min: 0, max: 1024, step: 1 },
-      { label: 'Expand (px)', description: 'Frame pixels added around the crop on each side, inside the frame' },
+      {
+        label: 'Expand (px)',
+        description: 'Frame pixels added around the crop on each side, inside the frame',
+        hideIf: (v: any) => !v.hasCrop,
+      },
     ),
     // only the formats the platform encodes (WebP where the browser writes it)
     format: PD.Select<ImageFormat>('png', Formats.filter(([f]) => formats.includes(f)) as [ImageFormat, string][], {
@@ -213,6 +219,7 @@ export const FrameKeys = [
   'printHeight',
   'unit',
   'dpi',
+  'hasCrop',
   'expand',
   'axes',
   'scale',

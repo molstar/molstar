@@ -245,12 +245,12 @@ describe('one image path: export.image and StructView.image', () => {
     expect(((await auto(30)) as Uint8Array).length).toBe(115 * 100 * 4);
     // the plan's peak counts Auto-crop's copy with its Expand as without
     expect(await dry({ size, crop: { auto: true, expand: 5 } })).toEqual(await dry({ size, crop: 'auto' }));
-    // an Expand under 0 or not a number: invalid, before any render
-    for (const expand of [-1, Number.NaN])
-      expect(await dry({ size, crop: { auto: true, expand } })).toMatchObject({
-        ok: false,
-        detail: { code: 'struct.export.bad-crop' },
-      });
+    // an Expand under 0 or not a number: invalid before any render, said as such (`struct.export.bad-crop`)
+    for (const expand of [-1, Number.NaN]) {
+      const r = p.models.export.resolve({ size, crop: { auto: true, expand } });
+      expect(r).toMatchObject({ code: 'struct.export.bad-crop', data: { expand } });
+      expect((r as { refused: string }).refused).toMatch(/^Expand is a number of pixels, 0 or more/);
+    }
   });
 
   it('auto compares against the background drawn, the canvas’s (a shown white over the look’s black), as v5', async () => {

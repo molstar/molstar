@@ -48,7 +48,7 @@ export interface RenderEnv extends PlanEnv {
 }
 
 /** The image pass's props: the canvas's (the image as the canvas draws it), the look's background, the request's. */
-function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly string[]): Partial<ImageProps> {
+function passProps(c: Canvas3D, req: FrameRequest, env: RenderEnv, off: readonly string[]): Partial<ImageProps> {
   const p = c.props;
   const postprocessing = { ...p.postprocessing };
   if (off.includes('bloom')) postprocessing.bloom = { name: 'off', params: {} };
@@ -70,7 +70,8 @@ function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly
       axes: req.overlays?.axes ? p.camera.helper.axes : { name: 'off', params: {} },
       scale: req.overlays?.scale ? p.camera.helper.scale : { name: 'off', params: {} },
     } as ImageProps['cameraHelper'],
-    multiSample: { ...p.multiSample, mode: 'on', reuseOcclusion: false },
+    // a draft (a sample read for what it draws, not its light): no multi-sampling, no path tracing
+    multiSample: { ...p.multiSample, mode: req.draft ? 'off' : 'on', reuseOcclusion: false },
     postprocessing,
     marking: { ...p.marking },
     clipGhost: p.clipGhost,
@@ -78,7 +79,7 @@ function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly
     volumeResolutionScale: p.volumeResolutionScale,
     illumination: {
       ...p.illumination,
-      enabled: p.illumination.enabled && !off.includes('illumination'),
+      enabled: p.illumination.enabled && !off.includes('illumination') && !req.draft,
       maxIterations: iterations,
       ...(ill?.targetIterationTimeMs ? { targetFps: 1000 / ill.targetIterationTimeMs } : {}),
     },
@@ -310,7 +311,7 @@ function overlayInto(hdr: Float32Array, before: Uint8Array, after: Uint8Array) {
 }
 
 /** The pass made ready for `plan` (props once: what cannot tile turned off with one warning, or refused). */
-function prepare(req: ImageRequest, plan: ExportPlan, env: RenderEnv) {
+function prepare(req: FrameRequest, plan: ExportPlan, env: RenderEnv) {
   const c = env.canvas3d;
   const grid = gridOf(plan.width, plan.height, { ...env, maxTarget: ImagePass.maxTargetSize(c.graphics) });
   let pass = Passes.get(c);
@@ -422,6 +423,11 @@ export function frameRegion(
 /** A frame renderer's request: an image request whose sides are made multiples of `align` (`frameRegion`). */
 export interface FrameRequest extends ImageRequest {
   readonly align?: number;
+  /**
+   * A draft: what the frame draws, not its light (a video's Auto-crop samples): no multi-sampling, the path tracer
+   * off.
+   */
+  readonly draft?: boolean;
 }
 
 /** Frames read one by one with the plan resolved once and the pass prepared once (plugin › Canvas › Image). */

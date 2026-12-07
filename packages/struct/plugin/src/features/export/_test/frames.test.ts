@@ -108,6 +108,17 @@ describe('the frame renderer', () => {
     expect((image.value as Uint8Array).length).toBe(500 * 577 * 4);
   });
 
+  it('a draft (a sample read for what it draws): no multi-sampling, the path tracer off; a frame otherwise as asked', async () => {
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    const props = () => fake.props.at(-1) as { multiSample: { mode: string }; illumination: { enabled: boolean } };
+    await (await p.models.export.frames({ size: { width: 64, height: 48 }, draft: true })).frame();
+    expect(props().multiSample.mode).toBe('off');
+    expect(props().illumination.enabled).toBe(false);
+    await (await p.models.export.frames({ size: { width: 64, height: 48 } })).frame();
+    expect(props().multiSample.mode).toBe('on');
+  });
+
   it('an aborted signal stops a frame between tiles', async () => {
     const fake = fakeImagePass();
     await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);

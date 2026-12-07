@@ -101,6 +101,53 @@ describe('the image’s options (viewer › Export › Image)', () => {
     m.dispose();
   });
 
+  it('Expand is shown only with a crop: Auto-crop on or a box; hidden with the whole frame', () => {
+    const m = new ExportImageModel(plugin, ports);
+    const shown = () => m.frameForm.visible('expand').value;
+    expect(shown()).toBe(true);
+    m.setAutoCrop(false);
+    expect(shown()).toBe(false);
+    m.setCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
+    expect(shown()).toBe(true);
+    m.resetCrop();
+    expect(shown()).toBe(false);
+    m.dispose();
+  });
+
+  it('the region encoded, outlined where it is not the box moved: the box with its Expand; an animation’s region', () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.form.set('resolution', 'hd');
+    const box = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+    m.setCrop(box);
+    // the box itself is encoded: no second outline
+    expect(m.encoded.value).toBeUndefined();
+    m.form.set('expand', 64);
+    expect(m.encoded.value?.x).toBeCloseTo(0.25 - 64 / 1280, 10);
+    expect(m.encoded.value?.y).toBeCloseTo(0.25 - 64 / 720, 10);
+    expect(m.encoded.value?.width).toBeCloseTo(0.5 + 128 / 1280, 10);
+    // another output's region (an animation's fitted Auto-crop) while it is picked
+    const region = { x: 0.1, y: 0.2, width: 0.6, height: 0.5 };
+    plugin.models.export.setRegion(region);
+    m.mode.set('video');
+    expect(m.encoded.value).toEqual(region);
+    // drawn on the preview: a quieter outline beside the dashed box
+    const host = document.createElement('div');
+    m.previewImage.set({ data: new Uint8Array(16), width: 2, height: 2, transparent: false });
+    const dispose = render(() => <Preview model={m} image={new State<string | undefined>(undefined)} />, host);
+    flush();
+    const outline = host.querySelector<HTMLElement>('[data-export-encoded]');
+    expect(outline?.getAttribute('style')).toBe('left: 10%; top: 20%; width: 60%; height: 50%');
+    expect(host.querySelector('[data-export-crop]')).toBeTruthy();
+    expect(styleText()).toMatch(/\[data-export-encoded\] \{[^}]*dotted/);
+    plugin.models.export.setRegion(undefined);
+    m.mode.set('image');
+    m.form.set('expand', 0);
+    flush();
+    expect(host.querySelector('[data-export-encoded]')).toBeNull();
+    dispose();
+    m.dispose();
+  });
+
   it('mm → in → mm keeps the pixels and the numbers: the exact size held, rounded only where shown', () => {
     const m = new ExportImageModel(plugin, ports);
     m.autoCrop.set(false);
