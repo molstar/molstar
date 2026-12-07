@@ -124,6 +124,32 @@ describe('Scene eyes', () => {
     expect([scene.get(comp.id!)!.visible, scene.get(repr.id!)!.visible]).toEqual([true, true]);
   });
 
+  it('a press stays one undo step with another commit asked right after it', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const [comp, other] = m.rows.value.filter((r) => r.kind === 'component');
+    const scene = plugin.models.scene;
+    const before = steps();
+    const press = m.toggleVisible(comp);
+    const next = plugin.commands.run('scene.set-visibility', { node: other.id, visible: false });
+    await Promise.all([press, next]);
+    await tick();
+    expect(steps()).toBe(before + 2);
+    const reprs = scene.children(comp.id!).value;
+    expect(reprs.length).toBeGreaterThan(0);
+    expect([comp.id!, ...reprs.map((r) => r.id)].map((id) => scene.get(id)!.visible)).toEqual(
+      new Array(1 + reprs.length).fill(false),
+    );
+    // the other's step undone, then the press's whole: one step
+    await plugin.commands.run('history.undo');
+    await plugin.commands.run('history.undo');
+    await tick();
+    expect([comp.id!, ...reprs.map((r) => r.id)].map((id) => scene.get(id)!.visible)).toEqual(
+      new Array(1 + reprs.length).fill(true),
+    );
+  });
+
   it('a search pass keeps the cascade: its rows read and press as the tree does', async () => {
     const m = make();
     await load1cbs(plugin);

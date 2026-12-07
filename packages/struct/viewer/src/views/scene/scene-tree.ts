@@ -708,7 +708,12 @@ export class SceneTreeModel {
 
   #toggle(row: SceneRow, shown: boolean): Promise<unknown> | undefined {
     if (this.#cascaded(row))
-      return this.#cascade.run((id, args, o) => this.host.run(id, args, o), this.#scene, row.key);
+      return this.#cascade.run(
+        (id, args, o) => this.host.run(id, args, o),
+        (g) => this.host.plugin.commands.endGesture(g, { discard: false }),
+        this.#scene,
+        row.key,
+      );
     if (row.type === 'group' && row.group === 'sequence')
       return toggleBand(this.host.plugin.models.sequence, (id, args) => this.host.run(id, args), row.structure!);
     const volume = this.volumes.toggle(row, shown);

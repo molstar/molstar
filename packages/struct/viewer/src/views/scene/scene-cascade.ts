@@ -52,7 +52,11 @@ export class SceneCascade {
     this.#byKey.clear();
     const item = (n: SceneNode): CascadeItem => {
       if ((source.node(n.id) ?? n).visible) shown.add(n.id);
-      const kids = source.children(n.id).map(item);
+      // a particle list's cell box is a helper, not content: its eye is its own row's, never the list's
+      const kids = source
+        .children(n.id)
+        .filter((c) => c.kind !== 'particles-cell')
+        .map(item);
       const made = { key: n.id, node: true, kids };
       this.#byKey.set(n.id, made);
       return made;
@@ -85,10 +89,12 @@ export class SceneCascade {
   /**
    * A press on the row's eye: show every node under it when one is hidden, else hide them all, as one gesture of the
    * app's own `run` (one undo step while the command is a commit, none when it is view state: as a leaf's); only the
-   * nodes that differ run.
+   * nodes that differ run. All are asked at once, in tree order, so no other run is queued between them (it would end
+   * the gesture and make a second step); the gesture ends when they have run.
    */
   async run(
     run: (id: string, args: object, options: { gesture: string }) => Promise<StructResult>,
+    end: (gesture: string) => void,
     scene: { get(id: Ref): SceneNode | undefined },
     key: string,
   ): Promise<unknown> {
@@ -96,9 +102,12 @@ export class SceneCascade {
     if (!press) return;
     const todo = press.nodes.filter((id) => scene.get(id)?.visible !== press.show);
     const gesture = `scene.cascade:${key}:${++this.#serial}`;
-    for (const node of todo) {
-      const r = await run('scene.set-visibility', { node, visible: press.show }, { gesture });
-      if (!r.ok) break;
+    try {
+      return await Promise.all(
+        todo.map((node) => run('scene.set-visibility', { node, visible: press.show }, { gesture })),
+      );
+    } finally {
+      end(gesture);
     }
   }
   #serial = 0;
