@@ -283,6 +283,12 @@ export const CanvasFeature: StructFeature = {
         const context = v.canvas.context as { passes?: { set?: { changed: Subscribable } }; changed?: Subscribable };
         for (const s of [effects?.changed, context?.passes?.set?.changed, context?.changed])
           if (s) drawnSubs.push(s.subscribe(refreshDrawn));
+        // every screen change (the context tells one only while its range is automatic): what is in effect said again
+        const screen = typeof matchMedia === 'function' ? matchMedia('(dynamic-range: high)') : undefined;
+        if (screen?.addEventListener) {
+          screen.addEventListener('change', refreshDrawn);
+          drawnSubs.push({ unsubscribe: () => screen.removeEventListener('change', refreshDrawn) });
+        }
       }
       refreshDrawn();
     };

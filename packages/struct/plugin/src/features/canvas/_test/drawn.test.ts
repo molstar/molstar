@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
 import { OcclusionProducer } from '@molstar/graphics/canvas3d/effects/occlusion';
 import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
@@ -84,6 +84,35 @@ describe('what the canvas draws (`models.canvas.drawn`)', () => {
     await q!.commands.run('settings.set', { area: 'device', values: { displayRange: 'auto' } });
     await q!.settle();
     expect(q!.models.canvas.drawn.value!.displayRange).toBe('HDR: not available (this screen is not HDR)');
+  });
+});
+
+describe('the display range in effect follows the screen', () => {
+  it('a forced (extended) range: a move to a standard screen says so (the context tells only an automatic one)', async () => {
+    const listeners = new Set<() => void>();
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: (_: string, l: () => void) => listeners.add(l),
+      removeEventListener: (_: string, l: () => void) => listeners.delete(l),
+    }));
+    q = (await testStructPlugin()) as StructPluginInternals;
+    const standIn = standInCanvasHost(undefined, { effects: [] });
+    // the context's range in effect and its screen, as Canvas3DContext reports them
+    const screen = { displayRange: 'extended', hdrScreen: true };
+    Object.defineProperties(standIn.context, {
+      displayRange: { get: () => screen.displayRange },
+      hdrScreen: { get: () => screen.hdrScreen },
+    });
+    await q.attachCanvas(standIn.host);
+    await q.commands.run('settings.set', { area: 'device', values: { displayRange: 'extended' } });
+    await q.settle();
+    expect(q.models.canvas.drawn.value!.displayRange).toBe('HDR: on (this screen)');
+    screen.hdrScreen = false;
+    for (const l of listeners) l();
+    await q.settle();
+    expect(q.models.canvas.drawn.value!.displayRange).toBe('HDR: forced on, but this screen is not HDR');
+    q.detachCanvas();
+    expect(listeners.size).toBe(0);
   });
 });
 

@@ -2433,9 +2433,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   feature (`getUnsupportedReasons`, by effect id or pass kind), the order param of the output chain's effects it lists
   (the engine's, `getPostprocessingParams(...).priority`) and the display range in effect for the one the device asks
   (`describeDisplayRange`). Made in the lazy view code (`drawnOf`, `view-props.ts`) at attach, again as the canvas's
-  list, its passes, its context (the screen's range), the backend (a restore) or the device's settings change. Why: a
-  view's settings show what the canvas draws, never reaching the engine; the canvas's composition is its host's (the
-  page's and the headless hosts compose the built-in effects and passes).
+  list, its passes, its context (the screen's range), every screen change (`(dynamic-range: high)`: the context tells
+  one only while its range is automatic, a forced one says what this screen shows), the backend (a restore) or the
+  device's settings change. Why: a view's settings show what the canvas draws, never reaching the engine; the canvas's
+  composition is its host's (the page's and the headless hosts compose the built-in effects and passes).
 - **`canvas.set { view, look }`** is a commit (one undo step; a slider's gesture one step, `coalesce`), a patch by
   section and item, colors as numbers or `#rrggbb`; an unknown section or item is refused (`struct.canvas.unknown-item`,
   the allowed names in `data`); "already so" changes nothing. The look is a checkpoint level (`canvas`): undo restores
