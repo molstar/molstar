@@ -288,8 +288,13 @@ export class ExportImageModel {
     });
     exp.edit(whole(this.request.value));
     this.#subs.push(changes(this.request, (r) => this.#edited(() => exp.edit(whole(r)))));
-    // the output picked is the plugin's request's too
-    this.#subs.push(changes(this.mode, () => exp.edit({ output: whole(this.request.value).output })));
+    // the output picked is the plugin's request's too; another output's region goes (the picked one writes its own)
+    this.#subs.push(
+      changes(this.mode, () => {
+        exp.setRegion(undefined);
+        exp.edit({ output: whole(this.request.value).output });
+      }),
+    );
     this.plan = derive(exp.plan, (p) => {
       const q = p ?? exp.resolve(this.request.value);
       return 'refused' in q ? { refused: q.refused } : q;

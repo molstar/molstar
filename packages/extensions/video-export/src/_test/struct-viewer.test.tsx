@@ -192,6 +192,62 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
     }
   });
 
+  it('the region encoded written for the preview: the last plan’s, then the run’s; cleared when refused, cancelled, failed or the model goes', async () => {
+    const exp = plugin.models.export;
+    const before = exp.request.value.crop;
+    exp.edit({ crop: { x: 0.125, y: 0.125, width: 0.75, height: 0.75 } });
+    const m = new AnimationModel(plugin, ports);
+    const region = () => exp.region.value;
+    try {
+      m.form.set('length', 0.2);
+      await settle();
+      expect(m.footer.value.kind).toBe('ready');
+      expect(region()).toEqual({ x: 0.125, y: 0.125, width: 0.75, height: 0.75 });
+      // cancelled: none
+      gate = () => {
+        const task = plugin.models.tasks.list.value.find((t) => t.holds);
+        if (task) plugin.models.tasks.cancel(task.id);
+      };
+      expect(await m.render()).toBe('Cancelled · nothing saved');
+      expect(region()).toBeUndefined();
+      // a run to the end: the run's region
+      gate = undefined;
+      await m.render();
+      expect(m.footer.value.kind).toBe('saved');
+      expect(region()).toEqual({ x: 0.125, y: 0.125, width: 0.75, height: 0.75 });
+      // refused: none; checked again: the plan's
+      m.clear();
+      m.form.set('length', 601);
+      await settle();
+      expect(m.footer.value.kind).toBe('refused');
+      expect(region()).toBeUndefined();
+      m.form.set('length', 0.2);
+      await settle();
+      expect(region()).toBeDefined();
+      // failed: none
+      const create = backend.create;
+      backend.create = async () => {
+        throw new Error('no encoder');
+      };
+      try {
+        await m.render();
+      } finally {
+        backend.create = create;
+      }
+      expect(m.footer.value.kind).toBe('failed');
+      expect(region()).toBeUndefined();
+      m.clear();
+      await settle();
+      expect(region()).toBeDefined();
+    } finally {
+      gate = undefined;
+      m.dispose();
+      exp.edit({ crop: before });
+    }
+    // the model gone (the panel closed): none
+    expect(region()).toBeUndefined();
+  });
+
   it('each task’s form; v5’s presets set the frame rate and the quality; the line’s rounding and narration (EC-394, EC-401)', async () => {
     const m = new AnimationModel(plugin, ports);
     try {

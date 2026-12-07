@@ -332,13 +332,14 @@ export class AnimationModel {
         this.form.load({ ...this.form.values.value });
       }),
       plugin.models.export.request.subscribe(() => void this.check()),
-      // the region the video encodes, outlined on the shared preview: the plan's, then the run's (a fitted
-      // Auto-crop's); kept while the encoder is checked again, none when refused
+      // the region the video encodes, outlined on the shared preview (plugin › Canvas › Image, The frame renderer:
+      // `models.export.region`): the last plan's, then the run's (a fitted Auto-crop's); kept while the encoder is
+      // checked again or a run renders, none when refused, failed or cancelled
       this.footer.subscribe((f) => {
         const exp = plugin.models.export;
         if (f.kind === 'ready') exp.setRegion(f.plan.region);
         else if (f.kind === 'saved') exp.setRegion(f.result.region);
-        else if (f.kind === 'refused' || f.kind === 'failed') exp.setRegion(undefined);
+        else if (f.kind === 'refused' || f.kind === 'failed' || f.kind === 'cancelled') exp.setRegion(undefined);
       }),
     );
     this.#pickAnimation(this.form.values.value.animation);
