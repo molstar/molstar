@@ -335,7 +335,11 @@ describe('a link row', () => {
     const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/tree.module.css.ts'), 'utf8');
     const at = css.slice(css.indexOf('&[data-link]'));
     expect(at.slice(0, at.indexOf('}'))).toContain('color: var(--msui-accent)');
-    expect(css).toContain('text-decoration: underline');
+    // a pointer as on the footer's action; underlined on hover and on a key's focus alike
+    expect(at.slice(0, at.indexOf('}'))).toContain('cursor: pointer');
+    const hover = css.slice(css.indexOf('&[data-link]:hover'));
+    expect(hover.slice(0, hover.indexOf('{'))).toContain('&[data-link]:focus-visible');
+    expect(hover.slice(0, hover.indexOf('}'))).toContain('text-decoration: underline');
   });
 });
 

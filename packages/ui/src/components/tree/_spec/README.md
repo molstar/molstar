@@ -114,9 +114,9 @@ comments cite its sections (`tree §3`).
   another icon. It is the row's toggle: a press on it opens or closes without picking the row.
 - `muted` dims a row (a hidden object), `busy` marks a line that is not an item (Loading…: no pick).
 - **A link** (`link`): a row that acts on the tree's own rows, never on data (a pager: "Show all (N)", "Show fewer"),
-  drawn in the action's color (`--msui-accent`, styles §1), underlined on hover (as an `ActionFooter`'s action), with no
-  eye and no menu (the host draws none); a click is the host's pick, as any row's. Why: a row that pages the tree reads
-  as data otherwise, and the accent is for actions.
+  drawn in the action's color (`--msui-accent`, styles §1) with a pointer, underlined on hover and on a key's focus (as
+  an `ActionFooter`'s action), with no eye and no menu (the host draws none); a click is the host's pick, as any row's.
+  Why: a row that pages the tree reads as data otherwise, and the accent is for actions.
 - **A cascading eye** (`cascadeShown(rows, shown, keyOf, childrenOf)`, exported beside the tree): a parent's eye reads
   hidden when it or any descendant is hidden (its `shown`, `isShown(row)`); a press (`press(row)`) asks to show the row
   and every descendant when any of them is hidden, else to hide them all, as one change (`{ keys, show }`) the app

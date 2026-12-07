@@ -94,13 +94,15 @@
     opacity: 0.55;
   }
 
-  /* A link (tree §2: a pager over the tree's own rows): the action's color (styles §1), underlined on hover as the
-     footer's action is; a row's fills as every row's. */
+  /* A link (tree §2: a pager over the tree's own rows): the action's color (styles §1) and its pointer, underlined on
+     hover and on a key's focus as the footer's action is; a row's fills as every row's. */
   &[data-link] {
     color: var(--msui-accent);
+    cursor: pointer;
   }
 
-  &[data-link]:hover {
+  &[data-link]:hover,
+  &[data-link]:focus-visible {
     color: var(--msui-accent-strong);
     text-decoration: underline;
     text-underline-offset: 3px;
