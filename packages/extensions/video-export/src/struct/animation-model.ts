@@ -7,7 +7,7 @@
 // Export › Animation's model (the package's `_spec`, Viewer part), DOM-free: under the shared frame (the export model's
 // request: size, crop, overlays), the animation select (the four, then Other; one that cannot play greyed with its
 // reason), the animation's own params in one form, frame rate, format, quality, Encoding folded, name; the footer's
-// states (checking, greyed with its reason, the output line, Render, Saved with Save again and ✕, Cancelled) from
+// states (checking, greyed with its reason, the output line, Render, Saved with Save again and its x, Cancelled) from
 // `video.export`'s dry run and run. Saving is a port.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
@@ -252,12 +252,15 @@ type RunById = (id: string, args: object, options?: object) => Promise<StructRes
 const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
 const codecLabel = (c: string) => VideoCodecs.find(([k]) => k === c)?.[1] ?? c;
 
-/** The footer's output line for a plan (EC-394, EC-396, EC-401). */
+/** The footer's output line for a plan (EC-394, EC-396, EC-401; the encoder where it is the MP4 fallback). */
 export function outputLine(plan: VideoPlan): string {
   const parts = [`${plan.width} × ${plan.height}`, `${plan.frames} frames`, `${plan.seconds.toFixed(1)} s`];
   if (plan.rounded && plan.rounded.width !== plan.width)
     parts.push(`${plan.rounded.width} → ${plan.width} px for ${codecLabel(plan.codec)}`);
   else if (plan.rounded) parts.push(`${plan.rounded.height} → ${plan.height} px for ${codecLabel(plan.codec)}`);
+  // the MP4 fallback encodes it: the browser's H.264 cannot at this size (or there is none)
+  if (plan.software) parts.push(`${codecLabel(plan.codec)} in software`);
+  if (plan.unused?.length) parts.push(`${plan.unused.join(', ')} not used`);
   if (plan.silent) parts.push('Narration is not recorded');
   return parts.join(' · ');
 }
@@ -329,7 +332,7 @@ export class AnimationModel {
       plugin.models.export.request.subscribe(() => void this.check()),
     );
     this.#pickAnimation(this.form.values.value.animation);
-    // a file rendered before (this view or one closed meanwhile) shown with Save again and ✕ (EC-400)
+    // a file rendered before (this view or one closed meanwhile) shown with Save again and its x (EC-400)
     const last = video.last.value;
     if (last) this.footer.set({ kind: 'saved', result: last });
     void this.checkEncoders().then(() => this.check());
@@ -507,7 +510,7 @@ export class AnimationModel {
     return `Saved ${f.result.file.name}`;
   }
 
-  /** ✕: the kept file dropped, back to the output line. */
+  /** Clear the file (the info line's x): the kept file dropped, back to the output line. */
   clear() {
     this.#video.clear();
     this.footer.set({ kind: 'checking' });

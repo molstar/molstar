@@ -7,17 +7,25 @@
 // `video.export`'s run (the package's `_spec`, The run), in order: resolve the frame once (the image path's plan, the
 // sides rounded to the encoder's, EC-394), check the encoder, hold the clock, set the animation at its start, then for
 // each frame step the clock by 1000 / fps (the step settles without the screen's frames, EC-309, EC-399), read the
-// frame as RGBA through the frame renderer and add it to the encoder; finish; restore the scene, the camera, the story's
-// step and the frames as they were (EC-397), on every outcome. The loop is ours: the engine's is not (its loop and its
-// screenshot helper's pass).
+// frame as RGBA through the frame renderer and add it to the encoder; finish; restore the scene, the camera, the
+// story's step and the frames as they were (EC-397), on every outcome. The loop is ours: the engine's is not (its loop
+// and its screenshot helper's pass).
 
 import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import { codedError, isCodedError } from '@molstar/struct-plugin';
 import { frameRegion } from '@molstar/struct-plugin/features/export/render';
 import type { VideoRendererBackend, VideoRendererSession } from '../backend.js';
-import { alignmentOf, backendValues } from './encoders.js';
+import { alignmentOf, backendValues, type ComposedEncoders } from './encoders.js';
 import { defaultAnimation, playingTask, type TaskHost } from './tasks.js';
-import { type VideoExportArgs, VideoDefaults, videoFileName, type VideoPlan, type VideoResult } from './types.js';
+import {
+  type VideoCodec,
+  type VideoExportArgs,
+  VideoDefaults,
+  type VideoFormat,
+  videoFileName,
+  type VideoPlan,
+  type VideoResult,
+} from './types.js';
 
 type Progress = (current: number, max: number, label: string) => void;
 
@@ -80,11 +88,15 @@ function narrated(host: TaskHost): boolean {
 }
 
 /** The plan Render would make, or a coded refusal: what the footer greys with. */
-export async function videoPlan(
-  host: TaskHost,
-  backend: VideoRendererBackend,
-  args: VideoExportArgs,
-): Promise<VideoPlan> {
+export async function videoPlan(host: TaskHost, encoders: ComposedEncoders, args: VideoExportArgs): Promise<VideoPlan> {
+  return (await planned(host, encoders, args)).plan;
+}
+
+/**
+ * The plan and the encoder it is for (the package's `_spec`, Encoders): the composed backend; for MP4 as H.264 the
+ * fallback where the backend cannot encode it at the size (or at all): its refusal stands, never another codec.
+ */
+async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoExportArgs) {
   const r = resolveArgs(host, args);
   const exp = host.ctx.models.export;
   const plan = exp.resolve({ ...r.frame, format: 'rgba' });
@@ -93,11 +105,42 @@ export async function videoPlan(
   const crop = r.drawn ? r.frame.crop : 'none';
   const { width: w0, height: h0 } = frameRegion(plan.width, plan.height, crop);
   const format = args.format ?? VideoDefaults.format;
-  const probe = await encoderFor(backend, { width: w0, height: h0, fps: r.fps }, args, format);
-  const align = alignmentOf(backend, probe.codec);
-  const { width, height } = frameRegion(plan.width, plan.height, crop, align);
-  if (width !== w0 || height !== h0) await encoderFor(backend, { width, height, fps: r.fps }, args, format);
-  return {
+  const asked = codecAsked(args, format);
+  const sized = async (backend: VideoRendererBackend, hint: boolean, a = args) => {
+    if (asked) {
+      // the codec known first: the sides rounded to its alignment before it is asked (H.264 refuses an odd side)
+      const { width, height } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, asked));
+      const probe = await encoderFor(backend, { width, height, fps: r.fps }, a, format, asked, hint);
+      return { width, height, probe };
+    }
+    const probe = await encoderFor(backend, { width: w0, height: h0, fps: r.fps }, args, format);
+    const { width, height } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, probe.codec));
+    if (width !== w0 || height !== h0) await encoderFor(backend, { width, height, fps: r.fps }, args, format);
+    return { width, height, probe };
+  };
+  let backend = await encoders.backend();
+  let software: ReturnType<typeof inSoftware> | undefined;
+  let encoderArgs = args;
+  let s: Awaited<ReturnType<typeof sized>>;
+  try {
+    s = await sized(backend, true);
+  } catch (e) {
+    if (!(encoders.fallback && format === 'mp4' && asked === 'avc' && isCodedError(e))) throw e;
+    if (e.code !== 'struct.video.no-encoder') throw e;
+    // the fallback only where H.264 itself cannot encode at the size: asked again with the defaults (no Encoding
+    // rows), a refusal of the person's settings (a bitrate, a profile) stands, in the backend's own words (no size
+    // hint)
+    if (await encodesH264(backend, plan.width, plan.height, crop, r.fps))
+      throw codedError('struct.video.no-encoder', message(e.cause ?? e), undefined, e.cause ?? e);
+    backend = await encoders.fallback().catch((f: unknown) => {
+      throw codedError('struct.video.failed', `The H.264 encoder could not load: ${message(f)}`, undefined, f);
+    });
+    software = inSoftware(args);
+    encoderArgs = software.args;
+    s = await sized(backend, false, encoderArgs);
+  }
+  const { width, height, probe } = s;
+  const out: VideoPlan = {
     width,
     height,
     frames: r.frames,
@@ -107,22 +150,73 @@ export async function videoPlan(
     codec: probe.codec,
     animation: r.animation,
     ...(width !== w0 || height !== h0 ? { rounded: { width: w0, height: h0 } } : {}),
+    ...(software ? { software: true } : {}),
+    ...(software?.unused.length ? { unused: software.unused } : {}),
     crop: r.drawn ? 'drawn' : 'whole',
     ...(r.animation === 'story' && narrated(host) ? { silent: true } : {}),
     name: videoFileName(baseName(host, args, r.animation), probe.format),
   };
+  return { plan: out, backend, r, encoderArgs };
+}
+
+/** Quality's presets as the WASM encoder's quantization, in the fallback (lower keeps more detail; 18 its default). */
+export const SoftwareQuantization = { low: 28, medium: 23, high: 18, 'very-high': 14 } as const;
+
+/**
+ * The args for the MP4 fallback (the package's `_spec`, Encoders): Quality's preset as a quantization (a Custom
+ * bitrate: 18), and what has no software equivalent, said (`unused`), never dropped silently: a Custom bitrate, a
+ * keyframe interval other than its default, a codec profile, a preference for hardware (software is what it is).
+ */
+function inSoftware(args: VideoExportArgs): { args: VideoExportArgs; unused: string[] } {
+  const e = args.encoding ?? {};
+  const quality = args.quality ?? VideoDefaults.quality;
+  const unused: string[] = [];
+  if (quality === 'bitrate') unused.push('bitrate');
+  if (e.keyFrameInterval !== undefined && e.keyFrameInterval !== VideoDefaults.keyFrameInterval)
+    unused.push('keyframe interval');
+  if (e.profile) unused.push('codec profile');
+  if (e.hardwareAcceleration === 'prefer-hardware') unused.push('hardware acceleration');
+  const quantization = e.quantization ?? (quality === 'bitrate' ? 18 : SoftwareQuantization[quality]);
+  return { args: { ...args, encoding: { ...e, quantization } }, unused };
+}
+
+/** Whether `backend` encodes an MP4 as H.264 at the frame's even sides with the default settings. */
+async function encodesH264(
+  backend: VideoRendererBackend,
+  width: number,
+  height: number,
+  crop: Parameters<typeof frameRegion>[2],
+  fps: number,
+): Promise<boolean> {
+  const sides = frameRegion(width, height, crop, alignmentOf(backend, 'avc'));
+  try {
+    await backendValues(backend, { ...sides, fps }, { format: 'mp4', codec: 'avc', quality: VideoDefaults.quality });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The codec asked of the encoder (the package's `_spec`, Encoders): the one given, else H.264 for MP4 (the file a
+ * player opens: never another codec silently), else none (the format's first that encodes).
+ */
+export function codecAsked(args: VideoExportArgs, format: VideoFormat): VideoCodec | undefined {
+  return args.encoding?.codec ?? (format === 'mp4' ? 'avc' : undefined);
 }
 
 async function encoderFor(
   backend: VideoRendererBackend,
   config: { width: number; height: number; fps: number },
   args: VideoExportArgs,
-  format: VideoPlan['format'],
+  format: VideoFormat,
+  codec = args.encoding?.codec,
+  hint = true,
 ) {
   try {
     return await backendValues(backend, config, {
       format,
-      ...(args.encoding?.codec ? { codec: args.encoding.codec } : {}),
+      ...(codec ? { codec } : {}),
       quality: args.quality ?? VideoDefaults.quality,
       ...(args.encoding ? { encoding: args.encoding } : {}),
     });
@@ -132,7 +226,9 @@ async function encoderFor(
       'struct.video.no-encoder',
       /no video encoder/i.test(text)
         ? 'This browser cannot encode video'
-        : `${text}: try a smaller size or another codec`,
+        : hint
+          ? `${text}: try a smaller size or another codec`
+          : text,
       undefined,
       e,
     );
@@ -169,17 +265,16 @@ async function saveScene(host: TaskHost) {
 /** Renders and encodes the animation; the result's file is the encoder's whole output (held in memory, EC-400). */
 export async function runVideo(
   host: TaskHost,
-  backend: VideoRendererBackend,
+  encoders: ComposedEncoders,
   args: VideoExportArgs,
   signal: AbortSignal,
   progress: Progress,
 ): Promise<VideoResult> {
   const { ctx, engine } = host;
-  const plan = await videoPlan(host, backend, args);
-  const r = resolveArgs(host, args);
+  const { plan, backend, r, encoderArgs } = await planned(host, encoders, args);
   const transparent = plan.codec === 'vp9' && args.encoding?.alpha === 'keep';
   const config = { width: plan.width, height: plan.height, fps: plan.fps };
-  const { values } = await encoderFor(backend, config, args, plan.format);
+  const { values } = await encoderFor(backend, config, encoderArgs, plan.format, plan.codec);
   // the clock first: held by another run, refused before anything is prepared (the pass, the scene)
   if (ctx.clock.held) throw codedError('struct.video.busy', 'Another run is rendering frame by frame');
   const stepper = ctx.clock.hold();

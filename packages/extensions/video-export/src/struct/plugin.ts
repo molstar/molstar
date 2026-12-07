@@ -18,8 +18,14 @@ import {
   type StructExtensionContext,
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import type { VideoRendererBackend } from '../backend.js';
-import { alignmentOf, type BackendOption, backendLoader, backendValues, listEncoders } from './encoders.js';
+import {
+  alignmentOf,
+  type BackendOption,
+  backendValues,
+  type ComposedEncoders,
+  composedEncoders,
+  listEncoders,
+} from './encoders.js';
 import { runVideo, videoPlan } from './run.js';
 import { animationOptions, defaultAnimation, type Engine, otherAnimations, type TaskHost } from './tasks.js';
 import {
@@ -34,9 +40,10 @@ import {
   type VideoResult,
 } from './types.js';
 
-/** The composition's options (`videoExport({ backend })`): the encoder, the WebCodecs one by default. */
+/** The composition's options (`videoExport({ backend, fallback })`): the encoders (`composedEncoders`). */
 export interface VideoExportOptions {
   readonly backend?: BackendOption;
+  readonly fallback?: BackendOption | false;
 }
 
 /** Each plugin's engine (its engine hook's), by its models. */
@@ -96,13 +103,8 @@ const optional = <P extends PD.Any>(p: P): P => PD.Optional(p as PD.Base<unknown
 const sameOptions = (a: readonly AnimationOption[], b: readonly AnimationOption[]) =>
   JSON.stringify(a) === JSON.stringify(b);
 
-function commands(
-  ctx: StructExtensionContext,
-  model: Model,
-  host: TaskHost,
-  backend: () => Promise<VideoRendererBackend>,
-) {
-  const encoders = new Map<string, Promise<EncodersResult>>();
+function commands(ctx: StructExtensionContext, model: Model, host: TaskHost, encoders: ComposedEncoders) {
+  const listings = new Map<string, Promise<EncodersResult>>();
   const exportVideo: StructCommand<VideoExportArgs, VideoResult> = {
     id: Ids.export,
     title: 'Export a video',
@@ -126,15 +128,11 @@ function commands(
       frame: optional(PD.Value<object>({})),
     }),
     when: () => (host.engine.canvas3d ? true : { message: 'No view is attached', code: 'struct.view.none' }),
-    async dryRun(args): Promise<VideoPlan> {
-      const b = await backend();
-      return videoPlan(host, b, model.withDefaults(args));
-    },
+    dryRun: (args): Promise<VideoPlan> => videoPlan(host, encoders, model.withDefaults(args)),
     async run(args, _ctx, signal, options) {
-      const b = await backend();
       // the file kept until the next Render (EC-400)
       model.setLast(undefined);
-      const r = await runVideo(host, b, model.withDefaults(args), signal, (current, max, label) =>
+      const r = await runVideo(host, encoders, model.withDefaults(args), signal, (current, max, label) =>
         options.onProgress?.({ current, max, label }),
       );
       model.setLast(r);
@@ -159,11 +157,11 @@ function commands(
     async run(args) {
       // cached by its args for the session: a check asked again per edit costs nothing
       const key = `${args.width}x${args.height}@${args.fps}`;
-      let r = encoders.get(key);
+      let r = listings.get(key);
       if (!r) {
-        r = backend().then((b) => listEncoders(b, args));
-        encoders.set(key, r);
-        r.catch(() => encoders.delete(key));
+        r = encoders.backend().then((b) => listEncoders(b, args));
+        listings.set(key, r);
+        r.catch(() => listings.delete(key));
       }
       const value = await r;
       return { data: value, changed: false, message: `${value.options.filter((o) => o.ok).length} encoders` };
@@ -174,7 +172,7 @@ function commands(
 
 /** The loaded part with the composition's options. */
 export function videoExtension(options: VideoExportOptions = {}): StructExtension {
-  const backend = backendLoader(options.backend);
+  const encoders = composedEncoders(options);
   const parts = new WeakMap<object, { model: Model; host: TaskHost }>();
   const partOf = (ctx: StructExtensionContext) => {
     let part = parts.get(ctx.models);
@@ -205,7 +203,7 @@ export function videoExtension(options: VideoExportOptions = {}): StructExtensio
     models: (ctx) => ({ video: partOf(ctx).model }),
     commands: (ctx) => {
       const { model, host } = partOf(ctx);
-      return commands(ctx, model, host, backend);
+      return commands(ctx, model, host, encoders);
     },
   };
 }

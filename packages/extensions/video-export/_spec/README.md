@@ -8,12 +8,13 @@ they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`,
 
 ## Lazy
 
-- `./struct-plugin` exports `videoExport({ backend? })` and `VideoExport` (a `LazyStructExtension`: the WebCodecs
-  encoder), the ids and the shapes as types; `./struct-viewer` exports `VideoExportViews` (the `export-output` place,
-  its id and label, its view a `chunkView`) and `loadAnimationView`. The stubs import `src/struct/ids.ts` only. Why: the
-  app's start carries the ids (about 0.6 kB with both stubs); the plugin part (`src/struct/plugin.ts`) loads at the
-  first use (a command, the Animation side shown), the encoder library (`mediabunny`) is a chunk of its own loaded by
-  the first `video.encoders` or run.
+- `./struct-plugin` exports `videoExport({ backend?, fallback? })` and `VideoExport` (a `LazyStructExtension`: the
+  WebCodecs encoder, the H.264 WASM one its MP4 fallback), the ids and the shapes as types; `./struct-viewer` exports
+  `VideoExportViews` (the `export-output` place, its id and label, its view a `chunkView`) and `loadAnimationView`. The
+  stubs import `src/struct/ids.ts` only. Why: the app's start carries the ids (about 0.6 kB with both stubs); the plugin
+  part (`src/struct/plugin.ts`) loads at the first use (a command, the Animation side shown), the encoder library
+  (`mediabunny`) is a chunk of its own loaded by the first `video.encoders` or run, the H.264 WASM encoder
+  (`h264-mp4-encoder`) one loaded only when an MP4 needs the fallback.
 - Biome holds both entries and `src/struct/` to core, io, model, graphics, the Struct\* plugin and viewer and ui (no
   `@molstar/plugin`): the engine is reached through the hook's handle; the engine's exportable animations through the
   plugin's `engine/animations.ts`, imported by the hook.
@@ -59,9 +60,10 @@ unavailable option (`disableChoices`), the reason under the label, not picked.
 
 In order (`run.ts`): resolve the task, the frames (`ceil(length × fps)`, or the task's own) and the frame (the shared
 frame: the export model's request unless `frame` is given); the plan (the image path's, the frame renderer's own
-rounding, `frameRegion`, the sides rounded down to the codec's: even for H.264 and H.265, EC-394; a drawn crop every
-frame, Auto-crop the whole frame, EC-396); check the encoder (`resolveVideoParams`); the frame renderer (plugin › Canvas
-› Image); hold the clock (plugin › Ports); start the task; then for each frame the task's frame, the clock stepped to
+rounding, `frameRegion`, the sides rounded down to the codec's: even for H.264 and H.265, EC-394, before the codec is
+asked where it is known: MP4's H.264 or the one chosen, since H.264 refuses an odd side; a drawn crop every frame,
+Auto-crop the whole frame, EC-396); check the encoder (`resolveVideoParams`); the frame renderer (plugin › Canvas ›
+Image); hold the clock (plugin › Ports); start the task; then for each frame the task's frame, the clock stepped to
 `t0 + i × 1000 / fps` to the microsecond, `t0` a whole millisecond (never a sum of steps), the frame read as RGBA, added
 to the encoder at `i / fps`; finish. Progress: "Rendering frame 2 of 120", then "Finishing the file". Frames never wait
 for the screen (EC-309, EC-399).
@@ -86,6 +88,29 @@ VP9's alpha in WebM or MKV), `quantized` (the H.264 WASM encoder: MP4 and H.264 
 `plain` (a custom one: its defaults). The frames are opaque on the look's background unless VP9 keeps alpha (EC-395):
 v5's `customBackground` is the look's.
 
+- **MP4 is H.264** unless another codec is chosen (Encoding › Codec, `encoding.codec`): the sides rounded to even, then
+  H.264 asked; where it cannot encode at that size, a refusal (`struct.video.no-encoder`), never the format's next
+  codec. Why: a player that opens MP4 (QuickTime Player) plays no VP8, VP9 or AV1 in it; a file that does not play is
+  worse than a refusal. A codec chosen stays possible, its label naming it ("MP4 (VP9)"). Another format with none
+  chosen: its first that encodes.
+- **The MP4 fallback** (`videoExport({ fallback })`, `composedEncoders`): an H.264 encoder for an MP4 as H.264 that the
+  backend cannot encode at the size (a browser's hardware H.264 ends near 4096 px a side) or at all (no WebCodecs). The
+  one given (a backend or its loader), else the H.264 WASM encoder where the backend is the default one, none where the
+  composition gives its own backend (it chose its encoder) or `false`. Only where H.264 itself cannot encode: the
+  backend asked again at the size with the defaults (no Encoding rows); where that encodes, the refusal was of the
+  person's settings (a bitrate ≤ 0, a profile the browser does not know) and it stands, in the backend's own words (no
+  size hint). A fallback that fails to load is `struct.video.failed` ("The H.264 encoder could not load: …") and is not
+  kept: the next use loads it again (each composed encoder is loaded once, a failed load dropped). The plan says it
+  (`software`: "H.264 in software" on the output line). Quality's presets become its quantization
+  (`SoftwareQuantization`: Low 28, Medium 23, High 18, Very high 14; a Custom bitrate 18; a quantization given wins);
+  what it has no equivalent for, set by the person (a Custom bitrate, a keyframe interval other than 2 s, a codec
+  profile, a preference for hardware), is said (`unused`: "bitrate not used" after it), never dropped silently. Its
+  refusal stands, never another codec: the WASM encoder writes H.264 level 5.1 at most (Baseline), so at most 36,864
+  macroblocks a frame and 543 a side (`H264WasmLimits`): "At most 4096 × 2304 for MP4"; and at most 983,040 macroblocks
+  a second (macroblocks × fps, `validate` with the frame rate): the highest rate at that size, "At most 26 fps at 4096 ×
+  2304 for MP4". Why the bound: past it the stream still says 5.1 and a player may refuse it; far past it the encoder
+  aborts.
+
 ## Defaults
 
 Each a setting (`config.video`, plugin › Configuration, Extensions' areas): `config.video.defaults` (`video.export`'s
@@ -99,23 +124,26 @@ scene, a story's step or a trajectory's frame, before the run fails; never settl
 | Spin                      | 1 turn, 4 s, the view's up axis, counter-clockwise from above                            |
 | Rock                      | ±10°, 1 swing, 4 s, the up axis                                                          |
 | Story, Trajectory         | the whole story; a frame per video frame, once, forward, every structure with frames     |
-| frame rate, format, codec | 30 fps (1–120); MP4, H.264 (else the format's first that encodes)                        |
+| frame rate, format, codec | 30 fps (1–120); MP4, H.264 (never another codec silently; another format: its first)     |
 | quality                   | High; Custom bitrate 8 Mbps, variable; keyframe interval 2 s; hardware acceleration auto |
 | size, crop, transparency  | the shared frame's, even sides for H.264 and H.265; a drawn crop, else the whole; opaque |
 | name                      | `<entries>_<animation>` with the format's extension (`1tqn_spin.mp4`)                    |
 
 ## Viewer part
 
-`src/struct/viewer.tsx` over `animation-model.ts` (DOM-free): below the shared frame (viewer › Export, Outputs) one form
+`src/struct/viewer.ts` over `animation-model.ts` (DOM-free): below the shared frame (viewer › Export, Outputs) one form
 (Animation, the task's rows by `hideIf`, Length where it is the task's or asked for, Frame rate 24 · 25 · 30 · 50 · 60 ·
 Custom, Format, Quality or Quantization, Encoding folded: Preset, Codec, bitrate, Advanced; Name) and Other's form; the
 footer (`ActionFooter`): "Checking the encoder…", greyed with the dry run's refusal, the output line ("1288 × 720 · 120
-frames · 4.0 s · 1290 → 1288 px for H.264", "Narration is not recorded": EC-394, EC-401), Render; "Saved 1tqn_spin.mp4 ·
-4.2 MB" with Save again and ✕ (the file kept until ✕, the next Render or the view goes, EC-400); "Cancelled · nothing
-saved". v5's presets (Balanced, Fast preview, High quality, Smooth motion) set the frame rate and the quality. Axis
-Custom is v5's free vector (x, y, z in camera space). The form opens on `config.video.defaults`, every row they name,
-and sends its values back as they are. A run's result is the plugin's (`video.last`): saved when it ends even if the
-view went meanwhile, and shown by the next view with Save again and ✕.
+frames · 4.0 s · 1290 → 1288 px for H.264", "H.264 in software", "Narration is not recorded": EC-394, EC-401), Render; a
+file kept on the footer's row, no block of its own: the info line says it ("Saved 1tqn_spin.mp4 · 0.9 MB"), the footer's
+`dismiss` ends it (an `x`, "Clear the file": back to the output line), Save again is its `secondary` (muted), both drawn
+only while there is a file (the file kept until cleared, the next Render or the view goes, EC-400). Why: the file, what
+drops it and what saves it again read as one line, where the output line was; "Cancelled · nothing saved". v5's presets
+(Balanced, Fast preview, High quality, Smooth motion) set the frame rate and the quality. Axis Custom is v5's free
+vector (x, y, z in camera space). The form opens on `config.video.defaults`, every row they name, and sends its values
+back as they are. A run's result is the plugin's (`video.last`): saved when it ends even if the view went meanwhile, and
+shown by the next view with Save again and its `x`.
 
 ## v5's options
 
@@ -125,6 +153,6 @@ Axis; Unwind assembly, Spin structure, Animate time → Other; State snapshots �
 → Story (this step's animation); Animate trajectory mode, direction, duration → Mode, Direction, Pacing; Resolution →
 the shared frame; Frame rate; Format; Codec → Encoding › Codec; Quality, Custom bitrate → Quality; presets → Encoding ›
 Preset; Hardware acceleration, Codec profile, Keyframe interval, Transparency → Encoding › Advanced; the WASM
-Quantization → Quality's place; Render, Save Animation, Clear → Render, Save again, ✕; the headless `saveAnimation` →
-`video.export` headless (a canvas host and `videoExport({ backend: H264WasmBackend })`); `customBackground` → the look's
-background.
+Quantization → Quality's place; Render, Save Animation, Clear → Render, Save again, the info line's `x`; the headless
+`saveAnimation` → `video.export` headless (a canvas host and `videoExport({ backend: H264WasmBackend })`);
+`customBackground` → the look's background.
