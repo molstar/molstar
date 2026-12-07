@@ -19,7 +19,15 @@ import { helpOf, withHelp } from './help.js';
 import type { ParamsFormLabels } from './labels.js';
 import { ChangedMark } from './params-changed.js';
 import { ColorRow, control, Unclaimed } from './params-fields.js';
-import { Collapsible, ExpandButton, PageLink, PresetsRow, ScriptControl, SelectRow } from './params-folds.js';
+import {
+  Collapsible,
+  ExpandButton,
+  PageLink,
+  PresetsRow,
+  ScriptControl,
+  SelectRow,
+  SwitchControl,
+} from './params-folds.js';
 import {
   at,
   availableAt,
@@ -35,7 +43,6 @@ import {
 import { type ParamsSearch, searchRest } from './params-search.js';
 import { ObjectListRow } from './params-list.js';
 import { drawEditor, withDisabled, withError } from './params-row-wrap.js';
-import { SwitchControl } from './params-switch.js';
 import { PresetsButton, presetIndex } from './presets.js';
 
 /** A form's rows at a level (the top of a form, an object list's item). */
