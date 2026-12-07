@@ -49,25 +49,53 @@ export function movedOrder(items: readonly EffectOrderItem[], from: number, to: 
   return Object.fromEntries(ids.map((id, i) => [id, slots[i]]));
 }
 
+/** An order as a key, its entries sorted: what was sent compared with what the look has. */
+const orderKey = (order: Readonly<Record<string, number>> | undefined) =>
+  JSON.stringify(Object.entries(order ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+
 /**
  * The order of view `view`'s chain, followed (the look's, an undo, another canvas), and its moves. A move shows at once
  * and the next builds on it: while moves are on their way the list is the order as moved (each sends it whole), so two
- * quick keys never lose one; the look's again once they settled.
+ * quick keys never lose one. The order as moved stands only on what it was made from: the look changed by anything but
+ * this model's own sends (an undo, another edit) or what the canvas draws changed, it is dropped and the list is the
+ * look's again, so a later move never sends an undone one again.
  */
 export class EffectOrderModel {
   readonly items: ReadonlyState<readonly EffectOrderItem[]>;
   /** The order as moved, while its runs are on their way. */
   readonly #moved = new State<readonly EffectOrderItem[] | undefined>(undefined);
+  /** The orders this model sent while the order as moved stands (its own changes of the look). */
+  readonly #sent = new Set<string>();
   #sending = 0;
+  readonly #subs: { unsubscribe(): void }[] = [];
 
   constructor(
     private readonly plugin: StructPlugin,
     private readonly view = 'main',
   ) {
-    this.items = derive(
-      [plugin.models.canvas.committedLook(view), plugin.models.canvas.drawn, this.#moved],
-      (look, drawn, moved) => moved ?? effectOrderOf(drawn, look),
+    const look = plugin.models.canvas.committedLook(view);
+    const drawn = plugin.models.canvas.drawn;
+    this.items = derive([look, drawn, this.#moved], (l, d, moved) => moved ?? effectOrderOf(d, l));
+    let lastLook = look.value;
+    let lastDrawn = drawn.value;
+    this.#subs.push(
+      look.subscribe((l) => {
+        if (l === lastLook) return;
+        lastLook = l;
+        if (this.#moved.value && !this.#sent.has(orderKey(l.effectOrder))) this.#drop();
+      }),
+      drawn.subscribe((d) => {
+        if (d === lastDrawn) return;
+        lastDrawn = d;
+        if (this.#moved.value) this.#drop();
+      }),
     );
+  }
+
+  /** The order as moved no longer stands: the look's shows. */
+  #drop() {
+    this.#sent.clear();
+    this.#moved.set(undefined);
   }
 
   /**
@@ -79,6 +107,7 @@ export class EffectOrderModel {
     if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return false;
     const order = movedOrder(items, from, to);
     const moved = items.map((i) => ({ ...i, rank: order[i.id] })).sort((a, b) => a.rank - b.rank);
+    this.#sent.add(orderKey(order));
     this.#moved.set(moved);
     this.#sending += 1;
     try {
@@ -90,7 +119,11 @@ export class EffectOrderModel {
       return r.ok;
     } finally {
       this.#sending -= 1;
-      if (this.#sending === 0) this.#moved.set(undefined);
+      if (this.#sending === 0) this.#drop();
     }
+  }
+
+  dispose() {
+    for (const s of this.#subs.splice(0)) s.unsubscribe();
   }
 }

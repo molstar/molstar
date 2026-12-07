@@ -15,7 +15,7 @@ import { MultiSamplePass } from '@molstar/graphics/canvas3d/passes/multi-sample'
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { type StandInComposition, standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasCardModel } from '../views/looks/canvas-card-model.js';
 import { movedOrder } from '../views/looks/effect-order.js';
 import { SettingsViewModel } from '../views/settings/settings-model.js';
@@ -245,6 +245,43 @@ describe("the effects' order (one row opening a list of the effects the canvas l
     await m.plugin.settle();
     expect(ids()).toEqual([b, c, a, ...rest]);
     expect(m.plugin.models.history.steps.value.length).toBe(steps + 2);
+  });
+
+  it('an undo while a move is on its way drops the order as moved: the next move never sends the undone one', async () => {
+    const m = await on(Everything);
+    const order = m.card.order;
+    const ids = () => order.items.value.map((i) => i.id);
+    const [a, b, c, ...rest] = ids();
+    // the move's run committed but not yet answered (its promise held)
+    const run = m.plugin.commands.run.bind(m.plugin.commands);
+    let release!: () => void;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const spy = vi.spyOn(m.plugin.commands, 'run').mockImplementation(((id: string, args: object, o?: object) =>
+      id === 'canvas.set'
+        ? run(id as never, args as never, o as never).then(async (r) => {
+            await held;
+            return r;
+          })
+        : run(id as never, args as never, o as never)) as never);
+    try {
+      const first = order.move(0, 1);
+      await m.plugin.settle();
+      expect(ids().slice(0, 3)).toEqual([b, a, c]);
+      await m.plugin.commands.run('history.undo', {});
+      await m.plugin.settle();
+      // the look's again: the order as moved stood on the look the undo took back
+      expect(ids()).toEqual([a, b, c, ...rest]);
+      const second = order.move(0, 2);
+      release();
+      await Promise.all([first, second]);
+      await m.plugin.settle();
+      expect(ids()).toEqual([b, c, a, ...rest]);
+    } finally {
+      release();
+      spy.mockRestore();
+    }
   });
 
   it('ties are spread before a move: each effect a number of its own', () => {

@@ -368,5 +368,6 @@ export class CanvasCardModel {
 
   dispose() {
     for (const s of this.#subs) s.unsubscribe();
+    this.#order.dispose();
   }
 }
