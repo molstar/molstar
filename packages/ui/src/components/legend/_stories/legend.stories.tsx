@@ -104,8 +104,8 @@ function ActingLegend(props: { items: readonly LegendItem[] }) {
           anchor.closest<HTMLElement>('.msui-root') ?? document.body,
           anchor,
           [
-            { label: 'Show only this', run: () => shown.set(new Set([id])) },
-            { label: 'Show all', run: () => shown.set(new Set(props.items.map((i) => i.id!))) },
+            { id: 'only', label: 'Show only this', run: () => shown.set(new Set([id])) },
+            { id: 'all', label: 'Show all', run: () => shown.set(new Set(props.items.map((i) => i.id!))) },
           ],
           open.onClose,
           { pointer: !open.keyboard },

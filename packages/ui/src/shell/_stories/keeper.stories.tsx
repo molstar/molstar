@@ -32,7 +32,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   ...extra,
 });
 
-const shellStory = (options: DemoOptions, note: string, controls?: () => HTMLElement): StoryObj => ({
+const shellStory = (options: DemoOptions, note: string, controls?: () => Node): StoryObj => ({
   render: () =>
     story(() => (
       <div style="display: grid; grid-template-rows: auto 1fr; height: 100vh;">
@@ -125,7 +125,8 @@ export const Keeper: StoryObj = {
         <div style="display: grid; grid-template-rows: auto 1fr; height: 100vh;">
           <div style={page}>
             <Note>
-              The keeper writes the layout 150 ms after the last change. Writes so far: {writes.map((w) => w.length)}.
+              The keeper writes the layout 150 ms after the last change. Writes so far:{' '}
+              {() => writes.value.map((w) => w.length).join(', ')}.
             </Note>
           </div>
           <DemoShell

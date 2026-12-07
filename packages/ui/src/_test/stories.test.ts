@@ -79,6 +79,7 @@ describe('a story file exports only stories', () => {
   it('every story file exports its meta and story objects only, or what its excludeStories names', {
     tags: ['medium'],
   }, async () => {
+    // written as is: Vite replaces the call (its type declared below)
     const modules = import.meta.glob<Record<string, unknown>>('../**/*.stories.{ts,tsx}');
     expect(Object.keys(modules).length).toBe(files.length);
     const found: string[] = [];
@@ -124,3 +125,10 @@ const isPlain = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === Object.prototype;
 
 const isStory = (v: unknown) => isPlain(v) && Object.keys(v).every((k) => StoryKeys.has(k));
+
+// Vite's `import.meta.glob` (the package's types leave Vite's client types out)
+declare global {
+  interface ImportMeta {
+    glob<T>(pattern: string): Record<string, () => Promise<T>>;
+  }
+}

@@ -100,7 +100,7 @@ describe('ToolChip', () => {
           { value: 'a', label: 'A' },
           { value: 'b', label: 'B' },
         ],
-        value: new State('a'),
+        value: 'a',
       },
     } as StageTool);
     const { chip } = mount(tool);
@@ -135,7 +135,7 @@ describe('ToolChip', () => {
           { value: 'a', label: 'A' },
           { value: 'b', label: 'B' },
         ],
-        value: new State('a'),
+        value: 'a',
       },
     } as StageTool);
     const { chip } = mount(tool);

@@ -122,7 +122,14 @@ describe('Toolbar: a caption kept whole (styles §10)', () => {
             items: [
               { id: 'whole', icon: 'shield', title: 'Agree', caption: long, captionWhole: true, run: vi.fn() },
               { id: 'cut', icon: 'box', title: 'Other', caption: long, run: vi.fn() },
-              { id: 'menu', icon: 'box', title: 'Menu', caption: long, captionWhole: true, menu: [{ label: 'One' }] },
+              {
+                id: 'menu',
+                icon: 'box',
+                title: 'Menu',
+                caption: long,
+                captionWhole: true,
+                menu: [{ id: 'one', label: 'One' }],
+              },
             ],
           },
         ],

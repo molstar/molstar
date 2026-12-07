@@ -206,7 +206,7 @@ export const Frames: StoryObj = {
         models.dispose();
         long.dispose();
       });
-      const labels = { frame: 'Model', countedValue: (f: number, n: number) => `model ${f} of ${n}` };
+      const labels = { frame: 'Model', countedValue: (f: string, n: string) => `model ${f} of ${n}` };
       return (
         <Backdrop>
           <PlaybackBar sequence={models} frames label="Trajectory" labels={labels} />

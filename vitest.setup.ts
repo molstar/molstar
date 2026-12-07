@@ -21,6 +21,12 @@ const reportRoots = !!process.env.MOLSTAR_REPORT_ROOTS;
   delete: (scope: { dispose(): void }) => rootScopes.delete(scope),
 };
 
+// The module state a file leaves that the libraries reset themselves (the announcer's unsaid words): a module adds its
+// reset when it loads, once a worker (the set is kept on the global, as this module runs again for each file), and each
+// runs when a file ends.
+const TestResets = Symbol.for('molstar.test.resets');
+const testResets = ((globalThis as Record<symbol, Set<() => void> | undefined>)[TestResets] ??= new Set<() => void>());
+
 // The document a worker's DOM files share (vitest.config.ts: one project of DOM files, a worker kept across them), as
 // the first file found it: what a file leaves on it is put back when the file ends (below). Kept on the global, as the
 // worker's files share it and this module runs again for each.
@@ -128,6 +134,7 @@ afterAll(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   resetDocument();
+  for (const reset of testResets) reset();
   vi.unstubAllEnvs();
   vi.useRealTimers();
 });

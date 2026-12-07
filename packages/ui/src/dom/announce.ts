@@ -49,6 +49,14 @@ interface Pending {
 let pending: Pending[] = [];
 let asked = false;
 
+// A test setup's resets (`vitest.setup.ts`: run when a file ends): words a file asked for and never flushed are dropped,
+// so a later file of the worker does not hear them; absent in apps
+const TestResets = Symbol.for('molstar.test.resets');
+(globalThis as { [TestResets]?: Set<() => void> })[TestResets]?.add(() => {
+  pending = [];
+  asked = false;
+});
+
 function ask(): void {
   if (asked) return void requestFrame(); // a tick asked on a clock that is gone (fake timers) is asked again
   asked = true;

@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { ordered, overridden } from '../contributions.js';
+import { type Contributed, ordered, overridden } from '../contributions.js';
 
 // Ordered contributions (shell §2, Keeping the layout and its contributions): an id list with a rest marker, overrides.
 
@@ -15,7 +15,8 @@ const entries = [
   { id: 'c', title: 'C' },
   { id: 'd', title: 'D' },
 ];
-const ids = (r: { entries?: readonly { id: string }[] }) => r.entries?.map((e) => e.id);
+const entriesOf = <T>(r: Contributed<T>) => (r.refused === undefined ? r.entries : undefined);
+const ids = (r: Contributed<{ id: string }>) => entriesOf(r)?.map((e) => e.id);
 
 describe('ordered', () => {
   it('puts the listed ids first, in the list, the rest at the marker in their own order', () => {
@@ -49,7 +50,7 @@ describe('ordered', () => {
 describe('overridden', () => {
   it('removes an entry for null, patches one keeping its id, leaves the rest', () => {
     const r = overridden(entries, { b: null, c: { title: 'Changed', id: 'z' } });
-    expect(r.entries).toEqual([
+    expect(entriesOf(r)).toEqual([
       { id: 'a', title: 'A' },
       { id: 'c', title: 'Changed' },
       { id: 'd', title: 'D' },
@@ -57,10 +58,10 @@ describe('overridden', () => {
   });
 
   it('ignores an override of an id that is not there (it may register later)', () => {
-    expect(overridden(entries, { nope: null, later: { title: 'X' } }).entries).toEqual(entries);
+    expect(entriesOf(overridden(entries, { nope: null, later: { title: 'X' } }))).toEqual(entries);
   });
 
   it('returns the same entries for no overrides', () => {
-    expect(overridden(entries, {}).entries).toEqual(entries);
+    expect(entriesOf(overridden(entries, {}))).toEqual(entries);
   });
 });

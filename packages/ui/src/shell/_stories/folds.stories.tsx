@@ -161,7 +161,7 @@ export const NonRemovable: StoryObj = {
           s.registerViews([
             sideView('pinned', 'Pinned', 'pin', { home: 'left', order: 2, removable: false }),
             sideView('index', 'Index', 'list-tree', { home: 'left', order: 3, removable: false }),
-            sideView('scratch', 'Scratch', 'notebook', { home: 'left', order: 4 }),
+            sideView('scratch', 'Scratch', 'scroll-text', { home: 'left', order: 4 }),
           ]);
           s.show('pinned');
         }}

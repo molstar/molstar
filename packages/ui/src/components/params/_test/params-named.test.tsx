@@ -89,7 +89,7 @@ describe('ParamsForm: every control is named by its row', () => {
         'a',
         { a: PD.Text('a'), b: PD.Numeric(1) },
         (v: any) => (typeof v === 'number' ? 'b' : 'a'),
-        (v: any, c: string) => (c === 'b' ? 1 : 'a'),
+        (_v: any, c: PropertyKey) => (c === 'b' ? 1 : 'a'),
       ),
       items: PD.ObjectList({ name: PD.Text('c') }, (e) => e.name, { defaultValue: [{ name: 'a' }] }),
       shown: PD.Converted(

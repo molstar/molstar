@@ -187,7 +187,7 @@ describe('a row’s focus', () => {
     const matches = Element.prototype.matches;
     Element.prototype.matches = function (this: Element, s: string) {
       return s === ':focus-visible' ? this === document.activeElement : matches.call(this, s);
-    };
+    } as typeof matches;
     onTestFinished(() => {
       Element.prototype.matches = matches;
     });

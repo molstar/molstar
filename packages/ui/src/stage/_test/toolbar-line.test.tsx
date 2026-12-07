@@ -229,7 +229,7 @@ describe('the three fits', () => {
     const { slot, model, tool } = setup(1400);
     model.setSize(400, 300);
     flush();
-    expect(slot.querySelector('[data-line-segment="tools"]')!.hidden).toBe(true);
+    expect(slot.querySelector<HTMLElement>('[data-line-segment="tools"]')!.hidden).toBe(true);
     const one = slot.querySelector<HTMLElement>('[data-line-segment="one"]')!;
     expect(one.hidden).toBe(false);
     const button = named(one, 'Tools and options')!;

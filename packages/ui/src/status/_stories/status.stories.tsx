@@ -28,7 +28,7 @@ function Stage(props: { children: (box: () => HTMLElement | undefined) => Child;
   let box: HTMLElement | undefined;
   return (
     <div
-      tabindex="-1"
+      tabIndex={-1}
       ref={(el: HTMLElement) => {
         box = el;
         onCleanup(installTooltips(el));

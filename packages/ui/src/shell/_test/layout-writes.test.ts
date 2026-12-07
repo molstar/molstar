@@ -266,7 +266,7 @@ describe('the layout’s index', () => {
       if (n.kind === 'split') for (const c of n.children) walk(c, out);
       if (n.kind === 'main') {
         if (n.root) walk(n.root, out);
-        if (n.top) walk(n.top, out);
+        for (const b of n.bands ?? []) walk(b, out);
       }
       return out;
     };

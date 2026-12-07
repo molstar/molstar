@@ -12,7 +12,7 @@ import { Button } from '../../components/button/button.js';
 import { domView } from '../../dom/index.js';
 import { story } from '../../_stories/support.js';
 import type { Rect } from '../layout.js';
-import { type Docking, ShellModel, type ShellViewDef } from '../shell-model.js';
+import { type Docking as DockingMode, ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
 
 // Docking (shell §2.1): the same layout `beside` (the main area ends where the parts begin) and `over` (the main area
@@ -105,7 +105,7 @@ function Scene(props: { shell: ShellModel }) {
 }
 
 /** One shell of the stand-in layout: Files at the left, Properties and Outline at the right, Notes below. */
-function DockingShell(props: { docking: Docking; folded?: boolean; split?: boolean }) {
+function DockingShell(props: { docking: DockingMode; folded?: boolean; split?: boolean }) {
   const shell = new ShellModel({ docking: props.docking, moves: 'all', sizes: { left: 200, right: 240, bottom: 120 } });
   shell.registerViews([
     sideView('files', 'Files', 'folder-open', { home: 'left' }),

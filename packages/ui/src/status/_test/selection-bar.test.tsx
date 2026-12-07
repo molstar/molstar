@@ -12,6 +12,7 @@ import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CommandItem } from '../../commands/items.js';
+import type { IconName } from '../../icons.js';
 import { type Child, flush, render } from '../../dom/index.js';
 import { SelectionBar, type SelectionKindCount } from '../selection-bar.js';
 import { DefaultStatusLabels } from '../status-line.js';
@@ -460,7 +461,7 @@ describe('SelectionBar', () => {
   it("icon only hides an action's words by its own rule, the ✕ and ⋯ never shrink", () => {
     const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '../_generated/selection-bar.module.css.ts'));
     try {
-      const act = (id: string, label: string, icon?: string): CommandItem => ({
+      const act = (id: string, label: string, icon?: IconName): CommandItem => ({
         id,
         label,
         ...(icon ? { icon } : {}),

@@ -234,7 +234,7 @@ describe('Legend, entries changing under an open menu', () => {
     const t = mount({
       items,
       menu: (id, anchor, open) =>
-        openMenuBelow(document.body, anchor, [{ label: `Rename ${id}`, run() {} }], () => {
+        openMenuBelow(document.body, anchor, [{ id: 'rename', label: `Rename ${id}`, run() {} }], () => {
           closed();
           open.onClose();
         }),

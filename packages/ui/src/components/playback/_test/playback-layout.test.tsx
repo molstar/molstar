@@ -71,7 +71,9 @@ async function fit(html: string, width: number, selector: string): Promise<Fit> 
         const b = el.getBoundingClientRect();
         if (b.width === 0 || el.closest('svg') !== (el.tagName === 'svg' ? el : null)) continue;
         if (b.right > r.right + 0.5 || b.left < r.left - 0.5)
-          outside.push(`${el.tagName.toLowerCase()}.${String(el.className.baseVal ?? el.className)}`);
+          outside.push(
+            `${el.tagName.toLowerCase()}.${String((el.className as unknown as { baseVal?: string }).baseVal ?? el.className)}`,
+          );
       }
       const parts = [...box.querySelectorAll<HTMLElement>('[data-row] > *, section > *')]
         .map(
