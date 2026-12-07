@@ -30,3 +30,11 @@ where. Nothing here is final until the authors read it.
 - M2 amended: a held Shift+↑↓ steps a row a repeat; "never a key repeat" scoped to Mod+A and Escape
   (`design/menus-and-selection.md`).
 - GRAMMAR: a `VirtualList` with a selection gets one Tab stop (the last selected row, else the first), as M2 says.
+- ADOPT, the Scene eyes' cascade: the tree spec's two states (shown, or hidden while any child is hidden), no "mixed";
+  the Components group's "remember what I hid" retired (the cascade replaces it); a volume's press cascades to its
+  representations; a particle list's press leaves its cell box as it is; the inspector header's eye reads the node's
+  own state (a question: should it read the row's?).
+- ADOPT, the marks: Snapshots marked on a load from elsewhere, never on the person's own undo; a failed cell marks the
+  State tree and (by its log line) History.
+- ADOPT's browser case for the mark not built (Struct\* has no browser tier; a config change is a hot file): checked by
+  the orchestrator in the preview instead.
