@@ -138,7 +138,7 @@ const FunctionalGroups: FunctionalGroup[] = [
       { el: Elements.N, connectivity: 'connected', order: 1 },
     ],
     fp: 0,
-    yieldsToAromatic: true,
+    yieldsToAromatic: true, // optimal placement is best to let it to aromatization step
   },
   // *C(=N)N
   {

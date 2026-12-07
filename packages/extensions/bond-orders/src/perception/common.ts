@@ -312,8 +312,8 @@ export const enum Ambiguity {
   Sp2OrSp3InRing5 = 1,
   /** degree-2 atom whose single angle sits just below the sp2 threshold */
   Sp2OrSp3Borderline = 2,
-  /** ring S or Se with two neighbours: it gives its lone pair to the ring, its angle (~92° in a thiophene) says nothing */
-  LonePairInRing = 4,
+  /** ring S or Se with two neighbours: its geometry can't be trusted, the angle (~92° in a thiophene) says nothing of sp2 or sp3 */
+  RingSOrSe = 4,
 }
 
 /** An order nobody stated: `Computed` on distance bonds, `OrderUnknown` on struct_conn/CONECT bonds without one. */

@@ -127,8 +127,7 @@ function typeRingAtom(state: State, ringSet: Set<number>, i: number): RingAtomTy
     // a partner outside the residue has another heavy neighbour there
     exoTerminal = false;
   }
-  // the O-, S- and N-specific configurations (ketone, thione, imine) need a terminal partner: an ether O (aryl methyl
-  // ether) has no room for C=O
+  // the O-, S- and N-specific configurations (ketone, thione, imine) need a terminal partner
   const terminalPartner = exoTerminal ? exoPartner : undefined;
 
   for (const cfg of AromaticAtomConfigs) {

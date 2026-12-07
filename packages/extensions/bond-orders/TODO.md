@@ -32,26 +32,8 @@ then). The spec: [\_spec](_spec/README.md).
   A1AEC-A1AEF; thiamine ylides THD, TDM, TDN, TD7, TOT) is made aromatic, as the C counts 1 electron before its double
   is placed. Reaching for the exocyclic bond in Hückel is not the answer (the ring would not be aromatic): a scoring
   scheme instead, penalizing a stranded C and an N⁺ (the thiazolium).
-- **Linear (sp) atoms**: no step places two doubles on an sp atom (1X2, SZH, 0CN, NCS). The anti-aliasing pass even
-  demotes an sp atom whose neighbours are all sp2 to sp2, and the open-valence check keeps an sp N from two doubles or a
-  triple and a single (it would need a + charge). Labute (2005): once the candidate multiple bonds are placed, the sp
-  atoms are inspected first: a bond compatible with a triple takes it and the other is single; otherwise both are
-  doubles.
-- **S=O on a four-substituent S with one terminal O** (sulfoximine `*S(=O)(=N*)*`, sulfonimidamide, sulfonate-like with
-  a single terminal O): no pattern, and after the functional groups only sp2 atoms are considered for doubles, so the
-  S=O is never placed (11 tier A failures in a 1,000 sample half made of failures: 6AF, BSC, LNI, ...). The
-  three-substituent case is the `sulfinyl` pattern.
-- **C–S single-bond threshold**: Labute's 1.75 Å (`thresholds.ts`) sits below Allen et al. (1987) Car–S 1.76 Å and only
-  a few hundredths above aromatic C–S (thiophene, thiazole ~1.71–1.74 Å): a thiophene C–S over it is assigned single
-  (8C3: 1.755 and 1.760 Å, ideal coordinates). Right in any Kekulé structure, and a ring S no longer leaves the aromatic
-  candidates for it (`isRingLonePairDonor`, `markAmbiguous`); but the threshold separates C–S single from aromatic
-  poorly. Labute (2005) is less exposed: sulfur is standardized in a post-processing step.
 - **Stranded planar C next to a long C–O**: UF8 tier B, the ring C2=O1 is 1.399 Å in the model coordinates (no carbonyl
   by distance, no keto typing in Hückel), so C2 ends planar with single bonds only and its ring is not aromatic.
-  4FAB_FLU (Labute 2005, fluorescein): the xanthene's C1–O1 and C6–O3 are 1.358 and 1.359 Å, so neither takes the C=O
-  (either would do, the reference has C6=O3). A post-processing step could give such a stranded C its double to the
-  terminal O despite the length: it fixes the stranded atom and makes the ring aromatic. Check why
-  `assignStrandedToTerminal` (the last pass) does not take it.
 - **Benchmark report: no highlight for Kekulé swaps**: the L0 diff highlights every bond whose order differs, the
   swapped doubles of an aromatic ring and of a carboxylate included (197 in tier C: three phenyls lit, the failure is
   the thioacid's C71-O72). Highlight only what the canonical SMILES does not absorb.
