@@ -7,6 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DoubleClickMs } from '../views/scene/scene-pick.js';
 import { DomProbe, flush } from '@molstar/ui/dom';
@@ -79,6 +81,28 @@ describe('Scene', () => {
     await click(eye()!);
     const hidden = button(row(label), `Show ${label}`)!;
     expect(hidden.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('two structures, even of one name: no two rows eyes share a name (the structure after the parent)', async () => {
+    await open();
+    const names = () =>
+      [...scene().querySelectorAll<HTMLButtonElement>('[role="treeitem"] button[aria-pressed]')]
+        .map((b) => b.getAttribute('aria-label')!)
+        .filter((n) => /^(Hide|Show) /.test(n));
+    const one = names();
+    expect(one.every((n) => !/, 1CBS/i.test(n))).toBe(true);
+    const r = await S.plugin.api.data.loadData(
+      { data: readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'), 'utf8'), format: 'mmcif', copy: true } as never,
+      { origin: 'host' },
+    );
+    expect(r.ok).toBe(true);
+    await settle();
+    const all = names();
+    expect(all.length).toBeGreaterThan(one.length);
+    expect(all.filter((n, i) => all.indexOf(n) !== i)).toEqual([]);
+    // the first structure's rows took its label, the copy's its own: "(2)" tells them apart
+    expect(all.some((n) => /, 1CBS$/i.test(n))).toBe(true);
+    expect(all.some((n) => /, 1CBS \(2\)$/i.test(n))).toBe(true);
   });
 
   it("a keyboard press on an eye keeps the focus on that row's eye, though its name flips", async () => {
