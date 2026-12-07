@@ -729,6 +729,27 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
     );
   });
 
+  it('is the area spanned by where the pointer was and the flyout’s four corners (context-menu §2)', () => {
+    // beside its row: the pointer level with it
+    expect(aimsAt({ x: 50, y: 50 }, { x: 120, y: 30 }, Flyout)).toBe(true);
+    expect(aimsAt({ x: 50, y: 50 }, { x: 120, y: 70 }, Flyout)).toBe(true);
+    // above and beside its row (moved up to stay in the window): the pointer below it, heading under its far part
+    expect(aimsAt({ x: 50, y: 150 }, { x: 150, y: 125 }, Flyout), 'toward the far bottom corner').toBe(true);
+    expect(aimsAt({ x: 50, y: 150 }, { x: 150, y: 140 }, Flyout), 'flatter than the far corner').toBe(false);
+    // below and beside its row: the pointer above it, heading over its far part
+    expect(aimsAt({ x: 50, y: -50 }, { x: 150, y: -25 }, Flyout), 'toward the far top corner').toBe(true);
+    expect(aimsAt({ x: 50, y: -50 }, { x: 150, y: -40 }, Flyout), 'flatter than the far corner').toBe(false);
+    // on the left: the same, mirrored
+    const left = { left: 0, right: 160, top: 0, bottom: 100 } as DOMRect;
+    expect(aimsAt({ x: 310, y: 150 }, { x: 210, y: 125 }, left)).toBe(true);
+    // a move away, straight down, or none
+    expect(aimsAt({ x: 50, y: 150 }, { x: 30, y: 140 }, Flyout)).toBe(false);
+    expect(aimsAt({ x: 50, y: 150 }, { x: 50, y: 180 }, Flyout)).toBe(false);
+    expect(aimsAt({ x: 50, y: 150 }, { x: 50, y: 150 }, Flyout)).toBe(false);
+    // already over it
+    expect(aimsAt({ x: 50, y: 150 }, { x: 250, y: 50 }, Flyout)).toBe(true);
+  });
+
   it('a menu at a point and a menu beside a button: the diagonal keeps the flyout, a stop or a turn switches', () => {
     vi.useFakeTimers();
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {

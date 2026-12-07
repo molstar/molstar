@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { pointInPolygon2D } from '@molstar/core/math/geometry/polygon';
 import { type Child, createRoot, DomHost, isInside, menuItems, menuKeys, on, rememberFocus } from '../../dom/index.js';
 import { keyHint } from '../../commands/keys.js';
 import { Icon, type IconRef } from '../icon/icon.js';
@@ -75,7 +76,7 @@ export interface ContextMenuOptions {
    * How long the pointer rests on a submenu's row before its flyout opens (with no flyout open); default 300 ms. 0 turns
    * resting off: a click or a key opens a flyout, and it stays until another opens or it is closed. With a flyout open,
    * another row of its level switches at once, unless the pointer heads into the flyout (menu aim, `aimsAt`: inside the
-   * triangle from where it was to the flyout's near corners): the flyout then stays, and the switch waits until the
+   * area spanned by where it was and the flyout's four corners): the flyout then stays, and the switch waits until the
    * pointer stops (`AimStopMs`) or turns away. Why: a diagonal move into a flyout crosses the rows between.
    */
   readonly restMs?: number;
@@ -107,27 +108,28 @@ interface Point {
 }
 
 /**
- * Whether a move from `from` to `to` heads into `flyout` (menu aim): `to` lies inside the triangle from `from` to the
- * flyout's two corners nearest the menu (its left edge when it is right of `from`, its right edge otherwise), widened a
- * little so a move along its edge counts.
+ * Whether a move from `from` to `to` heads into `flyout` (menu aim, context-menu §2): `to` lies inside the area spanned
+ * by `from` and the flyout's four corners (their convex hull), the flyout widened a little above and below so a move
+ * along its edge counts. The four corners, not only the near two: a flyout reaching above or below its row (moved to
+ * stay in the window) is aimed at by a move toward its far side too. A still pointer aims at nothing.
  */
 export function aimsAt(from: Point, to: Point, flyout: { left: number; right: number; top: number; bottom: number }) {
   if (from.x === to.x && from.y === to.y) return false;
-  const right = flyout.left >= from.x;
-  const x = right ? flyout.left : flyout.right;
-  // not moving toward its side
-  if (right ? to.x < from.x : to.x > from.x) return false;
   const slack = 8;
-  const a = from;
-  const b = { x, y: flyout.top - slack };
-  const c = { x, y: flyout.bottom + slack };
-  const side = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
-  const d1 = side(a, b, to);
-  const d2 = side(b, c, to);
-  const d3 = side(c, a, to);
-  const neg = d1 < 0 || d2 < 0 || d3 < 0;
-  const pos = d1 > 0 || d2 > 0 || d3 > 0;
-  return !(neg && pos);
+  const top = flyout.top - slack;
+  const bottom = flyout.bottom + slack;
+  if (to.x >= flyout.left && to.x <= flyout.right && to.y >= top && to.y <= bottom) return true;
+  // The hull of a point and a box is the box and the triangles from the point to each of the box's edges.
+  const corners: [number, number][] = [
+    [flyout.left, top],
+    [flyout.right, top],
+    [flyout.right, bottom],
+    [flyout.left, bottom],
+  ];
+  for (let i = 0; i < 4; i++) {
+    if (pointInPolygon2D(to.x, to.y, [[from.x, from.y], corners[i], corners[(i + 1) % 4]])) return true;
+  }
+  return false;
 }
 
 /**

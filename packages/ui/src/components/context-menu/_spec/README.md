@@ -24,10 +24,12 @@ below are here; the rest is in the code's comments and the styles spec (styles Â
 ## 2. Submenus: menu aim
 
 - With no flyout open, resting on a submenu's row (`restMs`, 300 ms) opens it. With one open, another row of its level
-  takes over at once, unless the pointer heads into the flyout (`aimsAt`: inside the triangle from where it was to the
-  flyout's near corners): the flyout stays, each move restarting the wait, and the row under the pointer takes over once
-  it stops (`AimStopMs`, 100 ms) or turns away. Why: a diagonal move into a flyout crosses the rows between; a time
-  window alone switched or closed it under the pointer.
+  takes over at once, unless the pointer heads into the flyout (`aimsAt`: inside the area spanned by where it was and
+  the flyout's four corners, their convex hull, the flyout widened 8 px above and below): the flyout stays, each move
+  restarting the wait, and the row under the pointer takes over once it stops (`AimStopMs`, 100 ms) or turns away. Why:
+  a diagonal move into a flyout crosses the rows between; a time window alone switched or closed it under the pointer;
+  the four corners, not the near two: a flyout moved to stay in the window reaches above or below its row, and a move
+  toward its far part is aimed at it too.
 - **The side with room** (`flyoutSide`): a flyout opens to the right of its menu unless it would leave the window, then
   to the left; never over its parent menu. Where neither side holds it whole, it opens on the roomier side, as wide as
   the room there, clipped, its labels cut with an ellipsis (`data-narrow`). Why: clamped into the window, it covered the
