@@ -53,12 +53,14 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   select-all and its Escape; a held key acts once, and a held Escape does not run the next rung. The text-field rule is
   the keymap's (commands §6.1), repeated until `commands/keys` exports it.
 - **A range's count is said**: a Shift+Home or Shift+End (`extendFrom(from, to, true)`: the list tells an end from a
-  step) and Mod+A (`fromKey`) say how many rows the selection holds after it, once a gesture, through the announcer (dom
-  §7): `said(count)`, the list's words (`ListSelectionOptions.said`; a list that builds its own `ListSelection`,
-  `GroupedList` and `OptionList`, takes them as its `said` prop), else `DefaultRangeSaid` ("998 selected"). A Shift+↑↓
-  and a press say nothing (a row a step: the rows drawn say it), nor a Shift+End that is a click (no anchor, no row to
-  range from), nor `all()` called by the app (its own command says its result). Why: a range to an end selects up to
-  thousands of rows and a screen reader hears only the focused one.
+  step) and Mod+A (`fromKey`) say how many rows the range asked the port for (its `set`: the app's port may land
+  another, a member of its own kept), once a gesture, through the announcer (dom §7), from the focused element (a key's
+  gesture: the list has the focus, so a list in a modal is heard in it): `said(count)`, the list's words
+  (`ListSelectionOptions.said`; a list that builds its own `ListSelection`, `GroupedList` and `OptionList`, takes them
+  as its `said` prop), else `DefaultRangeSaid` ("998 selected"). A Shift+↑↓ and a press say nothing (a row a step: the
+  rows drawn say it), nor a Shift+End that is a click (no anchor, no row to range from), nor a range that took none
+  (Mod+A on an empty list or one of disabled rows), nor `all()` called by the app (its own command says its result).
+  Why: a range to an end selects up to thousands of rows and a screen reader hears only the focused one.
 - **A Shift press selects no text**: a list taking the grammar (a tree's rows, a virtual list's) prevents the default of
   a primary Shift+mousedown on a row itself or its words (a control in a row, a field or a button, keeps its own press:
   its caret, its focus), so the browser does not extend the page's text selection over the labels; the row's click

@@ -5,13 +5,14 @@
  */
 
 // The grammar (selection §1): one selection the app owns, reached through a port; a `ListSelection` per list says what
-// the person did to it. DOM-free: an event is anything with the fields read; a range's count goes to the announcer,
-// which says nothing without a document.
+// the person did to it. DOM-free: an event is anything with the fields read; a range's count goes to the announcer
+// from the focused element (a key's gesture: the list has the focus), which says nothing without a document.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { chordMatches, isMac, type KeyEventLike, typesText } from '../commands/keys.js';
 import type { KeyChord } from '../commands/types.js';
 import { announce } from '../dom/announce.js';
+import { deepActiveElement } from '../dom/focus.js';
 
 /** The app's selection, as a list sees it (selection §1): read, replaced whole, cleared. */
 export interface SelectionPort<K> {
@@ -76,9 +77,13 @@ export class ListSelection<K> {
     this.#said = options.said ?? DefaultRangeSaid;
   }
 
-  /** A range made by a gesture says how many rows it selected, once (selection §1); none for a click (count < 0). */
+  /**
+   * A range made by a gesture says how many rows it asked for, once (selection §1: the port may land another); nothing
+   * for a click (-1) or none taken (an empty or all-disabled list). From the focus: a list in a modal is heard in it.
+   */
   #say(count: number): void {
-    if (count >= 0) announce(this.#said(count));
+    if (count > 0)
+      announce(this.#said(count), { from: typeof document === 'undefined' ? undefined : deepActiveElement() });
   }
 
   /** The rows from `lo` to `hi` a range or Mod+A takes: every one but the disabled, one array (selection §1). */
@@ -150,7 +155,10 @@ export class ListSelection<K> {
     this.#extend(key);
   }
 
-  /** `extend`, returning how many rows the range selected; -1 when it was a click or changed nothing. */
+  /**
+   * `extend`, returning how many rows the range asked the port for (its `set`; the app's port may land another); -1
+   * when it was a click or the key is not shown (nothing set).
+   */
   #extend(key: K): number {
     const rows = this.#rows();
     const b = rows.indexOf(key);
