@@ -195,25 +195,32 @@ its sections (`dom §2.2`). The code is the truth for how.
   `announce(text, { politeness?, scope?, from? })`: `polite` by default (a `role="status"`), `assertive` by name (a
   `role="alert"`). **Where a region lives**: one a politeness per container, made at the call (never two), visually
   hidden by its own style (no sheet: the body may hold none of the package's; the package has no shared visually-hidden
-  rule), gone with its container, and the words waiting in it too (a modal closed before the frame: they were about it).
-  The container is the topmost open modal of the caller's document (`[aria-modal="true"]`, an open `dialog`; the last in
-  tree order, the one opened last), whether or not the caller is in it, else the document's body; `from` picks the
-  document and the shadow roots it is in (searched innermost first), not the container. Why: VoiceOver prunes what is
-  outside an open `aria-modal`, and a host's `showModal` makes the rest of the page inert: a region at the body's end
-  said nothing while a modal was open, and the person is in the modal (the status line's words while the busy overlay is
-  up are heard in it). **When it changes**: only in the announcer's frame work (the frame lane, §3; asked once a frame,
-  never cancelled and asked again a call): the frame's regions are emptied, then given their words, each a node of its
-  own, an addition, so the same words again are said again; the region is made at the call, before its words (one made
-  with its words is not read). Words asked for after the work in the same tick (a frame-lane effect) wait for the next
-  frame, never wiping what was just written. **Repeats**: the same words (trimmed: a model's trailing no-break space,
-  its way of saying a repeat again, is the same words) asked for again before the frame are said once, if any of their
-  callers' scopes is alive (the caller's, by default the current one), in the latest caller's region: two viewers' same
-  words in one frame are said once, where the latter asked. Nothing is said for empty words, without a document, or once
-  every caller's scope is disposed. A part that follows a state says its changes, not its value when made (`follow`, not
-  the first). `flushAnnouncements()` runs the frame work now (a test); `testing/announcer.ts` reads a region. Visible
-  words that are themselves a status stay where they are shown (a tool's hint, a window's adjust hint, a playback
-  position, a skeleton's loading line, a load failure with Retry). Why: each part made its own hidden region (seven of
-  them), a region inside a hidden or inert panel says nothing, and a repeat was handled three ways.
+  rule), gone with its container. The container is the topmost live modal of the caller's document, whether or not the
+  caller is in it, else the document's body: a `showModal` dialog (the top layer, `:modal`) over any other, else the
+  last `[aria-modal="true"]` in tree order (the one opened last); a `show()` dialog is no modal, and where the platform
+  has no `:modal` an open `dialog` counts only with `aria-modal`. A modal counts only while shown and live: not
+  `hidden`, not `display: none`, not `inert` nor in an inert part (a closing one: `Show`'s fade keeps it inert while it
+  goes). `from` picks the document and the shadow roots it is in (searched innermost first), not the container. Why:
+  VoiceOver prunes what is outside an open `aria-modal`, and a `showModal` dialog makes the rest of the page inert: a
+  region at the body's end said nothing while a modal was open, and the person is in the modal (the status line's words
+  while the busy overlay is up are heard in it). **When it changes**: only in the announcer's frame work (the frame
+  lane, §3; asked once a frame, never cancelled and asked again a call), which decides again where each message goes (a
+  modal closed since the call: the next live one, else the body; words asked just before a modal closes are never
+  dropped); the frame's regions are emptied, then given their words, each a node of its own, an addition, so the same
+  words again are said again. The region is made at the call, before its words (one made with its words is not read);
+  one the frame work has to make waits a frame with its words. Words asked for after the work in the same tick (a
+  frame-lane effect) wait for the next frame, never wiping what was just written. **Repeats**: the same words of the
+  same politeness (trimmed: a model's trailing no-break space, its way of saying a repeat again, is the same words)
+  asked for again before the frame are one message, its owners each kept once (a hidden tab, whose frames do not run,
+  keeps one entry and one owner however often it is asked), said if any owner is alive (`scope`: a view's, by default
+  the current one, or any `{ disposed }`, a mount's life), where the latest caller's words go: two viewers' same words
+  in one frame are said once; an assertive and a polite of the same words are both said, each in its region. Nothing is
+  said for empty words, without a document, or once every caller's scope is disposed. A part that follows a state says
+  its changes, not its value when made (`follow`, not the first). `flushAnnouncements()` runs the frame work now, a
+  deferred one too (a test); `testing/announcer.ts` reads a region. Visible words that are themselves a status stay
+  where they are shown (a tool's hint, a window's adjust hint, a playback position, a skeleton's loading line, a load
+  failure with Retry). Why: each part made its own hidden region (seven of them), a region inside a hidden or inert
+  panel says nothing, and a repeat was handled three ways.
 - **Focus and keys**: `trapTab`, `rememberFocus`, `menuKeys`, `rovingFocus` (one Tab stop, arrows on an axis; `dir=rtl`
   swaps ← and →; a modified arrow left to the item; the stop written as the `tabindex` attribute, so an item that is no
   control is focusable; `resetOnLeave` makes a `preferred` stop (the rail's selected view) the stop again once the focus

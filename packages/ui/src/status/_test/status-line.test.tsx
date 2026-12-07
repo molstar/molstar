@@ -25,6 +25,8 @@ import { applyGeneratedSheet } from '../../testing/sheet.js';
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
+  // what a test said is said before its document goes (the announcer's words go to the body, dom §7)
+  flushAnnouncements();
   vi.useRealTimers();
   document.body.innerHTML = '';
 });

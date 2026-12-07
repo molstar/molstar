@@ -9,7 +9,7 @@
 // The announcer (dom §7): one region a politeness per container (an open modal the caller is in, else the body), made
 // at the call; changed only in its frame work, a node a message; a repeat said once while any caller lives.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { announcerRegion } from '../../testing/announcer.js';
 import { AnnouncerAttribute, announce, flushAnnouncements } from '../announce.js';
 import { FrameState } from '../frame.js';
@@ -131,10 +131,16 @@ describe('announce', () => {
     expect(inside.parentElement).toBe(modal);
     expect(lines(inside)).toEqual(['3 results', 'Saved the session', '2 selected']);
     expect(lines(announcerRegion())).toEqual(['Ready']);
-    // an open dialog opened after it (a host's showModal): the topmost
+    // a `show()` dialog is no modal; a `showModal` one (the top layer, `:modal`) wins over any in tree order
     const dialog = document.createElement('dialog');
     dialog.setAttribute('open', '');
-    document.body.append(dialog);
+    document.body.prepend(dialog);
+    announce('Exported', { from: box });
+    tick();
+    expect(announcerRegion('polite', dialog)).toBeUndefined();
+    expect(lines(inside)).toEqual(['Exported']);
+    const matches = dialog.matches.bind(dialog);
+    vi.spyOn(dialog, 'matches').mockImplementation((s) => s === ':modal' || matches(s));
     announce('Exported', { from: box });
     tick();
     expect(lines(announcerRegion('polite', dialog))).toEqual(['Exported']);
@@ -151,11 +157,69 @@ describe('announce', () => {
     announce('Moved', { from: button });
     tick();
     expect(lines(announcerRegion('polite', own))).toEqual(['Moved']);
-    // the modal closes before the frame: its words (asked while it was open) go with it
+    // the modal closes before the frame: its words, asked just before, go where the rule sends them now (the body)
+    shadowHost.remove();
     announce('Closed', { from: outside });
     modal.remove();
     tick();
-    expect(lines(announcerRegion())).toEqual(['Ready']);
+    expect(lines(announcerRegion())).toEqual(['Closed']);
+  });
+
+  it('a modal counts only while shown and live: not hidden, not display:none, not inert nor in an inert part (closing)', () => {
+    const modal = (setup: (el: HTMLElement) => void) => {
+      const el = document.createElement('div');
+      el.setAttribute('aria-modal', 'true');
+      setup(el);
+      document.body.append(el);
+      return el;
+    };
+    const live = modal(() => {});
+    const skipped = [
+      modal((el) => el.setAttribute('hidden', '')),
+      modal((el) => (el.style.display = 'none')),
+      // a closing modal: `Show`'s fade keeps it on screen, inert
+      modal((el) => el.setAttribute('inert', '')),
+    ];
+    const inInert = document.createElement('div');
+    inInert.setAttribute('inert', '');
+    inInert.append(modal(() => {}));
+    document.body.append(inInert);
+    announce('Saved');
+    tick();
+    expect(lines(announcerRegion('polite', live))).toEqual(['Saved']);
+    for (const el of [...skipped, inInert.firstElementChild!]) expect(announcerRegion('polite', el)).toBeUndefined();
+    // the live one closes (inert while it fades) before the frame: the words go to the body
+    announce('Moved');
+    live.setAttribute('inert', '');
+    tick();
+    // the body's region made by the frame work: its words a frame later, so they are read
+    expect(lines(announcerRegion())).toEqual([]);
+    tick();
+    expect(lines(announcerRegion())).toEqual(['Moved']);
+  });
+
+  it('the same words, assertive and polite, are both said, each in its region; a hidden tab keeps them once', () => {
+    announce('Could not save', { politeness: 'assertive' });
+    announce('Could not save');
+    tick();
+    expect(lines(announcerRegion('assertive'))).toEqual(['Could not save']);
+    expect(lines(announcerRegion())).toEqual(['Could not save']);
+    // no frame runs (a hidden tab): one pending message, its owner once, however often it is asked
+    // (an owner that counts how often it is asked whether it is alive: once a call, and once at the frame)
+    let reads = 0;
+    let gone = false;
+    const owner = {
+      get disposed() {
+        reads++;
+        return gone;
+      },
+    };
+    for (let i = 0; i < 1000; i++) announce('Step', { scope: owner });
+    gone = true;
+    reads = 0;
+    tick();
+    expect(reads).toBe(1);
+    expect(lines(announcerRegion())).toEqual(['Could not save']);
   });
 
   it('a repeat is said while any of its callers lives; nothing for a disposed scope', () => {
