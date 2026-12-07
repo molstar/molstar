@@ -407,7 +407,7 @@ export function Stage(props: StageProps) {
 export interface StageTool {
   /** Its name ("Measure", "Clip"). */
   readonly title: string;
-  /** What to click ("Click two atoms for a distance"). */
+  /** What to click ("Click two points for a distance"). */
   readonly hint: string;
   /** What it has so far ("1 of 2 picked"), live; none: nothing to tell. */
   readonly status?: ReadonlyState<string | undefined>;

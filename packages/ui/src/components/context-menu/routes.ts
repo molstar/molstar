@@ -55,7 +55,7 @@ export interface MenuContributor<T> {
 export interface ContextMenuLabels {
   /** The row whose submenu holds the rows past the cut. */
   more: string;
-  /** The title row's widen button: the level it goes to and its key ("Widen to chain (Alt+↑)"). */
+  /** The title row's widen button: the level it goes to and its key ("Widen to group (Alt+↑)"). */
   widen: (level: string, key: string) => string;
   /** The title row's narrow button. */
   narrow: (level: string, key: string) => string;

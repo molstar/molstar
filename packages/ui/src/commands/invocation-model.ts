@@ -85,7 +85,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
       ctx: context.value,
     });
     Object.assign(initial, tail.values);
-    // The tail set a field that reshapes the params ("from PDB-IHM"): the params the values make.
+    // The tail set a field that reshapes the params ("from an archive"): the params the values make.
     if (command.reshapes?.some((k) => tail.values[k] !== undefined)) {
       built = build(command, context.value, initial);
       const kept = keptValues(built.fields, initial);

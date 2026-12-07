@@ -473,7 +473,7 @@ function SequenceGroup(props: PlaybackBarProps & { labels: PlaybackLabels }) {
 
 /**
  * Where it is ("3 / 48"): focusable, so its tooltip (the step's title) shows by keyboard too; a polite live region, so a
- * screen reader hears each move ("Step 3 of 8: Ligand"), its title included. With the steps' titles it is a button that
+ * screen reader hears each move ("Step 3 of 8: Detail"), its title included. With the steps' titles it is a button that
  * opens their list in a popover, to go straight to any step.
  */
 function BarPosition(props: PlaybackBarProps & { labels: PlaybackLabels }) {

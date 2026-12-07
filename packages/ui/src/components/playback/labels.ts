@@ -87,7 +87,7 @@ export interface PlaybackLabels {
   barPosition: (index: number, count: number) => string;
   /** The position's button, where it opens the steps' list: its name, from where it is (`barPosition` or the title). */
   goToStep: (where: string) => string;
-  /** The bar's position as said, with the step's title ("Step 3 of 8: Ligand"). */
+  /** The bar's position as said, with the step's title ("Step 3 of 8: Detail"). */
   barPositionSaid: (index: number, count: number, title: string | undefined) => string;
   /** A value said, or a tooltip, while it loops ("1.2 s of 4.0 s, looping"). */
   loopingValue: (said: string) => string;

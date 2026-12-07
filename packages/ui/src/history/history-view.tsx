@@ -264,8 +264,8 @@ function stepRows(
     const read = (n: number) => (step.firstRuns ? step.firstRuns(n) : step.lastRuns(kept).slice(0, n));
     let raw = read(open ? kept : Math.min(kept, FoldedScan));
     let runs = mergedRuns(raw);
-    // the first run kept is the step's first (none dropped) and says its own title: nothing new ("VMD: mol pdbload
-    // 1cbs" under itself), its repeats neither (a drag's "Change a cut ×2" under "Change a cut")
+    // the first run kept is the step's first (none dropped) and says its own title: nothing new ("Script: open sample
+    // A" under itself), its repeats neither (a drag's "Change a cut ×2" under "Change a cut")
     const titled = step.droppedRuns === 0 && runs[0]?.label === step.label ? 1 : 0;
     // a scan cut inside a run it shows (its ×N, or a step all its own title) reads every kept run (at most `maxRuns`)
     if (raw.length < kept && runs.length - titled <= cap) {

@@ -243,7 +243,7 @@ export interface CommandDefinition<Ctx> {
    */
   preview?(args: CommandArgs, ctx: Ctx): unknown;
   /**
-   * How much it would do, in a few words ("412 residues"), shown on its highlighted row: computed for that row only, and
+   * How much it would do, in a few words ("412 items"), shown on its highlighted row: computed for that row only, and
    * `signal` aborts when the highlight moves (commands §4.5). Commands without params only.
    */
   count?(args: CommandArgs, ctx: Ctx, signal: AbortSignal): string | undefined | Promise<string | undefined>;
