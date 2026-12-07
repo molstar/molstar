@@ -15,7 +15,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { escapeLadder } from '@molstar/ui/commands/escape';
 import { chordMatches, fieldKeepsChord, isMac } from '@molstar/ui/commands/keys';
-import { type ViewRenderer, render } from '@molstar/ui/dom';
+import { domView, type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
 import { followChangedViews } from './changed-marks.js';
@@ -319,6 +319,7 @@ export async function createStructViewer(
           id: t.id,
           title: t.label,
           ...(t.heading ? { heading: () => t.heading!(viewer) } : {}),
+          ...(t.actions ? { actions: domView(() => t.actions!(viewer)) } : {}),
           icon: t.icon,
           order: i,
           removable: false,

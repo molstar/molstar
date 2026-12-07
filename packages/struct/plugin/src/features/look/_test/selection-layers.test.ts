@@ -40,29 +40,29 @@ const colors = (repr: string) =>
   );
 
 describe('a layer of the live selection', () => {
-  it('the status names what was styled: the selection’s count, else the structures', async () => {
+  it('the status names what was styled: the selection’s words, else the structures', async () => {
     const one = await load1cbs(p.engine);
     await p.settle();
     await p.run('selection.set', { target: { structures: [one.structure], select: { address: 'A:10' } } });
     expect((await p.run('representation.color', { target: 'selection', color: 0x0000ff })).message).toBe(
-      'Colored 1 residue',
+      'Colored ILE 10 A (8 atoms)',
     );
     await p.run('selection.set', { target: { structures: [one.structure], select: { address: 'A:10-12' } } });
     const r = await p.run('representation.add-layer', { target: 'selection', kind: 'transparency', value: 0.5 });
-    expect(r.message).toBe('Added transparency to 3 residues');
+    expect(r.message).toBe('Added transparency to A 10–12 · 3 residues');
     await p.run('selection.set', {
       target: { structures: [one.structure], select: { address: 'A:12.CA' } },
       granularity: 'element',
     });
     expect((await p.run('representation.color', { target: 'selection', color: 0xff0000 })).message).toBe(
-      'Colored 1 atom',
+      'Colored SER 12 A · atom CA',
     );
-    // picked by atom (the element level): two atoms of one residue are two atoms, not a residue
+    // picked by atom (the element level): two atoms of one residue are its atoms, not the residue
     await p.run('selection.set-granularity', { level: 'element' });
     await p.run('selection.set', { target: { structures: [one.structure], select: { address: 'A:12.CA' } } });
     await p.run('selection.add', { target: { structures: [one.structure], select: { address: 'A:12.CB' } } });
     expect((await p.run('representation.color', { target: 'selection', color: 0x00ff00 })).message).toBe(
-      'Colored 2 atoms',
+      'Colored SER 12 A · 2 atoms',
     );
     await p.run('selection.set-granularity', { level: 'residue' });
     await p.run('selection.set-mode', { mode: 'interact' });

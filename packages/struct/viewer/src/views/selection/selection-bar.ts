@@ -136,8 +136,18 @@ export class SelectionBarModel {
         if (this.#timer !== undefined) timers.clearTimeout(this.#timer);
       },
     );
+    // the words read only by what draws them (a getter: plugin › Selection, Words)
     this.state = derive([summary, this.#restore], (v, restore) =>
-      !v.empty ? { kind: 'bar', label: v.label } : restore ? { kind: 'restore' } : undefined,
+      !v.empty
+        ? {
+            kind: 'bar',
+            get label() {
+              return v.label;
+            },
+          }
+        : restore
+          ? { kind: 'restore' }
+          : undefined,
     );
     this.atoms = derive(summary, (v) =>
       v.empty || (v.atoms && !v.others)
@@ -417,7 +427,7 @@ export class SelectionBarModel {
       has('selection.clear') && {
         id: 'clear',
         label: 'Clear selection',
-        icon: 'x',
+        icon: 'square-dashed-x',
         ...(empty ? { disabled: 'Nothing is selected' } : {}),
         run: run('selection.clear'),
       },

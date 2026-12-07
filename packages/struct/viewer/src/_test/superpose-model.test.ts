@@ -127,7 +127,7 @@ describe('by chains (v5: a chain per structure)', () => {
     await open();
     await plugin.api.selection.set({ target: pick(a, 'A:10-20') });
     await plugin.api.selection.add({ target: pick(b, 'A:10-20') });
-    expect(row(a)).toMatchObject({ role: 'reference', why: '11 residues', choice: 'auto' });
+    expect(row(a)).toMatchObject({ role: 'reference', why: 'A 10–20 · 11 residues', choice: 'auto' });
     sup.method.set('by-tm-align');
     expect(sup.args()).toMatchObject({ id: 'superposition.by-tm-align' });
     expect(sup.args().args).not.toHaveProperty('alignSequences');

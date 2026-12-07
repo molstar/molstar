@@ -15,6 +15,7 @@ import type { CommandItem } from '../../commands/items.js';
 import { type Child, flush, render } from '../../dom/index.js';
 import { SelectionBar, type SelectionKindCount } from '../selection-bar.js';
 import { DefaultStatusLabels } from '../status-line.js';
+import { Icon } from '../../components/icon/icon.js';
 import { KeyPlatform } from '../../commands/keys.js';
 import { axeViolations } from '../../testing/axe.js';
 import { applyGeneratedSheet } from '../../testing/sheet.js';
@@ -74,7 +75,11 @@ describe('SelectionBar', () => {
     expect(words.firstElementChild?.className).toMatch(/text/);
     press(words);
     expect(focus).toHaveBeenCalledTimes(1);
-    press(bar(host)!.querySelector('[aria-label="Clear the selection"]'));
+    const x = bar(host)!.querySelector('[aria-label="Clear the selection"]');
+    // its glyph a dashed outline crossed out (`square-dashed-x`), never a close's `x`
+    expect(x?.querySelector('svg')?.innerHTML).toBe(Icon({ name: 'square-dashed-x' }).innerHTML);
+    expect(x?.querySelector('svg')?.innerHTML).not.toBe(Icon({ name: 'x' }).innerHTML);
+    press(x);
     expect(clear).toHaveBeenCalledTimes(1);
     label.set('');
     flush();

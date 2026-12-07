@@ -17,12 +17,13 @@ import { type Parts, Sel, sameUnits, spanBetween } from './sel.js';
 import { printAddress } from './address.js';
 import { noAtomsReason } from './kind-words.js';
 import { printPartName } from './names.js';
+import { ByNumbering, countLabel, Entry, nodeWords, Part, partsWords, summaryLabel, type Wording } from './summary.js';
 import { defaultLevels, KindLevels, loadKinds, partOfPick } from './node-parts.js';
 
 export { defaultLevels, KindLevels, loadKinds };
 import { applyGranularity, bundleTarget } from './pick.js';
 import type { SelectionConfig } from './config.js';
-import { addCounts, countsOf, holdsAtoms, type LociResolution, type StructTargetReader } from './reader.js';
+import { addCounts, holdsAtoms, type LociResolution, type StructTargetReader } from './reader.js';
 import type { Loci } from '@molstar/model/model/loci';
 import type { KindAdapter } from './kinds.js';
 import type {
@@ -39,15 +40,17 @@ import type {
   Target,
 } from './types.js';
 
-export { applyGranularity, bundleTarget, Sel };
+export { applyGranularity, bundleTarget, countLabel, nodeWords, Sel, summaryLabel };
 
 export type SelectionMode = 'interact' | 'select';
 export type SelectionOp = 'set' | 'add' | 'remove' | 'intersect' | 'toggle' | 'extend';
 
-/** A structure's part of the selection: its bundle and counts made when read (a toggle makes neither). */
+/** A structure's part of the selection: its bundle, counts and words made when read (a toggle makes none). */
 export interface SelectedPart {
   readonly bundle: ElementBundle;
   readonly count: Counts;
+  /** Where, then how many ("A 23–38 · 16 residues", "HEM 501 A"; `words.ts`). */
+  readonly words: string;
 }
 
 /** An entry of the selection history: what the selection was before it was replaced or cleared. */
@@ -64,8 +67,13 @@ export interface NamedSelection {
 }
 
 export interface SelectionSummary {
-  /** Every kind in words: "2 residues · 14 volume cells · 1 shape"; "Nothing selected". */
+  /**
+   * Every kind in words, the atoms' where then how many: "A 23–38 · 16 residues · 14 volume cells · 1 shape"; "Nothing
+   * selected". Made when read.
+   */
   readonly label: string;
+  /** The words for a name (a component's): the first range, "…" where more follow, then how many; made when read. */
+  readonly name: string;
   /** The structures' atoms, residues and chains. */
   readonly count: Counts;
   readonly structures: readonly Ref[];
@@ -96,69 +104,6 @@ type Nodes = ReadonlyMap<Ref, NodeSelected>;
 
 type Sels = ReadonlyMap<Ref, Sel>;
 
-class Part implements SelectedPart {
-  #bundle?: ElementBundle;
-  #count?: Counts;
-  constructor(readonly sel: Sel) {}
-  get bundle() {
-    return (this.#bundle ??= StructureElement.Bundle.fromLoci(this.sel.loci));
-  }
-  get count() {
-    return (this.#count ??= this.sel.counts);
-  }
-}
-
-class Entry implements SelectionEntry {
-  #target?: Target;
-  #count?: Counts;
-  constructor(
-    readonly parts: Parts,
-    private readonly write: (parts: Parts) => Target,
-    readonly nodes: Nodes = new Map(),
-  ) {}
-  get target() {
-    return (this.#target ??= this.write(this.parts));
-  }
-  get count() {
-    return (this.#count ??= sumCounts(this.parts));
-  }
-  get label() {
-    return summaryLabel(this.count, this.nodes);
-  }
-}
-
-function sumCounts(parts: Parts): Counts {
-  let c: Counts = { atoms: 0, residues: 0, chains: 0 };
-  for (const l of parts.values()) c = addCounts(c, countsOf(l));
-  return c;
-}
-
-/** The other kinds' words, summed by what they count: "14 volume cells · 1 shape"; none without them. */
-export function nodeWords(nodes: Nodes): string | undefined {
-  if (nodes.size === 0) return undefined;
-  const by = new Map<string, number>();
-  for (const n of nodes.values()) {
-    const m = /^(\d+) (.+?)s?$/.exec(n.words);
-    const unit = m ? m[2] : n.words;
-    by.set(unit, (by.get(unit) ?? 0) + (m ? Number(m[1]) : 1));
-  }
-  return [...by].map(([unit, n]) => `${n} ${unit}${n === 1 ? '' : 's'}`).join(' · ');
-}
-
-/** Every kind in words: the atoms' ("2 residues"), then the other kinds' ("14 volume cells · 1 shape"). */
-export function summaryLabel(c: Counts, nodes: Nodes): string {
-  const others = nodeWords(nodes);
-  if (!others) return countLabel(c);
-  return c.atoms > 0 ? `${countLabel(c)} · ${others}` : others;
-}
-
-/** "Nothing selected", "1 atom", "1 residue", "12 residues". */
-export function countLabel(c: Counts): string {
-  if (c.atoms === 0) return 'Nothing selected';
-  if (c.atoms === 1) return '1 atom';
-  return c.residues === 1 ? `1 residue (${c.atoms} atoms)` : `${c.residues} residues`;
-}
-
 export interface SelectionModelOptions {
   readonly config: SelectionConfig;
   readonly targets: StructTargetReader;
@@ -168,6 +113,8 @@ export interface SelectionModelOptions {
   readonly maxRanges: () => number;
   /** What a node of another kind draws now (its volume, shape, list), if it is still there. */
   readonly nodeData?: (ref: Ref, kind: NodeKind) => unknown;
+  /** A structure's name in the words where several are selected (its scene label); its ref without one. */
+  readonly name?: (ref: Ref) => string;
   /** The scene node a pick of a volume, a shape or a list is in, and its kind. */
   readonly nodeOfPick?: (loci: Loci) => { node: Ref; kind: NodeKind } | undefined;
 }
@@ -186,6 +133,7 @@ export class StructSelectionModel {
   readonly #levels: State<SelectionLevels>;
   readonly #mode: State<SelectionMode>;
   readonly #options: SelectionModelOptions;
+  readonly #wording: Wording;
   /** Raised by every write to the named selections (the checkpoint level's). */
   namedRevision = 0;
 
@@ -211,10 +159,15 @@ export class StructSelectionModel {
     this.#options = options;
     this.#levels = new State<SelectionLevels>(defaultLevels(options.config.interaction.granularity.select));
     this.#mode = new State<SelectionMode>(options.config.interaction.clickMode);
+    this.#wording = {
+      numbering: () => options.config.targets.numbering,
+      name: (ref) => options.name?.(ref) ?? ref,
+    };
+    const wording = this.#wording;
     this.parts = derive(this.#sels, (sels) => lociOf(sels));
     this.byStructure = derive(this.#sels, (sels) => {
       const out = new Map<Ref, SelectedPart>();
-      for (const [ref, sel] of sels) out.set(ref, new Part(sel));
+      for (const [ref, sel] of sels) out.set(ref, new Part(sel, wording));
       return out;
     });
     this.summary = derive([this.byStructure, this.#nodes], (by, nodes) => {
@@ -223,8 +176,18 @@ export class StructSelectionModel {
       const others = nodeWords(nodes);
       const kinds: SelectionKind[] = count.atoms > 0 ? ['structure'] : [];
       for (const n of nodes.values()) if (!kinds.includes(n.kind)) kinds.push(n.kind);
+      // the words made when read (a toggle's summary costs no walk until a view reads it), once
+      // the words made when read (a toggle's summary costs no walk until a view reads it), in the numbering now
+      const label = new ByNumbering();
+      const name = new ByNumbering();
+      const sels = new Map([...by].map(([ref, p]) => [ref, (p as Part).sel]));
       return {
-        label: summaryLabel(count, nodes),
+        get label() {
+          return label.get(wording.numbering(), () => partsWords(sels, count, nodes, wording));
+        },
+        get name() {
+          return name.get(wording.numbering(), () => partsWords(sels, count, nodes, wording, true));
+        },
         count,
         structures: [...by.keys()],
         nodes: [...nodes.keys()],
@@ -591,7 +554,9 @@ export class StructSelectionModel {
     const nodes = this.#nodes.value;
     batch(() => {
       this.#previous.set(
-        current.size || nodes.size ? this.#bounded([new Entry(current, this.#write, nodes), ...rest]) : rest,
+        current.size || nodes.size
+          ? this.#bounded([new Entry(current, this.#write, this.#wording, nodes), ...rest])
+          : rest,
       );
       this.#sels.set(selsOf(entry.parts));
       this.#nodes.set(entry.nodes);
@@ -706,7 +671,7 @@ export class StructSelectionModel {
       previousChanged = true;
       const parts = p ?? e.parts;
       const ns = n ?? e.nodes;
-      return parts.size || ns.size ? [new Entry(parts, this.#write, ns)] : [];
+      return parts.size || ns.size ? [new Entry(parts, this.#write, this.#wording, ns)] : [];
     });
     const nodes = this.#nodes.value.size ? fixNodes(this.#nodes.value) : undefined;
     // the anchor goes with any change made here (an undo, a session, a structure's new version): no pick made it
@@ -730,7 +695,7 @@ export class StructSelectionModel {
     const current = this.parts.value;
     const nodes = this.#nodes.value;
     if ((current.size === 0 && nodes.size === 0) || this.#options.config.selection.historySize <= 0) return;
-    this.#previous.set(this.#bounded([new Entry(current, this.#write, nodes), ...this.#previous.value]));
+    this.#previous.set(this.#bounded([new Entry(current, this.#write, this.#wording, nodes), ...this.#previous.value]));
   }
 
   #bounded(list: readonly Entry[]) {

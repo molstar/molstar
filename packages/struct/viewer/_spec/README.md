@@ -201,12 +201,13 @@ are `config.<area>.<item>` (plugin › Configuration).
 The viewer's places (`spec.ts`' parts; the design's list, plugin › Extensions › Places): a part's `place` names one, its
 `id` reaches it in the order lists and the overrides (`null` removes; a patch keeps the part's `id` and `place`). A
 host's or an extension's viewer part is entries in `viewerSpec.places`, after the built-ins. `viewer.places` is the
-resolution. Built: `rail-tab` (Layout), `card`, `stage-pane` (Layout), `stage-top` (Stage), `canvas-toolbar` (Stage),
-`rail-item`, `canvas-overlay`, the menu rows, `scene-row-part`, `editor`, and the sections (`home-import`,
-`selection-section`, `settings-section`, `export-section`, `export-output`, `canvas-section`, `inspector-section`: a
-view's `SectionList`). The plugin's own places are its parts' (palette prefixes: `menu.prefixes`, a lazy part's
-`stub.prefixes` before it loads; label lines: `labels`; load options: `formats`; tool modes: `tools`; sequence tracks:
-`sequenceTracks`, plugin › Sequence), and `scene-other-row` (Scene › Other rows).
+resolution. Built: `rail-tab` (Layout; its `heading` a view for its header, its `actions` what goes in its header after
+the title, ui shell's `actions`: Selection's Queries), `card`, `stage-pane` (Layout), `stage-top` (Stage),
+`canvas-toolbar` (Stage), `rail-item`, `canvas-overlay`, the menu rows, `scene-row-part`, `editor`, and the sections
+(`home-import`, `selection-section`, `settings-section`, `export-section`, `export-output`, `canvas-section`,
+`inspector-section`: a view's `SectionList`). The plugin's own places are its parts' (palette prefixes: `menu.prefixes`,
+a lazy part's `stub.prefixes` before it loads; label lines: `labels`; load options: `formats`; tool modes: `tools`;
+sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (Scene › Other rows).
 
 - **Extensions are trusted** (plugin › Extensions › Trust): their views run in the page as the person, no sandbox; the
   places only keep a failing one from taking the shell down. A `when` factory (a tab's, a pane's, an overlay's) that
@@ -1085,19 +1086,27 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
 
 ### Panel
 
-- **The summary** (F-SEL-11): the count in Mol\* words by kind ("8 residues", "2 residues · 14 volume cells · 1 shape",
-  `models.selection.summary`), a line per structure ("1CBS · 8 residues") then per node of another kind ("blob · 14
-  volume cells"), the first `viewerSpec.selection.summary.namedStructures` (3) named, "and N more structures" (EC-72);
-  Focus (`focus.set` of the selection), Clear, and its menu (…). Under it, with a selection or without, **its row** (a
-  toolbar, "Selection actions"): Select all, Invert, Expand to ▾ (residue, chain, entity, structure), Around ▾ (3, 5, 8
-  Å), each a button, the two menus greyed with "Select something first" while nothing is selected. The menu (…) holds
-  what is kept rather than done: Previous selection, History (`selection.restore { index }`), Named selections (each
-  Apply, Remove), Save as… (a name row: `selection.save-named`, the summary as the name to type over); then, apart,
-  Subtract from every component (v5's: `component.modify` of each component of its structures, one group, one step; in
-  the menu because it edits the components, not the selection). Why a row: the common actions seen, not found behind one
-  button (the author: the "…" "carries quite a lot of weight"); the body stays the sections. v5's
-  Set/Add/Remove/Intersect by query and its residue-list helper are the command menu's Select group (its shared mode, a
-  query or an address list in the target field).
+- **Queries** (the tab's header, `views/selection/selection-queries.tsx`; the part's `actions`): a labelled button that
+  opens the command menu on the Select group (`view.open-commands { group: 'select' }`): v5's selection queries by
+  category (Type, Structure, Rings and bridges, Amino acid, Nucleotide, Element, Manipulate, each part's keywords under
+  its title; plugin › Commands › Generated), By chain, By entity, the shared Mode (Replace, Add, Subtract, Intersect).
+  In the start bundle with the header (a label and a press). Why: v5's panel offered its queries in its own menu; the
+  command menu is where every command lives, and the header reaches it in one press (the authors: "we have lost the
+  selection queries").
+- **The summary** (F-SEL-11): where, then how many, by kind (the plugin's words, plugin › Selection, Words: "A 10–17 · 8
+  residues", "ALA 23 A (8 atoms)", "A 10–11 · 2 residues · 14 volume cells · 1 shape", `models.selection.summary`), a
+  line per structure ("1CBS · A 10–17 · 8 residues", the part's `words`, made only for the lines shown and when read)
+  then per node of another kind ("blob · 14 volume cells"), the first `viewerSpec.selection.summary.namedStructures` (3)
+  named, "and N more structures" (EC-72); Focus (`focus.set` of the selection), Clear, and its menu (…). Under it, with
+  a selection or without, **its row** (a toolbar, "Selection actions"): Select all, Invert, Expand to ▾ (residue, chain,
+  entity, structure), Around ▾ (3, 5, 8 Å), each a button, the two menus greyed with "Select something first" while
+  nothing is selected. The menu (…) holds what is kept rather than done: Previous selection, History
+  (`selection.restore { index }`), Named selections (each Apply, Remove), Save as… (a name row: `selection.save-named`,
+  the summary as the name to type over); then, apart, Subtract from every component (v5's: `component.modify` of each
+  component of its structures, one group, one step; in the menu because it edits the components, not the selection). Why
+  a row: the common actions seen, not found behind one button (the author: the "…" "carries quite a lot of weight"); the
+  body stays the sections. v5's Set/Add/Remove/Intersect by query and its residue-list helper are the command menu's
+  Select group (its shared mode, a query or an address list in the target field).
 - **Empty**: the hint by mode: Interact "Clicks on the canvas focus now. …" with **Switch to Select**
   (`selection.set-mode`; named for what happens next, Visual language › Words), Select "Click to add, click again to
   remove, Shift+click a range; or type a target (⌘K)." with the menu (the Select mode's clicks, plugin › Events ›
@@ -1118,9 +1127,9 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     every registered type by its name, read once from a representation's form by `scene.read-node`; the representations
     field, ui's params §3, its `everyChosen` "All representations": none or every one is that and sends none, so a type
     registered later is on too); Reset (v5's Reset color, Reset material) the kind's `clear`. An Apply shows at once:
-    the status line says what was colored ("Colored 8 residues") with Undo, and the selection's mark turns to an outline
-    (plugin › Selection › Marks) so the color reads while the selection stays. Below, the layers of the selection's
-    structures (every current one with nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec;
+    the status line says what was colored ("Colored A 10–17 · 8 residues") with Undo, and the selection's mark turns to
+    an outline (plugin › Selection › Marks) so the color reads while the selection stays. Below, the layers of the
+    selection's structures (every current one with nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec;
     `SelectionPanelModel.layerList`): each row's value is its picture or control and edits in place: a pick in the
     swatch's picker or a change of an amount runs `representation.update-layer { ref, value }` (a drag one gesture, one
     step: `viewer.run`'s `gesture`, a text unique to the press that ends when another command runs (the list calls no
@@ -1130,8 +1139,9 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     selection and says where it is (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
   - **Show as** (one card with Make a component, mocks › Show as): Type (a select of the common types; None only for a
     New component), Action (a select: Add beside what is shown, Replace it: `replace: true`, New component), for a New
-    component its Name (the selection's words, `nameOf`, followed until typed over; empty: "Name the component"); one
-    Apply named for what happens (Add, Replace, Make component): `representation.set { target: 'selection', type }`, or
+    component its Name (the selection's words for a name, `nameOf`: the summary's `name`, the first range, "…" where
+    more follow, never "+N more"; followed until typed over; empty: "Name the component"); one Apply named for what
+    happens (Add, Replace, Make component): `representation.set { target: 'selection', type }`, or
     `component.add { label }` / `representation.set { type, label }` (one step). A muted hint: a removal is Scene's
     (Open Scene). The selection bar's Show as opens this card.
   - **Measure and label** (its own model and body, `measure-model.ts`, `measure-view.tsx`; no Apply: a kind's row is the
@@ -1247,22 +1257,22 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     (`alignSequences`, v5's option): selects too. Its foot shows with its body (the lazy chunk), never alone. A row per
     loaded structure (EC-93): the reference first, then those moved onto it, then those left out, each with its part and
     why; five, then "Show all (N)" (EC-368). What a structure contributes is picked in a select labelled "Contributes"
-    under its row, per method: by chains and TM-align, the Selection (default: "Selection · 8 residues", or "Selection
-    (nothing selected)", which leaves it out), each polymer chain, Leave out; by ligands the same over its ligand
-    residues; the chains and ligands are the structure's Entities rows (`scene.children`), read while the section is
-    open (a survey of each structure) and sent as `targets { <ref>: { structures: [ref], select: { node: <row> } } }`;
-    the pick is kept per kind (chains, ligands). By atoms the single atoms picked (the selection's additions of one
-    atom, in the order picked: Measure's points) per structure, paired by place and shown as Pairs ("CA · ILE 10 · A ↔
-    CA · ILE 10 · A", a dash where a structure has no partner); Apply sends them as `atoms { <ref>: targets }` (the
-    plugin pairs them in that order, v5's one-atom history entries), greyed with "3 atoms in 1CBS, 2 in 1TQN" while the
-    counts differ and "3 atoms per structure are needed, 2 picked" under `config.superposition.minAtoms`. By database
-    every loaded structure takes part by its SIFTS mapping; the plugin leaves out one with none and says so. The
-    reference is a select over the structures taking part (the first by default:
-    `viewerSpec.selection.superposeReference`: `first`, or `most-atoms`); fewer than two taking part: "Needs 2
-    structures with a selection or a chain picked, 1 has one". The results (`superposition.list`, RMSD) with Put back
-    (`superposition.remove`). Why a select per structure: v5 took what each structure had selected (one chain, the atoms
-    of its history); a select reaches every chain and ligand without selecting it first, and the selection stays the
-    default.
+    under its row, per method: by chains and TM-align, the Selection (default: "Selection · A 10–17 · 8 residues", or
+    "Selection (nothing selected)", which leaves it out), each polymer chain, Leave out; by ligands the same over its
+    ligand residues; the chains and ligands are the structure's Entities rows (`scene.children`), read while the section
+    is open (a survey of each structure) and sent as
+    `targets { <ref>: { structures: [ref], select: { node: <row> } } }`; the pick is kept per kind (chains, ligands). By
+    atoms the single atoms picked (the selection's additions of one atom, in the order picked: Measure's points) per
+    structure, paired by place and shown as Pairs ("CA · ILE 10 · A ↔ CA · ILE 10 · A", a dash where a structure has no
+    partner); Apply sends them as `atoms { <ref>: targets }` (the plugin pairs them in that order, v5's one-atom history
+    entries), greyed with "3 atoms in 1CBS, 2 in 1TQN" while the counts differ and "3 atoms per structure are needed, 2
+    picked" under `config.superposition.minAtoms`. By database every loaded structure takes part by its SIFTS mapping;
+    the plugin leaves out one with none and says so. The reference is a select over the structures taking part (the
+    first by default: `viewerSpec.selection.superposeReference`: `first`, or `most-atoms`); fewer than two taking part:
+    "Needs 2 structures with a selection or a chain picked, 1 has one". The results (`superposition.list`, RMSD) with
+    Put back (`superposition.remove`). Why a select per structure: v5 took what each structure had selected (one chain,
+    the atoms of its history); a select reaches every chain and ligand without selecting it first, and the selection
+    stays the default.
   - Extensions' sections: the `selection-section` slot.
 - **Read again** (the cuts, the superpositions: their `list` commands) after each step, an undo too (`history` events).
 - **A section asked for** (`view.show-section { view, section }`: the bar's Color, "Measure…", "Clip…") opens, the
@@ -1279,22 +1289,24 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
 
 The stage's `selection` slot (F-SEL-10): while something is selected (any kind), ui's `SelectionBar` (status §2; GATE 2,
 question 2: the bar the same in every app), made once (its actions keyed by id, its words followed in place: a new pick
-keeps the focus): the summary's words with its count (a press focuses the selection: `focus.set`), its ✕ right after
-them (Clear, `selection.clear`), Color (the panel at Color: `view.show-section`, the one exception to the command-menu
-rule), Show as (the panel at its Show as card), Hide (`representation.hide`), labelled buttons with no separators, then
-⋯, the selection's menu (Menus: its own rows, uncut: Focus, Make a component…, Measure…, Clip… open their section in the
-panel, an extension's `summary-menu` rows, More in Selection), opened above the bar (the stage's bottom row: `side`),
-its first row ringed from the keyboard. A toolbar: one Tab stop, ← → between its buttons. Its ✕ emptying it while it
-held the focus gives the focus to the canvas (`returnFocus`: the stage's canvas box). No Narrow to: no command narrows
-the selection to a kind. A clear of a selection leaves "Selection cleared" with Restore (`selection.previous`) in its
-place for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it): a toast (ui's `StatusPill`: Restore a button with
-its icon, the time a ring around it, held while the pointer or the focus is on it, `SelectionBarModel.holdRestore`),
-then its ✕ ("Dismiss", reached by Tab: `dismissRestore`, the toast and its time gone; the focus in it goes to the canvas
-box); a press elsewhere on it does nothing. Why the ✕: a notice with an action has one (ui status §1; the authors:
-"would work with toasts with undo as well"), and Restore stays safe from a stray click. Color, Show as and Hide read
-atoms: over other kinds only they are greyed "Select atoms first (the selection is 1 volume cell)"
-(`SelectionBarModel.atoms`), beside other kinds the sentence saying what they act on ("Color the 1 residue …; leaves 1
-volume cell as is") is their accessible description and tip, their name their word.
+keeps the focus): the summary's words, where then how many ("A 23–38 · 16 residues"; a press focuses the selection:
+`focus.set`), its clear right after them (`selection.clear`; every clear of the selection, the bar's, the panel's Clear,
+the canvas menu's row and the command's own icon, is `square-dashed-x`, a dashed outline crossed out: a close or a
+dismissal stays `x`; the authors: an "X" for Clear read as a close), Color (the panel at Color: `view.show-section`, the
+one exception to the command-menu rule), Show as (the panel at its Show as card), Hide (`representation.hide`), labelled
+buttons with no separators, then ⋯, the selection's menu (Menus: its own rows, uncut: Focus, Make a component…,
+Measure…, Clip… open their section in the panel, an extension's `summary-menu` rows, More in Selection), opened above
+the bar (the stage's bottom row: `side`), its first row ringed from the keyboard. A toolbar: one Tab stop, ← → between
+its buttons. Its clear emptying it while it held the focus gives the focus to the canvas (`returnFocus`: the stage's
+canvas box). No Narrow to: no command narrows the selection to a kind. A clear of a selection leaves "Selection cleared"
+with Restore (`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it): a toast
+(ui's `StatusPill`: Restore a button with its icon, the time a ring around it, held while the pointer or the focus is on
+it, `SelectionBarModel.holdRestore`), then its ✕ ("Dismiss", reached by Tab: `dismissRestore`, the toast and its time
+gone; the focus in it goes to the canvas box); a press elsewhere on it does nothing. Why the ✕: a notice with an action
+has one (ui status §1; the authors: "would work with toasts with undo as well"), and Restore stays safe from a stray
+click. Color, Show as and Hide read atoms: over other kinds only they are greyed "Select atoms first (the selection is 1
+volume cell)" (`SelectionBarModel.atoms`), beside other kinds the sentence saying what they act on ("Color the 1 residue
+…; leaves 1 volume cell as is") is their accessible description and tip, their name their word.
 
 ### Tools
 
