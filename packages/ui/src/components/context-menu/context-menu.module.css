@@ -11,8 +11,10 @@
   --msui-icon-size: var(--msui-icon-sm);
 
   position: fixed;
-  top: 0;
-  left: 0;
+  /* its corner at the window's (a flyout in the top layer, a manual popover, drops the popover's centering and frame) */
+  inset: 0 auto auto 0;
+  margin: 0;
+  border: 0;
   z-index: var(--msui-z-overlay);
   display: grid;
   min-width: 180px;
@@ -35,6 +37,21 @@
   &:focus {
     outline: none;
   }
+}
+
+/* A flyout in the top layer (its first level in a floating layer: a toolbar's menu) scrolls inside the window; low in
+   specificity, so a host bounds it further (a stage's room above its toolbar). */
+.menu:where([popover]) {
+  max-height: calc(100vh - 2 * var(--msui-space-1));
+}
+
+/* The first level placed by its host, in its floating layer's flow (a toolbar's menu): the layer floats it in; a long
+   one scrolls inside the window, which a host bounds further. */
+.menu:where([data-hosted]) {
+  position: static;
+  max-height: calc(100vh - var(--msui-space-4));
+  overflow-y: auto;
+  animation: none;
 }
 
 /* A list row (styles §4, §5): the label at the inset, or after an icon slot when the menu has icons; the key at its end. */
@@ -179,6 +196,13 @@
   padding-inline-start: var(--msui-space-2);
 }
 
+/* A value, quiet at the row's end, shown as it is. */
+.hint {
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  padding-inline-start: var(--msui-space-2);
+}
+
 /* A choice's check, at the row's end: the chosen one's, the others' slot kept (the labels' column holds). */
 .check {
   --msui-icon-size: var(--msui-icon-sm);
@@ -188,4 +212,26 @@
   justify-content: center;
   width: var(--msui-icon-slot);
   padding-inline-start: var(--msui-space-2);
+
+  /* drawn on every checkable row, seen while it is checked (its state can change while the menu is open) */
+  [aria-checked="false"] > & > *,
+  [aria-checked="false"] > * > & > * {
+    visibility: hidden;
+  }
+}
+
+/* A group's heading (`heading`, in place of its separator): xs muted, on the labels' column, a unit over its rows. */
+.heading {
+  padding: var(--msui-space-2) var(--msui-inner) var(--msui-space-1);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+
+  [data-icons] > & {
+    padding-inline-start: calc(var(--msui-inner) + var(--msui-indent));
+  }
+
+  &[data-first] {
+    padding-top: var(--msui-space-1);
+  }
 }

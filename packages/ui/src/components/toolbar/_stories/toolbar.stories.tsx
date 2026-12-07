@@ -200,6 +200,49 @@ export const Above: StoryObj = {
 };
 
 /**
+ * Menu aim (context-menu §2, the one menu level): a menu whose rows open submenus, rows between them. Hover Camera, then
+ * Reset: its submenu opens at once; move diagonally into it across Fit and Spin, and it stays; stop on a row, or move
+ * straight down, and that row takes over.
+ */
+export const MenuAim: StoryObj = {
+  render: () =>
+    story(() => (
+      <Frame
+        note="Hover Camera, rest on Reset, then move diagonally into its submenu across the rows below."
+        area="display: flex; align-items: flex-end; justify-content: flex-start; height: 360px; padding: var(--msui-space-3); border-radius: var(--msui-radius-lg); background: var(--msui-surface-sunken); box-shadow: inset 0 0 0 1px var(--msui-line);"
+      >
+        {(ran) => {
+          const sub = (id: string) =>
+            ['Front', 'Top', 'Side', 'Fit all', 'Fit selection'].map((label) => ({
+              id: `${id}:${label}`,
+              label,
+              run: () => ran(`${id} ${label}`),
+            }));
+          const groups: ToolbarGroup[] = [
+            {
+              id: 'camera',
+              items: [
+                {
+                  id: 'camera',
+                  icon: 'camera',
+                  title: 'Camera',
+                  menu: [
+                    { id: 'reset', label: 'Reset', icon: 'rotate-ccw', items: sub('reset') },
+                    { id: 'fit', label: 'Fit', icon: 'maximize-2', run: () => ran('fit') },
+                    { id: 'spin', label: 'Spin', icon: 'rotate-3d', run: () => ran('spin') },
+                    { id: 'orient', label: 'Orient', icon: 'crosshair', items: sub('orient') },
+                  ],
+                },
+              ],
+            },
+          ];
+          return <Toolbar groups={groups} menuSide="above" elevated aria-label="Camera" />;
+        }}
+      </Frame>
+    )),
+};
+
+/**
  * One surface with separators (`grouping="separators"`): the same groups on one block, a hairline between them, in a
  * row and in a column; the arrows and menus as with blocks.
  */

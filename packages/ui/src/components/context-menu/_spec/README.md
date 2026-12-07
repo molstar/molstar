@@ -7,6 +7,16 @@ key hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" neve
 `ContextMenus` (`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.ts`), §3. Only the rules
 below are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
 
+**One menu level** (`menuLevels`, `menu-level.tsx`): the rows, their keys, the flyouts, menu aim, the side with room and
+a row's preview, for every menu with rows: a context menu places it at a point; a toolbar's menu (`components/toolbar`)
+in its floating layer under its button (`hosted`), its flyouts manual popovers in the top layer with it (`popovers`),
+opened as the pointer comes to a row (`openOnHover`: the menu itself opened on hover), the arrow back from its first
+level closing it beside a vertical bar (`back`). A host gives where the flyouts go, how the menu closes and where Tab
+leaves the focus; the level never places its first level nor takes the focus unasked (`focusStart`). Its rows carry a
+value at their end as it is (`hint`), a group's heading in place of its separator (`heading`), a reason or none for a
+greyed row (`disabled: true`), and a check that follows a state while open (`checked` as a state). Why: two
+implementations drifted, and the toolbar's had no menu aim (its flyouts closed under a diagonal move).
+
 ## 1. Checked rows
 
 - **A choice** (`checked` set on every item of it): `menuitemradio` rows, the chosen one in the accent with a check at
@@ -34,6 +44,9 @@ below are here; the rest is in the code's comments and the styles spec (styles �
   to the left; never over its parent menu. Where neither side holds it whole, it opens on the roomier side, as wide as
   the room there, clipped, its labels cut with an ellipsis (`data-narrow`). Why: clamped into the window, it covered the
   rows it came from. Right to left is not mirrored (the rule says right, then left).
+- **The arrow back** goes toward where the flyout came from, by the side it took (`data-side`): ← closes a flyout on the
+  right, → one on the left (← there does nothing). Why: the arrow points at the row it returns to, as a toolbar's menu
+  beside a vertical bar returns to its button.
 
 ## 3. Menus open on the press
 

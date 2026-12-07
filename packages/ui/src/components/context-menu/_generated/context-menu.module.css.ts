@@ -10,6 +10,8 @@ import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
   'check': 'msui-context-menu-check',
+  'heading': 'msui-context-menu-heading',
+  'hint': 'msui-context-menu-hint',
   'keys': 'msui-context-menu-keys',
   'label': 'msui-context-menu-label',
   'menu': 'msui-context-menu-menu',
@@ -38,14 +40,26 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   --msui-rise-x: 0px;
   --msui-rise-y: calc(-1 * var(--msui-rise));
   animation: msui-float-in var(--msui-motion-fast) var(--msui-ease);
+  border: 0;
+  margin: 0;
   display: grid;
   position: fixed;
-  top: 0;
-  left: 0;
+  inset: 0 auto auto 0;
 
   &:focus {
     outline: none;
   }
+}
+
+.msui-context-menu-menu:where([popover]) {
+  max-height: calc(100vh - 2 * var(--msui-space-1));
+}
+
+.msui-context-menu-menu:where([data-hosted]) {
+  max-height: calc(100vh - var(--msui-space-4));
+  animation: none;
+  position: static;
+  overflow-y: auto;
 }
 
 .msui-context-menu-row {
@@ -167,6 +181,12 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   padding-inline-start: var(--msui-space-2);
 }
 
+.msui-context-menu-hint {
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  padding-inline-start: var(--msui-space-2);
+}
+
 .msui-context-menu-check {
   --msui-icon-size: var(--msui-icon-sm);
   width: var(--msui-icon-slot);
@@ -174,6 +194,25 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   align-items: center;
   padding-inline-start: var(--msui-space-2);
   display: inline-flex;
+
+  [aria-checked="false"] > & > *, [aria-checked="false"] > * > & > * {
+    visibility: hidden;
+  }
+}
+
+.msui-context-menu-heading {
+  padding: var(--msui-space-2) var(--msui-inner) var(--msui-space-1);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+
+  [data-icons] > & {
+    padding-inline-start: calc(var(--msui-inner) + var(--msui-indent));
+  }
+
+  &[data-first] {
+    padding-top: var(--msui-space-1);
+  }
 }
 }
 `);

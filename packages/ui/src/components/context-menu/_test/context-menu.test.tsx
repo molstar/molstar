@@ -7,8 +7,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRoot } from '../../../dom/index.js';
+import { createRoot, flush } from '../../../dom/index.js';
 import {
   AimStopMs,
   aimsAt,
@@ -433,6 +434,48 @@ describe('a submenu (a flyout)', () => {
     key(color, 'Escape');
     expect(menus()).toHaveLength(0);
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('the arrow back follows the side the flyout took: on the left (no room on the right), → closes it, ← does not', () => {
+    const { menus, color } = setup();
+    // the menu at the window's right edge: its flyout goes left
+    menus()[0].getBoundingClientRect = () =>
+      ({ left: 1000, right: 1020, top: 0, bottom: 40, width: 20, height: 40, x: 1000, y: 0 }) as DOMRect;
+    color.focus();
+    key(color, 'ArrowRight');
+    expect(menus()).toHaveLength(2);
+    expect(menus()[1].dataset.side).toBe('left');
+    key(document.activeElement!, 'ArrowLeft');
+    expect(menus(), '← points away from its row').toHaveLength(2);
+    key(document.activeElement!, 'ArrowRight');
+    expect(menus()).toHaveLength(1);
+    expect(document.activeElement).toBe(color);
+  });
+
+  it('a row says a value as it is, a group its heading; a greyed row may give no reason; a check follows its state', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const snap = new State(false);
+    const close = openContextMenu(root, { x: 0, y: 0 }, [
+      { id: 'size', label: 'Size', hint: '12 px', run: vi.fn() },
+      { id: 'grid', label: 'Grid', heading: 'Snapping', disabled: true, run: vi.fn() },
+      { id: 'snap', label: 'Snap', checked: snap, toggle: true, run: vi.fn() },
+    ]);
+    const [size, grid, box] = [...root.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
+    expect(size.textContent).toBe('Size12 px');
+    expect(size.querySelector('kbd')).toBeNull();
+    expect(root.querySelector('[role="presentation"]')?.textContent).toBe('Snapping');
+    // the heading takes the separator's place
+    expect(root.querySelector('[role="separator"]')).toBeNull();
+    expect(grid.getAttribute('aria-disabled')).toBe('true');
+    expect(grid.hasAttribute('aria-description')).toBe(false);
+    grid.click();
+    expect(root.querySelector('[role="menu"]')).not.toBeNull();
+    expect(box.getAttribute('aria-checked')).toBe('false');
+    snap.set(true);
+    flush();
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    close();
   });
 
   it('a choice in a flyout opens with the focus on its chosen row (→ or a press); none chosen: the first', () => {
