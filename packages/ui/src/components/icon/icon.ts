@@ -145,7 +145,8 @@ function template(ref: IconRef): SVGSVGElement {
 
 /**
  * A stroke icon (Lucide, the library's mark, an app's registered glyph or a glyph of the caller's) in `currentColor`,
- * sized by its context (styles §4.1) or `size`. A glyph keeps only shapes and their geometry and stroke attributes; others throw.
+ * sized by its context (styles §4.1) or `size`. A glyph keeps only shapes and their geometry and stroke attributes;
+ * others throw.
  */
 export function Icon(props: IconProps): SVGSVGElement {
   const svg = template(props.name).cloneNode(true) as SVGSVGElement;
