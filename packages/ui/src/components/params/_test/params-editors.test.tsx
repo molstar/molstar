@@ -39,14 +39,14 @@ describe('ParamsEditors', () => {
     path === 'palette'
       ? { format: 'color' }
       : path === 'theme'
-        ? { provider: 'color-theme:pae', format: 'color' }
+        ? { provider: 'color-theme:map', format: 'color' }
         : undefined;
 
   it('replaces the default control of a row by the editor of its type, its format and its provider, in that order', () => {
     const editors = new ParamsEditors();
     editors.register({ type: 'number' }, editor('type'));
     editors.register({ format: 'color' }, editor('format'));
-    editors.register({ provider: 'color-theme:pae' }, editor('provider'));
+    editors.register({ provider: 'color-theme:map' }, editor('provider'));
     const form = new ParamsFormModel(params);
     const container = mount(form, { editors, describe: describe_ });
     const drawn = (key: string) => container.querySelector<HTMLElement>(`[data-editor=${key}]`);

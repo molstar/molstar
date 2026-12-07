@@ -98,13 +98,13 @@ describe('ParamsForm', () => {
     const pick = container.querySelector('button') as HTMLButtonElement;
     expect(pick.textContent).toContain('Select files…');
 
-    const files = [new File(['a'], '1tqn.cif'), new File(['b'], 'emd_2984.map')];
+    const files = [new File(['a'], 's-101.cif'), new File(['b'], 'emd_2984.map')];
     const drop = new Event('drop', { bubbles: true, cancelable: true });
     Object.defineProperty(drop, 'dataTransfer', { value: { types: ['Files'], files } });
     pick.dispatchEvent(drop);
     await flush();
-    expect((form.values.value as any).files.map((f: any) => f.name)).toEqual(['1tqn.cif', 'emd_2984.map']);
-    expect(pick.textContent).toContain('2 files · 1tqn.cif, emd_2984.map');
+    expect((form.values.value as any).files.map((f: any) => f.name)).toEqual(['s-101.cif', 'emd_2984.map']);
+    expect(pick.textContent).toContain('2 files · s-101.cif, emd_2984.map');
 
     (container.querySelector('button[aria-label=Clear]') as HTMLButtonElement).click();
     await flush();
@@ -112,7 +112,7 @@ describe('ParamsForm', () => {
     expect(pick.textContent).toContain('Select files…');
   });
 
-  it('keeps molecular files selectable in Safari without dropping MIME filters', () => {
+  it('keeps data files selectable in Safari without dropping MIME filters', () => {
     vi.stubGlobal('navigator', {
       userAgent: '(iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1',
       maxTouchPoints: 5,

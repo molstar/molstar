@@ -151,8 +151,8 @@ describe('the list’s rows', () => {
         category: 'Preset',
         icon: 'layers',
         thumbnail: 'data:image/png;base64,AAAA',
-        description: 'Cartoon by strand, clusters as sticks',
-        presets: () => [{ id: 'surface', title: 'Surface', values: {}, description: 'A molecular surface' }],
+        description: 'Outline by strand, clusters as lines',
+        presets: () => [{ id: 'surface', title: 'Surface', values: {}, description: 'A smooth surface' }],
         run: () => ({}),
       },
     ]);
@@ -160,17 +160,17 @@ describe('the list’s rows', () => {
     const row = t.options().find((r) => r.textContent?.includes('Apply preset'))!;
     expect(row.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
     expect(row.querySelector('svg')).toBeNull();
-    expect(row.textContent).toContain('Cartoon by strand, clusters as sticks');
+    expect(row.textContent).toContain('Outline by strand, clusters as lines');
     // no tooltip over what the menu sits on (a preview draws there): the description whole is the menu's detail line
     expect(row.hasAttribute('data-tip')).toBe(false);
-    expect(row.getAttribute('aria-description')).toBe('Cartoon by strand, clusters as sticks');
+    expect(row.getAttribute('aria-description')).toBe('Outline by strand, clusters as lines');
     t.type('apply preset surface');
     const preset = t.options().find((r) => r.textContent?.includes('Surface'))!;
-    expect(preset.textContent).toContain('A molecular surface');
+    expect(preset.textContent).toContain('A smooth surface');
   });
 
   it("a row's label keeps its width; its description stays in its own cell, cut with an ellipsis, whole in its title", () => {
-    const long = 'Cartoon by strand, clusters as sticks, waters hidden, the rest as a gaussian surface';
+    const long = 'Outline by strand, clusters as lines, waters hidden, the rest as a soft surface';
     const m = manager([
       { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
     ]);
@@ -269,11 +269,11 @@ describe('the detail line (commands §5.1)', () => {
     const m = manager(
       [
         {
-          id: 'preset.cartoon',
-          title: 'Polymer cartoon',
+          id: 'preset.outline',
+          title: 'Body outline',
           category: 'Preset',
           group: 'preset',
-          description: 'Cartoon for the polymers, nothing else',
+          description: 'Outline for the bodies, nothing else',
           count: async () => '1 component',
           run: () => ({}),
         },
@@ -298,7 +298,7 @@ describe('the detail line (commands §5.1)', () => {
     flush();
     const first = t.options()[0];
     expect(first.textContent).toContain('1 component');
-    expect(detail(t)).toBe('Cartoon for the polymers, nothing else');
+    expect(detail(t)).toBe('Outline for the bodies, nothing else');
     // the next row's meta shows its description: no line
     t.key('ArrowDown');
     await tick();
@@ -307,7 +307,7 @@ describe('the detail line (commands §5.1)', () => {
   });
 
   it('a description cut in its row is the line, whole', () => {
-    const long = 'Cartoon by strand, clusters as sticks, waters hidden, the rest as a gaussian surface';
+    const long = 'Outline by strand, clusters as lines, waters hidden, the rest as a soft surface';
     const m = manager([
       { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
     ]);
@@ -333,7 +333,7 @@ describe('the detail line (commands §5.1)', () => {
     }
   });
   it('measured again after the frame: a meta cut once laid out shows the line', async () => {
-    const long = 'Cartoon by strand, clusters as sticks, waters hidden, the rest as a gaussian surface';
+    const long = 'Outline by strand, clusters as lines, waters hidden, the rest as a soft surface';
     const m = manager([
       { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
     ]);

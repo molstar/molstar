@@ -86,10 +86,10 @@ export const Sentence = make({ open: ['look.show'] });
 
 /** The sentence with values set; the fold says what differs from the defaults. */
 export const OptionsFold = make({
-  open: ['look.show', { what: 'clusters', type: 'ball-and-stick', quality: 'high', opacity: 0.6 }],
+  open: ['look.show', { what: 'clusters', type: 'dots-and-lines', quality: 'high', opacity: 0.6 }],
 });
 
-/** A command's own form: the representations as tiles for its `type` field, under the sentence. */
+/** A command's own form: the drawings as tiles for its `type` field, under the sentence. */
 export const OwnForm = make({ open: ['look.show', { what: 'A' }], menu: { forms: { 'look.show': showAsForm } } });
 
 /** A field editor by format: every `color` field gets the swatch grid in place of the choices (←/→ move). */

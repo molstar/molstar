@@ -28,9 +28,9 @@ afterEach(() => {
 
 const options: SelectOption[] = [
   ['uniform', 'Uniform'],
-  ['element-symbol', 'Element Symbol', 'Grain Property'],
+  ['kind-symbol', 'Kind symbol', 'Grain Property'],
   ['strand-id', 'Strand Id', 'Strand Property'],
-  ['entity-id', 'Entity Id', 'Strand Property'],
+  ['set-id', 'Set Id', 'Strand Property'],
 ];
 
 describe('an option list with groups', () => {
@@ -49,12 +49,12 @@ describe('an option list with groups', () => {
       [...container.querySelectorAll('[role="option"]')]
         .filter((o) => !o.closest('[hidden]'))
         .map((o) => o.textContent);
-    expect(shown()).toEqual(['Uniform', 'Strand Id', 'Entity Id']);
+    expect(shown()).toEqual(['Uniform', 'Strand Id', 'Set Id']);
     heads[0].click();
-    expect(shown()).toEqual(['Uniform', 'Element Symbol', 'Strand Id', 'Entity Id']);
+    expect(shown()).toEqual(['Uniform', 'Kind symbol', 'Strand Id', 'Set Id']);
     expect(heads[0].getAttribute('aria-expanded')).toBe('true');
     container.querySelectorAll<HTMLButtonElement>('[role="option"]')[1].click();
-    expect(pick).toHaveBeenCalledWith('element-symbol');
+    expect(pick).toHaveBeenCalledWith('kind-symbol');
   });
 
   it('focuses the current option when the groups interleave with the loose options', async () => {
@@ -83,13 +83,13 @@ describe('an option list with groups', () => {
 /** A theme list as long as a Color theme's: three categories of five, and one loose option. */
 const themes: SelectOption[] = [
   ['uniform', 'Uniform'],
-  ...['Element Symbol', 'Grain Id', 'Occupancy', 'Partial Charge', 'Uncertainty'].map(
+  ...['Kind symbol', 'Grain Id', 'Occupancy', 'Partial Charge', 'Uncertainty'].map(
     (l) => [l.toLowerCase().replace(/ /g, '-'), l, 'Grain Property'] as const,
   ),
-  ...['Strand Id', 'Entity Id', 'Entity Source', 'Model Index', 'Polymer Strand Id'].map(
+  ...['Strand Id', 'Set Id', 'Set Source', 'Model Index', 'Body Strand Id'].map(
     (l) => [l.toLowerCase().replace(/ /g, '-'), l, 'Strand Property'] as const,
   ),
-  ...['Hydrophobicity', 'Bead Name', 'Secondary Structure', 'Sequence Id', 'Bead Charge'].map(
+  ...['Gradient', 'Bead Name', 'Phase', 'Sequence Id', 'Bead Charge'].map(
     (l) => [l.toLowerCase().replace(/ /g, '-'), l, 'Bead Property'] as const,
   ),
 ];
@@ -164,7 +164,7 @@ describe('a grouped select, in a Select and in a form', () => {
         [...box.querySelectorAll<HTMLElement>('[role="group"]')].map((g) => (g.hidden ? 'out' : 'in'));
       // by group: all of it, open though it was closed
       type('strand prop');
-      expect(shown(box)).toEqual(['Strand Id', 'Entity Id', 'Entity Source', 'Model Index', 'Polymer Strand Id']);
+      expect(shown(box)).toEqual(['Strand Id', 'Set Id', 'Set Source', 'Model Index', 'Body Strand Id']);
       // by label, across groups: the groups without a match out
       type('charge');
       expect(shown(box)).toEqual(['Partial Charge', 'Bead Charge']);

@@ -18,8 +18,8 @@ afterEach(() => {
 
 const styles: Choice[] = [
   { id: 'default', label: 'Default' },
-  { id: 'cartoon', label: 'Cartoon' },
-  { id: 'spacefill', label: 'Spacefill', disabled: 'Too many grains' },
+  { id: 'outline', label: 'Outline' },
+  { id: 'filled', label: 'Filled', disabled: 'Too many grains' },
   { id: 'surface', label: 'Surface' },
 ];
 
@@ -34,7 +34,7 @@ const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keyd
 
 describe('Choices with an active choice: a radio group', () => {
   const setup = (...initial: [string | undefined] | []) => {
-    const active = state<string | undefined>(initial.length ? initial[0] : 'cartoon');
+    const active = state<string | undefined>(initial.length ? initial[0] : 'outline');
     const onPick = vi.fn((id: string) => active.set(id));
     const container = mount(() => <Choices label="Quick styles" choices={styles} active={active} onPick={onPick} />);
     const radios = [...container.querySelectorAll<HTMLButtonElement>('[role=radio]')];
@@ -81,7 +81,7 @@ describe('Choices with an active choice: a radio group', () => {
     key(radios[0], 'ArrowLeft');
     expect(active.value).toBe('surface');
     key(radios[3], 'ArrowUp');
-    expect(active.value).toBe('cartoon');
+    expect(active.value).toBe('outline');
     key(radios[1], 'End');
     expect(active.value).toBe('surface');
     key(radios[3], 'Home');
@@ -103,7 +103,7 @@ describe('Choices with an active choice: a radio group', () => {
     active.set('surface');
     flush();
     expect(stops()).toEqual([-1, -1, -1, 0]);
-    active.set('spacefill');
+    active.set('filled');
     flush();
     expect(checked()).toEqual(['false', 'false', 'true', 'false']);
     expect(stops()).toEqual([0, -1, -1, -1]);

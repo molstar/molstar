@@ -27,10 +27,10 @@ export const Caption_: StoryObj = {
             class="msui-surface"
             style="display: grid; gap: var(--msui-space-2); width: 240px; padding: var(--msui-space-3);"
           >
-            <Caption label="Type" value="Cartoon" />
-            <Caption label="Color" value="Secondary structure" />
+            <Caption label="Type" value="Outline" />
+            <Caption label="Color" value="Phase" />
             <div style="width: 120px;">
-              <Caption label="Color theme" value="Secondary structure" />
+              <Caption label="Color theme" value="Phase" />
             </div>
           </div>
         )}

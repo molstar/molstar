@@ -32,15 +32,15 @@ function Panel(props: { width?: number; children: Child }) {
 /** The common color themes (data colors: they keep their values in every theme). */
 const themes: SwatchOption<string>[] = [
   { value: 'strand-id', label: 'Strand ID', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a'] },
-  { value: 'element-symbol', label: 'Element symbol', colors: ['#909090', '#3050f8', '#ff0d0d', '#ffff30'] },
-  { value: 'secondary-structure', label: 'Secondary structure', colors: ['#ff0080', '#ffc800', '#ffffff'] },
-  { value: 'hydrophobicity', label: 'Hydrophobicity', colors: ['#2166ac', '#f7f7f7', '#b2182b'] },
+  { value: 'kind-symbol', label: 'Kind symbol', colors: ['#909090', '#3050f8', '#ff0d0d', '#ffff30'] },
+  { value: 'phase', label: 'Phase', colors: ['#ff0080', '#ffc800', '#ffffff'] },
+  { value: 'gradient', label: 'Gradient', colors: ['#2166ac', '#f7f7f7', '#b2182b'] },
   { value: 'uniform', label: 'Uniform', colors: ['#9aa3ad'], dot: true },
 ];
 
 const names: Record<string, string> = {
   ...Object.fromEntries(themes.map((t) => [t.value, t.label])),
-  'b-factor': 'B-factor',
+  weight: 'Weight',
 };
 
 /**
@@ -71,7 +71,7 @@ export const Themes: StoryObj = {
 export const OutsideAndNarrow: StoryObj = {
   render: () =>
     story(() => {
-      const theme = state('b-factor');
+      const theme = state('weight');
       return (
         <div style="display: grid; gap: var(--msui-space-3); padding: var(--msui-space-4);">
           <Heading>A value without a shortcut</Heading>
@@ -82,7 +82,7 @@ export const OutsideAndNarrow: StoryObj = {
           <Panel width={150}>
             <Swatches
               label="Color"
-              options={themes.map((t) => (t.value === 'hydrophobicity' ? { ...t, disabled: 'No beads' } : t))}
+              options={themes.map((t) => (t.value === 'gradient' ? { ...t, disabled: 'No beads' } : t))}
               value="uniform"
             />
           </Panel>

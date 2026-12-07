@@ -111,7 +111,7 @@ export const Variants: StoryObj = {
             </Expandable>
           </ExpandableList>
           <Heading>A long title</Heading>
-          <Expandable title="Electron density around the selected cluster and its neighbours">
+          <Expandable title="Electron field around the selected cluster and its neighbours">
             {() => form(camera)}
           </Expandable>
         </Panel>
@@ -130,7 +130,7 @@ export const SectionRow: StoryObj = {
         {() => (
           <Panel margin={false}>
             <ExpandableList>
-              <Expandable title="Download structure" fixedTitle>
+              <Expandable title="Download sample" fixedTitle>
                 {() => form(camera)}
               </Expandable>
               <Expandable title="Open files" fixedTitle>

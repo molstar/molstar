@@ -17,31 +17,31 @@ export default meta;
 // Room above: a list opened over its field centers the current option on it, and moves only at the window's edge.
 const panel = 'width: 320px; margin: 128px var(--msui-space-4) var(--msui-space-4);';
 
-const representations: SelectOption[] = [
-  ['cartoon', 'Cartoon'],
-  ['ball-and-stick', 'Ball & Stick'],
-  ['spacefill', 'Spacefill'],
-  ['molecular-surface', 'Molecular Surface'],
+const drawings: SelectOption[] = [
+  ['outline', 'Outline'],
+  ['dots-and-lines', 'Dots & lines'],
+  ['filled', 'Filled'],
+  ['smooth surface', 'Smooth surface'],
 ];
 
 const colorThemes: SelectOption[] = [
   'grain-id',
-  'carbohydrate-symbol',
+  'sweet-symbol',
   'strand-id',
   'element-index',
-  'element-symbol',
-  'entity-id',
-  'entity-source',
-  'hydrophobicity',
+  'kind-symbol',
+  'set-id',
+  'set-source',
+  'gradient',
   'illumination',
   'model-index',
-  'molecule-type',
+  'object-type',
   'occupancy',
   'operator-name',
   'partial-charge',
-  'polymer-id',
+  'body-id',
   'bead-name',
-  'secondary-structure',
+  'phase',
   'sequence-id',
   'shape-group',
   'uncertainty',
@@ -50,11 +50,11 @@ const colorThemes: SelectOption[] = [
 
 const grouped: SelectOption[] = [
   ['uniform', 'Uniform'],
-  ['element-symbol', 'Element Symbol', 'Grain Property'],
+  ['kind-symbol', 'Kind symbol', 'Grain Property'],
   ['occupancy', 'Occupancy', 'Grain Property'],
   ['strand-id', 'Strand Id', 'Strand Property'],
-  ['entity-id', 'Entity Id', 'Strand Property'],
-  ['secondary-structure', 'Secondary Structure', 'Bead Property'],
+  ['set-id', 'Set Id', 'Strand Property'],
+  ['phase', 'Phase', 'Bead Property'],
 ];
 
 /**
@@ -65,13 +65,13 @@ const grouped: SelectOption[] = [
 export const InAForm: StoryObj = {
   render: () =>
     story(() => {
-      const repr = state('cartoon');
+      const repr = state('outline');
       const color = state('strand-id');
       return (
         <div class="msui-surface" style={panel}>
           <div class="msui-form">
             <span class="msui-label">Type</span>
-            <Select size="sm" aria-label="Type" options={representations} value={repr} onChange={(v) => repr.set(v)} />
+            <Select size="sm" aria-label="Type" options={drawings} value={repr} onChange={(v) => repr.set(v)} />
             <span class="msui-label">Color</span>
             <Select
               size="sm"
@@ -94,7 +94,7 @@ export const InAForm: StoryObj = {
 export const Groups: StoryObj = {
   render: () =>
     story(() => {
-      const value = state('entity-id');
+      const value = state('set-id');
       return (
         <div class="msui-surface" style={panel}>
           <div class="msui-form">
@@ -159,7 +159,7 @@ export const Unavailable: StoryObj = {
               ]}
               disabled={{
                 story: 'No story: add a step in Snapshots',
-                trajectory: 'No structure has more than one frame',
+                trajectory: 'No sample has more than one frame',
               }}
               value={value}
               onChange={(v) => value.set(v)}
@@ -176,15 +176,15 @@ export const Unavailable: StoryObj = {
 export const Sizes: StoryObj = {
   render: () =>
     story(() => {
-      const md = state('cartoon');
-      const sm = state('spacefill');
+      const md = state('outline');
+      const sm = state('filled');
       return (
         <div class="msui-surface" style={panel}>
           <div class="msui-form">
             <span class="msui-label">md (24px)</span>
-            <Select aria-label="Medium" options={representations} value={md} onChange={(v) => md.set(v)} />
+            <Select aria-label="Medium" options={drawings} value={md} onChange={(v) => md.set(v)} />
             <span class="msui-label">sm (20px)</span>
-            <Select size="sm" aria-label="Small" options={representations} value={sm} onChange={(v) => sm.set(v)} />
+            <Select size="sm" aria-label="Small" options={drawings} value={sm} onChange={(v) => sm.set(v)} />
           </div>
         </div>
       );

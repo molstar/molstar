@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A sample command set over a fake context (no viewer), for the command menu's stories: a structure of strands and
+// A sample command set over a fake context (no viewer), for the command menu's stories: a sample of strands and
 // beads, a few looks, a Select group with a shared mode, formats with completions, an own form and a field editor.
 
 import { State } from '@molstar/core/reactive';
@@ -35,10 +35,10 @@ const Colors: readonly (readonly [name: string, hex: string])[] = [
 
 /** "A 10-20", "B", "clusters": what a selection reads. */
 const selection: CommandFormat<SampleContext> = {
-  hint: (ctx) => `A strand (${ctx.strands.join(', ')}), a range (A 10-20), or clusters, water`,
+  hint: (ctx) => `A strand (${ctx.strands.join(', ')}), a range (A 10-20), or clusters, haze`,
   check: (text, ctx) => {
     const t = text.trim();
-    if (/^(clusters|water|all)$/i.test(t)) return { ok: true, value: t.toLowerCase() };
+    if (/^(clusters|haze|all)$/i.test(t)) return { ok: true, value: t.toLowerCase() };
     const m = /^([A-Za-z])(?:\s+(\d+)(?:-(\d+))?)?$/.exec(t);
     if (m && ctx.strands.includes(m[1].toUpperCase())) return { ok: true, value: t.toUpperCase() };
     return { ok: false, message: `“${t}” is not a selection.`, hint: 'Try “A 10-20”.', unreadable: true };
@@ -47,7 +47,7 @@ const selection: CommandFormat<SampleContext> = {
     const all = [
       ...ctx.strands.map((c) => ({ value: c, label: `Strand ${c}`, detail: 'strand' })),
       { value: 'clusters', label: 'Clusters', detail: '3 beads' },
-      { value: 'water', label: 'Water', detail: '186 beads' },
+      { value: 'haze', label: 'Haze', detail: '186 beads' },
       { value: 'A 10-20', label: 'A 10-20', detail: 'an example to edit', fill: true },
     ];
     const q = text.trim().toLowerCase();
@@ -79,7 +79,7 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
     log(message);
     return { message };
   };
-  const loaded = (ctx: SampleContext) => (ctx.loaded ? true : 'Load a structure first.');
+  const loaded = (ctx: SampleContext) => (ctx.loaded ? true : 'Load a sample first.');
   return [
     {
       id: 'file.open',
@@ -91,7 +91,7 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
     },
     {
       id: 'file.download',
-      title: 'Download structure…',
+      title: 'Download sample…',
       category: 'File',
       icon: 'download',
       alias: 'fetch',
@@ -99,13 +99,13 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
         id: PD.Text('', { label: 'Archive id' }),
         source: PD.Select('mirror', [
           ['mirror', 'Archivee'],
-          ['rcsb', 'RCSB Archive'],
-          ['afdb', 'AlphaFold DB'],
+          ['archive', 'Archive Archive'],
+          ['afdb', 'Model DB'],
         ]),
-        assembly: PD.Optional(PD.Text('1')) as PD.Any,
+        layout: PD.Optional(PD.Text('1')) as PD.Any,
       }),
-      fields: { source: { before: 'from' }, assembly: { before: 'assembly' } },
-      presets: () => [{ id: 'afdb', title: 'from AlphaFold DB', values: { source: 'afdb' }, keywords: ['alphafold'] }],
+      fields: { source: { before: 'from' }, layout: { before: 'layout' } },
+      presets: () => [{ id: 'afdb', title: 'from Model DB', values: { source: 'afdb' }, keywords: ['predictor'] }],
       action: 'Download',
       run: (args) => done(`Downloaded ${args.id} from ${args.source}.`),
     },
@@ -138,7 +138,7 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
       when: loaded,
       params: () => ({
         what: PD.Text(''),
-        type: PD.Select('cartoon', PD.arrayToOptions(['cartoon', 'surface', 'ball-and-stick', 'spacefill'])),
+        type: PD.Select('outline', PD.arrayToOptions(['outline', 'surface', 'dots-and-lines', 'filled'])),
         size: PD.Optional(PD.Numeric(1, { min: 0.1, max: 4, step: 0.1 })) as PD.Any,
         quality: PD.Select('auto', PD.arrayToOptions(['auto', 'high', 'medium', 'low'])),
         opacity: PD.Numeric(1, { min: 0, max: 1, step: 0.05 }, { isHidden: false }),
@@ -203,7 +203,7 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
       when: (ctx) => (ctx.loaded ? true : 'Nothing is loaded.'),
       run: () => done('Removed.'),
     },
-    ...['Clusters', 'Water', 'Polymer', 'Strand A', 'Strand B'].map(
+    ...['Clusters', 'Haze', 'Body', 'Strand A', 'Strand B'].map(
       (title, i): CommandDefinition<SampleContext> => ({
         id: `select.${title.toLowerCase().replace(' ', '-')}`,
         title,
@@ -254,7 +254,7 @@ export const prefixes: readonly CommandMenuPrefix[] = [
     title: 'Scene',
     placeholder: 'A node of the scene',
     items: (text) =>
-      ['1cbs › Polymer', '1cbs › Clusters', '1cbs › Water', 'Measurements']
+      ['s-102 › Body', 's-102 › Clusters', 's-102 › Haze', 'Measurements']
         .filter((x) => x.toLowerCase().includes(text.toLowerCase()))
         .map((label) => ({ id: label, label, icon: 'box' as const, detail: 'scene', run: () => {} })),
   },
@@ -326,11 +326,11 @@ export const colorSwatches: CommandFieldView = {
   },
 };
 
-/** Show as…'s own form: the representations as tiles (its `type` field), the size under them. */
+/** Show as…'s own form: the drawings as tiles (its `type` field), the size under them. */
 export const showAsForm: CommandFormView = {
   fields: ['type'],
   render: (p) => {
-    const types = ['cartoon', 'surface', 'ball-and-stick', 'spacefill'];
+    const types = ['outline', 'surface', 'dots-and-lines', 'filled'];
     const tiles: HTMLElement[] = [];
     const el = (
       <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--msui-space-2); padding: var(--msui-space-2) var(--msui-inset);">

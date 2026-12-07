@@ -47,7 +47,7 @@ function open(fail = false) {
         category: 'Look',
         params: () => ({
           what: PD.Text(''),
-          type: PD.Select('cartoon', PD.arrayToOptions(['cartoon', 'surface', 'spacefill'])),
+          type: PD.Select('outline', PD.arrayToOptions(['outline', 'surface', 'filled'])),
           size: PD.Optional(PD.Numeric(1, { min: 0, max: 5, step: 0.1 })) as PD.Any,
           quality: PD.Select('auto', PD.arrayToOptions(['auto', 'high', 'low'])),
           color: PD.Color(0xff0000 as any),
@@ -61,7 +61,7 @@ function open(fail = false) {
         },
         action: 'Apply',
         run: (args) => {
-          if (fail) throw new Error('No structure.');
+          if (fail) throw new Error('No sample.');
           ran.push(args);
           return { message: 'ok' };
         },
@@ -111,7 +111,7 @@ describe('the sentence', () => {
     expect(token('type').contains(t.input())).toBe(true);
     expect(token('what').textContent).toBe('WhatB');
     expect(t.rows().map((r) => r.trim())).toEqual(
-      ['cartoon', 'surface', 'spacefill'].map((x) => x[0].toUpperCase() + x.slice(1)),
+      ['outline', 'surface', 'filled'].map((x) => x[0].toUpperCase() + x.slice(1)),
     );
     // A click on a choice takes it; the focus stays in the input.
     t.input().focus();
@@ -223,7 +223,7 @@ describe('the sentence', () => {
     await tick();
     flush();
     expect(failing.m.active.value).toBe(failing.invocation);
-    expect(failing.t.container.querySelector('[role=alert]')?.textContent).toBe('No structure.');
+    expect(failing.t.container.querySelector('[role=alert]')?.textContent).toBe('No sample.');
     expect(failing.t.closed()).toBe(0);
     document.body.innerHTML = '';
 
@@ -296,7 +296,7 @@ describe('a command’s few params (commands §2.2) and Enter (commands §3.5)',
       [
         {
           id: 'data.load-entry',
-          title: 'Download structure',
+          title: 'Download sample',
           category: 'Data',
           params: () => ({
             source: PD.Optional(PD.Select('archive', PD.arrayToOptions(['archive', 'afdb']))) as PD.Any,
@@ -343,18 +343,18 @@ describe('a command’s few params (commands §2.2) and Enter (commands §3.5)',
   it('Enter in a field runs when no required field is empty, the focus kept in the input', async () => {
     const { t, ran } = entry();
     t.input().focus();
-    t.type('1tqn');
+    t.type('s-101');
     t.key('Enter');
     await tick();
     flush();
-    expect(ran).toEqual([expect.objectContaining({ ids: '1tqn' })]);
+    expect(ran).toEqual([expect.objectContaining({ ids: 's-101' })]);
     expect(document.activeElement).toBe(t.input());
   });
 
   it('Enter while an IME composes takes the composition, not the run', async () => {
     const { t, ran } = entry();
     t.input().focus();
-    t.type('1tqn');
+    t.type('s-101');
     const e = t.key('Enter', { isComposing: true });
     await tick();
     expect(e.defaultPrevented).toBe(false);
@@ -369,7 +369,7 @@ describe('a command’s few params (commands §2.2) and Enter (commands §3.5)',
     const m = manager([
       {
         id: 'stream',
-        title: 'Density streaming',
+        title: 'Field streaming',
         category: 'Volume',
         params: () => ({
           on: PD.Optional(PD.Boolean(true)) as PD.Any,
@@ -414,7 +414,7 @@ describe('the Options fold over a reshape', () => {
           id: PD.Text(''),
           provider: PD.Optional(PD.Select('a', PD.arrayToOptions(['a', 'b']))) as PD.Any,
           ...(v.provider === 'b'
-            ? { encoding: PD.Optional(PD.Select('cif', PD.arrayToOptions(['cif', 'bcif']))) as PD.Any }
+            ? { encoding: PD.Optional(PD.Select('cif', PD.arrayToOptions(['cif', 'bin']))) as PD.Any }
             : {}),
           label: PD.Optional(PD.Text('')) as PD.Any,
         }),

@@ -51,7 +51,7 @@ function selectGroup() {
   ]);
   m.register([
     query('Clusters', 3),
-    query('Water', 186),
+    query('Haze', 186),
     {
       id: 'other',
       title: 'Other',
@@ -94,7 +94,7 @@ describe('browsing a group', () => {
     expect(t.rows()[0]).toContain('3 beads');
     t.key('ArrowDown');
     await tick();
-    expect(preview.set).toHaveBeenLastCalledWith('light Water');
+    expect(preview.set).toHaveBeenLastCalledWith('light Haze');
     expect(t.rows()[0]).not.toContain('3 beads');
     expect(t.rows()[1]).toContain('186 beads');
     t.dispose();

@@ -17,7 +17,7 @@ import { Loaded, Loading, Skeleton, SkeletonRows, SkeletonText } from '../skelet
 const meta: Meta = { title: 'Components/Skeleton' };
 export default meta;
 
-const Components = ['Polymer', 'Cluster HEM', 'Water', 'Ion SO4'];
+const Components = ['Body', 'Cluster TAG', 'Haze', 'Spark S4'];
 const Fields = [
   ['Quality', 'Auto'],
   ['Opacity', '100%'],
@@ -117,7 +117,7 @@ export const InPlace: StoryObj = {
                 >
                   {() => [
                     <p style="margin: 0;">
-                      1TQN: cytochrome P450 3A4, 486 beads in one strand, a heme and its cluster, 2.05 Å.
+                      S-101: sample P450 3A4, 486 beads in one strand, a tag and its cluster, 2.05 nm.
                     </p>,
                     <div style="height: var(--msui-space-2)" />,
                     <div style="height: 64px; border-radius: var(--msui-radius-sm); background: var(--msui-surface-sunken);" />,

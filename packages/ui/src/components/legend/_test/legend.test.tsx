@@ -28,7 +28,7 @@ const Items: LegendItem[] = [
 ];
 
 const Ramp: LegendRamp = {
-  caption: 'Density',
+  caption: 'Field',
   lo: 'Low',
   hi: 'High',
   stops: [
@@ -66,7 +66,7 @@ describe('Legend, a key', () => {
     const bar = t.legend.querySelector<HTMLElement>(`.${classes.bar}`)!;
     expect(bar.getAttribute('role')).toBe('img');
     expect(bar.getAttribute('aria-label')).toBe('Low to High');
-    expect(t.legend.querySelector(`.${classes.caption}`)?.textContent).toBe('Density');
+    expect(t.legend.querySelector(`.${classes.caption}`)?.textContent).toBe('Field');
     expect(t.legend.querySelector(`.${classes.ends}`)?.textContent).toBe('LowHigh');
   });
 

@@ -101,11 +101,11 @@ export const AllTypes = render({
   boolean: PD.Boolean(true),
   number: PD.Numeric(5, { min: 0, max: 20, step: 0.5 }),
   integer: PD.Numeric(3),
-  text: PD.Text('1tqn', { placeholder: 'Archive ID' }),
-  select: PD.Select('cartoon', [
-    ['cartoon', 'Cartoon'],
-    ['ball-and-stick', 'Ball & Stick'],
-    ['spacefill', 'Spacefill'],
+  text: PD.Text('s-101', { placeholder: 'Archive ID' }),
+  select: PD.Select('outline', [
+    ['outline', 'Outline'],
+    ['dots-and-lines', 'Dots & lines'],
+    ['filled', 'Filled'],
   ]),
   color: PD.Color(0x3362b2 as any),
   file: PD.File({ accept: '.cif,.archive' }),
@@ -158,40 +158,40 @@ export const Numbers = render({
 
 /** Text: a value, empty with a placeholder, a long value, multiline. */
 export const Text = render({
-  id: PD.Text('1tqn', { label: 'Archive ID' }),
+  id: PD.Text('s-101', { label: 'Archive ID' }),
   url: PD.Text('', { label: 'URL', placeholder: 'https://…' }),
-  label: PD.Text('Cytochrome P450 3A4 with the heme cofactor and a long name', { label: 'Label' }),
+  label: PD.Text('Sample P450 3A4 with the tag cofactor and a long name', { label: 'Label' }),
   description: PD.Text('A note\non two lines', { multiline: true, label: 'Description (multiline)' }),
 });
 
 /** Selects: a few options, many (the list scrolls), long labels; opened, the options over the field. */
 export const Selects = render({
-  representation: PD.Select('cartoon', [
-    ['cartoon', 'Cartoon'],
-    ['ball-and-stick', 'Ball & Stick'],
-    ['spacefill', 'Spacefill'],
-    ['molecular-surface', 'Molecular Surface'],
+  drawing: PD.Select('outline', [
+    ['outline', 'Outline'],
+    ['dots-and-lines', 'Dots & lines'],
+    ['filled', 'Filled'],
+    ['smooth surface', 'Smooth surface'],
   ]),
   colorTheme: PD.Select(
     'strand-id',
     [
       'grain-id',
-      'carbohydrate-symbol',
+      'sweet-symbol',
       'strand-id',
       'element-index',
-      'element-symbol',
-      'entity-id',
-      'entity-source',
-      'hydrophobicity',
+      'kind-symbol',
+      'set-id',
+      'set-source',
+      'gradient',
       'illumination',
       'model-index',
-      'molecule-type',
+      'object-type',
       'occupancy',
       'operator-name',
       'partial-charge',
-      'polymer-id',
+      'body-id',
       'bead-name',
-      'secondary-structure',
+      'phase',
       'sequence-id',
       'shape-group',
       'uncertainty',
@@ -202,8 +202,8 @@ export const Selects = render({
   server: PD.Select(
     'mirror',
     [
-      ['mirror', 'Archivee · Protein Data Bank in Europe (EMBL-EBI)'],
-      ['rcsb', 'RCSB Archive · Research Collaboratory for Structural Bioinformatics'],
+      ['mirror', 'Mirror · a copy of the archive'],
+      ['archive', 'Archive Archive · Research Collaboratory for Structural Bioinformatics'],
     ],
     { label: 'Server (long labels)' },
   ),
@@ -218,13 +218,13 @@ export const Colors = render({
 
 /** Files: one, many (drop files on the field, or pick); cleared with ✕. */
 export const Files = render({
-  file: PD.File({ label: 'Map file', accept: '.ccp4,.mrc,.map' }),
+  file: PD.File({ label: 'Map file', accept: '.grid,.mrc,.map' }),
   files: PD.FileList({ label: 'Files', multiple: true }),
 });
 
 /** Groups: flat (more rows at the same level), folded, open by default, and a group in a group. */
 export const Groups = render({
-  flat: PD.Group({ id: PD.Text('1tqn', { label: 'Archive ID' }), assembly: PD.Text('1') }, { isFlat: true }),
+  flat: PD.Group({ id: PD.Text('s-101', { label: 'Archive ID' }), layout: PD.Text('1') }, { isFlat: true }),
   folded: PD.Group(
     { samples: PD.Numeric(32, { min: 1, max: 256, step: 1 }), bias: PD.Numeric(0.8) },
     { label: 'Folded' },
@@ -290,7 +290,7 @@ export const Presets = render({
     {
       defaultValue: [{ name: '2fo-fc', level: 1.5 }],
       presets: [
-        [[{ name: '2fo-fc', level: 1.5 }], 'Electron density'],
+        [[{ name: '2fo-fc', level: 1.5 }], 'Electron field'],
         [
           [
             { name: 'fo-fc(+)', level: 3 },
@@ -344,7 +344,7 @@ export const Mapped = render({
   source: PD.MappedStatic(
     'archive',
     {
-      archive: PD.Group({ id: PD.Text('1tqn', { label: 'Archive ID' }) }, { isFlat: true }),
+      archive: PD.Group({ id: PD.Text('s-101', { label: 'Archive ID' }) }, { isFlat: true }),
       url: PD.Group({ url: PD.Text('', { label: 'URL' }), binary: PD.Boolean(false) }, { isFlat: true }),
     },
     {
@@ -451,7 +451,7 @@ export const LongLabels = render(
   { width: 240 },
 );
 
-/** A density level, σ or absolute; a map with a σ of 0.1 around 0 converts between them. */
+/** A field level, σ or absolute; a map with a σ of 0.1 around 0 converts between them. */
 type Level = { kind: 'relative' | 'absolute'; value: number };
 const toAbsolute = (sigmas: number) => Math.round(sigmas * 0.1 * 1000) / 1000;
 const toRelative = (value: number) => Math.round((value / 0.1) * 10) / 10;
@@ -502,7 +502,7 @@ export const MoreTypes = render({
       ctor: () => ({ name: 'Channel', isoValue: 1, color: 0x808080 }),
     },
   ),
-  source: PD.Url('https://www.ebi.ac.uk/mirror/entry-files/download/1tqn.bcif', { label: 'Source (url)' }),
+  source: PD.Url('https://example.org/mirror/entry-files/download/s-101.bin', { label: 'Source (url)' }),
   opacity: PD.Converted(
     (v: number) => v * 100,
     (v: number) => v / 100,
@@ -532,7 +532,7 @@ export const MoreTypes = render({
           : { kind: 'relative', value: toRelative(v.value) },
     { label: 'Level (conditioned)' },
   ) as any,
-  query: PD.Script({ language: 'pymol', expression: 'resn HEM' } as any, { label: 'Query (script)' }),
+  query: PD.Script({ language: 'pymol', expression: 'resn TAG' } as any, { label: 'Query (script)' }),
   data: PD.Value({ a: 1 }),
 });
 
@@ -545,7 +545,7 @@ const StrandColors: [string, number][] = [
 
 /**
  * Help: a ? by a label (on hover, or while open) opens the param's description and legend under its row: a table of
- * colors, a scale; a theme choice shows the chosen theme's (`help(value)`), as representation themes do.
+ * colors, a scale; a theme choice shows the chosen theme's (`help(value)`), as drawing themes do.
  */
 export const HelpAndLegends = render({
   quality: PD.Select(
@@ -555,39 +555,39 @@ export const HelpAndLegends = render({
       ['high', 'High'],
       ['low', 'Low'],
     ],
-    { description: 'How finely surfaces and cartoons are tessellated; `auto` follows the structure size.' },
+    { description: 'How finely surfaces and outlines are tessellated; `auto` follows the scene size.' },
   ),
   strandColors: PD.Boolean(true, {
     label: 'Strand colors',
-    description: 'Gives every strand a color based on its `asym_id` value.',
+    description: 'Gives every strand a color based on its `group_id` value.',
     legend: { kind: 'table-legend', table: StrandColors as any },
   }),
   bFactor: PD.Boolean(false, {
-    label: 'B-factor',
-    description: 'Colors by the grains’ B-factor, low to high.',
+    label: 'Weight',
+    description: 'Colors by the grains’ Weight, low to high.',
     legend: { kind: 'scale-legend', minLabel: '12.4', maxLabel: '86.1', colors: [0x0000ff, 0xffffff, 0xff0000] as any },
   }),
   colorTheme: PD.MappedStatic(
     'strand-id',
     {
       'strand-id': PD.Group({}),
-      'element-symbol': PD.Group({ carbonColor: PD.Color(0x808080 as any, { label: 'Carbon color' }) }),
+      'kind-symbol': PD.Group({ carbonColor: PD.Color(0x808080 as any, { label: 'Carbon color' }) }),
       uncertainty: PD.Group({}),
     },
     {
       label: 'Color theme',
       options: [
         ['strand-id', 'Strand ID'],
-        ['element-symbol', 'Element'],
+        ['kind-symbol', 'Element'],
         ['uncertainty', 'Uncertainty'],
       ],
       help: (v: { name: string }) =>
         v.name === 'strand-id'
           ? {
-              description: 'Gives every strand a color based on its `asym_id` value.',
+              description: 'Gives every strand a color based on its `group_id` value.',
               legend: { kind: 'table-legend', table: StrandColors as any },
             }
-          : v.name === 'element-symbol'
+          : v.name === 'kind-symbol'
             ? {
                 description: 'Colors grains by their element; carbons in the chosen carbon color.',
                 legend: {
@@ -602,7 +602,7 @@ export const HelpAndLegends = render({
                 },
               }
             : {
-                description: 'Colors by the grains’ uncertainty (B-factor or pLDDT).',
+                description: 'Colors by the grains’ uncertainty (Weight or confidence).',
                 legend: {
                   kind: 'scale-legend',
                   minLabel: 'certain',
@@ -622,19 +622,19 @@ export const Columns: StoryObj = {
   render: () =>
     story(() => {
       const form = new ParamsFormModel({
-        name: PD.Text('1tqn', { label: 'Name' }),
+        name: PD.Text('s-101', { label: 'Name' }),
         opacity: PD.Numeric(0.6, { min: 0, max: 1, step: 0.01 }),
         visible: PD.Boolean(true),
         type: PD.MappedStatic(
-          'cartoon',
+          'outline',
           {
-            cartoon: PD.Group({
+            outline: PD.Group({
               quality: PD.Select('auto', PD.arrayToOptions(['auto', 'high', 'low'])),
               detail: PD.Group({ level: PD.Numeric(2, { min: 0, max: 4, step: 1 }) }, { isExpanded: true }),
             }),
-            spacefill: PD.Group({}),
+            filled: PD.Group({}),
           },
-          { label: 'Representation' },
+          { label: 'Drawing' },
         ),
         color: PD.Color(0x3362b2 as any),
         group: PD.Group(
@@ -674,7 +674,7 @@ export const Columns: StoryObj = {
 };
 
 /**
- * Numbers with their units (`units`, by the param's name: "%", "×", "Å"), then the same form narrow: under about 120 px
+ * Numbers with their units (`units`, by the param's name: "%", "×", "nm"), then the same form narrow: under about 120 px
  * of value column the labels go over their values (a switch stays beside its label), and a slider narrower than about
  * 120 px drops its track and keeps the number. Widths 280, 200 and 150; light and dark.
  */
@@ -688,7 +688,7 @@ export const UnitsAndNarrow: StoryObj = {
         quality: PD.Select('auto', PD.arrayToOptions(['auto', 'high', 'low'])),
         doubleSided: PD.Boolean(false, { label: 'Double sided' }),
       };
-      const units = { opacity: '%', size: '×', probeRadius: 'Å' };
+      const units = { opacity: '%', size: '×', probeRadius: 'nm' };
       const at = (width: number) => (
         <div style="display: grid; gap: var(--msui-space-1);">
           <Heading>{`${width} px`}</Heading>
@@ -720,7 +720,7 @@ function CheckedForm() {
       id: PD.Text('9xyz!', { label: 'Entry' }),
       source: PD.Select('archive', [
         ['archive', 'Archive'],
-        ['afdb', 'AlphaFold DB'],
+        ['afdb', 'Model DB'],
       ]),
       view: PD.Group({ radius: PD.Numeric(25, { min: 0, max: 40 }) }, { isFlat: true }),
     },
@@ -728,13 +728,13 @@ function CheckedForm() {
     { onChange: (v) => check(v) },
   );
   function check(v: PD.Values<any>) {
-    form.setError('id', /^\d\w{3}$/.test(v.id) ? undefined : 'An entry id is 4 characters, a digit first: 1cbs.');
-    form.setError('view/radius', v.view.radius <= 20 ? undefined : 'At most 20 Å around the selection.');
+    form.setError('id', /^\d\w{3}$/.test(v.id) ? undefined : 'An entry id is 4 characters, a digit first: s-102.');
+    form.setError('view/radius', v.view.radius <= 20 ? undefined : 'At most 20 nm around the selection.');
   }
   check(form.values.value);
   return (
     <div class="msui-surface" style="width: 320px;">
-      <ParamsForm form={form} units={{ radius: 'Å' }} />
+      <ParamsForm form={form} units={{ radius: 'nm' }} />
     </div>
   );
 }

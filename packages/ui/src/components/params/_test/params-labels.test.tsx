@@ -30,7 +30,7 @@ function nameOf(el: Element): string {
 describe('ParamsForm labels (WCAG 4.1.2)', () => {
   it('names every control by its row label', () => {
     const form = new ParamsFormModel({
-      archiveId: PD.Text('1cbs', { label: 'Archive Id(s)', description: 'The entry to load' }),
+      archiveId: PD.Text('s-102', { label: 'Archive Id(s)', description: 'The entry to load' }),
       count: PD.Numeric(3),
       opacity: PD.Numeric(0.5, { min: 0, max: 1, step: 0.1 }),
       shadows: PD.Boolean(true),

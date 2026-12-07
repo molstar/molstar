@@ -140,7 +140,7 @@ describe('a section’s body is one inset', () => {
           <Segmented
             options={[
               { value: 'a', label: 'A' },
-              { value: 'b', label: 'Molecular surface' },
+              { value: 'b', label: 'Smooth surface' },
             ]}
             value="a"
           />

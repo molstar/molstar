@@ -35,7 +35,7 @@ function Block(props: { title: string; children: Child }) {
           <label class="msui-label" htmlFor="story-af-name">
             Name
           </label>
-          <input id="story-af-name" class="msui-control" value="1cbs" />
+          <input id="story-af-name" class="msui-control" value="s-102" />
         </div>
         {props.children}
       </div>

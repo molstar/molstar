@@ -33,8 +33,8 @@ function Panel(props: { width?: number; children: Child }) {
 
 const quickStyles: Choice[] = [
   { id: 'default', label: 'Default' },
-  { id: 'cartoon', label: 'Cartoon' },
-  { id: 'spacefill', label: 'Spacefill' },
+  { id: 'outline', label: 'Outline' },
+  { id: 'filled', label: 'Filled' },
   { id: 'surface', label: 'Surface' },
 ];
 
@@ -46,8 +46,8 @@ const quickStyles: Choice[] = [
 export const InAForm: StoryObj = {
   render: () =>
     story(() => {
-      const style = state<string | undefined>('cartoon');
-      const name = state('1tqn');
+      const style = state<string | undefined>('outline');
+      const name = state('s-101');
       const color = state('strand-id');
       return (
         <Panel width={420}>
@@ -141,7 +141,7 @@ export const Icons: StoryObj = {
 export const Disabled: StoryObj = {
   render: () =>
     story(() => {
-      const style = state<string | undefined>('cartoon');
+      const style = state<string | undefined>('outline');
       return (
         <Panel>
           <div class="msui-form">
@@ -149,8 +149,8 @@ export const Disabled: StoryObj = {
               label="Quick style"
               choices={[
                 { id: 'default', label: 'Default' },
-                { id: 'cartoon', label: 'Cartoon' },
-                { id: 'spacefill', label: 'Spacefill', disabled: 'Too many grains for spacefill' },
+                { id: 'outline', label: 'Outline' },
+                { id: 'filled', label: 'Filled', disabled: 'Too many grains for filled' },
                 { id: 'surface', label: 'Surface' },
               ]}
               active={style}
@@ -163,13 +163,13 @@ export const Disabled: StoryObj = {
 };
 
 const many: Choice[] = [
-  'Cartoon',
-  'Backbone',
-  'Ball & Stick',
-  'Spacefill',
+  'Outline',
+  'Spine',
+  'Dots & lines',
+  'Filled',
   'Surface',
-  'Gaussian',
-  'Putty',
+  'Soft',
+  'Tube',
   'Label',
   'Ellipsoid',
 ].map((label) => ({ id: label.toLowerCase(), label }));
@@ -181,7 +181,7 @@ const many: Choice[] = [
 export const Many: StoryObj = {
   render: () =>
     story(() => {
-      const a = state<string | undefined>('cartoon');
+      const a = state<string | undefined>('outline');
       const b = state<string | undefined>('surface');
       return (
         <Panel>
@@ -205,12 +205,12 @@ export const Narrow: StoryObj = {
         <Panel width={240}>
           <div class="msui-form">
             <Choices
-              label="Representation"
+              label="Drawing"
               choices={[
                 { id: 'default', label: 'Default' },
-                { id: 'cartoon', label: 'Cartoon' },
-                { id: 'spacefill', label: 'Spacefill' },
-                { id: 'surface', label: 'Molecular surface' },
+                { id: 'outline', label: 'Outline' },
+                { id: 'filled', label: 'Filled' },
+                { id: 'surface', label: 'Smooth surface' },
               ]}
               active={active}
               onPick={(id) => active.set(id)}

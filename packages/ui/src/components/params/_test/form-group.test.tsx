@@ -8,7 +8,7 @@
  */
 
 // Forms of one section on one pair of columns (styles §5, `FormGroup`): each form a subgrid of the group's columns.
-// jsdom lays nothing out: the rules are held as text, the structure as elements.
+// jsdom lays nothing out: the rules are held as text, the sample as elements.
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';

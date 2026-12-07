@@ -37,25 +37,25 @@ const strands = (prefix: string, n: number): Node[] =>
     id: `${prefix}-${i}`,
     label: `Strand ${String.fromCharCode(65 + i)}`,
     kids: [
-      { id: `${prefix}-${i}-poly`, label: 'Polymer' },
+      { id: `${prefix}-${i}-poly`, label: 'Body' },
       { id: `${prefix}-${i}-lig`, label: 'Clusters' },
-      { id: `${prefix}-${i}-wat`, label: 'Water' },
+      { id: `${prefix}-${i}-wat`, label: 'Haze' },
     ],
   }));
 
 const roots: readonly Node[] = [
-  { id: '1cbs', label: '1CBS', kids: [{ id: '1cbs-model', label: 'Model 1', kids: strands('1cbs', 3) }] },
+  { id: 's-102', label: 'S-102', kids: [{ id: 's-102-model', label: 'Model 1', kids: strands('s-102', 3) }] },
   {
-    id: '4hhb',
-    label: '4HHB',
-    kids: [{ id: '4hhb-model', label: 'Model 1', kids: strands('4hhb', 4) }],
+    id: 's-103',
+    label: 'S-103',
+    kids: [{ id: 's-103-model', label: 'Model 1', kids: strands('s-103', 4) }],
   },
   { id: 'big', label: 'Many beads', kids: strands('big', 26) },
   { id: 'note', label: 'A measurement' },
 ];
 
 function Demo() {
-  const expanded = state<ReadonlySet<string>>(new Set(['1cbs', '1cbs-model']));
+  const expanded = state<ReadonlySet<string>>(new Set(['s-102', 's-102-model']));
   const picked = state<ReadonlySet<string>>(new Set());
   const selection = new ListSelection<string>({
     port: { value: picked, set: (keys) => picked.set(new Set(keys)), clear: () => picked.set(new Set()) },
@@ -108,11 +108,11 @@ function Demo() {
             expanded.set(next);
           }}
           selection={selection}
-          aria-label="Structures"
+          aria-label="Samples"
           render={(r) => {
             const isHidden = derive(hidden, (h) => h.has(r.id));
             return {
-              icon: r.node.kids ? 'structure' : 'measure-distance',
+              icon: r.node.kids ? 'box' : 'ruler',
               label: r.node.label,
               description: r.node.kids ? `${r.node.kids.length}` : undefined,
               muted: isHidden,

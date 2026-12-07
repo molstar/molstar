@@ -17,8 +17,8 @@ import { ParamsForm } from '../params-form.js';
 const params = {
   theme: PD.Select('strand-id', [
     ['strand-id', 'Strand ID'],
-    ['pae', 'PAE'],
-    ['plddt', 'pLDDT'],
+    ['map', 'Map'],
+    ['confidence', 'confidence'],
   ]),
   shape: PD.MappedStatic('ball', { ball: PD.Group({}), sheet: PD.Group({}) }, { label: 'Shape' }),
 };
@@ -36,7 +36,7 @@ function listed(props: Partial<Parameters<typeof ParamsForm>[0]>, label: string)
 
 describe("a select's choices with their own `when`", () => {
   it('lists the choices that apply, and not the others, for a select and a choice', () => {
-    // PAE and pLDDT need a model from AlphaFold; the sheet shape needs a polymer.
+    // Map and confidence need a model from Predictor; the sheet shape needs a body.
     const choiceWhen = (path: string, [value]: PD.SelectOption<any>) =>
       path === 'theme' ? value === 'strand-id' : value !== 'sheet';
     expect(listed({ choiceWhen }, 'Theme').options).toEqual(['Strand ID']);
@@ -47,14 +47,14 @@ describe("a select's choices with their own `when`", () => {
     const { container } = listed({ choiceWhen: (_, [value]) => value !== 'strand-id' }, 'Theme');
     expect(fieldNamed(container, 'Theme')!.textContent).toContain('Strand ID');
     expect([...container.querySelectorAll('[role=option]')].map((o) => o.textContent?.trim())).toEqual([
-      'PAE',
-      'pLDDT',
+      'Map',
+      'confidence',
     ]);
   });
 
   it('lists every choice when none has a `when`', () => {
-    expect(listed({}, 'Theme').options).toEqual(['Strand ID', 'PAE', 'pLDDT']);
-    expect(listed({ choiceWhen: () => true }, 'Theme').options).toEqual(['Strand ID', 'PAE', 'pLDDT']);
+    expect(listed({}, 'Theme').options).toEqual(['Strand ID', 'Map', 'confidence']);
+    expect(listed({ choiceWhen: () => true }, 'Theme').options).toEqual(['Strand ID', 'Map', 'confidence']);
   });
 
   it('draws no row for a select, a choice or a conditioned param none of whose choices applies', () => {
@@ -75,27 +75,27 @@ describe("a select's unavailable choices (`ParamsFormModel.disableChoices`)", ()
     const container = document.createElement('div');
     document.body.append(container);
     const form = new ParamsFormModel(params);
-    form.disableChoices('theme', new Map([['pae', 'Needs a model from AlphaFold']]));
-    form.disableChoices('shape', new Map([['sheet', 'Needs a polymer']]));
+    form.disableChoices('theme', new Map([['map', 'Needs a model from Predictor']]));
+    form.disableChoices('shape', new Map([['sheet', 'Needs a body']]));
     render(() => <ParamsForm form={form} />, container);
     const option = (label: string) =>
       [...container.querySelectorAll<HTMLElement>('[role=listbox] [role=option]')].find((o) =>
         o.textContent?.startsWith(label),
       )!;
     fieldNamed(container, 'Theme')!.click();
-    expect(option('PAE').getAttribute('aria-disabled')).toBe('true');
-    expect(option('PAE').getAttribute('data-tip')).toBe('Needs a model from AlphaFold');
-    expect(option('pLDDT').hasAttribute('aria-disabled')).toBe(false);
-    option('PAE').click();
+    expect(option('Map').getAttribute('aria-disabled')).toBe('true');
+    expect(option('Map').getAttribute('data-tip')).toBe('Needs a model from Predictor');
+    expect(option('confidence').hasAttribute('aria-disabled')).toBe(false);
+    option('Map').click();
     expect(form.values.value.theme).toBe('strand-id');
-    option('pLDDT').click();
-    expect(form.values.value.theme).toBe('plddt');
+    option('confidence').click();
+    expect(form.values.value.theme).toBe('confidence');
     fieldNamed(container, 'Shape')!.click();
-    expect(option('Sheet').getAttribute('data-tip')).toBe('Needs a polymer');
+    expect(option('Sheet').getAttribute('data-tip')).toBe('Needs a body');
     // Cleared: every choice can be picked again.
     form.disableChoices('shape', undefined);
     expect(form.choiceDisabled('shape', 'sheet')).toBeUndefined();
-    expect(form.choiceDisabled('theme', 'pae')).toBe('Needs a model from AlphaFold');
+    expect(form.choiceDisabled('theme', 'map')).toBe('Needs a model from Predictor');
   });
 
   it('follows `disableChoices` while the list is open', () => {
@@ -104,16 +104,16 @@ describe("a select's unavailable choices (`ParamsFormModel.disableChoices`)", ()
     const form = new ParamsFormModel(params);
     render(() => <ParamsForm form={form} />, container);
     fieldNamed(container, 'Theme')!.click();
-    const pae = () =>
+    const map = () =>
       [...container.querySelectorAll<HTMLElement>('[role=listbox] [role=option]')].find((o) =>
-        o.textContent?.startsWith('PAE'),
+        o.textContent?.startsWith('Map'),
       )!;
-    expect(pae().hasAttribute('aria-disabled')).toBe(false);
-    form.disableChoices('theme', new Map([['pae', 'Needs a model from AlphaFold']]));
+    expect(map().hasAttribute('aria-disabled')).toBe(false);
+    form.disableChoices('theme', new Map([['map', 'Needs a model from Predictor']]));
     flush();
-    expect(pae().getAttribute('aria-disabled')).toBe('true');
+    expect(map().getAttribute('aria-disabled')).toBe('true');
     form.disableChoices('theme', undefined);
     flush();
-    expect(pae().hasAttribute('aria-disabled')).toBe(false);
+    expect(map().hasAttribute('aria-disabled')).toBe(false);
   });
 });

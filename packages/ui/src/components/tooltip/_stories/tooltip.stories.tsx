@@ -148,10 +148,10 @@ export const Tree: StoryObj = {
     story(() => (
       <div style={panel} ref={tips}>
         <div role="tree" aria-label="Entries" style="display: grid; gap: var(--msui-space-1)">
-          <div role="treeitem" tabIndex={0} style={item} data-tip="Structure 1cbs">
-            1cbs
+          <div role="treeitem" tabIndex={0} style={item} data-tip="Sample s-102">
+            s-102
           </div>
-          <div role="treeitem" tabIndex={-1} style={item} data-tip="Polymer strand A">
+          <div role="treeitem" tabIndex={-1} style={item} data-tip="Body strand A">
             Strand A
           </div>
           <div role="treeitem" tabIndex={-1} style={item} data-tip="Cluster REA">

@@ -100,7 +100,7 @@ describe('ParamsForm: every control is named by its row', () => {
     } as any);
     const container = document.createElement('div');
     document.body.append(container);
-    render(() => <ParamsForm form={form} units={{ level: 'σ', count: 'Å' }} />, container);
+    render(() => <ParamsForm form={form} units={{ level: 'σ', count: 'nm' }} />, container);
     await flush();
 
     const controls = [

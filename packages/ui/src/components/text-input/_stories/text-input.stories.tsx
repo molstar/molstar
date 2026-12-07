@@ -21,7 +21,7 @@ const panel = 'width: 320px; margin: var(--msui-space-4);';
 export const InAForm: StoryObj = {
   render: () =>
     story(() => {
-      const id = state('1tqn');
+      const id = state('s-101');
       const key = state('');
       return (
         <div class="msui-surface" style={panel}>
@@ -30,7 +30,7 @@ export const InAForm: StoryObj = {
             <TextInput
               size="sm"
               aria-label="Archive ID"
-              placeholder="e.g. 1tqn"
+              placeholder="e.g. s-101"
               value={id}
               onInput={(v) => id.set(v)}
             />

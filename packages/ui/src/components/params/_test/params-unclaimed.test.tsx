@@ -42,7 +42,7 @@ describe('a param no editor claims (EC-248)', () => {
     const open = vi.fn();
     const elsewhere = vi.fn((path: string) => (path === 'view/source' ? open : undefined));
     const form = new ParamsFormModel({
-      view: PD.Group({ source: alien('1cbs') }, { isExpanded: true }),
+      view: PD.Group({ source: alien('s-102') }, { isExpanded: true }),
       other: alien('x', 'Other'),
     });
     const container = mount(form, { elsewhere });
@@ -57,8 +57,8 @@ describe('a param no editor claims (EC-248)', () => {
   it('gives way to an editor registered for its type', () => {
     const editors = new ParamsEditors();
     editors.register({ type: 'node-ref' }, () => <span data-editor="node">pick</span>);
-    const container = mount(new ParamsFormModel({ source: alien('1cbs') }), { editors });
+    const container = mount(new ParamsFormModel({ source: alien('s-102') }), { editors });
     expect(container.querySelector('[data-editor=node]')).not.toBeNull();
-    expect(container.textContent).not.toContain('1cbs');
+    expect(container.textContent).not.toContain('s-102');
   });
 });

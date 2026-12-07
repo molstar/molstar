@@ -71,7 +71,7 @@ export const Editors = render(() => {
     );
   editors.register({ type: 'number' }, buttons('', ['min', 'max']));
   editors.register({ format: 'color' }, buttons('color ', ['red', 'blue']));
-  editors.register({ provider: 'color-theme:pae' }, buttons('PAE ', ['low', 'high']));
+  editors.register({ provider: 'color-theme:map' }, buttons('Map ', ['low', 'high']));
   const form = new ParamsFormModel({
     opacity: PD.Numeric(1, { min: 0, max: 1, step: 0.1 }),
     palette: PD.Text('red', { label: 'Palette' }),
@@ -82,7 +82,7 @@ export const Editors = render(() => {
     path === 'palette'
       ? { format: 'color' }
       : path === 'theme'
-        ? { format: 'color', provider: 'color-theme:pae' }
+        ? { format: 'color', provider: 'color-theme:map' }
         : undefined;
   return <Demo form={form} form_={{ editors, describe }} />;
 });
@@ -99,7 +99,7 @@ export const OpenWhereItLives = render(() => {
   const form = new ParamsFormModel({
     name: PD.Text('Strand A', { label: 'Name' }),
     source: alien({ ref: 'volume-1' }, 'Source'),
-    reference: alien('1cbs', 'Reference'),
+    reference: alien('s-102', 'Reference'),
   });
   return (
     <Demo
@@ -191,23 +191,23 @@ export const Paging = render(() => {
 
 /**
  * A select's choices with their own `when` (`choiceWhen`): open "Color theme" and the list holds the choices that apply
- * here (no PAE or pLDDT without an AlphaFold model); "Style" has no `when`, so it lists every choice.
+ * here (no Map or confidence without an Predictor model); "Style" has no `when`, so it lists every choice.
  */
 export const ChoicesWhen = render(() => {
   const themes: PD.SelectOption<string>[] = [
     ['strand-id', 'Strand ID'],
     ['element', 'Element'],
-    ['pae', 'PAE (AlphaFold)'],
-    ['plddt', 'pLDDT (AlphaFold)'],
+    ['map', 'Map (Predictor)'],
+    ['confidence', 'confidence (Predictor)'],
   ];
   const form = new ParamsFormModel({
     theme: PD.Select('strand-id', themes, { label: 'Color theme' }),
-    style: PD.Select('cartoon', PD.arrayToOptions(['cartoon', 'surface', 'spacefill']), { label: 'Style' }),
+    style: PD.Select('outline', PD.arrayToOptions(['outline', 'surface', 'filled']), { label: 'Style' }),
   });
   return (
     <Demo
       form={form}
-      form_={{ choiceWhen: (path, [value]) => path !== 'theme' || !['pae', 'plddt'].includes(value) }}
+      form_={{ choiceWhen: (path, [value]) => path !== 'theme' || !['map', 'confidence'].includes(value) }}
     />
   );
 });

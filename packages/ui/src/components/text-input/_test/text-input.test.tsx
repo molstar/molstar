@@ -25,20 +25,20 @@ function mount(content: () => Node) {
 
 describe('TextInput', () => {
   it('follows its value and placeholder, and reports what is typed', () => {
-    const value = new State('1tqn');
+    const value = new State('s-101');
     const placeholder = new State('Archive ID');
     const onInput = vi.fn((v: string) => value.set(v));
     const { input } = mount(() => <TextInput value={value} placeholder={placeholder} onInput={onInput} />);
-    expect(input.value).toBe('1tqn');
+    expect(input.value).toBe('s-101');
     expect(input.placeholder).toBe('Archive ID');
     value.set('7bv2');
     placeholder.set('');
     flush();
     expect(input.value).toBe('7bv2');
     expect(input.hasAttribute('placeholder')).toBe(false);
-    input.value = '1cbs';
+    input.value = 's-102';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(onInput).toHaveBeenCalledWith('1cbs');
+    expect(onInput).toHaveBeenCalledWith('s-102');
   });
 
   it('submits on Enter; a search field empties on Escape, and lets an empty one through', () => {

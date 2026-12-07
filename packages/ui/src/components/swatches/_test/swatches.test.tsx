@@ -21,7 +21,7 @@ afterEach(() => {
 
 const themes: SwatchOption<string>[] = [
   { value: 'strand-id', label: 'Strand ID', colors: ['#1b9e77', '#d95f02'] },
-  { value: 'element', label: 'Element symbol', colors: ['#909090', '#3050f8'], disabled: 'No grains' },
+  { value: 'element', label: 'Kind symbol', colors: ['#909090', '#3050f8'], disabled: 'No grains' },
   { value: 'uniform', label: 'Uniform', colors: ['#9aa3ad'], dot: true },
 ];
 
@@ -44,9 +44,9 @@ describe('Swatches', () => {
   it('is a radio group named by its caption; tiles named by their labels, painted, tooltips', () => {
     const { tiles, group, caption, checked } = setup();
     expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent).toBe('Color');
-    expect(tiles.map((t) => t.getAttribute('aria-label'))).toEqual(['Strand ID', 'Element symbol', 'Uniform']);
+    expect(tiles.map((t) => t.getAttribute('aria-label'))).toEqual(['Strand ID', 'Kind symbol', 'Uniform']);
     expect(tiles[0].dataset.tip).toBe('Strand ID');
-    expect(tiles[1].dataset.tip).toBe('Element symbol: No grains');
+    expect(tiles[1].dataset.tip).toBe('Kind symbol: No grains');
     expect(tiles[1].getAttribute('aria-disabled')).toBe('true');
     expect(caption()).toBe('Strand ID');
     expect(checked()).toEqual(['true', 'false', 'false']);
@@ -68,9 +68,9 @@ describe('Swatches', () => {
   });
 
   it('names a value without a shortcut by valueLabel; no tile is picked then', () => {
-    const value = new State('hydrophobicity');
-    const { caption, checked } = setup(value, vi.fn(), new State('Hydrophobicity'));
-    expect(caption()).toBe('Hydrophobicity');
+    const value = new State('gradient');
+    const { caption, checked } = setup(value, vi.fn(), new State('Gradient'));
+    expect(caption()).toBe('Gradient');
     expect(checked()).toEqual(['false', 'false', 'false']);
   });
 
