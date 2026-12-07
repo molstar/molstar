@@ -604,8 +604,10 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   shorter than an option, with a rule and a gap above it; its options are indented under it. Why: a head drawn like an
   option made a long list (a Color theme) hard to read. It opens with the focus on its current option (else the first),
   the arrows moving from it. A list of `SearchFrom` (12) options or more has a search field above the listbox: a
-  character typed in the list moves the focus to it with that character (written in, the key's default prevented), the
-  matches (by label or group) show with their groups open, ArrowDown enters them, Enter picks the first.
+  character typed in the list moves the focus to it with that character (inserted at the field's selection, the key's
+  default prevented; AltGr's and Option's characters too, Ctrl or Meta without Alt being shortcuts; a composition's
+  first key moves the focus only, so the composition lands in the field; the field's undo starts after it), the matches
+  (by label or group) show with their groups open, ArrowDown enters them, Enter picks the first.
 - **Cut text** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover only while they
   are cut, after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
   `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a caption's

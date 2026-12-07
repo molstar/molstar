@@ -212,6 +212,47 @@ describe('a grouped select, in a Select and in a form', () => {
     }
   });
 
+  it('a composition, AltGr and Option characters go to the search; Ctrl or Meta alone does not; at its selection', async () => {
+    const box = document.createElement('div');
+    document.body.append(box);
+    render(() => <OptionList options={themes} value={state('strand-id')} onPick={() => {}} onClose={() => {}} />, box);
+    await Promise.resolve();
+    flush();
+    const field = box.querySelector<HTMLInputElement>('input')!;
+    const option = () => [...box.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => !o.closest('[hidden]'))!;
+    const press = (init: KeyboardEventInit) => {
+      option().focus();
+      const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      document.activeElement!.dispatchEvent(e);
+      flush();
+      return e;
+    };
+    // an IME's keydown: the focus to the field before the composition starts, its default kept
+    let e = press({ key: 'Process' });
+    expect(document.activeElement).toBe(field);
+    expect(e.defaultPrevented).toBe(false);
+    expect(field.value).toBe('');
+    e = press({ key: 'a', isComposing: true });
+    expect(document.activeElement).toBe(field);
+    expect(e.defaultPrevented).toBe(false);
+    // AltGr (Ctrl+Alt) and Option (Alt) characters are typed
+    press({ key: 'e', ctrlKey: true, altKey: true });
+    expect(field.value).toBe('e');
+    press({ key: 'n', altKey: true });
+    expect(field.value).toBe('en');
+    // Ctrl or Meta without Alt is a shortcut, not a character
+    for (const init of [{ ctrlKey: true }, { metaKey: true }]) {
+      e = press({ key: 'q', ...init });
+      expect(e.defaultPrevented).toBe(false);
+      expect(field.value).toBe('en');
+    }
+    // inserted at the field's selection, replacing what it selects
+    field.setSelectionRange(1, 2);
+    press({ key: 'x' });
+    expect(field.value).toBe('ex');
+    expect(field.selectionStart).toBe(2);
+  });
+
   it('keeps a short list as it is: no search', () => {
     const box = document.createElement('div');
     document.body.append(box);

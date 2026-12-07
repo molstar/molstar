@@ -475,15 +475,23 @@ export function OptionList(props: {
       e.preventDefault();
       e.stopPropagation();
       return;
-    } else if (field && e.key.length === 1 && e.key !== ' ' && !(e.ctrlKey || e.metaKey || e.altKey || e.isComposing)) {
-      // a character typed in the list goes to its search, that character with it: written here, at the field's end, as
-      // the field's own input, its default prevented (whether a keydown's character follows the focus it moved is the
-      // browser's: it landed in the field, or nowhere)
+    } else if (field && (e.isComposing || e.key === 'Process')) {
+      // a composition (an IME) starting in the list: the focus to the search before it starts, its default kept, so
+      // the composition lands in the field
+      field.focus();
+      return;
+    } else if (field && e.key.length === 1 && e.key !== ' ' && !((e.ctrlKey || e.metaKey) && !e.altKey)) {
+      // a character typed in the list goes to its search, that character with it (AltGr's and Option's too: only Ctrl
+      // or Meta without Alt is a shortcut), inserted at the field's selection as the field's own input, its default
+      // prevented (whether a keydown's character follows the focus it moved is the browser's). `setRangeText` is not on
+      // the browser's undo stack (no platform gives a script's insertion one but the deprecated `execCommand`): the
+      // field's undo starts at the next character typed in it.
       e.preventDefault();
       e.stopPropagation();
       field.focus();
-      field.value += e.key;
-      field.dispatchEvent(new Event('input', { bubbles: true }));
+      const at = field.selectionStart ?? field.value.length;
+      field.setRangeText(e.key, at, field.selectionEnd ?? at, 'end');
+      field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: e.key }));
       return;
     }
     if (e.key === 'ArrowDown') focus(i + 1);
