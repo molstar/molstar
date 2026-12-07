@@ -2083,7 +2083,8 @@ Help, the command menu; `accessibility.test.ts`, the quick lane), with fixes as 
 
 - **Landmarks**: the shell is `@molstar/ui`'s (`application` "Workspace"); its main area a named region ("Main area"),
   never a `main` (the page that embeds it has its own); the rail a `nav` ("Views and tools") of named tab lists, its
-  tabs roving (one in the tab order); the panes' titles headings; the status line `role="status"`, polite.
+  tabs roving (one in the tab order); the panes' titles headings; the status line said politely by ui's one announcer
+  (no region of the viewer's own).
 - **The canvas** (`StructStage`: ui's stage `canvasLabel`, stage §2): a `group` in the tab order, "3D view" its role's
   description, named by what is loaded (the scene's roots: "1CBS", "2 structures"; "Nothing loaded" when empty; never
   the facts, which are counted only when read), its keys the keymap's `canvas` scope (`data-msui-scope`), listed as

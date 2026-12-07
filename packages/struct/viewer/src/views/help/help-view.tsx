@@ -64,7 +64,8 @@ export const helpPanel = (readers: HelpReaders) =>
     const { plugin, viewer } = ctx;
     const model = new HelpModel(plugin, (id, args) => viewer.run(id, args ?? {}), readers);
     onCleanup(() => model.dispose());
-    // what a change of keys said, also as a status line (the view's own live region speaks it)
+    // what a change of keys said, also as a status line (heard once: the help view and the status say the same words
+    // to ui's announcer, which says them once)
     let said = '';
     watch([model.keys.said], () => {
       const text = model.keys.said.value;

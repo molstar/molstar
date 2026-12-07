@@ -8,7 +8,7 @@
 
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { KeyPlatform } from '@molstar/ui/commands/keys';
-import { flush } from '@molstar/ui/dom';
+import { announcerRegion, flush, flushAnnouncements } from '@molstar/ui/dom';
 import { personKeys } from '@molstar/struct-plugin/features/keys/remap';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HelpModel } from '../views/help/help-model.js';
@@ -119,8 +119,19 @@ describe('the Help tab (viewer › Help)', () => {
     // listed first: before the Basics and every other part
     expect(panel().querySelector('section')?.getAttribute('aria-label')).toBe('Shortcut conflicts');
 
+    // what the reset says, heard once: the help view and the status give ui's announcer the same words
+    flushAnnouncements();
+    const heard: string[] = [];
+    const ear = new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) heard.push(n.textContent ?? '');
+    });
+    ear.observe(announcerRegion()!, { childList: true });
     button(row('history.undo')!, 'Reset')!.click();
     await settle();
+    flushAnnouncements();
+    await Promise.resolve();
+    ear.disconnect();
+    expect(heard).toEqual(['Undo: ⌘Z again.']);
     expect(personKeys(plugin.models.settings).value).toEqual({});
     expect(panel().querySelector('[aria-label="Shortcut conflicts"]')).toBeNull();
     expect(row('history.undo')!.textContent).toContain('⌘Z');

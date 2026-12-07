@@ -9,7 +9,7 @@
 import axe from 'axe-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isMac } from '@molstar/ui/commands/keys';
-import { flush } from '@molstar/ui/dom';
+import { announcerRegion, flush, flushAnnouncements } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewer } from '../index.js';
 import { defaultPlugin, key, load1cbs, mountViewer } from './fixture.js';
@@ -214,14 +214,19 @@ describe('the shell, by axe', () => {
 });
 
 describe('landmarks, the canvas, the status', () => {
-  it('the main area a named region, the rail a nav of named tab lists, a polite status', () => {
+  it('the main area a named region, the rail a nav of named tab lists, the status said by the announcer', () => {
     const root = viewer.root;
     // a viewer sits in a page that has its own `main`: its main area is a named region, its rail a nav
     expect(root.querySelector('[role="region"][aria-label="Main area"]')).not.toBeNull();
     expect(
       root.querySelector('nav[aria-label]')?.querySelectorAll('[role="tablist"][aria-label] [role="tab"]').length,
     ).toBeGreaterThan(3);
-    expect(root.querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
+    // the status's words go to the document's one announcer (ui's dom §7), never a region of the viewer's own
+    expect(root.querySelector('[aria-live="polite"]')).toBeNull();
+    viewer.status.post('Saved the session');
+    flush();
+    flushAnnouncements();
+    expect(announcerRegion()?.lastElementChild?.textContent).toBe('Saved the session');
   });
 
   it("the canvas: a named 3D view in the tab order (what is loaded), its keys the keymap's canvas scope", async () => {
