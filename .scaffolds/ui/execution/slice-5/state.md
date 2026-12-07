@@ -19,15 +19,14 @@ drafted, not merged. Decisions and questions in `gaps.md`.
 
 ## Next
 
-1. GATE 2: the authors' look at the built app and stories (1440 and 800, light and dark, pointer, keys and touch).
-2. FIXES from GATE 2, if any; the measurements again (the shell 271.3 kB, the stage 214.0 kB after MOVES).
-3. FINALIZE: reconcile, the record, `state.md`'s closing line, slice-6's plan (carried: `scene-tree.ts`'s split; the
-   canaries of the fold-back's B1).
+1. slice-6's plan (`../slice-6/plan.md`), then its Gate 0.
 
 ## Blockers and open questions
 
-- GATE 2 waits on the authors.
+- None.
 
 ## Verify
 
 `node .scaffolds/_method/_checks/links.ts`; the instance's checks in `../../AGENTS.md`.
+
+Closed 2026-12-07: records/slice-5/2026-12-07-checks-words-and-adoption.md

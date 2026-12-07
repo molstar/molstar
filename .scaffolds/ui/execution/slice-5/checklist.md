@@ -29,10 +29,10 @@
 - [x] **ROWS** (`briefs/rows.md`, strong) a tree row is data (`compact` gone, every row audited); the console's rail tab at the top; the `command` icon for the command menu
 
 <!-- Last stage: use, measure, finalize -->
-- [ ] GATE 2: the look (the built stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch; the browser cases)
+- [x] GATE 2 (accepted by the authors, 2026-12-07: "ok, i think we can accept and finalize this"): the look (the built stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch; the browser cases)
 - [x] **FIXES** `fixes.md`'s open items after GATE 2
 - [x] **FIXES-2-STRUCT** (`briefs/fixes-2-struct.md`, fast) the novice pass's Struct\* bugs
 - [x] **FIXES-2-UI** (`briefs/fixes-2-ui.md`, strong) the novice pass's package bugs
 - [x] **The novice pass** after FIXES, its bugs reproduced before they are placed
 - [x] **The measurements**: the shell and stage views, headless models and commands alone, Struct\*'s plugin, a list's extend, the quick lane
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan
+- [x] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan

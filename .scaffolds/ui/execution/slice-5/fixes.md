@@ -2,7 +2,7 @@
 
 ## Open
 
-None (MOVES waits for the words design's agreement: `gaps.md`).
+None.
 
 ## Done
 
@@ -51,7 +51,19 @@ reproduced by the orchestrator in the pane unless marked "check"):
 
 ## Carried
 
-- From slice-4: the package's domain words and the tests' and stories' domain fixtures: the words design drafted
-  (`../../design/domain-words.md`); MOVES waits for the authors' agreement.
+- From slice-4: the package's domain words and the tests' and stories' domain fixtures: done, MOVES (the words design
+  agreed at GATE 1; every fixture, the authors).
+- To slice-6: `scene-tree.ts` past 800 lines (856: its picking into `scene-pick.ts`, ROWS named the cut); the fold-back's
+  B1 canaries (axe's, the allocation guard's, the sheets' parse); the scene tests' `rowsUnder` copied in three files (a
+  shared Struct\* test helper needs an export entry); CROP's two nits (the saved line naming one side's cut when both
+  are cut; the restore reaching the story model's `sync` by a duck-typed cast); CANVAS's residual (an undo back to the
+  first move's order while a second is in flight, noticed only when the sends settle); two order-dependent flakes seen
+  once each in lanes' runs (ui's `toolbar-menu.test` "leaves no listener… while paused"; Struct\*'s
+  `hover/_test/numbering.test.ts` EC-327); Struct\*'s plugin size row `engine, default` (1402.2 against 1393 kB since
+  origin/master's merge).
+- To slice-6, the authors' questions not yet answered (`gaps.md`): Shift+Home/End as moves; a select opening with the
+  focus on its option; the "⌘F", "⌘K" captions under the key exception; a partly hidden parent's eye; an eye's name
+  and `aria-pressed`; the inspector header's eye; the screen-effects extension's effects and shader backgrounds in
+  Struct\*.
 
 ## Fixed

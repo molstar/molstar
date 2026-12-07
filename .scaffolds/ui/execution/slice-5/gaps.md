@@ -8,9 +8,9 @@ where. Nothing here is final until the authors read it.
 
 - The words design (GATE 1), agreed by the authors 2026-12-07 ("agreed, as recommended"): a public API change no design agreed yet (icons, placeholders, labels leaving
   `@molstar/ui`); drafted (`../../design/domain-words.md`), not agreed; MOVES waits for the authors.
-- GATE 2's use by the authors: deferred, not passed; the orchestrator's look and FIXES run, the authors' look in the
-  morning.
-- The fold-back: drafted, not merged.
+- GATE 2's use by the authors: deferred overnight; the authors' feedback collected and built (stage 3), then accepted
+  2026-12-07 ("ok, i think we can accept and finalize this").
+- The fold-back: merged by the authors 2026-12-07 ("ok with the foldback").
 
 ## The authors' morning feedback (collected; no fixing until it is in)
 

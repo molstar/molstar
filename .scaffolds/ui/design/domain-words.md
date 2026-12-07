@@ -89,7 +89,7 @@ shows Lucide's icons where it showed a molecular glyph, and the stand-in's hover
 - Struct\* registers its icons and words at composition, before its first view draws: its tests' setup too
   (`testing-canvas.ts` or the viewer's test setup); a test file that registers restores (files share their worker's
   registry: `vitest.setup.ts`'s rule).
-- The styles spec's §4.1 rule for molecular glyphs becomes the rule for an app's glyphs; its SNFG paragraph moves to
+- The styles spec's § 4.1 rule for molecular glyphs becomes the rule for an app's glyphs; its SNFG paragraph moves to
   Struct\*'s viewer spec.
 - The model-archive extension's glyph comment cites Struct\*'s icons file for the rules.
 - Edge cases: an app that never registers draws `circle-help` for an unknown name (warned once); two apps on one page
