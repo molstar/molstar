@@ -34,7 +34,8 @@ const Off = [
 // A copy of `@molstar/ui`'s views' axe helper (`axeViolations`, `packages/ui/src/testing/axe.ts`; its `testing/` is not
 // published): keep the two the same. A name holds the visible words (ui's styles §10; WCAG 2.5.3, label in name):
 // `label-content-name-mismatch` enabled by id, a toggle's incomplete mismatch and a check that threw reported, the one
-// listed exception (a control showing only the chord it lists in `aria-keyshortcuts`), axe's text canvas in jsdom.
+// listed exception (a control showing only the chord it lists in `aria-keyshortcuts`), axe's text canvas in jsdom, no
+// `overflow: hidden` clip read from jsdom's sizeless boxes (the shell's root is one: every word in it read as clipped).
 const Tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const On = ['label-content-name-mismatch'];
 
@@ -43,12 +44,14 @@ async function violations(root: Element): Promise<string> {
   for (const id of Off) rules[id] = { enabled: false };
   for (const id of On) rules[id] = { enabled: true };
   giveTextCanvas();
-  const r = await axe.run(root, {
-    runOnly: { type: 'tag', values: Tags },
-    rules,
-    resultTypes: ['violations', 'incomplete'],
-    elementRef: true,
-  });
+  const r = await withoutLayoutClips(() =>
+    axe.run(root, {
+      runOnly: { type: 'tag', values: Tags },
+      rules,
+      resultTypes: ['violations', 'incomplete'],
+      elementRef: true,
+    }),
+  );
   const nodes = (results: axe.Result[], keep: (v: axe.Result, n: axe.NodeResult) => boolean, help = (h: string) => h) =>
     results
       .map((v) => ({ ...v, help: help(v.help), nodes: v.nodes.filter((n) => keep(v, n)) }))
@@ -113,6 +116,30 @@ function giveTextCanvas(): void {
     }),
   };
   (axe as unknown as { _cache: { set(key: string, value: unknown): void } })._cache.set('canvasContext', context);
+}
+
+type StyleReader = (this: { actualNode?: Node }, property: string) => string;
+const virtualNode = (axe as unknown as { VirtualNode: { prototype: { getComputedStylePropertyValue: StyleReader } } })
+  .VirtualNode.prototype;
+
+/**
+ * Runs `run` with axe reading no element's `overflow` as `hidden` where the document lays out nothing (jsdom), restored
+ * when it settles. Why: axe reads an `overflow: hidden` ancestor's box to tell what it clips, and jsdom gives every box
+ * no size, so every word under one read as clipped and the visible words were none. Axe reads `overflow` this way only
+ * to find those clipping ancestors, so no other rule's reading changes; no clip is known without layout.
+ */
+async function withoutLayoutClips<T>(run: () => Promise<T>): Promise<T> {
+  if (!globalThis.navigator?.userAgent.includes('jsdom')) return run();
+  const read = virtualNode.getComputedStylePropertyValue;
+  virtualNode.getComputedStylePropertyValue = function (property) {
+    const value = read.call(this, property);
+    return property === 'overflow' && value === 'hidden' ? 'visible' : value;
+  };
+  try {
+    return await run();
+  } finally {
+    virtualNode.getComputedStylePropertyValue = read;
+  }
 }
 
 let plugin: StructPlugin;
