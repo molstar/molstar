@@ -69,7 +69,17 @@ vec2 clampToBounds(const in vec2 coords) {
     }
 #endif
 
-float getDepth(const in vec2 coords, const in int transparentFlag) {
+// \`coords\` at the center of the full-resolution depth texel it falls in, the texel by \`floor\` as WebGPU's
+// \`textureLoad\`: a sample clamped half an SSAO texel into the view (\`clampToBounds\`) lies on a texel's edge, where the
+// texture unit's rounding picks one by the target's size (a tile's other than the whole frame's: the image's edges
+// differ); the texels \`uTexSize\` / scale, the scale \`2 · uSampleShift + 1\`
+vec2 depthTexel(const in vec2 coords) {
+    vec2 size = uTexSize / (2.0 * uSampleShift + 1.0);
+    return (floor(coords * size) + 0.5) / size;
+}
+
+float getDepth(const in vec2 uv, const in int transparentFlag) {
+    vec2 coords = depthTexel(uv);
     if (transparentFlag == 1){
         #if defined(dIncludeTransparent)
             return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, coords)).x;
@@ -87,7 +97,7 @@ float getDepth(const in vec2 coords, const in int transparentFlag) {
 
 #if defined(dIncludeTransparent)
     vec2 getDepthTransparentWithAlpha(const in vec2 coords){
-        return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, coords));
+        return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, depthTexel(coords)));
     }
 #endif
 
