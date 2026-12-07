@@ -2,6 +2,7 @@
  * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Column, Table } from '../../mol-data/db';
@@ -28,7 +29,8 @@ function getSpacegroupNameOrNumber(space_group: CifCore_Database['space_group'])
     const groupNumber = space_group.it_number.value(0);
     const space_group_name = space_group['name_h-m_full'].isDefined ? space_group['name_h-m_full'] : space_group['name_h-m_alt'];
     const groupName = space_group_name.value(0).replace('_', ' ');
-    if (!space_group.it_number.isDefined) return groupName;
+    // Preserve the inversion sign in the compact spelling found in legacy CIF files.
+    if (!space_group.it_number.isDefined) return groupName === 'P-1' ? 'P -1' : groupName;
     if (!space_group_name.isDefined) return groupNumber;
     return groupNumber;
 }
