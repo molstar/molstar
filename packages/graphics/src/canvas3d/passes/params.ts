@@ -5,7 +5,6 @@
  * @author Áron Samuel Kovács <aron.kovacs@mail.muni.cz>
  * @author Ludovic Autin <ludovic.autin@gmail.com>
  * @author Gianluca Tomasello <giagitom@gmail.com>
- * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 // The passes' params apart from the passes: what the canvas's params (`Canvas3DParams`) and the effects' descriptors
@@ -230,7 +229,7 @@ export const TracingParams = {
     { min: 0, max: 120, step: 0.1 },
     { description: 'Target FPS per frame. If observed FPS is lower or higher, some parameters may get adjusted.' },
   ),
-  steps: PD.Numeric(32, { min: 1, max: 1024, step: 1 }, { isEssential: true }),
+  steps: PD.Numeric(32, { min: 1, max: 1024, step: 1 }),
   refineSteps: PD.Numeric(
     4,
     { min: 0, max: 8, step: 1 },
@@ -245,11 +244,7 @@ export const TracingParams = {
   minThickness: PD.Numeric(0.5, { min: 0.1, max: 16, step: 0.1 }, { hideIf: (p) => p.thicknessMode === 'fixed' }),
   thicknessFactor: PD.Numeric(1, { min: 0.1, max: 2, step: 0.05 }, { hideIf: (p) => p.thicknessMode === 'fixed' }),
   thickness: PD.Numeric(4, { min: 0.1, max: 512, step: 0.1 }, { hideIf: (p) => p.thicknessMode === 'auto' }),
-  bounces: PD.Numeric(
-    4,
-    { min: 1, max: 32, step: 1 },
-    { description: 'Number of bounces for each ray.', isEssential: true },
-  ),
+  bounces: PD.Numeric(4, { min: 1, max: 32, step: 1 }, { description: 'Number of bounces for each ray.' }),
   shadowEnable: PD.Boolean(false),
   shadowSoftness: PD.Numeric(0.1, { min: 0.01, max: 1.0, step: 0.01 }),
   shadowThickness: PD.Numeric(
@@ -261,17 +256,14 @@ export const TracingParams = {
 
 export type TracingProps = PD.Values<typeof TracingParams>;
 
-// A form shows the essential rows first, the rest under Advanced: the switch, then what a person tunes first (the
-// quality of a ray, its bounces, the denoising). A form draws the group by its switch (`switchedBy: 'enabled'`, where
-// the group is made).
 export const IlluminationParams = {
-  enabled: PD.Boolean(false, { isEssential: true }),
+  enabled: PD.Boolean(false),
   maxIterations: PD.Numeric(
     5,
     { min: 0, max: 16, step: 1 },
     { description: 'Maximum number of tracing iterations. Final iteration count is 2^x.' },
   ),
-  denoise: PD.Boolean(true, { isEssential: true }),
+  denoise: PD.Boolean(true),
   denoiseThreshold: PD.Interval(
     [0.15, 1],
     { min: 0, max: 4, step: 0.01 },

@@ -1420,7 +1420,7 @@ section it does not list; illumination, multi-sampling and the volumes' resoluti
 illumination's budget and pace with it; sharpening and antialiasing where it does not list them), a row the device
 cannot draw is disabled with the device's reason (`ParamsFormModel.disable`: an effect's row, illumination's switch row,
 the device's rows). Illumination is one row like Fog: the engine's group switched by its `enabled` (ui's `switchedBy`,
-params §2), its switch and its sliders, its rows behind the switch (Denoise, Steps, Bounces first, the rest under
+params §2), its switch and its sliders, its rows behind the switch (all of them, the engine marking none essential: no
 Advanced) and not drawn while it is off, so none of them gives a reason; its device rows, Budget and Pace, are disabled
 with "Turn on Illumination to change this." while it is off, in the card and in Settings (`disableDevice`; the device's
 reason first where it cannot draw the pass), the display range's row's help ends with what is in effect ("HDR: not

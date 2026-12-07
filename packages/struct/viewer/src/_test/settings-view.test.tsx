@@ -238,7 +238,7 @@ describe('one Settings over the canvas and the preferences (viewer › Settings)
     expect(headings().map((h) => h.textContent)).toContain('Lighting');
     expect(headings().map((h) => h.textContent)).not.toContain('Illumination');
     expect(lighting.textContent).not.toContain('Turn on Illumination');
-    // on: its sliders button, opening its first rows (the rest under Advanced)
+    // on: its sliders button, opening all its rows (the engine marks none essential: nothing under Advanced)
     const was = plugin.models.canvas.look().value.illumination;
     switchOf('Illumination')!.click();
     await plugin.settle();
@@ -246,8 +246,13 @@ describe('one Settings over the canvas and the preferences (viewer › Settings)
     expect(plugin.models.canvas.look().value.illumination).toEqual({ on: true, params: was.params });
     lighting.querySelector<HTMLButtonElement>('[aria-label="Illumination settings"]')!.click();
     flush();
-    expect(rows()).toEqual(expect.arrayContaining(['Illumination', 'Denoise', 'Steps', 'Bounces']));
-    expect(rows()).not.toContain('Ray distance');
+    expect(rows()).toEqual(
+      expect.arrayContaining(['Illumination', 'Denoise', 'Steps', 'Bounces', 'Ray distance', 'Shadow softness']),
+    );
+    const advanced = [...lighting.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find(
+      (b) => b.textContent?.trim() === 'Advanced' && !b.closest('[hidden]'),
+    );
+    expect(advanced).toBeUndefined();
     switchOf('Illumination')!.click();
     await plugin.settle();
     flush();

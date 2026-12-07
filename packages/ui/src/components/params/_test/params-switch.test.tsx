@@ -189,4 +189,18 @@ describe('A group switched by its boolean (params §2)', () => {
     expect(document.activeElement).toBe(container.querySelector('[role=switch]'));
     container.remove();
   });
+
+  it('with none essential, opens all its rows behind the button, nothing under Advanced', async () => {
+    const plain = PD.Group(
+      { on: PD.Boolean(true), size: PD.Numeric(1), depth: PD.Numeric(2), fixed: PD.Boolean(false) },
+      { switchedBy: 'on' },
+    );
+    const form = new ParamsFormModel({ plain });
+    const container = mount(form);
+    (container.querySelector('[aria-label="Plain settings"]') as HTMLButtonElement).click();
+    await flush();
+    expect(shown(container)).toEqual(['Plain', 'Size', 'Depth', 'Fixed']);
+    expect(container.textContent).not.toContain('Advanced');
+    container.remove();
+  });
 });

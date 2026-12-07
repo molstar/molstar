@@ -21,8 +21,8 @@ describe('Illumination params', () => {
     expect(DefaultCanvas3DParams.illumination.enabled).toBe(false);
   });
 
-  it('mark the switch and the rows tuned first essential, the rest advanced', () => {
+  it('mark none essential: a form lays out all of them alike (the classic UI flat)', () => {
     const essential = Object.keys(IlluminationParams).filter((k) => (IlluminationParams as PD.Params)[k].isEssential);
-    expect(essential).toEqual(['enabled', 'denoise', 'steps', 'bounces']);
+    expect(essential).toEqual([]);
   });
 });

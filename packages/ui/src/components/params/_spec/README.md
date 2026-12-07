@@ -28,11 +28,11 @@ code's comments.
 - **A group switched by its boolean is one switch row** (`PD.Group`'s `switchedBy`, `SwitchControl`): the on/off mapped
   param's shape, at any depth: the group's label and the boolean's switch on one row (the switch's name the label), its
   other params behind the sliders button while on (`aria-expanded`), essentials first and the rest under Advanced as any
-  group's; off, no button and no rows. The switch writes only the boolean: the other values are kept, so the value keeps
-  its shape (a saved value, a session load as before). A search finds its rows only while it is on. Turned off while the
-  focus is on its sliders button or in its rows (a command, an undo), the focus goes to its switch (dom §7); the on/off
-  mapped row the same. Why: a group with an on/off boolean laid out flat shows every row while it means nothing, and
-  each row needs a reason it is off.
+  group's (`paramSections`: with none essential, all of them and no Advanced); off, no button and no rows. The switch
+  writes only the boolean: the other values are kept, so the value keeps its shape (a saved value, a session load as
+  before). A search finds its rows only while it is on. Turned off while the focus is on its sliders button or in its
+  rows (a command, an undo), the focus goes to its switch (dom §7); the on/off mapped row the same. Why: a group with an
+  on/off boolean laid out flat shows every row while it means nothing, and each row needs a reason it is off.
 - **A choice that cannot be picked now is listed greyed with why** (`ParamsFormModel.disableChoices`, by value; the
   `Select`'s `disabled`): the reason under its label, never in it, its description and tooltip; a press picks nothing,
   the arrows skip it, and a press leaves the focus where it was; with none to pick the list itself takes the focus; it
