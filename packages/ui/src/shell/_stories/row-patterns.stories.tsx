@@ -63,7 +63,7 @@ export const RowActions: StoryObj = {
               <Heading>A tree (Scene)</Heading>
               <div style="display: flex; flex-direction: column; height: 96px;">
                 <Tree
-                  rows={state([{ id: 'Polymer' }, { id: 'Ligand' }, { id: 'Water' }])}
+                  rows={state([{ id: 'Polymer' }, { id: 'Cluster' }, { id: 'Water' }])}
                   rowKey={(r) => r.id}
                   level={() => 0}
                   render={(r) => ({
@@ -146,7 +146,7 @@ export const RowBusy: StoryObj = {
         <ThemePair>
           {() => {
             const pending = new Pending<string>();
-            const shown = new Map(['Density', 'Polymer', 'Ligand'].map((k) => [k, state(true)]));
+            const shown = new Map(['Density', 'Polymer', 'Cluster'].map((k) => [k, state(true)]));
             const eye = (key: string) => (
               <Button
                 variant="ghost"
@@ -180,7 +180,7 @@ export const RowBusy: StoryObj = {
                 <Heading>A tree</Heading>
                 <div style="display: flex; flex-direction: column; height: 64px;">
                   <Tree
-                    rows={state([{ id: 'Polymer' }, { id: 'Ligand' }])}
+                    rows={state([{ id: 'Polymer' }, { id: 'Cluster' }])}
                     rowKey={(r) => r.id}
                     level={() => 0}
                     render={(r) => ({ icon: 'cartoon', label: r.id, trailing: eye(r.id), working: pending.busy(r.id) })}

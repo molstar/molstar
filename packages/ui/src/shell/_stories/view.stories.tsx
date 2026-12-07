@@ -348,7 +348,7 @@ export const Headers = stage(() => (
     <Labelled label="Narrow: the kind goes first">
       <Framed
         view={Paragraph}
-        options={{ height: 120, width: 200, title: 'Polymer of chain A', kind: 'Representation', actions: true }}
+        options={{ height: 120, width: 200, title: 'Polymer of strand A', kind: 'Representation', actions: true }}
       />
     </Labelled>
     <Labelled label="A heading other than the title">
@@ -444,8 +444,8 @@ export const Rows = stage(() => (
 ));
 
 const mediaRows: { name: string; description: string; hue?: number }[] = [
-  { name: '1. Overview', description: '#overview · The whole complex, colored by chain', hue: 210 },
-  { name: '2. The binding site', description: '#binding-site · The ligand in its pocket', hue: 140 },
+  { name: '1. Overview', description: '#overview · The whole complex, colored by strand', hue: 210 },
+  { name: '2. The binding site', description: '#binding-site · The cluster in its pocket', hue: 140 },
   { name: '3. Without a picture', description: '#bare · Its slot is kept: the names stay on one column' },
   { name: '4. A step with a very long name that does not fit', description: '#long · Both lines fade', hue: 20 },
 ];

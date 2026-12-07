@@ -229,7 +229,7 @@ export const FileDrop = shellStory({
 export const FileDropOverlay: StoryObj = {
   ...shellStory({
     labels: { dropFiles: 'Drop structures, sessions or maps to open them' },
-    dropFormats: 'PDB, mmCIF, BinaryCIF, MOL2, SDF, CCP4, sessions (.molx)',
+    dropFormats: 'Archive, mmCIF, BinaryCIF, MOL2, SDF, CCP4, sessions (.molx)',
   }),
   play: async ({ canvasElement }) => {
     await new Promise((r) => setTimeout(r, 50));

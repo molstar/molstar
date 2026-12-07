@@ -37,11 +37,11 @@ const start = Date.UTC(2026, 10, 17, 9, 30, 0);
 function session(log: LogModel) {
   let t = start;
   const at = () => (t += 1300);
-  log.write({ text: 'Opened 1tqn from the PDB', kind: 'success', time: at(), detail: '640 ms' });
-  for (const [i, name] of ['Download', 'Parse CIF', 'Trajectory', 'Model', 'Structure', 'Polymer', 'Ligand'].entries())
+  log.write({ text: 'Opened 1tqn from the Archive', kind: 'success', time: at(), detail: '640 ms' });
+  for (const [i, name] of ['Download', 'Parse CIF', 'Trajectory', 'Model', 'Structure', 'Polymer', 'Cluster'].entries())
     log.write({ text: `Created ${name}`, source: 'Transforms', detail: `${3 + i * 7} ms`, time: at() });
-  log.write({ text: 'No such chain: B', kind: 'warning', time: at() });
-  log.write({ text: 'Colored the polymer by chain id', time: at(), detail: '12 ms' });
+  log.write({ text: 'No such strand: B', kind: 'warning', time: at() });
+  log.write({ text: 'Colored the polymer by strand id', time: at(), detail: '12 ms' });
   log.write({ text: 'Lost the WebGL context; restoring it', kind: 'warning', source: 'Plugin', time: at() });
   log.write({
     text: 'Volume streaming failed: the server answered 503 Service Unavailable',

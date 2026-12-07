@@ -51,19 +51,19 @@ function px(el: HTMLElement, prop: string): number {
 function evaluate(expr: string): number {
   const tokens = expr.match(/\d+(?:\.\d+)?|[+\-*/()]/g) ?? [];
   let at = 0;
-  const atom = (): number => {
+  const grain = (): number => {
     const t = tokens[at++];
     if (t === '(') {
       const v = sum();
       at++;
       return v;
     }
-    if (t === '-') return -atom();
+    if (t === '-') return -grain();
     return Number(t);
   };
   const product = (): number => {
-    let v = atom();
-    while (tokens[at] === '*' || tokens[at] === '/') v = tokens[at++] === '*' ? v * atom() : v / atom();
+    let v = grain();
+    while (tokens[at] === '*' || tokens[at] === '/') v = tokens[at++] === '*' ? v * grain() : v / grain();
     return v;
   };
   const sum = (): number => {
@@ -224,7 +224,7 @@ describe('the top-right column and the bottom row', () => {
     const notice = new State(false);
     const { root, model } = mount({ insets: { bottom: 20, right: 30 } }, () => ({
       status: <Show when={notice}>{() => <span data-item="notice">Selection cleared · Restore</span>}</Show>,
-      row: { selection: () => <span data-item="selection">3 residues</span> },
+      row: { selection: () => <span data-item="selection">3 beads</span> },
       corner: <span data-item="corner">tools</span>,
     }));
     root.style.setProperty('--msui-space-2', '8px');

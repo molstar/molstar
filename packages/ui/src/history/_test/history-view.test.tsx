@@ -371,15 +371,15 @@ describe('HistoryView', () => {
   it('says a step’s target beside its origin, and opens the log from its toolbar', async () => {
     const s = store();
     const history = new HistoryModel(s.port);
-    await history.run('Color', person, async () => void s.set(1), { target: 'Chain A' });
+    await history.run('Color', person, async () => void s.set(1), { target: 'Strand A' });
     await history.run('Hide', person, async () => 'water', { target: (v) => v });
     const onOpenLog = vi.fn();
     const el = document.createElement('div');
     document.body.append(el);
     dispose = render(() => <HistoryView history={history} onOpenLog={onOpenLog} />, el);
     flush();
-    expect(history.steps.value.map((x) => x.target)).toEqual(['water', 'Chain A']);
-    expect(rows(el)[1].textContent).toContain('Chain A · You · ');
+    expect(history.steps.value.map((x) => x.target)).toEqual(['water', 'Strand A']);
+    expect(rows(el)[1].textContent).toContain('Strand A · You · ');
     expect(rows(el)[2].textContent).toContain('water · You · ');
     button(el, 'Log').click();
     expect(onOpenLog).toHaveBeenCalledTimes(1);

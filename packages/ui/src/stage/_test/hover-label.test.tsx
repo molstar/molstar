@@ -199,8 +199,8 @@ describe('hover label content', () => {
   it('takes its first line as the title, plain or formatted; an item is indented', async () => {
     const { label } = await mount('corner', [
       { runs: [{ text: 'PHE 12', bold: true }] },
-      'Chain A',
-      { item: true, runs: [{ text: '• ligand' }] },
+      'Strand A',
+      { item: true, runs: [{ text: '• cluster' }] },
     ]);
     const lines = [...(label.firstElementChild?.children ?? [])];
     expect(lines.map((l) => l.className)).toEqual([
@@ -208,7 +208,7 @@ describe('hover label content', () => {
       classes.secondary,
       `${classes.secondary} ${classes.item}`,
     ]);
-    const plain = await mount('corner', ['ALA 12', 'Chain B']);
+    const plain = await mount('corner', ['ALA 12', 'Strand B']);
     expect(plain.label.firstElementChild?.firstElementChild?.className).toBe(classes.primary);
   });
 

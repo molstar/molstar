@@ -103,7 +103,7 @@ export const HoverAtCursor: StoryObj = {
 
 /**
  * A band on top (a sequence's shape): the canvas's color behind it, fading out below it (the faded part lets the
- * pointer through to the canvas); the chrome starts under it (`topInset`, shown top left). Hover a residue.
+ * pointer through to the canvas); the chrome starts under it (`topInset`, shown top left). Hover a bead.
  */
 export const BandOnTop: StoryObj = {
   render: () =>
@@ -204,8 +204,8 @@ export const Compact: StoryObj = {
           <Stage
             model={stage}
             canvas={<DemoCanvas stage={stage} />}
-            status={<Pill>1CBS loaded, 1 chain</Pill>}
-            chips={<Pill>Residue 42</Pill>}
+            status={<Pill>1CBS loaded, 1 strand</Pill>}
+            chips={<Pill>Bead 42</Pill>}
             corner={<StageToolbar groups={demoGroups()} stage={stage} />}
           />
         </StageBox>
@@ -230,8 +230,8 @@ export const StatusAndChips: StoryObj = {
         status.setChips([
           {
             id: 'sel',
-            label: '12 residues',
-            activate: () => status.post('Focused 12 residues'),
+            label: '12 beads',
+            activate: () => status.post('Focused 12 beads'),
             dismiss: () => status.setChips([]),
           },
         ]);
@@ -272,7 +272,7 @@ export const Playback: StoryObj = {
   render: () =>
     story(() => {
       const stage = model({ empty: false });
-      const steps = ['Overview', 'The pocket', 'The ligand', 'Summary'].map((title) => ({ title }));
+      const steps = ['Overview', 'The pocket', 'The cluster', 'Summary'].map((title) => ({ title }));
       const stepper = new Stepper({ steps, intervalMs: 2000 });
       const timed = new Timeline({ duration: 4 });
       const free = new Durationless({});
