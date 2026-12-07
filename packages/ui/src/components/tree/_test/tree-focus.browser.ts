@@ -4,9 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A tree in Chromium (tree §1, styles §10, list §2), by hand (`pnpm -C packages/ui test:browser`): a row's focus to the
-// frame drawn at most a plain button's plus 4 ms (the medians of 20); a cut row's whole text on hover, an uncut one's
-// none; a grouped list's head at the top while its group scrolls. The page (`tree-focus.fixture.tsx`) is built with
+// A tree in Chromium (tree §1, styles §10, list §2, selection §1), by hand (`pnpm -C packages/ui test:browser`): a row's
+// focus to the frame drawn at most a plain button's plus 4 ms (the medians of 20); a cut row's whole text on hover, an
+// uncut one's none; a grouped list's head at the top while its group scrolls; Shift+↓ held through a virtual list keeps
+// the focused row in view and ranges over the rows scrolled in. The page (`tree-focus.fixture.tsx`) is built with
 // Vite's build API into `MOLSTAR_BROWSER_OUT` (else a temporary folder, removed after the run) and loaded from `file://`
 // in an installed Chromium (`browserPath`). `tsconfig.browser.json` type-checks this tier (the package's excludes
 // `_test`); `test:browser` runs it first.
@@ -160,5 +161,57 @@ describe('a tree in Chromium', () => {
     const past = await page.evaluate(() => window.fixture.scrollGrouped(420));
     expect(past.scrollTop).toBe(420);
     if (past.headTop !== undefined) expect(past.headTop).toBeLessThan(past.viewTop - 1);
+  });
+});
+
+describe('a virtual list in Chromium', () => {
+  it('Shift+↓ held through it keeps the focused row in view and ranges over the rows scrolled in', async () => {
+    await page.click('#vlist [data-line="v0"]');
+    expect((await page.evaluate(() => window.fixture.lineState())).members).toBe(1);
+    const steps = 30;
+    let worst = 0;
+    await page.keyboard.down('Shift');
+    // a held key: the first press, then repeats (Playwright sends `repeat` for a key already down)
+    for (let i = 1; i <= steps; i++) {
+      await page.keyboard.down('ArrowDown');
+      await page.evaluate(() => window.fixture.frame());
+      const s = await page.evaluate(() => window.fixture.lineState());
+      expect(s.focused).toBe(`v${i}`);
+      expect(s.members).toBe(i + 1);
+      expect(s.contiguous).toBe(true);
+      worst = Math.max(worst, s.outOfView);
+    }
+    await page.keyboard.up('ArrowDown');
+    await page.keyboard.up('Shift');
+    const end = await page.evaluate(() => window.fixture.lineState());
+    console.log(
+      `held Shift+↓ ×${steps}: focused ${end.focused}, members ${end.members}, scrollTop ${end.scrollTop}px, ` +
+        `the focused row out of view at most ${worst}px, members drawn in view ${end.drawnInView}`,
+    );
+    expect(worst).toBe(0);
+    expect(end.scrollTop).toBeGreaterThan(0);
+    // every row in view (160 px of 24 px rows) is a member: the range covers the rows scrolled in
+    expect(end.drawnInView).toBeGreaterThanOrEqual(6);
+  });
+
+  it('Tab into it rings the last member, scrolled away or not; Shift+Tab leaves it', async () => {
+    // the members v0..v30 from the case before; the list scrolled back to its top (v30 out of view)
+    await page.evaluate(() => {
+      const list = document.querySelector<HTMLElement>('#vlist [role="listbox"]')!;
+      let v: HTMLElement | null = list;
+      while (v && getComputedStyle(v).overflowY !== 'auto' && getComputedStyle(v).overflowY !== 'scroll')
+        v = v.parentElement;
+      v!.scrollTop = 0;
+    });
+    await page.evaluate(() => window.fixture.frame());
+    await page.focus('#before-vlist');
+    await page.keyboard.press('Tab');
+    await page.evaluate(() => window.fixture.frame());
+    const s = await page.evaluate(() => window.fixture.lineState());
+    console.log(`Tab into the list: focused ${s.focused}, out of view ${s.outOfView}px, members ${s.members}`);
+    expect(s.focused).toBe('v30');
+    expect(s.outOfView).toBe(0);
+    await page.keyboard.press('Shift+Tab');
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe('before-vlist');
   });
 });

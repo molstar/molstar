@@ -41,6 +41,40 @@ function app(rows: readonly string[] = Files) {
 }
 
 describe('ListSelection', () => {
+  it('a port whose set lands later, or echoes an equal new set, keeps the anchor; an outside change forgets it', () => {
+    const value = new State<ReadonlySet<string>>(new Set());
+    const pending: (() => void)[] = [];
+    // the app's commands run later (an async port), and its state echoes a set equal to what was asked
+    const port: SelectionPort<string> = {
+      value,
+      set: (keys) => void pending.push(() => value.set(new Set(keys))),
+      clear: () => void pending.push(() => value.set(new Set())),
+    };
+    const land = () => {
+      for (const f of pending.splice(0)) f();
+    };
+    const list = new ListSelection({ port, rows: () => Files });
+    list.click('docs/plan.txt');
+    // before it lands, a Shift press ranges from the anchor
+    list.extend('pictures/cover.png');
+    expect(list.anchor).toBe('docs/plan.txt');
+    land();
+    expect([...value.value]).toEqual(['docs/plan.txt', 'docs/todo.txt', 'pictures/cover.png']);
+    expect(list.anchor).toBe('docs/plan.txt');
+    value.set(new Set(value.value));
+    expect(list.anchor).toBe('docs/plan.txt');
+    // an async selectOne the same
+    const one = new ListSelection({ port, rows: () => Files, selectOne: (k) => port.set([k]) });
+    one.click('source/main.ts');
+    expect(one.anchor).toBe('source/main.ts');
+    land();
+    expect(one.anchor).toBe('source/main.ts');
+    // another writer's set: forgotten
+    value.set(new Set(['archive/draft.txt']));
+    expect(one.anchor).toBeUndefined();
+    expect(list.anchor).toBeUndefined();
+  });
+
   it('click selects one, Mod toggles', () => {
     const { list, sel } = app();
     list.click('docs/notes.txt');
@@ -223,11 +257,15 @@ describe('fromPointer and fromKey', () => {
         expect(list.fromPointer({ button: 0, shiftKey: true }, 'pictures/cover.png', mac)).toBe(true);
         expect(sel()).toEqual(['docs/todo.txt', 'pictures/cover.png']);
         // Shift wins over Mod: the range from the anchor replaces the selection (selection §1)
-        // (Finder's adding of the range is not taken: a member outside it, here another writer's, is dropped)
+        // (Finder's adding of the range is not taken: a member outside it is dropped)
         list.click('docs/todo.txt');
-        value.set(new Set(['docs/todo.txt', 'archive/draft.txt']));
         list.fromPointer({ button: 0, shiftKey: true, ...mod }, 'docs/plan.txt', mac);
         expect(sel()).toEqual(['docs/plan.txt', 'docs/todo.txt']);
+        // another writer's change forgets the anchor: Shift is then a click
+        value.set(new Set(['docs/todo.txt', 'archive/draft.txt']));
+        expect(list.anchor).toBeUndefined();
+        list.fromPointer({ button: 0, shiftKey: true, ...mod }, 'docs/notes.txt', mac);
+        expect(sel()).toEqual(['docs/notes.txt']);
       });
 
       it('the other modifier is no Mod; a press of another button is not taken', () => {

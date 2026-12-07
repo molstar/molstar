@@ -208,7 +208,14 @@ export function listEvents(
     const at = e.target as Element;
     if (at !== el && (at.getAttribute('role') !== 'treeitem' || at.hasAttribute('data-detail'))) return;
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (step && e.shiftKey && !(e.altKey || e.ctrlKey || e.metaKey) && at !== el && o.selection && o.extend) {
+    if (
+      step &&
+      e.shiftKey &&
+      !(e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) &&
+      at !== el &&
+      o.selection &&
+      o.extend
+    ) {
       // the move is the selection's, not the tree's plain one (a listener on this element after this one)
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -219,13 +226,20 @@ export function listEvents(
     e.preventDefault();
     e.stopPropagation();
   });
+  // A press under way, until its click (a touch sends its mousedown and focus after its pointerup), a key, a cancel or
+  // the focus leaving the list: the focus it moves is the pressed row's, never sent on to the last member.
   let pressing = false;
+  const released = () => (pressing = false);
   on(el, 'pointerdown', () => {
     pressing = true;
     el.setAttribute('data-pressed', '');
   });
-  on(el.ownerDocument, 'pointerup', () => (pressing = false), { capture: true });
-  on(el.ownerDocument, 'pointercancel', () => (pressing = false), { capture: true });
+  on(el.ownerDocument, 'click', released, { capture: true });
+  on(el, 'keydown', released, { capture: true });
+  on(el.ownerDocument, 'pointercancel', released, { capture: true });
+  on<FocusEvent>(el, 'focusout', (e) => {
+    if (!(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) released();
+  });
   on<MouseEvent>(el, 'mousedown', (e) => {
     if (!e.shiftKey || e.button !== 0 || !(e.target instanceof Element)) return;
     const row = e.target.closest('[role="treeitem"]');

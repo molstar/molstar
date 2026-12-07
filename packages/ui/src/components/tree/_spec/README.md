@@ -30,14 +30,18 @@ comments cite its sections (`tree §3`).
   tree: a short tree keeps its place, then hugs its rows). A step of padding below its last row, so the last row never
   sits on the divider under it.
 - **A tree's keyboard and focus** are `TreeNavigation`'s (`dom/tree-keys.ts`): Up, Down, Home, End; Right and Left click
-  the row's `[data-tree-toggle]`. Enter is `onActivate` (else `onPick`), Space `onShowHide` (the row's eye; else, or
-  where it returns false, `onPick`); where Space is the eye, Enter is the keyboard's pick, as a click: it picks the row,
-  Shift+Enter adds it, and it never opens it (opening, a layer's focus of the camera and the surroundings, stays the
-  double-click's and the row's Focus action; the author, 2026-12-01: "pick only"). A right-click, Shift+F10 and the menu
-  key `onMenu` (the same menu as the row's "…"). A press (a click, Enter, Space) is the selection's (`fromPointer`), or
-  the host's own where it gives `onPick` (it gets the event: a layer list's second click unpicks after a wait); Mod+A
-  and Escape are the selection's (`fromKey`), taken (stopped) only when they act, so an Escape with nothing selected
-  goes on to the next rung (keys K2); a single pick's tree takes neither (below).
+  the row's `[data-tree-toggle]`. Shift+Up and Shift+Down move as Up and Down and range the selection to the row moved
+  to (`TreeNavigation`'s `extend`, the selection's `extendFrom`: from the anchor, else from the row left), within the
+  key, from the row a move not yet landed goes to; the focus lands in the frame as any move's. A single pick's tree
+  (below) moves. Warm, the key and its frame allocate nothing but the ids array the port receives
+  (`_test/extend.quick.ts`, `test:perf`). Enter is `onActivate` (else `onPick`), Space `onShowHide` (the row's eye;
+  else, or where it returns false, `onPick`); where Space is the eye, Enter is the keyboard's pick, as a click: it picks
+  the row, Shift+Enter adds it, and it never opens it (opening, a layer's focus of the camera and the surroundings,
+  stays the double-click's and the row's Focus action; the author, 2026-12-01: "pick only"). A right-click, Shift+F10
+  and the menu key `onMenu` (the same menu as the row's "…"). A press (a click, Enter, Space) is the selection's
+  (`fromPointer`), or the host's own where it gives `onPick` (it gets the event: a layer list's second click unpicks
+  after a wait); Mod+A and Escape are the selection's (`fromKey`), taken (stopped) only when they act, so an Escape with
+  nothing selected goes on to the next rung (keys K2); a single pick's tree takes neither (below).
 - **A key's move is one frame write** (`TreeNavigation`'s `inFrame`, dom §3's frame lane): the row an arrow, Home or End
   moves to is made active, scrolled to and focused in the next frame's tick, the last of that frame's moves only, found
   by its key then (rows that came or went above it meanwhile move it, not the move); so what a focus sets off (the
@@ -53,7 +57,8 @@ comments cite its sections (`tree §3`).
   most a plain button's plus 4 ms (the medians of 20). Why: a focus wrote the panes' states and laid the tip out within
   the key, once a key, then the key hid the tip.
 - **The selection** (`selection?: ListSelection<string>`, selection §1): the app's, behind its port; the tree
-  `aria-multiselectable`, each row `aria-selected`. One picked row is a selection of one
+  `aria-multiselectable`, each row `aria-selected`. The grammar's table (selection §1) runs against the tree, the tree
+  of one pick, `VirtualList` and `OptionList`; their opt-outs are named there. One picked row is a selection of one
   (`selectionOfOne(picked, { rows, pick, unpick })`: a set of one key picks it, a clear unpicks, a set of many changes
   nothing): a single selection, drawn and pressed as any, but it takes no list key (Mod+A and Escape reach what handled
   them before: a layer list's own Escape unpicks, the State tree's and the kinemage panel's go on untouched) and its
@@ -84,12 +89,20 @@ comments cite its sections (`tree §3`).
   when the tree goes; a hover another writer set is never its to clear. Why: a canvas and a list light each other's
   things; a write a move would wake every listener at pointer rate; a hover left on a row no list shows stays lit on the
   canvas.
-- **The lists take it too**: `VirtualList`'s `selection` (its rows `aria-selected`, a press read on the window,
-  `data-lit` the lit step, neighbours one block) and `OptionList`'s for a list of many (styles §10): it takes the app's
-  `SelectionPort` and builds the grammar itself over the options it shows (a search's matches, open groups; not the
-  unavailable), since only it knows them; Enter in its search toggles the first match (Mod's, never replacing the
-  selection); Escape closes it and keeps the selection (it is a layer, its dismissal first: keys K2, shell §4; the
-  selection is the app's, often the canvas's, never wiped from a popup).
+- **The lists take it too**: `VirtualList`'s `selection` (a `listbox` unless its `role` says otherwise, its name
+  required: warned without one; its rows `aria-selected`, a press read on the window, `data-lit` the lit step,
+  neighbours one block; on a focused row ↑↓ move the focus a row, scrolled into view, Home and End to the ends, Shift+↑↓
+  ranges to the row moved to; a key on a control in a row is the control's; one Tab stop: with the focus in the list the
+  row last focused (Tab leaves from it), with the focus out the last member shown, else the row last focused, else the
+  first, the list itself while that row is not made, so Tab into the list rings the last member; a row given the focus
+  directly (a menu or the window giving it back) keeps it; a focused row that leaves, scrolled away or filtered out,
+  gives the focus to the list, whose next key moves from the stop; one made again for a new value under its key gets it
+  back on its new element) and `OptionList`'s for a list of many (styles §10): it takes the app's `SelectionPort` and
+  builds the grammar itself over the options it shows (a search's matches, open groups; not the unavailable), since only
+  it knows them; Shift+↑↓ moves to the next option that way (over a group's head) and ranges to it, and in its search
+  field is the field's; Enter in its search toggles the first match (Mod's, never replacing the selection); Escape
+  closes it and keeps the selection (it is a layer, its dismissal first: keys K2, shell §4; the selection is the app's,
+  often the canvas's, never wiped from a popup).
 
 ## 2. A row
 

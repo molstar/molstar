@@ -70,13 +70,15 @@ under their heads and its rows opening a body in place. Code comments cite its s
   focus to the next row that way, over heads and bodies, and ranges to it (`extendFrom`: from the anchor, else from the
   row the focus left; from a head, a click); Mod+A every shown row; Escape clears, and with nothing selected goes on to
   the next rung (keys K2), taken from the list, a head or a row itself only: from a body (or a control in it) or a
-  control in a row (a trailing button) they are theirs. A Shift press selects no page text.
+  control in a row (a trailing button) they are theirs. A Shift press selects no page text. The grammar's table
+  (selection §1) runs against the list.
 - **Drawn as the tree's** (tree §1, styles §8.5): a member the selected fill and nothing else; members next to each
   other one block, the corners square where they meet (`data-block`, written from the column: a head or an open body
   between two members breaks the run); a row lit from elsewhere (`lit`, the row `hovered` names) the lit step; the focus
   a ring inside the focused row only, hidden after a pointer press until a key. Tab into the list rings the last member
-  when one is shown. The `hovered` row is written on a pointer over a row only when it changes, cleared when its row
-  leaves the rows and when the list goes, if it is still the one written.
+  when one is shown; a press's focus is never sent on (a press lasts until its click: a touch sends its focus after its
+  pointerup). The `hovered` row is written on a pointer over a row only when it changes, cleared when its row leaves the
+  rows and when the list goes, if it is still the one written.
 - **In a tree's roles**: a head a treeitem of level 1, a row of level 2 with its place in its group (`aria-posinset`,
   `aria-setsize`, written as laid out: a screen reader counts the group, not the window), a row's body a treeitem of
   level 3 under it (one of one), so a tree's reading mode and keys reach it; axe passes
