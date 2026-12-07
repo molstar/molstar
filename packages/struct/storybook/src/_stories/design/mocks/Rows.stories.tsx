@@ -134,7 +134,7 @@ function OptionsRow(props: {
               variant="ghost"
               size="xs"
               icon={hidden.value ? 'eye-off' : 'eye'}
-              title="Visibility"
+              title={`Visibility of ${props.label}`}
               pressed={derive(hidden, (h) => !h)}
               data-eye=""
               rowState={hidden}

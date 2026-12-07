@@ -319,13 +319,14 @@ const TypeStrip = (props: { value?: string }) => (
   </FullRow>
 );
 
-const rowActions = (hidden = false) => (
+/** A row's eye, named by the row's thing, and its ⋯. */
+const rowActions = (name: string, hidden = false) => (
   <>
     <Button
       variant="ghost"
       size="sm"
       icon={<Icon name={hidden ? 'eye-off' : 'eye'} />}
-      title="Visibility"
+      title={`Visibility of ${name}`}
       pressed={!hidden}
       data-eye=""
     />
@@ -640,10 +641,21 @@ export const RowsDoDont = live(() => (
         view={() => (
           <div role="list" aria-label="Scene">
             <div style="border: 1px solid var(--msui-accent); border-radius: var(--msui-radius-lg); box-shadow: inset 3px 0 0 var(--msui-accent);">
-              <ViewRow icon="structure" label="1CBS" description="3,624 atoms · 2 chains" trailing={rowActions()} />
+              <ViewRow
+                icon="structure"
+                label="1CBS"
+                description="3,624 atoms · 2 chains"
+                trailing={rowActions('1CBS')}
+              />
             </div>
-            <ViewRow icon="cartoon" label="Polymer" description="137 residues" level={1} trailing={rowActions()} />
-            <ViewRow icon="ligand" label="Ligand" description="REA 200 | A" level={1} trailing={rowActions()} />
+            <ViewRow
+              icon="cartoon"
+              label="Polymer"
+              description="137 residues"
+              level={1}
+              trailing={rowActions('Polymer')}
+            />
+            <ViewRow icon="ligand" label="Ligand" description="REA 200 | A" level={1} trailing={rowActions('Ligand')} />
             <div style="padding: var(--msui-space-2) var(--msui-inner);">
               <span style="display: inline-block; padding: 2px 8px; border: 1px solid var(--msui-line-strong); border-radius: var(--msui-radius-lg);">
                 Show all (41)
@@ -875,7 +887,7 @@ const ThemedContent = () => (
       <Swatches options={Themes} value="secondary-structure" aria-label="Color theme" />
     </FullRow>
     <div role="list" aria-label="Scene">
-      <ViewRow icon="structure" label="1CBS" description="3,624 atoms" trailing={rowActions()} />
+      <ViewRow icon="structure" label="1CBS" description="3,624 atoms" trailing={rowActions('1CBS')} />
     </div>
   </ViewStack>
 );
@@ -959,7 +971,7 @@ function SceneRows() {
         icon="structure"
         label="1CBS"
         description="3,624 atoms · 2 chains · Assembly 1"
-        trailing={rowActions()}
+        trailing={rowActions('1CBS')}
       />
       <ViewRow
         role="option"
@@ -970,7 +982,7 @@ function SceneRows() {
         label="Polymer"
         description="137 residues"
         level={1}
-        trailing={rowActions()}
+        trailing={rowActions('Polymer')}
       />
       <ViewRow
         role="option"
@@ -980,7 +992,7 @@ function SceneRows() {
         label="Water"
         description="64 molecules"
         level={1}
-        trailing={rowActions(true)}
+        trailing={rowActions('Water', true)}
       />
       <ViewRow
         role="option"
@@ -989,7 +1001,7 @@ function SceneRows() {
         icon="structure"
         label="Cellular retinoic acid-binding protein type II in complex with all-trans retinoic acid"
         description="2,104 atoms · 1 chain"
-        trailing={rowActions()}
+        trailing={rowActions('Cellular retinoic acid-binding protein type II in complex with all-trans retinoic acid')}
       />
       <div class="msui-row">
         <span class="msui-slot" />

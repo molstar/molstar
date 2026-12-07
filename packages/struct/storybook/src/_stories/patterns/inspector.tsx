@@ -42,12 +42,12 @@ export function Block(props: { children: Child }) {
 }
 
 /** The header's eye (a view's action: a ghost sm icon button, styles §8.4). */
-export function HeaderEye(props: { hidden: State<boolean> }) {
+export function HeaderEye(props: { name: string; hidden: State<boolean> }) {
   return (
     <Button
       variant="ghost"
       size="sm"
-      title="Visibility"
+      title={`Visibility of ${props.name}`}
       pressed={derive(props.hidden, (h) => !h)}
       data-eye=""
       onClick={() => props.hidden.set(!props.hidden.value)}
