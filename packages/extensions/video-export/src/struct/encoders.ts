@@ -31,16 +31,22 @@ export interface ComposedEncoders {
   readonly fallback?: () => Promise<VideoRendererBackend>;
 }
 
+/** Loaded once; a load that fails is dropped, so the next use loads again (a chunk refused by a flaky network). */
 const once = (load: () => Promise<VideoRendererBackend>) => {
   let loaded: Promise<VideoRendererBackend> | undefined;
-  return () => (loaded ??= load());
+  return () =>
+    (loaded ??= load().catch((e: unknown) => {
+      loaded = undefined;
+      throw e;
+    }));
 };
 const loaderOf = (option: BackendOption) => (typeof option === 'function' ? option : () => Promise.resolve(option));
 
 /**
- * The composition's encoders (the package's `_spec`, Encoders): the backend (the WebCodecs one by default: `mediabunny`,
- * a chunk of its own); the MP4 fallback the one given, else the H.264 WASM encoder where the backend is the default
- * one (a chunk of its own, loaded only when an MP4 needs it), none with `false` or a backend of the composition's own.
+ * The composition's encoders (the package's `_spec`, Encoders): the backend (the WebCodecs one by default:
+ * `mediabunny`, a chunk of its own); the MP4 fallback the one given, else the H.264 WASM encoder where the backend is
+ * the default one (a chunk of its own, loaded only when an MP4 needs it), none with `false` or a backend of the
+ * composition's own. A load that fails is not kept: the next use loads again.
  */
 export function composedEncoders(
   options: { backend?: BackendOption; fallback?: BackendOption | false } = {},

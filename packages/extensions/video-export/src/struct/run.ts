@@ -130,7 +130,9 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
     // the fallback only where H.264 itself cannot encode at the size: asked again with the defaults (no Encoding
     // rows), a refusal of the person's settings (a bitrate, a profile) stands as it is
     if (await encodesH264(backend, plan.width, plan.height, crop, r.fps)) throw e;
-    backend = await encoders.fallback();
+    backend = await encoders.fallback().catch((f: unknown) => {
+      throw codedError('struct.video.failed', `The H.264 encoder could not load: ${message(f)}`, undefined, f);
+    });
     software = inSoftware(args);
     encoderArgs = software.args;
     s = await sized(backend, false, encoderArgs);

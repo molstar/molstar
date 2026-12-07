@@ -98,15 +98,17 @@ v5's `customBackground` is the look's.
   one given (a backend or its loader), else the H.264 WASM encoder where the backend is the default one, none where the
   composition gives its own backend (it chose its encoder) or `false`. Only where H.264 itself cannot encode: the
   backend asked again at the size with the defaults (no Encoding rows); where that encodes, the refusal was of the
-  person's settings (a bitrate ≤ 0, a profile the browser does not know) and it stands as it is. The plan says it
-  (`software`: "H.264 in software" on the output line). Quality's presets become its quantization
-  (`SoftwareQuantization`: Low 28, Medium 23, High 18, Very high 14; a Custom bitrate 18; a quantization given wins);
-  what it has no equivalent for, set by the person (a Custom bitrate, a keyframe interval other than 2 s, a codec
-  profile, a hardware preference), is said (`unused`: "bitrate not used" after it), never dropped silently. Its refusal
-  stands, never another codec: the WASM encoder writes H.264 level 5.1 at most (Baseline), so at most 36,864 macroblocks
-  a frame and 543 a side (`H264WasmLimits`): "At most 4096 × 2304 for MP4"; and at most 983,040 macroblocks a second
-  (macroblocks × fps, `validate` with the frame rate): the highest rate at that size, "At most 26 fps at 4096 × 2304 for
-  MP4". Why the bound: past it the stream still says 5.1 and a player may refuse it; far past it the encoder aborts.
+  person's settings (a bitrate ≤ 0, a profile the browser does not know) and it stands as it is. A fallback that fails
+  to load is `struct.video.failed` ("The H.264 encoder could not load: …") and is not kept: the next use loads it again
+  (each composed encoder is loaded once, a failed load dropped). The plan says it (`software`: "H.264 in software" on
+  the output line). Quality's presets become its quantization (`SoftwareQuantization`: Low 28, Medium 23, High 18, Very
+  high 14; a Custom bitrate 18; a quantization given wins); what it has no equivalent for, set by the person (a Custom
+  bitrate, a keyframe interval other than 2 s, a codec profile, a hardware preference), is said (`unused`: "bitrate not
+  used" after it), never dropped silently. Its refusal stands, never another codec: the WASM encoder writes H.264 level
+  5.1 at most (Baseline), so at most 36,864 macroblocks a frame and 543 a side (`H264WasmLimits`): "At most 4096 × 2304
+  for MP4"; and at most 983,040 macroblocks a second (macroblocks × fps, `validate` with the frame rate): the highest
+  rate at that size, "At most 26 fps at 4096 × 2304 for MP4". Why the bound: past it the stream still says 5.1 and a
+  player may refuse it; far past it the encoder aborts.
 
 ## Defaults
 

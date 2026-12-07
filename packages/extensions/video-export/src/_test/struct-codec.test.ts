@@ -338,6 +338,22 @@ describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", (
     );
   });
 
+  it('a fallback that fails to load: a coded failure, not kept; the next use loads it again', async () => {
+    let tries = 0;
+    const fallback = async () => {
+      if (++tries === 1) throw new Error('Failed to fetch dynamically imported module');
+      return H264WasmBackend;
+    };
+    const p = await setupWith({ backend: noWebCodecs, fallback });
+    const first = await run<VideoPlan>(p, { animation: 'spin', ...frame(64, 48) }, { dryRun: true });
+    expect(first.ok).toBe(false);
+    expect(first.detail?.code).toBe('struct.video.failed');
+    expect(first.message).toMatch(/^The H.264 encoder could not load/);
+    const again = await run<VideoPlan>(p, { animation: 'spin', ...frame(64, 48) }, { dryRun: true });
+    expect(again.value).toMatchObject({ codec: 'avc', software: true });
+    expect(tries).toBe(2);
+  });
+
   it('no WebCodecs: an MP4 rendered by the WASM encoder, its sample entry avc1', async () => {
     const p = await setupWith({ backend: noWebCodecs, fallback: H264WasmBackend });
     const plan = await run<VideoPlan>(p, { animation: 'spin', ...frame(65, 49) }, { dryRun: true });
