@@ -13,7 +13,7 @@ import { classes } from './_generated/wordmark.module.css.js';
 // line, which a heading clips): every straight edge sits mid-pixel, so the line is the same on all of them, every stroke
 // of a letter is 3 px across (the M's diagonals too, measured square to them: their edges 6.18 apart vertically). The M
 // symmetric, its diagonals parallel; the o a rounded rectangle; the l running into an asterisk whose arms are exactly
-// 45° (built as the Mol* mark is, icon/molecular.ts).
+// 45° (built as the Mol* mark is, `molstar` in icon/icon.ts).
 const M =
   'M0.5 1.5 3.5 1.5 8.5 10.5 13.5 1.5 16.5 1.5 16.5 19.5 13.5 19.5 13.5 7.68 8.5 16.68 3.5 7.68 3.5 19.5 0.5 19.5Z';
 const LStar =

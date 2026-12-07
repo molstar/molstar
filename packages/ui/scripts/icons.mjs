@@ -167,7 +167,7 @@ const ICONS = [
   'history',
   'user',
   'bot',
-  // Representation types beside the molecular glyphs (a segmented picker): putty, lines.
+  // Shapes for a segmented picker of types, beside an app's glyphs: a worm, a line.
   'worm',
   'line-squiggle',
 ];

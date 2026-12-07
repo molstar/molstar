@@ -55,15 +55,24 @@ function choice(
   }));
 }
 
+/** The picking levels: id, name, icon. */
+const pickLevels: readonly (readonly [string, string, IconName])[] = [
+  ['point', 'Point', 'circle'],
+  ['group', 'Group', 'hexagon'],
+  ['row', 'Row', 'list'],
+  ['set', 'Set', 'layout-grid'],
+  ['whole', 'Whole', 'square'],
+];
+
 /** The viewer's bar: camera and picking, view, lighting and style; the picking level is a menu of two groups. */
 function viewerGroups(ran: (what: string) => void): ToolbarGroup[] {
   const spin = state(false);
-  const level = state('residue');
+  const level = state('group');
   const instances = state('off');
   const lighting = state('studio');
   const ghost = state(false);
   const levelIcon = derive(level, (l): ToolbarFace => {
-    const icon = `pick-${l}` as IconName;
+    const icon = pickLevels.find((p) => p[0] === l)?.[2] ?? 'circle';
     return { icon, title: `Pick: ${l}` };
   });
   return [
@@ -93,20 +102,14 @@ function viewerGroups(ran: (what: string) => void): ToolbarGroup[] {
           title: 'Picking level',
           face: levelIcon,
           menu: [
-            ...choice(level, 'level', [
-              ['atom', 'Atom', 'pick-atom'],
-              ['residue', 'Residue', 'pick-residue'],
-              ['chain', 'Chain', 'pick-chain'],
-              ['entity', 'Entity', 'pick-entity'],
-              ['model', 'Model', 'pick-model'],
-            ]),
+            ...choice(level, 'level', pickLevels),
             ...choice(
               instances,
               'instances',
               [
                 ['off', 'Only the picked one'],
-                ['same-residue', 'Same residue name'],
-                ['same-entity', 'Same entity'],
+                ['same-name', 'Same name'],
+                ['same-set', 'Same set'],
               ],
               'All instances',
             ),
@@ -377,15 +380,6 @@ export const States: StoryObj = {
     )),
 };
 
-/** The picking levels: id, name, icon. */
-const pickLevels: readonly (readonly [string, string, IconName])[] = [
-  ['atom', 'Atom', 'pick-atom'],
-  ['residue', 'Residue', 'pick-residue'],
-  ['chain', 'Chain', 'pick-chain'],
-  ['entity', 'Entity', 'pick-entity'],
-  ['model', 'Model', 'pick-model'],
-];
-
 /**
  * A canvas's pill: one elevated block, hairlines between groups, menus above. The select button carries the picking
  * level as a badge on its corner (`badge`, following the level); a press runs it, a press held (or on the badge, or on
@@ -397,7 +391,7 @@ export const Pill: StoryObj = {
       <ThemePair>
         {() => {
           const select = state(true);
-          const level = state('residue');
+          const level = state('group');
           const ran = state('nothing yet');
           const groups: ToolbarGroup[] = [
             {

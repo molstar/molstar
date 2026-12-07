@@ -20,11 +20,15 @@ import {
   type StructMediaPort,
   type StructStorage,
 } from './engine/ports.js';
+import { registerStructIcons } from './commands/icons.js';
 import { createStructPlugin, type StructPlugin, type StructPluginInternals } from './plugin.js';
 import type { StructPluginSpec } from './spec.js';
 import { MinimalStructPluginSpec } from './spec-minimal.js';
 
 export { manualClock, type ManualClock };
+
+// Struct*'s glyphs for a test that draws a view before (or without) a plugin (plugin › Commands, Icons).
+registerStructIcons();
 export { entitiesCif, hemeCif } from './testing-cifs.js';
 
 /** The repository's fixtures (`data/examples`). */

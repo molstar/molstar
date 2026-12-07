@@ -85,16 +85,26 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 - **An icon takes its size from where it sits.** The container sets `--msui-icon-size` (a button by its size, a slot, a
   header, a menu); an icon reads it (else `--msui-icon`). `Icon`'s `size` prop overrides it, for the rare icon that
   stands alone. Why: a button and its icon cannot drift apart, and one change to a container's size resizes its icons.
-- **Molecular glyphs are drawn to Lucide's optical size** (`icon/molecular.ts`): about 18 of the 24 units for a compact
-  shape, up to 20-22 for a round or wide one, about a Lucide icon's ink, nothing finer than reads at 12px (a hollow
-  circle of r 1.75 or more, a unit clear between parallel strokes). Why: they sit in the same rows and strips as Lucide
-  icons at the same size; one drawn larger, heavier or busier reads as more important, and detail under a pixel blurs at
-  12px (the contact sheet: `Components/Icon`, Contact sheet).
-- **An icon is a name or a glyph** (`IconRef`): a name of Lucide or `molecular.ts`, or inner SVG markup on the 24-unit
-  grid, a string starting with `<` (`IconGlyph`), parsed once and cloned like a name; drawn to the rule above. Why: an
-  extension's toolbar button must read as its own, and the set cannot name what only an extension has; a glyph is parsed
-  as SVG and cut to an allowlist (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke
-  attributes), so a script, image, use, handler or href throws instead of rendering. Parts' `icon` fields take either.
+- **An app's glyphs are drawn to Lucide's optical size** (the library's mark, an app's registered glyphs, a caller's
+  glyph): about 18 of the 24 units for a compact shape, up to 20-22 for a round or wide one, about a Lucide icon's ink,
+  nothing finer than reads at 12px (a hollow circle of r 1.75 or more, a unit clear between parallel strokes). Why: they
+  sit in the same rows and strips as Lucide icons at the same size; one drawn larger, heavier or busier reads as more
+  important, and detail under a pixel blurs at 12px (the contact sheet: `Components/Icon`, Contact sheet; an app's own
+  in its stories).
+- **An icon is a name or a glyph** (`IconRef`): a name of Lucide, the library's mark (`molstar`: Mol\*'s brand, the
+  rail's default) or a name an app registered, or inner SVG markup on the 24-unit grid, a string starting with `<`
+  (`IconGlyph`), parsed once and cloned like a name; drawn to the rule above. Why: an extension's toolbar button must
+  read as its own, and the set cannot name what only an extension has; a glyph is parsed as SVG and cut to an allowlist
+  (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke attributes), so a script, image, use,
+  handler or href throws instead of rendering. Parts' `icon` fields take either.
+- **An app registers its named glyphs** (`registerIcons(glyphs)`, `@molstar/ui/icons`: headless, no DOM and no set's
+  markup, so a headless host registers without a view), once at its composition; `IconName` widens by `AppIconNames`, an
+  interface the app augments with its names, so a registered name type-checks and a misspelt one does not. A name taken
+  (the set's, the mark's, another registration's) is warned and the first kept; the same glyph again is a no-op; the
+  call returns what removes the names it added (a test that registers its own restores: files share their worker's
+  registry). A name not registered draws Lucide's `circle-help`, warned once. Why: the package names no app's concept;
+  commands, menus and toolbars carry icon names as data, readable and serializable, so a registry and not markup at
+  every site.
 - An icon's slot keeps its width (`--msui-icon-slot`, 16) whatever the icon's size, so text stays in its column; a 12px
   icon is centered in it. An icon-only button is square at its height, the icon centered.
 - Stroke icons scale their stroke with their size (a 24 viewBox, stroke 2): don't resize an icon by transform.

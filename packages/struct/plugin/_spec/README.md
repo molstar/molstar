@@ -35,6 +35,7 @@ together.
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---- |
 | **`@molstar/struct-plugin`**                                                                                                                                                                                                                         |                                                                                                                                                               |                                                                        |      |
 | `createStructPlugin`, `StructPlugin`, `StructPluginOptions`, `StructView`                                                                                                                                                                            | the plugin, its options (ports), a view                                                                                                                       | `plugin.ts`                                                            | V, T |
+| `StructIcons`, `StructIconName`, `registerStructIcons`                                                                                                                                                                                               | Struct\*'s named glyphs, registered with ui's `Icon` (Commands › Icons)                                                                                       | `commands/icons.ts`                                                    | V, T |
 | `MinimalStructPluginSpec`                                                                                                                                                                                                                            | the minimal spec, a fresh value                                                                                                                               | `spec-minimal.ts`                                                      | V    |
 | `Core`, `Security`, `Settings`, `Data`, `Scene`, `Structure`, `Component`, `Representation`, `Canvas`, `Camera`, `Export`, `Session`, `Look`, `DataLoads`                                                                                            | the minimal spec's features (`Data`, `Representation`, `Look` with `.with`)                                                                                   | `features/*/index.ts`, `session/index.ts`                              | V    |
 | `DataOptions`, `RepresentationOptions`, `LookOptions`                                                                                                                                                                                                | what `Data.with` (`formats`), `Representation.with` (`types`), `Look.with` (`wrapped`, `presets`) take                                                        | `features/{data,representation,look}/index.ts`                         | T    |
@@ -540,6 +541,15 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   "map", "emdb" (Download density). An extension's stub declares them as its loaded commands do (the listing's fields).
   Why declared: what a person looks for first is the command's, not the menu's guess. The commands' context is set again
   as the scene's roots change, so what reads it (a priority, a `when`'s reason, the open menu's rows) follows a load.
+
+### Icons
+
+- **Struct\*'s glyphs are its own** (`commands/icons.ts`, `StructIcons`): the molecular concepts no generic set covers
+  (the representation types, the scene's kinds, the measurements, the picking levels), drawn to ui's rule for an app's
+  glyphs (styles §4.1) and registered for ui's `Icon` (`@molstar/ui/icons`' `registerIcons`, headless) by
+  `registerStructIcons()`: `createStructPlugin` before its commands are made (a command's `icon` names them), the viewer
+  at its start, the tests' and stories' setups. Again is a no-op. Their names type-check by augmenting ui's
+  `AppIconNames`. Why: `@molstar/ui` names no app's concept; commands, menus and toolbars carry icon names as data.
 
 ### Effects
 

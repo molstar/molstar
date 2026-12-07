@@ -28,6 +28,7 @@ import type { StatusModel } from '@molstar/ui/status/status-model';
 import {
   type CanvasHost,
   codedError,
+  registerStructIcons,
   type StructPlugin,
   type StructResult,
   type StructView,
@@ -155,6 +156,8 @@ export async function createStructViewer(
   };
   try {
     defineViewerStyles();
+    // Struct*'s glyphs (plugin › Commands, Icons): the plugin registered them; again for a plugin made elsewhere
+    registerStructIcons();
     const { mode, compactWidth } = shellMode(spec);
     const embedded = mode === 'embedded';
     // a folded band's button heads the stage's top-right column (viewer › Stage, Bands), never over it; the most of the
