@@ -239,6 +239,29 @@ export const Groups = render({
   ),
 });
 
+/** A group switched by its boolean (PD's `switchedBy`): two of it, off and on, one row each (its switch, its sliders). */
+const switched = (enabled: boolean, label: string) =>
+  PD.Group(
+    {
+      enabled: PD.Boolean(enabled),
+      steps: PD.Numeric(32, { min: 1, max: 1024, step: 1 }, { isEssential: true }),
+      bounces: PD.Numeric(4, { min: 1, max: 32, step: 1 }, { isEssential: true }),
+      distance: PD.Numeric(256, { min: 1, max: 8192, step: 1 }),
+      fixed: PD.Boolean(false),
+    },
+    { label, switchedBy: 'enabled' },
+  );
+
+/**
+ * Switched groups: a group whose boolean switches it is one row, its label and the switch; on, its other params behind
+ * the sliders button (essentials first, the rest under Advanced); off, no button. Its values keep their shape (below).
+ */
+export const SwitchedGroups = render({
+  off: switched(false, 'Switched off'),
+  on: switched(true, 'Switched on'),
+  inside: PD.Group({ size: PD.Numeric(1), glow: switched(true, 'Nested') }, { label: 'Group', isExpanded: true }),
+});
+
 /**
  * Presets (PD's): named values to start from. A group's in its header (Mol*'s Material Style: Matte, Plastic, Glossy,
  * Metallic), the matching one named on the value column and marked in the list (none: the values are custom); a flat

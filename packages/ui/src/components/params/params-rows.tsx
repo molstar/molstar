@@ -18,7 +18,7 @@ import { type FieldBinding, keyBinding, within } from './field-binding.js';
 import { helpOf, withHelp } from './help.js';
 import type { ParamsFormLabels } from './labels.js';
 import { ChangedMark } from './params-changed.js';
-import { ColorRow, control, Toggle, Unclaimed } from './params-fields.js';
+import { ColorRow, control, Unclaimed } from './params-fields.js';
 import { Collapsible, ExpandButton, PageLink, PresetsRow, ScriptControl, SelectRow } from './params-folds.js';
 import {
   at,
@@ -35,6 +35,7 @@ import {
 import { type ParamsSearch, searchRest } from './params-search.js';
 import { ObjectListRow } from './params-list.js';
 import { drawEditor, withDisabled, withError } from './params-row-wrap.js';
+import { SwitchControl } from './params-switch.js';
 import { PresetsButton, presetIndex } from './presets.js';
 
 /** A form's rows at a level (the top of a form, an object list's item). */
@@ -242,7 +243,7 @@ function ParamRow(props: {
   // A group or a choice passes down the words its label and description do not match (as the search's walk): all of
   // them matched, all of its rows show.
   const inner = filter && derive(filter, (q) => searchRest(param.description ?? '', searchRest(label, q)));
-  if (param.type === 'group') {
+  if (param.type === 'group' && !param.switchedBy) {
     return withDisabled(
       wrapper(
         <GroupControl
@@ -281,6 +282,28 @@ function ParamRow(props: {
           />
         ),
       );
+    case 'group': {
+      // Switched by its boolean (PD's `switchedBy`): the on/off shape, the switch writing only the boolean (the other
+      // values kept), its other params behind the sliders button.
+      const key = param.switchedBy!;
+      const { [key]: _switch, ...rest } = param.params;
+      const rows = () => (
+        <GroupFields params={rest} binding={binding} filter={inner} place={at(place, place.path, true)} />
+      );
+      return wrap(
+        <SwitchControl
+          label={label}
+          labelId={labelId}
+          head={head}
+          place={place}
+          binding={binding}
+          on={derive(binding.value, (v) => !!v?.[key])}
+          set={(v) => binding.set({ ...binding.value.value, [key]: v })}
+          force={searching(filter)}
+          settings={hasRows(rest) ? rows : undefined}
+        />,
+      );
+    }
     case 'select':
       return wrap(
         <SelectRow
@@ -495,7 +518,8 @@ function isOnOff(param: PD.Mapped<any>): boolean {
 
 /**
  * An on/off mapped param: a switch, and while on, its own settings behind a sliders button after it, opening as rows a
- * level deeper under the row (occlusion's samples, radius, bias…).
+ * level deeper under the row (occlusion's samples, radius, bias…). Turned on, the case's own default (a group's
+ * `customDefault` when it has one).
  */
 function OnOffControl(props: {
   label: string;
@@ -506,50 +530,26 @@ function OnOffControl(props: {
   place: Place;
 }) {
   const { param, binding, place } = props;
-  const on = derive(binding.value, (v) => v?.name === 'on');
-  const open = place.form.fold(`${place.path}#params`);
-  const toggle: FieldBinding<boolean> = within(binding, {
-    value: on,
-    set: (v) => {
-      // The case's own default (a group's `customDefault` when it has one).
-      binding.set({ name: v ? 'on' : 'off', params: param.map(v ? 'on' : 'off').defaultValue });
-      if (!v) open.set(false);
-    },
-  });
   const inner = param.map('on');
-  const hasSettings = inner.type === 'group' && hasRows(inner.params);
+  const settings = inner.type === 'group' && hasRows(inner.params) ? inner.params : undefined;
   const paramsBinding: FieldBinding = within(binding, {
     value: derive(binding.value, (v) => v?.params),
     set: (p) => binding.set({ name: 'on', params: p }),
   });
   return (
-    <>
-      <Row head={props.head}>
-        <Toggle binding={toggle} labelId={props.labelId} />
-        {hasSettings ? (
-          <Show when={on}>
-            {() => (
-              <ExpandButton
-                open={open}
-                label={place.labels.settingsOf(props.label)}
-                onClick={() => open.set(!open.value)}
-              />
-            )}
-          </Show>
-        ) : null}
-      </Row>
-      {hasSettings ? (
-        <Show when={derive([on, open], (a, b) => a && b)} reveal>
-          {() => (
-            <GroupFields
-              params={(inner as PD.Group<any>).params}
-              binding={paramsBinding}
-              place={at(place, `${place.path}:on`, true)}
-            />
-          )}
-        </Show>
-      ) : null}
-    </>
+    <SwitchControl
+      label={props.label}
+      labelId={props.labelId}
+      head={props.head}
+      place={place}
+      binding={binding}
+      on={derive(binding.value, (v) => v?.name === 'on')}
+      set={(v) => binding.set({ name: v ? 'on' : 'off', params: param.map(v ? 'on' : 'off').defaultValue })}
+      settings={
+        settings &&
+        (() => <GroupFields params={settings} binding={paramsBinding} place={at(place, `${place.path}:on`, true)} />)
+      }
+    />
   );
 }
 

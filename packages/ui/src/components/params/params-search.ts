@@ -36,7 +36,7 @@ export interface ParamsSearchOptions {
  * is normalized (trimmed, lower case, single spaces); `scope` takes the words it contains, the rest go to the rows: a
  * row shows when its label and description take every word left, or a row inside it shows (its words passed down).
  * Rows that are never shown are never counted: hidden params, plain values, a `hideIf` that holds on the `values` (the
- * form's, a group's own), a choice's other cases. A choice also shows when one of its options' labels (or ids) takes
+ * form's, a group's own), a choice's other cases, a switched group's rows while it is off. A choice also shows when one of its options' labels (or ids) takes
  * the words. Without `values`, hideIfs are not asked and every case of a choice is searched.
  */
 export function searchParams(
@@ -96,7 +96,12 @@ function searchRow(
       : param;
   const rest = q && searchRest(p.description ?? '', searchRest(labelOf(name, p), q));
   let shown = !rest;
-  if (p.type === 'group') {
+  if (p.type === 'group' && p.switchedBy) {
+    // Switched by its boolean: the switch is its row; its other params are searched while on (all without values).
+    const { [p.switchedBy]: _switch, ...inner } = p.params;
+    if ((!hasValues || value?.[p.switchedBy]) && searchLevel(inner, rest, hasValues ? value : undefined, path, rows))
+      shown = true;
+  } else if (p.type === 'group') {
     if (searchLevel(p.params, rest, hasValues ? (value ?? {}) : undefined, path, rows)) shown = true;
   } else if (p.type === 'mapped') {
     if (rest && p.select.options.some(([id, label]) => !searchRest(label, rest) || !searchRest(id, rest))) shown = true;
