@@ -186,7 +186,8 @@ canvas settings show what its canvas draws.
 | a list's extend by Shift+↑↓ | `selection/_test/` (`test:perf`) | 0 B warm a step, counting the frame's own writes, not the ids array the port receives | 1 |
 | the quick lane | `pnpm test:unit packages/ui` | grown only by the new tests' share; no test over a second | each merge |
 
-Raised 2026-12-07 (the authors: "Raise to fit"): the stage view counted from 210.0 kB at +9 kB; the shell view from 271.0 kB at +2.5 kB, measured 273.508 (8 B over, recorded +2.6); both for MENUS' one menu level.
+Raised 2026-12-07 (the authors: "Raise to fit"): the stage view counted from 210.0 kB at +9 kB; the shell view from 271.0 kB at +2.5 kB, measured 273.508 (8 B over, recorded +2.6); both for MENUS' one menu level. The shell view raised again to +3 kB from 271.0 (the authors, for STAGE's rail icons,
+measured 273.9).
 
 ## Order and parallelism
 

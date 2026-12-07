@@ -113,8 +113,7 @@
   show nine rows, the rest under More…; a scene node's Focus focuses the selection where the node holds part of it.
 - The selection bar is a toolbar (one Tab stop, arrows), its actions described for screen readers, its menu's side
   and a keyboard opening told to the app; a notice that offers an action (Undo, Restore, Retry) has a ✕; a menu takes
-  the theme of the part it opens from; a lit row has its own step (`--msui-control-lit`); text fields keep ⇧⌘V; a
-  stage keeps an app's canvas overlay (a scale bar) clear of its bottom row (`StageModel.setOverlayBox`).
+  the theme of the part it opens from; a lit row has its own step (`--msui-control-lit`); text fields keep ⇧⌘V.
 - Struct\* viewer: the selection bar is `@molstar/ui`'s `SelectionBar` (one Tab stop, arrows, its actions
   described); its text fields keep the shared editing chords; the Restore notices (a cleared selection, a removed
   snapshot) have a ✕, the focus staying in the viewer; the stage keeps the scale bar clear of its bottom row.
@@ -199,3 +198,6 @@
   diagonally toward them (menu aim, by the flyout's four corners) and open on the side with room; → opens a submenu
   and ← goes back in every menu, whatever side it opened on; a submenu closes when what it hangs from moves; a row can
   show a value, a group heading, a key with its check, and a check that follows a state.
+- Stage: the bottom row (the status, its notices, the row's slots, the corner's toolbar) stays at the bottom at every
+  width; the toolbar no longer moves when a selection bar or a toast appears (an app's scale bar may be covered at a
+  narrow stage). Shell: the rail's Hide button and its menu row draw a panel closing toward the rail's side.
