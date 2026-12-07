@@ -17,13 +17,14 @@ import { type Parts, Sel, sameUnits, spanBetween } from './sel.js';
 import { printAddress } from './address.js';
 import { noAtomsReason } from './kind-words.js';
 import { printPartName } from './names.js';
-import { atomWords, lociRuns, type Numbering, type WordsPart } from './words.js';
+import { atomWords, type WordsPart } from './words.js';
+import { countLabel, Entry, nodeWords, Part, summaryLabel, type Wording } from './summary.js';
 import { defaultLevels, KindLevels, loadKinds, partOfPick } from './node-parts.js';
 
 export { defaultLevels, KindLevels, loadKinds };
 import { applyGranularity, bundleTarget } from './pick.js';
 import type { SelectionConfig } from './config.js';
-import { addCounts, countsOf, holdsAtoms, type LociResolution, type StructTargetReader } from './reader.js';
+import { addCounts, holdsAtoms, type LociResolution, type StructTargetReader } from './reader.js';
 import type { Loci } from '@molstar/model/model/loci';
 import type { KindAdapter } from './kinds.js';
 import type {
@@ -40,7 +41,7 @@ import type {
   Target,
 } from './types.js';
 
-export { applyGranularity, bundleTarget, Sel };
+export { applyGranularity, bundleTarget, countLabel, nodeWords, Sel, summaryLabel };
 
 export type SelectionMode = 'interact' | 'select';
 export type SelectionOp = 'set' | 'add' | 'remove' | 'intersect' | 'toggle' | 'extend';
@@ -101,94 +102,6 @@ export interface NodeSelected {
 type Nodes = ReadonlyMap<Ref, NodeSelected>;
 
 type Sels = ReadonlyMap<Ref, Sel>;
-
-/** How the words name things: the numbering, a structure's name (several named). */
-interface Wording {
-  readonly numbering: () => Numbering;
-  readonly name: (ref: Ref) => string;
-}
-
-class Part implements SelectedPart {
-  #bundle?: ElementBundle;
-  #count?: Counts;
-  #words?: string;
-  constructor(
-    readonly sel: Sel,
-    private readonly wording: Wording,
-  ) {}
-  get bundle() {
-    return (this.#bundle ??= StructureElement.Bundle.fromLoci(this.sel.loci));
-  }
-  get count() {
-    return (this.#count ??= this.sel.counts);
-  }
-  get words() {
-    const n = this.wording.numbering();
-    return (this.#words ??= atomWords([{ loci: this.sel.loci, runs: () => this.sel.runs(n) }], this.count, n));
-  }
-}
-
-class Entry implements SelectionEntry {
-  #target?: Target;
-  #count?: Counts;
-  #label?: string;
-  constructor(
-    readonly parts: Parts,
-    private readonly write: (parts: Parts) => Target,
-    private readonly wording: Wording,
-    readonly nodes: Nodes = new Map(),
-  ) {}
-  get target() {
-    return (this.#target ??= this.write(this.parts));
-  }
-  get count() {
-    return (this.#count ??= sumCounts(this.parts));
-  }
-  get label() {
-    const n = this.wording.numbering();
-    const parts: WordsPart[] = [...this.parts].map(([ref, loci]) => ({
-      name: this.wording.name(ref),
-      loci,
-      runs: () => lociRuns(loci, n),
-    }));
-    return (this.#label ??= summaryLabel(this.count, this.nodes, atomWords(parts, this.count, n)));
-  }
-}
-
-function sumCounts(parts: Parts): Counts {
-  let c: Counts = { atoms: 0, residues: 0, chains: 0 };
-  for (const l of parts.values()) c = addCounts(c, countsOf(l));
-  return c;
-}
-
-/** The other kinds' words, summed by what they count: "14 volume cells · 1 shape"; none without them. */
-export function nodeWords(nodes: Nodes): string | undefined {
-  if (nodes.size === 0) return undefined;
-  const by = new Map<string, number>();
-  for (const n of nodes.values()) {
-    const m = /^(\d+) (.+?)s?$/.exec(n.words);
-    const unit = m ? m[2] : n.words;
-    by.set(unit, (by.get(unit) ?? 0) + (m ? Number(m[1]) : 1));
-  }
-  return [...by].map(([unit, n]) => `${n} ${unit}${n === 1 ? '' : 's'}`).join(' · ');
-}
-
-/**
- * Every kind in words: the atoms' (`atoms`, where then how many: `words.ts`; else their count, "2 residues"), then the
- * other kinds' ("14 volume cells · 1 shape").
- */
-export function summaryLabel(c: Counts, nodes: Nodes, atoms = countLabel(c)): string {
-  const others = nodeWords(nodes);
-  if (!others) return c.atoms > 0 ? atoms : countLabel(c);
-  return c.atoms > 0 ? `${atoms} · ${others}` : others;
-}
-
-/** "Nothing selected", "1 atom", "1 residue", "12 residues". */
-export function countLabel(c: Counts): string {
-  if (c.atoms === 0) return 'Nothing selected';
-  if (c.atoms === 1) return '1 atom';
-  return c.residues === 1 ? `1 residue (${c.atoms} atoms)` : `${c.residues} residues`;
-}
 
 export interface SelectionModelOptions {
   readonly config: SelectionConfig;
