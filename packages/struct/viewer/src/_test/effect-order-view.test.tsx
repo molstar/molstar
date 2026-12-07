@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
 import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -14,6 +14,7 @@ import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import { flush } from '@molstar/ui/dom';
 import { until } from '@molstar/test-harness/wait';
 import { DefaultStructViewerSpec } from '../index.js';
+import { EffectOrderModel } from '../views/looks/effect-order.js';
 import { loadSettingsPanel } from '../views/settings/settings-tab.js';
 import { defaultPlugin, key, microtasks, mountViewer } from './fixture.js';
 
@@ -98,5 +99,44 @@ describe("the effects' order (one row, a list it opens)", () => {
     expect(list()).toBeNull();
     expect(document.activeElement).toBe(toggle());
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe("the effects' order model, moves in flight", () => {
+  it('an undo back to the first move’s order while a second is being sent: noticed at once', async () => {
+    const model = new EffectOrderModel(plugin);
+    const ids = () => model.items.value.map((i) => i.id);
+    const before = ids();
+    // the sends' runs finish (the look has each order) but their results are held: both moves are in flight
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const run = plugin.commands.run.bind(plugin.commands);
+    const spy = vi.spyOn(plugin.commands, 'run').mockImplementation(async (id, args, options) => {
+      const r = await run(id, args, options);
+      if (id === 'canvas.set') await gate;
+      return r;
+    });
+    const first = model.move(0, 1);
+    await settle();
+    const second = model.move(1, 2);
+    await settle();
+    const afterSecond = ids();
+    expect(afterSecond).not.toEqual(before);
+    const afterFirst = [before[1], before[0], ...before.slice(2)];
+    // the list is the order as moved while the sends are on their way
+    expect(plugin.models.canvas.committedLook('main').value.effectOrder).toBeTruthy();
+    // the undo takes the look back to the first move's order: the list follows it before the sends settle
+    spy.mockImplementation(run);
+    expect((await plugin.commands.run('history.undo', {})).ok).toBe(true);
+    await settle();
+    expect(ids()).toEqual(afterFirst);
+    release();
+    await Promise.all([first, second]);
+    await settle();
+    expect(ids()).toEqual(afterFirst);
+    await plugin.commands.run('history.undo', {});
+    await settle();
+    expect(ids()).toEqual(before);
+    model.dispose();
   });
 });

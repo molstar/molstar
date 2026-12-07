@@ -1448,7 +1448,7 @@ row dragged by its grip, the grip's ArrowUp and ArrowDown a place at a time, the
 place, so the moved effect's row is the one at its new place); a move writes the whole order, each effect the number of
 the place it lands in (`movedOrder`: the order's own numbers, ties spread ten apart first), one `canvas.set`, one undo
 step; a move shows at once and the next builds on it (the order as moved while its runs are on their way: two quick keys
-lose neither), standing only on the look and the canvas it was made from: an undo, another edit or another canvas drops
+lose neither), standing only on the look and the canvas it was made from: an undo (at once, even back to an order of the moves in flight), another edit or another canvas drops
 it, so a later move never sends an undone one again; the list follows the look (an undo). Closed by its control, the
 focus stays on it. Why one row and a list: the order is one thing, and numbers per effect said nothing a person could
 read. With no canvas every row shows and the order has none. The card's sections and Settings' device groups are made
