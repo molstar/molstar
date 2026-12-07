@@ -43,6 +43,8 @@ right); the views are standalone.
   shows several status lines (a stage a pane), the message shows in the line of its scope, not where the command came
   from (a shared toolbar acting on the active pane posts with that pane). One message on show at a time, wherever it
   shows. The status model knows no panes. Why: a result belongs next to what it changed.
+- **Shown, not said** (`post(…, { spoken: false })`): a message whose part said the same words already (a help view's
+  key change, shown and logged too): one path speaks, whatever the timing.
 - **`spoken`** is what the status says (by the announcer, dom §7): the latest message posted or announced; the same
   words again get a trailing no-break space, so they are said again. `announce(text)` says without showing or logging (a
   selection's result).
