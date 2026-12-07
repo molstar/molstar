@@ -13,8 +13,8 @@ drafted, not merged. Decisions and questions in `gaps.md`.
 
 - The authors' morning feedback collected and decided (`gaps.md`), sorted into stage 3's lanes
   (`plan.md`: FORMS-SWITCH, MENUS, VIDEO; then CANVAS, STAGE, CROP; then ROWS).
-- Running: FORMS-SWITCH (`briefs/forms-switch.md`), MENUS (`briefs/menus.md`), VIDEO (`briefs/video.md`), each in
-  `.claude/worktrees/ui-<lane>` on `ui/<lane>`.
+- Wave 1 merged (FORMS-SWITCH, MENUS, VIDEO; EXT-EYES beside it). Running wave 2: CANVAS (`briefs/canvas.md`),
+  STAGE (`briefs/stage.md`), CROP (`briefs/crop.md`), each in `.claude/worktrees/ui-<lane>` on `ui/<lane>`.
 - Still waiting on the authors: GATE 1 (the words design: MOVES), the fold-back.
 
 ## Next
