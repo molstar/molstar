@@ -1472,7 +1472,9 @@ edits are saved, never undone (plugin › Session › Snapshots).
   the list, with no row left the notice's Restore; Restore from the notice gives it to the restored row; elsewhere (a
   field, Add, the canvas) it stays, and a failed remove moves nothing. Why: the row and its menu go with the focus,
   which a keyboard user would find on the page (`body`); a focus the person put elsewhere is theirs.
-- **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
+- **Empty** (EC-180): "No snapshots. Add the current scene as one." with no Add of its own (the toolbar's is the one:
+  two would be one control twice, and a press on a body's Add would take the focused control away as the row appears);
+  no playback chrome.
 - **Session** (the toolbar's More, v5's Save as File and Remote States): Save session (`session.save`, `archive`: with
   its data, v5's Session) and Save state (`tree`, v5's State) to the page's download, Open session… (`.molx`, `.molj`,
   `.molsx`, `.molsj`: `session.open { file }`), each with its story. While one runs, More is greyed with what runs. No

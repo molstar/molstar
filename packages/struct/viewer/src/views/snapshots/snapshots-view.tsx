@@ -660,17 +660,7 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
       <RestoreRow model={model} />
       <Show
         when={derive(model.count, (n) => n > 0)}
-        fallback={() => (
-          <ViewEmpty
-            action={
-              <Button variant="primary" size="sm" icon={<Icon name="plus" />} onClick={() => void model.add()}>
-                Add
-              </Button>
-            }
-          >
-            No snapshots. Add the current scene as one.
-          </ViewEmpty>
-        )}
+        fallback={() => <ViewEmpty>No snapshots. Add the current scene as one.</ViewEmpty>}
       >
         {() =>
           // split as Scene (styles §8.4): the list above, the picked step's editor below, a divider between

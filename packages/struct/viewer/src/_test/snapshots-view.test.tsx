@@ -58,9 +58,11 @@ async function openTab() {
 
 // each test builds on the rows the ones before it made: in file order whatever the shuffle
 describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
-  it('empty: says how to add one, with Add; no playback chrome (EC-180)', async () => {
+  it("empty: says how to add one, the toolbar's Add the only one; no playback chrome (EC-180)", async () => {
     await openTab();
     expect(panel().textContent).toContain('No snapshots. Add the current scene as one.');
+    expect([...panel().querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Add')).toHaveLength(1);
+    expect(button(panel().querySelector('[role="toolbar"]')!, 'Add')).toBeDefined();
     expect(button(panel(), 'Play the story')).toBeUndefined();
     expect(button(panel(), 'Two or more snapshots to play')).toBeUndefined();
   });
