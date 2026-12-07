@@ -83,6 +83,33 @@ describe('rovingFocus', () => {
     scope.dispose();
   });
 
+  it('resetOnLeave with no preferred item: the focus leaving keeps the stop on the last focused, not the first', async () => {
+    const bar = document.createElement('div');
+    bar.innerHTML = '<button class="i">1</button><button class="i">2</button><button class="i">3</button>';
+    const outside = document.createElement('button');
+    document.body.append(bar, outside);
+    const scope = new ViewScope();
+    runInScope(scope, () =>
+      rovingFocus(bar, {
+        items: '.i',
+        axis: 'vertical',
+        preferred: (all) => all.find((t) => t.getAttribute('aria-selected') === 'true'),
+        resetOnLeave: true,
+      }),
+    );
+    const [one, two, three] = bar.querySelectorAll<HTMLElement>('.i');
+    expect([one.tabIndex, two.tabIndex, three.tabIndex]).toEqual([0, -1, -1]);
+    three.focus();
+    outside.focus();
+    await Promise.resolve();
+    expect([one.tabIndex, two.tabIndex, three.tabIndex]).toEqual([-1, -1, 0]);
+    // an item added: the stop stays there too
+    bar.append(Object.assign(document.createElement('button'), { className: 'i' }));
+    await Promise.resolve();
+    expect(three.tabIndex).toBe(0);
+    scope.dispose();
+  });
+
   it('one axis: the other arrows move nothing; the Tab stop is the last focused item', () => {
     const bar = document.createElement('div');
     bar.innerHTML = '<button class="i">1</button><button class="i">2</button><button class="i">3</button>';

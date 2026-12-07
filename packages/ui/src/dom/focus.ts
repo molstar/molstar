@@ -162,7 +162,7 @@ export interface RovingFocusOptions {
   preferred?(items: readonly HTMLElement[]): HTMLElement | undefined;
   /**
    * The stop goes back to `preferred` when the focus leaves the group (Tab comes back in on the selected item, not the
-   * last focused). Default false: the last focused keeps it.
+   * last focused); with none preferred, the stop stays on the last focused. Default false: the last focused keeps it.
    */
   resetOnLeave?: boolean;
   /** Attributes whose change can move the Tab stop (besides items added, removed or `hidden`). */
@@ -210,7 +210,9 @@ export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () 
       focused.focus({ preventScroll: true });
     } else if (active) focusedAt = -1;
     seen = all;
-    const current = focused ?? preferred(all) ?? all[0];
+    // with `resetOnLeave`, no preferred item keeps the stop where it was (the last focused), before the first
+    const kept = options.resetOnLeave && last && all.includes(last) ? last : undefined;
+    const current = focused ?? preferred(all) ?? kept ?? all[0];
     last = current;
     for (const t of all) {
       const v = t === current ? 0 : -1;
