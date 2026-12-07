@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Child, createRoot, DomHost, on, rememberFocus } from '../../dom/index.js';
+import { type Child, createRoot, DomHost, on, onCleanup, rememberFocus } from '../../dom/index.js';
 import { dismissable } from '../popover/dismiss.js';
 import { classes as level } from './_generated/context-menu.module.css.js';
 import { classes } from './_generated/title.module.css.js';
@@ -365,8 +365,16 @@ export function installMenuPress(root: HTMLElement): () => void {
     on(window, 'pointercancel', forget),
     on(window, 'blur', forget),
   ];
+  // a press it started ends with it, its scope's end or its uninstall (no release will come to forget it): the press is
+  // module state, and a later key's click elsewhere read as the pointer's (its menu opened with no row ringed)
+  const end = () => {
+    DomHost.clearTimeout(release);
+    if (activePress && root.contains(activePress.anchor)) activePress = undefined;
+  };
+  onCleanup(end);
   return () => {
     for (const off of offs) off();
+    end();
   };
 }
 

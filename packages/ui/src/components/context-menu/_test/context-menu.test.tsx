@@ -15,6 +15,7 @@ import {
   aimsAt,
   type ContextMenuItem,
   installMenuPress,
+  menuPressActive,
   openContextMenu,
   openMenuAbove,
   openMenuBelow,
@@ -964,6 +965,24 @@ describe('menu aim: the pointer’s last move', () => {
 });
 
 describe('menus open on the press', () => {
+  it('a press never released ends with its install’s scope: a later key’s click is not the pointer’s', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const dispose = createRoot((d) => {
+      installMenuPress(root);
+      return d;
+    });
+    const more = document.createElement('button');
+    more.setAttribute('aria-haspopup', 'menu');
+    root.append(more);
+    more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    expect(menuPressActive()).toBe(true);
+    // the view goes with the pointer still down (no pointerup comes)
+    dispose();
+    expect(menuPressActive()).toBe(false);
+    root.remove();
+  });
+
   it('a ⋯ and a toolbar’s menu: a press opens, a drag onto a row and release runs it, a press again closes', async () => {
     const root = document.createElement('div');
     document.body.append(root);
