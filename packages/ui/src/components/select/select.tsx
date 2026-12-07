@@ -185,7 +185,7 @@ export function OptionList(props: {
    * A list of many (styles §10): the app's selection (its port); the options' members drawn and picked through the
    * grammar (selection §1, as a tree's rows: tree §1) over the options as shown (a search's matches, open groups; not
    * the unavailable), built here, where the shown options are known; the list staying open. `aria-multiselectable`; each member `aria-selected`, the selected fill only;
-   * a press is `fromPointer` (Shift extends, Mod toggles, else a click), Shift+↑↓ moves and ranges to the option moved
+   * a press is `fromPointer` (Shift extends, Mod toggles, else a click) and focuses the option pressed, Shift+↑↓ moves and ranges to the option moved
    * to (`extendFrom`), Mod+A `fromKey`. Escape closes the list and
    * keeps the selection: the list is a layer, and its dismissal comes first (keys K2, shell §4); the selection is the
    * app's (often the canvas's), never wiped from a popup.
@@ -270,8 +270,10 @@ export function OptionList(props: {
         }}
         onClick={(e: MouseEvent) => {
           if (button.getAttribute('aria-disabled') === 'true') return;
-          if (many) many.fromPointer(e, value);
-          else pick(value);
+          // a list of many: the cursor on the option pressed, Shift and Mod too (selection §1: the arrows move from it)
+          if (many) {
+            if (many.fromPointer(e, value)) button.focus({ preventScroll: true });
+          } else pick(value);
         }}
       >
         {parts ? parts.content : <span class={classes.optionLabel}>{label}</span>}

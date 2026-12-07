@@ -48,22 +48,26 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   the keymap's (commands §6.1), repeated until `commands/keys` exports it.
 - **A Shift press selects no text**: a list taking the grammar (a tree's rows, a virtual list's) prevents the default of
   a primary Shift+mousedown on a row itself or its words (a control in a row, a field or a button, keeps its own press:
-  its caret, its focus), so the browser does not extend the page's text selection over the labels; the row's click still
-  focuses it (the tree's). Why: Shift+click ranged the rows and highlighted their words too.
+  its caret, its focus), so the browser does not extend the page's text selection over the labels; the row's click
+  focuses it. Why: Shift+click ranged the rows and highlighted their words too.
+- **A press moves the focus to the row pressed**, with Shift or Mod too (a press on a control in the row keeps the
+  control's): the list focuses it on the click it takes, never leaving it to the browser's mousedown (not done on a
+  Shift press, above). The cursor is where the person pressed, so Shift+↑↓ after a Shift press grows the range from that
+  row. Why: a listbox left the focus on the anchor, and Shift+↓ shrank the range just made.
 - **Performance**: `extend` is one `set` with the slice of the rows it passes and nothing a row besides (no set built,
   no per-row state): 100k rows allocate their array only (`_test/list-selection.quick.ts`). Why: a list of every item in
   a large document is that long, and Shift is pressed on it.
 - **The grammar's test is one table** (`_test/grammar-table.ts`): each rule above a row (a press alone, with Mod, with
-  Shift, with both; ↑↓, Shift+↑↓ from the anchor and from the focused row, held; Home and End, Shift or not; Mod+A;
-  Escape's clear and its return; a Mac's ⌃-press; another button; a repeat and an IME's key; a text field's keys), run
-  by real events against every list that takes the grammar (`_test/grammar.test.tsx`: `Tree`, `VirtualList`,
-  `OptionList` of many and of one, `GroupedList`, a tree of one pick). A list opts out of a row only by naming it and
-  why in that file; the opt-outs: a list of one pick (`selectionOfOne`, an `OptionList` without `selection`) has no
-  toggle, no range (Shift press, Shift with Mod, Shift+↑↓: a move) and takes no Mod+A; a tree of one pick takes no
-  Escape (the host's); an `OptionList` is a layer, its Escape the dismissal (it closes, the selection kept); an
-  `OptionList` of one picks on any click (a ⌃-press and another button send none). A new list that takes the grammar
-  joins the table. Why: each list's own tests covered what its author remembered, and three lists shipped without
-  Shift+↑↓.
+  Shift, with both; the focus after a press, Shift and Mod too; ↑↓, Shift+↑↓ from the anchor and from the focused row,
+  held; Home and End, Shift or not; Mod+A; Escape's clear and its return; a Mac's ⌃-press; another button; a repeat and
+  an IME's key; a text field's keys), run by real events against every list that takes the grammar
+  (`_test/grammar.test.tsx`: `Tree`, `VirtualList`, `OptionList` of many and of one, `GroupedList`, a tree of one pick).
+  A list opts out of a row only by naming it and why in that file; the opt-outs: a list of one pick (`selectionOfOne`,
+  an `OptionList` without `selection`) has no toggle, no range (Shift press, Shift with Mod, Shift+↑↓: a move) and takes
+  no Mod+A; a tree of one pick takes no Escape (the host's); an `OptionList` is a layer, its Escape the dismissal (it
+  closes, the selection kept); an `OptionList` of one picks on any click (a ⌃-press and another button send none). A new
+  list that takes the grammar joins the table. Why: each list's own tests covered what its author remembered, and three
+  lists shipped without Shift+↑↓.
 - **Not here**: how members are drawn (the lists', styles, from `value`: the port's, read through the list's
   `ListSelection`), a hover the app sets (the lists'), ranges on a canvas (a canvas has no order: Shift adds, Mod
   toggles, the app's binding).

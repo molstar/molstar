@@ -231,6 +231,8 @@ const OnePick = {
   'Mod+click toggles, keeping the other members': 'one pick: a set of many changes nothing',
   'Shift+click ranges from the anchor, the anchor kept; with no anchor, a click': 'one pick: no range',
   'Shift with Mod replaces the selection with the range': 'one pick: no range',
+  'a press moves the focus to the row pressed, with Mod or Shift too; Shift+↓ then grows the range':
+    'one pick: no toggle, no range (a press picks)',
   'Shift+↑↓ move the focus and range from the anchor to the row moved to': 'one pick: Shift+↑↓ is a move',
   'Shift+↑↓ with no anchor range from the row the focus was on; a held key goes on': 'one pick: Shift+↑↓ is a move',
   'Mod+A selects every shown row': 'one pick: it takes no list key',
