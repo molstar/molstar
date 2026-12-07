@@ -4,16 +4,19 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Glyphs for molecular concepts that no generic icon set covers. Drawn on the same 24x24 grid and in the same
-// stroke style as Lucide (2px round strokes, no fill; `Icon` sets the stroke attributes on the root), so they sit
-// next to Lucide icons. Drawn to Lucide's optical size (styles §4.1): a compact shape about 18 of the 24 units, a round
-// or wide one up to 20-22, and about the ink of a Lucide icon, so a row of them reads even at 12-20 px. Nothing
-// finer than reads at 12 px: no hollow circle under r 1.75, a unit clear between parallel strokes. A glyph of an
-// extension (an `IconGlyph`: this markup, as a string starting with `<`) follows the same rules and lives in the
-// extension's stub (a few hundred bytes), not here: this file is for what the library itself shows. A tiny square of
-// stroke 2 (3 units) reads as a solid block.
+// Struct*'s named glyphs (plugin › Commands, Icons): the molecular concepts no generic icon set covers, registered with
+// `@molstar/ui`'s `Icon` (`registerIcons`) where the plugin's commands carry them. Drawn on the same 24x24 grid and in
+// the same stroke style as Lucide (2px round strokes, no fill; `Icon` sets the stroke attributes on the root), so they
+// sit next to Lucide icons. Drawn to Lucide's optical size (ui's styles §4.1): a compact shape about 18 of 24 units,
+// a round or wide one up to 20-22, and about the ink of a Lucide icon, so a row of them reads even at 12-20 px. Nothing
+// finer than reads at 12 px: no hollow circle under r 1.75, a unit clear between parallel strokes. A tiny square of
+// stroke 2 (3 units) reads as a solid block. A glyph of an extension (an `IconGlyph`: this markup, as a string starting
+// with `<`) follows the same rules and lives in the extension's stub (a few hundred bytes), not here: this file is for
+// what the plugin and its viewer show.
 
-export const MolecularIcons = {
+import { type IconGlyph, registerIcons } from '@molstar/ui/icons';
+
+export const StructIcons = {
   /** Three balls of one size joined by two bonds. */
   'ball-and-stick':
     '<circle cx="12" cy="6.5" r="3"/><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="m10.5 9.1-3 5.3M13.5 9.1l3 5.3"/>',
@@ -57,9 +60,6 @@ export const MolecularIcons = {
     '<path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M8.5 12.5c0-2.5 2-4 3.5-4s3.5 1.5 3.5 4-1.5 3-3.5 3-3.5-.5-3.5-3z"/>',
   /** A cube cut by a plane through its middle: a slice of a volume. */
   'volume-slice': '<path d="M12 3l8.5 4.5v9L12 21l-8.5-4.5v-9z"/><path d="M3.5 12 12 7.5l8.5 4.5-8.5 4.5z"/>',
-  /** The Mol* mark: the outline of an eight-armed star (four bars through the centre), sharp corners as in the logo. */
-  molstar:
-    '<path stroke-linejoin="miter" d="M10.07 3.1h3.86v4.24l3-3 2.73 2.73-3 3h4.24v3.86h-4.24l3 3-2.73 2.73-3-3v4.24h-3.86v-4.24l-3 3-2.73-2.73 3-3H3.1v-3.86h4.24l-3-3 2.73-2.73 3 3z"/>',
   // Picking levels (granularity), after stories-untold's pick-level glyphs: one mark per level, simple at 15 px.
   /** One atom. */
   'pick-atom': '<circle cx="12" cy="12" r="6"/>',
@@ -82,4 +82,20 @@ export const MolecularIcons = {
   /** A chain, in every instance. */
   'pick-chain-instances':
     '<circle cx="4.5" cy="17" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="15.5" cy="17" r="2"/><path d="m6 15.6 2.5-2.2M11.5 13.4l2.5 2.2M8 4h9a2 2 0 0 1 2 2v9"/>',
-} as const;
+} as const satisfies Record<string, IconGlyph>;
+
+/** Struct*'s glyph names, as `Icon` takes them once registered. */
+export type StructIconName = keyof typeof StructIcons;
+
+declare module '@molstar/ui/icons' {
+  interface AppIconNames extends Record<StructIconName, true> {}
+}
+
+/**
+ * Registers Struct*'s glyphs with `Icon` (plugin › Commands, Icons): the plugin before its commands are made, the
+ * viewer at its start, the Struct* stories' preview (a mock draws without a plugin; a test's plugin registers them
+ * itself). Again is a no-op (the same glyphs under the same names).
+ */
+export function registerStructIcons(): void {
+  registerIcons(StructIcons);
+}

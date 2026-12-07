@@ -27,7 +27,7 @@ const css = `
 .story-reorder-grip { cursor: grab; touch-action: none; color: var(--msui-text-subtle); }
 `;
 
-const initial = ['Overview', 'Binding site', 'Ligand', 'Surface', 'Final'];
+const initial = ['Overview', 'Contact site', 'Cluster', 'Surface', 'Final'];
 
 function moved(rows: readonly string[], id: string, index: number): string[] {
   const next = rows.filter((r) => r !== id);

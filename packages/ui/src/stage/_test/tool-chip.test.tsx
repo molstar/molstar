@@ -29,7 +29,7 @@ describe('ToolChip', () => {
     const tool = new State<StageTool | undefined>(undefined);
     const { chip, onDone } = mount(tool);
     expect(chip()).toBeNull();
-    tool.set({ title: 'Measure', hint: 'Click two atoms for a distance' });
+    tool.set({ title: 'Measure', hint: 'Click two grains for a distance' });
     flush();
     // its words alone are the live region: never the strip's radios nor Done
     expect(chip()!.hasAttribute('aria-live')).toBe(false);
@@ -38,9 +38,9 @@ describe('ToolChip', () => {
     expect(live[0].getAttribute('role')).toBe('status');
     expect(live[0].getAttribute('aria-live')).toBe('polite');
     expect(live[0].querySelector('button, [role=radio]')).toBeNull();
-    expect(live[0].textContent).toContain('Click two atoms for a distance');
+    expect(live[0].textContent).toContain('Click two grains for a distance');
     expect(chip()!.querySelector('strong')!.textContent).toBe('Measure');
-    expect(chip()!.textContent).toContain('Click two atoms for a distance');
+    expect(chip()!.textContent).toContain('Click two grains for a distance');
     expect(chip()!.querySelector('kbd')!.textContent).toBe('Esc');
     const done = [...chip()!.querySelectorAll('button')].find((b) => b.textContent === 'Done')!;
     done.click();
@@ -52,7 +52,7 @@ describe('ToolChip', () => {
 
   it('tells the picks so far as they change, and another tool in place', () => {
     const status = new State<string | undefined>(undefined);
-    const tool = new State<StageTool | undefined>({ title: 'Measure', hint: 'Click two atoms', status });
+    const tool = new State<StageTool | undefined>({ title: 'Measure', hint: 'Click two grains', status });
     const { chip } = mount(tool);
     expect(chip()!.textContent).not.toContain('picked');
     status.set('1 of 2 picked');
@@ -67,7 +67,7 @@ describe('ToolChip', () => {
   it('its modes as a strip: the one on pressed, another chosen told', () => {
     const tool = new State<StageTool | undefined>({
       title: 'Measure',
-      hint: 'Click three atoms for an angle',
+      hint: 'Click three grains for an angle',
       modes: {
         options: [
           { value: 'distance', label: 'Distance' },

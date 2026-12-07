@@ -24,8 +24,8 @@ afterEach(() => {
 
 function mount() {
   const levels = state<readonly IsoLevel[]>([
-    { id: 'plus', label: 'Fo-Fc(+)', value: 3, color: 0x00aa00 },
-    { id: 'minus', label: 'Fo-Fc(−)', value: -3, color: 0xaa0000, hidden: true },
+    { id: 'plus', label: 'Diff(+)', value: 3, color: 0x00aa00 },
+    { id: 'minus', label: 'Diff(−)', value: -3, color: 0xaa0000, hidden: true },
   ]);
   const unit = state<ValueUnit>('sigma');
   const changes: [string, number][] = [];
@@ -36,7 +36,7 @@ function mount() {
   const dispose = render(
     () => (
       <IsoLevelControl
-        title="Fo-Fc"
+        title="Diff"
         stats={{ min: -10, max: 10, mean: 0, sigma: 1 }}
         histogram={{ min: -10, max: 10, counts: [1, 5, 20, 5, 1] }}
         levels={levels}
@@ -75,8 +75,8 @@ function mount() {
 describe('the iso level control', () => {
   it('has a header with its title and the unit, the histogram, the mean and the axis in the unit', () => {
     const t = mount();
-    expect(t.container.querySelector('section')!.getAttribute('aria-label')).toBe('Fo-Fc');
-    expect(t.container.textContent).toContain('Fo-Fc');
+    expect(t.container.querySelector('section')!.getAttribute('aria-label')).toBe('Diff');
+    expect(t.container.textContent).toContain('Diff');
     expect(t.container.querySelector('path')!.getAttribute('d')).toMatch(/^M0\.0000 1L/);
     expect(t.container.textContent).toContain('−10.00 σ');
     t.unit.set('absolute');
@@ -88,7 +88,7 @@ describe('the iso level control', () => {
   it('shows a marker per level where it is, in its color, a hidden one faded', () => {
     const t = mount();
     const [plus, minus] = t.markers();
-    expect(plus.getAttribute('aria-label')).toBe('Fo-Fc(+) iso value');
+    expect(plus.getAttribute('aria-label')).toBe('Diff(+) iso value');
     // At 65% and 35% of the plot (−10 … 10).
     expect(plus.parentElement!.style.transform).toBe('translateX(65%)');
     expect(minus.parentElement!.style.transform).toBe('translateX(35%)');

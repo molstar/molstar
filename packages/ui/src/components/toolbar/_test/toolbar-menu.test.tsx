@@ -140,7 +140,7 @@ describe('Toolbar: the menu button pattern', () => {
     await settle();
     expect(run).not.toHaveBeenCalled();
     const rows = t.rows();
-    expect(rows.map((r) => r.textContent)).toEqual(['Select', 'Atom', 'Residue']);
+    expect(rows.map((r) => r.textContent)).toEqual(['Select', 'Point', 'Group']);
     (rows[0] as HTMLElement).click();
     expect(run).toHaveBeenCalledTimes(1);
     expect(t.menu()).toBeNull();
@@ -161,7 +161,7 @@ describe('Toolbar: the menu button pattern', () => {
     mark.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     await settle();
     expect(run).not.toHaveBeenCalled();
-    expect(t.rows().map((r) => r.textContent)).toEqual(['Atom', 'Residue']);
+    expect(t.rows().map((r) => r.textContent)).toEqual(['Point', 'Group']);
     t.button('Select').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     expect(run).toHaveBeenCalledTimes(1);
   });
@@ -235,7 +235,7 @@ describe('Toolbar: the menu button pattern', () => {
   });
 
   it("a badge on the corner follows its state and takes the mark's place; a mouse click on it runs the button, a tap opens the menu", async () => {
-    const level = state<'pick-atom' | 'pick-residue' | undefined>('pick-residue');
+    const level = state<'circle' | 'hexagon' | undefined>('hexagon');
     const run = vi.fn();
     const t = mount({ groups: groups({ select: { run, badge: level } }) });
     const select = t.button('Select');
@@ -247,7 +247,7 @@ describe('Toolbar: the menu button pattern', () => {
     flush();
     expect(badge.querySelector('svg')).toBeNull();
     expect(select.hasAttribute('data-badged')).toBe(false);
-    level.set('pick-atom');
+    level.set('circle');
     flush();
     // a mouse click on the badge is a click on the button: the mode runs
     badge.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
@@ -275,10 +275,10 @@ describe('Toolbar: the menu button pattern', () => {
 
 describe('Toolbar: menu rows', () => {
   it('a choice row is a menuitemradio, checked by its state; a toggle a menuitemcheckbox with a check', async () => {
-    const level = state('atom');
+    const level = state('point');
     const ghost = state(false);
     const pick = vi.fn((id: string) => level.set(id));
-    const rows: ToolbarMenuRow[] = ['atom', 'residue', 'chain'].map((id) => ({
+    const rows: ToolbarMenuRow[] = ['point', 'group', 'row'].map((id) => ({
       id,
       label: id,
       group: 'level',
@@ -297,18 +297,18 @@ describe('Toolbar: menu rows', () => {
     const t = mount({ groups: groups({ select: { menu: rows } }) });
     over(t.button('Select'));
     await settle();
-    const [atom, residue, , g] = t.rows();
-    expect(atom.getAttribute('role')).toBe('menuitemradio');
-    expect(atom.getAttribute('aria-checked')).toBe('true');
-    expect(residue.getAttribute('aria-checked')).toBe('false');
+    const [first, second, , g] = t.rows();
+    expect(first.getAttribute('role')).toBe('menuitemradio');
+    expect(first.getAttribute('aria-checked')).toBe('true');
+    expect(second.getAttribute('aria-checked')).toBe('false');
     expect(g.getAttribute('role')).toBe('menuitemcheckbox');
     expect(g.getAttribute('aria-checked')).toBe('false');
     expect(g.querySelector('[class*="check"]')).not.toBeNull();
     // The second group is headed, not divided.
     expect(t.menu()!.querySelector('[class*="heading"]')?.textContent).toBe('All instances');
     expect(t.menu()!.querySelector('[role="separator"]')).toBeNull();
-    (residue as HTMLElement).click();
-    expect(pick).toHaveBeenCalledWith('residue');
+    (second as HTMLElement).click();
+    expect(pick).toHaveBeenCalledWith('group');
     expect(t.menu()).toBeNull();
     over(t.button('Select'));
     await settle();
@@ -427,7 +427,7 @@ describe('Toolbar: menu rows', () => {
               icon: 'ellipsis',
               title: 'More',
               menu: [
-                { id: 'x', label: 'Export', disabled: 'No structure', run: rowRun },
+                { id: 'x', label: 'Export', disabled: 'Nothing loaded', run: rowRun },
                 { id: 'y', label: 'Other', run: () => {} },
               ],
             },
@@ -455,8 +455,8 @@ describe('Toolbar: menu rows', () => {
     await settle();
     const [x, y] = t.rows();
     expect(x.getAttribute('aria-disabled')).toBe('true');
-    expect((x as HTMLElement).dataset.tip).toBe('No structure');
-    expect(x.getAttribute('aria-description')).toBe('No structure');
+    expect((x as HTMLElement).dataset.tip).toBe('Nothing loaded');
+    expect(x.getAttribute('aria-description')).toBe('Nothing loaded');
     // It opens on the first usable row; the arrows reach the disabled one (APG menus: its reason is read).
     expect(document.activeElement).toBe(y);
     key(y, 'ArrowUp');
@@ -730,14 +730,21 @@ describe('Toolbar: runtime', () => {
 });
 
 describe('a choice menu opens with the focus on its checked row (from the keyboard or a press; none checked: the first)', () => {
-  const choice = (checked?: 'atom' | 'residue'): ToolbarMenuRow[] => [
-    { id: 'atom', label: 'Atom', group: 'level', choice: true, pressed: new State(checked === 'atom'), run: vi.fn() },
+  const choice = (checked?: 'point' | 'group'): ToolbarMenuRow[] => [
     {
-      id: 'residue',
-      label: 'Residue',
+      id: 'point',
+      label: 'Point',
       group: 'level',
       choice: true,
-      pressed: new State(checked === 'residue'),
+      pressed: new State(checked === 'point'),
+      run: vi.fn(),
+    },
+    {
+      id: 'group',
+      label: 'Group',
+      group: 'level',
+      choice: true,
+      pressed: new State(checked === 'group'),
       run: vi.fn(),
     },
     { id: 'more', label: 'More', group: 'other', run: vi.fn() },
@@ -745,38 +752,38 @@ describe('a choice menu opens with the focus on its checked row (from the keyboa
   const label = () => document.activeElement?.textContent;
 
   it('↓ on the button: the checked row', async () => {
-    const t = mount({ groups: groups({ select: { menu: choice('residue') } }) });
+    const t = mount({ groups: groups({ select: { menu: choice('group') } }) });
     const select = t.button('Select');
     select.focus();
     key(select, 'ArrowDown');
     await settle();
-    expect(label()).toBe('Residue');
+    expect(label()).toBe('Group');
     expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
   });
 
   it('a press on a button that only holds the menu, or on the corner mark: the checked row', async () => {
-    const t = mount({ groups: groups({ select: { menu: choice('residue') } }) });
+    const t = mount({ groups: groups({ select: { menu: choice('group') } }) });
     t.button('Select').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     await settle();
     expect(t.menu()).not.toBeNull();
-    expect(label()).toBe('Residue');
+    expect(label()).toBe('Group');
     key(document.activeElement!, 'Escape');
     flush();
     const run = vi.fn();
-    const u = mount({ groups: groups({ select: { run, menu: choice('residue') } }) });
+    const u = mount({ groups: groups({ select: { run, menu: choice('group') } }) });
     u.button('Select')
       .querySelector('[data-toolbar-mark]')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     await settle();
     expect(run).not.toHaveBeenCalled();
-    expect(label()).toBe('Residue');
+    expect(label()).toBe('Group');
   });
 
   it('none checked: the first; a toggle on is not a choice (the first all the same)', async () => {
     const t = mount({ groups: groups({ select: { menu: choice() } }) });
     t.button('Select').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     await settle();
-    expect(label()).toBe('Atom');
+    expect(label()).toBe('Point');
     key(document.activeElement!, 'Escape');
     flush();
     const toggles: ToolbarMenuRow[] = [
@@ -792,7 +799,7 @@ describe('a choice menu opens with the focus on its checked row (from the keyboa
   });
 
   it('opened by hover (a mouse passing): the focus stays where it was', async () => {
-    const t = mount({ groups: groups({ select: { menu: choice('residue') } }) });
+    const t = mount({ groups: groups({ select: { menu: choice('group') } }) });
     const rotate = t.button('Rotate');
     rotate.focus();
     over(t.button('Select'));

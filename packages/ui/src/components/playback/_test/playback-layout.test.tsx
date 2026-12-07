@@ -22,7 +22,7 @@ import { Durationless, Timeline, type TimelineModel } from '../timeline-model.js
 import { TimelineRow } from '../timeline-row.js';
 
 // The playback parts within their boxes (playback §3, §4), read in a laid-out page: the components' own markup and CSS
-// in Chromium, since jsdom lays nothing out. A part's box holds everything it draws: nothing sticks out of it, nothing
+// in Chromium, since jsdom lays nothing out. A part's box holds everything it draws: nothing lines out of it, nothing
 // is cut by it. The bar's widths start at 240, its least with every part (a narrower container takes `compact`).
 
 let browser: import('playwright').Browser;

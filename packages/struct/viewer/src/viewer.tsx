@@ -27,7 +27,9 @@ import type { ParamsEditors } from '@molstar/ui/components/params/params-editors
 import type { StatusModel } from '@molstar/ui/status/status-model';
 import {
   type CanvasHost,
+  addStructLabelWords,
   codedError,
+  registerStructIcons,
   type StructPlugin,
   type StructResult,
   type StructView,
@@ -172,6 +174,10 @@ export async function createStructViewer(
   };
   try {
     defineViewerStyles();
+    // Struct*'s glyphs and label words (plugin › Commands, Icons, Label words): the plugin added them; again for a
+    // plugin made elsewhere
+    registerStructIcons();
+    addStructLabelWords();
     const { mode, compactWidth } = shellMode(spec);
     const embedded = mode === 'embedded';
     // a folded band's button heads the stage's top-right column (viewer › Stage, Bands), never over it; the most of the

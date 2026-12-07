@@ -11,7 +11,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { StandInBackground, story } from '../../_stories/support.js';
 import { onCleanup } from '../../dom/index.js';
 import { HoverLabel, relayHover } from '../hover-label.js';
-import { structureLines, StagePlaceholder } from '../placeholders.js';
+import { standInLines, StagePlaceholder } from '../placeholders.js';
 import { Stage } from '../stage.js';
 import { type HoverLine, StageModel } from '../stage-model.js';
 import { DemoCanvas, StageBox } from './demo.js';
@@ -21,17 +21,17 @@ export default meta;
 
 /** A label's lines: the bead's, and on every fifth bead a long one (it is cut at its cap and fades). */
 function lines(i: number): readonly HoverLine[] {
-  if (i % 5) return structureLines(i);
+  if (i % 5) return standInLines(i);
   return [
-    ...structureLines(i),
-    { item: true, runs: [{ text: '• Ligand ' }, { text: 'NAG', code: true }, { text: ' bound at 2.8 Å' }] },
+    ...standInLines(i),
+    { item: true, runs: [{ text: '• Tag ' }, { text: 'T12', code: true }, { text: ' placed at 2.8 mm' }] },
     {
       runs: [
-        { text: 'C', bold: true },
+        { text: 'x', bold: true },
         { text: '6', sub: true },
-        { text: 'H' },
+        { text: ' y' },
         { text: '12', sub: true },
-        { text: 'O' },
+        { text: ' z' },
         { text: '6', sub: true },
       ],
     },

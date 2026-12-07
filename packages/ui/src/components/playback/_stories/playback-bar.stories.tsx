@@ -28,11 +28,11 @@ import { Stepper } from '../stepper-model.js';
 const meta: Meta = { title: 'Components/Playback bar' };
 export default meta;
 
-/** A story like MolViewSpec's: a step without an animation, one that plays once, one that loops. */
+/** A story like MultiViewSpec's: a step without an animation, one that plays once, one that loops. */
 const Steps: readonly StoryStep[] = [
   { title: 'Overview' },
   { title: 'The pocket opens', clip: 2.5 },
-  { title: 'The ligand docks', clip: 1.5, autoplay: false },
+  { title: 'The cluster docks', clip: 1.5, autoplay: false },
   { title: 'Rock and roll', clip: 3, loop: true },
   { title: 'Summary' },
 ];

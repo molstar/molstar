@@ -34,7 +34,7 @@ function setup(extra = 0, passThrough = false) {
   const m = manager([
     command('view.reset', 'Reset the camera', 'View'),
     command('view.focus', 'Focus on selection', 'View'),
-    command('look.cartoon', 'Show as cartoon', 'Look'),
+    command('look.outline', 'Show as outline', 'Look'),
     ...Array.from({ length: extra }, (_, i) => command(`more.c${i}`, `Command ${i}`, 'More')),
   ]);
   const opener = document.createElement('button');
@@ -85,7 +85,7 @@ describe('the command menu’s accessibility', () => {
     // the announcement waits 400 ms of quiet: fake time, advanced past it
     vi.useFakeTimers();
     try {
-      t.type('cartoon');
+      t.type('outline');
       await vi.advanceTimersByTimeAsync(399);
       expect(status.textContent).toBe('');
       await vi.advanceTimersByTimeAsync(1);

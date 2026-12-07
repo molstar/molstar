@@ -28,9 +28,9 @@ afterEach(() => {
 
 const options: SelectOption[] = [
   ['uniform', 'Uniform'],
-  ['element-symbol', 'Element Symbol', 'Atom Property'],
-  ['chain-id', 'Chain Id', 'Chain Property'],
-  ['entity-id', 'Entity Id', 'Chain Property'],
+  ['kind-symbol', 'Kind symbol', 'Grain Property'],
+  ['strand-id', 'Strand Id', 'Strand Property'],
+  ['set-id', 'Set Id', 'Strand Property'],
 ];
 
 describe('an option list with groups', () => {
@@ -39,22 +39,22 @@ describe('an option list with groups', () => {
     document.body.append(container);
     const pick = vi.fn();
     render(
-      () => <OptionList options={options} value={state('chain-id')} onPick={pick} onClose={() => {}} />,
+      () => <OptionList options={options} value={state('strand-id')} onPick={pick} onClose={() => {}} />,
       container,
     );
     const heads = [...container.querySelectorAll<HTMLButtonElement>('[data-group-head]')];
-    expect(heads.map((h) => h.textContent)).toEqual(['Atom Property', 'Chain Property']);
+    expect(heads.map((h) => h.textContent)).toEqual(['Grain Property', 'Strand Property']);
     expect(heads.map((h) => h.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
     const shown = () =>
       [...container.querySelectorAll('[role="option"]')]
         .filter((o) => !o.closest('[hidden]'))
         .map((o) => o.textContent);
-    expect(shown()).toEqual(['Uniform', 'Chain Id', 'Entity Id']);
+    expect(shown()).toEqual(['Uniform', 'Strand Id', 'Set Id']);
     heads[0].click();
-    expect(shown()).toEqual(['Uniform', 'Element Symbol', 'Chain Id', 'Entity Id']);
+    expect(shown()).toEqual(['Uniform', 'Kind symbol', 'Strand Id', 'Set Id']);
     expect(heads[0].getAttribute('aria-expanded')).toBe('true');
     container.querySelectorAll<HTMLButtonElement>('[role="option"]')[1].click();
-    expect(pick).toHaveBeenCalledWith('element-symbol');
+    expect(pick).toHaveBeenCalledWith('kind-symbol');
   });
 
   it('focuses the current option when the groups interleave with the loose options', async () => {
@@ -64,9 +64,9 @@ describe('an option list with groups', () => {
       () => (
         <OptionList
           options={[
-            ['atom', 'Atom', 'Atom Property'],
+            ['grain', 'Grain', 'Grain Property'],
             ['uniform', 'Uniform'],
-            ['chain', 'Chain', 'Chain Property'],
+            ['strand', 'Strand', 'Strand Property'],
           ]}
           value={state('uniform')}
           onPick={() => {}}
@@ -83,14 +83,14 @@ describe('an option list with groups', () => {
 /** A theme list as long as a Color theme's: three categories of five, and one loose option. */
 const themes: SelectOption[] = [
   ['uniform', 'Uniform'],
-  ...['Element Symbol', 'Atom Id', 'Occupancy', 'Partial Charge', 'Uncertainty'].map(
-    (l) => [l.toLowerCase().replace(/ /g, '-'), l, 'Atom Property'] as const,
+  ...['Kind symbol', 'Grain Id', 'Occupancy', 'Partial Charge', 'Uncertainty'].map(
+    (l) => [l.toLowerCase().replace(/ /g, '-'), l, 'Grain Property'] as const,
   ),
-  ...['Chain Id', 'Entity Id', 'Entity Source', 'Model Index', 'Polymer Chain Id'].map(
-    (l) => [l.toLowerCase().replace(/ /g, '-'), l, 'Chain Property'] as const,
+  ...['Strand Id', 'Set Id', 'Set Source', 'Model Index', 'Body Strand Id'].map(
+    (l) => [l.toLowerCase().replace(/ /g, '-'), l, 'Strand Property'] as const,
   ),
-  ...['Hydrophobicity', 'Residue Name', 'Secondary Structure', 'Sequence Id', 'Residue Charge'].map(
-    (l) => [l.toLowerCase().replace(/ /g, '-'), l, 'Residue Property'] as const,
+  ...['Gradient', 'Bead Name', 'Phase', 'Sequence Id', 'Bead Charge'].map(
+    (l) => [l.toLowerCase().replace(/ /g, '-'), l, 'Bead Property'] as const,
   ),
 ];
 
@@ -112,13 +112,13 @@ describe('a grouped select, in a Select and in a form', () => {
     const a = document.createElement('div');
     const b = document.createElement('div');
     document.body.append(a, b);
-    render(() => <Select options={themes} value="chain-id" aria-label="Color theme" />, a);
+    render(() => <Select options={themes} value="strand-id" aria-label="Color theme" />, a);
     a.querySelector<HTMLButtonElement>('button')!.click();
     const opts = themes.map(([v, l, g]) => (g ? [v, l, g] : [v, l]) as [string, string] | [string, string, string]);
     render(
       () => (
         <ParamsForm
-          form={new ParamsFormModel({ colorTheme: PD.Select('chain-id', opts, { label: 'Color theme' }) })}
+          form={new ParamsFormModel({ colorTheme: PD.Select('strand-id', opts, { label: 'Color theme' }) })}
           labels={{ search: 'Find' }}
         />
       ),
@@ -134,9 +134,9 @@ describe('a grouped select, in a Select and in a form', () => {
   it('sets the heads apart: small capitals, a rule above each group, the options indented under it', () => {
     for (const box of consumers()) {
       expect([...box.querySelectorAll('[data-group-head]')].map((h) => h.textContent)).toEqual([
-        'Atom Property',
-        'Chain Property',
-        'Residue Property',
+        'Grain Property',
+        'Strand Property',
+        'Bead Property',
       ]);
     }
     expect(rule('.msui-select-groupHead {')).toContain('text-transform: uppercase');
@@ -163,11 +163,11 @@ describe('a grouped select, in a Select and in a form', () => {
       const groups = () =>
         [...box.querySelectorAll<HTMLElement>('[role="group"]')].map((g) => (g.hidden ? 'out' : 'in'));
       // by group: all of it, open though it was closed
-      type('chain prop');
-      expect(shown(box)).toEqual(['Chain Id', 'Entity Id', 'Entity Source', 'Model Index', 'Polymer Chain Id']);
+      type('strand prop');
+      expect(shown(box)).toEqual(['Strand Id', 'Set Id', 'Set Source', 'Model Index', 'Body Strand Id']);
       // by label, across groups: the groups without a match out
       type('charge');
-      expect(shown(box)).toEqual(['Partial Charge', 'Residue Charge']);
+      expect(shown(box)).toEqual(['Partial Charge', 'Bead Charge']);
       expect(groups()).toEqual(['in', 'out', 'in']);
       field.focus();
       field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
@@ -185,7 +185,7 @@ describe('a grouped select, in a Select and in a form', () => {
   it('keeps a short list as it is: no search', () => {
     const box = document.createElement('div');
     document.body.append(box);
-    render(() => <OptionList options={options} value={state('chain-id')} onPick={() => {}} onClose={() => {}} />, box);
+    render(() => <OptionList options={options} value={state('strand-id')} onPick={() => {}} onClose={() => {}} />, box);
     expect(box.querySelector('input')).toBeNull();
   });
 });

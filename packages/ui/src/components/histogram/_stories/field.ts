@@ -6,8 +6,8 @@
 
 import type { Histogram, ValueStats } from '../histogram.js';
 
-// A density map's values for the stories, generated (no fetch): an electron density map is mostly solvent (a narrow
-// peak around zero) with the molecule's density a long tail to the right. Seeded, so every render is the same.
+// A field map's values for the stories, generated (no fetch): a scanned field map is mostly empty (a narrow
+// peak around zero) with the object's field a long tail to the right. Seeded, so every render is the same.
 
 function random(seed: number) {
   let a = seed >>> 0;
@@ -20,20 +20,20 @@ function random(seed: number) {
   };
 }
 
-/** The values of a map: `n` voxels, a fraction of them the molecule's (the right tail). */
-export function densityValues(n = 120_000, molecule = 0.3, seed = 7): Float64Array {
+/** The values of a map: `n` voxels, a fraction of them the object's (the right tail). */
+export function fieldValues(n = 120_000, object = 0.3, seed = 7): Float64Array {
   const rnd = random(seed);
   const normal = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
   const out = new Float64Array(n);
   for (let i = 0; i < n; i++) {
-    out[i] = rnd() < molecule ? 0.1 + Math.exp(-1.2 + 0.55 * normal()) : 0.08 * normal();
+    out[i] = rnd() < object ? 0.1 + Math.exp(-1.2 + 0.55 * normal()) : 0.08 * normal();
   }
   return out;
 }
 
 /** The statistics and the histogram (`bins` equal bins over [min, max]) of a map's values. */
-export function densityData(
-  values: Float64Array = densityValues(),
+export function fieldData(
+  values: Float64Array = fieldValues(),
   bins = 160,
 ): { stats: ValueStats; histogram: Histogram } {
   let min = Infinity;

@@ -57,15 +57,15 @@ code's comments.
 ## 3. A multi-select: the checklist
 
 - **Its dialog is lazy** (`multi-select-dialog.tsx`, a dynamic import at the first open; `MultiSelectRow` keeps the row
-  and its summary): a form's start carries no checklist, search or scroll area. Why: the representations field put the
-  dialog in the viewer's start chunk (slice-4's CLIPPING-3).
+  and its summary): a form's start carries no checklist, search or scroll area. Why: the drawings field put the dialog
+  in the viewer's start chunk.
 - **Closed, its field says what is chosen** (`checklistSummary`, `checklist.ts`): none, the param's `emptyValue` (a host
-  for which none means every one says so: "All representations"), else the form's None; every one of two or more, the
-  form's `everyChosen` (All; a host gives its own through `ParamsForm`'s `labels`: "All representations"); one or two,
-  their names ("Cartoon, Ball & Stick"); more, `someOf` ("3 of 7"). Values outside the options are counted after
-  (`others`: "3 of 7 + 1 other"), and every option is then not all. Names, never ids. No word is built from the row's
-  label (it is beside the field, and a label is no plural: "All include"). Why a count past two: a field a column wide
-  cuts a third name off.
+  for which none means every one says so: "All styles"), else the form's None; every one of two or more, the form's
+  `everyChosen` (All; a host gives its own through `ParamsForm`'s `labels`: "All styles"); one or two, their names
+  ("Outline, Dots & Lines"); more, `someOf` ("3 of 7"). Values outside the options are counted after (`others`: "3 of
+  7 + 1 other"), and every option is then not all. Names, never ids. No word is built from the row's label (it is beside
+  the field, and a label is no plural: "All include"). Why a count past two: a field a column wide cuts a third name
+  off.
 - **Opened, a small dialog under the field** (`aria-haspopup="dialog"`, `role="dialog"` named by the label; not over it:
   the summary stays seen as the picks change): a search past `ChecklistSearchPast` (5) options (Search; by label, case
   aside; what it leaves is hidden, the picks kept), All and None (two buttons, named Select all and Select none: each
@@ -78,8 +78,7 @@ code's comments.
   own, which clears its text) and a press outside close it (popover/dismiss.ts), the focus back on the field.
 - **A choice that cannot be picked now** (`disableChoices`, as a select's, §2): listed greyed with why under its label
   and as its tooltip; a press, All and None leave it as it is, the arrows skip it.
-- Why one field: every list of representations (a layer's types, what a cut goes through) is picked the same way, at any
-  count.
+- Why one field: every list of drawings (a layer's types, what a cut goes through) is picked the same way, at any count.
 - **One edit from open to close**: the dialog's choices are one transaction (§4), judged at close (commands §4.8): None
   mid-choice is allowed and shown; an empty set a host refuses (its `validate`) is refused at close with the reason
   under the field, and the field rolls back. Why: a choice is several clicks, and judging each refused the way to a

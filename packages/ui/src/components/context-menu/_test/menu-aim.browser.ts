@@ -108,7 +108,7 @@ describe('menu aim in Chromium', () => {
       open: openContext,
       sub: 'Color',
       between: 'Hide',
-      target: 'By B-factor',
+      target: 'By Weight',
       straight: 'More',
     },
   ] as const;

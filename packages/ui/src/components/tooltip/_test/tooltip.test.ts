@@ -88,8 +88,8 @@ describe('tooltips', () => {
   it("draws a cut-off tree row's card at the row's height, each part in its own size and weight", () => {
     root.insertAdjacentHTML(
       'beforeend',
-      '<div id="row" data-tip-row=""><span data-tip-part="" style="font-size: 12px; font-weight: 500">PAE of a model</span>' +
-        '<span data-tip-part="" style="font-size: 11px">1098 residues</span></div>',
+      '<div id="row" data-tip-row=""><span data-tip-part="" style="font-size: 12px; font-weight: 500">Map of a model</span>' +
+        '<span data-tip-part="" style="font-size: 11px">1098 beads</span></div>',
     );
     const row = root.querySelector('#row') as HTMLElement;
     const label = row.firstElementChild as HTMLElement;
@@ -103,8 +103,8 @@ describe('tooltips', () => {
     vi.advanceTimersByTime(400);
     expect(tip().hidden).toBe(false);
     const [a, b] = [...tip().querySelectorAll('span')];
-    expect([a.textContent, a.style.fontSize, a.style.fontWeight]).toEqual(['PAE of a model', '12px', '500']);
-    expect([b.textContent, b.style.fontSize]).toEqual(['1098 residues', '11px']);
+    expect([a.textContent, a.style.fontSize, a.style.fontWeight]).toEqual(['Map of a model', '12px', '500']);
+    expect([b.textContent, b.style.fontSize]).toEqual(['1098 beads', '11px']);
     expect(Number.parseFloat(tip().style.paddingBlock)).toBeCloseTo(4.6);
     // Wrapped, taller than the row: the card keeps its own padding.
     label.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));

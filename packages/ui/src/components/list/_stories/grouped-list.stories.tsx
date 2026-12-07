@@ -81,12 +81,12 @@ export const Grouped: StoryObj = {
     )),
 };
 
-/** Forty groups of two hundred and more: only the window's rows are made; a head sticks while its group scrolls. */
+/** Forty groups of two hundred and more: only the window's rows are made; a head lines while its group scrolls. */
 export const Long: StoryObj = {
   render: () =>
     story(() => (
       <div style={page}>
-        <Note>About 8,000 rows: scroll, fold a group whose head sticks, End and Home from a row.</Note>
+        <Note>About 8,000 rows: scroll, fold a group whose head lines, End and Home from a row.</Note>
         <ThemePair children={() => <Demo groups={40} per={200} height={480} />} />
       </div>
     )),

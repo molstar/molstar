@@ -26,7 +26,7 @@ export {
 /** How a menu behaves beyond its items. */
 export interface ContextMenuOptions {
   /**
-   * The menu's title row (the atom menu's: what was clicked, "ALA 12 | A"): above the items, muted, no item (the arrows
+   * The menu's title row (a picked item's menu: what was clicked, "Item 12 | A"): above the items, muted, no item (the arrows
    * skip it), cut with an ellipsis past the menu's width, a separator under it; the menu is labelled by it.
    */
   readonly title?: string;

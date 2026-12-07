@@ -56,7 +56,7 @@ export const Sizes_: StoryObj = {
         <Note>A form row is a list row (a control sits in it): the two columns line up row by row.</Note>
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--msui-space-4); max-width: 640px;">
           <div class="msui-surface">
-            {['Polymer', 'Ligand', 'Water', 'Ions'].map((l) => (
+            {['Body', 'Cluster', 'Haze', 'Sparks'].map((l) => (
               <div class="msui-row msui-row-plain">
                 <span>{l}</span>
                 <span class="msui-num" style="color: var(--msui-text-subtle)">

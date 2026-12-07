@@ -19,29 +19,29 @@ const panel = (width: number) =>
   `display: grid; gap: var(--msui-space-3); width: ${width}px; padding: var(--msui-inset); border-radius: var(--msui-radius-lg); background: var(--msui-surface); color: var(--msui-text);`;
 const readout = 'color: var(--msui-text-muted);';
 
-const source = `## Binding site
+const source = `## Contact site
 
-This snapshot shows the **heme** pocket of *CYP3A4*, colored by \`element-symbol\`.
+This snapshot shows the **tag** pocket of *S-101*, colored by \`kind-symbol\`.
 
 - Select the layer
 - Focus it with [the camera](#focus-layer)
 - Compare with [the apo state](#snapshot-2)
 
-1. Load the structure
+1. Load the sample
 2. Apply the style
 
-| Residue | Atoms |
+| Bead | Grains |
 |:--|--:|
-| **HEM** | 43 |
-| CYS 442 | 6 |
+| **TAG** | 43 |
+| Item 442 | 6 |
 
 \`\`\`
-select resn HEM
+select resn TAG
 \`\`\`
 
 ---
 
-See the [PDB entry](https://www.rcsb.org/structure/1TQN) for details.`;
+See the [Archive entry](https://www.archive.org/sample/S-101) for details.`;
 
 /** A help text with a heading, a list, code and links: `#` links go to `onLink`, web links open in a new tab. */
 export const HelpText: StoryObj = {

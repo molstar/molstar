@@ -7,7 +7,7 @@
 /* What only a context menu draws (the toolbar's menus load the level without it): the title row, its tools, a data
    color's swatch. The level's own look is context-menu.module.css. */
 
-/* The title row (what the menu is about: the atom menu's target): muted, small, no row's hover; its words cut at the
+/* The title row (what the menu is about: a picked item's menu's target): muted, small, no row's hover; its words cut at the
    menu's width, its tools (a path's widen and narrow) whole at its end. */
 .title {
   display: flex;

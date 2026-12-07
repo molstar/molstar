@@ -84,7 +84,7 @@ export const FailedCommand: StoryObj = {
     story(() => {
       const status = new StatusModel();
       onCleanup(() => status.retire());
-      const ids = state('9xyz');
+      const ids = state('nope-9');
       const busy = state(false);
       let timer: ReturnType<typeof setTimeout> | undefined;
       onCleanup(() => clearTimeout(timer));
@@ -94,7 +94,7 @@ export const FailedCommand: StoryObj = {
         timer = setTimeout(() => {
           busy.set(false);
           const id = ids.value.trim().toUpperCase();
-          if (id.startsWith('9')) {
+          if (id.startsWith('nope')) {
             status.post(`No entry ${id} in the index.`, 'error', {
               detail: 'Check the id, or try another source.',
               actions: [
@@ -114,7 +114,7 @@ export const FailedCommand: StoryObj = {
             )}
           </Stage>
           <div style={row}>
-            <Button onClick={() => ids.set(ids.value.startsWith('9') ? 'abc1' : '9xyz')}>
+            <Button onClick={() => ids.set(ids.value.startsWith('nope') ? 'ok-1' : 'nope-9')}>
               {/* The next load fails or not. */}
               Next id: <span>{ids}</span>
             </Button>

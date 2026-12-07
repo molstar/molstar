@@ -14,7 +14,7 @@ import type { GroupedListHandle } from '../grouped-list.js';
 import { mountList } from './mount.js';
 
 // The grouped list virtualized (list §2): only the window's entries in the DOM, a head with its group while any of
-// its rows shows (it sticks); a tree's keys (list §3); filtered to nothing, one empty line; a focused row folded
+// its rows shows (it lines); a tree's keys (list §3); filtered to nothing, one empty line; a focused row folded
 // away or a focused body closed gives the focus to its head (dom §7).
 
 afterEach(() => {
@@ -41,7 +41,7 @@ describe('GroupedList window', () => {
     expect(t.item('a900')).not.toBeNull();
     expect(t.item('a0')).toBeNull();
     expect(rows()).toBeLessThan(200);
-    // its head is in the DOM, first in its group's box, which is as tall as the group: it sticks while the group scrolls
+    // its head is in the DOM, first in its group's box, which is as tall as the group: it lines while the group scrolls
     const head = t.head('a')!;
     expect(head.parentElement!.firstElementChild).toBe(head);
     expect(head.parentElement!.style.height).toBe(`${1001 * 24}px`);

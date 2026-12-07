@@ -48,6 +48,12 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 - **Labels in sentence case**: a param's label without its own is its name's words, the first capitalized, initialisms
   in capitals, names spelled their own way (`nameToLabel`, `forms/labels.ts`: "Pixel scale", "XR", "Target FPS",
   "Hi-Z"). Why: title case reads as a heading on every row, and a name's raw form ("Xr") is no word.
+- **The rule's words are the web's and drawing's** (`ui`, `id`, `url`, `fps`, `gpu`, `rgb`, `png`, `svg`, `2d`, `3d`,
+  WebGL, WebGPU, XR, and graphics' `ssao`, `wboit`, `dpoit`, `lod`, Hi-Z: the library under every app draws with them);
+  a domain's come from its app, `addLabelWords({ initialisms, spelled })`, once at its composition (a word added twice
+  kept once; the call returns what removes the words it added, for a test that adds its own). Why: `nameToLabel` runs in
+  the forms, the params rows and the command sentences; a word passed to each would be missed once, and a domain's
+  capitals in the package would be another app's to carry.
 - Tabular figures wherever numbers stack (`.msui-num`).
 - **Numbers at a fixed precision** where a field is narrower than its value (a vector's three fields: 2 decimals,
   `Vec3Control`; `NumberInput`'s `digits`, `showNumber`), the full value while the field is focused, so what is typed
@@ -80,21 +86,32 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   - 12px where an icon marks a control or a command: in a 20px control (a small button, a select's chevron, a field's
     clear), in a menu or an option list (an item's icon, a check, a submenu chevron), next to small text.
   - 20px with large text, in empty states, and in a strip of primary choices (`Segmented`'s `lg`: 32px segments, a
-    representation's type at the top of its inspector), where the icons are the choices. Why: 12px text beside a 16px
-    command icon reads heavy; an object's icon is what a row is recognized by, so it keeps the larger size.
+    drawing's type at the top of its inspector), where the icons are the choices. Why: 12px text beside a 16px command
+    icon reads heavy; an object's icon is what a row is recognized by, so it keeps the larger size.
 - **An icon takes its size from where it sits.** The container sets `--msui-icon-size` (a button by its size, a slot, a
   header, a menu); an icon reads it (else `--msui-icon`). `Icon`'s `size` prop overrides it, for the rare icon that
   stands alone. Why: a button and its icon cannot drift apart, and one change to a container's size resizes its icons.
-- **Molecular glyphs are drawn to Lucide's optical size** (`icon/molecular.ts`): about 18 of the 24 units for a compact
-  shape, up to 20-22 for a round or wide one, about a Lucide icon's ink, nothing finer than reads at 12px (a hollow
-  circle of r 1.75 or more, a unit clear between parallel strokes). Why: they sit in the same rows and strips as Lucide
-  icons at the same size; one drawn larger, heavier or busier reads as more important, and detail under a pixel blurs at
-  12px (the contact sheet: `Components/Icon`, Contact sheet).
-- **An icon is a name or a glyph** (`IconRef`): a name of Lucide or `molecular.ts`, or inner SVG markup on the 24-unit
-  grid, a string starting with `<` (`IconGlyph`), parsed once and cloned like a name; drawn to the rule above. Why: an
-  extension's toolbar button must read as its own, and the set cannot name what only an extension has; a glyph is parsed
-  as SVG and cut to an allowlist (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke
-  attributes), so a script, image, use, handler or href throws instead of rendering. Parts' `icon` fields take either.
+- **An app's glyphs are drawn to Lucide's optical size** (the library's mark, an app's registered glyphs, a caller's
+  glyph): about 18 of the 24 units for a compact shape, up to 20-22 for a round or wide one, about a Lucide icon's ink,
+  nothing finer than reads at 12px (a hollow circle of r 1.75 or more, a unit clear between parallel strokes). Why: they
+  sit in the same rows and strips as Lucide icons at the same size; one drawn larger, heavier or busier reads as more
+  important, and detail under a pixel blurs at 12px (the contact sheet: `Components/Icon`, Contact sheet; an app's own
+  in its stories).
+- **An icon is a name or a glyph** (`IconRef`): a name of Lucide, the library's mark (`molstar`: Mol\*'s brand, the
+  rail's default) or a name an app registered, or inner SVG markup on the 24-unit grid, a string starting with `<`
+  (`IconGlyph`), parsed once and cloned like a name; drawn to the rule above. Why: an extension's toolbar button must
+  read as its own, and the set cannot name what only an extension has; a glyph is parsed as SVG and cut to an allowlist
+  (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke attributes), so a script, image, use,
+  handler or href throws instead of rendering. A glyph may fill its shapes in colors of its own (an app's symbols:
+  `fill`, an unstroked shape `stroke-width="0"`), sized as any icon. Parts' `icon` fields take either.
+- **An app registers its named glyphs** (`registerIcons(glyphs)`, `@molstar/ui/icons`: headless, no DOM and no set's
+  markup, so a headless host registers without a view), once at its composition; `IconName` widens by `AppIconNames`, an
+  interface the app augments with its names, so a registered name type-checks and a misspelt one does not. A name taken
+  (the set's, the mark's, another registration's) is warned and the first kept; the same glyph again is a no-op; the
+  call returns what removes the names it added (a test that registers its own restores: files share their worker's
+  registry). A name not registered draws Lucide's `circle-help`, warned once. Why: the package names no app's concept;
+  commands, menus and toolbars carry icon names as data, readable and serializable, so a registry and not markup at
+  every site.
 - An icon's slot keeps its width (`--msui-icon-slot`, 16) whatever the icon's size, so text stays in its column; a 12px
   icon is centered in it. An icon-only button is square at its height, the icon centered.
 - Stroke icons scale their stroke with their size (a 24 viewBox, stroke 2): don't resize an icon by transform.
@@ -250,7 +267,7 @@ Things that belong together visually share a column; each column is a token, so 
     `Segmented` hands it as its `fallback`. `segmentedFits(options, iconOnly, width)` answers whether names fit for a
     host that knows the width.
 - **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
-  own; a caption over it names the control muted and its current value strong ("Type **Cartoon**"), on the strip's
+  own; a caption over it names the control muted and its current value strong ("Type **Outline**"), on the strip's
   column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). It is one
   line at any width: the name keeps its width, the value fades where it is cut (§2), whole in its tooltip. Why: the
   caption says in words which one is picked, also when the strip cannot show it; a label beside the strip only repeated
@@ -457,9 +474,6 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   scroll when the parts under it leave less), the room left under the last part; `ViewPart fill`
   (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list of a few rows filling its
   part left an empty band over its editor (a list of notes).
-- **SNFG symbols** (`SnfgGlyph`, `components/icon/snfg.ts`): a saccharide's symbol as an inline SVG from a shape and
-  colors (a divided shape in two, SNFG's halves), outlined in `currentColor`, sized as an icon (§4.1); the mapping from
-  an item to its symbol is the host's (no model in ui), so a tree row, a band and a hover label share it.
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on
@@ -561,7 +575,7 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   focusable with the focus ring. The caller places it (absolutely, kept inside the drawing) beside the drawing's
   element, not in it: an `img` role makes its content presentational, and the drawing's listeners never see its press,
   which still bubbles (never stopped: the tooltip layer hides on the root's pointerdown). Why: a control drawn per plot
-  read on one theme's cells and not another's, and the PAE box's only ✕ sat under the scale, off the docked pane (the
+  read on one theme's cells and not another's, and the plot box's only ✕ sat under the scale, off the docked pane (the
   author: "quite hard to figure out how to close").
 - **A row's own content** (`content`) is a size container (`msui-row-content`): what is in it drops its least needed
   parts where the column is narrow (a playback row: its name, then its position, before play is cut). Why: at a docked
@@ -655,10 +669,10 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   message or a costly step, held while hovered: status §1, §2.
 - **Standard icons in menus**: a command menu row's picture is a monochrome glyph of the icon registry (a preset's rows
   too, `icon`), never a colored thumbnail at a row's size.
-- **One icon-strip size**: a row of icon-only choices or actions (a representation's type and Clipping's Cut:
-  `Segmented` lg; Measure's kinds: `ActionToolbar` `strip`) has cells `--msui-strip-height` (a header, 32) high with
-  `--msui-strip-icon` (20) icons, in a sunken well sharing its width. Why: one strip drawn small beside another large
-  read as two kinds of control.
+- **One icon-strip size**: a row of icon-only choices or actions (a drawing's type and Clipping's Cut: `Segmented` lg;
+  Measure's kinds: `ActionToolbar` `strip`) has cells `--msui-strip-height` (a header, 32) high with `--msui-strip-icon`
+  (20) icons, in a sunken well sharing its width. Why: one strip drawn small beside another large read as two kinds of
+  control.
 - **The eye's column**: a row's "…" is `RowMore`; a row without a menu keeps its slot empty, so the eye before it is in
   one column on every row of a list (a layer list's rows and its Extras').
 - **A tree's height**: at least five rows in a part that fits it, then it hugs its rows; a step of padding below its

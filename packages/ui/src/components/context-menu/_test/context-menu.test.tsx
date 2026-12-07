@@ -36,14 +36,14 @@ describe('openContextMenu', () => {
     document.body.append(root);
     const run = vi.fn();
     const closed = vi.fn();
-    const close = openContextMenu(root, { x: 10, y: 20 }, [{ id: 'a', label: 'Color by pLDDT', run }], closed);
+    const close = openContextMenu(root, { x: 10, y: 20 }, [{ id: 'a', label: 'Color by confidence', run }], closed);
     return { root, run, closed, close };
   };
   const menu = (root: HTMLElement) => root.querySelector('[role="menu"]');
 
   it('opens with its items, focuses the first, runs one and closes on the choice', () => {
     const { root, run, closed } = setup();
-    expect(menu(root)?.textContent).toContain('Color by pLDDT');
+    expect(menu(root)?.textContent).toContain('Color by confidence');
     expect(document.activeElement).toBe(root.querySelector('[role="menuitem"]'));
     (root.querySelector('[role="menuitem"]') as HTMLElement).click();
     expect(run).toHaveBeenCalledTimes(1);
@@ -81,11 +81,11 @@ describe('openContextMenu', () => {
         { id: 'c', label: 'Plain', run: () => {} },
       ],
       undefined,
-      { title: 'ALA 12 | A' },
+      { title: 'Item 12 | A' },
     );
     const m = root.querySelector('[role="menu"]')!;
-    expect(m.getAttribute('aria-label')).toBe('ALA 12 | A');
-    expect(m.firstElementChild?.textContent).toBe('ALA 12 | A');
+    expect(m.getAttribute('aria-label')).toBe('Item 12 | A');
+    expect(m.firstElementChild?.textContent).toBe('Item 12 | A');
     expect(m.firstElementChild?.getAttribute('role')).toBe('presentation');
     const rows = root.querySelectorAll<HTMLElement>('[role="menuitem"]');
     expect(rows).toHaveLength(3);
@@ -353,8 +353,8 @@ describe('a submenu (a flyout)', () => {
           label: 'Color',
           run: vi.fn(),
           items: [
-            { id: 'a', label: 'By pLDDT', run: pick },
-            { id: 'b', label: 'By chain', run: vi.fn() },
+            { id: 'a', label: 'By confidence', run: pick },
+            { id: 'b', label: 'By strand', run: vi.fn() },
           ],
         },
       ],
@@ -446,7 +446,7 @@ describe('a submenu (a flyout)', () => {
         label: 'Color',
         run: vi.fn(),
         items: [
-          { id: 'chain', label: 'By chain', run: vi.fn() },
+          { id: 'strand', label: 'By strand', run: vi.fn() },
           { id: 'palette', label: 'Palette', run: vi.fn(), items: [{ id: 'warm', label: 'Warm', run: deep }] },
         ],
       },
@@ -529,7 +529,7 @@ describe('a submenu (a flyout)', () => {
       id: 'color',
       label: 'Color',
       run: vi.fn(),
-      items: ['pLDDT', 'chain', 'element'].map((id) => ({ id, label: id, checked: id === chosen, run: vi.fn() })),
+      items: ['confidence', 'strand', 'element'].map((id) => ({ id, label: id, checked: id === chosen, run: vi.fn() })),
     });
     const flyout = (chosen?: string, by: 'key' | 'press' = 'key') => {
       root.innerHTML = '';
@@ -540,13 +540,13 @@ describe('a submenu (a flyout)', () => {
       else color.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       return document.activeElement?.textContent;
     };
-    expect(flyout('chain')).toBe('chain');
+    expect(flyout('strand')).toBe('strand');
     key(document.activeElement!, 'Escape');
     key(document.activeElement!, 'Escape');
     expect(flyout('element', 'press')).toBe('element');
     key(document.activeElement!, 'Escape');
     key(document.activeElement!, 'Escape');
-    expect(flyout(undefined)).toBe('pLDDT');
+    expect(flyout(undefined)).toBe('confidence');
     key(document.activeElement!, 'Escape');
     key(document.activeElement!, 'Escape');
     root.remove();

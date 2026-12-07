@@ -34,7 +34,7 @@ export interface ParamsFormLabels {
   readonly none: string;
   /**
    * A multi-select's words (params §3), none built from the row's label: its All and None buttons and their names, its
-   * search, the field with every option chosen (a host says what: "All representations"), a count, values outside the
+   * search, the field with every option chosen (a host says what: "All drawings"), a count, values outside the
    * options.
    */
   readonly all: string;

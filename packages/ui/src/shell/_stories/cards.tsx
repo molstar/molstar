@@ -107,7 +107,7 @@ export function CardsShell(props: {
   shellRef?(shell: ShellModel): void;
   height?: string;
 }) {
-  const model = props.model ?? { name: new State('Binding site') };
+  const model = props.model ?? { name: new State('Contact site') };
   const shell = new ShellModel(props.options);
   shell.registerViews(cardViews(model));
   shell.show('home');

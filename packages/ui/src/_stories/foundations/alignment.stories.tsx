@@ -118,15 +118,15 @@ function Slot(props: { icon?: IconName; mark?: boolean }) {
   );
 }
 
-const Representations = [
-  ['cartoon', 'Cartoon'],
-  ['ball-and-stick', 'Ball & stick'],
-  ['spacefill', 'Spacefill'],
+const Styles = [
+  ['outline', 'Outline'],
+  ['points', 'Points & lines'],
+  ['filled', 'Filled'],
 ] as const;
 
 const Colors = [
-  ['chain-id', 'Chain ID'],
-  ['element', 'Element'],
+  ['group', 'Group'],
+  ['kind', 'Kind'],
   ['uniform', 'Uniform'],
 ] as const;
 
@@ -135,33 +135,33 @@ function AlignedPanel() {
   return (
     <div class="msui-surface" style="padding-bottom: var(--msui-space-3);">
       <div class="msui-header">
-        <Slot icon="structure" />
-        Structure
+        <Slot icon="box" />
+        Collection
       </div>
       <div class="msui-row">
         <Slot icon="chevron-down" mark />
-        <span>1TQN</span>
+        <span>Sample A</span>
         <span class="msui-num" style="color: var(--msui-text-subtle)">
           3,214
         </span>
       </div>
       <div class="msui-row" style="--msui-level: 1;">
-        <Slot icon="cartoon" />
-        <span>Polymer</span>
+        <Slot icon="layers" />
+        <span>Group A</span>
         <span class="msui-num" style="color: var(--msui-text-subtle)">
           3,012
         </span>
       </div>
       <div class="msui-row" style="--msui-level: 1;">
         <Slot />
-        <span>Ligand (no icon)</span>
+        <span>Group B (no icon)</span>
         <span class="msui-num" style="color: var(--msui-text-subtle)">
           44
         </span>
       </div>
       <div class="msui-row" style="--msui-level: 1;">
-        <Slot icon="spacefill" />
-        <span>Water</span>
+        <Slot icon="circle" />
+        <span>Group C</span>
         <span class="msui-num" style="color: var(--msui-text-subtle)">
           158
         </span>
@@ -170,13 +170,13 @@ function AlignedPanel() {
         Appearance
       </div>
       <div class="msui-form">
-        <span class="msui-label">Representation</span>
-        <Select size="sm" options={Representations} value="cartoon" aria-label="Representation" />
+        <span class="msui-label">Style</span>
+        <Select size="sm" options={Styles} value="outline" aria-label="Style" />
         <span class="msui-label">Color</span>
-        <Select size="sm" options={Colors} value="chain-id" aria-label="Color" />
+        <Select size="sm" options={Colors} value="group" aria-label="Color" />
         <span class="msui-label">Label</span>
-        <TextInput size="sm" value="1TQN" aria-label="Label" />
-        <span class="msui-label">Atoms</span>
+        <TextInput size="sm" value="Sample A" aria-label="Label" />
+        <span class="msui-label">Items</span>
         <span class="msui-value msui-num" style="text-align: start;">
           3,214 (read only)
         </span>
@@ -186,9 +186,9 @@ function AlignedPanel() {
       </div>
       <div class="msui-form" style="grid-template-columns: var(--msui-label) minmax(0, 1fr) max-content;">
         {[
-          ['Distance', '12.40', 'Å'],
+          ['Distance', '12.40', 'mm'],
           ['Angle', '104.5', '°'],
-          ['RMSD', '0.83', 'Å'],
+          ['Error', '0.83', 'mm'],
         ].map(([label, value, unit]) => [
           <span class="msui-label">{label}</span>,
           <span class="msui-value msui-num">{value}</span>,
@@ -212,17 +212,17 @@ function AdHocPanel() {
   return (
     <div style="display: grid; align-content: start; padding: var(--msui-space-1) 0 var(--msui-space-3); border-radius: var(--msui-radius-lg); background: var(--msui-surface);">
       <div style="display: flex; align-items: center; gap: 6px; height: 40px; padding-inline: 16px; font-weight: 600;">
-        <span>◆</span>Structure
+        <span>◆</span>Collection
       </div>
       <div style="display: flex; align-items: center; gap: 6px; height: 26px; padding-inline: 10px;">
         <span>▾</span>
-        <span style="flex: 1">1TQN</span>
+        <span style="flex: 1">Sample A</span>
         <span style="color: var(--msui-text-subtle)">3,214</span>
       </div>
       {[
-        ['●', 'Polymer', '3,012'],
-        ['', 'Ligand (no icon)', '44'],
-        ['●', 'Water', '158'],
+        ['●', 'Group A', '3,012'],
+        ['', 'Group B (no icon)', '44'],
+        ['●', 'Group C', '158'],
       ].map(([glyph, label, count]) => (
         <div style="display: flex; align-items: center; gap: 6px; height: 26px; padding-inline: 10px 10px; padding-left: 26px;">
           {glyph ? <span>{glyph}</span> : null}
@@ -234,15 +234,15 @@ function AdHocPanel() {
         Appearance
       </div>
       <div style="display: grid; grid-template-columns: max-content 1fr; column-gap: 10px; row-gap: 3px; align-items: center; padding-inline: 14px;">
-        <span style="color: var(--msui-text-muted)">Representation</span>
+        <span style="color: var(--msui-text-muted)">Style</span>
         <span class="msui-control" style="height: 24px; padding-inline: 6px;">
-          Cartoon
+          Outline
         </span>
         <span style="color: var(--msui-text-muted)">Color</span>
         <span class="msui-control" style="height: 24px; padding-inline: 6px;">
-          Chain ID
+          Group
         </span>
-        <span style="color: var(--msui-text-muted)">Atoms</span>
+        <span style="color: var(--msui-text-muted)">Items</span>
         <span>3,214 (read only)</span>
       </div>
       <div style="height: 28px; display: flex; align-items: center; margin-top: 8px; padding-inline: 12px; font-weight: 600;">
@@ -250,9 +250,9 @@ function AdHocPanel() {
       </div>
       <div style="display: grid; grid-template-columns: max-content max-content; column-gap: 20px; padding-inline: 12px;">
         {[
-          ['Distance', '12.40 Å'],
+          ['Distance', '12.40 mm'],
           ['Angle', '104.5°'],
-          ['RMSD', '0.83 Å'],
+          ['Error', '0.83 mm'],
         ].map(([label, value]) => [<span style="color: var(--msui-text-muted)">{label}</span>, <span>{value}</span>])}
       </div>
     </div>

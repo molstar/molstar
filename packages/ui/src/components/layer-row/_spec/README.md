@@ -9,8 +9,8 @@ a target (a color, a transparency, a glow, a material) as rows that edit in plac
   the order moves) and runs nothing itself: every change is one of the host's `LayerActions` (`update`, `move`,
   `remove`, `clear`), each a command. Why: the list is tested in Node, and an agent or a script does what a press does.
 - **An item** (`LayerItem`): `ref` (what every action takes), `kind`, `value`, `where` (the target in words), `group`
-  (what orders it: a structure). A value is a color (`0xRRGGBB`), an amount (0 to 1), a material (`metalness`,
-  `roughness`, `bumpiness`) or `'clear'` (a reset).
+  (what orders it: an item). A value is a color (`0xRRGGBB`), an amount (0 to 1), a material (`metalness`, `roughness`,
+  `bumpiness`) or `'clear'` (a reset).
 - **Editors by kind and value** (`layerEditor`): `color` for a color, `amount` for transparency and glow (`emissive`),
   `material` for a material; none for a reset and for a kind the list does not know (shown in words only). Why: a reset
   has no value to set, and an unknown kind must still be listed and removable.
@@ -24,7 +24,7 @@ a target (a color, a transparency, a glow, a material) as rows that edit in plac
   (`aria-haspopup="dialog"`, shown whether or not the row is hovered); the other kinds show their kind's icon. Why: a
   layer's color is what a person looks for, and the one swatch (`swatches/`) is the library's, never a second copy.
 - **The words** under the label: `#edc948`, `transparency 40 %`, `glow 25 %`, `material`, `color reset` (`layerWords`).
-  The label is the target (with its structure), cut and shown whole by `ViewRow`'s tooltip card.
+  The label is the target (with its item), cut and shown whole by `ViewRow`'s tooltip card.
 - **Inline controls**: an amount is a quiet slider (the params form's `range`, whole percents) in the row's trailing; a
   material is a button (`Edit material`) whose popover holds a slider per part. A change runs `update` with the new
   value; the row follows the item by `ref` in place (the list keys by `ref`, never by item: an item that changed value

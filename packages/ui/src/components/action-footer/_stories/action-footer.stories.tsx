@@ -35,7 +35,7 @@ function Block(props: { title: string; children: Child }) {
           <label class="msui-label" htmlFor="story-af-name">
             Name
           </label>
-          <input id="story-af-name" class="msui-control" value="1cbs" />
+          <input id="story-af-name" class="msui-control" value="s-102" />
         </div>
         {props.children}
       </div>
@@ -137,7 +137,7 @@ export const DisabledReason: StoryObj = {
                     disabled={derive(selected, (s) => !s)}
                     reason="Select something first."
                     title="Color the selection"
-                    info={derive(selected, (s) => (s ? '12 residues' : 'Nothing selected'))}
+                    info={derive(selected, (s) => (s ? '12 beads' : 'Nothing selected'))}
                     onReset={() => last.set('reset')}
                     onApply={() => last.set('apply')}
                   />

@@ -29,7 +29,6 @@ import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import { PinnedHeader, RowMore, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import { viewPart } from '@molstar/ui/shell/view-frame';
 import { ViewSplit } from '@molstar/ui/shell/view-split';
-import { SnfgGlyph } from '@molstar/ui/components/icon/snfg';
 import { LookParams, type LookValues, type StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
@@ -51,6 +50,7 @@ import { sequenceOf } from '../sequence/sequence-band.js';
 import { rowParts } from './scene-places.js';
 import { placeOf } from './scene-other.js';
 import { keptSplit } from '../kept-split.js';
+import { SnfgGlyph } from './snfg.js';
 
 /** A type's icon on the strip. */
 const TypeIcons: Record<string, IconName> = {

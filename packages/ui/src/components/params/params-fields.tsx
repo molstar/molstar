@@ -310,7 +310,7 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
   const max = param.max;
   const step = param.step ?? (max - min) / 100;
   // A drag in the frame lane (dom §3): input events come several a frame, the field is set once a frame (it may update
-  // a structure's representation).
+  // a drawing of the scene).
   const drag = frameInput<number>(
     (v) => binding.set(v),
     (v) => Object.is(v, binding.value.value),

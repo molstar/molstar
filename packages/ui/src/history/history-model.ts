@@ -51,7 +51,7 @@ export interface HistoryStep {
   readonly id: number;
   /** What it did ("Change background"): History's row and the Undo button's tooltip. */
   readonly label: string;
-  /** What it changed ("Chain A", "1CBS"): History's row says it beside the label (history §4); absent: the label alone. */
+  /** What it changed ("Group A", "Sample A"): History's row says it beside the label (history §4); absent: the label alone. */
   readonly target?: string;
   readonly origin: HistoryOrigin;
   /** When it started (ms, the model's `now`). */

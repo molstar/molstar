@@ -184,7 +184,7 @@ export interface CommandDefinition<Ctx> {
   order?: number;
   /**
    * Other names it is found by (commands §4.3): a search matches them a little below its title ("fetch", "load" find
-   * Download structure), and one followed by more words starts it with them ("show as" in "show as sticks"; the longest
+   * Download sample), and one followed by more words starts it with them ("show as" in "show as lines"; the longest
    * that fits wins).
    */
   alias?: string | readonly string[];
@@ -243,7 +243,7 @@ export interface CommandDefinition<Ctx> {
    */
   preview?(args: CommandArgs, ctx: Ctx): unknown;
   /**
-   * How much it would do, in a few words ("412 residues"), shown on its highlighted row: computed for that row only, and
+   * How much it would do, in a few words ("412 items"), shown on its highlighted row: computed for that row only, and
    * `signal` aborts when the highlight moves (commands §4.5). Commands without params only.
    */
   count?(args: CommandArgs, ctx: Ctx, signal: AbortSignal): string | undefined | Promise<string | undefined>;
@@ -309,11 +309,11 @@ export interface SharedArgument {
   default: string;
 }
 
-/** A ready start of a command: "Load structure… from AlphaFold DB". */
+/** A ready start of a command: "Load sample… from Model DB". */
 export interface CommandPreset {
   /** Unique within its command. */
   id: string;
-  /** Said after the command's title: "from AlphaFold DB". */
+  /** Said after the command's title: "from Model DB". */
   title: string;
   values: CommandValues;
   /** Other words it is found by (a source's id). */
@@ -375,7 +375,7 @@ export interface CommandFormat<Ctx> {
   /** Its second control for this text, if one applies (commands §2.2). */
   control?(text: string, ctx: Ctx): FormatControl | undefined;
   /**
-   * How a value it gave reads in the sentence (commands §2.2): a structure's ref as its name. Absent or `undefined`:
+   * How a value it gave reads in the sentence (commands §2.2): an item's ref as its name. Absent or `undefined`:
    * the value itself.
    */
   label?(value: string, ctx: Ctx): string | undefined;

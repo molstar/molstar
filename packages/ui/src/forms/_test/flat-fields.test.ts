@@ -10,11 +10,11 @@ import { argsFor, formFields, formOnlyParams, keptValues, readValue, valueLabel 
 
 const params = {
   label: PD.Text('', { label: 'Label' }),
-  representation: PD.Select('cartoon', [
-    ['cartoon', 'Cartoon'],
-    ['spacefill', 'Spacefill'],
+  drawing: PD.Select('outline', [
+    ['outline', 'Outline'],
+    ['filled', 'Filled'],
   ]),
-  wholeResidues: PD.Boolean(true),
+  wholeBeads: PD.Boolean(true),
   radius: PD.Numeric(5, { min: 0, max: 20, step: 0.5 }),
   count: PD.Numeric(3),
   level: PD.Select(1, [
@@ -28,13 +28,13 @@ const params = {
 };
 
 describe('formFields', () => {
-  const fields = formFields(params, { representation: { before: 'as' }, label: { format: 'name' } });
+  const fields = formFields(params, { drawing: { before: 'as' }, label: { format: 'name' } });
 
   it('reads simple params as inline fields in order, with labels, hints and what is required', () => {
     expect(fields.map((f) => [f.id, f.kind, f.label, f.required])).toEqual([
       ['label', 'text', 'Label', true],
-      ['representation', 'select', 'Representation', true],
-      ['wholeResidues', 'boolean', 'Whole residues', true],
+      ['drawing', 'select', 'Drawing', true],
+      ['wholeBeads', 'boolean', 'Whole beads', true],
       ['radius', 'slider', 'Radius', true],
       ['count', 'number', 'Count', true],
       ['note', 'text', 'Note', false],
@@ -55,11 +55,11 @@ describe('values', () => {
   const field = (id: string) => fields.find((f) => f.id === id)!;
 
   it('reads values as their fields hold them, or rejects them', () => {
-    expect(readValue(field('representation'), 'spacefill')).toBe('spacefill');
-    expect(readValue(field('representation'), 'sticks')).toBeUndefined();
-    expect(readValue(field('wholeResidues'), 'false')).toBe(false);
-    expect(readValue(field('wholeResidues'), true)).toBe(true);
-    expect(readValue(field('wholeResidues'), 'maybe')).toBeUndefined();
+    expect(readValue(field('drawing'), 'filled')).toBe('filled');
+    expect(readValue(field('drawing'), 'lines')).toBeUndefined();
+    expect(readValue(field('wholeBeads'), 'false')).toBe(false);
+    expect(readValue(field('wholeBeads'), true)).toBe(true);
+    expect(readValue(field('wholeBeads'), 'maybe')).toBeUndefined();
     expect(readValue(field('radius'), 21)).toBeUndefined();
     expect(readValue(field('radius'), Number.NaN)).toBeUndefined();
     expect(readValue(field('count'), 1e6)).toBe(1e6);
@@ -68,21 +68,21 @@ describe('values', () => {
   });
 
   it('keeps only values that fit', () => {
-    expect(keptValues(fields, { representation: 'sticks', radius: 2, wholeResidues: 'true', unknown: 'x' })).toEqual({
+    expect(keptValues(fields, { drawing: 'lines', radius: 2, wholeBeads: 'true', unknown: 'x' })).toEqual({
       radius: 2,
-      wholeResidues: true,
+      wholeBeads: true,
     });
   });
 
   it('shows values by their option label', () => {
-    expect(valueLabel(field('representation'), 'spacefill')).toBe('Spacefill');
-    expect(valueLabel(field('wholeResidues'), false)).toBe('off');
+    expect(valueLabel(field('drawing'), 'filled')).toBe('Filled');
+    expect(valueLabel(field('wholeBeads'), false)).toBe('off');
     expect(valueLabel(field('radius'), 2.5)).toBe('2.5');
   });
 
   it("gives a run the inline values over the params' defaults; optional params left empty stay absent", () => {
     const args = argsFor(params, { label: 'Pocket', radius: 2 });
-    expect(args).toMatchObject({ label: 'Pocket', radius: 2, representation: 'cartoon', wholeResidues: true });
+    expect(args).toMatchObject({ label: 'Pocket', radius: 2, drawing: 'outline', wholeBeads: true });
     expect(args.options).toEqual({ quality: 'auto' });
     expect('note' in args).toBe(false);
     expect(argsFor(params, { note: 'hi' }).note).toBe('hi');

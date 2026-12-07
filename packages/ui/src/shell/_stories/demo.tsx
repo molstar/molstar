@@ -21,7 +21,7 @@ import { TextInput } from '../../components/text-input/text-input.js';
 import type { ToolbarGroup } from '../../components/toolbar/toolbar.js';
 import { type Child, domView, For, onCleanup, Show } from '../../dom/index.js';
 import { GlassEmptyMark } from '../../stage/glass-empty-mark.js';
-import { BandPlaceholder, StagePlaceholder, structureLines } from '../../stage/placeholders.js';
+import { BandPlaceholder, StagePlaceholder, standInLines } from '../../stage/placeholders.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { StageToolbar } from '../../stage/toolbar.js';
@@ -399,7 +399,7 @@ function DemoStage(props: {
           fallback={() => (
             <StagePlaceholder
               colors={props.colors}
-              onHover={(i) => stage.setHover(i === undefined ? [] : structureLines(i))}
+              onHover={(i) => stage.setHover(i === undefined ? [] : standInLines(i))}
             />
           )}
         >
@@ -415,7 +415,7 @@ function DemoStage(props: {
   );
 }
 
-/** Another look a stage view's instance: its chains' colors by its key. */
+/** Another look a stage view's instance: its groups' colors by its key. */
 const PaneColors: readonly (readonly string[])[] = [
   ['#5fae8b', '#c98a4b', '#7b74c9'],
   ['#c56b8a', '#5b9bd6', '#d1b04a'],

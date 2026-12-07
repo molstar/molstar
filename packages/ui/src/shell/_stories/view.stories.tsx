@@ -204,7 +204,7 @@ function ComposedView() {
       </ViewToolbar>
       <div>
         {[
-          ['Distance', '12.40 Å'],
+          ['Distance', '12.40 nm'],
           ['Angle', '104.5°'],
         ].map(([name, value]) => (
           <div class="msui-row">
@@ -343,12 +343,12 @@ export const Headers = stage(() => (
       />
     </Labelled>
     <Labelled label="Its kind (muted, before the actions)">
-      <Framed view={Paragraph} options={{ height: 120, title: 'Polymer', kind: 'Representation', actions: true }} />
+      <Framed view={Paragraph} options={{ height: 120, title: 'Body', kind: 'Drawing', actions: true }} />
     </Labelled>
     <Labelled label="Narrow: the kind goes first">
       <Framed
         view={Paragraph}
-        options={{ height: 120, width: 200, title: 'Polymer of chain A', kind: 'Representation', actions: true }}
+        options={{ height: 120, width: 200, title: 'Body of strand A', kind: 'Drawing', actions: true }}
       />
     </Labelled>
     <Labelled label="A heading other than the title">
@@ -444,8 +444,8 @@ export const Rows = stage(() => (
 ));
 
 const mediaRows: { name: string; description: string; hue?: number }[] = [
-  { name: '1. Overview', description: '#overview · The whole complex, colored by chain', hue: 210 },
-  { name: '2. The binding site', description: '#binding-site · The ligand in its pocket', hue: 140 },
+  { name: '1. Overview', description: '#overview · The whole complex, colored by strand', hue: 210 },
+  { name: '2. The contact site', description: '#contact site · The cluster in its pocket', hue: 140 },
   { name: '3. Without a picture', description: '#bare · Its slot is kept: the names stay on one column' },
   { name: '4. A step with a very long name that does not fit', description: '#long · Both lines fade', hue: 20 },
 ];
@@ -459,7 +459,7 @@ function Picture(props: { hue: number }) {
 }
 
 function MediaRowsView(props: { size: 'md' | 'lg' }) {
-  const picked = new State('2. The binding site');
+  const picked = new State('2. The contact site');
   return (
     <div role="listbox" aria-label="Snapshots">
       {mediaRows.map((r) => (

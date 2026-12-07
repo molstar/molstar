@@ -6,7 +6,7 @@
 
 // The quick allocation tier (`test:perf`) of a grouped list's scroll (list §4): a scroll frame within the window (the
 // position offered, the frame's tick, `listWindow`'s frame over the column's offsets and its rest re-armed: what the
-// list runs a frame) allocates nothing, warm. A head sticks by its style, not by a frame's work.
+// list runs a frame) allocates nothing, warm. A head lines by its style, not by a frame's work.
 
 import { quickCase } from '@molstar/test-harness/quick';
 import { afterAll, expect, it } from 'vitest';

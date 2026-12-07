@@ -228,15 +228,15 @@ export const FileDrop = shellStory({
 /** The drop overlay as it shows while files are dragged over the shell (a drag started by the story). */
 export const FileDropOverlay: StoryObj = {
   ...shellStory({
-    labels: { dropFiles: 'Drop structures, sessions or maps to open them' },
-    dropFormats: 'PDB, mmCIF, BinaryCIF, MOL2, SDF, CCP4, sessions (.molx)',
+    labels: { dropFiles: 'Drop samples, sessions or maps to open them' },
+    dropFormats: 'Archive, xml, Binary, M2, SD, GRID, sessions (.molx)',
   }),
   play: async ({ canvasElement }) => {
     await new Promise((r) => setTimeout(r, 50));
     const shell = canvasElement.querySelector('[role="application"]');
     if (!shell || typeof DataTransfer !== 'function') return;
     const data = new DataTransfer();
-    data.items.add(new File(['data'], 'example.cif'));
+    data.items.add(new File(['data'], 'example.dat'));
     shell.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: data }));
   },
 };

@@ -9,7 +9,7 @@ import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/reorder.module.css.js';
 
 export interface ReorderGripProps {
-  /** Its accessible name: what it moves ("Move 1CBS A:7"). */
+  /** Its accessible name: what it moves ("Move Sample A:7"). */
   label: MaybeReactive<string>;
   /**
    * The arrows on it: a step up (-1) or down (+1). Returns the `data-id` the row has after the move (the focus goes back

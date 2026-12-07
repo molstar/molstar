@@ -61,7 +61,7 @@ render(
 );
 
 const contextItems = (): ContextMenuItem[] => {
-  const colors = ['By chain', 'By element', 'By residue', 'By B-factor', 'By pLDDT', 'Uniform'].map((label) => ({
+  const colors = ['By strand', 'By kind', 'By bead', 'By Weight', 'By confidence', 'Uniform'].map((label) => ({
     id: label,
     label,
     run: () => ran.set(label),

@@ -227,7 +227,7 @@
     --msui-icon-sm: calc(3 * var(--msui-unit)); /* 12: with small text (xs), in a tiny control */
     --msui-icon: calc(4 * var(--msui-unit)); /* 16: in rows, controls, buttons, headers */
     --msui-icon-lg: calc(5 * var(--msui-unit)); /* 20: with large text, empty states */
-    /* An icon strip (styles §10): a row of icon-only choices or actions (a representation's type, Clipping's Cut,
+    /* An icon strip (styles §10): a row of icon-only choices or actions (a drawing's type, Clipping's Cut,
        Measure's kinds), every one this size: cells a header high, large icons. */
     --msui-strip-height: var(--msui-header); /* 32 */
     --msui-strip-icon: var(--msui-icon-lg); /* 20 */

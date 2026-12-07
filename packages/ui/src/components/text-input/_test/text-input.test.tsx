@@ -25,20 +25,20 @@ function mount(content: () => Node) {
 
 describe('TextInput', () => {
   it('follows its value and placeholder, and reports what is typed', () => {
-    const value = new State('1tqn');
-    const placeholder = new State('PDB ID');
+    const value = new State('s-101');
+    const placeholder = new State('Archive ID');
     const onInput = vi.fn((v: string) => value.set(v));
     const { input } = mount(() => <TextInput value={value} placeholder={placeholder} onInput={onInput} />);
-    expect(input.value).toBe('1tqn');
-    expect(input.placeholder).toBe('PDB ID');
-    value.set('7bv2');
+    expect(input.value).toBe('s-101');
+    expect(input.placeholder).toBe('Archive ID');
+    value.set('id-72');
     placeholder.set('');
     flush();
-    expect(input.value).toBe('7bv2');
+    expect(input.value).toBe('id-72');
     expect(input.hasAttribute('placeholder')).toBe(false);
-    input.value = '1cbs';
+    input.value = 's-102';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(onInput).toHaveBeenCalledWith('1cbs');
+    expect(onInput).toHaveBeenCalledWith('s-102');
   });
 
   it('submits on Enter; a search field empties on Escape, and lets an empty one through', () => {
@@ -62,7 +62,7 @@ describe('TextInput', () => {
   });
 
   it('keeps what was typed in an uncontrolled field when the placeholder or disabled changes', () => {
-    const placeholder = new State('PDB ID');
+    const placeholder = new State('Archive ID');
     const disabled = new State(false);
     const { input } = mount(() => <TextInput value="" placeholder={placeholder} disabled={disabled} />);
     input.value = '1tq';

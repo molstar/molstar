@@ -44,7 +44,7 @@ describe('a format that throws', () => {
     let fail = false;
     const format: CommandFormat<object> = {
       check: (v) => {
-        if (fail) throw new Error('The structure went away.');
+        if (fail) throw new Error('The sample went away.');
         return { ok: true, value: v };
       },
       complete: () => [],
@@ -59,13 +59,13 @@ describe('a format that throws', () => {
     expect(() => invocation.type('B')).not.toThrow();
     expect(invocation.choices.value?.items).toEqual([]);
     expect(invocation.accept()).toBe(false);
-    expect(invocation.state.value.error?.message).toBe('The structure went away.');
+    expect(invocation.state.value.error?.message).toBe('The sample went away.');
     // The run's last check: refused, and still editing.
     invocation.type('');
     invocation.set('size', 2, { stay: true });
     await invocation.confirm();
     expect(invocation.state.value.status).toBe('editing');
-    expect(invocation.state.value.error).toEqual({ field: 'what', message: 'The structure went away.' });
+    expect(invocation.state.value.error).toEqual({ field: 'what', message: 'The sample went away.' });
     expect(run).not.toHaveBeenCalled();
     fail = false;
     await invocation.confirm();

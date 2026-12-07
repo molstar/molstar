@@ -71,11 +71,11 @@ describe('LineGraphRow', () => {
 
 describe('MultiSelectRow', () => {
   const Types = [
-    ['cartoon', 'Cartoon'],
-    ['ball-and-stick', 'Ball & Stick'],
-    ['spacefill', 'Spacefill'],
-    ['molecular-surface', 'Molecular Surface'],
-    ['gaussian-surface', 'Gaussian Surface'],
+    ['outline', 'Outline'],
+    ['dots-and-lines', 'Dots & lines'],
+    ['filled', 'Filled'],
+    ['smooth surface', 'Smooth surface'],
+    ['soft-surface', 'Soft Surface'],
     ['line', 'Line'],
     ['point', 'Point'],
   ] as const;
@@ -97,8 +97,8 @@ describe('MultiSelectRow', () => {
     render(
       () => (
         <MultiSelectRow
-          head="Representations"
-          label="Representations"
+          head="Drawings"
+          label="Drawings"
           labelId="reprs"
           param={param}
           binding={binding}
@@ -133,28 +133,28 @@ describe('MultiSelectRow', () => {
   };
 
   it('its value (the chosen names) fades when cut and shows its whole text as a tooltip (data-tip-overflow)', () => {
-    const { value } = mount(['cartoon', 'ball-and-stick']);
-    expect(value()).toBe('Cartoon, Ball & Stick');
+    const { value } = mount(['outline', 'dots-and-lines']);
+    expect(value()).toBe('Outline, Dots & lines');
     expect(document.querySelector('#reprs-value')!.hasAttribute('data-tip-overflow')).toBe(true);
   });
 
   it('the summary: none, one, two by the labels (never the ids), a count past two, every one in the host’s words', async () => {
-    const { v, value } = mount([], Types, { emptyValue: 'All representations', everyChosen: 'All representations' });
-    expect(value()).toBe('All representations');
-    v.set(['ball-and-stick']);
+    const { v, value } = mount([], Types, { emptyValue: 'All drawings', everyChosen: 'All drawings' });
+    expect(value()).toBe('All drawings');
+    v.set(['dots-and-lines']);
     await tick();
-    expect(value()).toBe('Ball & Stick');
-    v.set(['cartoon', 'ball-and-stick']);
+    expect(value()).toBe('Dots & lines');
+    v.set(['outline', 'dots-and-lines']);
     await tick();
-    expect(value()).toBe('Cartoon, Ball & Stick');
-    v.set(['cartoon', 'ball-and-stick', 'line']);
+    expect(value()).toBe('Outline, Dots & lines');
+    v.set(['outline', 'dots-and-lines', 'line']);
     await tick();
     expect(value()).toBe('3 of 7');
     v.set(Types.map(([t]) => t));
     await tick();
-    expect(value()).toBe('All representations');
+    expect(value()).toBe('All drawings');
     // a value outside the options: counted apart, and every option is then not all
-    v.set([...Types.map(([t]) => t), 'putty']);
+    v.set([...Types.map(([t]) => t), 'tube']);
     await tick();
     expect(value()).toBe('7 of 7 + 1 other');
     // the form's own words: None, All (never built from the label)
@@ -166,7 +166,7 @@ describe('MultiSelectRow', () => {
   });
 
   it('opened: a dialog with All and None as two buttons (not a radio group), the options by their labels, a toggle each', async () => {
-    const { v, value, openList, options, button, field } = mount(['cartoon']);
+    const { v, value, openList, options, button, field } = mount(['outline']);
     await openList();
     expect(field().getAttribute('aria-expanded')).toBe('true');
     expect(document.querySelector('[role=dialog] [role=listbox][aria-multiselectable=true]')).not.toBeNull();
@@ -184,8 +184,8 @@ describe('MultiSelectRow', () => {
     expect(v.value).toEqual([]);
     options()[1].click();
     await tick();
-    expect(v.value).toEqual(['ball-and-stick']);
-    expect(value()).toBe('Ball & Stick');
+    expect(v.value).toEqual(['dots-and-lines']);
+    expect(value()).toBe('Dots & lines');
     expect(options()).toHaveLength(Types.length);
   });
 
@@ -197,16 +197,16 @@ describe('MultiSelectRow', () => {
     search.value = 'surf';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     await tick();
-    expect(shown()).toEqual(['Molecular Surface', 'Gaussian Surface']);
+    expect(shown()).toEqual(['Smooth surface', 'Soft Surface']);
     document.body.innerHTML = '';
     const few = mount([], Types.slice(0, 3));
     await few.openList();
     expect(document.querySelector('[role=dialog] input')).toBeNull();
-    expect(few.shown()).toEqual(['Cartoon', 'Ball & Stick', 'Spacefill']);
+    expect(few.shown()).toEqual(['Outline', 'Dots & lines', 'Filled']);
   });
 
   it('the keyboard: the focus moves in, ArrowDown from the search reaches the options, Tab past either end closes', async () => {
-    const m = mount(['cartoon']);
+    const m = mount(['outline']);
     await m.openList();
     const search = document.querySelector<HTMLInputElement>('[role=dialog] input')!;
     expect(document.activeElement).toBe(search);
@@ -239,7 +239,7 @@ describe('MultiSelectRow', () => {
   it('a choice that cannot be picked now: greyed with why, skipped by the arrows, kept by a press, All and None', async () => {
     const m = mount(['line'], Types, {
       disabled: new Map<unknown, string>([
-        ['ball-and-stick', 'Not drawn here'],
+        ['dots-and-lines', 'Not drawn here'],
         ['line', 'Locked'],
       ]),
     });
@@ -256,7 +256,7 @@ describe('MultiSelectRow', () => {
     expect(document.activeElement).toBe(m.options()[2]);
     m.button('All').click();
     await tick();
-    expect(m.v.value).not.toContain('ball-and-stick');
+    expect(m.v.value).not.toContain('dots-and-lines');
     expect(m.v.value).toContain('line');
     m.button('None').click();
     await tick();

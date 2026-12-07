@@ -45,7 +45,7 @@ describe('ParamsForm: every control is named by its row', () => {
       point: 'Point',
       span: 'Span',
       mode: 'Mode',
-      chains: 'Chains',
+      strands: 'Strands',
       tint: 'Tint',
       ramp: 'Ramp',
       curve: 'Curve',
@@ -74,7 +74,7 @@ describe('ParamsForm: every control is named by its row', () => {
         ['a', 'Alpha'],
         ['b', 'Beta'],
       ] as [string, string][]),
-      chains: PD.MultiSelect(['A'], PD.arrayToOptions(['A', 'B'])),
+      strands: PD.MultiSelect(['A'], PD.arrayToOptions(['A', 'B'])),
       tint: PD.Color(Color(0xff0000)),
       ramp: PD.ColorList('viridis' as any),
       curve: PD.LineGraph([
@@ -82,7 +82,7 @@ describe('ParamsForm: every control is named by its row', () => {
         [1, 1],
       ] as any),
       matrix: PD.Mat4(Identity),
-      code: PD.Script({ language: 'mol-script', expression: '(sel.atom.all)' } as any),
+      code: PD.Script({ language: 'mol-script', expression: '(sel.grain.all)' } as any),
       kind: PD.MappedStatic('x', { x: PD.Group({ inner: PD.Numeric(1) }), y: PD.Group({}) }),
       onoff: PD.MappedStatic('on', { on: PD.Group({ samples: PD.Numeric(32) }), off: PD.Group({}) }),
       cond: PD.Conditioned<any, any, any>(
@@ -100,7 +100,7 @@ describe('ParamsForm: every control is named by its row', () => {
     } as any);
     const container = document.createElement('div');
     document.body.append(container);
-    render(() => <ParamsForm form={form} units={{ level: 'σ', count: 'Å' }} />, container);
+    render(() => <ParamsForm form={form} units={{ level: 'σ', count: 'nm' }} />, container);
     await flush();
 
     const controls = [

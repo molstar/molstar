@@ -241,10 +241,10 @@ describe("the step card's slots (playback §4)", () => {
   });
 
   it('with its title, the step row is under it; a heading that repeats it still drops it', () => {
-    const s = new Stepper({ steps: [{ title: 'Ligand', description: 'About it.' }, ...steps(1)] });
+    const s = new Stepper({ steps: [{ title: 'Cluster', description: 'About it.' }, ...steps(1)] });
     const m = mount(() => <StepCard model={s} step={() => <span data-mine="bar" />} />);
     const section = m.container.querySelector('section')!;
-    expect(section.firstElementChild?.textContent).toBe('Ligand');
+    expect(section.firstElementChild?.textContent).toBe('Cluster');
     expect(section.children[1].hasAttribute('data-step-row')).toBe(true);
     s.next();
     flush();

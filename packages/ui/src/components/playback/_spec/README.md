@@ -2,7 +2,7 @@
 
 `components/playback/`: generic playback controls over small DOM-free models. A model says what it knows; a row shows
 only what that allows. Code comments cite its sections (`playback §2`). No app's names: what is stepped or played (a
-story's scenes, a structure's models, a spin) is the app's.
+story's scenes, a recording's frames, a spin) is the app's.
 
 | File                | What                                                                                             |
 | ------------------- | ------------------------------------------------------------------------------------------------ |

@@ -78,7 +78,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles ย
 
 - **App-independent.** The shell knows views, groups, windows, cards and pages, not a domain's things. The main area is
   the app's (a canvas, a document, a chart); nothing in the shell reads a plugin, a canvas or a command manager. Why:
-  one shell for every Mol\* app, and apps that are not about structures.
+  one shell for every Mol\* app, and apps of other domains.
 - **One docking model.** Every panel is a _view_ in a _group_; a group is docked in a split tree around the main area or
   floats as a _window_. Docks, pinned and floating panels, and dialogs are all cases of it (ยง2). Why: one set of
   operations (show, move, float, dock, close), one stored value.
@@ -922,8 +922,8 @@ keeps its state (a canvas is not rebuilt).
   scrim covers the shell, the card is centred on the main area (measured, again as it resizes). Why: the task draws
   there (a video's frames), and the panel that started it (Export's form) stays in sight beside it. The overlay is a
   compositing layer of its own (`will-change: transform`). Why: a GPU canvas under it (the stage's, drawing each frame
-  of a video) is composited as its own layer, and the scrim and the card painted with the page went under it, the
-  structure over the card.
+  of a video) is composited as its own layer, and the scrim and the card painted with the page went under it, the scene
+  over the card.
 - **File drop** (`onDropFiles`): files dragged over the shell show one overlay (`labels.dropFiles`, and `dropFormats`
   under it: what can be dropped); the cursor says copy; dropped, they go to `onDropFiles`, unless a view under the drop
   took it (prevented its default). Without it, no overlay and no handling.

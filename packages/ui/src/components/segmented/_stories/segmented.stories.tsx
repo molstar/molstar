@@ -30,23 +30,23 @@ function Panel(props: { width?: number; children: Child }) {
 }
 
 const types: SegmentedOption<string>[] = [
-  { value: 'cartoon', label: 'Cartoon', icon: 'cartoon' },
-  { value: 'ball-and-stick', label: 'Ball & stick', icon: 'ball-and-stick' },
-  { value: 'spacefill', label: 'Spacefill', icon: 'spacefill' },
-  { value: 'molecular-surface', label: 'Surface', icon: 'surface' },
-  { value: 'gaussian-surface', label: 'Gaussian surface', icon: 'volume' },
-  { value: 'putty', label: 'Putty', icon: 'worm' },
+  { value: 'box', label: 'Box', icon: 'box' },
+  { value: 'cylinder', label: 'Cylinder', icon: 'cylinder' },
+  { value: 'cone', label: 'Cone', icon: 'cone' },
+  { value: 'circle', label: 'Circle', icon: 'circle' },
+  { value: 'cloud', label: 'Cloud', icon: 'cloud' },
+  { value: 'worm', label: 'Worm', icon: 'worm' },
   { value: 'line', label: 'Line', icon: 'line-squiggle' },
 ];
 
 /**
- * A representation's type: the types as their icons, the chosen one raised in the well; the heading names it. Hover a
+ * A type: the types as their icons, the chosen one raised in the well; the heading names it. Hover a
  * segment for its name; Tab reaches the chosen one, the arrows, Home and End move and pick.
  */
-export const RepresentationType: StoryObj = {
+export const IconType: StoryObj = {
   render: () =>
     story(() => {
-      const type = state('ball-and-stick');
+      const type = state('cylinder');
       return (
         <Panel>
           <Segmented label="Type" options={types} value={type} iconOnly />
@@ -93,7 +93,7 @@ export const Text: StoryObj = {
 export const Sizes: StoryObj = {
   render: () =>
     story(() => {
-      const type = state('cartoon');
+      const type = state('box');
       const align = state('left');
       return (
         <Panel width={360}>
@@ -121,16 +121,16 @@ export const Sizes: StoryObj = {
 };
 
 /**
- * Types that do not apply to this structure: greyed, never picked, skipped by the arrows; one says why in its tooltip.
+ * Types that do not apply to this item: greyed, never picked, skipped by the arrows; one says why in its tooltip.
  */
 export const Disabled: StoryObj = {
   render: () =>
     story(() => {
-      const type = state('cartoon');
+      const type = state('box');
       const options: SegmentedOption<string>[] = types.map((o) =>
-        o.value === 'gaussian-surface'
-          ? { ...o, disabled: 'Gaussian surface: too many atoms' }
-          : o.value === 'putty'
+        o.value === 'cloud'
+          ? { ...o, disabled: 'Cloud: too many items' }
+          : o.value === 'worm'
             ? { ...o, disabled: true }
             : o,
       );
@@ -149,10 +149,10 @@ export const Disabled: StoryObj = {
 export const NarrowPanel: StoryObj = {
   render: () =>
     story(() => {
-      const type = state('gaussian-surface');
+      const type = state('cloud');
       return (
         <Panel width={200}>
-          <Segmented label="Representation type" options={types} value={type} iconOnly />
+          <Segmented label="Shape type" options={types} value={type} iconOnly />
           <Note>200px wide: seven 24px segments and the well's padding fit in its 176px.</Note>
         </Panel>
       );
@@ -169,7 +169,7 @@ export const Strip: StoryObj = {
     story(() => (
       <ThemePair>
         {() => {
-          const type = state('cartoon');
+          const type = state('box');
           const tab = state('image');
           return (
             <Panel>
@@ -177,8 +177,8 @@ export const Strip: StoryObj = {
               <Segmented
                 label="Type"
                 options={types.slice(0, 5)}
-                value="backbone"
-                valueLabel="Backbone"
+                value="outline"
+                valueLabel="Outline"
                 iconOnly
                 size="lg"
               />
@@ -216,7 +216,7 @@ export const Narrow: StoryObj = {
             <Panel width={width}>
               <Note>{`${width}px`}</Note>
               <Segmented label="Kind" options={options} value={kind} />
-              <Segmented label="Type" options={types.slice(0, 4)} value="cartoon" iconOnly size="lg" />
+              <Segmented label="Type" options={types.slice(0, 4)} value="box" iconOnly size="lg" />
             </Panel>
           ))}
         </>

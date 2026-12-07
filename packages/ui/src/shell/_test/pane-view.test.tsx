@@ -191,7 +191,7 @@ describe('a file drop', () => {
     const dropped: File[][] = [];
     const m = mountShell(views(), {}, { onDropFiles: (f) => dropped.push(f) });
     await Promise.resolve();
-    const files = [new File(['x'], 'a.pdb')];
+    const files = [new File(['x'], 'a.archive')];
     const drop = (handled: boolean) => {
       const e = new Event('drop', { bubbles: true, cancelable: true }) as DragEvent;
       Object.defineProperty(e, 'dataTransfer', { value: { types: ['Files'], files } });

@@ -21,10 +21,10 @@ afterEach(() => {
 });
 
 const types: SegmentedOption<string>[] = [
-  { value: 'cartoon', label: 'Cartoon', icon: 'cartoon' },
-  { value: 'ball-and-stick', label: 'Ball & stick', icon: 'ball-and-stick' },
-  { value: 'spacefill', label: 'Spacefill', icon: 'spacefill', disabled: 'Too many atoms' },
-  { value: 'surface', label: 'Surface', icon: 'surface' },
+  { value: 'square', label: 'Square', icon: 'square' },
+  { value: 'round-cone', label: 'Round & cone', icon: 'cone' },
+  { value: 'cylinder', label: 'Cylinder', icon: 'cylinder', disabled: 'Too many items' },
+  { value: 'circle', label: 'Circle', icon: 'circle' },
 ];
 
 let disposeLast: () => void = () => {};
@@ -38,7 +38,7 @@ function mount(content: () => Node) {
 
 const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
 
-function setup(value: State<string> = state('ball-and-stick'), onChange = vi.fn()) {
+function setup(value: State<string> = state('round-cone'), onChange = vi.fn()) {
   const container = mount(() => <Segmented label="Type" options={types} value={value} onChange={onChange} iconOnly />);
   const radios = [...container.querySelectorAll<HTMLButtonElement>('[role=radio]')];
   const checked = () => radios.map((r) => r.getAttribute('aria-checked'));
@@ -53,13 +53,8 @@ describe('Segmented', () => {
     const { container, radios, checked, stops } = setup();
     const group = container.querySelector('[role=radiogroup]')!;
     expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent).toBe('Type');
-    expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual([
-      'Cartoon',
-      'Ball & stick',
-      'Spacefill',
-      'Surface',
-    ]);
-    expect(radios[0].dataset.tip).toBe('Cartoon');
+    expect(radios.map((r) => r.getAttribute('aria-label'))).toEqual(['Square', 'Round & cone', 'Cylinder', 'Circle']);
+    expect(radios[0].dataset.tip).toBe('Square');
     expect(radios[0].querySelector('svg')).not.toBeNull();
     expect(radios[0].textContent).toBe('');
     expect(checked()).toEqual(['false', 'true', 'false', 'false']);
@@ -68,67 +63,67 @@ describe('Segmented', () => {
 
   it('a click sets the state and tells onChange; the marks and the heading follow', () => {
     const { value, onChange, radios, checked, stops, heading } = setup();
-    expect(heading()).toBe('Ball & stick');
+    expect(heading()).toBe('Round & cone');
     radios[3].click();
-    expect(value.value).toBe('surface');
-    expect(onChange).toHaveBeenCalledWith('surface');
+    expect(value.value).toBe('circle');
+    expect(onChange).toHaveBeenCalledWith('circle');
     expect(checked()).toEqual(['false', 'false', 'false', 'true']);
     expect(stops()).toEqual([-1, -1, -1, 0]);
-    expect(heading()).toBe('Surface');
+    expect(heading()).toBe('Circle');
   });
 
   it('the heading and the marks follow a value set from outside', () => {
     const { value, checked, heading } = setup();
-    value.set('cartoon');
+    value.set('square');
     flush();
-    expect(heading()).toBe('Cartoon');
+    expect(heading()).toBe('Square');
     expect(checked()).toEqual(['true', 'false', 'false', 'false']);
   });
 
   it('the arrows, Home and End move and pick, wrapping and skipping a disabled segment', () => {
     const { value, radios } = setup();
     key(radios[1], 'ArrowRight');
-    expect(value.value).toBe('surface');
+    expect(value.value).toBe('circle');
     expect(document.activeElement).toBe(radios[3]);
     key(radios[3], 'ArrowDown');
-    expect(value.value).toBe('cartoon');
+    expect(value.value).toBe('square');
     key(radios[0], 'ArrowLeft');
-    expect(value.value).toBe('surface');
+    expect(value.value).toBe('circle');
     key(radios[3], 'ArrowUp');
-    expect(value.value).toBe('ball-and-stick');
+    expect(value.value).toBe('round-cone');
     key(radios[1], 'Home');
-    expect(value.value).toBe('cartoon');
+    expect(value.value).toBe('square');
     key(radios[0], 'End');
-    expect(value.value).toBe('surface');
+    expect(value.value).toBe('circle');
   });
 
   it('a disabled segment is greyed, says why, and is never picked', () => {
     const { value, onChange, radios } = setup();
     expect(radios[2].getAttribute('aria-disabled')).toBe('true');
-    expect(radios[2].dataset.tip).toBe('Too many atoms');
+    expect(radios[2].dataset.tip).toBe('Too many items');
     radios[2].click();
-    expect(value.value).toBe('ball-and-stick');
+    expect(value.value).toBe('round-cone');
     expect(onChange).not.toHaveBeenCalled();
   });
 
   it('with no enabled segment checked, the first enabled one is the tab stop', () => {
-    const { value, stops } = setup(state('spacefill'));
+    const { value, stops } = setup(state('cylinder'));
     expect(stops()).toEqual([0, -1, -1, -1]);
-    value.set('surface');
+    value.set('circle');
     flush();
     expect(stops()).toEqual([-1, -1, -1, 0]);
   });
 
   it('a plain value is where it starts and it keeps the pick; a stream is followed, onChange updates its source', () => {
     const plain = vi.fn();
-    const c1 = mount(() => <Segmented label="Type" options={types} value="cartoon" onChange={plain} />);
+    const c1 = mount(() => <Segmented label="Type" options={types} value="square" onChange={plain} />);
     const r1 = [...c1.querySelectorAll<HTMLButtonElement>('[role=radio]')];
-    expect(r1[0].textContent).toBe('Cartoon');
+    expect(r1[0].textContent).toBe('Square');
     r1[1].click();
-    expect(plain).toHaveBeenCalledWith('ball-and-stick');
+    expect(plain).toHaveBeenCalledWith('round-cone');
     expect(r1[1].getAttribute('aria-checked')).toBe('true');
 
-    const source = new BehaviorSubject('cartoon');
+    const source = new BehaviorSubject('square');
     const c2 = mount(() => (
       <Segmented aria-label="Type" options={types} value={source} onChange={(v) => source.next(v)} />
     ));
@@ -136,20 +131,20 @@ describe('Segmented', () => {
     expect(c2.querySelector('[role=radiogroup]')!.getAttribute('aria-label')).toBe('Type');
     r2[3].click();
     flush();
-    expect(source.value).toBe('surface');
+    expect(source.value).toBe('circle');
     expect(r2[3].getAttribute('aria-checked')).toBe('true');
     expect(r2[0].getAttribute('aria-checked')).toBe('false');
   });
 
   it('a read-only state is not set by a pick', () => {
-    const source = new State('cartoon');
+    const source = new State('square');
     const onChange = vi.fn();
     const c = mount(() => (
       <Segmented aria-label="Type" options={types} value={source.asReadonly} onChange={onChange} />
     ));
     c.querySelectorAll<HTMLButtonElement>('[role=radio]')[3].click();
-    expect(onChange).toHaveBeenCalledWith('surface');
-    expect(source.value).toBe('cartoon');
+    expect(onChange).toHaveBeenCalledWith('circle');
+    expect(source.value).toBe('square');
   });
 });
 

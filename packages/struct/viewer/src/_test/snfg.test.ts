@@ -6,8 +6,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+// SNFG's symbols for the scene's sugar rows (viewer › Scene › Tree, SNFG symbols), drawn through ui's `Icon`.
+
+import type { SnfgShape } from '@molstar/struct-plugin';
 import { describe, expect, it } from 'vitest';
-import { SnfgGlyph, type SnfgShape } from '../snfg.js';
+import { SnfgGlyph } from '../views/scene/snfg.js';
 
 const Shapes: SnfgShape[] = [
   'sphere',
@@ -31,8 +34,10 @@ describe('SnfgGlyph', () => {
       expect(svg.dataset.snfg).toBe(shape);
       expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
       const parts = [...svg.children];
-      expect(parts.at(-1)!.getAttribute('stroke')).toBe('currentColor');
+      expect(svg.getAttribute('stroke')).toBe('currentColor');
       expect(parts.at(-1)!.getAttribute('fill')).toBe('none');
+      expect(parts.at(-1)!.getAttribute('stroke-width')).toBe('1.5');
+      for (const fill of parts.slice(0, -1)) expect(fill.getAttribute('stroke-width')).toBe('0');
       expect(parts[0].getAttribute('fill')).toBe(
         shape.startsWith('divided') || shape === 'crossed-cube' ? '#ffffff' : '#00a651',
       );
@@ -46,6 +51,12 @@ describe('SnfgGlyph', () => {
     expect(under.getAttribute('fill')).toBe('#f1ece1');
     expect(half.getAttribute('fill')).toBe('#0090bc');
     expect(half.getAttribute('points')).toBe('12,3 21,12 3,12');
+  });
+
+  it('a color cannot end its attribute: it is escaped, never parsed as markup', () => {
+    const svg = SnfgGlyph({ shape: 'cube', colors: ['red" onload="x'] });
+    expect(svg.querySelector('polygon')?.getAttribute('fill')).toBe('red" onload="x');
+    expect(svg.querySelector('[onload]')).toBeNull();
   });
 
   it('a label names it (role img); a size overrides the context', () => {

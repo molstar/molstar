@@ -40,7 +40,7 @@ describe('a row’s actions (styles §8.5)', () => {
             rows={rows}
             rowKey={(r) => r.id}
             level={() => 0}
-            render={() => ({ label: 'Cartoon', icon: 'cartoon', trailing: actions('the row') })}
+            render={() => ({ label: 'Outline', icon: 'layers', trailing: actions('the row') })}
             aria-label="Scene"
           />
         </>

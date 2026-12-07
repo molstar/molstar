@@ -61,8 +61,8 @@ export const settle = async () => {
 };
 
 export const levels: ToolbarMenuRow[] = [
-  { id: 'atom', label: 'Atom', icon: 'pick-atom', group: 'level', choice: true },
-  { id: 'residue', label: 'Residue', icon: 'pick-residue', group: 'level', choice: true },
+  { id: 'point', label: 'Point', icon: 'circle', group: 'level', choice: true },
+  { id: 'group', label: 'Group', icon: 'hexagon', group: 'level', choice: true },
 ];
 
 export function groups(over: Partial<Record<string, unknown>> = {}): ToolbarGroup[] {
