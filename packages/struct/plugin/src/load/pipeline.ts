@@ -530,7 +530,10 @@ export async function loadSource(
     const parsed = (await parsedBy(ctx, format, reader, data)) as {
       trajectory?: StateObjectSelector<SO.Molecule.Trajectory>;
     };
-    if (!parsed?.trajectory?.cell?.obj) throw unreadable(format, 'nothing was read');
+    if (!parsed?.trajectory?.cell?.obj) {
+      if (ctx.signal.aborted) throw new Error('aborted');
+      throw unreadable(format, 'nothing was read');
+    }
     await structuresOf(ctx, scope, parsed.trajectory, options);
   } else {
     const parsed = await parsedBy(ctx, format, reader, data);
@@ -542,7 +545,7 @@ export async function loadSource(
 }
 
 /** A format's reader run on a data cell: what it throws is the data not being that format (`struct.data.unreadable`). */
-async function parsedBy(
+export async function parsedBy(
   ctx: LoadContext,
   format: RegisteredFormat,
   reader: DataFormatProvider,
@@ -551,7 +554,8 @@ async function parsedBy(
   try {
     return await reader.parse(ctx.engine, data);
   } catch (e) {
-    if (isCodedError(e)) throw e;
+    // a cancel (or a coded refusal) is not the data being unreadable
+    if (isCodedError(e) || ctx.signal.aborted) throw e;
     throw unreadable(format, redactText(String((e as Error)?.message ?? e)), e);
   }
 }
