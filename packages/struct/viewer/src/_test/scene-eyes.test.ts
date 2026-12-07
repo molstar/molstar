@@ -9,6 +9,8 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { sayGesture } from '../gesture-words.js';
+import { statusBridge } from '../status.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
 
 // Scene's eyes as a cascade (viewer › Scene › Tree, ui tree §2): a parent reads shown only while it and everything
@@ -122,6 +124,65 @@ describe('Scene eyes', () => {
     await m.toggleVisible(components(m));
     await tick();
     expect([scene.get(comp.id!)!.visible, scene.get(repr.id!)!.visible]).toEqual([true, true]);
+  });
+
+  it("a parent's press says the row pressed in the status line; a leaf's says its own, undo offered", async () => {
+    const m = make();
+    const bridge = statusBridge(plugin);
+    try {
+      await load1cbs(plugin);
+      await tick();
+      const said = () => bridge.status.current.value;
+      const structure = plugin.models.scene.get(components(m).structure!)!.label;
+      const comp = kindRow(m, 'component');
+      const label = plugin.models.scene.get(comp.id!)!.label;
+      await m.toggleVisible(comp);
+      await tick();
+      expect(said()?.text).toBe(`Hidden '${label}'`);
+      expect(said()?.actions?.map((a) => a.label)).toContain('Undo');
+      await m.toggleVisible(comp);
+      await tick();
+      expect(said()?.text).toBe(`Shown '${label}'`);
+      await m.toggleVisible(components(m));
+      await tick();
+      expect(said()?.text).toBe(`Hidden the components of '${structure}'`);
+      await m.toggleVisible(components(m));
+      await tick();
+      expect(said()?.text).toBe(`Shown the components of '${structure}'`);
+      // a leaf's press, as it was
+      const repr = kindRow(m, 'representation');
+      await m.toggleVisible(repr);
+      await tick();
+      expect(said()?.text).toMatch(/^(Hidden|Shown) '/);
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  it('a gesture with words where a run failed: a later success says nothing, the failure stays the line', async () => {
+    const m = make();
+    const bridge = statusBridge(plugin);
+    try {
+      await load1cbs(plugin);
+      await tick();
+      const comp = kindRow(m, 'component');
+      const run = (args: object, o: object) =>
+        (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<unknown> }).run(
+          'scene.set-visibility',
+          args,
+          { origin: 'person', ...o },
+        );
+      const done = sayGesture(plugin, 'g:1', "Hidden 'All'");
+      await run({ node: 'no-such-node', visible: false }, { gesture: 'g:1' });
+      const failure = bridge.status.current.value?.text;
+      expect(failure).toBeTruthy();
+      await run({ node: comp.id, visible: false }, { gesture: 'g:1' });
+      done();
+      expect(plugin.models.scene.get(comp.id!)!.visible).toBe(false);
+      expect(bridge.status.current.value?.text).toBe(failure);
+    } finally {
+      bridge.dispose();
+    }
   });
 
   it('a press stays one undo step with another commit asked right after it', async () => {

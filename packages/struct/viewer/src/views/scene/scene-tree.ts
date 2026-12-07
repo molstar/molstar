@@ -32,6 +32,7 @@ import { densityKey, densityOf } from '../volume/volume-words.js';
 import { SceneVolumes } from './scene-density.js';
 import { SceneParticles } from '../particles/scene-particles.js';
 import { nodeMenu, rowHasMenu } from './scene-menus.js';
+import { sayGesture } from '../../gesture-words.js';
 import { inCascade, SceneCascade } from './scene-cascade.js';
 import { delayed, type WaitTimers } from '../delayed.js';
 import { BusyAfterMs } from '../../status.js';
@@ -713,6 +714,15 @@ export class SceneTreeModel {
         (g) => this.host.plugin.commands.endGesture(g, { discard: false }),
         this.#scene,
         row.key,
+        (gesture, show) =>
+          sayGesture(
+            this.host.plugin,
+            gesture,
+            // as the plugin words it: a node's label quoted, the Components group as the components of its structure
+            row.type === 'group'
+              ? `${show ? 'Shown' : 'Hidden'} the components of '${this.#get(row.structure!)?.label ?? ''}'`
+              : `${show ? 'Shown' : 'Hidden'} '${this.label(row).value}'`,
+          ),
       );
     if (row.type === 'group' && row.group === 'sequence')
       return toggleBand(this.host.plugin.models.sequence, (id, args) => this.host.run(id, args), row.structure!);

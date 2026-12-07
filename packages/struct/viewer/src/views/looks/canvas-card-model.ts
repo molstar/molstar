@@ -25,12 +25,18 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { BackgroundStyle, CanvasDrawn } from '@molstar/struct-plugin/features/canvas/model';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
-import { type CanvasLook, patchLook } from '@molstar/struct-plugin/features/canvas/look';
+import {
+  type CanvasLook,
+  type LookEffectSection,
+  LookEffectIds,
+  patchLook,
+} from '@molstar/struct-plugin/features/canvas/look';
 import {
   type CanvasLookSection,
   canvasLookParams,
   canvasLookPatch,
   canvasLookValues,
+  EffectNames,
 } from '@molstar/struct-plugin/features/canvas/look-params';
 import {
   deviceParamsOf,
@@ -96,6 +102,9 @@ export interface CanvasCardSection {
   readonly forms: readonly CanvasCardForm[];
 }
 
+/** An effect section's title: its effect's name (the order's rows are named the same). */
+const effectTitle = (section: LookEffectSection) => EffectNames[LookEffectIds[section]];
+
 /** The card's sections and the look's sections in each, the design's order. */
 export const CanvasCardLayout: readonly {
   id: string;
@@ -110,15 +119,15 @@ export const CanvasCardLayout: readonly {
     open: true,
     parts: [
       ['lighting', 'Lighting'],
-      ['occlusion', 'Occlusion'],
-      ['shadow', 'Shadow'],
-      ['outline', 'Outline'],
+      ['occlusion', effectTitle('occlusion')],
+      ['shadow', effectTitle('shadow')],
+      ['outline', effectTitle('outline')],
       ['fog', 'Fog'],
       ['illumination', 'Illumination'],
-      ['depthOfField', 'Depth of field'],
-      ['bloom', 'Bloom'],
-      ['glowLight', 'Glow light'],
-      ['toneMapping', 'Tone mapping'],
+      ['depthOfField', effectTitle('depthOfField')],
+      ['bloom', effectTitle('bloom')],
+      ['glowLight', effectTitle('glowLight')],
+      ['toneMapping', effectTitle('toneMapping')],
       ['effectOrder', 'Effect order'],
     ],
   },

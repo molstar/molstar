@@ -4,7 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ParamDefinition as PDValue, type ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { nameToLabel } from '@molstar/ui/forms/labels';
+import { LookEffectIds } from '@molstar/struct-plugin/features/canvas/look';
+import { canvasLookParams, EffectNames } from '@molstar/struct-plugin/features/canvas/look-params';
 import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
 import { OcclusionProducer } from '@molstar/graphics/canvas3d/effects/occlusion';
 import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
@@ -150,6 +153,71 @@ describe("the effects' order (a look section over the effects the canvas lists)"
     await m.plugin.commands.run('history.undo', {});
     await m.plugin.settle();
     expect(order.values.value.sharpening).toBe((order.params as PD.Params).sharpening.defaultValue);
+  });
+});
+
+describe("the effects' order's names", () => {
+  it('each row is named by its effect as its section reads, never the id in words', async () => {
+    const m = await on(Everything);
+    const params = m.card.form('effectOrder').params as PD.Params;
+    expect(params.dof.label).toBe('Depth of field');
+    expect(params.toneMapping.label).toBe('Tone mapping');
+    expect(params.antialiasing.label).toBe('Antialiasing');
+    expect(params.sharpening.label).toBe('Sharpening');
+  });
+
+  it('an effect no one named here (an extension’s) is its id as a sentence-case label, not the engine’s title case', () => {
+    const order = PDValue.Group({
+      myGlowFx: PDValue.Numeric(0, {}, { label: 'My Glow Fx' }),
+    });
+    const params = canvasLookParams(order).effectOrder as PD.Params;
+    expect(params.myGlowFx.label).toBe('My glow fx');
+  });
+
+  it('the card’s effect sections are titled by the same names', async () => {
+    const m = await on(Everything);
+    const titles = Object.fromEntries(m.card.sections.flatMap((s) => s.forms.map((f) => [f.id, f.title])));
+    for (const [section, id] of Object.entries(LookEffectIds)) expect(titles[section], section).toBe(EffectNames[id]);
+  });
+});
+
+/** Proper names in a label, written as such (people's, techniques'). */
+const ProperNames: ReadonlySet<string> = new Set(['Blinn', 'Phong', 'Lambert', 'Beer', 'Fresnel', 'Gaussian']);
+
+describe('the canvas settings read in sentence case', () => {
+  it('no row of a look section is labelled in title case (the engine labels over)', async () => {
+    const m = await on(Everything);
+    const labels: string[] = [];
+    const walk = (params: PD.Params) => {
+      for (const p of Object.values(params) as PD.Any[]) {
+        if (p.label) labels.push(p.label);
+        if (p.type === 'group') walk(p.params);
+        if (p.type === 'mapped')
+          for (const g of Object.values(p.map ?? {})) walk((g as PD.Group<PD.Params>).params ?? {});
+      }
+    };
+    for (const s of m.card.sections.filter((s) => !s.device)) {
+      labels.push(s.title);
+      for (const f of s.forms) {
+        labels.push(f.title);
+        walk(f.form.params as PD.Params);
+      }
+    }
+    expect(labels).toEqual(expect.arrayContaining(['Glow light', 'Tone mapping', 'Field of view']));
+    // a word after the first in capitals-then-lower case is a title-cased common word, unless the label rule spells it
+    // that way (an initialism, a spelled name) or it is a proper name
+    const spelled = (w: string) => {
+      const lower = w.toLowerCase();
+      return nameToLabel(lower) !== lower[0].toUpperCase() + lower.slice(1);
+    };
+    const titled = (l: string) =>
+      l
+        .split(/\s+/)
+        .slice(1)
+        .filter((w) => /^\p{Lu}\p{Ll}/u.test(w) && !spelled(w) && !ProperNames.has(w));
+    expect(labels.filter((l) => titled(l).length)).toEqual([]);
+    // the rule itself: it flags a title-cased common word
+    expect(titled('Glow Light')).toEqual(['Light']);
   });
 });
 

@@ -11,6 +11,7 @@
 // minimal bundle carries none of it.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { nameToLabel } from '@molstar/ui/forms/labels';
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import {
   type CanvasLook,
@@ -48,6 +49,30 @@ export const CanvasLookSections = [
   'clipping',
 ] as const;
 export type CanvasLookSection = (typeof CanvasLookSections)[number];
+
+/**
+ * The effects' names as the card's sections read (sentence case), by effect id: the order's rows are named by these, not
+ * by the id in words or the engine's title case. An effect not here (an extension's) is named by its id
+ * in sentence case (`nameToLabel`).
+ */
+export const EffectNames: Readonly<Record<string, string>> = {
+  occlusion: 'Occlusion',
+  shadow: 'Shadow',
+  outline: 'Outline',
+  dof: 'Depth of field',
+  bloom: 'Bloom',
+  glowLight: 'Glow light',
+  toneMapping: 'Tone mapping',
+  antialiasing: 'Antialiasing',
+  sharpening: 'Sharpening',
+};
+
+/** The order's fields, each named as its effect (`EffectNames`, else its id as a label). */
+function orderFields(order: PD.Any): PD.Params {
+  const fields = { ...(order as Group).params } as Record<string, PD.Any>;
+  for (const id of Object.keys(fields)) fields[id] = { ...fields[id], label: EffectNames[id] ?? nameToLabel(id) };
+  return fields;
+}
 
 /** An effect section's one param: the engine's on/off mapped param. */
 const isEffect = (s: string): s is LookEffectSection => s in LookEffectIds;
@@ -92,9 +117,9 @@ export function canvasLookParams(order?: PD.Any): Record<CanvasLookSection, PD.P
     outline: { outline: PP.outline },
     depthOfField: { depthOfField: PP.dof },
     bloom: { bloom: PP.bloom },
-    glowLight: { glowLight: PP.glowLight },
-    toneMapping: { toneMapping: PP.toneMapping },
-    effectOrder: order ? { ...(order as Group).params } : {},
+    glowLight: { glowLight: { ...PP.glowLight, label: EffectNames.glowLight } as PD.Any },
+    toneMapping: { toneMapping: { ...PP.toneMapping, label: EffectNames.toneMapping } as PD.Any },
+    effectOrder: order ? orderFields(order) : {},
     fog: { fog: C.cameraFog },
     illumination: pickParams((C.illumination as Group).params, IlluminationLook),
     marking: {
@@ -107,7 +132,7 @@ export function canvasLookParams(order?: PD.Any): Record<CanvasLookSection, PD.P
       }),
       ...(C.marking as Group).params,
     },
-    camera: { projection: camera.mode, fov: camera.fov },
+    camera: { projection: camera.mode, fov: { ...camera.fov, label: 'Field of view' } as PD.Any },
     clipping: {
       radius: clipping.radius,
       near: clipping.near,
