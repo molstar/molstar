@@ -132,7 +132,7 @@ export interface VideoPlan {
   readonly format: VideoFormat;
   readonly codec: VideoCodec;
   readonly animation: string;
-  /** The frame's sides before an encoder's even sides (EC-394). */
+  /** The frame's sides before an encoder's even sides cut them (the whole frame's odd side, EC-394). */
   readonly rounded?: { readonly width: number; readonly height: number };
   /** Encoded by the MP4 fallback (H.264 in software, the WASM encoder): the browser's cannot at the size, or none. */
   readonly software?: true;

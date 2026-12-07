@@ -311,9 +311,23 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
 }
 
 /**
+ * A side `[start, start + size)` of a frame `max` long made a multiple of `a`: outward (a pixel more of the frame, at the
+ * end, else at the start where the end is the frame's), inward only where the frame is shorter than that (its edge).
+ */
+function alignSide(start: number, size: number, max: number, a: number): readonly [number, number] {
+  const out = Math.ceil(size / a) * a;
+  if (out <= max) {
+    const end = Math.min(max, start + out);
+    return [end - out, out];
+  }
+  const down = Math.min(max, Math.max(a, Math.floor(max / a) * a));
+  return [Math.max(0, Math.min(start, max - down)), down];
+}
+
+/**
  * The part of a `width` × `height` frame a frame renderer reads (plugin › Canvas › Image, The frame renderer): a drawn
- * crop's box, else the whole frame (an Auto-crop's box would move from frame to frame), its sides rounded down to
- * multiples of `align` (an encoder's: even sides for H.264).
+ * crop's box, else the whole frame (an Auto-crop's box would move from frame to frame), its sides made multiples of
+ * `align` (an encoder's: even sides for H.264): a crop's outward, the whole frame's inward (`rounded`: a side cut).
  */
 export function frameRegion(
   width: number,
@@ -323,25 +337,19 @@ export function frameRegion(
 ): ImageRect & { readonly rounded: boolean } {
   const r = typeof crop === 'object' ? cropRegion(crop, width, height) : { x: 0, y: 0, width, height };
   const a = Math.max(1, Math.floor(align));
-  const w = Math.max(a, Math.floor(r.width / a) * a);
-  const h = Math.max(a, Math.floor(r.height / a) * a);
-  return {
-    x: r.x,
-    y: r.y,
-    width: Math.min(w, width - r.x),
-    height: Math.min(h, height - r.y),
-    rounded: w !== r.width || h !== r.height,
-  };
+  const [x, w] = alignSide(r.x, r.width, width, a);
+  const [y, h] = alignSide(r.y, r.height, height, a);
+  return { x, y, width: w, height: h, rounded: w < r.width || h < r.height };
 }
 
-/** A frame renderer's request: an image request whose sides are rounded down to multiples of `align`. */
+/** A frame renderer's request: an image request whose sides are made multiples of `align` (`frameRegion`). */
 export interface FrameRequest extends ImageRequest {
   readonly align?: number;
 }
 
 /** Frames read one by one with the plan resolved once and the pass prepared once (plugin › Canvas › Image). */
 export interface FrameRenderer {
-  /** The frames' size: the plan's, or the crop's, rounded to `align`. */
+  /** The frames' size: the plan's, or the crop's, made multiples of `align` (`frameRegion`). */
   readonly width: number;
   readonly height: number;
   readonly plan: ExportPlan;

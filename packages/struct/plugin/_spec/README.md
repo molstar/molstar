@@ -2591,9 +2591,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   pass's props set once (what cannot tile turned off with the one warning), the background prepared once; then
   `frame(signal?)` sets the props again (the pass is shared: a preview may run between frames) and reads the scene as it
   is now as raw RGBA, the overlays drawn in, aborted between tiles. The frames' part (`frameRegion`): a drawn crop's box
-  every frame, else the whole frame (an Auto-crop's box would jump, EC-396), its sides rounded down to multiples of the
-  request's `align` (an encoder's even sides, EC-394). The code is the image's chunk; the model's method alone is in the
-  minimal bundle.
+  every frame, else the whole frame (an Auto-crop's box would jump, EC-396), its sides made multiples of the request's
+  `align` (an encoder's even sides, EC-394): a crop's outward, a pixel more of the frame at its end (at its start where
+  the end is the frame's), so the box drawn is the size encoded; the whole frame's inward (its edge: `rounded`, said).
+  An image's crop is as drawn (no `align`). The code is the image's chunk; the model's method alone is in the minimal
+  bundle.
 - **One at a time**: an export takes the lane (`output`): a second waits behind it (`config.export.queue: 'wait'`,
   listed in `models.export.queue.waiting`) or is blocked while one is in flight (`refuse`, `struct.export.busy`).
   Cancelled only by its signal, between tiles (`aborted`); there is no `export.cancel`. Progress: the run's `onProgress`

@@ -60,13 +60,14 @@ unavailable option (`disableChoices`), the reason under the label, not picked.
 
 In order (`run.ts`): resolve the task, the frames (`ceil(length × fps)`, or the task's own) and the frame (the shared
 frame: the export model's request unless `frame` is given); the plan (the image path's, the frame renderer's own
-rounding, `frameRegion`, the sides rounded down to the codec's: even for H.264 and H.265, EC-394, before the codec is
-asked where it is known: MP4's H.264 or the one chosen, since H.264 refuses an odd side; a drawn crop every frame,
-Auto-crop the whole frame, EC-396); check the encoder (`resolveVideoParams`); the frame renderer (plugin › Canvas ›
-Image); hold the clock (plugin › Ports); start the task; then for each frame the task's frame, the clock stepped to
-`t0 + i × 1000 / fps` to the microsecond, `t0` a whole millisecond (never a sum of steps), the frame read as RGBA, added
-to the encoder at `i / fps`; finish. Progress: "Rendering frame 2 of 120", then "Finishing the file". Frames never wait
-for the screen (EC-309, EC-399).
+rounding, `frameRegion`, the sides made multiples of the codec's: even for H.264 and H.265, EC-394, before the codec is
+asked where it is known: MP4's H.264 or the one chosen, since H.264 refuses an odd side; a drawn crop's outward, a pixel
+more of the frame, so the box drawn is the size encoded and the output line says nothing; the whole frame's inward, said
+("1291 → 1290 px for H.264"); a drawn crop every frame, Auto-crop the whole frame, EC-396); check the encoder
+(`resolveVideoParams`); the frame renderer (plugin › Canvas › Image); hold the clock (plugin › Ports); start the task;
+then for each frame the task's frame, the clock stepped to `t0 + i × 1000 / fps` to the microsecond, `t0` a whole
+millisecond (never a sum of steps), the frame read as RGBA, added to the encoder at `i / fps`; finish. Progress:
+"Rendering frame 2 of 120", then "Finishing the file". Frames never wait for the screen (EC-309, EC-399).
 
 ## The restore
 
@@ -118,16 +119,16 @@ args, under a command's own: `model.withDefaults`; the form opens on them), `con
 30 fps, the file held in memory until saved), `config.video.frameTimeoutMs` (10,000: how long a frame waits for its
 scene, a story's step or a trajectory's frame, before the run fails; never settle's 30 s silently).
 
-| Item                      | Default                                                                                  |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| animation                 | Story when there is a story; else Trajectory when a structure has frames; else Spin      |
-| Spin                      | 1 turn, 4 s, the view's up axis, counter-clockwise from above                            |
-| Rock                      | ±10°, 1 swing, 4 s, the up axis                                                          |
-| Story, Trajectory         | the whole story; a frame per video frame, once, forward, every structure with frames     |
-| frame rate, format, codec | 30 fps (1–120); MP4, H.264 (never another codec silently; another format: its first)     |
-| quality                   | High; Custom bitrate 8 Mbps, variable; keyframe interval 2 s; hardware acceleration auto |
-| size, crop, transparency  | the shared frame's, even sides for H.264 and H.265; a drawn crop, else the whole; opaque |
-| name                      | `<entries>_<animation>` with the format's extension (`1tqn_spin.mp4`)                    |
+| Item                      | Default                                                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| animation                 | Story when there is a story; else Trajectory when a structure has frames; else Spin                         |
+| Spin                      | 1 turn, 4 s, the view's up axis, counter-clockwise from above                                               |
+| Rock                      | ±10°, 1 swing, 4 s, the up axis                                                                             |
+| Story, Trajectory         | the whole story; a frame per video frame, once, forward, every structure with frames                        |
+| frame rate, format, codec | 30 fps (1–120); MP4, H.264 (never another codec silently; another format: its first)                        |
+| quality                   | High; Custom bitrate 8 Mbps, variable; keyframe interval 2 s; hardware acceleration auto                    |
+| size, crop, transparency  | the shared frame's, even sides for H.264 and H.265 (a crop's outward); a drawn crop, else the whole; opaque |
+| name                      | `<entries>_<animation>` with the format's extension (`1tqn_spin.mp4`)                                       |
 
 ## Viewer part
 

@@ -108,15 +108,16 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
   const asked = codecAsked(args, format);
   const sized = async (backend: VideoRendererBackend, hint: boolean, a = args) => {
     if (asked) {
-      // the codec known first: the sides rounded to its alignment before it is asked (H.264 refuses an odd side)
-      const { width, height } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, asked));
+      // the codec known first: the sides made multiples of its alignment before it is asked (H.264 refuses an odd
+      // side): a crop's outward, the whole frame's inward
+      const { width, height, rounded } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, asked));
       const probe = await encoderFor(backend, { width, height, fps: r.fps }, a, format, asked, hint);
-      return { width, height, probe };
+      return { width, height, rounded, probe };
     }
     const probe = await encoderFor(backend, { width: w0, height: h0, fps: r.fps }, args, format);
-    const { width, height } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, probe.codec));
+    const { width, height, rounded } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, probe.codec));
     if (width !== w0 || height !== h0) await encoderFor(backend, { width, height, fps: r.fps }, args, format);
-    return { width, height, probe };
+    return { width, height, rounded, probe };
   };
   let backend = await encoders.backend();
   let software: ReturnType<typeof inSoftware> | undefined;
@@ -139,7 +140,7 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
     encoderArgs = software.args;
     s = await sized(backend, false, encoderArgs);
   }
-  const { width, height, probe } = s;
+  const { width, height, rounded, probe } = s;
   const out: VideoPlan = {
     width,
     height,
@@ -149,7 +150,8 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
     format: probe.format,
     codec: probe.codec,
     animation: r.animation,
-    ...(width !== w0 || height !== h0 ? { rounded: { width: w0, height: h0 } } : {}),
+    // a side cut (the whole frame's, odd): said; a crop's grown by a pixel is the box encoded, nothing to say
+    ...(rounded ? { rounded: { width: w0, height: h0 } } : {}),
     ...(software ? { software: true } : {}),
     ...(software?.unused.length ? { unused: software.unused } : {}),
     crop: r.drawn ? 'drawn' : 'whole',
