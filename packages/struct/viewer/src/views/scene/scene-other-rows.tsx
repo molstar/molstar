@@ -146,7 +146,8 @@ export class OtherRows {
 
   /**
    * Why the row has nothing for its structure (the entry's `unavailable`, a runtime answer): asked as the row is drawn,
-   * then followed; the status line says it once (ui tree spec §4). None for a placeholder or a row that does not say.
+   * then followed; the status line says it once, as soon as it is known: drawn with it, or arriving while drawn (an
+   * eye's fetch; ui tree spec §4). None for a placeholder or a row that does not say.
    */
   unavailable(row: SceneRow): ReadonlyState<string | undefined> | undefined {
     const { key, place: item } = row;

@@ -500,6 +500,13 @@ describe('Scene', () => {
     flush();
     await settle();
     expect(S.plugin.models.focus.current.value?.options.surroundings).toBe(9);
+    // Enter in the number field keeps the camera where it is: Frame again is the footer's press only
+    const framedBefore = frames();
+    input.focus();
+    key(input, 'Enter');
+    await microtasks();
+    await settle();
+    expect(frames()).toBe(framedBefore);
     // the surroundings' drawing: on with its params; off said, Turn on through the generic behavior command
     const surroundings = () => inspector().querySelector<HTMLElement>('section[aria-label="Surroundings"]')!;
     // the switch is the section's first row, on or off
@@ -553,12 +560,20 @@ describe("Scene's Focus group: a click picks only", () => {
     const action = [...inspector().querySelectorAll<HTMLButtonElement>('button')].find(
       (b) => b.textContent?.trim() === 'Focus again',
     )!;
-    await click(action);
+    // a keyboard press (Enter on the focused button, its click)
+    action.focus();
+    key(action, 'Enter');
+    action.click();
+    flush();
+    await settle();
     await settle();
     expect(again()).toBe(1);
     // focused again: the focused row picked in its place, its options shown
     expect(focusRow('focus:current').getAttribute('aria-selected')).toBe('true');
     expect(inspector().textContent).toContain('Surroundings');
+    // the focus on the focused row's inspector's first action (dom §7), never the page
+    const first = inspector().querySelector<HTMLElement>('[data-msui-pinned-header] button')!;
+    expect(document.activeElement).toBe(first);
     // Enter on a recent row picks it, as on every row
     const other = focusRow('focus:recent:');
     other.focus();

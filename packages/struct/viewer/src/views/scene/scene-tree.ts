@@ -504,7 +504,7 @@ export class SceneTreeModel {
     // the focused row: Frame again; a recent one: Focus again (viewer › Scene › Focus)
     if (row.type === 'focus') {
       if (row.focus === 'current') void this.focus?.frame();
-      else if (row.recent) void this.focus?.again(row.recent);
+      else if (row.recent) void this.focus?.again(row.key);
       return;
     }
     const target = this.target(row);

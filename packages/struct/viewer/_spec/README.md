@@ -639,18 +639,21 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   (`plugin.models.focus.history`), newest first, each target its own row (never one hidden behind another of the same
   name), same names told apart as Scene tells copies apart (`sceneDisplayLabels`: `heme`, `heme (2)`, the focused one
   counted first; the names kept from when each was focused), at most `RecentLimit` (5); a click picks it only (its key
-  `focus:recent:<target>`; its inspector: its name, the target printed, its residues and atoms), Focus again
-  (`focus.again { index }`) its menu's, a double-click's and its inspector's footer's; focused again, the focused row is
-  picked in its place; gone from Recent otherwise, unpicked (EC-37). One in a structure now gone, or selecting nothing
-  now, is not shown. Keys as every row's (Enter picks).
+  `focus:recent:<target>`, the target's identity; its inspector: its name as it reads now, the target printed, its
+  residues and atoms), Focus again its menu's, a double-click's and its inspector's footer's, by that key: its place in
+  the history (`focus.again { index }`) and its name asked when it runs. Why: a focus between shifts the history, and an
+  index read earlier focused another entry under the first one's name. Focused again, the focused row is picked in its
+  place, and a keyboard's press in the inspector leaves the focus on that inspector's first action (dom §7); gone from
+  Recent otherwise, unpicked (EC-37). One in a structure now gone, or selecting nothing now, is not shown. Keys as every
+  row's (Enter picks).
 - **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header, Frame again its footer
-  (`ActionFooter`); the focus's options as the one form, from `focus.set`'s own params (surroundings in Å,
-  showInteractions, frame), each change a `focus.set` of the same target with the other options kept; the camera stays
-  (plugin › Focus), Frame again frames. Below it the surroundings' drawing (`focus.behavior.surroundings`, plugin ›
-  Focus › Surroundings) through the generic behavior commands Settings uses: its switch the first row, on or off (drawn
-  or off, Turn off or Turn on: `behavior.set-enabled`), then, on, v5's params as a form over `behavior.params`, each
-  change a `behavior.update`. Why generic: Settings lists the same toggle by its category, and one path keeps the two in
-  step.
+  (`ActionFooter`, in a block of its own: Enter in the options' fields refocuses with them and never moves the camera);
+  the focus's options as the one form, from `focus.set`'s own params (surroundings in Å, showInteractions, frame), each
+  change a `focus.set` of the same target with the other options kept; the camera stays (plugin › Focus), Frame again
+  frames. Below it the surroundings' drawing (`focus.behavior.surroundings`, plugin › Focus › Surroundings) through the
+  generic behavior commands Settings uses: its switch the first row, on or off (drawn or off, Turn off or Turn on:
+  `behavior.set-enabled`), then, on, v5's params as a form over `behavior.params`, each change a `behavior.update`. Why
+  generic: Settings lists the same toggle by its category, and one path keeps the two in step.
 - **Its inspectors are a chunk** (`scene-focus-view.tsx`, `loadFocusView`), loaded when a Focus row is first picked.
   Why: the app's start carries none of it (−1.9 kB, room for the places model).
 - The Selection panel has no Focus card (decided, 2026-11-30): the selection header's Focus is the way in, Scene's Focus
@@ -680,8 +683,9 @@ row has them.
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
 - **Unavailable** (`unavailable(on)`, a state of a reason or none; ui tree §4): an answer found only by running leaves
   the row, muted, its description "Not available: <reason>", Open and the eye disabled with it (`refused`, `Eye`'s
-  `disabled`), its inspector body replaced by the reason; the status line says it once, when the row is drawn
-  (`SceneOtherHost.say`); its ⋯ › Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load
+  `disabled`), its inspector body replaced by the reason; the status line says it once, as soon as it is known
+  (`SceneOtherHost.say`: the row drawn with the answer, or the answer arriving while it is drawn, as Assembly symmetry's
+  after its eye's fetch); its ⋯ › Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load
   asks again). What is cheaply known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model
   Archive entry). Assembly symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
 - **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`

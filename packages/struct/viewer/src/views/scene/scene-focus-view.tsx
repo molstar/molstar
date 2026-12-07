@@ -20,7 +20,7 @@ import { onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { PinnedHeader, ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
 import type { StructViewContext } from '../../spec.js';
-import type { SceneFocusHost } from './scene-focus.js';
+import type { RecentFocus, SceneFocusHost } from './scene-focus.js';
 import type { SceneTreeModel } from './scene-tree.js';
 
 /** The options of `focus.set` the inspector's form edits (its other params name the target). */
@@ -123,10 +123,17 @@ export function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext;
   const options = new FocusOptionsModel({ plugin: props.ctx.plugin, run: props.run });
   onCleanup(() => options.dispose());
   const label = derive(props.tree.focus!.current, (c) => c?.label ?? '');
+  // made by a keyboard's Focus again in a recent row's inspector: the focus to this header's first action (dom §7)
+  const claim = takesFocus.has(props.tree);
+  takesFocus.delete(props.tree);
   return (
     <PinnedHeader
       header={
-        <div>
+        <div
+          ref={(el: HTMLElement) => {
+            if (claim) queueMicrotask(() => el.querySelector<HTMLElement>('button')?.focus());
+          }}
+        >
           <ViewRow
             icon="focus"
             label={label}
@@ -158,40 +165,66 @@ export function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext;
         <ParamsForm form={options.form} units={{ surroundings: 'Å' }} />
         <FocusSurroundings ctx={props.ctx} run={props.run} />
       </FormGroup>
-      <ActionFooter label="Frame again" onApply={() => void props.tree.focus!.frame()} />
+      {/* its own block: Enter in the options' fields refocuses with them and never runs Frame again (the footer's Enter
+          applies from its block only: ui action-footer) */}
+      <div>
+        <ActionFooter label="Frame again" onApply={() => void props.tree.focus!.frame()} />
+      </div>
     </PinnedHeader>
   );
 }
 
+/** The trees whose next focused row's inspector takes the keyboard's focus (a Focus again from a recent inspector). */
+const takesFocus = new WeakSet<SceneTreeModel>();
+
+/** A target's size in words ("1 residue · 22 atoms"); none for one that resolves to nothing now. */
+function sizeOf(plugin: StructViewContext['plugin'], target: RecentFocus['target']): string {
+  try {
+    const n = plugin.targets.resolve(target).count;
+    const many = (k: number, one: string) => `${k.toLocaleString('en-US')} ${one}${k === 1 ? '' : 's'}`;
+    return `${many(n.residues, 'residue')} · ${many(n.atoms, 'atom')}`;
+  } catch {
+    // a structure gone between the pick and the read: the row goes with it (EC-37)
+    return '';
+  }
+}
+
 /**
- * A recent row's inspector (viewer › Scene › Focus): its name, what it addressed (the target printed, its size) and
- * Focus again, the action a click on the row never runs.
+ * A recent row's inspector (viewer › Scene › Focus): its name (as it reads now), what it addressed (the target printed,
+ * its size) and Focus again, by the target's key (its place in the history asked when run), the action a click on the
+ * row never runs. Pressed while the focus is in the inspector, the focus goes to the focused row's inspector's first
+ * action once drawn (dom §7).
  */
 export function RecentFocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; recentKey: string }) {
   const focus = props.tree.focus!;
   const r = focus.recentOf(props.recentKey);
   if (!r) return <ViewEmpty>No longer recent.</ViewEmpty>;
   const { plugin } = props.ctx;
-  let size = '';
-  try {
-    const n = plugin.targets.resolve(r.target).count;
-    size = `${n.residues.toLocaleString('en-US')} ${n.residues === 1 ? 'residue' : 'residues'} · ${n.atoms.toLocaleString('en-US')} ${n.atoms === 1 ? 'atom' : 'atoms'}`;
-  } catch {
-    size = '';
-  }
+  const name = derive(
+    [focus.current, plugin.models.focus.history],
+    () => focus.recentOf(props.recentKey)?.label ?? r.label,
+  );
+  let root!: HTMLElement;
+  const again = () => {
+    if (root.contains(root.ownerDocument.activeElement)) takesFocus.add(props.tree);
+    // a claim not taken (nothing focused again) is dropped once the inspector had its turn
+    void Promise.resolve(focus.again(props.recentKey)).then(() => setTimeout(() => takesFocus.delete(props.tree), 0));
+  };
   return (
-    <PinnedHeader
-      header={
-        <div>
-          <ViewRow icon="history" label={r.label} description="Recent focus" />
+    <div ref={(el: HTMLElement) => (root = el)} style="display: contents;">
+      <PinnedHeader
+        header={
+          <div>
+            <ViewRow icon="history" label={name} description="Recent focus" />
+          </div>
+        }
+      >
+        <div data-scene-recent-facts="">
+          <ViewRow label={plugin.targets.print(r.target) || r.label} description={sizeOf(plugin, r.target)} />
         </div>
-      }
-    >
-      <div data-scene-recent-facts="">
-        <ViewRow label={plugin.targets.print(r.target) || r.label} description={size} />
-      </div>
-      <ActionFooter label="Focus again" onApply={() => void focus.again(r)} />
-    </PinnedHeader>
+        <ActionFooter label="Focus again" onApply={again} />
+      </PinnedHeader>
+    </div>
   );
 }
 

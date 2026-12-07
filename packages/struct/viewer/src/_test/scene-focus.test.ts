@@ -187,6 +187,29 @@ describe("Scene's Focus group", () => {
     expect(m.picked.value).toBe(FocusKey);
   });
 
+  it('Focus again goes by the recent target, never by the index it was read at: a focus between shifts nothing', async () => {
+    const m = make();
+    await loadCif(entitiesCif(), 'entities');
+    await tick();
+    const row = await entities(m);
+    for (const n of ['water', 'Man3GlcNAc2', 'Cytochrome P450 3A4']) {
+      m.activate(row(n));
+      await tick();
+    }
+    m.pick(fold(m)!);
+    // the row as read now, then a new focus shifts the history under it
+    const water = recent(m).find((r) => text(m, r) === 'water')!;
+    m.pick(water);
+    m.activate(row('xylosylated glycan'));
+    await tick();
+    menuItem(m, water, 'again')!.run();
+    await tick();
+    // the target focused is water's own (not the entry now at its old index), and named by it
+    const norm = (t: object) => JSON.stringify(plugin.targets.normalize(t as never));
+    expect(norm(plugin.models.focus.current.value!.target)).toBe(norm(water.recent!.target));
+    expect(text(m, focusRows(m)[0])).toBe('water');
+  });
+
   it('a picked recent row goes when it is no longer recent; Focus again from its menu', async () => {
     const m = make();
     await loadCif(entitiesCif(), 'entities');
