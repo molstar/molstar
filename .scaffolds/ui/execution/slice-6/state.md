@@ -8,18 +8,18 @@ slice-5 closed 2026-12-07; its carried items are in `../slice-5/fixes.md` (Carri
 
 ## In progress
 
-- CANARIES, RESIDUE and QUESTIONS merged, each reviewed (QUESTIONS re-reviewed); the sizes: the shell view 271.9 kB
-  (+0.6), the stage view 214.3 kB (+0.3).
+- Nothing runs: CANARIES, RESIDUE, QUESTIONS, ANNOUNCE and FIXES merged; GATE 1 accepted; the fold-back merged.
 
 ## Next
 
-1. GATE 1: the authors looked (2026-12-07) and asked three changes, built by FIXES (merged); their word to accept.
-2. FIXES, the measurements, FINALIZE.
+1. None planned (the authors: slice-6 the last for now); the carried items in `fixes.md`.
 
 ## Blockers and open questions
 
-- GATE 1 waits on the authors.
+- None.
 
 ## Verify
 
 `node .scaffolds/_method/_checks/links.ts`; the instance's checks in `../../AGENTS.md`.
+
+Closed 2026-12-07: records/slice-6/2026-12-07-canaries-and-the-open-questions.md

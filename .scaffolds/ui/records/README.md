@@ -21,3 +21,4 @@ Written at the end of a session (and at a compaction or handoff) from the work f
 | `slice-3` | [2026-12-06, menus, selection and keys](slice-3/2026-12-06-menus-selection-and-keys.md) |
 | `slice-4` | [2026-12-07, components](slice-4/2026-12-07-components.md) |
 | `slice-5` | [2026-12-07, checks, words and adoption](slice-5/2026-12-07-checks-words-and-adoption.md) |
+| `slice-6` | [2026-12-07, canaries and the open questions](slice-6/2026-12-07-canaries-and-the-open-questions.md) |
