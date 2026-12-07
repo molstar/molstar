@@ -106,7 +106,8 @@ story's scenes, a structure's models, a spin) is the app's.
   one: the row and the line swap as the clock comes and goes; a control that held the focus when its clock went gives it
   to the line (the row's group, `tabindex=-1`), never the page (dom §7).
 - A row's leading icon is shown unless `lead={false}`: a host whose row already has the icon in its slot (a tree row)
-  turns it off, so the row has one icon.
+  turns it off, so the row has one icon. It is decoration (hidden from the accessibility tree, no pointer, no hover
+  fill, a press does nothing): the position opens the list.
 - Play is one button whose name says what a press does (Play, Pause). Buttons are sm ghost, muted over content.
 - Not here: a periodic box, or an app's names for what it plays (its `label`, its `labels`).
 
