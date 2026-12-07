@@ -39,7 +39,7 @@ export class ScenePicking {
   #stopPicked?: () => void;
   readonly picked: ReadonlyState<Ref | undefined> = this.#picked.asReadonly;
 
-  constructor(readonly tree: SceneTreeModel) {}
+  constructor(private readonly tree: SceneTreeModel) {}
 
   get #scene() {
     return this.tree.host.plugin.models.scene;
@@ -95,7 +95,10 @@ export class ScenePicking {
     });
   }
 
-  /** A double-click (never Enter, which picks): the camera to the row's target (`focus.set`); a row with no target, its own view. */
+  /**
+   * A double-click (never Enter, which picks): the camera to the row's target (`focus.set`); a row with no target, its
+   * own view.
+   */
   activate(row: SceneRow) {
     if (row.type === 'place') return void this.tree.other.rows?.open(row);
     // the focused row: Frame again; a recent one: Focus again (viewer › Scene › Focus)
@@ -124,7 +127,9 @@ export class ScenePicking {
     if (opens) void this.tree.host.run(opens, { node: row.id });
   }
 
-  /** What the command menu's families act on: the picked node's structure, none for all (viewer › Scene › Toolbar). */
+  /**
+   * What the command menu's families act on: the picked node's structure, none for all (viewer › Scene › Toolbar).
+   */
   familyTarget(): string | undefined {
     const picked = this.#picked.value;
     const structure = picked ? (pickedGroup(picked)?.structure ?? this.#scene.structureOf(picked)) : undefined;

@@ -57,8 +57,9 @@ const orderKey = (order: Readonly<Record<string, number>> | undefined) =>
  * The order of view `view`'s chain, followed (the look's, an undo, another canvas), and its moves. A move shows at once
  * and the next builds on it: while moves are on their way the list is the order as moved (each sends it whole), so two
  * quick keys never lose one. The order as moved stands only on what it was made from: the look changed by anything but
- * this model's own sends, each seen once and in the order sent (an undo, another edit) or what the canvas draws changed, it is dropped and the list is the
- * look's again, so a later move never sends an undone one again.
+ * this model's own sends (an undo, another edit), or what the canvas draws changed, it is dropped and the list is the
+ * look's again, so a later move never sends an undone one again. The sends land in the order sent, each once: the next
+ * one due is the model's own, any other order is an outside change.
  */
 export class EffectOrderModel {
   readonly items: ReadonlyState<readonly EffectOrderItem[]>;
@@ -83,11 +84,10 @@ export class EffectOrderModel {
         if (l === lastLook) return;
         lastLook = l;
         if (!this.#moved.value) return;
-        // the runs commit in the order they were sent: an order seen takes itself and the ones before it off; one
-        // not there (an undo, another edit, an order already seen) is not this model's
-        const at = this.#pending.indexOf(orderKey(l.effectOrder));
-        if (at < 0) this.#drop();
-        else this.#pending.splice(0, at + 1);
+        // the runs commit in the order they were sent: the next one due is this model's own, taken off; any other
+        // (an undo, another edit, an order sent but not due yet, one already seen) is an outside change
+        if (this.#pending[0] === orderKey(l.effectOrder)) this.#pending.shift();
+        else this.#drop();
       }),
       drawn.subscribe((d) => {
         if (d === lastDrawn) return;

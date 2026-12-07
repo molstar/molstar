@@ -6,10 +6,9 @@
 
 // Scene's tree as data (viewer › Scene › Tree), headless: the rows of `plugin.models.scene` flattened by what is open
 // (each structure with its trajectory row, Entities (lazy), Sequence, Components with their representations, Other
-// with its extensions' rows;
-// then Volumes, Particles (each list with its frame row), Shapes, Measurements, Focus), the first few of a long list and "Show all (N)", a Loading row in a
-// lazy group, the search's matches; each row's label, facts, eye, own-look dot and menu, every action a command run as
-// the person's. The view draws it (`scene-view.tsx`).
+// with its extensions' rows; then Volumes, Particles (each list with its frame row), Shapes, Measurements, Focus), the
+// first few of a long list and "Show all (N)", a Loading row in a lazy group, the search's matches; each row's label,
+// facts, eye, own-look dot and menu, every action a command run as the person's. The view draws it (`scene-view.tsx`).
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
@@ -457,7 +456,10 @@ export class SceneTreeModel {
     this.pickNode(undefined);
   }
 
-  /** A double-click (never Enter, which picks): the camera to the row's target (`focus.set`); a row with no target, its own view. */
+  /**
+   * A double-click (never Enter, which picks): the camera to the row's target (`focus.set`); a row with no target, its
+   * own view.
+   */
   activate(row: SceneRow) {
     this.#picking.activate(row);
   }
@@ -467,7 +469,9 @@ export class SceneTreeModel {
     return this.#kept.get(key);
   }
 
-  /** What the command menu's families act on: the picked node's structure, none for all (viewer › Scene › Toolbar). */
+  /**
+   * What the command menu's families act on: the picked node's structure, none for all (viewer › Scene › Toolbar).
+   */
   familyTarget(): string | undefined {
     return this.#picking.familyTarget();
   }
