@@ -8,7 +8,8 @@ import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { UnitIndex } from '@molstar/model/model/structure/structure/element/util';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { manualClock } from '../../../engine/ports.js';
 import { clearScene, load1cbs, sceneFeatures, sceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { ElementLabel, ResidueLabel } from '../labels.js';
 import { type PointerTestPlugin, pointerTestPlugin } from './pointer-fixture.js';
@@ -26,6 +27,8 @@ async function labelsFor(numbering: 'auth' | 'label', target: string) {
   const p = await sceneTestPlugin({
     features: [...sceneFeatures(), QueryLanguages, Selection, Focus, Hover],
     config: { targets: { numbering } },
+    // the label budget (2 ms) is timed on the clock port: its frame time, so a loaded machine drops no line
+    clock: manualClock({ now: 'frame' }),
   });
   await load1cbs(p.engine, 'heme', hemeCif());
   await p.settle();
@@ -40,6 +43,17 @@ describe('EC-327: the hover label with differing numbering', () => {
     const lines = await labelsFor('auth', 'A:23');
     expect(lines[0]).toBe('<b>MET 23</b> <small>label 1</small>');
     expect(lines[1]).toMatch(/^Chain <b>A<\/b>/);
+  });
+
+  it('a slow machine drops no line: the labels are timed on the clock port, never the real clock', async () => {
+    let t = 0;
+    const real = vi.spyOn(performance, 'now').mockImplementation(() => (t += 5));
+    try {
+      const lines = await labelsFor('auth', 'A:23');
+      expect(lines[0]).toBe('<b>MET 23</b> <small>label 1</small>');
+    } finally {
+      real.mockRestore();
+    }
   });
 
   it('label numbering: the label’s first, the author’s beside it', async () => {
