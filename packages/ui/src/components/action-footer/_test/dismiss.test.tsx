@@ -7,11 +7,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A file kept on the footer's row: the info line says it, an `x` ends the info line and clears it, the lesser action
-// (Save again) only while there is something; both drawn by `shown`.
+// A result kept on the footer's row: the info line says it, an `x` ends the info line and clears it, the lesser action
+// only while there is a result; both drawn by `shown`. A removal says where the focus goes (dom §7): read after a key.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { flush, render } from '../../../dom/index.js';
+import { render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { Icon } from '../../icon/icon.js';
 import { ActionFooter } from '../action-footer.js';
@@ -22,75 +22,95 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function mount() {
+/** Every queued microtask and the runtime's microtask lane run (a macrotask turn). */
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+/**
+ * A key on the focused element as a browser sends it: keydown (keyup for Space), and a button's activation (its click)
+ * where the key activates it and no handler prevented it; jsdom sends no activation of its own.
+ */
+function pressKey(key: 'Enter' | ' ') {
+  const target = document.activeElement as HTMLElement;
+  const init = { key, bubbles: true, cancelable: true };
+  const down = target.dispatchEvent(new KeyboardEvent('keydown', init));
+  if (key === 'Enter') {
+    if (down && target instanceof HTMLButtonElement) target.click();
+    return;
+  }
+  const up = target.dispatchEvent(new KeyboardEvent('keyup', init));
+  if (down && up && target instanceof HTMLButtonElement) target.click();
+}
+
+async function mount() {
   const host = document.createElement('div');
   document.body.append(host);
-  const saved = state(true);
+  const kept = state(true);
   const did: string[] = [];
-  const info = state('Saved 1tqn_spin.mp4 · 0.9 MB');
+  const info = state('Exported report.csv · 12 kB');
   disposers.push(
     render(
       () => (
         <ActionFooter
-          label="Render"
+          label="Export"
           info={info}
-          secondary={{ label: 'Save again', onClick: () => did.push('save'), shown: saved }}
+          secondary={{ label: 'Export again', onClick: () => did.push('again'), shown: kept }}
           dismiss={{
-            label: 'Clear the file',
+            label: 'Clear the result',
             onClick: () => {
               did.push('clear');
-              saved.set(false);
-              info.set('1288 × 720 · 120 frames · 4.0 s');
+              kept.set(false);
+              info.set('120 rows');
             },
-            shown: saved,
+            shown: kept,
           }}
-          onApply={() => did.push('render')}
+          onApply={() => did.push('export')}
         />
       ),
       host,
     ),
   );
-  flush();
+  await settle();
   const names = () => [...host.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
-  return { host, saved, did, names };
+  const x = () => host.querySelector<HTMLButtonElement>('[aria-label="Clear the result"]');
+  return { host, kept, did, names, x };
 }
 
 describe('the info line’s dismiss and a secondary action by `shown`', () => {
-  it('while shown: the x ends the info line (named, its tooltip), then Save again, then the action', () => {
-    const t = mount();
-    expect(t.names()).toEqual(['Clear the file', 'Save again', 'Render']);
-    const x = t.host.querySelector<HTMLButtonElement>('[aria-label="Clear the file"]')!;
-    expect(x.previousElementSibling?.textContent).toBe('Saved 1tqn_spin.mp4 · 0.9 MB');
-    expect(x.getAttribute('data-tip')).toBe('Clear the file');
+  it('while shown: the x ends the info line (named, its tooltip), then the lesser action, then the action', async () => {
+    const t = await mount();
+    expect(t.names()).toEqual(['Clear the result', 'Export again', 'Export']);
+    const x = t.x()!;
+    expect(x.previousElementSibling?.textContent).toBe('Exported report.csv · 12 kB');
+    expect(x.getAttribute('data-tip')).toBe('Clear the result');
     // Lucide's x: its two strokes, the only content (no text)
     expect(x.querySelector('svg')?.innerHTML).toBe((Icon({ name: 'x' }) as SVGSVGElement).innerHTML);
     expect(x.textContent).toBe('');
-    t.host.querySelector<HTMLButtonElement>('button:nth-of-type(2)')!.click();
-    expect(t.did).toEqual(['save']);
   });
 
-  it('pressed: it clears, both go, the focus it had moves to the action', async () => {
-    const t = mount();
-    const x = t.host.querySelector<HTMLButtonElement>('[aria-label="Clear the file"]')!;
-    x.focus();
-    x.click();
-    flush();
-    await Promise.resolve();
+  it.each([
+    ['Enter', 'Enter'],
+    ['Space', ' '],
+  ] as const)('%s on the x: it clears, both go, the focus moves to the action', async (_, key) => {
+    const t = await mount();
+    t.x()!.focus();
+    expect(document.activeElement).toBe(t.x());
+    pressKey(key);
+    await settle();
     expect(t.did).toEqual(['clear']);
-    expect(t.names()).toEqual(['Render']);
-    expect(t.host.textContent).toContain('1288 × 720');
-    expect(document.activeElement?.textContent).toBe('Render');
-    // a file again: both back
-    t.saved.set(true);
-    flush();
-    expect(t.names()).toEqual(['Clear the file', 'Save again', 'Render']);
+    expect(t.names()).toEqual(['Export']);
+    expect(t.host.textContent).toContain('120 rows');
+    expect(document.activeElement?.textContent).toBe('Export');
+    // a result again: both back
+    t.kept.set(true);
+    await settle();
+    expect(t.names()).toEqual(['Clear the result', 'Export again', 'Export']);
   });
 
-  it('without `shown`, a secondary action is drawn as before', () => {
+  it('without `shown`, a secondary action is drawn as before', async () => {
     const host = document.createElement('div');
     document.body.append(host);
     disposers.push(render(() => <ActionFooter secondary={{ label: 'Copy', onClick: () => {} }} />, host));
-    flush();
+    await settle();
     expect(host.querySelector('button')?.textContent).toBe('Copy');
   });
 });

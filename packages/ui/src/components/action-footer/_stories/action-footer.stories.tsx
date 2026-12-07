@@ -44,8 +44,8 @@ function Block(props: { title: string; children: Child }) {
 }
 
 /**
- * A plain footer, one with reset and an info line, one with a secondary action, and a file kept (the info line says
- * it, its `x` clears it, Save again while there is one; Render makes it again); each echoes what it did.
+ * A plain footer, one with reset and an info line, one with a secondary action, and a result kept (the info line says
+ * it, its `x` clears it, Export again while there is one; Export makes it again); each echoes what it did.
  */
 export const Layouts: StoryObj = {
   render: () =>
@@ -68,13 +68,17 @@ export const Layouts: StoryObj = {
               onApply={did('download')}
             />
           </Block>
-          <Block title="A file kept">
+          <Block title="A result kept">
             <ActionFooter
-              label="Render"
-              info={derive(saved, (f) => (f ? 'Saved 1tqn_spin.mp4 · 0.9 MB' : '1288 × 720 · 120 frames · 4.0 s'))}
-              secondary={{ label: 'Save again', onClick: did('save again'), shown: saved }}
-              dismiss={{ label: 'Clear the file', onClick: () => (saved.set(false), last.set('clear')), shown: saved }}
-              onApply={() => (saved.set(true), last.set('render'))}
+              label="Export"
+              info={derive(saved, (f) => (f ? 'Exported report.csv · 12 kB' : '120 rows'))}
+              secondary={{ label: 'Export again', onClick: did('export again'), shown: saved }}
+              dismiss={{
+                label: 'Clear the result',
+                onClick: () => (saved.set(false), last.set('clear')),
+                shown: saved,
+              }}
+              onApply={() => (saved.set(true), last.set('export'))}
             />
           </Block>
           <Note>last: {last.asReadonly} (Enter in the field applies too)</Note>

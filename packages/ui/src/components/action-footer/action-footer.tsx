@@ -40,13 +40,12 @@ export interface ActionFooterProps {
     label: string;
     onClick(): void;
     reason?: MaybeReactive<string | undefined>;
-    /** While false, not drawn (Save again only while there is a file); default true. */
+    /** While false, not drawn (an action on a result, only while there is one); default true. */
     shown?: MaybeReactive<boolean>;
   };
   /**
-   * An icon button (an `x`, ghost) that ends the info line and clears what it says (a file kept: back to the output
-   * line), `label` its name and tooltip; `shown` while false, not drawn. Pressed, it goes: the focus moves to the
-   * action.
+   * An icon button (an `x`, ghost) that ends the info line and clears what it says (a result kept, dropped), `label`
+   * its name and tooltip; `shown` while false, not drawn. Pressed, it goes: the focus moves to the action.
    */
   dismiss?: { label: string; onClick(): void; shown?: MaybeReactive<boolean> };
 }
