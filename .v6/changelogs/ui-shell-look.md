@@ -195,3 +195,7 @@
   `@molstar/ui`'s params form draws such a group as one switch row, its other params behind the sliders button and
   none while off. Struct\*'s Lighting and effects shows Illumination as one row like Fog, without a "Turn on
   Illumination" reason under each row. The classic UI is unchanged.
+- Menus: a toolbar's menus use the context menu's level and look: their submenus stay open while the pointer moves
+  diagonally toward them (menu aim, by the flyout's four corners) and open on the side with room; → opens a submenu
+  and ← goes back in every menu, whatever side it opened on; a submenu closes when what it hangs from moves; a row can
+  show a value, a group heading, a key with its check, and a check that follows a state.
