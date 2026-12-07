@@ -214,3 +214,5 @@
   double-click or the inspector); a click in the Focus section picks the row, Focus again and Frame are in its menu, a
   double-click and the inspector; Show all is a link (`TreeRowView.link`). The PyMOL / VMD console's rail tab sits with
   the views (under More when narrow); the command menu draws the command icon everywhere.
+- Video export: the saved line and the footer name both sides when an encoder's even sides cut width and height.
+  Struct\*: the effects' order follows an undo at once, even while moves are being sent.

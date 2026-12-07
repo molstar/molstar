@@ -6,7 +6,7 @@
 <!-- Stage 1: the lanes -->
 - [x] **CANARIES** (`briefs/canaries.md`, strong) a canary for axe's helper, the allocation guard and the sheets' parse
 - [ ] **QUESTIONS** (`briefs/questions.md`, strong) Gate 0's answers 2–8 built
-- [ ] **RESIDUE** (`briefs/residue.md`, fast) the scene tree's split, the shared helper, the nits, the flakes
+- [x] **RESIDUE** (`briefs/residue.md`, fast) the scene tree's split, the shared helper, the nits, the flakes
 - [ ] GATE 1: the authors' look at QUESTIONS
 
 <!-- Last stage: measure, finalize -->
