@@ -1591,9 +1591,11 @@ switched type draws as Show as draws it (a spacefill with a uniform size drew ev
 - Camera moves need a view (`when`); `camera.set`, `camera.snapshot` and `camera.frame` work on the pending camera
   headless (plugin › Canvas › Camera); `camera.set-projection` edits the look's camera section (a commit, saved, undone:
   projection and field of view are the look's); a `view` other than `main` is `struct.view.not-found`.
-- **The Components group's eye** (F-SCENE-2): off hides the shown components and keeps which on the structure cell (a
-  `struct:components-hidden:` tag, so in a session); on shows exactly those again. A component added while it is off is
-  shown: the eye hid what was there, and what is added is what the person wants to see.
+- **The Components group's eye** (F-SCENE-2): `scene.set-visibility` on `<structure>/components` shows or hides every
+  component of the structure as the components' own eyes say, and remembers nothing: what is hidden is what each
+  component's eye says, so a viewer's cascading eye (viewer › Scene › Tree) and a script agree. A session saved with the
+  earlier memory (a `struct:components-hidden:` tag on the structure) reads as the eyes say; the command drops the tag
+  when it runs. Why: a memory of what a group hid disagreed with the eyes a person pressed one by one.
 - **Hidden contents** (F-COMP-5): `contents.set-visibility` hides an entity, chain or residue (an Entities row,
   `@<structure>/entities/<entity>[/<chain>[/<residue>]]`) or any target from every component of the structure, kept on
   the structure cell (`struct:contents-hidden:`); each component selects its target less them, so an emptied one comes

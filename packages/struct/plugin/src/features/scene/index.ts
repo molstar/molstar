@@ -9,7 +9,6 @@
 // `scene.read-node`, a node's params for a view's form (`read-node.ts`).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginContext } from '@molstar/plugin/context';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -65,42 +64,32 @@ const CellKinds = [
 /** The Components group's id under a structure: its eye's node. */
 export const ComponentsGroup = '/components';
 
-/** The components a group's eye hid, kept on the structure cell (and so in a session). */
+/** The tag an earlier Components eye kept on the structure (which components it hid): ignored, dropped when touched. */
 const HiddenTag = `${InternalTagPrefix}components-hidden:`;
 
-/** The components the Components group's eye hid, if it is off. */
-export function componentsHidden(engine: PluginContext, structure: Ref): readonly Ref[] | undefined {
-  const tag = engine.state.data.cells.get(structure)?.transform.tags?.find((t) => t.startsWith(HiddenTag));
-  return tag ? (JSON.parse(tag.slice(HiddenTag.length)) as Ref[]) : undefined;
-}
-
 /**
- * The Components group's eye (F-SCENE-2): off hides the shown components and keeps which on the structure; on shows
- * exactly those again. Desired state.
+ * The Components group's eye (F-SCENE-2): every component of the structure shown or hidden, as the components' own
+ * eyes say (desired state, nothing remembered). A session that carries the old memory tag reads as the eyes say; the
+ * tag goes the first time the command runs.
  */
 async function setComponentsVisible(ctx: StructFeatureContext, structure: Ref, visible: boolean) {
   const { engine } = ctx;
   const node = nodeOf(ctx.models.scene, structure, ['structure'], 'structure');
-  const hidden = componentsHidden(engine, structure);
-  if ((hidden === undefined) === visible) {
+  const stale = cellOf(engine, structure).transform.tags?.filter((t) => t.startsWith(HiddenTag)) ?? [];
+  if (stale.length) {
+    const b = engine.build();
+    for (const tag of stale) b.to(structure).untag(tag);
+    await b.commit();
+  }
+  const todo = ctx.models.scene
+    .children(structure, 'components')
+    .value.filter((c) => c.visible !== visible)
+    .map((c) => c.id);
+  if (todo.length === 0) {
     return Unchanged(`The components of '${node.label}' are already ${visible ? 'shown' : 'hidden'}`);
   }
-  const b = engine.build();
-  if (visible) {
-    const tag = cellOf(engine, structure).transform.tags!.find((t) => t.startsWith(HiddenTag))!;
-    b.to(structure).untag(tag);
-    await b.commit();
-    for (const ref of hidden!) if (engine.state.data.cells.has(ref)) setCellVisible(engine, ref, true);
-    return Changed(`Shown the components of '${node.label}'`);
-  }
-  const shown = ctx.models.scene
-    .children(structure, 'components')
-    .value.filter((c) => c.visible)
-    .map((c) => c.id);
-  b.to(structure).tag(`${HiddenTag}${JSON.stringify(shown)}`);
-  await b.commit();
-  for (const ref of shown) setCellVisible(engine, ref, false);
-  return Changed(`Hidden the components of '${node.label}'`);
+  for (const ref of todo) setCellVisible(engine, ref, visible);
+  return Changed(`${visible ? 'Shown' : 'Hidden'} the components of '${node.label}'`);
 }
 
 export function sceneCommands(ctx: StructFeatureContext): StructCommand[] {
