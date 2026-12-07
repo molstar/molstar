@@ -79,8 +79,12 @@ describe('what the canvas composes shows; what it does not is hidden', () => {
   it('a canvas composing every effect and pass: every row, the effects’ order', async () => {
     const m = await on(Everything);
     expect(lookParts(m.card)).toEqual(expect.arrayContaining([...Effects, 'illumination', 'effectOrder']));
+    // every row drawn; the device gives no reason (Illumination's budget and pace wait on its switch: below)
     for (const path of [...PassRows, ...EffectRows])
-      for (const row of deviceRow(m, path)) expect(row, path).toMatchObject({ hidden: false, reason: undefined });
+      for (const row of deviceRow(m, path)) {
+        expect(row.hidden, path).toBe(false);
+        if (!path.startsWith('illumination')) expect(row.reason, path).toBeUndefined();
+      }
   });
 
   it('a canvas composing nothing: no effect, no illumination, no order; the passes’ and effects’ device rows hidden', async () => {
@@ -156,11 +160,30 @@ describe("illumination's rows depend on its own switch", () => {
     expect(form.disabledBy('steps').value).toEqual({ path: 'steps', reason });
   });
 
-  it("where the device cannot draw it, the device's reason covers the form, not this one", async () => {
+  it('its device rows, the budget and pace, follow the switch in the card and in Settings', async () => {
+    const m = await on(Everything);
+    const rows = ['illuminationBudget', 'illuminationPace'];
+    expect(deviceRow(m, rows[0]).map((r) => r.reason)).toEqual([reason, reason]);
+    expect(deviceRow(m, rows[1]).map((r) => r.reason)).toEqual([reason, reason]);
+    // the rows around them are not Illumination's
+    expect(deviceRow(m, 'sharpening').map((r) => r.reason)).toEqual([undefined, undefined]);
+    m.card.form('illumination').set('enabled', true);
+    await m.plugin.settle();
+    for (const row of rows) expect(deviceRow(m, row).map((r) => r.reason), row).toEqual([undefined, undefined]);
+    m.card.form('illumination').set('enabled', false);
+    await m.plugin.settle();
+    expect(deviceRow(m, rows[0]).map((r) => r.reason)).toEqual([reason, reason]);
+  });
+
+  it("where the device cannot draw it, the device's reason covers the rows and the budget, not this one", async () => {
     const m = await on(Limited);
-    expect(m.card.form('illumination').disabledBy('steps').value?.reason).toBe(
-      'Not supported by this device (no compute shaders).',
-    );
+    const form = m.card.form('illumination');
+    // the switch is off here too: the turn-on reason is what would show without the device's
+    expect(form.values.value.enabled).toBe(false);
+    const device = 'Not supported by this device (no compute shaders).';
+    expect(form.disabledBy('steps').value).toEqual({ path: '', reason: device });
+    for (const row of ['illuminationBudget', 'illuminationPace'])
+      expect(deviceRow(m, row).map((r) => r.reason), row).toEqual([device, device]);
   });
 });
 

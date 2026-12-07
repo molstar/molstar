@@ -99,12 +99,19 @@ export function deviceParamsOf(params: PD.Params, drawn: CanvasDrawn | undefined
   return out;
 }
 
-/** Disables a device form's rows the device cannot draw, with why (enabled again where it can). */
-export function disableDevice(form: ParamsFormModel, drawn: CanvasDrawn | undefined) {
+/** The device rows that only mean something while Illumination is on (its budget and pace). */
+const IlluminationRows: ReadonlySet<string> = new Set(['illuminationBudget', 'illuminationPace']);
+
+/**
+ * Disables a device form's rows the device cannot draw, with why (enabled again where it can); `illuminationOn` false:
+ * Illumination's budget and pace too, the same reason as its own rows (`disableWhileOff`), the device's first.
+ */
+export function disableDevice(form: ParamsFormModel, drawn: CanvasDrawn | undefined, illuminationOn = true) {
   const params = form.params as PD.Params;
   for (const [path, f] of Object.entries(DeviceFeatures)) {
     if (!(path.split('/')[0] in params)) continue;
-    form.disable(path, drawn ? reasonOf(drawn, f) : undefined);
+    const off = !illuminationOn && IlluminationRows.has(path) ? DependsOnEnabled.illumination : undefined;
+    form.disable(path, (drawn ? reasonOf(drawn, f) : undefined) ?? off);
   }
 }
 

@@ -186,6 +186,8 @@ export class SettingsViewModel {
     });
     const all = DeviceParams as unknown as PD.Params;
     const drawn = plugin.models.canvas.drawn;
+    const illumination = plugin.models.canvas.look();
+    const illuminationOn = () => illumination.value.illumination?.on !== false;
     const deviceGroups = () =>
       DeviceSettingsGroups.map(([id, title, keys]) => {
         const params = deviceParamsOf(Object.fromEntries(keys.map((k) => [k, all[k]])) as PD.Params, drawn.value);
@@ -193,7 +195,7 @@ export class SettingsViewModel {
         const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
           transactions: { begin: (path) => deviceEdit(plugin, topName(path)) },
         });
-        disableDevice(form, drawn.value);
+        disableDevice(form, drawn.value, illuminationOn());
         return { id, title, area: 'device' as const, form, keys };
       });
     let deviceForms = deviceGroups();
@@ -208,7 +210,7 @@ export class SettingsViewModel {
       drawn.subscribe((d) => {
         const key = drawnParamsKey(d);
         if (key === drawnKey) {
-          for (const g of deviceForms) disableDevice(g.form, d);
+          for (const g of deviceForms) disableDevice(g.form, d, illuminationOn());
           return;
         }
         drawnKey = key;
@@ -216,6 +218,8 @@ export class SettingsViewModel {
         this.#groups.set(groups());
       }),
     );
+    // Illumination switched: its budget and pace follow
+    this.#subs.push(illumination.subscribe(() => deviceForms.forEach((g) => disableDevice(g.form, drawn.value, illuminationOn()))));
     // Forget everything's question does not outlive a change of the search
     this.#subs.push(this.query.subscribe(() => this.confirming.set(false)));
     // the forms follow what changed elsewhere (a host, another tab, Forget)

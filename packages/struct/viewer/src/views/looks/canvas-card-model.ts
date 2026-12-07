@@ -225,7 +225,7 @@ export class CanvasCardModel {
         }
         for (const s of this.#sections.value)
           for (const f of s.forms)
-            if (s.device) disableDevice(f.form, drawn);
+            if (s.device) disableDevice(f.form, drawn, this.#illuminationOn());
             else {
               disableLookSection(f.form, drawn, f.id as CanvasLookSection);
               disableWhileOff(f.form, drawn, f.id as CanvasLookSection);
@@ -266,7 +266,7 @@ export class CanvasCardModel {
       const form = new ParamsFormModel(params, Object.fromEntries(keys.map((k) => [k, values[k]])) as never, {
         transactions: { begin: (path) => this.#deviceEdit(path) },
       });
-      disableDevice(form, drawn);
+      disableDevice(form, drawn, this.#illuminationOn());
       this.#device.set(id, form);
       return { id, title, form };
     });
@@ -355,10 +355,16 @@ export class CanvasCardModel {
   /** The look loaded into the forms, in place (committed ⊕ pending; a held row keeps what is being edited). */
   #follow() {
     const look = this.#look.value;
+    for (const form of this.#device.values()) disableDevice(form, this.#drawn.value, this.#illuminationOn());
     for (const [id, form] of this.#forms) {
       form.load(formValues(look, id, this.#wrapped, this.#drawn.value) as never);
       disableWhileOff(form, this.#drawn.value, id);
     }
+  }
+
+  /** Whether the look draws Illumination (its budget and pace mean nothing otherwise). */
+  #illuminationOn(): boolean {
+    return this.#look.value.illumination?.on !== false;
   }
 
   dispose() {
