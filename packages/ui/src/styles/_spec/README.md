@@ -676,9 +676,9 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   control.
 - **The eye's column**: a row's "…" is `RowMore`; a row without a menu keeps its slot empty, so the eye before it is in
   one column on every row of a list (a layer list's rows and its Extras'). **An eye** is a ghost `Button` toggle of one
-  name ("Visibility of <name>": tree §2, legend §1), pressed while what it names shows, marked `data-eye`: its press
-  look (the active fill and edge) stays on the hidden one, as its eye-off, the shown one drawn as a ghost; hover and
-  press as any button's.
+  name ("Visibility of <name>": tree §2, legend §1), pressed while what it names shows, marked `data-eye`: no pressed
+  fill or edge in either state, its icon (eye, eye-off) its look; hover and press as any ghost's. Why: a pressed look on
+  the hidden eye said the opposite of its `aria-pressed`, and on the shown one it would fill every row's eye.
 - **A tree's height**: at least five rows in a part that fits it, then it hugs its rows; a step of padding below its
   last row (tree §1).
 - **A resize bar's double-click** fits its pane to its content (a band's panel, the side panel): shell §3.3.

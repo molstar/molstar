@@ -58,14 +58,9 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
     color: var(--msui-text-subtle);
   }
 
-  &[data-eye][aria-pressed="true"]:not(:active) {
+  &[data-eye][aria-pressed]:not(:active) {
     box-shadow: none;
     background: none;
-  }
-
-  &[data-eye][aria-pressed="false"] {
-    background: var(--msui-control-active);
-    box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
 
   &[data-eye]:hover:not(:disabled, [aria-disabled="true"], :active) {

@@ -19,13 +19,13 @@ what it lists when the app asks it to. Code comments cite its sections (`legend 
   within a legend: entries sharing one (a label repeated, no `id`) act as one, and an acting legend says so once
   (`console.warn`). Why not a position added to the label: the app keys `shown` and `selected` by ids it knows.
   - `shown` with `toggle(id)`: an **eye** at the entry's end, a toggle of one name, "Visibility of <label>", pressed
-    while the entry shows: `aria-pressed` alone carries the state (`data-eye`: the press look stays on the hidden one,
-    as its eye-off, styles §10). Why one name: a name that flipped with the state ("Hide"/"Show") was read as the action
-    and the state at once, and a voice user's words stopped matching it after a press. A hidden entry's eye is a state
-    of the entry (`rowState`): it shows while idle; a shown one's on the entry's hover or focus, as a row's actions
-    (styles §8.5). A hidden entry (`data-legend-hidden`) draws its mark and label in the muted ink, over a selected
-    one's accent (the color is set on the mark's slot, so the entry's rule can set the mark's own). Why: a hidden entry
-    reads hidden at a glance, as a hidden layer does, not only by its eye.
+    while the entry shows: `aria-pressed` alone carries the state (`data-eye`: no pressed look, its icon says it, styles
+    §10). Why one name: a name that flipped with the state ("Hide"/"Show") was read as the action and the state at once,
+    and a voice user's words stopped matching it after a press. A hidden entry's eye is a state of the entry
+    (`rowState`): it shows while idle; a shown one's on the entry's hover or focus, as a row's actions (styles §8.5). A
+    hidden entry (`data-legend-hidden`) draws its mark and label in the muted ink, over a selected one's accent (the
+    color is set on the mark's slot, so the entry's rule can set the mark's own). Why: a hidden entry reads hidden at a
+    glance, as a hidden layer does, not only by its eye.
   - `selected` with `select(id)`: the **label a button** that selects; the selected entry is `aria-current`, its label
     bold in the accent.
   - `menu(id, anchor, { keyboard, onClose })`: a **⋯** per entry on hover (`aria-haspopup="menu"`, its click never
