@@ -136,8 +136,8 @@ spec's sections (`stage §2`). The code is the truth for how.
 - **The bottom row stays down** (the status and its notices, the row's slots, the corner's toolbar): on the stage's
   bottom edge at every width, whatever shows or goes in it; nothing lifts it, and the corner's toolbar never moves when
   a row slot, a notice or a toast comes. What the app draws at the canvas's bottom (a scale line) may be covered at a
-  narrow stage; `reserve` keeps its width clear where there is room. Why: the authors: a toolbar that jumped as a bar
-  or a toast came read as broken, a scale line covered now and then does not.
+  narrow stage; `reserve` keeps its width clear where there is room. Why: the authors: a toolbar that jumped as a bar or
+  a toast came read as broken, a scale line covered now and then does not.
 - **`reserve`** (px, a value or a state; default 0): the bottom centre's width kept clear (`--msui-stage-reserve`, the
   `chips` column's minimum; not while compact): the status and the corner share the rest, so the status never runs under
   what the canvas draws at the middle of its bottom edge (a scale line). Why: the stage does not know what is drawn.
