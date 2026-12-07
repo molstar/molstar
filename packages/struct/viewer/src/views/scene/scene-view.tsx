@@ -35,6 +35,7 @@ import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import { SourceView, StructureFacts } from './scene-source-view.js';
 import { FocusKey, isRecentFocusKey, type SceneFocusHost } from './scene-focus.js';
 import { DoubleClickMs } from './scene-pick.js';
+import { inCascade } from './scene-cascade.js';
 import { nodeIcon, type SceneRow, SceneTreeModel, shareScenePicked } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
 import { Eye } from './scene-eye.js';
@@ -178,13 +179,33 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
       <LiveIcon name={model.icon(row)} />
     ),
     label,
-    description: model.facts(row),
+    description: rowLine(model, row, visible),
     muted: visible ? derive(model.own(row)!, (v) => !v) : undefined,
     trailing,
     // its eye's run under way: the row says so (`aria-busy`), the eye shows the spinner (styles §8.5)
     working: visible ? model.pending.busy(row.key) : undefined,
   };
 }
+
+/**
+ * A row's line: its facts, and "some hidden" while a parent's row draws but something under it is hidden (its eye then
+ * reads hidden: the cascade's two states, viewer › Scene › Tree, ui tree §2), so the row says why its eye is off.
+ */
+function rowLine(
+  model: SceneTreeModel,
+  row: SceneRow,
+  visible: ReadonlyState<boolean> | undefined,
+): ReadonlyState<string> {
+  const facts = model.facts(row);
+  // a row outside the cascade reads its own state: nothing under it to be hidden
+  const cascaded = inCascade(row.type === 'node' ? row.kind : undefined, row.type === 'group' ? row.group : undefined);
+  const own = visible && cascaded ? model.own(row) : undefined;
+  if (!visible || !own) return facts;
+  return derive([facts, own, visible], (f, o, v) => (o && !v ? (f ? `${f} · ${SomeHidden}` : SomeHidden) : f));
+}
+
+/** A parent's line while it draws and something under it is hidden. */
+const SomeHidden = 'some hidden';
 
 /** Rename a component in place: a field over its row, Enter keeps, Escape leaves it. */
 function Rename(props: { model: SceneTreeModel; id: string; anchor: HTMLElement }) {

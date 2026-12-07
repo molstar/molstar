@@ -83,6 +83,31 @@ describe('Scene', () => {
     expect(eye()!.getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('a parent shown with a child hidden: its eye reads hidden, its line says "some hidden", the row not dimmed', async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const child = S.plugin.models.scene.children(comp.id).value[0];
+    const eye = () => button(rowOfNode(comp.id), `Visibility of ${label}`)!;
+    expect(rowText(rowOfNode(comp.id))).not.toContain('some hidden');
+    await S.plugin.commands.run('scene.set-visibility', { node: child.id, visible: false });
+    await settle();
+    // the parent itself draws: its eye in the cascade's hidden state, its line says why
+    expect(S.plugin.models.scene.get(comp.id)!.visible).toBe(true);
+    expect(eye().getAttribute('aria-pressed')).toBe('false');
+    expect(rowText(rowOfNode(comp.id))).toContain('some hidden');
+    expect(rowOfNode(comp.id).hasAttribute('data-muted')).toBe(false);
+    // the parent hidden too: hidden, not "some hidden"
+    await S.plugin.commands.run('scene.set-visibility', { node: comp.id, visible: false });
+    await settle();
+    expect(rowOfNode(comp.id).hasAttribute('data-muted')).toBe(true);
+    expect(rowText(rowOfNode(comp.id))).not.toContain('some hidden');
+    // all shown again: the line as it was
+    await click(eye());
+    expect(eye().getAttribute('aria-pressed')).toBe('true');
+    expect(rowText(rowOfNode(comp.id))).not.toContain('some hidden');
+  });
+
   it('two structures, even of one name: no two rows eyes share a name (the structure after the parent)', async () => {
     await open();
     const names = () =>

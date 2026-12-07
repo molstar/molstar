@@ -131,6 +131,9 @@ comments cite its sections (`tree §3`).
   and what reads shown is worked out once a change of the roots or `shown`, for every row: a change of what `childrenOf`
   returns is not followed (the app gives new roots for it). Why: an eye that hides only its own row leaves its children
   drawn, and a press that writes key by key wakes the app once a key.
+  - **Two states, no mixed one**: a parent partly hidden (itself shown, something under it hidden) reads hidden, and its
+    row's line (its description) says so in the host's words, the row not dimmed (it draws). Why: two states keep one
+    meaning for a press (show all, else hide all), and the line says why the eye reads hidden on a row that draws.
 
 ## 3. The fold
 

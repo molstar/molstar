@@ -565,10 +565,11 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   an icon (ui's styles §4.1); a tree row, a band and a hover label share it. Why the viewer's: its one caller; ui names
   no domain. A hidden node's row dims. **A parent's eye** (the Components group, a component, a volume, a particle list;
   `scene-cascade.ts`) is ui's cascading eye (ui tree §2, `cascadeShown`): it reads shown only while it and everything
-  under it is shown (hidden otherwise: the tree spec has no mixed state), and a press shows all of them when any is
-  hidden, else hides all, as one gesture of `scene.set-visibility` runs, asked at once, through the viewer's `run` (one
-  undo step while the command is a commit, none with `scene.visibilityUndoable` off, as a leaf's; only the nodes that
-  differ run); the status line says the row pressed, once ("Shown the components of '1CBS'", "Hidden 'Ligand'":
+  under it is shown (hidden otherwise: the tree spec has no mixed state; a parent that draws with something under it
+  hidden says "some hidden" after its facts on its line, `rowLine`), and a press shows all of them when any is hidden,
+  else hides all, as one gesture of `scene.set-visibility` runs, asked at once, through the viewer's `run` (one undo
+  step while the command is a commit, none with `scene.visibilityUndoable` off, as a leaf's; only the nodes that differ
+  run); the status line says the row pressed, once ("Shown the components of '1CBS'", "Hidden 'Ligand'":
   `gesture-words.ts`, the words of the gesture the status bridge puts over each run's own), a leaf's press its own
   words, Undo as for a leaf; the row dims by its own eye only. A child shown alone under a hidden parent reads shown,
   its parent hidden. A particle list's press leaves its cell box as it is (a helper, not content); a volume's reaches
