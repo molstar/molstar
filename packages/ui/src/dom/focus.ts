@@ -160,6 +160,11 @@ export interface RovingFocusOptions {
    * that still shows.
    */
   preferred?(items: readonly HTMLElement[]): HTMLElement | undefined;
+  /**
+   * The stop goes back to `preferred` when the focus leaves the group (Tab comes back in on the selected item, not the
+   * last focused); with none preferred, the stop stays on the last focused. Default false: the last focused keeps it.
+   */
+  resetOnLeave?: boolean;
   /** Attributes whose change can move the Tab stop (besides items added, removed or `hidden`). */
   attributes?: readonly string[];
   /**
@@ -205,7 +210,9 @@ export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () 
       focused.focus({ preventScroll: true });
     } else if (active) focusedAt = -1;
     seen = all;
-    const current = focused ?? preferred(all) ?? all[0];
+    // with `resetOnLeave`, no preferred item keeps the stop where it was (the last focused), before the first
+    const kept = options.resetOnLeave && last && all.includes(last) ? last : undefined;
+    const current = focused ?? preferred(all) ?? kept ?? all[0];
     last = current;
     for (const t of all) {
       const v = t === current ? 0 : -1;
@@ -241,6 +248,18 @@ export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () 
   // Scoped (dom §6): detached while the scope is paused, gone with it (or with the returned function).
   const offKey = on(root, 'keydown', onKey);
   const offFocus = on(root, 'focusin', settle);
+  // The focus leaving the group (`resetOnLeave`): the stop goes back to `preferred`, so Tab comes back in there, not on
+  // the item last focused. Once the focus has moved (a focus lost with its item is `keepFocus`'s).
+  const offLeave = options.resetOnLeave
+    ? on<FocusEvent>(root, 'focusout', (e) => {
+        const to = e.relatedTarget;
+        if (to instanceof Node && root.contains(to)) return;
+        const from = e.target as HTMLElement;
+        DomHost.queueMicrotask(() => {
+          if (from.isConnected && !root.contains(deepActiveElement(root.ownerDocument) ?? null)) settle();
+        });
+      })
+    : () => {};
   // the focus moved away (a press elsewhere, Tab out): not lost with its item, so nothing to give back
   const offBlur = options.keepFocus
     ? on<FocusEvent>(root, 'focusout', (e) => {
@@ -266,6 +285,7 @@ export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () 
     ended = true;
     offKey();
     offFocus();
+    offLeave();
     offBlur();
     observer.disconnect();
   };

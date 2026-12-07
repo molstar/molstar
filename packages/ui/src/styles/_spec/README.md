@@ -540,8 +540,10 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   body a form level in. Why: options behind ⋯ › Options took two presses and sat flush with the panel; full-width accent
   folds read as a card's header (the author).
 - **A row that is an item** (a listbox's option, a check, a focusable row) hovers and is picked as a tree row is: the
-  control hover step, the selected fill (`aria-selected`), nothing else (no accent edge, no box); a row of facts does
-  neither. Why: a list and a tree side by side read as one kind of list; each view drew its own picked row.
+  control hover step, the selected fill (`aria-selected`), nothing else (no accent edge, no box); its focus ring inside
+  it (`outline-offset: -2px`), whole in every list (`components/list/_test/list-rings.browser.ts`: outside, a scrolling
+  list's edges cut it to its top and bottom lines); a row of facts does neither. Why: a list and a tree side by side
+  read as one kind of list; each view drew its own picked row.
 - **Many picked rows** (a selection, tree §1): every member takes the selected fill and nothing else; members next to
   each other are one block (no gap, no inner line: the corners square where they meet); a row lit from elsewhere (a
   hover on the canvas, a member of a selected parent) the lit step (`--msui-control-lit`: at least a step above the

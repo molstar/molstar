@@ -12,6 +12,7 @@ story's scenes, a structure's models, a spin) is the app's.
 | `labels.ts`         | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)        |
 | `playback.tsx`      | `PlaybackDeck`, `StepperRow`, `StepCard`, `MuteButton` (§3); `PlaybackBar` (§4)                  |
 | `timeline-row.tsx`  | `TimelineRow` (§3): a file of its own, so a start that uses the bar alone does not carry the row |
+| `step-list.tsx`     | `StepList`: the steps' list, the stepper's and the bar's (§3, §4)                                |
 | `bar-model.ts`      | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)    |
 
 ## 1. Three kinds
@@ -56,6 +57,12 @@ story's scenes, a structure's models, a spin) is the app's.
   title), past it "i / N", a button that opens the titles' list under the row (a filter from 12, by title or a step's
   number; a pick goes there and closes it; Esc closes it; the focus comes back to the button). Previous, play, next,
   then `actions` (a `MuteButton`).
+- **The steps' list** opens with the current step in view (centred in its rows once laid out), the focus on the filter
+  (else on the current step). Its rows are one Tab stop, the current step's (else the first shown): Tab from the filter
+  lands there; ↑↓ move between the rows, stopping at the ends, Home and End to them; ↓ or ↑ in the filter goes into the
+  rows, at the current step when it shows (else the first, or for ↑ the last), as a select's search does, and ↑ on the
+  first row back to the filter (a modified arrow in it, and an IME's key, is the field's). Why: only Tab reached the
+  rows, every row a Tab stop from the first, the current step out of view.
 - **`StepCard`**: the title, the stepper's controls from two steps on, the description in its own scroll. A first
   heading that repeats the title (`headingRepeatsTitle`: trimmed, case and whitespace aside, either a prefix of the
   other) keeps its place and the title goes (its place kept empty). Why: the heading is the author's words in their own
@@ -99,7 +106,8 @@ story's scenes, a structure's models, a spin) is the app's.
   one: the row and the line swap as the clock comes and goes; a control that held the focus when its clock went gives it
   to the line (the row's group, `tabindex=-1`), never the page (dom §7).
 - A row's leading icon is shown unless `lead={false}`: a host whose row already has the icon in its slot (a tree row)
-  turns it off, so the row has one icon.
+  turns it off, so the row has one icon. It is decoration (hidden from the accessibility tree, no pointer, no hover
+  fill, a press does nothing): the position opens the list.
 - Play is one button whose name says what a press does (Play, Pause). Buttons are sm ghost, muted over content.
 - Not here: a periodic box, or an app's names for what it plays (its `label`, its `labels`).
 

@@ -447,6 +447,10 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   &:hover:not([aria-disabled="true"]) {
     background: var(--msui-control-hover);
   }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 .msui-shell-view-row[aria-disabled="true"] {

@@ -52,8 +52,8 @@ export function listHeight(count: number): string {
  * (`components/list`, rows of their own heights on this window's `offsets`); a tree's extra lines (Show all, Loading…)
  * are rows of their own.
  */
-/** What in a row is a control of its own (a press on it is the control's, not the row's). */
-const RowControls = 'button, [tabindex], input, select, textarea, a[href], [contenteditable]';
+/** What in a row is a control of its own (a press on it is the control's, not the row's; a label is its field's). */
+const RowControls = 'button, [tabindex], input, select, textarea, a[href], [contenteditable], label';
 
 export function VirtualList<T, K = unknown>(props: {
   items: ReadonlyState<readonly T[]>;
@@ -65,7 +65,7 @@ export function VirtualList<T, K = unknown>(props: {
   /**
    * The selection its rows show and the grammar they go through (selection §1, as a tree's: tree §1): the list
    * `aria-multiselectable`, each row (the element `children` returns) `aria-selected`; a press on a row is
-   * `fromPointer` (one listener, on the window), Mod+A and Escape `fromKey`. On a focused row ↑↓ move the focus a row
+   * `fromPointer` (one listener, on the window), the row pressed focused (Shift and Mod too), Mod+A and Escape `fromKey`. On a focused row ↑↓ move the focus a row
    * (scrolled into view), Home and End to the ends, Shift+↑↓ ranges to the row moved to (`extendFrom`). One Tab stop:
    * the row last focused, else the last member, else the first; Tab into the list rings the last member when one is
    * shown. A row
@@ -284,7 +284,12 @@ export function VirtualList<T, K = unknown>(props: {
     let row = e.target instanceof Element ? e.target : null;
     while (row && row.parentElement !== windowEl) row = row.parentElement;
     if (!row || !rowKeys.has(row) || row.getAttribute('aria-disabled') === 'true') return;
-    selection!.fromPointer(e, rowKeys.get(row) as K);
+    if (!selection!.fromPointer(e, rowKeys.get(row) as K)) return;
+    // the cursor on the row pressed, Shift and Mod too (selection §1: the arrows move from it); a Shift press's focus
+    // is not the browser's (its mousedown's default is not done). A press on a control in the row keeps its focus.
+    const control = e.target instanceof Element ? e.target.closest(RowControls) : null;
+    if (row instanceof HTMLElement && (!control || control === row || !row.contains(control)))
+      row.focus({ preventScroll: true });
   };
   /**
    * A key on a focused row (selection §1): ↑↓ a row, Home and End to the ends, the row moved to scrolled into view

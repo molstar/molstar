@@ -385,6 +385,10 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   &[aria-current] {
     color: var(--msui-accent);
   }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 .msui-playback-listIndex {

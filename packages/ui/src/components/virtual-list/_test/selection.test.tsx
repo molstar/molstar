@@ -337,3 +337,50 @@ describe('VirtualList with a selection: its role and name', () => {
     dispose();
   });
 });
+
+describe('a press in a VirtualList row', () => {
+  it('focuses the row; one on a label in the row leaves the focus on its field (a label is the field’s)', () => {
+    const items = state<readonly string[]>(ids);
+    const selected = state<ReadonlySet<string>>(new Set());
+    const selection = new ListSelection<string>({
+      port: { value: selected, set: (keys) => selected.set(new Set(keys)), clear: () => selected.set(new Set()) },
+      rows: () => items.value,
+    });
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(
+      () => (
+        <VirtualList items={items.asReadonly} itemKey={(k) => k} selection={selection} role="listbox" aria-label="List">
+          {(k) => (
+            <ViewRow
+              role="option"
+              tabIndex={-1}
+              label={k}
+              data-k={k}
+              trailing={
+                <span>
+                  <label data-label={k}>Note</label>
+                  <input type="text" aria-label={`Note ${k}`} data-field={k} />
+                </span>
+              }
+            />
+          )}
+        </VirtualList>
+      ),
+      container,
+    );
+    flush();
+    const row = (k: string) => container.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
+    row('b').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    flush();
+    expect(document.activeElement).toBe(row('b'));
+    const field = container.querySelector<HTMLInputElement>('[data-field="c"]')!;
+    field.focus();
+    container
+      .querySelector<HTMLElement>('[data-label="c"]')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    flush();
+    expect(document.activeElement).toBe(field);
+    dispose();
+  });
+});

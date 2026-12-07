@@ -17,7 +17,6 @@ import { Icon, type IconName } from '../icon/icon.js';
 import { Markdown } from '../markdown/markdown.js';
 import { Popover } from '../popover/popover.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
-import { TextInput } from '../text-input/text-input.js';
 import { captionName } from '../toolbar/caption-name.js';
 import { classes } from './_generated/playback.module.css.js';
 import {
@@ -29,13 +28,12 @@ import {
   pressClip,
 } from './bar-model.js';
 import { DefaultPlaybackLabels, type PlaybackLabels } from './labels.js';
+import { StepList } from './step-list.js';
 import { headingRepeatsTitle, type StepperModel } from './stepper-model.js';
 import { clamped, formatPosition, type PositionFormat } from './timeline-model.js';
 
 /** Up to this many steps, the position is dots; past it, "i / N" opening the list of their titles. */
 export const MaxDots = 7;
-/** From this many steps, the list has a filter. */
-const FilterFrom = 12;
 
 /** No value (a model's missing optional state): shared with the timeline row. */
 export const None: ReadonlyState<undefined> = new State(undefined);
@@ -275,87 +273,6 @@ function Dots(props: { model: StepperModel; label: ReadonlyState<string> }) {
         )}
       </For>
     </span>
-  );
-}
-
-/**
- * Many steps: their titles (under the card's bar, or in the bar's position's popover), filterable when long (by title,
- * or by a step's number), the current one marked; a pick or Esc closes it.
- */
-function StepList(props: {
-  model: Pick<StepperModel, 'count' | 'index' | 'titles' | 'goTo'>;
-  label: ReadonlyState<string>;
-  labels: PlaybackLabels;
-  onClose(): void;
-}) {
-  const { model, labels } = props;
-  const filter = state('');
-  const rows = derive([model.titles, filter], (titles, f) => {
-    const q = f.trim().toLowerCase();
-    const out: { title: string; index: number }[] = [];
-    for (let index = 0; index < titles.length; index++)
-      // a number is its step too ("12": the twelfth, with the titles that say 12)
-      if (!q || titles[index].toLowerCase().includes(q) || String(index + 1) === q)
-        out.push({ title: titles[index], index });
-    return out;
-  });
-  const current = new KeyedSelector(model.index);
-  let first: HTMLElement | undefined;
-  queueMicrotask(() => first?.focus());
-  return (
-    <div
-      class={classes.list}
-      onKeyDown={(e: KeyboardEvent) => {
-        if (e.key !== 'Escape' || e.defaultPrevented) return;
-        e.preventDefault();
-        e.stopPropagation();
-        props.onClose();
-      }}
-    >
-      <Show when={derive(model.count, (c) => c >= FilterFrom)}>
-        {() => (
-          <span
-            ref={(el: HTMLElement) => {
-              first = el.querySelector('input') ?? undefined;
-            }}
-          >
-            <TextInput
-              search
-              size="sm"
-              aria-label={labels.filterSteps(props.label.value)}
-              placeholder={labels.filter}
-              value={filter}
-              onInput={(v) => filter.set(v)}
-            />
-          </span>
-        )}
-      </Show>
-      <ScrollArea class={classes.listRows} contentClass={classes.listRowsContent}>
-        <ul class={classes.listItems} aria-label={props.label}>
-          <For each={rows} by={(r) => r.index}>
-            {(r) => (
-              <li>
-                <button
-                  type="button"
-                  class={classes.listRow}
-                  aria-current={derive(current.key(r.index), (c) => (c ? 'step' : undefined))}
-                  ref={(el: HTMLElement) => {
-                    if (!first && r.index === Math.max(0, model.index.value)) first = el;
-                  }}
-                  onClick={() => {
-                    model.goTo(r.index);
-                    props.onClose();
-                  }}
-                >
-                  <span class={classes.listIndex}>{String(r.index + 1)}</span>
-                  <span class={classes.listTitle}>{r.title}</span>
-                </button>
-              </li>
-            )}
-          </For>
-        </ul>
-      </ScrollArea>
-    </div>
   );
 }
 

@@ -132,6 +132,24 @@ const Rows = [
     },
   },
   {
+    name: 'a press moves the focus to the row pressed, with Mod or Shift too; Shift+↓ then grows the range',
+    mac: 'both',
+    async run(t, a) {
+      await a.click(t.keys[2]);
+      expect(t.focused()).toBe(t.keys[2]);
+      await a.click(t.keys[5], a.mod());
+      expect(t.focused()).toBe(t.keys[5]);
+      expectMembers(t, k(t, 2, 5));
+      await a.click(t.keys[7], { shiftKey: true });
+      expect(t.focused()).toBe(t.keys[7]);
+      expectMembers(t, range(t, 5, 7));
+      // the cursor is on the row pressed, not on the anchor: Shift+↓ moves from it and the range grows
+      await a.key({ key: 'ArrowDown', shiftKey: true });
+      expect(t.focused()).toBe(t.keys[8]);
+      expectMembers(t, range(t, 5, 8));
+    },
+  },
+  {
     name: '↑↓ move the focus, the selection unchanged',
     async run(t, a) {
       await a.click(t.keys[2]);

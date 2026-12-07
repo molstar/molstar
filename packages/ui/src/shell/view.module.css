@@ -506,6 +506,11 @@
   &:hover:not([aria-disabled="true"]) {
     background: var(--msui-control-hover);
   }
+
+  /* The ring inside the row (styles §8.5): outside it, a scrolling list's edges cut it to its top and bottom lines. */
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 /* A row that is a press it cannot be now (Measure's kind needing more points): greyed as a menu's row is, no hover; its
