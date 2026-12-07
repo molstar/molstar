@@ -186,6 +186,13 @@ export class SettingsViewModel {
     options: SettingsViewOptions = {},
   ) {
     this.kept = options.kept ?? NoKept;
+    this.forgetsAll = derive([this.storage, this.kept], (rows, kept) => {
+      const own = kept.map((k) => k.name.toLowerCase()).join(', ');
+      if (rows === 'none') return `Forgets what this browser keeps: ${own}`;
+      return own
+        ? `Forgets everything this viewer keeps, and what this browser keeps: ${own}`
+        : 'Forgets everything this viewer keeps';
+    });
     this.keepsNothing = derive([this.storage, this.kept], (rows, kept) => rows === 'none' && kept.length === 0);
     this.storageShown = derive([this.query, this.storage, this.kept], (t, rows, kept) => {
       const q = t.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -446,6 +453,12 @@ export class SettingsViewModel {
     this.confirming.set(false);
   }
 
+  /**
+   * What Forget everything forgets, in words (its help): the page's items by name, and the viewer's stores where one
+   * keeps; without a store that keeps, the page's items alone.
+   */
+  readonly forgetsAll: ReadonlyState<string>;
+
   /** Forget an item the page keeps (its own forget): no question asked. */
   async forgetKept(item: KeptItem): Promise<string> {
     await item.forget();
@@ -472,6 +485,11 @@ export class SettingsViewModel {
     try {
       // the page's too: everything kept between visits
       for (const item of this.kept.value) await item.forget();
+      // no store that keeps: what the plugin holds is this visit's only, never cleared here (the page's items alone)
+      if (this.storage.value === 'none') {
+        await this.refreshStorage();
+        return 'Forgot what this browser kept';
+      }
       const r = await this.#run('storage.clear', { confirm: true });
       await this.refreshStorage();
       return r.ok ? (r.message ?? 'Forgot everything') : r.message;

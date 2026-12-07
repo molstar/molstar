@@ -343,6 +343,57 @@ describe('Storage lists what the page keeps (StructViewerOptions.kept)', () => {
   });
 });
 
+describe("Forget everything with no store that keeps (the page's items alone)", () => {
+  it("forgets the page's items, never this visit's settings; emptied, the focus on Storage's toggle", async () => {
+    const page = await defaultPlugin();
+    const kept = new State<readonly KeptItem[]>([]);
+    kept.set([{ name: 'Theme', value: 'Dark', forget: () => kept.set([]) }]);
+    const v = await mountViewer(page, undefined, { kept });
+    try {
+      // a preference of this visit (the plugin keeps nothing between visits)
+      await page.commands.run('settings.set', { area: 'device', values: { pixelScale: 0.5 } });
+      await loadSettingsPanel();
+      await page.commands.run('view.open', { view: 'core.tab.settings' });
+      await until(async () => {
+        await microtasks();
+        await loadSettingsPanel();
+        return !!v.el.querySelector('[data-settings-group="storage"]');
+      });
+      flush();
+      const storage = v.el.querySelector<HTMLElement>('[data-settings-group="storage"]')!;
+      const head = storage.querySelector<HTMLButtonElement>('button')!;
+      head.click();
+      await until(async () => {
+        await microtasks();
+        flush();
+        return !!storage.querySelector('[data-settings-forget-all]');
+      });
+      const forgetAll = () => storage.querySelector<HTMLButtonElement>('[data-settings-forget-all] button')!;
+      // it says what it forgets: the page's theme
+      expect(forgetAll().getAttribute('aria-description')).toBe('Forgets what this browser keeps: theme');
+      forgetAll().focus();
+      key(forgetAll(), 'Enter');
+      forgetAll().click();
+      await microtasks();
+      flush();
+      expect(forgetAll().textContent).toBe('Forget everything: sure?');
+      key(forgetAll(), 'Enter');
+      forgetAll().click();
+      await until(async () => {
+        await microtasks();
+        flush();
+        return document.activeElement === head;
+      });
+      expect(kept.value).toEqual([]);
+      expect(storage.querySelector('[data-settings-forget-all]')).toBeNull();
+      expect(page.models.settings.device.value.pixelScale).toBe(0.5);
+    } finally {
+      await v.close();
+      await page.dispose();
+    }
+  });
+});
+
 describe('Storage with a store that keeps', () => {
   it('Forget everything: the first press asks in place, the second forgets; folding withdraws the question', async () => {
     const kept = await testStructPlugin({

@@ -292,7 +292,16 @@ function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
             <Show when={any}>
               {() => (
                 <div class="msui-block" data-settings-forget-all="">
-                  <Button size="sm" onClick={() => void model.forgetEverything().then((t) => t && props.say(t))}>
+                  <Button
+                    size="sm"
+                    title={model.forgetsAll}
+                    aria-description={model.forgetsAll}
+                    onClick={(e: MouseEvent) => {
+                      const from = e.currentTarget as HTMLElement;
+                      // emptied, the list takes the button: the focus goes to Storage's toggle (`forgot`)
+                      void model.forgetEverything().then((t) => t && forgot(from, 0, t));
+                    }}
+                  >
                     {derive(model.confirming, (c) => (c ? 'Forget everything: sure?' : 'Forget everything'))}
                   </Button>
                   <Show when={model.confirming}>
