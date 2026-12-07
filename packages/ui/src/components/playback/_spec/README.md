@@ -148,8 +148,8 @@ story's scenes, a recording's frames, a spin) is the app's.
   (`role="status"`) saying "Step 3 of 8: title" (`labels.barPositionSaid`): the title by keyboard and screen reader.
   With the sequence's `titles` it is a button (`labels.goToStep`) opening the titles' list in a `Popover`, as
   `StepperRow`'s list (a filter from 12, matching a title or a step's number; a pick goes there and closes it; Esc
-  closes it; the focus back on the button), the live region beside it. Why: a long story's nth step is one pick away,
-  not n presses.
+  closes it; the focus back on the button), each move said by the announcer (dom §7: a button is no live region). Why: a
+  long story's nth step is one pick away, not n presses.
 - **Layouts** (`layout`, a value or a state): `full`; `compact` drops the time and the loop mark (the scrubber's value
   text says them). In its own container: under 360 px the time goes, under 280 px the position and the mark.
 - **A floating pill** (raised, a hairline, the float shadow; styles §6), buttons a row high (24 px targets), icons the

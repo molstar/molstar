@@ -9,7 +9,7 @@
 
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Child, flush, render } from '../../dom/index.js';
+import { announcerRegion, type Child, flush, flushAnnouncements, render } from '../../dom/index.js';
 import { StatusChips, StatusLine, StatusPill } from '../status-line.js';
 import { TaskList } from '../task-list.js';
 import { Stage } from '../../stage/stage.js';
@@ -26,6 +26,12 @@ afterEach(() => {
   vi.useRealTimers();
   document.body.innerHTML = '';
 });
+
+/** What the announcer said (dom §7): its messages, a line each. */
+function said(): string[] {
+  flushAnnouncements();
+  return [...(announcerRegion()?.children ?? [])].map((c) => c.textContent ?? '');
+}
 
 function mount(child: () => Child) {
   const host = document.createElement('div');
@@ -68,14 +74,17 @@ describe('StatusPill', () => {
 });
 
 describe('StatusLine', () => {
-  it('speaks each message in its polite region and shows it until it fades', () => {
+  it('says each message by the announcer, a repeat again, and shows it until it fades', () => {
     const status = new StatusModel();
     const host = mount(() => <StatusLine status={status} />);
     status.post('Loaded notes', 'success');
     flush();
-    const region = host.querySelector('[role=status]')!;
-    expect(region.getAttribute('aria-live')).toBe('polite');
-    expect(region.textContent).toBe('Loaded notes');
+    // no region of its own: the announcer's (dom §7)
+    expect(host.querySelector('[role=status], [aria-live]')).toBeNull();
+    expect(said()).toEqual(['Loaded notes']);
+    status.post('Loaded notes', 'success');
+    flush();
+    expect(said()).toEqual(['Loaded notes\u00a0']);
     expect(host.querySelector('[data-kind="success"]')?.textContent).toContain('Loaded notes');
     // 3 s by default (a setting)
     vi.advanceTimersByTime(2900);
@@ -373,8 +382,8 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
       'Dismiss',
     ]);
     expect(pill.querySelector('button button')).toBeNull();
-    // The live region says the message once, not the buttons.
-    expect(host.querySelector('[role=status]')?.textContent).toBe('No entry 9XYZ in the index.');
+    // The announcer says the message once, not the buttons.
+    expect(said()).toEqual(['No entry 9XYZ in the index.']);
     status.retire();
   });
 
@@ -641,13 +650,14 @@ describe('StatusLine scopes (a line a pane, say)', () => {
     flush();
     expect(line('b').textContent).toContain('Camera reset: Stage B');
     expect(line('rest').querySelector('[data-kind]')).toBeNull();
+    // said once, by the line taking the rest (a scope's message too: nothing said twice)
+    expect(said()).toEqual(['Camera reset: Stage B']);
     status.post('Saved the session');
     flush();
     expect(line('b').querySelector('[data-kind]')).toBeNull();
     expect(line('rest').querySelector('[data-kind]')?.textContent).toContain('Saved the session');
-    // One live region in the app (the rest's); the tasks there too.
-    expect(host.querySelectorAll('[role=status]')).toHaveLength(1);
-    expect(line('rest').querySelector('[role=status]')).not.toBeNull();
+    expect(said()).toEqual(['Saved the session']);
+    // the tasks in the line taking the rest
     status.setTasks([{ id: '1', label: 'Loading' }]);
     flush();
     expect(line('rest').querySelector('[data-task]')).not.toBeNull();

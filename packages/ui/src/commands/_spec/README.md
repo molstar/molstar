@@ -454,7 +454,8 @@ the host and an agent reach it.
   the host's keys still reach it. **An IME's keys** (`isComposing`) are never the menu's: Enter takes the composition,
   not a row or the run.
 - **One input, a combobox that keeps the focus**: rows are `option`s in a `listbox`, captions `presentation`; the input
-  names the highlighted one (`aria-activedescendant`). A polite status says what a search found once typing pauses.
+  names the highlighted one (`aria-activedescendant`). The announcer (dom §7) says what a search found once typing
+  pauses.
 - **Browsing** (empty): Suggested (a priority above 0 now, §4.3), Recent, the top-level groups (Browse), then the
   ungrouped commands under their categories' captions; inside a group (a crumb before the input; ⌫ or ← on an empty
   input goes up, → on a group row opens it), its subgroups then its commands. Rows show the category only while
@@ -565,10 +566,10 @@ The keys for what is active (the list's, or the sentence's), as caps.
   right-click, the menu key or Shift+F10 on the highlighted row, under the row. No `menu`: no ⋯.
 - **Searching**: the query is a frame state (§5.1's filter): keys faster than frames search once; each search aborts the
   one before through its `signal`, and what an aborted one answers is dropped (only when the menu aborted it: a source's
-  own `AbortError`, a timeout, is that source's failure). While a promise runs the polite status says
-  `labels.searching`, then `labels.found(n)` or `labels.nothing`. Escape with a query clears it, a prefix kept (still in
-  find, whichever way it was entered); with none, Escape is the menu's (it closes); ⌫ on an empty box goes back to the
-  list (not when opened for find alone). Words through `labels` (`FindLabels`, `DefaultFindLabels` English).
+  own `AbortError`, a timeout, is that source's failure). While a promise runs the announcer says `labels.searching`,
+  then `labels.found(n)` or `labels.nothing`. Escape with a query clears it, a prefix kept (still in find, whichever way
+  it was entered); with none, Escape is the menu's (it closes); ⌫ on an empty box goes back to the list (not when opened
+  for find alone). Words through `labels` (`FindLabels`, `DefaultFindLabels` English).
 
 ## 6. Keys
 
@@ -651,8 +652,8 @@ other keys left in its own row, `shownKeys(c)`; none while changing keys, when e
 `matches(text)` (the search), `conflicts`, `keyless`; `setEditing`, `record(id, mode?)` (`change` replaces the command's
 keys, `add` adds one), `recorded(chord)`, `cancel`, `clear`, `reset`, `resetAll`, and `said`: what the last change did
 (with what a new key now shares), in `KeysLabels`' words. The same text again toggles a trailing no-break space (as
-`StatusModel.spoken`), so a live region is told and says it again (Reset all twice). Why a model: an agent or a test
-changes keys as the view does.
+`StatusModel.spoken`), so a follower is told and the announcer says it again (Reset all twice). Why a model: an agent or
+a test changes keys as the view does.
 
 - **Edits** (`KeyEdits`): where a change goes, `remapped`, `remap(id, chords | null)`, `reset`, `resetAll`, optional
   `conflicts` (the one that runs first by the app's own rule). Default `keymapEdits(keymap)`, the person's layer. An app
@@ -680,7 +681,7 @@ take"), the shared key named when the row has others (none of them implied to wo
 (`contexts.register([{ id, title, caption? }])`) are listed with their captions; none registered, none. Tables and
 groups may be states (a behavior replaced draws again). The search narrows every part; nothing taken says so, with Clear
 the search. "Change keys" shows Change, Add, Clear and Reset on a row; a recorder takes every key but Tab (no chord: it
-leaves, and leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` in a polite live region.
+leaves, and leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` by the announcer (dom §7).
 "Give a key to…" is controlled: it names the keyless command while it is recorded, its placeholder again after a key is
 taken or the recording is cancelled. Every word is `HelpLabels`' (`DefaultHelpLabels`). It has no scroll of its own (a
 view's body is the one, styles §8.4); the search field is the app's (a `ViewToolbar` over the scroll, bound to

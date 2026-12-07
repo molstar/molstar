@@ -39,7 +39,6 @@ export const classes = {
   'group': 'msui-shell-group',
   'layout': 'msui-shell-layout',
   'linkMark': 'msui-shell-linkMark',
-  'live': 'msui-shell-live',
   'main': 'msui-shell-main',
   'mainContent': 'msui-shell-mainContent',
   'mainSlot': 'msui-shell-mainSlot',
@@ -1229,15 +1228,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 
 [data-msui-drags] [role="tablist"] > [role="tab"][data-ref]:not([data-rail-button]) {
   touch-action: pan-x;
-}
-
-.msui-shell-live {
-  clip-path: inset(50%);
-  white-space: nowrap;
-  width: 1px;
-  height: 1px;
-  position: absolute;
-  overflow: hidden;
 }
 }
 `);

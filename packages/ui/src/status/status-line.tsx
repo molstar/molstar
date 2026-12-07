@@ -10,15 +10,18 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import {
+  announce,
   type Child,
   DomHost,
   deepActiveElement,
   effect,
   For,
   focusables,
+  follow,
   type MaybeReactive,
   on,
   onCleanup,
+  requireScope,
   restartable,
   Show,
   setAttr,
@@ -92,8 +95,8 @@ export interface StatusLineProps {
   after?: Child;
   /**
    * Which messages this line shows (status §2), when the app has several lines (one a pane): `id`, the messages of
-   * that scope (`post(…, { scope })`); `rest`, the messages without one, the tasks, and the one live region (one line
-   * in the app takes it). No scope: everything (one line in the app).
+   * that scope (`post(…, { scope })`); `rest`, the messages without one, the tasks, and what is said (`spoken`, by
+   * the announcer: one line in the app takes it). No scope: everything (one line in the app).
    */
   scope?: { readonly id?: string; readonly rest?: boolean };
   /**
@@ -107,7 +110,7 @@ export interface StatusLineProps {
 }
 
 /**
- * The status line (status §2): the one polite live region (`spoken`), the message on show, the running tasks (a pill
+ * The status line (status §2): what is said (`spoken`, by the announcer: dom §7), the message on show, the running tasks (a pill
  * each, made once per id), then `after`. A column growing upward from the bottom: the app places it (a stage's
  * bottom-left slot).
  */
@@ -121,27 +124,24 @@ export function StatusLine(props: StatusLineProps) {
       }
     : undefined;
   const scope = props.scope;
-  // The line that speaks and shows the tasks: the only one, or the one taking the rest (one live region in the app).
+  // The line that speaks and shows the tasks: the only one, or the one taking the rest (nothing said twice).
   const home = !scope || !!scope.rest;
   const mine = scope
     ? derive(status.current, (m) =>
         m && (m.scope === undefined ? !!scope.rest : m.scope === scope.id) ? m : undefined,
       )
     : status.current;
-  const spoken = document.createTextNode('');
-  if (home) watch([status.spoken], () => setText(spoken, status.spoken.value));
+  // said by the announcer (dom §7): each change, not what was said before the line was made
+  if (home) {
+    const owner = requireScope('StatusLine');
+    follow(status.spoken, (text, first) => !first && announce(text, { scope: owner }));
+  }
   let line: HTMLElement | undefined;
   return (
     <div
       class={props.class ? `${classes.status} ${props.class}` : classes.status}
       ref={(el: HTMLElement) => (line = el)}
     >
-      {/* One polite live region for results: the latest message only, not the tasks' progress. */}
-      {home ? (
-        <div class={classes.announce} role="status" aria-live="polite">
-          {spoken}
-        </div>
-      ) : null}
       <Show when={mine}>
         {(m) => {
           const pill = (

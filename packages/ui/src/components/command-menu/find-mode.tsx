@@ -10,7 +10,20 @@
 // under a caption per source or group with their counts, Show all past `FindMostRows`; a row picks or opens its menu.
 
 import { derive, KeyedSelector } from '@molstar/core/reactive';
-import { effect, For, flushFrame, frameState, onCleanup, setAttr, setText, uniqueId, watch } from '../../dom/index.js';
+import {
+  announce,
+  effect,
+  For,
+  flushFrame,
+  follow,
+  frameState,
+  onCleanup,
+  requireScope,
+  setAttr,
+  setText,
+  uniqueId,
+  watch,
+} from '../../dom/index.js';
 import { state } from '../../state.js';
 import { Icon } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
@@ -80,7 +93,7 @@ export function FindMode(props: FindModeProps) {
   const highlight = state(0);
   // The line under the box: the source's hint, or the query's parse error.
   const note = state<{ text: string; error?: boolean }>({ text: labels.hint });
-  // The polite status: "Searching…", then what was found.
+  // What is said (the announcer: dom §7): "Searching…", then what was found.
   const spoken = state('');
   const listId = uniqueId('msui-find-list');
   const noteId = `${listId}-note`;
@@ -282,20 +295,20 @@ export function FindMode(props: FindModeProps) {
     return from.length === 1 && sources.length > 1 ? labels.placeholderIn(from[0].title) : labels.placeholder;
   });
   const noteText = document.createTextNode('');
-  const spokenText = document.createTextNode('');
   const noteEl = (
     <p id={noteId} class={own.note}>
       {noteText}
     </p>
   ) as HTMLElement;
-  watch([active, placeholder, text, note, spoken], () => {
+  watch([active, placeholder, text, note], () => {
     setAttr(input, 'aria-activedescendant', active.value);
     setAttr(input, 'placeholder', placeholder.value);
     if (input.value !== text.value) input.value = text.value;
     setText(noteText, note.value.text);
     setAttr(noteEl, 'data-error', note.value.error ? '' : undefined);
-    setText(spokenText, spoken.value);
   });
+  const owner = requireScope('FindMode');
+  follow(spoken, (t, first) => !first && announce(t, { scope: owner }));
 
   return (
     <>
@@ -306,9 +319,6 @@ export function FindMode(props: FindModeProps) {
         <span class={classes.headLine}>{input}</span>
       </div>
       {noteEl}
-      <span class={classes.srOnly} role="status" aria-live="polite">
-        {spokenText}
-      </span>
       <ScrollArea
         class={classes.list}
         contentClass={classes.listContent}

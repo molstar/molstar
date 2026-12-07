@@ -210,9 +210,8 @@ Things that belong together visually share a column; each column is a token, so 
   pointer capture sends the browser's click to the list); a grip's press is never a click on its row. A grip is
   `ReorderGrip` (`reorder-grip.ts`): a button in the row's trailing actions, its ArrowUp and ArrowDown moving the row a
   place (its `aria-keyshortcuts`), the focus kept on the moved row's grip and where it went said ("2 of 3") by the
-  lists' one polite live region, made with the first grip. A list that can be reordered is dragged: arrows are the
-  keyboard's path, never buttons as the only control. Why: every reorderable list looks and moves the same, and no view
-  styles the gesture's marks again.
+  announcer (dom §7). A list that can be reordered is dragged: arrows are the keyboard's path, never buttons as the only
+  control. Why: every reorderable list looks and moves the same, and no view styles the gesture's marks again.
 - **Forms of one section share columns** (`FormGroup`, params-form): several `ParamsForm`s in one section are subgrids
   of one pair of columns, so one label column fits them all and the values start on one column; a section of the group
   with its own rows (`FormGroupSection`, named) keeps its forms on those columns. Why: a card's look groups each with

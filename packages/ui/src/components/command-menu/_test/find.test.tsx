@@ -8,7 +8,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush, render } from '../../../dom/index.js';
+import { announcerRegion, flush, flushAnnouncements, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
 import type { CommandMenuFind, FindAnswer, FindGroup, FindSource } from '../command-menu.js';
 import { manager, mount } from './fixture.js';
@@ -79,7 +79,11 @@ function open(extra: Partial<CommandMenuFind> = {}, props: { initial?: string; f
   };
   const captions = () => [...t.container.querySelectorAll('[data-caption]')].map((c) => c.textContent);
   const note = () => t.container.querySelector('[id$="-note"]');
-  const status = () => t.container.querySelector('[role=status]')?.textContent;
+  // what the announcer said last (dom §7)
+  const status = () => {
+    flushAnnouncements();
+    return announcerRegion()?.lastElementChild?.textContent;
+  };
   return { ...t, ...s, pick, menu, press, captions, note, status };
 }
 
@@ -379,7 +383,9 @@ describe('find in the command menu', () => {
     });
     await vi.advanceTimersByTimeAsync(0);
     flush();
-    expect(t.container.querySelector('[role=status]')?.textContent).toBe('4 found');
+    // said by the announcer (dom §7)
+    flushAnnouncements();
+    expect(announcerRegion()?.lastElementChild?.textContent).toBe('4 found');
     expect(t.container.querySelector('[data-find-error]')?.textContent).toBe('The request timed out');
     expect(t.options()).toHaveLength(4);
   });

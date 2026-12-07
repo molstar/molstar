@@ -706,8 +706,8 @@ keeps its state (a canvas is not rebuilt).
   nothing: absent, the simpler). The layout menu (Float, Dock, Split below, …) is a right-click or Shift+F10 on the
   header (and on a tab or a rail button); a ⋯ button for it only with `ShellView`'s `viewMenu`. Why: closing is what a
   header's button is for; moving a view is rarer. The person's ✕ or Remove from layout (`close` by the person) says
-  "<title> hidden. Put back from ⋯" (`hiddenMessage`) in the polite status (`ShellModel.said`, read by the drag's live
-  region); the app's close is silent. Why: nothing else says a hidden view is not lost.
+  "<title> hidden. Put back from ⋯" (`hiddenMessage`) in the polite status (`ShellModel.said`, said by the announcer,
+  dom §7); the app's close is silent. Why: nothing else says a hidden view is not lost.
 - **The header's order** (a docked view's): the title (or tabs), its `kind`, the view's own actions, ⋯ (the layout menu:
   Fold, Move to ›, Float, Dock right, Remove from layout, Reset location, Layouts ›, Reset layout, Put back ›), then at
   the outer end ✕ and the **fold button** (the group's: it folds the column to its edge or into the rail, a lower group

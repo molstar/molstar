@@ -26,7 +26,6 @@ export const classes = {
   'or': 'msui-commands-help-view-or',
   'recorder': 'msui-commands-help-view-recorder',
   'row': 'msui-commands-help-view-row',
-  'srOnly': 'msui-commands-help-view-srOnly',
   'table': 'msui-commands-help-view-table',
 } as const;
 
@@ -199,15 +198,6 @@ defineStyles('commands/help-view.module.css', `@layer msui.components {
     flex: 0 auto;
     min-width: 0;
   }
-}
-
-.msui-commands-help-view-srOnly {
-  clip-path: inset(50%);
-  white-space: nowrap;
-  width: 1px;
-  height: 1px;
-  position: absolute;
-  overflow: hidden;
 }
 }
 `);

@@ -43,9 +43,9 @@ right); the views are standalone.
   shows several status lines (a stage a pane), the message shows in the line of its scope, not where the command came
   from (a shared toolbar acting on the active pane posts with that pane). One message on show at a time, wherever it
   shows. The status model knows no panes. Why: a result belongs next to what it changed.
-- **`spoken`** is what the one polite live region says: the latest message posted or announced; the same words again get
-  a trailing no-break space, so they are said again. `announce(text)` says without showing or logging (a selection's
-  result).
+- **`spoken`** is what the status says (by the announcer, dom §7): the latest message posted or announced; the same
+  words again get a trailing no-break space, so they are said again. `announce(text)` says without showing or logging (a
+  selection's result).
 - **Tasks from two writers**: `setTasks` mirrors one source whole (an app's task list); `putTask`/`removeTask` add one
   by one (an extension loading). `setTasks` never drops a put task. Overlay tasks (`overlay`) hold the whole app: in
   `tasks`, not the line's.
@@ -61,19 +61,19 @@ right); the views are standalone.
 
 ## 2. The views
 
-- **`StatusLine`**: a column growing upward: a visually hidden `role="status"` `aria-live="polite"` region (`spoken`),
+- **`StatusLine`**: a column growing upward: `spoken`'s changes said by the announcer (dom §7; not the tasks' progress),
   the message as a `StatusPill` (a button when `onOpenLog` is given: it sets the log's filter, `LogProblems` for an
   error, else `LogAll`, then calls the app), the task pills, then `after`. Ink on what is behind it, no frame, a halo of
   the background (`--msui-status-ink`, `--msui-status-halo`, which a stage may set). **`scope`** (several lines):
-  `{ id }` shows that scope's messages; `{ rest: true }` the messages without a scope, the tasks and the live region
-  (one line in the app takes the rest, so nothing is said twice); both on one line (the app's own stage). No scope:
+  `{ id }` shows that scope's messages; `{ rest: true }` the messages without a scope, the tasks and what is said (one
+  line in the app takes the rest, so nothing is said twice); both on one line (the app's own stage). No scope:
   everything (one line in the app). **`returnFocus`**: where the focus goes when the message goes with it (§1).
 - **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between; cut
   and faded together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels
   never cut), a ✕. Focus order: the body (a button when it opens the log), the actions, the ✕; no button in another. The
-  polite region says the text only, once, not the buttons (they are reached by Tab). An action's label is the app's
-  words (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may set it), else the
-  muted text. A message that fades shows its time as a subtle ring running around its first action (Undo, Restore:
+  announcer says the text only, once, not the buttons (they are reached by Tab). An action's label is the app's words
+  (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may set it), else the muted
+  text. A message that fades shows its time as a subtle ring running around its first action (Undo, Restore:
   `countdown`, the message's `ms`), never a bar under the message (it read as an underline out of step with the button);
   none without an action (the time still runs). It is paused while the pointer or the focus is on the line (`onHold`,
   the model's `hold`); an error has none. Under reduced motion the ring stands still, full, and the time still runs.

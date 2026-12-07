@@ -8,7 +8,7 @@
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ContextMenuItem } from '../../components/context-menu/context-menu.js';
-import { flush } from '../../dom/index.js';
+import { announcerRegion, flush, flushAnnouncements } from '../../dom/index.js';
 import { dockLoader } from '../dock-load.js';
 import { findView, inRegion, railGroup } from '../layout.js';
 import { shellCommands } from '../shell-commands.js';
@@ -30,6 +30,9 @@ afterEach(() => {
     ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   mounted?.dispose();
   mounted = undefined;
+  // what a test said is not the next one's (the announcer's region is the document's)
+  flushAnnouncements();
+  announcerRegion()?.remove();
 });
 const mount = (...args: Parameters<typeof mountDocked>) => (mounted = mountDocked(...args));
 
@@ -43,7 +46,11 @@ const words = (items: readonly ContextMenuItem[], depth = 0): string[] =>
 const find = (items: readonly ContextMenuItem[] | undefined, label: string): ContextMenuItem =>
   (items ?? []).flatMap((i) => [i, ...(i.items ?? [])]).find((i) => i.label === label)!;
 const overlay = (m: Mounted) => m.q('[data-msui-dock]')!;
-const status = (m: Mounted) => m.q('[role="status"][aria-live="polite"]')?.textContent;
+/** What the announcer said last (dom §7): its last message of the frame. */
+const status = (_m: Mounted) => {
+  flushAnnouncements();
+  return announcerRegion()?.lastElementChild?.textContent ?? '';
+};
 /** Escape (an open flyout takes it first and closes alone). */
 const escape = () => {
   document

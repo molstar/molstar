@@ -17,6 +17,7 @@ its sections (`dom §2.2`). The code is the truth for how.
 | `long-press.ts`                                                  | `longPress` (§6)                                                                                                   |
 | `element.ts`, `view.ts`, `focus.ts`, `tree-keys.ts`, `events.ts` | `ViewElement`, the view contract, focus and keyboard helpers (§7)                                                  |
 | `probe.ts`                                                       | `DomProbe`, `DomCounts` (§9)                                                                                       |
+| `announce.ts`                                                    | `announce`, `flushAnnouncements`, `announcerRegion` (§7)                                                           |
 
 ## 1. Scopes
 
@@ -189,6 +190,20 @@ its sections (`dom §2.2`). The code is the truth for how.
 - **A name holds the visible words** (WCAG 2.5.3): a control's accessible name holds the words it shows, first, with no
   exception: a control showing a key is named by its action, the key its `aria-keyshortcuts` and drawn as a hint; the
   rule and its check (`axeViolations`' `label-content-name-mismatch`) are styles §10's.
+- **One announcer; a part never makes its own region.** What a part says to assistive tech and does not show (a moved
+  row's place, a drop's result, a search's count, a range's count, the status's message) goes through
+  `announce(text, { politeness?, scope?, document? })`: one region a politeness per document (`polite` by default, a
+  `role="status"`; `assertive` by name, a `role="alert"`), made on first use at the body's end, never two, visually
+  hidden by its own style (a page without the package's sheets hides it too), again when it was removed. A call empties
+  the region at once and writes its words in the next frame (the frame lane, §3), each message a node of its own: the
+  region is there before its words (a region made with its words is not read) and the same words again are a new node,
+  said again. Calls in one frame are said together, a repeat in it once. Nothing is said for empty words, without a
+  document, or for a disposed scope (the caller's, by default the current one; one disposed before the frame too). A
+  part that follows a state says its changes, not its value when made (`follow`, not the first). `flushAnnouncements()`
+  writes now (a test); `announcerRegion()` reads the region. Visible words that are themselves a status stay where they
+  are shown (a tool's hint, a window's adjust hint, a playback position, a skeleton's loading line, a load failure with
+  Retry). Why: each part made its own hidden region (seven of them), a region inside a hidden or inert panel says
+  nothing, and a repeat was handled three ways.
 - **Focus and keys**: `trapTab`, `rememberFocus`, `menuKeys`, `rovingFocus` (one Tab stop, arrows on an axis; `dir=rtl`
   swaps ← and →; a modified arrow left to the item; the stop written as the `tabindex` attribute, so an item that is no
   control is focusable; `resetOnLeave` makes a `preferred` stop (the rail's selected view) the stop again once the focus

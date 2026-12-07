@@ -294,8 +294,8 @@ export class KeysModel<Ctx> {
     return this.#edits.remapped;
   }
   /**
-   * What the last change did, to be said once (a polite live region): the same text again (Reset all twice) toggles a
-   * trailing no-break space, so the region is told and says it again (as `StatusModel.spoken`).
+   * What the last change did, to be said once (by the announcer, dom §7): the same text again (Reset all twice) toggles
+   * a trailing no-break space, so a follower is told and says it again (as `StatusModel.spoken`).
    */
   get said(): ReadonlyState<string> {
     return this.#said.asReadonly;
