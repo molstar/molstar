@@ -32,7 +32,7 @@ const generatedIds = () =>
   commands()
     .query('select')
     .matches.map((m) => m.command.id)
-    .filter((id) => id.startsWith('selection.set.'))
+    .filter((id) => /^selection\.set\.(chain|entity)\./.test(id))
     .sort();
 
 describe('generated commands', () => {

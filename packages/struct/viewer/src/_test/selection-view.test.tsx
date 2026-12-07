@@ -17,6 +17,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { selectionChrome } from '../views/selection/selection-bar-view.js';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
+import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { defaultPlugin, fakeFont, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -85,6 +86,29 @@ const closeMenus = () =>
     ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
 describe('the Selection panel (F-SEL-11)', () => {
+  it('its header’s Queries opens the command menu at Select: v5’s queries by category, the shared Mode', async () => {
+    // the menu's view a chunk: loaded here, so the open draws at once
+    await loadCommandMenu();
+    await open();
+    const queries = m!.el.querySelector<HTMLButtonElement>('[data-selection-queries]')!;
+    expect(queries.textContent?.trim()).toBe('Queries');
+    // in the tab's header, beside its title (ui shell's `actions`)
+    expect(queries.closest('header, [class*="header"]')?.textContent).toContain('Selection');
+    queries.click();
+    await settle();
+    flush();
+    expect(ran.find((r) => r.id === 'view.open-commands')).toMatchObject({ args: { group: 'select' } });
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Commands"]')!;
+    expect(dialog.querySelector('input')?.getAttribute('placeholder')).toBe('Search in Select');
+    const rows = [...dialog.querySelectorAll<HTMLElement>('[role=option]')].map((r) => r.textContent ?? '');
+    for (const group of ['Type', 'Structure', 'Amino acid', 'Element', 'Manipulate'])
+      expect(rows.some((r) => r.includes(group))).toBe(true);
+    // the menu holds the focus while open (its field)
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    m!.viewer.menu.close();
+    flush();
+  });
+
   it('empty in Interact: the hint, Switch to Select switches the mode and the hint', async () => {
     await open();
     expect(panel().textContent).toContain('Clicks on the canvas focus now');

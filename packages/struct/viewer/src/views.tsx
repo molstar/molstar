@@ -27,6 +27,7 @@ import { HelpView } from './views/help/help-tab.js';
 import { SettingsView } from './views/settings/settings-tab.js';
 import { SceneView } from './views/scene/scene-view.js';
 import { SelectionTabView } from './views/selection/selection-tab.js';
+import { SelectionQueriesButton } from './views/selection/selection-queries.js';
 import { bandContentHeight, SequenceBandView, sequenceBandShown } from './views/sequence/sequence-band.js';
 import { SnapshotsView } from './views/snapshots/snapshots-tab.js';
 import { StateTreeView } from './views/state-tree/state-tree-view.js';
@@ -207,6 +208,8 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'mouse-pointer-click',
       // with the selection feature (the minimal plugin has none)
       when: (v) => new State('selection' in v.plugin.models).asReadonly,
+      // the header's Queries: the command menu at Select (v5's selection queries, viewer › Selection)
+      actions: SelectionQueriesButton,
       view: SelectionTabView,
     },
     {

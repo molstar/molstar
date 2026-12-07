@@ -201,12 +201,13 @@ are `config.<area>.<item>` (plugin › Configuration).
 The viewer's places (`spec.ts`' parts; the design's list, plugin › Extensions › Places): a part's `place` names one, its
 `id` reaches it in the order lists and the overrides (`null` removes; a patch keeps the part's `id` and `place`). A
 host's or an extension's viewer part is entries in `viewerSpec.places`, after the built-ins. `viewer.places` is the
-resolution. Built: `rail-tab` (Layout), `card`, `stage-pane` (Layout), `stage-top` (Stage), `canvas-toolbar` (Stage),
-`rail-item`, `canvas-overlay`, the menu rows, `scene-row-part`, `editor`, and the sections (`home-import`,
-`selection-section`, `settings-section`, `export-section`, `export-output`, `canvas-section`, `inspector-section`: a
-view's `SectionList`). The plugin's own places are its parts' (palette prefixes: `menu.prefixes`, a lazy part's
-`stub.prefixes` before it loads; label lines: `labels`; load options: `formats`; tool modes: `tools`; sequence tracks:
-`sequenceTracks`, plugin › Sequence), and `scene-other-row` (Scene › Other rows).
+resolution. Built: `rail-tab` (Layout; its `heading` a view for its header, its `actions` what goes in its header after
+the title, ui shell's `actions`: Selection's Queries), `card`, `stage-pane` (Layout), `stage-top` (Stage),
+`canvas-toolbar` (Stage), `rail-item`, `canvas-overlay`, the menu rows, `scene-row-part`, `editor`, and the sections
+(`home-import`, `selection-section`, `settings-section`, `export-section`, `export-output`, `canvas-section`,
+`inspector-section`: a view's `SectionList`). The plugin's own places are its parts' (palette prefixes: `menu.prefixes`,
+a lazy part's `stub.prefixes` before it loads; label lines: `labels`; load options: `formats`; tool modes: `tools`;
+sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (Scene › Other rows).
 
 - **Extensions are trusted** (plugin › Extensions › Trust): their views run in the page as the person, no sandbox; the
   places only keep a failing one from taking the shell down. A `when` factory (a tab's, a pane's, an overlay's) that
@@ -1085,6 +1086,13 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
 
 ### Panel
 
+- **Queries** (the tab's header, `views/selection/selection-queries.tsx`; the part's `actions`): a labelled button that
+  opens the command menu on the Select group (`view.open-commands { group: 'select' }`): v5's selection queries by
+  category (Type, Structure, Rings and bridges, Amino acid, Nucleotide, Element, Manipulate, each part's keywords under
+  its title; plugin › Commands › Generated), By chain, By entity, the shared Mode (Replace, Add, Subtract, Intersect).
+  In the start bundle with the header (a label and a press). Why: v5's panel offered its queries in its own menu; the
+  command menu is where every command lives, and the header reaches it in one press (the authors: "we have lost the
+  selection queries").
 - **The summary** (F-SEL-11): where, then how many, by kind (the plugin's words, plugin › Selection, Words: "A 10–17 · 8
   residues", "ALA 23 A (8 atoms)", "A 10–11 · 2 residues · 14 volume cells · 1 shape", `models.selection.summary`), a
   line per structure ("1CBS · A 10–17 · 8 residues", the part's `words`) then per node of another kind ("blob · 14

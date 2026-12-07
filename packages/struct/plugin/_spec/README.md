@@ -704,6 +704,21 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
   conformance suite as any command. The Select group carries the mode as its shared argument (`op`: Replace, Add,
   Subtract, Intersect; `@molstar/ui` commands §2.3): `selection.set` sits in it, and a generated command passes the mode
   it is given to `selection.set`.
+- **The selection's queries** (`src/commands/menu-queries.ts`; v5's `StructureSelectionQueries`, its amino acids,
+  nucleotides and elements): made with something loaded, in Select's groups, each `selection.set` with the shared mode.
+  `selection.set.keyword.<name>`: the keyword registry's by kind: Type (polymer, protein, nucleic, ligand, ligand with
+  connected, water, ion, lipid, branched, coarse, non-standard, hydrogens; a built-in keyword no group lists joins it,
+  `all` is `selection.all`'s), Structure (helix, sheet, backbone, side chains, with the trace, trace), Rings and bridges
+  (rings, aromatic rings, disulfide and NOS bridges), Manipulate (surroundings, surrounding ligands and atoms,
+  complement, covalently bonded, covalently or metallic bonded, bonded component, whole residues: v5's that the registry
+  has; greyed "Select something first: it reads the selection" while nothing is selected), and a part's keywords under
+  its title (`select.part.<id>`: a composed feature's `targets.keywords`, a lazy stub's `keywords`; any other under
+  More). `selection.set.residue.<code>`: v5's amino acids and nucleotides (RNA's and DNA's together, "Select adenosine
+  (A, DA)"), each greyed "None in the loaded structures" where no current structure holds one
+  (`Structure.uniqueResidueNames`). `selection.set.element.<symbol>`: the elements the current structures hold
+  (`uniqueElementSymbols`), by name ("Select sulfur (S)"). A title is "Select" and the keyword's description. What a
+  query selects is said on its highlighted row (its count, as By chain's), never resolved to list it: listing costs
+  nothing per structure size.
 - **The look's groups** (the `look-menu` feature's, plugin › Presets › Menu): Preset (its rows
   `structure.apply-preset.<id>`, `structure.apply-preset`, `preset.save-current`, `preset.remove-saved`; the mode its
   shared argument) and Styles (`representation.color-by`, `.color`, `.set-palette`, `.add-layer`, `.wiggle`, the quick

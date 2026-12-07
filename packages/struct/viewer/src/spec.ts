@@ -65,6 +65,8 @@ export interface RailTabPart extends PartBase {
   readonly fill?: boolean;
   /** Its header when it differs from its label: a view (Home's wordmark). */
   readonly heading?: (viewer: StructViewer) => Child;
+  /** What goes in its header after its title (Selection's Queries; ui shell's `actions`). */
+  readonly actions?: (viewer: StructViewer) => Child;
 }
 
 /**
