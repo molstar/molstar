@@ -174,3 +174,7 @@
   not compose and disable what the device cannot draw, with why; the effects' order is part of the look
   (`canvas.set { look: { effectOrder } }`, a map of numbers by effect id, replaced whole); the display range says what
   is in effect; a look keeps an effect the device cannot draw.
+- Struct\*: a parent row's eye in Scene reads shown only while everything under it is shown, and a press shows or hides
+  all of it in one undo step (a particle list's cell box left as it is; an empty Components group has no eye); History,
+  Snapshots and State tree get the changed mark when something changes out of sight; Molecular Surface's quick Size
+  appears only while its wireframe draws.
