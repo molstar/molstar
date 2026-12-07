@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import axe from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { axeViolations } from '../testing/axe.js';
 
@@ -84,6 +85,20 @@ describe('axeViolations: a name holds the visible words', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('reads the visible words inside an `overflow: hidden` container, which jsdom lays out at no size', async () => {
+    const reader = axe as unknown as { VirtualNode: { prototype: { getComputedStylePropertyValue: unknown } } };
+    const read = reader.VirtualNode.prototype.getComputedStylePropertyValue;
+    const clipped = (label: string) => {
+      const host = button(label, '2×');
+      host.style.overflow = 'hidden';
+      return host;
+    };
+    expect(await axeViolations(clipped('Speed'))).toMatch(/^label-content-name-mismatch: /);
+    expect(await axeViolations(clipped('Speed, 2×'))).toBe('');
+    // axe's reading is its own again after the run
+    expect(reader.VirtualNode.prototype.getComputedStylePropertyValue).toBe(read);
   });
 
   it('never turns the rule off for a caller', async () => {
