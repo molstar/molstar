@@ -78,7 +78,7 @@ describe('dropTarget', () => {
     t.child.dispatchEvent(over);
     expect(over.defaultPrevented).toBe(true);
     expect((over.dataTransfer as unknown as { dropEffect: string }).dropEffect).toBe('copy');
-    const files = Array.from({ length: 10 }, (_, i) => new File(['x'], `f${i}.cif`));
+    const files = Array.from({ length: 10 }, (_, i) => new File(['x'], `f${i}.dat`));
     const drop = drag('drop', ['Files'], files);
     t.child.dispatchEvent(drop);
     expect(drop.defaultPrevented).toBe(true);

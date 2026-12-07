@@ -108,7 +108,7 @@ export const AllTypes = render({
     ['filled', 'Filled'],
   ]),
   color: PD.Color(0x3362b2 as any),
-  file: PD.File({ accept: '.cif,.archive' }),
+  file: PD.File({ accept: '.dat,.archive' }),
   files: PD.FileList({ multiple: true }),
   outline: onOff(true, { scale: PD.Numeric(1, { min: 1, max: 5, step: 1 }) }, { label: 'Outline' }),
   mode: PD.MappedStatic(
