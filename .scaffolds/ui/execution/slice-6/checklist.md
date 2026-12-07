@@ -11,6 +11,6 @@
 - [ ] GATE 1: the authors' look at QUESTIONS
 
 <!-- Last stage: measure, finalize -->
-- [ ] **FIXES** `fixes.md`'s open items after GATE 1
+- [x] **FIXES** `fixes.md`'s open items after GATE 1
 - [ ] **The measurements**: the shell and stage views, headless models and commands alone, the quick lane
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan

@@ -13,7 +13,7 @@ slice-5 closed 2026-12-07; its carried items are in `../slice-5/fixes.md` (Carri
 
 ## Next
 
-1. GATE 1: the authors' look at QUESTIONS and ANNOUNCE (the announcer added by the authors' word, merged).
+1. GATE 1: the authors looked (2026-12-07) and asked three changes, built by FIXES (merged); their word to accept.
 2. FIXES, the measurements, FINALIZE.
 
 ## Blockers and open questions

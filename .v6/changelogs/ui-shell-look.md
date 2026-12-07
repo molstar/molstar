@@ -223,3 +223,7 @@
 - One announcer (`announce`, `@molstar/ui/dom`) says what a part does not show, in the open modal if there is one;
   a range made by Shift+Home, Shift+End or Mod+A says how many rows are selected (`said` words, "N selected"); a
   status can be shown without being said (`spoken: false`).
+- Struct\*: the selection says where, then how many ("A 23–38, 52–60 · B 7 · 26 residues"; one residue "ALA 23 A (8
+  atoms)") in the bar, the Selection panel, the hover and the status line; Clear selection draws a dashed square
+  crossed out; v5's selection queries are back in the command menu's Select group, opened by Queries in the
+  Selection tab's header.
