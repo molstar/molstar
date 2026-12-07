@@ -99,10 +99,10 @@ right); the views are standalone.
   the app's words (`label`, a state; empty or none: `labels.count(n)`, "3 items", plurals by `Intl.PluralRules`) with
   its count (`count`), whole on hover while cut (styles §10, cut text: with a `focus`, the tip says what a press does
   and the cut words before it); a press on them runs the app's `focus` (none: `aria-disabled`, so their tip still
-  shows), its clear `clear` (`square-dashed-x`, a dashed outline crossed out: a close or a dismissal stays `x`, and "✕"
-  read as a close; the authors), past one kind (`kinds`: `{ id, label, count }`), a **Narrow to** button per kind with
-  its count (`narrow(id)`); then the app's first actions (`actions`, a state of `CommandItem`s, commands §7: greyed with
-  their reason while blocked, made once per id so a reason that clears keeps the button and its focus; an action's
+  shows), its clear `clear` (`square-dashed-x`, a dashed outline crossed out; a close or a dismissal stays `x`. Why: an
+  `x` on a clear reads as a close), past one kind (`kinds`: `{ id, label, count }`), a **Narrow to** button per kind
+  with its count (`narrow(id)`); then the app's first actions (`actions`, a state of `CommandItem`s, commands §7: greyed
+  with their reason while blocked, made once per id so a reason that clears keeps the button and its focus; an action's
   sentence, its reason while blocked, else its `hint`, is its accessible description, the tip kept); ⋯
   (`onMore(anchor, { side, keyboard })`) for the selection's menu, which the app opens through its menu routes
   (context-menu §3: `{ above }` or `{ below }`; the bar imports none) on `side` (`menuSide`; default by the slot:
