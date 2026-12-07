@@ -11,22 +11,22 @@ drafted, not merged. Decisions and questions in `gaps.md`.
 
 ## In progress
 
-- The authors' morning feedback collected and decided (`gaps.md`), sorted into stage 3's lanes
-  (`plan.md`: FORMS-SWITCH, MENUS, VIDEO; then CANVAS, STAGE, CROP; then ROWS).
-- Wave 1 merged (FORMS-SWITCH, MENUS, VIDEO; EXT-EYES beside it). Running wave 2: CANVAS (`briefs/canvas.md`),
-  STAGE (`briefs/stage.md`), CROP (`briefs/crop.md`), each in `.claude/worktrees/ui-<lane>` on `ui/<lane>`.
-- GATE 1 agreed 2026-12-07 (the words design, `design/domain-words.md`); MOVES briefed (`briefs/moves.md`), starts once
-  STAGE merges (both touch `stage/`).
-- Still waiting on the authors: the fold-back.
+- Stage 3 (the authors' feedback, `gaps.md`) merged, each reviewed and re-reviewed: FORMS-SWITCH, MENUS, VIDEO, EXT-EYES;
+  CANVAS, STAGE, CROP; MOVES (GATE 1's words design, every ui fixture included by the authors); ROWS (the authors'
+  three decisions built).
+- The fold-back merged 2026-12-07 (the authors: "ok with the foldback"), B1–B4 applied.
+- Beside the slice: a model fix (a CIF core file's `P-1`, contributed by @Addey34).
 
 ## Next
 
-1. The authors' morning review: `gaps.md` and `../../design/domain-words.md` (GATE 1), their look (GATE 2), `foldback.md`.
-2. MOVES once the words design is agreed; then FINALIZE (the record, the closing line, slice-6's plan).
+1. GATE 2: the authors' look at the built app and stories (1440 and 800, light and dark, pointer, keys and touch).
+2. FIXES from GATE 2, if any; the measurements again (the shell 271.3 kB, the stage 214.0 kB after MOVES).
+3. FINALIZE: reconcile, the record, `state.md`'s closing line, slice-6's plan (carried: `scene-tree.ts`'s split; the
+   canaries of the fold-back's B1).
 
 ## Blockers and open questions
 
-- The authors' decisions: the words design (MOVES), the questions in `gaps.md`, the fold-back.
+- GATE 2 waits on the authors.
 
 ## Verify
 
