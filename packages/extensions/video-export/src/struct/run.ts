@@ -128,8 +128,10 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
     if (!(encoders.fallback && format === 'mp4' && asked === 'avc' && isCodedError(e))) throw e;
     if (e.code !== 'struct.video.no-encoder') throw e;
     // the fallback only where H.264 itself cannot encode at the size: asked again with the defaults (no Encoding
-    // rows), a refusal of the person's settings (a bitrate, a profile) stands as it is
-    if (await encodesH264(backend, plan.width, plan.height, crop, r.fps)) throw e;
+    // rows), a refusal of the person's settings (a bitrate, a profile) stands, in the backend's own words (no size
+    // hint)
+    if (await encodesH264(backend, plan.width, plan.height, crop, r.fps))
+      throw codedError('struct.video.no-encoder', message(e.cause ?? e), undefined, e.cause ?? e);
     backend = await encoders.fallback().catch((f: unknown) => {
       throw codedError('struct.video.failed', `The H.264 encoder could not load: ${message(f)}`, undefined, f);
     });
@@ -161,9 +163,9 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
 export const SoftwareQuantization = { low: 28, medium: 23, high: 18, 'very-high': 14 } as const;
 
 /**
- * The args for the MP4 fallback (the package's `_spec`, Encoders): Quality's preset as a quantization (a Custom bitrate:
- * 18), and what has no software equivalent, said (`unused`), never dropped silently: a Custom bitrate, a keyframe
- * interval, a codec profile, a hardware preference other than their defaults.
+ * The args for the MP4 fallback (the package's `_spec`, Encoders): Quality's preset as a quantization (a Custom
+ * bitrate: 18), and what has no software equivalent, said (`unused`), never dropped silently: a Custom bitrate, a
+ * keyframe interval other than its default, a codec profile, a preference for hardware (software is what it is).
  */
 function inSoftware(args: VideoExportArgs): { args: VideoExportArgs; unused: string[] } {
   const e = args.encoding ?? {};
@@ -173,7 +175,7 @@ function inSoftware(args: VideoExportArgs): { args: VideoExportArgs; unused: str
   if (e.keyFrameInterval !== undefined && e.keyFrameInterval !== VideoDefaults.keyFrameInterval)
     unused.push('keyframe interval');
   if (e.profile) unused.push('codec profile');
-  if (e.hardwareAcceleration && e.hardwareAcceleration !== 'no-preference') unused.push('hardware acceleration');
+  if (e.hardwareAcceleration === 'prefer-hardware') unused.push('hardware acceleration');
   const quantization = e.quantization ?? (quality === 'bitrate' ? 18 : SoftwareQuantization[quality]);
   return { args: { ...args, encoding: { ...e, quantization } }, unused };
 }

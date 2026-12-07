@@ -277,7 +277,7 @@ describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", (
     expect(fallback).not.toHaveBeenCalled();
   });
 
-  it('a refusal of the settings where H.264 encodes stands: never the fallback (a bitrate ≤ 0, a profile)', async () => {
+  it('a settings refusal where H.264 encodes stands: never the fallback (a bitrate ≤ 0, a profile)', async () => {
     const fallback = vi.fn(async () => H264WasmBackend);
     const p = await setupWith({ backend: containerBackend(browserAvc()), fallback });
     const bitrate = await run<VideoPlan>(
@@ -286,7 +286,7 @@ describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", (
       { dryRun: true },
     );
     expect(bitrate.ok).toBe(false);
-    expect(bitrate.message).toMatch(/^Bitrate must be positive/);
+    expect(bitrate.message).toBe('Bitrate must be positive.');
     const profile = await run(p, {
       animation: 'spin',
       length: 0.1,
@@ -296,6 +296,7 @@ describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", (
     });
     expect(profile.ok).toBe(false);
     expect(profile.detail?.code).toBe('struct.video.no-encoder');
+    expect(profile.message).toBe('The selected codec/settings cannot be encoded.');
     expect(fallback).not.toHaveBeenCalled();
     // the same settings where H.264 itself cannot encode at the size: the fallback
     const past = await run<VideoPlan>(
@@ -306,7 +307,7 @@ describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", (
     expect(past.value).toMatchObject({ codec: 'avc', software: true });
   });
 
-  it('Quality as a quantization in software (low 28 … very high 14); what has no equivalent said, never dropped', async () => {
+  it('Quality as a quantization in software (low 28 … very high 14); what has no equivalent said', async () => {
     const used: number[] = [];
     const recording: VideoRendererBackend = {
       ...H264WasmBackend,
@@ -323,6 +324,13 @@ describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", (
       { dryRun: true },
     );
     expect(plain.value?.unused).toBeUndefined();
+    // software is what a preference for it gets: not said; one for hardware is
+    const soft = await run<VideoPlan>(
+      p,
+      { ...once, encoding: { hardwareAcceleration: 'prefer-software' } },
+      { dryRun: true },
+    );
+    expect(soft.value?.unused).toBeUndefined();
     const custom = await run<VideoPlan>(
       p,
       {
