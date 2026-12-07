@@ -44,10 +44,12 @@ export class ListSelection<K> {
   readonly #selectOne: ((key: K) => void) | undefined;
   #anchor: K | undefined = undefined;
   /**
-   * The selection as the list's own last call left it: a value other than this one was set from outside (a canvas,
-   * another list), which forgets the anchor (selection §1). Read when the anchor is, nothing kept on a change.
+   * The list's own last call (selection §1): the port's value when it was made (`#before`: its set may land later) and
+   * the keys it asked for (`#asked`). A value that is neither, nor the same keys as asked, was set from outside (a
+   * canvas, another list), which forgets the anchor. Read when the anchor is, nothing kept on a change.
    */
-  #seen: ReadonlySet<K> | undefined = undefined;
+  #before: ReadonlySet<K> | undefined = undefined;
+  #asked: readonly K[] | undefined = undefined;
 
   constructor(options: ListSelectionOptions<K>) {
     this.#port = options.port;
@@ -65,22 +67,35 @@ export class ListSelection<K> {
    * selection changed from outside the list.
    */
   get anchor(): K | undefined {
-    if (this.#anchor !== undefined && this.#port.value.value !== this.#seen) this.#anchor = undefined;
-    return this.#anchor;
+    if (this.#anchor === undefined) return undefined;
+    const now = this.#port.value.value;
+    if (now === this.#before) return this.#anchor;
+    if (this.#asked && sameKeys(now, this.#asked)) {
+      // landed (now, or echoed as a new set): the next read is by identity
+      this.#before = now;
+      return this.#anchor;
+    }
+    this.#anchor = undefined;
+    return undefined;
   }
 
-  /** The port set by the list's own call: what it holds now is the list's (the anchor kept). */
+  /** The list's own call: what the port holds now (until its set lands) and the keys asked for are the list's. */
+  #own(keys: readonly K[] | undefined): void {
+    this.#before = this.#port.value.value;
+    this.#asked = keys;
+  }
+
   #set(keys: readonly K[]): void {
+    this.#own(keys);
     this.#port.set(keys);
-    this.#seen = this.#port.value.value;
   }
 
   /** Selects `key` alone (or the app's `selectOne`); the anchor. */
   click(key: K): void {
     this.#anchor = key;
     if (this.#selectOne) {
+      this.#own([key]);
       this.#selectOne(key);
-      this.#seen = this.#port.value.value;
     } else this.#set([key]);
   }
 
@@ -121,7 +136,7 @@ export class ListSelection<K> {
     const anchored = anchor !== undefined && rows.indexOf(anchor) >= 0;
     if (!anchored && from !== undefined && rows.indexOf(from) >= 0) {
       this.#anchor = from;
-      this.#seen = this.#port.value.value;
+      this.#own(undefined);
     }
     this.extend(to);
   }
@@ -168,6 +183,13 @@ export class ListSelection<K> {
     if (chordMatches(Escape, e, mac)) return this.escape();
     return false;
   }
+}
+
+/** Whether `set` holds exactly `keys` (distinct keys: a list's rows). */
+function sameKeys<K>(set: ReadonlySet<K>, keys: readonly K[]): boolean {
+  if (set.size !== keys.length) return false;
+  for (let i = 0; i < keys.length; i++) if (!set.has(keys[i])) return false;
+  return true;
 }
 
 const SelectAll: KeyChord = { key: 'a', mod: true };

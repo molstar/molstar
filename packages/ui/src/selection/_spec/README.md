@@ -25,13 +25,14 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   (the range starts where the focus was). **The anchor is forgotten when the selection changes from outside the list**
   (the port's value is not the one the list's own last call left: a canvas's pick, another list's, the app's): a Shift
   press is then a click and a Shift+↑↓ ranges from the row the focus was on; the list's own calls keep it (Mod+A; a Mod
-  press that drops the anchor's row leaves the anchor where it was pressed). Read lazily (the port's value against the
-  one last seen; nothing held on a change), so a port applies a `set` before it returns, or its anchor reads as changed.
-  Why: a range from a row picked before the canvas replaced the selection took rows the person never chose. A `key` not
-  shown changes nothing (no selection, no anchor on a hidden row): a range needs both ends in view. `all()` (Mod+A) a
-  copy of the shown rows. `escape()` clears the selection and forgets the anchor, and returns false when already empty,
-  so Escape goes on to the next rung of the app's ladder. Why: Finder's, Figma's and VS Code's lists, one grammar
-  everywhere.
+  press that drops the anchor's row leaves the anchor where it was pressed). A port's `set` may land later (an app's
+  commands run async; its `selectOne` too): the anchor holds while the port's value is the one before the list's call,
+  or holds the keys it asked for (a new set equal to them, an echo, too: by identity first, then size and every key);
+  any other value is an outside change. Read lazily, nothing held on a change. Why: a range from a row picked before the
+  canvas replaced the selection took rows the person never chose. A `key` not shown changes nothing (no selection, no
+  anchor on a hidden row): a range needs both ends in view. `all()` (Mod+A) a copy of the shown rows. `escape()` clears
+  the selection and forgets the anchor, and returns false when already empty, so Escape goes on to the next rung of the
+  app's ladder. Why: Finder's, Figma's and VS Code's lists, one grammar everywhere.
 - **Events to calls** (`fromPointer(e, key, mac?)`, `fromKey(e, mac?)`, true when taken; `mac` defaults to
   `KeyPlatform.mac`): Mod is ⌘ on a Mac, Ctrl elsewhere. A press: Shift extends (over Mod: Shift+Mod replaces the
   selection with the range, as a plain Shift does; Finder's and Explorer's adding the range to it is not taken), Mod
