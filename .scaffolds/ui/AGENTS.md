@@ -54,6 +54,9 @@ same thing (package rules, tests, headers, changelog) the root wins.
 4. Every change keeps Struct\*'s viewer, Seq\*'s viewer and their apps working: their tests, stories and builds stay
    green after each step.
 5. Before calling work done, run the checks yourself, the repository's and these; a report is not proof.
+6. A merge from the main line: its breaking entries read for what Struct\*'s and Seq\*'s viewers must now compose,
+   their composition sites searched, and each app opened at its real content before the merge is recorded
+   ([loop](../_method/loop.md), Merging another line).
 
 Everything in `.scaffolds/ui/` is agent context: never auto-formatted, and machine-invariant (no local paths).
 

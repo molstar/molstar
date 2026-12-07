@@ -80,6 +80,11 @@ applies them.
 - **A budget is never met by deferring the first interaction** {#budget-not-deferral}: past a size budget, only rare
   paths load on first use; a name, the focus's place or a key's action never does, and the budget is asked. Why: a
   trim made names and a fold's focus arrive a tick late (slice-4).
+- **A check proves it can see, where it runs** {#check-sees}: every check helper the tests share (axe, the
+  allocation guard, the sheets' parse) has a canary, a test that plants what the check must report inside the real
+  composition it guards (the shell's root, an app's viewer) and fails when the check reports nothing; a change to the
+  test environment (the setup, the sheets, a stub) runs the canaries. Why: two green merges together left axe reading
+  no words inside the shell's root, matching nothing in seven of an app's runs, green (slice-5).
 - **Composers stay green**: every step keeps Struct\*'s and Seq\*'s viewers, their stories and their apps passing
   (`pnpm test:unit packages/ui packages/struct packages/seq`, their builds). Why: the package is under every app; a
   change that only its own tests see is not done.

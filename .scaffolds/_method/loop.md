@@ -126,7 +126,9 @@ two heavy test runs at once.
        ids, spec sections), the set before and the set after, from its report, compared; one gone with no reason is a
        finding. Why: a rewrite of 240 citations dropped one id that was still cited elsewhere, and every check passed.
    - **fix round**: one round (SendMessage to the lane), or the orchestrator's; a finding that is a design question
-     becomes a drift note.
+     becomes a drift note. The calls the orchestrator sends with the findings (a behaviour decided, a rule chosen) are
+     listed, one by one, in the re-review's prompt as behaviours to verify, each met or not with file:line (slice-5: a
+     re-review found two of four calls not built behind green checks).
    - **merge** with `--no-ff`, after the size check shows no failing row on the merged tree (read its rows, never only
      its exit code); a merge that conflicts is aborted, and the lane merges <the integration branch> in and resolves.
      The merge commit names the lane and the review's refuted or unfixed findings, and why. Then apply the hot-file
@@ -175,6 +177,17 @@ cold pickup (where it stands, what runs, the next steps, the open questions) and
 When the author says to continue without them, the loop runs through the gates without waiting: a decision a gate
 would ask for is made as recommended and listed in `gaps.md`; the stop conditions still stop it; a public API change
 beyond what a design agreed is never decided this way; use gates are deferred, not passed (§used-before-done).
+Before such a run starts, the plan's design drafts are agreed, or the lanes that build on them move after the run;
+the plan says which lanes the author's absence stops (slice-5: a third of a slice's work waited on a design no one
+had agreed).
+
+## Merging another line
+
+When <the integration branch> takes a merge from another line (the main line), the orchestrator reads the merged
+line's breaking entries for what an app must now compose (a registry entry, an option, a default made opt-in),
+searches each app's composition sites for it, and opens each app at its real content before the merge is recorded.
+Why: a main-line change made a canvas's effects opt-in; an app passed none and drew without them for a day, unseen by
+every check (slice-5).
 
 ## Gates
 

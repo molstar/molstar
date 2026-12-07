@@ -34,7 +34,9 @@ the rule sections by id>.
      memory) and what changes there; an app's test of a shared behaviour drives the real part, never a stand-in
      element with its attributes (slice-3: a field's Escape reached an app behind a raw input's test). An item whose
      behaviour depends on real boxes (cut text, a sticky head, a part within its box, the focus in a frame) names its
-     browser-tier case (slice-4: nine bugs the browser tier found behind green jsdom tests). -->
+     browser-tier case (slice-4: nine bugs the browser tier found behind green jsdom tests). An item that adds or
+     changes a check the tests share names its canary: a planted case in the real composition the check must report
+     (slice-5: a name check matched nothing inside a shell's root, green). -->
 
 1. **<item>**: <what, where>. Proof: <the test, the output, the section>.
 2. ...

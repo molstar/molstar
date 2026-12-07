@@ -97,3 +97,12 @@ took an app's effects away, and two green merges that together blinded a check. 
 
 ## Decided by the authors
 
+Decided by the author, 2026-12-07: merged: "ok with the foldback"
+
+Applied:
+
+- B1: the instance's principles ({#check-sees}); `_method/brief.md`, Items (a check's item names its canary). The
+  canaries themselves are code: the next slice's item.
+- B2: `_method/loop.md`, Merging another line; the instance's AGENTS (How work happens here, 6).
+- B3: `_method/loop.md`, Each step (the fix round: the calls listed in the re-review).
+- B4: `_method/loop.md`, Running while the author is away.
