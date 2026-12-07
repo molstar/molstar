@@ -10,6 +10,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
+import { runOrigin } from '../commands/runner.js';
 import type { Cmd, NoArgs } from '../commands/table.js';
 import type { StructCommand, StructResult, StructRunOptions } from '../commands/types.js';
 import type { SettingsArea } from '../features/settings/settings-model.js';
@@ -52,8 +53,9 @@ export const BehaviorsArea: SettingsArea = {
   },
 };
 
-const layerOf = (options: StructRunOptions) => ((options.origin ?? 'person') === 'person' ? 'person' : 'host');
-const sourceOfRun = (options: StructRunOptions) => sourceOf(options.scope ?? { origin: options.origin ?? 'person' });
+// who asked as the runner reads it (plugin › Commands › Runner): a run given a scope only is its scope's origin
+const layerOf = (options: StructRunOptions) => (runOrigin(options) === 'person' ? 'person' : 'host');
+const sourceOfRun = (options: StructRunOptions) => sourceOf(options.scope ?? { origin: runOrigin(options) });
 
 export function behaviorCommands(registry: BehaviorRegistry): StructCommand<any, any>[] {
   const id = () => PD.Text('');

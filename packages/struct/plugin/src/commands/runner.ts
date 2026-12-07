@@ -177,7 +177,7 @@ export class CommandRunner {
             const abort = (this.#groupAbort = new AbortController());
             // the group's own scope (else its origin, else who asked: a person): its inner runs and engine reads judged so
             const scope = (options?.scope as RunScope | undefined) ?? {
-              origin: (options?.origin ?? 'person') as StructOrigin,
+              origin: runOrigin(options as StructRunOptions),
             };
             this.#groupScope = scope;
             this.#groupRun = run;
@@ -537,7 +537,8 @@ export class CommandRunner {
     frame: RunFrame,
   ): Promise<StructCommandReturn<unknown>> {
     const within = this.#lane?.context;
-    const origin: HistoryOrigin = { kind: options.origin ?? 'person' };
+    // the run's resolved origin (its scope's, else its own, else a person's), never the raw option
+    const origin: HistoryOrigin = { kind: frame.scope.origin };
     let historyOrigin = origin;
     if (!within) {
       // A gesture's runs with one coalescing key are one step, its checkpoint taken at the first (EC-134).

@@ -566,8 +566,9 @@ command is `<base>.<kind>.<key>` (Generated, below). Ids are stable: keys, bindi
 ### Runner
 
 - **Every run** gets a run id (the log's context), its read scope (`options.scope`, else
-  `{ origin: options.origin ?? 'person' }`: its own, never the lane's; `runOrigin(options)` is that origin, what a
-  command reads, never the raw option, as a run with none is a person's), passes the guards (`runs.guard`: a refusal
+  `{ origin: options.origin ?? 'person' }`: its own, never the lane's; `runOrigin(options)` is that origin, what every
+  reader of who asked reads (a command, a step's origin, a group's scope, a behavior's layer), never the raw option, as
+  a run with none is a person's and one given a scope only is its scope's), passes the guards (`runs.guard`: a refusal
   fails the run with its code before anything runs; the security part's link check), then its effect's path. A failure
   that is not an abort is logged at error with its code, command and run.
 - **`narrow(scope, work)`** (`runs.narrow` for a feature): the lane run's reads judged in `scope` for `work`, then its
