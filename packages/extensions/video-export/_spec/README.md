@@ -104,8 +104,9 @@ v5's `customBackground` is the look's.
   what it has no equivalent for, set by the person (a Custom bitrate, a keyframe interval other than 2 s, a codec
   profile, a hardware preference), is said (`unused`: "bitrate not used" after it), never dropped silently. Its refusal
   stands, never another codec: the WASM encoder writes H.264 level 5.1 at most (Baseline), so at most 36,864 macroblocks
-  a frame and 543 a side (`H264WasmLimits`): "At most 4096 × 2304 for MP4". Why the bound: past it the stream still says
-  5.1 and a player may refuse it; far past it the encoder aborts.
+  a frame and 543 a side (`H264WasmLimits`): "At most 4096 × 2304 for MP4"; and at most 983,040 macroblocks a second
+  (macroblocks × fps, `validate` with the frame rate): the highest rate at that size, "At most 26 fps at 4096 × 2304 for
+  MP4". Why the bound: past it the stream still says 5.1 and a player may refuse it; far past it the encoder aborts.
 
 ## Defaults
 

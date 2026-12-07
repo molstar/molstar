@@ -10,17 +10,26 @@ import type { VideoRendererBackend } from '../backend.js';
 
 /**
  * The encoder's own bound: it writes H.264 level 5.1 at most (Baseline), whose frame is at most 36,864 macroblocks
- * (16 × 16 px: 4096 × 2304) and at most 543 macroblocks a side (√(8 × 36,864)). Past it the stream still says 5.1, a
- * file a player may refuse, and far past it the encoder aborts (8192 × 4320: its motion search's assertion).
+ * (16 × 16 px: 4096 × 2304), at most 543 macroblocks a side (√(8 × 36,864)) and at most 983,040 macroblocks a second
+ * (4096 × 2304 up to 26 fps, 3840 × 2160 up to 30). Past it the stream still says 5.1, a file a player may refuse, and
+ * far past it the encoder aborts (8192 × 4320: its motion search's assertion).
  */
-export const H264WasmLimits = { macroblocks: 36_864, side: 543 * 16, largest: '4096 × 2304' } as const;
+export const H264WasmLimits = {
+  macroblocks: 36_864,
+  side: 543 * 16,
+  macroblockRate: 983_040,
+  largest: '4096 × 2304',
+} as const;
 
-/** Why the H.264 WASM encoder cannot take `width` × `height`, or undefined. */
-export function h264WasmSizeReason(width: number, height: number): string | undefined {
-  const mw = Math.ceil(width / 16);
-  const mh = Math.ceil(height / 16);
-  if (mw * mh > H264WasmLimits.macroblocks || width > H264WasmLimits.side || height > H264WasmLimits.side)
+/** Why the H.264 WASM encoder cannot take `width` × `height` (at `fps` frames a second, if given), or undefined. */
+export function h264WasmSizeReason(width: number, height: number, fps?: number): string | undefined {
+  const macroblocks = Math.ceil(width / 16) * Math.ceil(height / 16);
+  if (macroblocks > H264WasmLimits.macroblocks || width > H264WasmLimits.side || height > H264WasmLimits.side)
     return `At most ${H264WasmLimits.largest} for MP4`;
+  if (fps !== undefined && macroblocks * fps > H264WasmLimits.macroblockRate) {
+    const most = Math.floor(H264WasmLimits.macroblockRate / macroblocks);
+    return `At most ${most} fps at ${width} × ${height} for MP4`;
+  }
 }
 
 /** Explicitly import this backend for environments without WebCodecs. */
@@ -53,7 +62,7 @@ export const H264WasmBackend: VideoRendererBackend = {
   },
   async validate(config, values) {
     if (config.width % 2 || config.height % 2) return 'H.264 WASM requires even dimensions.';
-    const size = h264WasmSizeReason(config.width, config.height);
+    const size = h264WasmSizeReason(config.width, config.height, config.fps);
     if (size) return size;
     if (!Number.isInteger(values.quantization) || values.quantization < 10 || values.quantization > 51) {
       return 'Quantization must be an integer from 10 to 51.';

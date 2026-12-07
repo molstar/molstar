@@ -205,7 +205,7 @@ describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", (
     );
   });
 
-  it('its own bound: H.264 level 5.1, at most 36,864 macroblocks (4096 × 2304) and 8688 px a side', () => {
+  it('its own bound: H.264 level 5.1, 36,864 macroblocks (4096 × 2304), 8688 px a side, 983,040 a second', () => {
     for (const [w, h] of [
       [4096, 2304],
       [2304, 4096],
@@ -220,6 +220,12 @@ describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", (
       [8704, 16],
     ])
       expect(h264WasmSizeReason(w, h), `${w} × ${h}`).toBe('At most 4096 × 2304 for MP4');
+    // and 983,040 macroblocks a second: 4096 × 2304 up to 26 fps, 3840 × 2160 up to 30
+    expect(h264WasmSizeReason(4096, 2304, 26)).toBeUndefined();
+    expect(h264WasmSizeReason(4096, 2304, 30)).toBe('At most 26 fps at 4096 × 2304 for MP4');
+    expect(h264WasmSizeReason(3840, 2160, 30)).toBeUndefined();
+    expect(h264WasmSizeReason(3840, 2160, 60)).toBe('At most 30 fps at 3840 × 2160 for MP4');
+    expect(h264WasmSizeReason(1920, 1080, 120)).toBeUndefined();
   });
 
   it("a size past the browser's H.264: the plan is H.264 in software, the fallback loaded only then", async () => {
@@ -229,11 +235,15 @@ describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", (
     expect(small.value).toMatchObject({ codec: 'avc' });
     expect(small.value?.software).toBeUndefined();
     expect(fallback).not.toHaveBeenCalled();
-    const plan = await run<VideoPlan>(p, { animation: 'spin', ...frame(4096, 2304) }, { dryRun: true });
+    const plan = await run<VideoPlan>(p, { animation: 'spin', fps: 25, ...frame(4096, 2304) }, { dryRun: true });
     expect(plan.ok, plan.message).toBe(true);
     expect(plan.value).toMatchObject({ format: 'mp4', codec: 'avc', width: 4096, height: 2304, software: true });
     expect(fallback).toHaveBeenCalledOnce();
-    expect(outputLine(plan.value!)).toBe('4096 × 2304 · 120 frames · 4.0 s · H.264 in software');
+    expect(outputLine(plan.value!)).toBe('4096 × 2304 · 100 frames · 4.0 s · H.264 in software');
+    // at 30 fps past its macroblock rate: the highest rate at the size
+    const fast = await run<VideoPlan>(p, { animation: 'spin', fps: 30, ...frame(4096, 2304) }, { dryRun: true });
+    expect(fast.ok).toBe(false);
+    expect(fast.message).toBe('At most 26 fps at 4096 × 2304 for MP4');
   });
 
   it('past its own bound: a refusal naming the largest size, never another codec', async () => {
