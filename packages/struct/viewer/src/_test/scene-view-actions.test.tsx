@@ -437,7 +437,12 @@ describe('Scene', () => {
     entity.querySelector<HTMLElement>('[data-tree-toggle]')!.click();
     flush();
     await settle();
-    await click(row(/^Show all \(2,000\)/));
+    // the one row that is not data (viewer › Scene › Other rows): a link, no eye and no menu
+    const more = row(/^Show all \(2,000\)/);
+    expect(more.hasAttribute('data-link')).toBe(true);
+    expect(more.querySelectorAll('button')).toHaveLength(0);
+    // (Show fewer, after the 2,000 rows, is out of the tree's window here: the same row kind, drawn the same)
+    await click(more);
     let rendered = 0;
     DomProbe.on = (kind) => {
       if (kind === 'render') rendered++;

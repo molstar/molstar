@@ -536,10 +536,10 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   a particle list; the rest closed. The tree is at least five rows tall, then as tall as its rows (a `fit` view part
   that shrinks to scroll; ui's tree §1: a short tree keeps its place, a step of padding under its last row), the
   inspector right under it.
-- **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)", which stays open (a
-  search too); shown in full, a "Show fewer" row after it folds it back (the author: "now ability to collapse subtree
-  once show more was clicked"). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows,
-  drawn by window.
+- **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)" (a link row: Other
+  rows, the one exception), which stays open (a search too); shown in full, a "Show fewer" row after it folds it back
+  (the author: "now ability to collapse subtree once show more was clicked"). The tree is `@molstar/ui`'s virtual
+  `Tree`: 2,000 chains shown in full are 2,000 rows, drawn by window.
 - **Following the plugin**: the model reads only what is open (the lists, the lazy group's state, the facts it shows)
   and makes the rows again once per burst of changes (a microtask), keeping a row whose shape is the same, so its
   element stays; what a pass did not read is let go.
@@ -706,7 +706,9 @@ row has them.
   double-click (`opens`), Enter (it picks: the inspector) and the inspector's footer (`ActionFooter`); an extension's
   body is the inspector's only (`view`). Why: an action drawn as a row under the row (PAE's "Open the PAE plot")
   repeated the row's Open and the inspector's, and read as data (the authors: "an action does not belong in the tree as
-  a row").
+  a row"). The rule is every Scene row's (the Focus rows too: Focus). **The one exception**: "Show all (N)" and "Show
+  fewer" (Long lists) stay rows, drawn as links (ui tree §2, `link`: the action's color, no eye, no menu), a click
+  paging the list. Why: they page the tree and act on no data.
 - **A lazy part's stub** (Composition): its label, "Loads when opened" (then "Loading…", or "Could not load: …" with
   Retry); picked or opened, it loads (its first use); its loaded row then takes its place.
 

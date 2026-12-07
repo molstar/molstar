@@ -93,6 +93,18 @@
   &[data-muted] {
     opacity: 0.55;
   }
+
+  /* A link (tree §2: a pager over the tree's own rows): the action's color (styles §1), underlined on hover as the
+     footer's action is; a row's fills as every row's. */
+  &[data-link] {
+    color: var(--msui-accent);
+  }
+
+  &[data-link]:hover {
+    color: var(--msui-accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 /* Members next to each other are one block: their fills meet (rows one height, no gap), the corners square where they

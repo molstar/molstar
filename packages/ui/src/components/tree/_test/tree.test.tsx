@@ -320,6 +320,25 @@ describe('Tree', () => {
   });
 });
 
+// tree §2: a link row (a pager over the tree's own rows, never data): marked, drawn in the action's color, still a row
+describe('a link row', () => {
+  it('marked `data-link`, in the accent, underlined on hover; a click still picks it (the host acts)', () => {
+    const t = mount({
+      extra: { render: (r) => ({ label: r.id, ...(r.id === 'c' ? { link: true } : { icon: 'box' }) }) },
+    });
+    expect(t.item('c')!.hasAttribute('data-link')).toBe(true);
+    expect(t.item('b')!.hasAttribute('data-link')).toBe(false);
+    t.item('c')!.click();
+    flush();
+    expect(t.picked.value).toBe('c');
+    t.dispose();
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/tree.module.css.ts'), 'utf8');
+    const at = css.slice(css.indexOf('&[data-link]'));
+    expect(at.slice(0, at.indexOf('}'))).toContain('color: var(--msui-accent)');
+    expect(css).toContain('text-decoration: underline');
+  });
+});
+
 // a tree in a part that fits its content (shell §3.1): its rows' height, not a zero basis (Scene's tree was clipped away)
 describe('a tree in a fit part (Scene’s) and in a fill part (the State tree’s)', () => {
   const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/tree.module.css.ts'), 'utf8');

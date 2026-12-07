@@ -105,7 +105,8 @@ function LiveIcon(props: { name: ReadonlyState<string> }) {
 /** What a row shows: its icon, label, facts, the marks, the eye and "…" (its key marked for the one pointer listener). */
 function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
   if (row.type === 'loading') return { icon: 'loader-circle', label: 'Loading…', busy: true };
-  if (row.type === 'show-all') return { label: model.label(row) };
+  // the one row that is not data: it pages the tree (a link: no eye, no menu; viewer › Scene › Other rows)
+  if (row.type === 'show-all') return { label: model.label(row), link: true };
   if (row.type === 'place') return model.other.rows!.view(row, model.eyeName(row));
   const node = row.id ? model.node(row.id) : undefined;
   const visible = model.visible(row);
