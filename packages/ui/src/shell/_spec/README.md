@@ -37,7 +37,7 @@ and its reasons; how a view's content is laid out is the foundations' (`styles �
 | `shell-chrome.ts`                     | `ShellChrome`: the card, page and modal; expanded, fullscreen, the width, the area, the mode (§3.6, §3.9)                                    |
 | `shell-presentation.ts`               | `ShellPresentation`: the base of `ShellModel` reading its chrome (the layers, Back, Expand, Fullscreen, the sizes, the mode)                 |
 | `view-state.ts`                       | `ViewState`: a view's subject and section focus (§2)                                                                                         |
-| `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`: the rail's order, steps and More (§3.2)                                                               |
+| `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`, `railHideIcon`: the rail's order, steps, More and Hide icon (§3.2)                                    |
 | `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                                          |
 | `move-to.ts`                          | `moveToMenu`, `movePlaces`, `moveToZone`, `MoveToHost`: Move to ›, from the drag's zones (§3.10, §4)                                         |
 | `pane-map.ts`                         | `PaneMap<T>`: what the app keeps a pane; `PaneLinks`: panes the app keeps in step; app side (§2.1)                                           |
@@ -767,12 +767,14 @@ keeps its state (a canvas is not rebuilt).
   edge, and with only the content left no frame shows a ⋯: a view hidden there would be lost. A tab's (Shift+F10 too) is
   the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its top
   overlay.
-- **The rail's toggle** (`railToggle` prop, default on): a Hide button (Lucide's `panel-right-close`, a panel closing
-  toward the rail's side, the shell's right edge; never the eye-off, a thing's visibility everywhere else, nor the
-  fold's chevrons: "Hide the rail and the views beside it") ends the rail's foot; with `layout.rail` false the rail and
-  every group of the right column are gone, and a star button in the main area's top-right corner (`RailToggle` in
-  `MainCorner`, "Show controls", not in compact) shows them again. Why the words: v5's `showControls` (the author,
-  2026-11-30). The same in embedded, where the rail starts hidden. Showing a view of the rail group shows the rail too.
+- **The rail's toggle** (`railToggle` prop, default on): a Hide button (`railHideIcon`: Lucide's `panel-right-close`, a
+  panel closing toward the rail's side, the shell's end edge; `panel-left-close` where the shell's direction is
+  right-to-left (`isRtl`, read once the rail is in the document), the rail then on the left; the rail menu's Hide the
+  rail the same icon; never the eye-off, a thing's visibility everywhere else, nor the fold's chevrons: "Hide the rail
+  and the views beside it") ends the rail's foot; with `layout.rail` false the rail and every group of the right column
+  are gone, and a star button in the main area's top-right corner (`RailToggle` in `MainCorner`, "Show controls", not in
+  compact) shows them again. Why the words: v5's `showControls` (the author, 2026-11-30). The same in embedded, where
+  the rail starts hidden. Showing a view of the rail group shows the rail too.
 
 ### 3.3 Docked groups and splitters
 

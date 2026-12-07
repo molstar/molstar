@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { IconName } from '../components/icon/icon.js';
 import type { ViewRef } from './layout.js';
 import type { RailItem, ShellViewDef } from './shell-model.js';
 
@@ -128,4 +129,13 @@ export function fitRail(entries: readonly RailEntry[], height: number, extra = 1
     if (total(kept, true) <= height) break;
   }
   return { step, hidden };
+}
+
+/**
+ * The icon of hiding the rail (shell §3.2: its Hide button, a rail menu's Hide the rail): a panel closing toward the side
+ * the rail is on, the shell's end edge (the right in a left-to-right page, the left in a right-to-left one); never the
+ * eye-off, a thing's visibility everywhere else.
+ */
+export function railHideIcon(rtl: boolean): IconName {
+  return rtl ? 'panel-left-close' : 'panel-right-close';
 }

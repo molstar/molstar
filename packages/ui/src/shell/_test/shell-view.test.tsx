@@ -17,7 +17,7 @@ import { findView, railGroup, rightColumn } from '../layout.js';
 import { key, microtasks, mountShell, probeView } from './fixture.js';
 
 /** An icon's drawn markup (what a button's svg holds). */
-const glyph = (name: 'panel-right-close' | 'eye-off') => (Icon({ name }) as SVGElement).innerHTML;
+const glyph = (name: 'panel-right-close' | 'panel-left-close' | 'eye-off') => (Icon({ name }) as SVGElement).innerHTML;
 
 beforeAll(() => stubPointerCapture());
 
@@ -374,6 +374,33 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     expect(hide.getAttribute('data-tip')).toMatch(/rail/i);
     expect(hide.getAttribute('data-tip')).toBe(hide.getAttribute('aria-label'));
     m.dispose();
+  });
+
+  it('the rail’s Hide and its menu’s Hide the rail draw one icon, toward the rail’s side: the left in a right-to-left page', async () => {
+    const hideIcon = (m: ReturnType<typeof mountShell>) => m.q('nav button[data-tip^="Hide"] svg')!.innerHTML;
+    const rowIcon = (m: ReturnType<typeof mountShell>) => {
+      m.railButton('Home')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      flush();
+      const svg = menuItem(m.shell.labels.hideRail)!.querySelector('svg')!.innerHTML;
+      key(menu()!, 'Escape');
+      flush();
+      return svg;
+    };
+    for (const dir of ['ltr', 'rtl'] as const) {
+      document.documentElement.setAttribute('dir', dir);
+      try {
+        const m = mountShell(views(), {}, { viewMenu: false });
+        m.shell.show('home');
+        await microtasks();
+        flush();
+        const icon = glyph(dir === 'rtl' ? 'panel-left-close' : 'panel-right-close');
+        expect(hideIcon(m), dir).toBe(icon);
+        expect(rowIcon(m), dir).toBe(icon);
+        m.dispose();
+      } finally {
+        document.documentElement.removeAttribute('dir');
+      }
+    }
   });
 
   it('the person’s ✕ and Remove from layout say "<title> hidden" in the polite status, with the way back; the app’s close is silent', () => {
