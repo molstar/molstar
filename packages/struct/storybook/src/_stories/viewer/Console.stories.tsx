@@ -112,7 +112,7 @@ function consoleStory(options: ConsoleOptions, notes: readonly string[]): StoryO
 
 export const Empty: StoryObj = {
   ...consoleStory({ empty: true }, [
-    'check: the rail’s tab "PyMOL / VMD console"; the bar: PyMOL | VMD, Import, Clear greyed ("Nothing to clear").',
+    'check: the rail’s tab "PyMOL / VMD console" at the top with the views (after Export), not at the foot; the bar: PyMOL | VMD, Import, Clear greyed ("Nothing to clear").',
     'check: one muted line, then Examples; the live line says the keys; Run greyed ("Type a command first").',
     'gesture: an example fills the field (nothing runs); VMD swaps the examples and the placeholder.',
   ]),

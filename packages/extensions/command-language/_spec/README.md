@@ -218,7 +218,9 @@ Struct\* packages (Biome).
 
 `ConsoleModel` (`src/struct/console-model.ts`, DOM-free, the plugin part's model) and `ConsoleView`
 (`src/struct/console-view.tsx`, a chunk; `@molstar/ui/dom` and ui's components, its own CSS layout only): the rail tab
-`command-language.tab.console` (foot, always shown, named "PyMOL / VMD console": "Console" alone reads as a log).
+`command-language.tab.console` (at the top with the views: the rail's `strip`, after the viewer's own, never at the foot
+with History, Settings and Help: a tool to work with, as the views are; always shown; named "PyMOL / VMD console":
+"Console" alone reads as a log).
 
 - The bar: the dialect (a `Segmented` of two words, kept at 180 px), Import, Clear (greyed "Nothing to clear").
 - The transcript: each submission's status mark, dialect, command (wrapped when it failed), time, what it said (did,

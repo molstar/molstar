@@ -89,6 +89,21 @@ async function open(options: { load?: boolean } = {}) {
 }
 
 describe('the Console on Struct*', () => {
+  it('its rail tab is at the top with the views (after them), never at the foot with History, Settings and Help', async () => {
+    const { el } = await open({ load: false });
+    const labels = [...el.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
+    const at = labels.indexOf('PyMOL / VMD console');
+    expect(at).toBeGreaterThan(labels.indexOf('Export'));
+    expect(at).toBeLessThan(labels.indexOf('History'));
+    // in the rail's part of the views (`strip`), not the foot's
+    const section = (label: string) =>
+      el
+        .querySelector(`nav button[aria-label="${label}"]`)
+        ?.closest('[data-rail-section]')
+        ?.getAttribute('data-rail-section');
+    expect([section('PyMOL / VMD console'), section('Export'), section('History')]).toEqual(['strip', 'strip', 'foot']);
+  });
+
   it('is a rail tab named "PyMOL / VMD console"; empty, one muted line and the examples (a press fills the field, nothing runs)', async () => {
     const { el, q, input, model, live } = await open();
     expect(el.querySelector(`[data-view-id="${ConsoleTabId}"], [aria-label="PyMOL / VMD console"]`)).toBeTruthy();
