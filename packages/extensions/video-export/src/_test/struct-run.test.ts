@@ -12,11 +12,11 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { manualClock, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VideoRendererBackend } from '../backend.js';
 import { type VideoPlan, type VideoResult, videoExport } from '../struct-plugin.js';
 import { sampleSize } from '../struct/run.js';
-import { savedLine } from '../struct/animation-model.js';
+import { outputLine, savedLine } from '../struct/animation-model.js';
 import { axisVector, turnedCamera } from '../struct/tasks.js';
 
 // `video.export`'s run against what else happens (the package's `_spec`, The run, The restore): the whole document put
@@ -496,11 +496,15 @@ describe("Auto-crop with an animation: the box every frame's drawing fits", () =
       return own(runtime, width, height, o);
     };
     const frame = { size: { width: 200, height: 100 }, crop: 'auto' as const };
+    const sync = vi.spyOn(p.models.snapshots, 'sync');
     for (const f of ['cancel', 'error'] as const) {
       fail = f;
+      sync.mockClear();
       const r = await run(p, 'video.export', { animation: 'story', fps: 10, frame });
       expect(r.ok, f).toBe(false);
       await p.settle();
+      // the story's model reads the engine's list again once the step is put back
+      expect(sync, f).toHaveBeenCalled();
       expect([f, p.models.snapshots.current.value]).toEqual([f, step]);
       expect([...camera.getSnapshot().position].map((v) => +v.toFixed(6))).toEqual(at.map((v) => +v.toFixed(6)));
     }
@@ -533,6 +537,22 @@ describe("Auto-crop with an animation: the box every frame's drawing fits", () =
     expect(r.value?.height).toBe(100);
     expect(r.value?.rounded?.height).toBe(101);
     expect(savedLine(r.value!)).toMatch(/ · 101 → 100 px for H\.264$/);
+  });
+
+  it('the saved line names both sides when both are cut, and none when neither', () => {
+    const file = { name: 'a.mp4' } as VideoResult['file'];
+    const base = { file, bytes: 1_048_576, codec: 'avc' } as VideoResult;
+    expect(savedLine({ ...base, width: 100, height: 76, rounded: { width: 101, height: 77 } })).toMatch(
+      / · 101 × 77 → 100 × 76 px for H\.264$/,
+    );
+    expect(savedLine({ ...base, width: 100, height: 77, rounded: { width: 101, height: 77 } })).toMatch(
+      / · 101 → 100 px for H\.264$/,
+    );
+    expect(savedLine({ ...base, width: 100, height: 76, rounded: { width: 100, height: 76 } })).not.toContain('→');
+    const plan = { frames: 10, seconds: 1, codec: 'avc' } as VideoPlan;
+    expect(outputLine({ ...plan, width: 100, height: 76, rounded: { width: 101, height: 77 } })).toBe(
+      '100 × 76 · 10 frames · 1.0 s · 101 × 77 → 100 × 76 px for H.264',
+    );
   });
 
   it('a turn with Axes of an empty scene: the whole frame, as without them (no Auto-crop to fit, no region)', async () => {

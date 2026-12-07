@@ -14,6 +14,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import { codedError, type StructExtensionContext } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
+import type {} from '@molstar/struct-plugin/features/snapshots/index';
 import type { StructEngineContext } from '@molstar/struct-plugin/extensions/types';
 import {
   type AnimationOption,
@@ -80,8 +81,8 @@ export function structuresWithFrames(ctx: StructExtensionContext): { ref: string
     .filter((s) => s.frames > 1);
 }
 
-const stepsOf = (ctx: StructExtensionContext) =>
-  (ctx.models as { snapshots?: { steps: { value: readonly { durationMs?: number }[] } } }).snapshots?.steps.value ?? [];
+// The snapshots model is typed as always there; a plugin composed without the feature has none, so it is read with `?.`.
+const stepsOf = (ctx: StructExtensionContext) => ctx.models.snapshots?.steps.value ?? [];
 
 /** The story's length: each step its own duration, else the list's delay (`config.snapshot.playDelayMs`). */
 export function storyMs(ctx: StructExtensionContext): number {
@@ -105,7 +106,7 @@ export function taskReason(host: TaskHost, task: string, params?: object): strin
   const { ctx, engine } = host;
   if (task === 'spin' || task === 'rock') return engine.canvas3d ? undefined : 'No view is attached';
   if (task === 'story') {
-    const snapshots = (ctx.models as { snapshots?: { transitionDuration: { value: number } } }).snapshots;
+    const snapshots = ctx.models.snapshots;
     if (!snapshots || !stepsOf(ctx).length) return 'No story: add a step in Snapshots';
     if ((params as StoryParams | undefined)?.steps === 'current' && !(snapshots.transitionDuration.value > 0))
       return 'No animation in this step';
@@ -259,9 +260,7 @@ export function playingTask(host: TaskHost, id: string, params: object, lengthS:
   }
   if (id === 'story') {
     const current = (params as StoryParams).steps === 'current';
-    const snapshots = (
-      ctx.models as { snapshots?: { transitionDuration: { value: number }; transitionLoop: { value: boolean } } }
-    ).snapshots!;
+    const snapshots = ctx.models.snapshots;
     // a looping transition, or a story of zero duration, has no length of its own (EC-393)
     const own = current
       ? snapshots.transitionLoop.value
@@ -273,8 +272,7 @@ export function playingTask(host: TaskHost, id: string, params: object, lengthS:
       async start() {
         // the first step shown as a step is (`snapshot.apply`), then played from it: `snapshot.play`'s own restart
         // would show it inside a view run
-        const first = (ctx.models as { snapshots?: { steps: { value: readonly { key: string }[] } } }).snapshots!.steps
-          .value[0]?.key;
+        const first = ctx.models.snapshots.steps.value[0]?.key;
         if (!current && first) {
           const shown = await ctx.commands.run('snapshot.apply', { key: first }, quiet);
           if (!shown.ok) throw codedError('struct.video.failed', shown.message);

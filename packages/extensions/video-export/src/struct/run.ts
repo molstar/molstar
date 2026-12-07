@@ -15,6 +15,7 @@ import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import { codedError, isCodedError } from '@molstar/struct-plugin';
 import type { ImageRect } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import { type DrawnCrop, drawnCrop, type ImageRequest, isAutoCrop } from '@molstar/struct-plugin/features/export/plan';
+import type {} from '@molstar/struct-plugin/features/snapshots/index';
 import { autoRegion, drawnBox, frameRegion, turnBox } from '@molstar/struct-plugin/features/export/render';
 import type { VideoRendererBackend, VideoRendererSession } from '../backend.js';
 import { alignmentOf, backendValues, type ComposedEncoders } from './encoders.js';
@@ -106,8 +107,8 @@ function baseName(host: TaskHost, args: VideoExportArgs, animation: string): str
 
 /** Whether a story's steps have narration (audio links), not recorded (EC-401). */
 function narrated(host: TaskHost): boolean {
-  const steps = (host.ctx.models as { snapshots?: { steps: { value: readonly { description?: string }[] } } }).snapshots
-    ?.steps.value;
+  // typed as always there; a plugin composed without the snapshots feature has none
+  const steps = host.ctx.models.snapshots?.steps.value;
   return !!steps?.some((s) => /\]\([^)]*\.(mp3|ogg|wav|m4a)(\)|[?#])/i.test(s.description ?? ''));
 }
 
@@ -242,8 +243,7 @@ export function sampleSize(w: number, h: number, minPx: number): { width: number
 }
 
 /** The story's step shown now (a step's change is a boundary every sample pass sees), none without a story. */
-const shownStep = (host: TaskHost) =>
-  (host.ctx.models as { snapshots?: { current: { value: string | undefined } } }).snapshots?.current.value;
+const shownStep = (host: TaskHost) => host.ctx.models.snapshots?.current.value;
 
 /**
  * An Auto-crop known when the run starts (the package's `_spec`, The run): frames read small as drafts (no
@@ -441,8 +441,9 @@ async function saveScene(host: TaskHost) {
       snapshots.setCurrent(current);
       if (time) snapshots.setSnapshotAnimationFrame(time, false);
     } else snapshots.clearCurrent();
-    // the story's model reads the engine's list again: its current step the one put back
-    (host.ctx.models as { snapshots?: { sync?(): void } }).snapshots?.sync?.();
+    // the story's model reads the engine's list again: its current step the one put back (`?.`: the model is typed as always there,
+    // a plugin composed without the snapshots feature has none)
+    host.ctx.models.snapshots?.sync();
     if (camera) engine.canvas3d?.requestCameraReset({ snapshot: camera, durationMs: 0 });
   };
 }

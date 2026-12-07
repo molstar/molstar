@@ -15,7 +15,7 @@ import { styleText } from '../../../styles/registry.js';
 import { state } from '../../../state.js';
 import { countListeners } from '../../../testing/gestures.js';
 import { MenuCloseDelayMs, MenuHoldMs, Toolbar, type ToolbarFace, type ToolbarMenuRow } from '../toolbar.js';
-import { groups, key, levels, mount, out, over, settle, toolbarFixtures } from './toolbar-kit.js';
+import { disposeMounts, groups, key, levels, mount, out, over, settle, toolbarFixtures } from './toolbar-kit.js';
 
 // A toolbar button's menu (the menu button pattern), its rows, a choice's first focus, a second press, a submenu.
 
@@ -899,5 +899,21 @@ describe('a press on a submenu row (as a context menu’s flyout)', () => {
       if (chosen) expect(document.activeElement?.textContent).toBe('Q');
       else expect(document.activeElement).toBe(more);
     }
+  });
+});
+
+describe('Toolbar fixtures', () => {
+  it('a mount left undisposed has no timer and no open menu once the fixture cleans up', async () => {
+    vi.useFakeTimers();
+    const t = mount({ groups: groups() });
+    over(t.button('Select'));
+    await settle();
+    expect(t.menu()).not.toBeNull();
+    // the menu's close and a hold are on their timers
+    out(t.button('Select'), document.body);
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    disposeMounts();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(t.menu()).toBeNull();
   });
 });

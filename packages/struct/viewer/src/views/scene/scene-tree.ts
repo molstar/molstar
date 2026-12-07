@@ -6,10 +6,9 @@
 
 // Scene's tree as data (viewer › Scene › Tree), headless: the rows of `plugin.models.scene` flattened by what is open
 // (each structure with its trajectory row, Entities (lazy), Sequence, Components with their representations, Other
-// with its extensions' rows;
-// then Volumes, Particles (each list with its frame row), Shapes, Measurements, Focus), the first few of a long list and "Show all (N)", a Loading row in a
-// lazy group, the search's matches; each row's label, facts, eye, own-look dot and menu, every action a command run as
-// the person's. The view draws it (`scene-view.tsx`).
+// with its extensions' rows; then Volumes, Particles (each list with its frame row), Shapes, Measurements, Focus), the
+// first few of a long list and "Show all (N)", a Loading row in a lazy group, the search's matches; each row's label,
+// facts, eye, own-look dot and menu, every action a command run as the person's. The view draws it (`scene-view.tsx`).
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
@@ -23,12 +22,12 @@ import {
   sceneDisplayLabels,
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import { FocusKey, focusWords, hasFocus, isRecentFocusKey, SceneFocus } from './scene-focus.js';
+import { hasFocus, SceneFocus } from './scene-focus.js';
 import { placeKey, placeOf, SceneOther, type SceneOtherHost, sameItem } from './scene-other.js';
 import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
-import { FramedStructures, pickedGroup } from '../trajectory/frame-rows.js';
+import { FramedStructures } from '../trajectory/frame-rows.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
-import { densityKey, densityOf } from '../volume/volume-words.js';
+import { densityKey } from '../volume/volume-words.js';
 import { SceneVolumes } from './scene-density.js';
 import { SceneParticles } from '../particles/scene-particles.js';
 import { nodeMenu, rowHasMenu } from './scene-menus.js';
@@ -36,7 +35,7 @@ import { sayGesture } from '../../gesture-words.js';
 import { inCascade, SceneCascade } from './scene-cascade.js';
 import { delayed, type WaitTimers } from '../delayed.js';
 import { BusyAfterMs } from '../../status.js';
-import { pickedOf } from './scene-pick.js';
+import { pickedOf, ScenePicking } from './scene-pick.js';
 import type { SceneGroup, SceneRow } from './scene-row.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
@@ -123,8 +122,7 @@ export class SceneTreeModel {
   readonly renaming = new State<Ref | undefined>(undefined);
   /** The picked row: the node the inspector shows. The view's state (per Scene view), never the plugin's. */
   readonly picked: ReadonlyState<Ref | undefined>;
-  readonly #picked = new State<Ref | undefined>(undefined);
-  #stopPicked?: () => void;
+  readonly #picking: ScenePicking;
   /** Nothing loaded, or a search with no match: the view's empty states. */
   readonly empty: ReadonlyState<'nothing' | 'no-match' | undefined>;
   /** The focus, with the focus feature (viewer › Scene › Focus). */
@@ -152,7 +150,8 @@ export class SceneTreeModel {
     this.particles = new SceneParticles(host, arrived);
     this.other = new SceneOther(host, arrived);
     this.framed = new FramedStructures(host.plugin);
-    this.picked = this.#picked.asReadonly;
+    this.#picking = new ScenePicking(this);
+    this.picked = this.#picking.picked;
     this.empty = derive([scene.roots, this.#rows, this.query], (roots, rows, q) =>
       roots.length === 0 ? 'nothing' : rows.length === 0 && q.trim() ? 'no-match' : undefined,
     );
@@ -345,7 +344,7 @@ export class SceneTreeModel {
     this.#rows.set(out);
     if (!q) for (const kept of [this.other.rows, this.pending]) kept?.keep(new Set(this.#kept.keys()));
     // an other row gone (its `when` false, its structure removed): unpicked, its body unmounts (EC-222, EC-224)
-    const picked = this.#picked.value;
+    const picked = this.picked.value;
     if (!q && placeOf(picked) && !this.#kept.has(picked!)) this.pickNode(undefined);
   }
 
@@ -432,7 +431,7 @@ export class SceneTreeModel {
   pick(row: SceneRow, add = false, toggle = true) {
     const id = pickedOf(row);
     if (id !== undefined) {
-      if (toggle && id === this.#picked.value) return this.unpick();
+      if (toggle && id === this.picked.value) return this.unpick();
       this.pickNode(id);
       if (row.type === 'place') this.other.rows?.picked(row);
     } else if (row.type === 'show-all') {
@@ -444,53 +443,12 @@ export class SceneTreeModel {
   /** Whether a click on the row unpicks it (its node is the picked one): the view waits out a double-click first. */
   unpicks(row: SceneRow): boolean {
     const id = pickedOf(row);
-    return id !== undefined && id === this.#picked.value;
+    return id !== undefined && id === this.picked.value;
   }
 
   /** Picks a node by id (`undefined`: none); it is unpicked when it goes (EC-37). */
   pickNode(id: Ref | undefined) {
-    if (id === this.#picked.value) return;
-    this.#stopPicked?.();
-    this.#stopPicked = undefined;
-    if (id === FocusKey) {
-      const current = this.focus?.current;
-      if (!current?.value) return;
-      this.#picked.set(id);
-      // unpicked when nothing is focused any more (EC-37's rule for the Focus row)
-      this.#stopPicked = listen(current, () => {
-        if (!current.value) this.pickNode(undefined);
-      });
-      return;
-    }
-    if (isRecentFocusKey(id)) {
-      const focus = this.focus;
-      const key = id;
-      if (!focus?.recentOf(key)) return;
-      this.#picked.set(key);
-      // gone from Recent: focused again (the focused row picked in its place), else unpicked (EC-37)
-      const listed = derive([focus.current, this.host.plugin.models.focus.history, this.#scene.roots], () =>
-        focus.recentOf(key),
-      );
-      this.#stopPicked = listen(listed, () => {
-        if (!listed.value) this.pickNode(focus.isCurrent(key) ? FocusKey : undefined);
-      });
-      return;
-    }
-    // a Sequence, frame or Density row (no node of its own): picked while its structure is there (EC-37)
-    const of = densityOf(id) ?? pickedGroup(id)?.structure ?? placeOf(id)?.structure;
-    if (of && this.#get(of)) {
-      this.#picked.set(id);
-      const structure = this.node(of);
-      this.#stopPicked = listen(structure, () => void (structure.value || this.pickNode(undefined)));
-      return;
-    }
-    if (id !== undefined && !this.#get(id)) id = undefined;
-    this.#picked.set(id);
-    if (id === undefined) return;
-    const node = this.node(id);
-    this.#stopPicked = listen(node, () => {
-      if (!node.value) this.pickNode(undefined);
-    });
+    this.#picking.pickNode(id);
   }
 
   /** Escape: nothing picked. */
@@ -498,33 +456,12 @@ export class SceneTreeModel {
     this.pickNode(undefined);
   }
 
-  /** A double-click (never Enter, which picks): the camera to the row's target (`focus.set`); a row with no target, its own view. */
+  /**
+   * A double-click (never Enter, which picks): the camera to the row's target (`focus.set`); a row with no target, its
+   * own view.
+   */
   activate(row: SceneRow) {
-    if (row.type === 'place') return void this.other.rows?.open(row);
-    // the focused row: Frame again; a recent one: Focus again (viewer › Scene › Focus)
-    if (row.type === 'focus') {
-      if (row.focus === 'current') void this.focus?.frame();
-      else if (row.recent) void this.focus?.again(row.key);
-      return;
-    }
-    const target = this.target(row);
-    const n = row.type === 'node' ? this.#get(row.id!) : undefined;
-    if (target && n && isEntitiesRow(n.kind) && this.focus) {
-      // an Entities row focuses by its words (viewer › Scene › Focus)
-      void this.focus.focus(target, focusWords(n, this.#get(n.parent ?? '')?.label));
-      return;
-    }
-    if (target && this.#has('focus.set')) {
-      void this.host.run('focus.set', { target });
-      return;
-    }
-    // a particle list: the camera on it (it addresses no atoms)
-    if (row.kind === 'particles' && this.#has('particles.focus')) {
-      void this.host.run('particles.focus', { ref: row.id });
-      return;
-    }
-    const opens = row.id ? this.#scene.get(row.id)?.opens : undefined;
-    if (opens) void this.host.run(opens, { node: row.id });
+    this.#picking.activate(row);
   }
 
   /** The row of a key among the shown ones (the view's one pointer listener finds a row by it). */
@@ -532,11 +469,11 @@ export class SceneTreeModel {
     return this.#kept.get(key);
   }
 
-  /** What the command menu's families act on: the picked node's structure, none for all (viewer › Scene › Toolbar). */
+  /**
+   * What the command menu's families act on: the picked node's structure, none for all (viewer › Scene › Toolbar).
+   */
   familyTarget(): string | undefined {
-    const picked = this.#picked.value;
-    const structure = picked ? (pickedGroup(picked)?.structure ?? this.#scene.structureOf(picked)) : undefined;
-    return structure ? `@${structure}` : undefined;
+    return this.#picking.familyTarget();
   }
 
   /** The types a component's Add representation offers: a representation's definition read once (`scene.read-node`). */
@@ -847,7 +784,7 @@ export class SceneTreeModel {
     this.volumes.dispose();
     this.particles.dispose();
     this.other.dispose();
-    this.#stopPicked?.();
+    this.#picking.dispose();
     for (const stop of this.#watched.values()) stop();
     this.#watched.clear();
     for (const p of this.#pendings.values()) p.stop();

@@ -252,14 +252,29 @@ type RunById = (id: string, args: object, options?: object) => Promise<StructRes
 const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
 const codecLabel = (c: string) => VideoCodecs.find(([k]) => k === c)?.[1] ?? c;
 
+/** What an encoder's even sides cut: each side cut named ("101 → 100 px"), both as "101 × 77 → 100 × 76 px". */
+function cutLine(
+  size: { width: number; height: number },
+  rounded: { width: number; height: number } | undefined,
+  codec: string | undefined,
+): string | undefined {
+  if (!rounded) return undefined;
+  const wide = rounded.width !== size.width;
+  const tall = rounded.height !== size.height;
+  const to = codec ? ` px for ${codecLabel(codec)}` : ' px';
+  if (wide && tall) return `${rounded.width} × ${rounded.height} → ${size.width} × ${size.height}${to}`;
+  if (wide) return `${rounded.width} → ${size.width}${to}`;
+  if (tall) return `${rounded.height} → ${size.height}${to}`;
+  return undefined;
+}
+
 /** The footer's output line for a plan (EC-394, EC-396, EC-401; the encoder where it is the MP4 fallback). */
 export function outputLine(plan: VideoPlan): string {
   // a sampled Auto-crop's size is known when the run starts: the whole frame's at most
   const size = `${plan.upTo ? 'up to ' : ''}${plan.width} × ${plan.height}`;
   const parts = [size, `${plan.frames} frames`, `${plan.seconds.toFixed(1)} s`];
-  if (plan.rounded && plan.rounded.width !== plan.width)
-    parts.push(`${plan.rounded.width} → ${plan.width} px for ${codecLabel(plan.codec)}`);
-  else if (plan.rounded) parts.push(`${plan.rounded.height} → ${plan.height} px for ${codecLabel(plan.codec)}`);
+  const cut = cutLine(plan, plan.rounded, plan.codec);
+  if (cut) parts.push(cut);
   // the MP4 fallback encodes it: the browser's H.264 cannot at this size (or there is none)
   if (plan.software) parts.push(`${codecLabel(plan.codec)} in software`);
   if (plan.unused?.length) parts.push(`${plan.unused.join(', ')} not used`);
@@ -267,12 +282,11 @@ export function outputLine(plan: VideoPlan): string {
   return parts.join(' · ');
 }
 
-/** The info line for a saved file: its name and size, and the pixel an encoder's even sides cut (EC-394). */
+/** The info line for a saved file: its name and size, and the pixels an encoder's even sides cut (EC-394). */
 export function savedLine(r: VideoResult): string {
   const parts = [`Saved ${r.file.name}`, mb(r.bytes)];
-  const codec = r.codec ? ` for ${codecLabel(r.codec)}` : '';
-  if (r.rounded && r.rounded.width !== r.width) parts.push(`${r.rounded.width} → ${r.width} px${codec}`);
-  else if (r.rounded) parts.push(`${r.rounded.height} → ${r.height} px${codec}`);
+  const cut = cutLine(r, r.rounded, r.codec);
+  if (cut) parts.push(cut);
   return parts.join(' · ');
 }
 

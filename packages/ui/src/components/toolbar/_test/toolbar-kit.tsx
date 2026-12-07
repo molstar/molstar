@@ -16,7 +16,16 @@ import { stubPointerCapture } from '../../../testing/gestures.js';
 import { showPopovers } from '../../../testing/popovers.js';
 import { Toolbar, type ToolbarGroup, type ToolbarMenuRow, type ToolbarProps } from '../toolbar.js';
 
-/** The file's hooks: pointer capture stubbed, popovers shown, the body emptied and real timers after each test. */
+/** The toolbars a test mounted and did not dispose: the fixture disposes them after the test (their timers and listeners). */
+const mounted = new Set<() => void>();
+
+/** Disposes every toolbar `mount` made and not disposed yet. */
+export function disposeMounts() {
+  for (const dispose of [...mounted].reverse()) dispose();
+  mounted.clear();
+}
+
+/** The file's hooks: pointer capture stubbed, popovers shown, the mounts disposed, the body emptied and real timers after each test. */
 export function toolbarFixtures() {
   let removePopoverStyle: (() => void) | undefined;
   afterAll(() => removePopoverStyle?.());
@@ -25,6 +34,7 @@ export function toolbarFixtures() {
     removePopoverStyle = showPopovers();
   });
   afterEach(() => {
+    disposeMounts();
     document.body.innerHTML = '';
     vi.useRealTimers();
     DomProbe.on = undefined;
@@ -34,7 +44,12 @@ export function toolbarFixtures() {
 export function mount(props: ToolbarProps, parent?: ViewScope) {
   const container = document.createElement('div');
   document.body.append(container);
-  const dispose = render(() => <Toolbar {...props} />, container, parent);
+  const disposeRender = render(() => <Toolbar {...props} />, container, parent);
+  const dispose = () => {
+    mounted.delete(dispose);
+    disposeRender();
+  };
+  mounted.add(dispose);
   const buttons = () => [...container.querySelectorAll<HTMLButtonElement>('[data-toolbar-button]')];
   // by its title: its whole name, or the end of a name its caption starts (styles §10, a name holds the visible words)
   const button = (label: string) =>

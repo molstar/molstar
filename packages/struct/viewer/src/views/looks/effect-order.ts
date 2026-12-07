@@ -57,15 +57,16 @@ const orderKey = (order: Readonly<Record<string, number>> | undefined) =>
  * The order of view `view`'s chain, followed (the look's, an undo, another canvas), and its moves. A move shows at once
  * and the next builds on it: while moves are on their way the list is the order as moved (each sends it whole), so two
  * quick keys never lose one. The order as moved stands only on what it was made from: the look changed by anything but
- * this model's own sends (an undo, another edit) or what the canvas draws changed, it is dropped and the list is the
- * look's again, so a later move never sends an undone one again.
+ * this model's own sends (an undo, another edit), or what the canvas draws changed, it is dropped and the list is the
+ * look's again, so a later move never sends an undone one again. The sends land in the order sent, each once: the next
+ * one due is the model's own, any other order is an outside change.
  */
 export class EffectOrderModel {
   readonly items: ReadonlyState<readonly EffectOrderItem[]>;
   /** The order as moved, while its runs are on their way. */
   readonly #moved = new State<readonly EffectOrderItem[] | undefined>(undefined);
-  /** The orders this model sent while the order as moved stands (its own changes of the look). */
-  readonly #sent = new Set<string>();
+  /** The orders this model sent, not yet seen in the look, in the order they were sent (its own changes of it). */
+  #pending: string[] = [];
   #sending = 0;
   readonly #subs: { unsubscribe(): void }[] = [];
 
@@ -82,7 +83,11 @@ export class EffectOrderModel {
       look.subscribe((l) => {
         if (l === lastLook) return;
         lastLook = l;
-        if (this.#moved.value && !this.#sent.has(orderKey(l.effectOrder))) this.#drop();
+        if (!this.#moved.value) return;
+        // the runs commit in the order they were sent: the next one due is this model's own, taken off; any other
+        // (an undo, another edit, an order sent but not due yet, one already seen) is an outside change
+        if (this.#pending[0] === orderKey(l.effectOrder)) this.#pending.shift();
+        else this.#drop();
       }),
       drawn.subscribe((d) => {
         if (d === lastDrawn) return;
@@ -94,7 +99,7 @@ export class EffectOrderModel {
 
   /** The order as moved no longer stands: the look's shows. */
   #drop() {
-    this.#sent.clear();
+    this.#pending = [];
     this.#moved.set(undefined);
   }
 
@@ -107,7 +112,7 @@ export class EffectOrderModel {
     if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return false;
     const order = movedOrder(items, from, to);
     const moved = items.map((i) => ({ ...i, rank: order[i.id] })).sort((a, b) => a.rank - b.rank);
-    this.#sent.add(orderKey(order));
+    this.#pending.push(orderKey(order));
     this.#moved.set(moved);
     this.#sending += 1;
     try {

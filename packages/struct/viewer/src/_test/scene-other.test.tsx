@@ -22,6 +22,7 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { DefaultStructViewerSpec, type StructViewerSpec, UnitCellRow } from '../index.js';
 import { key, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { rowsUnder } from './scene-rows.js';
 import {
   lazyMarker,
   markerViews,
@@ -484,15 +485,6 @@ describe('An other row is data', () => {
     expect(rowsUnder(scene(), place)).toEqual([]);
   });
 });
-
-/** The tree rows drawn under `row` (deeper, before the next row at its level or above): none for a data row. */
-function rowsUnder(tree: HTMLElement, row: HTMLElement): HTMLElement[] {
-  const items = [...tree.querySelectorAll<HTMLElement>('[role="treeitem"]')];
-  const level = (r: HTMLElement) => Number(r.getAttribute('aria-level'));
-  const after = items.slice(items.indexOf(row) + 1);
-  const end = after.findIndex((r) => level(r) <= level(row));
-  return end < 0 ? after : after.slice(0, end);
-}
 
 /** A unit cell node's opacity as its cell has it. */
 async function alphaOf(id: string): Promise<number> {
