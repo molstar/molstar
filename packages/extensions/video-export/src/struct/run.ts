@@ -17,7 +17,15 @@ import { frameRegion } from '@molstar/struct-plugin/features/export/render';
 import type { VideoRendererBackend, VideoRendererSession } from '../backend.js';
 import { alignmentOf, backendValues } from './encoders.js';
 import { defaultAnimation, playingTask, type TaskHost } from './tasks.js';
-import { type VideoExportArgs, VideoDefaults, videoFileName, type VideoPlan, type VideoResult } from './types.js';
+import {
+  type VideoCodec,
+  type VideoExportArgs,
+  VideoDefaults,
+  type VideoFormat,
+  videoFileName,
+  type VideoPlan,
+  type VideoResult,
+} from './types.js';
 
 type Progress = (current: number, max: number, label: string) => void;
 
@@ -93,10 +101,19 @@ export async function videoPlan(
   const crop = r.drawn ? r.frame.crop : 'none';
   const { width: w0, height: h0 } = frameRegion(plan.width, plan.height, crop);
   const format = args.format ?? VideoDefaults.format;
-  const probe = await encoderFor(backend, { width: w0, height: h0, fps: r.fps }, args, format);
-  const align = alignmentOf(backend, probe.codec);
-  const { width, height } = frameRegion(plan.width, plan.height, crop, align);
-  if (width !== w0 || height !== h0) await encoderFor(backend, { width, height, fps: r.fps }, args, format);
+  const asked = codecAsked(args, format);
+  let probe: Awaited<ReturnType<typeof encoderFor>>;
+  let width: number;
+  let height: number;
+  if (asked) {
+    // the codec known first: the sides rounded to its alignment before it is asked (H.264 refuses an odd side, EC-394)
+    ({ width, height } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, asked)));
+    probe = await encoderFor(backend, { width, height, fps: r.fps }, args, format, asked);
+  } else {
+    probe = await encoderFor(backend, { width: w0, height: h0, fps: r.fps }, args, format);
+    ({ width, height } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, probe.codec)));
+    if (width !== w0 || height !== h0) await encoderFor(backend, { width, height, fps: r.fps }, args, format);
+  }
   return {
     width,
     height,
@@ -113,16 +130,25 @@ export async function videoPlan(
   };
 }
 
+/**
+ * The codec asked of the encoder (the package's `_spec`, Encoders): the one given, else H.264 for MP4 (the file a
+ * player opens: never another codec silently), else none (the format's first that encodes).
+ */
+export function codecAsked(args: VideoExportArgs, format: VideoFormat): VideoCodec | undefined {
+  return args.encoding?.codec ?? (format === 'mp4' ? 'avc' : undefined);
+}
+
 async function encoderFor(
   backend: VideoRendererBackend,
   config: { width: number; height: number; fps: number },
   args: VideoExportArgs,
-  format: VideoPlan['format'],
+  format: VideoFormat,
+  codec = args.encoding?.codec,
 ) {
   try {
     return await backendValues(backend, config, {
       format,
-      ...(args.encoding?.codec ? { codec: args.encoding.codec } : {}),
+      ...(codec ? { codec } : {}),
       quality: args.quality ?? VideoDefaults.quality,
       ...(args.encoding ? { encoding: args.encoding } : {}),
     });
@@ -179,7 +205,7 @@ export async function runVideo(
   const r = resolveArgs(host, args);
   const transparent = plan.codec === 'vp9' && args.encoding?.alpha === 'keep';
   const config = { width: plan.width, height: plan.height, fps: plan.fps };
-  const { values } = await encoderFor(backend, config, args, plan.format);
+  const { values } = await encoderFor(backend, config, args, plan.format, plan.codec);
   // the clock first: held by another run, refused before anything is prepared (the pass, the scene)
   if (ctx.clock.held) throw codedError('struct.video.busy', 'Another run is rendering frame by frame');
   const stepper = ctx.clock.hold();

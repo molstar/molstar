@@ -60,7 +60,8 @@ export interface EncoderChoice {
 
 /**
  * The backend's values for `choice` at `config`, checked (`resolveVideoParams`): a refusal names the codec's reason,
- * and the codec the format picks when none is given (H.264, else the first that encodes).
+ * and the codec when none is given: H.264 for MP4 (refused where it cannot encode, never another), else the format's
+ * first that encodes.
  */
 export async function backendValues(
   backend: VideoRendererBackend,
@@ -89,7 +90,9 @@ export async function backendValues(
         }
       : { name: choice.quality, params: {} };
   const params = await backend.getParams(config, { container: choice.format });
+  // MP4 is H.264 unless another codec is chosen: never the format's next codec silently (Encoders)
   const codec = (choice.codec ??
+    (choice.format === 'mp4' ? 'avc' : undefined) ??
     (params.codec as PD.Mapped<PD.NamedParams<unknown>> | undefined)?.defaultValue?.name ??
     'avc') as VideoCodec;
   const codecParams = {
