@@ -124,28 +124,28 @@ describe('LogModel', () => {
 
   it('filters by kind, source and text', () => {
     const log = new LogModel();
-    log.write({ text: 'Colored the polymer', detail: '12 ms' });
+    log.write({ text: 'Colored the body', detail: '12 ms' });
     log.write({ text: 'No such strand', kind: 'warning' });
     log.write({ text: 'Created Model', source: 'Transforms', detail: '3 ms' });
-    log.write({ text: 'Created Structure', source: 'Transforms' });
+    log.write({ text: 'Created Sample', source: 'Transforms' });
     log.write({ text: 'Recomputed', kind: 'debug', source: 'Plugin' });
     log.flush();
     const shown = () => log.filtered.value.map((e) => e.text);
     expect(shown()).toHaveLength(5);
     log.setSource('Transforms');
-    expect(shown()).toEqual(['Created Model', 'Created Structure']);
+    expect(shown()).toEqual(['Created Model', 'Created Sample']);
     log.setSource(null);
-    expect(shown()).toEqual(['Colored the polymer', 'No such strand']);
+    expect(shown()).toEqual(['Colored the body', 'No such strand']);
     log.setFilter(LogProblems);
     expect(shown()).toEqual(['No such strand']);
     // Kinds toggle: from every kind, one; then added, taken out; the last out is every kind.
     log.setFilter(LogAll);
     log.toggleKind('info');
-    expect(shown()).toEqual(['Colored the polymer', 'Created Model', 'Created Structure']);
+    expect(shown()).toEqual(['Colored the body', 'Created Model', 'Created Sample']);
     log.toggleKind('warning');
     expect(log.filter.value).toEqual({ kinds: ['info', 'warning'] });
     log.setSource('Transforms');
-    expect(shown()).toEqual(['Created Model', 'Created Structure']);
+    expect(shown()).toEqual(['Created Model', 'Created Sample']);
     log.setSource(undefined);
     log.toggleKind('info');
     log.toggleKind('warning');
@@ -155,7 +155,7 @@ describe('LogModel', () => {
     expect(shown()).toEqual(['Created Model']);
     // The detail and the source match too.
     log.setQuery('12 ms');
-    expect(shown()).toEqual(['Colored the polymer']);
+    expect(shown()).toEqual(['Colored the body']);
     log.setQuery('plugin');
     expect(shown()).toEqual(['Recomputed']);
   });

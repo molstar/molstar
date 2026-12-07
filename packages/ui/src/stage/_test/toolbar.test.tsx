@@ -34,7 +34,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-/** jsdom has no ResizeObserver: a stub keeping the observers by element. */
+/** jsdom has no ResizeObserver: a stub keeping the observers by kind. */
 const observers = new Map<Element, Set<ResizeObserverCallback>>();
 beforeEach(() => {
   observers.clear();

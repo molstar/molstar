@@ -304,13 +304,13 @@ describe('ShellModel', () => {
 
   it('instances open as windows by key, each with its own subject, cascaded; closing one leaves the other', () => {
     const s = shell();
-    s.show('plot', { key: 'a', subject: 'structure A' });
-    s.show('plot', { key: 'b', subject: 'structure B' });
+    s.show('plot', { key: 'a', subject: 'sample A' });
+    s.show('plot', { key: 'b', subject: 'sample B' });
     const windows = stacked(s.layout.value);
     expect(windows.map((w) => w.group.views[0])).toEqual(['plot#a', 'plot#b']);
     expect(windows[0].rect).toMatchObject({ width: 400, height: 300 });
     expect(windows[1].rect.x - windows[0].rect.x).toBe(24);
-    expect(s.subject('plot#b').value).toBe('structure B');
+    expect(s.subject('plot#b').value).toBe('sample B');
     s.show('plot', { key: 'a' });
     expect(stacked(s.layout.value).map((w) => w.group.views[0])).toEqual(['plot#b', 'plot#a']);
     s.close('plot#a');

@@ -138,7 +138,7 @@ export const NestedCorners: StoryObj = {
         </Note>
         <div style="display: flex; flex-wrap: wrap; gap: var(--msui-space-5); align-items: start;">
           <div class="msui-surface" style="width: 240px;">
-            {['Polymer', 'Cluster', 'Water'].map((l, i) => (
+            {['Body', 'Cluster', 'Haze'].map((l, i) => (
               <div class="msui-row msui-row-plain" style={i === 1 ? 'background: var(--msui-control-hover)' : ''}>
                 <span>{l}</span>
               </div>
@@ -161,7 +161,7 @@ export const NestedCorners: StoryObj = {
             <div style={{ '--msui-corner-shape': shape, display: 'grid', gap: 'var(--msui-space-2)', width: '240px' }}>
               <b>{shape}</b>
               <div class="msui-surface">
-                {['Polymer', 'Cluster'].map((l, i) => (
+                {['Body', 'Cluster'].map((l, i) => (
                   <div class="msui-row msui-row-plain" style={i === 0 ? 'background: var(--msui-control-hover)' : ''}>
                     <span>{l}</span>
                   </div>

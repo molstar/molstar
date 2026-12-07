@@ -449,7 +449,7 @@ function resize(el: Element, height: number, width = 800) {
   flush();
 }
 
-/** jsdom has no ResizeObserver: a stub keeping the observers by element. */
+/** jsdom has no ResizeObserver: a stub keeping the observers by kind. */
 const observers = new Map<Element, Set<ResizeObserverCallback>>();
 beforeEach(() => {
   observers.clear();

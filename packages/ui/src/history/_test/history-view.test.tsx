@@ -372,15 +372,15 @@ describe('HistoryView', () => {
     const s = store();
     const history = new HistoryModel(s.port);
     await history.run('Color', person, async () => void s.set(1), { target: 'Strand A' });
-    await history.run('Hide', person, async () => 'water', { target: (v) => v });
+    await history.run('Hide', person, async () => 'haze', { target: (v) => v });
     const onOpenLog = vi.fn();
     const el = document.createElement('div');
     document.body.append(el);
     dispose = render(() => <HistoryView history={history} onOpenLog={onOpenLog} />, el);
     flush();
-    expect(history.steps.value.map((x) => x.target)).toEqual(['water', 'Strand A']);
+    expect(history.steps.value.map((x) => x.target)).toEqual(['haze', 'Strand A']);
     expect(rows(el)[1].textContent).toContain('Strand A · You · ');
-    expect(rows(el)[2].textContent).toContain('water · You · ');
+    expect(rows(el)[2].textContent).toContain('haze · You · ');
     button(el, 'Log').click();
     expect(onOpenLog).toHaveBeenCalledTimes(1);
   });

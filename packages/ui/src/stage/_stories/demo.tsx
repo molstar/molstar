@@ -97,7 +97,7 @@ export function demoGroups(ran: (what: string) => void = () => {}): ToolbarGroup
   const projection = state('perspective');
   const lighting = state('studio');
   const outline = state(false);
-  const style = state('cartoon');
+  const style = state('flat');
   return [
     {
       id: 'camera',
@@ -144,9 +144,9 @@ export function demoGroups(ran: (what: string) => void = () => {}): ToolbarGroup
               icon: 'palette',
               group: 'extra',
               items: choice(style, 'style', [
-                ['cartoon', 'Cartoon'],
-                ['surface', 'Surface'],
-                ['spacefill', 'Spacefill'],
+                ['flat', 'Flat'],
+                ['smooth', 'Smooth'],
+                ['filled', 'Filled'],
               ]),
             },
           ],

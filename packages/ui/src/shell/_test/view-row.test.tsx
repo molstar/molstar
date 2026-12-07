@@ -56,11 +56,11 @@ describe('ViewRow sizes (styles §8.5)', () => {
 
   it('lg renders two lines: the label over the muted description, each its own tooltip part', () => {
     const { row, dispose } = mount(() => (
-      <ViewRow size="lg" icon={picture()} label="2. The binding site" description="#binding-site · The pocket" />
+      <ViewRow size="lg" icon={picture()} label="2. The contact site" description="#contact site · The pocket" />
     ));
     expect(row.getAttribute('data-size')).toBe('lg');
     const parts = [...row.querySelectorAll('[data-tip-part]')].map((p) => p.textContent);
-    expect(parts).toEqual(['2. The binding site', '#binding-site · The pocket']);
+    expect(parts).toEqual(['2. The contact site', '#contact site · The pocket']);
     // The text column stacks its parts (two lines) and each stays one line, cut and faded, not wrapped.
     const lg = block('.msui-shell-view-row[data-size="lg"]');
     expect(lg).toContain('height: calc(2 * var(--msui-row))');

@@ -153,7 +153,7 @@ describe('StatusLine', () => {
 
   it('a message’s time: about 3 s, longer for a long message or a costly step, at most three times the setting', () => {
     expect(new StatusModel().fadeMs).toBe(3000);
-    expect(messageMs(3000, 'Polymer shown as Cartoon')).toBe(3000);
+    expect(messageMs(3000, 'Body shown as Outline')).toBe(3000);
     expect(messageMs(3000, 'Loaded NOTES', true)).toBe(6000);
     expect(messageMs(3000, 'x'.repeat(100))).toBe(3000 + 40 * 40);
     expect(messageMs(3000, 'x'.repeat(400), true)).toBe(9000);
@@ -382,7 +382,7 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     const status = new StatusModel();
     const retried = vi.fn();
     const host = mount(() => <StatusLine status={status} />);
-    status.post('Could not stream the density', 'error', { actions: [{ label: 'Retry', run: retried }] });
+    status.post('Could not stream the field', 'error', { actions: [{ label: 'Retry', run: retried }] });
     flush();
     const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Retry')!;
     retry.click();

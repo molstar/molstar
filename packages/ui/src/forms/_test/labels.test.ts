@@ -32,7 +32,7 @@ describe('nameToLabel (sentence case, styles §2)', () => {
     expect(nameToLabel('wboit')).toBe('WBOIT');
     expect(nameToLabel('useWebgpu')).toBe('Use WebGPU');
     expect(nameToLabel('piRadius')).toBe('Pi radius');
-    expect(nameToLabel('radiusÅ')).toBe('Radius Å');
+    expect(nameToLabel('resistanceΩ')).toBe('Resistance Ω');
     expect(nameToLabel('offsetZ')).toBe('Offset Z');
     // short names in capitals as given
     expect(nameToLabel('Fe')).toBe('Fe');

@@ -23,7 +23,7 @@ afterEach(() => {
   cleanup = undefined;
 });
 
-function mount(setup: (s: ShellModel) => void, model: CardsModel = { name: new State('Binding site') }) {
+function mount(setup: (s: ShellModel) => void, model: CardsModel = { name: new State('Contact site') }) {
   const container = document.createElement('div');
   container.className = 'msui-root';
   document.body.append(container);
@@ -73,7 +73,7 @@ describe('Back in a card', () => {
     click(m.back()!);
     await microtasks();
     expect(m.card()?.dataset.card).toBe('step');
-    expect(m.title()).toBe('Binding site');
+    expect(m.title()).toBe('Contact site');
     click(m.back()!);
     await microtasks();
     expect(m.card()?.dataset.card).toBe('snapshots');
@@ -164,7 +164,7 @@ describe('a reactive view title', () => {
     });
     await microtasks();
     const h2 = m.card()?.querySelector('h2') as HTMLElement;
-    expect(h2.textContent).toBe('Binding site');
+    expect(h2.textContent).toBe('Contact site');
     m.model.name.set('Cluster pocket');
     flush();
     await microtasks();

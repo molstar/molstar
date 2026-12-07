@@ -127,7 +127,7 @@ export const Moves: StoryObj = {
           <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--msui-space-4);">
             <section class="msui-surface">
               <div class="msui-header">Fold</div>
-              <Fold label="1TQN" items={['Polymer', 'Cluster', 'Water']} />
+              <Fold label="S-101" items={['Body', 'Cluster', 'Haze']} />
               <Fold label="Advanced" items={['Quality', 'Smoothness']} />
             </section>
             <section class="msui-surface" style="padding-bottom: var(--msui-space-3);">
@@ -179,11 +179,11 @@ export const Transitions: StoryObj = {
       const scale = (ms: number) => derive(slow, (s) => (s ? `${ms * 5}ms` : ''));
       const open = new State(false);
       const popover = new State<HTMLElement | undefined>(undefined);
-      const components = new State<readonly string[] | undefined>(['Polymer', 'Cluster HEM', 'Water', 'Ion SO4']);
+      const components = new State<readonly string[] | undefined>(['Body', 'Cluster TAG', 'Haze', 'Spark S4']);
       const reload = () => {
         components.set(undefined);
         // A load of 1.2 s (a story's click runs outside a scope: a plain timer).
-        setTimeout(() => components.set(['Polymer', 'Cluster HEM', 'Water', 'Ion SO4']), 1200);
+        setTimeout(() => components.set(['Body', 'Cluster TAG', 'Haze', 'Spark S4']), 1200);
       };
       return (
         <div

@@ -196,7 +196,7 @@ export const Crowded: StoryObj = {
       const shell = new ShellModel({ docking: 'beside', moves: 'all' });
       shell.registerViews([
         sideView('files', 'Files', 'folder-open', { home: 'left' }),
-        sideView('collections', 'Collections of structures', 'list-tree', { home: 'left' }),
+        sideView('collections', 'Collections of samples', 'list-tree', { home: 'left' }),
         sideView('properties', 'Properties', 'sliders-horizontal'),
         sideView('inspector', 'Inspector', 'list-tree'),
         sideView('notes', 'Notes', 'scroll-text', { home: 'bottom' }),

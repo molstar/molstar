@@ -37,11 +37,11 @@ const start = Date.UTC(2026, 10, 17, 9, 30, 0);
 function session(log: LogModel) {
   let t = start;
   const at = () => (t += 1300);
-  log.write({ text: 'Opened 1tqn from the Archive', kind: 'success', time: at(), detail: '640 ms' });
-  for (const [i, name] of ['Download', 'Parse CIF', 'Trajectory', 'Model', 'Structure', 'Polymer', 'Cluster'].entries())
+  log.write({ text: 'Opened s-101 from the Archive', kind: 'success', time: at(), detail: '640 ms' });
+  for (const [i, name] of ['Download', 'Parse file', 'Trajectory', 'Model', 'Sample', 'Body', 'Cluster'].entries())
     log.write({ text: `Created ${name}`, source: 'Transforms', detail: `${3 + i * 7} ms`, time: at() });
   log.write({ text: 'No such strand: B', kind: 'warning', time: at() });
-  log.write({ text: 'Colored the polymer by strand id', time: at(), detail: '12 ms' });
+  log.write({ text: 'Colored the body by strand id', time: at(), detail: '12 ms' });
   log.write({ text: 'Lost the WebGL context; restoring it', kind: 'warning', source: 'Plugin', time: at() });
   log.write({
     text: 'Volume streaming failed: the server answered 503 Service Unavailable',
@@ -84,7 +84,7 @@ export const Long: StoryObj = {
       const kinds: LogKind[] = ['info', 'info', 'info', 'success', 'debug', 'warning', 'info', 'error'];
       for (let i = 0; i < 5000; i++) {
         log.write({
-          text: `Updated cell ${i + 1} of the representation tree`,
+          text: `Updated cell ${i + 1} of the drawing tree`,
           kind: kinds[i % kinds.length],
           source: i % 3 ? 'Transforms' : 'Plugin',
           detail: `${i % 17} ms`,

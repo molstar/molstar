@@ -51,7 +51,7 @@ export const Sizes_: StoryObj = {
         <Heading>Monospace</Heading>
         <Note>Sequences, code, identifiers.</Note>
         <code style="font-family: var(--msui-font-mono); font-size: var(--msui-text-sm);">
-          MALYGTHSHGLFKKLGIPGPTPLP · 1TQN · auth_seq_id
+          MALYGTHSHGLFKKLGIPGPTPLP · S-101 · auth_seq_id
         </code>
         <Heading>Numbers</Heading>
         <Note>

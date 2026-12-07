@@ -40,7 +40,7 @@ export const Loaded: StoryObj = {
       const stage = model({ empty: false });
       const status = new StatusModel();
       onCleanup(() => status.retire());
-      status.post('1CBS loaded', 'success');
+      status.post('S-102 loaded', 'success');
       return (
         <StageBox>
           <Stage
@@ -204,7 +204,7 @@ export const Compact: StoryObj = {
           <Stage
             model={stage}
             canvas={<DemoCanvas stage={stage} />}
-            status={<Pill>1CBS loaded, 1 strand</Pill>}
+            status={<Pill>S-102 loaded, 1 strand</Pill>}
             chips={<Pill>Bead 42</Pill>}
             corner={<StageToolbar groups={demoGroups()} stage={stage} />}
           />
@@ -223,7 +223,7 @@ export const StatusAndChips: StoryObj = {
       let progress = 0;
       const timer = setInterval(() => {
         progress = (progress + 0.05) % 1.05;
-        status.putTask({ id: 'load', label: 'Loading 1CBS', progress, abort: () => status.removeTask('load') });
+        status.putTask({ id: 'load', label: 'Loading S-102', progress, abort: () => status.removeTask('load') });
       }, 300);
       onCleanup(() => clearInterval(timer));
       const select = () =>
