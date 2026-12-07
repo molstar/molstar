@@ -539,6 +539,30 @@ describe('Toolbar: one menu level with the context menu (context-menu §1, §2)'
     }
   });
 
+  it('beside a vertical bar the arrow back closes the menu, the focus on its button; → on a row opens its submenu', async () => {
+    const rows: ToolbarMenuRow[] = [
+      { id: 'plain', label: 'Plain', run: vi.fn() },
+      { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] },
+    ];
+    const t = mount({ groups: groups({ select: { menu: rows } }), orientation: 'vertical' });
+    const select = t.button('Select');
+    select.focus();
+    key(select, 'ArrowRight');
+    await settle();
+    expect(t.menu()!.closest<HTMLElement>('[popover]')!.dataset.side).toBe('right');
+    expect(document.activeElement).toBe(t.rows()[0]);
+    key(document.activeElement!, 'ArrowDown');
+    key(document.activeElement!, 'ArrowRight');
+    expect(t.menus()).toHaveLength(2);
+    key(document.activeElement!, 'ArrowLeft');
+    expect(t.menus()).toHaveLength(1);
+    expect(document.activeElement).toBe(t.rows()[1]);
+    key(document.activeElement!, 'ArrowLeft');
+    flush();
+    expect(t.menu()).toBeNull();
+    expect(document.activeElement).toBe(select);
+  });
+
   it('a row says a value as it is, and a group its heading; a check follows its state while the menu is open', async () => {
     const snap = state(false);
     const rows: ToolbarMenuRow[] = [
