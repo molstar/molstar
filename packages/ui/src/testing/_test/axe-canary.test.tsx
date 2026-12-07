@@ -15,8 +15,8 @@ import { axeViolations } from '../axe.js';
 
 // The canary of the views' axe helper (`axeViolations`, dom § Tests: canaries): violations planted inside the real
 // shell, its styles adopted as an app adopts them, under its root's `overflow: hidden` (which jsdom lays out at no size)
-// and under one of their own, must be reported. Why: the helper went blind there once (every word under the root read
-// as clipped, the name check matched nothing) and every axe test stayed green; this test fails when it reports nothing.
+// and under one of their own, must be reported. Why: a helper that reads every word under the root as clipped (jsdom's
+// sizeless boxes) matches no name and passes every view; this test fails when it reports nothing.
 
 // the page-level rules a shell in a bare container cannot meet, as the shell's own axe test turns off
 const Off = [
