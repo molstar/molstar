@@ -1728,14 +1728,15 @@ scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired names 
 - Extensions' `settings-section` parts, then **Storage**: what the page keeps beside the plugin
   (`StructViewerOptions.kept`, `KeptItem`: a name, a value and its forget; the app's theme, "Theme · Dark", this
   browser), then `storage.list`'s rows, each with Forget (`storage.forget`, the page's item's own forget), and Forget
-  everything (the page's items too; without a store that keeps, the page's items alone, never `storage.clear`, which
-  would reset this visit's settings; its help says what it forgets, `forgetsAll`), which alone asks, inline, once
-  (`storage.clear { confirm }`; the question withdrawn on a fold, a search, a reload of the list; a press while it
-  clears does nothing); "This viewer keeps nothing between visits" only without a store that keeps
-  (`models.settings.keeps`) and with nothing the page keeps (an embedded viewer's: no item given). A Forget that takes
-  its row moves the focus to the Forget now in its place, else the last, else Forget everything, else Storage's toggle;
-  Forget everything that empties the list sends it to Storage's toggle too. Why the page's items: the app's theme is
-  kept in the browser, not in the plugin's stores (memory in the app), and Storage said nothing was kept while it was.
+  everything (the page's items too; without a store that keeps (`models.settings.keeps`, never the list, loaded later),
+  the page's items alone, never `storage.clear`, which would reset this visit's settings; its help says what it forgets,
+  `forgetsAll`), which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
+  search, a reload of the list; a press while it clears does nothing); "This viewer keeps nothing between visits" only
+  without a store that keeps (`models.settings.keeps`) and with nothing the page keeps (an embedded viewer's: no item
+  given). A Forget that takes its row moves the focus to the Forget now in its place, else the last, else Forget
+  everything, else Storage's toggle; Forget everything that empties the list sends it to Storage's toggle too. Why the
+  page's items: the app's theme is kept in the browser, not in the plugin's stores (memory in the app), and Storage said
+  nothing was kept while it was.
 
 ## History and Log
 

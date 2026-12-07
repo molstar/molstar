@@ -188,7 +188,7 @@ export class SettingsViewModel {
     this.kept = options.kept ?? NoKept;
     this.forgetsAll = derive([this.storage, this.kept], (rows, kept) => {
       const own = kept.map((k) => k.name.toLowerCase()).join(', ');
-      if (rows === 'none') return `Forgets what this browser keeps: ${own}`;
+      if (!plugin.models.settings.keeps) return `Forgets what this browser keeps: ${own}`;
       return own
         ? `Forgets everything this viewer keeps, and what this browser keeps: ${own}`
         : 'Forgets everything this viewer keeps';
@@ -486,7 +486,8 @@ export class SettingsViewModel {
       // the page's too: everything kept between visits
       for (const item of this.kept.value) await item.forget();
       // no store that keeps: what the plugin holds is this visit's only, never cleared here (the page's items alone)
-      if (this.storage.value === 'none') {
+      // the settings model says (as `refreshStorage` reads it), never the list, which may not be loaded yet
+      if (!this.plugin.models.settings.keeps) {
         await this.refreshStorage();
         return 'Forgot what this browser kept';
       }

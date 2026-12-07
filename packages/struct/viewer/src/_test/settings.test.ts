@@ -14,7 +14,8 @@ import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import { StatusModel } from '@molstar/ui/status/status-model';
 import { DefaultStructViewerSpec } from '../spec.js';
 import { followMessageSeconds, MessageSeconds, messageSeconds } from '../status.js';
-import { DeviceSettingsGroups, SettingsViewModel } from '../views/settings/settings-model.js';
+import { State } from '@molstar/core/reactive';
+import { DeviceSettingsGroups, type KeptItem, SettingsViewModel } from '../views/settings/settings-model.js';
 import { defaultPlugin } from './fixture.js';
 
 // The Settings view's model in Node (viewer › Settings): the grouped forms through `settings.set`, the behaviors
@@ -322,6 +323,22 @@ describe('Storage', () => {
     } finally {
       k.dispose();
       await keeps.dispose();
+    }
+  });
+
+  it('a press before the list is loaded: no store that keeps, so still no clear', async () => {
+    const kept = new State<readonly KeptItem[]>([{ name: 'Theme', value: 'Dark', forget: () => kept.set([]) }]);
+    const early = new SettingsViewModel(plugin, { kept });
+    const spy = vi.spyOn(plugin.commands, 'run');
+    try {
+      expect(early.storage.value).toBeUndefined();
+      await early.forgetEverything();
+      expect(await early.forgetEverything()).toBe('Forgot what this browser kept');
+      expect(kept.value).toEqual([]);
+      expect(spy.mock.calls.filter(([id]) => id === 'storage.clear')).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+      early.dispose();
     }
   });
 
