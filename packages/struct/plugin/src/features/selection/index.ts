@@ -27,6 +27,7 @@ import {
   StructSelectionModel,
 } from '../../selection/model.js';
 import { LevelWords } from '../../selection/kind-words.js';
+import { sceneDisplayLabels } from '../../models/scene-labels.js';
 import { nodeData, nodeOfPick } from '../../selection/node-parts.js';
 import { SelectionGenerated, selectionGenerated } from '../../commands/menu-selection.js';
 import { currentFollowsSelection, selectionFollowsStructures, selectionMarks } from '../../selection/reactions.js';
@@ -673,6 +674,9 @@ export const Selection: StructFeature = {
       maxRanges: () => ctx.config.component.fromSelection.maxRanges,
       nodeData: (ref, kind) => (ctx.models.scene.get(ref) ? nodeData(ctx.engine, ref, kind) : undefined),
       nodeOfPick: (loci) => nodeOfPick(ctx.engine, loci, (ref, kind) => ctx.models.scene.get(ref)?.kind === kind),
+      // several structures selected: each named in the words as the scene tells them apart ("1CBS", "1CBS (2)")
+      name: (ref) =>
+        sceneDisplayLabels(ctx.models.scene.roots.value).get(ref) ?? ctx.models.scene.get(ref)?.label ?? ref,
     });
     return { selection };
   },

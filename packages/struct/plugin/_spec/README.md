@@ -1634,13 +1634,13 @@ switched type draws as Show as draws it (a spacefill with a uniform size drew ev
   `clear`), never a person's transparency of 1 (PyMOL's `set transparency, 1`: Show leaves it, Hide hides on top). Show
   removes the hides at the target's place, and where a wider hide covers the target (their atoms meet) adds a `clear`
   one; else `Nothing hides it`, no step. One step each (a group of the layer commands: a lane run never runs another
-  directly), said in words: the step "Hide 1 residue", the message "Hidden: 1 residue, transparency 100 %" ("Shown: …";
-  the selection's part as its summary words, else the target's), so the status toast says what was done with Undo (its
-  layer runs quiet: one line, not "Added transparency…" too); a target that selects nothing is
-  `struct.target.not-found`; the live selection holding other kinds only (a volume's cells) is `struct.selection.empty`
-  with why ("Select atoms first (the selection is 4 volume cells)"): hide reads atoms, a volume or a shape hides from
-  its node (its eye), since a layer has no volume cells (the bar's Hide greyed the same). Why layers: hide then show
-  restores the same look, a hide never splits a component.
+  directly), said in words: the step "Hide 1 residue", the message "Hidden: A 23–38 · 16 residues, transparency 100 %"
+  ("Shown: …"; the live selection by its words, Selection › Words, beside other kinds its atoms' count; else the
+  target's), so the status toast says what was done with Undo (its layer runs quiet: one line, not "Added transparency…"
+  too); a target that selects nothing is `struct.target.not-found`; the live selection holding other kinds only (a
+  volume's cells) is `struct.selection.empty` with why ("Select atoms first (the selection is 4 volume cells)"): hide
+  reads atoms, a volume or a shape hides from its node (its eye), since a layer has no volume cells (the bar's Hide
+  greyed the same). Why layers: hide then show restores the same look, a hide never splits a component.
 - **Bonds** (F-STRUCT-3): the structure cell's `bonds` choice; the `structure` feature brings the `none` and `per-unit`
   providers beside the built-in. **The unit cell** (F-STRUCT-4): the model's unit-cell shape, made the first time, then
   its eye; one cell a model, found whether a command or a preset made it (the node is `owned`, its `model` the
@@ -1704,6 +1704,16 @@ selections are the saved form.
   v5's `lociLabel` form, the label numbering first and the author's in brackets where it differs, "ARG 108 [auth 111]",
   a chain "B [auth A]", an atom by its label atom id, "CA · ARG 108 [auth 111] · A"; larger, its address), the name
   `measurement.list` gives a point.
+- **Words** (`src/selection/words.ts`, one printer: the summary's `label`, a part's `words`, a history entry's `label`,
+  the status words that name the selection, `core.residue`'s line over several residues): where, then how many, in
+  `config.targets.numbering` (author chain ids and numbers with insertion codes by default, as the sequence shows them):
+  "A 23–38, 52–60 · B 7 · 26 residues", a chain's consecutive residues one range, a non-polymer's of one name by it ("A
+  37–38, HEM 501", "A HOH 601–603"), the first three ranges then "+4 more"; one residue by its name and chain, "ALA 23 A
+  (8 atoms)", a ligand or another non-polymer residue "HEM 501 A", atoms of one residue "ALA 23 A · 3 atoms", one atom
+  "ALA 23 A · atom CA"; several structures each named before their first chain (the scene's display labels, "1CBS A
+  23–24 · 1CBS (2) A 23–24 · 4 residues"). Made when read, a walk of the residues (a residue's end found by search,
+  never its atoms), each unit's runs kept by `Sel` as its counts are (a toggle walks the units it touched). Why: a count
+  alone ("16 residues") does not say where; the ranges do.
 - **The history**: a set, a replace (invert, expand, around) or a clear of a non-empty selection keeps the one before,
   newest first (`config.selection.historySize`, 10; 0 off); `selection.previous` restores the newest,
   `.restore { index }` any, the current one taking its place.
@@ -1757,9 +1767,10 @@ a volume's or a shape's selected parts but kept only structures, so no action re
   else the unit's own lookup), Expand's `structure` makes a node's part its whole node, its atom levels over other kinds
   only `struct.selection.bad-level` ("No residues in 4 volume cells: …"; a level in its words, never its id plus an "s":
   `LevelWords`).
-- **The summary by kind**: `label` every kind ("2 residues · 14 volume cells · 1 shape"), `atoms` and `others` apart,
-  `kinds`, `nodes`, `empty` (nothing of any kind). A structure reader over a selection of other kinds only is
-  `struct.selection.empty` saying why ("Select atoms first (the selection is 14 volume cells)", `noAtoms()`).
+- **The summary by kind**: `label` every kind ("A 10–11 · 2 residues · 14 volume cells · 1 shape", Words), `atoms`
+  (their count, "2 residues": the sentences that say what an action reads) and `others` apart, `kinds`, `nodes`, `empty`
+  (nothing of any kind). A structure reader over a selection of other kinds only is `struct.selection.empty` saying why
+  ("Select atoms first (the selection is 14 volume cells)", `noAtoms()`).
 - **Who reads what**: Color, Show as, a component, Superpose, Move, Measure's atoms and the sequence band read atoms;
   `clipping.add`/`.representations` with the live selection place from every part (a node's part by its bounding sphere,
   through its node's representations), `camera.frame` and `focus.set` frame every part (focus draws surroundings of
@@ -2302,8 +2313,9 @@ One registry (`src/models/hover-labels.ts`): each composed part's `StructFeature
 provider below them (`engine.labels`, `text`: the engine puts names in its markup unescaped, so its own tags are dropped
 and the rest shown as written) until its providers are ported. The core's (`src/features/hover/labels.ts`):
 `core.element` (an atom: its name, alt id, element), `core.residue` (its name and number in `config.targets.numbering`,
-the other numbering beside it, named ("MET 23 label 1"), when they differ: EC-327; "12 residues"), `core.chain` (the
-chain in the numbering, the entity's description), `core.structure` (entry, model, operator; muted).
+the other numbering beside it, named ("MET 23 label 1"), when they differ: EC-327; several in the selection's words, "A
+23–34 · 12 residues"), `core.chain` (the chain in the numbering, the entity's description), `core.structure` (entry,
+model, operator; muted).
 
 - **A line says its format**: `text` (default), `html` (inline markup for `@molstar/ui`'s safe inline parser: its tags
   only, the data escaped with `escapeHtml`), `markdown`. A format left out of `config.interaction.labels.formats` is
@@ -3659,10 +3671,10 @@ representation's params (`looks.overrides(ref)`, F-LOOK-2), never stored apart. 
 - `representation.color({ target, color })` is a color layer. A layer of the same place (normalized target, scope, kind)
   replaces the old one's value (`config.themes.layers.samePlace`); within a kind later layers win, kinds stack; `clear`
   removes earlier layers of its kind. `add-layer`, `update-layer` (coalesced), `move-layer`, `remove-layer`,
-  `clear-layers`: one step each. Its message names what was styled: the live selection by its count ("Colored 1
-  residue", "Added a transparency layer to 3 residues"; in atoms when one atom or picked at the element level: "Colored
-  2 atoms"), another target by its structures ("Colored 1 structure"). Why: the status says what the person changed, not
-  where it is kept.
+  `clear-layers`: one step each. Its message names what was styled: the live selection by its words (Selection › Words:
+  "Colored ILE 10 A (8 atoms)", "Added transparency to A 10–12 · 3 residues", "Colored SER 12 A · 2 atoms"; beside other
+  kinds its atoms' count, in atoms when one atom or picked at the element level), another target by its structures
+  ("Colored 1 structure"). Why: the status says what the person changed, not where it is kept.
 - Compiled into the engine's layer cells from bundles, one per representation and kind (tagged `struct:layer-cell`;
   another writer's cells are left alone), each target resolved on the structure's root; only what differs is written.
 - **Re-resolution** (`layerReresolution`, a reaction a behavior will own): at the end of every lane run (a commit or a

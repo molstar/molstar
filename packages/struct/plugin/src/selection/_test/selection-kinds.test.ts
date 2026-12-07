@@ -272,7 +272,7 @@ describe('several kinds at once; what reads them', () => {
       nodes: [node],
       others: '14 volume cells',
     });
-    expect(summary().label).toMatch(/^1 residue \(\d+ atoms\) · 14 volume cells$/);
+    expect(summary().label).toBe('SER 12 A (6 atoms) · 14 volume cells');
     // a structure reader reads the atoms only
     await run('representation.color', { target: 'selection', color: 0xf28e2b });
     expect(p.models.looks.layers(structure).value).toHaveLength(1);

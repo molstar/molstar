@@ -37,7 +37,7 @@ export interface SuperposeRow {
   readonly ref: Ref;
   readonly label: string;
   readonly role: 'reference' | 'moves' | 'out';
-  /** Its contribution ("8 residues", "its SIFTS mapping") or why it gives none ("nothing selected in it"). */
+  /** Its contribution ("A 23–38 · 16 residues", "its SIFTS mapping") or why it gives none ("nothing selected in it"). */
   readonly why: string;
   /** What it can contribute, to pick from (chains and ligands: the selection, each one, or left out); none else. */
   readonly options: readonly SuperposeChoice[];
@@ -84,12 +84,6 @@ interface Candidates {
 interface AtomPick {
   readonly name: string;
   readonly target: Target;
-}
-
-/** A part's count in words: "8 residues", "1 atom". */
-function words(c: { atoms: number; residues: number }): string {
-  if (c.atoms === 1) return '1 atom';
-  return c.residues === 1 ? `1 residue (${c.atoms} atoms)` : `${c.residues} residues`;
 }
 
 const atoms = (n: number) => `${n} atom${n === 1 ? '' : 's'}`;
@@ -159,7 +153,7 @@ export class SuperposeSectionModel {
       (by, current, method, chosen, cands, picks) => {
         const out = new Map<Ref, Omit<SuperposeRow, 'ref' | 'label' | 'role'> & { taking: boolean }>();
         for (const ref of current) {
-          const count = by.get(ref)?.count;
+          const part = by.get(ref);
           if (method === 'by-database') {
             out.set(ref, { taking: true, why: 'its SIFTS mapping', options: [], choice: Auto });
           } else if (method === 'by-atoms') {
@@ -171,7 +165,8 @@ export class SuperposeSectionModel {
             const asked = chosen.get(`${kindOf(method)}|${ref}`);
             const picked = list.find(([v]) => v === asked);
             const choice = picked ? picked[0] : asked === Out ? Out : Auto;
-            const selected = count?.atoms ? words(count) : undefined;
+            // the part's words: where, then how many ("A 23–38 · 16 residues", the plugin's)
+            const selected = part?.count.atoms ? part.words : undefined;
             const options: SuperposeChoice[] = [
               [Auto, selected ? `Selection · ${selected}` : 'Selection (nothing selected)'],
               ...list,

@@ -17,6 +17,7 @@ import { type Parts, Sel, sameUnits, spanBetween } from './sel.js';
 import { printAddress } from './address.js';
 import { noAtomsReason } from './kind-words.js';
 import { printPartName } from './names.js';
+import { atomWords, lociRuns, type Numbering, type WordsPart } from './words.js';
 import { defaultLevels, KindLevels, loadKinds, partOfPick } from './node-parts.js';
 
 export { defaultLevels, KindLevels, loadKinds };
@@ -44,10 +45,12 @@ export { applyGranularity, bundleTarget, Sel };
 export type SelectionMode = 'interact' | 'select';
 export type SelectionOp = 'set' | 'add' | 'remove' | 'intersect' | 'toggle' | 'extend';
 
-/** A structure's part of the selection: its bundle and counts made when read (a toggle makes neither). */
+/** A structure's part of the selection: its bundle, counts and words made when read (a toggle makes none). */
 export interface SelectedPart {
   readonly bundle: ElementBundle;
   readonly count: Counts;
+  /** Where, then how many ("A 23–38 · 16 residues", "HEM 501 A"; `words.ts`). */
+  readonly words: string;
 }
 
 /** An entry of the selection history: what the selection was before it was replaced or cleared. */
@@ -64,7 +67,10 @@ export interface NamedSelection {
 }
 
 export interface SelectionSummary {
-  /** Every kind in words: "2 residues · 14 volume cells · 1 shape"; "Nothing selected". */
+  /**
+   * Every kind in words, the atoms' where then how many: "A 23–38 · 16 residues · 14 volume cells · 1 shape"; "Nothing
+   * selected". Made when read.
+   */
   readonly label: string;
   /** The structures' atoms, residues and chains. */
   readonly count: Counts;
@@ -96,24 +102,40 @@ type Nodes = ReadonlyMap<Ref, NodeSelected>;
 
 type Sels = ReadonlyMap<Ref, Sel>;
 
+/** How the words name things: the numbering, a structure's name (several named). */
+interface Wording {
+  readonly numbering: () => Numbering;
+  readonly name: (ref: Ref) => string;
+}
+
 class Part implements SelectedPart {
   #bundle?: ElementBundle;
   #count?: Counts;
-  constructor(readonly sel: Sel) {}
+  #words?: string;
+  constructor(
+    readonly sel: Sel,
+    private readonly wording: Wording,
+  ) {}
   get bundle() {
     return (this.#bundle ??= StructureElement.Bundle.fromLoci(this.sel.loci));
   }
   get count() {
     return (this.#count ??= this.sel.counts);
   }
+  get words() {
+    const n = this.wording.numbering();
+    return (this.#words ??= atomWords([{ loci: this.sel.loci, runs: () => this.sel.runs(n) }], this.count, n));
+  }
 }
 
 class Entry implements SelectionEntry {
   #target?: Target;
   #count?: Counts;
+  #label?: string;
   constructor(
     readonly parts: Parts,
     private readonly write: (parts: Parts) => Target,
+    private readonly wording: Wording,
     readonly nodes: Nodes = new Map(),
   ) {}
   get target() {
@@ -123,7 +145,13 @@ class Entry implements SelectionEntry {
     return (this.#count ??= sumCounts(this.parts));
   }
   get label() {
-    return summaryLabel(this.count, this.nodes);
+    const n = this.wording.numbering();
+    const parts: WordsPart[] = [...this.parts].map(([ref, loci]) => ({
+      name: this.wording.name(ref),
+      loci,
+      runs: () => lociRuns(loci, n),
+    }));
+    return (this.#label ??= summaryLabel(this.count, this.nodes, atomWords(parts, this.count, n)));
   }
 }
 
@@ -145,11 +173,14 @@ export function nodeWords(nodes: Nodes): string | undefined {
   return [...by].map(([unit, n]) => `${n} ${unit}${n === 1 ? '' : 's'}`).join(' · ');
 }
 
-/** Every kind in words: the atoms' ("2 residues"), then the other kinds' ("14 volume cells · 1 shape"). */
-export function summaryLabel(c: Counts, nodes: Nodes): string {
+/**
+ * Every kind in words: the atoms' (`atoms`, where then how many: `words.ts`; else their count, "2 residues"), then the
+ * other kinds' ("14 volume cells · 1 shape").
+ */
+export function summaryLabel(c: Counts, nodes: Nodes, atoms = countLabel(c)): string {
   const others = nodeWords(nodes);
-  if (!others) return countLabel(c);
-  return c.atoms > 0 ? `${countLabel(c)} · ${others}` : others;
+  if (!others) return c.atoms > 0 ? atoms : countLabel(c);
+  return c.atoms > 0 ? `${atoms} · ${others}` : others;
 }
 
 /** "Nothing selected", "1 atom", "1 residue", "12 residues". */
@@ -168,6 +199,8 @@ export interface SelectionModelOptions {
   readonly maxRanges: () => number;
   /** What a node of another kind draws now (its volume, shape, list), if it is still there. */
   readonly nodeData?: (ref: Ref, kind: NodeKind) => unknown;
+  /** A structure's name in the words where several are selected (its scene label); its ref without one. */
+  readonly name?: (ref: Ref) => string;
   /** The scene node a pick of a volume, a shape or a list is in, and its kind. */
   readonly nodeOfPick?: (loci: Loci) => { node: Ref; kind: NodeKind } | undefined;
 }
@@ -186,6 +219,7 @@ export class StructSelectionModel {
   readonly #levels: State<SelectionLevels>;
   readonly #mode: State<SelectionMode>;
   readonly #options: SelectionModelOptions;
+  readonly #wording: Wording;
   /** Raised by every write to the named selections (the checkpoint level's). */
   namedRevision = 0;
 
@@ -211,10 +245,15 @@ export class StructSelectionModel {
     this.#options = options;
     this.#levels = new State<SelectionLevels>(defaultLevels(options.config.interaction.granularity.select));
     this.#mode = new State<SelectionMode>(options.config.interaction.clickMode);
+    this.#wording = {
+      numbering: () => options.config.targets.numbering,
+      name: (ref) => options.name?.(ref) ?? ref,
+    };
+    const wording = this.#wording;
     this.parts = derive(this.#sels, (sels) => lociOf(sels));
     this.byStructure = derive(this.#sels, (sels) => {
       const out = new Map<Ref, SelectedPart>();
-      for (const [ref, sel] of sels) out.set(ref, new Part(sel));
+      for (const [ref, sel] of sels) out.set(ref, new Part(sel, wording));
       return out;
     });
     this.summary = derive([this.byStructure, this.#nodes], (by, nodes) => {
@@ -223,8 +262,21 @@ export class StructSelectionModel {
       const others = nodeWords(nodes);
       const kinds: SelectionKind[] = count.atoms > 0 ? ['structure'] : [];
       for (const n of nodes.values()) if (!kinds.includes(n.kind)) kinds.push(n.kind);
+      // the words made when read (a toggle's summary costs no walk until a view reads it), once
+      let label: string | undefined;
+      const words = () => {
+        const n = wording.numbering();
+        const parts: WordsPart[] = [...by].map(([ref, p]) => ({
+          name: wording.name(ref),
+          loci: (p as Part).sel.loci,
+          runs: () => (p as Part).sel.runs(n),
+        }));
+        return summaryLabel(count, nodes, atomWords(parts, count, n));
+      };
       return {
-        label: summaryLabel(count, nodes),
+        get label() {
+          return (label ??= words());
+        },
         count,
         structures: [...by.keys()],
         nodes: [...nodes.keys()],
@@ -591,7 +643,9 @@ export class StructSelectionModel {
     const nodes = this.#nodes.value;
     batch(() => {
       this.#previous.set(
-        current.size || nodes.size ? this.#bounded([new Entry(current, this.#write, nodes), ...rest]) : rest,
+        current.size || nodes.size
+          ? this.#bounded([new Entry(current, this.#write, this.#wording, nodes), ...rest])
+          : rest,
       );
       this.#sels.set(selsOf(entry.parts));
       this.#nodes.set(entry.nodes);
@@ -706,7 +760,7 @@ export class StructSelectionModel {
       previousChanged = true;
       const parts = p ?? e.parts;
       const ns = n ?? e.nodes;
-      return parts.size || ns.size ? [new Entry(parts, this.#write, ns)] : [];
+      return parts.size || ns.size ? [new Entry(parts, this.#write, this.#wording, ns)] : [];
     });
     const nodes = this.#nodes.value.size ? fixNodes(this.#nodes.value) : undefined;
     // the anchor goes with any change made here (an undo, a session, a structure's new version): no pick made it
@@ -730,7 +784,7 @@ export class StructSelectionModel {
     const current = this.parts.value;
     const nodes = this.#nodes.value;
     if ((current.size === 0 && nodes.size === 0) || this.#options.config.selection.historySize <= 0) return;
-    this.#previous.set(this.#bounded([new Entry(current, this.#write, nodes), ...this.#previous.value]));
+    this.#previous.set(this.#bounded([new Entry(current, this.#write, this.#wording, nodes), ...this.#previous.value]));
   }
 
   #bounded(list: readonly Entry[]) {

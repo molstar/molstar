@@ -64,7 +64,7 @@ describe('the selection bar', () => {
     expect(bar()!.textContent).toContain('8 residues');
     await plugin.api.selection.set({ target: 'A:10' });
     await settle();
-    expect(bar()!.textContent).toContain('1 residue');
+    expect(bar()!.textContent).toContain('ILE 10 A (8 atoms)');
     expect(bar()!.textContent).not.toContain('8 residues');
   });
 

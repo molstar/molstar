@@ -67,9 +67,9 @@ export interface SelectionHost {
 /** The summary block: what is selected in Mol* words, a line per structure. */
 export interface SelectionSummaryView {
   readonly empty: boolean;
-  /** "8 residues", "1 atom". */
+  /** Where, then how many: "A 23–38 · 16 residues", "ALA 23 A (8 atoms)" (the plugin's summary words). */
   readonly label: string;
-  /** "1CBS · 8 residues", one per named structure. */
+  /** "1CBS · A 23–38 · 16 residues", one per named structure. */
   readonly lines: readonly string[];
   /** Structures past the named ones: "and N more structures" (EC-72). */
   readonly more: number;
@@ -147,7 +147,7 @@ export class SelectionPanelModel {
    * selection's words are its placeholder and the name at Apply. A new selection starts it empty again.
    */
   readonly componentName = new State('');
-  /** The selection's words ("1TQN 8 residues"): the name when none is typed (never "Nothing selected"). */
+  /** The selection's words ("1TQN A 23–38 · 16 residues"): the name when none is typed (never "Nothing selected"). */
   readonly componentPlaceholder: ReadonlyState<string>;
 
   // Measure and label
@@ -191,7 +191,7 @@ export class SelectionPanelModel {
     this.summary = derive([selection.summary, selection.byStructure, selection.nodes], (s, by, nodes) => {
       // a line per structure, then per node of another kind ("EMD-1832 · 14 volume cells")
       const counted = [
-        ...[...by].filter(([, p]) => p.count.atoms > 0).map(([ref, p]) => [label(ref), words(p.count)] as const),
+        ...[...by].filter(([, p]) => p.count.atoms > 0).map(([ref, p]) => [label(ref), p.words] as const),
         ...[...nodes].map(([ref, n]) => [label(ref), n.words] as const),
       ];
       // the count said once (styles §8.5, actions vs content): one part's line names where only, the summary's label
@@ -637,7 +637,7 @@ export class SelectionPanelModel {
     this.componentName.set(name);
   }
 
-  /** The selection's short words for a name ("1TQN 8 residues"): where, then how many; none while nothing is selected. */
+  /** The selection's words for a name ("1TQN A 23–38 · 16 residues"): where, then how many; none with nothing selected. */
   static nameOf(s: SelectionSummaryView): string {
     return s.empty ? '' : [s.lines.length === 1 ? s.lines[0] : '', s.label].filter(Boolean).join(' ');
   }
@@ -659,12 +659,6 @@ export class SelectionPanelModel {
     await (this.#superposeMade ?? (await this.#superpose))?.dispose();
     await (this.#moveMade ?? (await this.#move))?.dispose();
   }
-}
-
-/** A part's count in words: "8 residues", "1 atom". */
-function words(c: { atoms: number; residues: number }): string {
-  if (c.atoms === 1) return '1 atom';
-  return c.residues === 1 ? `1 residue (${c.atoms} atoms)` : `${c.residues} residues`;
 }
 
 interface Grouped {

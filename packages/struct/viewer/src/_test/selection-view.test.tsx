@@ -128,7 +128,7 @@ describe('the Selection panel (F-SEL-11)', () => {
     // the status names what was colored, with Undo; the mark the look's as set (the adaptive mark is off by default:
     // plugin › Selection › Marks)
     const status = m!.viewer.status.current.value;
-    expect(status?.text).toBe('Colored 8 residues');
+    expect(status?.text).toBe('Colored A 10–17 · 8 residues');
     expect(status?.actions?.map((a) => a.label)).toContain('Undo');
     expect(plugin.models.canvas.shownMark.value).toBeUndefined();
     await plugin.api.representation.clearLayers({});
@@ -635,13 +635,15 @@ describe('the selection bar (F-SEL-10)', () => {
     await plugin.api.selection.set({ target: 'ligand' });
     await settle();
     expect(bar()).not.toBeNull();
-    const what = plugin.models.selection.summary.value.atoms!;
+    // the selection's words: where, then how many (one residue by its name)
+    const what = plugin.models.selection.summary.value.label;
     button(bar()!, 'Hide').click();
     await settle();
     expect(ran.some((r) => r.id === 'representation.hide')).toBe(true);
     // the status toast says what was done, with Undo (as Move's "Placed")
     const toast = m!.viewer.status.current.value;
     expect(toast?.text).toBe(`Hidden: ${what}, transparency 100 %`);
+    expect(what).toBe('REA 200 A');
     expect(toast?.actions?.map((a) => a.label)).toEqual(['Undo']);
     expect(plugin.models.history.steps.value[0].label).toBe(`Hide ${what}`);
     button(bar()!, 'Color').click();
@@ -805,7 +807,7 @@ describe('the atom and canvas menus (A5)', () => {
     expect(items[4].items?.[0].picture).toEqual({ color: '#e15759' });
     items[0].run();
     await settle();
-    expect(plugin.models.selection.summary.value.label).toMatch(/^1 residue \(\d+ atoms\)$/);
+    expect(plugin.models.selection.summary.value.label).toBe('SER 12 A (6 atoms)');
     items[6].run();
     await settle();
     expect(plugin.models.tool.value?.id).toBe('measure');

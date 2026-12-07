@@ -108,7 +108,7 @@ describe('the summary (F-SEL-11)', () => {
     await plugin.api.selection.set({ target: 'A:10-17' });
     flush();
     expect(model.hint.value).toBeUndefined();
-    expect(model.summary.value).toMatchObject({ empty: false, label: '8 residues', more: 0 });
+    expect(model.summary.value).toMatchObject({ empty: false, label: 'A 10–17 · 8 residues', more: 0 });
     // the count once: the one structure's line names it only
     expect(model.summary.value.lines).toEqual([expect.not.stringMatching(/residues/)]);
   });
@@ -126,11 +126,11 @@ describe('the summary (F-SEL-11)', () => {
       'Subtract from every component',
     ]);
     expect(menu[4].separated).toBe(true);
-    expect(menu[1].items?.[0].label).toBe('8 residues');
+    expect(menu[1].items?.[0].label).toBe('A 10–17 · 8 residues');
     menu[1].items![0].run();
     await plugin.settle();
     expect(runs.at(-1)).toEqual({ id: 'selection.restore', args: { index: 0 } });
-    expect(plugin.models.selection.summary.value.label).toBe('8 residues');
+    expect(plugin.models.selection.summary.value.label).toBe('A 10–17 · 8 residues');
     const named = menu[2].items!.find((i) => i.label === 'Retinoic acid')!;
     expect(named).toBeDefined();
     expect(named.items?.map((i) => i.label)).toEqual(['Apply', 'Remove']);
@@ -970,8 +970,8 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.api.selection.add({ target: { structures: [third], select: { address: 'A:1-20' } } });
     const rows = sup.rows.value;
     expect(rows.length).toBe(6);
-    expect(rows[0]).toMatchObject({ ref: second, role: 'reference', why: '5 residues', label: '1CBS (2)' });
-    expect(rows[1]).toMatchObject({ ref: third, role: 'moves', why: '20 residues' });
+    expect(rows[0]).toMatchObject({ ref: second, role: 'reference', why: 'A 1–5 · 5 residues', label: '1CBS (2)' });
+    expect(rows[1]).toMatchObject({ ref: third, role: 'moves', why: 'A 1–20 · 20 residues' });
     expect(rows.filter((r) => r.role === 'out').every((r) => r.why === 'nothing selected in it')).toBe(true);
     expect(SuperposeListed).toBe(5);
     const big = new SelectionPanelModel({ plugin, run }, { superposeReference: 'most-atoms' });

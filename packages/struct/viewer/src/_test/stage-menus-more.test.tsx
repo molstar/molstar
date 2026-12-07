@@ -127,7 +127,7 @@ describe('the thing’s own rows, a narrow away', () => {
     rightClick(30, 20);
     await settle();
     const [menu] = menus();
-    expect(titleOf(menu)).toMatch(/^5 residues/);
+    expect(titleOf(menu)).toBe('A 10–14 · 5 residues');
     const narrow = menu.querySelector<HTMLElement>('[data-step="narrow"]')!;
     expect(narrow.getAttribute('aria-label')).toMatch(/^Narrow to GLU 12 \(/);
     expect(narrow.getAttribute('aria-disabled')).toBeNull();
@@ -154,7 +154,7 @@ describe('the thing’s own rows, a narrow away', () => {
     await settle();
     menus()[0].querySelector<HTMLElement>('[data-step="widen"]')!.click();
     await settle();
-    expect(titleOf(menus()[0])).toMatch(/^5 residues/);
+    expect(titleOf(menus()[0])).toBe('A 10–14 · 5 residues');
     expect(labelsOf(menus()[0]).slice(0, 4)).toEqual(['Focus', 'Color…', 'Show as…', 'Hide']);
   });
 
@@ -170,7 +170,7 @@ describe('the thing’s own rows, a narrow away', () => {
     expect(titleOf(menus()[0])).toBe('GLU 12 | A');
     alt('ArrowUp');
     await settle();
-    expect(titleOf(menus()[0])).toMatch(/^5 residues/);
+    expect(titleOf(menus()[0])).toBe('A 10–14 · 5 residues');
     alt('ArrowDown');
     await settle();
     rowEls(menus()[0])
@@ -282,7 +282,7 @@ describe('failures said, not hidden', () => {
     rightClick(5, 5);
     await settle();
     const [menu] = menus();
-    expect(titleOf(menu)).toMatch(/^5 residues/);
+    expect(titleOf(menu)).toBe('A 10–14 · 5 residues');
     const before = warnings('struct.selection.empty').length;
     await plugin.api.selection.clear();
     await settle();

@@ -217,7 +217,7 @@ describe('the atom menu, on something', () => {
     expect(select.textContent?.trim()).toBe('Select');
     select.click();
     await settle();
-    expect(plugin.models.selection.summary.value.label).toMatch(/^1 residue/);
+    expect(plugin.models.selection.summary.value.label).toBe('SER 12 A (6 atoms)');
   });
 
   it('the menu key opens it on what is under the browser’s point too', async () => {
@@ -265,7 +265,7 @@ describe('the selection’s menu, on a thing in the selection', () => {
     const [menu] = menus();
     expect(menus()).toHaveLength(1);
     expect(titleOf(menu)).toBe(plugin.models.selection.summary.value.label);
-    expect(titleOf(menu)).toMatch(/^5 residues/);
+    expect(titleOf(menu)).toBe('A 10–14 · 5 residues');
     expect(rowsOf(menu).map((r) => r.label)).toEqual([
       'Focus',
       'Color…',
@@ -383,7 +383,7 @@ describe('the selection’s menu from the keyboard, and its first focus', () => 
     await settle();
     const [menu] = menus();
     expect(menus()).toHaveLength(1);
-    expect(titleOf(menu)).toMatch(/^5 residues/);
+    expect(titleOf(menu)).toBe('A 10–14 · 5 residues');
     expect(placeOf(menu)).toBe('translate(6px, 8px)');
   });
 

@@ -65,11 +65,11 @@ describe('the summary and the chip by kind', () => {
     const bar = new SelectionBarModel({ plugin, run: (id, args) => run(id, args) });
     expect(bar.state.value).toMatchObject({
       kind: 'bar',
-      label: expect.stringMatching(/^1 residue.* · 14 volume cells$/),
+      label: 'SER 12 A (6 atoms) · 14 volume cells',
     });
     expect(model.summary.value.empty).toBe(false);
     expect(model.summary.value.lines).toEqual([
-      expect.stringMatching(/ · 1 residue/),
+      expect.stringMatching(/ · SER 12 A \(6 atoms\)$/),
       expect.stringMatching(/ · 14 volume cells$/),
     ]);
     bar.dispose();
