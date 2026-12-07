@@ -8,16 +8,17 @@ slice-5 closed 2026-12-07; its carried items are in `../slice-5/fixes.md` (Carri
 
 ## In progress
 
-- CANARIES, QUESTIONS and RESIDUE (`briefs/`), each in `.claude/worktrees/ui-<lane>` on `ui/<lane>`.
+- CANARIES, RESIDUE and QUESTIONS merged, each reviewed (QUESTIONS re-reviewed); the sizes: the shell view 271.9 kB
+  (+0.6), the stage view 214.3 kB (+0.3).
 
 ## Next
 
-1. Each lane reviewed, merged, recorded.
-2. GATE 1: the authors' look at QUESTIONS; then FIXES, the measurements, FINALIZE.
+1. GATE 1: the authors' look at QUESTIONS, and their call on a shared announcer (a range's count said: not built).
+2. FIXES, the measurements, FINALIZE.
 
 ## Blockers and open questions
 
-- None.
+- GATE 1 waits on the authors.
 
 ## Verify
 
