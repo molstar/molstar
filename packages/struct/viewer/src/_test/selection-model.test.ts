@@ -14,6 +14,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ClippingSectionModel } from '../views/selection/clipping-model.js';
 import { SelectionPanelModel } from '../views/selection/selection-model.js';
+import { SelectionBarModel } from '../views/selection/selection-bar.js';
+import { Sel } from '@molstar/struct-plugin/selection/sel';
 import { SuperposeListed } from '../views/selection/superpose-model.js';
 import { defaultPlugin, fakeFont, load1cbs } from './fixture.js';
 
@@ -86,6 +88,55 @@ describe('a selection across several structures (EC-72)', () => {
       expect(many.models.focus.structures.value).toHaveLength(5);
       expect(many.models.focus.current.value?.label).toMatch(/^1CBS: .*; 1CBS \(2\): .* and 2 more structures$/);
     } finally {
+      await panel.dispose();
+      await many.dispose();
+    }
+  });
+});
+
+describe('the words read only where drawn (plugin › Selection, Words)', () => {
+  it('the bar and the panel walk no residue until their words are read; the lines shown only; a name never "+N more"', async () => {
+    const many = await defaultPlugin();
+    const panel = new SelectionPanelModel(
+      {
+        plugin: many,
+        run: (id, args) =>
+          (many.commands as unknown as { run(id: string, a: object, o: object): Promise<StructResult> }).run(id, args, {
+            origin: 'person',
+          }),
+      },
+      { summary: { namedStructures: 1 } },
+    );
+    const bar = new SelectionBarModel({
+      plugin: many,
+      run: (id, args) => many.commands.run(id as never, args as never),
+    });
+    const walks = vi.spyOn(Sel.prototype, 'runs');
+    try {
+      await load1cbs(many);
+      await load1cbs(many);
+      const [first, second] = many.models.scene.current.value;
+      await many.api.selection.set({ target: { structures: [first], select: { address: 'A:10, A:12, A:14, A:16' } } });
+      await many.api.selection.add({ target: { structures: [second], select: { address: 'A:20' } } });
+      flush();
+      walks.mockClear();
+      // drawn chrome that needs no words: the bar shown, the panel's state, how many lines
+      expect(bar.state.value?.kind).toBe('bar');
+      expect(panel.summary.value.empty).toBe(false);
+      expect(panel.summary.value.more).toBe(1);
+      expect(walks).not.toHaveBeenCalled();
+      // the one line shown: its structure's words only
+      expect(panel.summary.value.lines).toEqual(['1CBS · A 10, 12, 14 · +1 more range · 4 residues']);
+      expect(walks).toHaveBeenCalledTimes(1);
+      expect(walks.mock.contexts[0]?.structure).toBe(many.models.scene.structureData(first));
+      // a component's default name keeps the ranges, never "+N more"
+      await many.api.selection.clear();
+      await many.api.selection.set({ target: { structures: [first], select: { address: 'A:10, A:12, A:14, A:16' } } });
+      flush();
+      expect(panel.componentPlaceholder.value).toBe('1CBS A 10… · 4 residues');
+    } finally {
+      walks.mockRestore();
+      bar.dispose();
       await panel.dispose();
       await many.dispose();
     }

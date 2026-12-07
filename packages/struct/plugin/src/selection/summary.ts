@@ -22,10 +22,42 @@ export interface Wording {
   readonly name: (ref: Ref) => string;
 }
 
+/** A value kept with the numbering it was made in: made again when read in another. */
+export class ByNumbering {
+  #numbering?: Numbering;
+  #value = '';
+  get(numbering: Numbering, make: () => string): string {
+    if (this.#numbering !== numbering) {
+      this.#value = make();
+      this.#numbering = numbering;
+    }
+    return this.#value;
+  }
+}
+
+/**
+ * The atoms' words of the parts by structure, then the other kinds' (`summaryLabel`); `forName` the words for a name
+ * (the first range, "…" where more follow).
+ */
+export function partsWords(
+  parts: ReadonlyMap<Ref, Sel | StructureElement.Loci>,
+  count: Counts,
+  nodes: Nodes,
+  wording: Wording,
+  forName = false,
+): string {
+  const n = wording.numbering();
+  const list: WordsPart[] = [...parts].map(([ref, p]) => {
+    const loci = 'loci' in p ? p.loci : p;
+    return { name: wording.name(ref), loci, runs: () => ('runs' in p ? p.runs(n) : lociRuns(loci, n)) };
+  });
+  return summaryLabel(count, nodes, atomWords(list, count, n, { forName }));
+}
+
 export class Part implements SelectedPart {
   #bundle?: ElementBundle;
   #count?: Counts;
-  #words?: string;
+  readonly #words = new ByNumbering();
   constructor(
     readonly sel: Sel,
     private readonly wording: Wording,
@@ -38,14 +70,14 @@ export class Part implements SelectedPart {
   }
   get words() {
     const n = this.wording.numbering();
-    return (this.#words ??= atomWords([{ loci: this.sel.loci, runs: () => this.sel.runs(n) }], this.count, n));
+    return this.#words.get(n, () => atomWords([{ loci: this.sel.loci, runs: () => this.sel.runs(n) }], this.count, n));
   }
 }
 
 export class Entry implements SelectionEntry {
   #target?: Target;
   #count?: Counts;
-  #label?: string;
+  readonly #label = new ByNumbering();
   constructor(
     readonly parts: Parts,
     private readonly write: (parts: Parts) => Target,
@@ -59,13 +91,9 @@ export class Entry implements SelectionEntry {
     return (this.#count ??= sumCounts(this.parts));
   }
   get label() {
-    const n = this.wording.numbering();
-    const parts: WordsPart[] = [...this.parts].map(([ref, loci]) => ({
-      name: this.wording.name(ref),
-      loci,
-      runs: () => lociRuns(loci, n),
-    }));
-    return (this.#label ??= summaryLabel(this.count, this.nodes, atomWords(parts, this.count, n)));
+    return this.#label.get(this.wording.numbering(), () =>
+      partsWords(this.parts, this.count, this.nodes, this.wording),
+    );
   }
 }
 

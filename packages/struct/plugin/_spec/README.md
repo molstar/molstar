@@ -1722,15 +1722,24 @@ selections are the saved form.
 - **Words** (`src/selection/words.ts`, one printer: the summary's `label`, a part's `words`, a history entry's `label`,
   the status words that name the selection, `core.residue`'s line over several residues): where, then how many, in
   `config.targets.numbering` (author chain ids and numbers with insertion codes by default, as the sequence shows them):
-  "A 23–38, 52–60 · B 7 · 26 residues", a chain's consecutive residues one range, a non-polymer's of one name by it ("A
-  37–38, HEM 501", "A HOH 601–603"), the first three ranges then "+4 more"; one residue by its name and chain, "ALA 23 A
-  (8 atoms)", a ligand or another non-polymer residue "HEM 501 A", atoms of one residue "ALA 23 A · 3 atoms", one atom
-  "ALA 23 A · atom CA"; several structures each named before their first chain (the scene's display labels, "1CBS A
-  23–24 · 1CBS (2) A 23–24 · 4 residues"). Made when read, a walk of the residues (a residue's end found by search,
-  never its atoms), each unit's runs kept by `Sel` as its counts are (a toggle walks the units it touched). Why: a count
-  alone ("16 residues") does not say where; the ranges do.
+  "A 23–38, 52–60 · B 7 · 26 residues". A range goes on only to the next number, or to the next insertion code of the
+  same number (22–24 holds 23A and 23B; 23B–24): a missing residue or a jump (100, 1001) starts another, so a range
+  never claims residues the structure lacks. Residues sharing one number (microheterogeneity) are one, in the range and
+  the count. A non-polymer's residues of one name by it ("A 37–38, HEM 501", "A HOH 601–603"); the first three ranges,
+  then "+4 more ranges". One residue by its name and chain, "ALA 23 A (8 atoms)", a ligand or another non-polymer
+  residue "HEM 501 A", atoms of one residue "ALA 23 A · 3 atoms", one atom "ALA 23 A · atom CA". Several structures each
+  named before their first chain (the scene's display labels, "1CBS A 23–24 · 1CBS (2) A 23–24 · 4 residues"). A chain
+  carries its operator ("A (ASM-2)") only for a symmetry or assembly copy beside another copy (an operator with an
+  assembly or a symmetry op, its symmetry group holding several units): a structure moved (superposed, transformed) is
+  its chains as they are. The summary's `name`, a component's default name: the first range, "…" where more follow, then
+  how many ("A 21… · 4 residues"; never "+N more"). **Cost**: made only when read by what draws them (the summary's
+  `label` and `name`, a part's `words`, the bar's state are getters), each kept with the numbering it was made in and
+  made again in another; a walk of the residues (a residue's end found by search, never its atoms), each unit's runs
+  kept by `Sel` as its counts are (a toggle walks the units it touched); the hover's walk stops past the ranges it names
+  ("A 1–5, 7, 9 · more ranges · 120 residues", the count the target's), kept per loci. Why: a count alone ("16
+  residues") does not say where; the ranges do.
 - **Clear's icon** (`selection.clear`, and every view's clear of the selection): `square-dashed-x`, a dashed outline
-  crossed out; a close stays `x`. Why: an "X" for Clear read as a close (the authors).
+  crossed out; a close stays `x`. Why: an "X" for Clear reads as a close.
 - **The history**: a set, a replace (invert, expand, around) or a clear of a non-empty selection keeps the one before,
   newest first (`config.selection.historySize`, 10; 0 off); `selection.previous` restores the newest,
   `.restore { index }` any, the current one taking its place.

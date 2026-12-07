@@ -17,7 +17,7 @@ import type { UnitIndex } from '@molstar/model/model/structure/structure/element
 import { applyGranularity } from './pick.js';
 import { countsOf } from './reader.js';
 import type { Counts, Granularity, Ref } from './types.js';
-import { type Numbering, type ResidueRun, unitRuns } from './words.js';
+import { isCopy, type Numbering, type ResidueRun, unitRuns } from './words.js';
 
 export type Parts = ReadonlyMap<Ref, StructureElement.Loci>;
 
@@ -95,7 +95,7 @@ export class Sel {
     for (const { unit, indices } of this.loci.elements) {
       let r = this.#unitRuns.get(unit.id);
       if (!r) {
-        r = unitRuns(unit, indices, numbering);
+        r = unitRuns(unit, indices, numbering, isCopy(this.structure, unit));
         this.#unitRuns.set(unit.id, r);
       }
       for (const x of r) out.push(x);

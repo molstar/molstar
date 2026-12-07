@@ -17,8 +17,7 @@ import { type Parts, Sel, sameUnits, spanBetween } from './sel.js';
 import { printAddress } from './address.js';
 import { noAtomsReason } from './kind-words.js';
 import { printPartName } from './names.js';
-import { atomWords, type WordsPart } from './words.js';
-import { countLabel, Entry, nodeWords, Part, summaryLabel, type Wording } from './summary.js';
+import { ByNumbering, countLabel, Entry, nodeWords, Part, partsWords, summaryLabel, type Wording } from './summary.js';
 import { defaultLevels, KindLevels, loadKinds, partOfPick } from './node-parts.js';
 
 export { defaultLevels, KindLevels, loadKinds };
@@ -73,6 +72,8 @@ export interface SelectionSummary {
    * selected". Made when read.
    */
   readonly label: string;
+  /** The words for a name (a component's): the first range, "…" where more follow, then how many; made when read. */
+  readonly name: string;
   /** The structures' atoms, residues and chains. */
   readonly count: Counts;
   readonly structures: readonly Ref[];
@@ -176,19 +177,16 @@ export class StructSelectionModel {
       const kinds: SelectionKind[] = count.atoms > 0 ? ['structure'] : [];
       for (const n of nodes.values()) if (!kinds.includes(n.kind)) kinds.push(n.kind);
       // the words made when read (a toggle's summary costs no walk until a view reads it), once
-      let label: string | undefined;
-      const words = () => {
-        const n = wording.numbering();
-        const parts: WordsPart[] = [...by].map(([ref, p]) => ({
-          name: wording.name(ref),
-          loci: (p as Part).sel.loci,
-          runs: () => (p as Part).sel.runs(n),
-        }));
-        return summaryLabel(count, nodes, atomWords(parts, count, n));
-      };
+      // the words made when read (a toggle's summary costs no walk until a view reads it), in the numbering now
+      const label = new ByNumbering();
+      const name = new ByNumbering();
+      const sels = new Map([...by].map(([ref, p]) => [ref, (p as Part).sel]));
       return {
         get label() {
-          return (label ??= words());
+          return label.get(wording.numbering(), () => partsWords(sels, count, nodes, wording));
+        },
+        get name() {
+          return name.get(wording.numbering(), () => partsWords(sels, count, nodes, wording, true));
         },
         count,
         structures: [...by.keys()],

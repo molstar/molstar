@@ -1095,18 +1095,18 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
   selection queries").
 - **The summary** (F-SEL-11): where, then how many, by kind (the plugin's words, plugin › Selection, Words: "A 10–17 · 8
   residues", "ALA 23 A (8 atoms)", "A 10–11 · 2 residues · 14 volume cells · 1 shape", `models.selection.summary`), a
-  line per structure ("1CBS · A 10–17 · 8 residues", the part's `words`) then per node of another kind ("blob · 14
-  volume cells"), the first `viewerSpec.selection.summary.namedStructures` (3) named, "and N more structures" (EC-72);
-  Focus (`focus.set` of the selection), Clear, and its menu (…). Under it, with a selection or without, **its row** (a
-  toolbar, "Selection actions"): Select all, Invert, Expand to ▾ (residue, chain, entity, structure), Around ▾ (3, 5, 8
-  Å), each a button, the two menus greyed with "Select something first" while nothing is selected. The menu (…) holds
-  what is kept rather than done: Previous selection, History (`selection.restore { index }`), Named selections (each
-  Apply, Remove), Save as… (a name row: `selection.save-named`, the summary as the name to type over); then, apart,
-  Subtract from every component (v5's: `component.modify` of each component of its structures, one group, one step; in
-  the menu because it edits the components, not the selection). Why a row: the common actions seen, not found behind one
-  button (the author: the "…" "carries quite a lot of weight"); the body stays the sections. v5's
-  Set/Add/Remove/Intersect by query and its residue-list helper are the command menu's Select group (its shared mode, a
-  query or an address list in the target field).
+  line per structure ("1CBS · A 10–17 · 8 residues", the part's `words`, made only for the lines shown and when read)
+  then per node of another kind ("blob · 14 volume cells"), the first `viewerSpec.selection.summary.namedStructures` (3)
+  named, "and N more structures" (EC-72); Focus (`focus.set` of the selection), Clear, and its menu (…). Under it, with
+  a selection or without, **its row** (a toolbar, "Selection actions"): Select all, Invert, Expand to ▾ (residue, chain,
+  entity, structure), Around ▾ (3, 5, 8 Å), each a button, the two menus greyed with "Select something first" while
+  nothing is selected. The menu (…) holds what is kept rather than done: Previous selection, History
+  (`selection.restore { index }`), Named selections (each Apply, Remove), Save as… (a name row: `selection.save-named`,
+  the summary as the name to type over); then, apart, Subtract from every component (v5's: `component.modify` of each
+  component of its structures, one group, one step; in the menu because it edits the components, not the selection). Why
+  a row: the common actions seen, not found behind one button (the author: the "…" "carries quite a lot of weight"); the
+  body stays the sections. v5's Set/Add/Remove/Intersect by query and its residue-list helper are the command menu's
+  Select group (its shared mode, a query or an address list in the target field).
 - **Empty**: the hint by mode: Interact "Clicks on the canvas focus now. …" with **Switch to Select**
   (`selection.set-mode`; named for what happens next, Visual language › Words), Select "Click to add, click again to
   remove, Shift+click a range; or type a target (⌘K)." with the menu (the Select mode's clicks, plugin › Events ›
@@ -1139,8 +1139,9 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     selection and says where it is (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
   - **Show as** (one card with Make a component, mocks › Show as): Type (a select of the common types; None only for a
     New component), Action (a select: Add beside what is shown, Replace it: `replace: true`, New component), for a New
-    component its Name (the selection's words, `nameOf`, followed until typed over; empty: "Name the component"); one
-    Apply named for what happens (Add, Replace, Make component): `representation.set { target: 'selection', type }`, or
+    component its Name (the selection's words for a name, `nameOf`: the summary's `name`, the first range, "…" where
+    more follow, never "+N more"; followed until typed over; empty: "Name the component"); one Apply named for what
+    happens (Add, Replace, Make component): `representation.set { target: 'selection', type }`, or
     `component.add { label }` / `representation.set { type, label }` (one step). A muted hint: a removal is Scene's
     (Open Scene). The selection bar's Show as opens this card.
   - **Measure and label** (its own model and body, `measure-model.ts`, `measure-view.tsx`; no Apply: a kind's row is the
