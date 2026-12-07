@@ -171,8 +171,9 @@ export function VirtualList<T, K = unknown>(props: {
   // Each made row's element by its key: where a key's move puts the focus.
   const rowEls = new Map<K, HTMLElement>();
   // --- One Tab stop (selection §1, as a tree's: tree §1) ---
-  // The row last focused (the arrows' cursor), else the last member shown, else the first row: `tabindex="0"`, the
-  // others -1; while that row is not made (scrolled away), the list itself is the stop and gives the focus on to it.
+  // With the focus in the list, the row last focused (the arrows' cursor: Tab leaves from it); with the focus out, the
+  // last member shown (where Tab comes in), else the row last focused, else the first: `tabindex="0"`, the others -1;
+  // while that row is not made (scrolled away), the list itself is the stop and gives the focus on to it.
   let content: HTMLElement | undefined;
   let active: K | undefined;
   let stopEl: HTMLElement | undefined;
@@ -184,13 +185,15 @@ export function VirtualList<T, K = unknown>(props: {
     for (const k of selection!.value.value) if (indexOf(items, k) !== undefined) last = k;
     return last;
   };
-  const stopKey = () => {
+  const focusWithin = () => !!content?.contains(content.ownerDocument.activeElement);
+  const stopKey = (inside = focusWithin()) => {
     const items = props.items.value;
-    if (active !== undefined && indexOf(items, active) !== undefined) return active;
-    return lastMember(items) ?? (items.length ? props.itemKey(items[0]) : undefined);
+    const cursor = active !== undefined && indexOf(items, active) !== undefined ? active : undefined;
+    const last = (inside ? cursor : undefined) ?? lastMember(items) ?? cursor;
+    return last ?? (items.length ? props.itemKey(items[0]) : undefined);
   };
-  const syncStop = () => {
-    const key = (stop = stopKey());
+  const syncStop = (inside?: boolean) => {
+    const key = (stop = stopKey(inside));
     const el = key === undefined ? undefined : rowEls.get(key);
     if (el !== stopEl) {
       if (stopEl) stopEl.tabIndex = -1;
@@ -209,23 +212,28 @@ export function VirtualList<T, K = unknown>(props: {
   // A pointer press under way: the focus it moves is the pressed row's, never sent on to the last member.
   let pressing = false;
   /**
-   * A focus coming into the list on a row or the list itself (a Tab, not a press, not a move inside it) rings the last
-   * member when one is shown, else the stop; a focus on a row makes it the stop. A control in a row keeps its focus.
+   * A focus coming onto the list itself from outside (a Tab while the stop's row is not made; not a press) goes on to
+   * the stop's row (the last member, else the cursor, else the first). A row given the focus directly (a Tab to the
+   * stop, a menu or the window giving it back) keeps it and becomes the cursor; a control in a row keeps its focus.
    */
   const focusIn = (e: FocusEvent) => {
     const from = e.relatedTarget;
-    const entering = !(from instanceof Node && content!.contains(from)) && !pressing;
-    pressing = false;
+    const entering = e.target === content && !(from instanceof Node && content.contains(from)) && !pressing;
     const at = e.target instanceof Element && rowKeys.has(e.target) ? (rowKeys.get(e.target) as K) : undefined;
     if (at !== undefined) active = at;
-    if (entering && (at !== undefined || e.target === content)) {
-      const to = lastMember(props.items.value) ?? (at === undefined ? stopKey() : undefined);
-      if (to !== undefined && to !== at) {
+    if (entering) {
+      const to = stopKey(false);
+      if (to !== undefined) {
         active = to;
         focusRow(to);
       }
     }
-    syncStop();
+    syncStop(true);
+  };
+  /** The focus leaving the list: the stop is where Tab comes back in. */
+  const focusOut = (e: FocusEvent) => {
+    const to = e.relatedTarget;
+    if (!(to instanceof Node && content!.contains(to))) syncStop(false);
   };
   const member = (row: Element, key: K) => {
     rowKeys.set(row, key);
@@ -330,6 +338,7 @@ export function VirtualList<T, K = unknown>(props: {
           });
           content = el;
           on<FocusEvent>(el, 'focusin', focusIn);
+          on<FocusEvent>(el, 'focusout', focusOut);
           on(el, 'pointerdown', () => (pressing = true));
           on(el.ownerDocument, 'pointerup', () => (pressing = false), { capture: true });
           on(el.ownerDocument, 'pointercancel', () => (pressing = false), { capture: true });

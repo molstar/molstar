@@ -219,14 +219,31 @@ describe('VirtualList with a selection: one Tab stop', () => {
     flush();
     expect(t.focused()).toBe('k1');
     expect(t.stops()).toEqual(['k1']);
-    // a member set elsewhere while the focus is out: Tab lands on the cursor's row and goes on to the member
+    // the focus out of the list: the stop is the last member (a member set elsewhere meanwhile too), so Tab rings it
     t.before.focus();
-    t.selected.set(new Set(['k4']));
     flush();
     expect(t.stops()).toEqual(['k1']);
+    t.selected.set(new Set(['k4']));
+    flush();
+    expect(t.stops()).toEqual(['k4']);
     t.tab();
     expect(t.focused()).toBe('k4');
     expect(t.stops()).toEqual(['k4']);
+    t.dispose();
+  });
+
+  it('a focus given back to a row from outside (a menu closing, the window refocused) stays on that row', () => {
+    const t = mountMany(6, ['k4']);
+    t.before.focus();
+    t.row('k1')!.focus();
+    flush();
+    expect(t.focused()).toBe('k1');
+    expect(t.stops()).toEqual(['k1']);
+    // from nowhere (the window regaining the focus)
+    t.row('k1')!.blur();
+    t.row('k2')!.focus();
+    flush();
+    expect(t.focused()).toBe('k2');
     t.dispose();
   });
 
