@@ -193,6 +193,14 @@ describe("the effects' order's names", () => {
     expect(params.sharpening.label).toBe('Sharpening');
   });
 
+  it('each row says what its number does (lower runs earlier) in its own description', async () => {
+    const m = await on(Everything);
+    const params = m.card.form('effectOrder').params as PD.Params;
+    const rows = Object.values(params);
+    expect(rows.length).toBeGreaterThan(2);
+    for (const p of rows) expect(p.description, p.label).toMatch(/^Lower runs earlier/);
+  });
+
   it('an effect no one named here (an extension’s) is its id as a sentence-case label, not the engine’s title case', () => {
     const order = PDValue.Group({
       myGlowFx: PDValue.Numeric(0, {}, { label: 'My Glow Fx' }),
