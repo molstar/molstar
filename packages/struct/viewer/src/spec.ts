@@ -9,6 +9,10 @@
 // fresh value (`DefaultStructViewerSpec`).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
+import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconRef } from '@molstar/ui/components/icon/icon';
 import type { ParamEditor, ParamEditorKey } from '@molstar/ui/components/params/params-editors';
@@ -400,8 +404,21 @@ export interface StructViewerLayoutSpec {
   readonly cornerRowBelowPx?: number;
 }
 
+/**
+ * What the page's canvas draws (viewer › Ports › Canvas host): its effects (`Canvas3DOptions.effects`) and its
+ * context's optional passes (`Canvas3DContext.Attribs.passes`); one left out is the built-in set (`DefaultCanvasEffects`,
+ * `DefaultPasses`). Settings shows only the rows of what it draws (viewer › Looks › Canvas settings, What the canvas
+ * draws).
+ */
+export interface StructViewerCanvasSpec {
+  readonly effects?: EffectList | Iterable<CanvasEffect>;
+  readonly passes?: PassRegistry | PassSet;
+}
+
 export interface StructViewerSpec {
   readonly layout?: StructViewerLayoutSpec;
+  /** What the canvas draws: its effects and optional passes (the full sets in the default spec). */
+  readonly canvas?: StructViewerCanvasSpec;
   /** The UI's theme until the person picks one (kept in the `layout` store); default `auto`. */
   readonly theme?: UiTheme;
   /**
@@ -485,6 +502,7 @@ export const DefaultViewerLayout = { compactBelowPx: 720, cornerRowBelowPx: 560 
 export function DefaultStructViewerSpec(): StructViewerSpec {
   return {
     layout: { mode: 'auto', ...DefaultViewerLayout },
+    canvas: { effects: DefaultCanvasEffects, passes: DefaultPasses },
     theme: 'auto',
     backgroundFollowsTheme: true,
     splash: true,

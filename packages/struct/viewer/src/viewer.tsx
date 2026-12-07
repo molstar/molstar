@@ -75,7 +75,8 @@ import { type ViewerXr, withXr, XrPort } from './xr.js';
 export interface StructViewerOptions {
   /**
    * The canvas host for the stage's element (the page's `domCanvasHost`): attached once the stage is in the page,
-   * unless the plugin has a view already. None: no canvas (a test, a host that attaches its own).
+   * unless the plugin has a view already, given the device's backend and power preference and what the spec's canvas
+   * draws (`StructViewerSpec.canvas`: its effects and passes). None: no canvas (a test, a host that attaches its own).
    */
   readonly canvasHost?: (element: HTMLElement, device: DomCanvasOptions) => CanvasHost;
   /** The timers the status's fade, the tasks' wait, the layout's and the bands' writes run on (a test's fake ones). */
@@ -726,7 +727,9 @@ export async function createStructViewer(
 
     // The canvas, before the first load (viewer › Ports › Canvas host).
     if (options.canvasHost && canvasEl && plugin.views.value.length === 0) {
-      view = await plugin.attachCanvas(withXr(options.canvasHost(canvasEl, deviceCanvas(plugin)), xr));
+      // what it draws is the spec's (its effects and passes), how it is made the device's (viewer › Ports › Canvas host)
+      const made = { ...deviceCanvas(plugin), ...spec.canvas };
+      view = await plugin.attachCanvas(withXr(options.canvasHost(canvasEl, made), xr));
       const attached = view;
       undo.push(() => plugin.detachCanvas(attached));
     }

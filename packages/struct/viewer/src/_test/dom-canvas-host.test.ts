@@ -9,14 +9,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
 import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import { OcclusionProducer } from '@molstar/graphics/canvas3d/effects/occlusion';
 import { OutlineProducer } from '@molstar/graphics/canvas3d/effects/outline';
 import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 import type { PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import type { CanvasEffect } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
-import { backendsOf, domCanvasHost } from '../index.js';
+import { backendsOf, DefaultStructViewerSpec, type DomCanvasOptions, domCanvasHost } from '../index.js';
+import { CanvasCardModel } from '../views/looks/canvas-card-model.js';
 import { hostCanvasHost } from '../host.js';
-import { defaultPlugin } from './fixture.js';
+import { defaultPlugin, mountViewer } from './fixture.js';
 
 // The page's canvas host (viewer › Ports › Canvas host): a canvas in its container while attached, its observers and
 // listeners removed with it, and nothing left when creating fails half way; what it draws, the built-in effects and
@@ -168,6 +170,41 @@ describe('domCanvasHost', () => {
     } finally {
       await plugin.dispose();
     }
+  });
+
+  it("what the canvas draws is the viewer spec's: an effect it leaves out is not drawn, its Settings row hidden", async () => {
+    const plugin = await defaultPlugin();
+    const effects = DefaultCanvasEffects.filter((e) => e !== OcclusionProducer);
+    let given: DomCanvasOptions | undefined;
+    // the page host's options as the viewer gives them: the device's and the spec's effects and passes
+    const host = (_el: HTMLElement, o: DomCanvasOptions) => {
+      given = o;
+      return standInCanvasHost([400, 300], {
+        effects: o.effects as Iterable<CanvasEffect>,
+        passes: o.passes as PassSet,
+      }).host;
+    };
+    const m = await mountViewer(
+      plugin,
+      { ...DefaultStructViewerSpec(), canvas: { effects, passes: DefaultPasses } },
+      { canvasHost: host },
+    );
+    const card = new CanvasCardModel(plugin);
+    try {
+      await plugin.settle();
+      expect(given?.effects).toBe(effects);
+      expect(given?.passes).toBe(DefaultPasses);
+      expect(plugin.models.canvas.drawn.value?.effects).not.toContain('occlusion');
+      const parts = card.sections.flatMap((s) => s.forms.map((f) => f.id));
+      expect(parts).not.toContain('occlusion');
+      expect(parts).toContain('outline');
+    } finally {
+      card.dispose();
+      await m.close();
+      await plugin.dispose();
+    }
+    // the default spec: the full sets
+    expect(DefaultStructViewerSpec().canvas).toEqual({ effects: DefaultCanvasEffects, passes: DefaultPasses });
   });
 
   it('a context that cannot be made leaves no canvas', async () => {
