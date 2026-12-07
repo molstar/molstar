@@ -5,7 +5,7 @@
 
 <!-- Stage 1: the checks and the sheets -->
 - [x] **NAMES** (`briefs/names.md`, strong) axe's `label-content-name-mismatch` in the helper; what it reports fixed or listed
-- [ ] **GRAMMAR** (`briefs/grammar.md`, strong) the selection grammar's table over every list; `Tree`'s and `VirtualList`'s Shift+↑↓
+- [x] **GRAMMAR** (`briefs/grammar.md`, strong) the selection grammar's table over every list; `Tree`'s and `VirtualList`'s Shift+↑↓
 - [x] **SHEETS** (`briefs/sheets.md`, fast) the test setup's sheets flattened; jsdom's filter removed
 - [ ] **PASSES' inventory** (`briefs/passes.md`, strong) graphics' settings against Struct\*'s Canvas settings, a table
 - [ ] The words design drafted (`drafts/domain-words.md`)

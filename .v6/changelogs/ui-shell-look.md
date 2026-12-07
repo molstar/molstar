@@ -165,3 +165,7 @@
 - Playback: the step position buttons are named with the position they show first (e.g. "1 / 20, Steps: Intro"), so
   voice control and screen readers match what is seen (WCAG 2.5.3); the views' accessibility tests check that every
   control's name holds its visible words.
+- Lists: Shift+↑↓ ranges the selection in `Tree`, `VirtualList` and a multi `OptionList`, as in the grouped list; a
+  `VirtualList` with a selection is a listbox with one Tab stop (Tab lands on the last selected row) and moves its focus
+  with ↑↓, Home and End; a key another handler took is left alone; a change of the selection from outside the list
+  forgets its anchor; Shift+↓ in a select's search field is the field's; a tap focuses the row tapped.
