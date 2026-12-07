@@ -132,21 +132,22 @@ describe('Scene eyes', () => {
       await load1cbs(plugin);
       await tick();
       const said = () => bridge.status.current.value;
+      const structure = plugin.models.scene.get(components(m).structure!)!.label;
       const comp = kindRow(m, 'component');
       const label = plugin.models.scene.get(comp.id!)!.label;
       await m.toggleVisible(comp);
       await tick();
-      expect(said()?.text).toBe(`Hidden ${label}`);
+      expect(said()?.text).toBe(`Hidden '${label}'`);
       expect(said()?.actions?.map((a) => a.label)).toContain('Undo');
       await m.toggleVisible(comp);
       await tick();
-      expect(said()?.text).toBe(`Shown ${label}`);
+      expect(said()?.text).toBe(`Shown '${label}'`);
       await m.toggleVisible(components(m));
       await tick();
-      expect(said()?.text).toBe('Hidden Components');
+      expect(said()?.text).toBe(`Hidden the components of '${structure}'`);
       await m.toggleVisible(components(m));
       await tick();
-      expect(said()?.text).toBe('Shown Components');
+      expect(said()?.text).toBe(`Shown the components of '${structure}'`);
       // a leaf's press, as it was
       const repr = kindRow(m, 'representation');
       await m.toggleVisible(repr);

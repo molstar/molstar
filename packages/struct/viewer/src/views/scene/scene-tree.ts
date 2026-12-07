@@ -715,7 +715,14 @@ export class SceneTreeModel {
         this.#scene,
         row.key,
         (gesture, show) =>
-          sayGesture(this.host.plugin, gesture, `${show ? 'Shown' : 'Hidden'} ${this.label(row).value}`),
+          sayGesture(
+            this.host.plugin,
+            gesture,
+            // as the plugin words it: a node's label quoted, the Components group as the components of its structure
+            row.type === 'group'
+              ? `${show ? 'Shown' : 'Hidden'} the components of '${this.#get(row.structure!)?.label ?? ''}'`
+              : `${show ? 'Shown' : 'Hidden'} '${this.label(row).value}'`,
+          ),
       );
     if (row.type === 'group' && row.group === 'sequence')
       return toggleBand(this.host.plugin.models.sequence, (id, args) => this.host.run(id, args), row.structure!);
