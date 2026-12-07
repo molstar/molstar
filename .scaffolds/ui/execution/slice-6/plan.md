@@ -139,3 +139,6 @@ the screen-effects extension in Struct\* filed for its authors (question 8).
 
 Re-planned 2026-12-07: a range's count said, through one shared announcer in `@molstar/ui` (the authors, asked at
 GATE 1: "Yes, add it"): lane ANNOUNCE, before GATE 1's look.
+
+Raised 2026-12-07 (the authors: "Raise to +2"): the shell view's budget +2 kB from 271.3 kB, for the shared
+announcer (about 1.1 kB on the shell's path; the slice at +1.7).
