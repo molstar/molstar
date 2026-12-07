@@ -68,8 +68,7 @@ function mount(extra: Partial<LegendProps> = {}) {
   const legend = host.querySelector<HTMLElement>('[aria-label="Legend"]')!;
   const entries = () => [...legend.querySelectorAll<HTMLElement>('[data-legend-entry]')];
   const entry = (label: string) => entries().find((e) => e.getAttribute('aria-label') === label)!;
-  const eye = (label: string) =>
-    entry(label).querySelector<HTMLButtonElement>('button[aria-label^="Hide"], button[aria-label^="Show"]')!;
+  const eye = (label: string) => entry(label).querySelector<HTMLButtonElement>('button[aria-label^="Visibility of "]')!;
   return { host, legend, entries, entry, eye, shown, selected, toggle, select, menu };
 }
 
@@ -77,18 +76,21 @@ const key = (el: Element, k: string, init: KeyboardEventInit = {}) =>
   el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }));
 
 describe('Legend, an entry that acts', () => {
-  it('an eye per entry at its end: a pressed toggle named Hide or Show, the app’s toggle', () => {
+  it('an eye per entry at its end: a toggle of one name, pressed while shown, the app’s toggle', () => {
     const t = mount();
     const eye = t.eye('Beta');
-    expect(eye.getAttribute('aria-label')).toBe('Hide Beta');
-    expect(eye.getAttribute('aria-pressed')).toBe('false');
+    expect(eye.getAttribute('aria-label')).toBe('Visibility of Beta');
+    expect(eye.getAttribute('aria-pressed')).toBe('true');
+    // drawn as an eye: the press look on the hidden one (styles §10, the eye's column)
+    expect(eye.hasAttribute('data-eye')).toBe(true);
     expect(eye.hasAttribute('data-row-state')).toBe(false);
     expect(t.entry('Beta').lastElementChild).toBe(eye);
     eye.click();
     flush();
     expect(t.toggle).toHaveBeenCalledWith('b');
-    expect(eye.getAttribute('aria-label')).toBe('Show Beta');
-    expect(eye.getAttribute('aria-pressed')).toBe('true');
+    // the name the same, `aria-pressed` the state
+    expect(eye.getAttribute('aria-label')).toBe('Visibility of Beta');
+    expect(eye.getAttribute('aria-pressed')).toBe('false');
     // a hidden entry's eye is a state of the entry: it shows while idle
     expect(eye.hasAttribute('data-row-state')).toBe(true);
   });
@@ -184,7 +186,7 @@ describe('Legend, an entry that acts', () => {
     flush();
     expect(space.defaultPrevented).toBe(true);
     expect(t.toggle).toHaveBeenLastCalledWith('b');
-    expect(t.eye('Beta').getAttribute('aria-label')).toBe('Show Beta');
+    expect(t.eye('Beta').getAttribute('aria-pressed')).toBe('false');
     key(document.activeElement!, 'F10', { shiftKey: true });
     expect(t.menu).toHaveBeenLastCalledWith('b', t.entry('Beta'), expect.objectContaining({ keyboard: true }));
     key(document.activeElement!, 'ContextMenu');

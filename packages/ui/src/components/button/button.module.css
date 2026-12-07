@@ -45,6 +45,22 @@
   &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
   }
+
+  /* An eye (`data-eye`, a ghost: a legend entry's, a tree row's): a toggle pressed while what it names shows, its name
+     one phrase ("Visibility of Beta", legend §1, tree §2); the press look stays on the hidden one, as its eye-off. */
+  &[data-eye][aria-pressed="true"]:not(:active) {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  &[data-eye][aria-pressed="false"] {
+    background: var(--msui-control-active);
+    box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
+  }
+
+  &[data-eye]:hover:not(:disabled, [aria-disabled="true"], :active) {
+    background: var(--msui-control-hover);
+  }
 }
 
 .primary {

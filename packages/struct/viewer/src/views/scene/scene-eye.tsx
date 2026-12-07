@@ -17,8 +17,8 @@ const nameState = (l: ReadonlyState<string> | string): ReadonlyState<string> =>
   typeof l === 'string' ? new State(l) : l;
 
 /**
- * The eye: a ghost button that shows its state; a hidden one stays (a row state, not a hover). A pressed toggle named by
- * what it does, "Hide <name>" while shown and "Show <name>" while hidden (pressed), as a legend's eye.
+ * The eye: a ghost button that shows its state; a hidden one stays (a row state, not a hover). A toggle of one name,
+ * "Visibility of <name>", pressed while shown (`aria-pressed` the state alone), as a legend's eye (ui's legend §1).
  */
 export function Eye(props: {
   visible: ReadonlyState<boolean>;
@@ -30,7 +30,7 @@ export function Eye(props: {
   busy?: ReadonlyState<boolean>;
 }) {
   const why = props.disabled;
-  const label = derive([props.visible, nameState(props.name)], (v, n) => `${v ? 'Hide' : 'Show'} ${n}`);
+  const label = derive(nameState(props.name), (n) => `Visibility of ${n}`);
   return (
     <Button
       variant="ghost"
@@ -38,7 +38,8 @@ export function Eye(props: {
       title={why ? derive([why, label], (r, l) => r ?? l) : label}
       {...(why ? { disabled: derive(why, (r) => r !== undefined) } : {})}
       aria-label={label}
-      pressed={derive(props.visible, (x) => !x)}
+      pressed={props.visible}
+      data-eye=""
       rowState={derive(props.visible, (v) => !v)}
       busy={props.busy}
       onClick={(e: MouseEvent) => {

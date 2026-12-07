@@ -52,7 +52,7 @@ describe('Scene', () => {
     await open();
     const comp = nodeOf('component');
     const r = row(S.plugin.models.scene.get(comp.id)!.label);
-    await click(button(r, `Hide ${S.plugin.models.scene.get(comp.id)!.label}`));
+    await click(button(r, `Visibility of ${S.plugin.models.scene.get(comp.id)!.label}`));
     // a parent's eye hides what is under it too, in one group
     expect(S.plugin.models.scene.get(comp.id)!.visible).toBe(false);
     expect(S.plugin.models.scene.children(comp.id).value.every((n) => !n.visible)).toBe(true);
@@ -63,24 +63,24 @@ describe('Scene', () => {
     expect(inspector().textContent).toContain('Pick a row to see it here.');
   });
 
-  it("each eye says whether it shows (aria-pressed, Hide/Show), and no two rows' eyes share a name", async () => {
+  it("each eye has one name and says whether it shows by aria-pressed alone; no two rows' eyes share a name", async () => {
     await open();
     const eyes = () =>
       [...scene().querySelectorAll<HTMLButtonElement>('[role="treeitem"] button[aria-pressed]')].filter((b) =>
-        /^(Hide|Show) /.test(b.getAttribute('aria-label') ?? ''),
+        /^Visibility of /.test(b.getAttribute('aria-label') ?? ''),
       );
     const names = eyes().map((b) => b.getAttribute('aria-label'));
     // the structure, its components and their representations: the same representation label under each component
     expect(names.length).toBeGreaterThan(3);
     expect(new Set(names).size).toBe(names.length);
-    expect(names.some((n) => /^Hide .+, .+/.test(n!))).toBe(true);
+    expect(names.some((n) => /^Visibility of .+, .+/.test(n!))).toBe(true);
     const comp = nodeOf('component');
     const label = S.plugin.models.scene.get(comp.id)!.label;
-    const eye = () => button(row(label), `Hide ${label}`);
-    expect(eye()!.getAttribute('aria-pressed')).toBe('false');
+    const eye = () => button(row(label), `Visibility of ${label}`);
+    expect(eye()!.getAttribute('aria-pressed')).toBe('true');
     await click(eye()!);
-    const hidden = button(row(label), `Show ${label}`)!;
-    expect(hidden.getAttribute('aria-pressed')).toBe('true');
+    // hidden: the same name, not pressed
+    expect(eye()!.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('two structures, even of one name: no two rows eyes share a name (the structure after the parent)', async () => {
@@ -88,7 +88,7 @@ describe('Scene', () => {
     const names = () =>
       [...scene().querySelectorAll<HTMLButtonElement>('[role="treeitem"] button[aria-pressed]')]
         .map((b) => b.getAttribute('aria-label')!)
-        .filter((n) => /^(Hide|Show) /.test(n));
+        .filter((n) => /^Visibility of /.test(n));
     const one = names();
     expect(one.every((n) => !/, 1CBS/i.test(n))).toBe(true);
     const r = await S.plugin.api.data.loadData(
@@ -109,13 +109,14 @@ describe('Scene', () => {
     expect(all.some((n) => /, 1CBS \(2\)$/i.test(n))).toBe(true);
   });
 
-  it("a keyboard press on an eye keeps the focus on that row's eye, though its name flips", async () => {
+  it("a keyboard press on an eye keeps the focus on that row's eye, its name kept, its state flipped", async () => {
     await open();
     const comp = nodeOf('component');
     const label = S.plugin.models.scene.get(comp.id)!.label;
     const eyeOf = () => rowOfNode(comp.id).querySelector<HTMLButtonElement>('button[aria-pressed]')!;
     for (const k of [' ', 'Enter']) {
       const before = eyeOf();
+      const pressed = before.getAttribute('aria-pressed');
       before.focus();
       expect(document.activeElement).toBe(before);
       // a button's key is its click (the browser's), the tree's keys leave it alone
@@ -124,7 +125,8 @@ describe('Scene', () => {
       await settle();
       const active = document.activeElement as HTMLElement | null;
       expect(active, k).toBe(eyeOf());
-      expect(active?.getAttribute('aria-label')).toMatch(new RegExp(`^(Hide|Show) ${label}$`));
+      expect(active?.getAttribute('aria-label')).toBe(`Visibility of ${label}`);
+      expect(active?.getAttribute('aria-pressed')).toBe(pressed === 'true' ? 'false' : 'true');
     }
     // Space on the row itself shows or hides it, the focus staying on the row
     const row0 = rowOfNode(comp.id);
@@ -396,7 +398,7 @@ describe('Scene', () => {
     expect(rowText(rowOfNode(comp.id))).toContain(long);
     expect(inspector().textContent).toContain(long);
     expect(button(rowOfNode(comp.id), `More for ${long}`)).toBeDefined();
-    expect(button(rowOfNode(comp.id), `Hide ${long}`)).toBeDefined();
+    expect(button(rowOfNode(comp.id), `Visibility of ${long}`)).toBeDefined();
   });
 
   it('EC-248: a param the form draws no control for opens where it lives (the state tree at the node)', async () => {

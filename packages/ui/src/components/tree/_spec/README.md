@@ -118,6 +118,9 @@ comments cite its sections (`tree §3`).
   drawn in the action's color (`--msui-accent`, styles §1) with a pointer, underlined on hover and on a key's focus (as
   an `ActionFooter`'s action), with no eye and no menu (the host draws none); a click is the host's pick, as any row's.
   Why: a row that pages the tree reads as data otherwise, and the accent is for actions.
+- **An eye** (the host's, in a row's trailing part): a toggle of one name ("Visibility of <name>"), pressed while what
+  it names shows, `aria-pressed` alone the state, `data-eye` its look (styles §10, the eye's column), as a legend's
+  (legend §1).
 - **A cascading eye** (`cascadeShown(rows, shown, keyOf, childrenOf)`, exported beside the tree): a parent's eye reads
   hidden when it or any descendant is hidden (its `shown`, `isShown(row)`); a press (`press(row)`) asks to show the row
   and every descendant when any of them is hidden, else to hide them all, as one change (`{ keys, show }`) the app
