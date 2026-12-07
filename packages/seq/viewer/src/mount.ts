@@ -68,7 +68,9 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   const announcer = new Announcer(viewer);
   // said by ui's announcer (its dom §7), from the container: in a modal, heard there; each message a token, so the
   // same words twice are said twice (the announcer writes each as a new node); the rate limit is the model's
-  const stopSaying = announcer.message.listen((said) => announce(said.text, { from: container }));
+  // owned by the mount's life: words waiting when the viewer retires are not said
+  const life = { disposed: false };
+  const stopSaying = announcer.message.listen((said) => announce(said.text, { from: container, scope: life }));
   // each bridge an ARIA group, its words set when the frame settles (the bridge chunk's: none without a bridge)
   // and each layer whose type summarizes it (an extension's ribbons: `LayerType.summary`)
   // (a lazy chunk: loaded the first time a layer type summarizes, kept to clear the groups after)
@@ -301,6 +303,7 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
     reduced?.removeEventListener?.('change', onReduced);
     forced?.removeEventListener?.('change', onForced);
     stopSaying();
+    life.disposed = true;
     stopBands();
     stopLeast();
     announcer.dispose();

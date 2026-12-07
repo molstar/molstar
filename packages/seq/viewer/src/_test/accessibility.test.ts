@@ -298,7 +298,13 @@ describe('the mounted announcements', () => {
     await Promise.resolve();
     ear.disconnect();
     expect(added).toEqual(['s, p 1, letter M']);
+    // words waiting when the viewer retires are not said (the mount's life owns them)
+    region()!.replaceChildren();
+    clock += 1000;
+    await v.execute('cursor.up', { section: Section });
     v.retire();
+    flushAnnouncements();
+    expect(region()!.textContent).toBe('');
     expect(target.querySelector('[aria-live]')).toBeNull();
   });
 });
