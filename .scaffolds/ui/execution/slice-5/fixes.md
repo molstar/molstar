@@ -2,6 +2,14 @@
 
 ## Open
 
+From the orchestrator's look (2026-12-07, overnight; the authors' look deferred), Struct\*'s viewer with 1cbs pasted:
+
+- Settings › Canvas › Effect order names its rows by effect id in words ("Dof"), not by the effect's own name ("Depth of
+  field"): FIXES.
+- Settings › Canvas's sections "Glow Light" and "Tone Mapping" in title case beside "Depth of field" (graphics' labels;
+  the label rule is sentence case, styles § 2): Struct\*'s own labels, graphics untouched: FIXES.
+- A parent eye's press says only one child in the status line ("Shown 'Ball & Stick'" after Components' press): it
+  names the row pressed: FIXES.
 
 ## Carried
 
