@@ -577,6 +577,38 @@ describe('Toolbar: one menu level with the context menu (context-menu §1, §2)'
       });
   });
 
+  it('another panel’s scroll keeps the flyout; a scrolled flyout closes only the deeper ones', async () => {
+    const rows: ToolbarMenuRow[] = [
+      {
+        id: 'more',
+        label: 'More',
+        items: [{ id: 'deeper', label: 'Deeper', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] }],
+      },
+    ];
+    const t = mount({ groups: groups({ select: { menu: rows } }) });
+    const panel = document.createElement('div');
+    document.body.append(panel);
+    const select = t.button('Select');
+    select.focus();
+    key(select, 'ArrowDown');
+    await settle();
+    key(document.activeElement!, 'ArrowRight');
+    await settle();
+    const deeper = document.activeElement as HTMLElement;
+    key(deeper, 'ArrowRight');
+    await settle();
+    expect(t.menus()).toHaveLength(3);
+    // a list a row's preview scrolled, elsewhere on the page
+    panel.dispatchEvent(new Event('scroll'));
+    await settle();
+    expect(t.menus(), 'another panel’s scroll').toHaveLength(3);
+    // the first flyout's own list scrolled: the one beside its rows closes, the focus back on its row
+    t.menus()[1].dispatchEvent(new Event('scroll'));
+    await settle();
+    expect(t.menus()).toHaveLength(2);
+    expect(document.activeElement).toBe(deeper);
+  });
+
   it('a touch over a row opens no submenu (hover is a mouse’s); a mouse over it does', async () => {
     const rows: ToolbarMenuRow[] = [
       { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] },

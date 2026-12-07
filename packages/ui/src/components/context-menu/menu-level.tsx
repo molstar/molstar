@@ -439,7 +439,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
               <span class={classes.label}>{item.label}</span>
               {text && mark ? (
                 // both: one trailing cell (the row's columns stay), the text then the mark in its slot
-                <span style="display: inline-flex; align-items: center">
+                <span style="display:inline-flex;align-items:center">
                   {text}
                   {mark}
                 </span>
@@ -544,7 +544,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
     // (its rows' labels cut with an ellipsis, `data-narrow`: nothing drawn past its edge)
     if (side.width !== undefined) {
       el.dataset.narrow = '';
-      el.style.cssText += `min-width: 0; max-width: ${side.width}px; overflow-x: hidden`;
+      el.style.cssText += `min-width:0;max-width:${side.width}px;overflow-x:hidden`;
     }
     const top = r.top - 6;
     const y = top + h > window.innerHeight - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
@@ -573,9 +573,11 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
     window,
     'scroll',
     (e) => {
-      // a flyout's own list scrolled: the flyouts beside its rows; the first level or anything else: all
+      // a flyout's own list scrolled: the flyouts beside its rows; the page or what holds the first level (the first
+      // level itself): all. Another panel's scroll (one a row's preview scrolls) moves nothing they hang from.
       const at = flyouts.findIndex((f) => f.el === e.target);
-      drop(at < 0 ? 0 : at + 1);
+      if (at >= 0) drop(at + 1);
+      else if ((e.target as Node | null)?.contains?.(el)) drop(0);
     },
     { capture: true },
   );

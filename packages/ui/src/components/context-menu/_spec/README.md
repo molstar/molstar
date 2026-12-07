@@ -51,9 +51,10 @@ diagonal move).
   (the tap does what it does); a level that opens on hover (`openOnHover`) takes a mouse's alone. Why: a long press's
   menu previewed the row under the finger, and a toolbar's menu opened on a mouse's hover only.
 - **Placed once**: a flyout is placed as it opens, beside its row, and closes as what it hangs from moves: its level
-  scrolls (the deeper flyouts of a scrolled flyout), the window resizes or scrolls, or the host places the first level
-  again (a toolbar's floating layer following its button). The focus in a closed flyout goes to the row it opened from.
-  Why: placed by a transform, it stayed where its row had been.
+  scrolls (the deeper flyouts of a scrolled flyout), the window resizes, the page or what holds the first level scrolls,
+  or the host places the first level again (a toolbar's floating layer following its button). Another panel's scroll
+  moves nothing it hangs from and closes nothing (a row's preview may scroll a list to what it shows). The focus in a
+  closed flyout goes to the row it opened from. Why: placed by a transform, it stayed where its row had been.
 - **The side with room** (`flyoutSide`): a flyout opens to the right of its menu unless it would leave the window, then
   to the left; never over its parent menu. Where neither side holds it whole, it opens on the roomier side, as wide as
   the room there, clipped, its labels cut with an ellipsis (`data-narrow`). Why: clamped into the window, it covered the

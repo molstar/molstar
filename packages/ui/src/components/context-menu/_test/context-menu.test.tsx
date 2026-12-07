@@ -479,6 +479,23 @@ describe('a submenu (a flyout)', () => {
     close();
   });
 
+  it('a row with a key and a check shows both: the key, then the check, in one trailing cell (context-menu §1)', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const close = openContextMenu(root, { x: 0, y: 0 }, [
+      { id: 'grid', label: 'Grid', shortcut: 'G', checked: true, toggle: true, run: vi.fn() },
+      { id: 'snap', label: 'Snap', run: vi.fn() },
+    ]);
+    const row = root.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
+    expect(row.children).toHaveLength(2);
+    const end = row.lastElementChild!;
+    expect(end.querySelector('kbd')?.textContent).toBe('G');
+    const check = end.lastElementChild!;
+    expect(check.className).toContain('check');
+    expect(check.querySelector('svg')).not.toBeNull();
+    close();
+  });
+
   it('a row says a value as it is, a group its heading; a greyed row may give no reason; a check follows its state', () => {
     const root = document.createElement('div');
     document.body.append(root);
