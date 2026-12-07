@@ -9,7 +9,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { openContextMenu, openMenuBeside, openMenuBelow } from '../components/context-menu/context-menu.js';
-import { Icon, type IconRef } from '../components/icon/icon.js';
+import { Icon, type IconName, type IconRef } from '../components/icon/icon.js';
 import { captionName } from '../components/toolbar/caption-name.js';
 import { For, observeResize, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
@@ -22,6 +22,12 @@ import { BottomFoldButton, edgeContainer, foldedPart, groupsIn } from './folds-v
 import { Badge, badgedLabel, changedName, changedProps } from './badge.js';
 import { menuRoot, shownViews, activeOf, sameEntries, sameGroup, hasShown } from './view-helpers.js';
 import { columnFolded, containerFolded, isFolded } from './folds.js';
+
+/**
+ * The rail's Hide button's icon (shell §3.2): a panel closing toward the side the rail is on, the shell's right edge (not
+ * the eye: that is a thing's visibility everywhere else).
+ */
+const RailHideIcon: IconName = 'panel-right-close';
 
 /**
  * The rail (shell §3.2): the rail group's views as a vertical tab list (head, strip, foot), the app's rail items by group,
@@ -282,7 +288,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                 data-tip={t.hideViews}
                 onClick={() => shell.toggleRail(false, { by: 'person' })}
               >
-                <Icon name="eye-off" />
+                <Icon name={RailHideIcon} />
               </button>
             </div>
           ) : null}

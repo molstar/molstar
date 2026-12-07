@@ -9,11 +9,15 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Icon } from '../../components/icon/icon.js';
 import { flush } from '../../dom/index.js';
 import { accessibleName } from '../../testing/axe.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { findView, railGroup, rightColumn } from '../layout.js';
 import { key, microtasks, mountShell, probeView } from './fixture.js';
+
+/** An icon's drawn markup (what a button's svg holds). */
+const glyph = (name: 'panel-right-close' | 'eye-off') => (Icon({ name }) as SVGElement).innerHTML;
 
 beforeAll(() => stubPointerCapture());
 
@@ -354,7 +358,7 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     m.dispose();
   });
 
-  it('the rail’s Hide is no fold: its own icon, and its tip names what it hides (§3.2)', () => {
+  it('the rail’s Hide is no fold: a panel closing toward the rail’s side, and its tip names what it hides (§3.2)', () => {
     const m = mountShell(views(), {}, { viewMenu: false });
     m.shell.show('home');
     flush();
@@ -363,6 +367,9 @@ describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
     expect(hide).toBeTruthy();
     expect(fold).toBeTruthy();
     expect(hide.querySelector('svg')!.innerHTML).not.toBe(fold!.querySelector('svg')!.innerHTML);
+    // a panel closing toward the rail's side (the shell's right edge), not the eye-off of a thing's visibility
+    expect(hide.querySelector('svg')!.innerHTML).toBe(glyph('panel-right-close'));
+    expect(hide.querySelector('svg')!.innerHTML).not.toBe(glyph('eye-off'));
     // what it hides: the rail and the views beside it (the fold hides one column)
     expect(hide.getAttribute('data-tip')).toMatch(/rail/i);
     expect(hide.getAttribute('data-tip')).toBe(hide.getAttribute('aria-label'));
