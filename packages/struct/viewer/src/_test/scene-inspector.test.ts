@@ -272,6 +272,9 @@ describe('the scene inspector', () => {
     expect(rows()).toEqual(['opacity', 'size']);
     await setVisuals(['molecular-surface-mesh', 'molecular-surface-wireframe']);
     expect(rows()).toEqual(['opacity', 'size']);
+    // the structure's wireframe visual is sized by the same factor
+    await setVisuals(['structure-molecular-surface-wireframe']);
+    expect(rows()).toEqual(['opacity', 'size']);
     await setVisuals(['molecular-surface-mesh']);
     expect(rows()).toEqual(['opacity']);
     expect(fullSize()).toContain('sizeFactor');

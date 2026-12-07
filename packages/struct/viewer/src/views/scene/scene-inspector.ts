@@ -741,10 +741,16 @@ const Scales = new Set(['sizeFactor']);
  * Whether a type's size factor sizes something the type draws now (the quick section's Size row, viewer › Scene ›
  * Inspector): a molecular surface's is its wireframe's line, idle while only its mesh draws. Any other type's draws.
  */
+/** The molecular surface visuals that draw lines, sized by the size factor (the structure's and the single one's). */
+const WireframeVisuals: ReadonlySet<string> = new Set([
+  'molecular-surface-wireframe',
+  'structure-molecular-surface-wireframe',
+]);
+
 function sizeDrawn(type: Mapped | undefined): boolean {
   if (type?.name !== 'molecular-surface') return true;
   const visuals = type.params.visuals;
-  return Array.isArray(visuals) && visuals.includes('molecular-surface-wireframe');
+  return Array.isArray(visuals) && visuals.some((v) => WireframeVisuals.has(v as string));
 }
 
 function scaled(p: PD.Numeric, now: unknown, before: unknown, dflt: unknown): unknown {
