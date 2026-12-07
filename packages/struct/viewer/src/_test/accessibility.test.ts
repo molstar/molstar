@@ -32,10 +32,11 @@ const Off = [
 ];
 
 // A copy of `@molstar/ui`'s views' axe helper (`axeViolations`, `packages/ui/src/testing/axe.ts`; its `testing/` is not
-// published): keep the two the same. A name holds the visible words (ui's styles §10; WCAG 2.5.3, label in name):
-// `label-content-name-mismatch` enabled by id, a toggle's incomplete mismatch and a check that threw reported, the one
-// listed exception (a control showing only the chord it lists in `aria-keyshortcuts`), axe's text canvas in jsdom, no
-// `overflow: hidden` clip read from jsdom's sizeless boxes (the shell's root is one: every word in it read as clipped).
+// published): keep the two the same; its canary is below ('the canary: …'). A name holds the visible words (ui's styles
+// §10; WCAG 2.5.3, label in name): `label-content-name-mismatch` enabled by id, a toggle's incomplete mismatch and a
+// check that threw reported, the one listed exception (a control showing only the chord it lists in
+// `aria-keyshortcuts`), axe's text canvas in jsdom, no `overflow: hidden` clip read from jsdom's sizeless boxes (the
+// shell's root is one: every word in it read as clipped).
 const Tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const On = ['label-content-name-mismatch'];
 
@@ -189,6 +190,36 @@ describe('the shell, by axe', () => {
       );
     } finally {
       probe.remove();
+    }
+  });
+
+  // The canary of the copy above (ui's dom § Tests: canaries): planted inside an open view, under the shell root's
+  // `overflow: hidden` (jsdom's sizeless box) and under one of their own, a name without its visible words and an
+  // unnamed button are reported by a run over the whole viewer. Why: the copy went blind there once and every run here
+  // stayed green; this fails when it reports nothing.
+  it('the canary: violations planted in an open view, under the clipping root, are reported', async () => {
+    await open('settings');
+    const frame = viewer.root.querySelector('[data-msui-view]');
+    expect(frame).not.toBeNull();
+    const planted = document.createElement('div');
+    planted.style.overflow = 'hidden';
+    planted.innerHTML =
+      '<button type="button" aria-label="Speed" data-mismatch="">2×</button><button type="button" data-unnamed=""></button>';
+    frame!.append(planted);
+    try {
+      const clipping: Element[] = [];
+      for (let el = planted.parentElement; el && el !== viewer.root; el = el.parentElement)
+        if (getComputedStyle(el).overflow === 'hidden') clipping.push(el);
+      // the composition the check guards: the shell's own sheet clips an ancestor
+      expect(clipping.length).toBeGreaterThan(0);
+      const report = await violations(viewer.root);
+      expect(report).toMatch(
+        /^label-content-name-mismatch: .*\n {2}<button [^\n]*aria-label="Speed"[^\n]*>2×<\/button>/m,
+      );
+      expect(report).toMatch(/^button-name: .*\n {2}<button [^\n]*data-unnamed=""[^\n]*><\/button>/m);
+      expect(report.split('\n').filter((l) => !l.startsWith('  '))).toHaveLength(2);
+    } finally {
+      planted.remove();
     }
   });
 
