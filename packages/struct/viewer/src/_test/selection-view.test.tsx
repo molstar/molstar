@@ -518,13 +518,19 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(ran.filter((r) => r.id === 'measurement.set-options').map((r) => r.args)).toEqual([
       { ref, values: { customText: 'Backbone' } },
     ]);
-    // the eye: Hide, shown while hidden
-    button(row(), 'Hide it').click();
+    // the eye: one name, pressed while shown; hidden, not pressed and shown while idle
+    const eye = () => row().querySelector<HTMLButtonElement>('button[data-eye]')!;
+    expect(eye().getAttribute('aria-label')).toMatch(/^Visibility of /);
+    expect(eye().getAttribute('aria-pressed')).toBe('true');
+    const name = eye().getAttribute('aria-label');
+    eye().click();
     await settle();
     expect(ran.filter((r) => r.id === 'measurement.set-visibility').map((r) => r.args)).toEqual([
       { ref, visible: false },
     ]);
-    expect(button(row(), 'Hidden: show it').dataset.rowState).toBe('');
+    expect(eye().getAttribute('aria-label')).toBe(name);
+    expect(eye().getAttribute('aria-pressed')).toBe('false');
+    expect(eye().dataset.rowState).toBe('');
     row().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
     flush();
     menuRows()

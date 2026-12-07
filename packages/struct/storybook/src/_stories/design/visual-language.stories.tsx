@@ -325,7 +325,9 @@ const rowActions = (hidden = false) => (
       variant="ghost"
       size="sm"
       icon={<Icon name={hidden ? 'eye-off' : 'eye'} />}
-      title={hidden ? 'Show' : 'Hide'}
+      title="Visibility"
+      pressed={!hidden}
+      data-eye=""
     />
     <Button variant="ghost" size="sm" icon={<Icon name="ellipsis" />} title="More" />
   </>

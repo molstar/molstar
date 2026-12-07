@@ -877,18 +877,18 @@ person's.
 
 ### Density
 
-- **Density's inspector** (`DensityModel`): its eye in the pinned header; off, "Streaming is off." with Stream density;
-  failed, why with Retry; waiting for its first data, "Waiting for density" in the histograms' place (EC-116); on, the
-  form (View, Radius in Å for Auto and Around the focus only, Detail by the server's words), each channel group's levels
-  over its values' axis (2Fo-Fc; Fo-Fc's two, the negative below the mean, EC-115; a drag one run at its release: one
-  step) with the region's histogram in the well (`volume.get-streaming`'s, the region read now: the stream is read again
-  when `plugin.models.densityRegions` moves, as no node does), then a level row per channel (the map's: its color tile,
-  name, level in the other unit, a field in the unit shown that moves with its marker; a typed value one run, written in
-  σ), and each channel's v5 params (Shown, Level in σ, Color, Opacity, Wireframe). Why a row per channel: a level is
-  read by its number, not its marker's place. A level, color or eye edit asks the server nothing: the behavior's query
-  cache answers the same box and detail and the visuals are made again locally (v5's); only a new view, box, radius or
-  detail reads a region. Its defaults are the plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5
-  σ, Fo-Fc at ±3 σ).
+- **Density's inspector** (`DensityModel`): its eye in the pinned header (Scene's `Eye`, "Visibility of Density",
+  pressed while streaming); off, "Streaming is off." with Stream density; failed, why with Retry; waiting for its first
+  data, "Waiting for density" in the histograms' place (EC-116); on, the form (View, Radius in Å for Auto and Around the
+  focus only, Detail by the server's words), each channel group's levels over its values' axis (2Fo-Fc; Fo-Fc's two, the
+  negative below the mean, EC-115; a drag one run at its release: one step) with the region's histogram in the well
+  (`volume.get-streaming`'s, the region read now: the stream is read again when `plugin.models.densityRegions` moves, as
+  no node does), then a level row per channel (the map's: its color tile, name, level in the other unit, a field in the
+  unit shown that moves with its marker; a typed value one run, written in σ), and each channel's v5 params (Shown,
+  Level in σ, Color, Opacity, Wireframe). Why a row per channel: a level is read by its number, not its marker's place.
+  A level, color or eye edit asks the server nothing: the behavior's query cache answers the same box and detail and the
+  visuals are made again locally (v5's); only a new view, box, radius or detail reads a region. Its defaults are the
+  plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
 - **Make the box permanent** (v5's Boxify, `volume.boxify-streaming`): a button under the form while the view is Around
   the focus; the box the focus made becomes the view, shown as "Fixed box" (a View choice that makes the focus's box
   permanent as the button does; any other view leaves it). A refusal (nothing focused yet) is said on the status line.
@@ -1148,14 +1148,15 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     it at once (`measurement.add { kind }`, one step; a part is a point at its center, as v5). Why rows and not a strip
     with Add: the author ("click the type of measurement and it directly adds it"), each saying what it will take.
     **Added** (`measurement.list`, read again on the scene's roots and each step): a row each, its kind's icon, the kind
-    and value ("Distance 3.81 Å", "Angle 109.47°"), its points' names; its eye (`measurement.set-visibility`, shown
-    while hidden); its "…" (named for what it holds, "More: options, hide, focus, select, remove"): Options (the
-    measurement's own, v5's per-measurement params, under the row: Label (text), Unit, Text color, Text size, Line color
-    or Color, Line width, an orientation's and a plane's Size; each change one
-    `measurement.set-options { ref, values }`, each row's edit a transaction (`measurement:<ref>/<key>`): a slider's
-    drag one step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its
-    points (v5's: `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's
-    two (distance unit, text color: each change one `measurement.set-options`).
+    and value ("Distance 3.81 Å", "Angle 109.47°"), its points' names; its eye (`measurement.set-visibility`, Scene's
+    `Eye`: "Visibility of Distance 3.81 Å", pressed while shown; shown while hidden); its "…" (named for what it holds,
+    "More: options, hide, focus, select, remove"): Options (the measurement's own, v5's per-measurement params, under
+    the row: Label (text), Unit, Text color, Text size, Line color or Color, Line width, an orientation's and a plane's
+    Size; each change one `measurement.set-options { ref, values }`, each row's edit a transaction
+    (`measurement:<ref>/<key>`): a slider's drag one step; the form follows an undo), Hide or Show (a command, so its
+    words an action; the eye a toggle), Focus (`camera.frame` of its points' atoms), Select its points (v5's:
+    `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's two (distance
+    unit, text color: each change one `measurement.set-options`).
   - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`; no Apply: its actions make the cut).
     Built from the core tasks (a ligand's pocket, a slab through an assembly, a volume's inside, the front half off for
     a figure), each in the fewest presses. **Cut** (the mock `clipping-cut--cut`): the shape chosen once (the strip:

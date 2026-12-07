@@ -43,7 +43,8 @@ function menuAt(model: KinemagePanelModel, row: KinemageRow, anchor: HTMLElement
 /** A row as Scene draws one: the eye, then the "…". */
 function rowView(model: KinemagePanelModel, row: KinemageRow): TreeRowView {
   const eye = model.hasEye(row) ? row : undefined;
-  const label = row.type === 'master' ? `Turn ${row.label} on or off` : `Show or hide ${row.label}`;
+  // an eye as Scene's (ui's styles §10): one name, pressed while shown, `aria-pressed` its state
+  const label = `Visibility of ${row.label}`;
   const trailing = (
     <span style="display: contents;">
       {eye ? (
@@ -52,6 +53,8 @@ function rowView(model: KinemagePanelModel, row: KinemageRow): TreeRowView {
           size="xs"
           title={label}
           aria-label={label}
+          pressed={eye.visible}
+          data-eye=""
           rowState={new State(!eye.visible)}
           busy={model.pending.busy(row.key)}
           onClick={(e: MouseEvent) => {

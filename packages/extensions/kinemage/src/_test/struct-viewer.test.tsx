@@ -85,11 +85,15 @@ describe('the Kinemage rail tab (jsdom)', () => {
         .join('|'),
     ).toContain('Overview');
     const row = (text: string) => rows().find((r) => r.textContent?.includes(text))!;
-    // a master's eye
-    const eye = row('sidechain').querySelector<HTMLButtonElement>('button[aria-label="Turn sidechain on or off"]')!;
-    eye.click();
+    // a master's eye: one name, pressed while on
+    const eye = () =>
+      row('sidechain').querySelector<HTMLButtonElement>('button[aria-label="Visibility of sidechain"]')!;
+    expect(eye().getAttribute('aria-pressed')).toBe('true');
+    expect(eye().hasAttribute('data-eye')).toBe(true);
+    eye().click();
     await settle();
     expect(kinemages().value[0].masters.find((x) => x.name === 'sidechain')?.on).toBe(false);
+    expect(eye().getAttribute('aria-pressed')).toBe('false');
     expect(row('Masters').textContent).toContain('4 of 5 on');
     // a view pressed: the camera at its center
     row('Disulfide Cys4-Cys32').click();

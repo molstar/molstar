@@ -11,7 +11,7 @@
 // label and a chevron beside it, the child inset), beside today's full-width fold. Shown in Measure's measurements and
 // Clipping's cuts.
 
-import { State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
@@ -134,7 +134,9 @@ function OptionsRow(props: {
               variant="ghost"
               size="xs"
               icon={hidden.value ? 'eye-off' : 'eye'}
-              title={hidden.value ? 'Show' : 'Hide'}
+              title="Visibility"
+              pressed={derive(hidden, (h) => !h)}
+              data-eye=""
               rowState={hidden}
               onClick={() => hidden.set(!hidden.value)}
             />
