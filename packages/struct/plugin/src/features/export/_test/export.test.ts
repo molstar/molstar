@@ -14,7 +14,7 @@ import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { engineLook } from '../../canvas/look.js';
 import type { ExportPlan } from '../index.js';
 import { encodePng } from '../png.js';
-import { contentBox, cropRegion, withMargin } from '../render.js';
+import { contentBox, cropRegion, drawnRegion, withMargin } from '../render.js';
 import type { ImageRequest } from '../plan.js';
 import { fakeImagePass, pixelAt, withImagePass } from './fake-pass.js';
 
@@ -224,6 +224,33 @@ describe('one image path: export.image and StructView.image', () => {
     expect(p.plugin.config.export.crop.autoMargin).toBe(0.05);
     expect(auto.length).toBe(55 * 55 * 4);
     expect([...auto.subarray(27 * 55 * 4 + 27 * 4, 27 * 55 * 4 + 27 * 4 + 4)]).toEqual([...pixelAt(100, 50)]);
+  });
+
+  it("a crop's Expand: frame pixels on each side of a drawn box or Auto-crop's, clamped at the frame's edge", async () => {
+    const fake = fakeImagePass();
+    const view = await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    const size = { width: 200, height: 100 };
+    // a drawn box 100 × 50 at (50, 50), 10 px a side: up to the frame's bottom edge (60 px high, not 70)
+    await view.image({ size, crop: { x: 0.25, y: 0.5, width: 0.5, height: 0.5, expand: 10 }, format: 'rgba' });
+    expect(fake.calls.at(-1)?.options?.region).toEqual({ x: 40, y: 40, width: 120, height: 60 });
+    expect(drawnRegion({ x: 0.25, y: 0.5, width: 0.5, height: 0.5, expand: 10 }, 200, 100)).toEqual({
+      x: 40,
+      y: 40,
+      width: 120,
+      height: 60,
+    });
+    // Auto-crop's 55 px box (the disc and its margin) and 10 px a side: 75; 30 px a side reaches the top and bottom
+    const auto = (expand: number) => view.image({ size, crop: { auto: true, expand }, format: 'rgba' });
+    expect(((await auto(10)) as Uint8Array).length).toBe(75 * 75 * 4);
+    expect(((await auto(30)) as Uint8Array).length).toBe(115 * 100 * 4);
+    // the plan's peak counts Auto-crop's copy with its Expand as without
+    expect(await dry({ size, crop: { auto: true, expand: 5 } })).toEqual(await dry({ size, crop: 'auto' }));
+    // an Expand under 0 or not a number: invalid, before any render
+    for (const expand of [-1, Number.NaN])
+      expect(await dry({ size, crop: { auto: true, expand } })).toMatchObject({
+        ok: false,
+        detail: { code: 'struct.export.bad-crop' },
+      });
   });
 
   it('auto compares against the background drawn, the canvas’s (a shown white over the look’s black), as v5', async () => {

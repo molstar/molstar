@@ -30,7 +30,7 @@ import type { FrameRenderer, FrameRequest } from './render.js';
 import type { ImageLegend } from './legend-overlay.js';
 import type { Legend } from '../look/themes.js';
 
-export type { ExportPlan, ImageRequest, ImageResult, ImageSizePreset } from './plan.js';
+export type { AutoCrop, DrawnCrop, ExportPlan, ImageRequest, ImageResult, ImageSizePreset } from './plan.js';
 export type { FrameRenderer, FrameRequest } from './render.js';
 
 declare module '../../commands/table.js' {

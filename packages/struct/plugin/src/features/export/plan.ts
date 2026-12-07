@@ -22,8 +22,11 @@ export interface ImageRequest {
   view?: string;
   /** mm, in: a print size at a DPI (default `config.export.image.dpi`). */
   size: ImageSizePreset | { width: number; height: number; unit?: 'px' | 'mm' | 'in'; dpi?: number };
-  /** Fractions of the frame; `auto`: the render's own content box. */
-  crop?: 'none' | 'auto' | { x: number; y: number; width: number; height: number };
+  /**
+   * Fractions of the frame; `auto`: the render's own content box. `expand`: frame pixels added on each side (default
+   * 0), kept inside the frame: `{ auto: true, expand }` for Auto-crop's.
+   */
+  crop?: 'none' | 'auto' | DrawnCrop | AutoCrop;
   /** PNG, WebP; default the look's. */
   transparent?: boolean;
   /** Drawn into the pixels at the frame's resolution. */
@@ -48,6 +51,37 @@ export interface ImageRequest {
    */
   illumination?: { extraIterations?: number; targetIterationTimeMs?: number };
   signal?: AbortSignal;
+}
+
+/** A drawn crop: a box in fractions of the frame, `expand` frame pixels a side around it. */
+export interface DrawnCrop {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  expand?: number;
+}
+
+/** Auto-crop with `expand` frame pixels a side around its box. */
+export interface AutoCrop {
+  auto: true;
+  expand?: number;
+}
+
+/** Whether a request's crop is Auto-crop (`auto`, or with its margin). */
+export function isAutoCrop(crop: ImageRequest['crop']): crop is 'auto' | AutoCrop {
+  return crop === 'auto' || (typeof crop === 'object' && 'auto' in crop && crop.auto === true);
+}
+
+/** A request's drawn box, or none (no crop, Auto-crop). */
+export function drawnCrop(crop: ImageRequest['crop']): DrawnCrop | undefined {
+  return typeof crop === 'object' && !('auto' in crop) ? crop : undefined;
+}
+
+/** The frame pixels a crop adds on each side (whole pixels; 0 when none). */
+export function cropExpand(crop: ImageRequest['crop']): number {
+  const e = typeof crop === 'object' ? crop.expand : undefined;
+  return e !== undefined && Number.isFinite(e) && e > 0 ? Math.round(e) : 0;
 }
 
 /** PNG bytes or raw RGBA (`Uint8Array`), JPEG and WebP from the browser's encoder (`Blob`). */
@@ -156,7 +190,7 @@ export function gridOf(w: number, h: number, env: PlanEnv) {
 export function peakBytes(w: number, h: number, req: ImageRequest, grid: { tiles: number; maxSide: number }) {
   const frame = w * h * 4;
   const tile = grid.tiles > 1 ? Math.min(grid.maxSide, w) * Math.min(grid.maxSide, h) * 4 : 0;
-  const crop = req.crop === 'auto' ? frame : 0;
+  const crop = isAutoCrop(req.crop) ? frame : 0;
   const format = req.format ?? 'png';
   const rows = (w * 4 + 1) * h;
   const png = format === 'png' ? rows + 50 + Math.floor(rows * 1.1) : format === 'rgba' ? 0 : frame;
@@ -185,26 +219,24 @@ export function resolvePlan(req: ImageRequest, env: PlanEnv): ExportPlan | Comma
       { maxPixels, pixels: w * h, ...(maxDpi ? { maxDpi } : {}) },
     );
   }
-  const crop = req.crop;
-  if (crop && typeof crop === 'object') {
-    const ok =
-      [crop.x, crop.y, crop.width, crop.height].every(Number.isFinite) &&
-      crop.x >= 0 &&
-      crop.y >= 0 &&
-      crop.x + crop.width <= 1 + 1e-9 &&
-      crop.y + crop.height <= 1 + 1e-9 &&
-      crop.width * w >= minPx &&
-      crop.height * h >= minPx;
-    if (!ok)
-      return refusal(
-        'struct.export.bad-crop',
-        `A crop is a box inside the frame, at least ${minPx} px a side`,
-        'crop',
-        {
-          minPx,
-        },
-      );
-  }
+  // a drawn box inside the frame, at least `minPx` a side; an Expand of 0 or more pixels
+  const expand = typeof req.crop === 'object' ? (req.crop.expand ?? 0) : 0;
+  const crop = drawnCrop(req.crop);
+  const ok =
+    Number.isFinite(expand) &&
+    expand >= 0 &&
+    (!crop ||
+      ([crop.x, crop.y, crop.width, crop.height].every(Number.isFinite) &&
+        crop.x >= 0 &&
+        crop.y >= 0 &&
+        crop.x + crop.width <= 1 + 1e-9 &&
+        crop.y + crop.height <= 1 + 1e-9 &&
+        crop.width * w >= minPx &&
+        crop.height * h >= minPx));
+  if (!ok)
+    return refusal('struct.export.bad-crop', `A crop is a box inside the frame, at least ${minPx} px a side`, 'crop', {
+      minPx,
+    });
   const grid = gridOf(w, h, env);
   const off = grid.tiles > 1 ? [...untileableOf(env.look), ...grid.off] : [];
   if (off.length && env.config.export.tile.untileable === 'refuse')

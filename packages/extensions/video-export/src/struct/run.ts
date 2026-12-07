@@ -13,6 +13,7 @@
 
 import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import { codedError, isCodedError } from '@molstar/struct-plugin';
+import { drawnCrop } from '@molstar/struct-plugin/features/export/plan';
 import { frameRegion } from '@molstar/struct-plugin/features/export/render';
 import type { VideoRendererBackend, VideoRendererSession } from '../backend.js';
 import { alignmentOf, backendValues, type ComposedEncoders } from './encoders.js';
@@ -65,7 +66,7 @@ function resolveArgs(host: TaskHost, args: VideoExportArgs) {
   // the shared frame: the export model's request unless the args give one; an Auto-crop is the whole frame (EC-396)
   const shared = ctx.models.export.request.value;
   const frame = { size: shared.size, crop: shared.crop, overlays: shared.overlays, ...args.frame };
-  const drawn = typeof frame.crop === 'object';
+  const drawn = !!drawnCrop(frame.crop);
   return { animation, fps, task, frames, frame, drawn };
 }
 

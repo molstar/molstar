@@ -1552,10 +1552,10 @@ is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`ex
   (`offerOutputs`), and the plugin's request follows the switch (`output`). `view.export { output }` opens the tab with
   that output picked (its subject; the command menu's "Export a video…"). Why a slot, not a command check: the output
   brings its own options and footer (Image & animation).
-- **The shared frame**: the preview with its crop, Resolution (and its Custom and Print rows), Axes, Scale and Legend
-  are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`). The rows are drawn by the output
-  in its own `FormGroup`, first: the image's with its own rows (Format and its quality, Transparent, Name, the path
-  tracer's: `imageForm`) and footer; a part's with its form, given as `ExportOutputContext.exportFrame`. Why: the
+- **The shared frame**: the preview with its crop, Resolution (and its Custom and Print rows), Expand, Axes, Scale and
+  Legend are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`). The rows are drawn by the
+  output in its own `FormGroup`, first: the image's with its own rows (Format and its quality, Transparent, Name, the
+  path tracer's: `imageForm`) and footer; a part's with its form, given as `ExportOutputContext.exportFrame`. Why: the
   labelled rows of a section share one value column (Visual language › Layout, L2), and only forms in one group do. Both
   forms are views of the one `form` (an edit is its). An output reads the frame from the plugin's request
   (`models.export.request`: size, crop, overlays). Why: an animation is framed as the image is; flipping the switch
@@ -1581,7 +1581,9 @@ is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`ex
   selection over the picture was a "selected" tint; v5's Crop fits the settled preview's content box with a tenth around
   it once, then it is a box like a drawn one); Auto-crop is `crop: 'auto'` (the content box with
   `config.export.crop.autoMargin` around it, inside the frame: the box shown on the preview is the render's), on for a
-  new export (why: an image without the empty frame around it). The controls are v5's model (`CropControls`, the
+  new export (why: an image without the empty frame around it); **Expand (px)** (0) adds frame pixels on each side of
+  Auto-crop's box or a drawn one, inside the frame (the request's `crop.expand`; no crop, none): the dashed box stays
+  the one the person moves, the footer's size has the Expand. The controls are v5's model (`CropControls`, the
   screenshot helper; the author: the earlier three buttons' logic "doesn't make sense"): **Auto-crop** a switch,
   "Auto-crop On" / "Auto-crop Off" (pressed while on): on, every render crops to its content and the box follows; turned
   off, the whole frame (v5 resets the crop as it turns off); off, **Crop** fits the content once (the content: pixels

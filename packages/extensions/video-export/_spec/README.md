@@ -119,16 +119,16 @@ args, under a command's own: `model.withDefaults`; the form opens on them), `con
 30 fps, the file held in memory until saved), `config.video.frameTimeoutMs` (10,000: how long a frame waits for its
 scene, a story's step or a trajectory's frame, before the run fails; never settle's 30 s silently).
 
-| Item                      | Default                                                                                                     |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| animation                 | Story when there is a story; else Trajectory when a structure has frames; else Spin                         |
-| Spin                      | 1 turn, 4 s, the view's up axis, counter-clockwise from above                                               |
-| Rock                      | ±10°, 1 swing, 4 s, the up axis                                                                             |
-| Story, Trajectory         | the whole story; a frame per video frame, once, forward, every structure with frames                        |
-| frame rate, format, codec | 30 fps (1–120); MP4, H.264 (never another codec silently; another format: its first)                        |
-| quality                   | High; Custom bitrate 8 Mbps, variable; keyframe interval 2 s; hardware acceleration auto                    |
-| size, crop, transparency  | the shared frame's, even sides for H.264 and H.265 (a crop's outward); a drawn crop, else the whole; opaque |
-| name                      | `<entries>_<animation>` with the format's extension (`1tqn_spin.mp4`)                                       |
+| Item                      | Default                                                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| animation                 | Story when there is a story; else Trajectory when a structure has frames; else Spin                                         |
+| Spin                      | 1 turn, 4 s, the view's up axis, counter-clockwise from above                                                               |
+| Rock                      | ±10°, 1 swing, 4 s, the up axis                                                                                             |
+| Story, Trajectory         | the whole story; a frame per video frame, once, forward, every structure with frames                                        |
+| frame rate, format, codec | 30 fps (1–120); MP4, H.264 (never another codec silently; another format: its first)                                        |
+| quality                   | High; Custom bitrate 8 Mbps, variable; keyframe interval 2 s; hardware acceleration auto                                    |
+| size, crop, transparency  | the shared frame's, even sides for H.264 and H.265 (a crop's outward); a drawn crop with its Expand, else the whole; opaque |
+| name                      | `<entries>_<animation>` with the format's extension (`1tqn_spin.mp4`)                                                       |
 
 ## Viewer part
 

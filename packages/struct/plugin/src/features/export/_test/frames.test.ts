@@ -76,6 +76,14 @@ describe('the frame renderer', () => {
     // ending at the frame's edge: grown at its start
     const edge = { x: 0.509, y: 0, width: 0.491, height: 1 };
     expect(frameRegion(1000, 1000, edge, 2)).toEqual({ x: 508, y: 0, width: 492, height: 1000, rounded: false });
+    // with its Expand (3 px a side), then made even: 506 × 583 → 506 × 584
+    expect(frameRegion(1000, 1000, { ...box, expand: 3 }, 2)).toEqual({
+      x: 97,
+      y: 97,
+      width: 506,
+      height: 584,
+      rounded: false,
+    });
     // the whole of an odd side: inward (its edge), said
     expect(frameRegion(1001, 1000, { x: 0, y: 0, width: 1, height: 1 }, 2)).toMatchObject({
       width: 1000,

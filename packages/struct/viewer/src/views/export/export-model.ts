@@ -17,7 +17,7 @@ import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import type { ExportPreview } from '@molstar/struct-plugin/features/export/index';
 import type { ExportPlan, ImageRequest } from '@molstar/struct-plugin/features/export/plan';
-import { contentBox, withMargin } from '@molstar/struct-plugin/features/export/render';
+import { contentBox, drawnRegion, withMargin } from '@molstar/struct-plugin/features/export/render';
 import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
 import {
   clampCrop,
@@ -151,6 +151,8 @@ export class ExportImageModel {
   readonly autoCrop = new State(true);
   /** Auto-crop off: the box (Crop's, a drag's); none: the whole frame. */
   readonly crop = new State<CropBox | undefined>(undefined);
+  /** The crop's Expand: frame pixels added on each side of Auto-crop's box or a drawn one (0), inside the frame. */
+  readonly expand = new State(0);
   /** A manual box, not the whole frame: Auto-crop off and a box (v5's `!auto && !isFullFrame`: Reset crop shows). */
   readonly cropped: ReadonlyState<boolean>;
 
@@ -233,6 +235,7 @@ export class ExportImageModel {
         legend: this.legend,
         autoCrop: this.autoCrop,
         crop: this.crop,
+        expand: this.expand,
         illumination: this.illumination,
         lit: this.#lit,
       },
@@ -255,7 +258,12 @@ export class ExportImageModel {
           ...(v.format === 'jpeg-hdr' ? { headroom: v.headroom } : {}),
           ...(v.transparent && !isJpeg(v.format) ? { transparent: true } : {}),
           ...(Object.keys(overlays).length ? { overlays } : {}),
-          ...(v.autoCrop ? { crop: 'auto' as const } : v.crop ? { crop: { ...v.crop } } : {}),
+          // the crop's Expand on its box (none without a crop: the whole frame)
+          ...(v.autoCrop
+            ? { crop: v.expand ? { auto: true as const, expand: v.expand } : ('auto' as const) }
+            : v.crop
+              ? { crop: { ...v.crop, ...(v.expand ? { expand: v.expand } : {}) } }
+              : {}),
           ...(v.lit ? { illumination: { ...v.illumination } } : {}),
         };
       },
@@ -295,10 +303,10 @@ export class ExportImageModel {
     );
     this.cropped = derive([this.autoCrop, this.crop], (auto, crop) => !auto && !!crop);
     this.reason = derive([this.plan, this.#blocked], (p, blocked) => ('refused' in p ? p.refused : blocked));
-    this.output = derive([this.plan, this.format, this.autoCrop, this.crop], (p, f, auto, crop) => {
+    this.output = derive([this.plan, this.format, this.autoCrop, this.request], (p, f, auto, request) => {
       if (!isPlan(p)) return p.refused;
-      const w = crop && !auto ? Math.round(p.width * crop.width) : p.width;
-      const h = crop && !auto ? Math.round(p.height * crop.height) : p.height;
+      // a drawn crop's pixels with its Expand, as the render reads them
+      const { width: w, height: h } = drawnRegion(request.crop, p.width, p.height) ?? p;
       const fmt = Formats.find(([v]) => v === f)?.[1] ?? f;
       return `${auto ? 'up to ' : ''}${w} × ${h} px · ${fmt}${p.tiles > 1 ? ` · ${p.tiles} tiles` : ''}`;
     });
@@ -489,6 +497,7 @@ export class ExportImageModel {
     this.scale.set(v.scale);
     this.legend.set(v.legend);
     this.name.set(v.name);
+    this.expand.set(v.expand);
     this.illumination.set({ extraIterations: v.extraIterations, targetIterationTimeMs: v.targetIterationTimeMs });
   }
 

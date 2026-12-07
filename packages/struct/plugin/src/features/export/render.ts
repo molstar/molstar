@@ -18,11 +18,14 @@ import { codedError } from '../../reporting/errors.js';
 import type { CanvasConfig } from '../canvas/config.js';
 import type { CanvasLook } from '../canvas/look.js';
 import {
+  cropExpand,
   DefaultHdrHeadroom,
   DefaultImageQuality,
+  drawnCrop,
   type ExportPlan,
   type ImageRequest,
   type ImageResult,
+  isAutoCrop,
 } from './plan.js';
 import { gridOf, type PlanEnv } from './plan.js';
 import { drawLegends, type ImageLegend } from './legend-overlay.js';
@@ -122,6 +125,20 @@ export function contentBox(px: Uint8Array, w: number, h: number, background: num
 }
 
 /**
+ * The box of what `c` drew in `px` (`w` × `h` RGBA): against the background as the picture has it (tone mapping maps
+ * it), the canvas's where its corners differ; transparent: the pixels not transparent.
+ */
+export function drawnBox(
+  px: Uint8Array,
+  w: number,
+  h: number,
+  c: Pick<Canvas3D, 'props'>,
+  transparent: boolean,
+): ImageRect {
+  return contentBox(px, w, h, ImagePass.backgroundIn(px, w, h, drawnBackground(c)), transparent);
+}
+
+/**
  * `r` grown by `margin` of its size on each side, kept inside the frame `w` × `h` (Auto-crop's margin,
  * `config.export.crop.autoMargin`): what is drawn never touches the picture's edge.
  */
@@ -132,6 +149,22 @@ export function withMargin(r: ImageRect, w: number, h: number, margin: number): 
   const x1 = Math.min(w, Math.ceil(r.x + r.width + r.width * margin));
   const y1 = Math.min(h, Math.ceil(r.y + r.height + r.height * margin));
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/** `r` grown by `px` frame pixels on each side (a crop's Expand), kept inside the frame `w` × `h`. */
+export function expandRegion(r: ImageRect, w: number, h: number, px: number): ImageRect {
+  if (!(px > 0)) return r;
+  const x0 = Math.max(0, r.x - px);
+  const y0 = Math.max(0, r.y - px);
+  const x1 = Math.min(w, r.x + r.width + px);
+  const y1 = Math.min(h, r.y + r.height + px);
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/** A request's drawn crop in the frame's pixels with its Expand; none without one (no crop, Auto-crop). */
+export function drawnRegion(crop: ImageRequest['crop'], w: number, h: number): ImageRect | undefined {
+  const box = drawnCrop(crop);
+  return box ? expandRegion(cropRegion(box, w, h), w, h, cropExpand(crop)) : undefined;
 }
 
 function cropPixels<T extends Uint8Array | Float32Array>(px: T, w: number, r: ImageRect): T {
@@ -252,8 +285,7 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
   const c = env.canvas3d;
   const { width: w, height: h } = plan;
   const { pass, grid, off } = prepare(req, plan, env);
-  const box = typeof req.crop === 'object' ? req.crop : undefined;
-  const region = box ? cropRegion(box, w, h) : undefined;
+  const region = drawnRegion(req.crop, w, h);
   c.commit(true);
   await pass.updateBackground();
   const pixels = await pass.getPixels(SyncRuntimeContext, w, h, {
@@ -280,15 +312,14 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
         )?.array
       : undefined;
   let { data, width, height } = pixels;
-  if (req.crop === 'auto') {
+  if (isAutoCrop(req.crop)) {
     const transparent = req.transparent ?? env.look.background.transparent;
     const r = atLeast(
-      withMargin(
-        // the background as the picture has it (tone mapping maps it), the canvas's where its corners differ
-        contentBox(data, width, height, ImagePass.backgroundIn(data, width, height, drawnBackground(c)), transparent),
+      expandRegion(
+        withMargin(drawnBox(data, width, height, c, transparent), width, height, env.config.export.crop.autoMargin),
         width,
         height,
-        env.config.export.crop.autoMargin,
+        cropExpand(req.crop),
       ),
       width,
       height,
@@ -326,7 +357,7 @@ function alignSide(start: number, size: number, max: number, a: number): readonl
 
 /**
  * The part of a `width` × `height` frame a frame renderer reads (plugin › Canvas › Image, The frame renderer): a drawn
- * crop's box, else the whole frame (an Auto-crop's box would move from frame to frame), its sides made multiples of
+ * crop's box with its Expand, else the whole frame (an Auto-crop's box would move from frame to frame), its sides made multiples of
  * `align` (an encoder's: even sides for H.264): a crop's outward, the whole frame's inward (`rounded`: a side cut).
  */
 export function frameRegion(
@@ -335,7 +366,7 @@ export function frameRegion(
   crop: ImageRequest['crop'],
   align = 1,
 ): ImageRect & { readonly rounded: boolean } {
-  const r = typeof crop === 'object' ? cropRegion(crop, width, height) : { x: 0, y: 0, width, height };
+  const r = drawnRegion(crop, width, height) ?? { x: 0, y: 0, width, height };
   const a = Math.max(1, Math.floor(align));
   const [x, w] = alignSide(r.x, r.width, width, a);
   const [y, h] = alignSide(r.y, r.height, height, a);

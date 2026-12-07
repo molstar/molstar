@@ -81,6 +81,26 @@ describe('the image’s options (viewer › Export › Image)', () => {
     expect(m.output.value).toMatch(/^up to /);
   });
 
+  it("the crop's Expand: a row of the shared frame; the request's crop carries it; the footer's size has it", () => {
+    const m = new ExportImageModel(plugin, ports);
+    expect(Object.keys(m.frameForm.values.value)).toContain('expand');
+    expect(Object.keys(m.imageForm.values.value)).not.toContain('expand');
+    // 0 by default: the request as before
+    expect(m.request.value.crop).toBe('auto');
+    m.form.set('resolution', 'hd');
+    m.form.set('expand', 12);
+    expect(m.request.value.crop).toEqual({ auto: true, expand: 12 });
+    // a drawn box 640 × 360 at (640, 360): 12 px a side, cut at the frame's right and bottom edges
+    m.setCrop({ x: 0.5, y: 0.5, width: 0.5, height: 0.5 });
+    expect(m.request.value.crop).toEqual({ x: 0.5, y: 0.5, width: 0.5, height: 0.5, expand: 12 });
+    expect(m.output.value).toBe('652 × 372 px · PNG');
+    // no crop: the whole frame, nothing to expand
+    m.resetCrop();
+    expect(m.request.value.crop).toBeUndefined();
+    expect(m.output.value).toBe('1280 × 720 px · PNG');
+    m.dispose();
+  });
+
   it('mm → in → mm keeps the pixels and the numbers: the exact size held, rounded only where shown', () => {
     const m = new ExportImageModel(plugin, ports);
     m.autoCrop.set(false);

@@ -2575,13 +2575,17 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   `canvasProps.renderer.backgroundColor`, or not transparent: a light theme's white read as content made the whole
   frame) with a margin of `config.export.crop.autoMargin` (5 %) of its size on each side, kept inside the frame
   (`withMargin`), at least `minPx` a side. Why the margin: the content box touched the drawing's edge (a ribbon cut at
-  the picture's border). PNG by core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by
-  the platform's encoder (`OffscreenCanvas`), else `struct.export.format-unsupported`. JPEG HDR (`jpeg-hdr`, v5's): the
-  frame rendered again in the extended range (`ImagePass.getHdrImagePixels`, tiled as the standard one, cropped with it,
-  the legend's pixels its standard ones), its gain map against the standard image up to `headroom` (default 4, two
-  stops), both encoded as JPEG and written as one gain-map JPEG (`@molstar/io`'s `writeGainMapJpeg`); a plain JPEG and
-  `struct.export.no-hdr` where nothing is brighter than white or the device has no half-float images. Why: an HDR screen
-  shows the emitters, bloom and glow light brighter than white, as the canvas does.
+  the picture's border). **Expand**: a crop's `expand` (`{ x, y, width, height, expand }`, `{ auto: true, expand }`)
+  adds that many frame pixels on each side of the drawn box or of Auto-crop's (after its margin), kept inside the frame
+  (`expandRegion`, `drawnRegion`; default 0, under 0 `struct.export.bad-crop`). Why pixels, not a share of the box: the
+  same margin on every side whatever the box's shape, and the number reads as what the file gains. PNG by core's deflate
+  (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's encoder (`OffscreenCanvas`),
+  else `struct.export.format-unsupported`. JPEG HDR (`jpeg-hdr`, v5's): the frame rendered again in the extended range
+  (`ImagePass.getHdrImagePixels`, tiled as the standard one, cropped with it, the legend's pixels its standard ones),
+  its gain map against the standard image up to `headroom` (default 4, two stops), both encoded as JPEG and written as
+  one gain-map JPEG (`@molstar/io`'s `writeGainMapJpeg`); a plain JPEG and `struct.export.no-hdr` where nothing is
+  brighter than white or the device has no half-float images. Why: an HDR screen shows the emitters, bloom and glow
+  light brighter than white, as the canvas does.
 - **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
   crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames); for JPEG HDR the frame again as
   floats (with its tile and crop), the gain map and its gains. Streaming the crop and the rows is a TODO.
