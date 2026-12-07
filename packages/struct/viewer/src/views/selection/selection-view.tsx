@@ -108,7 +108,7 @@ function SummaryActions(props: { model: SelectionPanelModel }) {
     {
       id: 'clear',
       label: 'Clear',
-      icon: 'x',
+      icon: 'square-dashed-x',
       reason: needs,
       tip: 'Clear the selection',
       run: () => void model.clear(),

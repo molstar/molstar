@@ -299,6 +299,8 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     id: 'selection.clear',
     title: 'Clear selection',
     category: 'Selection',
+    // a dashed outline crossed out: a close stays `x` (plugin › Selection)
+    icon: 'square-dashed-x',
     effect: 'view',
     safe: true,
     async run() {

@@ -11,6 +11,7 @@
 // Measure button (F-MEAS-4), the atom and canvas menus (A5); each entry through its command.
 
 import { flush } from '@molstar/ui/dom';
+import { Icon } from '@molstar/ui/components/icon/icon';
 import type { StructPlugin, Target } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
@@ -600,6 +601,10 @@ describe('the Selection panel (F-SEL-11)', () => {
     ]);
     // the plain ones are icon buttons (their label only where the toolbar is wide); the menus keep a short label
     expect(buttons(row()).map((b) => b.hasAttribute('data-icon-tool'))).toEqual([true, true, true, true, false, false]);
+    // Clear's glyph a dashed outline crossed out (`square-dashed-x`; a close stays `x`), as the bar's and the command's
+    const glyph = (name: 'square-dashed-x') => Icon({ name }).innerHTML;
+    expect(button(row(), 'Clear').querySelector('svg')?.innerHTML).toBe(glyph('square-dashed-x'));
+    expect(plugin.commands.get('selection.clear')?.icon).toBe('square-dashed-x');
     expect(button(row(), 'Expand to').textContent?.trim()).toBe('Expand');
     // nothing selected: the ones that need a selection greyed with the reason, still focusable
     const blocked = () => buttons(row()).map((b) => b.getAttribute('aria-disabled') === 'true');
@@ -649,7 +654,9 @@ describe('the selection bar (F-SEL-10)', () => {
     button(bar()!, 'Color').click();
     await settle();
     expect(ran.at(-1)).toMatchObject({ id: 'view.show-section', args: { section: 'color' } });
-    button(bar()!, 'Clear the selection').click();
+    const x = button(bar()!, 'Clear the selection');
+    expect(x.querySelector('svg')?.innerHTML).toBe(Icon({ name: 'square-dashed-x' }).innerHTML);
+    x.click();
     await settle();
     // a toast (ui's StatusPill): the words, Restore a button with its icon (never text after a dot), its time a ring around Restore
     expect(bar()?.textContent).toContain('Selection cleared');
@@ -881,6 +888,7 @@ describe('the atom and canvas menus (A5)', () => {
     const items = b.canvasMenu();
     expect(items.map((i) => i.label)).toEqual(['Reset camera', 'Back', 'Select all', 'Clear selection', 'Screenshot']);
     expect(items[3].disabled).toBe('Nothing is selected');
+    expect(items[3].icon).toBe('square-dashed-x');
     b.dispose();
   });
 

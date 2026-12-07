@@ -1714,6 +1714,8 @@ selections are the saved form.
   23–24 · 1CBS (2) A 23–24 · 4 residues"). Made when read, a walk of the residues (a residue's end found by search,
   never its atoms), each unit's runs kept by `Sel` as its counts are (a toggle walks the units it touched). Why: a count
   alone ("16 residues") does not say where; the ranges do.
+- **Clear's icon** (`selection.clear`, and every view's clear of the selection): `square-dashed-x`, a dashed outline
+  crossed out; a close stays `x`. Why: an "X" for Clear read as a close (the authors).
 - **The history**: a set, a replace (invert, expand, around) or a clear of a non-empty selection keeps the one before,
   newest first (`config.selection.historySize`, 10; 0 off); `selection.previous` restores the newest,
   `.restore { index }` any, the current one taking its place.

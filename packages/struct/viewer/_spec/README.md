@@ -1281,14 +1281,16 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
 The stage's `selection` slot (F-SEL-10): while something is selected (any kind), ui's `SelectionBar` (status §2; GATE 2,
 question 2: the bar the same in every app), made once (its actions keyed by id, its words followed in place: a new pick
 keeps the focus): the summary's words, where then how many ("A 23–38 · 16 residues"; a press focuses the selection:
-`focus.set`), its ✕ right after them (Clear, `selection.clear`), Color (the panel at Color: `view.show-section`, the one
-exception to the command-menu rule), Show as (the panel at its Show as card), Hide (`representation.hide`), labelled
+`focus.set`), its clear right after them (`selection.clear`; every clear of the selection, the bar's, the panel's Clear,
+the canvas menu's row and the command's own icon, is `square-dashed-x`, a dashed outline crossed out: a close or a
+dismissal stays `x`; the authors: an "X" for Clear read as a close), Color (the panel at Color: `view.show-section`, the
+one exception to the command-menu rule), Show as (the panel at its Show as card), Hide (`representation.hide`), labelled
 buttons with no separators, then ⋯, the selection's menu (Menus: its own rows, uncut: Focus, Make a component…,
 Measure…, Clip… open their section in the panel, an extension's `summary-menu` rows, More in Selection), opened above
 the bar (the stage's bottom row: `side`), its first row ringed from the keyboard. A toolbar: one Tab stop, ← → between
-its buttons. Its ✕ emptying it while it held the focus gives the focus to the canvas (`returnFocus`: the stage's canvas
-box). No Narrow to: no command narrows the selection to a kind. A clear of a selection leaves "Selection cleared" with
-Restore (`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it): a toast
+its buttons. Its clear emptying it while it held the focus gives the focus to the canvas (`returnFocus`: the stage's
+canvas box). No Narrow to: no command narrows the selection to a kind. A clear of a selection leaves "Selection cleared"
+with Restore (`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it): a toast
 (ui's `StatusPill`: Restore a button with its icon, the time a ring around it, held while the pointer or the focus is on
 it, `SelectionBarModel.holdRestore`), then its ✕ ("Dismiss", reached by Tab: `dismissRestore`, the toast and its time
 gone; the focus in it goes to the canvas box); a press elsewhere on it does nothing. Why the ✕: a notice with an action

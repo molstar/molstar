@@ -417,7 +417,7 @@ export class SelectionBarModel {
       has('selection.clear') && {
         id: 'clear',
         label: 'Clear selection',
-        icon: 'x',
+        icon: 'square-dashed-x',
         ...(empty ? { disabled: 'Nothing is selected' } : {}),
         run: run('selection.clear'),
       },
