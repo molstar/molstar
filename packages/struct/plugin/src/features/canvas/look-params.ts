@@ -121,7 +121,12 @@ export function canvasLookParams(order?: PD.Any): Record<CanvasLookSection, PD.P
     toneMapping: { toneMapping: { ...PP.toneMapping, label: EffectNames.toneMapping } as PD.Any },
     effectOrder: order ? orderFields(order) : {},
     fog: { fog: C.cameraFog },
-    illumination: pickParams((C.illumination as Group).params, IlluminationLook),
+    // one row: the engine's group switched by its `enabled` (its look items), the rest behind the switch
+    illumination: {
+      illumination: PD.Group(pickParams((C.illumination as Group).params, IlluminationLook), {
+        switchedBy: 'enabled',
+      }) as PD.Any,
+    },
     marking: {
       ...pickParams(R, MarkingKeys),
       // the look's own item (plugin › Selection › Marks): off, the colors above are drawn exactly as set
@@ -173,7 +178,7 @@ export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): 
         fog: look.fog.on ? { name: 'on', params: { intensity: look.fog.intensity } } : { name: 'off', params: {} },
       };
     case 'illumination':
-      return { ...look.illumination.params, enabled: look.illumination.on };
+      return { illumination: { ...look.illumination.params, enabled: look.illumination.on } };
     case 'marking': {
       const { highlightColor, selectColor, highlightStrength, selectStrength } = look.marking;
       const tones = markTonesOf(look);
@@ -220,7 +225,7 @@ export function canvasLookPatch(section: CanvasLookSection, v: Record<string, an
     case 'fog':
       return v.fog.name === 'on' ? { fog: { on: true, intensity: v.fog.params.intensity } } : { fog: { on: false } };
     case 'illumination': {
-      const { enabled, ...params } = v;
+      const { enabled, ...params } = v.illumination;
       return { illumination: { on: enabled, params } };
     }
     case 'marking': {

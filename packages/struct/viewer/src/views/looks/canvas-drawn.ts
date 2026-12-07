@@ -50,32 +50,18 @@ export function lookSectionShown(drawn: CanvasDrawn | undefined, section: Canvas
   return !drawn || !f || composed(drawn, f);
 }
 
-/** Disables a look section's form where the device cannot draw it (its effect's row, illumination's whole form). */
+/**
+ * Disables a look section's row where the device cannot draw it: its effect's row, illumination's switch row (its rows
+ * are behind the switch).
+ */
 export function disableLookSection(form: ParamsFormModel, drawn: CanvasDrawn | undefined, section: CanvasLookSection) {
   const f = LookFeatures[section];
   if (!f) return;
-  const reason = drawn ? reasonOf(drawn, f) : undefined;
-  form.disable('effect' in f ? section : '', reason);
+  form.disable(section, drawn ? reasonOf(drawn, f) : undefined);
 }
 
-/** The sections whose rows depend on their own `enabled` row: the reason their rows give while it is off. */
-const DependsOnEnabled: Partial<Record<CanvasLookSection, string>> = {
-  illumination: 'Turn on Illumination to change this.',
-};
-
-/**
- * Disables the rows that depend on a section's `enabled` row while it is off, each with why (enabled again once it is
- * on). Not where the device cannot draw the section: its own reason covers the whole form.
- */
-export function disableWhileOff(form: ParamsFormModel, drawn: CanvasDrawn | undefined, section: CanvasLookSection) {
-  const reason = DependsOnEnabled[section];
-  if (!reason) return;
-  const f = LookFeatures[section];
-  const unsupported = !!drawn && !!f && !!reasonOf(drawn, f);
-  const off = (form.values.value as { enabled?: boolean }).enabled === false;
-  for (const key of Object.keys(form.params as PD.Params))
-    if (key !== 'enabled') form.disable(key, off && !unsupported ? reason : undefined);
-}
+/** The reason Illumination's device rows (its budget and pace) give while it is off. */
+const IlluminationOff = 'Turn on Illumination to change this.';
 
 /**
  * The device's params of a form (`params`, its rows by key) as the canvas draws them: a row of what it does not compose
@@ -104,13 +90,13 @@ const IlluminationRows: ReadonlySet<string> = new Set(['illuminationBudget', 'il
 
 /**
  * Disables a device form's rows the device cannot draw, with why (enabled again where it can); `illuminationOn` false:
- * Illumination's budget and pace too, the same reason as its own rows (`disableWhileOff`), the device's first.
+ * Illumination's budget and pace too (`IlluminationOff`), the device's reason first.
  */
 export function disableDevice(form: ParamsFormModel, drawn: CanvasDrawn | undefined, illuminationOn = true) {
   const params = form.params as PD.Params;
   for (const [path, f] of Object.entries(DeviceFeatures)) {
     if (!(path.split('/')[0] in params)) continue;
-    const off = !illuminationOn && IlluminationRows.has(path) ? DependsOnEnabled.illumination : undefined;
+    const off = !illuminationOn && IlluminationRows.has(path) ? IlluminationOff : undefined;
     form.disable(path, (drawn ? reasonOf(drawn, f) : undefined) ?? off);
   }
 }

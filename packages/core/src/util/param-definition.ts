@@ -21,6 +21,7 @@ import { EPSILON } from '@molstar/core/math/linear-algebra/3d/common';
 import { arrayEqual, arraySetAdd } from './array.js';
 
 export namespace ParamDefinition {
+  /** What a UI reads of a param besides its value; a group's own hints (`isFlat`, `pivot`, `switchedBy`) are on `Group`. */
   export interface Info {
     label?: string;
     description?: string;
@@ -308,6 +309,12 @@ export namespace ParamDefinition {
     isExpanded?: boolean;
     isFlat?: boolean;
     pivot?: keyof T;
+    /**
+     * The key of a `PD.Boolean` among the group's params that switches the group on and off: a form draws the group as
+     * one row, its label and that switch, with the other params behind it while on (as an on/off `MappedStatic`). The
+     * value keeps its shape (the boolean stays one of the group's values). A key naming anything else throws.
+     */
+    switchedBy?: keyof T & string;
   }
   export function Group<T>(
     params: For<T>,
@@ -317,6 +324,8 @@ export namespace ParamDefinition {
       customDefault?: any;
       pivot?: keyof T;
       presets?: Select<T>['options'];
+      /** See `Group.switchedBy`. */
+      switchedBy?: keyof T & string;
     },
   ): Group<Normalize<T>> {
     const ret = setInfo<Group<Normalize<T>>>(
@@ -331,6 +340,14 @@ export namespace ParamDefinition {
     if (info?.isExpanded) ret.isExpanded = info.isExpanded;
     if (info?.isFlat) ret.isFlat = info.isFlat;
     if (info?.pivot) ret.pivot = info.pivot as any;
+    if (info?.switchedBy) {
+      const sw = (params as any as Params)[info.switchedBy];
+      if (sw?.type !== 'boolean')
+        throw new Error(
+          `PD.Group: switchedBy '${info.switchedBy}' does not name a PD.Boolean among the group's params.`,
+        );
+      ret.switchedBy = info.switchedBy as any;
+    }
     return ret;
   }
   export function EmptyGroup(info?: Info) {

@@ -181,7 +181,9 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
       expect(row, `${path}: a row`).toBeDefined();
       if (!row || 'not' in row) continue;
       const [section, key, how] = row;
-      const params = card.form(section as never).params as Record<string, PD.Any>;
+      const form = card.form(section as never).params as Record<string, PD.Any>;
+      // illumination's section is one row, the engine's group switched by its `enabled`: its items inside
+      const params = section === 'illumination' ? group(form.illumination) : form;
       expect(params[key], `${path} → ${section}.${key}`).toBeDefined();
       if (how === 'same') expect(params[key], path).toBe(param);
       if (how === 'relabelled') expect(params[key], path).toEqual({ ...param, label: params[key].label });

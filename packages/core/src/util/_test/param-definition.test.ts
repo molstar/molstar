@@ -32,3 +32,17 @@ describe('PD.ObjectList', () => {
     expect(p.ctor()).toEqual({ name: 'new', level: 5 });
   });
 });
+
+describe('PD.Group switchedBy', () => {
+  it('names the boolean that switches the group, the value keeping its shape', () => {
+    const g = PD.Group({ enabled: PD.Boolean(false), steps: PD.Numeric(3) }, { switchedBy: 'enabled' });
+    expect(g.switchedBy).toBe('enabled');
+    expect(g.defaultValue).toEqual({ enabled: false, steps: 3 });
+    expect(PD.Group({ enabled: PD.Boolean(false) }).switchedBy).toBeUndefined();
+  });
+
+  it('throws where the group is made when the key names no boolean among its params', () => {
+    expect(() => PD.Group({ steps: PD.Numeric(3) }, { switchedBy: 'steps' })).toThrow(/switchedBy 'steps'/);
+    expect(() => PD.Group({ steps: PD.Numeric(3) }, { switchedBy: 'on' as never })).toThrow(/switchedBy 'on'/);
+  });
+});

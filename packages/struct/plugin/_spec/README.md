@@ -2486,8 +2486,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   (it makes the canvas and runs the loop).
 - **The look as params** (`features/canvas/look-params.ts`, imported by a view only): each section of the look as the
   engine's params of the same meaning (`canvasLookParams`), a section's values from the look (`canvasLookValues`) and
-  the `canvas.set` patch of edited values (`canvasLookPatch`). Why: the canvas settings card draws every item with the
-  one form, so a new engine param is a row there, not a control.
+  the `canvas.set` patch of edited values (`canvasLookPatch`); illumination's section is one param, the engine's group
+  of its look items switched by its `enabled` (a form draws it as one switch row), the look's value and its patch as
+  before. Why: the canvas settings card draws every item with the one form, so a new engine param is a row there, not a
+  control.
 - **The model writes the view**: the look over what the canvas has (so the device's props stay), on attach and on each
   change. What writes Canvas3D (`features/canvas/view-props.ts`) loads with the first view; `settle` waits for it
   (`lazy`). Why: a plugin with no view never loads it (the bundle budget).

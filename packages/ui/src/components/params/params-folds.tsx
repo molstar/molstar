@@ -8,14 +8,15 @@
 
 import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { type Child, Show, setAttr, setText, uniqueId, watch } from '../../dom/index.js';
+import { type Child, deepActiveElement, effect, Show, setAttr, setText, uniqueId, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
 import { Button } from '../button/button.js';
 import { Icon } from '../icon/icon.js';
 import { Floating, OptionList, SelectButton } from '../select/select.js';
 import { classes } from './_generated/params-form.module.css.js';
 import { Row } from './extra-controls.js';
-import { type FieldBinding, keyBinding } from './field-binding.js';
+import { type FieldBinding, keyBinding, within } from './field-binding.js';
+import { Toggle } from './params-fields.js';
 import type { ParamsFormLabels } from './labels.js';
 import { Nested, type Place } from './params-place.js';
 import { setValue } from './number-input.js';
@@ -307,5 +308,80 @@ export function PageLink(props: {
         ) : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * A switched row (params spec §2): its label and a switch on one row and, while on, its settings behind a sliders button
+ * after it, opening as rows a level deeper under the row; off, the button is gone and the rows are not drawn. The shape
+ * of an on/off mapped param and of a group switched by its boolean (`PD.Group`'s `switchedBy`). Turned off while the focus
+ * is on its sliders button or in its rows (a command, an undo), the focus goes to its switch (dom §7).
+ */
+export function SwitchControl(props: {
+  label: string;
+  labelId: string;
+  head: Child;
+  place: Place;
+  /** The row's binding (its edit's gesture). */
+  binding: FieldBinding;
+  on: ReadonlyState<boolean>;
+  /** Writes the switch (the fold is closed as it turns off). */
+  set(on: boolean): void;
+  /** The rows behind the button; none: a switch alone. */
+  settings?: () => Child;
+  /** Open while searching (a match among its rows). */
+  force?: ReadonlyState<boolean>;
+}) {
+  const { on, place, settings } = props;
+  const open = place.form.fold(`${place.path}#params`);
+  const toggle: FieldBinding<boolean> = within(props.binding, {
+    value: on,
+    set: (v) => {
+      props.set(v);
+      if (!v) open.set(false);
+    },
+  });
+  const shown = props.force ? derive([open, props.force], (o, f) => o || f) : open;
+  let sw: HTMLElement | undefined;
+  let button: HTMLElement | undefined;
+  let rows: HTMLElement | undefined;
+  // Before the sliders button and the rows go (a binding made before their Shows, at their depth: run first): the focus
+  // on the button or inside the rows goes to the switch (turned off by a command, an undo).
+  if (settings)
+    effect(on, (v) => {
+      if (v || !sw) return;
+      const active = deepActiveElement(sw.ownerDocument);
+      if (active && (button?.contains(active) || rows?.contains(active))) sw.focus();
+    });
+  const row = (
+    <Row head={props.head}>
+      {(sw = (<Toggle binding={toggle} labelId={props.labelId} />) as HTMLElement)}
+      {settings ? (
+        <Show when={on}>
+          {() =>
+            (button = (
+              <ExpandButton
+                open={shown}
+                label={place.labels.settingsOf(props.label)}
+                onClick={() => open.set(!open.value)}
+              />
+            ) as HTMLElement)
+          }
+        </Show>
+      ) : null}
+    </Row>
+  ) as HTMLElement;
+  if (!settings) return row;
+  return (
+    <>
+      {row}
+      <Show when={derive([on, shown], (a, b) => a && b)} reveal>
+        {() => {
+          const el = settings() as HTMLElement;
+          rows = el;
+          return el;
+        }}
+      </Show>
+    </>
   );
 }

@@ -214,6 +214,51 @@ describe('one Settings over the canvas and the preferences (viewer › Settings)
     expect(canvas('background').hidden).toBe(false);
   });
 
+  it('Lighting and effects: Illumination one row like Fog, its switch and its sliders; its rows behind the switch', async () => {
+    await openTab();
+    type('');
+    const lighting = el.querySelector<HTMLElement>('[data-canvas-section="lighting"]')!;
+    const rows = () =>
+      [...lighting.querySelectorAll<HTMLElement>('.msui-params-params-form-row')]
+        .filter((r) => !r.closest('[hidden]'))
+        .map((r) => r.querySelector('.msui-params-params-form-label')?.textContent?.trim());
+    const switchOf = (label: string) => {
+      const row = [...lighting.querySelectorAll<HTMLElement>('.msui-params-params-form-row')].find(
+        (r) => r.querySelector('.msui-params-params-form-label')?.textContent?.trim() === label,
+      );
+      return row?.querySelector<HTMLButtonElement>('[role=switch]');
+    };
+    expect(rows()).toContain('Illumination');
+    expect(switchOf('Illumination')).toBeTruthy();
+    expect(switchOf('Fog')).toBeTruthy();
+    // no heading over it, none of its rows while off, and no reason repeated under each
+    expect(rows()).not.toContain('Steps');
+    expect(rows()).not.toContain('Enabled');
+    const headings = () => [...lighting.querySelectorAll('h3')].filter((h) => !h.closest('[hidden]'));
+    expect(headings().map((h) => h.textContent)).toContain('Lighting');
+    expect(headings().map((h) => h.textContent)).not.toContain('Illumination');
+    expect(lighting.textContent).not.toContain('Turn on Illumination');
+    // on: its sliders button, opening all its rows (the engine marks none essential: nothing under Advanced)
+    const was = plugin.models.canvas.look().value.illumination;
+    switchOf('Illumination')!.click();
+    await plugin.settle();
+    flush();
+    expect(plugin.models.canvas.look().value.illumination).toEqual({ on: true, params: was.params });
+    lighting.querySelector<HTMLButtonElement>('[aria-label="Illumination settings"]')!.click();
+    flush();
+    expect(rows()).toEqual(
+      expect.arrayContaining(['Illumination', 'Denoise', 'Steps', 'Bounces', 'Ray distance', 'Shadow softness']),
+    );
+    const advanced = [...lighting.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find(
+      (b) => b.textContent?.trim() === 'Advanced' && !b.closest('[hidden]'),
+    );
+    expect(advanced).toBeUndefined();
+    switchOf('Illumination')!.click();
+    await plugin.settle();
+    flush();
+    expect(plugin.models.canvas.look().value.illumination.on).toBe(false);
+  });
+
   it('opened at a canvas section with words (`lookFocus`): that section opens, the search shows the row', async () => {
     await openTab();
     expect((await plugin.commands.run('view.open', { view: 'settings', section: 'lighting|Fog' })).ok).toBe(true);
