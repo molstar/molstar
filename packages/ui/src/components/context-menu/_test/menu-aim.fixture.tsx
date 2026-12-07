@@ -78,8 +78,11 @@ const frame = () => new Promise<number>((done) => requestAnimationFrame(done));
 const rows = () => [...document.querySelectorAll<HTMLElement>('[data-menu-row]')];
 const rowOf = (label: string) => rows().find((r) => r.textContent?.trim() === label);
 const flyouts = () => [...document.querySelectorAll<HTMLElement>('[role="menu"][id^="msui-cm-sub"]')];
-/** The flyout's rows' labels, one string a flyout. */
-const openFlyouts = () => flyouts().map((f) => f.getAttribute('aria-label') ?? '');
+/** A flyout's accessible name: the row it opened from (`aria-labelledby`). */
+const nameOf = (f: HTMLElement) =>
+  document.getElementById(f.getAttribute('aria-labelledby') ?? '')?.textContent?.trim() ?? '';
+/** The open flyouts' names. */
+const openFlyouts = () => flyouts().map(nameOf);
 
 /** Each pointer move while tracing: where it was, the row under it, the flyouts open after it was handled. */
 interface Step {
@@ -122,7 +125,7 @@ const menus = {
   /** The open flyouts' boxes and the side each took. */
   flyouts(): { label: string; side: string | undefined; box: DOMRect }[] {
     return flyouts().map((f) => ({
-      label: f.getAttribute('aria-label') ?? '',
+      label: nameOf(f),
       side: f.dataset.side,
       box: f.getBoundingClientRect(),
     }));

@@ -12,10 +12,13 @@ a row's preview, for every menu with rows: a context menu places it at a point; 
 in its floating layer under its button (`hosted`), its flyouts manual popovers in the top layer with it (`popovers`),
 opened as the pointer comes to a row (`openOnHover`: the menu itself opened on hover), the arrow back from its first
 level closing it beside a vertical bar (`back`). A host gives where the flyouts go, how the menu closes and where Tab
-leaves the focus; the level never places its first level nor takes the focus unasked (`focusStart`). Its rows carry a
-value at their end as it is (`hint`), a group's heading in place of its separator (`heading`), a reason or none for a
-greyed row (`disabled: true`), and a check that follows a state while open (`checked` as a state). Why: two
-implementations drifted, and the toolbar's had no menu aim (its flyouts closed under a diagonal move).
+leaves the focus, and what shows above the rows (`header`: a context menu's title row); the level never places its first
+level nor takes the focus unasked (`focusStart`). Its look is `menu-level.module.css`; what only a context menu draws
+(the title row, its tools, a data color's swatch, which it turns into a picture's view) is `context-menu.module.css`, so
+a toolbar's path loads none of it. Its rows carry a value at their end as it is (`hint`), a group's heading in place of
+its separator (`heading`), a reason or none for a greyed row (`disabled: true`), and a check that follows a state while
+open (`checked` as a state). Why: two implementations drifted, and the toolbar's had no menu aim (its flyouts closed
+under a diagonal move).
 
 ## 1. Checked rows
 
@@ -29,7 +32,10 @@ implementations drifted, and the toolbar's had no menu aim (its flyouts closed u
   accent (no choice is made). It is not focused first. Only the toggle rows take the check's slot: a menu with one
   toggle (a layer list's "Show legend") gives the other rows no empty column. Why: a toggle is one row's state, not a
   list's.
-- A run closes the menu either way; the host reads the state again the next time it opens the menu.
+- **A key and a check** on one row: both, the key then the check, in one trailing cell (as a key and a submenu's arrow).
+  Why: a checked command keeps its key in sight, and the check is the row's state.
+- A run closes the menu either way; the host reads the state again the next time it opens the menu, unless `checked` is
+  a state, which the row follows while open.
 
 ## 2. Submenus: menu aim
 
@@ -39,7 +45,15 @@ implementations drifted, and the toolbar's had no menu aim (its flyouts closed u
   restarting the wait, and the row under the pointer takes over once it stops (`AimStopMs`, 100 ms) or turns away. Why:
   a diagonal move into a flyout crosses the rows between; a time window alone switched or closed it under the pointer;
   the four corners, not the near two: a flyout moved to stay in the window reaches above or below its row, and a move
-  toward its far part is aimed at it too.
+  toward its far part is aimed at it too. Where it was is the move before: a move to the same spot (sent after a scroll
+  or a layout) is a still pointer, and the row under it takes over at once.
+- **Hover is a mouse's or a pen's**: a touch's pointerover, sent before its tap, starts no preview, no rest and no aim
+  (the tap does what it does); a level that opens on hover (`openOnHover`) takes a mouse's alone. Why: a long press's
+  menu previewed the row under the finger, and a toolbar's menu opened on a mouse's hover only.
+- **Placed once**: a flyout is placed as it opens, beside its row, and closes as what it hangs from moves: its level
+  scrolls (the deeper flyouts of a scrolled flyout), the window resizes or scrolls, or the host places the first level
+  again (a toolbar's floating layer following its button). The focus in a closed flyout goes to the row it opened from.
+  Why: placed by a transform, it stayed where its row had been.
 - **The side with room** (`flyoutSide`): a flyout opens to the right of its menu unless it would leave the window, then
   to the left; never over its parent menu. Where neither side holds it whole, it opens on the roomier side, as wide as
   the room there, clipped, its labels cut with an ellipsis (`data-narrow`). Why: clamped into the window, it covered the

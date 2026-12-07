@@ -8,6 +8,8 @@
 
 import { type Child, createRoot, DomHost, on, rememberFocus } from '../../dom/index.js';
 import { dismissable } from '../popover/dismiss.js';
+import { classes } from './_generated/context-menu.module.css.js';
+import { classes as level } from './_generated/menu-level.module.css.js';
 import { type ContextMenuItem, menuLevels } from './menu-level.js';
 
 export {
@@ -206,9 +208,8 @@ function openMenu(
   let menu!: HTMLElement;
   createRoot((d) => {
     dispose = d;
-    levels = menuLevels(items, {
-      title: options.title,
-      titleTools: options.titleTools,
+    levels = menuLevels(swatches(items), {
+      ...(options.title ? { header: titleRow(options.title, options.titleTools), label: options.title } : {}),
       restMs: options.restMs,
       onSubmenuClose: options.onSubmenuClose,
       theme,
@@ -409,4 +410,50 @@ function mountFor(root: HTMLElement): { mount: HTMLElement; unmount: () => void 
   const node = root.getRootNode();
   (typeof ShadowRoot !== 'undefined' && node instanceof ShadowRoot ? node : doc.body).append(wrap);
   return { mount: wrap, unmount: () => wrap.remove() };
+}
+
+/** The title row (what the menu is about) and its separator; with tools (a path's widen and narrow) at its end. */
+function titleRow(title: string, tools: (() => Child) | undefined): () => Child {
+  return () => (
+    <>
+      {/* with tools the words are a cut span of their own, the tools after them */}
+      <div
+        class={classes.title}
+        role="presentation"
+        title={tools ? undefined : title}
+        data-tools={tools ? '' : undefined}
+      >
+        {tools ? (
+          <span class={classes.titleText} title={title}>
+            {title}
+          </span>
+        ) : (
+          title
+        )}
+        {tools?.()}
+      </div>
+      <div class={level.separator} role="separator" />
+    </>
+  );
+}
+
+/**
+ * A data color's picture (`{ color }`) as its swatch's view, in the flyouts too: the swatch is the context menu's look
+ * (the level draws a picture's view, and a toolbar's menu loads none of it). The items as they were where none has one.
+ */
+function swatches(items: readonly ContextMenuItem[]): readonly ContextMenuItem[] {
+  let changed = false;
+  const out = items.map((i) => {
+    const sub = i.items && swatches(i.items);
+    const p = i.picture;
+    const color = p !== undefined && typeof p !== 'function' ? p.color : undefined;
+    if (sub === i.items && color === undefined) return i;
+    changed = true;
+    return {
+      ...i,
+      ...(sub !== i.items ? { items: sub } : {}),
+      ...(color !== undefined ? { picture: () => <span class={classes.swatch} style={{ background: color }} /> } : {}),
+    };
+  });
+  return changed ? out : items;
 }

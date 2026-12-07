@@ -851,6 +851,74 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
   });
 });
 
+describe('menu aim: the pointer’s last move', () => {
+  it('a move to where the pointer already was (sent after a scroll or a layout) is a still pointer: switched at once', () => {
+    vi.useFakeTimers();
+    const Flyout = { left: 200, right: 360, top: 0, bottom: 100 } as DOMRect;
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (
+        this.id.startsWith('msui-cm-sub') ? Flyout : { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }
+      ) as DOMRect;
+    });
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      const close = openContextMenu(root, { x: 10, y: 20 }, [
+        { id: 'controls', label: 'Controls', run: vi.fn(), items: [{ id: 'a', label: 'Orbit', run: vi.fn() }] },
+        { id: 'hide', label: 'Hide', run: vi.fn() },
+      ]);
+      const menus = () => root.querySelectorAll('[role="menu"]').length;
+      const row = (i: number) => root.querySelectorAll<HTMLElement>('[role="menu"]')[0].children[i] as HTMLElement;
+      const move = (el: Element, x: number, y: number, over = true) => {
+        if (over) el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
+        el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
+      };
+      move(row(0), 50, 10);
+      vi.advanceTimersByTime(300);
+      expect(menus()).toBe(2);
+      move(row(1), 80, 25);
+      expect(menus(), 'kept while aiming').toBe(2);
+      // the same spot again: no move, no aim
+      move(row(1), 80, 25, false);
+      expect(menus(), 'switched at once').toBe(1);
+      close();
+    } finally {
+      rect.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('a touch over a row previews nothing and rests nothing (its tap does); a mouse’s or a pen’s does', () => {
+    vi.useFakeTimers();
+    try {
+      const root = document.createElement('div');
+      document.body.append(root);
+      const preview = vi.fn();
+      const close = openContextMenu(
+        root,
+        { x: 0, y: 0 },
+        [
+          { id: 'a', label: 'Look', run: vi.fn(), onActive: preview },
+          { id: 'b', label: 'More', run: vi.fn(), items: [{ id: 'c', label: 'Deep', run: vi.fn() }] },
+        ],
+        undefined,
+        { pointer: true },
+      );
+      const [look, more] = [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      look.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'touch' }));
+      more.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'touch' }));
+      vi.advanceTimersByTime(400);
+      expect(preview).not.toHaveBeenCalled();
+      expect(root.querySelectorAll('[role="menu"]')).toHaveLength(1);
+      look.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'pen' }));
+      expect(preview).toHaveBeenCalledTimes(1);
+      close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('menus open on the press', () => {
   it('a ⋯ and a toolbar’s menu: a press opens, a drag onto a row and release runs it, a press again closes', async () => {
     const root = document.createElement('div');

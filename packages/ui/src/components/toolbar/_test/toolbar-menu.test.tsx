@@ -337,7 +337,8 @@ describe('Toolbar: menu rows', () => {
     expect(t.menus()).toHaveLength(2);
     expect(more.getAttribute('aria-expanded')).toBe('true');
     const sub = t.menus()[1];
-    expect(sub.getAttribute('aria-label')).toBe('More');
+    // named by the row it opened from
+    expect(document.getElementById(sub.getAttribute('aria-labelledby')!)).toBe(more);
     expect(document.activeElement).toBe(t.rows(sub)[0]);
     key(document.activeElement!, 'ArrowLeft');
     flush();
@@ -537,6 +538,60 @@ describe('Toolbar: one menu level with the context menu (context-menu §1, §2)'
     } finally {
       rect.mockRestore();
     }
+  });
+
+  describe('a flyout is placed once: what it hangs from moving closes it, the focus back on its row (dom §7)', () => {
+    const rows: ToolbarMenuRow[] = [
+      { id: 'plain', label: 'Plain', run: vi.fn() },
+      { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] },
+    ];
+    const triggers: [string, (menu: HTMLElement) => void][] = [
+      ['its level scrolls', (menu) => menu.dispatchEvent(new Event('scroll'))],
+      ['the window resizes', () => window.dispatchEvent(new Event('resize'))],
+      ['the window scrolls', () => document.dispatchEvent(new Event('scroll'))],
+      [
+        'the first level is placed again by its floating layer',
+        (menu) => {
+          menu.closest<HTMLElement>('[popover]')!.style.top = '123px';
+        },
+      ],
+    ];
+    for (const [name, move] of triggers)
+      it(name, async () => {
+        const t = mount({ groups: groups({ select: { menu: rows } }) });
+        const select = t.button('Select');
+        select.focus();
+        key(select, 'ArrowDown');
+        await settle();
+        const more = t.rows()[1] as HTMLElement;
+        more.focus();
+        key(more, 'ArrowRight');
+        await settle();
+        expect(t.menus()).toHaveLength(2);
+        expect(t.menus()[1].contains(document.activeElement)).toBe(true);
+        move(t.menu()!);
+        await settle();
+        expect(t.menus()).toHaveLength(1);
+        expect(t.menu()).not.toBeNull();
+        expect(document.activeElement).toBe(more);
+      });
+  });
+
+  it('a touch over a row opens no submenu (hover is a mouse’s); a mouse over it does', async () => {
+    const rows: ToolbarMenuRow[] = [
+      { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] },
+    ];
+    const t = mount({ groups: groups({ select: { menu: rows } }) });
+    over(t.button('Select'));
+    await settle();
+    const more = t.rows()[0];
+    for (const pointerType of ['touch', 'pen'])
+      more.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType }));
+    flush();
+    expect(t.menus()).toHaveLength(1);
+    over(more);
+    flush();
+    expect(t.menus()).toHaveLength(2);
   });
 
   it('beside a vertical bar the arrow back closes the menu, the focus on its button; → on a row opens its submenu', async () => {

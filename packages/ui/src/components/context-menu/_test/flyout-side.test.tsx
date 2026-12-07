@@ -8,7 +8,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { styleText } from '../../../styles/registry.js';
-import { classes } from '../_generated/context-menu.module.css.js';
+import { classes } from '../_generated/menu-level.module.css.js';
 import { flyoutSide, openContextMenu } from '../context-menu.js';
 
 afterEach(() => {
