@@ -52,8 +52,8 @@ export function listHeight(count: number): string {
  * (`components/list`, rows of their own heights on this window's `offsets`); a tree's extra lines (Show all, Loading…)
  * are rows of their own.
  */
-/** What in a row is a control of its own (a press on it is the control's, not the row's). */
-const RowControls = 'button, [tabindex], input, select, textarea, a[href], [contenteditable]';
+/** What in a row is a control of its own (a press on it is the control's, not the row's; a label is its field's). */
+const RowControls = 'button, [tabindex], input, select, textarea, a[href], [contenteditable], label';
 
 export function VirtualList<T, K = unknown>(props: {
   items: ReadonlyState<readonly T[]>;
