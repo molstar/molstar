@@ -14,7 +14,7 @@ import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { engineLook } from '../../canvas/look.js';
 import type { ExportPlan } from '../index.js';
 import { encodePng } from '../png.js';
-import { contentBox, cropRegion, drawnRegion, withMargin } from '../render.js';
+import { contentBox, cropRegion, drawnRegion, turnBox, withMargin } from '../render.js';
 import type { ImageRequest } from '../plan.js';
 import { fakeImagePass, pixelAt, withImagePass } from './fake-pass.js';
 
@@ -290,6 +290,36 @@ describe('one image path: export.image and StructView.image', () => {
       width: 10,
       height: 10,
     });
+  });
+
+  it("a turn's box: the sphere grown to the camera's target, projected; the whole frame with the camera inside", () => {
+    const camera = { position: [0, 0, 100], target: [0, 0, 0], fov: Math.PI / 2, mode: 'orthographic' as const };
+    // 10 + 0 at 100 with tan(fov / 2) = 1: a tenth of the half-height, 5 px of a 100 px high frame
+    expect(turnBox({ sphere: { center: [0, 0, 0], radius: 10 }, camera }, 200, 100)).toEqual({
+      x: 95,
+      y: 45,
+      width: 10,
+      height: 10,
+    });
+    // off the target by 10: as a sphere of 20 about it
+    expect(turnBox({ sphere: { center: [10, 0, 0], radius: 10 }, camera }, 200, 100)).toEqual({
+      x: 90,
+      y: 40,
+      width: 20,
+      height: 20,
+    });
+    // perspective: the tangent cone (20 at 100: 20 / √9600 of the half-height)
+    const persp = { ...camera, mode: 'perspective' as const };
+    const k = (20 / Math.sqrt(9600)) * 50;
+    expect(turnBox({ sphere: { center: [0, 0, 0], radius: 20 }, camera: persp }, 200, 100)).toEqual({
+      x: Math.floor(100 - k),
+      y: Math.floor(50 - k),
+      width: Math.ceil(100 + k) - Math.floor(100 - k),
+      height: Math.ceil(50 + k) - Math.floor(50 - k),
+    });
+    const whole = { x: 0, y: 0, width: 200, height: 100 };
+    expect(turnBox({ sphere: { center: [0, 0, 0], radius: 150 }, camera: persp }, 200, 100)).toEqual(whole);
+    expect(turnBox({ sphere: { center: [0, 0, 0], radius: 0 }, camera: persp }, 200, 100)).toEqual(whole);
   });
 
   it('a tiled render reports each tile ("Rendering 4 of 9 tiles") and warns once of what it turned off', async () => {

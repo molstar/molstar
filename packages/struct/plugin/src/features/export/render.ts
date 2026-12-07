@@ -201,6 +201,56 @@ function atLeast(r: ImageRect, w: number, h: number, minPx: number): ImageRect {
   return { x, y, width, height };
 }
 
+/**
+ * Auto-crop's region of a `w` × `h` frame from the box of what is drawn (its pixels): Auto-crop's margin
+ * (`config.export.crop.autoMargin`), then the request's Expand, at least `config.export.crop.minPx` a side, inside the
+ * frame. An image's, and a video's from the box every frame fits.
+ */
+export function autoRegion(
+  box: ImageRect,
+  w: number,
+  h: number,
+  crop: ImageRequest['crop'],
+  config: Pick<CanvasConfig['export']['crop'], 'autoMargin' | 'minPx'>,
+): ImageRect {
+  return atLeast(expandRegion(withMargin(box, w, h, config.autoMargin), w, h, cropExpand(crop)), w, h, config.minPx);
+}
+
+/** A sphere and a camera, as the engine has them (`fov` in radians, vertical). */
+export interface TurnView {
+  readonly sphere: { readonly center: ArrayLike<number>; readonly radius: number };
+  readonly camera: {
+    readonly position: ArrayLike<number>;
+    readonly target: ArrayLike<number>;
+    readonly fov: number;
+    readonly mode: 'perspective' | 'orthographic';
+  };
+}
+
+const dist = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/**
+ * The box of a `w` × `h` frame a turn of the camera about its target keeps the drawing in (a video's Spin and Rock):
+ * the scene's sphere grown to be centred at the target (its radius plus its centre's distance), which a turn about the
+ * target leaves in place, projected at the camera (the target is the frame's middle). The whole frame where the camera
+ * is inside it or the scene is empty.
+ */
+export function turnBox({ sphere, camera }: TurnView, w: number, h: number): ImageRect {
+  const whole = { x: 0, y: 0, width: w, height: h };
+  const d = dist(camera.position, camera.target);
+  const r = sphere.radius + dist(sphere.center, camera.target);
+  const t = Math.tan(camera.fov / 2);
+  if (!(sphere.radius > 0 && d > 0 && t > 0) || (camera.mode === 'perspective' && r >= d)) return whole;
+  // the outline's half-height in the frame's height: its tangent cone (perspective), its radius (orthographic)
+  const k = camera.mode === 'perspective' ? r / Math.sqrt(d * d - r * r) / t : r / (d * t);
+  const px = (k * h) / 2;
+  const x0 = Math.max(0, Math.floor(w / 2 - px));
+  const y0 = Math.max(0, Math.floor(h / 2 - px));
+  const x1 = Math.min(w, Math.ceil(w / 2 + px));
+  const y1 = Math.min(h, Math.ceil(h / 2 + px));
+  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : whole;
+}
+
 /** The browser's encoding of `px` (`w` × `h`) as `type`: JPEG and WebP. */
 function browserEncode(px: Uint8Array, w: number, h: number, type: string, quality: number, format: string) {
   const Offscreen = (globalThis as { OffscreenCanvas?: typeof OffscreenCanvas }).OffscreenCanvas;
@@ -314,16 +364,12 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
   let { data, width, height } = pixels;
   if (isAutoCrop(req.crop)) {
     const transparent = req.transparent ?? env.look.background.transparent;
-    const r = atLeast(
-      expandRegion(
-        withMargin(drawnBox(data, width, height, c, transparent), width, height, env.config.export.crop.autoMargin),
-        width,
-        height,
-        cropExpand(req.crop),
-      ),
+    const r = autoRegion(
+      drawnBox(data, width, height, c, transparent),
       width,
       height,
-      env.config.export.crop.minPx,
+      req.crop,
+      env.config.export.crop,
     );
     data = cropPixels(data, width, r);
     if (hdr) hdr = cropPixels(hdr, width, r);

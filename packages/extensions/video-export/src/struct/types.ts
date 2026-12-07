@@ -138,8 +138,13 @@ export interface VideoPlan {
   readonly software?: true;
   /** In the fallback, what the person set that it has no equivalent for ("bitrate"): said on the output line. */
   readonly unused?: readonly string[];
-  /** A drawn crop every frame, or the whole frame (Auto-crop with an animation, EC-396). */
-  readonly crop: 'drawn' | 'whole';
+  /**
+   * A drawn crop every frame; Auto-crop's, the box every frame fits (a Spin's or a Rock's sphere, a story's or a
+   * trajectory's sampled frames); else the whole frame (another animation's Auto-crop, EC-396).
+   */
+  readonly crop: 'drawn' | 'auto' | 'whole';
+  /** A story's or a trajectory's Auto-crop: sampled when the run starts, the size at most this. */
+  readonly upTo?: true;
   /** The story has narration, not recorded (EC-401). */
   readonly silent?: boolean;
   /** The file's name with its extension. */

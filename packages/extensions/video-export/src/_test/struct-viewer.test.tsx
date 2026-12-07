@@ -219,6 +219,10 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
       expect(outputLine({ ...plan, rounded: undefined, codec: 'vp9', silent: true } as VideoPlan)).toBe(
         '1288 × 720 · 120 frames · 4.0 s · Narration is not recorded',
       );
+      // a story's Auto-crop, sampled when the run starts: the whole frame's size at most
+      expect(outputLine({ ...plan, rounded: undefined, codec: 'vp9', crop: 'auto', upTo: true } as VideoPlan)).toBe(
+        'up to 1288 × 720 · 120 frames · 4.0 s',
+      );
     } finally {
       m.dispose();
     }

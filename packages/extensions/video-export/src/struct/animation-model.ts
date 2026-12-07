@@ -254,7 +254,9 @@ const codecLabel = (c: string) => VideoCodecs.find(([k]) => k === c)?.[1] ?? c;
 
 /** The footer's output line for a plan (EC-394, EC-396, EC-401; the encoder where it is the MP4 fallback). */
 export function outputLine(plan: VideoPlan): string {
-  const parts = [`${plan.width} × ${plan.height}`, `${plan.frames} frames`, `${plan.seconds.toFixed(1)} s`];
+  // a sampled Auto-crop's size is known when the run starts: the whole frame's at most
+  const size = `${plan.upTo ? 'up to ' : ''}${plan.width} × ${plan.height}`;
+  const parts = [size, `${plan.frames} frames`, `${plan.seconds.toFixed(1)} s`];
   if (plan.rounded && plan.rounded.width !== plan.width)
     parts.push(`${plan.rounded.width} → ${plan.width} px for ${codecLabel(plan.codec)}`);
   else if (plan.rounded) parts.push(`${plan.rounded.height} → ${plan.height} px for ${codecLabel(plan.codec)}`);

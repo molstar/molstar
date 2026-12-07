@@ -5,6 +5,9 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
+import { Camera } from '@molstar/graphics/canvas3d/camera';
+import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { manualClock, testStructPlugin } from '@molstar/struct-plugin/testing';
@@ -12,6 +15,7 @@ import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct
 import { afterEach, describe, expect, it } from 'vitest';
 import type { VideoRendererBackend } from '../backend.js';
 import { type VideoPlan, type VideoResult, videoExport } from '../struct-plugin.js';
+import { axisVector, turnedCamera } from '../struct/tasks.js';
 
 // `video.export`'s run against what else happens (the package's `_spec`, The run, The restore): the whole document put
 // back by the runner (every checkpoint level), the lane's other runs after it, a clock that does not start at zero,
@@ -225,5 +229,98 @@ describe('video.export against the rest of the plugin', () => {
     const r = await run(p, 'video.export', { ...small, animation: 'spin', length: 0.5, fps: 4 });
     expect(r.ok, r.message).toBe(true);
     expect(steps).toEqual([2500, 2500]);
+  });
+});
+
+describe("Auto-crop with an animation: the box every frame's drawing fits", () => {
+  type Region = { x: number; y: number; width: number; height: number };
+  const region = (fake: Awaited<ReturnType<typeof setup>>['fake']) => fake.calls.at(-1)?.options?.region as Region;
+
+  it("a spin: the scene's sphere as a turn about the target draws it, every frame's projection inside the box", async () => {
+    const rec = encoder();
+    const { plugin: p, fake, standIn } = await setup(rec.backend);
+    // the scene off the camera's target: a turn about the target moves it, the box holds every place it goes
+    Vec3.add(standIn.visible.center, standIn.canvas3d.camera.getSnapshot().target, Vec3.create(10, 4, 0));
+    standIn.visible.radius = 20;
+    const frame = { size: { width: 400, height: 300 }, crop: 'auto' as const };
+    const plan = await run<VideoPlan>(p, 'video.export', { animation: 'spin', frame }, { dryRun: true });
+    expect(plan.ok, plan.message).toBe(true);
+    expect(plan.value).toMatchObject({ crop: 'auto' });
+    expect(plan.value?.upTo).toBeUndefined();
+    expect(plan.value!.width).toBeLessThan(400);
+    const start = standIn.canvas3d.camera.getSnapshot();
+    const r = await run<VideoResult>(p, 'video.export', { animation: 'spin', length: 1, fps: 8, frame });
+    expect(r.ok, r.message).toBe(true);
+    const box = region(fake);
+    expect([r.value?.width, r.value?.height]).toEqual([box.width, box.height]);
+    expect([plan.value?.width, plan.value?.height]).toEqual([box.width, box.height]);
+    // the sphere's surface projected at each frame's camera (the task's own turn): inside the box
+    const camera = new Camera(start, Viewport.create(0, 0, 400, 300));
+    const axis = axisVector('up', 1);
+    const out = Vec4();
+    const point = Vec3();
+    for (let i = 0; i < 8; i++) {
+      camera.setState({ ...start, ...turnedCamera(start, axis, (2 * Math.PI * i) / 8) });
+      camera.update();
+      for (let k = 0; k < 200; k++) {
+        // Fibonacci points over the sphere
+        const z = 1 - (2 * (k + 0.5)) / 200;
+        const a = k * Math.PI * (3 - Math.sqrt(5));
+        const s = Math.sqrt(1 - z * z);
+        Vec3.scaleAndAdd(point, standIn.visible.center, Vec3.create(s * Math.cos(a), s * Math.sin(a), z), 20);
+        camera.project(out, point);
+        expect(out[0]).toBeGreaterThanOrEqual(box.x);
+        expect(out[0]).toBeLessThanOrEqual(box.x + box.width);
+        expect(out[1]).toBeGreaterThanOrEqual(box.y);
+        expect(out[1]).toBeLessThanOrEqual(box.y + box.height);
+      }
+    }
+  });
+
+  it("a story: the union of what its steps draw, sampled before the run; the run's frames as without it", async () => {
+    const shown: (string | undefined)[] = [];
+    let pp: StructPlugin | undefined;
+    const rec = encoder(() => void shown.push(pp?.models.snapshots.current.value));
+    const { plugin: p, fake, standIn } = await setup(rec.backend);
+    pp = p;
+    // each step draws a disc of its own: the first on the left, the second on the right
+    const own = fake.pass.getPixels.bind(fake.pass);
+    fake.pass.getPixels = async (runtime, width, height, o) => {
+      const px = await own(runtime, width, height, o);
+      const at = o?.region ?? { x: 0, y: 0, width, height };
+      const bg = standIn.canvas3d.props.renderer.backgroundColor as number;
+      const cx = (p.models.snapshots.current.value === 'two' ? 0.75 : 0.25) * width;
+      const rr = width / 20;
+      for (let j = 0; j < at.height; j++)
+        for (let i = 0; i < at.width; i++) {
+          const inside = (at.x + i - cx) ** 2 + (at.y + j - height / 2) ** 2 < rr * rr;
+          px.data.set(
+            inside ? [200, 100, 50, 255] : [(bg >> 16) & 255, (bg >> 8) & 255, bg & 255, 255],
+            (j * at.width + i) * 4,
+          );
+        }
+      return px;
+    };
+    await run(p, 'snapshot.add', { title: 'one' });
+    await run(p, 'snapshot.add', { title: 'two' });
+    await run(p, 'snapshot.set-duration', { key: 'one', ms: 300 });
+    await run(p, 'snapshot.set-duration', { key: 'two', ms: 200 });
+    await run(p, 'snapshot.apply', { key: 'one' });
+    const frame = { size: { width: 200, height: 100 }, crop: 'auto' as const };
+    const plan = await run<VideoPlan>(p, 'video.export', { animation: 'story', fps: 10, frame }, { dryRun: true });
+    // known when the run starts: the whole frame at most
+    expect(plan.value).toMatchObject({ crop: 'auto', upTo: true, width: 200, height: 100 });
+    const r = await run<VideoResult>(p, 'video.export', { animation: 'story', fps: 10, frame });
+    expect(r.ok, r.message).toBe(true);
+    // both discs (x 40–60 and 140–160), not the whole frame; every frame at the size the encoder was made for
+    const box = region(fake);
+    expect(box.x).toBeLessThanOrEqual(40);
+    expect(box.x + box.width).toBeGreaterThanOrEqual(160);
+    expect(box.width).toBeLessThan(200);
+    expect(box.height).toBeLessThan(100);
+    expect([r.value?.width, r.value?.height]).toEqual([box.width, box.height]);
+    expect(rec.sizes.every((s) => s === `${box.width}x${box.height}:true`)).toBe(true);
+    // the run's frames as a run without the samples has them
+    expect(shown).toEqual(['one', 'one', 'one', 'two', 'two']);
   });
 });
