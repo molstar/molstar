@@ -224,7 +224,7 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
     }
   });
 
-  it('Render in the view: the file saved, the footer says so with Save again and ✕', async () => {
+  it('Render in the view: the file saved, on the footer’s row: its info line, its x, Save again (no block of its own)', async () => {
     const urls = { create: vi.fn(() => 'blob:x'), revoke: vi.fn() };
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: urls.create, revokeObjectURL: urls.revoke }));
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
@@ -233,16 +233,26 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
     )!;
     expect(render).toBeDefined();
     render.click();
+    const footer = () => render.parentElement!;
+    const names = () =>
+      [...footer().querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim());
     await until(async () => {
       await settle();
-      return !!image().querySelector('[data-video-saved]');
+      return footer().textContent!.includes('Saved 1cbs_spin.mp4');
     });
-    expect(image().querySelector('[data-video-saved]')).not.toBeNull();
-    expect(image().textContent).toContain('Saved 1cbs_spin.mp4');
     expect(click).toHaveBeenCalled();
-    const clear = image().querySelector<HTMLButtonElement>('[aria-label="Clear the file"]')!;
+    expect(image().querySelector('[data-video-saved]')).toBeNull();
+    // the info line says the file, its x ends it, then Save again (the footer's lesser action), then Render
+    expect(names()).toEqual(['Clear the file', 'Save again', 'Render']);
+    const clear = footer().querySelector<HTMLButtonElement>('[aria-label="Clear the file"]')!;
+    expect(clear.previousElementSibling?.textContent).toBe('Saved 1cbs_spin.mp4 · 4.2 MB');
+    expect(clear.querySelector('svg')).not.toBeNull();
+    [...footer().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Save again')!.click();
+    await settle();
+    expect(click).toHaveBeenCalledTimes(2);
     clear.click();
     await settle();
-    expect(image().querySelector('[data-video-saved]')).toBeNull();
+    expect(names()).toEqual(['Render']);
+    expect(footer().textContent).not.toContain('Saved');
   });
 });

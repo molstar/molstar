@@ -7,7 +7,7 @@
 // Export › Animation's model (the package's `_spec`, Viewer part), DOM-free: under the shared frame (the export model's
 // request: size, crop, overlays), the animation select (the four, then Other; one that cannot play greyed with its
 // reason), the animation's own params in one form, frame rate, format, quality, Encoding folded, name; the footer's
-// states (checking, greyed with its reason, the output line, Render, Saved with Save again and ✕, Cancelled) from
+// states (checking, greyed with its reason, the output line, Render, Saved with Save again and its x, Cancelled) from
 // `video.export`'s dry run and run. Saving is a port.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
@@ -331,7 +331,7 @@ export class AnimationModel {
       plugin.models.export.request.subscribe(() => void this.check()),
     );
     this.#pickAnimation(this.form.values.value.animation);
-    // a file rendered before (this view or one closed meanwhile) shown with Save again and ✕ (EC-400)
+    // a file rendered before (this view or one closed meanwhile) shown with Save again and its x (EC-400)
     const last = video.last.value;
     if (last) this.footer.set({ kind: 'saved', result: last });
     void this.checkEncoders().then(() => this.check());
@@ -509,7 +509,7 @@ export class AnimationModel {
     return `Saved ${f.result.file.name}`;
   }
 
-  /** ✕: the kept file dropped, back to the output line. */
+  /** Clear the file (the info line's x): the kept file dropped, back to the output line. */
   clear() {
     this.#video.clear();
     this.footer.set({ kind: 'checking' });

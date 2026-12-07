@@ -121,16 +121,19 @@ scene, a story's step or a trajectory's frame, before the run fails; never settl
 
 ## Viewer part
 
-`src/struct/viewer.tsx` over `animation-model.ts` (DOM-free): below the shared frame (viewer › Export, Outputs) one form
+`src/struct/viewer.ts` over `animation-model.ts` (DOM-free): below the shared frame (viewer › Export, Outputs) one form
 (Animation, the task's rows by `hideIf`, Length where it is the task's or asked for, Frame rate 24 · 25 · 30 · 50 · 60 ·
 Custom, Format, Quality or Quantization, Encoding folded: Preset, Codec, bitrate, Advanced; Name) and Other's form; the
 footer (`ActionFooter`): "Checking the encoder…", greyed with the dry run's refusal, the output line ("1288 × 720 · 120
-frames · 4.0 s · 1290 → 1288 px for H.264", "Narration is not recorded": EC-394, EC-401), Render; "Saved 1tqn_spin.mp4 ·
-4.2 MB" with Save again and ✕ (the file kept until ✕, the next Render or the view goes, EC-400); "Cancelled · nothing
-saved". v5's presets (Balanced, Fast preview, High quality, Smooth motion) set the frame rate and the quality. Axis
-Custom is v5's free vector (x, y, z in camera space). The form opens on `config.video.defaults`, every row they name,
-and sends its values back as they are. A run's result is the plugin's (`video.last`): saved when it ends even if the
-view went meanwhile, and shown by the next view with Save again and ✕.
+frames · 4.0 s · 1290 → 1288 px for H.264", "H.264 in software", "Narration is not recorded": EC-394, EC-401), Render; a
+file kept on the footer's row, no block of its own: the info line says it ("Saved 1tqn_spin.mp4 · 0.9 MB"), the footer's
+`dismiss` ends it (an `x`, "Clear the file": back to the output line), Save again is its `secondary` (muted), both drawn
+only while there is a file (the file kept until cleared, the next Render or the view goes, EC-400). Why: the file, what
+drops it and what saves it again read as one line, where the output line was; "Cancelled · nothing saved". v5's presets
+(Balanced, Fast preview, High quality, Smooth motion) set the frame rate and the quality. Axis Custom is v5's free
+vector (x, y, z in camera space). The form opens on `config.video.defaults`, every row they name, and sends its values
+back as they are. A run's result is the plugin's (`video.last`): saved when it ends even if the view went meanwhile, and
+shown by the next view with Save again and its `x`.
 
 ## v5's options
 
@@ -140,6 +143,6 @@ Axis; Unwind assembly, Spin structure, Animate time → Other; State snapshots �
 → Story (this step's animation); Animate trajectory mode, direction, duration → Mode, Direction, Pacing; Resolution →
 the shared frame; Frame rate; Format; Codec → Encoding › Codec; Quality, Custom bitrate → Quality; presets → Encoding ›
 Preset; Hardware acceleration, Codec profile, Keyframe interval, Transparency → Encoding › Advanced; the WASM
-Quantization → Quality's place; Render, Save Animation, Clear → Render, Save again, ✕; the headless `saveAnimation` →
-`video.export` headless (a canvas host and `videoExport({ backend: H264WasmBackend })`); `customBackground` → the look's
-background.
+Quantization → Quality's place; Render, Save Animation, Clear → Render, Save again, the info line's `x`; the headless
+`saveAnimation` → `video.export` headless (a canvas host and `videoExport({ backend: H264WasmBackend })`);
+`customBackground` → the look's background.
