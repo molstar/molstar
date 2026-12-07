@@ -8,12 +8,13 @@ they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`,
 
 ## Lazy
 
-- `./struct-plugin` exports `videoExport({ backend? })` and `VideoExport` (a `LazyStructExtension`: the WebCodecs
-  encoder), the ids and the shapes as types; `./struct-viewer` exports `VideoExportViews` (the `export-output` place,
-  its id and label, its view a `chunkView`) and `loadAnimationView`. The stubs import `src/struct/ids.ts` only. Why: the
-  app's start carries the ids (about 0.6 kB with both stubs); the plugin part (`src/struct/plugin.ts`) loads at the
-  first use (a command, the Animation side shown), the encoder library (`mediabunny`) is a chunk of its own loaded by
-  the first `video.encoders` or run.
+- `./struct-plugin` exports `videoExport({ backend?, fallback? })` and `VideoExport` (a `LazyStructExtension`: the
+  WebCodecs encoder, the H.264 WASM one its MP4 fallback), the ids and the shapes as types; `./struct-viewer` exports
+  `VideoExportViews` (the `export-output` place, its id and label, its view a `chunkView`) and `loadAnimationView`. The
+  stubs import `src/struct/ids.ts` only. Why: the app's start carries the ids (about 0.6 kB with both stubs); the plugin
+  part (`src/struct/plugin.ts`) loads at the first use (a command, the Animation side shown), the encoder library
+  (`mediabunny`) is a chunk of its own loaded by the first `video.encoders` or run, the H.264 WASM encoder
+  (`h264-mp4-encoder`) one loaded only when an MP4 needs the fallback.
 - Biome holds both entries and `src/struct/` to core, io, model, graphics, the Struct\* plugin and viewer and ui (no
   `@molstar/plugin`): the engine is reached through the hook's handle; the engine's exportable animations through the
   plugin's `engine/animations.ts`, imported by the hook.
@@ -92,6 +93,13 @@ v5's `customBackground` is the look's.
   codec. Why: a player that opens MP4 (QuickTime Player) plays no VP8, VP9 or AV1 in it; a file that does not play is
   worse than a refusal. A codec chosen stays possible, its label naming it ("MP4 (VP9)"). Another format with none
   chosen: its first that encodes.
+- **The MP4 fallback** (`videoExport({ fallback })`, `composedEncoders`): an H.264 encoder for an MP4 as H.264 that the
+  backend cannot encode at the size (a browser's hardware H.264 ends near 4096 px a side) or at all (no WebCodecs). The
+  one given (a backend or its loader), else the H.264 WASM encoder where the backend is the default one, none where the
+  composition gives its own backend (it chose its encoder) or `false`. The plan says it (`software`: "H.264 in software"
+  on the output line). Its refusal stands, never another codec: the WASM encoder writes H.264 level 5.1 at most
+  (Baseline), so at most 36,864 macroblocks a frame and 543 a side (`H264WasmLimits`): "At most 4096 × 2304 for MP4".
+  Why the bound: past it the stream still says 5.1 and a player may refuse it; far past it the encoder aborts.
 
 ## Defaults
 

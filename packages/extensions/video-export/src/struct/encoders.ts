@@ -24,16 +24,43 @@ import {
 /** What a composition gives (`videoExport({ backend })`): a backend, or its loader; default the WebCodecs one. */
 export type BackendOption = VideoRendererBackend | (() => Promise<VideoRendererBackend>);
 
-/** The composed backend, loaded once (the WebCodecs one by default: `mediabunny`, a chunk of its own). */
-export function backendLoader(option?: BackendOption): () => Promise<VideoRendererBackend> {
+/** The composed encoders, each loaded once at its first use: the backend and the MP4 fallback, if any. */
+export interface ComposedEncoders {
+  readonly backend: () => Promise<VideoRendererBackend>;
+  /** An H.264 encoder for an MP4 the backend cannot encode as H.264 (at the size, or at all). */
+  readonly fallback?: () => Promise<VideoRendererBackend>;
+}
+
+const once = (load: () => Promise<VideoRendererBackend>) => {
   let loaded: Promise<VideoRendererBackend> | undefined;
-  return () =>
-    (loaded ??=
-      typeof option === 'function'
-        ? option()
-        : option
-          ? Promise.resolve(option)
-          : import('../backends/mediabunny.js').then((m) => m.MediabunnyBackend));
+  return () => (loaded ??= load());
+};
+const loaderOf = (option: BackendOption) => (typeof option === 'function' ? option : () => Promise.resolve(option));
+
+/**
+ * The composition's encoders (the package's `_spec`, Encoders): the backend (the WebCodecs one by default: `mediabunny`,
+ * a chunk of its own); the MP4 fallback the one given, else the H.264 WASM encoder where the backend is the default
+ * one (a chunk of its own, loaded only when an MP4 needs it), none with `false` or a backend of the composition's own.
+ */
+export function composedEncoders(
+  options: { backend?: BackendOption; fallback?: BackendOption | false } = {},
+): ComposedEncoders {
+  const fallback =
+    options.fallback === false
+      ? undefined
+      : options.fallback
+        ? loaderOf(options.fallback)
+        : options.backend
+          ? undefined
+          : () => import('../backends/h264-wasm.js').then((m) => m.H264WasmBackend);
+  return {
+    backend: once(
+      options.backend
+        ? loaderOf(options.backend)
+        : () => import('../backends/mediabunny.js').then((m) => m.MediabunnyBackend),
+    ),
+    ...(fallback ? { fallback: once(fallback) } : {}),
+  };
 }
 
 /**

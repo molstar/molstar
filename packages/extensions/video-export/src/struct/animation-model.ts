@@ -252,12 +252,14 @@ type RunById = (id: string, args: object, options?: object) => Promise<StructRes
 const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
 const codecLabel = (c: string) => VideoCodecs.find(([k]) => k === c)?.[1] ?? c;
 
-/** The footer's output line for a plan (EC-394, EC-396, EC-401). */
+/** The footer's output line for a plan (EC-394, EC-396, EC-401; the encoder where it is the MP4 fallback). */
 export function outputLine(plan: VideoPlan): string {
   const parts = [`${plan.width} × ${plan.height}`, `${plan.frames} frames`, `${plan.seconds.toFixed(1)} s`];
   if (plan.rounded && plan.rounded.width !== plan.width)
     parts.push(`${plan.rounded.width} → ${plan.width} px for ${codecLabel(plan.codec)}`);
   else if (plan.rounded) parts.push(`${plan.rounded.height} → ${plan.height} px for ${codecLabel(plan.codec)}`);
+  // the MP4 fallback encodes it: the browser's H.264 cannot at this size (or there is none)
+  if (plan.software) parts.push(`${codecLabel(plan.codec)} in software`);
   if (plan.silent) parts.push('Narration is not recorded');
   return parts.join(' · ');
 }

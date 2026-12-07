@@ -10,12 +10,16 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { manualClock, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VideoRendererBackend, VideoRendererConfig } from '../backend.js';
-import { type VideoExportOptions, type VideoPlan, videoExport } from '../struct-plugin.js';
+import { H264WasmBackend, h264WasmSizeReason } from '../backends/h264-wasm.js';
+import { type VideoExportOptions, type VideoPlan, type VideoResult, videoExport } from '../struct-plugin.js';
+import { outputLine } from '../struct/animation-model.js';
+import { composedEncoders } from '../struct/encoders.js';
 
 // The codec of a format with none chosen (the package's `_spec`, Encoders): MP4 is H.264, the sides rounded to even
-// before H.264 is asked; a backend that cannot encode H.264 at the size is a refusal, never VP8 in an MP4. A fake
+// before H.264 is asked; a backend that cannot encode H.264 at the size is a refusal, never VP8 in an MP4; past the
+// browser's H.264 (or without WebCodecs) the MP4 fallback, the H.264 WASM encoder, up to its own bound. A fake
 // WebCodecs-shaped backend (formats and codecs), its H.264 refused at odd sides and past a size, as a browser's is.
 
 const Examples = new URL('../../../../../data/examples/', import.meta.url);
@@ -155,5 +159,104 @@ describe('MP4 is H.264 unless another codec is chosen', () => {
     const p = await setupWith({ backend: containerBackend(browserAvc()) });
     const plan = await run<VideoPlan>(p, { animation: 'spin', format: 'webm', ...frame(596, 577) }, { dryRun: true });
     expect(plan.value).toMatchObject({ format: 'webm', codec: 'vp8', height: 577 });
+  });
+});
+
+/** No WebCodecs: Mediabunny's answer where no encoder exists. */
+const noWebCodecs: VideoRendererBackend = {
+  name: 'No WebCodecs',
+  dimensionAlignment: 1,
+  getParams: async () => {
+    throw new Error('No video encoder is available.');
+  },
+  validate: async () => undefined,
+  create: async () => {
+    throw new Error('No video encoder is available.');
+  },
+};
+
+/** The sample entry of an MP4's first video track: the four letters after `stsd`'s count (`avc1`). */
+function sampleEntry(file: Uint8Array): string {
+  const text = new TextDecoder('latin1').decode(file);
+  const at = text.indexOf('stsd');
+  return at < 0 ? '' : text.slice(at + 16, at + 20);
+}
+
+describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", () => {
+  it('composed by default with the default backend, lazily; none with a backend of its own or false', async () => {
+    const d = composedEncoders();
+    expect(d.fallback).toBeDefined();
+    expect(await d.fallback!()).toBe(H264WasmBackend);
+    expect(composedEncoders({ backend: noWebCodecs }).fallback).toBeUndefined();
+    expect(composedEncoders({ fallback: false }).fallback).toBeUndefined();
+    expect(await composedEncoders({ backend: noWebCodecs, fallback: H264WasmBackend }).fallback!()).toBe(
+      H264WasmBackend,
+    );
+  });
+
+  it('its own bound: H.264 level 5.1, at most 36,864 macroblocks (4096 × 2304) and 8688 px a side', () => {
+    for (const [w, h] of [
+      [4096, 2304],
+      [2304, 4096],
+      [3840, 2160],
+      [8688, 64],
+    ])
+      expect(h264WasmSizeReason(w, h), `${w} × ${h}`).toBeUndefined();
+    for (const [w, h] of [
+      [4098, 2304],
+      [4800, 2700],
+      [5120, 2880],
+      [8704, 16],
+    ])
+      expect(h264WasmSizeReason(w, h), `${w} × ${h}`).toBe('At most 4096 × 2304 for MP4');
+  });
+
+  it("a size past the browser's H.264: the plan is H.264 in software, the fallback loaded only then", async () => {
+    const fallback = vi.fn(async () => H264WasmBackend);
+    const p = await setupWith({ backend: containerBackend(browserAvc(2048)), fallback });
+    const small = await run<VideoPlan>(p, { animation: 'spin', ...frame(1920, 1080) }, { dryRun: true });
+    expect(small.value).toMatchObject({ codec: 'avc' });
+    expect(small.value?.software).toBeUndefined();
+    expect(fallback).not.toHaveBeenCalled();
+    const plan = await run<VideoPlan>(p, { animation: 'spin', ...frame(4096, 2304) }, { dryRun: true });
+    expect(plan.ok, plan.message).toBe(true);
+    expect(plan.value).toMatchObject({ format: 'mp4', codec: 'avc', width: 4096, height: 2304, software: true });
+    expect(fallback).toHaveBeenCalledOnce();
+    expect(outputLine(plan.value!)).toBe('4096 × 2304 · 120 frames · 4.0 s · H.264 in software');
+  });
+
+  it('past its own bound: a refusal naming the largest size, never another codec', async () => {
+    const backend = containerBackend(browserAvc(4096));
+    const p = await setupWith({ backend, fallback: H264WasmBackend });
+    const plan = await run<VideoPlan>(p, { animation: 'spin', ...frame(4800, 2700) }, { dryRun: true });
+    expect(plan.ok).toBe(false);
+    expect(plan.detail?.code).toBe('struct.video.no-encoder');
+    expect(plan.message).toBe('At most 4096 × 2304 for MP4');
+    const r = await run(p, { animation: 'spin', length: 0.1, fps: 10, ...frame(4800, 2700) });
+    expect(r.ok).toBe(false);
+    expect(backend.created).toEqual([]);
+  });
+
+  it("a codec chosen is not the fallback's: VP9 in an MP4 refused stays refused", async () => {
+    const backend = containerBackend(() => false);
+    const p = await setupWith({ backend, fallback: H264WasmBackend });
+    const vp9 = await run<VideoPlan>(
+      p,
+      { animation: 'spin', ...frame(64, 48), encoding: { codec: 'vp9' } },
+      { dryRun: true },
+    );
+    expect(vp9.value).toMatchObject({ codec: 'vp9' });
+    expect(vp9.value?.software).toBeUndefined();
+  });
+
+  it('no WebCodecs: an MP4 rendered by the WASM encoder, its sample entry avc1', async () => {
+    const p = await setupWith({ backend: noWebCodecs, fallback: H264WasmBackend });
+    const plan = await run<VideoPlan>(p, { animation: 'spin', ...frame(65, 49) }, { dryRun: true });
+    expect(plan.value).toMatchObject({ codec: 'avc', width: 64, height: 48, software: true });
+    const r = await run<VideoResult>(p, { animation: 'spin', length: 0.3, fps: 10, ...frame(65, 49) });
+    expect(r.ok, r.message).toBe(true);
+    expect(r.value!.file).toMatchObject({ type: 'video/mp4' });
+    expect(r.value!.file.name).toMatch(/\.mp4$/);
+    expect(sampleEntry(r.value!.file.bytes)).toBe('avc1');
   });
 });

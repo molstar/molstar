@@ -134,6 +134,8 @@ export interface VideoPlan {
   readonly animation: string;
   /** The frame's sides before an encoder's even sides (EC-394). */
   readonly rounded?: { readonly width: number; readonly height: number };
+  /** Encoded by the MP4 fallback (H.264 in software, the WASM encoder): the browser's cannot at this size, or has none. */
+  readonly software?: true;
   /** A drawn crop every frame, or the whole frame (Auto-crop with an animation, EC-396). */
   readonly crop: 'drawn' | 'whole';
   /** The story has narration, not recorded (EC-401). */

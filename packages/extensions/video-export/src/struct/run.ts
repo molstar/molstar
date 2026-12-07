@@ -15,7 +15,7 @@ import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import { codedError, isCodedError } from '@molstar/struct-plugin';
 import { frameRegion } from '@molstar/struct-plugin/features/export/render';
 import type { VideoRendererBackend, VideoRendererSession } from '../backend.js';
-import { alignmentOf, backendValues } from './encoders.js';
+import { alignmentOf, backendValues, type ComposedEncoders } from './encoders.js';
 import { defaultAnimation, playingTask, type TaskHost } from './tasks.js';
 import {
   type VideoCodec,
@@ -88,11 +88,15 @@ function narrated(host: TaskHost): boolean {
 }
 
 /** The plan Render would make, or a coded refusal: what the footer greys with. */
-export async function videoPlan(
-  host: TaskHost,
-  backend: VideoRendererBackend,
-  args: VideoExportArgs,
-): Promise<VideoPlan> {
+export async function videoPlan(host: TaskHost, encoders: ComposedEncoders, args: VideoExportArgs): Promise<VideoPlan> {
+  return (await planned(host, encoders, args)).plan;
+}
+
+/**
+ * The plan and the encoder it is for (the package's `_spec`, Encoders): the composed backend; for MP4 as H.264 the
+ * fallback where the backend cannot encode it at the size (or at all): its refusal stands, never another codec.
+ */
+async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoExportArgs) {
   const r = resolveArgs(host, args);
   const exp = host.ctx.models.export;
   const plan = exp.resolve({ ...r.frame, format: 'rgba' });
@@ -102,19 +106,32 @@ export async function videoPlan(
   const { width: w0, height: h0 } = frameRegion(plan.width, plan.height, crop);
   const format = args.format ?? VideoDefaults.format;
   const asked = codecAsked(args, format);
-  let probe: Awaited<ReturnType<typeof encoderFor>>;
-  let width: number;
-  let height: number;
-  if (asked) {
-    // the codec known first: the sides rounded to its alignment before it is asked (H.264 refuses an odd side, EC-394)
-    ({ width, height } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, asked)));
-    probe = await encoderFor(backend, { width, height, fps: r.fps }, args, format, asked);
-  } else {
-    probe = await encoderFor(backend, { width: w0, height: h0, fps: r.fps }, args, format);
-    ({ width, height } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, probe.codec)));
+  const sized = async (backend: VideoRendererBackend, hint: boolean) => {
+    if (asked) {
+      // the codec known first: the sides rounded to its alignment before it is asked (H.264 refuses an odd side)
+      const { width, height } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, asked));
+      const probe = await encoderFor(backend, { width, height, fps: r.fps }, args, format, asked, hint);
+      return { width, height, probe };
+    }
+    const probe = await encoderFor(backend, { width: w0, height: h0, fps: r.fps }, args, format);
+    const { width, height } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, probe.codec));
     if (width !== w0 || height !== h0) await encoderFor(backend, { width, height, fps: r.fps }, args, format);
+    return { width, height, probe };
+  };
+  let backend = await encoders.backend();
+  let software = false;
+  let s: Awaited<ReturnType<typeof sized>>;
+  try {
+    s = await sized(backend, true);
+  } catch (e) {
+    if (!(encoders.fallback && format === 'mp4' && asked === 'avc' && isCodedError(e))) throw e;
+    if (e.code !== 'struct.video.no-encoder') throw e;
+    backend = await encoders.fallback();
+    s = await sized(backend, false);
+    software = true;
   }
-  return {
+  const { width, height, probe } = s;
+  const out: VideoPlan = {
     width,
     height,
     frames: r.frames,
@@ -124,10 +141,12 @@ export async function videoPlan(
     codec: probe.codec,
     animation: r.animation,
     ...(width !== w0 || height !== h0 ? { rounded: { width: w0, height: h0 } } : {}),
+    ...(software ? { software: true } : {}),
     crop: r.drawn ? 'drawn' : 'whole',
     ...(r.animation === 'story' && narrated(host) ? { silent: true } : {}),
     name: videoFileName(baseName(host, args, r.animation), probe.format),
   };
+  return { plan: out, backend, r };
 }
 
 /**
@@ -144,6 +163,7 @@ async function encoderFor(
   args: VideoExportArgs,
   format: VideoFormat,
   codec = args.encoding?.codec,
+  hint = true,
 ) {
   try {
     return await backendValues(backend, config, {
@@ -158,7 +178,9 @@ async function encoderFor(
       'struct.video.no-encoder',
       /no video encoder/i.test(text)
         ? 'This browser cannot encode video'
-        : `${text}: try a smaller size or another codec`,
+        : hint
+          ? `${text}: try a smaller size or another codec`
+          : text,
       undefined,
       e,
     );
@@ -195,14 +217,13 @@ async function saveScene(host: TaskHost) {
 /** Renders and encodes the animation; the result's file is the encoder's whole output (held in memory, EC-400). */
 export async function runVideo(
   host: TaskHost,
-  backend: VideoRendererBackend,
+  encoders: ComposedEncoders,
   args: VideoExportArgs,
   signal: AbortSignal,
   progress: Progress,
 ): Promise<VideoResult> {
   const { ctx, engine } = host;
-  const plan = await videoPlan(host, backend, args);
-  const r = resolveArgs(host, args);
+  const { plan, backend, r } = await planned(host, encoders, args);
   const transparent = plan.codec === 'vp9' && args.encoding?.alpha === 'keep';
   const config = { width: plan.width, height: plan.height, fps: plan.fps };
   const { values } = await encoderFor(backend, config, args, plan.format, plan.codec);
