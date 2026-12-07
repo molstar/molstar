@@ -76,7 +76,7 @@ const EffectRows = ['sharpening', 'postprocessing/antialiasing'];
 describe('what the canvas composes shows; what it does not is hidden', () => {
   it('a canvas composing every effect and pass: every row, the effects’ order', async () => {
     const m = await on(Everything);
-    expect(lookParts(m.card)).toEqual(expect.arrayContaining([...Effects, 'illumination']));
+    expect(lookParts(m.card)).toEqual(expect.arrayContaining([...Effects, 'illumination', 'effectOrder']));
     for (const path of [...PassRows, ...EffectRows])
       for (const row of deviceRow(m, path)) expect(row, path).toMatchObject({ hidden: false, reason: undefined });
   });
@@ -84,7 +84,7 @@ describe('what the canvas composes shows; what it does not is hidden', () => {
   it('a canvas composing nothing: no effect, no illumination, no order; the passes’ and effects’ device rows hidden', async () => {
     const m = await on({ effects: [], passes: {} });
     const parts = lookParts(m.card);
-    for (const id of [...Effects, 'illumination']) expect(parts, id).not.toContain(id);
+    for (const id of [...Effects, 'illumination', 'effectOrder']) expect(parts, id).not.toContain(id);
     expect(parts).toEqual(expect.arrayContaining(['background', 'lighting', 'fog', 'marking', 'camera', 'clipping']));
     for (const path of [...PassRows, ...EffectRows])
       for (const row of deviceRow(m, path)) expect(row.hidden, path).toBe(true);
@@ -93,6 +93,7 @@ describe('what the canvas composes shows; what it does not is hidden', () => {
   it('no canvas: every row shows (nothing known to hide)', async () => {
     const m = await on();
     expect(lookParts(m.card)).toEqual(expect.arrayContaining([...Effects, 'illumination']));
+    expect(lookParts(m.card)).not.toContain('effectOrder');
     for (const path of PassRows) for (const row of deviceRow(m, path)) expect(row.hidden, path).toBe(false);
   });
 
@@ -131,6 +132,25 @@ describe('what the device cannot draw is disabled, with why', () => {
       ]);
     // what it can draw stays enabled
     expect(deviceRow(m, 'sharpening').map((r) => r.reason)).toEqual([undefined, undefined]);
+  });
+});
+
+describe("the effects' order (a look section over the effects the canvas lists)", () => {
+  it('a row per effect of the output chain, its own order by default; an edit is the look’s, undone', async () => {
+    const m = await on(Everything);
+    const order = m.card.form('effectOrder');
+    expect(Object.keys(order.params)).toEqual(
+      expect.arrayContaining(['dof', 'toneMapping', 'antialiasing', 'sharpening']),
+    );
+    expect(order.values.value.toneMapping).toBe((order.params as PD.Params).toneMapping.defaultValue);
+    const steps = m.plugin.models.history.steps.value.length;
+    order.set('sharpening', -40);
+    await m.plugin.settle();
+    expect(m.plugin.models.canvas.look().value.effectOrder).toMatchObject({ sharpening: -40 });
+    expect(m.plugin.models.history.steps.value.length).toBe(steps + 1);
+    await m.plugin.commands.run('history.undo', {});
+    await m.plugin.settle();
+    expect(order.values.value.sharpening).toBe((order.params as PD.Params).sharpening.defaultValue);
   });
 });
 

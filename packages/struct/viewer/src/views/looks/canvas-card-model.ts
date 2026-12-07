@@ -32,7 +32,14 @@ import {
   canvasLookPatch,
   canvasLookValues,
 } from '@molstar/struct-plugin/features/canvas/look-params';
-import { deviceParamsOf, disableDevice, disableLookSection, drawnParamsKey, lookSectionShown } from './canvas-drawn.js';
+import {
+  deviceParamsOf,
+  disableDevice,
+  disableLookSection,
+  drawnParamsKey,
+  lookSectionShown,
+  orderValues,
+} from './canvas-drawn.js';
 
 /** The device's groups (the canvas's design: Performance, Graphics backend, XR), then the camera and the controls. */
 export const DeviceGroups: readonly (readonly [id: DeviceGroup, title: string, keys: readonly string[]])[] = [
@@ -112,6 +119,7 @@ export const CanvasCardLayout: readonly {
       ['bloom', 'Bloom'],
       ['glowLight', 'Glow light'],
       ['toneMapping', 'Tone mapping'],
+      ['effectOrder', 'Effect order'],
     ],
   },
   { id: 'marking', title: 'Marking', open: false, parts: [['marking', 'Marking']] },
@@ -143,6 +151,7 @@ function formValues(
   drawn: CanvasDrawn | undefined,
 ): Record<string, unknown> {
   const v = canvasLookValues(look, id);
+  if (id === 'effectOrder') return orderValues(drawn, v);
   if (!wrapped || id !== 'background') return v;
   const { style, ...rest } = v;
   return { ...rest, styles: { style } };
@@ -265,7 +274,7 @@ export class CanvasCardModel {
   /** A look section of the layout, its forms over the look (the background's with the offered styles as presets). */
   #section(s: (typeof CanvasCardLayout)[number], styles: readonly BackgroundStyle[]): CanvasCardSection {
     const drawn = this.#drawn.value;
-    const lookParams = canvasLookParams();
+    const lookParams = canvasLookParams(drawn?.order);
     const params = { ...lookParams, background: backgroundParams(lookParams.background, styles) };
     const look = this.#look.value;
     const wrapped = this.#wrapped;

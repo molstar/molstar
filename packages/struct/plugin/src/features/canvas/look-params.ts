@@ -42,6 +42,7 @@ export const CanvasLookSections = [
   'bloom',
   'glowLight',
   'toneMapping',
+  'effectOrder',
   'marking',
   'camera',
   'clipping',
@@ -64,8 +65,11 @@ const MarkingKeys = [
   'colorMarker',
 ] as const;
 
-/** Every section's params: the engine's, by the look's item names. */
-export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
+/**
+ * Every section's params: the engine's, by the look's item names. The effects' order is the canvas's (`order`: the
+ * engine's param over the effects it lists, `models.canvas.drawn`), no row where it lists none.
+ */
+export function canvasLookParams(order?: PD.Any): Record<CanvasLookSection, PD.Params> {
   const camera = (C.camera as Group).params as Record<string, PD.Any>;
   const clipping = (C.cameraClipping as Group).params as Record<string, PD.Any>;
   return {
@@ -90,6 +94,7 @@ export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
     bloom: { bloom: PP.bloom },
     glowLight: { glowLight: PP.glowLight },
     toneMapping: { toneMapping: PP.toneMapping },
+    effectOrder: order ? { ...(order as Group).params } : {},
     fog: { fog: C.cameraFog },
     illumination: pickParams((C.illumination as Group).params, IlluminationLook),
     marking: {
@@ -125,6 +130,8 @@ const effect = (m: { name: string; params?: object }): LookEffect =>
 export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): Record<string, unknown> {
   if (isEffect(section)) return { [section]: mapped(look[section]) };
   switch (section) {
+    case 'effectOrder':
+      return { ...(look.effectOrder ?? {}) };
     case 'background':
       return { color: look.background.color, transparent: look.background.transparent, style: look.background.style };
     case 'lighting':
@@ -169,6 +176,8 @@ export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): 
 export function canvasLookPatch(section: CanvasLookSection, v: Record<string, any>): CanvasLookPatch {
   if (isEffect(section)) return { [section]: effect(v[section]) };
   switch (section) {
+    case 'effectOrder':
+      return { effectOrder: { ...v } };
     case 'background':
       return { background: { color: v.color, transparent: v.transparent, style: v.style } };
     case 'lighting': {

@@ -39,13 +39,13 @@ export interface ShownMark {
 export interface CanvasDrawn {
   /** The effects the canvas lists (`Canvas3D.effects`), by id (its key in the canvas's post-processing props). */
   readonly effects: readonly string[];
-  /** The optional passes its context composes (`Canvas3DContext.Attribs.passes`), by kind (`illumination`, `volume`…). */
+  /** The optional passes its context composes (`Canvas3DContext.Attribs.passes`), by kind (`illumination`…). */
   readonly passes: readonly string[];
   /** Why the device cannot draw a feature (`getUnsupportedReasons`), by effect id or pass kind; drawn ones absent. */
   readonly unsupported: Readonly<Record<string, string>>;
   /**
-   * The order of the output chain's effects the canvas lists (`postprocessing.priority`, the engine's param: a field per
-   * effect, its own order by default); none where it lists no effect of the chain.
+   * The order of the output chain's effects the canvas lists (`postprocessing.priority`, the engine's param: a field
+   * per effect, its own order by default); none where it lists no effect of the chain.
    */
   readonly order?: PD.Any;
   /** The display range in effect, said as the engine says it (`describeDisplayRange`: `HDR: on (this screen)`…). */

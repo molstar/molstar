@@ -80,6 +80,12 @@ function patchProblem(patch: CanvasLookPatch) {
   for (const [section, items] of Object.entries(patch ?? {})) {
     if (!Sections.has(section))
       return { message: `No look item "${section}"`, code, field: 'look', data: { allowed: [...Sections] } };
+    // the effects' order: by effect id (an effect not listed yet kept as given), each a number
+    if (section === 'effectOrder') {
+      const bad = Object.entries((items as object) ?? {}).find(([, v]) => typeof v !== 'number' || !Number.isFinite(v));
+      if (bad) return `The order of "${bad[0]}" is not a number`;
+      continue;
+    }
     for (const item of Object.keys((items as object) ?? {}))
       if (!(item in look[section]))
         return {
@@ -249,8 +255,8 @@ export const CanvasFeature: StructFeature = {
           applyDevice(v.canvas.canvas3d, v.canvas.context, device(), v.canvas.text ?? true),
         );
     };
-    // what the attached canvas draws (its effects, its passes, what the device cannot draw, the display range in effect):
-    // made again as they change (plugin › Canvas › Look and device)
+    // what the attached canvas draws (its effects, its passes, what the device cannot draw, the display range in
+    // effect): made again as they change (plugin › Canvas › Look and device)
     let drawnView: unknown;
     const refreshDrawn = () => {
       const v = ctx.views.value[0];
@@ -328,6 +334,9 @@ export const CanvasFeature: StructFeature = {
         }
         const drawn = model.drawn.value;
         if (drawn) {
+          // the order over the effects the canvas lists: theirs where the write names none (a reset to the defaults)
+          const own = drawn.order ? PD.getDefaultValues((drawn.order as PD.Group<PD.Params>).params) : {};
+          next = { ...next, effectOrder: { ...own, ...next.effectOrder } };
           // an effect this device cannot draw reads off whatever was asked (the engine turns it off): the look's kept
           for (const [section, id] of Object.entries(LookEffectIds))
             if (drawn.unsupported[id]) next = { ...next, [section]: now[section as keyof typeof LookEffectIds] };

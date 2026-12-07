@@ -58,6 +58,12 @@ export interface CanvasLook {
   readonly glowLight?: LookEffect;
   /** The output step's tone mapping; absent in a look saved before it. */
   readonly toneMapping?: LookEffect;
+  /**
+   * The order of the output chain's effects where their groups and constraints leave it open (`postprocessing.priority`:
+   * lower runs earlier), by effect id; an effect not in it runs at its own order. Absent in a look saved before it: read
+   * with today's order (the defaults' empty map).
+   */
+  readonly effectOrder?: Readonly<Record<string, number>>;
   readonly fog: { readonly on: boolean; readonly intensity: number };
   /** Its look; its iteration budget is the device's. */
   readonly illumination: LookEffect;
@@ -143,7 +149,7 @@ export const CanvasPropSides = {
     bloom: L,
     glowLight: L,
     toneMapping: L,
-    // the output chain's order of effects (hidden; each canvas's effect list fills it): not in the look yet
+    // the output chain's order of effects: the look's `effectOrder`
     priority: L,
   },
   marking: L,
@@ -282,6 +288,7 @@ export function lookOf(p: Canvas3DProps): CanvasLook {
     bloom: effectOf(p.postprocessing.bloom as Mapped, onDefaults(PP.bloom)),
     glowLight: effectOf(p.postprocessing.glowLight as Mapped, onDefaults(PP.glowLight)),
     toneMapping: effectOf(p.postprocessing.toneMapping as Mapped, onDefaults(PP.toneMapping)),
+    effectOrder: { ...(p.postprocessing.priority ?? {}) },
     fog: {
       on: p.cameraFog.name === 'on',
       intensity: p.cameraFog.name === 'on' ? p.cameraFog.params.intensity : 15,

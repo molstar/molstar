@@ -89,6 +89,8 @@ export function propsOfLook(look: CanvasLookPatch, now: Canvas3DProps): PartialC
     const m = mappedOf(look[section] as LookEffect, now.postprocessing[key] as Mapped, onDefaults(PP[key]));
     if (m) pp[key] = m;
   }
+  // the order as a whole: an effect it does not name runs at its own order (a look saved before it: today's)
+  if (look.effectOrder) pp.priority = { ...look.effectOrder };
   if (fog) {
     const on = fog.on ?? now.cameraFog.name === 'on';
     const intensity = fog.intensity ?? (now.cameraFog.name === 'on' ? now.cameraFog.params.intensity : 15);

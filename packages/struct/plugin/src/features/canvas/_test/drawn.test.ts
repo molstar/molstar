@@ -11,6 +11,8 @@ import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes'
 import type { StructPluginInternals } from '../../../plugin.js';
 import { DefaultStructPluginSpec } from '../../../spec-default.js';
 import { testStructPlugin } from '../../../testing.js';
+import { engineLook, patchLook } from '../look.js';
+import { propsOfLook } from '../view-props.js';
 import { type StandInComposition, standInCanvasHost } from './stand-in.js';
 
 // What the attached canvas draws (plugin › Canvas › Look and device): the canvas's own effects and its context's
@@ -118,5 +120,39 @@ describe("an engine-side write keeps the look's effects", () => {
     await q!.settle();
     expect(q!.models.canvas.look().value.outline.on).toBe(false);
     expect(q!.models.canvas.look().value.occlusion.on).toBe(true);
+  });
+});
+
+describe("the effects' order in the look (`effectOrder`, the canvas's `postprocessing.priority`)", () => {
+  it('`canvas.set` takes it by effect id and the canvas draws it; a non-number is refused', async () => {
+    const standIn = await attached({ effects: DefaultCanvasEffects });
+    const r = await q!.commands.run('canvas.set', { look: { effectOrder: { sharpening: -30 } } });
+    expect(r.ok).toBe(true);
+    await q!.settle();
+    expect(q!.models.canvas.look().value.effectOrder).toEqual({ sharpening: -30 });
+    expect(standIn.props.postprocessing.priority).toEqual({ sharpening: -30 });
+    const bad = await q!.commands.run('canvas.set', { look: { effectOrder: { sharpening: 'first' as never } } });
+    expect(bad).toMatchObject({ ok: false, code: 'invalid', message: 'The order of "sharpening" is not a number' });
+  });
+
+  it("an older look (none) is read with today's order; an engine write to the defaults fills the listed effects' own", async () => {
+    const standIn = await attached({ effects: DefaultCanvasEffects });
+    // a look saved before the order, read over the defaults (a session, a step: `patchLook(lookDefaults, saved)`)
+    const { effectOrder: _, ...older } = engineLook();
+    const read = patchLook(engineLook(), older as never);
+    expect(read.effectOrder).toEqual({});
+    // drawn with an empty order (the effects' own) over the order a canvas had
+    const now = {
+      ...standIn.props,
+      postprocessing: { ...standIn.props.postprocessing, priority: { sharpening: -30 } },
+    };
+    expect(propsOfLook(read, now).postprocessing?.priority).toEqual({});
+    // the engine resetting the canvas to the defaults (an empty order): the look reads the effects' own order
+    await q!.commands.run('canvas.set', { look: { effectOrder: { sharpening: -30 } } });
+    q!.host.engine.setCanvas3DProps({ postprocessing: { ...standIn.props.postprocessing, priority: {} } });
+    await q!.settle();
+    const own: Record<string, number> = {};
+    for (const e of DefaultCanvasEffects) if ('stage' in e) own[e.id] = e.order;
+    expect(q!.models.canvas.look().value.effectOrder).toEqual(own);
   });
 });

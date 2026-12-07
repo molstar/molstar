@@ -41,8 +41,9 @@ const reasonOf = (d: CanvasDrawn, f: Feature) => {
   return r ? `${r[0].toUpperCase()}${r.slice(1)}.` : undefined;
 };
 
-/** Whether a look section shows: what the canvas composes (every one with no canvas). */
+/** Whether a look section shows: what the canvas composes (every one with no canvas); the order where it has one. */
 export function lookSectionShown(drawn: CanvasDrawn | undefined, section: CanvasLookSection): boolean {
+  if (section === 'effectOrder') return !!drawn?.order;
   const f = LookFeatures[section];
   return !drawn || !f || composed(drawn, f);
 }
@@ -88,9 +89,15 @@ export function disableDevice(form: ParamsFormModel, drawn: CanvasDrawn | undefi
   }
 }
 
-/** What of `drawn` the params depend on (the rows hidden, the order's fields, the display range): made again when it changes. */
+/** What of `drawn` the params depend on (the rows hidden, the order's fields, the display range): made again then. */
 export function drawnParamsKey(drawn: CanvasDrawn | undefined): string {
   if (!drawn) return '';
   const order = Object.keys((drawn.order as PD.Group<PD.Params> | undefined)?.params ?? {});
   return JSON.stringify([drawn.effects, drawn.passes, order, drawn.displayRange]);
+}
+
+/** The order section's values: the canvas's own order of each effect it lists, the look's over it. */
+export function orderValues(drawn: CanvasDrawn | undefined, values: Record<string, unknown>): Record<string, unknown> {
+  const order = drawn?.order as PD.Group<PD.Params> | undefined;
+  return order ? { ...PD.getDefaultValues(order.params), ...values } : values;
 }
