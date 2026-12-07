@@ -386,6 +386,11 @@
   &[aria-current] {
     color: var(--msui-accent);
   }
+
+  /* The ring inside the row (styles §8.5): outside it, the rows' scroll cuts it to its top and bottom lines. */
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 .listIndex {
