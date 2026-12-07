@@ -8,12 +8,20 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import { OutlineProducer } from '@molstar/graphics/canvas3d/effects/outline';
+import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
+import type { PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
+import type { CanvasEffect } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import { backendsOf, domCanvasHost } from '../index.js';
 import { hostCanvasHost } from '../host.js';
+import { defaultPlugin } from './fixture.js';
 
 // The page's canvas host (viewer › Ports › Canvas host): a canvas in its container while attached, its observers and
-// listeners removed with it, and nothing left when creating fails half way. The graphics context and Canvas3D are
-// stand-ins (jsdom has no WebGL); the ResizeObserver and the media query are stubs that count.
+// listeners removed with it, and nothing left when creating fails half way; what it draws, the built-in effects and
+// passes unless a host gives fewer. The graphics context and Canvas3D are stand-ins (jsdom has no WebGL); the
+// ResizeObserver and the media query are stubs that count.
 
 const observers: { observed: Element[]; disconnected: boolean; fire(): void }[] = [];
 const queries: { listeners: Set<() => void> }[] = [];
@@ -103,6 +111,63 @@ describe('domCanvasHost', () => {
     create.mockClear();
     (await hostCanvasHost({ allowMajorPerformanceCaveat: true })(container, {}).create()).dispose();
     expect(create.mock.calls[0][3]).toMatchObject({ failIfMajorPerformanceCaveat: false });
+  });
+
+  it('composes the built-in effects and optional passes, as the headless host does; a host may give fewer', async () => {
+    stubPage();
+    const create = vi.spyOn(Canvas3DContext, 'create').mockImplementation(async () => fakeContext());
+    const made = vi
+      .spyOn(Canvas3D, 'create')
+      .mockReturnValue({ dispose: vi.fn(), handleResize: vi.fn(), tick: vi.fn() } as never);
+    const container = document.createElement('div');
+    document.body.append(container);
+    (await domCanvasHost(container).create()).dispose();
+    expect(create.mock.calls[0][3]).toMatchObject({ passes: DefaultPasses });
+    expect(made.mock.calls[0][3]).toEqual({ effects: DefaultCanvasEffects });
+    // a host's canvas (the app's) takes the defaults too
+    (await hostCanvasHost({})(container, {}).create()).dispose();
+    expect(create.mock.calls[1][3]).toMatchObject({ passes: DefaultPasses });
+    expect(made.mock.calls[1][3]).toEqual({ effects: DefaultCanvasEffects });
+    // fewer: what the host gives, nothing added
+    (await domCanvasHost(container, { effects: [OutlineProducer], passes: {} }).create()).dispose();
+    expect(create.mock.calls[2][3]).toMatchObject({ passes: {} });
+    expect(made.mock.calls[2][3]).toEqual({ effects: [OutlineProducer] });
+  });
+
+  it("draws a look's occlusion and outline: the canvas lists them, their values reach it", async () => {
+    stubPage();
+    // the canvas made is a stand-in composed as the host asks (its effects listed, its context's passes)
+    let effects: Iterable<CanvasEffect> | undefined;
+    let passes: PassSet | undefined;
+    let canvas3d: Canvas3D | undefined;
+    vi.spyOn(Canvas3DContext, 'create').mockImplementation(async (_c, _a, _b, attribs) => {
+      passes = attribs?.passes as PassSet;
+      const { context } = standInCanvasHost([400, 300], { passes });
+      return Object.assign(context, { pixelScale: 1, syncPixelScale: vi.fn() });
+    });
+    vi.spyOn(Canvas3D, 'create').mockImplementation((_c, _p, _a, options) => {
+      effects = options?.effects as Iterable<CanvasEffect>;
+      const standIn = standInCanvasHost([400, 300], { effects, passes });
+      canvas3d = Object.assign(standIn.canvas3d, { handleResize: vi.fn() });
+      return canvas3d;
+    });
+    const container = document.createElement('div');
+    document.body.append(container);
+    const plugin = await defaultPlugin();
+    try {
+      await plugin.attachCanvas(domCanvasHost(container));
+      await plugin.commands.run('canvas.set', { look: { occlusion: { on: true }, outline: { on: true } } });
+      await plugin.settle();
+      if (!canvas3d) throw new Error('no canvas made');
+      expect(canvas3d.effects.has('occlusion')).toBe(true);
+      expect(canvas3d.effects.has('outline')).toBe(true);
+      expect(canvas3d.props.postprocessing.occlusion.name).toBe('on');
+      expect(canvas3d.props.postprocessing.outline.name).toBe('on');
+      expect(plugin.models.canvas.drawn.value?.effects).toEqual(expect.arrayContaining(['occlusion', 'outline']));
+      expect(plugin.models.canvas.drawn.value?.passes).toContain('illumination');
+    } finally {
+      await plugin.dispose();
+    }
   });
 
   it('a context that cannot be made leaves no canvas', async () => {

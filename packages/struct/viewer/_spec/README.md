@@ -1366,21 +1366,38 @@ Screenshot (`view.export`). Each row runs its command.
 Settings' first part (`CanvasSections`, viewer › Settings; the toolbar's Canvas settings opens Settings at it): one
 search with the rest of Settings (ui's `formSearch`, styles §8.4: a section with no match hides, one that matches
 opens), `CanvasCardModel`'s look sections as expandable wells (a form of one row draws no heading), in the design's
-order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of field,
-bloom), Marking, Camera, Clipping, then extensions' `canvas-section` parts. The model's This device section (the
-canvas's design: Performance, Graphics backend, XR, Camera and controls) is not drawn: the device's rows are the
-preferences' groups (the same settings). Marking has one row of the look's own beside the engine's: Adapt the selection
-color (`marking.adaptive`, off by default: plugin › Selection › Marks). Each look section is the one form over the
-engine's params (`canvasLookParams`, plugin › Canvas › Look and device): each row's edit is a transaction on its section
-of the look (`models.canvas.edit(view, section)`, `canvas.set` with the section as the row makes it: every reader of the
-look has it at once, a drag one step); a device row's on its setting (`setting:device/<key>`, `settings.set`, no step;
-Settings' rows of the same setting are the same key). The forms load in place when the look and the device change (an
-undo, another view); a row held by its press keeps what is being edited. The background's style carries the offered
-background styles (plugin › Canvas › Background styles) as its Presets: a flat group around the style (v5's Presets menu
-over it), none offered no group; followed (`sectionList`: a style offered or taken while the card is open makes the
-Background section again). Every v5 canvas setting is a row (a test reads v5's `SimpleSettingsParams` from its source):
-its look items are the engine's own params (Clipping's Near beside Far, the engine's `cameraClipping.near`), the
-device's v5's groups; the trackball's spin is the device's (and the toolbar's Spin), the layout the shell's.
+order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of field, bloom,
+glow light, tone mapping, effect order), Marking, Camera, Clipping, then extensions' `canvas-section` parts. The model's
+This device section (the canvas's design: Performance, Graphics backend, XR, Camera and controls) is not drawn: the
+device's rows are the preferences' groups (the same settings). Marking has one row of the look's own beside the
+engine's: Adapt the selection color (`marking.adaptive`, off by default: plugin › Selection › Marks). Each look section
+is the one form over the engine's params (`canvasLookParams`, plugin › Canvas › Look and device): each row's edit is a
+transaction on its section of the look (`models.canvas.edit(view, section)`, `canvas.set` with the section as the row
+makes it: every reader of the look has it at once, a drag one step); a device row's on its setting
+(`setting:device/<key>`, `settings.set`, no step; Settings' rows of the same setting are the same key). The forms load
+in place when the look and the device change (an undo, another view); a row held by its press keeps what is being
+edited. The background's style carries the offered background styles (plugin › Canvas › Background styles) as its
+Presets: a flat group around the style (v5's Presets menu over it), none offered no group; followed (`sectionList`: a
+style offered or taken while the card is open makes the Background section again). Every v5 canvas setting is a row (a
+test reads v5's `SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near
+beside Far, the engine's `cameraClipping.near`), the device's v5's groups; the trackball's spin is the device's (and the
+toolbar's Spin), the layout the shell's.
+
+**What the canvas draws** (`views/looks/canvas-drawn.ts`, over `models.canvas.drawn`, plugin › Canvas › Look and device;
+the classic UI's rule, its `limitCanvasSettings`): a row of what the canvas does not compose is hidden (an effect
+section it does not list; illumination, multi-sampling and the volumes' resolution where its context lacks the pass,
+illumination's budget and pace with it; sharpening and antialiasing where it does not list them), a row the device
+cannot draw is disabled with the device's reason (`ParamsFormModel.disable`: an effect's row, illumination's whole
+section, the device's rows), the display range's row's help ends with what is in effect ("HDR: not available (this
+screen is not HDR)": `SettingsViewModel.help`, the form's host help, followed in place). The effects' order (Effect
+order, after tone mapping) is a row per effect of the output chain the canvas lists, the engine's own param (its own
+order by default, why its place is decided in the description), the look's `effectOrder` over it. With no canvas every
+row shows and the order has none. The card's sections and Settings' device groups are made again where the rows change
+(a canvas attached, another: the effects, passes and order listed, never the display range, so a screen change replaces
+no form, keeps the focus and a held row), the reasons set again otherwise (another backend); a form replaced holds no
+subscription of its own (`ParamsFormModel` has nothing to dispose). Why: a setting the canvas cannot draw would change
+nothing the person sees; a pass the host did not compose is not this viewer's to offer. Tested per row on the testing
+canvas (`canvas-drawn.test.ts`).
 
 ## Snapshots
 
@@ -1738,14 +1755,21 @@ stage's `[data-struct-canvas]` (`StructViewerOptions.canvasHost`), at creation, 
 allows either; at creation the first load draws with no attach after it). `create` puts a canvas filling the container,
 makes the graphics context on the first of the default backends (its own asset manager reads only the graphics layer's
 files; every location a person or a file names goes through the plugin's assets port and its read policy), then
-`Canvas3D`; it resizes with the container (a `ResizeObserver`) and with the device pixel ratio (a media query on the
-current ratio, made again at each change). **A resize is sized and drawn in the observer's callback** (`handleResize`,
-then a `tick`: the callback runs after layout and before paint), and a size the canvas has (the container's fractional
-box in device pixels: ratio and pixel scale in) sets nothing, and a hidden container (0 × 0) keeps the last size: sizing
-a canvas clears it, so a draw a frame later (`requestResize`) showed a blank frame at each step of a drag, the panels'
-blink. The sequence band's canvas (Seq*'s surface) does the same on its own. A create that fails half way disposes what
-it made (the context, the canvas) before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes
-the listener, disposes `Canvas3D` and the context and removes the canvas. Why in the viewer: it is the page's, and
+`Canvas3D`. **What it draws is composed here** (`DomCanvasOptions.effects`, `passes`): the built-in effects
+(`DefaultCanvasEffects`) and every optional pass (`DefaultPasses`) unless a host gives fewer, as the headless host does
+(`@molstar/plugin-headless`'s screenshot helper). Why: a canvas lists what it draws, and one given none draws no
+occlusion, shadow, outline, bloom, glow light, depth of field, tone mapping, antialiasing, sharpening, illumination,
+multi-sampling or clip ghost, its look's values kept, never drawn; the default effects' code is on the bundle that
+composes them (the viewer's root, which the plugin's entries never import). Tested with a stand-in canvas composed as
+asked (`dom-canvas-host.test.ts`): the defaults, fewer, a look's occlusion and outline listed and reaching the canvas;
+it resizes with the container (a `ResizeObserver`) and with the device pixel ratio (a media query on the current ratio,
+made again at each change). **A resize is sized and drawn in the observer's callback** (`handleResize`, then a `tick`:
+the callback runs after layout and before paint), and a size the canvas has (the container's fractional box in device
+pixels: ratio and pixel scale in) sets nothing, and a hidden container (0 × 0) keeps the last size: sizing a canvas
+clears it, so a draw a frame later (`requestResize`) showed a blank frame at each step of a drag, the panels' blink. The
+sequence band's canvas (Seq*'s surface) does the same on its own. A create that fails half way disposes what it made
+(the context, the canvas) before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes the
+listener, disposes `Canvas3D` and the context and removes the canvas. Why in the viewer: it is the page's, and
 `@molstar/graphics` is the viewer's only for it (Names). **XR** is the viewer's too (plugin › Canvas › Look and device):
 the viewer wraps the host it is given (`withXr`) and follows the engine's XR of the canvas it made (`XrPort`,
 `viewer.xr`: `supported`, `presenting`, `set`), let go when the canvas goes; `view.xr` enters and leaves (refused, with

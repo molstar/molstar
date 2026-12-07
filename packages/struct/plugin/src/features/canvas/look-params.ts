@@ -12,7 +12,16 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
-import { type CanvasLook, type CanvasLookPatch, IlluminationLook, type LookEffect, markTonesOf, PP } from './look.js';
+import {
+  type CanvasLook,
+  type CanvasLookPatch,
+  IlluminationLook,
+  type LookEffect,
+  type LookEffectSection,
+  LookEffectIds,
+  markTonesOf,
+  PP,
+} from './look.js';
 
 type Group = PD.Group<any>;
 const C = Canvas3DParams as Record<string, PD.Any>;
@@ -33,6 +42,7 @@ export const CanvasLookSections = [
   'bloom',
   'glowLight',
   'toneMapping',
+  'effectOrder',
   'marking',
   'camera',
   'clipping',
@@ -40,17 +50,7 @@ export const CanvasLookSections = [
 export type CanvasLookSection = (typeof CanvasLookSections)[number];
 
 /** An effect section's one param: the engine's on/off mapped param. */
-const Effects = {
-  occlusion: 'occlusion',
-  shadow: 'shadow',
-  outline: 'outline',
-  depthOfField: 'dof',
-  bloom: 'bloom',
-  glowLight: 'glowLight',
-  toneMapping: 'toneMapping',
-} as const;
-type EffectSection = keyof typeof Effects;
-const isEffect = (s: string): s is EffectSection => s in Effects;
+const isEffect = (s: string): s is LookEffectSection => s in LookEffectIds;
 
 const MarkingKeys = [
   'highlightColor',
@@ -65,8 +65,11 @@ const MarkingKeys = [
   'colorMarker',
 ] as const;
 
-/** Every section's params: the engine's, by the look's item names. */
-export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
+/**
+ * Every section's params: the engine's, by the look's item names. The effects' order is the canvas's (`order`: the
+ * engine's param over the effects it lists, `models.canvas.drawn`), no row where it lists none.
+ */
+export function canvasLookParams(order?: PD.Any): Record<CanvasLookSection, PD.Params> {
   const camera = (C.camera as Group).params as Record<string, PD.Any>;
   const clipping = (C.cameraClipping as Group).params as Record<string, PD.Any>;
   return {
@@ -91,6 +94,7 @@ export function canvasLookParams(): Record<CanvasLookSection, PD.Params> {
     bloom: { bloom: PP.bloom },
     glowLight: { glowLight: PP.glowLight },
     toneMapping: { toneMapping: PP.toneMapping },
+    effectOrder: order ? { ...(order as Group).params } : {},
     fog: { fog: C.cameraFog },
     illumination: pickParams((C.illumination as Group).params, IlluminationLook),
     marking: {
@@ -126,6 +130,8 @@ const effect = (m: { name: string; params?: object }): LookEffect =>
 export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): Record<string, unknown> {
   if (isEffect(section)) return { [section]: mapped(look[section]) };
   switch (section) {
+    case 'effectOrder':
+      return { ...(look.effectOrder ?? {}) };
     case 'background':
       return { color: look.background.color, transparent: look.background.transparent, style: look.background.style };
     case 'lighting':
@@ -170,6 +176,8 @@ export function canvasLookValues(look: CanvasLook, section: CanvasLookSection): 
 export function canvasLookPatch(section: CanvasLookSection, v: Record<string, any>): CanvasLookPatch {
   if (isEffect(section)) return { [section]: effect(v[section]) };
   switch (section) {
+    case 'effectOrder':
+      return { effectOrder: { ...v } };
     case 'background':
       return { background: { color: v.color, transparent: v.transparent, style: v.style } };
     case 'lighting': {

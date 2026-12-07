@@ -21,10 +21,33 @@ import {
   Canvas3DParams,
   type Canvas3DProps,
 } from '@molstar/graphics/canvas3d/canvas3d';
+import { type CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { ImageTiles } from '@molstar/graphics/canvas3d/passes/image-tiles';
+import { PassRegistry, type PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import type { ImagePixelsOptions } from '@molstar/graphics/canvas3d/passes/image';
 import type { CanvasHost } from './engine/canvas-host.js';
 import { applyProps } from './features/canvas/view-props.js';
+
+/** What the stand-in canvas draws, as a real one is composed (`Canvas3DOptions.effects`, the context's passes). */
+export interface StandInComposition {
+  /**
+   * The effects its canvas lists (`Canvas3D.effects`): a value of an effect not listed is kept aside and read back as
+   * given, as Canvas3D's (`EffectList.apply`). None given: no list (an older canvas's shape).
+   */
+  readonly effects?: Iterable<CanvasEffect>;
+  /** The optional passes its context composes (`context.passes.set`). */
+  readonly passes?: PassSet;
+  /**
+   * A graphics context's backend and the programs it cannot run (by the program's shader code): what the device cannot
+   * draw (`getUnsupportedReasons`); the effects it cannot draw read off once set, as Canvas3D turns them off.
+   */
+  readonly graphics?: {
+    readonly backend: string;
+    readonly unsupported?: (code: unknown) => boolean;
+    /** Why illumination cannot be drawn here (the pass's own check), none: it can. */
+    readonly illumination?: string;
+  };
+}
 
 /**
  * A canvas host whose canvas keeps its props and camera as Canvas3D would, with no GPU: what the look and the camera
@@ -34,7 +57,7 @@ import { applyProps } from './features/canvas/view-props.js';
  */
 export function standInCanvasHost(
   size: readonly [number, number] = [640, 480],
-  options: { readonly deferredReset?: boolean } = {},
+  options: { readonly deferredReset?: boolean } & StandInComposition = {},
 ) {
   const sizeState = new State<readonly [number, number]>(size);
   const subject = () => new Subject<never>();
@@ -67,6 +90,37 @@ export function standInCanvasHost(
     camera.setState({ ...focus, ...snapshotOf(o) }, o.durationMs ?? 0, { easing: o.easing as never });
   };
   let pendingReset: Reset | undefined;
+  // as Canvas3D's: the effects listed, the values of those not listed kept aside and read back, the unsupported off
+  const effects = options.effects ? new EffectList(options.effects) : undefined;
+  const kept: Record<string, any> = {};
+  const g = options.graphics;
+  const graphics = g
+    ? {
+        capabilities: { backend: g.backend },
+        isProgramSupported: (code: unknown) => !g.unsupported?.(code),
+      }
+    : undefined;
+  // the illumination pass's own check of the device, as this graphics context answers it
+  const Illumination = options.passes?.illumination;
+  const passSet: PassSet | undefined =
+    options.passes && Illumination && g
+      ? {
+          ...options.passes,
+          illumination: Object.assign(class extends Illumination {}, { getUnsupportedReason: () => g.illumination }),
+        }
+      : options.passes;
+  const registry = passSet ? new PassRegistry(passSet) : undefined;
+  const limit = (next: Canvas3DProps) => {
+    if (!effects) return next;
+    const pp = { ...next.postprocessing } as Record<string, any>;
+    effects.apply(pp, kept);
+    for (const e of effects.all) {
+      const v = pp[e.id];
+      if (!v || v.name === 'off' || !graphics) continue;
+      if (e.programs.some((c) => !graphics.isProgramSupported(c))) pp[e.id] = { name: 'off', params: {} };
+    }
+    return { ...next, postprocessing: pp as Canvas3DProps['postprocessing'] };
+  };
   const wake = new Subject<void>();
   const commited = new BehaviorSubject(0);
   let idle = true;
@@ -88,11 +142,13 @@ export function standInCanvasHost(
       return idle;
     },
     camera,
+    ...(effects ? { effects } : {}),
+    ...(graphics ? { graphics } : {}),
     get props() {
-      return props;
+      return effects ? { ...props, postprocessing: { ...props.postprocessing, ...kept } } : props;
     },
     setProps(p: Partial<Canvas3DProps>) {
-      props = applyProps(props, p);
+      props = limit(applyProps(props, p));
       if (p.camera) camera.setState({ mode: props.camera.mode, fov: (props.camera.fov * Math.PI) / 180 });
     },
     requestCameraReset(o: Reset = {}) {
@@ -137,6 +193,7 @@ export function standInCanvasHost(
     contextLost: new Subject<number>(),
     contextRestored: new Subject<number>(),
     setProps: (p: Record<string, unknown>) => Object.assign(contextProps, p),
+    ...(registry ? { passes: { set: registry } } : {}),
     dispose: () => {},
   } as unknown as Canvas3DContext;
   const host: CanvasHost = {
@@ -153,7 +210,7 @@ export function standInCanvasHost(
     canvas3d,
     context,
     get props() {
-      return props;
+      return canvas3d.props;
     },
     contextProps,
     moves,

@@ -7,8 +7,8 @@
 // The `canvas` feature (plugin › Canvas › Look and device): the look per view (`plugin.models.canvas`, `canvas.set`
 // with the commit effect, a checkpoint level, the session's `look` per view), the background shown over it
 // (`canvas.set-shown-background`, a view effect, and `look.behavior.background-follows-ui`, off, never over a set
-// one), the device's settings (the `device` area of `plugin.models.settings`). Commands write the model; the model
-// writes each attached view.
+// one), the device's settings (the `device` area of `plugin.models.settings`), what the attached canvas draws
+// (`models.canvas.drawn`). Commands write the model; the model writes each attached view.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
@@ -25,13 +25,14 @@ import {
   type CanvasLookPatch,
   type ColorValue,
   engineLook,
+  LookEffectIds,
   lookOf,
   patchLook,
   sameLook,
 } from './look.js';
-import { CanvasModel } from './model.js';
+import { type CanvasDrawn, CanvasModel } from './model.js';
 
-export { CanvasModel } from './model.js';
+export { type CanvasDrawn, CanvasModel } from './model.js';
 export type { CanvasLook, CanvasLookPatch, ColorValue } from './look.js';
 export type { DeviceSettings } from './device.js';
 
@@ -72,13 +73,28 @@ export function lookDefaults(ctx: Pick<StructFeatureContext, 'config'>): CanvasL
   return d === 'engine' ? engineLook() : patchLook(engineLook(), d);
 }
 
-/** A patch's sections and their items checked against the look's: an unknown name is refused with the allowed ones. */
-function patchProblem(patch: CanvasLookPatch) {
+/**
+ * A patch's sections and their items checked against the look's: an unknown name is refused with the allowed ones. The
+ * effects' order is a map by effect id, each a number; with a canvas attached (`drawn`) an id it does not list is
+ * unknown.
+ */
+function patchProblem(patch: CanvasLookPatch, drawn: CanvasDrawn | undefined) {
   const look = engineLook() as unknown as Record<string, Record<string, unknown>>;
   const code = 'struct.canvas.unknown-item';
   for (const [section, items] of Object.entries(patch ?? {})) {
     if (!Sections.has(section))
       return { message: `No look item "${section}"`, code, field: 'look', data: { allowed: [...Sections] } };
+    if (section === 'effectOrder') {
+      if (!items || typeof items !== 'object' || Array.isArray(items))
+        return "The effects' order is a map by effect id, each a number";
+      const bad = Object.entries(items).find(([, v]) => typeof v !== 'number' || !Number.isFinite(v));
+      if (bad) return `The order of "${bad[0]}" is not a number`;
+      const listed = drawn && Object.keys((drawn.order as PD.Group<PD.Params> | undefined)?.params ?? {});
+      const unknown = listed && Object.keys(items).find((id) => !listed.includes(id));
+      if (unknown)
+        return { message: `No look item "effectOrder.${unknown}"`, code, field: 'look', data: { allowed: listed } };
+      continue;
+    }
     for (const item of Object.keys((items as object) ?? {}))
       if (!(item in look[section]))
         return {
@@ -107,7 +123,7 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
     view: true,
     coalesce: 'canvas.set',
     params: () => ({ view: optional(PD.Text(DefaultView)), look: PD.Value<CanvasLookPatch>({}) }),
-    check: (args) => patchProblem((args as { look: CanvasLookPatch }).look),
+    check: (args) => patchProblem((args as { look: CanvasLookPatch }).look, model.drawn.value),
     async run(args, _c, _s, options) {
       const id = viewId(args);
       // a person's background edit: theirs, whatever color (plugin › Canvas › The shown background)
@@ -214,11 +230,14 @@ export const CanvasFeature: StructFeature = {
     const device = () => ({ ...PD.getDefaultValues(DeviceParams), ...ctx.settings[DeviceArea] }) as DeviceSettings;
     // what writes a view loads with the first view (a plugin with no view never needs it); settle waits for it
     let props: Promise<typeof import('./view-props.js')> | undefined;
+    /** The view code once loaded: what the canvas draws is read at once then (an event's step sees it). */
+    let loaded: typeof import('./view-props.js') | undefined;
     let pending = 0;
     const changed = new Set<() => void>();
     const viewProps = <T>(f: (m: typeof import('./view-props.js')) => T) => {
       pending += 1;
-      return (props ??= import('./view-props.js')).then(f).finally(() => {
+      props ??= import('./view-props.js').then((m) => (loaded = m));
+      return props.then(f).finally(() => {
         pending -= 1;
         for (const fn of changed) fn();
       });
@@ -248,7 +267,44 @@ export const CanvasFeature: StructFeature = {
           applyDevice(v.canvas.canvas3d, v.canvas.context, device(), v.canvas.text ?? true),
         );
     };
+    // what the attached canvas draws (its effects, its passes, what the device cannot draw, the display range in
+    // effect): made again as they change (plugin › Canvas › Look and device)
+    let drawnView: unknown;
+    const refreshDrawn = () => {
+      const v = ctx.views.value[0];
+      drawnView = v;
+      if (!v) return model.setDrawn(undefined);
+      const read = ({ drawnOf }: typeof import('./view-props.js')) => {
+        if (drawnView === v) model.setDrawn(drawnOf(v.canvas.canvas3d, v.canvas.context, device().displayRange));
+      };
+      // read at once once the view code is in: the engine tells a new backend and its settings in one step, and the
+      // settings' handler reads what the new device draws
+      if (loaded) read(loaded);
+      else void viewProps(read);
+    };
+    let drawnSubs: { unsubscribe(): void }[] = [];
+    const followDrawn = () => {
+      for (const s of drawnSubs) s.unsubscribe();
+      drawnSubs = [];
+      const v = ctx.views.value[0];
+      if (v) {
+        const effects = (v.canvas.canvas3d as { effects?: { changed: Subscribable } }).effects;
+        const context = v.canvas.context as { passes?: { set?: { changed: Subscribable } }; changed?: Subscribable };
+        for (const s of [effects?.changed, context?.passes?.set?.changed, context?.changed])
+          if (s) drawnSubs.push(s.subscribe(refreshDrawn));
+        // every screen change (the context tells one only while its range is automatic): what is in effect said again
+        const screen = typeof matchMedia === 'function' ? matchMedia('(dynamic-range: high)') : undefined;
+        if (screen?.addEventListener) {
+          screen.addEventListener('change', refreshDrawn);
+          drawnSubs.push({ unsubscribe: () => screen.removeEventListener('change', refreshDrawn) });
+        }
+      }
+      refreshDrawn();
+    };
     const offs: (() => void)[] = [
+      () => {
+        for (const s of drawnSubs) s.unsubscribe();
+      },
       ctx.settle.add({
         collect: (out) => {
           if (pending) out.push({ kind: 'lazy', label: 'canvas: the look written to the view' });
@@ -270,6 +326,7 @@ export const CanvasFeature: StructFeature = {
           applyDeviceNow();
           draw();
         }
+        if (views[0] !== drawnView) followDrawn();
         attached = views.length;
       }),
     );
@@ -278,7 +335,11 @@ export const CanvasFeature: StructFeature = {
     // background stays the model's (plugin › Canvas › Look and device)
     sub(
       ctx.canvasEvents.subscribe((e) => {
+        // a new graphics context (another backend, a restore) draws what its device can
+        if (e.kind === 'backend' || e.kind === 'context-restored') refreshDrawn();
         if (e.kind !== 'settings' || !engine.canvas3d) return;
+        // what the canvas draws now (another device may have come with this step's backend)
+        if (loaded) refreshDrawn();
         const now = model.committedLook(DefaultView).value;
         const read = lookOf(engine.canvas3d.props);
         const shown = model.shownBackground(DefaultView).value;
@@ -295,13 +356,31 @@ export const CanvasFeature: StructFeature = {
             marking: 'adaptive' in now.marking ? { ...marking, adaptive: now.marking.adaptive } : marking,
           };
         }
+        // the effects' order is the person's or a session's, never an engine write's (a reset to the defaults would
+        // write the listed effects' own order into the look: a change no one made)
+        const { effectOrder: written, ...rest } = next;
+        next = now.effectOrder ? { ...rest, effectOrder: now.effectOrder } : rest;
+        // the look's order drawn again over another the write put on the canvas
+        const order = !sameLook(written ?? {}, now.effectOrder ?? {});
+        const drawn = model.drawn.value;
+        // an effect this device cannot draw reads off whatever was asked (the engine turns it off): the look's kept
+        if (drawn)
+          for (const [section, id] of Object.entries(LookEffectIds))
+            if (drawn.unsupported[id]) next = { ...next, [section]: now[section as keyof typeof LookEffectIds] };
         if (!sameLook(now, next)) model.setLook(DefaultView, next);
-        else if (shown !== undefined && !own) draw();
+        else if ((shown !== undefined && !own) || order) draw();
       }),
     );
     // without the settings feature the device keeps its defaults
     const settings = ctx.models.settings as typeof ctx.models.settings | undefined;
-    if (settings) sub(settings.group(DeviceArea).subscribe(applyDeviceNow));
+    if (settings)
+      sub(
+        settings.group(DeviceArea).subscribe(() => {
+          applyDeviceNow();
+          // the display range asked: what is in effect said again
+          refreshDrawn();
+        }),
+      );
     offs.push(
       ctx.checkpoint.add({
         id: 'canvas',
@@ -344,6 +423,8 @@ export const CanvasFeature: StructFeature = {
     };
   },
 };
+
+type Subscribable = { subscribe(f: () => void): { unsubscribe(): void } };
 
 /** A look by section (a session of this plugin), not an engine props object (an older or translated one). */
 function isLook(v: unknown): v is CanvasLookPatch {

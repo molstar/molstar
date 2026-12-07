@@ -10,7 +10,7 @@
 // section the one form of its params, then extensions' `canvas-section` parts; drawn by Settings, which holds the one
 // search (its `query`). The device's rows are Settings' own groups (the same settings), so its section is not drawn.
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type FedState, type ReadonlyState, State, switchMap, toState } from '@molstar/core/reactive';
 import { For, onCleanup, Show } from '@molstar/ui/dom';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import {
@@ -99,10 +99,17 @@ export function CanvasSections(props: {
   );
 }
 
-/** Whether any canvas section shows under the search (none: the canvas's heading goes too). */
-export function canvasShown(model: CanvasCardModel, query: ReadonlyState<string>): ReadonlyState<boolean> {
-  const all = model.sections
-    .filter((s) => !s.device)
-    .flatMap((s) => s.forms.map((f) => formSearch(f.form, query, `${s.title} ${f.title}`)));
-  return derive(all, (...q) => q.every((x) => !x) || q.some((x) => x?.any));
+/**
+ * Whether any canvas section shows under the search (none: the canvas's heading goes too), the sections followed (made
+ * again as styles and what the canvas draws change). The caller disposes it.
+ */
+export function canvasShown(model: CanvasCardModel, query: ReadonlyState<string>): FedState<boolean> {
+  const shown = (sections: readonly CanvasCardSection[]) =>
+    derive(
+      sections
+        .filter((s) => !s.device)
+        .flatMap((s) => s.forms.map((f) => formSearch(f.form, query, `${s.title} ${f.title}`))),
+      (...q) => q.every((x) => !x) || q.some((x) => x?.any),
+    );
+  return toState(model.sectionList.pipe(switchMap(shown)), true);
 }

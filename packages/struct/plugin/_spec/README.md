@@ -2410,15 +2410,34 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **The look** (`plugin.models.canvas.look(view)`, `StructView.canvas`) is by section, each item the engine's param of
   the same meaning: background (color, transparent, style), lighting (lights, ambient, exposure, colour space),
   occlusion, shadow, outline, depth of field, bloom, glow light, tone mapping (each `{ on, params }`, the params kept
-  while off), fog, illumination (its look; its iteration budget is the device's), marking (the 3D marks' colors and
-  strengths, dimming, edges), camera (projection, field of view in degrees; stereo is the device's: the viewer's
+  while off), the effects' order (`effectOrder`, the canvas's `postprocessing.priority` by effect id: lower runs earlier
+  where the effects' groups and constraints leave it open; a patch replaces it whole and the canvas draws it whole, an
+  effect it does not name at its own order; `canvas.set` refuses anything but a map of numbers, and with a canvas
+  attached an id it does not list, `struct.canvas.unknown-item`; a look saved before it is read over the defaults' empty
+  map, today's order), fog, illumination (its look; its iteration budget is the device's), marking (the 3D marks' colors
+  and strengths, dimming, edges), camera (projection, field of view in degrees; stereo is the device's: the viewer's
   hardware), clipping (radius, near, far, minimum near, the scene's radius factor, the clip ghost; `near` off keeps the
   near plane at the scene's radius, the engine's `cameraClipping.near`, as `far` does the far plane).
 - **The model follows the engine's own writes** of the view's props (`settingsUpdated`, the bridge's `settings` canvas
   event: a snapshot step's canvas, the MolViewSpec runtime's reset): their look items become the model's look (a
   background equal to the shown one is the model's own draw; another is the engine's, taken, and the shown one drawn
   over it again), so the model stays the one owner of what is drawn again, saved and undone. Why: a write the model
-  missed is undone by its next draw (a MolViewSpec's white background drawn black).
+  missed is undone by its next draw (a MolViewSpec's white background drawn black). Two items read from the canvas are
+  not taken: an effect this device cannot draw (`drawn.unsupported`: the engine turns it off, whatever the write asked)
+  keeps the look's value, `drawn` read in the same step (the engine tells a new backend and its settings at once; the
+  view code loaded, it is read synchronously), and the effects' order stays the look's (a person's or a session's, drawn
+  again over the write's: a reset writes each effect's own order, a change no one made). An effect the canvas does not
+  list needs nothing: the canvas keeps its value aside and reads it back as given (`EffectList.apply`).
+- **What the canvas draws** (`models.canvas.drawn`, `CanvasDrawn`; none while no view is attached): the effects the main
+  view's canvas lists and the optional passes its context composes (the canvas's own, `Canvas3D.effects` and the
+  context's pass registry: the engine's lists stay empty for a canvas attached to it), why the device cannot draw a
+  feature (`getUnsupportedReasons`, by effect id or pass kind), the order param of the output chain's effects it lists
+  (the engine's, `getPostprocessingParams(...).priority`) and the display range in effect for the one the device asks
+  (`describeDisplayRange`). Made in the lazy view code (`drawnOf`, `view-props.ts`) at attach, again as the canvas's
+  list, its passes, its context (the screen's range), every screen change (`(dynamic-range: high)`: the context tells
+  one only while its range is automatic, a forced one says what this screen shows), the backend (a restore) or the
+  device's settings change. Why: a view's settings show what the canvas draws, never reaching the engine; the canvas's
+  composition is its host's (the page's and the headless hosts compose the built-in effects and passes).
 - **`canvas.set { view, look }`** is a commit (one undo step; a slider's gesture one step, `coalesce`), a patch by
   section and item, colors as numbers or `#rrggbb`; an unknown section or item is refused (`struct.canvas.unknown-item`,
   the allowed names in `data`); "already so" changes nothing. The look is a checkpoint level (`canvas`): undo restores
