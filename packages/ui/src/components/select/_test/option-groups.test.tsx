@@ -172,13 +172,43 @@ describe('a grouped select, in a Select and in a form', () => {
       field.focus();
       field.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       expect(document.activeElement?.textContent).toBe('Partial Charge');
-      // a letter typed in the list goes to the field
+      // a letter typed in the list goes to the field, after what it holds
       document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', bubbles: true }));
       expect(document.activeElement).toBe(field);
+      expect(field.value).toBe('chargeh');
+      type('charge');
       field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       flush();
       expect(box.querySelector('[role="listbox"]'), 'picked: closed').toBeNull();
       expect(box.textContent).toContain('Partial Charge');
+    }
+  });
+
+  it('opens on its current option, ↑↓ from it; a character typed there goes to the search with that character', async () => {
+    const boxes = consumers();
+    await Promise.resolve();
+    flush();
+    // the list opened last has the focus: on its current option
+    expect(document.activeElement?.getAttribute('role')).toBe('option');
+    expect(document.activeElement?.textContent).toBe('Strand Id');
+    for (const box of boxes) {
+      const field = box.querySelector<HTMLInputElement>('input')!;
+      // the focus on the current option, not in the search; the arrows move from it
+      const current = [...box.querySelectorAll<HTMLElement>('[role="option"]')].find(
+        (o) => o.textContent === 'Strand Id',
+      )!;
+      current.focus();
+      expect(document.activeElement).toBe(current);
+      current.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+      expect(document.activeElement?.textContent).toBe('Set Id');
+      // a character: the focus to the search, the character in it, the matches shown
+      const e = new KeyboardEvent('keydown', { key: 'q', bubbles: true, cancelable: true });
+      document.activeElement!.dispatchEvent(e);
+      flush();
+      expect(e.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe('q');
+      expect(shown(box)).toEqual(['Sequence Id']);
     }
   });
 
