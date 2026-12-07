@@ -51,8 +51,9 @@ describe('Scene', () => {
     const comp = nodeOf('component');
     const r = row(S.plugin.models.scene.get(comp.id)!.label);
     await click(button(r, `Show or hide ${S.plugin.models.scene.get(comp.id)!.label}`));
-    expect(S.ran.at(-1)).toMatchObject({ id: 'scene.set-visibility', args: { node: comp.id, visible: false } });
+    // a parent's eye hides what is under it too, in one group
     expect(S.plugin.models.scene.get(comp.id)!.visible).toBe(false);
+    expect(S.plugin.models.scene.children(comp.id).value.every((n) => !n.visible)).toBe(true);
     await pick(comp.id);
     expect(inspector().textContent).toContain('Component');
     await S.plugin.commands.run('component.remove', { ref: comp.id });

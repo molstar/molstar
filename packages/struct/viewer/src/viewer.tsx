@@ -18,6 +18,7 @@ import { chordMatches, fieldKeepsChord, isMac } from '@molstar/ui/commands/keys'
 import { type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
+import { followChangedViews } from './changed-marks.js';
 import { BandMaxShare, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { FoldedBands, ShellView } from '@molstar/ui/shell/shell-view';
@@ -360,6 +361,9 @@ export async function createStructViewer(
       ),
     ];
     undo.push(shell.registerViews(defs));
+    // the tabs that changed out of sight carry the shell's mark (viewer › Layout, Changed marks)
+    const tabIds = new Set(places.tabs.map((t) => t.id));
+    undo.push(followChangedViews(plugin, shell, (id) => tabIds.has(id)));
     // each band shows while its part says so, at its kept size, its content's height told to the shell (viewer › Stage)
     for (const t of places.tops) undo.push(bindBand(plugin, shell, t, viewer, options.timers));
     // a section's `when` asked with the view's subject, a state answer followed (viewer › Places, sections)

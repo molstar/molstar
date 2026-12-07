@@ -18,70 +18,30 @@ import { Pending } from '@molstar/ui/components/button/pending';
 import {
   type Ref,
   type SceneNode,
-  type SceneNodeKind,
   type StructPlugin,
   type StructResult,
   sceneDisplayLabels,
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import { FocusKey, focusWords, hasFocus, type RecentFocus, SceneFocus } from './scene-focus.js';
-import {
-  type OtherItem,
-  placeBodyKey,
-  placeKey,
-  placeOf,
-  SceneOther,
-  type SceneOtherHost,
-  sameItem,
-} from './scene-other.js';
+import { FocusKey, focusWords, hasFocus, SceneFocus } from './scene-focus.js';
+import { placeBodyKey, placeKey, placeOf, SceneOther, type SceneOtherHost, sameItem } from './scene-other.js';
 import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
 import { FramedStructures, pickedGroup } from '../trajectory/frame-rows.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
 import { densityKey, densityOf } from '../volume/volume-words.js';
 import { SceneVolumes } from './scene-density.js';
 import { SceneParticles } from '../particles/scene-particles.js';
-import { nodeMenu } from './scene-menus.js';
+import { nodeMenu, rowHasMenu } from './scene-menus.js';
+import { inCascade, SceneCascade } from './scene-cascade.js';
 import { delayed, type WaitTimers } from '../delayed.js';
 import { BusyAfterMs } from '../../status.js';
 import { pickedOf } from './scene-pick.js';
+import type { SceneGroup, SceneRow } from './scene-row.js';
 
 export { GroupLabels, nodeIcon, SectionLabels } from './scene-labels.js';
 export { shareScenePicked } from './scene-picked.js';
 
-/** The groups under a structure, in their order; `frames`: a particle list's frame row (viewer › Particles). */
-export type SceneGroup = 'trajectory' | 'entities' | 'sequence' | 'components' | 'other' | 'frames';
-/** The root sections after the structures, in their order. */
-export type SceneSection = 'volumes' | 'particles' | 'shapes' | 'measurements' | 'focus';
-
-/** One row of the flat list the tree draws: kept by key, so a row keeps its element (its parts follow the plugin). */
-export interface SceneRow {
-  /**
-   * `density`: a structure's Density row (viewer › Volume › Rows), its node's id while streaming is on; `place-body`: an
-   * other row's compact body, under its row (viewer › Scene › Other rows).
-   */
-  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus' | 'density' | 'place' | 'place-body';
-  readonly key: string;
-  readonly level: number;
-  /** It opens (it has children, or may: a lazy group). */
-  readonly expandable: boolean;
-  /** A node's id and kind (a node row, a match). */
-  readonly id?: Ref;
-  readonly kind?: SceneNodeKind;
-  readonly group?: SceneGroup;
-  readonly section?: SceneSection;
-  /** The structure a group row is under. */
-  readonly structure?: Ref;
-  /** Show all: the list's key and its length. */
-  readonly list?: string;
-  readonly count?: number;
-  /** The row after a list shown in full: Show fewer, back to its first few. */
-  readonly fewer?: boolean;
-  /** A Focus row (viewer › Scene › Focus): what is focused, the Recent fold, a recent focus. */
-  readonly focus?: 'current' | 'recent-fold' | 'recent';
-  readonly recent?: RecentFocus;
-  /** An extension's row of the Other group (viewer › Scene › Other rows), or its lazy part's placeholder. */
-  readonly place?: OtherItem;
-}
+export type { SceneGroup, SceneRow, SceneSection } from './scene-row.js';
 
 export interface SceneTreeHost extends SceneOtherHost {
   readonly plugin: StructPlugin;
@@ -176,6 +136,8 @@ export class SceneTreeModel {
   readonly other: SceneOther;
   /** The rows' eyes at work, by row key: busy from the press until the run settles (ui's `Pending`, styles §8.5). */
   readonly pending = new Pending<string>();
+  /** The parent rows' eyes as a cascade (viewer › Scene › Tree). */
+  readonly #cascade = new SceneCascade();
 
   constructor(readonly host: SceneTreeHost) {
     const { scene } = host.plugin.models;
@@ -366,6 +328,7 @@ export class SceneTreeModel {
       }
       this.focus?.rows({ row, watch: (s) => this.#watch(s) });
     }
+    this.#syncCascade(roots);
     this.#kept.clear();
     for (const r of out) this.#kept.set(r.key, r);
     this.framed.keep(roots.map((n) => n.id));
@@ -386,6 +349,18 @@ export class SceneTreeModel {
     // an other row gone (its `when` false, its structure removed): unpicked, its body unmounts (EC-222, EC-224)
     const picked = this.#picked.value;
     if (!q && placeOf(picked) && !this.#kept.has(picked!)) this.pickNode(undefined);
+  }
+
+  /** The cascade of the parent rows' eyes, from the lists and nodes this pass watches. */
+  #syncCascade(roots: readonly SceneNode[]) {
+    this.#cascade.sync(roots, {
+      children: (id, group) => this.#children(id, group),
+      node: (id) => {
+        const state = this.node(id);
+        this.#watch(state);
+        return state.value;
+      },
+    });
   }
 
   /** The matches of a search, in tree order: every node, and the rows a lazy group computed (EC-36). */
@@ -681,9 +656,29 @@ export class SceneTreeModel {
     return p.state;
   }
 
-  /** Whether what the row stands for is shown; undefined for a row with no eye. */
+  /**
+   * Whether what the row stands for is shown; undefined for a row with no eye. A parent's (the Components group, a
+   * component, a volume, a particle list) reads shown only while everything under it is shown (ui tree §2).
+   */
   visible(row: SceneRow): ReadonlyState<boolean> | undefined {
+    const own = this.#own(row);
+    if (!own || !this.#cascaded(row)) return own;
+    return derive(this.#cascade.shown, (s) => s.has(row.key));
+  }
+
+  #cascaded(row: SceneRow): boolean {
+    return inCascade(row.type === 'node' ? row.kind : undefined, row.type === 'group' ? row.group : undefined);
+  }
+
+  /** Whether the row itself draws, whatever is under it: what dims a row (a hidden object). */
+  own(row: SceneRow): ReadonlyState<boolean> | undefined {
+    return this.#own(row);
+  }
+
+  #own(row: SceneRow): ReadonlyState<boolean> | undefined {
     if (row.type === 'group' && row.group === 'components') {
+      // no components: no eye
+      if (!row.expandable) return undefined;
       return derive(this.#scene.children(row.structure!, 'components'), (c) => c.some((n) => n.visible));
     }
     if (row.type === 'group' && row.group === 'sequence') {
@@ -712,8 +707,13 @@ export class SceneTreeModel {
   }
 
   #toggle(row: SceneRow, shown: boolean): Promise<unknown> | undefined {
-    if (row.type === 'group' && row.group === 'components')
-      return this.host.run('scene.set-visibility', { node: `${row.structure}/components`, visible: !shown });
+    if (this.#cascaded(row))
+      return this.#cascade.run(
+        (id, args, o) => this.host.run(id, args, o),
+        (g) => this.host.plugin.commands.endGesture(g, { discard: false }),
+        this.#scene,
+        row.key,
+      );
     if (row.type === 'group' && row.group === 'sequence')
       return toggleBand(this.host.plugin.models.sequence, (id, args) => this.host.run(id, args), row.structure!);
     const volume = this.volumes.toggle(row, shown);
@@ -745,34 +745,7 @@ export class SceneTreeModel {
 
   /** Whether the row has a "…" menu: by its kind, without making the menu (a 2,000-row list draws it per row). */
   hasMenu(row: SceneRow): boolean {
-    if (row.type === 'focus') return row.focus !== 'recent-fold';
-    if (row.type === 'density') return true;
-    if (row.type === 'group' && row.group === 'sequence') return true;
-    if (row.type !== 'node') return false;
-    switch (row.kind) {
-      case 'structure':
-      case 'component':
-      case 'representation':
-        return true;
-      case 'entity':
-      case 'chain':
-      case 'residue':
-        return this.#has('focus.set') || this.#has('selection.set');
-      case 'volume':
-        return this.#has('volume.remove') || this.#has('clipping.add') || this.#has('move.start');
-      case 'volume-representation':
-        return this.#has('volume.remove');
-      case 'particles':
-        return this.#has('particles.remove') || this.#has('particles.focus') || this.#has('move.start');
-      case 'particles-representation':
-        return this.#has('particles.remove');
-      case 'shape':
-        return this.#has('move.start');
-      case 'measurement':
-        return this.#has('measurement.remove');
-      default:
-        return false;
-    }
+    return rowHasMenu(row, (id) => this.#has(id));
   }
 
   /** The row's "…" menu: each item runs its command (the structure menu: views' Scene). */

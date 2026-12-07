@@ -243,7 +243,7 @@ export class NodeInspector {
     return lists?.value.find((l) => l.ref === n.parent || l.representations.includes(n.id));
   }
 
-  /** The opacity in percent and the size factor (when the type has one), a small form edited by path. */
+  /** The opacity in percent and the size factor (when the type has one that draws), a small form edited by path. */
   #quickForm(i: Inspection): ParamsFormModel {
     this.#quickType = ((i.params as Values | undefined)?.type as Mapped | undefined)?.name;
     const quick = this.#quickValues(i);
@@ -280,7 +280,7 @@ export class NodeInspector {
     const size = type?.params.sizeFactor;
     return {
       opacity: Math.round((typeof alpha === 'number' ? alpha : 1) * 100),
-      ...(typeof size === 'number' ? { size } : {}),
+      ...(typeof size === 'number' && sizeDrawn(type) ? { size } : {}),
     };
   }
 
@@ -736,6 +736,22 @@ function listColors(def: PD.Mapped<PD.NamedParams>, name: string): string[] {
 
 /** A type's own scale: a value changed on purpose carries as a ratio to the old type's default (EC-249). */
 const Scales = new Set(['sizeFactor']);
+
+/** The molecular surface visuals that draw lines, sized by the size factor (the structure's and the single one's). */
+const WireframeVisuals: ReadonlySet<string> = new Set([
+  'molecular-surface-wireframe',
+  'structure-molecular-surface-wireframe',
+]);
+
+/**
+ * Whether a type's size factor sizes something the type draws now (the quick section's Size row, viewer › Scene ›
+ * Inspector): a molecular surface's is its wireframe's line, idle while only its mesh draws. Any other type's draws.
+ */
+function sizeDrawn(type: Mapped | undefined): boolean {
+  if (type?.name !== 'molecular-surface') return true;
+  const visuals = type.params.visuals;
+  return Array.isArray(visuals) && visuals.some((v) => WireframeVisuals.has(v as string));
+}
 
 function scaled(p: PD.Numeric, now: unknown, before: unknown, dflt: unknown): unknown {
   if (typeof now !== 'number' || typeof before !== 'number' || typeof dflt !== 'number' || before <= 0) return dflt;

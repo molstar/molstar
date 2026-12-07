@@ -230,8 +230,8 @@ describe('the scene inspector', () => {
     const before = await typeOf();
     const rows = Object.keys(m.current.value!.quick.value!.params);
     expect(before.name).toBe('molecular-surface');
-    // the quick section is what the type's params have (its size factor: the wireframe's line, 1.5)
-    expect(rows).toEqual('sizeFactor' in before.params ? ['opacity', 'size'] : ['opacity']);
+    // the quick section has no Size while only the mesh draws (the size factor is the wireframe's line): Opacity only
+    expect(rows).toEqual(['opacity']);
     m.current.value!.setType('gaussian-surface');
     await settled();
     expect((await typeOf()).name).toBe('gaussian-surface');
@@ -241,9 +241,48 @@ describe('the scene inspector', () => {
     const i = m.current.value!;
     expect(i.type.value).toBe('molecular-surface');
     expect(Object.keys(i.quick.value!.params)).toEqual(rows);
-    expect(i.quick.value!.values.value).toEqual(
-      'sizeFactor' in before.params ? { opacity: 100, size: before.params.sizeFactor } : { opacity: 100 },
-    );
+    expect(i.quick.value!.values.value).toEqual({ opacity: 100 });
+  });
+
+  it("Molecular Surface's quick Size is its wireframe's line: hidden while only the mesh draws, shown while the wireframe does; the full form keeps its size factor", async () => {
+    const m = make();
+    const id = await inspectCartoon();
+    const settled = async () => {
+      await read();
+      await plugin.settle();
+      await read();
+    };
+    m.current.value!.setType('molecular-surface');
+    await settled();
+    const i = () => m.current.value!;
+    const rows = () => Object.keys(i().quick.value!.params);
+    const setVisuals = async (visuals: string[]) => {
+      const type = i().form!.values.value.type as { name: string; params: Record<string, unknown> };
+      i().form!.setAt('type', { ...type, params: { ...type.params, visuals } });
+      await settled();
+    };
+    const fullSize = () =>
+      Object.keys(
+        ((i().form!.params.type as PD.Mapped<PD.NamedParams>).map('molecular-surface') as PD.Group<PD.Params>).params,
+      );
+    // the mesh only (the default): no Size in the quick section, the size factor still in the full form
+    expect(rows()).toEqual(['opacity']);
+    expect(fullSize()).toContain('sizeFactor');
+    await setVisuals(['molecular-surface-wireframe']);
+    expect(rows()).toEqual(['opacity', 'size']);
+    await setVisuals(['molecular-surface-mesh', 'molecular-surface-wireframe']);
+    expect(rows()).toEqual(['opacity', 'size']);
+    // the structure's wireframe visual is sized by the same factor
+    await setVisuals(['structure-molecular-surface-wireframe']);
+    expect(rows()).toEqual(['opacity', 'size']);
+    await setVisuals(['molecular-surface-mesh']);
+    expect(rows()).toEqual(['opacity']);
+    expect(fullSize()).toContain('sizeFactor');
+    // another type's Size is as before
+    m.current.value!.setType('spacefill');
+    await settled();
+    expect(rows()).toEqual(['opacity', 'size']);
+    expect(id).toBeTruthy();
   });
 
   it('F-REPR-3: opacity in percent, as alpha by its path', async () => {

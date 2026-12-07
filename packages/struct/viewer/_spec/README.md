@@ -12,6 +12,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `overlays.tsx`      | the canvas overlays, a corner's stack and its "N more" (Places)                                                                                                                                                         |
 | `viewer.tsx`        | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                                                                                                                                               |
 | `commands.ts`       | the `view.*` commands, mounted as the `viewer` extension (Layout)                                                                                                                                                       |
+| `changed-marks.ts`  | `followChangedViews`: the tabs changed out of sight, marked on the shell (Layout, Changed marks)                                                                                                                        |
 | `layout.ts`         | `PanePlaces`: the panes' places and the kept layout, the shell's `keepLayout` over `layoutStore` (Layout)                                                                                                               |
 | `views.tsx`         | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                                                                                                                    |
 | `views/home/`       | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                                                                                                          |
@@ -179,6 +180,17 @@ are `config.<area>.<item>` (plugin › Configuration).
   waits: no write runs later from its timer, inside another test or after the viewer. Why: the debounce's timer
   outliving a settle put a `settings.set` into other tests' recorded runs on a slow machine. A new floating pane's
   corner is the shell's `freeCorner` (ui shell §2, Window geometry), what shows in a corner taking it.
+- **Changed marks** (`changed-marks.ts`, `followChangedViews`; ui shell §3.2): three tabs change out of sight and say so
+  on their button with the shell's mark (`markChanged`): **History** when the Log gets a warning or an error (or one
+  written again: its count), **Snapshots** when a step appears that was not there (a command, a load; not while the
+  history restores (an undo, a redo, a rolled-back run: the person's own); a step is told by its engine id, so a retake
+  is another), **State tree** when a cell fails that had not (a ref newly failed). What is there when the viewer starts
+  is no change; info, success and debug lines mark nothing. The shell marks a view not shown only and clears the mark
+  when it shows, so a change the person makes in a view is never marked. A tab the viewer does not have (the State tree
+  without `state.get`) is not marked. A cell's failure is read off the engine's cells each write
+  (`stateTree.failedAmong`, a pass over the cells), never the node list: the tree derives nothing while its tab is
+  unopened. Stopping the viewer stops the marks. Why: the three change from elsewhere (a load's warning, a story's step,
+  a rebuild's failure) with nothing on the rail to say so.
 
 ## Places
 
@@ -541,11 +553,22 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   rows?"). A saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon (`@molstar/ui`'s `SnfgGlyph`
   from the node's `saccharide`: the plugin maps the residue to its symbol), its name in the icon's tooltip
   (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate that". A hidden node's row dims.
-  The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's),
-  leaving it `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part carries (no
-  listener a row). Its kind icon follows the node (a representation's type). "…" is decided by the kind, without making
-  the menu. The actions show on hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s
-  row, styles §8.5).
+  **A parent's eye** (the Components group, a component, a volume, a particle list; `scene-cascade.ts`) is ui's
+  cascading eye (ui tree §2, `cascadeShown`): it reads shown only while it and everything under it is shown (hidden
+  otherwise: the tree spec has no mixed state), and a press shows all of them when any is hidden, else hides all, as one
+  gesture of `scene.set-visibility` runs, asked at once, through the viewer's `run` (one undo step while the command is
+  a commit, none with `scene.visibilityUndoable` off, as a leaf's; only the nodes that differ run); the row dims by its
+  own eye only. A child shown alone under a hidden parent reads shown, its parent hidden. A particle list's press leaves
+  its cell box as it is (a helper, not content); a volume's reaches its representations as a component's. The cascade
+  follows every pass of the tree, a search's too, from the lists and nodes the pass watches (a change anywhere makes it
+  again: about 1 ms a change at 150 components). A Components group with no component has no eye. Why: an eye that hid
+  only its own row left its children drawn, and the parent read open beside its hidden child. The group's command keeps
+  no memory of what it hid (plugin › Scene). A structure's and a leaf's eye are their own cell's. The pointer over a row
+  runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's), leaving it
+  `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part carries (no listener a
+  row). Its kind icon follows the node (a representation's type). "…" is decided by the kind, without making the menu.
+  The actions show on hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row,
+  styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
   inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click
@@ -730,19 +753,21 @@ row has them.
   `themes.appliesNow`, each painted with what it applies to what the node draws, Looks › Swatches; Uniform a dot on its
   own color, `NodeInspector.uniform`: the node's while uniform, else the theme's default; picked, a press opens its
   picker, ui's `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one gesture) under "Color
-  <current>"; opacity (%) and size (×, where the type has a size factor) as a small form, made again for a new type and
-  for a size factor that came or went, never under an open edit (made again when the last one ends; an undo back to a
-  type reads the params it had: they and its rows as before the switch). A theme runs `representation.update` at
-  `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at `type.params.sizeFactor`. A type (the strip's or
-  the form's) runs it at `type` with the new type's defaults and what carries over: the params both types have with one
-  default (opacity, quality, …; EC-249); a param whose default differs is the type's own scale (`sizeFactor`: a
-  cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a switched type draws as Show as draws it (a
-  spacefill from a cartoon drew dots); a scale changed on purpose carries as a ratio to the old type's default, within
-  the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2); the size theme follows the type where it was
-  the old type's default (plugin › Scene › Commands: a spacefill's physical). Its message is a sentence in the person's
-  terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No theme help here: a theme's description, its
-  legend and its canvas toggle are under the full form's Color theme (Looks › Theme help). Why (the author, 2026-11-27):
-  the legend under the swatches crowded the quick edits; it belongs where a theme's params are.
+  <current>"; opacity (%) and size (×, where the type has a size factor that draws: a molecular surface's is its
+  wireframe's line, so its Size is out while only the mesh draws, the full form keeping the factor) as a small form,
+  made again for a new type and for a size factor that came or went, never under an open edit (made again when the last
+  one ends; an undo back to a type reads the params it had: they and its rows as before the switch). A theme runs
+  `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
+  `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
+  carries over: the params both types have with one default (opacity, quality, …; EC-249); a param whose default differs
+  is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a
+  switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed on purpose carries as
+  a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2); the
+  size theme follows the type where it was the old type's default (plugin › Scene › Commands: a spacefill's physical).
+  Its message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No
+  theme help here: a theme's description, its legend and its canvas toggle are under the full form's Color theme (Looks
+  › Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits; it belongs where a
+  theme's params are.
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
   `color-theme:<name>`, `size-theme:<name>`); Color theme's help is the viewer's (`help`, ui's param help over the

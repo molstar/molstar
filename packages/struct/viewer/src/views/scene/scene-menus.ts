@@ -13,7 +13,8 @@ import type {} from '@molstar/struct-plugin/default';
 import { showRepresentationLegend } from '../looks/theme-help.js';
 import { legendsShown } from '../looks/stage-looks.js';
 import { holdsSelection } from '../selection/selection-bar.js';
-import type { SceneRow, SceneTreeModel } from './scene-tree.js';
+import type { SceneRow } from './scene-row.js';
+import type { SceneTreeModel } from './scene-tree.js';
 
 /** The menu of a node's row (the structure menu: views' Scene). */
 export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): ContextMenuItem[] {
@@ -228,4 +229,36 @@ function legendItem(tree: SceneTreeModel, n: SceneNode): ContextMenuItem[] {
       run: () => void showRepresentationLegend(plugin, (id, args) => tree.host.run(id, args), n.id, !on),
     },
   ];
+}
+
+/** Whether a row has a "…" menu: by its kind, without making the menu (`has`: the plugin has the command). */
+export function rowHasMenu(row: SceneRow, has: (command: string) => boolean): boolean {
+  if (row.type === 'focus') return row.focus !== 'recent-fold';
+  if (row.type === 'density') return true;
+  if (row.type === 'group' && row.group === 'sequence') return true;
+  if (row.type !== 'node') return false;
+  switch (row.kind) {
+    case 'structure':
+    case 'component':
+    case 'representation':
+      return true;
+    case 'entity':
+    case 'chain':
+    case 'residue':
+      return has('focus.set') || has('selection.set');
+    case 'volume':
+      return has('volume.remove') || has('clipping.add') || has('move.start');
+    case 'volume-representation':
+      return has('volume.remove');
+    case 'particles':
+      return has('particles.remove') || has('particles.focus') || has('move.start');
+    case 'particles-representation':
+      return has('particles.remove');
+    case 'shape':
+      return has('move.start');
+    case 'measurement':
+      return has('measurement.remove');
+    default:
+      return false;
+  }
 }

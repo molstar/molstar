@@ -1,0 +1,228 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { StructPlugin } from '@molstar/struct-plugin';
+import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { defaultPlugin, load1cbs } from './fixture.js';
+
+// Scene's eyes as a cascade (viewer › Scene › Tree, ui tree §2): a parent reads shown only while it and everything
+// under it is shown, a press shows or hides them all as one undo step.
+
+let plugin: StructPlugin;
+beforeAll(async () => {
+  plugin = await defaultPlugin();
+});
+afterAll(async () => {
+  await plugin?.dispose();
+});
+
+let model: SceneTreeModel | undefined;
+afterEach(async () => {
+  model?.dispose();
+  model = undefined;
+  await plugin.commands.run('session.clear', { confirm: true });
+  await plugin.settle();
+});
+
+const tick = async () => {
+  await plugin.settle();
+  await new Promise((r) => setTimeout(r, 0));
+};
+
+const make = () => {
+  model = new SceneTreeModel({
+    plugin,
+    run: (id, args = {}, options) =>
+      (plugin.commands as unknown as { run(id: string, args: object, o: object): Promise<never> }).run(id, args, {
+        origin: 'person',
+        ...options,
+      }),
+  });
+  return model;
+};
+
+const kindRow = (m: SceneTreeModel, kind: string) => m.rows.value.find((r) => r.kind === kind) as SceneRow;
+const components = (m: SceneTreeModel) => m.rows.value.find((r) => r.group === 'components') as SceneRow;
+const hide = (node: string, visible = false) => plugin.commands.run('scene.set-visibility', { node, visible });
+const steps = () => plugin.models.history.steps.value.length;
+
+describe('Scene eyes', () => {
+  it('a parent reads shown only while everything under it is shown', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const comp = kindRow(m, 'component');
+    const repr = kindRow(m, 'representation');
+    const eye = m.visible(comp)!;
+    const group = m.visible(components(m))!;
+    expect([eye.value, group.value]).toEqual([true, true]);
+    await hide(repr.id!);
+    await tick();
+    // the parents' eyes beside their only child hidden
+    expect([eye.value, group.value]).toEqual([false, false]);
+    // the parent's own row still draws: it is not dimmed
+    expect(m.own(comp)!.value).toBe(true);
+    await hide(repr.id!, true);
+    await tick();
+    expect([eye.value, group.value]).toEqual([true, true]);
+  });
+
+  it('a child shown alone under a hidden parent: the parent reads hidden, the child shown', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const comp = kindRow(m, 'component');
+    const repr = kindRow(m, 'representation');
+    await hide(comp.id!);
+    await tick();
+    expect(m.visible(comp)!.value).toBe(false);
+    expect(m.visible(repr)!.value).toBe(true);
+    await hide(repr.id!);
+    await hide(repr.id!, true);
+    await tick();
+    expect(m.visible(comp)!.value).toBe(false);
+    expect(m.visible(repr)!.value).toBe(true);
+  });
+
+  it('a press on a parent shows all under it when one is hidden, else hides all: one undo step', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const comp = kindRow(m, 'component');
+    const repr = kindRow(m, 'representation');
+    const scene = plugin.models.scene;
+    await hide(repr.id!);
+    await tick();
+    let before = steps();
+    await m.toggleVisible(comp);
+    await tick();
+    expect([scene.get(comp.id!)!.visible, scene.get(repr.id!)!.visible]).toEqual([true, true]);
+    expect(m.visible(comp)!.value).toBe(true);
+    expect(steps()).toBe(before + 1);
+    before = steps();
+    await m.toggleVisible(comp);
+    await tick();
+    expect([scene.get(comp.id!)!.visible, scene.get(repr.id!)!.visible]).toEqual([false, false]);
+    expect(steps()).toBe(before + 1);
+    // one undo puts both back
+    await plugin.commands.run('history.undo');
+    await tick();
+    expect([scene.get(comp.id!)!.visible, scene.get(repr.id!)!.visible]).toEqual([true, true]);
+    // the Components group's press reaches the representations under its components
+    await m.toggleVisible(components(m));
+    await tick();
+    expect([scene.get(comp.id!)!.visible, scene.get(repr.id!)!.visible]).toEqual([false, false]);
+    expect(m.visible(components(m))!.value).toBe(false);
+    await m.toggleVisible(components(m));
+    await tick();
+    expect([scene.get(comp.id!)!.visible, scene.get(repr.id!)!.visible]).toEqual([true, true]);
+  });
+
+  it('a press stays one undo step with another commit asked right after it', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const [comp, other] = m.rows.value.filter((r) => r.kind === 'component');
+    const scene = plugin.models.scene;
+    const before = steps();
+    const press = m.toggleVisible(comp);
+    const next = plugin.commands.run('scene.set-visibility', { node: other.id, visible: false });
+    await Promise.all([press, next]);
+    await tick();
+    expect(steps()).toBe(before + 2);
+    const reprs = scene.children(comp.id!).value;
+    expect(reprs.length).toBeGreaterThan(0);
+    expect([comp.id!, ...reprs.map((r) => r.id)].map((id) => scene.get(id)!.visible)).toEqual(
+      new Array(1 + reprs.length).fill(false),
+    );
+    // the other's step undone, then the press's whole: one step
+    await plugin.commands.run('history.undo');
+    await plugin.commands.run('history.undo');
+    await tick();
+    expect([comp.id!, ...reprs.map((r) => r.id)].map((id) => scene.get(id)!.visible)).toEqual(
+      new Array(1 + reprs.length).fill(true),
+    );
+  });
+
+  it('a search pass keeps the cascade: its rows read and press as the tree does', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const repr = kindRow(m, 'representation');
+    const comp = kindRow(m, 'component');
+    const label = plugin.models.scene.get(comp.id!)!.label;
+    m.search(label);
+    await tick();
+    const hit = m.rows.value.find((r) => r.id === comp.id)!;
+    const eye = m.visible(hit)!;
+    expect(eye.value).toBe(true);
+    await hide(repr.id!);
+    await tick();
+    // a change during a search is followed
+    expect(eye.value).toBe(false);
+    await m.toggleVisible(hit);
+    await tick();
+    expect([plugin.models.scene.get(comp.id!)!.visible, plugin.models.scene.get(repr.id!)!.visible]).toEqual([
+      true,
+      true,
+    ]);
+    expect(eye.value).toBe(true);
+    // a component made while searching: its eye and press work
+    const added = await plugin.commands.run('component.add', { target: 'water', label: label });
+    await tick();
+    const id = (added as { value?: { ref: string } }).value?.ref ?? (added as { data?: { ref: string } }).data?.ref;
+    const row = m.rows.value.find((r) => r.id === id)!;
+    expect(row).toBeDefined();
+    expect(m.visible(row)!.value).toBe(true);
+    await m.toggleVisible(row);
+    await tick();
+    expect(plugin.models.scene.get(id!)!.visible).toBe(false);
+  });
+
+  it('a Components group with no component has no eye', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    expect(m.visible(components(m))).toBeDefined();
+    for (const c of m.rows.value.filter((r) => r.kind === 'component'))
+      await plugin.commands.run('component.remove', { ref: c.id });
+    await tick();
+    expect(m.visible(components(m))).toBeUndefined();
+  });
+
+  it('a press makes no undo step where hiding is view state (scene.visibilityUndoable off), as a leaf does not', async () => {
+    const q = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      config: { scene: { visibilityUndoable: false } } as never,
+    });
+    try {
+      const m2 = new SceneTreeModel({
+        plugin: q,
+        run: (id, args = {}, options) =>
+          (q.commands as unknown as { run(id: string, args: object, o: object): Promise<never> }).run(id, args, {
+            origin: 'person',
+            ...options,
+          }),
+      });
+      await load1cbs(q);
+      await q.settle();
+      await new Promise((r) => setTimeout(r, 0));
+      const comp = kindRow(m2, 'component');
+      const before = q.models.history.steps.value.length;
+      await m2.toggleVisible(comp);
+      await q.settle();
+      expect(q.models.scene.get(comp.id!)!.visible).toBe(false);
+      expect(q.models.history.steps.value.length).toBe(before);
+      m2.dispose();
+    } finally {
+      await q.dispose();
+    }
+  });
+});
