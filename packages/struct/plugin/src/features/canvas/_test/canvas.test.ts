@@ -17,6 +17,7 @@ import { applyProps, propsOfLook } from '../view-props.js';
 import { testStructPlugin } from '../../../testing.js';
 import { DeviceParams } from '../device.js';
 import { standInCanvasHost } from './stand-in.js';
+import { fakeImagePass, withImagePass } from '../../../testing-canvas.js';
 
 let p: SceneTestPlugin;
 beforeAll(async () => {
@@ -350,6 +351,22 @@ describe('the background follows the theme unless the person set one (plugin ›
     expect(p.models.canvas.shownBackground().value).toBe(0x000000);
     await p.plugin.behaviors.setEnabled(id, false);
     await p.settle();
+  });
+});
+
+describe('a transparent background (plugin › Canvas › Look and device)', () => {
+  it('the canvas shows checkers behind it; an image exported has none, only the transparency', async () => {
+    const fake = fakeImagePass();
+    const standIn = withImagePass(standInCanvasHost([320, 200]), fake);
+    await p.plugin.attachCanvas(standIn.host);
+    await p.run('canvas.set', { look: { background: { transparent: true } } });
+    await p.settle();
+    // the canvas's element draws the checkers (the device's default, on)
+    expect(standIn.props).toMatchObject({ transparentBackground: true, checkeredTransparentBackground: true });
+    await p.run('export.image', { size: { width: 64, height: 48 } });
+    // the export's pass: transparent, nothing of the checkers (the engine draws them in the element's style only)
+    expect(fake.props.at(-1)).toMatchObject({ transparentBackground: true });
+    expect(fake.props.at(-1)).not.toHaveProperty('checkeredTransparentBackground');
   });
 });
 

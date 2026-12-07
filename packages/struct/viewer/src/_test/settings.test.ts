@@ -111,7 +111,7 @@ const V5Settings: Record<string, readonly [group: string, key: string, value: un
   'Canvas3DParams.dpoitIterations': ['performance', 'dpoitIterations', 4],
   'Canvas3DParams.cameraResetDurationMs': ['camera', 'cameraReset', { durationMs: 500 }],
   'Canvas3DParams.trackball.panSpeed': ['camera', 'trackball', { panSpeed: 2 }],
-  'Canvas3DParams.checkeredTransparentBackground': ['advanced', 'checkeredTransparentBackground', true],
+  'Canvas3DParams.checkeredTransparentBackground': ['advanced', 'checkeredTransparentBackground', false],
   'Canvas3DParams.renderer.pickingAlphaThreshold': ['advanced', 'pickingAlphaThreshold', 0.2],
   'Canvas3DParams.camera.stereo (eyes)': ['advanced', 'stereoCamera', { eyeSeparation: 0.05 }],
 };
