@@ -97,6 +97,7 @@ are `config.<area>.<item>` (plugin › Configuration).
 | `layout.mode`                                                        | `auto` (desktop, or compact below `compactBelowPx`); `desktop`, `compact`, `embedded`                                                   | Layout                     |
 | `layout.compactBelowPx`, `cornerRowBelowPx`                          | 720; 560                                                                                                                                | Layout, Stage              |
 | `layout.start`                                                       | none: Home when nothing is loaded                                                                                                       | Layout                     |
+| `canvas.effects`, `passes`                                           | left out: the built-in sets, composed by the canvas host (`DefaultCanvasEffects`, `DefaultPasses`)                                      | Ports › Canvas host, Looks |
 | `theme`                                                              | `auto` (the system's light or dark); `light`, `dark`, `blue`, `contrast`                                                                | Themes                     |
 | `backgroundFollowsTheme`                                             | on                                                                                                                                      | Themes                     |
 | `splash`                                                             | on: the glass empty mark                                                                                                                | Stage                      |
@@ -1419,16 +1420,25 @@ Advanced) and not drawn while it is off, so none of them gives a reason; its dev
 with "Turn on Illumination to change this." while it is off, in the card and in Settings (`disableDevice`; the device's
 reason first where it cannot draw the pass), the display range's row's help ends with what is in effect ("HDR: not
 available (this screen is not HDR)": `SettingsViewModel.help`, the form's host help, followed in place). The effects'
-order (Effect order, after tone mapping) is a row per effect of the output chain the canvas lists, each named as its
-section reads (Depth of field, Tone mapping, Antialiasing, Sharpening: `EffectNames`, the card's effect sections titled
-by the same; an effect not there, its id as a sentence-case label), the engine's own param (its own order by default,
-why its place is decided in the description), the look's `effectOrder` over it. With no canvas every row shows and the
-order has none. The card's sections and Settings' device groups are made again where the rows change (a canvas attached,
-another: the effects, passes and order listed, never the display range, so a screen change replaces no form, keeps the
-focus and a held row), the reasons set again otherwise (another backend); a form replaced holds no subscription of its
-own (`ParamsFormModel` has nothing to dispose). Why: a setting the canvas cannot draw would change nothing the person
-sees; a pass the host did not compose is not this viewer's to offer. Tested per row on the testing canvas
-(`canvas-drawn.test.ts`).
+order (Effect order, after tone mapping) is one row (`EffectOrderModel`, `effect-order.ts`; drawn by
+`effect-order-view.tsx`): its control a disclosure saying how many effects (`aria-expanded`, `aria-controls`), opening
+under the row the list of the output chain's effects the canvas lists, first to run at the top (the look's `effectOrder`
+over the engine's own priorities, ties by id as the engine breaks them), each named as its section reads (Depth of
+field, Tone mapping, Antialiasing, Sharpening: `effectName`, `EffectNames`, the card's effect sections titled by the
+same; an effect not there, its id as a sentence-case label). The list is ui's reorder (Visual language › Reordering): a
+row dragged by its grip, the grip's ArrowUp and ArrowDown a place at a time, the focus on the moved row's grip (rows by
+place, so the moved effect's row is the one at its new place); a move writes the whole order, each effect the number of
+the place it lands in (`movedOrder`: the order's own numbers, ties spread ten apart first), one `canvas.set`, one undo
+step; a move shows at once and the next builds on it (the order as moved while its runs are on their way: two quick keys
+lose neither), standing only on the look and the canvas it was made from: an undo, another edit or another canvas drops
+it, so a later move never sends an undone one again; the list follows the look (an undo). Closed by its control, the
+focus stays on it. Why one row and a list: the order is one thing, and numbers per effect said nothing a person could
+read. With no canvas every row shows and the order has none. The card's sections and Settings' device groups are made
+again where the rows change (a canvas attached, another: the effects, passes and order listed, never the display range,
+so a screen change replaces no form, keeps the focus and a held row), the reasons set again otherwise (another backend);
+a form replaced holds no subscription of its own (`ParamsFormModel` has nothing to dispose). Why: a setting the canvas
+cannot draw would change nothing the person sees; a pass the host did not compose is not this viewer's to offer. Tested
+per row on the testing canvas (`canvas-drawn.test.ts`).
 
 ## Snapshots
 
@@ -1709,10 +1719,18 @@ scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired names 
   (`behavior.params` at the first unfold; a failed read is not kept: its reason and Try again; an edit is
   `behavior.update` with the changed param), Reset while it differs from the composition's (`behavior.reset`). Only the
   generic commands.
-- Extensions' `settings-section` parts, then **Storage**: `storage.list`'s rows with Forget (`storage.forget`), and
-  Forget everything, which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
-  search, a reload of the list; a press while it clears does nothing); without a store that keeps
-  (`models.settings.keeps`), "This viewer keeps nothing between visits".
+- Extensions' `settings-section` parts, then **Storage**: what the page keeps beside the plugin
+  (`StructViewerOptions.kept`, `KeptItem`: a name, a value and its forget; the app's theme, "Theme · Dark", this
+  browser), then `storage.list`'s rows, each with Forget (`storage.forget`, the page's item's own forget), and Forget
+  everything (the page's items too; without a store that keeps (`models.settings.keeps`, never the list, loaded later),
+  the page's items alone, never `storage.clear`, which would reset this visit's settings; its help says what it forgets,
+  `forgetsAll`), which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
+  search, a reload of the list; a press while it clears does nothing); "This viewer keeps nothing between visits" only
+  without a store that keeps (`models.settings.keeps`) and with nothing the page keeps (an embedded viewer's: no item
+  given). A Forget that takes its row moves the focus to the Forget now in its place, else the last, else Forget
+  everything, else Storage's toggle; Forget everything that empties the list sends it to Storage's toggle too. Why the
+  page's items: the app's theme is kept in the browser, not in the plugin's stores (memory in the app), and Storage said
+  nothing was kept while it was.
 
 ## History and Log
 
@@ -1788,25 +1806,29 @@ stage's `[data-struct-canvas]` (`StructViewerOptions.canvasHost`), at creation, 
 allows either; at creation the first load draws with no attach after it). `create` puts a canvas filling the container,
 makes the graphics context on the first of the default backends (its own asset manager reads only the graphics layer's
 files; every location a person or a file names goes through the plugin's assets port and its read policy), then
-`Canvas3D`. **What it draws is composed here** (`DomCanvasOptions.effects`, `passes`): the built-in effects
-(`DefaultCanvasEffects`) and every optional pass (`DefaultPasses`) unless a host gives fewer, as the headless host does
-(`@molstar/plugin-headless`'s screenshot helper). Why: a canvas lists what it draws, and one given none draws no
-occlusion, shadow, outline, bloom, glow light, depth of field, tone mapping, antialiasing, sharpening, illumination,
-multi-sampling or clip ghost, its look's values kept, never drawn; the default effects' code is on the bundle that
-composes them (the viewer's root, which the plugin's entries never import). Tested with a stand-in canvas composed as
-asked (`dom-canvas-host.test.ts`): the defaults, fewer, a look's occlusion and outline listed and reaching the canvas;
-it resizes with the container (a `ResizeObserver`) and with the device pixel ratio (a media query on the current ratio,
-made again at each change). **A resize is sized and drawn in the observer's callback** (`handleResize`, then a `tick`:
-the callback runs after layout and before paint), and a size the canvas has (the container's fractional box in device
-pixels: ratio and pixel scale in) sets nothing, and a hidden container (0 × 0) keeps the last size: sizing a canvas
-clears it, so a draw a frame later (`requestResize`) showed a blank frame at each step of a drag, the panels' blink. The
-sequence band's canvas (Seq*'s surface) does the same on its own. A create that fails half way disposes what it made
-(the context, the canvas) before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes the
-listener, disposes `Canvas3D` and the context and removes the canvas. Why in the viewer: it is the page's, and
-`@molstar/graphics` is the viewer's only for it (Names). **XR** is the viewer's too (plugin › Canvas › Look and device):
-the viewer wraps the host it is given (`withXr`) and follows the engine's XR of the canvas it made (`XrPort`,
-`viewer.xr`: `supported`, `presenting`, `set`), let go when the canvas goes; `view.xr` enters and leaves (refused, with
-why, where the browser offers no session).
+`Canvas3D`. **What it draws is the viewer spec's** (`StructViewerSpec.canvas`: `effects`, `passes`, the one place a host
+says it): the viewer gives them to the canvas host at attach with the device's backend and power preference
+(`DomCanvasOptions.effects`, `passes`: their carrier), the built-in effects (`DefaultCanvasEffects`) and every optional
+pass (`DefaultPasses`) where one is left out, as the default spec does (composed by the host, so a module that reads the
+spec never loads the effects' code); a spec gives fewer as the headless host does (`@molstar/plugin-headless`'s
+screenshot helper), and Settings hides the rows of what it leaves out (Looks › Canvas settings, What the canvas draws).
+Why: a canvas lists what it draws, and one given none draws no occlusion, shadow, outline, bloom, glow light, depth of
+field, tone mapping, antialiasing, sharpening, illumination, multi-sampling or clip ghost, its look's values kept, never
+drawn; the default effects' code is on the bundle that composes them (the viewer's root, which the plugin's entries
+never import). Tested with a stand-in canvas composed as asked (`dom-canvas-host.test.ts`): the defaults, fewer, a
+spec's without occlusion (no Occlusion row), a look's occlusion and outline listed and reaching the canvas; it resizes
+with the container (a `ResizeObserver`) and with the device pixel ratio (a media query on the current ratio, made again
+at each change). **A resize is sized and drawn in the observer's callback** (`handleResize`, then a `tick`: the callback
+runs after layout and before paint), and a size the canvas has (the container's fractional box in device pixels: ratio
+and pixel scale in) sets nothing, and a hidden container (0 × 0) keeps the last size: sizing a canvas clears it, so a
+draw a frame later (`requestResize`) showed a blank frame at each step of a drag, the panels' blink. The sequence band's
+canvas (Seq*'s surface) does the same on its own. A create that fails half way disposes what it made (the context, the
+canvas) before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes the listener, disposes
+`Canvas3D` and the context and removes the canvas. Why in the viewer: it is the page's, and `@molstar/graphics` is the
+viewer's only for it (Names). **XR** is the viewer's too (plugin › Canvas › Look and device): the viewer wraps the host
+it is given (`withXr`) and follows the engine's XR of the canvas it made (`XrPort`, `viewer.xr`: `supported`,
+`presenting`, `set`), let go when the canvas goes; `view.xr` enters and leaves (refused, with why, where the browser
+offers no session).
 
 ## Themes
 
@@ -1819,12 +1841,15 @@ why, where the browser offers no session).
   color (F-SHELL-14).
 - **The kept theme** (the app's page): the browser keeps the theme in `localStorage` under `ThemeStorageKey`
   (`readStoredTheme`, `writeStoredTheme`, `keepTheme`: every read and write in try/catch, the spec's default when the
-  storage is unavailable). The app's spec starts from it and keeps each change; its `index.html` reads the same key in a
-  tiny inline script before the first paint and sets `data-msui-theme` and the theme's background on the page's root, so
-  a dark theme never flashes white (the viewer's root sets the same attribute from the same value, never another). The
-  app keeps `<html>` in step with each change (what body-mounted menus read) and stops with the viewer; an embedded
-  viewer neither reads nor writes the key. Why: the plugin's stores are memory in the app (no browser storage port), and
-  the first paint cannot wait for the app.
+  storage is unavailable). The app starts with it as the person's pick (`layout.theme`, set before the viewer is made,
+  not the spec's) and keeps each pick (`keepTheme` over `pickedTheme`: none picked writes nothing); it tells the viewer
+  what it keeps (`kept`: "Theme · Dark" in Storage), whose Forget clears the key (`forgetStoredTheme`) and the pick, so
+  the spec's theme shows and stays (the next visit's too); its `index.html` reads the same key in a tiny inline script
+  before the first paint and sets `data-msui-theme` and the theme's background on the page's root, so a dark theme never
+  flashes white (the viewer's root sets the same attribute from the same value, never another). The app keeps `<html>`
+  in step with each change (what body-mounted menus read) and stops with the viewer; an embedded viewer neither reads
+  nor writes the key. Why: the plugin's stores are memory in the app (no browser storage port), and the first paint
+  cannot wait for the app.
 - **The splash** (the app's page): `index.html` draws the favicon's star (its outline, the logo's colors around it; the
   light or dark set by `data-msui-theme`, else the system's) on the theme's background over `#app` before any script.
   Its inline script fades it out and removes it once the app sends `struct-viewer:ready` on the document (`index.ts`,
@@ -1893,7 +1918,8 @@ Every use in the viewer:
 
 A list that can be reordered is dragged: `@molstar/ui`'s `reorderRows` on the list and a `ReorderGrip` on each row
 (`components/reorder`), its arrows the keyboard's path, never arrow buttons as the only control (the layers, Measure's
-picks). Why: one gesture for every ordered list (the author: "should obviously get drag and drop reorder").
+picks, the effects' order). Why: one gesture for every ordered list (the author: "should obviously get drag and drop
+reorder").
 
 ### Layout
 

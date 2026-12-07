@@ -67,10 +67,15 @@ export const EffectNames: Readonly<Record<string, string>> = {
   sharpening: 'Sharpening',
 };
 
-/** The order's fields, each named as its effect (`EffectNames`, else its id as a label). */
+/** An effect's name by its id: `EffectNames`', else its id in sentence case (an extension's effect). */
+export function effectName(id: string): string {
+  return EffectNames[id] ?? nameToLabel(id);
+}
+
+/** The order's fields, each named as its effect (`effectName`). */
 function orderFields(order: PD.Any): PD.Params {
   const fields = { ...(order as Group).params } as Record<string, PD.Any>;
-  for (const id of Object.keys(fields)) fields[id] = { ...fields[id], label: EffectNames[id] ?? nameToLabel(id) };
+  for (const id of Object.keys(fields)) fields[id] = { ...fields[id], label: effectName(id) };
   return fields;
 }
 

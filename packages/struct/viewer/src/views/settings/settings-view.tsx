@@ -20,7 +20,7 @@ import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { FormGroup, FormGroupSection, ParamsForm, shownRows } from '@molstar/ui/components/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { domView, For, onCleanup, Show } from '@molstar/ui/dom';
+import { domView, flush, For, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { SwitchRow, ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -28,7 +28,13 @@ import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import type { StructViewContext } from '../../spec.js';
 import { CanvasSections, canvasShown } from '../looks/canvas-card.js';
 import { CanvasCardLayout, CanvasCardModel, readLookFocus } from '../looks/canvas-card-model.js';
-import { type BehaviorGroup, type BehaviorRow, type SettingsFormGroup, SettingsViewModel } from './settings-model.js';
+import {
+  type BehaviorGroup,
+  type BehaviorRow,
+  type KeptItem,
+  type SettingsFormGroup,
+  SettingsViewModel,
+} from './settings-model.js';
 
 /** A section open by the person, and while searching. */
 function opened(own: boolean, searching: ReadonlyState<boolean>) {
@@ -206,6 +212,30 @@ function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
     o.onToggle(open);
     if (!open) model.cancelForget();
   };
+  let section: HTMLElement | undefined;
+  /**
+   * A Forget took its row (and the focused button) away: the focus goes to the Forget of the row now in its place, else
+   * the last one, else Forget everything, else the section's own toggle (dom § 7). Moved elsewhere meanwhile, or the
+   * row still there (nothing forgotten), it stays.
+   */
+  const forgot = (from: HTMLElement, index: number, text: string) => {
+    props.say(text);
+    flush();
+    const active = document.activeElement;
+    if (from.isConnected || (active && active !== document.body && !section?.contains(active))) return;
+    const forgets = [...(section?.querySelectorAll<HTMLElement>('[data-settings-forget]') ?? [])];
+    const next =
+      forgets[Math.min(index, forgets.length - 1)] ??
+      section?.querySelector<HTMLElement>('[data-settings-forget-all] button') ??
+      section?.querySelector<HTMLElement>('button');
+    next?.focus();
+  };
+  /** A Forget's press: its place among the Forget buttons (the page's rows first, then the stores'), then `forget`. */
+  const press = (e: MouseEvent, forget: () => Promise<string>) => {
+    const from = e.currentTarget as HTMLElement;
+    const at = [...(section?.querySelectorAll('[data-settings-forget]') ?? [])].indexOf(from);
+    void forget().then((t) => forgot(from, at, t));
+  };
   // a list of facts (styles §8.5): the store and its size on the text column, Forget trailing
   const row = (r: StoredRow) => (
     <ViewRow
@@ -214,45 +244,74 @@ function Storage(props: { model: SettingsViewModel; say(t: string): void }) {
       label={r.id ? `${r.store}: ${r.id}` : r.store}
       description={size(r.bytes)}
       trailing={
-        <Button size="xs" onClick={() => void model.forget(r).then(props.say)}>
+        <Button size="xs" data-settings-forget="" onClick={(e: MouseEvent) => press(e, () => model.forget(r))}>
           Forget
         </Button>
       }
     />
   );
+  // what the page keeps (the app's theme): its name and value, Forget trailing
+  const keptRow = (k: KeptItem) => (
+    <ViewRow
+      plain
+      data-settings-kept={k.name}
+      label={`${k.name} · ${k.value}`}
+      description="this browser"
+      trailing={
+        <Button size="xs" data-settings-forget="" onClick={(e: MouseEvent) => press(e, () => model.forgetKept(k))}>
+          Forget
+        </Button>
+      }
+    />
+  );
+  const stored = derive(model.storage, (r) => (Array.isArray(r) ? r : []));
+  const any = derive([stored, model.kept], (r, k) => r.length + k.length > 0);
   return (
-    <div hidden={derive(model.storageShown, (s) => !s)} data-settings-group="storage">
+    <div
+      hidden={derive(model.storageShown, (s) => !s)}
+      data-settings-group="storage"
+      ref={(el: HTMLElement) => (section = el)}
+    >
       <Expandable title="Storage" open={o.open} onToggle={toggle}>
         {() => (
           <ViewStack>
-            <Show when={derive(model.storage, (r) => r === 'none')}>
+            <Show when={model.keepsNothing}>
               {() => <ViewEmpty>This viewer keeps nothing between visits.</ViewEmpty>}
             </Show>
-            <Show when={derive(model.storage, (r) => Array.isArray(r) && r.length === 0)}>
+            <Show
+              when={derive([model.storage, model.kept], (r, k) => Array.isArray(r) && r.length === 0 && k.length === 0)}
+            >
               {() => <ViewEmpty>Nothing is kept yet.</ViewEmpty>}
             </Show>
-            <Show when={derive(model.storage, (r) => Array.isArray(r) && r.length > 0)}>
+            <For each={model.kept} by={(k) => k.name}>
+              {(k) => keptRow(k)}
+            </For>
+            <For each={stored} by={(r) => `${r.store}/${r.id ?? ''}`}>
+              {(r) => row(r)}
+            </For>
+            <Show when={any}>
               {() => (
-                <>
-                  <For
-                    each={derive(model.storage, (r) => (Array.isArray(r) ? r : []))}
-                    by={(r) => `${r.store}/${r.id ?? ''}`}
+                <div class="msui-block" data-settings-forget-all="">
+                  <Button
+                    size="sm"
+                    title={model.forgetsAll}
+                    aria-description={model.forgetsAll}
+                    onClick={(e: MouseEvent) => {
+                      const from = e.currentTarget as HTMLElement;
+                      // emptied, the list takes the button: the focus goes to Storage's toggle (`forgot`)
+                      void model.forgetEverything().then((t) => t && forgot(from, 0, t));
+                    }}
                   >
-                    {(r) => row(r)}
-                  </For>
-                  <div class="msui-block" data-settings-forget-all="">
-                    <Button size="sm" onClick={() => void model.forgetEverything().then((t) => t && props.say(t))}>
-                      {derive(model.confirming, (c) => (c ? 'Forget everything: sure?' : 'Forget everything'))}
-                    </Button>
-                    <Show when={model.confirming}>
-                      {() => (
-                        <Button size="sm" onClick={() => model.cancelForget()}>
-                          Keep
-                        </Button>
-                      )}
-                    </Show>
-                  </div>
-                </>
+                    {derive(model.confirming, (c) => (c ? 'Forget everything: sure?' : 'Forget everything'))}
+                  </Button>
+                  <Show when={model.confirming}>
+                    {() => (
+                      <Button size="sm" onClick={() => model.cancelForget()}>
+                        Keep
+                      </Button>
+                    )}
+                  </Show>
+                </div>
               )}
             </Show>
           </ViewStack>
@@ -277,7 +336,7 @@ function PartHeading(props: { id: string; title: string; note: string; shown: Re
 export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
   const { plugin, viewer } = ctx;
   const first = viewer.spec.settings?.behaviorsFirst;
-  const model = new SettingsViewModel(plugin, first ? { behaviorsFirst: first } : {});
+  const model = new SettingsViewModel(plugin, { ...(first ? { behaviorsFirst: first } : {}), kept: viewer.kept });
   const canvas = new CanvasCardModel(plugin);
   onCleanup(() => {
     model.dispose();

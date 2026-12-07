@@ -111,12 +111,6 @@ export function drawnParamsKey(drawn: CanvasDrawn | undefined): string {
   return JSON.stringify([drawn.effects, drawn.passes, order]);
 }
 
-/** The order section's values: the canvas's own order of each effect it lists, the look's over it. */
-export function orderValues(drawn: CanvasDrawn | undefined, values: Record<string, unknown>): Record<string, unknown> {
-  const order = drawn?.order as PD.Group<PD.Params> | undefined;
-  return order ? { ...PD.getDefaultValues(order.params), ...values } : values;
-}
-
 /**
  * The display range row's help: its description, then what is in effect (`drawn.displayRange`, "HDR: off"), followed
  * in place (a screen change, another range asked); none for another row.

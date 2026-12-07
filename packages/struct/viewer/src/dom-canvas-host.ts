@@ -27,7 +27,8 @@ import type { CanvasHost } from '@molstar/struct-plugin';
 /**
  * What the page's canvas is made with (viewer › Ports › Canvas host): the device's backend and power preference (the
  * viewer passes the device settings' at attach), v5's major-performance-caveat switch (a host's option), and what it
- * draws: its effects and its context's optional passes (the built-in ones unless a host gives fewer).
+ * draws: its effects and its context's optional passes, carried from the viewer spec's (`StructViewerSpec.canvas`, the
+ * one place a host says them), the built-in ones where left out.
  */
 export interface DomCanvasOptions {
   /** `auto` (default): the default backends (WebGPU where it has WebGL2's features, else WebGL2, then WebGL1). */

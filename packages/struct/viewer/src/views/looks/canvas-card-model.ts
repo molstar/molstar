@@ -14,7 +14,8 @@
 // The background's style carries the offered background styles as its presets (plugin › Canvas › Background styles: an
 // extension's registry entries), v5's Presets menu over the style: a flat group around the style, unwrapped for the look.
 // The rows are what the canvas draws (`canvas-drawn.ts`): what it does not compose hidden, what the device cannot draw
-// disabled with why, the effects' order over the effects it lists; made again as that changes.
+// disabled with why; made again as that changes. The effects' order is one row (Effect order) over its own model
+// (`EffectOrderModel`: the list it opens, a move a step), its form only the row searched and drawn.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Transaction } from '@molstar/ui/commands/transactions';
@@ -38,14 +39,8 @@ import {
   canvasLookValues,
   EffectNames,
 } from '@molstar/struct-plugin/features/canvas/look-params';
-import {
-  deviceParamsOf,
-  disableDevice,
-  disableLookSection,
-  drawnParamsKey,
-  lookSectionShown,
-  orderValues,
-} from './canvas-drawn.js';
+import { deviceParamsOf, disableDevice, disableLookSection, drawnParamsKey, lookSectionShown } from './canvas-drawn.js';
+import { EffectOrderModel } from './effect-order.js';
 
 /** The device's groups (the canvas's design: Performance, Graphics backend, XR), then the camera and the controls. */
 export const DeviceGroups: readonly (readonly [id: DeviceGroup, title: string, keys: readonly string[]])[] = [
@@ -91,7 +86,18 @@ export interface CanvasCardForm {
   readonly id: CanvasLookSection | DeviceGroup;
   readonly title: string;
   readonly form: ParamsFormModel;
+  /** The effects' order (its one row's list), on the `effectOrder` part only. */
+  readonly order?: EffectOrderModel;
 }
+
+/** The effects' order as one row: what the search reads and the row's label and help (its control is the view's). */
+const EffectOrderRow: PD.Params = {
+  effectOrder: PD.Text('', {
+    label: 'Effect order',
+    description:
+      'The order the effects run in, first at the top, where their stages leave it open: drag an effect by its grip, or press its up and down arrows',
+  }),
+};
 
 /** A section of the card: its forms, whether it starts open, whether it is the device's (no undo, not saved). */
 export interface CanvasCardSection {
@@ -150,17 +156,12 @@ function backgroundParams(params: PD.Params, styles: readonly BackgroundStyle[])
 }
 
 /**
- * A section's form values, the background's style inside its presets' group when styles are offered, the effects' order
- * over the canvas's own (`drawn`).
+ * A section's form values, the background's style inside its presets' group when styles are offered (the effects'
+ * order: its one row, no value).
  */
-function formValues(
-  look: CanvasLook,
-  id: CanvasLookSection,
-  wrapped: boolean,
-  drawn: CanvasDrawn | undefined,
-): Record<string, unknown> {
+function formValues(look: CanvasLook, id: CanvasLookSection, wrapped: boolean): Record<string, unknown> {
+  if (id === 'effectOrder') return { effectOrder: '' };
   const v = canvasLookValues(look, id);
-  if (id === 'effectOrder') return orderValues(drawn, v);
   if (!wrapped || id !== 'background') return v;
   const { style, ...rest } = v;
   return { ...rest, styles: { style } };
@@ -197,6 +198,7 @@ export class CanvasCardModel {
   readonly #sections: State<readonly CanvasCardSection[]>;
   readonly #view: string;
   readonly #drawn: ReadonlyState<CanvasDrawn | undefined>;
+  readonly #order: EffectOrderModel;
   #drawnKey: string;
 
   constructor(
@@ -204,6 +206,7 @@ export class CanvasCardModel {
     view = 'main',
   ) {
     this.#view = view;
+    this.#order = new EffectOrderModel(plugin, view);
     this.#look = plugin.models.canvas.look(view);
     this.#drawn = plugin.models.canvas.drawn;
     this.#drawnKey = drawnParamsKey(this.#drawn.value);
@@ -283,7 +286,7 @@ export class CanvasCardModel {
   /** A look section of the layout, its forms over the look (the background's with the offered styles as presets). */
   #section(s: (typeof CanvasCardLayout)[number], styles: readonly BackgroundStyle[]): CanvasCardSection {
     const drawn = this.#drawn.value;
-    const lookParams = canvasLookParams(drawn?.order);
+    const lookParams = canvasLookParams();
     const params = { ...lookParams, background: backgroundParams(lookParams.background, styles) };
     const look = this.#look.value;
     const wrapped = this.#wrapped;
@@ -295,8 +298,15 @@ export class CanvasCardModel {
       device: false,
       forms: s.parts
         .filter(([id]) => lookSectionShown(drawn, id))
-        .map(([id, title]) => {
-          const form: ParamsFormModel = new ParamsFormModel(params[id], formValues(look, id, wrapped, drawn) as never, {
+        .map(([id, title]): CanvasCardForm => {
+          if (id === 'effectOrder')
+            return {
+              id,
+              title,
+              form: new ParamsFormModel(EffectOrderRow, formValues(look, id, wrapped)),
+              order: this.#order,
+            };
+          const form: ParamsFormModel = new ParamsFormModel(params[id], formValues(look, id, wrapped) as never, {
             transactions: { begin: (path) => this.#lookEdit(view, id, form, path) },
           });
           disableLookSection(form, drawn, id);
@@ -304,6 +314,11 @@ export class CanvasCardModel {
           return { id, title, form };
         }),
     };
+  }
+
+  /** The effects' order: the list its row opens. */
+  get order(): EffectOrderModel {
+    return this.#order;
   }
 
   /** A look section's form (a test's handle). */
@@ -330,15 +345,7 @@ export class CanvasCardModel {
       (s) =>
         s === undefined
           ? undefined
-          : valueAt(
-              formValues(
-                { ...this.#look.value, [section]: s } as CanvasLook,
-                section,
-                this.#wrapped,
-                this.#drawn.value,
-              ),
-              steps,
-            ),
+          : valueAt(formValues({ ...this.#look.value, [section]: s } as CanvasLook, section, this.#wrapped), steps),
     );
   }
 
@@ -351,7 +358,7 @@ export class CanvasCardModel {
   #follow() {
     const look = this.#look.value;
     for (const form of this.#device.values()) disableDevice(form, this.#drawn.value, this.#illuminationOn());
-    for (const [id, form] of this.#forms) form.load(formValues(look, id, this.#wrapped, this.#drawn.value) as never);
+    for (const [id, form] of this.#forms) form.load(formValues(look, id, this.#wrapped) as never);
   }
 
   /** Whether the look draws Illumination (its budget and pace mean nothing otherwise). */
@@ -361,5 +368,6 @@ export class CanvasCardModel {
 
   dispose() {
     for (const s of this.#subs) s.unsubscribe();
+    this.#order.dispose();
   }
 }

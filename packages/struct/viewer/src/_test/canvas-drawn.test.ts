@@ -7,7 +7,7 @@
 import { ParamDefinition as PDValue, type ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { nameToLabel } from '@molstar/ui/forms/labels';
 import { LookEffectIds } from '@molstar/struct-plugin/features/canvas/look';
-import { canvasLookParams, EffectNames } from '@molstar/struct-plugin/features/canvas/look-params';
+import { canvasLookParams, EffectNames, effectName } from '@molstar/struct-plugin/features/canvas/look-params';
 import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
 import { OcclusionProducer } from '@molstar/graphics/canvas3d/effects/occlusion';
 import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
@@ -15,8 +15,9 @@ import { MultiSamplePass } from '@molstar/graphics/canvas3d/passes/multi-sample'
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { type StandInComposition, standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CanvasCardModel } from '../views/looks/canvas-card-model.js';
+import { movedOrder } from '../views/looks/effect-order.js';
 import { SettingsViewModel } from '../views/settings/settings-model.js';
 import { defaultPlugin } from './fixture.js';
 
@@ -194,41 +195,113 @@ describe('illumination: one switch row, its rows behind it', () => {
   });
 });
 
-describe("the effects' order (a look section over the effects the canvas lists)", () => {
-  it('a row per effect of the output chain, its own order by default; an edit is the look’s, undone', async () => {
+describe("the effects' order (one row opening a list of the effects the canvas lists)", () => {
+  it('the chain’s effects in the order they run, the canvas’s own by default; a move is the look’s, one step, undone', async () => {
     const m = await on(Everything);
-    const order = m.card.form('effectOrder');
-    expect(Object.keys(order.params)).toEqual(
-      expect.arrayContaining(['dof', 'toneMapping', 'antialiasing', 'sharpening']),
-    );
-    expect(order.values.value.toneMapping).toBe((order.params as PD.Params).toneMapping.defaultValue);
+    const order = m.card.order;
+    const ids = () => order.items.value.map((i) => i.id);
+    expect(ids()).toEqual(expect.arrayContaining(['dof', 'toneMapping', 'antialiasing', 'sharpening']));
+    const ranks = order.items.value.map((i) => i.rank);
+    expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
+    const before = ids();
+    const items = order.items.value;
     const steps = m.plugin.models.history.steps.value.length;
-    order.set('sharpening', -40);
+    // the first to run moved last: every effect gets a number of its own, by the place it lands in
+    expect(await order.move(0, before.length - 1)).toBe(true);
     await m.plugin.settle();
-    expect(m.plugin.models.canvas.look().value.effectOrder).toMatchObject({ sharpening: -40 });
+    expect(ids()).toEqual([...before.slice(1), before[0]]);
+    expect(m.plugin.models.canvas.look().value.effectOrder).toEqual(movedOrder(items, 0, before.length - 1));
+    expect(Object.keys(m.plugin.models.canvas.look().value.effectOrder ?? {}).sort()).toEqual([...before].sort());
     expect(m.plugin.models.history.steps.value.length).toBe(steps + 1);
     await m.plugin.commands.run('history.undo', {});
     await m.plugin.settle();
-    expect(order.values.value.sharpening).toBe((order.params as PD.Params).sharpening.defaultValue);
+    expect(ids()).toEqual(before);
+    // in place, or outside the list: nothing
+    expect(await order.move(1, 1)).toBe(false);
+    expect(await order.move(0, before.length)).toBe(false);
+  });
+
+  it('one row, Effect order, its description the rule; no row per effect (the sliders are gone)', async () => {
+    const m = await on(Everything);
+    const part = m.card.sections.flatMap((s) => s.forms).find((f) => f.id === 'effectOrder')!;
+    expect(part.order).toBe(m.card.order);
+    const params = part.form.params as PD.Params;
+    expect(Object.keys(params)).toEqual(['effectOrder']);
+    expect(params.effectOrder.label).toBe('Effect order');
+    expect(params.effectOrder.description).toMatch(/^The order the effects run in, first at the top/);
+  });
+
+  it('two quick moves before the first commits: the second builds on the first, both kept, two steps', async () => {
+    const m = await on(Everything);
+    const order = m.card.order;
+    const ids = () => order.items.value.map((i) => i.id);
+    const [a, b, c, ...rest] = ids();
+    const steps = m.plugin.models.history.steps.value.length;
+    // the first's run is not settled when the second starts (two keys at once)
+    const first = order.move(0, 1);
+    expect(ids().slice(0, 3)).toEqual([b, a, c]);
+    const second = order.move(1, 2);
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    await m.plugin.settle();
+    expect(ids()).toEqual([b, c, a, ...rest]);
+    expect(m.plugin.models.history.steps.value.length).toBe(steps + 2);
+  });
+
+  it('an undo while a move is on its way drops the order as moved: the next move never sends the undone one', async () => {
+    const m = await on(Everything);
+    const order = m.card.order;
+    const ids = () => order.items.value.map((i) => i.id);
+    const [a, b, c, ...rest] = ids();
+    // the move's run committed but not yet answered (its promise held)
+    const run = m.plugin.commands.run.bind(m.plugin.commands);
+    let release!: () => void;
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const spy = vi.spyOn(m.plugin.commands, 'run').mockImplementation(((id: string, args: object, o?: object) =>
+      id === 'canvas.set'
+        ? run(id as never, args as never, o as never).then(async (r) => {
+            await held;
+            return r;
+          })
+        : run(id as never, args as never, o as never)) as never);
+    try {
+      const first = order.move(0, 1);
+      await m.plugin.settle();
+      expect(ids().slice(0, 3)).toEqual([b, a, c]);
+      await m.plugin.commands.run('history.undo', {});
+      await m.plugin.settle();
+      // the look's again: the order as moved stood on the look the undo took back
+      expect(ids()).toEqual([a, b, c, ...rest]);
+      const second = order.move(0, 2);
+      release();
+      await Promise.all([first, second]);
+      await m.plugin.settle();
+      expect(ids()).toEqual([b, c, a, ...rest]);
+    } finally {
+      release();
+      spy.mockRestore();
+    }
+  });
+
+  it('ties are spread before a move: each effect a number of its own', () => {
+    const items = ['a', 'b', 'c'].map((id) => ({ id, label: id, rank: 5 }));
+    expect(movedOrder(items, 2, 0)).toEqual({ c: 5, a: 15, b: 25 });
+    // distinct: each takes the number of the place it lands in
+    const ranked = ['a', 'b', 'c'].map((id, i) => ({ id, label: id, rank: i - 1 }));
+    expect(movedOrder(ranked, 0, 2)).toEqual({ b: -1, c: 0, a: 1 });
   });
 });
 
 describe("the effects' order's names", () => {
-  it('each row is named by its effect as its section reads, never the id in words', async () => {
+  it('each effect is named as its section reads, never the id in words', async () => {
     const m = await on(Everything);
-    const params = m.card.form('effectOrder').params as PD.Params;
-    expect(params.dof.label).toBe('Depth of field');
-    expect(params.toneMapping.label).toBe('Tone mapping');
-    expect(params.antialiasing.label).toBe('Antialiasing');
-    expect(params.sharpening.label).toBe('Sharpening');
-  });
-
-  it('each row says what its number does (lower runs earlier) in its own description', async () => {
-    const m = await on(Everything);
-    const params = m.card.form('effectOrder').params as PD.Params;
-    const rows = Object.values(params);
-    expect(rows.length).toBeGreaterThan(2);
-    for (const p of rows) expect(p.description, p.label).toMatch(/^Lower runs earlier/);
+    const names = Object.fromEntries(m.card.order.items.value.map((i) => [i.id, i.label]));
+    expect(names.dof).toBe('Depth of field');
+    expect(names.toneMapping).toBe('Tone mapping');
+    expect(names.antialiasing).toBe('Antialiasing');
+    expect(names.sharpening).toBe('Sharpening');
+    expect(effectName('myGlowFx')).toBe('My glow fx');
   });
 
   it('an effect no one named here (an extension’s) is its id as a sentence-case label, not the engine’s title case', () => {

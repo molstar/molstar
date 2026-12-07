@@ -170,6 +170,22 @@ describe('session.upload (v5’s remote states)', () => {
     expect(calls[1][0]).toBe('https://states.example/api/list');
   });
 
+  it("a run given a scope only is judged as its scope's origin (`runOrigin`), never a person's", async () => {
+    await load1cbs(p.engine);
+    server([{ id: 'x', name: '', timestamp: 1 }]);
+    const assets = p.engine.managers.asset as { forScope?: (s: { origin: string }) => unknown };
+    expect(assets.forScope).toBeTypeOf('function');
+    const spy = vi.spyOn(assets as Required<typeof assets>, 'forScope');
+    try {
+      await p.plugin.commands.run('session.upload', {}, { scope: { origin: 'host' } });
+      expect(spy.mock.calls.at(-1)?.[0]).toEqual({ origin: 'host' });
+      await p.plugin.commands.run('session.upload', {}, { scope: { origin: 'url' } });
+      expect(spy.mock.calls.at(-1)?.[0]).toEqual({ origin: 'url' });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('a server that answers with the id: that link, no list read', async () => {
     await load1cbs(p.engine);
     const fetch = vi.fn(async () => new Response(JSON.stringify({ id: 'abc' }), { status: 200 }));
