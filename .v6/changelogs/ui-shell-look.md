@@ -216,3 +216,7 @@
   the views (under More when narrow); the command menu draws the command icon everywhere.
 - Video export: the saved line and the footer name both sides when an encoder's even sides cut width and height.
   Struct\*: the effects' order follows an undo at once, even while moves are being sent.
+- Lists: Shift+Home and Shift+End select to the list's ends, passing over disabled rows. A select's typed character
+  goes into its search. A control showing only a key is named by its action, the key a hint. Every eye has one name
+  ("Visibility of X") with its state in `aria-pressed`. Struct\*: a partly hidden parent says "some hidden"; the
+  inspector header's eye follows its row.
