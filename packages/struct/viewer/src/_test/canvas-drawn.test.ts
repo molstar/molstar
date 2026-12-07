@@ -153,6 +153,17 @@ describe("the effects' order (a look section over the effects the canvas lists)"
   });
 });
 
+describe("the effects' order's names", () => {
+  it('each row is named by its effect as its section reads, never the id in words', async () => {
+    const m = await on(Everything);
+    const params = m.card.form('effectOrder').params as PD.Params;
+    expect(params.dof.label).toBe('Depth of field');
+    expect(params.toneMapping.label).toBe('Tone mapping');
+    expect(params.antialiasing.label).toBe('Antialiasing');
+    expect(params.sharpening.label).toBe('Sharpening');
+  });
+});
+
 describe('the display range says what is in effect', () => {
   it("its row's help ends with the status, followed in place: no form made again, a held row kept", async () => {
     const m = await on({ effects: [] });

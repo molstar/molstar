@@ -49,6 +49,29 @@ export const CanvasLookSections = [
 ] as const;
 export type CanvasLookSection = (typeof CanvasLookSections)[number];
 
+/**
+ * The effects' names as the card's sections read (sentence case), by effect id: the order's rows are named by these, not
+ * by the id in words or the engine's title case. An effect not here keeps the engine's label.
+ */
+export const EffectNames: Readonly<Record<string, string>> = {
+  occlusion: 'Occlusion',
+  shadow: 'Shadow',
+  outline: 'Outline',
+  dof: 'Depth of field',
+  bloom: 'Bloom',
+  glowLight: 'Glow light',
+  toneMapping: 'Tone mapping',
+  antialiasing: 'Antialiasing',
+  sharpening: 'Sharpening',
+};
+
+/** The order's fields, each named as its effect (`EffectNames`). */
+function orderFields(order: PD.Any): PD.Params {
+  const fields = { ...(order as Group).params } as Record<string, PD.Any>;
+  for (const id of Object.keys(fields)) if (EffectNames[id]) fields[id] = { ...fields[id], label: EffectNames[id] };
+  return fields;
+}
+
 /** An effect section's one param: the engine's on/off mapped param. */
 const isEffect = (s: string): s is LookEffectSection => s in LookEffectIds;
 
@@ -94,7 +117,7 @@ export function canvasLookParams(order?: PD.Any): Record<CanvasLookSection, PD.P
     bloom: { bloom: PP.bloom },
     glowLight: { glowLight: PP.glowLight },
     toneMapping: { toneMapping: PP.toneMapping },
-    effectOrder: order ? { ...(order as Group).params } : {},
+    effectOrder: order ? orderFields(order) : {},
     fog: { fog: C.cameraFog },
     illumination: pickParams((C.illumination as Group).params, IlluminationLook),
     marking: {
