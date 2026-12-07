@@ -18,7 +18,7 @@
 
 <!-- Last stage: use, measure, finalize -->
 - [ ] GATE 2: the look (the built stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch; the browser cases)
-- [ ] **FIXES** `fixes.md`'s open items after GATE 2
+- [x] **FIXES** `fixes.md`'s open items after GATE 2
 - [ ] **The novice pass** after FIXES, its bugs reproduced before they are placed
 - [ ] **The measurements**: the shell and stage views, headless models and commands alone, Struct\*'s plugin, a list's extend, the quick lane
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan

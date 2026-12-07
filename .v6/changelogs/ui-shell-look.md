@@ -178,3 +178,6 @@
   all of it in one undo step (a particle list's cell box left as it is; an empty Components group has no eye); History,
   Snapshots and State tree get the changed mark when something changes out of sight; Molecular Surface's quick Size
   appears only while its wireframe draws.
+- Struct\*: Settings › Canvas names the effect order's rows by their effects and its headings in sentence case (Glow
+  light, Tone mapping, Field of view); a parent eye in Scene says what was pressed in the status line ("Shown the
+  components of '1CBS'", "Hidden 'Ligand'").
