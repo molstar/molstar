@@ -16,6 +16,8 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 export class Pending<K = string> {
   readonly #counts = new Map<K, State<number>>();
   readonly #busy = new Map<K, ReadonlyState<boolean>>();
+  /** Keys a reader holds besides the rows (an inspector's header over a row folded away): `keep` never lets them go. */
+  readonly #held = new Map<K, number>();
 
   #count(key: K): State<number> {
     let n = this.#counts.get(key);
@@ -33,10 +35,23 @@ export class Pending<K = string> {
   /** The keys in `keys` kept, and those still busy; the rest let go (their rows gone). */
   keep(keys: ReadonlySet<K>): void {
     for (const [k, n] of this.#counts)
-      if (!keys.has(k) && n.value === 0) {
+      if (!keys.has(k) && !this.#held.has(k) && n.value === 0) {
         this.#counts.delete(k);
         this.#busy.delete(k);
       }
+  }
+
+  /**
+   * Holds `key` while a reader outside the rows reads its `busy` (a header over a row folded away or filtered out), so
+   * `keep` does not let it go and a later `run` is the one it reads; returns the release.
+   */
+  hold(key: K): () => void {
+    this.#held.set(key, (this.#held.get(key) ?? 0) + 1);
+    return () => {
+      const n = (this.#held.get(key) ?? 1) - 1;
+      if (n > 0) this.#held.set(key, n);
+      else this.#held.delete(key);
+    };
   }
 
   /** Runs `work` for `key`, busy until what it returns settles; returns what it returned. */

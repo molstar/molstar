@@ -122,11 +122,30 @@ describe('Scene', () => {
     expect(S.plugin.models.scene.get(child.id)!.visible).toBe(false);
     expect(rowEye().getAttribute('aria-pressed')).toBe('false');
     expect(header().getAttribute('aria-pressed')).toBe('false');
+    // the header's line says it as the row's does
+    expect(header().closest('[data-scene-inspector]')!.textContent).toContain('some hidden');
     // the header's press is the row's: everything under it shown again
     await click(header());
     expect(S.plugin.models.scene.get(child.id)!.visible).toBe(true);
     expect(header().getAttribute('aria-pressed')).toBe('true');
     expect(rowEye().getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it("the inspector header's eye shows its run busy with its row folded away", async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    await pick(comp.id);
+    // the Components group folded: the component's row is not on screen, the tree lets its row state go
+    await click(row('Components').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    expect(rowOfNode(comp.id) ?? null).toBeNull();
+    const header = () => button(inspector(), `Visibility of ${label}`)!;
+    header().click();
+    flush();
+    expect(header().getAttribute('aria-busy')).toBe('true');
+    await settle();
+    expect(header().hasAttribute('aria-busy')).toBe(false);
+    expect(S.plugin.models.scene.get(comp.id)!.visible).toBe(false);
   });
 
   it('two structures, even of one name: no two rows eyes share a name (the structure after the parent)', async () => {

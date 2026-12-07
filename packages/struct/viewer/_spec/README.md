@@ -801,11 +801,12 @@ row has them.
   Uniform tile's picker the same (the picker's drag, a press on what is no form row, one transaction kept until its
   release: a press begun on another theme keeps editing the whole theme, though Uniform shows after its first move; a
   `pointercancel` cancels it, and its rollback reads the node again, as `scene.read-node` composed the pending value).
-  The header's eye reads its row's state and presses as the row's eye (`headerEye`): a parent's (a component, a volume,
-  a particle list) is the cascade's, hidden while anything under it is, its press the tree's one gesture; a leaf's is
-  `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it is pressed (the inspector
-  takes the node at once and reads its params after). Why: a header reading its node alone said shown beside a row that
-  said hidden.
+  The header's eye reads its row's state and presses as the row's eye (`headerEye`; its busy state held, `Pending.hold`,
+  while its row is folded away or filtered out; the header's line says "some hidden" as the row's does): a parent's (a
+  component, a volume, a particle list) is the cascade's, hidden while anything under it is, its press the tree's one
+  gesture; a leaf's is `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it is
+  pressed (the inspector takes the node at once and reads its params after). Why: a header reading its node alone said
+  shown beside a row that said hidden.
 - **Following**: a change from elsewhere loads into the forms at once, committed ⊕ pending, sharing what is equal
   (`keepSame`), so only the changed rows render (the representative: a representation's full form, over 100 controls
   open at three levels, renders in one frame; an edit typed into a field renders that one row, with at most two writes);

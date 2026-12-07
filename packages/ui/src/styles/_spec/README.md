@@ -530,11 +530,12 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   grips on hover too?"); a state must be seen without a pointer over it; a touch has no hover, and the picked row is the
   one being acted on.
 - **A row's async state**: from a press until its work settles (`Pending`, `components/button/pending.ts`: a key's work
-  counted, DOM-free, held by the view's model), the row shows it: the control's `Button` `busy` (a spinner in its icon's
-  place, the icon kept hidden, disabled, `aria-busy`, shown while the row is idle as a row state), the row `aria-busy`
-  (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree and list row that runs async work (the layers', the
-  extensions', the state tree's). Why: an eye that starts a load said nothing until it landed (the author: "maybe some
-  "async/active" state for the rows?").
+  counted, DOM-free, held by the view's model; `keep` lets go of the rows not shown, `hold` keeps a key a reader outside
+  the rows reads, an inspector's header over a row folded away), the row shows it: the control's `Button` `busy` (a
+  spinner in its icon's place, the icon kept hidden, disabled, `aria-busy`, shown while the row is idle as a row state),
+  the row `aria-busy` (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree and list row that runs async work (the
+  layers', the extensions', the state tree's). Why: an eye that starts a load said nothing until it landed (the author:
+  "maybe some "async/active" state for the rows?").
 - **A control that removes itself** (a Reset once nothing differs, a Done that ends its mode) passes the focus first to
   a stable place beside it (`passFocus`: the eye, the mode's toggle). Why: the focus fell to the body, and the keyboard
   lost its place.

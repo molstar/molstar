@@ -63,6 +63,23 @@ describe('Pending', () => {
     expect(p.busy('gone')).not.toBe(gone);
     expect(p.busy('running').value).toBe(true);
   });
+
+  it('a held key outlives keep: a reader outside the rows sees its later run; released, it goes', async () => {
+    const p = new Pending<string>();
+    const release = p.hold('header');
+    const busy = p.busy('header');
+    p.keep(new Set());
+    const work = deferred();
+    p.run('header', () => work.promise);
+    expect(busy.value).toBe(true);
+    work.settle(true);
+    await work.promise;
+    await Promise.resolve();
+    expect(busy.value).toBe(false);
+    release();
+    p.keep(new Set());
+    expect(p.busy('header')).not.toBe(busy);
+  });
 });
 
 describe('a busy control in a list row and a tree row', () => {

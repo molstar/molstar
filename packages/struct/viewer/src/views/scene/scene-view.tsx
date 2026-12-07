@@ -187,6 +187,16 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
   };
 }
 
+/** A node's tree row, as the tree keys it (its id): what the header reads the row's state by. */
+const nodeRow = (n: { id: string; kind: SceneRow['kind'] }): SceneRow => ({
+  type: 'node',
+  key: n.id,
+  id: n.id,
+  kind: n.kind,
+  level: 0,
+  expandable: false,
+});
+
 /**
  * The inspector header's eye (viewer › Scene › Inspector): the node's row's state and press, as the tree's. A parent's
  * (a component, a volume, a particle list) is the cascade's: hidden while anything under it is, a press showing all of
@@ -194,9 +204,11 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
  */
 function headerEye(tree: SceneTreeModel, i: NodeInspector, name: ReadonlyState<string>) {
   const n = i.node.value;
-  const row: SceneRow = { type: 'node', key: n.id, id: n.id, kind: n.kind, level: 0, expandable: false };
+  const row = nodeRow(n);
   if (!inCascade(n.kind, undefined))
     return <Eye visible={derive(i.node, (x) => x.visible)} name={name} onClick={() => i.toggleVisible()} />;
+  // its busy state kept while its row is folded away or filtered out (the tree keeps only the rows it shows)
+  onCleanup(tree.pending.hold(row.key));
   return (
     <Eye
       visible={tree.visible(row)!}
@@ -216,12 +228,24 @@ function rowLine(
   row: SceneRow,
   visible: ReadonlyState<boolean> | undefined,
 ): ReadonlyState<string> {
-  const facts = model.facts(row);
-  // a row outside the cascade reads its own state: nothing under it to be hidden
+  return withSomeHidden(model.facts(row), someHidden(model, row, visible));
+}
+
+/** Whether a parent's row draws while something under it is hidden; none outside the cascade (nothing under it). */
+function someHidden(
+  model: SceneTreeModel,
+  row: SceneRow,
+  visible: ReadonlyState<boolean> | undefined,
+): ReadonlyState<boolean> | undefined {
   const cascaded = inCascade(row.type === 'node' ? row.kind : undefined, row.type === 'group' ? row.group : undefined);
   const own = visible && cascaded ? model.own(row) : undefined;
-  if (!visible || !own) return facts;
-  return derive([facts, own, visible], (f, o, v) => (o && !v ? (f ? `${f} · ${SomeHidden}` : SomeHidden) : f));
+  return visible && own ? derive([own, visible], (o, v) => o && !v) : undefined;
+}
+
+/** A line with "some hidden" after it while `partly` says so. */
+function withSomeHidden(line: ReadonlyState<string>, partly: ReadonlyState<boolean> | undefined) {
+  if (!partly) return line;
+  return derive([line, partly], (l, p) => (p ? (l ? `${l} · ${SomeHidden}` : SomeHidden) : l));
 }
 
 /** A parent's line while it draws and something under it is hidden. */
@@ -492,7 +516,11 @@ function NodeView(props: {
     <ViewRow
       icon={<LiveIcon name={derive(node, nodeIcon)} />}
       label={title}
-      description={i.kind}
+      // its kind, and "some hidden" as its row's line says it (viewer › Scene › Inspector)
+      description={withSomeHidden(
+        new State(i.kind),
+        someHidden(props.tree, nodeRow(n0), props.tree.visible(nodeRow(n0))),
+      )}
       trailing={
         <>
           {n0.kind === 'component' ? (
