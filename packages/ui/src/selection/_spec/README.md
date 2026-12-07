@@ -17,9 +17,9 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   copies drifted.
 - **Over the rows as shown** (`rows: () => readonly K[]`, in order, a filter's hits): Shift ranges over them and Mod+A
   takes them; a hidden row is never selected by a range. **A disabled row** (`disabled(key)`, a list's `aria-disabled`
-  row) is never taken by a range or Mod+A, which pass over it (Shift+End over it, Shift+↓ across it), nor by a Shift
-  press with no anchor. Why: what the person sees is what a range means, and a row that cannot be picked by a press
-  cannot be by a range either.
+  row) is never taken by a range or Mod+A, which pass over it (Shift+End, Shift+↓ and a Shift press over it), nor by a
+  Shift press on it with no anchor. Why: what the person sees is what a range means, and a row that cannot be picked by
+  a press cannot be by a range either.
 - **The calls**: `click(key)` selects it alone (the app's `selectOne` when given: it picks a parent, it flies there) and
   sets the anchor; `toggle(key)` (Mod) adds or removes it and sets the anchor, keeping members another writer added;
   `extend(key)` (Shift) selects the shown rows from the anchor to it in the rows' order, the anchor kept, so a second
@@ -66,15 +66,16 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 - **The grammar's test is one table** (`_test/grammar-table.ts`): each rule above a row (a press alone, with Mod, with
   Shift, with both; the focus after a press, Shift and Mod too; ↑↓, Shift+↑↓ from the anchor and from the focused row,
   held; Home and End; Shift+Home and Shift+End from the anchor and from the focused row, and with the focus already at
-  that end; a range over and across a disabled row; Mod+A; Escape's clear and its return; a Mac's ⌃-press; another
-  button; a repeat and an IME's key; a text field's keys), run by real events against every list that takes the grammar
-  (`_test/grammar.test.tsx`: `Tree`, `VirtualList`, `OptionList` of many and of one, `GroupedList`, a tree of one pick).
-  A list opts out of a row only by naming it and why in that file; the opt-outs: a list of one pick (`selectionOfOne`,
-  an `OptionList` without `selection`) has no toggle, no range (Shift press, Shift with Mod, Shift+↑↓, Shift+Home and
-  Shift+End: a move) and takes no Mod+A; a tree of one pick takes no Escape (the host's); an `OptionList` is a layer,
-  its Escape the dismissal (it closes, the selection kept); an `OptionList` of one picks on any click (a ⌃-press and
-  another button send none). A new list that takes the grammar joins the table. Why: each list's own tests covered what
-  its author remembered, and three lists shipped without Shift+↑↓.
+  that end; a disabled row never taken, by a range by keys or a press, Mod+A or a Shift press with no anchor; Mod+A;
+  Escape's clear and its return; a Mac's ⌃-press; another button; a repeat and an IME's key; a text field's keys), run
+  by real events against every list that takes the grammar (`_test/grammar.test.tsx`: `Tree`, `VirtualList`,
+  `OptionList` of many and of one, `GroupedList`, a tree of one pick). A list opts out of a row only by naming it and
+  why in that file; the opt-outs: a list of one pick (`selectionOfOne`, an `OptionList` without `selection`) has no
+  toggle, no range (Shift press, Shift with Mod, Shift+↑↓, Shift+Home and Shift+End: a move) and takes no Mod+A; a tree
+  of one pick takes no Escape (the host's); an `OptionList` is a layer, its Escape the dismissal (it closes, the
+  selection kept); an `OptionList` of one picks on any click (a ⌃-press and another button send none). A new list that
+  takes the grammar joins the table. Why: each list's own tests covered what its author remembered, and three lists
+  shipped without Shift+↑↓.
 - **Not here**: how members are drawn (the lists', styles, from `value`: the port's, read through the list's
   `ListSelection`), a hover the app sets (the lists'), ranges on a canvas (a canvas has no order: Shift adds, Mod
   toggles, the app's binding).

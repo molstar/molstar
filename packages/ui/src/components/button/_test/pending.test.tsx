@@ -80,6 +80,17 @@ describe('Pending', () => {
     p.keep(new Set());
     expect(p.busy('header')).not.toBe(busy);
   });
+
+  it('a release is once: a second call leaves another reader’s hold', () => {
+    const p = new Pending<string>();
+    const one = p.hold('header');
+    p.hold('header');
+    const busy = p.busy('header');
+    one();
+    one();
+    p.keep(new Set());
+    expect(p.busy('header')).toBe(busy);
+  });
 });
 
 describe('a busy control in a list row and a tree row', () => {

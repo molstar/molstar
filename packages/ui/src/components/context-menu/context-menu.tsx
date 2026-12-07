@@ -287,7 +287,9 @@ function openMenu(
 export const DragSlopPx = 4;
 
 /** The press opening a menu now (`installMenuPress`): where it was, and its button. */
-let activePress: { readonly x: number; readonly y: number; readonly anchor: HTMLElement } | undefined;
+let activePress:
+  | { readonly x: number; readonly y: number; readonly anchor: HTMLElement; readonly owner: object }
+  | undefined;
 
 /** A press on a menu button is opening its menu now (`installMenuPress`): its click is the pointer's, not a key's. */
 export function menuPressActive(): boolean {
@@ -314,6 +316,8 @@ const MenuButton = 'button[aria-haspopup="menu"]:not(:disabled, [aria-disabled="
  * Called in a scope (its listeners are `on`'s); returns the uninstall function.
  */
 export function installMenuPress(root: HTMLElement): () => void {
+  // this install: the press it starts carries it, so its cleanup forgets that press whatever was torn down first
+  const owner = {};
   let eaten: Element | undefined;
   let release: unknown;
   const forget = () => {
@@ -335,7 +339,7 @@ export function installMenuPress(root: HTMLElement): () => void {
         if (open) open();
         else {
           // kept until the press ends: a menu that opens a moment later (its items read first) is the press's too
-          activePress = { x: e.clientX, y: e.clientY, anchor: button };
+          activePress = { x: e.clientX, y: e.clientY, anchor: button, owner };
           button.click();
         }
         // set after its own click ran: the click that ends the press is the one eaten
@@ -369,7 +373,7 @@ export function installMenuPress(root: HTMLElement): () => void {
   // module state, and a later key's click elsewhere read as the pointer's (its menu opened with no row ringed)
   const end = () => {
     DomHost.clearTimeout(release);
-    if (activePress && root.contains(activePress.anchor)) activePress = undefined;
+    if (activePress?.owner === owner) activePress = undefined;
   };
   onCleanup(end);
   return () => {

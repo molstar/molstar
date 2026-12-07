@@ -983,6 +983,25 @@ describe('menus open on the press', () => {
     root.remove();
   });
 
+  it('the press ends with its install though its anchor and root were torn down first', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const dispose = createRoot((d) => {
+      installMenuPress(root);
+      return d;
+    });
+    const more = document.createElement('button');
+    more.setAttribute('aria-haspopup', 'menu');
+    root.append(more);
+    more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    expect(menuPressActive()).toBe(true);
+    // the button goes first, then the root, then the scope
+    more.remove();
+    root.remove();
+    dispose();
+    expect(menuPressActive()).toBe(false);
+  });
+
   it('a ⋯ and a toolbar’s menu: a press opens, a drag onto a row and release runs it, a press again closes', async () => {
     const root = document.createElement('div');
     document.body.append(root);

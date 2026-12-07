@@ -283,7 +283,7 @@ const Rows = [
     },
   },
   {
-    name: 'a range never takes a disabled row: Shift+End over it, Shift+↓ across it',
+    name: 'a disabled row is never taken: Shift+End, Shift+↓, Shift+click over it, Mod+A, a Shift press with no anchor',
     mount: { disabledAt: 6 },
     async run(t, a) {
       const n = t.keys.length;
@@ -298,6 +298,18 @@ const Rows = [
       for (let i = 0; i < 2 && t.focused() !== t.keys[7]; i++) await a.key({ key: 'ArrowDown', shiftKey: true });
       expect(t.focused()).toBe(t.keys[7]);
       expectMembers(t, k(t, 5, 7));
+      // a Shift press over it
+      await a.click(t.keys[4]);
+      await a.click(t.keys[8], { shiftKey: true });
+      expectMembers(t, k(t, 4, 5, 7, 8));
+      // Mod+A: every shown row but it
+      await a.focus(t.keys[3]);
+      await a.key({ key: 'a', ...a.mod() });
+      expectMembers(t, without(t.keys));
+      // no anchor (the selection changed from outside): a Shift press on it selects nothing
+      await t.replace(k(t, 9));
+      await a.click(t.keys[6], { shiftKey: true });
+      expectMembers(t, k(t, 9));
     },
   },
   {

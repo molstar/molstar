@@ -531,11 +531,11 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   one being acted on.
 - **A row's async state**: from a press until its work settles (`Pending`, `components/button/pending.ts`: a key's work
   counted, DOM-free, held by the view's model; `keep` lets go of the rows not shown, `hold` keeps a key a reader outside
-  the rows reads, an inspector's header over a row folded away), the row shows it: the control's `Button` `busy` (a
-  spinner in its icon's place, the icon kept hidden, disabled, `aria-busy`, shown while the row is idle as a row state),
-  the row `aria-busy` (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree and list row that runs async work (the
-  layers', the extensions', the state tree's). Why: an eye that starts a load said nothing until it landed (the author:
-  "maybe some "async/active" state for the rows?").
+  the rows reads, an inspector's header over a row folded away, its release once, a second call nothing), the row shows
+  it: the control's `Button` `busy` (a spinner in its icon's place, the icon kept hidden, disabled, `aria-busy`, shown
+  while the row is idle as a row state), the row `aria-busy` (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree
+  and list row that runs async work (the layers', the extensions', the state tree's). Why: an eye that starts a load
+  said nothing until it landed (the author: "maybe some "async/active" state for the rows?").
 - **A control that removes itself** (a Reset once nothing differs, a Done that ends its mode) passes the focus first to
   a stable place beside it (`passFocus`: the eye, the mode's toggle). Why: the focus fell to the body, and the keyboard
   lost its place.
@@ -606,9 +606,10 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   option made a long list (a Color theme) hard to read. It opens with the focus on its current option (else the first),
   the arrows moving from it. A list of `SearchFrom` (12) options or more has a search field above the listbox: a
   character typed in the list moves the focus to it with that character (inserted at the field's selection, the key's
-  default prevented; AltGr's and Option's characters too, Ctrl or Meta without Alt being shortcuts; a composition's
-  first key moves the focus only, so the composition lands in the field; the field's undo starts after it), the matches
-  (by label or group) show with their groups open, ArrowDown enters them, Enter picks the first.
+  default prevented; AltGr's (Ctrl+Alt) and Option's characters too; Meta with or without Alt, and Ctrl without Alt, are
+  shortcuts (Meta+Alt is never AltGr); a composition's first key moves the focus only, so the composition lands in the
+  field; the field's undo starts after it), the matches (by label or group) show with their groups open, ArrowDown
+  enters them, Enter picks the first.
 - **Cut text** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover only while they
   are cut, after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
   `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a caption's

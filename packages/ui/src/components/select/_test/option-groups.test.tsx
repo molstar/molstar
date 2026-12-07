@@ -212,7 +212,7 @@ describe('a grouped select, in a Select and in a form', () => {
     }
   });
 
-  it('a composition, AltGr and Option characters go to the search; Ctrl or Meta alone does not; at its selection', async () => {
+  it('a composition, AltGr and Option characters go to the search; Ctrl alone and Meta do not; at its selection', async () => {
     const box = document.createElement('div');
     document.body.append(box);
     render(() => <OptionList options={themes} value={state('strand-id')} onPick={() => {}} onClose={() => {}} />, box);
@@ -241,7 +241,8 @@ describe('a grouped select, in a Select and in a form', () => {
     press({ key: 'n', altKey: true });
     expect(field.value).toBe('en');
     // Ctrl or Meta without Alt is a shortcut, not a character
-    for (const init of [{ ctrlKey: true }, { metaKey: true }]) {
+    // Meta+Alt (Cmd+Option) is never AltGr: a shortcut too
+    for (const init of [{ ctrlKey: true }, { metaKey: true }, { metaKey: true, altKey: true }]) {
       e = press({ key: 'q', ...init });
       expect(e.defaultPrevented).toBe(false);
       expect(field.value).toBe('en');

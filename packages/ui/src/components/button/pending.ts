@@ -47,7 +47,11 @@ export class Pending<K = string> {
    */
   hold(key: K): () => void {
     this.#held.set(key, (this.#held.get(key) ?? 0) + 1);
+    let released = false;
     return () => {
+      // a second call is a no-op: one hold, one release
+      if (released) return;
+      released = true;
       const n = (this.#held.get(key) ?? 1) - 1;
       if (n > 0) this.#held.set(key, n);
       else this.#held.delete(key);

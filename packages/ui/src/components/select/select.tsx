@@ -480,9 +480,9 @@ export function OptionList(props: {
       // the composition lands in the field
       field.focus();
       return;
-    } else if (field && e.key.length === 1 && e.key !== ' ' && !((e.ctrlKey || e.metaKey) && !e.altKey)) {
-      // a character typed in the list goes to its search, that character with it (AltGr's and Option's too: only Ctrl
-      // or Meta without Alt is a shortcut), inserted at the field's selection as the field's own input, its default
+    } else if (field && e.key.length === 1 && e.key !== ' ' && !(e.metaKey || (e.ctrlKey && !e.altKey))) {
+      // a character typed in the list goes to its search, that character with it (AltGr's, Ctrl+Alt, and Option's
+      // too; Meta with or without Alt, and Ctrl without Alt, are shortcuts: Meta+Alt is never AltGr), inserted at the field's selection as the field's own input, its default
       // prevented (whether a keydown's character follows the focus it moved is the browser's). `setRangeText` is not on
       // the browser's undo stack (no platform gives a script's insertion one but the deprecated `execCommand`): the
       // field's undo starts at the next character typed in it.

@@ -196,14 +196,17 @@ function mountOptionList(many: boolean, o: MountOptions = {}): MountedList {
     c.el,
   );
   flush();
+  // an option by its label (a disabled one's reason follows it)
   const option = (k: string) =>
-    [...c.el.querySelectorAll<HTMLElement>('[role="option"]')].find((o) => o.textContent === `Option ${k}`)!;
+    [...c.el.querySelectorAll<HTMLElement>('[role="option"]')].find((o) =>
+      new RegExp(`^Option ${k}(?!\\d)`).test(o.textContent ?? ''),
+    )!;
   return mounted(c, {
     row: option,
     field: () => c.el.querySelector<HTMLElement>('input')!,
     members: () => (many ? selected.value : new Set(value.value === undefined ? [] : [value.value])),
     replace: (keys) => (many ? selected.set(new Set(keys)) : value.set(keys[0])),
-    keyOf: (el) => el.closest('[role="option"]')?.textContent?.replace('Option ', ''),
+    keyOf: (el) => el.closest('[role="option"]')?.textContent?.match(/^Option (k\d+)/)?.[1],
     dispose,
   });
 }
@@ -250,13 +253,15 @@ const OnePick = {
     'one pick: Shift+Home and Shift+End are moves',
   'Shift+Home and Shift+End with the focus already at that end range from the anchor, the focus kept':
     'one pick: no range',
-  'a range never takes a disabled row: Shift+End over it, Shift+↓ across it': 'one pick: no range',
+  'a disabled row is never taken: Shift+End, Shift+↓, Shift+click over it, Mod+A, a Shift press with no anchor':
+    'one pick: no range',
   'Mod+A selects every shown row': 'one pick: it takes no list key',
   'a change of the selection from outside forgets the anchor': 'one pick: no range, no anchor to forget',
 } as const;
 
 /** The disabled-row row, and why a list without disabled rows opts out of it. */
-const Disabled = 'a range never takes a disabled row: Shift+End over it, Shift+↓ across it';
+const Disabled =
+  'a disabled row is never taken: Shift+End, Shift+↓, Shift+click over it, Mod+A, a Shift press with no anchor';
 const NoDisabled = 'no disabled row: a row it cannot take is muted, still a row (tree §4)';
 
 /** A list in a layer: Escape is the layer's dismissal (it closes, the selection kept: keys K2, shell §4). */
