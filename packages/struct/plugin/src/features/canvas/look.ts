@@ -352,11 +352,13 @@ function merge(now: unknown, patch: unknown, key = ''): unknown {
 }
 
 /**
- * `look` with `patch` over it, by section and item (colors as numbers, lists whole); a background style of another name
- * starts from its own params.
+ * `look` with `patch` over it, by section and item (colors as numbers, lists whole, the effects' order whole); a
+ * background style of another name starts from its own params.
  */
 export function patchLook(look: CanvasLook, patch: CanvasLookPatch): CanvasLook {
   const out = merge(look, patch) as { background: { style: { name: string; params?: object } } };
+  // the effects' order is replaced whole (an id it no longer names runs at its own order)
+  if (patch.effectOrder !== undefined) (out as { effectOrder?: object }).effectOrder = { ...patch.effectOrder };
   const style = patch.background?.style;
   if (style?.name && style.name !== look.background.style.name)
     out.background.style = { name: style.name, params: { ...(style.params ?? {}) } };

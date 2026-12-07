@@ -2411,12 +2411,13 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   the same meaning: background (color, transparent, style), lighting (lights, ambient, exposure, colour space),
   occlusion, shadow, outline, depth of field, bloom, glow light, tone mapping (each `{ on, params }`, the params kept
   while off), the effects' order (`effectOrder`, the canvas's `postprocessing.priority` by effect id: lower runs earlier
-  where the effects' groups and constraints leave it open; written whole, an effect it does not name at its own order; a
-  look saved before it is read over the defaults' empty map, today's order), fog, illumination (its look; its iteration
-  budget is the device's), marking (the 3D marks' colors and strengths, dimming, edges), camera (projection, field of
-  view in degrees; stereo is the device's: the viewer's hardware), clipping (radius, near, far, minimum near, the
-  scene's radius factor, the clip ghost; `near` off keeps the near plane at the scene's radius, the engine's
-  `cameraClipping.near`, as `far` does the far plane).
+  where the effects' groups and constraints leave it open; a patch replaces it whole and the canvas draws it whole, an
+  effect it does not name at its own order; `canvas.set` refuses anything but a map of numbers, and with a canvas
+  attached an id it does not list, `struct.canvas.unknown-item`; a look saved before it is read over the defaults' empty
+  map, today's order), fog, illumination (its look; its iteration budget is the device's), marking (the 3D marks' colors
+  and strengths, dimming, edges), camera (projection, field of view in degrees; stereo is the device's: the viewer's
+  hardware), clipping (radius, near, far, minimum near, the scene's radius factor, the clip ghost; `near` off keeps the
+  near plane at the scene's radius, the engine's `cameraClipping.near`, as `far` does the far plane).
 - **The model follows the engine's own writes** of the view's props (`settingsUpdated`, the bridge's `settings` canvas
   event: a snapshot step's canvas, the MolViewSpec runtime's reset): their look items become the model's look (a
   background equal to the shown one is the model's own draw; another is the engine's, taken, and the shown one drawn

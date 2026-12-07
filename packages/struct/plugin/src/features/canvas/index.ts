@@ -30,7 +30,7 @@ import {
   patchLook,
   sameLook,
 } from './look.js';
-import { CanvasModel } from './model.js';
+import { type CanvasDrawn, CanvasModel } from './model.js';
 
 export { type CanvasDrawn, CanvasModel } from './model.js';
 export type { CanvasLook, CanvasLookPatch, ColorValue } from './look.js';
@@ -73,17 +73,26 @@ export function lookDefaults(ctx: Pick<StructFeatureContext, 'config'>): CanvasL
   return d === 'engine' ? engineLook() : patchLook(engineLook(), d);
 }
 
-/** A patch's sections and their items checked against the look's: an unknown name is refused with the allowed ones. */
-function patchProblem(patch: CanvasLookPatch) {
+/**
+ * A patch's sections and their items checked against the look's: an unknown name is refused with the allowed ones. The
+ * effects' order is a map by effect id, each a number; with a canvas attached (`drawn`) an id it does not list is
+ * unknown.
+ */
+function patchProblem(patch: CanvasLookPatch, drawn: CanvasDrawn | undefined) {
   const look = engineLook() as unknown as Record<string, Record<string, unknown>>;
   const code = 'struct.canvas.unknown-item';
   for (const [section, items] of Object.entries(patch ?? {})) {
     if (!Sections.has(section))
       return { message: `No look item "${section}"`, code, field: 'look', data: { allowed: [...Sections] } };
-    // the effects' order: by effect id (an effect not listed yet kept as given), each a number
     if (section === 'effectOrder') {
-      const bad = Object.entries((items as object) ?? {}).find(([, v]) => typeof v !== 'number' || !Number.isFinite(v));
+      if (!items || typeof items !== 'object' || Array.isArray(items))
+        return "The effects' order is a map by effect id, each a number";
+      const bad = Object.entries(items).find(([, v]) => typeof v !== 'number' || !Number.isFinite(v));
       if (bad) return `The order of "${bad[0]}" is not a number`;
+      const listed = drawn && Object.keys((drawn.order as PD.Group<PD.Params> | undefined)?.params ?? {});
+      const unknown = listed && Object.keys(items).find((id) => !listed.includes(id));
+      if (unknown)
+        return { message: `No look item "effectOrder.${unknown}"`, code, field: 'look', data: { allowed: listed } };
       continue;
     }
     for (const item of Object.keys((items as object) ?? {}))
@@ -114,7 +123,7 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
     view: true,
     coalesce: 'canvas.set',
     params: () => ({ view: optional(PD.Text(DefaultView)), look: PD.Value<CanvasLookPatch>({}) }),
-    check: (args) => patchProblem((args as { look: CanvasLookPatch }).look),
+    check: (args) => patchProblem((args as { look: CanvasLookPatch }).look, model.drawn.value),
     async run(args, _c, _s, options) {
       const id = viewId(args);
       // a person's background edit: theirs, whatever color (plugin › Canvas › The shown background)

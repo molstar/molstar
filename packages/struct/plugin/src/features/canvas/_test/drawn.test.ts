@@ -189,6 +189,27 @@ describe("the effects' order in the look (`effectOrder`, the canvas's `postproce
     expect(bad).toMatchObject({ ok: false, code: 'invalid', message: 'The order of "sharpening" is not a number' });
   });
 
+  it('null, a list or an id the canvas does not list is refused; a patch replaces the order whole', async () => {
+    const standIn = await attached({ effects: DefaultCanvasEffects });
+    for (const order of [null, [1], 'first'])
+      expect(await q!.commands.run('canvas.set', { look: { effectOrder: order as never } })).toMatchObject({
+        ok: false,
+        code: 'invalid',
+      });
+    const unknown = await q!.commands.run('canvas.set', { look: { effectOrder: { glare: 3 } } });
+    expect(unknown).toMatchObject({
+      ok: false,
+      message: 'No look item "effectOrder.glare"',
+      detail: { code: 'struct.canvas.unknown-item', data: { allowed: expect.arrayContaining(['sharpening']) } },
+    });
+    expect(q!.models.canvas.look().value.effectOrder).toEqual({});
+    await q!.commands.run('canvas.set', { look: { effectOrder: { sharpening: -30, dof: 5 } } });
+    await q!.commands.run('canvas.set', { look: { effectOrder: { sharpening: -10 } } });
+    await q!.settle();
+    expect(q!.models.canvas.look().value.effectOrder).toEqual({ sharpening: -10 });
+    expect(standIn.props.postprocessing.priority).toEqual({ sharpening: -10 });
+  });
+
   it("an older look (none) is read with today's order; an engine write never writes the order into the look", async () => {
     const standIn = await attached({ effects: DefaultCanvasEffects });
     // a look saved before the order, read over the defaults (a session, a step: `patchLook(lookDefaults, saved)`)
