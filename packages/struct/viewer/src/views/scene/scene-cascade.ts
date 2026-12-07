@@ -97,16 +97,20 @@ export class SceneCascade {
     end: (gesture: string) => void,
     scene: { get(id: Ref): SceneNode | undefined },
     key: string,
+    say?: (gesture: string, show: boolean) => (() => void) | undefined,
   ): Promise<unknown> {
     const press = this.press(key);
     if (!press) return;
     const todo = press.nodes.filter((id) => scene.get(id)?.visible !== press.show);
     const gesture = `scene.cascade:${key}:${++this.#serial}`;
+    // the status line says the row pressed, once: `say` registers the gesture's words for its runs
+    const done = say?.(gesture, press.show);
     try {
       return await Promise.all(
         todo.map((node) => run('scene.set-visibility', { node, visible: press.show }, { gesture })),
       );
     } finally {
+      done?.();
       end(gesture);
     }
   }

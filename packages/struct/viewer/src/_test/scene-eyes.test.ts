@@ -9,6 +9,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { statusBridge } from '../status.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
 
 // Scene's eyes as a cascade (viewer › Scene › Tree, ui tree §2): a parent reads shown only while it and everything
@@ -122,6 +123,38 @@ describe('Scene eyes', () => {
     await m.toggleVisible(components(m));
     await tick();
     expect([scene.get(comp.id!)!.visible, scene.get(repr.id!)!.visible]).toEqual([true, true]);
+  });
+
+  it("a parent's press says the row pressed in the status line; a leaf's says its own, undo offered", async () => {
+    const m = make();
+    const bridge = statusBridge(plugin);
+    try {
+      await load1cbs(plugin);
+      await tick();
+      const said = () => bridge.status.current.value;
+      const comp = kindRow(m, 'component');
+      const label = plugin.models.scene.get(comp.id!)!.label;
+      await m.toggleVisible(comp);
+      await tick();
+      expect(said()?.text).toBe(`Hidden ${label}`);
+      expect(said()?.actions?.map((a) => a.label)).toContain('Undo');
+      await m.toggleVisible(comp);
+      await tick();
+      expect(said()?.text).toBe(`Shown ${label}`);
+      await m.toggleVisible(components(m));
+      await tick();
+      expect(said()?.text).toBe('Hidden Components');
+      await m.toggleVisible(components(m));
+      await tick();
+      expect(said()?.text).toBe('Shown Components');
+      // a leaf's press, as it was
+      const repr = kindRow(m, 'representation');
+      await m.toggleVisible(repr);
+      await tick();
+      expect(said()?.text).toMatch(/^(Hidden|Shown) '/);
+    } finally {
+      bridge.dispose();
+    }
   });
 
   it('a press stays one undo step with another commit asked right after it', async () => {
