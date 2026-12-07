@@ -143,6 +143,8 @@ const ICONS = [
   'squares-subtract',
   'squares-intersect',
   'squares-exclude',
+  // Clearing a selection: a dashed outline crossed out (a close or a dismissal stays `x`).
+  'square-dashed-x',
   'pencil',
   'mouse-pointer-2',
   'scroll-text',
