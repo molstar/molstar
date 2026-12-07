@@ -181,3 +181,6 @@
 - Struct\*: Settings › Canvas names the effect order's rows by their effects and its headings in sentence case (Glow
   light, Tone mapping, Field of view); a parent eye in Scene says what was pressed in the status line ("Shown the
   components of '1CBS'", "Hidden 'Ligand'").
+- Struct\*: a bad paste says the data could not be read as its format, with the reason behind Show; Scene's eyes are
+  Hide or Show toggles whose names stay unique across structures; Illumination's rows, its budget and pace too, are
+  disabled with a reason while it is off; an empty Snapshots tab has one Add.
