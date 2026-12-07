@@ -10,7 +10,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { type CascadePress, type CascadeShown, cascadeShown } from '@molstar/ui/components/tree/tree';
-import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type { Ref, SceneNode, StructResult } from '@molstar/struct-plugin';
 
 /** A row of the cascade: a scene node, or a structure's Components group (`node` unset). */
 export interface CascadeItem {
@@ -60,10 +60,12 @@ export class SceneCascade {
     const items: CascadeItem[] = [];
     for (const r of roots) {
       if (r.kind === 'structure') {
-        // the group's own eye is no cell's: it is shown, and its components decide
+        // the group's own eye is no cell's: its components decide; with none it has no eye (tree spec: a parent with
+        // nothing under it reads its own key)
         const key = `${r.id}/components`;
-        shown.add(key);
-        const group = { key, node: false, kids: source.children(r.id, 'components').map(item) };
+        const kids = source.children(r.id, 'components').map(item);
+        if (kids.length) shown.add(key);
+        const group = { key, node: false, kids };
         this.#byKey.set(key, group);
         items.push(group);
       } else if (ParentKinds.has(r.kind)) items.push(item(r));
@@ -81,38 +83,23 @@ export class SceneCascade {
   }
 
   /**
-   * A press on the row's eye: show every node under it when one is hidden, else hide them all, in one group (one undo
-   * step, the person's); only the nodes that differ run.
+   * A press on the row's eye: show every node under it when one is hidden, else hide them all, as one gesture of the
+   * app's own `run` (one undo step while the command is a commit, none when it is view state: as a leaf's); only the
+   * nodes that differ run.
    */
   async run(
-    plugin: StructPlugin,
+    run: (id: string, args: object, options: { gesture: string }) => Promise<StructResult>,
     scene: { get(id: Ref): SceneNode | undefined },
     key: string,
-    label: string,
   ): Promise<unknown> {
     const press = this.press(key);
     if (!press) return;
     const todo = press.nodes.filter((id) => scene.get(id)?.visible !== press.show);
-    if (todo.length === 0) return;
-    return (plugin.commands as unknown as Grouped).group(
-      `${press.show ? 'Show' : 'Hide'} ${label}`,
-      async (scope) => {
-        for (const node of todo) {
-          const r = await scope.run('scene.set-visibility', { node, visible: press.show });
-          if (!r.ok) throw new Error(r.message);
-        }
-      },
-      undefined,
-      { origin: 'person' },
-    );
+    const gesture = `scene.cascade:${key}:${++this.#serial}`;
+    for (const node of todo) {
+      const r = await run('scene.set-visibility', { node, visible: press.show }, { gesture });
+      if (!r.ok) break;
+    }
   }
-}
-
-interface Grouped {
-  group(
-    label: string,
-    fn: (scope: { run(id: string, args: object): Promise<StructResult> }) => Promise<void>,
-    hooks: undefined,
-    options: { origin: 'person' },
-  ): Promise<StructResult>;
+  #serial = 0;
 }

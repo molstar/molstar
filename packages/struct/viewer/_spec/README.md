@@ -182,12 +182,14 @@ are `config.<area>.<item>` (plugin › Configuration).
   corner is the shell's `freeCorner` (ui shell §2, Window geometry), what shows in a corner taking it.
 - **Changed marks** (`changed-marks.ts`, `followChangedViews`; ui shell §3.2): three tabs change out of sight and say so
   on their button with the shell's mark (`markChanged`): **History** when the Log gets a warning or an error (or one
-  written again: its count), **Snapshots** when a step appears that was not there (a command, a load, an undo: a step is
-  told by its engine id, so a retake is another), **State tree** when a cell fails that had not (a ref newly failed).
-  What is there when the viewer starts is no change; info, success and debug lines mark nothing. The shell marks a view
-  not shown only and clears the mark when it shows, so a change the person makes in a view is never marked. A tab the
-  viewer does not have (the State tree without `state.get`) is not marked. Why: the three change from elsewhere (a
-  load's warning, a story's step, a rebuild's failure) with nothing on the rail to say so.
+  written again: its count), **Snapshots** when a step appears that was not there (a command, a load; not while the
+  person's own undo, redo or jump settles; a step is told by its engine id, so a retake is another), **State tree** when
+  a cell fails that had not (a ref newly failed). What is there when the viewer starts is no change; info, success and
+  debug lines mark nothing. The shell marks a view not shown only and clears the mark when it shows, so a change the
+  person makes in a view is never marked. A tab the viewer does not have (the State tree without `state.get`) is not
+  marked. A cell's failure is read off the written cells (`stateTree.failedAmong`), never the node list: the tree
+  derives nothing while its tab is unopened. Stopping the viewer stops the marks. Why: the three change from elsewhere
+  (a load's warning, a story's step, a rebuild's failure) with nothing on the rail to say so.
 
 ## Places
 
@@ -553,15 +555,18 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   **A parent's eye** (the Components group, a component, a volume, a particle list; `scene-cascade.ts`) is ui's
   cascading eye (ui tree §2, `cascadeShown`): it reads shown only while it and everything under it is shown (hidden
   otherwise: the tree spec has no mixed state), and a press shows all of them when any is hidden, else hides all, as one
-  group of `scene.set-visibility` runs (one undo step; only the nodes that differ run); the row dims by its own eye
-  only. A child shown alone under a hidden parent reads shown, its parent hidden. Why: an eye that hid only its own row
-  left its children drawn, and the parent read open beside its hidden child. The Components group's old memory of what
-  it hid (`componentsHidden`) is the command's, no longer the eye's. A structure's and a leaf's eye are their own
-  cell's. The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its
-  component's), leaving it `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part
-  carries (no listener a row). Its kind icon follows the node (a representation's type). "…" is decided by the kind,
-  without making the menu. The actions show on hover for a fine pointer, always on a coarse one and on the picked row
-  (`@molstar/ui`'s row, styles §8.5).
+  gesture of `scene.set-visibility` runs through the viewer's `run` (one undo step while the command is a commit, none
+  with `scene.visibilityUndoable` off, as a leaf's; only the nodes that differ run); the row dims by its own eye only. A
+  child shown alone under a hidden parent reads shown, its parent hidden. A particle list's press leaves its cell box as
+  it is (a helper, not content); a volume's reaches its representations as a component's. The cascade follows every pass
+  of the tree, a search's too, from the lists and nodes the pass watches (a change anywhere makes it again: about 1 ms a
+  change at 150 components). A Components group with no component has no eye. Why: an eye that hid only its own row left
+  its children drawn, and the parent read open beside its hidden child. The group's command keeps no memory of what it
+  hid (plugin › Scene). A structure's and a leaf's eye are their own cell's. The pointer over a row runs
+  `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's), leaving it `hover.clear`: one
+  pointer listener for the tree, the row found by the key its trailing part carries (no listener a row). Its kind icon
+  follows the node (a representation's type). "…" is decided by the kind, without making the menu. The actions show on
+  hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
   inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click

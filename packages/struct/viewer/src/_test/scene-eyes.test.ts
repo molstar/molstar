@@ -7,6 +7,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { defaultPlugin, load1cbs } from './fixture.js';
 
 // Scene's eyes as a cascade (viewer › Scene › Tree, ui tree §2): a parent reads shown only while it and everything
@@ -36,8 +38,11 @@ const tick = async () => {
 const make = () => {
   model = new SceneTreeModel({
     plugin,
-    run: (id, args = {}) =>
-      (plugin.commands as unknown as { run(id: string, args: object): Promise<never> }).run(id, args),
+    run: (id, args = {}, options) =>
+      (plugin.commands as unknown as { run(id: string, args: object, o: object): Promise<never> }).run(id, args, {
+        origin: 'person',
+        ...options,
+      }),
   });
   return model;
 };
@@ -117,5 +122,81 @@ describe('Scene eyes', () => {
     await m.toggleVisible(components(m));
     await tick();
     expect([scene.get(comp.id!)!.visible, scene.get(repr.id!)!.visible]).toEqual([true, true]);
+  });
+
+  it('a search pass keeps the cascade: its rows read and press as the tree does', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    const repr = kindRow(m, 'representation');
+    const comp = kindRow(m, 'component');
+    const label = plugin.models.scene.get(comp.id!)!.label;
+    m.search(label);
+    await tick();
+    const hit = m.rows.value.find((r) => r.id === comp.id)!;
+    const eye = m.visible(hit)!;
+    expect(eye.value).toBe(true);
+    await hide(repr.id!);
+    await tick();
+    // a change during a search is followed
+    expect(eye.value).toBe(false);
+    await m.toggleVisible(hit);
+    await tick();
+    expect([plugin.models.scene.get(comp.id!)!.visible, plugin.models.scene.get(repr.id!)!.visible]).toEqual([
+      true,
+      true,
+    ]);
+    expect(eye.value).toBe(true);
+    // a component made while searching: its eye and press work
+    const added = await plugin.commands.run('component.add', { target: 'water', label: label });
+    await tick();
+    const id = (added as { value?: { ref: string } }).value?.ref ?? (added as { data?: { ref: string } }).data?.ref;
+    const row = m.rows.value.find((r) => r.id === id)!;
+    expect(row).toBeDefined();
+    expect(m.visible(row)!.value).toBe(true);
+    await m.toggleVisible(row);
+    await tick();
+    expect(plugin.models.scene.get(id!)!.visible).toBe(false);
+  });
+
+  it('a Components group with no component has no eye', async () => {
+    const m = make();
+    await load1cbs(plugin);
+    await tick();
+    expect(m.visible(components(m))).toBeDefined();
+    for (const c of m.rows.value.filter((r) => r.kind === 'component'))
+      await plugin.commands.run('component.remove', { ref: c.id });
+    await tick();
+    expect(m.visible(components(m))).toBeUndefined();
+  });
+
+  it('a press makes no undo step where hiding is view state (scene.visibilityUndoable off), as a leaf does not', async () => {
+    const q = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      config: { scene: { visibilityUndoable: false } } as never,
+    });
+    try {
+      const m2 = new SceneTreeModel({
+        plugin: q,
+        run: (id, args = {}, options) =>
+          (q.commands as unknown as { run(id: string, args: object, o: object): Promise<never> }).run(id, args, {
+            origin: 'person',
+            ...options,
+          }),
+      });
+      await load1cbs(q);
+      await q.settle();
+      await new Promise((r) => setTimeout(r, 0));
+      const comp = kindRow(m2, 'component');
+      const before = q.models.history.steps.value.length;
+      await m2.toggleVisible(comp);
+      await q.settle();
+      expect(q.models.scene.get(comp.id!)!.visible).toBe(false);
+      expect(q.models.history.steps.value.length).toBe(before);
+      m2.dispose();
+    } finally {
+      await q.dispose();
+    }
   });
 });
