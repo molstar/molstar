@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020-2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
@@ -54,8 +54,8 @@ function occlusionStyle(plugin: PluginContext) {
         outline: {
           name: 'on',
           params: {
-            scale: 1.0,
-            threshold: 0.33,
+            width: 0.001,
+            depthGap: 0.015,
             color: Color(0x0000),
             includeTransparent: true,
           },

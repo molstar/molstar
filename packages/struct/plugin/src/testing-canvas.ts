@@ -23,7 +23,7 @@ import {
 } from '@molstar/graphics/canvas3d/canvas3d';
 import { type CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { ImageTiles } from '@molstar/graphics/canvas3d/passes/image-tiles';
-import { PassRegistry, type PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
+import { PassKinds, PassRegistry, type PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import type { ImagePixelsOptions } from '@molstar/graphics/canvas3d/passes/image';
 import type { CanvasHost } from './engine/canvas-host.js';
 import { applyProps } from './features/canvas/view-props.js';
@@ -34,9 +34,9 @@ export interface StandInComposition {
    * The effects its canvas lists (`Canvas3D.effects`): a value of an effect not listed is kept aside and read back as
    * given, as Canvas3D's (`EffectList.apply`). None given: no list (an older canvas's shape).
    */
-  readonly effects?: Iterable<CanvasEffect>;
+  readonly effects?: Iterable<CanvasEffect> | EffectList;
   /** The optional passes its context composes (`context.passes.set`). */
-  readonly passes?: PassSet;
+  readonly passes?: PassSet | PassRegistry;
   /**
    * A graphics context's backend and the programs it cannot run (by the program's shader code): what the device cannot
    * draw (`getUnsupportedReasons`); the effects it cannot draw read off once set, as Canvas3D turns them off.
@@ -91,7 +91,12 @@ export function standInCanvasHost(
   };
   let pendingReset: Reset | undefined;
   // as Canvas3D's: the effects listed, the values of those not listed kept aside and read back, the unsupported off
-  const effects = options.effects ? new EffectList(options.effects) : undefined;
+  const effects =
+    options.effects instanceof EffectList
+      ? options.effects
+      : options.effects
+        ? new EffectList(options.effects)
+        : undefined;
   const kept: Record<string, any> = {};
   const g = options.graphics;
   const graphics = g
@@ -101,14 +106,19 @@ export function standInCanvasHost(
       }
     : undefined;
   // the illumination pass's own check of the device, as this graphics context answers it
-  const Illumination = options.passes?.illumination;
+  // a registry (the engine's, as a host is given it) read as the set it holds
+  const given: PassSet | undefined =
+    options.passes instanceof PassRegistry
+      ? Object.fromEntries(PassKinds.map((k) => [k, (options.passes as PassRegistry).get(k)]).filter(([, p]) => p))
+      : options.passes;
+  const Illumination = given?.illumination;
   const passSet: PassSet | undefined =
-    options.passes && Illumination && g
+    given && Illumination && g
       ? {
-          ...options.passes,
+          ...given,
           illumination: Object.assign(class extends Illumination {}, { getUnsupportedReason: () => g.illumination }),
         }
-      : options.passes;
+      : given;
   const registry = passSet ? new PassRegistry(passSet) : undefined;
   const limit = (next: Canvas3DProps) => {
     if (!effects) return next;
@@ -230,7 +240,6 @@ export const pixelAt = (x: number, y: number) => [(x * 7) & 255, (y * 13) & 255,
 export function fakeImagePass(
   options: {
     maxRenderbufferSize?: number;
-    untileable?: string[];
     hold?: Promise<void>;
     /** The HDR image's content (`getHdrImagePixels`), a multiple of its standard color; none: no half-float images. */
     hdr?: number;
@@ -242,7 +251,6 @@ export function fakeImagePass(
   const drawnOn: { background?: () => number } = {};
   const pass = {
     setProps: (p: Record<string, unknown>) => props.push(p),
-    untileableEffects: () => options.untileable ?? [],
     updateBackground: async () => {},
     async getPixels(_runtime: unknown, width: number, height: number, o?: ImagePixelsOptions) {
       if (options.hold) await options.hold;

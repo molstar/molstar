@@ -5,6 +5,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -174,6 +175,25 @@ describe('a slider in the frame lane', () => {
     slide(range, 70);
     flushFrame();
     expect(values(form).level).toBe(70);
+  });
+});
+
+describe('a slider on a log scale', () => {
+  it("its track moves by the value's logarithm: the middle the bounds' geometric mean, the box the value", async () => {
+    const form = new ParamsFormModel({ distance: PD.Numeric(32, { min: 1, max: 2 ** 20 }, { scale: 'log' }) });
+    const container = mount(form);
+    const range = container.querySelector<HTMLInputElement>('input[type=range]')!;
+    const box = container.querySelector<HTMLInputElement>('input:not([type=range])')!;
+    await flush();
+    expect(Number(range.min)).toBe(0);
+    expect(Number(range.max)).toBeCloseTo(20 * Math.LN2, 12);
+    expect(Number(range.value)).toBeCloseTo(Math.log(32), 2);
+    expect(box.value).toBe('32');
+    slide(range, 10 * Math.LN2);
+    flushFrame();
+    expect(values(form).distance).toBe(1020);
+    await flush();
+    expect(box.value).toBe('1020');
   });
 });
 

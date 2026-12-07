@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // The canvas on a page (viewer › Ports › Canvas host; plugin › Lifetime): a canvas filling its container, the graphics
@@ -59,7 +60,7 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
   return {
     kind: 'dom',
     size: size.asReadonly,
-    async create() {
+    async create(createOptions) {
       const canvas = document.createElement('canvas');
       canvas.style.cssText = 'position: absolute; inset: 0; width: 100%; height: 100%; display: block;';
       container.append(canvas);
@@ -94,7 +95,10 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
           backendsOf(options.backend),
           {
             handleResize: resize,
-            passes: options.passes ?? DefaultPasses,
+            // the optional passes: the viewer spec's (`StructViewerSpec.canvas`), else the engine's (its registry's),
+            // else every one: without them no multi-sampling, WBOIT or DPOIT transparency, volume pass, clip ghost or
+            // illumination
+            passes: options.passes ?? createOptions?.passes ?? DefaultPasses,
             ...(options.powerPreference ? { powerPreference: options.powerPreference } : {}),
             ...(options.failIfMajorPerformanceCaveat !== undefined
               ? { failIfMajorPerformanceCaveat: options.failIfMajorPerformanceCaveat }
@@ -107,7 +111,16 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
         throw e;
       }
       try {
-        canvas3d = Canvas3D.create(context, {}, {}, { effects: options.effects ?? DefaultCanvasEffects });
+        // the effects: the viewer spec's, else the engine's (its registry's), else the built-in ones: without them the
+        // canvas draws no post-processing
+        canvas3d = Canvas3D.create(
+          context,
+          {},
+          {},
+          {
+            effects: options.effects ?? createOptions?.effects ?? DefaultCanvasEffects,
+          },
+        );
       } catch (e) {
         // made half way: what was made goes with it (the context, the canvas)
         context.dispose();

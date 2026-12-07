@@ -56,7 +56,13 @@ import { Canvas3dInteractionHelper, Canvas3dInteractionHelperParams } from './he
 import { PointerHelperParams } from './helper/pointer-helper.js';
 import { DefaultXRManagerAttribs, XRManager, XRManagerParams } from './helper/xr-manager.js';
 import { HiZParams } from './passes/hi-z.js';
-import { ClipGhostOptionParams, IlluminationParams, MultiSampleParams } from './passes/params.js';
+import {
+  ClipGhostOptionParams,
+  IlluminationParams,
+  MultiSampleParams,
+  migrateDofParams,
+  migrateSsaoParams,
+} from './passes/params.js';
 import { ImagePass, type ImageProps } from './passes/image.js';
 import { isMaterialColorMarker, MarkingParams } from './passes/marking.js';
 import type { TransparencyMode } from './passes/draw.js';
@@ -192,8 +198,8 @@ export const Canvas3DParams = {
     { min: 0.25, max: 1, step: 0.05 },
     {
       description:
-        'Resolution of direct volumes relative to the drawing buffer, upsampled with the depth (volumes are smooth, ' +
-        'their cost is per pixel)',
+        'Resolution of direct volumes relative to the drawing buffer, rounded down to a power of two (0.5, 0.25), ' +
+        'upsampled with the depth (volumes are smooth, their cost is per pixel)',
     },
   ),
   pickPadding: PD.Numeric(
@@ -303,12 +309,40 @@ export function getCanvas3DParams(effects: EffectList): typeof Canvas3DParams {
   } as unknown as typeof Canvas3DParams;
 }
 
+type PropsRecord = Record<string, unknown>;
+
+const isRecord = (v: unknown): v is PropsRecord => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** The effects whose saved params map onto renamed ones (`passes/params.ts`) */
+const EffectMigrations: Record<string, (params: unknown) => unknown> = {
+  occlusion: migrateSsaoParams,
+  dof: migrateDofParams,
+};
+
 /**
- * `props` (e.g. of a snapshot) normalized to the canvas params (`PD.normalizeParams`, defaults for the missing
+ * Saved canvas props with the old values of renamed params mapped onto the new ones, where the old meaning converts
+ * exactly (graphics spec, effects.md §1; `migrateSsaoParams`, `migrateDofParams`). `props` is not changed
+ */
+export function migrateCanvas3DProps(props: unknown): unknown {
+  if (!isRecord(props) || !isRecord(props.postprocessing)) return props;
+  let postprocessing = props.postprocessing;
+  for (const [id, migrate] of Object.entries(EffectMigrations)) {
+    const effect = postprocessing[id];
+    if (!isRecord(effect)) continue;
+    const params = migrate(effect.params);
+    if (params !== effect.params) postprocessing = { ...postprocessing, [id]: { ...effect, params } };
+  }
+  return postprocessing === props.postprocessing ? props : { ...props, postprocessing };
+}
+
+/**
+ * `props` (e.g. of a snapshot), its renamed params' old values mapped (`migrateCanvas3DProps`), normalized to the
+ * canvas params (`PD.normalizeParams`, defaults for the missing
  * children), the post-processing values of effects not in `effects` (an outside effect not listed yet) kept as given:
  * a canvas keeps them until the effect is listed (`Canvas3D.effects`)
  */
 export function normalizeCanvas3DProps(effects: EffectList | undefined, props: unknown): Partial<Canvas3DProps> {
+  props = migrateCanvas3DProps(props);
   const params = effects ? getCanvas3DParams(effects) : Canvas3DParams;
   const normalized: Partial<Canvas3DProps> = PD.normalizeParams(params, props, 'children');
   const given = (props as Partial<Canvas3DProps> | undefined)?.postprocessing as Record<string, unknown> | undefined;
@@ -2337,6 +2371,13 @@ namespace Canvas3D {
       requestDraw();
     });
 
+    // a point drawn or no longer (e.g. the image offscreen for `afterChain`): frames wait for the plan's pipelines
+    const layersChangedSub = helper.layers.changed.subscribe(() => {
+      holdFramesUntilPrepared();
+      preparer.scheduleTargetRelease();
+      requestDraw();
+    });
+
     const ctxChangedSub = ctx.changed?.subscribe(() => {
       scene.setTransparency(passes.draw.transparency);
       // e.g. the pipelines of another transparency mode: frames wait for them as for a props change
@@ -2821,6 +2862,9 @@ namespace Canvas3D {
         output = value;
         // marking's base was presented to the last output: not redrawn into this one
         passes.draw.marking.invalidate();
+        // e.g. the image offscreen for an output from outside: frames wait for the plan's pipelines
+        holdFramesUntilPrepared();
+        preparer.scheduleTargetRelease();
         requestDraw();
       },
       getImagePass: (props: Partial<ImageProps> = {}) => {
@@ -2883,6 +2927,7 @@ namespace Canvas3D {
         ctxChangedSub?.unsubscribe();
         ctxContextChangedSub?.unsubscribe();
         effectsChangedSub.unsubscribe();
+        layersChangedSub.unsubscribe();
         for (const s of contextSubs) s.unsubscribe();
 
         for (const s of xrSubs) s.unsubscribe();

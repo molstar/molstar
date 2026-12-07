@@ -304,7 +304,7 @@ export class Canvas3dInteractionHelper {
       Vec3.projectPointOnPlane(tmpPos, position, tmpNorm, tmpPosA);
       const pixelSize = this.camera.getPixelSize(tmpPos);
       let radius = repr.theme.size.size(loci.bonds[0]) * (repr.props.sizeFactor ?? 1);
-      if (repr.props.lineSizeAttenuation === false) {
+      if (repr.props.lineSizeUnit === 'pixel') {
         // divide by two to get radius
         radius *= pixelSize / 2;
       }

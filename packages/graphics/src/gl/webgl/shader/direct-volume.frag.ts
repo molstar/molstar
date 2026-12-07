@@ -90,13 +90,14 @@ const float gradOffset = 0.5;
 
 /**
  * The offset of a pixel's samples in [0, 1) steps, against the banding of samples at the same depths: interleaved
- * gradient noise (Jimenez 2014), varied by the projection's off-center terms (the sub-pixel offset of multi-sampling,
- * 0 otherwise) so that multi-sampling averages the noise out
+ * gradient noise (Jimenez 2014) in the frame's pixels (\`uFrameRect\`: a tile of an image draws the whole frame's noise),
+ * varied by the sub-pixel offset of multi-sampling (\`uViewOffset\`, 0 otherwise) so that multi-sampling averages the
+ * noise out
  */
 float rayJitter(const in vec2 fragCoord) {
-    float noise = fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715))));
-    vec4 offset = vec4(uProjection[2].xy, uProjection[3].xy);
-    return fract(noise + fract(sin(dot(offset, vec4(12.9898, 78.233, 37.719, 4.581))) * 43758.5453));
+    vec2 coord = fragCoord + uFrameRect.xy;
+    float noise = fract(52.9829189 * fract(dot(coord, vec2(0.06711056, 0.00583715))));
+    return fract(noise + fract(sin(dot(uViewOffset, vec2(12.9898, 78.233))) * 43758.5453));
 }
 
 // the edge of a brick in cells, \`BrickSize\` of the direct-volume geometry
@@ -175,8 +176,11 @@ vec4 raymarch(vec3 startLoc, vec3 step, vec3 rayDir) {
     float stepLength = length(step);
     endT = min(endT, (uFar - uNear) / stepLength);
 
-    // before the opaque depth (depth is reversed: a sample is behind it where its view z is smaller)
-    float opaqueViewZ = depthToViewZ(uIsOrtho, getDepth(gl_FragCoord.xy / uDrawingBufferSize), uNear, uFar);
+    // before the opaque depth (depth is reversed: a sample is behind it where its view z is smaller), at the fragment's
+    // position over the drawing buffer size (at a reduced scale the frame's grid, \`VolumePass\`): a texel's center
+    // falls on a pixel's edge there (its \`1 / scale\` pixels even), so read inside the pixel past it, as the composite
+    // takes it (an eighth of a texel on: a division's rounding moves no pixel, at any scale down to a quarter)
+    float opaqueViewZ = depthToViewZ(uIsOrtho, getDepth((gl_FragCoord.xy + 0.125) / uDrawingBufferSize), uNear, uFar);
     if (viewStep.z < 0.0) {
         endT = min(endT, (opaqueViewZ - viewStart.z) / viewStep.z);
     } else if (viewStart.z < opaqueViewZ) {

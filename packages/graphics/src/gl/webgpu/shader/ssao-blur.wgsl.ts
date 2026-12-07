@@ -13,8 +13,6 @@ ${packing_wgsl}
 ${quad_vert_wgsl}
 ${texture_read_wgsl('tSsaoDepth')}
 
-override oOcclusionKernelSize: i32 = 15;
-
 // the packed depth is linear and reversed (see the SSAO pass)
 fn getViewZ(depth: f32) -> f32 {
     return depth * (uObject.uFar - uObject.uNear) - uObject.uFar;
@@ -39,9 +37,9 @@ fn outsideBounds(p: vec2<f32>) -> bool {
 /** view space size of a pixel at view z */
 fn getPixelSize(viewZ: f32) -> f32 {
     #if dOrthographic == 1
-        return 2.0 * uObject.uInvProjection[0][0] / uObject.uTexSize.x;
+        return 2.0 * uObject.uInvProjection[0][0] / uObject.uGridSize.x;
     #else
-        return 2.0 * uObject.uInvProjection[0][0] * -viewZ / uObject.uTexSize.x;
+        return 2.0 * uObject.uInvProjection[0][0] * -viewZ / uObject.uGridSize.x;
     #endif
 }
 
@@ -68,11 +66,15 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
 
     var sum = 0.0;
     var kernelSum = 0.0;
-    let halfKernelSize = oOcclusionKernelSize / 2;
-    // only if kernelSize is odd
-    for (var i = -halfKernelSize; i <= halfKernelSize; i++) {
+    // \`uBlurTexels\` a side, a Gaussian of a third of its size
+    let h = uObject.uBlurTexels;
+    let sigma = f32(2 * h + 1) / 3.0;
+    let invTwoSigmaSq = 1.0 / (2.0 * sigma * sigma);
+    for (var i = -h; i <= h; i++) {
         let fi = f32(i);
-        if (abs(fi) > 1.0 && abs(fi) * pixelSize > 0.8) {
+        // no taps beyond \`uBlurMaxDistance\` in view space (single scale: the occlusion's detail is of a fixed size)
+        // nor beyond \`uBlurMaxTexels\` (multi-scale: of a size on screen)
+        if (abs(fi) > 1.0 && (abs(fi) * pixelSize > uObject.uBlurMaxDistance || abs(fi) > uObject.uBlurMaxTexels)) {
             continue;
         }
 
@@ -88,11 +90,12 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         }
 
         let sampleViewZ = getViewZ(sampleDepth);
-        if (abs(selfViewZ - sampleViewZ) >= uObject.uBlurDepthBias) {
+        // the bias grows with the tap's distance on sloped surfaces (\`uBlurDepthSlope\`, multi-scale)
+        if (abs(selfViewZ - sampleViewZ) >= max(uObject.uBlurDepthBias, uObject.uBlurDepthSlope * abs(fi) * pixelSize)) {
             continue;
         }
 
-        let kernel = uObject.uKernel[abs(i)].x;
+        let kernel = exp(-f32(i * i) * invTwoSigmaSq);
         let sampleValue = unpackRGToUnitInterval(sampleSsaoDepth.xy);
 
         sum += kernel * sampleValue;

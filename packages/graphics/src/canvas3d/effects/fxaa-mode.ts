@@ -5,7 +5,7 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { FxaaPass, FxaaShaderCode } from '../passes/fxaa.js';
+import { FxaaPass, FxaaShaderCode, getFxaaSearchLength } from '../passes/fxaa.js';
 import { FxaaParams } from '../passes/params.js';
 import type { AntialiasingMode } from './antialiasing-effect.js';
 
@@ -14,6 +14,8 @@ export const FxaaMode: AntialiasingMode<'fxaa'> = {
   name: 'fxaa',
   programs: [FxaaShaderCode],
   defaults: PD.getDefaultValues(FxaaParams),
+  // the edge's ends searched along it (`getFxaaSearchLength`), the subpixel blend a pixel past it
+  reach: (params) => Math.ceil(getFxaaSearchLength(params.iterations)) + 1,
   create(ctx) {
     const pass = new FxaaPass(ctx.graphics, ctx.input);
     return {

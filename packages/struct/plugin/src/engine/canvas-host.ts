@@ -2,10 +2,13 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
+import type { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import type { PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
 import type { ExternalModules, HeadlessScreenshotHelper } from '@molstar/plugin-headless/screenshot';
 
 /**
@@ -15,8 +18,22 @@ import type { ExternalModules, HeadlessScreenshotHelper } from '@molstar/plugin-
 export interface CanvasHost {
   readonly kind: 'dom' | 'headless';
   readonly size: ReadonlyState<readonly [w: number, h: number]>;
-  /** Makes the canvas the engine draws on. */
-  create(): Promise<HostedCanvas>;
+  /** Makes the canvas the engine draws on, drawing `options.effects` with `options.passes`. */
+  create(options?: CanvasHostCreateOptions): Promise<HostedCanvas>;
+}
+
+export interface CanvasHostCreateOptions {
+  /**
+   * The engine's post-processing effects (`PluginContext.canvas3dEffects`, its registry's): the canvas draws them, kept
+   * in step as they change. Where none is given, a host's own default.
+   */
+  readonly effects?: EffectList;
+  /**
+   * The optional passes of the canvas's context (`PluginContext.canvas3dPasses`, its registry's: transparency's WBOIT
+   * and DPOIT, the volume pass, the clip ghost, illumination, multi-sampling), kept in step as they change. Where none
+   * is given, a host's own default.
+   */
+  readonly passes?: PassRegistry;
 }
 
 export interface HostedCanvas {
@@ -53,7 +70,7 @@ export function headlessCanvasHost(options?: HeadlessCanvasHostOptions): CanvasH
   return {
     kind: 'headless',
     size: new State<readonly [number, number]>([width, height]).asReadonly,
-    async create() {
+    async create(createOptions) {
       const [{ HeadlessScreenshotHelper }, { loadNativeModule }] = await Promise.all([
         import('@molstar/plugin-headless/screenshot'),
         import('@molstar/plugin-headless/native'),
@@ -62,7 +79,11 @@ export function headlessCanvasHost(options?: HeadlessCanvasHostOptions): CanvasH
       const renderer = await HeadlessScreenshotHelper.create(
         modules,
         { width, height },
-        { backend: options?.backend ?? 'webgl' },
+        {
+          backend: options?.backend ?? 'webgl',
+          ...(createOptions?.effects ? { effects: createOptions.effects } : {}),
+          ...(createOptions?.passes ? { passes: createOptions.passes } : {}),
+        },
       );
       const context = renderer.canvas3dContext!;
       return {

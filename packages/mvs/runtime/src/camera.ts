@@ -14,6 +14,8 @@ import { BackgroundParams } from '@molstar/graphics/canvas3d/passes/background';
 import {
   BloomParams,
   DofParams,
+  migrateDofParams,
+  migrateSsaoParams,
   OutlineParams,
   ShadowParams,
   SsaoParams,
@@ -206,8 +208,14 @@ export function modifyCanvasProps(
       ...oldCanvasProps.postprocessing,
       outline: optionalParams(outline, outlineParams, OutlineParams, oldCanvasProps.postprocessing.outline),
       shadow: optionalParams(shadow, shadowParams, ShadowParams, oldCanvasProps.postprocessing.shadow),
-      occlusion: optionalParams(occlusion, occlusionParams, SsaoParams, oldCanvasProps.postprocessing.occlusion),
-      dof: optionalParams(dof, dofParams, DofParams, oldCanvasProps.postprocessing.dof),
+      // a file's old names of renamed params mapped onto the new ones (`migrateSsaoParams`, `migrateDofParams`)
+      occlusion: optionalParams(
+        occlusion,
+        migrateSsaoParams(occlusionParams),
+        SsaoParams,
+        oldCanvasProps.postprocessing.occlusion,
+      ),
+      dof: optionalParams(dof, migrateDofParams(dofParams), DofParams, oldCanvasProps.postprocessing.dof),
       bloom: optionalParams(bloom, bloomParams, BloomParams, oldCanvasProps.postprocessing.bloom),
       background: normalizeBackground(background, oldCanvasProps.postprocessing.background),
     },

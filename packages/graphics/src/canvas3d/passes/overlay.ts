@@ -128,9 +128,8 @@ export class OverlayPass {
     const { renderer, camera, helper, frame } = ctx;
     if (b.drawing) renderer.clearDepth();
     const { screen } = helper;
-    // a layer drawn larger than the canvas (`ScreenHelper.pixelScale`): its line widths and point sizes by its pixels
-    const scaled = b.drawing && screen.pixelScale !== 1;
-    if (scaled) renderer.setPixelRatio(screen.pixelRatio);
+    // the scene's pixel ratio (`ScreenHelper.pixelRatio`, set by the draw pass): an image larger than the canvas draws
+    // the layer's line widths and point sizes by its scale, as the scene's
     screen.forEach(camera, (scene, screenCamera) => {
       if (b.drawing) {
         renderer.update(screenCamera, scene, frame);
@@ -144,6 +143,5 @@ export class OverlayPass {
         if (scene.opacityAverage < 1) b.renderer({ name: 'blendedTransparent' }, scene, () => {});
       }
     });
-    if (scaled) renderer.setPixelRatio(screen.pixelRatio / screen.pixelScale);
   }
 }

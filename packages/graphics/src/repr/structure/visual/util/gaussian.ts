@@ -24,6 +24,7 @@ import {
   getStructureConformationAndRadius,
   CommonSurfaceParams,
   ensureReasonableResolution,
+  getDenseFieldResolution,
 } from './common.js';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import { GaussianDensityCPU } from '@molstar/core/math/geometry/gaussian-density/cpu';
@@ -93,7 +94,7 @@ export function computeUnitGaussianDensity(
   props: GaussianDensityProps,
 ) {
   const { position, boundary, radius } = getUnitConformationAndRadius(structure, unit, sizeTheme, props);
-  const p = ensureReasonableResolution(boundary.box, props);
+  const p = { ...props, resolution: getDenseFieldResolution(boundary.box, props.resolution) };
   return Task.create('Gaussian Density', async (ctx) => {
     return await GaussianDensityCPU(ctx, position, boundary.box, radius, p);
   });
@@ -150,7 +151,7 @@ export function computeStructureGaussianDensity(
   props: GaussianDensityProps,
 ) {
   const { position, boundary, radius } = getStructureConformationAndRadius(structure, sizeTheme, props);
-  const p = ensureReasonableResolution(boundary.box, props);
+  const p = { ...props, resolution: getDenseFieldResolution(boundary.box, props.resolution) };
   return Task.create('Gaussian Density', async (ctx) => {
     return await GaussianDensityCPU(ctx, position, boundary.box, radius, p);
   });

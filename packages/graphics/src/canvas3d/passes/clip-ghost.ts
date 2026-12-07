@@ -18,7 +18,9 @@ import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util';
 import type { ICamera } from '../camera.js';
 import type { PassBuilder } from './pass-builder.js';
+import { ImageTiles } from './image-tiles.js';
 import type { PassTargets } from './pass-targets.js';
+import { ReducedCamera, reducedSize } from './reduced-camera.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 import { ClipGhostParams, ClipGhostOptionParams, type ClipGhostProps, type ClipGhostOption } from './params.js';
 // its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
@@ -49,6 +51,9 @@ export class ClipGhostPass {
   private width: number;
   private height: number;
   private scale = ClipGhostParams.resolution.defaultValue;
+  private readonly camera = new ReducedCamera();
+  /** the target's texels from its bottom-left (WebGL) */
+  private readonly fromBottom: boolean;
 
   /**
    * whether `option` is on and an object of `scene` has a ghost: clip objects, not opted out (`clipGhost`); a scene
@@ -80,10 +85,11 @@ export class ClipGhostPass {
     this.target = targets.createRenderTarget(w, h, 'depth-stencil', 'uint8', 'nearest');
     this.renderable = getClipGhostRenderable(graphics, this.target.texture, depth);
     this.compositeTarget = createRenderPassAttachments(graphics.resources, []);
+    this.fromBottom = graphics.capabilities.backend !== 'webgpu';
   }
 
   private getTargetSize() {
-    return [Math.max(1, Math.round(this.width * this.scale)), Math.max(1, Math.round(this.height * this.scale))];
+    return [reducedSize(this.width, this.scale), reducedSize(this.height, this.scale)];
   }
 
   getByteCount() {
@@ -105,24 +111,31 @@ export class ClipGhostPass {
     this.target.setSize(w, h);
   }
 
-  /** the ghost's depth of `scene` as `camera` sees it, at `props.resolution` */
+  /** the ghost's depth of `scene` as `camera` sees it, at `props.resolution` (a power of two, `ImageTiles.reducedScale`) */
   render(b: PassBuilder, renderer: Renderer, camera: ICamera, scene: Scene, props: ClipGhostProps) {
     // resized when drawn only: a plan (`Canvas3D.prepare` with other props) leaves the target, which the illumination's
     // later iterations composite, as drawn
-    if (b.drawing) this.setScale(props.resolution);
-    const s = b.drawing ? this.scale : props.resolution;
+    const scale = ImageTiles.reducedScale(props.resolution);
+    if (b.drawing) this.setScale(scale);
+    const s = b.drawing ? this.scale : scale;
     b.begin(this.target, { label: 'clip ghost' });
     const { x, y, width, height } = camera.viewport;
+    // the frame's texels exactly `1 / scale` pixels: the viewport rounded out to whole texels, never past the target,
+    // the projection mapping onto the frame's grid
+    const reduced = this.camera.set(
+      camera,
+      s,
+      this.height,
+      this.target.getWidth(),
+      this.target.getHeight(),
+      this.fromBottom,
+    );
     if (b.drawing) {
-      renderer.setViewport(
-        Math.round(x * s),
-        Math.round(y * s),
-        Math.max(1, Math.round(width * s)),
-        Math.max(1, Math.round(height * s)),
-      );
+      const v = reduced.targetViewport;
+      renderer.setViewport(v.x, v.y, v.width, v.height);
       renderer.clearDepth(true);
     }
-    b.renderer({ name: 'clipGhost' }, scene.primitives, () => renderer.renderClipGhost(scene.primitives, camera, s));
+    b.renderer({ name: 'clipGhost' }, scene.primitives, () => renderer.renderClipGhost(scene.primitives, reduced, s));
     if (b.drawing) renderer.setViewport(x, y, width, height);
   }
 
@@ -176,6 +189,7 @@ export class ClipGhostPass {
         values.uGhostTexSizeInv,
         Vec2.set(values.uGhostTexSizeInv.ref.value, 1 / this.target.getWidth(), 1 / this.target.getHeight()),
       );
+      ValueCell.updateIfChanged(values.uGhostScale, this.scale);
       ValueCell.updateIfChanged(values.uHasTransparentDepth, !!transparentDepth);
       ValueCell.updateIfChanged(values.uTransparentThreshold, transparentThreshold);
       ValueCell.updateIfChanged(values.uIsOrtho, camera.state.mode === 'orthographic' ? 1 : 0);
@@ -206,6 +220,8 @@ export const ClipGhostSchema = {
   uTransparentThreshold: UniformSpec('f'),
   uTexSizeInv: UniformSpec('v2'),
   uGhostTexSizeInv: UniformSpec('v2'),
+  /** texels a pixel of the ghost's target: the frame's grid, a texel exactly `1 / scale` pixels (`reducedSize`) */
+  uGhostScale: UniformSpec('f'),
   uIsOrtho: UniformSpec('f'),
   uNear: UniformSpec('f'),
   uFar: UniformSpec('f'),
@@ -229,6 +245,7 @@ function getClipGhostRenderable(ctx: GraphicsContext, ghostDepth: Texture, depth
     uTransparentThreshold: ValueCell.create(0.4),
     uTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
     uGhostTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
+    uGhostScale: ValueCell.create(1),
     uIsOrtho: ValueCell.create(0),
     uNear: ValueCell.create(1),
     uFar: ValueCell.create(10000),

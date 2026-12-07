@@ -113,7 +113,7 @@ million atoms); the adjusted resolution 10-20 Å a cell (grids about 100³).
 
 ## Design: C, the grouping, fits and splat on the GPU
 
-Ellipsoids, and spherical harmonics up to degree 6 (step 9); nothing read back between the atoms and the triangles. Per unit, units batched as the Gaussian surface's (a segment per unit, its atoms, centres and bricks
+Ellipsoids, and spherical harmonics up to the device's degree (step 9: 6 in the guaranteed 16 KiB of workgroup memory, 8 in 32 KiB); nothing read back between the atoms and the triangles. Per unit, units batched as the Gaussian surface's (a segment per unit, its atoms, centres and bricks
 offset per segment); the structure visual a batch of one.
 
 1. **Upload**: the atoms' positions and radii (16 B an atom), as the Gaussian surface uploads them.
@@ -199,12 +199,15 @@ clusters as a Lloyd pass does.
     the grid its record asks for (as the Gaussian batch's short units). The arena's vertices are quantized in the
     unit's grid box: a padded box only coarsens them (16 bits, about 0.025 Å on 3j3q).
 13. **The bounding sphere by the atoms and props**, not the blobs or the grid, the same on the CPU and the GPU
-    (`getBlobSurfaceBoundingSphere`): the unit's or structure's boundary sphere grown by the atoms' largest radius,
-    `radiusOffset` and the larger of a cell and 0.2 `blobSize` (blobs of a few atoms overshoot them: two at ±L a
-    semi-axis of √3 L). Measured over 7 k CPU surfaces (1crn to 4v6x and 3j3q, the methods and shapes, `blobSize` 4 to
-    60, `smoothness` 1 to 3, fine and coarse grids): one past it, by 0.01 Å; a heuristic, logged in debug mode where a
-    CPU surface leaves it. The GPU knows no blob before it draws (its grid's sphere was about 100 Å too large at
-    `blobSize` 30), and the largest semi-axis on the atoms' sphere (the CPU's before) counted a unit of one blob twice.
+    (`getBlobSurfaceBoundingSphere`): the unit's or structure's boundary sphere grown by the atoms' largest radius and
+    `radiusOffset` times the reach of overlapping blobs (`min(2, sqrt(1 + ln 8 / smoothness))`: k blobs overlapping
+    evenly put the surface at `q = 1 + ln k / smoothness`; at `radiusOffset` 10 and `blobSize` 8 without it, 8 Å past
+    at `smoothness` 1), and by the larger of a cell and 0.2 `blobSize` (blobs of a few atoms overshoot them: two at ±L
+    a semi-axis of √3 L). Measured over 7 k CPU surfaces (1crn to 4v6x and 3j3q, the methods and shapes, `blobSize` 4
+    to 60, `smoothness` 1 to 3, fine and coarse grids): one past it, by 0.01 Å, and a 6000-atom ball at `radiusOffset`
+    0 to 10 inside; a heuristic, logged in debug mode where a CPU surface leaves it. The GPU knows no blob before it
+    draws (its grid's sphere was about 100 Å too large at `blobSize` 30), and the largest semi-axis on the atoms'
+    sphere (the CPU's before) counted a unit of one blob twice.
 
 ## Alternatives
 
@@ -290,7 +293,10 @@ None open (spherical harmonics: decided in step 9).
    7. **Selection** (done): `BlobSurfaceVisual`, `StructureBlobSurfaceVisual` (`selectVisual`, the blob representation's
       mesh visuals; `getBlobSurfaceGpuFallbackReason`, logged as the Gaussian's): the CPU's for `tryUseGpu` off, no
       graphics or compute kernels, spherical harmonics, `includeParent`; a first grid past the bricks' flags or the
-      device's slots (its box padded by a bound of the blobs' reach, radii up to 3 Å); a surface of fewer than 5 k
+      device's slots (its box padded by a bound of the blobs' reach, radii up to 3 Å), or its clustering's buffers past
+      a storage buffer (`getBlobClusteringBytes`: the atoms, the cells, the blobs of the shape); a surface found past
+      the limits computing it (its gathered radii, a stack) marked unfit and recreated as the CPU's by its
+      representation (`BlobSurfaceGpuLimitError`), at its element count or more; a surface of fewer than 5 k
       atoms unless its units are batched (`isBatchedSurfaceScale`): on Dawn 1cbs (1.2 k atoms) 4.3 ms on the CPU, 4.6 ms
       on the GPU with its wait; balls of 1.5 k and 5 k atoms 6 and 14 ms on the CPU, the GPU path's CPU work 3-9 ms
       (most the atoms gathered) and its GPU's 25-35 ms besides; by the atoms, the padded grid's cells far more than a
@@ -327,7 +333,9 @@ None open (spherical harmonics: decided in step 9).
    inside crossing the iso level. Then (A), done: the fits on the GPU (`blob-fit-sh`, a workgroup a blob: the samples'
    terms a tile of 32 at a time in workgroup memory, the normal equations' triangle and right-hand side a few entries a
    thread, the regularized Cholesky in place, a column at a time over the threads), up to degree 6 (its triangle within
-   a workgroup's 16 KB; past it, or unregularized, the CPU's: their SVD); the coefficients after the blob's five `vec4`
+   a workgroup's 16 KB; past it, or unregularized, the CPU's: their SVD); later the device's degree
+   (`getBlobShMaxDegree`, the layout in `compute/blob-sh-layout.ts`): kernels compiled per degree past 6 up to the
+   params' 12, registered with the others, compiled on first use (1cbs at degree 8 as the CPU's, on Dawn); the coefficients after the blob's five `vec4`
    (the fill's eight storage buffers taken), the fill's radius from them per cell (the terms by the powers of
    `(x + i y) / r`: no angles; the CPU's a table), nothing read back. Tested on Dawn: the fits against `fitBlobs` (their
    radii within 4e-3 of the largest: the CPU's sample azimuths by `fastAtan2`, 1e-3 apart at every degree), the field

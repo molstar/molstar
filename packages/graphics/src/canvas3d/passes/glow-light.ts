@@ -42,6 +42,14 @@ export function getGlowLightCellLevel(radiusPixels: number) {
 }
 
 /**
+ * How far the light reaches past a pixel for a radius covering `radiusPixels` on screen, in pixels: the gather's 7x7
+ * cells about the pixel's own, four cells a side at the level the radius takes, and the half resolution's upsampling
+ */
+export function getGlowLightPixelReach(radiusPixels: number) {
+  return 4 * MinCellSize * 2 ** getGlowLightCellLevel(radiusPixels) + 2;
+}
+
+/**
  * The glow light: the light emissive objects cast on the geometry near them, in screen space from the emissive render.
  * The render reduced to cells (the emitted light, its emission-weighted distance and, with half-float cells, position,
  * premultiplied: a point light per cell), their size per frame by the radius on screen two radii in front of the
@@ -52,7 +60,9 @@ export function getGlowLightCellLevel(radiusPixels: number) {
  * point light where its emitters are (the cell's centre with 8-bit cells), of its emitting area by an atom's disk,
  * falling off with the 3D distance (`radius`, in scene units: the reach, not the brightness) and faded by its
  * distance to the pixel in cells: no cell enters or leaves at once, the light the same at any cell size, so neither
- * edges nor steps with zoom; added in the compose program. Not shadowed: a bounded tint, not lighting
+ * edges nor steps with zoom; added in the compose program. Not shadowed: a bounded tint, not lighting. The cells are
+ * the frame's: a tile of an image (`Camera.Crop`) has them where the whole frame has them (`frameOffset`), its first
+ * ones in part
  */
 export class GlowLightPass {
   private readonly graphics: GraphicsContext;
@@ -81,6 +91,11 @@ export class GlowLightPass {
   private halfResolution = true;
   /** whether the last `update` had transparent emitters and receivers: the second gather drawn */
   private transparent = false;
+  /**
+   * the frame's pixel the target's first is, from its first row (its top on WebGPU, its bottom on WebGL: the cells'
+   * index the backend's): a tile of an image's offset in it, 0 untiled
+   */
+  private readonly frameOffset: [x: number, y: number] = [0, 0];
 
   constructor(targets: PassTargets, width: number, height: number) {
     const graphics = (this.graphics = targets.graphics);
@@ -130,6 +145,14 @@ export class GlowLightPass {
     return [Math.ceil(this.width / 2), Math.ceil(this.height / 2)];
   }
 
+  /**
+   * The canvas's size in the light's pixels: half of it (the last pixel in part, its target's rounded up) or the full;
+   * its pixels two of the canvas's exactly, so that a tile's are the whole frame's
+   */
+  get gridSize(): [number, number] {
+    return this.halfResolution ? [this.width / 2, this.height / 2] : [this.width, this.height];
+  }
+
   private setTexSizes(width: number, height: number) {
     const reduce = this.reduceRenderable.values;
     ValueCell.update(reduce.uTexSizeInv, Vec2.set(reduce.uTexSizeInv.ref.value, 1 / width, 1 / height));
@@ -148,13 +171,15 @@ export class GlowLightPass {
     this.updateCells(this.level, true);
   }
 
-  /** the targets at their size (`targetSize`), the gathers' uv by it */
+  /** the targets at their size (`targetSize`), the gathers' uv by the canvas's size in their pixels (`gridSize`) */
   private updateTarget() {
     const [tw, th] = this.targetSize();
     this.target.setSize(tw, th);
     this.transparentTarget.setSize(tw, th);
+    const [gw, gh] = this.gridSize;
     for (const { values } of this.gathers) {
-      ValueCell.update(values.uOutSizeInv, Vec2.set(values.uOutSizeInv.ref.value, 1 / tw, 1 / th));
+      ValueCell.update(values.uOutSizeInv, Vec2.set(values.uOutSizeInv.ref.value, 1 / gw, 1 / gh));
+      ValueCell.updateIfChanged(values.uSampleShift, this.halfResolution ? -0.25 : 0);
     }
   }
 
@@ -198,6 +223,36 @@ export class GlowLightPass {
       ValueCell.update(values.uCellTexSizeInv, Vec2.set(values.uCellTexSizeInv.ref.value, 1 / cw, 1 / ch));
       // a full-size uv to the cells' (the last cells partly outside the image)
       ValueCell.update(values.uCellScale, Vec2.set(values.uCellScale.ref.value, width / size / cw, height / size / ch));
+    }
+    this.updateOffsets();
+  }
+
+  /**
+   * The cells keyed to the frame (`frameOffset`): at each level the target's first pixel this far into its first cell,
+   * and a halving's first cell the second of its pair where the level below's grid starts at an odd cell
+   */
+  private updateOffsets() {
+    const [fx, fy] = this.frameOffset;
+    const base = MinCellSize * 2 ** this.baseLevel;
+    const r = this.reduceRenderable.values.uCellOffset;
+    if (r.ref.value[0] !== mod(fx, base) || r.ref.value[1] !== mod(fy, base)) {
+      ValueCell.update(r, Vec2.set(r.ref.value, mod(fx, base), mod(fy, base)));
+    }
+    for (let level = this.baseLevel; level < this.level; ++level) {
+      const s = MinCellSize * 2 ** level;
+      const sx = mod(Math.floor(fx / s), 2);
+      const sy = mod(Math.floor(fy / s), 2);
+      for (const down of [this.downRenderables[level], this.downPositionRenderables[level]]) {
+        const v = down?.values.uInShift;
+        if (v && (v.ref.value[0] !== sx || v.ref.value[1] !== sy)) ValueCell.update(v, Vec2.set(v.ref.value, sx, sy));
+      }
+    }
+    const size = MinCellSize * 2 ** this.level;
+    for (const { values } of this.gathers) {
+      const g = values.uCellOffset;
+      if (g.ref.value[0] !== mod(fx, size) || g.ref.value[1] !== mod(fy, size)) {
+        ValueCell.update(g, Vec2.set(g.ref.value, mod(fx, size), mod(fy, size)));
+      }
     }
   }
 
@@ -249,7 +304,19 @@ export class GlowLightPass {
     const distance = isOrthoCamera
       ? 1
       : Math.max(camera.near, Vec3.distance(camera.state.position, camera.state.target) - 2 * props.radius);
+    // a tile's offset in its frame (the crop's from its top-left), from the target's first row
+    const crop = camera.crop;
+    const fx = crop?.enabled ? crop.offsetX : 0;
+    const fy = !crop?.enabled
+      ? 0
+      : this.graphics.capabilities.backend === 'webgpu'
+        ? crop.offsetY
+        : crop.fullHeight - crop.offsetY - camera.viewport.height;
+    const offsetChanged = this.frameOffset[0] !== fx || this.frameOffset[1] !== fy;
+    this.frameOffset[0] = fx;
+    this.frameOffset[1] = fy;
     this.updateCells(getGlowLightCellLevel((props.radius * projectionScale) / Math.max(distance, 1e-3)));
+    if (offsetChanged) this.updateOffsets();
 
     this.transparent = !!transparent;
     let reduceNeedsUpdate = setTextures([
@@ -384,9 +451,13 @@ function setTextures(textures: readonly [ValueCell<Texture>, Texture][]) {
   return changed;
 }
 
+/** the cells of `size` covering `width` × `height` pixels from any offset in the frame's cells (`frameOffset`) */
 function cellCount(width: number, height: number, size: number): [number, number] {
-  return [Math.max(1, Math.ceil(width / size)), Math.max(1, Math.ceil(height / size))];
+  return [Math.ceil((width + size - 1) / size), Math.ceil((height + size - 1) / size)];
 }
+
+/** `v` modulo `m`, positive */
+const mod = (v: number, m: number) => v - Math.floor(v / m) * m;
 
 //
 
@@ -408,6 +479,8 @@ export const ReduceSchema = {
   uCellSize: UniformSpec('f'),
   /** the pixels between a cell's 8x8 reads */
   uStride: UniformSpec('f'),
+  /** how far the target's first pixel is into its first cell (the frame's cells: `GlowLightPass.frameOffset`) */
+  uCellOffset: UniformSpec('v2'),
   uNear: UniformSpec('f'),
   uFar: UniformSpec('f'),
   uIsOrtho: UniformSpec('f'),
@@ -428,6 +501,7 @@ function getReduceRenderable(ctx: GraphicsContext, texture: Texture): ReduceRend
     uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
     uCellSize: ValueCell.create(MinCellSize),
     uStride: ValueCell.create(1),
+    uCellOffset: ValueCell.create(Vec2()),
     uNear: ValueCell.create(1),
     uFar: ValueCell.create(10000),
     uIsOrtho: ValueCell.create(0),
@@ -441,6 +515,8 @@ export const DownSchema = {
   tIn: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   /** the level below's cell count */
   uInSize: UniformSpec('v2'),
+  /** 1 where a cell's pair below starts a cell before the first (the frame's grid: `GlowLightPass.frameOffset`) */
+  uInShift: UniformSpec('v2'),
 };
 export const DownShaderCode = ShaderCode('Glow Light Down');
 type DownRenderable = ComputeRenderable<Values<typeof DownSchema>>;
@@ -450,6 +526,7 @@ function getDownRenderable(ctx: GraphicsContext, input: Texture): DownRenderable
     ...QuadValues,
     tIn: ValueCell.create(input),
     uInSize: ValueCell.create(Vec2.create(1, 1)),
+    uInShift: ValueCell.create(Vec2()),
   };
   const renderItem = ctx.createComputeRenderItem('triangles', DownShaderCode, { ...DownSchema }, values);
   return createComputeRenderable(renderItem, values);
@@ -468,12 +545,19 @@ export const GatherSchema = {
   dCellPositions: DefineSpec('boolean'),
   uTexSizeInv: UniformSpec('v2'),
   uCellTexSizeInv: UniformSpec('v2'),
-  /** the target's inverse size (half the canvas's, or the full): the uv of its pixels */
+  /** the inverse of the canvas's size in the target's pixels (`GlowLightPass.gridSize`): the uv of its pixels */
   uOutSizeInv: UniformSpec('v2'),
+  /**
+   * what a target pixel's centre adds to be at the centre of the first full-size pixel it covers, in its pixels
+   * (`(scale - 1) / 2`: -0.25 at half the size), where the compose program places it (`getGlowLight`)
+   */
+  uSampleShift: UniformSpec('f'),
   /** a cell's side in pixels this frame */
   uCellSize: UniformSpec('f'),
   /** a full-size uv to the cells' (the cells of this frame in a corner of their target) */
   uCellScale: UniformSpec('v2'),
+  /** how far the target's first pixel is into its first cell, in pixels (`GlowLightPass.frameOffset`) */
+  uCellOffset: UniformSpec('v2'),
   uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
   uNear: UniformSpec('f'),
   uFar: UniformSpec('f'),
@@ -508,8 +592,10 @@ function getGatherRenderable(
     uTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
     uCellTexSizeInv: ValueCell.create(Vec2.create(1, 1)),
     uOutSizeInv: ValueCell.create(Vec2.create(1, 1)),
+    uSampleShift: ValueCell.create(-0.25),
     uCellSize: ValueCell.create(MinCellSize),
     uCellScale: ValueCell.create(Vec2.create(1, 1)),
+    uCellOffset: ValueCell.create(Vec2()),
     uBounds: ValueCell.create(Vec4.create(0, 0, 1, 1)),
     uNear: ValueCell.create(1),
     uFar: ValueCell.create(10000),

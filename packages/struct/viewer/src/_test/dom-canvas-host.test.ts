@@ -12,8 +12,8 @@ import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default
 import { OcclusionProducer } from '@molstar/graphics/canvas3d/effects/occlusion';
 import { OutlineProducer } from '@molstar/graphics/canvas3d/effects/outline';
 import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
-import type { PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
-import type { CanvasEffect } from '@molstar/graphics/canvas3d/effects/effect-list';
+import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
+import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import { backendsOf, DefaultStructViewerSpec, type DomCanvasOptions, domCanvasHost } from '../index.js';
 import { CanvasCardModel } from '../views/looks/canvas-card-model.js';
@@ -139,16 +139,16 @@ describe('domCanvasHost', () => {
   it("draws a look's occlusion and outline: the canvas lists them, their values reach it", async () => {
     stubPage();
     // the canvas made is a stand-in composed as the host asks (its effects listed, its context's passes)
-    let effects: Iterable<CanvasEffect> | undefined;
-    let passes: PassSet | undefined;
+    let effects: Iterable<CanvasEffect> | EffectList | undefined;
+    let passes: PassSet | PassRegistry | undefined;
     let canvas3d: Canvas3D | undefined;
     vi.spyOn(Canvas3DContext, 'create').mockImplementation(async (_c, _a, _b, attribs) => {
-      passes = attribs?.passes as PassSet;
+      passes = attribs?.passes as PassSet | PassRegistry;
       const { context } = standInCanvasHost([400, 300], { passes });
       return Object.assign(context, { pixelScale: 1, syncPixelScale: vi.fn() });
     });
     vi.spyOn(Canvas3D, 'create').mockImplementation((_c, _p, _a, options) => {
-      effects = options?.effects as Iterable<CanvasEffect>;
+      effects = options?.effects as Iterable<CanvasEffect> | EffectList;
       const standIn = standInCanvasHost([400, 300], { effects, passes });
       canvas3d = Object.assign(standIn.canvas3d, { handleResize: vi.fn() });
       return canvas3d;

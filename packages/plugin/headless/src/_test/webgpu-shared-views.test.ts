@@ -157,7 +157,12 @@ async function drawInTurns(
 const Cases: { name: string; props: (p: Canvas3DProps) => Partial<Canvas3DProps> }[] = [
   { name: 'no accumulation', props: (p) => ({ multiSample: { ...p.multiSample, mode: 'off' } }) },
   { name: 'temporal multi-sampling', props: (p) => ({ multiSample: { ...p.multiSample, mode: 'temporal' } }) },
-  { name: 'illumination', props: (p) => ({ illumination: { ...p.illumination, enabled: true } }) },
+  {
+    // its quality not adapted to the frame times (`targetFps` 0): the clock's, not the ticks', so a view drawn in turns
+    // and one alone traced with different steps on a slow adapter (CI's)
+    name: 'illumination',
+    props: (p) => ({ illumination: { ...p.illumination, enabled: true, targetFps: 0 } }),
+  },
   {
     // the effects and compose producers besides the defaults' (SMAA, SSAO), bloom of the bright parts (its default
     // mode draws only where something is emissive), under temporal multi-sampling (the samples reuse the occlusion)

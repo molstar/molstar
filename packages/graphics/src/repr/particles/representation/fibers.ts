@@ -6,6 +6,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Lines } from '@molstar/graphics/geo/geometry/lines/lines';
+import { SizeUnitParam } from '@molstar/graphics/geo/geometry/size-unit';
 import { LinesBuilder, StripLinesBuilder } from '@molstar/graphics/geo/geometry/lines/lines-builder';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
@@ -219,8 +220,9 @@ export const FibersLinesParams = {
   ...Lines.Params,
   linearSegments: PD.Numeric(8, { min: 1, max: 48, step: 1 }, BaseGeometry.CustomQualityParamInfo),
   useLineStrips: PD.Boolean(true),
-  sizeFactor: PD.Numeric(0.5, { min: 0, max: 10, step: 0.1 }),
-  lineSizeAttenuation: PD.Boolean(true),
+  // in Å: the old look of 0.5 attenuated at 45° (its pixels × 2.07)
+  sizeFactor: PD.Numeric(1, { min: 0, max: 10, step: 0.1 }),
+  lineSizeUnit: SizeUnitParam('line', 'angstrom'),
 };
 export type FibersLinesParams = typeof FibersLinesParams;
 export type FibersLinesProps = PD.Values<FibersLinesParams>;

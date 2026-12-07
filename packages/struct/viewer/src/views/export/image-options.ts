@@ -110,6 +110,13 @@ export function dragCrop(
   return { x, y, width, height };
 }
 
+/** The largest side of a custom size: a canvas's in Chrome and Firefox */
+const MaxSidePx = 32767;
+
+/** Where a custom size tiles (`ExportPlan.tiles`, the summary's tile count) */
+const TiledNote =
+  "Past the GPU's largest render target the image renders in tiles: slower, and effects reaching past a tile read a lower-resolution view of the whole frame";
+
 /**
  * The image's options as one form (v5's screenshot params, the design's order): Resolution with its Custom and Print
  * rows shown for their case, the crop's Expand, Format and its quality (JPEG HDR's headroom), Transparent, Axes, Scale,
@@ -120,14 +127,15 @@ export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
     resolution: PD.Select<Resolution>('viewport', Resolutions as [Resolution, string][], { label: 'Resolution' }),
     width: PD.Numeric(
       1920,
-      // v5's minimum
-      { min: 128, max: 16384, step: 1 },
-      { label: 'Width (px)', hideIf: (v: any) => v.resolution !== 'custom' },
+      // v5's minimum; a canvas's largest side (JPEG and WebP are encoded by one), the pixels bounded by
+      // `config.export.image.maxPixels`
+      { min: 128, max: MaxSidePx, step: 1 },
+      { label: 'Width (px)', description: TiledNote, hideIf: (v: any) => v.resolution !== 'custom' },
     ),
     height: PD.Numeric(
       1080,
-      { min: 128, max: 16384, step: 1 },
-      { label: 'Height (px)', hideIf: (v: any) => v.resolution !== 'custom' },
+      { min: 128, max: MaxSidePx, step: 1 },
+      { label: 'Height (px)', description: TiledNote, hideIf: (v: any) => v.resolution !== 'custom' },
     ),
     printWidth: PD.Numeric(
       180,
@@ -189,7 +197,8 @@ export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
     scale: PD.Boolean(false, { label: 'Scale' }),
     legend: PD.Boolean(false, { label: 'Legend', description: 'The color themes in use' }),
     name: PD.Text('', { label: 'Name', placeholder: 'molstar-image' }),
-    // v5's path tracer options, for an image with the look's illumination on
+    // v5's path tracer option, for an image with the look's illumination on (its iteration time retired: an image
+    // traces at the quality its iteration sets)
     extraIterations: PD.Numeric(
       1,
       { min: 0, max: 5, step: 1 },
@@ -198,11 +207,12 @@ export function imageParams(formats: readonly ImageFormat[] = AllFormats) {
         description: "The path tracer's iterations doubled this many times (with the look's illumination on)",
       },
     ),
-    targetIterationTimeMs: PD.Numeric(
-      300,
-      { min: 100, max: 3000, step: 10 },
-      { label: 'Iteration time (ms)', description: 'How long an iteration of the path tracer may take' },
-    ),
+    // the engine's guard band (`ImageRequest.guardBand`); the form's default the config's (`ExportImageModel`)
+    guardBand: PD.Boolean(false, {
+      label: 'Guard band',
+      description:
+        'Renders past the image edges, so that occlusion, shadows, outlines and bloom near them see what lies outside (slower)',
+    }),
   };
 }
 /**

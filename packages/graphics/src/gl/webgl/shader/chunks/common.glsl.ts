@@ -160,11 +160,11 @@ float ssaoUpsampleTexel(const in sampler2D tex, const in vec2 size, vec2 texel, 
     return unpackSsao(v) * weight;
 }
 
-// occlusion of a packed SSAO target of a lower resolution (\`size\` texels) at \`coords\`, for a pixel at view z
-// \`viewZ\`: the four nearest texels weighted bilinearly and by their depth, so that occlusion does not bleed across
-// depth edges
-float getSsaoUpsampled(const in sampler2D tex, const in vec2 size, const in vec2 coords, const in float viewZ, const in float near, const in float far) {
-    vec2 p = coords * size - 0.5;
+// occlusion of a packed SSAO target of a lower resolution (\`size\` texels, the frame \`grid\` of them: the last in
+// part) at \`coords\`, for a pixel at view z \`viewZ\`: the four nearest texels weighted bilinearly and by their depth,
+// so that occlusion does not bleed across depth edges
+float getSsaoUpsampled(const in sampler2D tex, const in vec2 grid, const in vec2 size, const in vec2 coords, const in float viewZ, const in float near, const in float far) {
+    vec2 p = coords * grid - 0.5;
     vec2 i = floor(p);
     vec2 f = p - i;
     float weightSum = 0.0;

@@ -18,11 +18,12 @@ import type { Texture } from '@molstar/graphics/gl/texture';
 import { ValueCell } from '@molstar/core/util';
 import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphics/gl/renderable';
 import { Mat4, Vec2, Vec4 } from '@molstar/core/math/linear-algebra';
+import { Viewport } from '../camera/util.js';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import type { ICamera } from '../camera.js';
+import { Camera, type ICamera } from '../camera.js';
 import type { PostprocessingProps } from './postprocessing.js';
 import type { PassTargets } from './pass-targets.js';
-import { OutlineParams, type OutlineProps } from './params.js';
+import { getOutlineRadius, OutlineParams, type OutlineProps } from './params.js';
 import { isOutlineEnabled } from '../effects/params.js';
 // its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
 import './programs/outline.glsl-programs.js';
@@ -30,8 +31,10 @@ import './programs/outline.wgsl-programs.js';
 
 export { OutlineParams, type OutlineProps };
 
+/** scratch for `Camera.getFrame` */
+const tmpFrame = Viewport.zero();
+
 export class OutlinePass {
-  private readonly graphics: GraphicsContext;
   static isEnabled(props: PostprocessingProps) {
     return isOutlineEnabled(props);
   }
@@ -46,7 +49,7 @@ export class OutlinePass {
     depthTextureTransparent: Texture,
     depthTextureOpaque: Texture,
   ) {
-    const graphics = (this.graphics = targets.graphics);
+    const { graphics } = targets;
     this.target = targets.createRenderTarget(width, height, 'none');
     this.renderable = getOutlinesRenderable(graphics, depthTextureOpaque, depthTextureTransparent, true);
   }
@@ -81,8 +84,11 @@ export class OutlinePass {
     Mat4.invert(invProjection, camera.projection);
 
     const transparentOutline = props.includeTransparent ?? true;
-    const outlineScale = Math.max(1, Math.round(props.scale * this.graphics.pixelRatio)) - 1;
-    const outlineThreshold = 50 * props.threshold * this.graphics.pixelRatio;
+    // by the frame's height (`Camera.getFrame`: a tile's whole frame), not the target's (graphics spec, effects.md §2)
+    const frameHeight = Camera.getFrame(tmpFrame, camera).height;
+    const outlineRadius = getOutlineRadius(props.width, frameHeight);
+    // the gap in pixels' widths at its depth (the shaders' unit): the image's height at that depth is `frameHeight` of them
+    const outlineThreshold = props.depthGap * frameHeight;
 
     ValueCell.updateIfChanged(this.renderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.renderable.values.uFar, camera.far);
@@ -113,7 +119,7 @@ export class OutlinePass {
       this.renderable.update();
     }
 
-    return { transparentOutline, outlineScale };
+    return { transparentOutline, outlineRadius };
   }
 
   render(b: PassBuilder) {

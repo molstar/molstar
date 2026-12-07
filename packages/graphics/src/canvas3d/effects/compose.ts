@@ -17,6 +17,7 @@ import type { PassBuilder } from '../passes/pass-builder.js';
 import type { PostprocessingProps } from '../passes/postprocessing.js';
 import type { FrameProductKey } from '../passes/products.js';
 import { type CanvasEffect, type EffectHolder, listenUnlisted, unlisten } from './effect-list.js';
+import type { ReachView } from './reach.js';
 
 /**
  * A producer of the compose program (internal, not a `ScreenEffect`): its result is folded into the scene colour by
@@ -36,6 +37,27 @@ export interface ComposeProducer<V = any> {
   readonly products?: readonly FrameProductKey[];
   /** whether its product `key` is drawn with `props` in `scene` (marking's shading reads it); else where listed */
   isProductDrawn?(key: FrameProductKey, props: PostprocessingProps, scene: Scene): boolean;
+  /**
+   * how far it reads past a pixel with `props` (on), in frame pixels: what a tile of an image renders past its own part
+   * for it (`chainReach`); none where it reads only its own pixel, infinite where it reads the whole frame
+   */
+  reach?(props: V, view: ReachView): number;
+  /**
+   * where it reads a tiled frame's context past a tile (`FrameContext`): its reach with `props` (on) that stays in the
+   * tile, its reads beyond go to the context; none where it reads no context
+   */
+  contextReach?(props: V, view: ReachView): number;
+  /**
+   * whether the context it reads is gathered from the tiles (bloom's frame levels: a first render of every tile) rather
+   * than the context's one render: it reads it only past `chainReach`'s `gatherBudget`, then keeping in the tile what
+   * its budget does
+   */
+  readonly contextGathers?: boolean;
+  /**
+   * how far past the frame it reads the context's depths with `props` (on), in frame pixels: the guard band an image
+   * renders its context with (`FrameContext.guard`, at most `ImageTiles.maxGuard`); none where it reads none there
+   */
+  guardReach?(props: V, view: ReachView): number;
   create(ctx: ComposeContext): ComposeProducerInstance<V>;
 }
 
@@ -302,11 +324,15 @@ export class ComposeProducers implements EffectHolder {
     return false;
   }
 
-  /** Draws the producers active with `props` (in order), those of `io.phase`; the active ones bound after (`bind`) */
-  plan(b: PassBuilder, io: ComposeIO, props: PostprocessingProps) {
+  /**
+   * Draws the producers active with `props` (in order), those of `io.phase`; the active ones bound after (`bind`).
+   * `only`: the producer of that id alone (a tiled image's gathering pass, `FrameContext.gathering`)
+   */
+  plan(b: PassBuilder, io: ComposeIO, props: PostprocessingProps, only?: string) {
     for (const entry of this.all) entry.active = false;
     this.ctx.emissive.reset();
     for (const producer of this.producers) {
+      if (only !== undefined && producer.id !== only) continue;
       const entry = this.entryOf(producer);
       entry.active = producer.isActive(props, io);
       if (!entry.active) continue;

@@ -253,15 +253,62 @@ export namespace ParamDefinition {
   export interface Numeric extends Base<number>, Range {
     type: 'number';
     immediateUpdate?: boolean;
+    /**
+     * How a slider spreads the range: `log` for one over orders of magnitude, each doubling as long a stretch (`min`
+     * above 0; `NumericSlider`). Linear when not given
+     */
+    scale?: 'linear' | 'log';
   }
   export function Numeric(
     defaultValue: number,
     range?: { min?: number; max?: number; step?: number },
-    info?: Info & { immediateUpdate?: boolean },
+    info?: Info & { immediateUpdate?: boolean; scale?: 'linear' | 'log' },
   ): Numeric {
     const ret = setInfo<Numeric>(setRange({ type: 'number', defaultValue }, range), info);
     if (info?.immediateUpdate) ret.immediateUpdate = true;
+    if (info?.scale === 'log') ret.scale = 'log';
     return ret;
+  }
+
+  /** The stops of a slider on a log scale across its range */
+  const LogSliderStops = 200;
+  /** The significant digits a log slider's values are rounded to */
+  const LogSliderDigits = 3;
+
+  /**
+   * A slider over a numeric param's range (both bounds given), in positions: the value itself on a linear scale, its
+   * logarithm on a log one (`Numeric.scale`), its values then rounded to 3 significant digits
+   */
+  export interface NumericSlider {
+    readonly log: boolean;
+    /** The positions' bounds and step */
+    readonly min: number;
+    readonly max: number;
+    readonly step: number | undefined;
+    position(value: number): number;
+    value(position: number): number;
+  }
+
+  const LinearSlider = { log: false, position: (v: number) => v, value: (p: number) => p };
+
+  /** The param's slider, or undefined without both bounds */
+  export function getNumericSlider(p: Numeric): NumericSlider | undefined {
+    const { min, max } = p;
+    if (min === undefined || max === undefined) return undefined;
+    if (p.scale !== 'log' || !(min > 0) || !(max > min)) return { ...LinearSlider, min, max, step: p.step };
+    const lo = Math.log(min);
+    const hi = Math.log(max);
+    return {
+      log: true,
+      min: lo,
+      max: hi,
+      step: (hi - lo) / LogSliderStops,
+      position: (v) => Math.log(Math.min(max, Math.max(min, v))),
+      value: (position) => {
+        const v = parseFloat(Math.exp(position).toPrecision(LogSliderDigits));
+        return Math.min(max, Math.max(min, v));
+      },
+    };
   }
 
   export interface Interval extends Base<[number, number]>, Range {

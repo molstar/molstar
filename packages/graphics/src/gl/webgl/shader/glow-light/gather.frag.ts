@@ -51,8 +51,10 @@ vec3 positionAt(const in vec2 uv) {
 }
 
 void main(void) {
-    // the full-size uv of this pixel of the target (half the size, or the full)
-    vec2 uv = gl_FragCoord.xy * uOutSizeInv;
+    // the full-size uv of this pixel of the target (half the size, or the full), at the centre of the first full-size
+    // pixel it covers (\`uSampleShift\`): at half the size its centre falls between four, the one a read takes there
+    // decided by rounding, which a tile's size changes
+    vec2 uv = (gl_FragCoord.xy + uSampleShift) * uOutSizeInv;
     float depth = getDepth(uv);
     // the background (the far plane, depth is reversed): nothing lit, at the far plane for the upsampling
     if (depth == 0.0) {
@@ -77,10 +79,12 @@ void main(void) {
     // the cells' count, whole: the inverse of the inverse lands above an integer (61.0000038 for 61), a phantom cell past
     // the last when the image is a multiple of the cell's size
     vec2 cellCount = floor(1.0 / uCellTexSizeInv + 0.5);
-    vec2 cellPos = uv * uCellScale * cellCount;
+    // the frame's cells (\`uCellOffset\`: the target's first pixel into its first cell)
+    vec2 cellShift = uCellOffset / uCellSize;
+    vec2 cellPos = uv * uCellScale * cellCount + cellShift;
     vec2 cell0 = floor(cellPos);
-    vec2 boundsMin = uBounds.xy * uCellScale * cellCount;
-    vec2 boundsMax = uBounds.zw * uCellScale * cellCount;
+    vec2 boundsMin = uBounds.xy * uCellScale * cellCount + cellShift;
+    vec2 boundsMax = uBounds.zw * uCellScale * cellCount + cellShift;
     vec3 sum = vec3(0.0);
     for (int j = -3; j <= 3; ++j) {
         for (int i = -3; i <= 3; ++i) {
@@ -99,7 +103,7 @@ void main(void) {
                 // the light where its emitters are in the cell: the same at any cell size
                 vec2 puv = texture2D(tCellPositions, cuv).rg / w;
             #else
-                vec2 puv = center / (uCellScale * cellCount);
+                vec2 puv = (center - cellShift) / (uCellScale * cellCount);
             #endif
             vec3 v = viewPosition(puv, lz) - p;
             float d = length(v);

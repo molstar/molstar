@@ -27,7 +27,7 @@ import {
   type ImageResult,
   isAutoCrop,
 } from './plan.js';
-import { gridOf, type PlanEnv } from './plan.js';
+import { gridOf, guardBandOf, type PlanEnv } from './plan.js';
 import { drawLegends, type ImageLegend } from './legend-overlay.js';
 
 /** The image pass of each canvas, made once and kept (its targets are released after each render). */
@@ -51,11 +51,11 @@ export interface RenderEnv extends PlanEnv {
 function passProps(c: Canvas3D, req: FrameRequest, env: RenderEnv, off: readonly string[]): Partial<ImageProps> {
   const p = c.props;
   const postprocessing = { ...p.postprocessing };
-  if (off.includes('bloom')) postprocessing.bloom = { name: 'off', params: {} };
-  if (off.includes('dof')) postprocessing.dof = { name: 'off', params: {} };
-  if (off.includes('occlusion')) postprocessing.occlusion = { name: 'off', params: {} };
-  if (off.includes('shadow')) postprocessing.shadow = { name: 'off', params: {} };
-  // the person's choice (v5's extra iterations over the canvas's, its target time) else the config's count
+  // what reaches past a tile's overlap and reads no context (`gridOf`'s `off`), by its post-processing id
+  for (const id of off)
+    if (id !== 'enabled' && id in postprocessing) (postprocessing as any)[id] = { name: 'off', params: {} };
+  // the person's choice (v5's extra iterations over the canvas's) else the config's count; an image traces at the
+  // quality its iteration sets, never adapted to the frame time (the engine's image pass)
   const ill = req.illumination;
   const iterations =
     ill?.extraIterations !== undefined
@@ -77,11 +77,11 @@ function passProps(c: Canvas3D, req: FrameRequest, env: RenderEnv, off: readonly
     clipGhost: p.clipGhost,
     dpoitIterations: p.dpoitIterations,
     volumeResolutionScale: p.volumeResolutionScale,
+    guardBand: { name: guardBandOf(req, env), params: {} },
     illumination: {
       ...p.illumination,
-      enabled: p.illumination.enabled && !off.includes('illumination') && !req.draft,
+      enabled: p.illumination.enabled && !req.draft,
       maxIterations: iterations,
-      ...(ill?.targetIterationTimeMs ? { targetFps: 1000 / ill.targetIterationTimeMs } : {}),
     },
     // the look's background asked for; the engine's image pass draws with the canvas's own renderer, so the picture's
     // background is the canvas's (`drawnBackground`), what Auto-crop compares against
@@ -310,24 +310,22 @@ function overlayInto(hdr: Float32Array, before: Uint8Array, after: Uint8Array) {
   }
 }
 
-/** The pass made ready for `plan` (props once: what cannot tile turned off with one warning, or refused). */
+/** The pass made ready for `plan` (props once: what reaches past a tile's overlap turned off with one warning). */
 function prepare(req: FrameRequest, plan: ExportPlan, env: RenderEnv) {
   const c = env.canvas3d;
-  const grid = gridOf(plan.width, plan.height, { ...env, maxTarget: ImagePass.maxTargetSize(c.graphics) });
+  const grid = gridOf(
+    plan.width,
+    plan.height,
+    { ...env, maxTarget: ImagePass.maxTargetSize(c.graphics) },
+    guardBandOf(req, env),
+  );
   let pass = Passes.get(c);
   if (!pass) Passes.set(c, (pass = c.getImagePass({})));
-  // what a tiled render cannot draw, judged with the scene now (bloom's emissive mode)
-  let props = passProps(c, req, env, []);
+  // what reaches past a tile's overlap at this zoom and reads no context (`gridOf`): turned off for the render
+  const off = grid.tiles > 1 ? grid.off : [];
+  const props = passProps(c, req, env, off);
   pass.setProps(props);
-  // what cannot tile: the look's (judged with the scene now: bloom's emissive mode) and what reaches past the overlap
-  const off = grid.tiles > 1 ? [...new Set([...pass.untileableEffects(), ...grid.off])] : [];
-  if (off.length) {
-    if (env.config.export.tile.untileable === 'refuse')
-      throw codedError('struct.export.untileable', `A tiled image cannot draw ${off.join(', ')}`);
-    props = passProps(c, req, env, off);
-    pass.setProps(props);
-    env.warn?.(off);
-  }
+  if (off.length) env.warn?.(off);
   return { pass, grid, off, props };
 }
 

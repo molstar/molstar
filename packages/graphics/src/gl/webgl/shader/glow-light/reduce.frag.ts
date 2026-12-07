@@ -47,17 +47,21 @@ void main(void) {
     vec2 positionSum = vec2(0.0);
     for (int y = 0; y < 8; ++y) {
         for (int x = 0; x < 8; ++x) {
-            vec2 uv = (cell * uCellSize + (vec2(float(x), float(y)) + 0.5) * uStride) * uTexSizeInv;
+            vec2 px = cell * uCellSize - uCellOffset + vec2(float(x), float(y)) * uStride;
+            vec2 uv = (px + 0.5 * uStride) * uTexSizeInv;
+            // the depths (nearest) at the first pixel's centre: at the filtered read's corner the one read is decided by
+            // rounding, which the target's size changes
+            vec2 duv = (px + 0.5) * uTexSizeInv;
             // within the view's rectangle (\`uBounds\`): a cell at a stereo seam holds its own view's emitters alone
             if (uv.x < uBounds.x || uv.y < uBounds.y || uv.x > uBounds.z || uv.y > uBounds.w) continue;
             vec3 e = texture2D(tEmissive, uv).rgb;
             float w = dot(e, vec3(0.2126, 0.7152, 0.0722));
-            if (w > 0.0) addLight(e, w, uv, getDepth(uv), sum, distanceSum, positionSum);
+            if (w > 0.0) addLight(e, w, uv, getDepth(duv), sum, distanceSum, positionSum);
             #ifdef dTransparency
                 vec3 et = texture2D(tEmissiveTransparent, uv).rgb;
                 float wt = dot(et, vec3(0.2126, 0.7152, 0.0722));
                 if (wt > 0.0) {
-                    float dt = unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, uv)).x;
+                    float dt = unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, duv)).x;
                     addLight(et, wt, uv, dt, sum, distanceSum, positionSum);
                 }
             #endif

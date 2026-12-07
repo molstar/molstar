@@ -1200,6 +1200,64 @@ describe('the merged units visual', async () => {
     repr.destroy();
   });
 
+  for (const fail of [false, true]) {
+    it(`recreates a visual whose update ${fail ? 'failed choosing' : 'chose'} another variant once`, async () => {
+      const plain = ElementSphereImpostorVisual(-1).builder as UnitsVisualGeometryBuilder<ElementSphereParams, Spheres>;
+      // the protein's 'gpu' visual marks it unfit by its update (as a surface past the storage buffers): 'cpu' after
+      const unfit = new Set<number>();
+      const created: string[] = [];
+      const factory = selectVisual(
+        {
+          gpu: (id: number) => {
+            const visual = perGroup(UnitsVisual(plain, id));
+            const createOrUpdate = visual.createOrUpdate;
+            visual.createOrUpdate = (ctx, theme, props, structureGroup) => {
+              const unit = structureGroup?.group.units[0];
+              const updated = createOrUpdate(ctx, theme, props, structureGroup);
+              if (unit !== protein) return updated;
+              unfit.add(unit.id);
+              // failing, as a surface found past the GPU's limits computing it, or drawn empty
+              return fail ? Promise.reject(new Error('past the limits')) : updated;
+            };
+            return visual;
+          },
+          cpu: (id: number) => perGroup(UnitsVisual(plain, id)),
+        },
+        ({ group }: StructureGroup) => {
+          const kind = unfit.has(group.units[0].id) ? 'cpu' : 'gpu';
+          created.push(`${kind} ${group.units[0].id}`);
+          return kind;
+        },
+        () => ['gpu', 'cpu'],
+      );
+      const graphics = { capabilities: { fragDepth: true } } as any;
+      const repr = UnitsRepresentation(
+        'selected',
+        { graphics, ...registries } as any,
+        () => ElementSphereParams,
+        factory,
+      );
+      repr.setTheme(
+        Theme.create(
+          registries as any,
+          { structure },
+          { colorTheme: { name: 'uniform' }, sizeTheme: { name: 'physical' } },
+        ),
+      );
+      await repr.createOrUpdate(PD.getDefaultValues(ElementSphereParams), structure).run();
+      // made by the first update: the protein's 'gpu' visual recreated as 'cpu' once, the others kept
+      expect(unfit.has(protein.id)).toBe(true);
+      const made = (kind: string) => created.filter((c) => c === `${kind} ${protein.id}`).length;
+      expect(made('cpu')).toBeGreaterThan(0);
+      const before = created.length;
+      await repr.createOrUpdate({}, structure).run();
+      // nothing recreated by the next update
+      expect(repr.renderObjects.length).toBe(structure.unitSymmetryGroups.length);
+      expect(created.slice(before).every((c) => !c.startsWith('gpu') || !c.endsWith(` ${protein.id}`))).toBe(true);
+      repr.destroy();
+    });
+  }
+
   /**
    * the split spheres batched (`batched`): each geometry a member of the open batch (`joinComputeBatch`), made once
    * the batch runs; `log` its joins and runs by unit, `fail` a unit whose geometry throws once its batch runs (each
@@ -1282,6 +1340,41 @@ describe('the merged units visual', async () => {
     repr.destroy();
     expect(undisposed()).toBe(0);
   });
+
+  for (const merged of [false, true]) {
+    it(`disposes the geometries made after a destroy, ${merged ? 'merged' : 'per group'}`, async () => {
+      const log: string[] = [];
+      let remake: number | undefined;
+      const base = batchedBuilder(log, () => remake);
+      // made, then held until opened: the update pending while the representation is destroyed
+      let open = () => {};
+      const gate = new Promise<void>((resolve) => (open = resolve));
+      let held = 0;
+      const builder: typeof base.builder = {
+        ...base.builder,
+        createGeometry: async (...args) => {
+          const geometry = await base.builder.createGeometry(...args);
+          if (remake !== undefined) {
+            held += 1;
+            await gate;
+          }
+          return geometry;
+        },
+      };
+      const repr = merged
+        ? await createRepr(structure, true, {}, builder, computeGraphics())
+        : await createRepr(structure, false, {}, builder, computeGraphics(), unmergedType);
+      // each geometry made again (no unit fails: no unit of id -1)
+      remake = -1;
+      const update = repr.createOrUpdate({ sizeFactor: 2 }).run();
+      await vi.waitFor(() => expect(held).toBeGreaterThan(0));
+      repr.destroy();
+      open();
+      await update.catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(base.undisposed()).toBe(0);
+    });
+  }
 
   it('handles a window geometry failing while the update yields: rejected by the update, not unhandled', async () => {
     const unhandled: unknown[] = [];

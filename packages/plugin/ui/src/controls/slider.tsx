@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -9,6 +9,7 @@ import * as React from 'react';
 import { TextInput } from './common.js';
 import { noop } from '@molstar/core/util';
 import { normalizeWheel } from '@molstar/core/util/input/input-observer';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 
 export class Slider extends React.Component<
   {
@@ -16,6 +17,8 @@ export class Slider extends React.Component<
     max: number;
     value: number;
     step?: number;
+    /** The track's spread: `log` for a range over orders of magnitude (`PD.Numeric.scale`) */
+    scale?: 'linear' | 'log';
     onChange: (v: number) => void;
     onChangeImmediate?: (v: number) => void;
     disabled?: boolean;
@@ -25,6 +28,12 @@ export class Slider extends React.Component<
   { isChanging: boolean; current: number }
 > {
   state = { isChanging: false, current: 0 };
+
+  /** The track in positions (`PD.getNumericSlider`): the value's on a linear scale, its logarithm's on a log one */
+  get track() {
+    const { min, max, step, scale } = this.props;
+    return PD.getNumericSlider({ type: 'number', defaultValue: min, min, max, step, scale })!;
+  }
 
   static getDerivedStateFromProps(props: { value: number }, state: { isChanging: boolean; current: number }) {
     if (state.isChanging || props.value === state.current) return null;
@@ -43,6 +52,15 @@ export class Slider extends React.Component<
   updateCurrent = (current: number) => {
     this.setState({ current });
     this.props.onChangeImmediate?.(current);
+  };
+
+  /** From the track's position */
+  updatePosition = (position: number) => {
+    this.updateCurrent(this.track.value(position));
+  };
+
+  endPosition = (position: number) => {
+    this.end(this.track.value(position));
   };
 
   updateManually = (v: number) => {
@@ -65,26 +83,28 @@ export class Slider extends React.Component<
     const { dx, dy, dz } = normalizeWheel(e);
     const sign = (dx >= 0 ? 1 : -1) * (dy >= 0 ? 1 : -1) * (dz >= 0 ? 1 : -1);
     const shift = e.getModifierState('Shift');
-    const delta = (sign * (this.props.max - this.props.min)) / (shift ? 100 : 25);
-    this.updateCurrent(this.state.current + delta);
+    const track = this.track;
+    const delta = (sign * (track.max - track.min)) / (shift ? 100 : 25);
+    this.updatePosition(track.position(this.state.current) + delta);
   };
 
   render() {
-    let step = this.props.step;
+    const track = this.track;
+    let step = track.step;
     if (step === void 0) step = 1;
     return (
       <div className={!this.props.hideInput ? 'msp-slider' : 'msp-slider msp-slider-no-input'}>
         <div>
           <SliderBase
-            min={this.props.min}
-            max={this.props.max}
+            min={track.min}
+            max={track.max}
             step={step}
-            value={this.state.current}
+            value={track.position(this.state.current)}
             disabled={this.props.disabled}
             onBeforeChange={this.begin}
             onWheel={this.onMouseWheel}
-            onChange={this.updateCurrent as any}
-            onAfterChange={this.end as any}
+            onChange={this.updatePosition as any}
+            onAfterChange={this.endPosition as any}
           />
         </div>
         <div>

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // Quick styles and wiggle (plugin › Presets › Styles): v5's quick styles (Default, Illustrative) and Stylized, each
@@ -53,12 +54,12 @@ export interface QuickStyle {
 }
 
 /** v5's illustrative outline and occlusion, when not on already. */
-const Outline = { scale: 1, color: 0x000000, threshold: 0.33, includeTransparent: true };
+const Outline = { width: 0.001, color: 0x000000, depthGap: 0.015, includeTransparent: true };
 const Occlusion = {
   multiScale: { name: 'off', params: {} },
-  radius: 5,
+  distance: 32,
   bias: 0.8,
-  blurKernelSize: 15,
+  blurReach: 0.0065,
   blurDepthBias: 0.5,
   samples: 32,
   resolutionScale: 1,

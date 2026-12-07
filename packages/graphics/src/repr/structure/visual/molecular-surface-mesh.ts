@@ -384,7 +384,7 @@ function getGpuFallbackReason(
 ) {
   const reason = getPropsGpuFallbackReason(props, graphics, primitive);
   if (reason || !graphics || !isMolecularSurfaceComputeSupported(graphics, primitive)) return reason;
-  const elementCount = 'units' in target ? target.elementCount : target.elements.length;
+  const elementCount = getElementCount(target);
   const { cells, resolution } = getFieldGrid(target, props);
   if (isGpuUnfit(target, props, resolution)) return 'too large for the GPU before (its band beyond a storage buffer)';
   // at least 2: a single atom on the CPU at any resolution; batched units of any size else (`isBatchedSurfaceScale`)
@@ -461,10 +461,15 @@ function estimateVertexCount(atomCount: number, resolution: number) {
 
 /**
  * Surfaces the GPU could not draw (their band beyond a storage buffer, the GPU's field and the CPU's packed alike),
- * by probe and resolution: the CPU mesh for them (`getGpuFallbackReason`). Keyed by the model's hierarchy (kept
- * across a trajectory's frames) and the unit's invariant id or the structure's
+ * by probe and resolution: the CPU mesh for them (`getGpuFallbackReason`), at their element count or more (a smaller
+ * selection tried on the GPU again). Keyed by the model's hierarchy (kept across a trajectory's frames) and the unit's
+ * invariant id or the structure's
  */
-const gpuUnfit = new WeakMap<object, Set<string>>();
+const gpuUnfit = new WeakMap<object, Map<string, number>>();
+
+function getElementCount(target: Structure | Unit) {
+  return 'units' in target ? target.elementCount : target.elements.length;
+}
 
 function getGpuUnfitKey(
   target: Structure | Unit,
@@ -483,13 +488,15 @@ function getGpuUnfitKey(
 function setGpuUnfit(target: Structure | Unit, props: MolecularSurfaceGpuProps) {
   const { owner, key } = getGpuUnfitKey(target, props);
   let keys = gpuUnfit.get(owner);
-  if (!keys) gpuUnfit.set(owner, (keys = new Set()));
-  keys.add(key);
+  if (!keys) gpuUnfit.set(owner, (keys = new Map()));
+  const count = getElementCount(target);
+  keys.set(key, Math.min(count, keys.get(key) ?? count));
 }
 
 function isGpuUnfit(target: Structure | Unit, props: MolecularSurfaceGpuProps, resolution?: number) {
   const { owner, key } = getGpuUnfitKey(target, props, resolution);
-  return !!gpuUnfit.get(owner)?.has(key);
+  const count = gpuUnfit.get(owner)?.get(key);
+  return count !== undefined && getElementCount(target) >= count;
 }
 
 /** No bricks: an empty surface by the same marching cubes */
@@ -688,10 +695,11 @@ async function computeArenaSurface<G extends { readonly meta: { [k: string]: unk
         const cpu = getCpuFieldBricks(compute, cpuDensity, props.probeRadius);
         if (cpu) return extractIsosurface(graphics, cpu, grid.dim, 0, transform, false, target);
         // its band beyond a storage buffer either way: the CPU geometry from the next update
-        // (`getGpuFallbackReason`); an extraction again keeps the surface drawn, a first draws none
+        // (`getGpuFallbackReason`); an extraction again keeps the surface drawn, a first draws none and its
+        // representation recreates the visual as the CPU's right after (`selectVisual`)
         setGpuUnfit(surfaceOf, props);
         graphics.resources.outOfMemory.next(
-          `A molecular surface (${gpu.reason}) is too large for the GPU's storage buffers: computed on the CPU from its next update.`,
+          `A molecular surface (${gpu.reason}) is too large for the GPU's storage buffers: computed on the CPU.`,
         );
         if (target.isCurrent) return undefined;
         return extractIsosurface(graphics, getEmptyBricks(compute), grid.dim, 0, transform, false, target);

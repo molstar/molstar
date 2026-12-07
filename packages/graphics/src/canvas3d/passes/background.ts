@@ -223,6 +223,11 @@ export class BackgroundPass {
     let cam = camera;
     if (camera.state.mode === 'orthographic') {
       this.camera.setState({ ...camera.state, mode: 'perspective' });
+      // the viewport and a tile's crop of the camera's (its projection the frame's part: a tile of an image draws its
+      // part of the frame's sky)
+      Viewport.copy(this.camera.viewport, camera.viewport);
+      if (camera.crop) Camera.copyCrop(this.camera.crop, camera.crop);
+      else this.camera.crop.enabled = false;
       this.camera.update();
       cam = this.camera;
     }

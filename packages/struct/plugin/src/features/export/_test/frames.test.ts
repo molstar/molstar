@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -26,7 +27,7 @@ describe('the frame renderer', () => {
     await expect(p.models.export.frames({ size: 'hd' })).rejects.toMatchObject({ code: 'struct.view.none' });
     const fake = fakeImagePass();
     await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
-    await expect(p.models.export.frames({ size: { width: 9000, height: 9000 } })).rejects.toMatchObject({
+    await expect(p.models.export.frames({ size: { width: 17000, height: 17000 } })).rejects.toMatchObject({
       code: 'struct.export.too-large',
     });
     expect(fake.calls).toHaveLength(0);

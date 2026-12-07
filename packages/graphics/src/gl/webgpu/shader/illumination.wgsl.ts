@@ -12,6 +12,8 @@ import { outline_read_wgsl, pack_2x4_wgsl } from './outlines.wgsl.js';
 import type { DefineLookup } from '../../renderable/schema.js';
 
 const TraceTextures = ['tColor', 'tNormal', 'tShaded', 'tThickness', 'tDepth'];
+/** the tracing input of the image's frame (`FrameContext.trace`): a ray past the tile reads it */
+const ContextTextures = ['tContextDepth', 'tContextThickness', 'tContextColor', 'tContextNormal'];
 
 /**
  * Screen space path tracing of the opaque scene, blended into the average of the previous frames (the pass's blend
@@ -27,6 +29,9 @@ ${depth_wgsl}
 ${packing_wgsl}
 ${quad_vert_wgsl}
 ${TraceTextures.map(texture_read_wgsl).join('\n')}
+#if defined(dFrameContext)
+    ${ContextTextures.map(texture_read_wgsl).join('\n')}
+#endif
 
 override oLightCount: i32 = 0;
 override oBounces: i32 = 4;
@@ -74,13 +79,76 @@ fn clampToBounds(coords: vec2<f32>) -> vec2<f32> {
     return clamp(coords, uObject.uBounds.xy + halfTexel, uObject.uBounds.zw - halfTexel);
 }
 
-fn getDepth(coords: vec2<f32>) -> f32 {
-    return read_tDepth(clampToBounds(coords)).r;
-}
+#if defined(dFrameContext)
+    // an image with its frame's context (\`FrameContext\`): a ray past the tile reads its tracing input, within the
+    // frame and its guard band (\`uReadBounds\`)
+    fn clampToRead(coords: vec2<f32>) -> vec2<f32> {
+        let halfTexel = 0.5 / uObject.uTexSize;
+        return clamp(coords, uObject.uReadBounds.xy + halfTexel, uObject.uReadBounds.zw - halfTexel);
+    }
 
-fn getThickness(coords: vec2<f32>) -> f32 {
-    return unpackRGBAToDepth(read_tThickness(clampToBounds(coords)));
-}
+    fn inTile(c: vec2<f32>) -> bool {
+        return all(c >= uObject.uBounds.xy) && all(c <= uObject.uBounds.zw);
+    }
+
+    // the frame's uv mapped to the context's (\`uContextUv\`)
+    fn contextUv(c: vec2<f32>) -> vec2<f32> {
+        let f = uObject.uFrameBounds;
+        return (c - f.xy) / (f.zw - f.xy) * uObject.uContextUv.xy + uObject.uContextUv.zw;
+    }
+
+    fn getDepth(coords: vec2<f32>) -> f32 {
+        if (inTile(coords)) {
+            return read_tDepth(clampToBounds(coords)).r;
+        }
+        #if defined(dPackedContextDepth)
+            return unpackRGBAToDepth(read_tContextDepth(contextUv(coords)));
+        #else
+            return read_tContextDepth(contextUv(coords)).r;
+        #endif
+    }
+
+    fn getThickness(coords: vec2<f32>) -> f32 {
+        if (inTile(coords)) {
+            return unpackRGBAToDepth(read_tThickness(clampToBounds(coords)));
+        }
+        return unpackRGBAToDepth(read_tContextThickness(contextUv(coords)));
+    }
+
+    fn getColor(coords: vec2<f32>) -> vec4<f32> {
+        if (inTile(coords)) {
+            return read_tColor(coords);
+        }
+        return read_tContextColor(contextUv(coords));
+    }
+
+    fn getNormal(coords: vec2<f32>) -> vec4<f32> {
+        if (inTile(coords)) {
+            return read_tNormal(coords);
+        }
+        return read_tContextNormal(contextUv(coords));
+    }
+#else
+    fn clampToRead(coords: vec2<f32>) -> vec2<f32> {
+        return clampToBounds(coords);
+    }
+
+    fn getDepth(coords: vec2<f32>) -> f32 {
+        return read_tDepth(clampToBounds(coords)).r;
+    }
+
+    fn getThickness(coords: vec2<f32>) -> f32 {
+        return unpackRGBAToDepth(read_tThickness(clampToBounds(coords)));
+    }
+
+    fn getColor(coords: vec2<f32>) -> vec4<f32> {
+        return read_tColor(coords);
+    }
+
+    fn getNormal(coords: vec2<f32>) -> vec4<f32> {
+        return read_tNormal(coords);
+    }
+#endif
 
 fn isBackground(depth: f32) -> bool {
     return depth == 0.0;
@@ -126,7 +194,7 @@ fn binarySearch(dir: ptr<function, vec3<f32>>, hitPos: ptr<function, vec3<f32>>)
         }
     }
 
-    return clampToBounds(viewSpaceToScreenSpace(*hitPos));
+    return clampToRead(viewSpaceToScreenSpace(*hitPos));
 }
 
 fn calculateGrowthFactor(begin: f32, end: f32, steps: f32) -> f32 {
@@ -146,7 +214,7 @@ fn rayMarch(dirIn: vec3<f32>, thickness: f32, hitPos: ptr<function, vec3<f32>>, 
         let stepZ = abs(dir.z);
         dir *= gf;
 
-        coords = clampToBounds(viewSpaceToScreenSpace(*hitPos));
+        coords = clampToRead(viewSpaceToScreenSpace(*hitPos));
         let z = getViewZ(getDepth(coords));
         let rayHitDepthDifference = z - (*hitPos).z;
 
@@ -154,7 +222,7 @@ fn rayMarch(dirIn: vec3<f32>, thickness: f32, hitPos: ptr<function, vec3<f32>>, 
             var t = thickness;
             if (t == 0.0) {
                 #if defined(dThicknessMode_auto)
-                    t = max(uObject.uMinThickness, (z - getViewZ(getThickness(coords))) * uObject.uThicknessFactor * read_tColor(coords).a);
+                    t = max(uObject.uMinThickness, (z - getViewZ(getThickness(coords))) * uObject.uThicknessFactor * getColor(coords).a);
                 #else
                     t = uObject.uThickness;
                 #endif
@@ -185,9 +253,11 @@ fn trace(rayPos: vec3<f32>, rayDir: vec3<f32>) -> RayHitInfo {
     var hitInfo: RayHitInfo;
     hitInfo.missed = missed;
     hitInfo.position = hitPos;
-    hitInfo.normal = -unpackRGBAToNormal(read_tNormal(coords));
-    hitInfo.color = read_tColor(coords).rgb;
-    hitInfo.emissive = read_tColor(coords).rgb * read_tNormal(coords).a * 2.0;
+    let normal = getNormal(coords);
+    let color = getColor(coords);
+    hitInfo.normal = -unpackRGBAToNormal(normal);
+    hitInfo.color = color.rgb;
+    hitInfo.emissive = color.rgb * normal.a * 2.0;
 
     // the background, whatever color it is cleared to: no emitter or surface normal (as transparent, cleared to zero)
     if (isBackground(getDepth(coords))) {
@@ -313,9 +383,10 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         return read_tColor(fragCoords);
     }
 
-    // initialize a random number state based on the pixel and uFrameNo, the pixel with a bottom-left origin as the
-    // GLSL program's \`gl_FragCoord\` (the same random sequences)
-    let glFragCoord = vec2<f32>(in.position.x, uObject.uTexSize.y - in.position.y);
+    // initialize a random number state based on the frame's pixel (uFrameOffset: a tile of an image's offset in it)
+    // and uFrameNo, the pixel with a bottom-left origin as the GLSL program's \`gl_FragCoord\` (the same random
+    // sequences)
+    let glFragCoord = vec2<f32>(in.position.x, uObject.uTexSize.y - in.position.y) + uObject.uFrameOffset;
     var rngState = (u32(glFragCoord.x) * 1973u + u32(glFragCoord.y) * 9277u + u32(uObject.uFrameNo) * 26699u) | 1u;
 
     let cameraPos = vec3<f32>(0.0);
@@ -517,7 +588,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     #if defined(dOcclusionEnable)
         if (!isBackground(opaqueDepth)) {
             #if defined(dOcclusionUpsample)
-                let occlusionFactor = getSsaoUpsampled(tSsaoDepth, coords, opaqueSelfViewZ, uObject.uNear, uObject.uFar);
+                let occlusionFactor = getSsaoUpsampled(tSsaoDepth, uObject.uOcclusionGridSize, coords, opaqueSelfViewZ, uObject.uNear, uObject.uFar);
             #else
                 let occlusionFactor = unpackSsao(read_tSsaoDepth(coords));
             #endif
@@ -531,7 +602,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             if (!isBackground(transparentDepth)) {
                 let transparentFogFactor = smoothstep(uObject.uFogNear, uObject.uFogFar, abs(getViewZ(transparentDepth)));
                 #if defined(dOcclusionUpsample)
-                    let occlusionFactor = getSsaoUpsampled(tSsaoDepthTransparent, coords, getViewZ(transparentDepth), uObject.uNear, uObject.uFar);
+                    let occlusionFactor = getSsaoUpsampled(tSsaoDepthTransparent, uObject.uOcclusionGridSize, coords, getViewZ(transparentDepth), uObject.uNear, uObject.uFar);
                 #else
                     let occlusionFactor = unpackSsao(read_tSsaoDepthTransparent(coords));
                 #endif

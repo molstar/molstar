@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -152,6 +153,16 @@ describe('canvas.set: the look is the document', () => {
     expect(p.models.canvas.look().value.clipping.near).toBe(false);
     await p.run('canvas.set', { look: { clipping: { near: true } } });
     expect(standIn.props.cameraClipping.near).toBe(true);
+  });
+});
+
+describe("the canvas's engine parts", () => {
+  it('registers the optional passes as well as the effects: multi-sampling, transparency, illumination', () => {
+    const passes = Object.keys(p.engine.canvas3dPasses.set);
+    for (const id of ['multiSample', 'illumination', 'wboit', 'dpoit', 'volume', 'clipGhost']) {
+      expect(passes).toContain(id);
+    }
+    expect(p.engine.canvas3dEffects.byId.size).toBeGreaterThan(0);
   });
 });
 

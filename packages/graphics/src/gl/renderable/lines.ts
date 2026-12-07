@@ -37,7 +37,8 @@ export const LinesSchema = {
    */
   // two elements per line, the first's fourth the group (an integer)
   tLine: DataSpec('rgb32f-i32', undefined, 2),
-  dLineSizeAttenuation: DefineSpec('boolean'),
+  /** what a line's size is in (`Lines.Params.lineSizeUnit`) */
+  dLineSizeUnit: DefineSpec('string', ['pixel', 'angstrom']),
   uDoubleSided: UniformSpec('b', 'material'),
   dFlipSided: DefineSpec('boolean'),
   /**

@@ -24,10 +24,12 @@ import { ValueCell } from '@molstar/core/util';
 import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphics/gl/renderable';
 import { Mat4, Vec2, Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import type { ICamera } from '../camera.js';
+import { Camera, type ICamera } from '../camera.js';
+import { Viewport } from '../camera/util.js';
 import { getTransformedLightDirection, type Light } from '@molstar/graphics/gl/renderer';
 import type { PostprocessingProps } from './postprocessing.js';
 import type { PassTargets } from './pass-targets.js';
+import { type FrameContext, setFrameBounds } from './frame-context.js';
 import { ShadowParams, type ShadowProps } from './params.js';
 import { isShadowEnabled } from '../effects/params.js';
 // its programs, per backend (`programs/*.glsl-programs.ts`, `*.wgsl-programs.ts`)
@@ -44,6 +46,10 @@ export class ShadowPass {
 
   readonly target: RenderTarget;
   private readonly renderable: ShadowsRenderable;
+  /** bound where no context is (every slot bound on WebGPU): the context depth's format, a texel */
+  private readonly contextPlaceholder: RenderTarget;
+  /** the context of the image a tile or the whole frame is rendered for (`DrawPass.frameContext`), read in `update` */
+  frameContext: FrameContext | undefined = undefined;
 
   private invProjection = Mat4.identity();
   private invHeadRotation = Mat4.identity();
@@ -51,7 +57,10 @@ export class ShadowPass {
   constructor(targets: PassTargets, width: number, height: number, depthTextureOpaque: Texture) {
     const graphics = (this.graphics = targets.graphics);
     this.target = targets.createRenderTarget(width, height, 'none');
-    this.renderable = getShadowsRenderable(graphics, depthTextureOpaque);
+    this.contextPlaceholder = graphics.capabilities.floatRenderTarget
+      ? targets.createRenderTarget(1, 1, 'none', 'float32', 'nearest', 'r')
+      : targets.createRenderTarget(1, 1, 'none', 'uint8', 'nearest', 'rgba');
+    this.renderable = getShadowsRenderable(graphics, depthTextureOpaque, this.contextPlaceholder.texture);
   }
 
   getByteCount() {
@@ -62,6 +71,7 @@ export class ShadowPass {
   dispose() {
     this.renderable.dispose();
     this.target.destroy();
+    this.contextPlaceholder.destroy();
   }
 
   setSize(width: number, height: number) {
@@ -88,6 +98,44 @@ export class ShadowPass {
 
     Vec4.set(this.renderable.values.uBounds.ref.value, v.x / w, v.y / h, (v.x + v.width) / w, (v.y + v.height) / h);
     ValueCell.update(this.renderable.values.uBounds, this.renderable.values.uBounds.ref.value);
+    // the frame the viewport is a tile of (`Camera.getFrame`; the viewport where it is none): the fade at its edges
+    const f = Camera.getFrame(tmpFrame, camera);
+    const fb = this.renderable.values.uFrameBounds;
+    ValueCell.update(fb, Vec4.set(fb.ref.value, f.x / w, f.y / h, (f.x + f.width) / w, (f.y + f.height) / h));
+    // an image with its frame's context: a ray past the tile reads its depth, within the frame and its guard band; an
+    // image rendered past the frame's edges (`Camera.Crop`'s band) reads there; the fade at the edges of what is read,
+    // else of the frame
+    const crop = camera.crop;
+    const context = crop?.enabled && this.frameContext?.rendered ? this.frameContext : undefined;
+    const guard = crop?.enabled ? Math.max(context?.guard ?? 0, crop.band ?? 0) : 0;
+    const rb = this.renderable.values.uReadBounds;
+    ValueCell.update(
+      rb,
+      crop?.enabled && guard > 0
+        ? setFrameBounds(rb.ref.value, crop, w, h, guard)
+        : Vec4.copy(rb.ref.value, fb.ref.value),
+    );
+    if (this.renderable.values.dFrameContext.ref.value !== !!context) {
+      ValueCell.update(this.renderable.values.dFrameContext, !!context);
+      needsUpdateShadows = true;
+    }
+    if (context) {
+      if (this.renderable.values.tContextDepth.ref.value !== context.depth) {
+        ValueCell.update(this.renderable.values.tContextDepth, context.depth);
+        needsUpdateShadows = true;
+      }
+      if (this.renderable.values.dPackedContextDepth.ref.value !== context.packedLevels) {
+        ValueCell.update(this.renderable.values.dPackedContextDepth, context.packedLevels);
+        needsUpdateShadows = true;
+      }
+      ValueCell.update(
+        this.renderable.values.uContextUv,
+        Vec4.set(this.renderable.values.uContextUv.ref.value, ...context.uv),
+      );
+    } else if (this.renderable.values.tContextDepth.ref.value !== this.contextPlaceholder.texture) {
+      ValueCell.update(this.renderable.values.tContextDepth, this.contextPlaceholder.texture);
+      needsUpdateShadows = true;
+    }
 
     ValueCell.updateIfChanged(this.renderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.renderable.values.uFar, camera.far);
@@ -130,6 +178,8 @@ export class ShadowPass {
   }
 }
 
+const tmpFrame = Viewport.zero();
+
 export const ShadowsSchema = {
   ...QuadSchema,
   tDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
@@ -138,6 +188,17 @@ export const ShadowsSchema = {
   uProjection: { ...UniformSpec('m4'), depthRange: 'projection' as const },
   uInvProjection: { ...UniformSpec('m4'), depthRange: 'inverse' as const },
   uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+  /** the frame the viewport is part of (a tile's whole frame, else `uBounds`), in uv of the target */
+  uFrameBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+  /** what the rays read: the frame, and its guard band with a context (`FrameContext.guard`); the screen fade's */
+  uReadBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+  /** the context of an image (`FrameContext`): a ray past the tile reads its depth, at the frame's uv mapped */
+  dFrameContext: DefineSpec('boolean'),
+  tContextDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  /** the context's depth packed RGBA (`FrameContext.packedLevels`), else float (red) */
+  dPackedContextDepth: DefineSpec('boolean'),
+  /** what the frame's uv maps to the context's by: `uv * xy + zw` (`FrameContext.uv`) */
+  uContextUv: UniformSpec('v4'),
 
   dOrthographic: DefineSpec('number'),
   uNear: UniformSpec('f'),
@@ -155,7 +216,7 @@ export const ShadowsSchema = {
 export const ShadowsShaderCode = ShaderCode('shadows');
 type ShadowsRenderable = ComputeRenderable<Values<typeof ShadowsSchema>>;
 
-function getShadowsRenderable(ctx: GraphicsContext, depthTexture: Texture): ShadowsRenderable {
+function getShadowsRenderable(ctx: GraphicsContext, depthTexture: Texture, contextDepth: Texture): ShadowsRenderable {
   const width = depthTexture.getWidth();
   const height = depthTexture.getHeight();
 
@@ -167,6 +228,12 @@ function getShadowsRenderable(ctx: GraphicsContext, depthTexture: Texture): Shad
     uProjection: ValueCell.create(Mat4.identity()),
     uInvProjection: ValueCell.create(Mat4.identity()),
     uBounds: ValueCell.create(Vec4()),
+    uFrameBounds: ValueCell.create(Vec4()),
+    uReadBounds: ValueCell.create(Vec4()),
+    dFrameContext: ValueCell.create(false),
+    tContextDepth: ValueCell.create(contextDepth),
+    dPackedContextDepth: ValueCell.create(false),
+    uContextUv: ValueCell.create(Vec4.create(1, 1, 0, 0)),
 
     dOrthographic: ValueCell.create(0),
     uNear: ValueCell.create(1),

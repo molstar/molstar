@@ -8,16 +8,45 @@ import { ValueCell } from '@molstar/core/util';
 import { type ColorSpace, colorToVec3 } from '@molstar/graphics/gl/renderer';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import {
+  getMultiScaleReach,
   SsaoBlurShaderCode,
   SsaoPass,
   type SsaoProps,
+  SsaoLevelTexels,
   SsaoShaderCode,
   updateOcclusionUpsample,
 } from '../passes/ssao.js';
+import { ImageTiles } from '../passes/image-tiles.js';
+import { getSsaoBlurTexels } from '../passes/params.js';
 import type { ComposeProducer } from './compose.js';
+import { type ReachView, texelReach } from './reach.js';
 import { OcclusionParam, type OcclusionProps, isSsaoEnabled, isTransparentSsaoEnabled } from './params.js';
 
 export { OcclusionParam, type OcclusionProps };
+
+/**
+ * How far the samples land from their pixel, in frame pixels: the distance (Å) projected at the nearest depth, or
+ * multi-scale's levels (`getMultiScaleReach`: the window's far end in the canvas's CSS pixels, a sample nearer the
+ * camera farther on screen)
+ */
+function sampleReach(p: SsaoProps, view: ReachView) {
+  if (p.multiScale.name !== 'on') return p.distance * view.ppu;
+  const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / view.pixelRatio));
+  const screenScale = view.canvasHeight && view.canvasHeight > 0 ? view.frameHeight / view.canvasHeight : 1;
+  return getMultiScaleReach(
+    p.multiScale.params,
+    s,
+    view.frameWidth,
+    view.frameHeight,
+    view.pixelRatio * screenScale,
+    view.fov,
+  );
+}
+
+/** The blur's taps a side (`getSsaoBlurTexels`, its size by the frame's height) and the upsampling's, at scale `s` */
+function blurReach(p: SsaoProps, s: number, frameHeight: number) {
+  return texelReach(getSsaoBlurTexels(p.blurReach, frameHeight, s) + 1, 1 / s);
+}
 
 /**
  * Screen-space ambient occlusion (SSAO), darkening the scene in the compose program before fog. Under illumination
@@ -34,6 +63,25 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
       : props.enabled && isSsaoEnabled(props) && isTransparentSsaoEnabled(scene, props.occlusion.params as SsaoProps),
   isActive: (props, { scene, path }) =>
     isSsaoEnabled(props) && (path === 'draw' || isTransparentSsaoEnabled(scene, props.occlusion.params as SsaoProps)),
+  // the samples (`sampleReach`), and the depth level's cell a far one reads, its center up to 1/32 of the distance
+  // past it (a level's texel at most a sixteenth of it, `DepthLevels`); then the blur's half kernel and the upsampling,
+  // in the pass's texels (`SsaoPass`'s scale)
+  reach: (props, view) => {
+    if (props.name !== 'on') return 0;
+    const p = props.params;
+    const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / view.pixelRatio));
+    return texelReach(sampleReach(p, view) * (1 + 1 / 32)) + blurReach(p, s, view.frameHeight);
+  },
+  // the samples past a tile read the context's depth levels: the near ones (the full depth, finer than the context,
+  // `SsaoLevelTexels`), the blur and the upsampling stay in the tile
+  contextReach: (props, { pixelRatio, frameHeight }) => {
+    if (props.name !== 'on') return 0;
+    const p = props.params;
+    const s = ImageTiles.reducedScale(Math.min(1, p.resolutionScale, 1 / pixelRatio));
+    return texelReach(2 * SsaoLevelTexels, 1 / s) + blurReach(p, s, frameHeight);
+  },
+  // its samples past the frame read the context's guard band
+  guardReach: (props, view) => (props.name === 'on' ? texelReach(sampleReach(props.params, view)) : 0),
   create({ drawPass, placeholder, width, height }) {
     const { targets, packedDepth, depthTextureOpaque, depthTextureTransparent } = drawPass;
     const ssao = new SsaoPass(targets, width, height, packedDepth, depthTextureOpaque, depthTextureTransparent);
@@ -48,6 +96,10 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
         params = props.params;
         scene = io.scene;
         colorSpace = io.renderer.props.colorSpace;
+        // the canvas's CSS pixels in an image's (`PostprocessingPass.screenScale`)
+        ssao.screenScale = drawPass.postprocessing.screenScale;
+        // a tile of an image reads the frame's context past it
+        ssao.frameContext = drawPass.frameContext;
         if (io.path === 'illumination') {
           // with the input, which its iterations reuse
           if (io.phase !== 'input') return;

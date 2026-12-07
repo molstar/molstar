@@ -26,6 +26,7 @@ import { PostprocessingPass, type PostprocessingProps } from './postprocessing.j
 import type { DrawPass } from './draw.js';
 import { type MarkingProps, type MarkingShading, SingleSample } from './marking.js';
 import { TraceShaderCode, TracingHistory, TracingPass } from './tracing.js';
+import type { TraceInput } from './frame-context.js';
 import { ViewHistory, type ViewHistoryEntry } from '../view-history.js';
 import type { PassTargets } from './pass-targets.js';
 import { getJitterOffsets, setJitter, clearJitter } from './jitter.js';
@@ -208,6 +209,16 @@ export class IlluminationPass {
     this.current = this.stateOf(history);
     if (this.initialized) this.tracing.use(this.current.tracing);
     return this.current;
+  }
+
+  /**
+   * What a ray reads where it hits (the tracing's input: colour, normal, the back faces' depth; with the draw pass's
+   * opaque depth), for the frame's context of a tiled image (`FrameContext.plan`)
+   */
+  get traceInput(): TraceInput {
+    if (!this.initialized) this.init();
+    const t = this.tracing;
+    return { color: t.colorTextureOpaque, normal: t.normalTextureOpaque, thickness: t.thicknessTexture };
   }
 
   getMaxIterations(props: IlluminationProps) {
@@ -572,7 +583,7 @@ export class IlluminationPass {
     const { renderer, camera, scene, frame } = ctx;
     renderer.setTransparentBackground(this.drawPass.isSceneTransparent(scene, props));
     renderer.setDrawingBufferSize(this.tracing.composeTarget.getWidth(), this.tracing.composeTarget.getHeight());
-    renderer.setPixelRatio(this.graphics.pixelRatio);
+    renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
     const { x, y, width, height } = camera.viewport;
     renderer.setViewport(x, y, width, height);
     renderer.update(camera, scene, frame);
@@ -654,7 +665,7 @@ export class IlluminationPass {
 
     if (b.drawing) {
       renderer.setDrawingBufferSize(this.tracing.composeTarget.getWidth(), this.tracing.composeTarget.getHeight());
-      renderer.setPixelRatio(this.graphics.pixelRatio);
+      renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
       renderer.setViewport(x, y, width, height);
       renderer.update(camera, scene, frame);
     }
@@ -1081,6 +1092,8 @@ export const ComposeSchema = {
   /** the SSAO targets have a lower resolution, see `getSsaoUpsampled` */
   dOcclusionUpsample: DefineSpec('boolean'),
   uOcclusionTexSize: UniformSpec('v2'),
+  /** the frame's size in the SSAO targets' texels (`updateOcclusionUpsample`) */
+  uOcclusionGridSize: UniformSpec('v2'),
   tDepthOpaque: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tDepthTransparent: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
   tOutlines: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
@@ -1107,12 +1120,13 @@ export const ComposeSchema = {
   uFogFar: UniformSpec('f'),
   uFogColor: UniformSpec('v3'),
   uOutlineColor: UniformSpec('v3'),
+  /** the outlines' edges widened by this many pixels (`getOutlineRadius`) */
+  uOutlineRadius: UniformSpec('i'),
   uOcclusionColor: UniformSpec('v3'),
   uTransparentBackground: UniformSpec('b'),
 
   dOcclusionEnable: DefineSpec('boolean'),
   dOutlineEnable: DefineSpec('boolean'),
-  dOutlineScale: DefineSpec('number'),
   dTransparentOutline: DefineSpec('boolean'),
 };
 export const ComposeShaderCode = ShaderCode('illumination-compose');
@@ -1143,6 +1157,7 @@ function getComposeRenderable(
     tSsaoDepthTransparent: ValueCell.create(ssaoDepthTransparentTexture),
     dOcclusionUpsample: ValueCell.create(false),
     uOcclusionTexSize: ValueCell.create(Vec2()),
+    uOcclusionGridSize: ValueCell.create(Vec2()),
     tDepthOpaque: ValueCell.create(depthTextureOpaque),
     tDepthTransparent: ValueCell.create(depthTextureTransparent),
     tOutlines: ValueCell.create(outlinesTexture),
@@ -1168,7 +1183,7 @@ function getComposeRenderable(
 
     dOcclusionEnable: ValueCell.create(false),
     dOutlineEnable: ValueCell.create(false),
-    dOutlineScale: ValueCell.create(1),
+    uOutlineRadius: ValueCell.create(0),
     dTransparentOutline: ValueCell.create(transparentOutline),
   };
 

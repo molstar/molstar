@@ -37,6 +37,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { now } from '@molstar/core/util/now';
 import { clamp } from '@molstar/core/math/interpolate';
 import type { DrawPass } from './draw.js';
+import { setFrameBounds } from './frame-context.js';
 import type { RenderContext } from '../util.js';
 import { createRenderPassAttachments, type RenderPassAttachments } from '@molstar/graphics/gl/render-pass-attachments';
 import type { ViewHistoryEntry } from '../view-history.js';
@@ -93,6 +94,10 @@ export class TracingPass {
   readonly shadedTextureOpaque: Texture;
 
   private readonly thicknessTarget: RenderTarget;
+  /** the farthest back faces' depth, packed (`thicknessMode` `auto`) */
+  get thicknessTexture() {
+    return this.thicknessTarget.texture;
+  }
   readonly composeTarget: RenderTarget;
   /** the view traced (`use`) */
   private h!: TracingHistory;
@@ -170,6 +175,12 @@ export class TracingPass {
     this.composeTarget = targets.createRenderTarget(width, height, 'none', 'uint8', 'linear');
     this.mixedAttachmentFormats = mixedAttachmentFormats;
 
+    // bound where the trace has no context (a binding is needed though the shader reads none)
+    this.contextDepthPlaceholder = graphics.capabilities.floatRenderTarget
+      ? targets.createRenderTarget(1, 1, 'none', 'float32', 'nearest', 'r')
+      : targets.createRenderTarget(1, 1, 'none', 'uint8', 'nearest', 'rgba');
+    this.contextPlaceholder = targets.createRenderTarget(1, 1, 'none', 'uint8', 'nearest', 'rgba');
+
     this.traceRenderable = getTraceRenderable(
       graphics,
       this.colorTextureOpaque,
@@ -177,7 +188,52 @@ export class TracingPass {
       this.shadedTextureOpaque,
       this.thicknessTarget.texture,
       this.drawPass.depthTextureOpaque,
+      this.contextDepthPlaceholder.texture,
+      this.contextPlaceholder.texture,
     );
+  }
+
+  private readonly contextDepthPlaceholder: RenderTarget;
+  private readonly contextPlaceholder: RenderTarget;
+
+  /**
+   * An image with its frame's context (`FrameContext.trace`): a ray past the tile reads its tracing input, within the
+   * frame and its guard band; returns whether a define changed
+   */
+  private setContext(camera: Camera, w: number, h: number) {
+    const { values } = this.traceRenderable;
+    const crop = camera.crop;
+    const frameContext = this.drawPass.frameContext;
+    const trace = crop?.enabled ? frameContext?.trace : undefined;
+    const context = trace && frameContext?.rendered ? frameContext : undefined;
+    let changed = false;
+    if (values.dFrameContext.ref.value !== !!context) {
+      ValueCell.update(values.dFrameContext, !!context);
+      changed = true;
+    }
+    const depth = context ? context.depth : this.contextDepthPlaceholder.texture;
+    const placeholder = this.contextPlaceholder.texture;
+    const textures = [
+      [values.tContextDepth, depth],
+      [values.tContextThickness, context ? trace!.thickness : placeholder],
+      [values.tContextColor, context ? trace!.color : placeholder],
+      [values.tContextNormal, context ? trace!.normal : placeholder],
+    ] as const;
+    for (const [cell, texture] of textures) {
+      if (cell.ref.value === texture) continue;
+      ValueCell.update(cell, texture);
+      changed = true;
+    }
+    if (!context || !crop?.enabled) return changed;
+    if (values.dPackedContextDepth.ref.value !== context.packedLevels) {
+      ValueCell.update(values.dPackedContextDepth, context.packedLevels);
+      changed = true;
+    }
+    ValueCell.update(values.uContextUv, Vec4.set(values.uContextUv.ref.value, ...context.uv));
+    ValueCell.update(values.uFrameBounds, setFrameBounds(values.uFrameBounds.ref.value, crop, w, h));
+    const guard = Math.max(context.guard, crop.band ?? 0);
+    ValueCell.update(values.uReadBounds, setFrameBounds(values.uReadBounds.ref.value, crop, w, h, guard));
+    return changed;
   }
 
   getByteCount() {
@@ -186,7 +242,9 @@ export class TracingPass {
       this.composeTarget.getByteCount() +
       this.colorTextureOpaque.getByteCount() +
       this.normalTextureOpaque.getByteCount() +
-      this.shadedTextureOpaque.getByteCount()
+      this.shadedTextureOpaque.getByteCount() +
+      this.contextDepthPlaceholder.getByteCount() +
+      this.contextPlaceholder.getByteCount()
     );
   }
 
@@ -392,7 +450,7 @@ export class TracingPass {
       renderer.setTransparentBackground(transparentBackground);
       if (b.drawing) {
         renderer.setDrawingBufferSize(this.composeTarget.getWidth(), this.composeTarget.getHeight());
-        renderer.setPixelRatio(this.graphics.pixelRatio);
+        renderer.setPixelRatio(ctx.helper.screen.pixelRatio);
         renderer.setViewport(x, y, width, height);
         renderer.update(camera, scene, frame);
       }
@@ -418,6 +476,11 @@ export class TracingPass {
     b.begin(this.accumulateTarget, { label: 'trace' });
     let needsUpdateTrace = false;
     ValueCell.update(this.traceRenderable.values.uFrameNo, iteration);
+    const { crop } = camera;
+    const fo = this.traceRenderable.values.uFrameOffset.ref.value;
+    const fx = crop?.enabled ? crop.offsetX : 0;
+    const fy = crop?.enabled ? crop.fullHeight - crop.offsetY - v.height : 0;
+    if (fo[0] !== fx || fo[1] !== fy) ValueCell.update(this.traceRenderable.values.uFrameOffset, Vec2.set(fo, fx, fy));
     // the adapted quality (see `getAdjustedProps`) is loop bound uniforms, so adapting it compiles nothing (but on
     // WebGL1, where they are defines: `update` takes them, see `needsUpdateTrace`)
     if (this.traceRenderable.values.uRendersPerFrame.ref.value !== rendersPerFrame) {
@@ -434,6 +497,7 @@ export class TracingPass {
       (v.y + v.height) / h,
     );
     ValueCell.update(this.traceRenderable.values.uBounds, this.traceRenderable.values.uBounds.ref.value);
+    if (this.setContext(camera, w, h)) needsUpdateTrace = true;
     ValueCell.updateIfChanged(this.traceRenderable.values.uNear, camera.near);
     ValueCell.updateIfChanged(this.traceRenderable.values.uFar, camera.far);
     ValueCell.updateIfChanged(this.traceRenderable.values.uFogFar, camera.fogFar);
@@ -496,6 +560,8 @@ export class TracingPass {
   /** Frees its program on the context, which may outlive the pass (`Passes.destroy`); the pass is not drawn after */
   destroy() {
     this.traceRenderable.dispose();
+    this.contextDepthPlaceholder.destroy();
+    this.contextPlaceholder.destroy();
   }
 }
 
@@ -531,6 +597,20 @@ export const TraceSchema = {
   uProjection: { ...UniformSpec('m4'), depthRange: 'projection' as const },
   uInvProjection: { ...UniformSpec('m4'), depthRange: 'inverse' as const },
   uBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+  /** the whole frame, in the target's uv (a tile of an image's, `Camera.Crop`) */
+  uFrameBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+  /** what the rays read: the frame and its guard band (`FrameContext.guard`, `Camera.Crop.band`) */
+  uReadBounds: { ...UniformSpec('v4'), windowRect: 'bounds' as const },
+  /** the context of an image (`FrameContext.trace`): a ray past the tile reads its input, at the frame's uv mapped */
+  dFrameContext: DefineSpec('boolean'),
+  tContextDepth: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  tContextThickness: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  tContextColor: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  tContextNormal: TextureSpec('texture', 'rgba', 'ubyte', 'nearest'),
+  /** the context's depth packed RGBA (`FrameContext.packedLevels`), else float (red) */
+  dPackedContextDepth: DefineSpec('boolean'),
+  /** what the frame's uv maps to the context's by: `uv * xy + zw` (`FrameContext.uv`) */
+  uContextUv: UniformSpec('v4'),
 
   uLightDirection: UniformSpec('v3[]', undefined, undefined, MaxLightCount, 'dLightCount'),
   uLightColor: UniformSpec('v3[]', undefined, undefined, MaxLightCount, 'dLightCount'),
@@ -539,6 +619,11 @@ export const TraceSchema = {
   uExposure: UniformSpec('f'),
 
   uFrameNo: UniformSpec('i'),
+  /**
+   * the offset of the target's bottom-left in the frame's pixels (0 but in a tile of an image, `Camera.Crop`): the
+   * random numbers are the frame's, a tile draws the whole frame's noise
+   */
+  uFrameOffset: UniformSpec('v2'),
   /** loop bounds: uniforms where loops take them, defines on WebGL1 */
   uRendersPerFrame: { ...UniformSpec('i'), loopBound: true },
 
@@ -566,6 +651,8 @@ function getTraceRenderable(
   shadedTexture: Texture,
   thicknessTexture: Texture,
   depthTexture: Texture,
+  contextDepth: Texture,
+  contextPlaceholder: Texture,
 ): TraceRenderable {
   const values: Values<typeof TraceSchema> = {
     ...QuadValues,
@@ -586,6 +673,15 @@ function getTraceRenderable(
     uProjection: ValueCell.create(Mat4.identity()),
     uInvProjection: ValueCell.create(Mat4.identity()),
     uBounds: ValueCell.create(Vec4()),
+    uFrameBounds: ValueCell.create(Vec4()),
+    uReadBounds: ValueCell.create(Vec4()),
+    dFrameContext: ValueCell.create(false),
+    tContextDepth: ValueCell.create(contextDepth),
+    tContextThickness: ValueCell.create(contextPlaceholder),
+    tContextColor: ValueCell.create(contextPlaceholder),
+    tContextNormal: ValueCell.create(contextPlaceholder),
+    dPackedContextDepth: ValueCell.create(false),
+    uContextUv: ValueCell.create(Vec4.create(1, 1, 0, 0)),
 
     uLightDirection: ValueCell.create([]),
     uLightColor: ValueCell.create([]),
@@ -594,6 +690,7 @@ function getTraceRenderable(
     uExposure: ValueCell.create(1),
 
     uFrameNo: ValueCell.create(0),
+    uFrameOffset: ValueCell.create(Vec2()),
     uRendersPerFrame: ValueCell.create(1),
 
     dBounces: ValueCell.create(4),

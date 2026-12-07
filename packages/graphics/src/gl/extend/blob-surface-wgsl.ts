@@ -7,6 +7,7 @@
 // The WGSL of the kernels of the GPU blob surface, registered where its compute module (which imports this) is
 // bundled: not among the built-in kernels (`gl/webgpu/shader/kernels.ts`), which every WebGPU context bundles
 
+import { BlobShDegreeBound, BlobShFitMaxDegree, getBlobShKernelNames } from '../compute/blob-sh-layout.js';
 import { registerWgslKernel } from '../webgpu/shader/kernel-registry.js';
 import {
   blob_assign_wgsl,
@@ -26,6 +27,8 @@ import {
   blob_centre_bin_wgsl,
   blob_count_wgsl,
   blob_fit_sh_wgsl,
+  getBlobFieldFillWgsl,
+  getBlobFitShWgsl,
   blob_fit_wgsl,
   blob_occupied_wgsl,
   blob_ranges_wgsl,
@@ -58,4 +61,12 @@ for (const [name, source] of [
   ['blob-field-records', blob_field_records_wgsl],
 ] as const) {
   registerWgslKernel(name, source);
+}
+
+// spherical harmonics past the default kernels' degree: kernels compiled for each degree (used where the device's
+// workgroup memory holds its normal equations, `getBlobShMaxDegree`)
+for (let degree = BlobShFitMaxDegree + 1; degree <= BlobShDegreeBound; ++degree) {
+  const names = getBlobShKernelNames(degree);
+  registerWgslKernel(names.fit, getBlobFitShWgsl(degree));
+  registerWgslKernel(names.fill, getBlobFieldFillWgsl(degree));
 }

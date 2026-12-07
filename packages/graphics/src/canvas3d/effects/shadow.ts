@@ -7,6 +7,7 @@
 import { ValueCell } from '@molstar/core/util';
 import { ShadowPass, ShadowsShaderCode } from '../passes/shadow.js';
 import type { ComposeProducer } from './compose.js';
+import { texelReach } from './reach.js';
 import { ShadowParam, type ShadowEffectProps, isShadowEnabled } from './params.js';
 
 export { ShadowParam, type ShadowEffectProps };
@@ -17,12 +18,19 @@ export const ShadowProducer: ComposeProducer<ShadowEffectProps> = {
   param: ShadowParam,
   programs: [ShadowsShaderCode],
   isActive: (props, { path }) => path === 'draw' && isShadowEnabled(props),
+  // the ray's march, its maximum distance projected at the nearest depth, and its filtered read
+  reach: (props, { ppu }) => (props.name === 'on' ? texelReach(props.params.maxDistance * ppu) + 1 : 0),
+  // a ray past the tile reads the context's depth: its own pixel stays
+  contextReach: (props) => (props.name === 'on' ? 1 : 0),
+  // a ray past the frame reads the context's guard band
+  guardReach: (props, { ppu }) => (props.name === 'on' ? texelReach(props.params.maxDistance * ppu) + 1 : 0),
   create({ drawPass, placeholder, width, height }) {
     const { graphics } = drawPass.targets;
     const shadow = new ShadowPass(drawPass.targets, width, height, drawPass.depthTextureOpaque);
     return {
       plan(b, io, props) {
         if (props.name !== 'on' || io.phase !== 'compose') return;
+        shadow.frameContext = drawPass.frameContext;
         shadow.update(io.camera, io.renderer.light, io.renderer.ambientColor, props.params);
         if (b.drawing) {
           const { x, y, width, height } = io.camera.viewport;

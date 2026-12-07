@@ -210,7 +210,14 @@ const MaxReextractions = 2;
 const ReportDelayMs = 500;
 const reports = new WeakMap<
   GraphicsContext,
-  { surfaces: number; bytes: number; tooLarge: number; timer?: ReturnType<typeof setTimeout> }
+  {
+    surfaces: number;
+    bytes: number;
+    tooLarge: number;
+    /** surfaces whose input (a field) was still short of a capacity after the extractions again */
+    fields: number;
+    timer?: ReturnType<typeof setTimeout>;
+  }
 >();
 
 const formatBytes = (bytes: number) =>
@@ -218,21 +225,35 @@ const formatBytes = (bytes: number) =>
 
 /**
  * Reports surfaces drawn incomplete (`GraphicsResources.outOfMemory`), together once no more came for a while;
- * `tooLarge`: a surface of more vertices than a storage buffer holds (else the memory ran out)
+ * `tooLarge`: a surface of more vertices than a storage buffer holds (else the memory ran out); `inputIncomplete`: its
+ * field short of a capacity after the extractions again (drawn with gaps), pages missing or not
  */
 function reportIncompleteSurface(
   graphics: GraphicsContext & { compute: ComputeContext },
   /** of the pages missing (pages of either size, `ArenaExtractionCount.pageBytes`) */
   missingBytes: number,
   tooLarge: boolean,
+  inputIncomplete = false,
 ) {
-  const report = reports.get(graphics) ?? { surfaces: 0, bytes: 0, tooLarge: 0 };
-  report.surfaces += 1;
-  report.bytes += missingBytes;
-  if (tooLarge) report.tooLarge += 1;
+  const report = reports.get(graphics) ?? { surfaces: 0, bytes: 0, tooLarge: 0, fields: 0 };
+  if (missingBytes > 0) {
+    report.surfaces += 1;
+    report.bytes += missingBytes;
+    if (tooLarge) report.tooLarge += 1;
+  }
+  if (inputIncomplete) report.fields += 1;
   clearTimeout(report.timer);
   report.timer = setTimeout(() => {
     reports.delete(graphics);
+    if (report.fields > 0) {
+      const one = report.fields === 1;
+      graphics.resources.outOfMemory.next(
+        `${one ? '1 surface' : `${report.fields} surfaces`} drawn incomplete: ${one ? 'its field' : 'their fields'} ` +
+          `still past the GPU buffers sized for ${one ? 'it' : 'them'} after ${MaxReextractions} extractions again. ` +
+          'Use a coarser resolution or a lower quality.',
+      );
+    }
+    if (report.surfaces === 0) return;
     const stats = getVertexArenaStats(graphics.compute);
     const missing = formatBytes(report.bytes);
     const surfaces = report.surfaces === 1 ? '1 surface' : `${report.surfaces} surfaces`;
@@ -413,7 +434,9 @@ async function computeArenaIsosurface<G extends { readonly arena: ArenaSurface }
       if (!isCurrent()) return;
       reextracted = true;
     }
-    if (state.missingPages > 0) reportIncompleteSurface(graphics, state.missingPages * state.pageBytes, tooLarge);
+    if (state.missingPages > 0 || state.inputIncomplete) {
+      reportIncompleteSurface(graphics, state.missingPages * state.pageBytes, tooLarge, state.inputIncomplete);
+    }
     const { count, drawn, pages } = state;
     lastCounts.set(mesh, { count, vertices: state.vertices, estimate: given });
     // the upper bound, for draws without the GPU count and the samples of data derived from the vertices (e.g.

@@ -124,7 +124,7 @@ void main() {
         float ca = clamped.a;
         vec3 cs = clamp(ca > 0.0 ? clamped.rgb / ca : clamped.rgb, 0.0, 1.0);
         if (uInputLinear) cs = linearToSrgb(cs);
-        gl_FragColor = vec4(ditherDisplay(cs, gl_FragCoord.xy) * ca, ca);
+        gl_FragColor = vec4(ditherDisplay(cs, gl_FragCoord.xy + uFrameOffset) * ca, ca);
         return;
     }
     float a = clamp(color.a, 0.0, 1.0);
@@ -135,6 +135,6 @@ void main() {
     // white kept white: by the curve at the scaled white
     c = toneMap(c * uScale) / max(toneMap(vec3(uScale * uWhite)), 1e-4);
     // dithered for the 8 bits it is written to: the gradients of the light (a glow, fog) not stepped
-    gl_FragColor = vec4(ditherDisplay(linearToSrgb(clamp(c, 0.0, 1.0)), gl_FragCoord.xy) * a, a);
+    gl_FragColor = vec4(ditherDisplay(linearToSrgb(clamp(c, 0.0, 1.0)), gl_FragCoord.xy + uFrameOffset) * a, a);
 }
 `;

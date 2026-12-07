@@ -1240,9 +1240,8 @@ entry, `error` what creation, `attachCanvas` or `settle` reject with.
 | `struct.export.bad-size`                 | invalid   | No image size "{size}"                                                                   | `export.image` with a size not offered, or under `config.export.crop.minPx` a side                                                                              |
 | `struct.export.too-large`                | invalid   | {width} × {height} is past the bound of {maxPixels} pixels                               | `export.image` past `config.export.image.maxPixels`; a print size names the largest DPI that fits (EC-361)                                                      |
 | `struct.export.bad-crop`                 | invalid   | A crop is a box inside the frame, at least {minPx} px a side                             | `export.image` with a crop outside the frame or under `config.export.crop.minPx`                                                                                |
-| `struct.export.untileable`               | invalid   | A tiled image cannot draw {off}                                                          | `export.image` tiled with bloom, depth of field or illumination on and `config.export.tile.untileable`: `refuse`                                                |
 | `struct.export.busy`                     | blocked   | An image is being exported                                                               | `export.image` while one runs and `config.export.queue`: `refuse`                                                                                               |
-| `struct.export.effects-off`              | issue     | Turned off for a tiled image: {off}                                                      | a tiled `export.image` with effects that cannot tile (`config.export.tile.untileable`: `off`), once                                                             |
+| `struct.export.effects-off`              | issue     | Turned off for a tiled image: {off}                                                      | a tiled `export.image` with an effect reaching past a tile's overlap and reading no context, once                                                               |
 | `struct.export.no-hdr`                   | issue     | Saved as a standard JPEG: {reason}                                                       | `export.image` as JPEG HDR with nothing brighter than white, or on a device without half-float images                                                           |
 | `struct.export.format-unsupported`       | failed    | No {format} encoder here: use png or rgba                                                | `export.image` as JPEG or WebP where the platform has no encoder (Node)                                                                                         |
 | `struct.export.skipped`                  | issue     | Left out {label}: {reason}                                                               | `export.models` with a multi-model or coarse structure (left out, as v5 did)                                                                                    |
@@ -1374,8 +1373,8 @@ doubt), and the core's defaults never name an extension.
 | `config.camera.transition.durationMs`, `easing`                                          | 250; `'cubic-in-out'` (never the engine's linear)                                                                                                                                           |
 | `config.canvas.lookDefaults`                                                             | `'engine'` (or a look patch)                                                                                                                                                                |
 | `config.illumination.exportIterations`                                                   | 128                                                                                                                                                                                         |
-| `config.export.image.sizes`, `maxPixels`, `dpi`                                          | HD, Full HD, UHD, 8K; 67,108,864 (8,192²); 300                                                                                                                                              |
-| `config.export.tile.overlapPx`, `untileable`, `maxTargetPx`                              | 64 (a floor); `'off'`; 0 (the device's)                                                                                                                                                     |
+| `config.export.image.sizes`, `maxPixels`, `dpi`, `guardBand`                             | HD, Full HD, UHD, 8K; 268,435,456 (16,384²); 300; `'off'`                                                                                                                                   |
+| `config.export.tile.overlapPx`, `maxTargetPx`                                            | 64 (a floor); 0 (the device's)                                                                                                                                                              |
 | `config.export.crop.minPx`, `autoMargin`, `config.export.queue`                          | 32; 0.05 of the content box a side; `'wait'`                                                                                                                                                |
 | `config.security.host`                                                                   | `'embedded'` (the app `app`, a server `node`, `testStructPlugin` `test`)                                                                                                                    |
 | `config.security.app`, `embedded`, `node`, `test`                                        | plugin › Security › Defaults                                                                                                                                                                |
@@ -2625,12 +2624,20 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **Tiles**: past the device's render target (its smaller of renderbuffer and texture size;
   `config.export.tile.maxTargetPx` caps it, 0: the device's), the engine's image pass renders the frame as tiles
   (`ImagePass.getPixels`: sub-frusta of the one camera by `Camera.Crop`, each rendering an overlap past its part,
-  stitched; a gradient or image background spans the frame). The overlap is each effect's screen reach at the view's
-  camera (`ImageTiles.reach`: occlusion's sample radius projected at the nearest depth drawn plus its blur, shadow's ray
-  march, outline's scale), at least `config.export.tile.overlapPx` (64), at most three eighths of the target. An effect
-  that reaches farther cannot tile at that zoom, nor can bloom (when it draws), depth of field and illumination:
-  `untileable: 'off'` turns them off for that render with one warning (`struct.export.effects-off`); `refuse` fails the
-  request (`struct.export.untileable`). The grid is known when the frame resolves.
+  stitched; a gradient or image background spans the frame). The overlap is the effects' screen reach at the view's
+  camera (the engine's `chainReach`: each effect states its own, `reach(value, view)` in frame pixels; the scene's
+  passes side by side, the largest counts, the output chain's added), at least `config.export.tile.overlapPx` (64), at
+  most three eighths of the target. Bloom in emissive mode counts at render only (it draws with something emissive). An
+  effect that reaches past an eighth of the target (raised to what the tiles overlap anyway: the engine's
+  `ImageTiles.tileBudget`) reads the frame's context past a tile where it can (occlusion's samples, the shadows' and
+  illumination's rays: the whole frame rendered once at a power-of-two fraction, its depths and with illumination its
+  tracing input, counted in the memory estimate); bloom past three eighths, its coarser levels gathered from the tiles.
+  One that cannot (depth of field at its widest on a small target) keeps its reach up to three eighths, past it it is
+  turned off for that render with one warning (`struct.export.effects-off`). The grid is known when the frame resolves.
+  `config.export.image.guardBand: 'auto'` renders past the frame's edges as far as the effects reach (the engine's
+  `ImageParams.guardBand`, at most an eighth of the longer side), so that its edges are shaded by what lies outside the
+  view: the frame one tile only where it fits with its band, the band counted in the estimate. A request's `guardBand`
+  overrides the config's (the image panel's Guard band, sent where it differs).
 - **Render** with the export's own image pass (one per canvas, kept; its targets released after each render): the
   canvas's props (the image as the canvas draws it), the look's background asked for (the pass draws the canvas's: the
   shown one, `drawnBackground`), the request's transparency and overlays (axes, scale drawn into the pixels; the Legend,
@@ -2638,9 +2645,9 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   into every frame of a video, the top-left mirrored when the document reads right to left: `legend-overlay.ts`, its
   swatches and a gradient's ramp (its first and last labels at its ends) into the RGBA, its words through a 2D canvas
   where the platform has one), illumination at `config.illumination.exportIterations`, or, a person's choice on the
-  request, v5's `illumination: { extraIterations, targetIterationTimeMs }` (the canvas's iterations doubled that many
-  times, an iteration's target time as the tracer's `targetFps`). The canvas, its props, the scene and the camera are
-  untouched; the export is never a step (`output`).
+  request, v5's `illumination: { extraIterations }` (the canvas's iterations doubled that many times; an image traces at
+  the quality its iteration sets, never adapted to the frame time, the same however it tiles). The canvas, its props,
+  the scene and the camera are untouched; the export is never a step (`output`).
 - **Crop, then encode**: a box (clamped to the frame) reads only its part of the frame (tiles outside it are not
   rendered); `auto` is the render's content box (pixels not the background drawn, the canvas's renderer's as v5's
   `canvasProps.renderer.backgroundColor`, or not transparent: a light theme's white read as content made the whole
@@ -2683,7 +2690,7 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **One at a time**: an export takes the lane (`output`): a second waits behind it (`config.export.queue: 'wait'`,
   listed in `models.export.queue.waiting`) or is blocked while one is in flight (`refuse`, `struct.export.busy`).
   Cancelled only by its signal, between tiles (`aborted`); there is no `export.cancel`. Progress: the run's `onProgress`
-  ("Rendering 4 of 9 tiles") and `models.export.queue`.
+  ("Rendering 4 of 16 tiles") and `models.export.queue`.
 
 ### Export
 

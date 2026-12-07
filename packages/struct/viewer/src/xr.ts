@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // XR (viewer › Stage › The toolbar, XR): the immersive session of the canvas the viewer made. The device's `xr` setting
@@ -77,8 +78,8 @@ export function withXr(host: CanvasHost, xr: XrPort): CanvasHost {
   return {
     kind: host.kind,
     size: host.size,
-    async create() {
-      const made = await host.create();
+    async create(options) {
+      const made = await host.create(options);
       const engine = (made.canvas3d as { xr?: EngineXr }).xr;
       if (!engine?.isSupported) return made;
       xr.bind(engine);

@@ -107,7 +107,7 @@ async function facingScene(): Promise<Representation.Any[]> {
     size: 120,
     props: {
       sizeFactor: 1,
-      pointSizeAttenuation: false,
+      pointSizeUnit: 'pixel',
       pointStyle: 'ring' as const,
       pointRingWidth: 0.1,
     },
@@ -137,7 +137,7 @@ async function handlePartsScene(): Promise<Representation.Any[]> {
           props: {
             emissive: 0.35,
             sizeFactor: 1,
-            pointSizeAttenuation: false,
+            pointSizeUnit: 'pixel',
             pointStyle: p.style ?? 'circle',
             pointRingWidth: p.ringWidth ?? 1,
             pointDepthOffset: (p.depth ?? 0) * HandlesScreenSize,
@@ -210,12 +210,12 @@ async function clipShapeScene(): Promise<Representation.Any[]> {
   const lines = await shapeRepr('edges', edges.getLines(), {
     colors: [Color(0x9db8e0)],
     size: 2.5,
-    props: { sizeFactor: 1, lineSizeAttenuation: false },
+    props: { sizeFactor: 1, lineSizeUnit: 'pixel' },
   });
   const points = await shapeRepr('corners', corners.getPoints(), {
     colors: [Color(0x9db8e0)],
     size: 12,
-    props: { sizeFactor: 1, pointSizeAttenuation: false, pointStyle: 'circle' },
+    props: { sizeFactor: 1, pointSizeUnit: 'pixel', pointStyle: 'circle' },
   });
   for (const r of [lines, points]) r.setState({ layer: 'overlay' });
   return [box, lines, points];
@@ -246,7 +246,11 @@ const Pixelate = effectProps(PixelateEffect, {
 }).postprocessing;
 
 /** DOF that blurs all but a thin slice at the scene's center */
-const StrongDof = { name: 'on', params: { ...PD.getDefaultValues(DofParams), blurSize: 16, PPM: 1 } } as const;
+// a blur 16 pixels at 256, sharp only near the focus
+const StrongDof = {
+  name: 'on',
+  params: { ...PD.getDefaultValues(DofParams), blurReach: 0.0625, focusRange: 1 },
+} as const;
 
 const passes = variants<Pick<VisualTestCase, 'contextProps' | 'canvasProps' | 'capture'>>(
   {

@@ -11,6 +11,8 @@ here.
 ## [Unreleased]
 
 - Fix a CIF core file's space group `P-1` without its number read as `P 1` (the inversion lost) (thanks @Addey34)
+- Fix an image (`ImagePass`) with multi-sampling in mode `temporal` (the default) drawing none of its samples: a blank
+  or stale image; an image renders `temporal` as `on`
 - Keep molecular files selectable in the mobile Safari file picker.
 - Fix auto quality's resolution of sparse structures (e.g. a simulation box with its solvent removed): the volume that
   clamps it is at most what the structure's elements fill densely, no longer its whole box (an NPC of 525 k beads: 20 Å
@@ -46,7 +48,7 @@ here.
   focus by the whole canvas's coordinates instead of its own
 - Fix the multi-sampling level's description: 2^level samples, not level²
 - Fix the marching cubes (CPU and WebGL) giving a vertex the id of its edge's lower end instead of the nearer one: the
-  groups (e.g. the atoms) of molecular and Gaussian surfaces and their wireframes now change halfway between grid
+  groups (e.g. the atoms) of molecular, Gaussian and blob surfaces and their wireframes now change halfway between grid
   points, and an `includeParent` patch ends there
 - Direct volume `renderMode`: `composite` (as before) blends the samples of a ray front to back by the transfer
   function; `maximum` keeps the brightest sample along the ray, unlit (a maximum intensity projection), as bright as the

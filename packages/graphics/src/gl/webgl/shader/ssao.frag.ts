@@ -9,6 +9,9 @@
 
 import { common } from './chunks/common.glsl.js';
 
+/** the length of the level rectangles' uniforms (`MaxDepthLevels` of the SSAO pass's depth levels) */
+export const SsaoMaxDepthLevels = 10;
+
 export const ssao_frag = `
 precision highp float;
 precision highp int;
@@ -43,13 +46,40 @@ bool isBackground(const in float depth) {
     return depth == 0.0;
 }
 
-// inset by half a texel to avoid sampling texels outside the viewport
+// inset by half a texel to avoid sampling texels outside the viewport; an image with its frame's context: the frame's
+// and its guard band (\`FrameContext.guard\`), a sample past the tile reads the context
 vec2 clampToBounds(const in vec2 coords) {
     vec2 halfTexel = 0.5 / uTexSize;
-    return clamp(coords, uBounds.xy + halfTexel, uBounds.zw - halfTexel);
+    #ifdef dFrameContext
+        return clamp(coords, uReadBounds.xy + halfTexel, uReadBounds.zw - halfTexel);
+    #else
+        return clamp(coords, uBounds.xy + halfTexel, uBounds.zw - halfTexel);
+    #endif
 }
 
-float getDepth(const in vec2 coords, const in int transparentFlag) {
+#ifdef dFrameContext
+    bool isInTile(const in vec2 coords) {
+        return all(greaterThanEqual(coords, uBounds.xy)) && all(lessThanEqual(coords, uBounds.zw));
+    }
+
+    // the context's uv of the tile's \`coords\`: the frame's, mapped (\`uContextUv\`)
+    vec2 frameUv(const in vec2 coords) {
+        vec2 uv = (coords - uFrameBounds.xy) / (uFrameBounds.zw - uFrameBounds.xy);
+        return uv * uContextUv.xy + uContextUv.zw;
+    }
+#endif
+
+// \`coords\` at the center of the full-resolution depth texel it falls in, the texel by \`floor\` as WebGPU's
+// \`textureLoad\`: a sample clamped half an SSAO texel into the view (\`clampToBounds\`) lies on a texel's edge, where the
+// texture unit's rounding picks one by the target's size (a tile's other than the whole frame's: the image's edges
+// differ); the texels \`uTexSize\` / scale, the scale \`2 · uSampleShift + 1\`
+vec2 depthTexel(const in vec2 coords) {
+    vec2 size = uTexSize / (2.0 * uSampleShift + 1.0);
+    return (floor(coords * size) + 0.5) / size;
+}
+
+float getDepth(const in vec2 uv, const in int transparentFlag) {
+    vec2 coords = depthTexel(uv);
     if (transparentFlag == 1){
         #if defined(dIncludeTransparent)
             return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, coords)).x;
@@ -67,42 +97,120 @@ float getDepth(const in vec2 coords, const in int transparentFlag) {
 
 #if defined(dIncludeTransparent)
     vec2 getDepthTransparentWithAlpha(const in vec2 coords){
-        return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, coords));
+        return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, depthTexel(coords)));
     }
 #endif
 
-#define dQuarterThreshold 0.1
-#define dHalfThreshold 0.05
+// a sample past 2 * dLevelTexels (SSAO texels) from the pixel reads the depth's level whose texels are at
+// most 1/dLevelTexels of its offset wide (\`DepthLevels\`: level j a texel of 2^j), without rings where the level
+// changes; closer to the full depth than a fraction of the screen (0.05 / 0.1) picked them on targets up to about 640
+// texels, a little coarser on larger ones
+#define dLevelTexels 16.0
 
-float getLevelDepth(const in sampler2D tex, const in vec2 coords) {
+float getLevelDepth(const in vec4 v) {
     #ifdef dPackedDepthLevels
-        return unpackRGBAToDepth(texture2D(tex, coords));
+        return unpackRGBAToDepth(v);
     #else
-        return texture2D(tex, coords).r;
+        return v.r;
     #endif
 }
 
-float getMappedDepth(const in vec2 coords, const in vec2 selfCoords) {
-    float d = distance(coords, selfCoords);
-    if (d > dQuarterThreshold) {
-        return getLevelDepth(tDepthQuarter, coords);
-    } else if (d > dHalfThreshold) {
-        return getLevelDepth(tDepthHalf, coords);
-    } else {
-        return getDepth(coords, 0);
+// the rectangle of \`level\` (1 ..) in \`rects\` (constant indices, as GLSL ES 1.0 has them)
+#define LEVEL_RECT(rects, level, out) { out = vec4(0.0); for (int k = 0; k < ${SsaoMaxDepthLevels}; ++k) { if (k == level - 1) out = rects[k]; } }
+
+// texel \`t\` (floored, clamped to the level) of the level at \`rect\` of the atlas \`tex\` of \`size\` texels
+vec4 loadLevel(const in sampler2D tex, const in vec4 rect, const in vec2 size, const in vec2 t) {
+    vec2 texel = clamp(floor(t), vec2(0.0), rect.zw - 1.0);
+    return texture2D(tex, (rect.xy + texel + 0.5) / size);
+}
+
+// the level a multi-scale sample at \`coords\` reads (dLevelTexels), 0 the full depth
+int getSampleLevel(const in vec2 coords, const in vec2 selfCoords) {
+    float d = distance(coords * uTexSize, selfCoords * uTexSize);
+    if (d <= 2.0 * dLevelTexels) return 0;
+    return int(min(floor(log2(d / dLevelTexels)), float(uLevelCount)));
+}
+
+// the frame's cell of \`level\` (1 ..) at \`coords\`: whole texels of 2^level from the frame's first texel (uLevelOffset:
+// the target's in the frame), the whole ones of the frame and its band (uLevelBounds), as a whole render has them
+vec2 getLevelCell(const in vec2 coords, const in int level) {
+    float k = exp2(float(level));
+    vec2 cell = floor((coords * uTexSize + uLevelOffset) / k);
+    return clamp(cell, ceil(uLevelBounds.xy / k), floor(uLevelBounds.zw / k) - 1.0);
+}
+
+// the texel of the frame's \`cell\` of \`level\` in the pyramid (\`DepthLevels\`: its first the cell of the target's first)
+vec2 getLevelTexel(const in vec2 cell, const in int level) {
+    return cell - floor(uLevelOffset / exp2(float(level)));
+}
+
+#ifdef dFrameContext
+    // the context's level of the pass's \`level\` (as wide in the frame), clamped to its pyramid
+    int getContextLevel(const in int level) {
+        // level 0 the full depth, the frame's pixels: the context's finest
+        if (level == 0) return 0;
+        return int(clamp(float(level + uContextLevelShift), 0.0, float(uContextLevelCount)));
     }
+
+    // whether a sample at \`coords\` of \`level\` reads the context: past the tile, or a level's cell whose center is
+    // (the depth it holds)
+    bool readsContext(const in vec2 coords, const in int level) {
+        if (level == 0) return !isInTile(coords);
+        float k = exp2(float(level));
+        return !isInTile(((getLevelCell(coords, level) + 0.5) * k - uLevelOffset) / uTexSize);
+    }
+
+    float getContextDepth(const in vec2 uv, const in int level) {
+        int c = getContextLevel(level);
+        if (c > 0) {
+            vec4 rect;
+            LEVEL_RECT(uContextLevelRects, c, rect);
+            return getLevelDepth(loadLevel(tContextLevels, rect, uContextLevelsSize, uv * uContextSize / exp2(float(c))));
+        }
+        return getLevelDepth(texture2D(tContextDepth, uv));
+    }
+
+    #if defined(dIncludeTransparent)
+        vec2 getContextDepthTransparentWithAlpha(const in vec2 uv, const in int level) {
+            int c = getContextLevel(level);
+            if (c > 0) {
+                vec4 rect;
+                LEVEL_RECT(uContextLevelRects, c, rect);
+                return unpackRGBAToDepthWithAlpha(loadLevel(tContextLevelsTransparent, rect, uContextLevelsSize, uv * uContextSize / exp2(float(c))));
+            }
+            return unpackRGBAToDepthWithAlpha(texture2D(tContextDepthTransparent, uv));
+        }
+    #endif
+#endif
+
+// a sample's opaque depth: the level of its distance (\`getSampleLevel\`, 0 the full depth), its frame's cell; in a tile
+// with the frame's context, the context's past the tile
+float getSampleDepth(const in vec2 coords, const in vec2 selfCoords) {
+    int level = getSampleLevel(coords, selfCoords);
+    #ifdef dFrameContext
+        if (readsContext(coords, level)) return getContextDepth(frameUv(coords), level);
+    #endif
+    if (level > 0) {
+        vec4 rect;
+        LEVEL_RECT(uLevelRects, level, rect);
+        return getLevelDepth(loadLevel(tDepthLevels, rect, uLevelsSize, getLevelTexel(getLevelCell(coords, level), level)));
+    }
+    return getDepth(coords, 0);
 }
 
 #if defined(dIncludeTransparent)
-    vec2 getMappedDepthTransparentWithAlpha(const in vec2 coords, const in vec2 selfCoords) {
-        float d = distance(coords, selfCoords);
-        if (d > dQuarterThreshold) {
-            return unpackRGBAToDepthWithAlpha(texture2D(tDepthQuarterTransparent, coords));
-        } else if (d > dHalfThreshold) {
-            return unpackRGBAToDepthWithAlpha(texture2D(tDepthHalfTransparent, coords));
-        } else {
-            return unpackRGBAToDepthWithAlpha(texture2D(tDepthTransparent, coords));
+    // a sample's transparent depth and alpha, as \`getSampleDepth\`
+    vec2 getSampleDepthTransparentWithAlpha(const in vec2 coords, const in vec2 selfCoords) {
+        int level = getSampleLevel(coords, selfCoords);
+        #ifdef dFrameContext
+            if (readsContext(coords, level)) return getContextDepthTransparentWithAlpha(frameUv(coords), level);
+        #endif
+        if (level > 0) {
+            vec4 rect;
+            LEVEL_RECT(uLevelRects, level, rect);
+            return unpackRGBAToDepthWithAlpha(loadLevel(tDepthLevelsTransparent, rect, uLevelsSize, getLevelTexel(getLevelCell(coords, level), level)));
         }
+        return getDepthTransparentWithAlpha(coords);
     }
 #endif
 
@@ -167,7 +275,8 @@ float getPixelSize(const in vec2 coords, const in float depth) {
 // StarCraft II Ambient Occlusion by [Filion and McNaughton 2008]
 void main(void) {
     vec2 invTexSize = 1.0 / uTexSize;
-    vec2 selfCoords = gl_FragCoord.xy * invTexSize;
+    // at the center of a full-resolution pixel (uSampleShift)
+    vec2 selfCoords = (gl_FragCoord.xy + uSampleShift) * invTexSize;
     float selfDepth = getDepth(selfCoords, uTransparencyFlag);
     if (isBackground(selfDepth)) {
         gl_FragColor = vec4(packUnitIntervalToRG(1.0), packUnitIntervalToRG(0.0));
@@ -180,25 +289,31 @@ void main(void) {
     // point keeps a constant view z precision, unlike the window depth
     vec2 selfPackedDepth = packUnitIntervalToRG(clamp((uFar + selfViewPos.z) / (uFar - uNear), 0.0, 1.0));
 
-    vec3 randomVec = vec3(getKernelRotation(gl_FragCoord.xy), 0.0);
+    // the frame's rotation (uFrameOffset: a tile of an image's offset in it)
+    vec3 randomVec = vec3(getKernelRotation(gl_FragCoord.xy + uFrameOffset), 0.0);
     vec3 tangent = normalize(randomVec - selfViewNormal * dot(randomVec, selfViewNormal));
     vec3 bitangent = cross(selfViewNormal, tangent);
     mat3 TBN = mat3(tangent, bitangent, selfViewNormal);
 
     float occlusion = 0.0;
     #ifdef dMultiScale
-        float pixelSize = getPixelSize(selfCoords, selfDepth);
+        // the levels are radii of a lattice, \`uBaseRadius * 2^(k * uSpacing)\` for any integer k; the \`dLevels\` from
+        // the first whose size on screen (CSS pixels) is at least \`uNearThreshold\` run, each faded in and out over an
+        // octave at the ends of [\`uNearThreshold\`, \`uFarThreshold\`]: continuous with the distance, at any distance
+        float pixelSize = getPixelSize(selfCoords, selfDepth) * uPixelScale;
+        float firstLevel = ceil(log2(uNearThreshold * pixelSize / uBaseRadius) / uSpacing);
 
         for(int l = 0; l < dLevels; l++) {
-            // TODO: smooth transition
-            if (pixelSize * uNearThreshold > uLevelRadius[l]) continue;
-            if (pixelSize * uFarThreshold < uLevelRadius[l]) continue;
+            float levelRadius = uBaseRadius * exp2((firstLevel + float(l)) * uSpacing);
+            float levelPixels = levelRadius / pixelSize;
+            float levelWeight = smoothstep(uNearThreshold, 2.0 * uNearThreshold, levelPixels) * (1.0 - smoothstep(0.5 * uFarThreshold, uFarThreshold, levelPixels));
+            if (levelWeight <= 0.0) continue;
 
             float levelOcclusion = 0.0;
             for(int i = 0; i < dNSamples; i++) {
                 // get sample position:
                 vec3 sampleViewPos = TBN * uSamples[i];
-                sampleViewPos = selfViewPos + sampleViewPos * uLevelRadius[l];
+                sampleViewPos = selfViewPos + sampleViewPos * levelRadius;
 
                 // project sample position:
                 vec4 offset = vec4(sampleViewPos, 1.0);
@@ -211,26 +326,26 @@ void main(void) {
                 #ifdef dIllumination
                     if (uTransparencyFlag == 1) {
                 #endif
-                        float sampleDepth = getMappedDepth(offset.xy, selfCoords);
+                        float sampleDepth = getSampleDepth(offset.xy, selfCoords);
                         if (!isBackground(sampleDepth)) {
                             float sampleViewZ = screenSpaceToViewSpace(vec3(offset.xy, sampleDepth), uInvProjection).z;
-                            sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, uLevelRadius[l] / abs(selfViewPos.z - sampleViewZ)) * uLevelBias[l];
+                            sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - sampleViewZ));
                         }
                 #ifdef dIllumination
                     }
                 #endif
                 #if defined(dIncludeTransparent)
-                    vec2 sampleDepthWithAlpha = getMappedDepthTransparentWithAlpha(offset.xy, selfCoords);
+                    vec2 sampleDepthWithAlpha = getSampleDepthTransparentWithAlpha(offset.xy, selfCoords);
                     if (!isBackground(sampleDepthWithAlpha.x))  {
                         float sampleViewZWithAlpha = screenSpaceToViewSpace(vec3(offset.xy, sampleDepthWithAlpha.x), uInvProjection).z;
-                        sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, uLevelRadius[l] / abs(selfViewPos.z - sampleViewZWithAlpha)) * uLevelBias[l] * sampleDepthWithAlpha.y);
+                        sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - sampleViewZWithAlpha)) * sampleDepthWithAlpha.y);
                     }
                 #endif
 
                 levelOcclusion += sampleOcc;
             }
             levelOcclusion /= float(dNSamples);
-            occlusion = max(occlusion, levelOcclusion);
+            occlusion = max(occlusion, levelWeight * levelOcclusion);
         }
     #else
         for(int i = 0; i < dNSamples; i++) {
@@ -246,8 +361,7 @@ void main(void) {
             #ifdef dIllumination
                 if (uTransparencyFlag == 1) {
             #endif
-                    // NOTE: using getMappedDepth here causes issues on some mobile devices
-                    float sampleDepth = getDepth(offset.xy, 0);
+                    float sampleDepth = getSampleDepth(offset.xy, selfCoords);
                     if (!isBackground(sampleDepth)) {
                         float sampleViewZ = screenSpaceToViewSpace(vec3(offset.xy, sampleDepth), uInvProjection).z;
                         sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - sampleViewZ));
@@ -256,7 +370,7 @@ void main(void) {
                 }
             #endif
             #if defined(dIncludeTransparent)
-                vec2 sampleDepthWithAlpha = getDepthTransparentWithAlpha(offset.xy);
+                vec2 sampleDepthWithAlpha = getSampleDepthTransparentWithAlpha(offset.xy, selfCoords);
                 if (!isBackground(sampleDepthWithAlpha.x)) {
                     float sampleViewZWithAlpha = screenSpaceToViewSpace(vec3(offset.xy, sampleDepthWithAlpha.x), uInvProjection).z;
                     sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - sampleViewZWithAlpha)) * sampleDepthWithAlpha.y);

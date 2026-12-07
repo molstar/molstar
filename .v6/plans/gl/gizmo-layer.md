@@ -447,7 +447,7 @@ new widget.
      the label, the world size of a pixel), visual cases `screen/scale-line/image` and `/canvas`.
 7. **The view cube**: built, then removed: the corner axes do its work (a click aligns the camera).
 8. **Thin handles as screen-space lines.** `transformHandles` with `lines`: shafts and rings as lines of a set width in
-   CSS pixels (`lineSizeAttenuation` off), the heads and knobs as meshes, a hit area (item 2) as proxy. Needs
+   CSS pixels (`lineSizeUnit: 'pixel'`), the heads and knobs as meshes, a hit area (item 2) as proxy. Needs
    `GizmoLayout` to take a lines part (`handleLines`, its groups the handles'). Last: the meshes at a screen size
    (step 3) already keep handles thin at any zoom.
    - **As built**: lines take a screen size too (`Lines.Params.screenSize`, the object uniform `uScreenSize`: both

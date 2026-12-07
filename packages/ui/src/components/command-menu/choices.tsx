@@ -4,12 +4,14 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // What the active field takes (commands §5.3): the line above the list (an error, a hint, the assistant's state), a
 // slider's range, and the choices as options of a listbox. Always the active field's.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandInvocation } from '../../commands/invocation.js';
 import type { FieldChoice, FieldChoices } from '../../commands/sentence.js';
 import { For, Show, setAttr, setShown, setText, watch } from '../../dom/index.js';
@@ -122,15 +124,24 @@ export function RangeRow(props: { invocation: CommandInvocation<any> }) {
     <Show when={invocation.range}>
       {(r) => {
         const field = invocation.sentence.value.find((f) => f.id === r.field);
+        // in positions: the value's, or its logarithm's on a log scale (`PD.getNumericSlider`)
+        const track = PD.getNumericSlider({
+          type: 'number',
+          defaultValue: r.min,
+          min: r.min,
+          max: r.max,
+          step: r.step,
+          scale: r.scale,
+        })!;
         const input = (
           <input
             class={classes.range}
             type="range"
-            min={String(r.min)}
-            max={String(r.max)}
-            step={r.step === undefined ? 'any' : String(r.step)}
+            min={String(track.min)}
+            max={String(track.max)}
+            step={track.step === undefined ? 'any' : String(track.step)}
             aria-label={field?.label ?? r.field}
-            onInput={(e) => invocation.set(r.field, Number(e.currentTarget.value), { stay: true })}
+            onInput={(e) => invocation.set(r.field, track.value(Number(e.currentTarget.value)), { stay: true })}
           />
         ) as HTMLInputElement;
         const shown = document.createTextNode('');
@@ -140,7 +151,8 @@ export function RangeRow(props: { invocation: CommandInvocation<any> }) {
         });
         watch([value], () => {
           const v = typeof value.value === 'number' ? value.value : r.min;
-          if (input.valueAsNumber !== v) input.value = String(v);
+          const position = track.position(v);
+          if (input.valueAsNumber !== position) input.value = String(position);
           setText(shown, String(v));
         });
         return (

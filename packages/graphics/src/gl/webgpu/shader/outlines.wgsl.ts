@@ -24,12 +24,10 @@ fn unpack2x4(f: f32) -> vec2<f32> {
 `;
 
 /**
- * `getOutline(coords)`: the nearest opaque and transparent outlines within `oOutlineScale` texels, read from
+ * `getOutline(coords)`: the nearest opaque and transparent outlines within `uOutlineRadius` texels, read from
  * `tOutlines` (`read_tOutlines`, with `pack_2x4_wgsl`); for the compose passes with outlines on
  */
 export const outline_read_wgsl = /* wgsl */ `
-override oOutlineScale: i32 = 1;
-
 struct Outline {
     hasOpaque: bool,
     hasTransparent: bool,
@@ -40,12 +38,13 @@ struct Outline {
 
 fn getOutline(coords: vec2<f32>) -> Outline {
     let invTexSize = 1.0 / uObject.uTexSize;
-    let squaredOutlineScale = oOutlineScale * oOutlineScale;
+    let r = uObject.uOutlineRadius;
+    let squaredRadius = r * r;
 
     var o = Outline(false, false, 0.0, 0.0, 0.0);
-    for (var y = -oOutlineScale; y <= oOutlineScale; y++) {
-        for (var x = -oOutlineScale; x <= oOutlineScale; x++) {
-            if (x * x + y * y > squaredOutlineScale) {
+    for (var y = -r; y <= r; y++) {
+        for (var x = -r; x <= r; x++) {
+            if (x * x + y * y > squaredRadius) {
                 continue;
             }
 

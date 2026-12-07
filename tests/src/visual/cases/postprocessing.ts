@@ -33,7 +33,7 @@ import { SsaoParams } from '@molstar/graphics/canvas3d/passes/ssao';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type VisualTestCase } from '../framework/test-case.js';
-import { meshBackdrop, meshPrimitives, shapeRepr, sphereGrid } from '../scenes/primitives.js';
+import { meshBackdrop, meshDistanceLadder, meshPrimitives, shapeRepr, sphereGrid } from '../scenes/primitives.js';
 import { exampleStructure, structureRepr } from '../scenes/structure.js';
 import type { SceneContext } from '../framework/test-case.js';
 import { BallAndStickRepresentationProvider } from '@molstar/graphics/repr/structure/representation/ball-and-stick';
@@ -92,15 +92,38 @@ const StereoCapture = { capture: 'canvas', size: { width: 384, height: 192 } } a
 const multiScale: (typeof ssao)['multiScale'] = {
   name: 'on',
   params: {
-    levels: [
-      { radius: 2, bias: 1 },
-      { radius: 5, bias: 1 },
-      { radius: 8, bias: 1 },
-    ],
-    nearThreshold: 10,
-    farThreshold: 1500,
+    baseDistance: 4,
+    spacing: 3,
+    reach: 3,
   },
 };
+
+/**
+ * Multi-scale SSAO by the distance (`meshDistanceLadder`, 24 to 6144 from the camera, times `2^(step / 4)`): the cells
+ * look alike but for the levels that run; at 384 px (the field of view 45°) a CSS pixel is about `0.0022 * distance`
+ * wide, so a level of the lattice (4, 32, 256, 2048 ...) runs at full weight from 32 px (faded in from 16, the SSAO
+ * texture's 8 texels at half resolution) to 576 px (faded out by 1152, three viewport heights), the largest cells by
+ * levels beyond the old list's; the `step`s a quarter octave apart, as frames of a zoom, change little
+ */
+function multiScaleLadderCase(step: number): VisualTestCase {
+  const fov = Math.PI / 4;
+  return {
+    id: `postprocessing/occlusion/multi-scale-ladder${step === 0 ? '' : `-zoom-${step}`}`,
+    canvasProps: { postprocessing: { occlusion: { name: 'on', params: { ...ssao, multiScale } } } },
+    size: { width: 384, height: 384 },
+    camera: {
+      position: Vec3.create(0, 0, 0),
+      target: Vec3.create(0, 0, -7000),
+      up: Vec3.create(0, 1, 0),
+      radius: 7000,
+      radiusMax: 7000,
+      fov,
+    },
+    scene: async () => [
+      await shapeRepr('mesh', meshDistanceLadder(24 * Math.pow(2, step / 4), fov), { colors: [Color(0xeeeeee)] }),
+    ],
+  };
+}
 
 async function primitivesScene() {
   return [
@@ -277,6 +300,10 @@ export const PostprocessingCases: VisualTestCase[] = [
   pp('occlusion/multi-scale-full-resolution', {
     occlusion: { name: 'on', params: { ...ssao, multiScale, resolutionScale: 1 } },
   }),
+  multiScaleLadderCase(0),
+  multiScaleLadderCase(1),
+  multiScaleLadderCase(2),
+  multiScaleLadderCase(3),
   // a depth bias of 0 blurs nothing: the blur passes are skipped
   pp('occlusion/no-blur', { occlusion: { name: 'on', params: { ...ssao, blurDepthBias: 0 } } }),
   pp('occlusion/transparent', { occlusion: { name: 'on', params: ssao } }, transparentScene, { requires: Impostor }),
@@ -290,8 +317,8 @@ export const PostprocessingCases: VisualTestCase[] = [
   ),
   pp('dof/plane', { dof: { name: 'on', params: { ...dof, mode: 'plane' } } }),
   pp('dof/sphere', { dof: { name: 'on', params: { ...dof, mode: 'sphere' } } }),
-  // every sample on the pixel: those in focus have no weight
-  pp('dof/no-spread', { dof: { name: 'on', params: { ...dof, blurSpread: 0 } } }),
+  // no reach: the one sample on the pixel
+  pp('dof/no-spread', { dof: { name: 'on', params: { ...dof, blurReach: 0 } } }),
   // straight to the drawing buffer, by a draw pass never resized (its texture size from its creation)
   pp('dof/canvas', { dof: { name: 'on', params: { ...dof, mode: 'plane' } } }, primitivesScene, { capture: 'canvas' }),
   // with antialiasing, which runs after DOF
@@ -591,10 +618,11 @@ export const PostprocessingCases: VisualTestCase[] = [
     ...StereoCapture,
   },
   {
-    ...pp('stereo/outline-thick', { outline: { name: 'on', params: { ...outline, scale: 3 } } }),
+    // 0.026 of 192 pixels: 5 pixels wide
+    ...pp('stereo/outline-thick', { outline: { name: 'on', params: { ...outline, width: 0.026 } } }),
     canvasProps: {
       camera: { stereo: Stereo },
-      postprocessing: { outline: { name: 'on', params: { ...outline, scale: 3 } } },
+      postprocessing: { outline: { name: 'on', params: { ...outline, width: 0.026 } } },
     },
     ...StereoCapture,
   },

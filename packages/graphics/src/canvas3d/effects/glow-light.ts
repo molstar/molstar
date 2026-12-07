@@ -6,7 +6,7 @@
 
 import { Vec2 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util';
-import { GatherShaderCode, GlowLightPass, ReduceShaderCode } from '../passes/glow-light.js';
+import { GatherShaderCode, GlowLightPass, getGlowLightPixelReach, ReduceShaderCode } from '../passes/glow-light.js';
 import type { ComposeProducer } from './compose.js';
 import { GlowLightParam, type GlowLightEffectProps, isGlowLightActive, isGlowLightTransparent } from './params.js';
 
@@ -21,6 +21,8 @@ export const GlowLightProducer: ComposeProducer<GlowLightEffectProps> = {
   param: GlowLightParam,
   programs: [ReduceShaderCode, GatherShaderCode],
   isActive: (props, { scene, path }) => path === 'draw' && isGlowLightActive(scene, props),
+  // its radius projected at the nearest depth (the pass's at the camera's target: no larger)
+  reach: (props, { ppu }) => (props.name === 'on' ? getGlowLightPixelReach(props.params.radius * ppu) : 0),
   create({ drawPass, emissive, placeholder, width, height }) {
     const pass = new GlowLightPass(drawPass.targets, width, height);
     /** whether the last plan lit the transparent layer (its slot bound on) */
@@ -53,6 +55,8 @@ export const GlowLightProducer: ComposeProducer<GlowLightEffectProps> = {
         if (active) {
           const size = values.uGlowLightTexSize;
           ValueCell.update(size, Vec2.set(size.ref.value, pass.target.getWidth(), pass.target.getHeight()));
+          const grid = values.uGlowLightGridSize;
+          ValueCell.update(grid, Vec2.set(grid.ref.value, ...pass.gridSize));
         }
         if (values.tGlowLight.ref.value !== texture) {
           ValueCell.update(values.tGlowLight, texture);
