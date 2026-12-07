@@ -11,12 +11,16 @@ import { keyShortcutOf } from '../../commands/keys.js';
 /** A captioned button's accessible name and the shortcut its caption shows, if it shows one. */
 export interface CaptionName {
   readonly name: string;
-  /** `aria-keyshortcuts`: the caption is a key (`⌘K`), not words to read; undefined otherwise. */
+  /**
+   * `aria-keyshortcuts`: the caption is a key (`⌘K`), not words to read, drawn as a hint (`data-key-hint`: no text of
+   * the button's); undefined otherwise.
+   */
   readonly keys: string | undefined;
 }
 
 /**
- * The name of a button titled `title` showing `caption`: a key (`⌘T`) is its shortcut, out of the name ("Theme");
+ * The name of a button titled `title` showing `caption`: a key (`⌘T`) is its shortcut, out of the name, which is the
+ * title, its action's ("Theme"), the key drawn as a hint;
  * words are in it, whole: the title alone when it says them as shown, else the caption, ", ", the title ("12 picked,
  * Pick"). A title that holds its caption reads best; the prefix is for one that does not.
  */

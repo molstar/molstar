@@ -82,7 +82,7 @@ export interface ToolbarItem {
   icon: IconRef;
   /**
    * Its tooltip and accessible name (after its caption's words, when it has one: "12 picked, Pick"; a caption that is a
-   * key, `⌘K`, is its `aria-keyshortcuts`, out of the name).
+   * key, `⌘K`, is its `aria-keyshortcuts`, drawn as a hint, out of the name: the title names its action).
    */
   title: string;
   /** Its icon and title when they change; `icon` and `title` are then what it starts with only in the types. */
@@ -374,6 +374,10 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   const pressed = item.pressed;
   const disabled = isState(item.disabled) ? (item.disabled as ReadonlyState<boolean | string>) : undefined;
   const caption = isState(item.caption) ? (item.caption as ReadonlyState<string>) : undefined;
+  // its caption: words as text, a key drawn as a hint (`data-key-hint`, styles §10), written as the caption changes
+  const captionEl = item.caption
+    ? ((<span class={classes.caption} aria-hidden="true" data-tip-part="" />) as HTMLElement)
+    : undefined;
   const visible = isState(item.visible) ? (item.visible as ReadonlyState<boolean>) : undefined;
   const expanded = hasMenu ? menus.shown.key(item) : undefined;
   // The icon: fixed, or the face's (replaced when its name changes).
@@ -476,11 +480,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
         {slot}
         {badgeSlot ?? null}
       </span>
-      {item.caption ? (
-        <span class={classes.caption} aria-hidden="true" data-tip-part="">
-          {item.caption}
-        </span>
-      ) : null}
+      {captionEl ?? null}
       {!badgeSlot && hasMenu ? <span class={classes.mark} data-toolbar-mark="" aria-hidden="true" /> : null}
     </button>
   ) as HTMLButtonElement;
@@ -495,10 +495,16 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     }
     const d = disabled ? disabled.value : item.disabled;
     const reason = typeof d === 'string' && d ? d : undefined;
-    // its caption's words in its name, a key as its shortcut (styles §10, a name holds the visible words)
-    const named = captionName(title, caption ? caption.value : (item.caption as string | undefined));
+    // its caption's words in its name; a key its shortcut, drawn as a hint, the name its action's (styles §10)
+    const shown = caption ? caption.value : (item.caption as string | undefined);
+    const named = captionName(title, shown);
     setAttr(button, 'aria-label', named.name);
     setAttr(button, 'aria-keyshortcuts', named.keys);
+    if (captionEl) {
+      const text = named.keys ? '' : (shown ?? '');
+      if (captionEl.textContent !== text) captionEl.textContent = text;
+      setAttr(captionEl, 'data-key-hint', named.keys ? shown : undefined);
+    }
     // A button with a menu shows the menu instead of a tooltip (both would open in the same spot); disabled, its reason.
     // Its caption, cut, still shows whole (`data-tip-overflow`, its own text while a part is cut), on the side away
     // from its menu (styles §10, cut text).

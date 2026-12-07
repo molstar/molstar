@@ -371,12 +371,13 @@ starts with that text, and the focus goes back to what had it before the menu dr
 a press on a button that takes no focus (Safari) left it in the field that had it, and the line went there.
 
 - **Centred over the stage wherever it is opened from** (F-CMD-1, `viewerSpec.menu.placement`: `centred`; `anchored`
-  opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, its key as caption),
-  mod+K (`view.open-commands`, effect `view`: a key, the rail and a host open it the same way; no args toggles it), a
-  family's button at its group (`view.open-commands { group, values }`: Preset, Styles; `values` start every sentence
-  opened from that menu where its params take them, the family's target), a row's menu on one command
-  (`open({ command, values })`: its sentence is the menu, Esc closes it, EC-7). Why the stage: the canvas stays live for
-  previews, and a menu anchored to its button ends up too small.
+  opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, named "Search
+  commands", its key its shortcut and a hint as caption: ui's styles §10), mod+K (`view.open-commands`, effect `view`: a
+  key, the rail and a host open it the same way; no args toggles it), a family's button at its group
+  (`view.open-commands { group, values }`: Preset, Styles; `values` start every sentence opened from that menu where its
+  params take them, the family's target), a row's menu on one command (`open({ command, values })`: its sentence is the
+  menu, Esc closes it, EC-7). Why the stage: the canvas stays live for previews, and a menu anchored to its button ends
+  up too small.
 - **Its icon is `command`** wherever the menu is drawn or named: the rail's corner item, `view.open-commands`' own row
   (the `?` keys' list, the menu's rows) and Home's footer; the console keeps `terminal`, a search field (the menu's own,
   Scene's) keeps `search`. Why: one menu, one icon (the authors: the corner drew `search`, Home's footer `command`);

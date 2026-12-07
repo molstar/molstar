@@ -624,12 +624,15 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
 - **A name holds the visible words** (WCAG 2.5.3, label in name): a control whose name differs from the words it shows
   is named by both, the words whole. A toolbar or rail button with a caption (`captionName`): its title alone when it
   says the caption as shown, else the caption, ", ", the title ("12 picked, Pick"; a caption kept whole read whole); a
-  title written to hold its caption reads best (the prefix is for one that does not). A caption that is a key (`⌘K`,
-  `Ctrl+Shift+Z`: `keyShortcutOf`) is not words to read: its `aria-keyshortcuts`, out of the name ("Theme", not "⌘T,
-  Theme"). A `Select`'s button: its name, then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button
-  itself (its `aria-label`) and its label, so a label the caller writes is read too. Why: a person who speaks a
-  control's visible words to press it, or hears its name while seeing it, met a name without them ("Pick" on a button
-  showing "12 picked").
+  title written to hold its caption reads best (the prefix is for one that does not). A control showing only a key with
+  a modifier (a caption `⌘K`, `Ctrl+Shift+Z`: `keyShortcutOf`) is named by its action ("Search", "Commands": its title),
+  the key its `aria-keyshortcuts` and drawn as a hint (`data-key-hint`, generated content: no text of the control's), so
+  the words it shows are its name's ("Theme", not "⌘T, Theme"). A key alone (`?`, `F1`) is words: in the name. Why: a
+  chord is pressed, not read, and a name that held it read as keys; a voice user says the action, and hears it named so.
+  A `Select`'s button: its name, then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button itself
+  (its `aria-label`) and its label, so a label the caller writes is read too. Why: a person who speaks a control's
+  visible words to press it, or hears its name while seeing it, met a name without them ("Pick" on a button showing "12
+  picked").
   - **Checked**: the views' axe helper (`testing/axe.ts`, `axeViolations`) runs axe's `label-content-name-mismatch` on
     every view it checks, never turned off by a test; an app's own axe call runs it too. In jsdom it reads text through
     a 2D canvas the helper gives it (without one the check throws, and axe files a throw as incomplete, not a violation;
@@ -640,11 +643,8 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     icon-only control (an SVG, a name of its own) shows no words; text axe deems not human-readable, in the shown words
     or the name: one character that is not a digit (`?`, `×`), only symbols, punctuation or emoji (`→`, `…`), `aa` and
     `abc`. Why: names without their words passed reviews and were found only by use.
-  - **Exceptions** (each in the helper, by what the control shows, never by test): a control showing only a chord with a
-    modifier it lists in `aria-keyshortcuts`, its modifiers in any order (a caption `⌘K` or `Ctrl+Shift+Z`:
-    `keyShortcutOf`), named by its title alone. A key alone (`?`, `F1`) is words, in a caption's name as in the check:
-    never exempt. Why: a chord is pressed, not read; the shortcut says it, and a voice user says it as the key press it
-    is.
+  - **No exception**: a control's shown words are in its name, a key's caption included; the helper lists none. Why: an
+    exception for a caption that is a key let a control read only its keys, and the check never failed on it.
 - **Small parts**: `Meter` (`components/meter`): a label muted, a bar 4px high (its track the sunken surface, its fill
   the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
   `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop. A

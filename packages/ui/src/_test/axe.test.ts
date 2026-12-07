@@ -41,23 +41,29 @@ describe('axeViolations: a name holds the visible words', () => {
     expect(await axeViolations(host)).toBe('');
   });
 
-  it('passes a button showing only the key it lists as its shortcut (the listed exception), never other words', async () => {
+  it('reports a button showing a key as its words, its shortcut listed or not: no exception (styles §10)', async () => {
     const keyed = (shown: string, keys?: string) => {
       const host = button('Search', shown);
       if (keys) host.firstElementChild!.setAttribute('aria-keyshortcuts', keys);
       return host;
     };
-    expect(await axeViolations(keyed('Ctrl+K', 'Control+K'))).toBe('');
-    expect(await axeViolations(keyed('⌘K', 'Meta+K'))).toBe('');
-    // the same chord, its modifiers in another order
-    expect(await axeViolations(keyed('⇧⌘Z', 'Meta+Shift+Z'))).toBe('');
-    expect(await axeViolations(keyed('Ctrl+Shift+Z', 'Shift+Control+z'))).toBe('');
-    // a key alone is words, as a caption's name reads it (styles §10): never exempt
-    expect(await axeViolations(keyed('F1', 'F1'))).toMatch(/^label-content-name-mismatch: /);
-    expect(await axeViolations(keyed('⌘K'))).toMatch(/^label-content-name-mismatch: /);
-    expect(await axeViolations(keyed('Ctrl+K'))).toMatch(/^label-content-name-mismatch: /);
-    expect(await axeViolations(keyed('Ctrl+J', 'Control+K'))).toMatch(/^label-content-name-mismatch: /);
-    expect(await axeViolations(keyed('Find Ctrl+K', 'Control+K'))).toMatch(/^label-content-name-mismatch: /);
+    for (const [shown, keys] of [
+      ['Ctrl+K', 'Control+K'],
+      ['⌘K', 'Meta+K'],
+      ['⇧⌘Z', 'Meta+Shift+Z'],
+      ['F1', 'F1'],
+      ['⌘K', undefined],
+    ] as const)
+      expect(await axeViolations(keyed(shown, keys)), shown).toMatch(/^label-content-name-mismatch: /);
+  });
+
+  it('passes a button named by its action whose key is drawn as a hint (no text of its own)', async () => {
+    const host = document.createElement('div');
+    host.innerHTML =
+      '<button type="button" aria-label="Search" aria-keyshortcuts="Control+K"><svg aria-hidden="true"></svg>' +
+      '<span aria-hidden="true" data-key-hint="Ctrl+K"></span></button>';
+    document.body.append(host);
+    expect(await axeViolations(host)).toBe('');
   });
 
   it('reports a toggle (a menu checkbox, a switch) showing words its name lacks, which axe leaves incomplete', async () => {

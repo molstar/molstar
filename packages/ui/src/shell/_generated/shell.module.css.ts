@@ -755,6 +755,10 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
   line-height: var(--msui-shell-caption);
+
+  &[data-key-hint]:before {
+    content: attr(data-key-hint);
+  }
 }
 
 .msui-shell-edge {

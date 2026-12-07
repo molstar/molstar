@@ -11,7 +11,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Icon } from '../../components/icon/icon.js';
 import { flush } from '../../dom/index.js';
-import { accessibleName } from '../../testing/axe.js';
+import { accessibleName, axeViolations } from '../../testing/axe.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { findView, railGroup, rightColumn } from '../layout.js';
 import { key, microtasks, mountShell, probeView } from './fixture.js';
@@ -124,7 +124,7 @@ describe('ShellView: the rail', () => {
     m.dispose();
   });
 
-  it('a rail item’s caption: a key is its shortcut, out of its name; words are in its name (styles §10)', () => {
+  it('a rail item’s caption: a key is its shortcut drawn as a hint, its name its action; words are in its name (styles §10)', async () => {
     const m = mountShell(views());
     m.shell.registerRailItems([
       { id: 'theme', icon: 'sun', title: 'Theme', caption: '⌘T', run: () => {} },
@@ -133,11 +133,15 @@ describe('ShellView: the rail', () => {
     ]);
     flush();
     const theme = m.q<HTMLButtonElement>('nav button[aria-label="Theme"]')!;
-    expect(theme.textContent).toContain('⌘T');
+    // the key a hint, no text of the button's: the visible words are the name's
+    expect(theme.textContent).toBe('');
+    expect(theme.querySelector('[data-key-hint]')!.getAttribute('data-key-hint')).toBe('⌘T');
     expect(accessibleName(theme)).toBe('Theme');
     expect(theme.getAttribute('aria-keyshortcuts')).toBe('Meta+T');
     const find = m.q<HTMLButtonElement>('nav button[aria-label="Search commands"]')!;
     expect(find.getAttribute('aria-keyshortcuts')).toBe('Control+K');
+    expect(find.querySelector('[data-key-hint]')!.getAttribute('data-key-hint')).toBe('Ctrl+K');
+    expect(await axeViolations(m.q('nav')!)).toBe('');
     const jobs = m.q<HTMLButtonElement>('nav button[data-tip="Jobs"]')!;
     expect(accessibleName(jobs)).toBe('3 running, Jobs');
     expect(jobs.hasAttribute('aria-keyshortcuts')).toBe(false);
