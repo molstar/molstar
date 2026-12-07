@@ -129,7 +129,9 @@ two heavy test runs at once.
      becomes a drift note. The calls the orchestrator sends with the findings (a behaviour decided, a rule chosen) are
      listed, one by one, in the re-review's prompt as behaviours to verify, each met or not with file:line (slice-5: a
      re-review found two of four calls not built behind green checks).
-   - **merge** with `--no-ff`, after the size check shows no failing row on the merged tree (read its rows, never only
+   - **merge** with `--no-ff`; its result read before anything runs on it (its exit and `git status` for unmerged
+     paths, the output never filtered to a few lines: slice-6, a conflict hidden by a filtered output, the checks run on
+     an unmerged tree), after the size check shows no failing row on the merged tree (read its rows, never only
      its exit code); a merge that conflicts is aborted, and the lane merges <the integration branch> in and resolves.
      The merge commit names the lane and the review's refuted or unfixed findings, and why. Then apply the hot-file
      changes the lane asked for; lower the file-size baseline (`file-size.ts --update`) when a listed file shrank;
@@ -263,6 +265,10 @@ node .scaffolds/principles/_checks/merge-gate.ts --package .scaffolds/principles
 node .scaffolds/_method/_checks/<check>.ts --instance .scaffolds/<name>
 node .scaffolds/<name>/_checks/<check>.ts
 ```
+
+A test that fails once is run again with a seeded shuffle of its folder (`--sequence.shuffle`, the seed in the
+report) until it fails again, and its leak fixed where it is; one not reproduced in 20 seeded runs is named, not
+guessed at (slice-6: two flakes found their causes this way).
 
 ## Stop and ask the author
 

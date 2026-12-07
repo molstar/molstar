@@ -62,7 +62,9 @@ Everything in `.scaffolds/ui/` is agent context: never auto-formatted, and machi
 
 ## Checks
 
-They read the git index: stage first (`git add .scaffolds/ui packages/ui`).
+They read the git index: stage first (`git add .scaffolds/ui packages/ui`). A merge's result is read before any check
+runs on it (its exit, `git status` for unmerged paths); a test failing once is reproduced by a seeded shuffle before
+its fix ([loop](../_method/loop.md), Checks).
 
 ```sh
 node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/ui --allow '^(?!\.scaffolds/(principles|_method|ui)/)'

@@ -68,3 +68,11 @@ Codes: **P** principles, **D** a design, **S** a package `_spec`, **C** a check,
 1. B1–B3 as proposed? (Recommended: merged.)
 
 ## Decided by the authors
+
+Decided by the author, 2026-12-07: merged: "Yes, as recommended"
+
+Applied:
+
+- B1: `_method/loop.md`, Each step (merge: its result read first); the instance's AGENTS (Checks).
+- B2: `_method/brief.md`, Items (a size estimated for code on a budgeted path); `_method/plan.md`, Measurements.
+- B3: `_method/loop.md`, Checks (a flake reproduced by a seeded shuffle); the instance's AGENTS (Checks).
