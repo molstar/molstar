@@ -223,3 +223,22 @@ its sections (`dom §2.2`). The code is the truth for how.
 run by the tests through `DomHost.requestAnimationFrame`. `pnpm -C packages/ui test:perf` (opt in, by hand): the quick
 allocation tier (`*.quick.ts`, `src/_test/perf-baseline.json`): a binding's write, a watch of five states, a set back in
 a batch, ten frame offers: 0 bytes a step, each with its positive control.
+
+**Canaries**: every check helper the tests share has one, a test that plants what the check must report inside the real
+composition it guards and fails when the check reports nothing (`testing/_test/`); each helper's comment names it. Why:
+a check that reports nothing passes every test that uses it, and a change to the test environment (its sheets, jsdom's
+sizeless boxes under the shell's clipping root, a tier's flags) can blind it without failing any of them.
+
+- `axe-canary.test.tsx`: `axeViolations` over the real shell, its styles adopted, reports a name without its visible
+  words and an unnamed button planted in an open view, under the root's `overflow: hidden` and one of their own, and
+  nothing else. An app's copy of the helper has its own, over the app's real composition, in the app's tests.
+- `sheets-canary.test.ts`: the test setup's flattening (`vitest.setup.ts`, `flattenSheet`) gives the computed styles of
+  the shell's own sheet that only a flat rule gives: a rule in a layer (the root's clip), a nested rule whose selector
+  does not begin with `&`.
+- `alloc-canary.quick.ts` (the `test:perf` tier): the allocation guard (`@molstar/test-harness/quick`) fails a frame
+  that allocates 88 bytes on purpose, measured as a case whose baseline row (read from the file, the update flag off) is
+  0, and passes the same frame allocating nothing, its control seen.
+
+A change to the test environment (`vitest.setup.ts`, `vitest.config.ts`, the tier's flags or reading, axe-core's or
+jsdom's version) runs them: the first two in the quick lane (`pnpm test:unit packages/ui/src/testing`), an app's copy's
+in the app's lane, the third by `pnpm -C packages/ui test:perf testing`.

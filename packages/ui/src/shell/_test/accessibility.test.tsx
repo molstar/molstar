@@ -7,9 +7,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { axeViolations } from '../../testing/axe.js';
 import { flush } from '../../dom/index.js';
+import { adoptStyles, releaseStyles } from '../../styles/registry.js';
 import type { ShellModel } from '../shell-model.js';
 import { microtasks, mountShell, probeView } from './fixture.js';
 
@@ -27,6 +28,11 @@ const Off = [
 ];
 
 const violations = (root: Element) => axeViolations(root, Off);
+
+// The shell's styles adopted once for the file, as an app adopts them: each state runs under its root's clip (which jsdom
+// lays out at no size), the composition the axe helper must see through.
+beforeAll(() => adoptStyles(document));
+afterAll(() => releaseStyles(document));
 
 let current: { dispose(): void } | undefined;
 afterEach(() => {

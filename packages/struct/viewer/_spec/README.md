@@ -2083,6 +2083,10 @@ Help, the command menu; `accessibility.test.ts`, the quick lane), with fixes as 
   `<canvas>`'s), so a key runs once.
 - **Focus order**: the main area (the canvas, the stage's chrome), the rail, the open panel; the command menu returns
   the focus where it was (Command menu).
+- **The check's canary** (ui's dom § Tests, canaries): the test's copy of ui's axe helper reports a name without its
+  visible words and an unnamed button planted in an open view, under the shell root's `overflow: hidden`, by a run over
+  the whole viewer, and nothing else ('the canary', the medium lane: `pnpm test:medium`). Why: a copy that reads every
+  word under that root as clipped (jsdom's sizeless boxes) passes every state.
 
 ### Parameters
 

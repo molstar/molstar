@@ -13,7 +13,8 @@ import { keyShortcutOf } from '../commands/keys.js';
 // its tags. The gap was jsdom's: the rule reads text through a canvas jsdom lacks, it threw, and axe files a throw as
 // incomplete, so it reported nothing. `giveTextCanvas` gives it one, and a check that throws is reported. jsdom lays out
 // nothing, so an `overflow: hidden` ancestor (the shell's root) has no size and axe read every word in it as clipped,
-// none visible: the rule checked nothing there. `withoutLayoutClips` keeps jsdom's missing layout out of the run.
+// none visible: the rule checked nothing there. `withoutLayoutClips` keeps jsdom's missing layout out of the run. Its
+// canary: `_test/axe-canary.test.tsx` (dom § Tests), violations planted inside the real shell.
 
 const Tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const Off = ['color-contrast', 'region', 'target-size'];
