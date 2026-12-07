@@ -220,3 +220,6 @@
   goes into its search. A control showing only a key is named by its action, the key a hint. Every eye has one name
   ("Visibility of X") with its state in `aria-pressed`. Struct\*: a partly hidden parent says "some hidden"; the
   inspector header's eye follows its row.
+- One announcer (`announce`, `@molstar/ui/dom`) says what a part does not show, in the open modal if there is one;
+  a range made by Shift+Home, Shift+End or Mod+A says how many rows are selected (`said` words, "N selected"); a
+  status can be shown without being said (`spoken: false`).

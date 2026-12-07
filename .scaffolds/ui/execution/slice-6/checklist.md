@@ -7,7 +7,7 @@
 - [x] **CANARIES** (`briefs/canaries.md`, strong) a canary for axe's helper, the allocation guard and the sheets' parse
 - [x] **QUESTIONS** (`briefs/questions.md`, strong) Gate 0's answers 2–8 built
 - [x] **RESIDUE** (`briefs/residue.md`, fast) the scene tree's split, the shared helper, the nits, the flakes
-- [ ] **ANNOUNCE** (`briefs/announce.md`, strong) one announcer in ui; a range's count said (the authors at GATE 1: "Yes, add it")
+- [x] **ANNOUNCE** (`briefs/announce.md`, strong) one announcer in ui; a range's count said (the authors at GATE 1: "Yes, add it")
 - [ ] GATE 1: the authors' look at QUESTIONS
 
 <!-- Last stage: measure, finalize -->

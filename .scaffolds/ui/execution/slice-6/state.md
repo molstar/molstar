@@ -13,7 +13,7 @@ slice-5 closed 2026-12-07; its carried items are in `../slice-5/fixes.md` (Carri
 
 ## Next
 
-1. GATE 1: the authors' look at QUESTIONS, and their call on a shared announcer (a range's count said: not built).
+1. GATE 1: the authors' look at QUESTIONS and ANNOUNCE (the announcer added by the authors' word, merged).
 2. FIXES, the measurements, FINALIZE.
 
 ## Blockers and open questions
