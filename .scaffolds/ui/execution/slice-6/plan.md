@@ -142,3 +142,6 @@ GATE 1: "Yes, add it"): lane ANNOUNCE, before GATE 1's look.
 
 Raised 2026-12-07 (the authors: "Raise to +2"): the shell view's budget +2 kB from 271.3 kB, for the shared
 announcer (about 1.1 kB on the shell's path; the slice at +1.7).
+
+Raised again 2026-12-07 (the authors: "Raise to +2.5"): the shell view +2.5 kB from 271.3 kB, for the announcer's
+modal rules (measured 273.7).
