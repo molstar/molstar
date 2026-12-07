@@ -144,6 +144,21 @@ describe('MP4 is H.264 unless another codec is chosen', () => {
     expect(backend.created).toEqual(['mp4 avc 596x576']);
   });
 
+  it("a drawn crop's odd side made even outward before H.264 is asked: the region encoded is the box grown, no note", async () => {
+    const backend = containerBackend(browserAvc());
+    const p = await setupWith({ backend });
+    const cropped = {
+      frame: { size: { width: 1000, height: 1000 }, crop: { x: 0.1, y: 0.1, width: 0.5, height: 0.577 } },
+    };
+    const plan = await run<VideoPlan>(p, { animation: 'spin', ...cropped }, { dryRun: true });
+    expect(plan.ok, plan.message).toBe(true);
+    expect(plan.value).toMatchObject({ codec: 'avc', width: 500, height: 578, crop: 'drawn' });
+    expect(plan.value?.rounded).toBeUndefined();
+    const r = await run(p, { animation: 'spin', length: 0.1, fps: 10, ...cropped });
+    expect(r.ok, r.message).toBe(true);
+    expect(backend.created).toEqual(['mp4 avc 500x578']);
+  });
+
   it('a backend refusing H.264 at the size: a refusal, never VP8 in the MP4', async () => {
     const backend = containerBackend(browserAvc(4096));
     const p = await setupWith({ backend });

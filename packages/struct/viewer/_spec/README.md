@@ -1556,10 +1556,10 @@ is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`ex
   (`offerOutputs`), and the plugin's request follows the switch (`output`). `view.export { output }` opens the tab with
   that output picked (its subject; the command menu's "Export a video…"). Why a slot, not a command check: the output
   brings its own options and footer (Image & animation).
-- **The shared frame**: the preview with its crop, Resolution (and its Custom and Print rows), Axes, Scale and Legend
-  are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`). The rows are drawn by the output
-  in its own `FormGroup`, first: the image's with its own rows (Format and its quality, Transparent, Name, the path
-  tracer's: `imageForm`) and footer; a part's with its form, given as `ExportOutputContext.exportFrame`. Why: the
+- **The shared frame**: the preview with its crop, Resolution (and its Custom and Print rows), Expand, Axes, Scale and
+  Legend are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`). The rows are drawn by the
+  output in its own `FormGroup`, first: the image's with its own rows (Format and its quality, Transparent, Name, the
+  path tracer's: `imageForm`) and footer; a part's with its form, given as `ExportOutputContext.exportFrame`. Why: the
   labelled rows of a section share one value column (Visual language › Layout, L2), and only forms in one group do. Both
   forms are views of the one `form` (an edit is its). An output reads the frame from the plugin's request
   (`models.export.request`: size, crop, overlays). Why: an animation is framed as the image is; flipping the switch
@@ -1585,27 +1585,32 @@ is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`ex
   selection over the picture was a "selected" tint; v5's Crop fits the settled preview's content box with a tenth around
   it once, then it is a box like a drawn one); Auto-crop is `crop: 'auto'` (the content box with
   `config.export.crop.autoMargin` around it, inside the frame: the box shown on the preview is the render's), on for a
-  new export (why: an image without the empty frame around it). The controls are v5's model (`CropControls`, the
-  screenshot helper; the author: the earlier three buttons' logic "doesn't make sense"): **Auto-crop** a switch,
-  "Auto-crop On" / "Auto-crop Off" (pressed while on): on, every render crops to its content and the box follows; turned
-  off, the whole frame (v5 resets the crop as it turns off); off, **Crop** fits the content once (the content: pixels
-  not the background drawn, the shown one over the look's, as v5 crops against the canvas's) and **Reset crop** (shown
-  only while a box is not the whole frame, `cropped`) restores the whole frame, Auto-crop staying off; a box that is the
-  whole frame is none. Each change is one write of the request (one step), so the switch, the buttons, the box shown and
-  the image exported always agree; the controls a row under the preview's well (v5's place: never over the picture or
-  the box's handles), the switch at its start, Crop and Reset crop at its end; the picture centred in its well, the
-  frame's aspect, at most 80 units high; Auto-crop's box shown only once the preview settled (the content box of its
-  picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then
-  the render crops itself; the options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum,
-  128 px) and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where
-  shown (back and forth keeps the pixels); Format (JPEG HDR, a JPEG with its gain map, everywhere; WebP only where the
-  page encodes it: `imageFormats`) and quality, v5's 0.9, JPEG HDR's headroom (v5's 4); Transparent not for JPEG nor
-  JPEG HDR; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration
-  time, sent as `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its
-  info, Copy as its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the
-  clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for
-  images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to
-  the status line.
+  new export (why: an image without the empty frame around it); **Expand (px)** (0) adds frame pixels on each side of
+  Auto-crop's box or a drawn one, inside the frame (the request's `crop.expand`; no crop, none): the dashed box stays
+  the one the person moves, the footer's size has the Expand; the row shown only with a crop (Auto-crop on or a box: the
+  form's hidden `hasCrop`). Where the region encoded is not that box (an Expand; another output's region,
+  `models.export.region`: an animation's drawn crop made even or its fitted Auto-crop), the preview outlines it too,
+  dotted and muted, not a target (`encoded`, `data-export-encoded`). Why: the box moved and the picture encoded are both
+  seen, the handles stay on the one moved. The controls are v5's model (`CropControls`, the screenshot helper; the
+  author: the earlier three buttons' logic "doesn't make sense"): **Auto-crop** a switch, "Auto-crop On" / "Auto-crop
+  Off" (pressed while on): on, every render crops to its content and the box follows; turned off, the whole frame (v5
+  resets the crop as it turns off); off, **Crop** fits the content once (the content: pixels not the background drawn,
+  the shown one over the look's, as v5 crops against the canvas's) and **Reset crop** (shown only while a box is not the
+  whole frame, `cropped`) restores the whole frame, Auto-crop staying off; a box that is the whole frame is none. Each
+  change is one write of the request (one step), so the switch, the buttons, the box shown and the image exported always
+  agree; the controls a row under the preview's well (v5's place: never over the picture or the box's handles), the
+  switch at its start, Crop and Reset crop at its end; the picture centred in its well, the frame's aspect, at most 80
+  units high; Auto-crop's box shown only once the preview settled (the content box of its picture, EC-195), and Download
+  with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the
+  options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by
+  `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where shown (back and forth
+  keeps the pixels); Format (JPEG HDR, a JPEG with its gain map, everywhere; WebP only where the page encodes it:
+  `imageFormats`) and quality, v5's 0.9, JPEG HDR's headroom (v5's 4); Transparent not for JPEG nor JPEG HDR; Axes,
+  Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration time, sent as
+  `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its info, Copy as
+  its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at
+  once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for images, or the
+  write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
   text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy are what
   the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).

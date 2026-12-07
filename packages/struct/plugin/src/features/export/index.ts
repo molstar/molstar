@@ -30,7 +30,7 @@ import type { FrameRenderer, FrameRequest } from './render.js';
 import type { ImageLegend } from './legend-overlay.js';
 import type { Legend } from '../look/themes.js';
 
-export type { ExportPlan, ImageRequest, ImageResult, ImageSizePreset } from './plan.js';
+export type { AutoCrop, DrawnCrop, ExportPlan, ImageRequest, ImageResult, ImageSizePreset } from './plan.js';
 export type { FrameRenderer, FrameRequest } from './render.js';
 
 declare module '../../commands/table.js' {
@@ -62,10 +62,18 @@ export class ExportModel {
   readonly #plan = new State<ExportPlan | ExportRefusal | undefined>(undefined);
   readonly #preview = new State<ExportPreview>('idle');
   readonly #queue = new State<ExportQueue>({ waiting: [] });
+  readonly #region = new State<ExportRegion | undefined>(undefined);
   readonly request: ReadonlyState<ImageRequest & { output: ExportOutput }> = this.#request.asReadonly;
   readonly plan: ReadonlyState<ExportPlan | ExportRefusal | undefined> = this.#plan.asReadonly;
   readonly preview: ReadonlyState<ExportPreview> = this.#preview.asReadonly;
   readonly queue: ReadonlyState<ExportQueue> = this.#queue.asReadonly;
+  /**
+   * The region another output encodes (an animation's: a drawn crop made even, an Auto-crop fitted to it), fractions
+   * of the frame; none where it is the whole frame or not known (plugin › Canvas › Image, The frame renderer). Written
+   * by the picked output's view only (its last plan's, then its run's); cleared when the output picked changes, the
+   * view goes, or its plan is refused or its run fails or is cancelled. The preview outlines it.
+   */
+  readonly region: ReadonlyState<ExportRegion | undefined> = this.#region.asReadonly;
   #edited = false;
 
   constructor(
@@ -116,10 +124,23 @@ export class ExportModel {
     this.#preview.set(state);
   }
 
+  /** The region another output encodes (`region`), written by its view; none when it goes. */
+  setRegion(region: ExportRegion | undefined) {
+    this.#region.set(region);
+  }
+
   /** @internal The queue, written by the runs. */
   setQueue(q: ExportQueue) {
     this.#queue.set(q);
   }
+}
+
+/** A region of the frame, fractions of it. */
+export interface ExportRegion {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 export interface ExportRefusal {

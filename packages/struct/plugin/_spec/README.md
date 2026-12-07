@@ -2582,13 +2582,18 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   `canvasProps.renderer.backgroundColor`, or not transparent: a light theme's white read as content made the whole
   frame) with a margin of `config.export.crop.autoMargin` (5 %) of its size on each side, kept inside the frame
   (`withMargin`), at least `minPx` a side. Why the margin: the content box touched the drawing's edge (a ribbon cut at
-  the picture's border). PNG by core's deflate (the same bytes in the browser and in Node), raw RGBA; JPEG and WebP by
-  the platform's encoder (`OffscreenCanvas`), else `struct.export.format-unsupported`. JPEG HDR (`jpeg-hdr`, v5's): the
-  frame rendered again in the extended range (`ImagePass.getHdrImagePixels`, tiled as the standard one, cropped with it,
-  the legend's pixels its standard ones), its gain map against the standard image up to `headroom` (default 4, two
-  stops), both encoded as JPEG and written as one gain-map JPEG (`@molstar/io`'s `writeGainMapJpeg`); a plain JPEG and
-  `struct.export.no-hdr` where nothing is brighter than white or the device has no half-float images. Why: an HDR screen
-  shows the emitters, bloom and glow light brighter than white, as the canvas does.
+  the picture's border). **Expand**: a crop's `expand` (`{ x, y, width, height, expand }`, `{ auto: true, expand }`)
+  adds that many frame pixels on each side of the drawn box or of Auto-crop's (after its margin), kept inside the frame
+  (`expandRegion`, `drawnRegion`; default 0; under 0 or not a number `struct.export.bad-crop`, "Expand is a number of
+  pixels, 0 or more", `data: { expand }`: the crop's code, its own words). Why pixels, not a share of the box: the same
+  margin on every side whatever the box's shape, and the number reads as what the file gains. PNG by core's deflate (the
+  same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's encoder (`OffscreenCanvas`), else
+  `struct.export.format-unsupported`. JPEG HDR (`jpeg-hdr`, v5's): the frame rendered again in the extended range
+  (`ImagePass.getHdrImagePixels`, tiled as the standard one, cropped with it, the legend's pixels its standard ones),
+  its gain map against the standard image up to `headroom` (default 4, two stops), both encoded as JPEG and written as
+  one gain-map JPEG (`@molstar/io`'s `writeGainMapJpeg`); a plain JPEG and `struct.export.no-hdr` where nothing is
+  brighter than white or the device has no half-float images. Why: an HDR screen shows the emitters, bloom and glow
+  light brighter than white, as the canvas does.
 - **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
   crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames); for JPEG HDR the frame again as
   floats (with its tile and crop), the gain map and its gains. Streaming the crop and the rows is a TODO.
@@ -2598,9 +2603,19 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   pass's props set once (what cannot tile turned off with the one warning), the background prepared once; then
   `frame(signal?)` sets the props again (the pass is shared: a preview may run between frames) and reads the scene as it
   is now as raw RGBA, the overlays drawn in, aborted between tiles. The frames' part (`frameRegion`): a drawn crop's box
-  every frame, else the whole frame (an Auto-crop's box would jump, EC-396), its sides rounded down to multiples of the
-  request's `align` (an encoder's even sides, EC-394). The code is the image's chunk; the model's method alone is in the
-  minimal bundle.
+  every frame, else the whole frame (an Auto-crop's box would jump: a video's Auto-crop is its run's, the box every
+  frame fits given as a drawn crop, from `turnBox`, `drawnBox` and `autoRegion`), its sides made multiples of the
+  request's `align` (an encoder's even sides, EC-394): a crop's outward, a pixel more of the frame at its end (at its
+  start where the end is the frame's), the region encoded never cut (the preview outlines it); the whole frame's inward
+  (its edge: `rounded`, said). An image's crop is as drawn (no `align`). A `draft` request (a video's Auto-crop samples:
+  read for what they draw, not their light) renders without multi-sampling and with the path tracer off.
+  `models.export.region`: the region another output (an extension's: hence a public writer, `setRegion`) encodes,
+  fractions of the frame, none where it is the whole frame. The rule: only the picked output's view writes it, for the
+  current request (its plan's region, then its run's; cleared at once when the request changes, never an earlier run's
+  or a kept file's); it is cleared when the output picked changes (the image model, before the new one writes), when
+  that view goes (the panel closed, the output dropped) and when its plan is refused or its run fails or is cancelled;
+  readers (the viewer's preview, which outlines it) take it as the last plan's or run's region, never as live. The code
+  is the image's chunk; the model's method alone is in the minimal bundle.
 - **One at a time**: an export takes the lane (`output`): a second waits behind it (`config.export.queue: 'wait'`,
   listed in `models.export.queue.waiting`) or is blocked while one is in flight (`refuse`, `struct.export.busy`).
   Cancelled only by its signal, between tiles (`aborted`); there is no `export.cancel`. Progress: the run's `onProgress`

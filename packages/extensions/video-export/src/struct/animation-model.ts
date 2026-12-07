@@ -254,7 +254,9 @@ const codecLabel = (c: string) => VideoCodecs.find(([k]) => k === c)?.[1] ?? c;
 
 /** The footer's output line for a plan (EC-394, EC-396, EC-401; the encoder where it is the MP4 fallback). */
 export function outputLine(plan: VideoPlan): string {
-  const parts = [`${plan.width} × ${plan.height}`, `${plan.frames} frames`, `${plan.seconds.toFixed(1)} s`];
+  // a sampled Auto-crop's size is known when the run starts: the whole frame's at most
+  const size = `${plan.upTo ? 'up to ' : ''}${plan.width} × ${plan.height}`;
+  const parts = [size, `${plan.frames} frames`, `${plan.seconds.toFixed(1)} s`];
   if (plan.rounded && plan.rounded.width !== plan.width)
     parts.push(`${plan.rounded.width} → ${plan.width} px for ${codecLabel(plan.codec)}`);
   else if (plan.rounded) parts.push(`${plan.rounded.height} → ${plan.height} px for ${codecLabel(plan.codec)}`);
@@ -262,6 +264,15 @@ export function outputLine(plan: VideoPlan): string {
   if (plan.software) parts.push(`${codecLabel(plan.codec)} in software`);
   if (plan.unused?.length) parts.push(`${plan.unused.join(', ')} not used`);
   if (plan.silent) parts.push('Narration is not recorded');
+  return parts.join(' · ');
+}
+
+/** The info line for a saved file: its name and size, and the pixel an encoder's even sides cut (EC-394). */
+export function savedLine(r: VideoResult): string {
+  const parts = [`Saved ${r.file.name}`, mb(r.bytes)];
+  const codec = r.codec ? ` for ${codecLabel(r.codec)}` : '';
+  if (r.rounded && r.rounded.width !== r.width) parts.push(`${r.rounded.width} → ${r.width} px${codec}`);
+  else if (r.rounded) parts.push(`${r.rounded.height} → ${r.height} px${codec}`);
   return parts.join(' · ');
 }
 
@@ -311,7 +322,7 @@ export class AnimationModel {
       f.kind === 'ready'
         ? outputLine(f.plan)
         : f.kind === 'saved'
-          ? `Saved ${f.result.file.name} · ${mb(f.result.bytes)}`
+          ? savedLine(f.result)
           : f.kind === 'cancelled'
             ? 'Cancelled · nothing saved'
             : f.kind === 'refused' || f.kind === 'failed'
@@ -329,7 +340,14 @@ export class AnimationModel {
         this.form.disableChoices('animation', animationReasons(o));
         this.form.load({ ...this.form.values.value });
       }),
-      plugin.models.export.request.subscribe(() => void this.check()),
+      // the region the video encodes, outlined on the shared preview (plugin › Canvas › Image, The frame renderer:
+      // `models.export.region`): the current request's, never an earlier one's: gone at once when the request changes
+      // (a crop dragged, a size), then the dry run's; a run's (its fitted Auto-crop's) when it ends; none when refused,
+      // failed or cancelled; a kept file's (`video.last`) never
+      plugin.models.export.request.subscribe(() => {
+        plugin.models.export.setRegion(undefined);
+        void this.check();
+      }),
     );
     this.#pickAnimation(this.form.values.value.animation);
     // a file rendered before (this view or one closed meanwhile) shown with Save again and its x (EC-400)
@@ -482,6 +500,7 @@ export class AnimationModel {
     if (!keep) this.footer.set({ kind: 'checking' });
     const r = await this.#run(VideoCommandIds.export, this.args(), { dryRun: true });
     if (n !== this.#checks || this.#disposed || this.#rendering()) return;
+    this.plugin.models.export.setRegion(r.ok ? (r.value as VideoPlan).region : undefined);
     if (keep && this.footer.value === keep) return;
     this.footer.set(r.ok ? { kind: 'ready', plan: r.value as VideoPlan } : { kind: 'refused', reason: r.message });
   }
@@ -492,12 +511,18 @@ export class AnimationModel {
     const r = await this.#run(VideoCommandIds.export, this.args(), { origin: 'person' });
     if (!r.ok) {
       const cancelled = r.code === 'aborted';
-      if (!this.#disposed) this.footer.set(cancelled ? { kind: 'cancelled' } : { kind: 'failed', reason: r.message });
+      if (!this.#disposed) {
+        this.plugin.models.export.setRegion(undefined);
+        this.footer.set(cancelled ? { kind: 'cancelled' } : { kind: 'failed', reason: r.message });
+      }
       return cancelled ? 'Cancelled · nothing saved' : r.message;
     }
     // the run's result is the plugin's (`video.last`): saved even when the view went meanwhile, shown by the next one
     const result = r.value as VideoResult;
-    if (!this.#disposed) this.footer.set({ kind: 'saved', result });
+    if (!this.#disposed) {
+      this.plugin.models.export.setRegion(result.region);
+      this.footer.set({ kind: 'saved', result });
+    }
     await this.ports.save(result.file);
     return `Saved ${result.file.name} · ${mb(result.bytes)}`;
   }
@@ -520,5 +545,6 @@ export class AnimationModel {
   dispose() {
     this.#disposed = true;
     for (const s of this.#subs.splice(0)) s.unsubscribe();
+    this.plugin.models.export.setRegion(undefined);
   }
 }

@@ -25,9 +25,10 @@ they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`,
   step), `holds: true` (the busy overlay with its frames and Cancel), `restores: true` (it puts back what it changes:
   plugin › Commands › Effects), cancellable by its signal only (no `video.cancel`). Its `when`: a view attached
   (`struct.view.none`). Its dry run is the plan
-  `{ width, height, frames, seconds, fps, format, codec, animation, rounded?, crop, silent?, name }` or the refusal:
-  what the footer greys Render with. Result `{ file, width, height, frames, seconds, bytes }`; the file is the result's
-  and the model's (`last`, for Save again), never written by the plugin (a viewer saves it through its port).
+  `{ width, height, frames, seconds, fps, format, codec, animation, rounded?, crop, upTo?, region?, silent?, name }`
+  (`crop`: `drawn`, `auto`, `whole`) or the refusal: what the footer greys Render with. Result
+  `{ file, width, height, frames, seconds, bytes, region? }`; the file is the result's and the model's (`last`, for Save
+  again), never written by the plugin (a viewer saves it through its port).
 - **`video.encoders { width, height, fps }`**: a read; each format and codec the composed encoder offers at that size
   and rate, `ok` or its reason; `reason` "This browser cannot encode video" when none (EC-197); `quantization` when the
   encoder's own row replaces Quality (the WASM one). Cached by its args for the session.
@@ -60,13 +61,50 @@ unavailable option (`disableChoices`), the reason under the label, not picked.
 
 In order (`run.ts`): resolve the task, the frames (`ceil(length × fps)`, or the task's own) and the frame (the shared
 frame: the export model's request unless `frame` is given); the plan (the image path's, the frame renderer's own
-rounding, `frameRegion`, the sides rounded down to the codec's: even for H.264 and H.265, EC-394, before the codec is
-asked where it is known: MP4's H.264 or the one chosen, since H.264 refuses an odd side; a drawn crop every frame,
-Auto-crop the whole frame, EC-396); check the encoder (`resolveVideoParams`); the frame renderer (plugin › Canvas ›
-Image); hold the clock (plugin › Ports); start the task; then for each frame the task's frame, the clock stepped to
-`t0 + i × 1000 / fps` to the microsecond, `t0` a whole millisecond (never a sum of steps), the frame read as RGBA, added
-to the encoder at `i / fps`; finish. Progress: "Rendering frame 2 of 120", then "Finishing the file". Frames never wait
-for the screen (EC-309, EC-399).
+rounding, `frameRegion`, the sides made multiples of the codec's: even for H.264 and H.265, EC-394, before the codec is
+asked where it is known: MP4's H.264 or the one chosen, since H.264 refuses an odd side; a drawn crop's outward, a pixel
+more of the frame, the region encoded (the preview outlines it) never cut, so the output line says nothing; the whole
+frame's inward, said ("1291 → 1290 px for H.264"); a drawn crop every frame, Auto-crop's box below); check the encoder
+(`resolveVideoParams`); the frame renderer (plugin › Canvas › Image); hold the clock (plugin › Ports); start the task;
+then for each frame the task's frame, the clock stepped to `t0 + i × 1000 / fps` to the microsecond, `t0` a whole
+millisecond (never a sum of steps), the frame read as RGBA, added to the encoder at `i / fps`; finish. Progress:
+"Rendering frame 2 of 120", then "Finishing the file". Frames never wait for the screen (EC-309, EC-399).
+
+**Auto-crop** (the shared frame's `crop: 'auto'`, with its Expand) is the box every frame's drawing fits, one box for
+the whole video (a box per frame would jump), then Auto-crop's margin and the Expand (`autoRegion`), given to the frame
+renderer as a drawn crop (so made even outward as one, and the output line says no rounding for it):
+
+- **Spin, Rock**: the scene's sphere (`boundingSphereVisible`) grown to be centred at the camera's target (its radius
+  plus its centre's distance to it), projected at the frame's camera (`turnBox`): a turn about the target leaves that
+  sphere's outline in place, so every frame's drawing is inside it. Known before the run: the plan's size and `region`
+  are the box's. An empty scene or the camera inside the sphere: no Auto-crop to fit, Axes or Scale on or not: the
+  plan's `crop: 'whole'`, no `region`, no `upTo`. With Axes or Scale on, the box also holds the camera helper (drawn in
+  the frame's corner, as an image's Auto-crop keeps it): one frame read when the run starts, its drawn box joined to the
+  sphere's; the plan `upTo`.
+- **Story, Trajectory**: the union of the drawn boxes (`drawnBox`: what differs from the background drawn) of frames
+  read before the run: 8 (`SampledFrames`) spread over it, its first and last among them; a story (its frames the
+  clock's) stepped through every frame as the run steps it, and read again at each step's first frame. Why: a story
+  moves at most one step a clock frame, so 8 jumps of the clock reach 8 steps only, and stepping (no render) costs
+  little; a step's first frame is where its scene first draws. A trajectory sets its own frames: only the 8 are set.
+  Each read is a draft (`draft`: no multi-sampling, no path tracing: a sample is read for what it draws, not its light),
+  opaque, at 512 px on its long side in the frame's aspect (the short side at least `minPx`, the long one never past the
+  frame, never larger than the frame on either side: `sampleSize`), with the camera helper's overlays (axes, scale; the
+  legend is drawn after the crop, inside it); the union scaled to the frame outward. After the clock is held and the
+  scene saved: the task started, its frames at whole milliseconds (the run's `t0` stays one), stopped; then the view put
+  back as the restore does (the camera, the story's step and time, the story's model read again (`sync`) so its current
+  step is the one put back; an engine animation is played again only at the end), the encoder asked again at the fitted
+  size. Progress: "Fitting the crop". The plan cannot know the box (a dry run renders nothing): `upTo`, the whole
+  frame's size, "up to 1290 × 720" on the output line, no rounding note; the result's `region` is the box, and its
+  `rounded` where the box spans an odd side of the frame and is cut there by a pixel (said on the saved line: "Saved … ·
+  101 → 100 px for H.264"). A motion between reads that leaves the union is cut (the margin and the Expand are the
+  slack).
+- **Other** (an engine animation): the whole frame (EC-396). Why: stopping an engine animation does not put its scene
+  back, so a sampling pass would start the run from another scene.
+
+The region encoded where it is a crop (a drawn one made even, a fitted one) is the plan's `region` and the result's
+(fractions of the frame): the Animation side writes it to `models.export.region`: always the current request's (cleared
+at once when the request changes, then the dry run's; the run's when it ends; a kept file's, `video.last`, never: a view
+opened on one writes its own plan's), and the shared preview outlines it.
 
 ## The restore
 
@@ -118,16 +156,16 @@ args, under a command's own: `model.withDefaults`; the form opens on them), `con
 30 fps, the file held in memory until saved), `config.video.frameTimeoutMs` (10,000: how long a frame waits for its
 scene, a story's step or a trajectory's frame, before the run fails; never settle's 30 s silently).
 
-| Item                      | Default                                                                                  |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| animation                 | Story when there is a story; else Trajectory when a structure has frames; else Spin      |
-| Spin                      | 1 turn, 4 s, the view's up axis, counter-clockwise from above                            |
-| Rock                      | ±10°, 1 swing, 4 s, the up axis                                                          |
-| Story, Trajectory         | the whole story; a frame per video frame, once, forward, every structure with frames     |
-| frame rate, format, codec | 30 fps (1–120); MP4, H.264 (never another codec silently; another format: its first)     |
-| quality                   | High; Custom bitrate 8 Mbps, variable; keyframe interval 2 s; hardware acceleration auto |
-| size, crop, transparency  | the shared frame's, even sides for H.264 and H.265; a drawn crop, else the whole; opaque |
-| name                      | `<entries>_<animation>` with the format's extension (`1tqn_spin.mp4`)                    |
+| Item                      | Default                                                                                                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| animation                 | Story when there is a story; else Trajectory when a structure has frames; else Spin                                                                                         |
+| Spin                      | 1 turn, 4 s, the view's up axis, counter-clockwise from above                                                                                                               |
+| Rock                      | ±10°, 1 swing, 4 s, the up axis                                                                                                                                             |
+| Story, Trajectory         | the whole story; a frame per video frame, once, forward, every structure with frames                                                                                        |
+| frame rate, format, codec | 30 fps (1–120); MP4, H.264 (never another codec silently; another format: its first)                                                                                        |
+| quality                   | High; Custom bitrate 8 Mbps, variable; keyframe interval 2 s; hardware acceleration auto                                                                                    |
+| size, crop, transparency  | the shared frame's, even sides for H.264 and H.265 (a crop's outward); a drawn crop with its Expand, Auto-crop's box every frame fits (not Other's), else the whole; opaque |
+| name                      | `<entries>_<animation>` with the format's extension (`1tqn_spin.mp4`)                                                                                                       |
 
 ## Viewer part
 

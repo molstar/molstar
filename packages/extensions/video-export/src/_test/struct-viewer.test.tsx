@@ -192,6 +192,96 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
     }
   });
 
+  it('the region encoded written for the preview: the last plan’s, then the run’s; cleared when refused, cancelled, failed or the model goes', async () => {
+    const exp = plugin.models.export;
+    const before = exp.request.value.crop;
+    exp.edit({ crop: { x: 0.125, y: 0.125, width: 0.75, height: 0.75 } });
+    const m = new AnimationModel(plugin, ports);
+    const region = () => exp.region.value;
+    try {
+      m.form.set('length', 0.2);
+      await settle();
+      expect(m.footer.value.kind).toBe('ready');
+      expect(region()).toEqual({ x: 0.125, y: 0.125, width: 0.75, height: 0.75 });
+      // cancelled: none
+      gate = () => {
+        const task = plugin.models.tasks.list.value.find((t) => t.holds);
+        if (task) plugin.models.tasks.cancel(task.id);
+      };
+      expect(await m.render()).toBe('Cancelled · nothing saved');
+      expect(region()).toBeUndefined();
+      // a run to the end: the run's region
+      gate = undefined;
+      await m.render();
+      expect(m.footer.value.kind).toBe('saved');
+      expect(region()).toEqual({ x: 0.125, y: 0.125, width: 0.75, height: 0.75 });
+      // refused: none; checked again: the plan's
+      m.clear();
+      m.form.set('length', 601);
+      await settle();
+      expect(m.footer.value.kind).toBe('refused');
+      expect(region()).toBeUndefined();
+      m.form.set('length', 0.2);
+      await settle();
+      expect(region()).toBeDefined();
+      // failed: none
+      const create = backend.create;
+      backend.create = async () => {
+        throw new Error('no encoder');
+      };
+      try {
+        await m.render();
+      } finally {
+        backend.create = create;
+      }
+      expect(m.footer.value.kind).toBe('failed');
+      expect(region()).toBeUndefined();
+      m.clear();
+      await settle();
+      expect(region()).toBeDefined();
+    } finally {
+      gate = undefined;
+      m.dispose();
+      exp.edit({ crop: before });
+    }
+    // the model gone (the panel closed): none
+    expect(region()).toBeUndefined();
+  });
+
+  it('the region is the current request’s: a crop changed after a run, and a view opened on a kept file, never the earlier run’s', async () => {
+    const exp = plugin.models.export;
+    const before = exp.request.value.crop;
+    const a = { x: 0.125, y: 0.125, width: 0.75, height: 0.75 };
+    const b = { x: 0, y: 0, width: 0.75, height: 0.75 };
+    exp.edit({ crop: a });
+    let m = new AnimationModel(plugin, ports);
+    try {
+      m.form.set('length', 0.2);
+      await settle();
+      await m.render();
+      expect(m.footer.value.kind).toBe('saved');
+      expect(exp.region.value).toEqual(a);
+      // the crop moved while the file is kept: the earlier region gone at once, then the new plan's
+      exp.edit({ crop: b });
+      expect(exp.region.value).toBeUndefined();
+      await settle();
+      expect(m.footer.value.kind).toBe('saved');
+      expect(exp.region.value).toEqual(b);
+      // a view opened again on the kept file (`video.last`, made with `a`): the request's region, `b`
+      m.dispose();
+      expect(exp.region.value).toBeUndefined();
+      m = new AnimationModel(plugin, ports);
+      expect(m.footer.value.kind).toBe('saved');
+      expect(exp.region.value).toBeUndefined();
+      await settle();
+      expect(exp.region.value).toEqual(b);
+    } finally {
+      m.clear();
+      m.dispose();
+      exp.edit({ crop: before });
+    }
+  });
+
   it('each task’s form; v5’s presets set the frame rate and the quality; the line’s rounding and narration (EC-394, EC-401)', async () => {
     const m = new AnimationModel(plugin, ports);
     try {
@@ -218,6 +308,10 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
       );
       expect(outputLine({ ...plan, rounded: undefined, codec: 'vp9', silent: true } as VideoPlan)).toBe(
         '1288 × 720 · 120 frames · 4.0 s · Narration is not recorded',
+      );
+      // a story's Auto-crop, sampled when the run starts: the whole frame's size at most
+      expect(outputLine({ ...plan, rounded: undefined, codec: 'vp9', crop: 'auto', upTo: true } as VideoPlan)).toBe(
+        'up to 1288 × 720 · 120 frames · 4.0 s',
       );
     } finally {
       m.dispose();

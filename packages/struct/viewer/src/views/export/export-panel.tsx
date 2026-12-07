@@ -78,6 +78,12 @@ defineStyles(
     height: 100%;
     pointer-events: none;
   }
+  /* the region encoded where it is not the box moved (an Expand, an animation's fitted box): quieter, not a target */
+  ${R} [data-export-encoded] {
+    position: absolute;
+    border: 1px dotted var(--msui-text-muted);
+    pointer-events: none;
+  }
   ${R} [data-export-crop] {
     position: absolute;
     border: 1px dashed var(--msui-text);
@@ -194,7 +200,7 @@ const PreviewMostHeight = 'calc(80 * var(--msui-unit))';
 
 /**
  * The preview: the frame's picture centred in its well, the dashed crop box over it with a handle on each edge and
- * corner; under the well, the crop's controls (v5's `CropControls`): the Auto-crop switch, and with it off Crop and,
+ * corner, the region encoded where it differs (`encoded`) a quieter dotted outline; under the well, the crop's controls (v5's `CropControls`): the Auto-crop switch, and with it off Crop and,
  * while the box is not the whole frame, Reset crop. A drag on a handle resizes the box, inside it moves it, outside
  * draws a new one (a manual crop: Auto-crop off); the pointer's down takes no selection (the page's selection over the
  * picture was the "selected" tint).
@@ -273,6 +279,7 @@ export function Preview(props: { model: ExportImageModel; image: ReadonlyState<s
       onKeyDown={key}
     >
       <Show when={props.image}>{(src) => <img src={src} alt="" draggable={false} />}</Show>
+      <Show when={model.encoded}>{(c) => <div data-export-encoded="" style={style(c)} />}</Show>
       <Show when={box}>
         {(c) => (
           <div data-export-crop="" style={style(c)}>

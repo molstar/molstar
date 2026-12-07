@@ -18,11 +18,14 @@ import { codedError } from '../../reporting/errors.js';
 import type { CanvasConfig } from '../canvas/config.js';
 import type { CanvasLook } from '../canvas/look.js';
 import {
+  cropExpand,
   DefaultHdrHeadroom,
   DefaultImageQuality,
+  drawnCrop,
   type ExportPlan,
   type ImageRequest,
   type ImageResult,
+  isAutoCrop,
 } from './plan.js';
 import { gridOf, type PlanEnv } from './plan.js';
 import { drawLegends, type ImageLegend } from './legend-overlay.js';
@@ -45,7 +48,7 @@ export interface RenderEnv extends PlanEnv {
 }
 
 /** The image pass's props: the canvas's (the image as the canvas draws it), the look's background, the request's. */
-function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly string[]): Partial<ImageProps> {
+function passProps(c: Canvas3D, req: FrameRequest, env: RenderEnv, off: readonly string[]): Partial<ImageProps> {
   const p = c.props;
   const postprocessing = { ...p.postprocessing };
   if (off.includes('bloom')) postprocessing.bloom = { name: 'off', params: {} };
@@ -67,7 +70,8 @@ function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly
       axes: req.overlays?.axes ? p.camera.helper.axes : { name: 'off', params: {} },
       scale: req.overlays?.scale ? p.camera.helper.scale : { name: 'off', params: {} },
     } as ImageProps['cameraHelper'],
-    multiSample: { ...p.multiSample, mode: 'on', reuseOcclusion: false },
+    // a draft (a sample read for what it draws, not its light): no multi-sampling, no path tracing
+    multiSample: { ...p.multiSample, mode: req.draft ? 'off' : 'on', reuseOcclusion: false },
     postprocessing,
     marking: { ...p.marking },
     clipGhost: p.clipGhost,
@@ -75,7 +79,7 @@ function passProps(c: Canvas3D, req: ImageRequest, env: RenderEnv, off: readonly
     volumeResolutionScale: p.volumeResolutionScale,
     illumination: {
       ...p.illumination,
-      enabled: p.illumination.enabled && !off.includes('illumination'),
+      enabled: p.illumination.enabled && !off.includes('illumination') && !req.draft,
       maxIterations: iterations,
       ...(ill?.targetIterationTimeMs ? { targetFps: 1000 / ill.targetIterationTimeMs } : {}),
     },
@@ -122,6 +126,20 @@ export function contentBox(px: Uint8Array, w: number, h: number, background: num
 }
 
 /**
+ * The box of what `c` drew in `px` (`w` × `h` RGBA): against the background as the picture has it (tone mapping maps
+ * it), the canvas's where its corners differ; transparent: the pixels not transparent.
+ */
+export function drawnBox(
+  px: Uint8Array,
+  w: number,
+  h: number,
+  c: Pick<Canvas3D, 'props'>,
+  transparent: boolean,
+): ImageRect {
+  return contentBox(px, w, h, ImagePass.backgroundIn(px, w, h, drawnBackground(c)), transparent);
+}
+
+/**
  * `r` grown by `margin` of its size on each side, kept inside the frame `w` × `h` (Auto-crop's margin,
  * `config.export.crop.autoMargin`): what is drawn never touches the picture's edge.
  */
@@ -132,6 +150,22 @@ export function withMargin(r: ImageRect, w: number, h: number, margin: number): 
   const x1 = Math.min(w, Math.ceil(r.x + r.width + r.width * margin));
   const y1 = Math.min(h, Math.ceil(r.y + r.height + r.height * margin));
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/** `r` grown by `px` frame pixels on each side (a crop's Expand), kept inside the frame `w` × `h`. */
+export function expandRegion(r: ImageRect, w: number, h: number, px: number): ImageRect {
+  if (!(px > 0)) return r;
+  const x0 = Math.max(0, r.x - px);
+  const y0 = Math.max(0, r.y - px);
+  const x1 = Math.min(w, r.x + r.width + px);
+  const y1 = Math.min(h, r.y + r.height + px);
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}
+
+/** A request's drawn crop in the frame's pixels with its Expand; none without one (no crop, Auto-crop). */
+export function drawnRegion(crop: ImageRequest['crop'], w: number, h: number): ImageRect | undefined {
+  const box = drawnCrop(crop);
+  return box ? expandRegion(cropRegion(box, w, h), w, h, cropExpand(crop)) : undefined;
 }
 
 function cropPixels<T extends Uint8Array | Float32Array>(px: T, w: number, r: ImageRect): T {
@@ -166,6 +200,56 @@ function atLeast(r: ImageRect, w: number, h: number, minPx: number): ImageRect {
   const [x, width] = grow(r.x, r.width, w);
   const [y, height] = grow(r.y, r.height, h);
   return { x, y, width, height };
+}
+
+/**
+ * Auto-crop's region of a `w` × `h` frame from the box of what is drawn (its pixels): Auto-crop's margin
+ * (`config.export.crop.autoMargin`), then the request's Expand, at least `config.export.crop.minPx` a side, inside the
+ * frame. An image's, and a video's from the box every frame fits.
+ */
+export function autoRegion(
+  box: ImageRect,
+  w: number,
+  h: number,
+  crop: ImageRequest['crop'],
+  config: Pick<CanvasConfig['export']['crop'], 'autoMargin' | 'minPx'>,
+): ImageRect {
+  return atLeast(expandRegion(withMargin(box, w, h, config.autoMargin), w, h, cropExpand(crop)), w, h, config.minPx);
+}
+
+/** A sphere and a camera, as the engine has them (`fov` in radians, vertical). */
+export interface TurnView {
+  readonly sphere: { readonly center: ArrayLike<number>; readonly radius: number };
+  readonly camera: {
+    readonly position: ArrayLike<number>;
+    readonly target: ArrayLike<number>;
+    readonly fov: number;
+    readonly mode: 'perspective' | 'orthographic';
+  };
+}
+
+const dist = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/**
+ * The box of a `w` × `h` frame a turn of the camera about its target keeps the drawing in (a video's Spin and Rock):
+ * the scene's sphere grown to be centred at the target (its radius plus its centre's distance), which a turn about the
+ * target leaves in place, projected at the camera (the target is the frame's middle). The whole frame where the camera
+ * is inside it or the scene is empty.
+ */
+export function turnBox({ sphere, camera }: TurnView, w: number, h: number): ImageRect {
+  const whole = { x: 0, y: 0, width: w, height: h };
+  const d = dist(camera.position, camera.target);
+  const r = sphere.radius + dist(sphere.center, camera.target);
+  const t = Math.tan(camera.fov / 2);
+  if (!(sphere.radius > 0 && d > 0 && t > 0) || (camera.mode === 'perspective' && r >= d)) return whole;
+  // the outline's half-height in the frame's height: its tangent cone (perspective), its radius (orthographic)
+  const k = camera.mode === 'perspective' ? r / Math.sqrt(d * d - r * r) / t : r / (d * t);
+  const px = (k * h) / 2;
+  const x0 = Math.max(0, Math.floor(w / 2 - px));
+  const y0 = Math.max(0, Math.floor(h / 2 - px));
+  const x1 = Math.min(w, Math.ceil(w / 2 + px));
+  const y1 = Math.min(h, Math.ceil(h / 2 + px));
+  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : whole;
 }
 
 /** The browser's encoding of `px` (`w` × `h`) as `type`: JPEG and WebP. */
@@ -227,7 +311,7 @@ function overlayInto(hdr: Float32Array, before: Uint8Array, after: Uint8Array) {
 }
 
 /** The pass made ready for `plan` (props once: what cannot tile turned off with one warning, or refused). */
-function prepare(req: ImageRequest, plan: ExportPlan, env: RenderEnv) {
+function prepare(req: FrameRequest, plan: ExportPlan, env: RenderEnv) {
   const c = env.canvas3d;
   const grid = gridOf(plan.width, plan.height, { ...env, maxTarget: ImagePass.maxTargetSize(c.graphics) });
   let pass = Passes.get(c);
@@ -252,8 +336,7 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
   const c = env.canvas3d;
   const { width: w, height: h } = plan;
   const { pass, grid, off } = prepare(req, plan, env);
-  const box = typeof req.crop === 'object' ? req.crop : undefined;
-  const region = box ? cropRegion(box, w, h) : undefined;
+  const region = drawnRegion(req.crop, w, h);
   c.commit(true);
   await pass.updateBackground();
   const pixels = await pass.getPixels(SyncRuntimeContext, w, h, {
@@ -280,19 +363,14 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
         )?.array
       : undefined;
   let { data, width, height } = pixels;
-  if (req.crop === 'auto') {
+  if (isAutoCrop(req.crop)) {
     const transparent = req.transparent ?? env.look.background.transparent;
-    const r = atLeast(
-      withMargin(
-        // the background as the picture has it (tone mapping maps it), the canvas's where its corners differ
-        contentBox(data, width, height, ImagePass.backgroundIn(data, width, height, drawnBackground(c)), transparent),
-        width,
-        height,
-        env.config.export.crop.autoMargin,
-      ),
+    const r = autoRegion(
+      drawnBox(data, width, height, c, transparent),
       width,
       height,
-      env.config.export.crop.minPx,
+      req.crop,
+      env.config.export.crop,
     );
     data = cropPixels(data, width, r);
     if (hdr) hdr = cropPixels(hdr, width, r);
@@ -311,9 +389,23 @@ export async function renderImage(req: ImageRequest, plan: ExportPlan, env: Rend
 }
 
 /**
+ * A side `[start, start + size)` of a frame `max` long made a multiple of `a`: outward (a pixel more of the frame, at the
+ * end, else at the start where the end is the frame's), inward only where the frame is shorter than that (its edge).
+ */
+function alignSide(start: number, size: number, max: number, a: number): readonly [number, number] {
+  const out = Math.ceil(size / a) * a;
+  if (out <= max) {
+    const end = Math.min(max, start + out);
+    return [end - out, out];
+  }
+  const down = Math.min(max, Math.max(a, Math.floor(max / a) * a));
+  return [Math.max(0, Math.min(start, max - down)), down];
+}
+
+/**
  * The part of a `width` × `height` frame a frame renderer reads (plugin › Canvas › Image, The frame renderer): a drawn
- * crop's box, else the whole frame (an Auto-crop's box would move from frame to frame), its sides rounded down to
- * multiples of `align` (an encoder's: even sides for H.264).
+ * crop's box with its Expand, else the whole frame (an Auto-crop's box would move from frame to frame), its sides made multiples of
+ * `align` (an encoder's: even sides for H.264): a crop's outward, the whole frame's inward (`rounded`: a side cut).
  */
 export function frameRegion(
   width: number,
@@ -321,27 +413,26 @@ export function frameRegion(
   crop: ImageRequest['crop'],
   align = 1,
 ): ImageRect & { readonly rounded: boolean } {
-  const r = typeof crop === 'object' ? cropRegion(crop, width, height) : { x: 0, y: 0, width, height };
+  const r = drawnRegion(crop, width, height) ?? { x: 0, y: 0, width, height };
   const a = Math.max(1, Math.floor(align));
-  const w = Math.max(a, Math.floor(r.width / a) * a);
-  const h = Math.max(a, Math.floor(r.height / a) * a);
-  return {
-    x: r.x,
-    y: r.y,
-    width: Math.min(w, width - r.x),
-    height: Math.min(h, height - r.y),
-    rounded: w !== r.width || h !== r.height,
-  };
+  const [x, w] = alignSide(r.x, r.width, width, a);
+  const [y, h] = alignSide(r.y, r.height, height, a);
+  return { x, y, width: w, height: h, rounded: w < r.width || h < r.height };
 }
 
-/** A frame renderer's request: an image request whose sides are rounded down to multiples of `align`. */
+/** A frame renderer's request: an image request whose sides are made multiples of `align` (`frameRegion`). */
 export interface FrameRequest extends ImageRequest {
   readonly align?: number;
+  /**
+   * A draft: what the frame draws, not its light (a video's Auto-crop samples): no multi-sampling, the path tracer
+   * off.
+   */
+  readonly draft?: boolean;
 }
 
 /** Frames read one by one with the plan resolved once and the pass prepared once (plugin › Canvas › Image). */
 export interface FrameRenderer {
-  /** The frames' size: the plan's, or the crop's, rounded to `align`. */
+  /** The frames' size: the plan's, or the crop's, made multiples of `align` (`frameRegion`). */
   readonly width: number;
   readonly height: number;
   readonly plan: ExportPlan;
