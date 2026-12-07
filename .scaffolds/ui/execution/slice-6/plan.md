@@ -136,3 +136,6 @@ CANARIES, QUESTIONS and RESIDUE after Gate 0; FIXES after GATE 1.
 
 Re-planned 2026-12-07: Gate 0 agreed, its nine questions as recommended (the authors: "as recommended, start slice 6");
 the screen-effects extension in Struct\* filed for its authors (question 8).
+
+Re-planned 2026-12-07: a range's count said, through one shared announcer in `@molstar/ui` (the authors, asked at
+GATE 1: "Yes, add it"): lane ANNOUNCE, before GATE 1's look.
