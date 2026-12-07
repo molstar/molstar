@@ -96,7 +96,7 @@ renderer as a drawn crop (so made even outward as one, and the output line says 
   size. Progress: "Fitting the crop". The plan cannot know the box (a dry run renders nothing): `upTo`, the whole
   frame's size, "up to 1290 × 720" on the output line, no rounding note; the result's `region` is the box, and its
   `rounded` where the box spans an odd side of the frame and is cut there by a pixel (said on the saved line: "Saved … ·
-  101 → 100 px for H.264"). A motion between reads that leaves the union is cut (the margin and the Expand are the
+  101 → 100 px for H.264"; both sides cut: "101 × 77 → 100 × 76 px for H.264", as the output line says it). A motion between reads that leaves the union is cut (the margin and the Expand are the
   slack).
 - **Other** (an engine animation): the whole frame (EC-396). Why: stopping an engine animation does not put its scene
   back, so a sampling pass would start the run from another scene.
