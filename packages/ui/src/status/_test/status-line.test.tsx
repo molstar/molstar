@@ -185,7 +185,7 @@ describe('StatusLine', () => {
     (host.querySelector('button[data-tip="Show the problems in the log"]') as HTMLButtonElement).click();
     expect(opened).toHaveBeenCalledWith('error');
     expect(status.log.filter.value).toEqual({ kinds: ['warning', 'error'] });
-    status.post('loaded 1iep', 'info');
+    status.post('loaded s-106', 'info');
     flush();
     (host.querySelector('button[data-tip="Show the log"]') as HTMLButtonElement).click();
     expect(opened).toHaveBeenCalledTimes(2);

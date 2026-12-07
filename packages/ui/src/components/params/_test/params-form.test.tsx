@@ -98,13 +98,13 @@ describe('ParamsForm', () => {
     const pick = container.querySelector('button') as HTMLButtonElement;
     expect(pick.textContent).toContain('Select files…');
 
-    const files = [new File(['a'], 's-101.cif'), new File(['b'], 'emd_2984.map')];
+    const files = [new File(['a'], 's-101.dat'), new File(['b'], 'grid-2984.dat')];
     const drop = new Event('drop', { bubbles: true, cancelable: true });
     Object.defineProperty(drop, 'dataTransfer', { value: { types: ['Files'], files } });
     pick.dispatchEvent(drop);
     await flush();
-    expect((form.values.value as any).files.map((f: any) => f.name)).toEqual(['s-101.cif', 'emd_2984.map']);
-    expect(pick.textContent).toContain('2 files · s-101.cif, emd_2984.map');
+    expect((form.values.value as any).files.map((f: any) => f.name)).toEqual(['s-101.dat', 'grid-2984.dat']);
+    expect(pick.textContent).toContain('2 files · s-101.dat, grid-2984.dat');
 
     (container.querySelector('button[aria-label=Clear]') as HTMLButtonElement).click();
     await flush();

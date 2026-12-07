@@ -33,7 +33,7 @@ const Tour: readonly Step[] = [
     title: 'The deep pocket',
     description: 'A deep cleft between the two domains, lined with *graded* beads.',
   },
-  { title: 'The cluster', description: '## The cluster\n\nHeld by three hydrogen bonds and a salt bridge.' },
+  { title: 'The cluster', description: '## The cluster\n\nHeld by three ties and a clasp.' },
   { title: 'Conservation', description: 'Beads colored from variable (light) to conserved (dark).' },
   { title: 'Summary', description: 'Back to the whole scene.' },
 ];

@@ -31,10 +31,10 @@ describe('TextInput', () => {
     const { input } = mount(() => <TextInput value={value} placeholder={placeholder} onInput={onInput} />);
     expect(input.value).toBe('s-101');
     expect(input.placeholder).toBe('Archive ID');
-    value.set('7bv2');
+    value.set('id-72');
     placeholder.set('');
     flush();
-    expect(input.value).toBe('7bv2');
+    expect(input.value).toBe('id-72');
     expect(input.hasAttribute('placeholder')).toBe(false);
     input.value = 's-102';
     input.dispatchEvent(new Event('input', { bubbles: true }));

@@ -25,7 +25,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const Path: BreadcrumbStep[] = ['Scene', 'Model 1', 'Strand A', 'Bead ALA 12', 'Grain CA'].map((label, i) => ({
+const Path: BreadcrumbStep[] = ['Scene', 'Model 1', 'Strand A', 'Bead Key 12', 'Grain A1'].map((label, i) => ({
   id: `s${i}`,
   label,
 }));
@@ -52,10 +52,10 @@ describe('Breadcrumb', () => {
     const t = mount(Path);
     await Promise.resolve();
     expect(t.nav.getAttribute('aria-label')).toBe('Path');
-    expect(t.labels()).toEqual(['Scene', 'Model 1', 'Strand A', 'Bead ALA 12', 'Grain CA']);
+    expect(t.labels()).toEqual(['Scene', 'Model 1', 'Strand A', 'Bead Key 12', 'Grain A1']);
     const buttons = [...t.nav.querySelectorAll('button')];
     expect(buttons.map((b) => b.getAttribute('aria-current'))).toEqual([null, null, null, null, 'page']);
-    expect(buttons[3].getAttribute('data-tip')).toBe('Bead ALA 12');
+    expect(buttons[3].getAttribute('data-tip')).toBe('Bead Key 12');
     expect(t.nav.querySelectorAll('[aria-hidden="true"] svg')).toHaveLength(4);
     buttons[1].click();
     expect(t.go).toHaveBeenCalledWith(Path[1]);
@@ -66,18 +66,18 @@ describe('Breadcrumb', () => {
     // all of it: 5 buttons (8 + 8 × the characters) and 4 chevrons = 408 px; the ellipsis 16 px
     const t = mount(Path, 370);
     await Promise.resolve();
-    expect(t.labels()).toEqual(['Scene', 'Model 1', '…', 'Bead ALA 12', 'Grain CA']);
+    expect(t.labels()).toEqual(['Scene', 'Model 1', '…', 'Bead Key 12', 'Grain A1']);
     const more = t.nav.querySelector<HTMLElement>('[data-ellipsis]')!;
     expect(more.getAttribute('aria-label')).toBe('1 more step');
     expect(more.getAttribute('data-tip')).toBe('Strand A');
     const narrower = mount(Path, 300);
     await Promise.resolve();
-    expect(narrower.labels()).toEqual(['Scene', '…', 'Bead ALA 12', 'Grain CA']);
+    expect(narrower.labels()).toEqual(['Scene', '…', 'Bead Key 12', 'Grain A1']);
     const tight = mount(Path, 200);
     await Promise.resolve();
-    expect(tight.labels()).toEqual(['Scene', '…', 'Grain CA']);
+    expect(tight.labels()).toEqual(['Scene', '…', 'Grain A1']);
     expect(tight.nav.querySelector('[data-ellipsis]')!.getAttribute('data-tip')).toBe(
-      'Model 1 › Strand A › Bead ALA 12',
+      'Model 1 › Strand A › Bead Key 12',
     );
   });
 
@@ -87,7 +87,7 @@ describe('Breadcrumb', () => {
     t.nav.querySelector<HTMLElement>('[data-ellipsis]')!.click();
     flush();
     const items = [...document.querySelectorAll<HTMLElement>('[role=menuitem]')];
-    expect(items.map((i) => i.textContent)).toEqual(['Model 1', 'Strand A', 'Bead ALA 12']);
+    expect(items.map((i) => i.textContent)).toEqual(['Model 1', 'Strand A', 'Bead Key 12']);
     items[1].click();
     flush();
     expect(t.go).toHaveBeenCalledWith(Path[2]);
@@ -100,7 +100,7 @@ describe('Breadcrumb', () => {
     expect(t.labels()).toEqual(['Scene', 'Model 1']);
     steps.set(Path);
     flush();
-    expect(t.labels()).toEqual(['Scene', '…', 'Grain CA']);
+    expect(t.labels()).toEqual(['Scene', '…', 'Grain A1']);
   });
 
   it('cutToFit grows the hidden run around the middle, one step at a time', () => {
@@ -235,7 +235,7 @@ describe('Breadcrumb', () => {
     expect(t.labels()).toHaveLength(5);
     width = 200;
     for (const fn of callbacks) fn([], {} as ResizeObserver);
-    expect(t.labels()).toEqual(['Scene', '…', 'Grain CA']);
+    expect(t.labels()).toEqual(['Scene', '…', 'Grain A1']);
     const css = readFileSync(path.resolve(import.meta.dirname, '../breadcrumb.module.css'), 'utf8');
     const own = css.slice(css.indexOf('\n.breadcrumb {'), css.indexOf('\n}', css.indexOf('\n.breadcrumb {')));
     expect(own).toMatch(/flex: 1 1 auto;/);

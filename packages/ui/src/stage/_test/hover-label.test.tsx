@@ -47,7 +47,7 @@ afterEach(() => {
   queue = [];
 });
 
-async function mount(placement: 'corner' | 'top-right' | 'cursor', initial: readonly HoverLine[] = ['ALA 12']) {
+async function mount(placement: 'corner' | 'top-right' | 'cursor', initial: readonly HoverLine[] = ['Item 12']) {
   const area = document.createElement('div');
   document.body.append(area);
   const lines = new State<readonly HoverLine[]>(initial);
@@ -181,7 +181,7 @@ describe('hover label placement', () => {
 describe('hover label content', () => {
   it('renders runs as elements, never as markup', async () => {
     const { label } = await mount('corner', [
-      { runs: [{ text: 'PHE', bold: true }, { text: ' <img src=x onerror=alert(1)>' }] },
+      { runs: [{ text: 'Tag', bold: true }, { text: ' <img src=x onerror=alert(1)>' }] },
       {
         runs: [
           { text: 'H', code: true },
@@ -189,7 +189,7 @@ describe('hover label content', () => {
         ],
       },
     ]);
-    expect(label.querySelector('strong')?.textContent).toBe('PHE');
+    expect(label.querySelector('strong')?.textContent).toBe('Tag');
     expect(label.querySelector('code')?.textContent).toBe('H');
     expect(label.querySelector('sub')?.textContent).toBe('2');
     expect(label.querySelector('img')).toBeNull();
@@ -198,7 +198,7 @@ describe('hover label content', () => {
 
   it('takes its first line as the title, plain or formatted; an item is indented', async () => {
     const { label } = await mount('corner', [
-      { runs: [{ text: 'PHE 12', bold: true }] },
+      { runs: [{ text: 'Tag 12', bold: true }] },
       'Strand A',
       { item: true, runs: [{ text: '• cluster' }] },
     ]);
@@ -208,7 +208,7 @@ describe('hover label content', () => {
       classes.secondary,
       `${classes.secondary} ${classes.item}`,
     ]);
-    const plain = await mount('corner', ['ALA 12', 'Strand B']);
+    const plain = await mount('corner', ['Item 12', 'Strand B']);
     expect(plain.label.firstElementChild?.firstElementChild?.className).toBe(classes.primary);
   });
 
@@ -221,11 +221,11 @@ describe('hover label content', () => {
   it('keeps the last label a frame when it empties, and swaps in the next without hiding', async () => {
     const { label, lines } = await mount('corner');
     lines.set([]);
-    expect(label.textContent).toBe('ALA 12');
-    lines.set(['GLY 13']);
-    expect(label.textContent).toBe('GLY 13');
+    expect(label.textContent).toBe('Item 12');
+    lines.set(['Item 13']);
+    expect(label.textContent).toBe('Item 13');
     frame();
-    expect(label.textContent).toBe('GLY 13');
+    expect(label.textContent).toBe('Item 13');
   });
 });
 
@@ -241,7 +241,7 @@ describe('hover label frames', () => {
       frame();
       expect(shown()).toBe(false);
       expect(label.getAttribute('aria-hidden')).toBe('true');
-      expect(label.textContent).toBe('ALA 12');
+      expect(label.textContent).toBe('Item 12');
     });
 
     it(`${placement}: the pointer gone, hides one frame later; back within the frame, stays`, async () => {

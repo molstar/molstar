@@ -558,8 +558,9 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
 - **Struct\*'s words in labels are its own** (`commands/label-words.ts`, `StructLabelWords`): the initialisms `pdb`,
   `cif`, `nmr`, `em`, `rmsd`, `sasa`, `dna`, `rna` and the spellings `PDBe`, `3-10` (`threeTenHelix` → "3-10 helix"),
   added to ui's label rule (`addLabelWords`, ui's styles §2) by `addStructLabelWords()` where the glyphs are registered
-  (Icons). Again is a no-op. Why: `nameToLabel` runs in the forms, the params rows, the command sentences and Struct\*'s
-  own words; ui keeps the web's and drawing's words only.
+  (Icons). Again is a no-op; never removed: the plugin's registrations are global for the page, as the glyphs' are. Why:
+  `nameToLabel` runs in the forms, the params rows, the command sentences and Struct\*'s own words; ui keeps the web's
+  and drawing's words only.
 
 ### Effects
 

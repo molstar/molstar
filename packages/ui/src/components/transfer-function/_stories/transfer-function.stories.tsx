@@ -45,7 +45,7 @@ const Palettes: readonly TransferPalette[] = [
 ];
 
 /**
- * A direct volume of an electron field map: the opacity (a log axis) over the histogram's long right tail, two
+ * A direct volume of a scanned field map: the opacity (a log axis) over the histogram's long right tail, two
  * peaks in their colors. Drag a point, press on the plot to add one, double-click or Delete to remove one; a handle
  * under the bar opens its point's color; Presets and the palette recolor or reshape the curve.
  */

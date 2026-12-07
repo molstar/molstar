@@ -28,7 +28,7 @@ function differenceValues(n = 80_000): Float64Array {
   return base.map((v, i) => (i % 40 === 0 ? (i % 80 === 0 ? 1 : -1) * (tails[i] - 0.1) * 0.6 : v));
 }
 
-/** An electron field map: one level at 1.5 σ on the long right tail. Drag on the plot or use the arrow keys. */
+/** A scanned field map: one level at 1.5 σ on the long right tail. Drag on the plot or use the arrow keys. */
 export const Field: StoryObj = {
   render: () =>
     story(() => {
@@ -71,19 +71,19 @@ export const DifferenceMap: StoryObj = {
       const { stats, histogram } = fieldData(differenceValues());
       const unit = state<ValueUnit>('sigma');
       const levels = state<readonly IsoLevel[]>([
-        { id: 'plus', label: 'Fo-Fc (+)', value: stats.mean + 3 * stats.sigma, color: 0x2ca02c },
-        { id: 'minus', label: 'Fo-Fc (−)', value: stats.mean - 3 * stats.sigma, color: 0xd62728, hidden: true },
+        { id: 'plus', label: 'Diff (+)', value: stats.mean + 3 * stats.sigma, color: 0x2ca02c },
+        { id: 'minus', label: 'Diff (−)', value: stats.mean - 3 * stats.sigma, color: 0xd62728, hidden: true },
       ]);
       const field = fieldData();
       const second = state<readonly IsoLevel[]>([
-        { id: 'surface', label: '2Fo-Fc', value: field.stats.mean + field.stats.sigma, color: 0x3362b2 },
+        { id: 'surface', label: 'Main', value: field.stats.mean + field.stats.sigma, color: 0x3362b2 },
       ]);
       const set = (s: typeof levels) => (id: string, value: number) =>
         s.set(s.value.map((l) => (l.id === id ? { ...l, value } : l)));
       return (
         <div ref={(el: HTMLElement) => onCleanup(installTooltips(el))} class="msui-surface" style={panel}>
           <IsoLevelControl
-            title="Fo-Fc"
+            title="Diff"
             stats={stats}
             histogram={histogram}
             levels={levels}
@@ -91,7 +91,7 @@ export const DifferenceMap: StoryObj = {
             onChange={set(levels)}
           />
           <IsoLevelControl
-            title="2Fo-Fc"
+            title="Main"
             stats={field.stats}
             histogram={field.histogram}
             levels={second}

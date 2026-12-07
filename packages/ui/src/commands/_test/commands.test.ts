@@ -454,11 +454,11 @@ describe('keybindings', () => {
 describe('forms that follow their values', () => {
   const SOURCES = [
     { value: 'archive', label: 'Archive entry' },
-    { value: 'ihm', label: 'Integrative (Archive-IHM)' },
+    { value: 'composite', label: 'Integrative (Archive-Composite)' },
   ];
-  const loadFields = (ihm: boolean): TestField[] => [
-    { id: 'entry', label: ihm ? 'Archive-IHM id' : 'id or file', format: 't.text' },
-    ...(ihm ? [{ id: 'model', before: 'model', label: 'model', optional: true }] : []),
+  const loadFields = (composite: boolean): TestField[] => [
+    { id: 'entry', label: composite ? 'Archive-Composite id' : 'id or file', format: 't.text' },
+    ...(composite ? [{ id: 'model', before: 'model', label: 'model', optional: true }] : []),
     { id: 'source', before: 'from', label: 'source', options: SOURCES, optional: true },
   ];
   function setupLoad() {
@@ -468,7 +468,7 @@ describe('forms that follow their values', () => {
       title: 'Load sample…',
       category: 'Context',
       alias: 'load',
-      params: (_c, v) => paramsOf(loadFields(v.source === 'ihm')),
+      params: (_c, v) => paramsOf(loadFields(v.source === 'composite')),
       fields: hintsOf(loadFields(true)),
       action: 'Load',
       reshapes: ['source'],
@@ -496,10 +496,10 @@ describe('forms that follow their values', () => {
     if (r.kind !== 'form') throw new Error('expected a form');
     const inv = r.invocation;
     expect(ids(inv.state.value.fields)).toEqual(['entry', 'source']);
-    inv.set('source', 'ihm');
+    inv.set('source', 'composite');
     expect(ids(inv.state.value.fields)).toEqual(['entry', 'model', 'source']);
-    expect(inv.state.value.fields[0]?.label).toBe('Archive-IHM id');
-    expect(inv.state.value.values).toEqual({ entry: 'S-104', source: 'ihm' });
+    expect(inv.state.value.fields[0]?.label).toBe('Archive-Composite id');
+    expect(inv.state.value.values).toEqual({ entry: 'S-104', source: 'composite' });
     expect(inv.state.value.field).toBe('model');
     inv.set('model', '2');
     inv.clear('source');
@@ -518,22 +518,22 @@ describe('forms that follow their values', () => {
     if (!load) throw new Error('no load');
     const params = load.params;
     load.params = (c, v) => {
-      if (v.source === 'ihm') throw new Error('Archive-IHM is not available here.');
+      if (v.source === 'composite') throw new Error('Archive-Composite is not available here.');
       return params?.(c, v) as ReturnType<NonNullable<typeof params>>;
     };
     const r = manager.open('load', 'S-104');
     if (r.kind !== 'form') throw new Error('expected a form');
-    r.invocation.set('source', 'ihm');
+    r.invocation.set('source', 'composite');
     expect(ids(r.invocation.state.value.fields)).toEqual(['entry', 'source']);
-    expect(r.invocation.state.value.error?.message).toBe('Archive-IHM is not available here.');
+    expect(r.invocation.state.value.error?.message).toBe('Archive-Composite is not available here.');
   });
 
   it('reshapes from the typed tail', () => {
     const { manager } = setupLoad();
-    const r = manager.open('load', 'S-104 from ihm');
+    const r = manager.open('load', 'S-104 from composite');
     if (r.kind !== 'form') throw new Error('expected a form');
     expect(ids(r.invocation.state.value.fields)).toEqual(['entry', 'model', 'source']);
-    expect(r.invocation.state.value.values).toEqual({ entry: 'S-104', source: 'ihm' });
+    expect(r.invocation.state.value.values).toEqual({ entry: 'S-104', source: 'composite' });
   });
 
   it('finds presets by their words, never lists them unasked, and opens with their values', () => {
@@ -541,13 +541,13 @@ describe('forms that follow their values', () => {
     expect(manager.query('').matches.map((m) => m.preset?.id)).toEqual([undefined]);
     // The command's own words find it alone; words of a preset find that preset.
     expect(manager.query('load').matches.map((m) => m.preset?.id ?? m.command.id)).toEqual(['load']);
-    const ihm = manager.query('archive-ihm').matches;
-    expect(ihm[0]?.preset?.id).toBe('ihm');
-    expect(manager.query('sample integrative').matches.map((m) => m.preset?.id)).toEqual(['ihm']);
-    const r = manager.open('load', undefined, 'ihm');
+    const composite = manager.query('archive-composite').matches;
+    expect(composite[0]?.preset?.id).toBe('composite');
+    expect(manager.query('sample integrative').matches.map((m) => m.preset?.id)).toEqual(['composite']);
+    const r = manager.open('load', undefined, 'composite');
     if (r.kind !== 'form') throw new Error('expected a form');
     expect(ids(r.invocation.state.value.fields)).toEqual(['entry', 'model', 'source']);
-    expect(r.invocation.state.value.values).toEqual({ source: 'ihm' });
+    expect(r.invocation.state.value.values).toEqual({ source: 'composite' });
     expect(manager.open('load', undefined, 'nope')).toEqual({
       kind: 'blocked',
       reason: 'Load sample… has no "nope".',

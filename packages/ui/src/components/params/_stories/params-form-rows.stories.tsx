@@ -18,7 +18,7 @@ import { ParamsEditors, ParamsForm } from '../params-form.js';
 import { state } from '../../../state.js';
 
 /**
- * The params form's rows of slice-2 (FORMS): the editor registry, a param no editor claims, "N changed", the changed
+ * The params form's rows: the editor registry, a param no editor claims, "N changed", the changed
  * mark and Use default, disabled, paging past two levels, a select's choices with their own `when`, the number field.
  * Each beside its values; light and dark.
  */

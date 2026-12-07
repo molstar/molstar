@@ -236,7 +236,7 @@ export const FileDropOverlay: StoryObj = {
     const shell = canvasElement.querySelector('[role="application"]');
     if (!shell || typeof DataTransfer !== 'function') return;
     const data = new DataTransfer();
-    data.items.add(new File(['data'], 'example.cif'));
+    data.items.add(new File(['data'], 'example.dat'));
     shell.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer: data }));
   },
 };

@@ -33,7 +33,7 @@ This snapshot shows the **tag** pocket of *S-101*, colored by \`kind-symbol\`.
 | Bead | Grains |
 |:--|--:|
 | **TAG** | 43 |
-| CYS 442 | 6 |
+| Item 442 | 6 |
 
 \`\`\`
 select resn TAG

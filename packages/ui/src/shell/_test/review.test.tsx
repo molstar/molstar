@@ -201,7 +201,7 @@ describe('shell review regressions', () => {
   });
 
   it('a moment of a narrow shell does not keep the panel narrow: its size comes back as the shell widens', () => {
-    // the Select-mode squeeze (slice-4): a shell measured narrow once (under 620 px while a page lays out) left Scene's
+    // the Select-mode squeeze: a shell measured narrow once (under 620 px while a page lays out) left Scene's
     // panel at `MinGroupSize` for good
     const m = mountShell(views());
     m.shell.setWidth(1280);

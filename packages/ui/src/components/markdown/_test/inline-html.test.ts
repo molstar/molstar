@@ -19,8 +19,8 @@ function html(source: string): string {
 
 describe('inlineHtml', () => {
   it('an allowlisted tag becomes its element: b, strong, i, em, sub, sup, small, br', () => {
-    expect(html('<b>ALA 23</b> | A')).toBe('<b>ALA 23</b> | A');
-    expect(html('C<sub>α</sub> and Fe<sup>2+</sup>')).toBe('C<sub>α</sub> and Fe<sup>2+</sup>');
+    expect(html('<b>Item 23</b> | A')).toBe('<b>Item 23</b> | A');
+    expect(html('x<sub>i</sub> and y<sup>2+</sup>')).toBe('x<sub>i</sub> and y<sup>2+</sup>');
     expect(html('<i>x</i><em>y</em><strong>z</strong><small>m</small>')).toBe(
       '<i>x</i><em>y</em><strong>z</strong><small>m</small>',
     );

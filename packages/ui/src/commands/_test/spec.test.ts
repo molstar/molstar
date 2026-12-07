@@ -55,7 +55,7 @@ function slow(id: string, honorSignal: boolean, options: { form?: boolean } = { 
     title: 'Load…',
     category: 'Data',
     ...(options.form ? { ...inline([{ id: 'entry', label: 'entry' }], 'Load') } : {}),
-    defaults: () => ({ entry: '1abc' }),
+    defaults: () => ({ entry: 's-201' }),
     run: (v, c, signal) =>
       new Promise<CommandResult>((resolve, reject) => {
         finish = () => {
@@ -324,8 +324,8 @@ describe('runs and outcomes', () => {
     expect(manager.close()).toBe(false);
     expect(manager.active.value).toBe(inv);
     load.finish();
-    expect((await done)?.message).toBe('loaded 1abc');
-    expect(context.value.log).toEqual(['loaded 1abc']);
+    expect((await done)?.message).toBe('loaded s-201');
+    expect(context.value.log).toEqual(['loaded s-201']);
     expect(outcomes.at(-1)).toMatchObject({ kind: 'done', result: { undoable: true } });
     expect(manager.running.value).toBeUndefined();
     expect(manager.active.value).toBeUndefined();
@@ -352,7 +352,7 @@ describe('runs and outcomes', () => {
     manager.cancel();
     load.finish();
     await done;
-    expect(outcomes).toMatchObject([{ kind: 'done', result: { message: 'loaded 1abc', undoable: true } }]);
+    expect(outcomes).toMatchObject([{ kind: 'done', result: { message: 'loaded s-201', undoable: true } }]);
   });
 
   it('a run without a form can be cancelled too', async () => {
@@ -452,9 +452,9 @@ describe('matching', () => {
       run: () => ({}),
     };
     const { manager, context } = make([move, align]);
-    expect(manager.query('superpose 1abc onto 2xyz').direct?.command.id).toBe('context.align');
+    expect(manager.query('superpose s-201 onto s-202').direct?.command.id).toBe('context.align');
     context.set({ ...context.value, alignments: 1 });
-    expect(manager.query('superpose 1abc onto 2xyz').direct?.command.id).toBe('look.move');
+    expect(manager.query('superpose s-201 onto s-202').direct?.command.id).toBe('look.move');
   });
 
   it('a blocked direct match is listed first, then what the whole text matches', () => {

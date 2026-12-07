@@ -6,7 +6,7 @@
 
 import type { Histogram, ValueStats } from '../histogram.js';
 
-// A field map's values for the stories, generated (no fetch): an electron field map is mostly solvent (a narrow
+// A field map's values for the stories, generated (no fetch): a scanned field map is mostly empty (a narrow
 // peak around zero) with the object's field a long tail to the right. Seeded, so every render is the same.
 
 function random(seed: number) {

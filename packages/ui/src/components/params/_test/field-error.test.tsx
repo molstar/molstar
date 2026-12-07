@@ -42,10 +42,10 @@ describe('the field error', () => {
     expect(input.getAttribute('aria-invalid')).toBeNull();
     expect(container.querySelector(`.${classes.fieldError}`)).toBeNull();
 
-    form.setError('id', 'An id is 4 characters: s-102.');
+    form.setError('id', 'An id is 5 characters: s-102.');
     await flush();
     const line = container.querySelector(`.${classes.fieldError}`) as HTMLElement;
-    expect(line.textContent).toBe('An id is 4 characters: s-102.');
+    expect(line.textContent).toBe('An id is 5 characters: s-102.');
     expect(line.hidden).toBe(false);
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toBe(line.id);

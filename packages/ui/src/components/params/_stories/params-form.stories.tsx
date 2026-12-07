@@ -288,13 +288,13 @@ export const Presets = render({
     { name: PD.Text('channel'), level: PD.Numeric(1.5, { min: 0, max: 5, step: 0.1 }) },
     (e) => `${e.name} at ${e.level}σ`,
     {
-      defaultValue: [{ name: '2fo-fc', level: 1.5 }],
+      defaultValue: [{ name: 'main', level: 1.5 }],
       presets: [
-        [[{ name: '2fo-fc', level: 1.5 }], 'Electron field'],
+        [[{ name: 'main', level: 1.5 }], 'Scanned field'],
         [
           [
-            { name: 'fo-fc(+)', level: 3 },
-            { name: 'fo-fc(-)', level: 3 },
+            { name: 'diff(+)', level: 3 },
+            { name: 'diff(-)', level: 3 },
           ],
           'Difference map',
         ],
@@ -496,8 +496,8 @@ export const MoreTypes = render({
     {
       label: 'Channels (object list)',
       defaultValue: [
-        { name: '2Fo-Fc', isoValue: 1.5, color: 0x3362b2 },
-        { name: 'Fo-Fc', isoValue: 3, color: 0x33bb33 },
+        { name: 'Main', isoValue: 1.5, color: 0x3362b2 },
+        { name: 'Diff', isoValue: 3, color: 0x33bb33 },
       ] as any,
       ctor: () => ({ name: 'Channel', isoValue: 1, color: 0x808080 }),
     },
@@ -717,7 +717,7 @@ export const UnitsAndNarrow: StoryObj = {
 function CheckedForm() {
   const form: ParamsFormModel<any> = new ParamsFormModel(
     {
-      id: PD.Text('9xyz!', { label: 'Entry' }),
+      id: PD.Text('nope-9!', { label: 'Entry' }),
       source: PD.Select('archive', [
         ['archive', 'Archive'],
         ['afdb', 'Model DB'],

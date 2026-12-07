@@ -18,12 +18,12 @@ describe('a description without its repeated title', () => {
   });
 
   it('drops a heading the title only adds a part counter or more words to', () => {
-    const md = '\n### ATP Binding and Unstoppable Signaling\n\nTo function, every engine needs ATP.';
-    expect(withoutTitle(md, 'ATP Binding and Unstoppable Signaling [1/2]')).toBe(
-      'To function, every engine needs ATP.',
+    const md = '\n### Fuel Intake and Unstoppable Signaling\n\nTo function, every engine needs fuel.';
+    expect(withoutTitle(md, 'Fuel Intake and Unstoppable Signaling [1/2]')).toBe(
+      'To function, every engine needs fuel.',
     );
-    expect(withoutTitle(md, 'ATP Binding and Unstoppable Signaling (2/2)')).toBe(
-      'To function, every engine needs ATP.',
+    expect(withoutTitle(md, 'Fuel Intake and Unstoppable Signaling (2/2)')).toBe(
+      'To function, every engine needs fuel.',
     );
     expect(withoutTitle('# The End\nBye', 'The End.')).toBe('Bye');
     expect(withoutTitle('# Overview\nText', 'Overview of the active site')).toBe('Text');
@@ -43,12 +43,12 @@ describe('a description without its repeated title', () => {
 
 describe('a heading that repeats the title (the card drops its title, keeps the heading)', () => {
   it('trimmed, case and whitespace aside, either one a prefix of the other', () => {
-    expect(headingRepeatsTitle('#  ATP   binding \n\nText', 'atp binding')).toBe(true);
-    expect(headingRepeatsTitle('## ATP Binding', 'ATP Binding [1/2]')).toBe(true);
+    expect(headingRepeatsTitle('#  Fuel   intake \n\nText', 'fuel intake')).toBe(true);
+    expect(headingRepeatsTitle('## Fuel Intake', 'Fuel Intake [1/2]')).toBe(true);
     expect(headingRepeatsTitle('# The Birth of a Rogue Engine, in four acts', 'The birth of a rogue engine')).toBe(
       true,
     );
-    expect(headingRepeatsTitle('# Something else', 'ATP Binding')).toBe(false);
+    expect(headingRepeatsTitle('# Something else', 'Fuel Intake')).toBe(false);
     expect(headingRepeatsTitle('No heading', 'No heading')).toBe(false);
     expect(headingRepeatsTitle('# Title', '')).toBe(false);
     expect(headingRepeatsTitle(undefined, 'Title')).toBe(false);

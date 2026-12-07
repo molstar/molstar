@@ -39,7 +39,7 @@ const target: CommandFormat<object> = {
     text === 'Z' ? { ok: false, message: 'No strand Z.', notFound: true } : { ok: true, value: text.trim() },
   complete: (text, _ctx, language) =>
     text.includes(' ')
-      ? [{ value: text, label: text, explanation: `Read as ${language ?? 'pymol'}: beads named REA.` }]
+      ? [{ value: text, label: text, explanation: `Read as ${language ?? 'pymol'}: beads named TAG.` }]
       : [],
 };
 
@@ -68,7 +68,7 @@ describe('the sentence’s rows', () => {
     const { m, t } = sentence();
     const field = () => t.container.querySelector<HTMLButtonElement>('button[aria-label="Language"]');
     expect(field()).toBeNull();
-    t.type('resn REA');
+    t.type('name TAG');
     // a language picked once per query: a select, never a strip (styles §5, when a strip fits)
     expect(t.container.querySelector('[role=radiogroup]')).toBeNull();
     expect(field()!.getAttribute('aria-haspopup')).toBe('listbox');
@@ -84,7 +84,7 @@ describe('the sentence’s rows', () => {
   it('a language picked keeps the menu: open, the sentence kept, the focus back in the input; Esc closes the list first', async () => {
     const { m, t } = sentence();
     t.input().focus();
-    t.type('resn REA');
+    t.type('name TAG');
     const field = () => t.container.querySelector<HTMLButtonElement>('button[aria-label="Language"]')!;
     const listOpen = () =>
       [...document.querySelectorAll<HTMLElement>('[role=option]')].some((o) => o.textContent === 'VMD');
@@ -100,7 +100,7 @@ describe('the sentence’s rows', () => {
     flush();
     expect(m.active.value?.control.value?.value).toBe('vmd');
     expect(t.closed()).toBe(0);
-    expect(t.input().value).toBe('resn REA');
+    expect(t.input().value).toBe('name TAG');
     expect(document.activeElement).toBe(t.input());
     // Esc: the list first, the menu still open; again: the menu
     field().click();
@@ -111,7 +111,7 @@ describe('the sentence’s rows', () => {
     expect(listOpen()).toBe(false);
     expect(t.closed()).toBe(0);
     expect(document.activeElement).toBe(t.input());
-    expect(t.input().value).toBe('resn REA');
+    expect(t.input().value).toBe('name TAG');
     // then the menu's own steps: the sentence left (commands §5.3), then the menu closed
     t.key('Escape');
     expect(t.closed()).toBe(0);
@@ -121,9 +121,9 @@ describe('the sentence’s rows', () => {
 
   it("the highlighted choice's explanation is drawn under the list, whole", () => {
     const { t } = sentence();
-    t.type('resn REA');
+    t.type('name TAG');
     t.key('ArrowDown');
-    expect(t.container.textContent).toContain('Read as pymol: beads named REA.');
+    expect(t.container.textContent).toContain('Read as pymol: beads named TAG.');
   });
 
   it('a text that reads but names nothing is a warning line, not an error', () => {

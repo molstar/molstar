@@ -81,11 +81,11 @@ describe('openContextMenu', () => {
         { id: 'c', label: 'Plain', run: () => {} },
       ],
       undefined,
-      { title: 'ALA 12 | A' },
+      { title: 'Item 12 | A' },
     );
     const m = root.querySelector('[role="menu"]')!;
-    expect(m.getAttribute('aria-label')).toBe('ALA 12 | A');
-    expect(m.firstElementChild?.textContent).toBe('ALA 12 | A');
+    expect(m.getAttribute('aria-label')).toBe('Item 12 | A');
+    expect(m.firstElementChild?.textContent).toBe('Item 12 | A');
     expect(m.firstElementChild?.getAttribute('role')).toBe('presentation');
     const rows = root.querySelectorAll<HTMLElement>('[role="menuitem"]');
     expect(rows).toHaveLength(3);

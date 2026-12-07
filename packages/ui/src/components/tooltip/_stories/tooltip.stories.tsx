@@ -154,7 +154,7 @@ export const Tree: StoryObj = {
           <div role="treeitem" tabIndex={-1} style={item} data-tip="Body strand A">
             Strand A
           </div>
-          <div role="treeitem" tabIndex={-1} style={item} data-tip="Cluster REA">
+          <div role="treeitem" tabIndex={-1} style={item} data-tip="Cluster TAG">
             Cluster
           </div>
         </div>

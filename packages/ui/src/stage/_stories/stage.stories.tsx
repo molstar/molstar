@@ -249,7 +249,7 @@ export const StatusAndChips: StoryObj = {
                 </Button>
                 <Button
                   size="sm"
-                  onClick={() => status.post('Could not read 1xyz.cif', 'error', { detail: 'line 12' })}
+                  onClick={() => status.post('Could not read s-107.dat', 'error', { detail: 'line 12' })}
                 >
                   Error
                 </Button>
