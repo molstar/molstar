@@ -226,7 +226,8 @@ export function drawnOf(
   return {
     effects: list ? list.ids : [],
     passes: set ? PassKinds.filter((k) => set.has(k)) : [],
-    unsupported: graphics ? getUnsupportedReasons(graphics, list?.all ?? [], set) : {},
+    // a canvas with no graphics context of its own (a test's stand-in) has nothing it cannot draw
+    unsupported: graphics?.capabilities ? getUnsupportedReasons(graphics, list?.all ?? [], set) : {},
     ...(order ? { order } : {}),
     displayRange: describeDisplayRange(asked, context),
   };
