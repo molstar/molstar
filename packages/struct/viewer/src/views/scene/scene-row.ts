@@ -17,11 +17,8 @@ export type SceneSection = 'volumes' | 'particles' | 'shapes' | 'measurements' |
 
 /** One row of the flat list the tree draws: kept by key, so a row keeps its element (its parts follow the plugin). */
 export interface SceneRow {
-  /**
-   * `density`: a structure's Density row (viewer › Volume › Rows), its node's id while streaming is on; `place-body`: an
-   * other row's compact body, under its row (viewer › Scene › Other rows).
-   */
-  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus' | 'density' | 'place' | 'place-body';
+  /** `density`: a structure's Density row (viewer › Volume › Rows), its node's id while streaming is on. */
+  readonly type: 'node' | 'group' | 'section' | 'show-all' | 'loading' | 'focus' | 'density' | 'place';
   readonly key: string;
   readonly level: number;
   /** It opens (it has children, or may: a lazy group). */

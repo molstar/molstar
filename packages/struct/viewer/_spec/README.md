@@ -668,10 +668,10 @@ row has them.
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
 - **Unavailable** (`unavailable(on)`, a state of a reason or none; ui tree §4): an answer found only by running leaves
   the row, muted, its description "Not available: <reason>", Open and the eye disabled with it (`refused`, `Eye`'s
-  `disabled`), its compact body not mounted and its inspector body replaced by the reason; the status line says it once
-  (`SceneOtherHost.say`); its ⋯ › Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load
-  asks again). What is cheaply known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model
-  Archive entry). Assembly symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
+  `disabled`), its inspector body replaced by the reason; the status line says it once (`SceneOtherHost.say`); its ⋯ ›
+  Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load asks again). What is cheaply
+  known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model Archive entry). Assembly
+  symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
 - **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
   muted on the same line, then while its eye's command, its `opens` (an async one until it settles) or its load runs the
   row busy (ui's `Pending`: the eye's spinner, or a mark for a row without an eye; a spinner in Open's place), Open
@@ -689,15 +689,12 @@ row has them.
   cancelled as the body unmounts: unpicked, the structure gone (EC-224). A row gone (`when` false, its structure
   removed) is unpicked. Why the body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body
   of its own height lives where the picked row's details do.
-- **A compact body** (`compact`, optional): the extension's view under its row in the tree, one row high (a select, a
-  line with a button: `place-body`, its key `<row key>:compact`), shown whenever its row is (folded only with the
-  structure's Other group: the row itself does not open and keeps its icon); never empty (a state in words while there
-  is nothing to choose); a placeholder has none. Mounted while drawn (the tree's window), with the body's context;
-  `edit` waits once a row and command, shared with the inspector's body (the last call runs), and a body's unmount
-  cancels what it armed (EC-224). A press on one of its controls is the control's (stopped, as a trailing button's: ui
-  tree, `TreeRowView`); one on its text picks its row. The full body stays the inspector's. Why both: the tree's row is
-  where a quick choice is made without picking (Assembly symmetry's symmetry select, PAE's Open), the inspector where
-  the whole of it is read; one row high keeps the tree virtualized (ui tree §1).
+- **A tree row is data**: its name, its line, its eye, its trailing buttons (Open) and its "…" menu; nothing is drawn
+  under it (no body, no action row) and a click on it picks it (no action). Its actions are those buttons, the menu, a
+  double-click (`opens`), Enter (it picks: the inspector) and the inspector's footer (`ActionFooter`); an extension's
+  body is the inspector's only (`view`). Why: an action drawn as a row under the row (PAE's "Open the PAE plot")
+  repeated the row's Open and the inspector's, and read as data (the authors: "an action does not belong in the tree as
+  a row").
 - **A lazy part's stub** (Composition): its label, "Loads when opened" (then "Loading…", or "Could not load: …" with
   Retry); picked or opened, it loads (its first use); its loaded row then takes its place.
 

@@ -24,7 +24,7 @@ import {
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { FocusKey, focusWords, hasFocus, SceneFocus } from './scene-focus.js';
-import { placeBodyKey, placeKey, placeOf, SceneOther, type SceneOtherHost, sameItem } from './scene-other.js';
+import { placeKey, placeOf, SceneOther, type SceneOtherHost, sameItem } from './scene-other.js';
 import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
 import { FramedStructures, pickedGroup } from '../trajectory/frame-rows.js';
 import { GroupIcons, GroupLabels, isEntitiesRow, nodeIcon, SectionLabels, Sections } from './scene-labels.js';
@@ -299,11 +299,8 @@ export class SceneTreeModel {
         }
         for (const p of places) {
           const key = placeKey(s.id, p.entry.id);
-          // a compact body under its row whenever the row shows (viewer › Scene › Other rows): the row keeps its icon
-          const compact = this.other.hasCompact(key, s.id, p, (st) => this.#watch(st));
-          const at = { level: level + 1, structure: s.id, place: p } as const;
-          row({ type: 'place', key, expandable: false, ...at });
-          if (compact) row({ type: 'place-body', key: placeBodyKey(key), expandable: false, ...at, level: level + 2 });
+          // a tree row is data, nothing under it (viewer › Scene › Other rows)
+          row({ type: 'place', key, expandable: false, level: level + 1, structure: s.id, place: p });
         }
       }
     };
@@ -597,7 +594,7 @@ export class SceneTreeModel {
     if (row.type === 'show-all') return new State(row.fewer ? 'Show fewer' : `Show all (${count(row.count!)})`);
     if (row.type === 'loading') return new State('Loading…');
     if (row.type === 'density') return new State('Density');
-    if (row.type === 'place' || row.type === 'place-body') return new State(row.place!.entry.label ?? '');
+    if (row.type === 'place') return new State(row.place!.entry.label ?? '');
     const node = this.node(row.id!);
     return (
       this.particles.label(row) ??

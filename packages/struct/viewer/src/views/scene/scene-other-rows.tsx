@@ -24,7 +24,7 @@ import { PinnedHeader, RowMore, ViewEmpty, ViewRow } from '@molstar/ui/shell/vie
 import { mountPlace } from '../../places.js';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart, StructViewContext } from '../../spec.js';
 import { Eye } from './scene-eye.js';
-import { placeOfBody, type OtherItem, type SceneOtherHost } from './scene-other.js';
+import type { OtherItem, SceneOtherHost } from './scene-other.js';
 import type { SceneRow } from './scene-tree.js';
 
 /** An edit's wait by default (ms): a drag's last value runs once. */
@@ -283,11 +283,11 @@ export class OtherRows {
   }
 
   /**
-   * A body's debounced edit (`SceneOtherRowContext.edit`): one wait per row and command, shared by the compact body and
-   * the inspector's, so the two never run one edit twice; the last call's args run, `ms` after it.
+   * A body's debounced edit (`SceneOtherRowContext.edit`): one wait per row and command; the last call's args run, `ms`
+   * after it.
    */
   edit(row: SceneRow, owner: object, command: string, run: () => void, ms: number) {
-    const key = `${rowKeyOf(row)}\0${command}`;
+    const key = `${row.key}\0${command}`;
     clearTimeout(this.#edits.get(key)?.timer);
     const timer = setTimeout(() => {
       this.#edits.delete(key);
@@ -299,7 +299,7 @@ export class OtherRows {
   /** A body unmounts (folded, unpicked, its row gone): the edits it armed are cancelled (EC-224). */
   cancelEdits(row: SceneRow, owner: object) {
     for (const [key, e] of this.#edits) {
-      if (e.owner !== owner || !key.startsWith(`${rowKeyOf(row)}\0`)) continue;
+      if (e.owner !== owner || !key.startsWith(`${row.key}\0`)) continue;
       clearTimeout(e.timer);
       this.#edits.delete(key);
     }
@@ -308,17 +308,6 @@ export class OtherRows {
   /** The tree's row (Scene's `rowView` for a `place` row). */
   view(row: SceneRow, eyeName?: ReadonlyState<string>): TreeRowView {
     return otherRowView(this, row, eyeName);
-  }
-
-  /** A compact body's tree row (Scene's `rowView` for a `place-body` row): the extension's view in the row's place. */
-  compact(row: SceneRow, ctx: StructViewContext): TreeRowView {
-    const part = this.part(row);
-    return {
-      label: part?.label ?? '',
-      content: part?.compact ? (
-        <Body rows={this} row={row} part={part} view={part.compact} ctx={ctx} compact />
-      ) : undefined,
-    };
   }
 
   /** The inspector of the picked row. */
@@ -454,8 +443,8 @@ function otherRowView(rows: OtherRows, row: SceneRow, eyeName?: ReadonlyState<st
 }
 
 /**
- * A body, mounted while picked (the inspector's) or while its row is open and drawn (the tree's compact one): its
- * context the view's with the structure and its debounced edits, a pending one cancelled as it unmounts (EC-224).
+ * The inspector's body, mounted while its row is picked: its context the view's with the structure and its debounced
+ * edits, a pending one cancelled as it unmounts (EC-224).
  */
 function Body(props: {
   rows: OtherRows;
@@ -463,7 +452,6 @@ function Body(props: {
   part: SceneOtherRowPart;
   view: NonNullable<SceneOtherRowPart['view']>;
   ctx: StructViewContext;
-  compact?: boolean;
 }) {
   const { rows, row, part, ctx } = props;
   // this body, as the owner of the row's pending edits: its unmount cancels the edit it armed (EC-224)
@@ -474,17 +462,7 @@ function Body(props: {
     rows.cancelEdits(row, owner);
   });
   const host = document.createElement('div');
-  host.setAttribute(props.compact ? 'data-struct-other-compact' : 'data-struct-other-body', part.id);
-  if (props.compact) {
-    // the compact body fills the row's content box (one row high), its controls on the row's line
-    host.style.cssText = 'display: flex; align-items: center; min-width: 0; flex: 1;';
-    // its controls' presses are theirs: they never pick the row (ui tree, `TreeRowView.trailing`'s rule), its text does
-    const own = (e: Event) => {
-      if ((e.target as Element).closest?.(Controls)) e.stopPropagation();
-    };
-    host.addEventListener('click', own);
-    host.addEventListener('dblclick', own);
-  }
+  host.setAttribute('data-struct-other-body', part.id);
   const body: SceneOtherRowContext = Object.assign(Object.create(ctx) as StructViewContext, {
     structure: row.structure!,
     edit(command: string, args: object, ms = EditMs) {
@@ -495,12 +473,6 @@ function Body(props: {
   onCleanup(mountPlace(ctx.plugin, part.id, props.view, host, body, getScope()!));
   return host;
 }
-
-/** The other row's key, for its compact body's row too (its edits are the row's). */
-const rowKeyOf = (row: SceneRow) => (row.type === 'place-body' ? placeOfBody(row.key) : row.key);
-
-/** What in a compact body is a control: its presses are its own. */
-const Controls = 'button, select, input, textarea, a[href], [role="button"], [role="combobox"], [role="switch"]';
 
 /** The inspector of a picked other row: the row, its body right under it, the primary action; a placeholder's state. */
 function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructViewContext }) {

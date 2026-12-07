@@ -9,7 +9,6 @@
 
 import type { Ref } from '@molstar/struct-plugin';
 import { isPickedGroup } from '../trajectory/frame-rows.js';
-import { placeOfBody } from './scene-other.js';
 import type { SceneRow } from './scene-tree.js';
 
 /** How long a click on the picked row waits for a double-click's second click before it unpicks. */
@@ -19,7 +18,6 @@ export const DoubleClickMs = 300;
 export function pickedOf(row: SceneRow): Ref | undefined {
   if (row.type === 'node') return row.id;
   if (row.type === 'density' || row.type === 'place') return row.key;
-  if (row.type === 'place-body') return placeOfBody(row.key);
   if (row.type === 'group' && isPickedGroup(row.group)) return row.key;
   if (row.type === 'group' && row.group === 'frames') return row.structure;
   return undefined;

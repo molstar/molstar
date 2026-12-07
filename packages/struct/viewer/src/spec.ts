@@ -293,14 +293,11 @@ export interface SceneOtherRowPart {
     /** Why it cannot run now (a read the policy refuses): Open and the primary action disabled, the reason their tip. */
     refused?(on: SceneOtherRowOn): ReadonlyState<string | undefined>;
   };
-  /** The folded body: in the inspector while the row is picked and its fold open. */
-  readonly view?: ViewRenderer<SceneOtherRowContext>;
   /**
-   * A compact body under its row in the tree (one row high: a select, a line with a button), folded with the row (open
-   * until the person folds it); mounted while the row is open and drawn, its pending edit cancelled as it unmounts.
-   * The full body stays the inspector's (`view`).
+   * Its body: in the inspector while the row is picked, never in the tree (a tree row is data; its actions are its
+   * buttons, its menu, Enter, a double-click and the inspector: viewer › Scene › Other rows).
    */
-  readonly compact?: ViewRenderer<SceneOtherRowContext>;
+  readonly view?: ViewRenderer<SceneOtherRowContext>;
 }
 
 /** A lazy viewer part's row, declared before its code loads (drawn as its label, a placeholder and Retry). */

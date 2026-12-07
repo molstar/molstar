@@ -107,7 +107,6 @@ function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): 
   if (row.type === 'loading') return { icon: 'loader-circle', label: 'Loading…', busy: true };
   if (row.type === 'show-all') return { label: model.label(row) };
   if (row.type === 'place') return model.other.rows!.view(row, model.eyeName(row));
-  if (row.type === 'place-body') return model.other.rows!.compact(row, ctx);
   const node = row.id ? model.node(row.id) : undefined;
   const visible = model.visible(row);
   const label = model.label(row);
