@@ -156,7 +156,6 @@
   bottom: calc(
     var(--msui-stage-edge) +
     var(--msui-stage-inset-bottom) +
-    var(--msui-stage-clear-lift, 0px) +
     var(--msui-stage-bottom-height) +
     var(--msui-stage-edge)
   );
@@ -192,8 +191,7 @@
   position: absolute;
   /* Clear of what covers the stage's edges and its bottom corners (`insets`: docked parts, a shell's shared chrome). */
   right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-right));
-  /* and up clear of the app's overlay boxes (`--msui-stage-clear-lift`, stage §2: a scale bar) */
-  bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom) + var(--msui-stage-clear-lift, 0px));
+  bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left) + var(--msui-stage-cover-left));
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

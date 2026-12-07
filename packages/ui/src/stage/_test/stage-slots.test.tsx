@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Child, flush, render } from '../../dom/index.js';
+import { type Child, flush, render, Show } from '../../dom/index.js';
 import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { SlotsDemo, SlotText } from '../_stories/slots.js';
 import { Stage, type StageInsets, type StageProps, type StageTool, ToolChip } from '../stage.js';
@@ -217,6 +217,46 @@ describe('the top-right column and the bottom row', () => {
     const column = rule('.msui-stage-topRight');
     expect(column).toMatch(/max-height: 100%/);
     expect(column).toMatch(/overflow-y: auto/);
+  });
+
+  it('the bottom row stays down: the corner’s toolbar keeps its place as a row slot and a notice show and go', () => {
+    disposers.push(applyGeneratedSheet(stageModule));
+    const notice = new State(false);
+    const { root, model } = mount({ insets: { bottom: 20, right: 30 } }, () => ({
+      status: <Show when={notice}>{() => <span data-item="notice">Selection cleared · Restore</span>}</Show>,
+      row: { selection: () => <span data-item="selection">3 residues</span> },
+      corner: <span data-item="corner">tools</span>,
+    }));
+    root.style.setProperty('--msui-space-2', '8px');
+    // compact: the status on a row of its own above the corner (the narrow stage where a lift used to start)
+    model.setSize(380, 400);
+    flush();
+    expect(root.hasAttribute('data-compact')).toBe(true);
+    const bottom = root.querySelector<HTMLElement>('.msui-stage-bottom')!;
+    const tools = root.querySelector('[data-item="corner"]')!.parentElement!;
+    const place = () => ({
+      bottom: px(bottom, 'bottom'),
+      right: px(bottom, 'right'),
+      lift: root.style.cssText.includes('lift'),
+      tools: tools.isConnected && tools.parentElement === root.querySelector('.msui-stage-corner'),
+    });
+    const at = { bottom: 20 + 8, right: 30 + 8, lift: false, tools: true };
+    expect(place()).toEqual(at);
+    for (const shown of [true, false]) {
+      model.showInRow('selection', shown);
+      flush();
+      expect(root.querySelector('[data-item="selection"]') !== null).toBe(shown);
+      expect(place(), `the row slot ${shown ? 'shown' : 'gone'}`).toEqual(at);
+      notice.set(shown);
+      flush();
+      expect(root.querySelector('[data-item="notice"]') !== null).toBe(shown);
+      expect(place(), `the notice ${shown ? 'shown' : 'gone'}`).toEqual(at);
+    }
+    // the rules take no lift: the row on the stage's bottom edge, the lead's line ending above the row's height alone
+    expect(rule('.msui-stage-bottom')).toMatch(
+      /bottom: calc\(var\(--msui-stage-edge\) \+ var\(--msui-stage-inset-bottom\)\);/,
+    );
+    expect(css).not.toMatch(/lift/);
   });
 });
 

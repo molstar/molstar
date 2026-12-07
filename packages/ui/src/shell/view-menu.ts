@@ -25,6 +25,7 @@ import { dockTarget } from './shell-moves.js';
 import { foldIcon, foldPlace, isFolded } from './folds.js';
 import { moveToMenu } from './move-to.js';
 import { linksOf } from './pane-map.js';
+import { railHideIcon } from './rail.js';
 
 /** Any rectangle: a window target's place does not change whether a view may float. */
 const SomeRect = { x: 0, y: 0, width: 0, height: 0 };
@@ -304,9 +305,10 @@ export function putBackMenu(shell: ShellModel): ContextMenuItem | undefined {
 
 /**
  * A rail button's menu (a context menu, Shift+F10): Move to ›, Hide (`close`), Put back each hidden view, Hide the rail
- * (the rail toggle in the main area's corner brings it back), then the layout rows (`layoutRows`).
+ * (the rail toggle in the main area's corner brings it back; its icon by the rail's side, `rtl`: `railHideIcon`), then
+ * the layout rows (`layoutRows`).
  */
-export function railMenu(shell: ShellModel, ref: ViewRef | undefined): ContextMenuItem[] {
+export function railMenu(shell: ShellModel, ref: ViewRef | undefined, rtl = false): ContextMenuItem[] {
   const t = shell.labels;
   const items: ContextMenuItem[] = [];
   const moveTo = ref ? moveToMenu(shell, ref) : undefined;
@@ -315,7 +317,7 @@ export function railMenu(shell: ShellModel, ref: ViewRef | undefined): ContextMe
     items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref, P) });
   // the rail is where every folded thing lives: every hidden view's Put back (a group of only hidden ones draws nothing)
   items.push(...putBackRows(shell, shell.layout.value.hidden));
-  items.push({ id: 'hide-rail', label: t.hideRail, icon: 'eye-off', run: () => shell.toggleRail(false, P) });
+  items.push({ id: 'hide-rail', label: t.hideRail, icon: railHideIcon(rtl), run: () => shell.toggleRail(false, P) });
   items.push(...layoutRows(shell, ref));
   return items;
 }

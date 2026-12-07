@@ -11,10 +11,11 @@ import { Button } from '../components/button/button.js';
 import { openContextMenu, openMenuBeside, openMenuBelow } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { captionName } from '../components/toolbar/caption-name.js';
-import { For, observeResize, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
+import { DomHost, For, observeResize, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
+import { isRtl } from '../dom/focus.js';
 import { classes } from './_generated/shell.module.css.js';
 import { allGroups, homeOf, inRegion, railGroup, type GroupNode, type ShellLayout } from './layout.js';
-import { fitRail, type RailEntry, railEntries } from './rail.js';
+import { fitRail, type RailEntry, railEntries, railHideIcon } from './rail.js';
 import { type RailItem, type ShellModel } from './shell-model.js';
 import { putBackRows, railMenu } from './view-menu.js';
 import { groupNode } from './dock-tree.js';
@@ -83,6 +84,10 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     g && !g.fold ? activeOf(shell, g) : undefined,
   );
   const rail = (<nav class={classes.rail} aria-label={t.rail} data-msui-region="" />) as HTMLElement;
+  // The Hide button's icon points to the rail's side (shell §3.2): the shell's end edge, its direction read once the rail
+  // is in the document (a microtask after it is made).
+  const rtl = new State(false);
+  DomHost.queueMicrotask(() => rtl.set(isRtl(rail)));
   observeResize(rail, () => {
     const h = Math.round(rail.clientHeight);
     if (h !== height.value) height.set(h);
@@ -124,13 +129,13 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           onClick={() => pressView(e.view!)}
           onContextMenu={(ev: MouseEvent) => {
             ev.preventDefault();
-            openContextMenu(menuRoot(rail), { x: ev.clientX, y: ev.clientY }, railMenu(shell, ref));
+            openContextMenu(menuRoot(rail), { x: ev.clientX, y: ev.clientY }, railMenu(shell, ref, isRtl(rail)));
           }}
           onKeyDown={(ev: KeyboardEvent) => {
             if ((ev.key === 'F10' && ev.shiftKey) || ev.key === 'ContextMenu') {
               ev.preventDefault();
               const r = (ev.currentTarget as Element).getBoundingClientRect();
-              openContextMenu(menuRoot(rail), { x: r.left, y: r.bottom }, railMenu(shell, ref));
+              openContextMenu(menuRoot(rail), { x: r.left, y: r.bottom }, railMenu(shell, ref, isRtl(rail)));
             }
           }}
         >
@@ -282,7 +287,9 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                 data-tip={t.hideViews}
                 onClick={() => shell.toggleRail(false, { by: 'person' })}
               >
-                <Icon name="eye-off" />
+                {derive(rtl, (r) => (
+                  <Icon name={railHideIcon(r)} />
+                ))}
               </button>
             </div>
           ) : null}
