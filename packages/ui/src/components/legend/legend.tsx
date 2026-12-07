@@ -283,8 +283,10 @@ export function Legend(props: LegendProps) {
             variant="ghost"
             size="xs"
             class={classes.eye}
-            title={derive(hidden!, (h) => `${h ? 'Show' : 'Hide'} ${item.label}`)}
-            pressed={hidden}
+            // one name, shown or hidden: `aria-pressed` says which (legend §1)
+            title={`Visibility of ${item.label}`}
+            pressed={derive(hidden!, (h) => !h)}
+            data-eye=""
             rowState={hidden}
             icon={
               <Show when={hidden!} fallback={() => <Icon name="eye" />}>

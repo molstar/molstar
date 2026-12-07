@@ -120,7 +120,9 @@ function Demo() {
                 <Button
                   variant="ghost"
                   size="xs"
-                  title={`Show or hide ${r.node.label}`}
+                  title={`Visibility of ${r.node.label}`}
+                  pressed={derive(isHidden, (h) => !h)}
+                  data-eye=""
                   icon={derive(isHidden, (h) => <Icon name={h ? 'eye-off' : 'eye'} />)}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -239,8 +241,9 @@ function CascadeDemo() {
                 <Button
                   variant="ghost"
                   size="xs"
-                  pressed={derive(on, (v) => !v)}
-                  title={derive(on, (v) => (v ? `Hide ${label}` : `Show ${label}`))}
+                  pressed={on}
+                  data-eye=""
+                  title={`Visibility of ${label}`}
                   icon={derive(on, (v) => <Icon name={v ? 'eye' : 'eye-off'} />)}
                   onClick={(e) => {
                     e.stopPropagation();

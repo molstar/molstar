@@ -57,6 +57,15 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
   &:disabled, &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
   }
+
+  &[data-eye][aria-pressed]:not(:active) {
+    box-shadow: none;
+    background: none;
+  }
+
+  &[data-eye]:hover:not(:disabled, [aria-disabled="true"], :active) {
+    background: var(--msui-control-hover);
+  }
 }
 
 .msui-button-primary {

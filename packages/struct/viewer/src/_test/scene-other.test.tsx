@@ -110,7 +110,7 @@ describe("Scene's other rows", () => {
     expect(stand.textContent).toContain('Stand-in row');
     expect(stand.textContent).toContain('2 marks');
     expect(button(stand, 'Open the stand-in plot')).toBeTruthy();
-    expect(button(stand, 'Hide Stand-in row')).toBeTruthy();
+    expect(button(stand, 'Visibility of Stand-in row')).toBeTruthy();
     expect(marker.textContent).toContain('Marker');
     expect(marker.textContent).toContain('one mark');
     // no eye and no Open where the extension gives none
@@ -125,7 +125,7 @@ describe("Scene's other rows", () => {
     for (const row of [stand, withMenu]) {
       expect(slot(row)).toHaveLength(1);
       const eye = [...row.querySelectorAll('button')].find((b) =>
-        /^(Hide|Show) /.test(b.getAttribute('aria-label') ?? ''),
+        /^Visibility of /.test(b.getAttribute('aria-label') ?? ''),
       );
       // the slot follows the eye in the trailing order
       expect(eye!.compareDocumentPosition(slot(row)[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -153,7 +153,7 @@ describe("Scene's other rows", () => {
     expect(cell.textContent).toContain('Unit cell');
     expect(cell.textContent).toContain('P 21 21 21');
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape')).toBe(false);
-    await click(button(cell, 'Show Unit cell')!);
+    await click(button(cell, 'Visibility of Unit cell')!);
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape' && n.visible)).toBe(true);
     // the row owns the cell: Shapes does not list it again
     expect(scene().querySelector('[data-scene-key="section:shapes"]')).toBeNull();
@@ -194,7 +194,7 @@ describe("Scene's other rows", () => {
     await settle();
     expect(plugin.models.scene.get(cellId) && (await alphaOf(cellId))).toBe(0.4);
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
-    await click(button(placeRow('core.other.unit-cell'), 'Hide Unit cell')!);
+    await click(button(placeRow('core.other.unit-cell'), 'Visibility of Unit cell')!);
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape' && n.visible)).toBe(false);
     // hidden, the cell is kept (its properties with it): the row's ⋯ › Remove takes it away, and the ⋯ with it
     const more = () => button(placeRow('core.other.unit-cell'), 'More for Unit cell');
@@ -225,7 +225,7 @@ describe("Scene's other rows", () => {
     let release!: () => void;
     log.gate = new Promise<void>((r) => (release = r));
     const row = placeRow('stand.row.other');
-    const eye = () => button(row, 'Hide Stand-in row')!;
+    const eye = () => button(row, 'Visibility of Stand-in row')!;
     // the command waits on the gate: no settle until it is released (the plugin's settle waits for it)
     button(row, 'Open the stand-in plot')!.click();
     await microtasks();
@@ -247,7 +247,7 @@ describe("Scene's other rows", () => {
     expect(button(row, 'Open the stand-in plot')).toBeTruthy();
     log.gate = undefined;
     on.eye.set(true);
-    await click(button(row, 'Hide Stand-in row')!);
+    await click(button(row, 'Visibility of Stand-in row')!);
     expect(pings()).toEqual(['open', 'eye:false']);
   });
 
@@ -374,7 +374,7 @@ describe("Scene's other rows", () => {
     await open(plugin, { extensions: [{ id: 'stand', places: [stray] }] });
     const r = placeRow('stand.row.stray');
     expect(button(r, 'Open nobody')).toBeUndefined();
-    expect(button(r, 'Hide Stray')).toBeTruthy();
+    expect(button(r, 'Visibility of Stray')).toBeTruthy();
     await click(r);
     // the row and its inspector share one eye state
     expect(asked).toBe(1);

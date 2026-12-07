@@ -8,7 +8,7 @@
 
 import axe from 'axe-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isMac, keyShortcutOf } from '@molstar/ui/commands/keys';
+import { isMac } from '@molstar/ui/commands/keys';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewer } from '../index.js';
@@ -33,10 +33,10 @@ const Off = [
 
 // A copy of `@molstar/ui`'s views' axe helper (`axeViolations`, `packages/ui/src/testing/axe.ts`; its `testing/` is not
 // published): keep the two the same; its canary is below ('the canary: …'). A name holds the visible words (ui's styles
-// §10; WCAG 2.5.3, label in name): `label-content-name-mismatch` enabled by id, a toggle's incomplete mismatch and a
-// check that threw reported, the one listed exception (a control showing only the chord it lists in
-// `aria-keyshortcuts`), axe's text canvas in jsdom, no `overflow: hidden` clip read from jsdom's sizeless boxes (the
-// shell's root is one: every word in it read as clipped).
+// §10; WCAG 2.5.3, label in name): `label-content-name-mismatch` enabled by id with no exception (a control showing a
+// key is named by its action, the key drawn as a hint), a toggle's incomplete mismatch and a check that threw reported,
+// axe's text canvas in jsdom, no `overflow: hidden` clip read from jsdom's sizeless boxes (the shell's root is one:
+// every word in it read as clipped).
 const Tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const On = ['label-content-name-mismatch'];
 
@@ -57,11 +57,10 @@ async function violations(root: Element): Promise<string> {
     results
       .map((v) => ({ ...v, help: help(v.help), nodes: v.nodes.filter((n) => keep(v, n)) }))
       .filter((v) => v.nodes.length);
-  const named = (v: axe.Result, n: axe.NodeResult) => v.id !== On[0] || !showsItsShortcut(n.element);
-  const violations = nodes(r.violations, named);
+  const violations = r.violations;
   // axe leaves a toggle's mismatch (a checkbox, a switch, a menu checkbox: `valueTextRoles`) incomplete, its words
   // perhaps its value; a toggle here says its state by `aria-checked`, so the words it shows are its name's
-  const toggles = nodes(r.incomplete, (v, n) => v.id === On[0] && checks(n).some(isValueText) && named(v, n));
+  const toggles = nodes(r.incomplete, (v, n) => v.id === On[0] && checks(n).some(isValueText));
   // a rule whose check threw is "incomplete", not a violation: reported, or it would pass unchecked
   const failed = nodes(
     r.incomplete,
@@ -75,27 +74,6 @@ async function violations(root: Element): Promise<string> {
 
 const checks = (n: axe.NodeResult) => [...n.none, ...n.all, ...n.any];
 const isValueText = (c: axe.CheckResult) => (c.data as { messageKey?: string } | null)?.messageKey === 'valueText';
-
-/**
- * The listed exception to a name holding the visible words (styles §10): a control that shows only a chord with a
- * modifier (`⌘K`, `Ctrl+Shift+Z`: `keyShortcutOf`'s) it lists in `aria-keyshortcuts`, its modifiers in any order. A
- * key alone (`?`, `F1`) is words, as a caption's name reads it: never exempt. Why: a chord is pressed, not read; its
- * shortcut says it, out of the name.
- */
-function showsItsShortcut(el: Element | undefined): boolean {
-  const shown = el ? keyShortcutOf(el.textContent ?? '') : undefined;
-  if (!shown) return false;
-  const chord = (keys: string) => {
-    const parts = keys.endsWith('++') ? [...keys.slice(0, -2).split('+'), 'Plus'] : keys.split('+');
-    const key = parts.pop()!.toLowerCase();
-    return `${parts
-      .map((p) => p.toLowerCase())
-      .sort()
-      .join('+')}|${key}`;
-  };
-  const want = chord(shown);
-  return (el?.getAttribute('aria-keyshortcuts') ?? '').split(/\s+/).some((k) => k && chord(k) === want);
-}
 
 /**
  * Gives axe, for its next run, a 2D canvas context where the document has none (jsdom), in axe's own cache (the key it
@@ -174,7 +152,7 @@ describe('the shell, by axe', () => {
     }
   });
 
-  it('a name without the words its control shows is reported (WCAG 2.5.3), a toggle too, never a chord caption its shortcut', async () => {
+  it('a name without the words its control shows is reported (WCAG 2.5.3), a toggle and a key shown as words too', async () => {
     const probe = document.createElement('div');
     probe.innerHTML =
       '<button type="button" aria-label="Speed">2×</button>' +
@@ -185,6 +163,7 @@ describe('the shell, by axe', () => {
       expect(await violations(probe)).toBe(
         'label-content-name-mismatch: Elements must have their visible text as part of their accessible name\n' +
           '  <button type="button" aria-label="Speed">2×</button>\n' +
+          '  <button type="button" aria-label="Search" aria-keyshortcuts="Shift+Control+Z">Ctrl+Shift+Z</button>\n' +
           'label-content-name-mismatch: Elements must have their visible text as part of their accessible name\n' +
           '  <div role="menuitemcheckbox" aria-checked="true" tabindex="-1" aria-label="Show annotations">Labels</div>',
       );

@@ -167,13 +167,14 @@ export function SelectButton(props: {
 }
 
 /**
- * The options, inline: the current one marked; focused on open (the current option), arrows move (its rows are no Tab
- * stops), Enter or a click picks, Esc or Tab closes, and so does a press elsewhere (dismiss.ts); closed from the list
- * (a pick, a key), the focus goes back to its button. Options with a group are listed under it: each group a fold, the
- * current option's open, the others closed; options without one come first. A group's head is a small muted capital
- * label with a rule above it, its options indented under it, so a category never reads as an option. A long list
- * (`SearchFrom` options or more) has a search field on top: typing in the list goes to it, the matches (by label or
- * group) show with their groups open, ArrowDown moves into them, Enter picks the first.
+ * The options, inline: the current one marked; opened with the focus on the current option (else the first), arrows
+ * moving from it (its rows are no Tab stops), Enter or a click picks, Esc or Tab closes, and so does a press elsewhere
+ * (dismiss.ts); closed from the list (a pick, a key), the focus goes back to its button. Options with a group are listed
+ * under it: each group a fold, the current option's open, the others closed; options without one come first. A group's
+ * head is a small muted capital label with a rule above it, its options indented under it, so a category never reads as
+ * an option. A long list (`SearchFrom` options or more) has a search field on top: a character typed in the list moves
+ * the focus to it with that character, the matches (by label or group) show with their groups open, ArrowDown moves
+ * into them, Enter picks the first.
  */
 export function OptionList(props: {
   options: readonly SelectOption[];
@@ -184,11 +185,11 @@ export function OptionList(props: {
   /**
    * A list of many (styles §10): the app's selection (its port); the options' members drawn and picked through the
    * grammar (selection §1, as a tree's rows: tree §1) over the options as shown (a search's matches, open groups; not
-   * the unavailable), built here, where the shown options are known; the list staying open. `aria-multiselectable`; each member `aria-selected`, the selected fill only;
-   * a press is `fromPointer` (Shift extends, Mod toggles, else a click) and focuses the option pressed, Shift+↑↓ moves and ranges to the option moved
-   * to (`extendFrom`), Mod+A `fromKey`. Escape closes the list and
-   * keeps the selection: the list is a layer, and its dismissal comes first (keys K2, shell §4); the selection is the
-   * app's (often the canvas's), never wiped from a popup.
+   * the unavailable), built here, where the shown options are known; the list staying open. `aria-multiselectable`;
+   * each member `aria-selected`, the selected fill only; a press is `fromPointer` (Shift extends, Mod toggles, else a
+   * click) and focuses the option pressed; Shift+↑↓, Shift+Home and Shift+End move and range to the option moved to
+   * (`extendFrom`), Mod+A `fromKey`. Escape closes the list and keeps the selection: the list is a layer, and its
+   * dismissal comes first (keys K2, shell §4); the selection is the app's (often the canvas's), never wiped from a popup.
    */
   selection?: SelectionPort<string>;
   onClose(): void;
@@ -452,18 +453,20 @@ export function OptionList(props: {
     if (field && at === field) {
       // from the search: ArrowDown into the matches, the field's own keys otherwise (Shift+↓ selects its text)
       if (e.key !== 'ArrowDown' || e.shiftKey) return;
-    } else if (
-      many &&
-      (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
-      e.shiftKey &&
-      !(e.altKey || e.ctrlKey || e.metaKey)
-    ) {
-      // Shift+↑↓ in a list of many: the focus to the next option that way (over a group's head), the selection ranged
-      // to it (selection §1, `extendFrom`: from the anchor, else from the option left; from a head, a click)
-      const step = e.key === 'ArrowDown' ? 1 : -1;
-      let j = i + step;
-      while (j >= 0 && j < all.length && !optionValues.has(all[j])) j += step;
-      const to = i < 0 ? undefined : all[j];
+    } else if (many && RangeKeys.has(e.key) && e.shiftKey && !(e.altKey || e.ctrlKey || e.metaKey)) {
+      // Shift+↑↓ in a list of many: the focus to the next option that way (over a group's head), Shift+Home and
+      // Shift+End to the first and last option shown; the selection ranged to it (selection §1, `extendFrom`: from the
+      // anchor, else from the option left; from a head, a click)
+      let to: HTMLElement | undefined;
+      if (e.key === 'Home' || e.key === 'End') {
+        const options = all.filter((b) => optionValues.has(b));
+        to = e.key === 'Home' ? options[0] : options[options.length - 1];
+      } else {
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        let j = i + step;
+        while (j >= 0 && j < all.length && !optionValues.has(all[j])) j += step;
+        to = i < 0 ? undefined : all[j];
+      }
       const value = to && optionValues.get(to);
       if (to && value !== undefined) {
         to.focus();
@@ -472,9 +475,23 @@ export function OptionList(props: {
       e.preventDefault();
       e.stopPropagation();
       return;
-    } else if (field && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      // a printable key in the list types into its search (the focus moves first: the key lands in the field)
+    } else if (field && (e.isComposing || e.key === 'Process')) {
+      // a composition (an IME) starting in the list: the focus to the search before it starts, its default kept, so
+      // the composition lands in the field
       field.focus();
+      return;
+    } else if (field && e.key.length === 1 && e.key !== ' ' && !(e.metaKey || (e.ctrlKey && !e.altKey))) {
+      // a character typed in the list goes to its search, that character with it (AltGr's, Ctrl+Alt, and Option's
+      // too; Meta with or without Alt, and Ctrl without Alt, are shortcuts: Meta+Alt is never AltGr), inserted at the field's selection as the field's own input, its default
+      // prevented (whether a keydown's character follows the focus it moved is the browser's). `setRangeText` is not on
+      // the browser's undo stack (no platform gives a script's insertion one but the deprecated `execCommand`): the
+      // field's undo starts at the next character typed in it.
+      e.preventDefault();
+      e.stopPropagation();
+      field.focus();
+      const at = field.selectionStart ?? field.value.length;
+      field.setRangeText(e.key, at, field.selectionEnd ?? at, 'end');
+      field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: e.key }));
       return;
     }
     if (e.key === 'ArrowDown') focus(i + 1);
@@ -514,6 +531,9 @@ export function OptionList(props: {
   });
   return list;
 }
+
+/** The keys that move with Shift and range in a list of many (selection §1). */
+const RangeKeys: ReadonlySet<string> = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
 /** The last member of a selection (the last added), if any. */
 function lastOf<K>(keys: ReadonlySet<K>): K | undefined {

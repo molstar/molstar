@@ -100,7 +100,7 @@ export function installTooltips(root: HTMLElement): () => void {
     // A titled control's own words cut inside it (its parts): said whole with its title, while cut, never twice.
     const text = title === undefined || row ? title : titleWithCut(title, cutWords(el));
     if (row) fillRow(tip, el);
-    else tip.textContent = text ?? el.textContent ?? '';
+    else tip.textContent = text ?? shownWords(el);
     // A tip with no text (an empty `data-tip`, a row whose parts are empty) is no tooltip: it would be a role=tooltip
     // without a name (axe `aria-tooltip-name`), shown empty.
     if (!tip.textContent?.trim()) return hide();
@@ -310,10 +310,23 @@ function cutOff(el: HTMLElement): boolean {
 function cutWords(el: HTMLElement): string {
   const words: string[] = [];
   for (const part of partsOf(el)) {
-    const text = part.textContent?.trim();
+    const text = shownWords(part).trim();
     if (text && cut(part)) words.push(text);
   }
   return words.join(' · ');
+}
+
+/**
+ * An element's shown words: its text, a key drawn as a hint (`data-key-hint`, generated content: no text of its own,
+ * styles §10) in its place, so a cut caption that is a key is said whole.
+ */
+function shownWords(el: Element): string {
+  let out = '';
+  for (const n of el.childNodes) {
+    if (n.nodeType === 3) out += n.textContent ?? '';
+    else if (n.nodeType === 1) out += (n as Element).getAttribute('data-key-hint') ?? shownWords(n as Element);
+  }
+  return el.getAttribute('data-key-hint') ?? out;
 }
 
 /** The words of a text, by letters and digits, case aside. */

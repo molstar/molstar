@@ -12,7 +12,7 @@ import { State } from '@molstar/core/reactive';
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from '../../../dom/index.js';
 import { state } from '../../../state.js';
-import { accessibleName } from '../../../testing/axe.js';
+import { accessibleName, axeViolations } from '../../../testing/axe.js';
 import { applyGeneratedSheet, jsdomSheetText } from '../../../testing/sheet.js';
 import { type ToolbarFace } from '../toolbar.js';
 import { groups, key, mount, toolbarFixtures } from './toolbar-kit.js';
@@ -227,7 +227,7 @@ describe('Toolbar: a caption and a badge as one item', () => {
     t.dispose();
   });
 
-  it('a caption that is a key is its shortcut, out of its name: "Theme", not "⌘T, Theme"', () => {
+  it('a caption that is a key is its shortcut, drawn as a hint, out of its name: "Theme", not "⌘T, Theme"', async () => {
     const t = mount({
       groups: [
         {
@@ -242,7 +242,12 @@ describe('Toolbar: a caption and a badge as one item', () => {
     });
     flush();
     const [theme, undo, pick] = t.buttons();
-    expect(theme.textContent).toContain('⌘T');
+    // the key a hint, no text of the button's: the visible words are the name's
+    expect(theme.textContent).toBe('');
+    expect(theme.querySelector('[data-key-hint]')!.getAttribute('data-key-hint')).toBe('⌘T');
+    expect(pick.textContent).toBe('12 picked');
+    expect(pick.querySelector('[data-key-hint]')).toBeNull();
+    expect(await axeViolations(theme.parentElement!)).toBe('');
     expect(accessibleName(theme)).toBe('Theme');
     expect(theme.getAttribute('aria-keyshortcuts')).toBe('Meta+T');
     expect(accessibleName(undo)).toBe('Undo');

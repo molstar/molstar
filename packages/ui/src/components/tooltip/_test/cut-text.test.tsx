@@ -316,6 +316,32 @@ describe("a menu button's caption (Toolbar)", () => {
     hover(caption);
     expect(shown()).toBe('Picking at the level of whole groups of things');
   });
+
+  it('a key caption drawn as a hint (no text of its own), cut: its tip says the key', () => {
+    const host = mount(() => (
+      <Toolbar
+        groups={[
+          {
+            id: 'g',
+            items: [
+              {
+                id: 'm',
+                icon: 'check',
+                title: 'Levels',
+                caption: 'Ctrl+Shift+L',
+                menu: [{ id: 'a', label: 'A', run() {} }],
+              },
+            ],
+          },
+        ]}
+      />
+    ));
+    const caption = host.querySelector<HTMLElement>('[data-toolbar-button] [data-tip-part]')!;
+    expect(caption.textContent).toBe('');
+    box(caption, 300, 40);
+    hover(caption);
+    expect(shown()).toBe('Ctrl+Shift+L');
+  });
 });
 
 describe('a row reads its own parts', () => {

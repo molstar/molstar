@@ -7,7 +7,7 @@
  */
 
 // A structure's own parts in Scene's inspector (viewer › Scene › Inspector › Source): its facts as plain rows, its
-// source (type, model, hierarchy, custom properties). Drawn by `scene-view.tsx`'s node inspector.
+// source (type, model, hierarchy, custom properties). Drawn by `scene-inspector-view.tsx`'s node inspector.
 
 import { derive } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';

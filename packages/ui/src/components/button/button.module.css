@@ -45,6 +45,18 @@
   &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
   }
+
+  /* An eye (`data-eye`, a ghost: a legend entry's, a tree row's): a toggle pressed while what it names shows, its name
+     one phrase ("Visibility of Beta", legend §1, tree §2); no pressed fill in either state: its icon (eye, eye-off) is
+     its look (styles §10, the eye's column). Hover and press as any ghost's. */
+  &[data-eye][aria-pressed]:not(:active) {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  &[data-eye]:hover:not(:disabled, [aria-disabled="true"], :active) {
+    background: var(--msui-control-hover);
+  }
 }
 
 .primary {

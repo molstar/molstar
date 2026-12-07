@@ -223,6 +223,7 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
     expect(button(home(), 'Search every command')).toBeUndefined();
     await m.close();
     await open();
+    expect(button(home(), 'Search every command').getAttribute('aria-keyshortcuts')).toMatch(/^(Meta|Control)\+K$/);
     button(home(), 'Search every command').click();
     await microtasks();
     expect(m.viewer.menu.opened.value).toBeTruthy();

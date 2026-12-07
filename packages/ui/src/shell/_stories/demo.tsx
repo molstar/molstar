@@ -111,7 +111,16 @@ function LayersView() {
               icon={l.icon}
               label={l.name}
               description={l.description}
-              trailing={<Button variant="ghost" size="xs" icon={<Icon name="eye" />} title={`Hide ${l.name}`} />}
+              trailing={
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  icon={<Icon name="eye" />}
+                  title={`Visibility of ${l.name}`}
+                  pressed
+                  data-eye=""
+                />
+              }
             />
           )}
         </For>

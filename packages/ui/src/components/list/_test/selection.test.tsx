@@ -53,6 +53,18 @@ function mountSelecting(spec: Record<string, number>, members: string[] = []) {
 }
 
 describe('GroupedList selection', () => {
+  it('Shift+Home and Shift+End from the list itself (its focused row gone) range from the anchor', () => {
+    const t = mountSelecting({ a: 2, b: 2 });
+    t.press('a1');
+    const content = t.list.closest('[role="tree"]') ?? t.list;
+    const e = t.key(content as HTMLElement, { key: 'End', shiftKey: true });
+    expect(e.defaultPrevented).toBe(true);
+    expect(t.members()).toEqual(['a1', 'b0', 'b1']);
+    t.key(content as HTMLElement, { key: 'Home', shiftKey: true });
+    expect(t.members()).toEqual(['a0', 'a1']);
+    t.dispose();
+  });
+
   it('is multiselectable; each row says whether it is a member; heads are not selectable', () => {
     const t = mountSelecting({ a: 2, b: 2 }, ['a1', 'b0']);
     expect(t.list.getAttribute('aria-multiselectable')).toBe('true');

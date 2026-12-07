@@ -182,6 +182,10 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
   overflow: hidden;
+
+  &[data-key-hint]:before {
+    content: attr(data-key-hint);
+  }
 }
 
 .msui-toolbar-toolbar .msui-toolbar-button[data-caption-whole] {

@@ -65,12 +65,12 @@ export function VirtualList<T, K = unknown>(props: {
   /**
    * The selection its rows show and the grammar they go through (selection §1, as a tree's: tree §1): the list
    * `aria-multiselectable`, each row (the element `children` returns) `aria-selected`; a press on a row is
-   * `fromPointer` (one listener, on the window), the row pressed focused (Shift and Mod too), Mod+A and Escape `fromKey`. On a focused row ↑↓ move the focus a row
-   * (scrolled into view), Home and End to the ends, Shift+↑↓ ranges to the row moved to (`extendFrom`). One Tab stop:
-   * the row last focused, else the last member, else the first; Tab into the list rings the last member when one is
-   * shown. A row
-   * `aria-disabled` takes no press; a row `data-lit` (lit from elsewhere: a hover on the canvas) takes the lit step
-   * (`--msui-control-lit`).
+   * `fromPointer` (one listener, on the window), the row pressed focused (Shift and Mod too), Mod+A and Escape
+   * `fromKey`. On a focused row ↑↓ move the focus a row (scrolled into view), Home and End to the ends; Shift+↑↓,
+   * Shift+Home and Shift+End range to the row moved to (`extendFrom`). One Tab stop: the row last focused, else the last
+   * member, else the first; Tab into the list rings the last member when one is shown. A row `aria-disabled` takes no
+   * press, and no range when the selection names it (`ListSelectionOptions.disabled`, the app's: selection §1); a row
+   * `data-lit` (lit from elsewhere: a hover on the canvas) takes the lit step (`--msui-control-lit`).
    */
   selection?: ListSelection<K>;
   /** A row's height (px) until the first rows lay out (default 24, `--msui-row`); measured from then on. */
@@ -293,8 +293,8 @@ export function VirtualList<T, K = unknown>(props: {
   };
   /**
    * A key on a focused row (selection §1): ↑↓ a row, Home and End to the ends, the row moved to scrolled into view
-   * (rendered) and focused; Shift+↑↓ ranges to it (`extendFrom`: from the anchor, else from the row left). A key on a
-   * control in a row is the control's.
+   * (rendered) and focused; with Shift (↑↓, Home, End) ranges to it (`extendFrom`: from the anchor, else from the row
+   * left). A key on a control in a row is the control's.
    */
   const rowKey = (e: KeyboardEvent) => {
     // a key another handler took (the row's own) is not the list's
@@ -323,11 +323,16 @@ export function VirtualList<T, K = unknown>(props: {
               ? items.length - 1
               : -2;
     if (to === -2) return false;
-    if (to < 0 || to >= items.length || to === at) return true;
+    if (to < 0 || to >= items.length) return true;
     const key = props.itemKey(items[to]);
+    // already there: a Shift+Home or End still ranges from the anchor (selection §1), the focus where it is
+    if (to === at) {
+      if (e.shiftKey && (e.key === 'Home' || e.key === 'End')) selection!.extendFrom(from, key);
+      return true;
+    }
     list.handle.scrollToIndex(to);
     rowEls.get(key)?.focus({ preventScroll: true });
-    if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) selection!.extendFrom(from, key);
+    if (e.shiftKey) selection!.extendFrom(from, key);
     return true;
   };
   return (

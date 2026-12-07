@@ -637,8 +637,9 @@ platform); every default `mac` reads it. Why: one detection for the whole UI, in
 `ariaKeyShortcut` writes a chord in `aria-keyshortcuts`' syntax (`Meta+Z` on macOS, `Control+Z` elsewhere; the plus key
 `Plus`, as `+` separates keys: `Control+Plus`). `keyShortcutOf` reads a key hint as shown (`⇧⌘Z`, `Ctrl+Shift+Z`) back
 in that syntax, undefined for text that is no chord with a modifier: a caption that is a key becomes its button's
-shortcut (styles §10, a name holds the visible words). `parseChord(id)` is `chordId`'s inverse (`mod+shift+z`, `mod++`):
-an app storing keys by id reads them back with it. Why public: two apps had copies.
+shortcut, drawn as a hint, its name the action's (styles §10, a name holds the visible words). `parseChord(id)` is
+`chordId`'s inverse (`mod+shift+z`, `mod++`): an app storing keys by id reads them back with it. Why public: two apps
+had copies.
 
 ### 6.6 Help and changing keys
 

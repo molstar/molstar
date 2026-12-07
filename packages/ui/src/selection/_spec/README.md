@@ -16,34 +16,40 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   the anchor. Why: a canvas, a band and two lists share one selection; a model inside each list held a copy, and the
   copies drifted.
 - **Over the rows as shown** (`rows: () => readonly K[]`, in order, a filter's hits): Shift ranges over them and Mod+A
-  takes them; a hidden row is never selected by a range. Why: what the person sees is what a range means.
+  takes them; a hidden row is never selected by a range. **A disabled row** (`disabled(key)`, a list's `aria-disabled`
+  row) is never taken by a range or Mod+A, which pass over it (Shift+End, Shift+↓ and a Shift press over it), nor by a
+  Shift press on it with no anchor. Why: what the person sees is what a range means, and a row that cannot be picked by
+  a press cannot be by a range either.
 - **The calls**: `click(key)` selects it alone (the app's `selectOne` when given: it picks a parent, it flies there) and
   sets the anchor; `toggle(key)` (Mod) adds or removes it and sets the anchor, keeping members another writer added;
   `extend(key)` (Shift) selects the shown rows from the anchor to it in the rows' order, the anchor kept, so a second
   Shift ranges from the same row; with no anchor, or one the filter hides, it is a click. `extendFrom(from, to)` is a
-  Shift+↑↓ move from the row `from` to the row `to`: `extend(to)`, the anchor first set to `from` when none is shown
-  (the range starts where the focus was). **The anchor is forgotten when the selection changes from outside the list**
-  (the port's value is not the one the list's own last call left: a canvas's pick, another list's, the app's): a Shift
-  press is then a click and a Shift+↑↓ ranges from the row the focus was on; the list's own calls keep it (Mod+A; a Mod
-  press that drops the anchor's row leaves the anchor where it was pressed). A port's `set` may land later (an app's
-  commands run async; its `selectOne` too): the anchor holds while the port's value is the one before the list's call,
-  or holds the keys it asked for (a new set equal to them, an echo, too: by identity first, then size and every key);
-  any other value is an outside change. Read lazily, nothing held on a change. Why: a range from a row picked before the
-  canvas replaced the selection took rows the person never chose. A `key` not shown changes nothing (no selection, no
-  anchor on a hidden row): a range needs both ends in view. `all()` (Mod+A) a copy of the shown rows. `escape()` clears
-  the selection and forgets the anchor, and returns false when already empty, so Escape goes on to the next rung of the
-  app's ladder. Why: Finder's, Figma's and VS Code's lists, one grammar everywhere.
+  Shift+↑↓ (Shift+Home, Shift+End) move from the row `from` to the row `to`: `extend(to)`, the anchor first set to
+  `from` when none is shown (the range starts where the focus was). **The anchor is forgotten when the selection changes
+  from outside the list** (the port's value is not the one the list's own last call left: a canvas's pick, another
+  list's, the app's): a Shift press is then a click and a Shift+↑↓ ranges from the row the focus was on; the list's own
+  calls keep it (Mod+A; a Mod press that drops the anchor's row leaves the anchor where it was pressed). A port's `set`
+  may land later (an app's commands run async; its `selectOne` too): the anchor holds while the port's value is the one
+  before the list's call, or holds the keys it asked for (a new set equal to them, an echo, too: by identity first, then
+  size and every key); any other value is an outside change. Read lazily, nothing held on a change. Why: a range from a
+  row picked before the canvas replaced the selection took rows the person never chose. A `key` not shown changes
+  nothing (no selection, no anchor on a hidden row): a range needs both ends in view. `all()` (Mod+A) a copy of the
+  shown rows. `escape()` clears the selection and forgets the anchor, and returns false when already empty, so Escape
+  goes on to the next rung of the app's ladder. Why: Finder's, Figma's and VS Code's lists, one grammar everywhere.
 - **Events to calls** (`fromPointer(e, key, mac?)`, `fromKey(e, mac?)`, true when taken; `mac` defaults to
   `KeyPlatform.mac`): Mod is ⌘ on a Mac, Ctrl elsewhere. A press: Shift extends (over Mod: Shift+Mod replaces the
   selection with the range, as a plain Shift does; Finder's and Explorer's adding the range to it is not taken), Mod
   toggles, else a click; a button other than the primary is not taken, nor any press with ⌃ on a Mac, whatever else is
   held (macOS opens its context menu on it). A Shift+↑↓ is the list's (it knows the next row): it moves the focus and
   calls `extendFrom`, each repeat of a held key a step (a repeat is not taken by `fromKey`'s Mod+A and Escape only); an
-  arrow another handler took (`defaultPrevented`: a row's own control) moves nothing and ranges nothing; Shift+Home and
-  Shift+End are moves (the grammar names no range to an end). A key: Mod+A (by `code` on another layout, never with
-  Shift or Alt) and Escape (no modifier). A text field's keys (a text input, a textarea, a select, contenteditable; the
-  composed path's first item across a shadow root), an IME's (composing, `Process`), a repeat and a key another handler
-  took (`defaultPrevented`) are never taken, as the command manager's keys (commands §6.1). Why: the field owns its
+  arrow another handler took (`defaultPrevented`: a row's own control) moves nothing and ranges nothing. Shift+Home and
+  Shift+End are the same to the first and last row shown (`extendFrom`: from the anchor, else from the focused row), the
+  row moved to brought into view (a long virtual list's last row rendered and focused); with the focus already at that
+  end they still range from the anchor, the focus where it is. Why: Finder's, Explorer's and VS Code's lists range to an
+  end; a list of thousands is otherwise Shift+↓ held. A key: Mod+A (by `code` on another layout, never with Shift or
+  Alt) and Escape (no modifier). A text field's keys (a text input, a textarea, a select, contenteditable; the composed
+  path's first item across a shadow root), an IME's (composing, `Process`), a repeat and a key another handler took
+  (`defaultPrevented`) are never taken, as the command manager's keys (commands §6.1). Why: the field owns its
   select-all and its Escape; a held key acts once, and a held Escape does not run the next rung. The text-field rule is
   the keymap's (commands §6.1), repeated until `commands/keys` exports it.
 - **A Shift press selects no text**: a list taking the grammar (a tree's rows, a virtual list's) prevents the default of
@@ -59,15 +65,17 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   a large document is that long, and Shift is pressed on it.
 - **The grammar's test is one table** (`_test/grammar-table.ts`): each rule above a row (a press alone, with Mod, with
   Shift, with both; the focus after a press, Shift and Mod too; ↑↓, Shift+↑↓ from the anchor and from the focused row,
-  held; Home and End, Shift or not; Mod+A; Escape's clear and its return; a Mac's ⌃-press; another button; a repeat and
-  an IME's key; a text field's keys), run by real events against every list that takes the grammar
-  (`_test/grammar.test.tsx`: `Tree`, `VirtualList`, `OptionList` of many and of one, `GroupedList`, a tree of one pick).
-  A list opts out of a row only by naming it and why in that file; the opt-outs: a list of one pick (`selectionOfOne`,
-  an `OptionList` without `selection`) has no toggle, no range (Shift press, Shift with Mod, Shift+↑↓: a move) and takes
-  no Mod+A; a tree of one pick takes no Escape (the host's); an `OptionList` is a layer, its Escape the dismissal (it
-  closes, the selection kept); an `OptionList` of one picks on any click (a ⌃-press and another button send none). A new
-  list that takes the grammar joins the table. Why: each list's own tests covered what its author remembered, and three
-  lists shipped without Shift+↑↓.
+  held; Home and End; Shift+Home and Shift+End from the anchor and from the focused row, and with the focus already at
+  that end; a disabled row never taken, by a range by keys or a press, Mod+A or a Shift press with no anchor; Mod+A;
+  Escape's clear and its return; a Mac's ⌃-press; another button; a repeat and an IME's key; a text field's keys), run
+  by real events against every list that takes the grammar (`_test/grammar.test.tsx`: `Tree`, `VirtualList`,
+  `OptionList` of many and of one, `GroupedList`, a tree of one pick). A list opts out of a row only by naming it and
+  why in that file; the opt-outs: a list of one pick (`selectionOfOne`, an `OptionList` without `selection`) has no
+  toggle, no range (Shift press, Shift with Mod, Shift+↑↓, Shift+Home and Shift+End: a move) and takes no Mod+A; a tree
+  of one pick takes no Escape (the host's); an `OptionList` is a layer, its Escape the dismissal (it closes, the
+  selection kept); an `OptionList` of one picks on any click (a ⌃-press and another button send none). A new list that
+  takes the grammar joins the table. Why: each list's own tests covered what its author remembered, and three lists
+  shipped without Shift+↑↓.
 - **Not here**: how members are drawn (the lists', styles, from `value`: the port's, read through the list's
   `ListSelection`), a hover the app sets (the lists'), ranges on a canvas (a canvas has no order: Shift adds, Mod
   toggles, the app's binding).
@@ -101,6 +109,7 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 | Item                    | Default               | Why                                | Alternatives      |
 | ----------------------- | --------------------- | ---------------------------------- | ----------------- |
 | `selectOne`             | `set([key])`          | a click selects what was pressed   | the app's         |
+| `disabled`              | none                  | every row can be selected          | the app's         |
 | Shift with no anchor    | a click               | nothing to range from              | none              |
 | `KeyPlatform.mac` (Mod) | detected (⌘ on a Mac) | the platform's own key             | a forced platform |
 | `PickPath` `level`      | the finest level      | a click lands on what was under it | any level         |

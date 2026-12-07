@@ -32,6 +32,11 @@ export interface ListSelectionOptions<K> {
   rows: () => readonly K[];
   /** A click's selection of one, when the app's differs (it picks a parent, it flies to it); else `set([key])`. */
   selectOne?: (key: K) => void;
+  /**
+   * A row that cannot be selected now (a list's `aria-disabled` row): a range and Mod+A pass over it, never taking it
+   * (selection §1). None by default.
+   */
+  disabled?: (key: K) => boolean;
 }
 
 /**
@@ -42,6 +47,7 @@ export class ListSelection<K> {
   readonly #port: SelectionPort<K>;
   readonly #rows: () => readonly K[];
   readonly #selectOne: ((key: K) => void) | undefined;
+  readonly #disabled: ((key: K) => boolean) | undefined;
   #anchor: K | undefined = undefined;
   /**
    * The list's own last call (selection §1): the port's value when it was made (`#before`: its set may land later) and
@@ -55,6 +61,16 @@ export class ListSelection<K> {
     this.#port = options.port;
     this.#rows = options.rows;
     this.#selectOne = options.selectOne;
+    this.#disabled = options.disabled;
+  }
+
+  /** The rows from `lo` to `hi` a range or Mod+A takes: every one but the disabled, one array (selection §1). */
+  #take(rows: readonly K[], lo: number, hi: number): K[] {
+    const disabled = this.#disabled;
+    if (!disabled) return rows.slice(lo, hi + 1);
+    const out: K[] = [];
+    for (let i = lo; i <= hi; i++) if (!disabled(rows[i])) out.push(rows[i]);
+    return out;
   }
 
   /** The app's selection, as the port reads it: what a list draws its members from (selection §1). */
@@ -120,15 +136,17 @@ export class ListSelection<K> {
     const anchor = this.anchor;
     const a = anchor === undefined ? -1 : rows.indexOf(anchor);
     if (a < 0) {
-      this.click(key);
+      // no anchor: a click, never on a disabled row
+      if (!this.#disabled?.(key)) this.click(key);
       return;
     }
-    this.#set(a <= b ? rows.slice(a, b + 1) : rows.slice(b, a + 1));
+    this.#set(a <= b ? this.#take(rows, a, b) : this.#take(rows, b, a));
   }
 
   /**
-   * A Shift+↑↓ move from the row `from` to the row `to` (selection §1): `extend(to)`, the anchor first set to `from` when
-   * there is none shown (the range starts where the focus was). `from` undefined or not shown: `extend(to)` alone.
+   * A Shift+↑↓ (Shift+Home, Shift+End) move from the row `from` to the row `to` (selection §1): `extend(to)`, the
+   * anchor first set to `from` when there is none shown (the range starts where the focus was). `from` undefined or not
+   * shown: `extend(to)` alone.
    */
   extendFrom(from: K | undefined, to: K): void {
     const rows = this.#rows();
@@ -143,7 +161,8 @@ export class ListSelection<K> {
 
   /** The shown rows, in their order: a copy (the app may keep what it is given; the rows are the list's). */
   all(): void {
-    this.#set(this.#rows().slice());
+    const rows = this.#rows();
+    this.#set(this.#take(rows, 0, rows.length - 1));
   }
 
   /** Clears the selection and the anchor; false when already empty, so Escape goes on to the next rung (keys K2). */

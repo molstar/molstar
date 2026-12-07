@@ -5,7 +5,6 @@
  */
 
 import axe from 'axe-core';
-import { keyShortcutOf } from '../commands/keys.js';
 
 // axe for the views' tests: WCAG 2.2 A and AA and best practices, less what jsdom cannot evaluate (no layout, no painted
 // colors) and the page-level rules (a view is mounted in a bare container); plus a name holds the visible words (styles
@@ -18,7 +17,10 @@ import { keyShortcutOf } from '../commands/keys.js';
 
 const Tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 const Off = ['color-contrast', 'region', 'target-size'];
-/** Run wherever the helper runs, never turned off by a caller: an exception is the spec's (styles §10), not a test's. */
+/**
+ * Run wherever the helper runs, never turned off by a caller, with no exception: a control showing a key is named by
+ * its action, the key drawn as a hint, no text of its own (styles §10).
+ */
 const On = ['label-content-name-mismatch'];
 
 /**
@@ -44,11 +46,10 @@ export async function axeViolations(root: Element, off: readonly string[] = []):
     results
       .map((v) => ({ ...v, help: help(v.help), nodes: v.nodes.filter((n) => keep(v, n)) }))
       .filter((v) => v.nodes.length);
-  const named = (v: axe.Result, n: axe.NodeResult) => v.id !== On[0] || !showsItsShortcut(n.element);
-  const violations = nodes(r.violations, named);
+  const violations = r.violations;
   // axe leaves a toggle's mismatch (a checkbox, a switch, a menu checkbox: `valueTextRoles`) incomplete, its words
   // perhaps its value; a toggle here says its state by `aria-checked`, so the words it shows are its name's
-  const toggles = nodes(r.incomplete, (v, n) => v.id === On[0] && checks(n).some(isValueText) && named(v, n));
+  const toggles = nodes(r.incomplete, (v, n) => v.id === On[0] && checks(n).some(isValueText));
   // a rule whose check threw is "incomplete", not a violation: reported, or it would pass unchecked
   const failed = nodes(
     r.incomplete,
@@ -62,27 +63,6 @@ export async function axeViolations(root: Element, off: readonly string[] = []):
 
 const checks = (n: axe.NodeResult) => [...n.none, ...n.all, ...n.any];
 const isValueText = (c: axe.CheckResult) => (c.data as { messageKey?: string } | null)?.messageKey === 'valueText';
-
-/**
- * The listed exception to a name holding the visible words (styles §10): a control that shows only a chord with a
- * modifier (`⌘K`, `Ctrl+Shift+Z`: `keyShortcutOf`'s) it lists in `aria-keyshortcuts`, its modifiers in any order. A
- * key alone (`?`, `F1`) is words, as a caption's name reads it: never exempt. Why: a chord is pressed, not read; its
- * shortcut says it, out of the name.
- */
-function showsItsShortcut(el: Element | undefined): boolean {
-  const shown = el ? keyShortcutOf(el.textContent ?? '') : undefined;
-  if (!shown) return false;
-  const chord = (keys: string) => {
-    const parts = keys.endsWith('++') ? [...keys.slice(0, -2).split('+'), 'Plus'] : keys.split('+');
-    const key = parts.pop()!.toLowerCase();
-    return `${parts
-      .map((p) => p.toLowerCase())
-      .sort()
-      .join('+')}|${key}`;
-  };
-  const want = chord(shown);
-  return (el?.getAttribute('aria-keyshortcuts') ?? '').split(/\s+/).some((k) => k && chord(k) === want);
-}
 
 /**
  * Gives axe, for its next run, a 2D canvas context where the document has none (jsdom), in axe's own cache (the key it

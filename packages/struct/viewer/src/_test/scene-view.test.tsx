@@ -15,7 +15,7 @@ import { render } from '@molstar/ui/dom';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
-import { whereItLives } from '../views/scene/scene-view.js';
+import { whereItLives } from '../views/scene/scene-inspector-view.js';
 import { crowdedCif, key, load1cbs, microtasks } from './fixture.js';
 import { sceneView } from './scene-view-fixture.js';
 import { entitiesCif, hemeCif } from '@molstar/struct-plugin/testing';
@@ -399,7 +399,7 @@ describe('Scene', () => {
     // before the eye, in the header's trailing
     expect(
       button.nextElementSibling?.getAttribute('aria-label') ?? button.nextElementSibling?.getAttribute('title'),
-    ).toMatch(/^(Hide|Show) /);
+    ).toMatch(/^Visibility of /);
     const name = (await type())?.name;
     const steps = S.plugin.models.history.steps.value.length;
     const before = S.ran.length;
@@ -413,6 +413,6 @@ describe('Scene', () => {
     expect(read()).toBeDefined();
     expect(S.plugin.models.history.steps.value).toHaveLength(steps + 1);
     expect(reset()).toBeNull();
-    expect(document.activeElement?.getAttribute('aria-label') ?? '').toMatch(/^(Hide|Show) /);
+    expect(document.activeElement?.getAttribute('aria-label') ?? '').toMatch(/^Visibility of /);
   });
 });

@@ -72,7 +72,9 @@ diagonal move).
   "…") is the press's too. Moved past `DragSlopPx` (4) onto a row and released there, the row runs: one gesture, not two
   clicks. Released on the button, the menu stays. A press on the button of its open menu closes it. The click that ends
   the press is eaten; a key's click (detail 0) never is, and a press cancelled or lost (`pointercancel`, the window's
-  blur) is forgotten at once. Why: the author's pick of Linear's menus.
+  blur) is forgotten at once, and so is one its install started when that install ends (its scope disposed, its
+  uninstall; the press carries its install, so an anchor or root torn down first does not keep it: the press is module
+  state, and a later key's click elsewhere read as the pointer's). Why: the author's pick of Linear's menus.
 - **One menu by the kind of the thing** (`ContextMenus<T>`): the app gives `kindOf(target)` and a route per kind
   (`route(kind, { rows, more?, title?, steps? })`, one a kind); other parts add rows to a kind by name
   (`contribute(kind, { rows, after? })`: after the row `after`, else at the end; merged in registration order). A row is

@@ -156,7 +156,9 @@ export const RowBusy: StoryObj = {
                     {() => <Icon name="eye" />}
                   </Show>
                 }
-                title={`Show or hide ${key}`}
+                title={`Visibility of ${key}`}
+                pressed={shown.get(key)!}
+                data-eye=""
                 busy={pending.busy(key)}
                 rowState={derive(shown.get(key)!, (v) => !v)}
                 onClick={() =>

@@ -190,6 +190,11 @@
   animation-name: msui-fade-overflow;
   animation-fill-mode: both;
   animation-timeline: scroll(self inline);
+
+  /* a key (`⌘K`) drawn as a hint, no text of the button's: its name is its action's, the key its shortcut (styles §10) */
+  &[data-key-hint]::before {
+    content: attr(data-key-hint);
+  }
 }
 
 /* A caption kept whole (`captionWhole`, styles §10): never cut and never past the room its bar is given. Its button

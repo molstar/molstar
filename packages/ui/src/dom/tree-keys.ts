@@ -44,9 +44,9 @@ export interface TreeNavigationOptions<R> {
    */
   inFrame?: boolean;
   /**
-   * Shift+↑↓ (no other modifier) extends a selection: the move is made as ↑↓'s, and `extend` is told, within the key,
-   * the keys of the row moved from (with a move not landed, the row moved to) and of the row moved to; at an end,
-   * neither. Without it, Shift+↑↓ is a move.
+   * Shift+↑↓, Shift+Home and Shift+End (no other modifier) extend a selection: the move is made as the key's without
+   * Shift, and `extend` is told, within the key, the keys of the row moved from (with a move not landed, the row moved
+   * to) and of the row moved to; at an end, neither. Without it, they are moves.
    */
   extend?(from: string, to: string): void;
 }
@@ -250,13 +250,16 @@ export class TreeNavigation<R> {
     return t?.matches?.(Item) ? t : undefined;
   }
 
-  /** A Shift+↑↓ from the row at `from` to the one at `to` (`extend`): told when both are rows and differ. */
+  /**
+   * A Shift+↑↓, Home or End from the row at `from` to the one at `to` (`extend`): told when both are rows, and for ↑↓
+   * when they differ; a Shift+Home or End is told with the focus already at that end too (it ranges from the anchor).
+   */
   #extend(e: KeyboardEvent, from: number, to: number): void {
     const extend = this.#o.extend;
-    if (!extend || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (!extend || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || !Moves.has(e.key)) return;
     const rows = this.#o.rows();
-    if (from === to || from < 0 || to < 0 || from >= rows.length || to >= rows.length) return;
+    const end = e.key === 'Home' || e.key === 'End';
+    if ((from === to && !end) || from < 0 || to < 0 || from >= rows.length || to >= rows.length) return;
     extend(this.#o.key(rows[from]), this.#o.key(rows[to]));
   }
 
@@ -418,9 +421,11 @@ export class TreeNavigation<R> {
         }
         break;
       case 'Home':
+        this.#extend(e, at, 0);
         this.#move(0);
         break;
       case 'End':
+        this.#extend(e, at, rows.length - 1);
         this.#move(rows.length - 1);
         break;
       case 'ArrowRight':

@@ -530,11 +530,12 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   grips on hover too?"); a state must be seen without a pointer over it; a touch has no hover, and the picked row is the
   one being acted on.
 - **A row's async state**: from a press until its work settles (`Pending`, `components/button/pending.ts`: a key's work
-  counted, DOM-free, held by the view's model), the row shows it: the control's `Button` `busy` (a spinner in its icon's
-  place, the icon kept hidden, disabled, `aria-busy`, shown while the row is idle as a row state), the row `aria-busy`
-  (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree and list row that runs async work (the layers', the
-  extensions', the state tree's). Why: an eye that starts a load said nothing until it landed (the author: "maybe some
-  "async/active" state for the rows?").
+  counted, DOM-free, held by the view's model; `keep` lets go of the rows not shown, `hold` keeps a key a reader outside
+  the rows reads, an inspector's header over a row folded away, its release once, a second call nothing), the row shows
+  it: the control's `Button` `busy` (a spinner in its icon's place, the icon kept hidden, disabled, `aria-busy`, shown
+  while the row is idle as a row state), the row `aria-busy` (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree
+  and list row that runs async work (the layers', the extensions', the state tree's). Why: an eye that starts a load
+  said nothing until it landed (the author: "maybe some "async/active" state for the rows?").
 - **A control that removes itself** (a Reset once nothing differs, a Done that ends its mode) passes the focus first to
   a stable place beside it (`passFocus`: the eye, the mode's toggle). Why: the focus fell to the body, and the keyboard
   lost its place.
@@ -602,9 +603,13 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
 
 - **A grouped select** (`OptionList`: a `Select` and a form's select): a group's head is a small muted capital label,
   shorter than an option, with a rule and a gap above it; its options are indented under it. Why: a head drawn like an
-  option made a long list (a Color theme) hard to read. A list of `SearchFrom` (12) options or more has a search field
-  above the listbox: a letter typed in the list goes to it, the matches (by label or group) show with their groups open,
-  ArrowDown enters them, Enter picks the first.
+  option made a long list (a Color theme) hard to read. It opens with the focus on its current option (else the first),
+  the arrows moving from it. A list of `SearchFrom` (12) options or more has a search field above the listbox: a
+  character typed in the list moves the focus to it with that character (inserted at the field's selection, the key's
+  default prevented; AltGr's (Ctrl+Alt) and Option's characters too; Meta with or without Alt, and Ctrl without Alt, are
+  shortcuts (Meta+Alt is never AltGr); a composition's first key moves the focus only, so the composition lands in the
+  field; the field's undo starts after it), the matches (by label or group) show with their groups open, ArrowDown
+  enters them, Enter picks the first.
 - **Cut text** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover only while they
   are cut, after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
   `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a caption's
@@ -623,12 +628,16 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
 - **A name holds the visible words** (WCAG 2.5.3, label in name): a control whose name differs from the words it shows
   is named by both, the words whole. A toolbar or rail button with a caption (`captionName`): its title alone when it
   says the caption as shown, else the caption, ", ", the title ("12 picked, Pick"; a caption kept whole read whole); a
-  title written to hold its caption reads best (the prefix is for one that does not). A caption that is a key (`⌘K`,
-  `Ctrl+Shift+Z`: `keyShortcutOf`) is not words to read: its `aria-keyshortcuts`, out of the name ("Theme", not "⌘T,
-  Theme"). A `Select`'s button: its name, then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button
-  itself (its `aria-label`) and its label, so a label the caller writes is read too. Why: a person who speaks a
-  control's visible words to press it, or hears its name while seeing it, met a name without them ("Pick" on a button
-  showing "12 picked").
+  title written to hold its caption reads best (the prefix is for one that does not). A control showing only a key with
+  a modifier (a caption `⌘K`, `Ctrl+Shift+Z`: `keyShortcutOf`) is named by its action ("Search", "Commands": its title),
+  the key its `aria-keyshortcuts` and drawn as a hint (`data-key-hint`, generated content: no text of the control's; a
+  cut hint's tip says its key, the tooltip reading the hint as shown words; its ink the caption's token,
+  `--msui-text-subtle` on the rail's surface, 4.9:1 or more in every theme), so the words it shows are its name's
+  ("Theme", not "⌘T, Theme"). A key alone (`?`, `F1`) is words: in the name. Why: a chord is pressed, not read, and a
+  name that held it read as keys; a voice user says the action, and hears it named so. A `Select`'s button: its name,
+  then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button itself (its `aria-label`) and its label,
+  so a label the caller writes is read too. Why: a person who speaks a control's visible words to press it, or hears its
+  name while seeing it, met a name without them ("Pick" on a button showing "12 picked").
   - **Checked**: the views' axe helper (`testing/axe.ts`, `axeViolations`) runs axe's `label-content-name-mismatch` on
     every view it checks, never turned off by a test; an app's own axe call runs it too. In jsdom it reads text through
     a 2D canvas the helper gives it (without one the check throws, and axe files a throw as incomplete, not a violation;
@@ -639,11 +648,8 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     icon-only control (an SVG, a name of its own) shows no words; text axe deems not human-readable, in the shown words
     or the name: one character that is not a digit (`?`, `×`), only symbols, punctuation or emoji (`→`, `…`), `aa` and
     `abc`. Why: names without their words passed reviews and were found only by use.
-  - **Exceptions** (each in the helper, by what the control shows, never by test): a control showing only a chord with a
-    modifier it lists in `aria-keyshortcuts`, its modifiers in any order (a caption `⌘K` or `Ctrl+Shift+Z`:
-    `keyShortcutOf`), named by its title alone. A key alone (`?`, `F1`) is words, in a caption's name as in the check:
-    never exempt. Why: a chord is pressed, not read; the shortcut says it, and a voice user says it as the key press it
-    is.
+  - **No exception**: a control's shown words are in its name, a key's caption included; the helper lists none. Why: an
+    exception for a caption that is a key let a control read only its keys, and the check never failed on it.
 - **Small parts**: `Meter` (`components/meter`): a label muted, a bar 4px high (its track the sunken surface, its fill
   the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
   `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop. A
@@ -661,10 +667,10 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
 - **A list's keys**: ↑/↓ (Home, End) move through the rows of layers, the State tree and notes; Enter opens (picks);
   Space shows or hides a row with an eye (tree §1, `onShowHide`), else picks; a right-click (Shift+F10, the menu key)
   opens the row's "…" menu. A list with a selection (`Tree`, `VirtualList`, a multi `OptionList`: selection §1): a press
-  selects the row alone, Shift+press the rows from the anchor, Mod+press toggles; Shift+↑↓ moves and ranges to the row
-  moved to; Mod+A selects every shown row; Escape clears, and with nothing selected goes on to the next rung; a list in
-  a layer (a multi `OptionList`) closes on Escape and keeps the selection; a single pick's tree (`selectionOfOne`) takes
-  neither Mod+A nor Escape.
+  selects the row alone, Shift+press the rows from the anchor, Mod+press toggles; Shift+↑↓ (Shift+Home, Shift+End) moves
+  and ranges to the row moved to; Mod+A selects every shown row; Escape clears, and with nothing selected goes on to the
+  next rung; a list in a layer (a multi `OptionList`) closes on Escape and keeps the selection; a single pick's tree
+  (`selectionOfOne`) takes neither Mod+A nor Escape.
 - **The toast** (`StatusPill`): its time a subtle ring around its first action (Undo), about 3 s, longer for a long
   message or a costly step, held while hovered: status §1, §2.
 - **Standard icons in menus**: a command menu row's picture is a monochrome glyph of the icon registry (a preset's rows
@@ -674,7 +680,10 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   (20) icons, in a sunken well sharing its width. Why: one strip drawn small beside another large read as two kinds of
   control.
 - **The eye's column**: a row's "…" is `RowMore`; a row without a menu keeps its slot empty, so the eye before it is in
-  one column on every row of a list (a layer list's rows and its Extras').
+  one column on every row of a list (a layer list's rows and its Extras'). **An eye** is a ghost `Button` toggle of one
+  name ("Visibility of <name>": tree §2, legend §1), pressed while what it names shows, marked `data-eye`: no pressed
+  fill or edge in either state, its icon (eye, eye-off) its look; hover and press as any ghost's. Why: a pressed look on
+  the hidden eye said the opposite of its `aria-pressed`, and on the shown one it would fill every row's eye.
 - **A tree's height**: at least five rows in a part that fits it, then it hugs its rows; a step of padding below its
   last row (tree §1).
 - **A resize bar's double-click** fits its pane to its content (a band's panel, the side panel): shell §3.3.

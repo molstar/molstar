@@ -13,7 +13,7 @@
 import { derive } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { formatChord } from '@molstar/ui/commands/keys';
+import { ariaKeyShortcut, formatChord } from '@molstar/ui/commands/keys';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
@@ -132,6 +132,8 @@ export const HomeView = domView<StructViewContext>(({ ctx }) => {
                 variant="ghost"
                 icon={<Icon name="command" />}
                 title="Open the command menu"
+                // its key, beside it as text: the button's shortcut (ui's styles §10)
+                aria-keyshortcuts={ariaKeyShortcut({ key: 'k', mod: true })}
                 onClick={(e: MouseEvent) => item.run?.(e.currentTarget as Element)}
               >
                 Search every command

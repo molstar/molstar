@@ -1874,19 +1874,20 @@ frame.
   spec, so a third owner would make "why is there no key" unanswerable. Hiding a **layer** (the eye, below) is not
   hiding a legend: it is the spec's `layer.hide`, and the layer's legend stays.
 - **A layer's eye** (`layers`, an option of the part, `true` by default): after a legend's title, an `@molstar/ui` ghost
-  icon button (eye; eye-off while hidden), named "Hide <layer>" or "Show <layer>" (its tooltip the same), runs
-  `layer.hide` or `layer.show` on the layer it keys: a patch, one undo step. A legend over several layers has one button
-  ("Layers of <title>", `aria-haspopup`) opening `@molstar/ui`'s context menu of its layers, each checked while shown
-  (the track header's Layers menu: the same component and rows, opened in the part's own element so the host's UI root
-  styles them, never on `document.body`), a choice the same command; the menu ends with a separator and "Show all" and
-  "Hide all" (`layers-menu.ts`, shared with the header's: one `layer.show` or `layer.hide` over the layers listed that
-  are in the other state, one patch, one undo step; disabled with "Every layer is shown" or "Every layer is hidden" when
-  it would change nothing). A layer's name (`LegendModel.layerName`) is core's `layerName` (a letters layer "Sequence
-  letters", never the track's name alone), the one the track header's Layers and "Hidden layers" menus say too; a layer
-  of no id (`<track>:<index>`) has no eye. The button is a native one in the part's tab order: Enter and Space click it,
-  never select an entry; the focus stays on it across the redraw a hide brings. The gestures: click the eye, hidden and
-  the row dimmed; click the eye-off, shown and the row as it was; a shown layer's entry unchanged (the click rule); a
-  hidden layer's entry nothing; undo one step. `layers: false` drops it (a figure's legend, printed, where the button is
+  icon button (eye; eye-off while hidden), a toggle of one name, "Visibility of <layer>" (its tooltip the same), pressed
+  while shown (`aria-pressed` the state, `data-eye`: `@molstar/ui`'s eye, styles §10), runs `layer.hide` or `layer.show`
+  on the layer it keys: a patch, one undo step. A legend over several layers has one button ("Layers of <title>",
+  `aria-haspopup`) opening `@molstar/ui`'s context menu of its layers, each checked while shown (the track header's
+  Layers menu: the same component and rows, opened in the part's own element so the host's UI root styles them, never on
+  `document.body`), a choice the same command; the menu ends with a separator and "Show all" and "Hide all"
+  (`layers-menu.ts`, shared with the header's: one `layer.show` or `layer.hide` over the layers listed that are in the
+  other state, one patch, one undo step; disabled with "Every layer is shown" or "Every layer is hidden" when it would
+  change nothing). A layer's name (`LegendModel.layerName`) is core's `layerName` (a letters layer "Sequence letters",
+  never the track's name alone), the one the track header's Layers and "Hidden layers" menus say too; a layer of no id
+  (`<track>:<index>`) has no eye. The button is a native one in the part's tab order: Enter and Space click it, never
+  select an entry; the focus stays on it across the redraw a hide brings. The gestures: click the eye, hidden and the
+  row dimmed; click the eye-off, shown and the row as it was; a shown layer's entry unchanged (the click rule); a hidden
+  layer's entry nothing; undo one step. `layers: false` drops it (a figure's legend, printed, where the button is
   chrome). Why in the part and never on the view: the part is what a host places, and the edit is the spec's existing
   command, so the legend gains no owner. The button and its tooltip are a chunk of their own (`legend-eye-dom.ts`),
   loaded the first time a part draws an eye, its room (20 px) held until it lands: the default viewer's first chunk

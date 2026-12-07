@@ -46,7 +46,7 @@ export const Representation: Story = {
               <View
                 title="Polymer"
                 kind="Representation"
-                actions={() => <HeaderEye hidden={new State(false)} />}
+                actions={() => <HeaderEye name="Polymer" hidden={new State(false)} />}
                 view={() => <ReprInspector clipOpen column={() => wide} />}
               />
             </Docked>
@@ -56,7 +56,7 @@ export const Representation: Story = {
               <View
                 title="Polymer"
                 kind="Representation"
-                actions={() => <HeaderEye hidden={new State(true)} />}
+                actions={() => <HeaderEye name="Polymer" hidden={new State(true)} />}
                 view={() => <ReprInspector narrow column={() => narrow} />}
               />
             </Docked>
@@ -84,7 +84,7 @@ export const Level: Story = {
               <View
                 title="Isosurface"
                 kind="Volume representation"
-                actions={() => <HeaderEye hidden={new State(false)} />}
+                actions={() => <HeaderEye name="Isosurface" hidden={new State(false)} />}
                 view={() => <LevelInspector column={() => docked} />}
               />
             </Docked>
@@ -96,7 +96,7 @@ export const Level: Story = {
               <View
                 title="Isosurface"
                 kind="Volume representation"
-                actions={() => <HeaderEye hidden={new State(false)} />}
+                actions={() => <HeaderEye name="Isosurface" hidden={new State(false)} />}
                 view={() => <LevelInspector column={() => docked2} pickerOpen />}
               />
             </Docked>

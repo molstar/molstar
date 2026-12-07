@@ -150,7 +150,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
       return el;
     }
     const item = e.item!;
-    // its caption's words in its name, a key as its shortcut (styles §10, a name holds the visible words)
+    // its caption's words in its name; a key its shortcut, drawn as a hint, the name its action's (styles §10)
     const named = captionName(item.title, item.caption);
     const el = (
       <button
@@ -166,7 +166,11 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
         onClick={(ev: MouseEvent) => press(item, ev.currentTarget as Element)}
       >
         <Icon name={item.icon} />
-        {item.caption ? <span class={classes.railCaption}>{item.caption}</span> : null}
+        {named.keys ? (
+          <span class={classes.railCaption} data-key-hint={item.caption} aria-hidden="true" />
+        ) : item.caption ? (
+          <span class={classes.railCaption}>{item.caption}</span>
+        ) : null}
       </button>
     ) as HTMLElement;
     watch([fit], () => setAttr(el, 'hidden', fit.value.hidden.has(e.id)));

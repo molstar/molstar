@@ -384,3 +384,40 @@ describe('a press in a VirtualList row', () => {
     dispose();
   });
 });
+
+describe('Shift+End in a long VirtualList', () => {
+  it('brings the last row into the window, focuses it and ranges to it from the anchor (selection §1)', () => {
+    const keys = Array.from({ length: 1000 }, (_, i) => `r${i}`);
+    const items = state<readonly string[]>(keys);
+    const selected = state<ReadonlySet<string>>(new Set());
+    const selection = new ListSelection<string>({
+      port: { value: selected, set: (k) => selected.set(new Set(k)), clear: () => selected.set(new Set()) },
+      rows: () => items.value,
+    });
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(
+      () => (
+        <VirtualList items={items.asReadonly} itemKey={(k) => k} selection={selection} aria-label="Rows">
+          {(k) => <ViewRow role="option" tabIndex={-1} label={k} data-k={k} />}
+        </VirtualList>
+      ),
+      container,
+    );
+    flush();
+    const row = (k: string) => container.querySelector<HTMLElement>(`[data-k="${k}"]`);
+    // the window holds the first rows only
+    expect(row('r999')).toBeNull();
+    row('r2')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    flush();
+    const e = new KeyboardEvent('keydown', { key: 'End', shiftKey: true, bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(e);
+    flush();
+    expect(e.defaultPrevented).toBe(true);
+    expect(row('r999')).not.toBeNull();
+    expect(document.activeElement).toBe(row('r999'));
+    expect(selected.value.size).toBe(998);
+    expect(selected.value.has('r2') && selected.value.has('r999') && !selected.value.has('r1')).toBe(true);
+    dispose();
+  });
+});

@@ -46,7 +46,7 @@ describe('Legend stories', () => {
     expect(first.querySelector('[class*="outline"]')).not.toBeNull();
     expect(first.querySelector('[role="radiogroup"]')).not.toBeNull();
     expect(entries.filter((e) => e.getAttribute('aria-current') === 'true')).toHaveLength(1);
-    expect(first.querySelectorAll('button[aria-label^="Show "]')).toHaveLength(1);
+    expect(first.querySelectorAll('button[aria-label^="Visibility of "][aria-pressed="false"]')).toHaveLength(1);
     // the menu key opens the entry's menu, its first row ringed
     entries[0].focus();
     entries[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true }));

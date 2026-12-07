@@ -771,6 +771,11 @@
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
   line-height: var(--msui-shell-caption);
+
+  /* a key (`⌘K`) drawn as a hint, no text of the button's: its name is its action's, the key its shortcut (styles §10) */
+  &[data-key-hint]::before {
+    content: attr(data-key-hint);
+  }
 }
 
 /* The left column folded to its edge (shell §3.3): a strip of its views' icon buttons, its groups a hairline apart; a

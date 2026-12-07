@@ -91,18 +91,20 @@ comments cite its sections (`tree §3`).
   canvas.
 - **The lists take it too**: `VirtualList`'s `selection` (a `listbox` unless its `role` says otherwise, its name
   required: warned without one; its rows `aria-selected`, a press read on the window, `data-lit` the lit step,
-  neighbours one block; on a focused row ↑↓ move the focus a row, scrolled into view, Home and End to the ends, Shift+↑↓
-  ranges to the row moved to; a key on a control in a row is the control's; one Tab stop: with the focus in the list the
-  row last focused (Tab leaves from it), with the focus out the last member shown, else the row last focused, else the
+  neighbours one block; on a focused row ↑↓ move the focus a row, scrolled into view, Home and End to the ends,
+  Shift+↑↓, Shift+Home and Shift+End range to the row moved to (a scrolled list's last row brought into view; at that
+  end already, from the anchor); a row `aria-disabled` takes no press, and no range where the app's `ListSelection`
+  names it `disabled`; a key on a control in a row is the control's; one Tab stop: with the focus in the list the row
+  last focused (Tab leaves from it), with the focus out the last member shown, else the row last focused, else the
   first, the list itself while that row is not made, so Tab into the list rings the last member; a row given the focus
   directly (a menu or the window giving it back) keeps it; a focused row that leaves, scrolled away or filtered out,
   gives the focus to the list, whose next key moves from the stop; one made again for a new value under its key gets it
   back on its new element) and `OptionList`'s for a list of many (styles §10): it takes the app's `SelectionPort` and
   builds the grammar itself over the options it shows (a search's matches, open groups; not the unavailable), since only
-  it knows them; Shift+↑↓ moves to the next option that way (over a group's head) and ranges to it, and in its search
-  field is the field's; Enter in its search toggles the first match (Mod's, never replacing the selection); Escape
-  closes it and keeps the selection (it is a layer, its dismissal first: keys K2, shell §4; the selection is the app's,
-  often the canvas's, never wiped from a popup).
+  it knows them; Shift+↑↓ moves to the next option that way (over a group's head), Shift+Home and Shift+End to the first
+  and last option shown, and ranges to it, and in its search field is the field's; Enter in its search toggles the first
+  match (Mod's, never replacing the selection); Escape closes it and keeps the selection (it is a layer, its dismissal
+  first: keys K2, shell §4; the selection is the app's, often the canvas's, never wiped from a popup).
 
 ## 2. A row
 
@@ -117,6 +119,9 @@ comments cite its sections (`tree §3`).
   drawn in the action's color (`--msui-accent`, styles §1) with a pointer, underlined on hover and on a key's focus (as
   an `ActionFooter`'s action), with no eye and no menu (the host draws none); a click is the host's pick, as any row's.
   Why: a row that pages the tree reads as data otherwise, and the accent is for actions.
+- **An eye** (the host's, in a row's trailing part): a toggle of one name ("Visibility of <name>"), pressed while what
+  it names shows, `aria-pressed` alone the state, `data-eye` its look (styles §10, the eye's column), as a legend's
+  (legend §1).
 - **A cascading eye** (`cascadeShown(rows, shown, keyOf, childrenOf)`, exported beside the tree): a parent's eye reads
   hidden when it or any descendant is hidden (its `shown`, `isShown(row)`); a press (`press(row)`) asks to show the row
   and every descendant when any of them is hidden, else to hide them all, as one change (`{ keys, show }`) the app
@@ -127,6 +132,10 @@ comments cite its sections (`tree §3`).
   and what reads shown is worked out once a change of the roots or `shown`, for every row: a change of what `childrenOf`
   returns is not followed (the app gives new roots for it). Why: an eye that hides only its own row leaves its children
   drawn, and a press that writes key by key wakes the app once a key.
+  - **Two states, no mixed one**: a parent partly hidden (itself shown, something under it hidden) reads hidden, and its
+    row's line (its description) says "some hidden" (after its own words, in the host's language), the row not dimmed
+    (it draws); a view of that row elsewhere (an inspector's header) says it the same. Why: two states keep one meaning
+    for a press (show all, else hide all), and the line says why the eye reads hidden on a row that draws.
 
 ## 3. The fold
 

@@ -16,7 +16,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `layout.ts`         | `PanePlaces`: the panes' places and the kept layout, the shell's `keepLayout` over `layoutStore` (Layout)                                                                                                               |
 | `views.tsx`         | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                                                                                                                    |
 | `views/home/`       | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                                                                                                          |
-| `views/scene/`      | Scene: `scene-tree.ts`, its node menus `scene-menus.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene)                                                                                               |
+| `views/scene/`      | Scene: `scene-tree.ts`, its node menus `scene-menus.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene), `scene-inspector-view.tsx` (its inspector), `scene-shared.tsx` (what they share)             |
 | `views/menu/`       | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                                                                                                                                                       |
 | `views/selection/`  | Selection: `selection-model.ts`, `selection-view.tsx`; the bar and menus: `selection-bar.ts`, `selection-bar-view.tsx` (Selection)                                                                                      |
 | `views/volume/`     | Volume: `volume-rows.ts` (Scene's rows), the chunk's `volume-inspector.ts` and `volume-view.tsx` (Volume)                                                                                                               |
@@ -371,12 +371,13 @@ starts with that text, and the focus goes back to what had it before the menu dr
 a press on a button that takes no focus (Safari) left it in the field that had it, and the line went there.
 
 - **Centred over the stage wherever it is opened from** (F-CMD-1, `viewerSpec.menu.placement`: `centred`; `anchored`
-  opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, its key as caption),
-  mod+K (`view.open-commands`, effect `view`: a key, the rail and a host open it the same way; no args toggles it), a
-  family's button at its group (`view.open-commands { group, values }`: Preset, Styles; `values` start every sentence
-  opened from that menu where its params take them, the family's target), a row's menu on one command
-  (`open({ command, values })`: its sentence is the menu, Esc closes it, EC-7). Why the stage: the canvas stays live for
-  previews, and a menu anchored to its button ends up too small.
+  opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, named "Search
+  commands", its key its shortcut and a hint as caption: ui's styles §10), mod+K (`view.open-commands`, effect `view`: a
+  key, the rail and a host open it the same way; no args toggles it), a family's button at its group
+  (`view.open-commands { group, values }`: Preset, Styles; `values` start every sentence opened from that menu where its
+  params take them, the family's target), a row's menu on one command (`open({ command, values })`: its sentence is the
+  menu, Esc closes it, EC-7). Why the stage: the canvas stays live for previews, and a menu anchored to its button ends
+  up too small.
 - **Its icon is `command`** wherever the menu is drawn or named: the rail's corner item, `view.open-commands`' own row
   (the `?` keys' list, the menu's rows) and Home's footer; the console keeps `terminal`, a search field (the menu's own,
   Scene's) keeps `search`. Why: one menu, one icon (the authors: the corner drew `search`, Home's footer `command`);
@@ -548,37 +549,39 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   overlay's, `viewerSpec.busy.showAfterMs`, 1,000 ms; `delayed`: a hide, a show or a quick update never flash it), the
   own-look dot (a representation with its own values of the look's defaults, `looks.overrides`), the eye
   (`scene.set-visibility`; the Components group's `<structure>/components`; an Entities row's `contents.set-visibility`;
-  Density's and a channel's the stream's; **a pressed toggle** named "Hide <name>" while shown, "Show <name>" while
-  hidden (`aria-pressed`: hidden), as a legend's eye, its name the row's label and, for a node under a node other than a
-  structure, its parent's after it ("Ball & Stick, Ligand"), and the structure's display label while there are several
-  ("Polymer, 1CBS (2)"): no two eyes share a name, `SceneTreeModel.eyeName`), "…" (a node with a menu). **A row's async
-  state** (ui's `Pending`, styles §8.5): from the eye's press until its run settles, a spinner in the eye's place, the
-  eye disabled, the row `aria-busy` (the model's `pending`, by row key); the extensions' rows and the state tree's cells
-  the same. Why: Density's eye starts a load that may take a while, and the row said nothing (the author: "maybe some
-  "async/active" state for the rows?"). A saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon
-  (`SnfgGlyph`, `views/scene/snfg.ts`, from the node's `saccharide`: the plugin maps the residue to its symbol), its
-  name in the icon's tooltip (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate
-  that". **SNFG symbols** (`SnfgGlyph`): a saccharide's symbol from a shape and colors (a divided shape in two, SNFG's
-  halves), outlined in `currentColor`, drawn through ui's `Icon` as a glyph of the viewer's (its fills its own colors,
-  escaped), so sized as an icon (ui's styles §4.1); a tree row, a band and a hover label share it. Why the viewer's: its
-  one caller; ui names no domain. A hidden node's row dims. **A parent's eye** (the Components group, a component, a
-  volume, a particle list; `scene-cascade.ts`) is ui's cascading eye (ui tree §2, `cascadeShown`): it reads shown only
-  while it and everything under it is shown (hidden otherwise: the tree spec has no mixed state), and a press shows all
-  of them when any is hidden, else hides all, as one gesture of `scene.set-visibility` runs, asked at once, through the
-  viewer's `run` (one undo step while the command is a commit, none with `scene.visibilityUndoable` off, as a leaf's;
-  only the nodes that differ run); the status line says the row pressed, once ("Shown the components of '1CBS'", "Hidden
-  'Ligand'": `gesture-words.ts`, the words of the gesture the status bridge puts over each run's own), a leaf's press
-  its own words, Undo as for a leaf; the row dims by its own eye only. A child shown alone under a hidden parent reads
-  shown, its parent hidden. A particle list's press leaves its cell box as it is (a helper, not content); a volume's
-  reaches its representations as a component's. The cascade follows every pass of the tree, a search's too, from the
-  lists and nodes the pass watches (a change anywhere makes it again: about 1 ms a change at 150 components). A
-  Components group with no component has no eye. Why: an eye that hid only its own row left its children drawn, and the
-  parent read open beside its hidden child. The group's command keeps no memory of what it hid (plugin › Scene). A
-  structure's and a leaf's eye are their own cell's. The pointer over a row runs
-  `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's), leaving it `hover.clear`: one
-  pointer listener for the tree, the row found by the key its trailing part carries (no listener a row). Its kind icon
-  follows the node (a representation's type). "…" is decided by the kind, without making the menu. The actions show on
-  hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
+  Density's and a channel's the stream's; **a toggle of one name**, "Visibility of <name>", pressed while shown
+  (`aria-pressed` alone the state; ui's `data-eye` look), as a legend's eye (ui's legend §1), its name the row's label
+  and, for a node under a node other than a structure, its parent's after it ("Ball & Stick, Ligand"), and the
+  structure's display label while there are several ("Polymer, 1CBS (2)"): no two eyes share a name,
+  `SceneTreeModel.eyeName`), "…" (a node with a menu). **A row's async state** (ui's `Pending`, styles §8.5): from the
+  eye's press until its run settles, a spinner in the eye's place, the eye disabled, the row `aria-busy` (the model's
+  `pending`, by row key); the extensions' rows and the state tree's cells the same. Why: Density's eye starts a load
+  that may take a while, and the row said nothing (the author: "maybe some "async/active" state for the rows?"). A
+  saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon (`SnfgGlyph`, `views/scene/snfg.ts`,
+  from the node's `saccharide`: the plugin maps the residue to its symbol), its name in the icon's tooltip
+  (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate that". **SNFG symbols**
+  (`SnfgGlyph`): a saccharide's symbol from a shape and colors (a divided shape in two, SNFG's halves), outlined in
+  `currentColor`, drawn through ui's `Icon` as a glyph of the viewer's (its fills its own colors, escaped), so sized as
+  an icon (ui's styles §4.1); a tree row, a band and a hover label share it. Why the viewer's: its one caller; ui names
+  no domain. A hidden node's row dims. **A parent's eye** (the Components group, a component, a volume, a particle list;
+  `scene-cascade.ts`) is ui's cascading eye (ui tree §2, `cascadeShown`): it reads shown only while it and everything
+  under it is shown (hidden otherwise: the tree spec has no mixed state; a parent that draws with something under it
+  hidden says "some hidden" after its facts on its line, `rowLine`), and a press shows all of them when any is hidden,
+  else hides all, as one gesture of `scene.set-visibility` runs, asked at once, through the viewer's `run` (one undo
+  step while the command is a commit, none with `scene.visibilityUndoable` off, as a leaf's; only the nodes that differ
+  run); the status line says the row pressed, once ("Shown the components of '1CBS'", "Hidden 'Ligand'":
+  `gesture-words.ts`, the words of the gesture the status bridge puts over each run's own), a leaf's press its own
+  words, Undo as for a leaf; the row dims by its own eye only. A child shown alone under a hidden parent reads shown,
+  its parent hidden. A particle list's press leaves its cell box as it is (a helper, not content); a volume's reaches
+  its representations as a component's. The cascade follows every pass of the tree, a search's too, from the lists and
+  nodes the pass watches (a change anywhere makes it again: about 1 ms a change at 150 components). A Components group
+  with no component has no eye. Why: an eye that hid only its own row left its children drawn, and the parent read open
+  beside its hidden child. The group's command keeps no memory of what it hid (plugin › Scene). A structure's and a
+  leaf's eye are their own cell's. The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a
+  representation: its component's), leaving it `hover.clear`: one pointer listener for the tree, the row found by the
+  key its trailing part carries (no listener a row). Its kind icon follows the node (a representation's type). "…" is
+  decided by the kind, without making the menu. The actions show on hover for a fine pointer, always on a coarse one and
+  on the picked row (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
   inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click
@@ -798,8 +801,12 @@ row has them.
   Uniform tile's picker the same (the picker's drag, a press on what is no form row, one transaction kept until its
   release: a press begun on another theme keeps editing the whole theme, though Uniform shows after its first move; a
   `pointercancel` cancels it, and its rollback reads the node again, as `scene.read-node` composed the pending value).
-  The header's eye is `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it is pressed
-  (the inspector takes the node at once and reads its params after).
+  The header's eye reads its row's state and presses as the row's eye (`headerEye`; its busy state held, `Pending.hold`,
+  while its row is folded away or filtered out; the header's line says "some hidden" as the row's does): a parent's (a
+  component, a volume, a particle list) is the cascade's, hidden while anything under it is, its press the tree's one
+  gesture; a leaf's is `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it is
+  pressed (the inspector takes the node at once and reads its params after). Why: a header reading its node alone said
+  shown beside a row that said hidden.
 - **Following**: a change from elsewhere loads into the forms at once, committed ⊕ pending, sharing what is equal
   (`keepSame`), so only the changed rows render (the representative: a representation's full form, over 100 controls
   open at three levels, renders in one frame; an edit typed into a field renders that one row, with at most two writes);
@@ -871,18 +878,18 @@ person's.
 
 ### Density
 
-- **Density's inspector** (`DensityModel`): its eye in the pinned header; off, "Streaming is off." with Stream density;
-  failed, why with Retry; waiting for its first data, "Waiting for density" in the histograms' place (EC-116); on, the
-  form (View, Radius in Å for Auto and Around the focus only, Detail by the server's words), each channel group's levels
-  over its values' axis (2Fo-Fc; Fo-Fc's two, the negative below the mean, EC-115; a drag one run at its release: one
-  step) with the region's histogram in the well (`volume.get-streaming`'s, the region read now: the stream is read again
-  when `plugin.models.densityRegions` moves, as no node does), then a level row per channel (the map's: its color tile,
-  name, level in the other unit, a field in the unit shown that moves with its marker; a typed value one run, written in
-  σ), and each channel's v5 params (Shown, Level in σ, Color, Opacity, Wireframe). Why a row per channel: a level is
-  read by its number, not its marker's place. A level, color or eye edit asks the server nothing: the behavior's query
-  cache answers the same box and detail and the visuals are made again locally (v5's); only a new view, box, radius or
-  detail reads a region. Its defaults are the plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5
-  σ, Fo-Fc at ±3 σ).
+- **Density's inspector** (`DensityModel`): its eye in the pinned header (Scene's `Eye`, "Visibility of Density",
+  pressed while streaming); off, "Streaming is off." with Stream density; failed, why with Retry; waiting for its first
+  data, "Waiting for density" in the histograms' place (EC-116); on, the form (View, Radius in Å for Auto and Around the
+  focus only, Detail by the server's words), each channel group's levels over its values' axis (2Fo-Fc; Fo-Fc's two, the
+  negative below the mean, EC-115; a drag one run at its release: one step) with the region's histogram in the well
+  (`volume.get-streaming`'s, the region read now: the stream is read again when `plugin.models.densityRegions` moves, as
+  no node does), then a level row per channel (the map's: its color tile, name, level in the other unit, a field in the
+  unit shown that moves with its marker; a typed value one run, written in σ), and each channel's v5 params (Shown,
+  Level in σ, Color, Opacity, Wireframe). Why a row per channel: a level is read by its number, not its marker's place.
+  A level, color or eye edit asks the server nothing: the behavior's query cache answers the same box and detail and the
+  visuals are made again locally (v5's); only a new view, box, radius or detail reads a region. Its defaults are the
+  plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
 - **Make the box permanent** (v5's Boxify, `volume.boxify-streaming`): a button under the form while the view is Around
   the focus; the box the focus made becomes the view, shown as "Fixed box" (a View choice that makes the focus's box
   permanent as the button does; any other view leaves it). A refusal (nothing focused yet) is said on the status line.
@@ -1142,14 +1149,15 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     it at once (`measurement.add { kind }`, one step; a part is a point at its center, as v5). Why rows and not a strip
     with Add: the author ("click the type of measurement and it directly adds it"), each saying what it will take.
     **Added** (`measurement.list`, read again on the scene's roots and each step): a row each, its kind's icon, the kind
-    and value ("Distance 3.81 Å", "Angle 109.47°"), its points' names; its eye (`measurement.set-visibility`, shown
-    while hidden); its "…" (named for what it holds, "More: options, hide, focus, select, remove"): Options (the
-    measurement's own, v5's per-measurement params, under the row: Label (text), Unit, Text color, Text size, Line color
-    or Color, Line width, an orientation's and a plane's Size; each change one
-    `measurement.set-options { ref, values }`, each row's edit a transaction (`measurement:<ref>/<key>`): a slider's
-    drag one step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its
-    points (v5's: `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's
-    two (distance unit, text color: each change one `measurement.set-options`).
+    and value ("Distance 3.81 Å", "Angle 109.47°"), its points' names; its eye (`measurement.set-visibility`, Scene's
+    `Eye`: "Visibility of Distance 3.81 Å", pressed while shown; shown while hidden); its "…" (named for what it holds,
+    "More: options, hide, focus, select, remove"): Options (the measurement's own, v5's per-measurement params, under
+    the row: Label (text), Unit, Text color, Text size, Line color or Color, Line width, an orientation's and a plane's
+    Size; each change one `measurement.set-options { ref, values }`, each row's edit a transaction
+    (`measurement:<ref>/<key>`): a slider's drag one step; the form follows an undo), Hide or Show (a command, so its
+    words an action; the eye a toggle), Focus (`camera.frame` of its points' atoms), Select its points (v5's:
+    `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's two (distance
+    unit, text color: each change one `measurement.set-options`).
   - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`; no Apply: its actions make the cut).
     Built from the core tasks (a ligand's pocket, a slab through an assembly, a volume's inside, the front half off for
     a figure), each in the fewest presses. **Cut** (the mock `clipping-cut--cut`): the shape chosen once (the strip:

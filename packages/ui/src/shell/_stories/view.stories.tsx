@@ -128,7 +128,14 @@ function ListView() {
                 <Icon name="layers" />
               </span>
               <span>{name}</span>
-              <Button variant="ghost" size="xs" icon={<Icon name="eye" />} title={`Hide ${name}`} />
+              <Button
+                variant="ghost"
+                size="xs"
+                icon={<Icon name="eye" />}
+                title={`Visibility of ${name}`}
+                pressed
+                data-eye=""
+              />
             </div>
           )}
         </For>
@@ -417,7 +424,16 @@ function RowsView() {
             icon={r.icon}
             label={r.name}
             description={r.description}
-            trailing={<Button variant="ghost" size="xs" icon={<Icon name="eye" />} title={`Hide ${r.name}`} />}
+            trailing={
+              <Button
+                variant="ghost"
+                size="xs"
+                icon={<Icon name="eye" />}
+                title={`Visibility of ${r.name}`}
+                pressed
+                data-eye=""
+              />
+            }
           />
         ))}
       </div>

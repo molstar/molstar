@@ -181,8 +181,18 @@ export function ListRow(props: {
   );
 }
 
+/** A Shift move in a list (list §3): a row down or up, or to the first or last row. */
+export type ListStep = 1 | -1 | 'first' | 'last';
+
+const Steps: Readonly<Record<string, ListStep | undefined>> = {
+  ArrowDown: 1,
+  ArrowUp: -1,
+  Home: 'first',
+  End: 'last',
+};
+
 /**
- * The list's own listeners on its content (list §3): Shift+↑↓, Mod+A and Escape the selection's, from the list, a head
+ * The list's own listeners on its content (list §3): Shift+↑↓, Shift+Home, Shift+End, Mod+A and Escape the selection's, from the list, a head
  * or a row itself only (from a body, or a control in it or in a row, they are theirs); a pointer press hides the ring
  * until a key; a Shift press selects no page text; Tab into the list (not a press, not a move inside it) rings
  * `ring()`'s entry; the hovered row written.
@@ -193,10 +203,10 @@ export function listEvents(
     selection?: ListSelection<string>;
     hover?: HoverWriter;
     /**
-     * A Shift+↑↓ from the head or row `from` (`step` 1 down, -1 up): the focus to the next row that way and the selection
-     * extended to it (list §3).
+     * A Shift+↑↓ from the head or row `from` (`step` 1 down, -1 up), a Shift+Home or Shift+End (`first`, `last`): the
+     * focus to the next row that way, or the first or last row, and the selection extended to it (list §3).
      */
-    extend?(from: HTMLElement, step: 1 | -1): void;
+    extend?(from: HTMLElement, step: ListStep): void;
     /** The entry Tab rings (the last member, when shown), by its key. */
     ring(): string | undefined;
     focus(key: string): void;
@@ -207,12 +217,13 @@ export function listEvents(
     el.removeAttribute('data-pressed');
     const at = e.target as Element;
     if (at !== el && (at.getAttribute('role') !== 'treeitem' || at.hasAttribute('data-detail'))) return;
-    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    const step = Steps[e.key];
     if (
       step &&
       e.shiftKey &&
       !(e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) &&
-      at !== el &&
+      // from the list itself (its focused row gone): Shift+Home and Shift+End range; Shift+↑↓ has no row to step from
+      (at !== el || typeof step === 'string') &&
       o.selection &&
       o.extend
     ) {

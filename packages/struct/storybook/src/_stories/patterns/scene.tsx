@@ -146,7 +146,9 @@ export function Eye(props: { hidden: ReadonlyState<boolean>; label: string; onCl
     <Button
       variant="ghost"
       size="xs"
-      title={`Show or hide ${props.label}`}
+      title={`Visibility of ${props.label}`}
+      pressed={derive(props.hidden, (h) => !h)}
+      data-eye=""
       rowState={props.hidden}
       onClick={(e) => (e.stopPropagation(), props.onClick())}
       icon={
