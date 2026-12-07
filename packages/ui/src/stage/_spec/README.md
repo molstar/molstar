@@ -6,21 +6,21 @@ the empty mark) in the canvas's ink. Its sizes follow the foundations (`styles �
 An app with tools and their options puts them in the toolbar line over its content (§2, §3.2). Code comments cite this
 spec's sections (`stage §2`). The code is the truth for how.
 
-| File                                                 | What                                                                                             |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `canvas-ink.ts`                                      | `luminance`, `themeForColor`, `parseColorAlpha`, `inkForColor`: the chrome's theme by color (§2) |
-| `stage-model.ts`                                     | `StageModel`, the hover label's types (§1)                                                       |
-| `stage.tsx`                                          | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)       |
-| `hover-label.tsx`                                    | `HoverLabel`, `HoverFollower` (§3.1); `relayHover` (§2, The relay)                               |
-| `toolbar.tsx`                                        | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                |
-| `toolbar-line.tsx`                                   | `ToolbarLine`: the toolbar line's view (§3.2)                                                    |
-| `toolbar-line-model.ts`                              | `lineFit`, `ToolbarLineModel`: the line's fit and idle hide, DOM-free (§3.2)                     |
-| `corner-stack.tsx`                                   | `CornerStack`: a corner's contributed parts, "N more" (§2, Corner stacks)                        |
-| `stage-labels.ts`                                    | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                   |
-| `empty-stage.tsx`, `../components/splash/splash.tsx` | `EmptyStage`, `GlassSplash` (§4)                                                                 |
-| `glass-empty-mark.tsx`                               | `GlassEmptyMark`: the Mol\* glass as an empty mark, opt in (§4)                                  |
-| `../components/logo/theme-change.ts`                 | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                   |
-| `placeholders.tsx`                                   | `StagePlaceholder`, `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6)         |
+| File                                                 | What                                                                                                        |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `canvas-ink.ts`                                      | `luminance`, `themeForColor`, `parseColorAlpha`, `inkForColor`: the chrome's theme by color (§2)            |
+| `stage-model.ts`                                     | `StageModel`, the hover label's types (§1)                                                                  |
+| `stage.tsx`                                          | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)                  |
+| `hover-label.tsx`                                    | `HoverLabel`, `HoverFollower` (§3.1); `relayHover` (§2, The relay)                                          |
+| `toolbar.tsx`                                        | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                           |
+| `toolbar-line.tsx`                                   | `ToolbarLine`: the toolbar line's view (§3.2)                                                               |
+| `toolbar-line-model.ts`                              | `lineFit`, `ToolbarLineModel`: the line's fit and idle hide, DOM-free (§3.2)                                |
+| `corner-stack.tsx`                                   | `CornerStack`: a corner's contributed parts, "N more" (§2, Corner stacks)                                   |
+| `stage-labels.ts`                                    | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                              |
+| `empty-stage.tsx`, `../components/splash/splash.tsx` | `EmptyStage`, `GlassSplash` (§4)                                                                            |
+| `glass-empty-mark.tsx`                               | `GlassEmptyMark`: the Mol\* glass as an empty mark, opt in (§4)                                             |
+| `../components/logo/theme-change.ts`                 | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                              |
+| `placeholders.tsx`                                   | `StagePlaceholder` (a stand-in scene), `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6) |
 
 ## 1. The model
 
@@ -266,11 +266,11 @@ whether a toolbar is per stage or shared over the main area is the app's.
 
 ## 6. Placeholders
 
-- `StagePlaceholder` (a three-chain assembly drawn space-filling, SVG) and `BandPlaceholder` (residue boxes under a
-  ruler, a selection, the hovered column written once a frame) stand in for a canvas and a band in stories and tests;
-  they feed the model's hover lines (`structureLines`, `residueLines`). The stories never load a real canvas. Molecular
-  stand-ins are not the library's: not published (`exports` null, left out of `files`); stories and tests import them by
-  relative path.
+- `StagePlaceholder` (a stand-in scene: three clusters of shaded spheres, SVG) and `BandPlaceholder` (lettered boxes
+  under a ruler, a selection, the hovered column written once a frame) stand in for a canvas and a band in stories and
+  tests; they feed the model's hover lines in generic words (`standInLines`: "Item 12 · Group B"; `bandLines`). The
+  stories never load a real canvas. Stand-ins are not the library's: not published (`exports` null, left out of
+  `files`); stories and tests import them by relative path.
 
 ## API
 
