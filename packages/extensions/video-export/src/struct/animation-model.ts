@@ -260,6 +260,7 @@ export function outputLine(plan: VideoPlan): string {
   else if (plan.rounded) parts.push(`${plan.rounded.height} → ${plan.height} px for ${codecLabel(plan.codec)}`);
   // the MP4 fallback encodes it: the browser's H.264 cannot at this size (or there is none)
   if (plan.software) parts.push(`${codecLabel(plan.codec)} in software`);
+  if (plan.unused?.length) parts.push(`${plan.unused.join(', ')} not used`);
   if (plan.silent) parts.push('Narration is not recorded');
   return parts.join(' · ');
 }

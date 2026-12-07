@@ -296,6 +296,38 @@ describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", (
     expect(past.value).toMatchObject({ codec: 'avc', software: true });
   });
 
+  it('Quality as a quantization in software (low 28 … very high 14); what has no equivalent said, never dropped', async () => {
+    const used: number[] = [];
+    const recording: VideoRendererBackend = {
+      ...H264WasmBackend,
+      create: async (config, values) => (used.push(values.quantization), H264WasmBackend.create(config, values)),
+    };
+    const p = await setupWith({ backend: noWebCodecs, fallback: recording });
+    const once = { animation: 'spin', length: 0.1, fps: 10, ...frame(64, 48) };
+    for (const quality of ['low', 'medium', 'high', 'very-high'])
+      expect((await run(p, { ...once, quality })).ok).toBe(true);
+    expect(used).toEqual([28, 23, 18, 14]);
+    const plain = await run<VideoPlan>(
+      p,
+      { ...once, encoding: { keyFrameInterval: 2, profile: '' } },
+      { dryRun: true },
+    );
+    expect(plain.value?.unused).toBeUndefined();
+    const custom = await run<VideoPlan>(
+      p,
+      {
+        ...once,
+        quality: 'bitrate',
+        encoding: { bitrate: 12, keyFrameInterval: 4, hardwareAcceleration: 'prefer-hardware' },
+      },
+      { dryRun: true },
+    );
+    expect(custom.value?.unused).toEqual(['bitrate', 'keyframe interval', 'hardware acceleration']);
+    expect(outputLine(custom.value!)).toBe(
+      '64 × 48 · 1 frames · 0.1 s · H.264 in software · bitrate, keyframe interval, hardware acceleration not used',
+    );
+  });
+
   it('no WebCodecs: an MP4 rendered by the WASM encoder, its sample entry avc1', async () => {
     const p = await setupWith({ backend: noWebCodecs, fallback: H264WasmBackend });
     const plan = await run<VideoPlan>(p, { animation: 'spin', ...frame(65, 49) }, { dryRun: true });

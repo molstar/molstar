@@ -106,11 +106,11 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
   const { width: w0, height: h0 } = frameRegion(plan.width, plan.height, crop);
   const format = args.format ?? VideoDefaults.format;
   const asked = codecAsked(args, format);
-  const sized = async (backend: VideoRendererBackend, hint: boolean) => {
+  const sized = async (backend: VideoRendererBackend, hint: boolean, a = args) => {
     if (asked) {
       // the codec known first: the sides rounded to its alignment before it is asked (H.264 refuses an odd side)
       const { width, height } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, asked));
-      const probe = await encoderFor(backend, { width, height, fps: r.fps }, args, format, asked, hint);
+      const probe = await encoderFor(backend, { width, height, fps: r.fps }, a, format, asked, hint);
       return { width, height, probe };
     }
     const probe = await encoderFor(backend, { width: w0, height: h0, fps: r.fps }, args, format);
@@ -119,7 +119,8 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
     return { width, height, probe };
   };
   let backend = await encoders.backend();
-  let software = false;
+  let software: ReturnType<typeof inSoftware> | undefined;
+  let encoderArgs = args;
   let s: Awaited<ReturnType<typeof sized>>;
   try {
     s = await sized(backend, true);
@@ -130,8 +131,9 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
     // rows), a refusal of the person's settings (a bitrate, a profile) stands as it is
     if (await encodesH264(backend, plan.width, plan.height, crop, r.fps)) throw e;
     backend = await encoders.fallback();
-    s = await sized(backend, false);
-    software = true;
+    software = inSoftware(args);
+    encoderArgs = software.args;
+    s = await sized(backend, false, encoderArgs);
   }
   const { width, height, probe } = s;
   const out: VideoPlan = {
@@ -145,11 +147,33 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
     animation: r.animation,
     ...(width !== w0 || height !== h0 ? { rounded: { width: w0, height: h0 } } : {}),
     ...(software ? { software: true } : {}),
+    ...(software?.unused.length ? { unused: software.unused } : {}),
     crop: r.drawn ? 'drawn' : 'whole',
     ...(r.animation === 'story' && narrated(host) ? { silent: true } : {}),
     name: videoFileName(baseName(host, args, r.animation), probe.format),
   };
-  return { plan: out, backend, r };
+  return { plan: out, backend, r, encoderArgs };
+}
+
+/** Quality's presets as the WASM encoder's quantization, in the fallback (lower keeps more detail; 18 its default). */
+export const SoftwareQuantization = { low: 28, medium: 23, high: 18, 'very-high': 14 } as const;
+
+/**
+ * The args for the MP4 fallback (the package's `_spec`, Encoders): Quality's preset as a quantization (a Custom bitrate:
+ * 18), and what has no software equivalent, said (`unused`), never dropped silently: a Custom bitrate, a keyframe
+ * interval, a codec profile, a hardware preference other than their defaults.
+ */
+function inSoftware(args: VideoExportArgs): { args: VideoExportArgs; unused: string[] } {
+  const e = args.encoding ?? {};
+  const quality = args.quality ?? VideoDefaults.quality;
+  const unused: string[] = [];
+  if (quality === 'bitrate') unused.push('bitrate');
+  if (e.keyFrameInterval !== undefined && e.keyFrameInterval !== VideoDefaults.keyFrameInterval)
+    unused.push('keyframe interval');
+  if (e.profile) unused.push('codec profile');
+  if (e.hardwareAcceleration && e.hardwareAcceleration !== 'no-preference') unused.push('hardware acceleration');
+  const quantization = e.quantization ?? (quality === 'bitrate' ? 18 : SoftwareQuantization[quality]);
+  return { args: { ...args, encoding: { ...e, quantization } }, unused };
 }
 
 /** Whether `backend` encodes an MP4 as H.264 at the frame's even sides with the default settings. */
@@ -243,10 +267,10 @@ export async function runVideo(
   progress: Progress,
 ): Promise<VideoResult> {
   const { ctx, engine } = host;
-  const { plan, backend, r } = await planned(host, encoders, args);
+  const { plan, backend, r, encoderArgs } = await planned(host, encoders, args);
   const transparent = plan.codec === 'vp9' && args.encoding?.alpha === 'keep';
   const config = { width: plan.width, height: plan.height, fps: plan.fps };
-  const { values } = await encoderFor(backend, config, args, plan.format, plan.codec);
+  const { values } = await encoderFor(backend, config, encoderArgs, plan.format, plan.codec);
   // the clock first: held by another run, refused before anything is prepared (the pass, the scene)
   if (ctx.clock.held) throw codedError('struct.video.busy', 'Another run is rendering frame by frame');
   const stepper = ctx.clock.hold();
