@@ -9,10 +9,15 @@
 import axe from 'axe-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isMac } from '@molstar/ui/commands/keys';
-import { announcerRegion, flush, flushAnnouncements } from '@molstar/ui/dom';
+import { flush } from '@molstar/ui/dom';
+import { AnnouncerAttribute, flushAnnouncements } from '@molstar/ui/dom/announce';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewer } from '../index.js';
 import { defaultPlugin, key, load1cbs, mountViewer } from './fixture.js';
+
+/** The page's polite announcer region (ui's dom §7), if made. */
+const announcerRegion = () =>
+  document.body.querySelector<HTMLElement>(`:scope > [${AnnouncerAttribute}="polite"]`) ?? undefined;
 
 // The shell's accessibility (viewer › Hosts › Accessibility): axe over the viewer's main states in jsdom (WCAG 2.2 A
 // and AA and best practices, less what jsdom cannot evaluate and the page-level rules: the viewer is mounted in a bare
