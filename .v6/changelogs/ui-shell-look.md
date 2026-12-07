@@ -184,3 +184,6 @@
 - Struct\*: a bad paste says the data could not be read as its format, with the reason behind Show; Scene's eyes are
   Hide or Show toggles whose names stay unique across structures; Illumination's rows, its budget and pace too, are
   disabled with a reason while it is off; an empty Snapshots tab has one Add.
+- Lists: a press, with Shift or Mod too, moves the focus to the row pressed; a focused row's ring is drawn whole. The
+  rail's Tab stop is the selected view. The playback steps' list: the arrows go from its filter into the steps, one
+  Tab stop at the current step, which shows when it opens.
