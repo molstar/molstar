@@ -15,6 +15,7 @@ import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import { codedError, isCodedError } from '@molstar/struct-plugin';
 import type { ImageRect } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import { type DrawnCrop, drawnCrop, type ImageRequest, isAutoCrop } from '@molstar/struct-plugin/features/export/plan';
+import type {} from '@molstar/struct-plugin/features/snapshots/index';
 import { autoRegion, drawnBox, frameRegion, turnBox } from '@molstar/struct-plugin/features/export/render';
 import type { VideoRendererBackend, VideoRendererSession } from '../backend.js';
 import { alignmentOf, backendValues, type ComposedEncoders } from './encoders.js';
@@ -442,7 +443,7 @@ async function saveScene(host: TaskHost) {
       if (time) snapshots.setSnapshotAnimationFrame(time, false);
     } else snapshots.clearCurrent();
     // the story's model reads the engine's list again: its current step the one put back
-    (host.ctx.models as { snapshots?: { sync?(): void } }).snapshots?.sync?.();
+    host.ctx.models.snapshots?.sync();
     if (camera) engine.canvas3d?.requestCameraReset({ snapshot: camera, durationMs: 0 });
   };
 }

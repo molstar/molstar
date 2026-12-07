@@ -12,7 +12,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { manualClock, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VideoRendererBackend } from '../backend.js';
 import { type VideoPlan, type VideoResult, videoExport } from '../struct-plugin.js';
 import { sampleSize } from '../struct/run.js';
@@ -496,11 +496,15 @@ describe("Auto-crop with an animation: the box every frame's drawing fits", () =
       return own(runtime, width, height, o);
     };
     const frame = { size: { width: 200, height: 100 }, crop: 'auto' as const };
+    const sync = vi.spyOn(p.models.snapshots, 'sync');
     for (const f of ['cancel', 'error'] as const) {
       fail = f;
+      sync.mockClear();
       const r = await run(p, 'video.export', { animation: 'story', fps: 10, frame });
       expect(r.ok, f).toBe(false);
       await p.settle();
+      // the story's model reads the engine's list again once the step is put back
+      expect(sync, f).toHaveBeenCalled();
       expect([f, p.models.snapshots.current.value]).toEqual([f, step]);
       expect([...camera.getSnapshot().position].map((v) => +v.toFixed(6))).toEqual(at.map((v) => +v.toFixed(6)));
     }
