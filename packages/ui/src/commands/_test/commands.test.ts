@@ -24,7 +24,7 @@ const formats: CommandFormats<Ctx> = {
   get: (name) =>
     name === 't.text'
       ? TEXT
-      : name === 't.residues'
+      : name === 't.beads'
         ? {
             check: (v) =>
               v
@@ -38,7 +38,7 @@ const formats: CommandFormats<Ctx> = {
                       .map((x) => x.trim())
                       .join(', '),
                   }
-                : { ok: false, message: `"${v}" is not residues.`, unreadable: !v.includes(':') },
+                : { ok: false, message: `"${v}" is not beads.`, unreadable: !v.includes(':') },
             complete: (text) =>
               [{ value: 'A:248-256', label: 'P-loop' }].filter((c) =>
                 c.label.toLowerCase().includes(text.toLowerCase()),
@@ -60,7 +60,7 @@ function setup(options: { assistant?: CommandAssistant<Ctx> } = {}) {
     when: (c) => (c.working ? 'Waits for the agent' : true),
     ...inline(
       [
-        { id: 'target', label: 'what', format: 't.residues' },
+        { id: 'target', label: 'what', format: 't.beads' },
         { id: 'repr', before: 'as', label: 'representation', options: REPRS },
         { id: 'color', before: 'in', label: 'colour', optional: true },
       ],
@@ -86,15 +86,15 @@ function setup(options: { assistant?: CommandAssistant<Ctx> } = {}) {
   };
   const select: CommandDefinition<Ctx> = {
     id: 'view.select',
-    title: 'Select residues…',
+    title: 'Select beads…',
     category: 'View',
     alias: 'select',
-    ...inline([{ id: 'residues', label: 'residues', format: 't.residues' }], 'Select'),
+    ...inline([{ id: 'beads', label: 'beads', format: 't.beads' }], 'Select'),
     run: (v, c) => {
-      c.log.push(`select ${v.residues}`);
+      c.log.push(`select ${v.beads}`);
       return { message: 'selected' };
     },
-    assist: { instruction: 'Residues to select.' },
+    assist: { instruction: 'Beads to select.' },
   };
   const manager = new CommandManager<Ctx>({
     context: context.asReadonly,
@@ -109,7 +109,7 @@ function setup(options: { assistant?: CommandAssistant<Ctx> } = {}) {
 describe('inline fields', () => {
   it('reads params back as fields in order, with before-words, options, formats and what is required', () => {
     const spec: TestField[] = [
-      { id: 'target', label: 'what', format: 't.residues' },
+      { id: 'target', label: 'what', format: 't.beads' },
       { id: 'repr', before: 'as', label: 'representation', options: REPRS },
       { id: 'opacity', label: 'opacity', slider: { min: 0, max: 1, step: 0.05 }, optional: true },
     ];
@@ -119,7 +119,7 @@ describe('inline fields', () => {
       ['repr', 'select', true, 'as'],
       ['opacity', 'slider', false, undefined],
     ]);
-    expect(fields[0]?.format).toBe('t.residues');
+    expect(fields[0]?.format).toBe('t.beads');
     expect(fields[1]?.options?.map((o) => o.value)).toEqual(['cartoon', 'sticks', 'spacefill']);
   });
 });
@@ -370,19 +370,19 @@ describe('CommandInvocation', () => {
     inv.type('A:900x');
     expect(inv.state.value.canAssist).toBe(false);
     inv.accept();
-    expect(inv.state.value.error?.message).toBe('"A:900x" is not residues.');
+    expect(inv.state.value.error?.message).toBe('"A:900x" is not beads.');
     inv.type('the gatekeeper');
     expect(inv.state.value.canAssist).toBe(true);
     inv.type('A:100-120');
     inv.accept();
-    expect(inv.state.value.values.residues).toBe('A:100-120');
+    expect(inv.state.value.values.beads).toBe('A:100-120');
   });
 
   it("takes an assistant's proposal as proposed values; nothing runs until confirmed", async () => {
     const assistant: CommandAssistant<Ctx> = {
       propose: vi.fn(async () => ({
         kind: 'values' as const,
-        values: { residues: 'A:248-256,A:315' },
+        values: { beads: 'A:248-256,A:315' },
         note: 'P-loop and T315',
       })),
     };
@@ -394,11 +394,11 @@ describe('CommandInvocation', () => {
     expect(inv.state.value.canAssist).toBe(true);
     await inv.tab();
     expect(assistant.propose).toHaveBeenCalledWith(
-      expect.objectContaining({ text: 'the P-loop and the gatekeeper', field: 'residues' }),
+      expect.objectContaining({ text: 'the P-loop and the gatekeeper', field: 'beads' }),
       expect.any(AbortSignal),
     );
-    expect(inv.state.value.values.residues).toBe('A:248-256, A:315');
-    expect(inv.state.value.proposed).toEqual(['residues']);
+    expect(inv.state.value.values.beads).toBe('A:248-256, A:315');
+    expect(inv.state.value.proposed).toEqual(['beads']);
     expect(inv.state.value.note).toBe('P-loop and T315');
     expect(context.asReadonly.value.log).toEqual([]);
     await inv.enter();
@@ -453,11 +453,11 @@ describe('keybindings', () => {
 
 describe('forms that follow their values', () => {
   const SOURCES = [
-    { value: 'pdb', label: 'PDB entry' },
-    { value: 'ihm', label: 'Integrative (PDB-IHM)' },
+    { value: 'archive', label: 'Archive entry' },
+    { value: 'ihm', label: 'Integrative (Archive-IHM)' },
   ];
   const loadFields = (ihm: boolean): TestField[] => [
-    { id: 'entry', label: ihm ? 'PDB-IHM id' : 'id or file', format: 't.text' },
+    { id: 'entry', label: ihm ? 'Archive-IHM id' : 'id or file', format: 't.text' },
     ...(ihm ? [{ id: 'model', before: 'model', label: 'model', optional: true }] : []),
     { id: 'source', before: 'from', label: 'source', options: SOURCES, optional: true },
   ];
@@ -498,7 +498,7 @@ describe('forms that follow their values', () => {
     expect(ids(inv.state.value.fields)).toEqual(['entry', 'source']);
     inv.set('source', 'ihm');
     expect(ids(inv.state.value.fields)).toEqual(['entry', 'model', 'source']);
-    expect(inv.state.value.fields[0]?.label).toBe('PDB-IHM id');
+    expect(inv.state.value.fields[0]?.label).toBe('Archive-IHM id');
     expect(inv.state.value.values).toEqual({ entry: '8ZZE', source: 'ihm' });
     expect(inv.state.value.field).toBe('model');
     inv.set('model', '2');
@@ -507,9 +507,9 @@ describe('forms that follow their values', () => {
     // Cleared, it stays on the field (Backspace), as every other field does.
     expect(inv.state.value.field).toBe('source');
     expect(inv.state.value.values).toEqual({ entry: '8ZZE' });
-    inv.set('source', 'pdb');
+    inv.set('source', 'archive');
     await inv.confirm();
-    expect(context.asReadonly.value.log).toEqual(['load 8ZZE pdb -']);
+    expect(context.asReadonly.value.log).toEqual(['load 8ZZE archive -']);
   });
 
   it('a form that fails to build for a value keeps the one it had, and says why', () => {
@@ -518,14 +518,14 @@ describe('forms that follow their values', () => {
     if (!load) throw new Error('no load');
     const params = load.params;
     load.params = (c, v) => {
-      if (v.source === 'ihm') throw new Error('PDB-IHM is not available here.');
+      if (v.source === 'ihm') throw new Error('Archive-IHM is not available here.');
       return params?.(c, v) as ReturnType<NonNullable<typeof params>>;
     };
     const r = manager.open('load', '8ZZE');
     if (r.kind !== 'form') throw new Error('expected a form');
     r.invocation.set('source', 'ihm');
     expect(ids(r.invocation.state.value.fields)).toEqual(['entry', 'source']);
-    expect(r.invocation.state.value.error?.message).toBe('PDB-IHM is not available here.');
+    expect(r.invocation.state.value.error?.message).toBe('Archive-IHM is not available here.');
   });
 
   it('reshapes from the typed tail', () => {
@@ -541,7 +541,7 @@ describe('forms that follow their values', () => {
     expect(manager.query('').matches.map((m) => m.preset?.id)).toEqual([undefined]);
     // The command's own words find it alone; words of a preset find that preset.
     expect(manager.query('load').matches.map((m) => m.preset?.id ?? m.command.id)).toEqual(['load']);
-    const ihm = manager.query('pdb-ihm').matches;
+    const ihm = manager.query('archive-ihm').matches;
     expect(ihm[0]?.preset?.id).toBe('ihm');
     expect(manager.query('structure integrative').matches.map((m) => m.preset?.id)).toEqual(['ihm']);
     const r = manager.open('load', undefined, 'ihm');
@@ -565,7 +565,7 @@ describe('booleans and numbers', () => {
       alias: 'around',
       params: () => ({
         radius: PD.Numeric(5, { min: 0, max: 20 }),
-        whole: PD.Boolean(true, { label: 'whole residues' }),
+        whole: PD.Boolean(true, { label: 'whole beads' }),
         quality: PD.Group({ level: PD.Text('auto') }),
       }),
       fields: { whole: { before: 'whole' } },

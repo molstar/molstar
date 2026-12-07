@@ -283,7 +283,7 @@ describe('shared arguments', () => {
   it('gives a command in the group (at any depth) the group’s value, and a form whose params take it', async () => {
     const seen: CommandArgs[] = [];
     const { m } = manager([
-      cmd('select.ligand', { group: 'select.query', run: (a) => (seen.push(a), { message: '' }) }),
+      cmd('select.cluster', { group: 'select.query', run: (a) => (seen.push(a), { message: '' }) }),
       cmd('select.text', {
         group: 'select',
         params: () => ({
@@ -299,9 +299,9 @@ describe('shared arguments', () => {
     ]);
     m.registerGroups(groups);
     expect(m.sharedValue('select')).toBe('set');
-    await (m.open('select.ligand') as { result: Promise<unknown> }).result;
+    await (m.open('select.cluster') as { result: Promise<unknown> }).result;
     m.setShared('select', 'add');
-    await (m.open('select.ligand') as { result: Promise<unknown> }).result;
+    await (m.open('select.cluster') as { result: Promise<unknown> }).result;
     await (m.open('outside') as { result: Promise<unknown> }).result;
     expect(seen).toEqual([{ mode: 'set' }, { mode: 'add' }, {}]);
     m.setShared('select', 'set');
@@ -322,7 +322,7 @@ describe('browsing', () => {
         preview: (args) => ({ what: 'a', ...args }),
         count: (_, __, signal) => {
           counts.push(signal);
-          return Promise.resolve('3 residues');
+          return Promise.resolve('3 beads');
         },
       }),
       cmd('b'),
@@ -331,7 +331,7 @@ describe('browsing', () => {
     m.browse('a');
     await new Promise((r) => setTimeout(r, 0));
     expect(preview.set).toHaveBeenCalledWith({ what: 'a' });
-    expect(m.browsing.value).toEqual({ id: 'a', count: '3 residues' });
+    expect(m.browsing.value).toEqual({ id: 'a', count: '3 beads' });
     m.browse('b');
     expect(preview.clear).toHaveBeenCalledTimes(1);
     expect(counts[0].aborted).toBe(true);

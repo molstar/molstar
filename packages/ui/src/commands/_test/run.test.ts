@@ -75,8 +75,8 @@ const load: CommandDefinition<Ctx> = {
   fields: { entry: { format: 'entry' } },
   params: () => ({
     entry: PD.Text('1cbs'),
-    source: PD.Select('pdb', [
-      ['pdb', 'PDB'],
+    source: PD.Select('archive', [
+      ['archive', 'Archive'],
       ['afdb', 'AlphaFold DB'],
     ]),
     count: PD.Numeric(1, { min: 1, max: 10 }),
@@ -95,7 +95,7 @@ describe('run(id, args, options)', () => {
     const { manager, outcomes } = make([load]);
     const r = await manager.run('data.load', { entry: '4hhb' });
     expect(r).toEqual({ ok: true, message: 'Loaded 4hhb', result: { message: 'Loaded 4hhb', undoable: true } });
-    expect(manager.context.value.log).toEqual(['loaded 4hhb from pdb']);
+    expect(manager.context.value.log).toEqual(['loaded 4hhb from archive']);
     expect(manager.active.value).toBeUndefined();
     expect(outcomes).toMatchObject([{ kind: 'done', result: { message: 'Loaded 4hhb' } }]);
     // A host's run is not the person's pick: the recents stay.
@@ -224,7 +224,7 @@ describe('run(id, args, options)', () => {
     expect(await manager.run('data.load', { source: 'rcsb' })).toMatchObject({
       code: 'invalid',
       field: 'source',
-      allowed: ['pdb', 'afdb'],
+      allowed: ['archive', 'afdb'],
     });
     expect(await manager.run('data.load', { count: '2' })).toMatchObject({ code: 'invalid', field: 'count' });
     expect(log()).toEqual([]);
@@ -380,7 +380,7 @@ describe('run(id, args, options)', () => {
     const { manager } = make([]);
     manager.registerLazy({ make: () => ({ commands: [load], groups: [] }) });
     expect(await manager.run('data.load', { entry: '2abc' })).toMatchObject({ ok: true });
-    expect(manager.context.value.log).toEqual(['loaded 2abc from pdb']);
+    expect(manager.context.value.log).toEqual(['loaded 2abc from archive']);
   });
 });
 
