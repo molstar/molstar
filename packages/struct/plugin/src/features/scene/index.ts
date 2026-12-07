@@ -19,8 +19,8 @@ import type { ScenePick, ScenePickArgs } from './pick.js';
 export type { ScenePick, ScenePickArgs } from './pick.js';
 export type { SceneNodeParams } from './read-node.js';
 import { readNodeCommand, type SceneNodeParams } from './read-node.js';
-import { InternalTagPrefix, StructSceneModel } from '../../models/scene.js';
-import { Changed, cellOf, nodeOf, optional, setCellVisible, Unchanged } from '../../models/scene-edit.js';
+import { StructSceneModel } from '../../models/scene.js';
+import { Changed, nodeOf, optional, setCellVisible, Unchanged } from '../../models/scene-edit.js';
 import { StructPropertiesModel } from '../../models/scene-properties.js';
 import type { Ref, SceneNode } from '../../models/scene-types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
@@ -64,23 +64,15 @@ const CellKinds = [
 /** The Components group's id under a structure: its eye's node. */
 export const ComponentsGroup = '/components';
 
-/** The tag an earlier Components eye kept on the structure (which components it hid): ignored, dropped when touched. */
-const HiddenTag = `${InternalTagPrefix}components-hidden:`;
-
 /**
  * The Components group's eye (F-SCENE-2): every component of the structure shown or hidden, as the components' own
- * eyes say (desired state, nothing remembered). A session that carries the old memory tag reads as the eyes say; the
- * tag goes the first time the command runs.
+ * eyes say (desired state, nothing remembered). A session that carries the earlier memory (a
+ * `struct:components-hidden:` tag on the structure) is read as the eyes say: the tag is ignored, never written, so the
+ * run's effect stays what it says.
  */
 async function setComponentsVisible(ctx: StructFeatureContext, structure: Ref, visible: boolean) {
   const { engine } = ctx;
   const node = nodeOf(ctx.models.scene, structure, ['structure'], 'structure');
-  const stale = cellOf(engine, structure).transform.tags?.filter((t) => t.startsWith(HiddenTag)) ?? [];
-  if (stale.length) {
-    const b = engine.build();
-    for (const tag of stale) b.to(structure).untag(tag);
-    await b.commit();
-  }
   const todo = ctx.models.scene
     .children(structure, 'components')
     .value.filter((c) => c.visible !== visible)

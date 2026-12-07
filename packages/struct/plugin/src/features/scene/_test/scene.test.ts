@@ -104,7 +104,7 @@ describe("the Components group's eye (F-SCENE-2)", () => {
     expect((await p.run('scene.set-visibility', { node: group, visible: true })).changed).toBe(false);
   });
 
-  it('a session that carries the earlier memory tag reads as the eyes say: the tag goes when the command runs', async () => {
+  it('a session that carries the earlier memory tag reads as the eyes say: the tag is ignored', async () => {
     const group = `${one.structure}/components`;
     const b = p.engine.build();
     b.to(one.structure).tag(`struct:components-hidden:${JSON.stringify([one.polymer])}`);
@@ -115,6 +115,17 @@ describe("the Components group's eye (F-SCENE-2)", () => {
     expect(p.models.scene.get(one.polymer)?.visible).toBe(false);
     expect((await p.run('scene.set-visibility', { node: group, visible: true })).changed).toBe(true);
     expect(p.models.scene.get(one.polymer)?.visible).toBe(true);
-    expect(p.models.scene.get(one.structure)?.tags).toEqual([]);
+  });
+
+  it('a run with nothing to change writes nothing to the tree (its effect stays honest)', async () => {
+    const group = `${one.structure}/components`;
+    const b = p.engine.build();
+    b.to(one.structure).tag(`struct:components-hidden:${JSON.stringify([one.polymer])}`);
+    await b.commit();
+    await p.settle();
+    const tree = p.engine.state.data.tree;
+    expect((await p.run('scene.set-visibility', { node: group, visible: true })).changed).toBe(false);
+    await p.settle();
+    expect(p.engine.state.data.tree).toBe(tree);
   });
 });
