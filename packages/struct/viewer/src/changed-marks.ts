@@ -55,25 +55,16 @@ export function followChangedViews(
   );
 
   // Snapshots: a step that was not there (a step's id is its take of the key: a retake is another)
-  // a step the person's own undo, redo or jump brings back is theirs, not from elsewhere: nothing is marked while one
-  // settles
-  let moving = false;
-  const moved = plugin.events.command.subscribe((e) => {
-    if (e.id !== 'history.undo' && e.id !== 'history.redo' && e.id !== 'history.go') return;
-    moving = true;
-    void plugin.settle().then(() => {
-      moving = false;
-    });
-  });
-  stops.push(() => moved.unsubscribe());
   const snapshots = plugin.models.snapshots;
   if (snapshots) {
+    // a step an undo, a redo or a rolled-back run restores is the person's own, not from elsewhere: nothing is marked
+    // while the history restores (the engine's list follows the restore at once)
     let seen = new Set(snapshots.steps.value.map((s) => s.id));
     stops.push(
       listen(snapshots.steps, () => {
         const now = new Set(snapshots.steps.value.map((s) => s.id));
         for (const id of now) {
-          if (!seen.has(id) && !moving) {
+          if (!seen.has(id) && !plugin.models.history.restoring) {
             mark(ChangedViewIds.snapshots);
             break;
           }
@@ -83,25 +74,22 @@ export function followChangedViews(
     );
   }
 
-  // the State tree: a cell that fails. Read off the written cells' status (`failedAmong`), never the node list: the
-  // tree derives nothing while its tab is unopened.
+  // the State tree: a cell that fails. Read off the cells' status (`failedAmong`: a pass over the engine's cells, no node
+  // list), the whole set each write: two writes in one batch tell only the last, and a list of the cells it changed
+  // would miss the first's.
   const tree = 'stateTree' in plugin.models ? plugin.models.stateTree : undefined;
   if (tree) {
-    const failed = new Set(tree.failedAmong());
+    let seen = new Set(tree.failedAmong());
     stops.push(
       listen(tree.revision, () => {
-        const { changed, removed } = tree.revision.value;
-        for (const ref of removed) failed.delete(ref);
-        const now = new Set(tree.failedAmong(changed));
-        let fresh = false;
-        for (const ref of changed) {
-          if (!now.has(ref)) failed.delete(ref);
-          else if (!failed.has(ref)) {
-            failed.add(ref);
-            fresh = true;
+        const now = new Set(tree.failedAmong());
+        for (const ref of now) {
+          if (!seen.has(ref)) {
+            mark(ChangedViewIds.state);
+            break;
           }
         }
-        if (fresh) mark(ChangedViewIds.state);
+        seen = now;
       }),
     );
   }

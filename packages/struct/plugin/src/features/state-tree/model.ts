@@ -103,7 +103,7 @@ export class StateTreeModel {
 
   /**
    * The cells that failed now among `refs` (all cells: none given), read off the engine's cells: no node list is made, so
-   * a follower of failures derives nothing while nobody reads the tree.
+   * a follower of failures derives nothing while nobody reads the tree (a pass over the cells, not over nodes).
    */
   failedAmong(refs?: readonly Ref[]): Ref[] {
     const state = this.engine().state.data;

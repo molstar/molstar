@@ -7,6 +7,7 @@
  */
 
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { State } from '@molstar/core/reactive';
 import { flush } from '@molstar/ui/dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { followChangedViews } from '../changed-marks.js';
@@ -99,6 +100,43 @@ describe('changed views', () => {
     expect(changed()).toEqual(['core.tab.history', 'core.tab.state-tree']);
   });
 
+  it('a step the history restores is not from elsewhere; one added the moment it is done is', () => {
+    const steps = new State<readonly { id: string }[]>([]);
+    const history = { restoring: false };
+    const fake = {
+      models: { log: { entries: new State([]) }, snapshots: { steps }, history },
+    } as unknown as StructPlugin;
+    const marked: string[] = [];
+    const stop = followChangedViews(fake, { markChanged: (ref) => void marked.push(ref) }, () => true);
+    // an undo, a redo or a rolled-back run restoring: the engine's list follows it at once, inside the restore
+    history.restoring = true;
+    steps.set([{ id: 'restored' }]);
+    history.restoring = false;
+    expect(marked).toEqual([]);
+    // nothing is held after it: an add from elsewhere is told at once, with no settle between
+    steps.set([{ id: 'restored' }, { id: 'added' }]);
+    expect(marked).toEqual(['core.tab.snapshots']);
+    stop();
+  });
+
+  it('two writes told as one (a batch) still tell a cell that failed in the first', () => {
+    const revision = new State({ revision: 1, changed: [] as string[], removed: [] as string[] });
+    let failed: string[] = [];
+    const fake = {
+      models: {
+        log: { entries: new State([]) },
+        stateTree: { revision, failedAmong: () => failed },
+      },
+    } as unknown as StructPlugin;
+    const marked: string[] = [];
+    const stop = followChangedViews(fake, { markChanged: (ref) => void marked.push(ref) }, () => true);
+    // the first write failed `a`; the batch tells only the second, whose changed list lacks it
+    failed = ['a'];
+    revision.set({ revision: 3, changed: ['b'], removed: [] });
+    expect(marked).toEqual(['core.tab.state-tree']);
+    stop();
+  });
+
   it('the State tree derives no node list while its tab is unopened, and a failure is still told', async () => {
     await open();
     const nodes = vi.spyOn(plugin.models.stateTree, 'nodes', 'get');
@@ -120,6 +158,7 @@ describe('changed views', () => {
     plugin.models.log.write({ text: 'Failed', kind: 'error', source: 'data' });
     plugin.models.log.flush();
     await plugin.commands.run('snapshot.add', { title: 'After' });
+    await failedCell(plugin);
     await microtasks();
     expect(marked).toEqual(['core.tab.history']);
   });
@@ -132,7 +171,9 @@ describe('changed views', () => {
     m = undefined;
     warn();
     await plugin.commands.run('snapshot.add', { title: 'After close' });
+    await failedCell(plugin);
     await microtasks();
+    // none of the three followers is left listening: the log, the snapshots, the state tree
     expect(mark).not.toHaveBeenCalled();
   });
 });
