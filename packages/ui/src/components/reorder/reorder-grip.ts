@@ -39,7 +39,8 @@ export function ReorderGrip(props: ReorderGripProps): Node {
       const row = list.querySelector<HTMLElement>(`:scope > [data-id="${CSS.escape(id)}"]`);
       row?.querySelector<HTMLElement>('[data-grip]')?.focus();
       const rows = [...list.children].filter((c) => c.hasAttribute('data-id'));
-      if (row) announce(`${rows.indexOf(row) + 1} of ${rows.length}`);
+      // from the row: a list in a modal is heard in it (dom §7)
+      if (row) announce(`${rows.indexOf(row) + 1} of ${rows.length}`, { from: row });
     });
   };
   return createElement('button', {

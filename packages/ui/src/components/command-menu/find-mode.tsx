@@ -308,7 +308,8 @@ export function FindMode(props: FindModeProps) {
     setAttr(noteEl, 'data-error', note.value.error ? '' : undefined);
   });
   const owner = requireScope('FindMode');
-  follow(spoken, (t, first) => !first && announce(t, { scope: owner }));
+  // from its box: heard inside the menu's modal (dom §7)
+  follow(spoken, (t, first) => !first && announce(t, { scope: owner, from: input }));
 
   return (
     <>

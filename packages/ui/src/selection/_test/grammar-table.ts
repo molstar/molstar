@@ -10,7 +10,8 @@
 
 import { expect } from 'vitest';
 import { KeyPlatform } from '../../commands/keys.js';
-import { announcerRegion, flushAnnouncements } from '../../dom/announce.js';
+import { flushAnnouncements } from '../../dom/announce.js';
+import { announcerRegion } from '../../testing/announcer.js';
 
 /** A list mounted for the table: its rows (`keys`, in order, all shown), what it draws and where its focus is. */
 export interface MountedList {

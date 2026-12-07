@@ -9,7 +9,9 @@
 
 import { State } from '@molstar/core/reactive';
 import { describe, expect, it, vi } from 'vitest';
-import { flush } from '../../dom/index.js';
+import { flushAnnouncements } from '../../dom/announce.js';
+import { announce, flush } from '../../dom/index.js';
+import { announcerRegion } from '../../testing/announcer.js';
 import type { ShellBusy } from '../shell-view.js';
 import { mountShell, probeView } from './fixture.js';
 
@@ -49,6 +51,22 @@ describe('the shell view’s review regressions', () => {
     busy.set({ label: 'Third' });
     flush();
     expect(cancel()).toBeNull();
+    m.dispose();
+  });
+
+  it('the busy overlay is a modal the announcer speaks in: a caller inside it is heard there (dom §7)', () => {
+    const busy = new State<ShellBusy | undefined>(undefined);
+    const m = mountShell([probeView('home')], {}, { busy });
+    busy.set({ label: 'Loading' });
+    flush();
+    const overlay = m.q<HTMLElement>('[role="alertdialog"][aria-modal="true"]')!;
+    announce('Half loaded', { from: overlay.querySelector('[data-busy-place]')! });
+    flushAnnouncements();
+    expect(announcerRegion('polite', overlay)?.textContent).toBe('Half loaded');
+    // gone with the overlay
+    busy.set(undefined);
+    flush();
+    expect(m.q('[data-msui-announcer]')).toBeNull();
     m.dispose();
   });
 

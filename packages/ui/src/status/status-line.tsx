@@ -134,7 +134,7 @@ export function StatusLine(props: StatusLineProps) {
   // said by the announcer (dom §7): each change, not what was said before the line was made
   if (home) {
     const owner = requireScope('StatusLine');
-    follow(status.spoken, (text, first) => !first && announce(text, { scope: owner }));
+    follow(status.spoken, (text, first) => !first && announce(text, { scope: owner, from: line }));
   }
   let line: HTMLElement | undefined;
   return (

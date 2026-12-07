@@ -532,7 +532,7 @@ function BarPosition(props: PlaybackBarProps & { labels: PlaybackLabels }) {
   const owner = requireScope('BarPosition');
   follow(
     derive([sequence.index, sequence.count, sequence.title ?? None], (i, n, t) => labels.barPositionSaid(i + 1, n, t)),
-    (t, first) => !first && announce(t, { scope: owner }),
+    (t, first) => !first && announce(t, { scope: owner, from: anchor }),
   );
   return (
     <>

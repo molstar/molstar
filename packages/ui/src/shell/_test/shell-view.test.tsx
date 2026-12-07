@@ -10,7 +10,9 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Icon } from '../../components/icon/icon.js';
-import { announcerRegion, flush, flushAnnouncements } from '../../dom/index.js';
+import { flush } from '../../dom/index.js';
+import { flushAnnouncements } from '../../dom/announce.js';
+import { announcerRegion } from '../../testing/announcer.js';
 import { accessibleName, axeViolations } from '../../testing/axe.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { findView, railGroup, rightColumn } from '../layout.js';

@@ -90,7 +90,7 @@ export function DockDrag(props: { shell: ShellModel }) {
   let cancelled: number | undefined;
 
   const shellRoot = () => place.closest<HTMLElement>('[data-msui-shell]') ?? undefined;
-  const say = (text: string) => announce(text, { scope: owner, document: doc });
+  const say = (text: string) => announce(text, { scope: owner, from: place });
   // what the shell says itself (a view the person hid, with its way back); what it said before is not said again
   follow(shell.said, (s, first) => !first && s && say(s.text));
   const movable = (source: DockSource, ignoreLock = false) => {

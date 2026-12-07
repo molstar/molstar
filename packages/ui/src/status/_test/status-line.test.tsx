@@ -9,7 +9,9 @@
 
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { announcerRegion, type Child, flush, flushAnnouncements, render } from '../../dom/index.js';
+import { type Child, flush, render } from '../../dom/index.js';
+import { flushAnnouncements } from '../../dom/announce.js';
+import { announcerRegion } from '../../testing/announcer.js';
 import { StatusChips, StatusLine, StatusPill } from '../status-line.js';
 import { TaskList } from '../task-list.js';
 import { Stage } from '../../stage/stage.js';

@@ -8,7 +8,9 @@
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ContextMenuItem } from '../../components/context-menu/context-menu.js';
-import { announcerRegion, flush, flushAnnouncements } from '../../dom/index.js';
+import { flush } from '../../dom/index.js';
+import { flushAnnouncements } from '../../dom/announce.js';
+import { announcerRegion } from '../../testing/announcer.js';
 import { dockLoader } from '../dock-load.js';
 import { findView, inRegion, railGroup } from '../layout.js';
 import { shellCommands } from '../shell-commands.js';

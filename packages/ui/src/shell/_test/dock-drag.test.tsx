@@ -9,7 +9,9 @@
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
-import { announcerRegion, flush, flushAnnouncements, flushFrame, render } from '../../dom/index.js';
+import { flush, flushFrame, render } from '../../dom/index.js';
+import { flushAnnouncements } from '../../dom/announce.js';
+import { announcerRegion } from '../../testing/announcer.js';
 import { Stage, ToolChip } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { dockLoader } from '../dock-load.js';

@@ -17,7 +17,7 @@ its sections (`dom §2.2`). The code is the truth for how.
 | `long-press.ts`                                                  | `longPress` (§6)                                                                                                   |
 | `element.ts`, `view.ts`, `focus.ts`, `tree-keys.ts`, `events.ts` | `ViewElement`, the view contract, focus and keyboard helpers (§7)                                                  |
 | `probe.ts`                                                       | `DomProbe`, `DomCounts` (§9)                                                                                       |
-| `announce.ts`                                                    | `announce`, `flushAnnouncements`, `announcerRegion` (§7)                                                           |
+| `announce.ts`                                                    | `announce`, `flushAnnouncements` (§7)                                                                              |
 
 ## 1. Scopes
 
@@ -192,19 +192,28 @@ its sections (`dom §2.2`). The code is the truth for how.
   rule and its check (`axeViolations`' `label-content-name-mismatch`) are styles §10's.
 - **One announcer; a part never makes its own region.** What a part says to assistive tech and does not show (a moved
   row's place, a drop's result, a search's count, a range's count, the status's message) goes through
-  `announce(text, { politeness?, scope?, document? })`: one region a politeness per document (`polite` by default, a
-  `role="status"`; `assertive` by name, a `role="alert"`), made on first use at the body's end, never two, visually
-  hidden by its own style (a page without the package's sheets hides it too), again when it was removed. A call empties
-  the region at once and writes its words in the next frame (the frame lane, §3), each message a node of its own: the
-  region is there before its words (a region made with its words is not read) and the same words again are a new node,
-  said again. Calls in one frame are said together, a repeat in it once (the words trimmed: a model's trailing no-break
-  space, its way of saying a repeat again, is the same words). Nothing is said for empty words, without a document, or
-  for a disposed scope (the caller's, by default the current one; one disposed before the frame too). A part that
-  follows a state says its changes, not its value when made (`follow`, not the first). `flushAnnouncements()` writes now
-  (a test); `announcerRegion()` reads the region. Visible words that are themselves a status stay where they are shown
-  (a tool's hint, a window's adjust hint, a playback position, a skeleton's loading line, a load failure with Retry).
-  Why: each part made its own hidden region (seven of them), a region inside a hidden or inert panel says nothing, and a
-  repeat was handled three ways.
+  `announce(text, { politeness?, scope?, from? })`: `polite` by default (a `role="status"`), `assertive` by name (a
+  `role="alert"`). **Where a region lives**: one a politeness per container, made on first use (never two), visually
+  hidden by its own style (no sheet: the body may hold none of the package's; the package has no shared visually-hidden
+  rule), gone with its container. The container is the open modal the caller's element (`from`) is in
+  (`[aria-modal="true"]`, an open `dialog`; across shadow roots), else the document's body; resolved at the frame work,
+  so a modal closed meanwhile sends the words to the body (a caller outside a modal gone from the page by then says
+  nothing). Why: VoiceOver prunes what is outside an open `aria-modal`, and a host's `showModal` makes the rest of the
+  page inert: a region at the body's end said nothing while a modal was open. A part inside a modal passes its element
+  (the command menu its box, a list its focus); a part that never is in one may pass none. **When it changes**: only in
+  the announcer's frame work (the frame lane, §3; asked once a frame, never cancelled and asked again a call): the
+  region's old messages go and the frame's come, each a node of its own, an addition, so the same words again are said
+  again; the region is made at the call, before its words (one made with its words is not read; a region the frame work
+  has to make waits a frame). Words asked for after the work in the same tick (a frame-lane effect) wait for the next
+  frame, never wiping what was just written. **Repeats**: words asked for twice before the frame (trimmed: a model's
+  trailing no-break space, its way of saying a repeat again, is the same words) are said once, if any of their callers'
+  scopes is alive (the caller's, by default the current one), in the latest caller's container: two viewers' same words
+  in one frame are said once. Nothing is said for empty words, without a document, or once every caller's scope is
+  disposed. A part that follows a state says its changes, not its value when made (`follow`, not the first).
+  `flushAnnouncements()` runs the frame work now (a test); `testing/announcer.ts` reads a region. Visible words that are
+  themselves a status stay where they are shown (a tool's hint, a window's adjust hint, a playback position, a
+  skeleton's loading line, a load failure with Retry). Why: each part made its own hidden region (seven of them), a
+  region inside a hidden or inert panel says nothing, and a repeat was handled three ways.
 - **Focus and keys**: `trapTab`, `rememberFocus`, `menuKeys`, `rovingFocus` (one Tab stop, arrows on an axis; `dir=rtl`
   swaps ← and →; a modified arrow left to the item; the stop written as the `tabindex` attribute, so an item that is no
   control is focusable; `resetOnLeave` makes a `preferred` stop (the rail's selected view) the stop again once the focus

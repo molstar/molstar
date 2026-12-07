@@ -9,7 +9,9 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
-import { announcerRegion, flush, flushAnnouncements, render } from '../../dom/index.js';
+import { flush, render } from '../../dom/index.js';
+import { flushAnnouncements } from '../../dom/announce.js';
+import { announcerRegion } from '../../testing/announcer.js';
 import { axeViolations } from '../../testing/axe.js';
 import { HelpView } from '../help-view.js';
 import { KeysModel } from '../keys-model.js';

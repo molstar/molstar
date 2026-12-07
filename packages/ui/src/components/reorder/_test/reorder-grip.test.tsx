@@ -11,7 +11,9 @@
 // the focus kept on the moved row's grip, where it went said by the announcer (dom §7).
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { announcerRegion, flush, flushAnnouncements, render } from '../../../dom/index.js';
+import { flush, render } from '../../../dom/index.js';
+import { flushAnnouncements } from '../../../dom/announce.js';
+import { announcerRegion } from '../../../testing/announcer.js';
 import { ReorderGrip } from '../reorder-grip.js';
 
 afterEach(() => {

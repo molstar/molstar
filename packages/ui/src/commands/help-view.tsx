@@ -155,7 +155,8 @@ export function HelpView(props: {
   const model = props.keys;
   // what a change did, said by the announcer (dom §7)
   const owner = requireScope('HelpView');
-  follow(model.said, (t, first) => !first && announce(t, { scope: owner }));
+  let view: HTMLElement | undefined;
+  follow(model.said, (t, first) => !first && announce(t, { scope: owner, from: view }));
   const contexts = model.manager.contexts;
   const shownContexts = derive([contexts.registered, model.query], (list) => {
     const taken = list.filter((c) => model.matches(`${c.title} ${c.caption ?? ''}`));
@@ -194,7 +195,7 @@ export function HelpView(props: {
     [searching, model.areas, tables, groups, everywhere, intro],
     (s, a, t, g, e, i) => s && !a.length && !t.length && !g.length && !e && !i,
   );
-  return (
+  view = (
     <ViewStack class={classes.help}>
       <Show when={conflicts}>
         {(list) => (
@@ -297,7 +298,8 @@ export function HelpView(props: {
         </Show>
       </section>
     </ViewStack>
-  );
+  ) as HTMLElement;
+  return view;
 }
 
 /** An area's commands under its title and scope ("Camera · on the canvas"). */

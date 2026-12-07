@@ -7,14 +7,7 @@
 // `@molstar/ui/dom`: a JSX DOM runtime on core's reactive base (`_spec/README.md`). JSX: `"jsxImportSource":
 // "@molstar/ui/dom"`. Named re-exports only (no `export *`: the cycle rule).
 
-export {
-  type AnnounceOptions,
-  AnnouncerAttribute,
-  announce,
-  announcerRegion,
-  flushAnnouncements,
-  type Politeness,
-} from './announce.js';
+export { type AnnounceOptions, AnnouncerAttribute, announce, type Politeness } from './announce.js';
 export {
   Dynamic,
   For,

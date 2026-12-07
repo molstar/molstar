@@ -306,7 +306,8 @@ export function ListMode(
   });
   // said by the announcer (dom §7) when it changes; an empty query says nothing
   const owner = requireScope('CommandList');
-  follow(found, (t, first) => !first && announce(t, { scope: owner }));
+  // from its box: heard inside the menu's modal (dom §7)
+  follow(found, (t, first) => !first && announce(t, { scope: owner, from: input }));
 
   return (
     <>
