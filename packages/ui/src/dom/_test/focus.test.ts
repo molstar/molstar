@@ -41,6 +41,24 @@ describe('rovingFocus', () => {
     scope.dispose();
   });
 
+  it('a preferred stop: the focus leaving the group gives the stop back to it (the selected tab)', async () => {
+    const list = document.createElement('div');
+    list.innerHTML =
+      '<button role="tab">a</button><button role="tab" aria-selected="true">b</button><button role="tab">c</button>';
+    const outside = document.createElement('button');
+    document.body.append(list, outside);
+    const scope = new ViewScope();
+    runInScope(scope, () => rovingTabs(list));
+    const [a, b, c] = list.querySelectorAll<HTMLElement>('[role="tab"]');
+    b.focus();
+    key(b, 'ArrowRight');
+    expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([-1, -1, 0]);
+    outside.focus();
+    await Promise.resolve();
+    expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([-1, 0, -1]);
+    scope.dispose();
+  });
+
   it('one axis: the other arrows move nothing; the Tab stop is the last focused item', () => {
     const bar = document.createElement('div');
     bar.innerHTML = '<button class="i">1</button><button class="i">2</button><button class="i">3</button>';

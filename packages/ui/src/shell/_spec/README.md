@@ -1102,7 +1102,8 @@ person's.
   as it changes); the modal a modal `dialog`; busy an `alertdialog` with a `progressbar`; `ViewToolbar` a `toolbar`;
   `ViewError` an `alert`.
 - **Roving focus**: the rail (vertical) and each tab row (horizontal) are one Tab stop, the arrows between their buttons
-  (`rovingFocus`).
+  (`rovingFocus`). The rail's stop is its selected view's button, else its first; it follows the selection and goes back
+  to it when the focus leaves the rail. Why: Tab into the rail landed on Home with another view shown.
 - **F6 / Shift+F6** (on the root) cycle the regions that show: the main area, each docked group, the rail, each window,
   the card, the compact bar; the focus goes to a region's first focusable (the main area itself). The shell marks its
   own (`data-msui-region`, under its root's `data-msui-shell`): not found by a label (translated) or a tag (an app's

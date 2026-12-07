@@ -87,7 +87,13 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     const h = Math.round(rail.clientHeight);
     if (h !== height.value) height.set(h);
   });
-  rovingFocus(rail, { items: '[data-rail-button]', axis: 'vertical', attributes: ['aria-selected'] });
+  // One Tab stop (shell §4): the selected view's button, else the first; it follows the selection
+  rovingFocus(rail, {
+    items: '[data-rail-button]',
+    axis: 'vertical',
+    preferred: (all) => all.find((b) => b.getAttribute('aria-selected') === 'true'),
+    attributes: ['aria-selected'],
+  });
   const section = (name: string) => (es: readonly RailEntry[]) => es.filter((e) => e.section === name);
   // A rail item's press: its `run`, else its menu beside the button (aria-expanded while open).
   const press = (item: RailItem, anchor: Element) => {
