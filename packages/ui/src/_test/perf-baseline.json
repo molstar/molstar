@@ -1,4 +1,5 @@
 {
+  "canary: quiet frame": 0,
   "contexts: refusedInContext": 0,
   "contexts: yieldsToGlobal": 0,
   "dock drag: frame": 0,
