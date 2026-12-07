@@ -310,7 +310,7 @@ describe('the background follows the theme unless the person set one (plugin ›
     await p.settle();
     expect(p.models.canvas.shownBackground().value).toBe(0x000000);
     // a host's edit is not the person's: the theme's still shows over it
-    await p.plugin.commands.run('canvas.set', { look: { background: { color: 0x336699 } } });
+    await p.plugin.commands.run('canvas.set', { look: { background: { color: 0x336699 } } }, { origin: 'host' });
     await p.settle();
     expect(p.models.canvas.shownBackground().value).toBe(0x000000);
     // the person picks white, the defaults' color: theirs all the same
@@ -327,6 +327,27 @@ describe('the background follows the theme unless the person set one (plugin ›
     await p.settle();
     expect(p.models.canvas.backgroundSet().value).toBe(false);
     expect(p.models.canvas.shownBackground().value).toBe(0xffffff);
+    await p.plugin.behaviors.setEnabled(id, false);
+    await p.settle();
+  });
+
+  it("a run with no origin is a person's (the runner's rule): a look row's edit, its transaction, keeps the color", async () => {
+    const id = 'look.behavior.background-follows-ui';
+    await p.plugin.behaviors.setEnabled(id, true);
+    p.models.settings.setUiTheme('dark');
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBe(0x000000);
+    // the row's edit: `models.canvas.edit`, sent as `canvas.set` with the gesture and no origin
+    const tx = p.models.canvas.edit(undefined, 'background.color');
+    tx.update(0x336699);
+    await tx.commit();
+    await p.settle();
+    expect(p.models.canvas.look().value.background.color).toBe(0x336699);
+    expect(p.models.canvas.backgroundSet().value).toBe(true);
+    expect(p.models.canvas.shownBackground().value).toBeUndefined();
+    await p.run('history.undo');
+    await p.settle();
+    expect(p.models.canvas.shownBackground().value).toBe(0x000000);
     await p.plugin.behaviors.setEnabled(id, false);
     await p.settle();
   });

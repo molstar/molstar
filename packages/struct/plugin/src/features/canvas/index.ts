@@ -14,6 +14,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
+import { runOrigin } from '../../commands/runner.js';
 import type { StructCommand } from '../../commands/types.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
@@ -126,9 +127,10 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
     check: (args) => patchProblem((args as { look: CanvasLookPatch }).look, model.drawn.value),
     async run(args, _c, _s, options) {
       const id = viewId(args);
-      // a person's background edit: theirs, whatever color (plugin › Canvas › The shown background)
+      // a person's background edit: theirs, whatever color (plugin › Canvas › Look and device, The shown background);
+      // who asked as the runner reads it (a run with no origin, a row's transaction, is a person's)
       if (
-        options?.origin === 'person' &&
+        runOrigin(options) === 'person' &&
         (args.look as { background?: { color?: unknown } }).background?.color !== undefined
       )
         model.markBackgroundSet(id, true);

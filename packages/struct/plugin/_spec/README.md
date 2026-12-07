@@ -566,9 +566,10 @@ command is `<base>.<kind>.<key>` (Generated, below). Ids are stable: keys, bindi
 ### Runner
 
 - **Every run** gets a run id (the log's context), its read scope (`options.scope`, else
-  `{ origin: options.origin ?? 'person' }`: its own, never the lane's), passes the guards (`runs.guard`: a refusal fails
-  the run with its code before anything runs; the security part's link check), then its effect's path. A failure that is
-  not an abort is logged at error with its code, command and run.
+  `{ origin: options.origin ?? 'person' }`: its own, never the lane's; `runOrigin(options)` is that origin, what a
+  command reads, never the raw option, as a run with none is a person's), passes the guards (`runs.guard`: a refusal
+  fails the run with its code before anything runs; the security part's link check), then its effect's path. A failure
+  that is not an abort is logged at error with its code, command and run.
 - **`narrow(scope, work)`** (`runs.narrow` for a feature): the lane run's reads judged in `scope` for `work`, then its
   own again; it narrows only (`file`, `link` < `url` < `person`, `host`, `script`), else `struct.command.scope-widened`.
   Why: an open reads as its file, whoever asked for it.
@@ -2458,10 +2459,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
 - **The shown background** (`canvas.set-shown-background { color | null }`, a view effect): drawn over the look's, never
   saved, no undo step; `null` draws the look's. `look.behavior.background-follows-ui` (off; a host's option) shows
   `light` (white) or `dark` (black) by `models.settings.uiTheme`, unless a person set the background
-  (`models.canvas.backgroundSet`: a `canvas.set` of origin `person` with a background color, any color; a look restored
-  by undo, redo or a session says it by its color, the defaults' unset): the look's shows; switched off, the look's
-  shows again. An image asks for the look's background, but the engine's image pass draws with the canvas's renderer:
-  the picture is of the background shown. Why: what the person sees is what they export, and the look's would need the
+  (`models.canvas.backgroundSet`: a `canvas.set` of a person's origin with a background color, any color: the origin as
+  the runner reads it, `runOrigin`, so a run with none is a person's, as a look row's transaction is; a look restored by
+  undo, redo or a session says it by its color, the defaults' unset): the look's shows; switched off, the look's shows
+  again. An image asks for the look's background, but the engine's image pass draws with the canvas's renderer: the
+  picture is of the background shown. Why: what the person sees is what they export, and the look's would need the
   engine's pass to honour `renderer.backgroundColor`.
 - **Background styles** (`models.canvas.backgroundStyles`, `addBackgroundStyles` from an extension's `init`, undone with
   it): named values of the look's `background.style` (v5's `PluginConfig.Background.Styles`: an image, a skybox), drawn

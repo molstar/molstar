@@ -86,6 +86,14 @@ interface Lane extends RunFrame {
   readonly context: HistoryContext;
 }
 
+/**
+ * Who asked for a run, as the runner reads it (plugin › Commands › Runner): its scope's origin, else its own, else a
+ * person's. A command reads its options' origin through this, never the raw option (a run with none is a person's).
+ */
+export function runOrigin(options: Pick<StructRunOptions, 'origin' | 'scope'> | undefined): StructOrigin {
+  return options?.scope?.origin ?? options?.origin ?? 'person';
+}
+
 /** How much an origin may read: a file's or a link's least, a person's or the host's most. */
 export function scopeRank(origin: StructOrigin): number {
   return origin === 'file' || origin === 'link' ? 0 : origin === 'url' ? 1 : 2;
@@ -346,7 +354,7 @@ export class CommandRunner {
         options.origin === undefined && options.scope === undefined && given ? this.#bySignal.get(given) : undefined;
       if (parent) options = { ...options, origin: parent.scope.origin, scope: parent.scope };
       // Its own scope, never the lane's: a run beside the lane reads as who asked for it.
-      const scope: RunScope = options.scope ?? { origin: options.origin ?? 'person' };
+      const scope: RunScope = options.scope ?? { origin: runOrigin(options) };
       const frame: RunFrame = { run, command: def.id, scope, ...(options.quiet ? { quiet: true as const } : {}) };
       // its task (plugin › Reporting › Tasks): a child of the run it is part of, or of the open group it runs in; a
       // quiet run is none
