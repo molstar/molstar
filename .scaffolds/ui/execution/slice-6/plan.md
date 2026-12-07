@@ -145,3 +145,6 @@ announcer (about 1.1 kB on the shell's path; the slice at +1.7).
 
 Raised again 2026-12-07 (the authors: "Raise to +2.5"): the shell view +2.5 kB from 271.3 kB, for the announcer's
 modal rules (measured 273.7).
+
+Raised again 2026-12-07 (the authors: "Raise to +3"): the shell view +3 kB from 271.3 kB, for Clear selection's
+`square-dashed-x` glyph (measured 274.0).
