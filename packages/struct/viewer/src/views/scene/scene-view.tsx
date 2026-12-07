@@ -188,6 +188,26 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
 }
 
 /**
+ * The inspector header's eye (viewer › Scene › Inspector): the node's row's state and press, as the tree's. A parent's
+ * (a component, a volume, a particle list) is the cascade's: hidden while anything under it is, a press showing all of
+ * them, else hiding all; a leaf's its own node's, pressed through the inspector (it flips in the flush it is pressed).
+ */
+function headerEye(tree: SceneTreeModel, i: NodeInspector, name: ReadonlyState<string>) {
+  const n = i.node.value;
+  const row: SceneRow = { type: 'node', key: n.id, id: n.id, kind: n.kind, level: 0, expandable: false };
+  if (!inCascade(n.kind, undefined))
+    return <Eye visible={derive(i.node, (x) => x.visible)} name={name} onClick={() => i.toggleVisible()} />;
+  return (
+    <Eye
+      visible={tree.visible(row)!}
+      name={name}
+      onClick={() => void tree.toggleVisible(row)}
+      busy={tree.pending.busy(row.key)}
+    />
+  );
+}
+
+/**
  * A row's line: its facts, and "some hidden" while a parent's row draws but something under it is hidden (its eye then
  * reads hidden: the cascade's two states, viewer › Scene › Tree, ui tree §2), so the row says why its eye is off.
  */
@@ -510,7 +530,7 @@ function NodeView(props: {
               )}
             </Show>
           ) : null}
-          <Eye visible={derive(node, (n) => n.visible)} name={title} onClick={() => i.toggleVisible()} />
+          {headerEye(props.tree, i, title)}
         </>
       }
     />

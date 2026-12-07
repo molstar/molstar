@@ -108,6 +108,27 @@ describe('Scene', () => {
     expect(rowText(rowOfNode(comp.id))).not.toContain('some hidden');
   });
 
+  it("the inspector header's eye reads its row's state: a child's eye pressed in the tree turns it, its press the tree's", async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const child = S.plugin.models.scene.children(comp.id).value[0];
+    await pick(comp.id);
+    const header = () => button(inspector(), `Visibility of ${label}`)!;
+    const rowEye = () => button(rowOfNode(comp.id), `Visibility of ${label}`)!;
+    expect(header().getAttribute('aria-pressed')).toBe('true');
+    // the child's eye in the tree: the parent's row and the header read hidden alike
+    await click(button(rowOfNode(child.id), `Visibility of ${S.plugin.models.scene.get(child.id)!.label}, ${label}`)!);
+    expect(S.plugin.models.scene.get(child.id)!.visible).toBe(false);
+    expect(rowEye().getAttribute('aria-pressed')).toBe('false');
+    expect(header().getAttribute('aria-pressed')).toBe('false');
+    // the header's press is the row's: everything under it shown again
+    await click(header());
+    expect(S.plugin.models.scene.get(child.id)!.visible).toBe(true);
+    expect(header().getAttribute('aria-pressed')).toBe('true');
+    expect(rowEye().getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('two structures, even of one name: no two rows eyes share a name (the structure after the parent)', async () => {
     await open();
     const names = () =>
