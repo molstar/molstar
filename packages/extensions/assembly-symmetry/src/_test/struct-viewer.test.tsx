@@ -115,7 +115,7 @@ describe("assembly symmetry's Scene other row", () => {
     expect(compact()).toBeNull();
     expect(assets.reads).not.toContain(RcsbGraphQl);
     // the eye: fetched and shown in one click (the first symmetry with axes)
-    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
+    await click(button(symmetryRow()!, 'Show Assembly symmetry'));
     expect(assets.reads).toContain(RcsbGraphQl);
     expect(symmetryRow()!.textContent).toContain('C2 axes');
     // two symmetries: the picker
@@ -131,9 +131,9 @@ describe("assembly symmetry's Scene other row", () => {
     );
     expect(body()!.querySelector('[aria-label="Symmetry"]')!.textContent).toContain('D2 · pseudo · A4');
     // the eye hides, and shows the chosen one again
-    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
+    await click(button(symmetryRow()!, 'Hide Assembly symmetry'));
     expect(symmetryRow()!.textContent).toContain('2 symmetries');
-    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
+    await click(button(symmetryRow()!, 'Show Assembly symmetry'));
     expect(symmetryRow()!.textContent).toContain('D2 axes');
 
     const color = body()!.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Color by cluster"]')!;
@@ -164,13 +164,14 @@ describe("assembly symmetry's Scene other row", () => {
     expect(await plugin!.extensions.load('assembly-symmetry')).toEqual({ ok: true });
     await settle();
     // the eye: one action, as the body's Show (fetched first, nothing shown where there is nothing to show)
-    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
+    await click(button(symmetryRow()!, 'Show Assembly symmetry'));
     expect(viewer!.status.log.entries.value.filter((e) => e.kind === 'error')).toEqual([]);
     const row = symmetryRow()!;
     expect(row).toBeTruthy();
     expect(row.textContent).toContain('Not available: RCSB PDB lists no symmetry for this assembly but C1');
     expect(compact()).toBeNull();
-    expect(button(row, 'Show or hide Assembly symmetry')!.hasAttribute('disabled')).toBe(true);
+    expect(button(row, 'Show Assembly symmetry')!.hasAttribute('disabled')).toBe(true);
+    expect(button(row, 'Show Assembly symmetry')!.getAttribute('aria-pressed')).toBe('true');
     const said = viewer!.status.log.entries.value.filter((e) => e.text.includes('lists no symmetry'));
     expect(said).toHaveLength(1);
     // ⋯ › Hide dismisses it
@@ -218,7 +219,7 @@ describe("assembly symmetry's Scene other row", () => {
   it("the axes' node under the structure's Other group (not a root Shapes row); picked, its params as a form", async () => {
     await open(hemoglobinCif(), HemoglobinSymmetry);
     await pick();
-    await click(button(symmetryRow()!, 'Show or hide Assembly symmetry'));
+    await click(button(symmetryRow()!, 'Show Assembly symmetry'));
     await plugin!.settle();
     await settle();
     const axes = plugin!.models.scene.children(structure(), 'other').value.find((n) => n.kind === AxesKind)!;
