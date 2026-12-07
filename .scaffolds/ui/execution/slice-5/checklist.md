@@ -13,7 +13,7 @@
 - [x] GATE 1: the words design agreed (2026-12-07, "agreed, as recommended"); PASSES' inventory read
 
 <!-- Stage 2: the moves and Struct* -->
-- [ ] **MOVES** (`briefs/moves.md`, strong) the words design carried out, callers moved
+- [x] **MOVES** (`briefs/moves.md`, strong) the words design carried out, callers moved
 - [x] **PASSES** (`briefs/passes.md`, strong) Struct\*'s missing canvas settings; the effect order in the look
 - [x] **ADOPT** (`briefs/adopt.md`, fast) the cascade, the mark, Gate 0's adopters; Molecular Surface's Size row
 

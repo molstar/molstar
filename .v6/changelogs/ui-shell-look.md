@@ -207,3 +207,6 @@
 - Video export: a crop is made even outward (the box drawn is the size encoded); a crop can Expand by frame pixels on
   each side; Auto-crop fits the whole animation (a spin's or a rock's sphere, a story's or a trajectory's frames);
   the region encoded is outlined on the preview, and a pixel an encoder cuts is said on the saved line.
+- An app registers its named glyphs (`registerIcons`, `@molstar/ui/icons`; names typed by augmenting `AppIconNames`;
+  an unknown name draws `circle-help`) and adds its domain's label words (`addLabelWords`); Struct\*'s molecular
+  glyphs, SNFG symbols and structure label words live in Struct\*.
