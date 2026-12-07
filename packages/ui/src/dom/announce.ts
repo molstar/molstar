@@ -5,8 +5,8 @@
  */
 
 // The announcer (dom §7, the announcer): what a part says to assistive tech goes through one live region a politeness
-// per container: the open modal the caller's element is in (`aria-modal="true"`, an open `dialog`), else the document's
-// body. A region is changed only in the announcer's frame work: there its old messages go and the frame's words come,
+// per container: the topmost open modal of the caller's document (`aria-modal="true"`, an open `dialog`), else the
+// document's body. A region is changed only in the announcer's frame work: there its old messages go and the frame's words come,
 // each message a node of its own (an addition: the same words again are said again). Words asked for after the work
 // (a frame-lane effect in the same tick) wait for the next frame, never wiping what was just written.
 
@@ -22,8 +22,8 @@ export interface AnnounceOptions {
   /** Whose words: nothing is said once it is disposed, also one disposed before the frame. Default: the current scope. */
   readonly scope?: ViewScope;
   /**
-   * The caller's element: the words go to a region in the open modal it is in (a reader outside a modal hears nothing
-   * while one is open), and to its document. Default: the page's document, its body's region.
+   * The caller's element: it picks the document (and the shadow roots it is in) whose topmost open modal, else body,
+   * holds the words. Default: the page's document.
    */
   readonly from?: Element;
 }
@@ -83,17 +83,19 @@ function write(): void {
 }
 
 /**
- * Where `from`'s words go: the open modal it is in, across shadow roots (a reader outside it hears nothing while it is
- * open; a host's `showModal` makes the rest inert), else its document's body.
+ * Where the words go: the topmost open modal (`aria-modal="true"`, an open `dialog`; the last in the tree order, the
+ * one opened last), whether or not the caller is in it: a reader outside it hears nothing while it is open (VoiceOver
+ * prunes the rest; a host's `showModal` makes it inert), and the person is in it. `from` picks the document and the
+ * shadow roots it is in, searched innermost first; no open modal, the document's body.
  */
 function containerOf(from: Element | undefined): Element | undefined {
-  for (let n: Element | null | undefined = from; n; ) {
-    const modal = n.closest('[aria-modal="true"], dialog[open]');
-    if (modal) return modal;
-    const root = n.getRootNode();
-    n = root instanceof ShadowRoot ? root.host : null;
+  const doc = from?.isConnected ? from.ownerDocument : typeof document === 'undefined' ? undefined : document;
+  for (let root: Node | undefined = from?.isConnected ? from.getRootNode() : doc; root; ) {
+    const open = (root as ParentNode).querySelectorAll('[aria-modal="true"], dialog[open]');
+    if (open.length) return open[open.length - 1];
+    root = root instanceof ShadowRoot ? root.host.getRootNode() : undefined;
   }
-  return (from?.ownerDocument ?? (typeof document === 'undefined' ? undefined : document))?.body ?? undefined;
+  return doc?.body ?? undefined;
 }
 
 /** The container's one region of `politeness`: made on first use (never two), gone with it. */

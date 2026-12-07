@@ -109,37 +109,53 @@ describe('announce', () => {
     expect(lines(announcerRegion())).toEqual(['Saved draft']);
   });
 
-  it('in an open modal: a region in it (one a politeness), gone with it, its words too', () => {
+  it('while a modal is open, every caller is heard in the topmost one; `from` picks the document and shadow roots', () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    // no modal: the body's region
+    announce('Ready', { from: outside });
+    tick();
+    expect(lines(announcerRegion())).toEqual(['Ready']);
     const modal = document.createElement('div');
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     const box = document.createElement('input');
     modal.append(box);
     document.body.append(modal);
+    // inside it, outside it, or no element: the modal's region (one a politeness), the body's untouched
     announce('3 results', { from: box });
-    announce('4 results', { from: modal });
+    announce('Saved the session', { from: outside });
+    announce('2 selected');
     tick();
     const inside = announcerRegion('polite', modal)!;
     expect(inside.parentElement).toBe(modal);
-    expect(lines(inside)).toEqual(['3 results', '4 results']);
-    expect(announcerRegion()).toBeUndefined();
-    // an open dialog (a host's showModal: the rest of the page inert), across a shadow root
+    expect(lines(inside)).toEqual(['3 results', 'Saved the session', '2 selected']);
+    expect(lines(announcerRegion())).toEqual(['Ready']);
+    // an open dialog opened after it (a host's showModal): the topmost
     const dialog = document.createElement('dialog');
     dialog.setAttribute('open', '');
-    const shadowHost = document.createElement('div');
-    dialog.append(shadowHost);
-    const shadow = shadowHost.attachShadow({ mode: 'open' });
-    const button = document.createElement('button');
-    shadow.append(button);
     document.body.append(dialog);
-    announce('Saved', { from: button });
+    announce('Exported', { from: box });
     tick();
-    expect(lines(announcerRegion('polite', dialog))).toEqual(['Saved']);
-    // the modal closes before the frame: its words (about it) are not said, its region gone with it
-    announce('Closed', { from: box });
+    expect(lines(announcerRegion('polite', dialog))).toEqual(['Exported']);
+    dialog.remove();
+    // an app in a shadow root: its own open modal, searched first from inside the root
+    const shadowHost = document.createElement('div');
+    const shadow = shadowHost.attachShadow({ mode: 'open' });
+    const own = document.createElement('div');
+    own.setAttribute('aria-modal', 'true');
+    const button = document.createElement('button');
+    own.append(button);
+    shadow.append(own);
+    document.body.append(shadowHost);
+    announce('Moved', { from: button });
+    tick();
+    expect(lines(announcerRegion('polite', own))).toEqual(['Moved']);
+    // the modal closes before the frame: its words (asked while it was open) go with it
+    announce('Closed', { from: outside });
     modal.remove();
     tick();
-    expect(announcerRegion()).toBeUndefined();
+    expect(lines(announcerRegion())).toEqual(['Ready']);
   });
 
   it('a repeat is said while any of its callers lives; nothing for a disposed scope', () => {
