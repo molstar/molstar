@@ -169,3 +169,8 @@
   `VirtualList` with a selection is a listbox with one Tab stop (Tab lands on the last selected row) and moves its focus
   with ↑↓, Home and End; a key another handler took is left alone; a change of the selection from outside the list
   forgets its anchor; Shift+↓ in a select's search field is the field's; a tap focuses the row tapped.
+- Struct\*: the page canvas draws the built-in effects and passes again (occlusion, shadow, outline, bloom, glow light,
+  depth of field, tone mapping, antialiasing, illumination, multi-sampling); Canvas settings hide what the canvas does
+  not compose and disable what the device cannot draw, with why; the effects' order is part of the look
+  (`canvas.set { look: { effectOrder } }`, a map of numbers by effect id, replaced whole); the display range says what
+  is in effect; a look keeps an effect the device cannot draw.

@@ -13,7 +13,7 @@
 
 <!-- Stage 2: the moves and Struct* -->
 - [ ] **MOVES** (`briefs/moves.md`, strong) the words design carried out, callers moved
-- [ ] **PASSES** (`briefs/passes.md`, strong) Struct\*'s missing canvas settings; the effect order in the look
+- [x] **PASSES** (`briefs/passes.md`, strong) Struct\*'s missing canvas settings; the effect order in the look
 - [ ] **ADOPT** (`briefs/adopt.md`, fast) the cascade, the mark, Gate 0's adopters; Molecular Surface's Size row
 
 <!-- Last stage: use, measure, finalize -->
