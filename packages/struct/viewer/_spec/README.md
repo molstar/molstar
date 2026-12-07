@@ -1723,10 +1723,15 @@ scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired names 
   (`behavior.params` at the first unfold; a failed read is not kept: its reason and Try again; an edit is
   `behavior.update` with the changed param), Reset while it differs from the composition's (`behavior.reset`). Only the
   generic commands.
-- Extensions' `settings-section` parts, then **Storage**: `storage.list`'s rows with Forget (`storage.forget`), and
-  Forget everything, which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
-  search, a reload of the list; a press while it clears does nothing); without a store that keeps
-  (`models.settings.keeps`), "This viewer keeps nothing between visits".
+- Extensions' `settings-section` parts, then **Storage**: what the page keeps beside the plugin
+  (`StructViewerOptions.kept`, `KeptItem`: a name, a value and its forget; the app's theme, "Theme · Dark", this
+  browser), then `storage.list`'s rows, each with Forget (`storage.forget`, the page's item's own forget), and Forget
+  everything (the page's items too), which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn
+  on a fold, a search, a reload of the list; a press while it clears does nothing); "This viewer keeps nothing between
+  visits" only without a store that keeps (`models.settings.keeps`) and with nothing the page keeps (an embedded
+  viewer's: no item given). A Forget that takes its row moves the focus to the Forget now in its place, else the last,
+  else Forget everything, else Storage's toggle. Why the page's items: the app's theme is kept in the browser, not in
+  the plugin's stores (memory in the app), and Storage said nothing was kept while it was.
 
 ## History and Log
 
@@ -1836,12 +1841,15 @@ and leaves (refused, with why, where the browser offers no session).
   color (F-SHELL-14).
 - **The kept theme** (the app's page): the browser keeps the theme in `localStorage` under `ThemeStorageKey`
   (`readStoredTheme`, `writeStoredTheme`, `keepTheme`: every read and write in try/catch, the spec's default when the
-  storage is unavailable). The app's spec starts from it and keeps each change; its `index.html` reads the same key in a
-  tiny inline script before the first paint and sets `data-msui-theme` and the theme's background on the page's root, so
-  a dark theme never flashes white (the viewer's root sets the same attribute from the same value, never another). The
-  app keeps `<html>` in step with each change (what body-mounted menus read) and stops with the viewer; an embedded
-  viewer neither reads nor writes the key. Why: the plugin's stores are memory in the app (no browser storage port), and
-  the first paint cannot wait for the app.
+  storage is unavailable). The app starts with it as the person's pick (`layout.theme`, set before the viewer is made,
+  not the spec's) and keeps each pick (`keepTheme` over `pickedTheme`: none picked writes nothing); it tells the viewer
+  what it keeps (`kept`: "Theme · Dark" in Storage), whose Forget clears the key (`forgetStoredTheme`) and the pick, so
+  the spec's theme shows and stays (the next visit's too); its `index.html` reads the same key in a tiny inline script
+  before the first paint and sets `data-msui-theme` and the theme's background on the page's root, so a dark theme never
+  flashes white (the viewer's root sets the same attribute from the same value, never another). The app keeps `<html>`
+  in step with each change (what body-mounted menus read) and stops with the viewer; an embedded viewer neither reads
+  nor writes the key. Why: the plugin's stores are memory in the app (no browser storage port), and the first paint
+  cannot wait for the app.
 - **The splash** (the app's page): `index.html` draws the favicon's star (its outline, the logo's colors around it; the
   light or dark set by `data-msui-theme`, else the system's) on the theme's background over `#app` before any script.
   Its inline script fades it out and removes it once the app sends `struct-viewer:ready` on the document (`index.ts`,

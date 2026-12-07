@@ -14,7 +14,9 @@ import { memoryStorage } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { loadSettingsPanel } from '../views/settings/settings-tab.js';
-import { defaultPlugin, microtasks, mountViewer } from './fixture.js';
+import { State } from '@molstar/core/reactive';
+import type { KeptItem } from '../index.js';
+import { defaultPlugin, key, microtasks, mountViewer } from './fixture.js';
 
 // The Settings tab in jsdom (viewer › Settings): its sections, the search, Behaviors, Storage.
 
@@ -269,6 +271,75 @@ describe('one Settings over the canvas and the preferences (viewer › Settings)
     type('');
     // a retired name opens Settings (`core.card.canvas`, `canvas`: RetiredParts)
     expect((await plugin.commands.run('view.open', { view: 'canvas' })).ok).toBe(true);
+  });
+});
+
+describe('Storage lists what the page keeps (StructViewerOptions.kept)', () => {
+  it('"Theme · Dark" with Forget; Enter on Forget forgets it, the focus on the Storage toggle, then nothing kept', async () => {
+    const page = await defaultPlugin();
+    const kept = new State<readonly KeptItem[]>([]);
+    let forgot = 0;
+    kept.set([
+      {
+        name: 'Theme',
+        value: 'Dark',
+        forget: () => {
+          forgot++;
+          kept.set([]);
+        },
+      },
+    ]);
+    const v = await mountViewer(page, undefined, { kept });
+    try {
+      await loadSettingsPanel();
+      await page.commands.run('view.open', { view: 'core.tab.settings' });
+      await until(async () => {
+        await microtasks();
+        await loadSettingsPanel();
+        return !!v.el.querySelector('[data-settings-group="storage"]');
+      });
+      flush();
+      const storage = v.el.querySelector<HTMLElement>('[data-settings-group="storage"]')!;
+      const head = storage.querySelector<HTMLButtonElement>('button')!;
+      head.click();
+      await until(async () => {
+        await microtasks();
+        flush();
+        return !!storage.querySelector('[data-settings-kept="Theme"]');
+      });
+      const row = storage.querySelector<HTMLElement>('[data-settings-kept="Theme"]')!;
+      expect(row.textContent).toContain('Theme · Dark');
+      // kept by the page: not "nothing kept", Forget everything offered
+      expect(storage.textContent).not.toContain('This viewer keeps nothing between visits.');
+      expect(storage.querySelector('[data-settings-forget-all]')).toBeTruthy();
+      // the search finds it by its name and value
+      const find = (text: string) => {
+        const input = v.el.querySelector<HTMLInputElement>('input[aria-label="Search settings"]')!;
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        flush();
+      };
+      find('theme dark');
+      expect(storage.hidden).toBe(false);
+      find('pixel scale');
+      expect(storage.hidden).toBe(true);
+      find('');
+      const forget = row.querySelector<HTMLButtonElement>('[data-settings-forget]')!;
+      forget.focus();
+      key(forget, 'Enter');
+      forget.click();
+      await until(async () => {
+        await microtasks();
+        flush();
+        return document.activeElement === head;
+      });
+      expect(forgot).toBe(1);
+      expect(storage.querySelector('[data-settings-kept]')).toBeNull();
+      expect(storage.textContent).toContain('This viewer keeps nothing between visits.');
+    } finally {
+      await v.close();
+      await page.dispose();
+    }
   });
 });
 

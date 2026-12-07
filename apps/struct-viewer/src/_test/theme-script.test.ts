@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import {
   DefaultStructViewerSpec,
+  forgetStoredTheme,
   keepTheme,
   readStoredTheme,
   type ThemeStorage,
@@ -26,16 +27,17 @@ import { readUrlOptions } from '../url.js';
 
 const memory = (init: Record<string, string> = {}): ThemeStorage & { map: Map<string, string> } => {
   const map = new Map(Object.entries(init));
-  return { map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => void map.set(k, v) };
+  return {
+    map,
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => void map.set(k, v),
+    removeItem: (k) => void map.delete(k),
+  };
 };
-const throwing: ThemeStorage = {
-  getItem: () => {
-    throw new Error('blocked');
-  },
-  setItem: () => {
-    throw new Error('blocked');
-  },
+const blocked = () => {
+  throw new Error('blocked');
 };
+const throwing: ThemeStorage = { getItem: blocked, setItem: blocked, removeItem: blocked };
 const Themes = ['auto', 'light', 'dark', 'blue', 'contrast'] as const;
 
 describe('the kept theme', () => {
@@ -44,15 +46,18 @@ describe('the kept theme', () => {
     expect(readStoredTheme(memory({ [ThemeStorageKey]: 'toString' }))).toBeUndefined();
     expect(readStoredTheme(memory())).toBeUndefined();
     expect(readStoredTheme(throwing)).toBeUndefined();
-    expect(appViewerSpec(readUrlOptions(''), throwing).theme).toBe(DefaultStructViewerSpec().theme);
-    expect(appViewerSpec(readUrlOptions(''), memory({ [ThemeStorageKey]: 'dark' })).theme).toBe('dark');
+    // the spec's is the app's own: the kept one is the person's pick (forgotten, the spec's shows)
+    expect(appViewerSpec(readUrlOptions('')).theme).toBe(DefaultStructViewerSpec().theme);
+    expect(forgetStoredTheme(throwing)).toBe(false);
   });
 
-  it('keeps each change, and a refusing storage never throws', () => {
-    const theme = new State<(typeof Themes)[number]>('auto');
+  it('keeps each change picked (none picked writes nothing), and a refusing storage never throws', () => {
+    const theme = new State<(typeof Themes)[number] | undefined>('auto');
     const storage = memory();
     const stop = keepTheme(theme, storage);
     theme.set('contrast');
+    expect(storage.map.get(ThemeStorageKey)).toBe('contrast');
+    theme.set(undefined);
     expect(storage.map.get(ThemeStorageKey)).toBe('contrast');
     stop();
     theme.set('light');
@@ -142,10 +147,41 @@ describe('the app follows the theme', () => {
     root.setAttribute('data-msui-theme', 'x');
   });
 
-  it('an embedded viewer neither reads nor writes the shared key, nor touches <html>', async () => {
+  it('Storage lists the kept theme ("Theme · Dark"); Forget clears the key and the spec\'s theme shows', async () => {
+    const storage = memory({ [ThemeStorageKey]: 'dark' });
+    const { viewer, plugin, el } = await compose('', storage);
+    try {
+      expect(viewer.theme.value).toBe('dark');
+      const kept = () => viewer.kept.value.map((k) => `${k.name} · ${k.value}`);
+      expect(kept()).toEqual(['Theme · Dark']);
+      // a pick is kept and listed as it is now
+      await plugin.commands.run(
+        'settings.set',
+        { area: 'layout', values: { theme: 'contrast' } },
+        { origin: 'person' },
+      );
+      expect(storage.map.get(ThemeStorageKey)).toBe('contrast');
+      expect(kept()).toEqual(['Theme · High contrast']);
+      await viewer.kept.value[0].forget();
+      expect(storage.map.has(ThemeStorageKey)).toBe(false);
+      expect(viewer.theme.value).toBe(DefaultStructViewerSpec().theme);
+      expect(root.getAttribute('data-msui-theme')).toBe(DefaultStructViewerSpec().theme);
+      expect(kept()).toEqual([]);
+      // forgotten stays forgotten: the spec's theme shown is not written back
+      await plugin.settle();
+      expect(storage.map.has(ThemeStorageKey)).toBe(false);
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
+
+  it('an embedded viewer neither reads nor writes the shared key, nor touches <html>, and lists nothing kept', async () => {
     const storage = memory({ [ThemeStorageKey]: 'blue' });
     const { viewer, plugin, el } = await compose('?embedded=1', storage);
     expect(viewer.theme.value).not.toBe('blue');
+    expect(viewer.kept.value).toEqual([]);
     await plugin.commands.run('settings.set', { area: 'layout', values: { theme: 'contrast' } }, { origin: 'person' });
     expect(storage.map.get(ThemeStorageKey)).toBe('blue');
     expect(root.hasAttribute('data-msui-theme')).toBe(false);

@@ -34,6 +34,7 @@ import {
 } from '@molstar/struct-plugin';
 import { bindBand } from './bands.js';
 import type { DomCanvasOptions } from './dom-canvas-host.js';
+import type { KeptItem } from './views/settings/settings-model.js';
 import { viewerExtension } from './commands.js';
 import { PanePlaces } from './layout.js';
 import { CornerOverlays } from './overlays.js';
@@ -51,7 +52,15 @@ import {
 } from './spec.js';
 import { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
 import { followMessageSeconds, statusBridge } from './status.js';
-import { defineViewerStyles, nextTheme, setTheme, themeKind, themeState, viewerStylesElement } from './theme.js';
+import {
+  defineViewerStyles,
+  nextTheme,
+  setTheme,
+  ThemeLabels,
+  themeKind,
+  themeState,
+  viewerStylesElement,
+} from './theme.js';
 import { ViewerRoot } from './root.js';
 import { CommandMenuModel } from './views/menu/menu-model.js';
 import {
@@ -79,6 +88,11 @@ export interface StructViewerOptions {
    * draws (`StructViewerSpec.canvas`: its effects and passes). None: no canvas (a test, a host that attaches its own).
    */
   readonly canvasHost?: (element: HTMLElement, device: DomCanvasOptions) => CanvasHost;
+  /**
+   * What the page keeps between visits beside the plugin's stores (an app's: its theme in the browser), each a name, a
+   * value and its forget: Settings' Storage lists them (viewer › Settings). None: the page keeps nothing of its own.
+   */
+  readonly kept?: ReadonlyState<readonly KeptItem[]>;
   /** The timers the status's fade, the tasks' wait, the layout's and the bands' writes run on (a test's fake ones). */
   readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
 }
@@ -95,6 +109,8 @@ export interface StructViewer {
   readonly root: HTMLElement;
   /** The attached view, when a canvas host was given. */
   readonly view: StructView | undefined;
+  /** What the page keeps beside the plugin's stores (`StructViewerOptions.kept`; none: empty). */
+  readonly kept: ReadonlyState<readonly KeptItem[]>;
   /** The canvas's XR (viewer › Stage › The toolbar, XR): offered or not, presenting, `view.xr`. */
   readonly xr: ViewerXr;
   /** The command menu (viewer › Command menu): `open` at a group (a family's button) or on one command. */
@@ -250,6 +266,7 @@ export async function createStructViewer(
       places,
       editors: placeEditors(plugin, places.editors),
       panes: openPanes,
+      kept: options.kept ?? new State<readonly KeptItem[]>([]).asReadonly,
       get view() {
         return view;
       },
@@ -746,14 +763,6 @@ function isMenuKey(plugin: StructPlugin, e: KeyboardEvent): boolean {
   const chord = c ? plugin.commands.shortcut(c) : undefined;
   return !!chord && chordMatches(chord, e, isMac());
 }
-
-const ThemeLabels: Readonly<Record<UiTheme, string>> = {
-  auto: 'Auto (system)',
-  light: 'Light',
-  dark: 'Dark',
-  blue: 'Blue',
-  contrast: 'High contrast',
-};
 
 /**
  * What the device settings say of the canvas to make (plugin › Canvas › Look and device: the backend and the power
