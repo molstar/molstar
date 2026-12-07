@@ -109,7 +109,7 @@ describe('announce', () => {
     expect(lines(announcerRegion())).toEqual(['Saved draft']);
   });
 
-  it('in an open modal: a region in it (one a politeness), gone with it; a modal closed before the frame, the body', () => {
+  it('in an open modal: a region in it (one a politeness), gone with it, its words too', () => {
     const modal = document.createElement('div');
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
@@ -135,14 +135,11 @@ describe('announce', () => {
     announce('Saved', { from: button });
     tick();
     expect(lines(announcerRegion('polite', dialog))).toEqual(['Saved']);
-    // the modal closes before the frame: the words go to the body
+    // the modal closes before the frame: its words (about it) are not said, its region gone with it
     announce('Closed', { from: box });
     modal.remove();
-    // the body's region made by the frame work: its words a frame later, so they are read
     tick();
-    expect(announcerRegion()?.textContent).toBe('');
-    tick();
-    expect(lines(announcerRegion())).toEqual(['Closed']);
+    expect(announcerRegion()).toBeUndefined();
   });
 
   it('a repeat is said while any of its callers lives; nothing for a disposed scope', () => {
