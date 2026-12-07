@@ -24,7 +24,7 @@ import { PinnedHeader, RowMore, ViewEmpty, ViewRow } from '@molstar/ui/shell/vie
 import { mountPlace } from '../../places.js';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart, StructViewContext } from '../../spec.js';
 import { Eye } from './scene-eye.js';
-import type { OtherItem, SceneOtherHost } from './scene-other.js';
+import type { SceneOtherHost } from './scene-other.js';
 import type { SceneRow } from './scene-tree.js';
 
 /** An edit's wait by default (ms): a drag's last value runs once. */
@@ -145,14 +145,12 @@ export class OtherRows {
   }
 
   /**
-   * Why the row has nothing for its structure (the entry's `unavailable`, a runtime answer): followed, so a tree reads
-   * it; the status line says it once (ui tree spec §4). None for a placeholder or a row that does not say.
+   * Why the row has nothing for its structure (the entry's `unavailable`, a runtime answer): asked as the row is drawn,
+   * then followed; the status line says it once (ui tree spec §4). None for a placeholder or a row that does not say.
    */
-  unavailableFor(
-    key: string,
-    structure: string,
-    item: OtherItem | undefined,
-  ): ReadonlyState<string | undefined> | undefined {
+  unavailable(row: SceneRow): ReadonlyState<string | undefined> | undefined {
+    const { key, place: item } = row;
+    const structure = row.structure!;
     const entry = item?.entry;
     const had = this.#unavailable.get(key);
     if (had && had.entry === entry) return had.state;
@@ -173,10 +171,6 @@ export class OtherRows {
     }
     this.#unavailable.set(key, held);
     return state;
-  }
-
-  unavailable(row: SceneRow): ReadonlyState<string | undefined> | undefined {
-    return this.unavailableFor(row.key, row.structure!, row.place);
   }
 
   /** Its `remove`, when its command is composed. */

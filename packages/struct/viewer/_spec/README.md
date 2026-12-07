@@ -673,10 +673,10 @@ row has them.
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
 - **Unavailable** (`unavailable(on)`, a state of a reason or none; ui tree §4): an answer found only by running leaves
   the row, muted, its description "Not available: <reason>", Open and the eye disabled with it (`refused`, `Eye`'s
-  `disabled`), its inspector body replaced by the reason; the status line says it once (`SceneOtherHost.say`); its ⋯ ›
-  Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load asks again). What is cheaply
-  known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model Archive entry). Assembly
-  symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
+  `disabled`), its inspector body replaced by the reason; the status line says it once, when the row is drawn
+  (`SceneOtherHost.say`); its ⋯ › Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load
+  asks again). What is cheaply known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model
+  Archive entry). Assembly symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
 - **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
   muted on the same line, then while its eye's command, its `opens` (an async one until it settles) or its load runs the
   row busy (ui's `Pending`: the eye's spinner, or a mark for a row without an eye; a spinner in Open's place), Open

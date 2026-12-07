@@ -472,6 +472,15 @@ describe("the plot's gestures", () => {
   });
 });
 
+/** The tree rows drawn under `row` (deeper, before the next row at its level or above): none for a data row. */
+function rowsUnder(tree: HTMLElement, row: HTMLElement): HTMLElement[] {
+  const items = [...tree.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+  const level = (r: HTMLElement) => Number(r.getAttribute('aria-level'));
+  const after = items.slice(items.indexOf(row) + 1);
+  const end = after.findIndex((r) => level(r) <= level(row));
+  return end < 0 ? after : after.slice(0, end);
+}
+
 describe('Scene\'s other row "PAE"', () => {
   const scene = () => el!.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
   const rowOf = (key: string) =>
@@ -522,11 +531,7 @@ describe('Scene\'s other row "PAE"', () => {
     await pick();
     // the row keeps its icon (it does not open), and the next row is not under it
     expect(paeRow()!.getAttribute('aria-expanded')).toBeNull();
-    const items = [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]')];
-    const next = items[items.indexOf(paeRow()!) + 1];
-    if (next)
-      expect(Number(next.getAttribute('aria-level'))).toBeLessThanOrEqual(Number(paeRow()!.getAttribute('aria-level')));
-    expect(scene().querySelector('[data-struct-other-compact]')).toBeNull();
+    expect(rowsUnder(scene(), paeRow()!)).toEqual([]);
     // another row picked (the structure's), so the press below shows whether it picks
     await click(scene().querySelector<HTMLElement>(`[data-scene-key="${structures()[0]}"]`));
     // the row's own Open (its trailing button): fetches and opens, its press its own

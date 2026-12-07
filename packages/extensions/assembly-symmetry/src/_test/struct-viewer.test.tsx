@@ -80,7 +80,6 @@ const scene = () => el!.querySelector('[data-msui-view="core.tab.scene"]') as HT
 const rowOf = (key: string) =>
   scene().querySelector(`[data-scene-key="${key}"]`)?.closest<HTMLElement>('[role="treeitem"]') ?? undefined;
 const symmetryRow = () => rowOf(`${structure()}/place:${SymmetryRowId}`);
-const compact = () => scene().querySelector<HTMLElement>(`[data-struct-other-compact="${SymmetryRowId}"]`);
 const inspector = () => scene().querySelector('[data-scene-inspector]') as HTMLElement;
 const body = () => inspector().querySelector<HTMLElement>(`[data-struct-other-body="${SymmetryRowId}"]`);
 const button = (root: HTMLElement, name: string) =>
@@ -92,6 +91,15 @@ const click = async (b: HTMLElement | undefined) => {
   flush();
   await settle();
 };
+/** The tree rows drawn under `row` (deeper, before the next row at its level or above): none for a data row. */
+function rowsUnder(tree: HTMLElement, row: HTMLElement): HTMLElement[] {
+  const items = [...tree.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+  const level = (r: HTMLElement) => Number(r.getAttribute('aria-level'));
+  const after = items.slice(items.indexOf(row) + 1);
+  const end = after.findIndex((r) => level(r) <= level(row));
+  return end < 0 ? after : after.slice(0, end);
+}
+
 /** Picks the row: the stub's pick loads both parts (its first use), then the loaded row is picked. */
 /** Picks the row: the stub's pick loads both parts (its first use); the stub stays picked, the loaded row over it. */
 async function pick() {
@@ -112,7 +120,8 @@ describe("assembly symmetry's Scene other row", () => {
     expect(symmetryRow()!.textContent).toContain('Show fetches from RCSB PDB');
     expect(body()!.textContent).toContain('Show fetches the symmetries from RCSB PDB');
     expect(button(body()!, 'Fetch')).toBeUndefined();
-    expect(compact()).toBeNull();
+    // a tree row is data (viewer › Scene › Other rows): nothing drawn under it
+    expect(rowsUnder(scene(), symmetryRow()!)).toEqual([]);
     expect(assets.reads).not.toContain(RcsbGraphQl);
     // the eye: fetched and shown in one click (the first symmetry with axes)
     await click(button(symmetryRow()!, 'Show Assembly symmetry'));
@@ -169,7 +178,7 @@ describe("assembly symmetry's Scene other row", () => {
     const row = symmetryRow()!;
     expect(row).toBeTruthy();
     expect(row.textContent).toContain('Not available: RCSB PDB lists no symmetry for this assembly but C1');
-    expect(compact()).toBeNull();
+    expect(rowsUnder(scene(), row)).toEqual([]);
     expect(button(row, 'Show Assembly symmetry')!.hasAttribute('disabled')).toBe(true);
     expect(button(row, 'Show Assembly symmetry')!.getAttribute('aria-pressed')).toBe('true');
     const said = viewer!.status.log.entries.value.filter((e) => e.text.includes('lists no symmetry'));

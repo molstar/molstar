@@ -481,13 +481,18 @@ describe('An other row is data', () => {
     await open(plugin, { extensions: [{ id: 'stand', places: [row] }] });
     const place = placeRow('stand.row.other');
     expect(place.getAttribute('aria-expanded')).toBeNull();
-    const level = Number(place.getAttribute('aria-level'));
-    const items = [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]')];
-    const next = items[items.indexOf(place) + 1];
-    if (next) expect(Number(next.getAttribute('aria-level'))).toBeLessThanOrEqual(level);
-    expect(scene().querySelector('[data-struct-other-compact]')).toBeNull();
+    expect(rowsUnder(scene(), place)).toEqual([]);
   });
 });
+
+/** The tree rows drawn under `row` (deeper, before the next row at its level or above): none for a data row. */
+function rowsUnder(tree: HTMLElement, row: HTMLElement): HTMLElement[] {
+  const items = [...tree.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+  const level = (r: HTMLElement) => Number(r.getAttribute('aria-level'));
+  const after = items.slice(items.indexOf(row) + 1);
+  const end = after.findIndex((r) => level(r) <= level(row));
+  return end < 0 ? after : after.slice(0, end);
+}
 
 /** A unit cell node's opacity as its cell has it. */
 async function alphaOf(id: string): Promise<number> {
