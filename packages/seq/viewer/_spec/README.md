@@ -1201,20 +1201,21 @@ binding table; per move one hit record and one modifiers record are reused.
   `LayerType`) a visually hidden `role="group"` beside the canvas, labelled by its track's label (a section layer: its
   key), its text the summary, set when a frame settles. A lazy chunk: the mount loads it the first time a layer type
   summarizes, so a viewer without one bundles none of it. Why: ribbons are not focusable one by one; their counts are.
-- **Announcements** (`announcer.ts`, `Announcer`, DOM-free; the mount owns its one `role="status"` `aria-live="polite"`
-  region, visually hidden, in the container, and shows `announcer.message` in it, cleared and set so the same words
-  twice are heard twice). The words are `describe.ts`'s (`Describer`), the hover card's too: a place goes through the
-  description's sections in order (a pair: its label, its two ends, its kind; an item: its label, extent and category; a
-  rows layer's row: its label and the column cell named; a grid cell: its two positions, by their blocks' labels over a
-  complex, and its value; a cell: the section, the system and the position, its labels in every declared numbering of
-  the system (the section's shown one first: `kabat, h 13 (kabat 82B, imgt 107)`), the letter, each value track's value,
-  the items there; last a block's chain and copy), each adding a row and its words. The sections are internal (chrome
-  parts behind internal interfaces until a host needs one); the viewer has one describer (`describerFor`, by its spec
-  model), the announcer's and the card's. A declared numbering with no label at the place (absent, or its labels not
-  arrived) says `–`. A value says the unit its layer's theme declares (a `field` form's or a scale's `unit`: `9 Å`).
-  What is said: the keyboard cursor's place after each move of its own (section, system, 1-based position, the letter a
-  letters layer shows there, the items under it by their labels and extents: the same words as the exported SVG's
-  titles, `accessibility.ts`; on rows first its row's label, a summary row's as drawn, `HBA +1`, a lazy row not yet read
+- **Announcements** (`announcer.ts`, `Announcer`, DOM-free; the mount says `announcer.message` through `@molstar/ui`'s
+  announcer, from its container, so a viewer in a modal is heard in it, and has no region of its own; each message a
+  token the announcer writes as a new node, so the same words twice are heard twice; the rate limit stays the model's).
+  The words are `describe.ts`'s (`Describer`), the hover card's too: a place goes through the description's sections in
+  order (a pair: its label, its two ends, its kind; an item: its label, extent and category; a rows layer's row: its
+  label and the column cell named; a grid cell: its two positions, by their blocks' labels over a complex, and its
+  value; a cell: the section, the system and the position, its labels in every declared numbering of the system (the
+  section's shown one first: `kabat, h 13 (kabat 82B, imgt 107)`), the letter, each value track's value, the items
+  there; last a block's chain and copy), each adding a row and its words. The sections are internal (chrome parts behind
+  internal interfaces until a host needs one); the viewer has one describer (`describerFor`, by its spec model), the
+  announcer's and the card's. A declared numbering with no label at the place (absent, or its labels not arrived) says
+  `–`. A value says the unit its layer's theme declares (a `field` form's or a scale's `unit`: `9 Å`). What is said: the
+  keyboard cursor's place after each move of its own (section, system, 1-based position, the letter a letters layer
+  shows there, the items under it by their labels and extents: the same words as the exported SVG's titles,
+  `accessibility.ts`; on rows first its row's label, a summary row's as drawn, `HBA +1`, a lazy row not yet read
   `pending`; on the header the row alone; on a grid the cell's two positions and value:
   `Describer.describe({ cursor })`); the hover's when it rests (`restMs`, 500 ms: a pointer crossing the picture says
   nothing; the item's label and extent, else the cell's place, with its label in the numbering the section's layers

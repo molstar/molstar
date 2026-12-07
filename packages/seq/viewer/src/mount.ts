@@ -14,6 +14,7 @@ import {
   readSystemColors,
   ThemeAttribute,
 } from '@molstar/seq-viewer/canvas';
+import { announce } from '@molstar/ui/dom/announce';
 import { Announcer } from './announcer.js';
 import { BridgeView } from './models/bridge-hooks.js';
 import { createDragSession } from './drag-session.js';
@@ -42,25 +43,7 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   Object.assign(base.style, { display: 'block' });
   for (const c of [overlay, labels, tip])
     Object.assign(c.style, { position: 'absolute', left: '0', top: '0', pointerEvents: 'none' });
-  // the one polite live region the mount owns: what the announcer says, visually hidden (`announcer.ts`), at the
-  // container's top left (at its static place, below the canvases, it overflowed the container by its 1 px: a host
-  // sized to the content scrolled)
-  const live = doc.createElement('div');
-  live.setAttribute('role', 'status');
-  live.setAttribute('aria-live', 'polite');
-  live.setAttribute('aria-atomic', 'true');
-  Object.assign(live.style, {
-    position: 'absolute',
-    left: '0',
-    top: '0',
-    width: '1px',
-    height: '1px',
-    overflow: 'hidden',
-    clip: 'rect(0 0 0 0)',
-    whiteSpace: 'nowrap',
-    pointerEvents: 'none',
-  });
-  container.append(base, overlay, labels, tip, live);
+  container.append(base, overlay, labels, tip);
   target.appendChild(container);
   // the token table: the root's computed style (`theme.source: 'root'`) read before the first frame (and again below,
   // when the theme changes); else the config's. Then the backend: a page whose canvas has no 2D context throws here,
@@ -83,11 +66,9 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   }
   viewer.useBackend(backend);
   const announcer = new Announcer(viewer);
-  // cleared, then set: the same words twice are heard twice
-  const stopSaying = announcer.message.listen((said) => {
-    live.textContent = '';
-    live.textContent = said.text;
-  });
+  // said by ui's announcer (its dom §7), from the container: in a modal, heard there; each message a token, so the
+  // same words twice are said twice (the announcer writes each as a new node); the rate limit is the model's
+  const stopSaying = announcer.message.listen((said) => announce(said.text, { from: container }));
   // each bridge an ARIA group, its words set when the frame settles (the bridge chunk's: none without a bridge)
   // and each layer whose type summarizes it (an extension's ribbons: `LayerType.summary`)
   // (a lazy chunk: loaded the first time a layer type summarizes, kept to clear the groups after)

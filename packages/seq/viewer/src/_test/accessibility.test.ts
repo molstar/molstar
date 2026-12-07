@@ -14,6 +14,7 @@ import { createSeqSpec } from '@molstar/seq-core/lang';
 import { builtInTokens, colorHex } from '@molstar/seq-core/render';
 import { rangesLocation } from '@molstar/seq-core/query';
 import { DomHost } from '@molstar/ui/dom';
+import { AnnouncerAttribute, flushAnnouncements } from '@molstar/ui/dom/announce';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Announcer } from '../announcer.js';
 import { RecordingContext } from '../canvas/_test/recording.js';
@@ -257,8 +258,8 @@ describe('the announcer', () => {
   });
 });
 
-describe('the mounted live region', () => {
-  it('is one polite status the mount owns, saying the cursor after a key', async () => {
+describe('the mounted announcements', () => {
+  it("go to ui's announcer (no region of the mount's own): the cursor after a key, the same words twice said twice", async () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -278,26 +279,27 @@ describe('the mounted live region', () => {
     await v.load(domainsSpec());
     await v.settle();
     frames.flush();
-    const live = target.querySelectorAll('[role="status"][aria-live="polite"]');
-    expect(live).toHaveLength(1);
-    // at the container's top left: never past the canvases (a host sized to the content would scroll by its 1 px)
-    const style = (live[0] as HTMLElement).style;
-    expect([style.position, style.left, style.top]).toEqual(['absolute', '0px', '0px']);
+    // ui's announcer (its dom §7): no region of the mount's own
+    expect(target.querySelector('[aria-live]')).toBeNull();
+    const region = () => document.body.querySelector<HTMLElement>(`:scope > [${AnnouncerAttribute}="polite"]`);
     await v.execute('cursor.next', { section: Section });
-    expect(live[0].textContent).toBe('s, p 1, letter M');
-    // a key that leaves the cursor in place clears and sets the region again: the same words are heard again
-    const writes: string[] = [];
-    new MutationObserver(() => {}).observe(live[0], { childList: true });
-    const spy = vi
-      .spyOn(live[0], 'textContent', 'set')
-      .mockImplementation((t: string | null) => void writes.push(t ?? ''));
+    flushAnnouncements();
+    expect(region()?.textContent).toBe('s, p 1, letter M');
+    // a key that leaves the cursor in place says the same words again: a new node, an addition a reader hears
+    const added: string[] = [];
+    const ear = new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) added.push(n.textContent ?? '');
+    });
+    ear.observe(region()!, { childList: true });
     clock += 1000;
     // ↑ in the top section stays (← at the first position goes onto the track's header now)
     await v.execute('cursor.up', { section: Section });
-    expect(writes).toEqual(['', 's, p 1, letter M']);
-    spy.mockRestore();
+    flushAnnouncements();
+    await Promise.resolve();
+    ear.disconnect();
+    expect(added).toEqual(['s, p 1, letter M']);
     v.retire();
-    expect(target.querySelector('[role="status"]')).toBeNull();
+    expect(target.querySelector('[aria-live]')).toBeNull();
   });
 });
 
