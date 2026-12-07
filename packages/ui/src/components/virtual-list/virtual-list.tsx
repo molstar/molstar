@@ -7,7 +7,17 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { type Child, For, observeResize, on, onCleanup, restartable, setAttr, watch } from '../../dom/index.js';
+import {
+  type Child,
+  DomHost,
+  For,
+  observeResize,
+  on,
+  onCleanup,
+  restartable,
+  setAttr,
+  watch,
+} from '../../dom/index.js';
 import type { ListSelection } from '../../selection/list-selection.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes } from './_generated/virtual-list.module.css.js';
@@ -232,11 +242,17 @@ export function VirtualList<T, K = unknown>(props: {
         if (rowEls.get(key) === row) rowEls.delete(key);
         if (stopEl === row) stopEl = undefined;
         // a focused row leaving (scrolled away, filtered out) gives the focus to the list: its next key moves from the
-        // stop (dom §7)
+        // stop (dom §7); made again (a new value under its key), the focus goes back to its new element once made
         const doc = row.ownerDocument;
         if (content && row.contains(doc.activeElement)) {
-          content.tabIndex = 0;
-          content.focus({ preventScroll: true });
+          const list = content;
+          list.tabIndex = 0;
+          list.focus({ preventScroll: true });
+          DomHost.queueMicrotask(() => {
+            if (doc.activeElement !== list) return;
+            const again = rowEls.get(key);
+            if (again?.isConnected) again.focus({ preventScroll: true });
+          });
         }
         // the list the stop while its row is not made
         if (content && !stopEl) content.tabIndex = 0;

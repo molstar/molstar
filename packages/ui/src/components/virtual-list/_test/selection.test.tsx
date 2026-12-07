@@ -256,3 +256,41 @@ describe('VirtualList with a selection: one Tab stop', () => {
     t.dispose();
   });
 });
+
+describe('VirtualList with a selection: a row made anew', () => {
+  it('a focused row made again for a new value under its key keeps the focus (on its new element)', async () => {
+    const items = state<readonly { id: string; n: number }[]>(['a', 'b', 'c'].map((id) => ({ id, n: 0 })));
+    const selected = state<ReadonlySet<string>>(new Set());
+    const selection = new ListSelection<string>({
+      port: { value: selected, set: (k) => selected.set(new Set(k)), clear: () => selected.set(new Set()) },
+      rows: () => items.value.map((r) => r.id),
+    });
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(
+      () => (
+        <VirtualList items={items.asReadonly} itemKey={(r) => r.id} selection={selection} aria-label="L">
+          {(r) => <ViewRow role="option" tabIndex={-1} label={`${r.id} ${r.n}`} data-k={r.id} />}
+        </VirtualList>
+      ),
+      container,
+    );
+    flush();
+    const row = (k: string) => container.querySelector<HTMLElement>(`[data-k="${k}"]`)!;
+    row('a').focus();
+    // a derived row object a key (as an app's rows after each selection change): every row made again
+    for (let n = 1; n <= 2; n++) {
+      const before = row('b');
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', shiftKey: n === 2, bubbles: true, cancelable: true }),
+      );
+      flush();
+      items.set(items.value.map((r) => ({ ...r, n })));
+      flush();
+      await Promise.resolve();
+      expect(row('b')).not.toBe(before);
+      expect(document.activeElement).toBe(row(n === 1 ? 'b' : 'c'));
+    }
+    dispose();
+  });
+});
