@@ -306,8 +306,8 @@ export class OtherRows {
   }
 
   /** The tree's row (Scene's `rowView` for a `place` row). */
-  view(row: SceneRow): TreeRowView {
-    return otherRowView(this, row);
+  view(row: SceneRow, eyeName?: ReadonlyState<string>): TreeRowView {
+    return otherRowView(this, row, eyeName);
   }
 
   /** A compact body's tree row (Scene's `rowView` for a `place-body` row): the extension's view in the row's place. */
@@ -361,7 +361,7 @@ const NoMenu = new State(false).asReadonly;
 const NoReason = new State<string | undefined>(undefined).asReadonly;
 
 /** What an other row's trailing part holds: busy, Retry, Open, the eye. */
-function trailing(rows: OtherRows, row: SceneRow): Child {
+function trailing(rows: OtherRows, row: SceneRow, eyeName?: ReadonlyState<string>): Child {
   const item = row.place!;
   const busy = rows.busy(row);
   const opens = rows.opens(row);
@@ -409,7 +409,7 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
       {shown ? (
         <Eye
           visible={shown}
-          label={`Show or hide ${item.entry.label ?? ''}`}
+          name={eyeName ?? item.entry.label ?? ''}
           onClick={() => void rows.toggle(row)}
           busy={busy}
           {...(why ? { disabled: why } : {})}
@@ -436,7 +436,7 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
 const iconOf = (row: SceneRow): IconRef => (row.place?.entry as { icon?: IconRef }).icon ?? 'shapes';
 
 /** The tree's row of an other row (Scene's `rowView` for `place` rows). */
-function otherRowView(rows: OtherRows, row: SceneRow): TreeRowView {
+function otherRowView(rows: OtherRows, row: SceneRow, eyeName?: ReadonlyState<string>): TreeRowView {
   const shown = rows.shown(row);
   const gone = rows.unavailable(row);
   return {
@@ -448,7 +448,7 @@ function otherRowView(rows: OtherRows, row: SceneRow): TreeRowView {
       shown || gone
         ? derive([shown ?? new State(true), gone ?? new State(undefined)], (v, g) => !v || g !== undefined)
         : undefined,
-    trailing: trailing(rows, row),
+    trailing: trailing(rows, row, eyeName),
     working: rows.busy(row),
   };
 }

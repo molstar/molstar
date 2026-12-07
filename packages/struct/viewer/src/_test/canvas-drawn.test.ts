@@ -79,8 +79,12 @@ describe('what the canvas composes shows; what it does not is hidden', () => {
   it('a canvas composing every effect and pass: every row, the effects’ order', async () => {
     const m = await on(Everything);
     expect(lookParts(m.card)).toEqual(expect.arrayContaining([...Effects, 'illumination', 'effectOrder']));
+    // every row drawn; the device gives no reason (Illumination's budget and pace wait on its switch: below)
     for (const path of [...PassRows, ...EffectRows])
-      for (const row of deviceRow(m, path)) expect(row, path).toMatchObject({ hidden: false, reason: undefined });
+      for (const row of deviceRow(m, path)) {
+        expect(row.hidden, path).toBe(false);
+        if (!path.startsWith('illumination')) expect(row.reason, path).toBeUndefined();
+      }
   });
 
   it('a canvas composing nothing: no effect, no illumination, no order; the passes’ and effects’ device rows hidden', async () => {
@@ -137,6 +141,59 @@ describe('what the device cannot draw is disabled, with why', () => {
   });
 });
 
+describe("illumination's rows depend on its own switch", () => {
+  const reason = 'Turn on Illumination to change this.';
+
+  it('off: its rows are disabled with why, the switch live; on: enabled again', async () => {
+    const m = await on(Everything);
+    const form = m.card.form('illumination');
+    expect(form.values.value.enabled).toBe(false);
+    expect(form.disabledBy('enabled').value).toBeUndefined();
+    for (const key of ['steps', 'denoise', 'shadowSoftness'])
+      expect(form.disabledBy(key).value, key).toEqual({ path: key, reason });
+    form.set('enabled', true);
+    await m.plugin.settle();
+    for (const key of ['enabled', 'steps', 'denoise', 'shadowSoftness'])
+      expect(form.disabledBy(key).value, key).toBeUndefined();
+    form.set('enabled', false);
+    await m.plugin.settle();
+    expect(form.disabledBy('steps').value).toEqual({ path: 'steps', reason });
+  });
+
+  it('its device rows, the budget and pace, follow the switch in the card and in Settings', async () => {
+    const m = await on(Everything);
+    const rows = ['illuminationBudget', 'illuminationPace'];
+    expect(deviceRow(m, rows[0]).map((r) => r.reason)).toEqual([reason, reason]);
+    expect(deviceRow(m, rows[1]).map((r) => r.reason)).toEqual([reason, reason]);
+    // the rows around them are not Illumination's
+    expect(deviceRow(m, 'sharpening').map((r) => r.reason)).toEqual([undefined, undefined]);
+    m.card.form('illumination').set('enabled', true);
+    await m.plugin.settle();
+    for (const row of rows)
+      expect(
+        deviceRow(m, row).map((r) => r.reason),
+        row,
+      ).toEqual([undefined, undefined]);
+    m.card.form('illumination').set('enabled', false);
+    await m.plugin.settle();
+    expect(deviceRow(m, rows[0]).map((r) => r.reason)).toEqual([reason, reason]);
+  });
+
+  it("where the device cannot draw it, the device's reason covers the rows and the budget, not this one", async () => {
+    const m = await on(Limited);
+    const form = m.card.form('illumination');
+    // the switch is off here too: the turn-on reason is what would show without the device's
+    expect(form.values.value.enabled).toBe(false);
+    const device = 'Not supported by this device (no compute shaders).';
+    expect(form.disabledBy('steps').value).toEqual({ path: '', reason: device });
+    for (const row of ['illuminationBudget', 'illuminationPace'])
+      expect(
+        deviceRow(m, row).map((r) => r.reason),
+        row,
+      ).toEqual([device, device]);
+  });
+});
+
 describe("the effects' order (a look section over the effects the canvas lists)", () => {
   it('a row per effect of the output chain, its own order by default; an edit is the look’s, undone', async () => {
     const m = await on(Everything);
@@ -164,6 +221,14 @@ describe("the effects' order's names", () => {
     expect(params.toneMapping.label).toBe('Tone mapping');
     expect(params.antialiasing.label).toBe('Antialiasing');
     expect(params.sharpening.label).toBe('Sharpening');
+  });
+
+  it('each row says what its number does (lower runs earlier) in its own description', async () => {
+    const m = await on(Everything);
+    const params = m.card.form('effectOrder').params as PD.Params;
+    const rows = Object.values(params);
+    expect(rows.length).toBeGreaterThan(2);
+    for (const p of rows) expect(p.description, p.label).toMatch(/^Lower runs earlier/);
   });
 
   it('an effect no one named here (an extension’s) is its id as a sentence-case label, not the engine’s title case', () => {

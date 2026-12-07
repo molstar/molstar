@@ -297,7 +297,7 @@ describe('Density streaming in Scene', () => {
   });
 
   it("the focus on Density's eye stays through its row made again (streaming off, then on: ui tree §1)", async () => {
-    const eye = () => row('Density').querySelector<HTMLButtonElement>('button[aria-label="Show or hide Density"]')!;
+    const eye = () => row('Density').querySelector<HTMLButtonElement>('button[aria-pressed]')!;
     const density = row('Density');
     eye().focus();
     expect(document.activeElement).toBe(eye());

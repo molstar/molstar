@@ -106,7 +106,7 @@ function LiveIcon(props: { name: ReadonlyState<string> }) {
 function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): TreeRowView {
   if (row.type === 'loading') return { icon: 'loader-circle', label: 'Loading…', busy: true };
   if (row.type === 'show-all') return { label: model.label(row) };
-  if (row.type === 'place') return model.other.rows!.view(row);
+  if (row.type === 'place') return model.other.rows!.view(row, model.eyeName(row));
   if (row.type === 'place-body') return model.other.rows!.compact(row, ctx);
   const node = row.id ? model.node(row.id) : undefined;
   const visible = model.visible(row);
@@ -124,7 +124,7 @@ function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): 
       {visible ? (
         <Eye
           visible={visible}
-          label={derive(label, (l) => `Show or hide ${l}`)}
+          name={model.eyeName(row)}
           onClick={() => void model.toggleVisible(row)}
           busy={model.pending.busy(row.key)}
         />
@@ -489,7 +489,7 @@ function NodeView(props: {
               )}
             </Show>
           ) : null}
-          <Eye visible={derive(node, (n) => n.visible)} label="Show or hide" onClick={() => i.toggleVisible()} />
+          <Eye visible={derive(node, (n) => n.visible)} name={title} onClick={() => i.toggleVisible()} />
         </>
       }
     />

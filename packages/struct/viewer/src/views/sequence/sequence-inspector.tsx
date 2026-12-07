@@ -73,7 +73,7 @@ function TrackRowView(props: { model: SequenceInspectorModel; track: TrackRow })
       trailing={
         <Eye
           visible={new State(track.shown)}
-          label={`${track.shown ? 'Hide' : 'Show'} the ${track.label.toLowerCase()} track`}
+          name={`the ${track.label.toLowerCase()} track`}
           onClick={() => void model.toggleTrack(track.id)}
         />
       }
@@ -105,7 +105,7 @@ export function SequenceInspector(props: {
         icon="sequence"
         label="Sequence"
         description={model.facts}
-        trailing={<Eye visible={shown} label="Show or hide the band" onClick={toggle} />}
+        trailing={<Eye visible={shown} name="the sequence band" onClick={toggle} />}
       />
     </div>
   );

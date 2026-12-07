@@ -58,6 +58,25 @@ export function disableLookSection(form: ParamsFormModel, drawn: CanvasDrawn | u
   form.disable('effect' in f ? section : '', reason);
 }
 
+/** The sections whose rows depend on their own `enabled` row: the reason their rows give while it is off. */
+const DependsOnEnabled: Partial<Record<CanvasLookSection, string>> = {
+  illumination: 'Turn on Illumination to change this.',
+};
+
+/**
+ * Disables the rows that depend on a section's `enabled` row while it is off, each with why (enabled again once it is
+ * on). Not where the device cannot draw the section: its own reason covers the whole form.
+ */
+export function disableWhileOff(form: ParamsFormModel, drawn: CanvasDrawn | undefined, section: CanvasLookSection) {
+  const reason = DependsOnEnabled[section];
+  if (!reason) return;
+  const f = LookFeatures[section];
+  const unsupported = !!drawn && !!f && !!reasonOf(drawn, f);
+  const off = (form.values.value as { enabled?: boolean }).enabled === false;
+  for (const key of Object.keys(form.params as PD.Params))
+    if (key !== 'enabled') form.disable(key, off && !unsupported ? reason : undefined);
+}
+
 /**
  * The device's params of a form (`params`, its rows by key) as the canvas draws them: a row of what it does not compose
  * hidden (a group's row in a copy of the group).
@@ -80,12 +99,19 @@ export function deviceParamsOf(params: PD.Params, drawn: CanvasDrawn | undefined
   return out;
 }
 
-/** Disables a device form's rows the device cannot draw, with why (enabled again where it can). */
-export function disableDevice(form: ParamsFormModel, drawn: CanvasDrawn | undefined) {
+/** The device rows that only mean something while Illumination is on (its budget and pace). */
+const IlluminationRows: ReadonlySet<string> = new Set(['illuminationBudget', 'illuminationPace']);
+
+/**
+ * Disables a device form's rows the device cannot draw, with why (enabled again where it can); `illuminationOn` false:
+ * Illumination's budget and pace too, the same reason as its own rows (`disableWhileOff`), the device's first.
+ */
+export function disableDevice(form: ParamsFormModel, drawn: CanvasDrawn | undefined, illuminationOn = true) {
   const params = form.params as PD.Params;
   for (const [path, f] of Object.entries(DeviceFeatures)) {
     if (!(path.split('/')[0] in params)) continue;
-    form.disable(path, drawn ? reasonOf(drawn, f) : undefined);
+    const off = !illuminationOn && IlluminationRows.has(path) ? DependsOnEnabled.illumination : undefined;
+    form.disable(path, (drawn ? reasonOf(drawn, f) : undefined) ?? off);
   }
 }
 

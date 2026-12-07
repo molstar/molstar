@@ -199,7 +199,7 @@ describe('a row’s async state (ui styles §8.5, ui’s `Pending`)', () => {
     disposers.push(() => spy.mockRestore());
     /** The eye of a row, and what the row and the eye say. */
     const state = (row: HTMLElement) => {
-      const eye = row.querySelector<HTMLButtonElement>('button[aria-label^="Show or hide"]')!;
+      const eye = row.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
       return {
         row: row.getAttribute('aria-busy'),
         eye: eye.getAttribute('aria-busy'),
@@ -220,7 +220,7 @@ describe('a row’s async state (ui styles §8.5, ui’s `Pending`)', () => {
     const sceneRow = () =>
       scene().querySelector(`[data-scene-key="${cartoon.ref}"]`)!.closest<HTMLElement>('[role="treeitem"]')!;
     expect(state(sceneRow())).toEqual(idle);
-    sceneRow().querySelector<HTMLButtonElement>('button[aria-label^="Show or hide"]')!.click();
+    sceneRow().querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
     flush();
     await microtasks();
     expect(state(sceneRow())).toEqual(busy);
@@ -229,7 +229,7 @@ describe('a row’s async state (ui styles §8.5, ui’s `Pending`)', () => {
     await openPage({ node: cartoon.ref });
     const treeRow = () => rowOf(page()!, cartoon.ref)!;
     expect(state(treeRow())).toEqual(idle);
-    treeRow().querySelector<HTMLButtonElement>('button[aria-label^="Show or hide"]')!.click();
+    treeRow().querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
     flush();
     await microtasks();
     expect(state(treeRow())).toEqual(busy);

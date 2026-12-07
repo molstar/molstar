@@ -606,6 +606,44 @@ export class SceneTreeModel {
     );
   }
 
+  /**
+   * What a row's eye names: the label, with the parent's after it where the parent is no structure (a representation's
+   * label repeats under each component: "Ball & Stick, Ligand"), and, while there are several structures, the
+   * structure's (its display label, which tells same names apart: "Polymer, 1CBS (2)"), so no two eyes share a name.
+   */
+  eyeName(row: SceneRow): ReadonlyState<string> {
+    const label = this.label(row);
+    const node = row.type === 'node' && row.id ? this.#get(row.id) : undefined;
+    const parent = node?.parent;
+    const parentNode = parent ? this.#get(parent) : undefined;
+    const viaParent = parent && parentNode?.kind !== 'structure' ? this.node(parent) : undefined;
+    // the structure above: a group's, an Other row's and Density's own, a node's up its chain
+    let structure: Ref | undefined = node ? undefined : row.structure;
+    for (
+      let up: SceneNode | undefined = parentNode;
+      !structure && up;
+      up = up.parent ? this.#get(up.parent) : undefined
+    )
+      if (up.kind === 'structure') structure = up.id;
+    if (!viaParent && !structure) return label;
+    const structureState = structure ? this.node(structure) : undefined;
+    return derive(
+      [label, this.#labels, viaParent ?? this.#scene.roots, structureState ?? this.#scene.roots, this.#scene.roots],
+      (l, labels, p, st, roots) => {
+        const parts = [l];
+        const up = viaParent ? (p as SceneNode | undefined) : undefined;
+        const named = up && parent ? (labels.get(parent) ?? up.label) : undefined;
+        if (named) parts.push(named);
+        const many = (roots as readonly SceneNode[]).filter((n) => n.kind === 'structure').length > 1;
+        if (many && structure) {
+          const s = labels.get(structure) ?? (st as SceneNode | undefined)?.label;
+          if (s) parts.push(s);
+        }
+        return parts.join(', ');
+      },
+    );
+  }
+
   /** The facts on the label's line (B6): a structure's counts, a group's size, a node's state. */
   facts(row: SceneRow): ReadonlyState<string> {
     if (row.type === 'focus' || (row.type === 'section' && row.section === 'focus')) return this.focus!.facts(row);
