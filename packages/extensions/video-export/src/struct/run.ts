@@ -77,7 +77,11 @@ function resolveArgs(host: TaskHost, args: VideoExportArgs) {
       : animation === 'story' || animation === 'trajectory'
         ? ('sampled' as const)
         : undefined;
-  return { animation, fps, task, frames, frame, drawn, fit };
+  // the camera helper (axes, scale line) drawn in the frame's corner: a turn's box holds it only once it is read
+  const overlaid = !!(frame.overlays?.axes || frame.overlays?.scale);
+  // the box known when the run starts (rendered), not in the plan: the whole frame's size at most
+  const later = fit === 'sampled' || (fit === 'turn' && overlaid);
+  return { animation, fps, task, frames, frame, drawn, fit, later };
 }
 
 /** The file's name: the args' name, else `<entries>_<animation>` (`1tqn_spin`). */
@@ -113,8 +117,8 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
   const plan = exp.resolve({ ...r.frame, format: 'rgba' });
   if ('refused' in plan) throw codedError(plan.code, plan.refused);
   // the frame renderer's own rounding (`frameRegion`): one, for the plan and the frames; a drawn crop, a turn's
-  // Auto-crop, else the whole frame (a sampled Auto-crop's at most, known when the run starts)
-  const crop = r.drawn ? r.frame.crop : r.fit === 'turn' ? turnCrop(host, plan, r.frame.crop) : 'none';
+  // Auto-crop, else the whole frame (an Auto-crop known when the run starts: at most that)
+  const crop = r.drawn ? r.frame.crop : r.fit === 'turn' && !r.later ? turnCrop(host, plan, r.frame.crop) : 'none';
   const { width: w0, height: h0 } = frameRegion(plan.width, plan.height, crop);
   const format = args.format ?? VideoDefaults.format;
   const asked = codecAsked(args, format);
@@ -122,14 +126,16 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
     if (asked) {
       // the codec known first: the sides made multiples of its alignment before it is asked (H.264 refuses an odd
       // side): a crop's outward, the whole frame's inward
-      const { width, height, rounded } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, asked));
+      const region = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, asked));
+      const { width, height } = region;
       const probe = await encoderFor(backend, { width, height, fps: r.fps }, a, format, asked, hint);
-      return { width, height, rounded, probe };
+      return { width, height, region, probe };
     }
     const probe = await encoderFor(backend, { width: w0, height: h0, fps: r.fps }, args, format);
-    const { width, height, rounded } = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, probe.codec));
+    const region = frameRegion(plan.width, plan.height, crop, alignmentOf(backend, probe.codec));
+    const { width, height } = region;
     if (width !== w0 || height !== h0) await encoderFor(backend, { width, height, fps: r.fps }, args, format);
-    return { width, height, rounded, probe };
+    return { width, height, region, probe };
   };
   let backend = await encoders.backend();
   let software: ReturnType<typeof inSoftware> | undefined;
@@ -152,7 +158,7 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
     encoderArgs = software.args;
     s = await sized(backend, false, encoderArgs);
   }
-  const { width, height, rounded, probe } = s;
+  const { width, height, region, probe } = s;
   const out: VideoPlan = {
     width,
     height,
@@ -162,12 +168,16 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
     format: probe.format,
     codec: probe.codec,
     animation: r.animation,
-    // a side cut (the whole frame's, odd): said; a crop's grown by a pixel is the box encoded, nothing to say
-    ...(rounded ? { rounded: { width: w0, height: h0 } } : {}),
+    // a side of the region encoded cut (the whole frame's, odd): said; a crop's grown by a pixel is the region
+    // encoded, nothing to say; nor for a box fitted when the run starts (made even outward, as a crop)
+    ...(region.rounded && !r.later ? { rounded: { width: w0, height: h0 } } : {}),
     ...(software ? { software: true } : {}),
     ...(software?.unused.length ? { unused: software.unused } : {}),
-    crop: r.drawn ? 'drawn' : r.fit ? 'auto' : 'whole',
-    ...(r.fit === 'sampled' ? { upTo: true } : {}),
+    // the crop used: with no view a turn's Auto-crop is the whole frame
+    crop: r.drawn ? 'drawn' : r.later || crop !== 'none' ? 'auto' : 'whole',
+    ...(r.later ? { upTo: true } : {}),
+    // the region encoded where it is a crop (the preview outlines it)
+    ...(crop !== 'none' ? { region: asCrop(region, plan.width, plan.height) } : {}),
     ...(r.animation === 'story' && narrated(host) ? { silent: true } : {}),
     name: videoFileName(baseName(host, args, r.animation), probe.format),
   };
@@ -184,28 +194,45 @@ const asCrop = (r: ImageRect, w: number, h: number): DrawnCrop => ({
 
 /**
  * A Spin's or a Rock's Auto-crop (the package's `_spec`, The run): the scene's sphere as a turn about the camera's
- * target draws it (`turnBox`), with Auto-crop's margin and the Expand; the whole frame with no view.
+ * target draws it (`turnBox`), with Auto-crop's margin and the Expand; none (the whole frame) with no view, an empty
+ * scene or the camera inside it.
  */
 function turnCrop(host: TaskHost, frame: { width: number; height: number }, crop: ImageRequest['crop']) {
   const c = host.engine.canvas3d;
   if (!c) return 'none' as const;
   const { width: w, height: h } = frame;
   const box = turnBox({ sphere: c.boundingSphereVisible, camera: c.camera.getSnapshot() }, w, h);
-  return asCrop(autoRegion(box, w, h, crop, host.ctx.config.export.crop), w, h);
+  const r = autoRegion(box, w, h, crop, host.ctx.config.export.crop);
+  // the whole frame (an empty scene, the camera inside it): no crop, and the plan says so
+  return r.width >= w && r.height >= h ? ('none' as const) : asCrop(r, w, h);
 }
 
-/** The frames a story's or a trajectory's Auto-crop samples, spread over the run (its first and last among them). */
+/** The frames an Auto-crop samples spread over the run (its first and last among them), besides a story's steps. */
 export const SampledFrames = 8;
 /** A sampled frame's long side (px): what it draws read small, its box scaled to the frame outward. */
 const SampleSide = 512;
 
+/** A sample's size: the frame's aspect, its long side `SampleSide` (never past the frame), its short one ≥ `minPx`. */
+export function sampleSize(w: number, h: number, minPx: number): { width: number; height: number } {
+  const k = Math.min(1, Math.max(SampleSide / Math.max(w, h), minPx / Math.min(w, h)));
+  return { width: Math.max(minPx, Math.round(w * k)), height: Math.max(minPx, Math.round(h * k)) };
+}
+
+/** The story's step shown now (a step's change is a boundary every sample pass sees), none without a story. */
+const shownStep = (host: TaskHost) =>
+  (host.ctx.models as { snapshots?: { current: { value: string | undefined } } }).snapshots?.current.value;
+
 /**
- * A story's or a trajectory's Auto-crop (the package's `_spec`, The run): before the run, the task played to
- * `SampledFrames` of its frames on the held clock (whole milliseconds, so the run starts at one), each read small with
- * no overlays and its drawn box taken; their union in the frame's pixels, with Auto-crop's margin and the Expand. The
- * task stopped after; the caller puts the view back.
+ * An Auto-crop known when the run starts (the package's `_spec`, The run): frames read small as drafts (no
+ * multi-sampling, no path tracing) with the camera helper's overlays (axes, scale line: drawn in the frame's corner),
+ * opaque, and their drawn boxes' union, in the frame's pixels outward. A turn's: the scene as it is now with its
+ * overlays, with the turn's sphere (`turnBox`). A story's or a trajectory's: the task played before the run, at
+ * `SampledFrames` frames spread over it; a story's (its frames the clock's) stepped through every frame, as the run
+ * does (a step moves at most once a clock frame), read at each step's first frame too; its frames at whole
+ * milliseconds (the run starts at one). Then Auto-crop's margin and the Expand. The task stopped after; the caller
+ * puts the view back.
  */
-async function sampledCrop(
+async function fittedCrop(
   host: TaskHost,
   r: ReturnType<typeof resolveArgs>,
   frame: { width: number; height: number },
@@ -215,45 +242,79 @@ async function sampledCrop(
 ): Promise<DrawnCrop> {
   const { ctx, engine } = host;
   const { width: w, height: h } = frame;
-  const k = Math.min(1, SampleSide / Math.max(w, h));
-  const minPx = ctx.config.export.crop.minPx;
-  const sw = Math.max(minPx, Math.round(w * k));
-  const sh = Math.max(minPx, Math.round(h * k));
-  // opaque, no overlays: the legend and the axes are not what the scene draws
+  const { width: sw, height: sh } = sampleSize(w, h, ctx.config.export.crop.minPx);
+  const o = r.frame.overlays;
+  // the legend is drawn after the crop, inside it: not the frame's
+  const overlays = { ...(o?.axes ? { axes: true } : {}), ...(o?.scale ? { scale: true } : {}) };
   const renderer = await ctx.models.export.frames({
     size: { width: sw, height: sh },
     format: 'rgba',
     transparent: false,
+    draft: true,
+    ...(Object.keys(overlays).length ? { overlays } : {}),
   });
-  const n = Math.min(r.frames, SampledFrames);
   let x0 = sw;
   let y0 = sh;
   let x1 = 0;
   let y1 = 0;
-  await r.task.start();
-  try {
-    const t0 = stepper.time;
-    for (let s = 0; s < n; s++) {
-      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      const i = n > 1 ? Math.round((s * (r.frames - 1)) / (n - 1)) : 0;
-      const time = t0 + Math.round((i * 1000) / r.fps);
-      await r.task.frame?.(i, r.frames, time);
-      await stepper.step(time - stepper.time, signal, { timeoutMs });
-      const c = engine.canvas3d;
-      if (!c) throw codedError('struct.video.context-lost', 'The view was lost while rendering');
-      const b = drawnBox(await renderer.frame(signal), sw, sh, c, false);
-      x0 = Math.min(x0, b.x);
-      y0 = Math.min(y0, b.y);
-      x1 = Math.max(x1, b.x + b.width);
-      y1 = Math.max(y1, b.y + b.height);
+  const read = async () => {
+    const c = engine.canvas3d;
+    if (!c) throw codedError('struct.video.context-lost', 'The view was lost while rendering');
+    const b = drawnBox(await renderer.frame(signal), sw, sh, c, false);
+    x0 = Math.min(x0, b.x);
+    y0 = Math.min(y0, b.y);
+    x1 = Math.max(x1, b.x + b.width);
+    y1 = Math.max(y1, b.y + b.height);
+  };
+  if (r.fit === 'turn') await read();
+  else {
+    const n = Math.min(r.frames, SampledFrames);
+    const spread = new Set(
+      Array.from({ length: n }, (_, s) => (n > 1 ? Math.round((s * (r.frames - 1)) / (n - 1)) : 0)),
+    );
+    // a task whose frames are the clock's (a story) is stepped through every frame; one that sets its own frames
+    // (a trajectory) only at the samples
+    const every = !r.task.frame;
+    await r.task.start();
+    try {
+      const t0 = stepper.time;
+      let step = shownStep(host);
+      for (let i = 0; i < r.frames; i++) {
+        if (!every && !spread.has(i)) continue;
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        const time = t0 + Math.round((i * 1000) / r.fps);
+        await r.task.frame?.(i, r.frames, time);
+        await stepper.step(time - stepper.time, signal, { timeoutMs });
+        const now = shownStep(host);
+        const boundary = now !== step;
+        step = now;
+        if (spread.has(i) || boundary) await read();
+      }
+    } finally {
+      await r.task.stop();
     }
-  } finally {
-    await r.task.stop();
   }
   // the union in the frame's pixels, outward
   const fx0 = Math.floor((x0 * w) / sw);
   const fy0 = Math.floor((y0 * h) / sh);
-  const box = { x: fx0, y: fy0, width: Math.ceil((x1 * w) / sw) - fx0, height: Math.ceil((y1 * h) / sh) - fy0 };
+  let box: ImageRect = {
+    x: fx0,
+    y: fy0,
+    width: Math.ceil((x1 * w) / sw) - fx0,
+    height: Math.ceil((y1 * h) / sh) - fy0,
+  };
+  const c = engine.canvas3d;
+  if (r.fit === 'turn' && c) {
+    const t = turnBox({ sphere: c.boundingSphereVisible, camera: c.camera.getSnapshot() }, w, h);
+    const bx0 = Math.min(box.x, t.x);
+    const by0 = Math.min(box.y, t.y);
+    box = {
+      x: bx0,
+      y: by0,
+      width: Math.max(box.x + box.width, t.x + t.width) - bx0,
+      height: Math.max(box.y + box.height, t.y + t.height) - by0,
+    };
+  }
   return asCrop(autoRegion(box, w, h, r.frame.crop, ctx.config.export.crop), w, h);
 }
 
@@ -382,12 +443,13 @@ export async function runVideo(
   let encoder: VideoRendererSession | undefined;
   // each frame's wait for its scene bounded (`config.video.frameTimeoutMs`), never settle's 30 s default silently
   const timeoutMs = ctx.config.video?.frameTimeoutMs ?? VideoDefaults.frameTimeoutMs;
+  let frameCrop: ImageRequest['crop'] = crop;
   try {
     restore = await saveScene(host);
-    let frameCrop = crop;
-    if (r.fit === 'sampled') {
+    frameCrop = crop;
+    if (r.later) {
       progress(0, r.frames, 'Fitting the crop');
-      frameCrop = await sampledCrop(host, r, frame, stepper, signal, timeoutMs);
+      frameCrop = await fittedCrop(host, r, frame, stepper, signal, timeoutMs);
       // the person's view put back before the run
       await restore(false);
       const fitted = frameRegion(frame.width, frame.height, frameCrop, align);
@@ -430,6 +492,10 @@ export async function runVideo(
       frames: r.frames,
       seconds: r.frames / r.fps,
       bytes: out.data.byteLength,
+      // the region encoded where it is a crop (a fitted Auto-crop's known only now)
+      ...(frameCrop !== 'none'
+        ? { region: asCrop(frameRegion(frame.width, frame.height, frameCrop, align), frame.width, frame.height) }
+        : {}),
     };
   } catch (e) {
     if (signal.aborted) throw e;

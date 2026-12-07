@@ -122,6 +122,14 @@ export interface VideoExportArgs {
   readonly frame?: VideoFrame;
 }
 
+/** A region of the frame, fractions of it. */
+export interface VideoRegion {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** `video.export`'s dry run: what Render would make, or a refusal (thrown, as `export.image`'s). */
 export interface VideoPlan {
   readonly width: number;
@@ -143,8 +151,10 @@ export interface VideoPlan {
    * trajectory's sampled frames); else the whole frame (another animation's Auto-crop, EC-396).
    */
   readonly crop: 'drawn' | 'auto' | 'whole';
-  /** A story's or a trajectory's Auto-crop: sampled when the run starts, the size at most this. */
+  /** An Auto-crop known when the run starts (a story's, a trajectory's, a turn's with overlays): at most this size. */
   readonly upTo?: true;
+  /** The region encoded where it is a crop (a drawn one, a turn's Auto-crop), fractions of the frame. */
+  readonly region?: VideoRegion;
   /** The story has narration, not recorded (EC-401). */
   readonly silent?: boolean;
   /** The file's name with its extension. */
@@ -159,6 +169,8 @@ export interface VideoResult {
   readonly frames: number;
   readonly seconds: number;
   readonly bytes: number;
+  /** The region encoded where it is a crop (a fitted Auto-crop's as the run fitted it), fractions of the frame. */
+  readonly region?: VideoRegion;
 }
 
 /** `video.encoders`' args: the size and rate to check at. */

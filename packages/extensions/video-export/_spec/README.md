@@ -25,10 +25,10 @@ they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`,
   step), `holds: true` (the busy overlay with its frames and Cancel), `restores: true` (it puts back what it changes:
   plugin › Commands › Effects), cancellable by its signal only (no `video.cancel`). Its `when`: a view attached
   (`struct.view.none`). Its dry run is the plan
-  `{ width, height, frames, seconds, fps, format, codec, animation, rounded?, crop, upTo?, silent?, name }` (`crop`:
-  `drawn`, `auto`, `whole`) or the refusal: what the footer greys Render with. Result
-  `{ file, width, height, frames, seconds, bytes }`; the file is the result's and the model's (`last`, for Save again),
-  never written by the plugin (a viewer saves it through its port).
+  `{ width, height, frames, seconds, fps, format, codec, animation, rounded?, crop, upTo?, region?, silent?, name }`
+  (`crop`: `drawn`, `auto`, `whole`) or the refusal: what the footer greys Render with. Result
+  `{ file, width, height, frames, seconds, bytes, region? }`; the file is the result's and the model's (`last`, for Save
+  again), never written by the plugin (a viewer saves it through its port).
 - **`video.encoders { width, height, fps }`**: a read; each format and codec the composed encoder offers at that size
   and rate, `ok` or its reason; `reason` "This browser cannot encode video" when none (EC-197); `quantization` when the
   encoder's own row replaces Quality (the WASM one). Cached by its args for the session.
@@ -63,8 +63,8 @@ In order (`run.ts`): resolve the task, the frames (`ceil(length × fps)`, or the
 frame: the export model's request unless `frame` is given); the plan (the image path's, the frame renderer's own
 rounding, `frameRegion`, the sides made multiples of the codec's: even for H.264 and H.265, EC-394, before the codec is
 asked where it is known: MP4's H.264 or the one chosen, since H.264 refuses an odd side; a drawn crop's outward, a pixel
-more of the frame, so the box drawn is the size encoded and the output line says nothing; the whole frame's inward, said
-("1291 → 1290 px for H.264"); a drawn crop every frame, Auto-crop's box below); check the encoder
+more of the frame, the region encoded (the preview outlines it) never cut, so the output line says nothing; the whole
+frame's inward, said ("1291 → 1290 px for H.264"); a drawn crop every frame, Auto-crop's box below); check the encoder
 (`resolveVideoParams`); the frame renderer (plugin › Canvas › Image); hold the clock (plugin › Ports); start the task;
 then for each frame the task's frame, the clock stepped to `t0 + i × 1000 / fps` to the microsecond, `t0` a whole
 millisecond (never a sum of steps), the frame read as RGBA, added to the encoder at `i / fps`; finish. Progress:
@@ -72,23 +72,34 @@ millisecond (never a sum of steps), the frame read as RGBA, added to the encoder
 
 **Auto-crop** (the shared frame's `crop: 'auto'`, with its Expand) is the box every frame's drawing fits, one box for
 the whole video (a box per frame would jump), then Auto-crop's margin and the Expand (`autoRegion`), given to the frame
-renderer as a drawn crop (so made even outward as one):
+renderer as a drawn crop (so made even outward as one, and the output line says no rounding for it):
 
 - **Spin, Rock**: the scene's sphere (`boundingSphereVisible`) grown to be centred at the camera's target (its radius
   plus its centre's distance to it), projected at the frame's camera (`turnBox`): a turn about the target leaves that
-  sphere's outline in place, so every frame's drawing is inside it. Known before the run: the plan's size is the box's.
-  The whole frame where the camera is inside the sphere.
-- **Story, Trajectory**: the union of the drawn boxes (`drawnBox`: what differs from the background drawn) of 8 frames
-  (`SampledFrames`) spread over the run, its first and last among them, each read opaque at 512 px on its long side with
-  no overlays (the legend and the axes are not the scene's drawing), the union scaled to the frame outward. Sampled
-  after the clock is held and the scene saved, before the run: the task started, its frames at whole milliseconds (the
-  run's `t0` stays one), stopped; then the view put back as the restore does (the camera, the story's step and time; an
-  engine animation is played again only at the end), the encoder asked again at the fitted size. Progress: "Fitting the
-  crop". The plan cannot know the box (a dry run renders nothing): `upTo`, the whole frame's size, "up to 1290 × 720" on
-  the output line. Why 8: a story's steps and a trajectory's motion are slow beside a video's frames; each sample is a
-  render. A motion between samples that leaves the union is cut (the margin and the Expand are the slack).
+  sphere's outline in place, so every frame's drawing is inside it. Known before the run: the plan's size and `region`
+  are the box's. An empty scene or the camera inside the sphere: no crop, the plan's `crop: 'whole'`. With Axes or Scale
+  on, the box also holds the camera helper (drawn in the frame's corner, as an image's Auto-crop keeps it): one frame
+  read when the run starts, its drawn box joined to the sphere's; the plan `upTo`.
+- **Story, Trajectory**: the union of the drawn boxes (`drawnBox`: what differs from the background drawn) of frames
+  read before the run: 8 (`SampledFrames`) spread over it, its first and last among them; a story (its frames the
+  clock's) stepped through every frame as the run steps it, and read again at each step's first frame. Why: a story
+  moves at most one step a clock frame, so 8 jumps of the clock reach 8 steps only, and stepping (no render) costs
+  little; a step's first frame is where its scene first draws. A trajectory sets its own frames: only the 8 are set.
+  Each read is a draft (`draft`: no multi-sampling, no path tracing: a sample is read for what it draws, not its light),
+  opaque, at 512 px on its long side in the frame's aspect (the short side at least `minPx`, the long one never past the
+  frame: `sampleSize`), with the camera helper's overlays (axes, scale; the legend is drawn after the crop, inside it);
+  the union scaled to the frame outward. After the clock is held and the scene saved: the task started, its frames at
+  whole milliseconds (the run's `t0` stays one), stopped; then the view put back as the restore does (the camera, the
+  story's step and time; an engine animation is played again only at the end), the encoder asked again at the fitted
+  size. Progress: "Fitting the crop". The plan cannot know the box (a dry run renders nothing): `upTo`, the whole
+  frame's size, "up to 1290 × 720" on the output line, no rounding note; the result's `region` is the box. A motion
+  between reads that leaves the union is cut (the margin and the Expand are the slack).
 - **Other** (an engine animation): the whole frame (EC-396). Why: stopping an engine animation does not put its scene
   back, so a sampling pass would start the run from another scene.
+
+The region encoded where it is a crop (a drawn one made even, a fitted one) is the plan's `region` and the result's
+(fractions of the frame): the Animation side writes it to `models.export.region` (the plan's, then the run's), and the
+shared preview outlines it.
 
 ## The restore
 

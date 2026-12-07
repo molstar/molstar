@@ -15,6 +15,7 @@ import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct
 import { afterEach, describe, expect, it } from 'vitest';
 import type { VideoRendererBackend } from '../backend.js';
 import { type VideoPlan, type VideoResult, videoExport } from '../struct-plugin.js';
+import { sampleSize } from '../struct/run.js';
 import { axisVector, turnedCamera } from '../struct/tasks.js';
 
 // `video.export`'s run against what else happens (the package's `_spec`, The run, The restore): the whole document put
@@ -236,6 +237,36 @@ describe("Auto-crop with an animation: the box every frame's drawing fits", () =
   type Region = { x: number; y: number; width: number; height: number };
   const region = (fake: Awaited<ReturnType<typeof setup>>['fake']) => fake.calls.at(-1)?.options?.region as Region;
 
+  /**
+   * The pass's pictures drawn by the test: a disc at `at()` (its centre, fractions of the frame; none: no disc), and,
+   * while the props have the camera helper's axes on, a block in the frame's bottom-left corner (the axes' place).
+   */
+  function paint(s: Awaited<ReturnType<typeof setup>>, at: () => readonly [number, number] | undefined) {
+    const { fake, standIn } = s;
+    const own = fake.pass.getPixels.bind(fake.pass);
+    fake.pass.getPixels = async (runtime, width, height, o) => {
+      const px = await own(runtime, width, height, o);
+      const box = o?.region ?? { x: 0, y: 0, width, height };
+      const bg = standIn.canvas3d.props.renderer.backgroundColor as number;
+      const helper = fake.props.at(-1)?.cameraHelper as { axes?: { name: string } } | undefined;
+      const axes = !!helper?.axes && helper.axes.name !== 'off';
+      const c = at();
+      const rr = Math.min(width, height) / 10;
+      for (let j = 0; j < box.height; j++)
+        for (let i = 0; i < box.width; i++) {
+          const x = box.x + i;
+          const y = box.y + j;
+          const disc = !!c && (x - c[0] * width) ** 2 + (y - c[1] * height) ** 2 < rr * rr;
+          const corner = axes && x < width / 10 && y >= height - height / 10;
+          px.data.set(
+            disc || corner ? [200, 100, 50, 255] : [(bg >> 16) & 255, (bg >> 8) & 255, bg & 255, 255],
+            (j * box.width + i) * 4,
+          );
+        }
+      return px;
+    };
+  }
+
   it("a spin: the scene's sphere as a turn about the target draws it, every frame's projection inside the box", async () => {
     const rec = encoder();
     const { plugin: p, fake, standIn } = await setup(rec.backend);
@@ -322,5 +353,119 @@ describe("Auto-crop with an animation: the box every frame's drawing fits", () =
     expect(rec.sizes.every((s) => s === `${box.width}x${box.height}:true`)).toBe(true);
     // the run's frames as a run without the samples has them
     expect(shown).toEqual(['one', 'one', 'one', 'two', 'two']);
+  });
+
+  it('a story of more steps than the samples: every step read (the clock stepped through every frame), the samples drafts', async () => {
+    const rec = encoder();
+    const set = await setup(rec.backend);
+    const { plugin: p, fake } = set;
+    // 12 steps of 100 ms, each its disc further right; more than the 8 frames spread over the run
+    for (let k = 0; k < 12; k++) {
+      await run(p, 'snapshot.add', { title: `s${k}` });
+      await run(p, 'snapshot.set-duration', { key: `s${k}`, ms: 100 });
+    }
+    paint(set, () => {
+      const k = Number(p.models.snapshots.current.value?.slice(1) ?? 0);
+      return [(k + 0.5) / 12, 0.5];
+    });
+    const drafts: string[] = [];
+    const setProps = fake.pass.setProps;
+    fake.pass.setProps = (o) => {
+      drafts.push((o.multiSample as { mode: string }).mode);
+      setProps(o);
+    };
+    const frame = { size: { width: 600, height: 100 }, crop: 'auto' as const };
+    const r = await run<VideoResult>(p, 'video.export', { animation: 'story', fps: 10, frame });
+    expect(r.ok, r.message).toBe(true);
+    // the first step's disc (centre 25, radius 10) and the last's (centre 575)
+    const box = region(fake);
+    expect(box.x).toBeLessThanOrEqual(15);
+    expect(box.x + box.width).toBeGreaterThanOrEqual(585);
+    expect(box.height).toBeLessThan(100);
+    // the samples read as drafts (no multi-sampling), the run's frames multi-sampled
+    expect(drafts).toContain('off');
+    expect(drafts.at(-1)).toBe('on');
+  });
+
+  it("a sample keeps the frame's aspect: a 20:1 frame read at 640 × 32, its box the frame's", async () => {
+    expect(sampleSize(1280, 64, 32)).toEqual({ width: 640, height: 32 });
+    expect(sampleSize(4000, 200, 32)).toEqual({ width: 640, height: 32 });
+    expect(sampleSize(1920, 1080, 32)).toEqual({ width: 512, height: 288 });
+    expect(sampleSize(64, 48, 32)).toEqual({ width: 64, height: 48 });
+    const rec = encoder();
+    const set = await setup(rec.backend);
+    const { plugin: p, fake } = set;
+    await run(p, 'snapshot.add', { title: 'one' });
+    await run(p, 'snapshot.set-duration', { key: 'one', ms: 300 });
+    paint(set, () => [0.5, 0.5]);
+    const frame = { size: { width: 1280, height: 64 }, crop: 'auto' as const };
+    const r = await run<VideoResult>(p, 'video.export', { animation: 'story', fps: 10, frame });
+    expect(r.ok, r.message).toBe(true);
+    expect(fake.calls.some((c) => c.width === 640 && c.height === 32)).toBe(true);
+    // the disc (radius 6.4 about 640, 32): a box about it, not stretched across the frame
+    const box = region(fake);
+    expect(box.x).toBeGreaterThan(600);
+    expect(box.x + box.width).toBeLessThan(680);
+  });
+
+  it('the camera helper drawn in the frame (axes): the fitted region keeps it, a spin’s and a story’s', async () => {
+    const rec = encoder();
+    const set = await setup(rec.backend);
+    const { plugin: p, fake, standIn } = set;
+    Vec3.add(standIn.visible.center, standIn.canvas3d.camera.getSnapshot().target, Vec3.create(0, 0, 0));
+    standIn.visible.radius = 5;
+    paint(set, () => [0.5, 0.5]);
+    const frame = { size: { width: 400, height: 300 }, crop: 'auto' as const, overlays: { axes: true } };
+    // known when the run starts (the axes read then): at most the whole frame
+    const plan = await run<VideoPlan>(p, 'video.export', { animation: 'spin', frame }, { dryRun: true });
+    expect(plan.value).toMatchObject({ crop: 'auto', upTo: true, width: 400, height: 300 });
+    const r = await run<VideoResult>(p, 'video.export', { animation: 'spin', length: 0.25, fps: 4, frame });
+    expect(r.ok, r.message).toBe(true);
+    // the block in the bottom-left corner (x < 40, y ≥ 270) inside the region encoded
+    let box = region(fake);
+    expect(box.x).toBe(0);
+    expect(box.y + box.height).toBe(300);
+    expect(box.width).toBeLessThan(400);
+    await run(p, 'snapshot.add', { title: 'one' });
+    await run(p, 'snapshot.set-duration', { key: 'one', ms: 200 });
+    const story = await run<VideoResult>(p, 'video.export', { animation: 'story', fps: 10, frame });
+    expect(story.ok, story.message).toBe(true);
+    box = region(fake);
+    expect(box.x).toBe(0);
+    expect(box.y + box.height).toBe(300);
+  });
+
+  it('the output line: no "1291 → 1290" for a box fitted when the run starts (made even outward); a turn of an empty scene is the whole frame', async () => {
+    const set = await setup(encoder().backend);
+    const { plugin: p, standIn } = set;
+    await run(p, 'snapshot.add', { title: 'one' });
+    await run(p, 'snapshot.set-duration', { key: 'one', ms: 200 });
+    const odd = { size: { width: 201, height: 101 } };
+    const story = await run<VideoPlan>(
+      p,
+      'video.export',
+      { animation: 'story', fps: 10, frame: { ...odd, crop: 'auto' } },
+      { dryRun: true },
+    );
+    expect(story.value).toMatchObject({ crop: 'auto', upTo: true });
+    expect(story.value?.rounded).toBeUndefined();
+    // the whole frame (no crop): its odd side cut, said
+    const whole = await run<VideoPlan>(
+      p,
+      'video.export',
+      { animation: 'story', fps: 10, frame: odd },
+      { dryRun: true },
+    );
+    expect(whole.value?.rounded).toEqual({ width: 201, height: 101 });
+    // a spin of an empty scene: no box to fit, the plan says the crop it uses
+    standIn.visible.radius = 0;
+    const spin = await run<VideoPlan>(
+      p,
+      'video.export',
+      { animation: 'spin', frame: { ...odd, crop: 'auto' } },
+      { dryRun: true },
+    );
+    expect(spin.value).toMatchObject({ crop: 'whole' });
+    expect(spin.value?.region).toBeUndefined();
   });
 });

@@ -332,6 +332,14 @@ export class AnimationModel {
         this.form.load({ ...this.form.values.value });
       }),
       plugin.models.export.request.subscribe(() => void this.check()),
+      // the region the video encodes, outlined on the shared preview: the plan's, then the run's (a fitted
+      // Auto-crop's); kept while the encoder is checked again, none when refused
+      this.footer.subscribe((f) => {
+        const exp = plugin.models.export;
+        if (f.kind === 'ready') exp.setRegion(f.plan.region);
+        else if (f.kind === 'saved') exp.setRegion(f.result.region);
+        else if (f.kind === 'refused' || f.kind === 'failed') exp.setRegion(undefined);
+      }),
     );
     this.#pickAnimation(this.form.values.value.animation);
     // a file rendered before (this view or one closed meanwhile) shown with Save again and its x (EC-400)
@@ -522,5 +530,6 @@ export class AnimationModel {
   dispose() {
     this.#disposed = true;
     for (const s of this.#subs.splice(0)) s.unsubscribe();
+    this.plugin.models.export.setRegion(undefined);
   }
 }

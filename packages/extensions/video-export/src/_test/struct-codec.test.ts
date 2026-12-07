@@ -144,7 +144,7 @@ describe('MP4 is H.264 unless another codec is chosen', () => {
     expect(backend.created).toEqual(['mp4 avc 596x576']);
   });
 
-  it("a drawn crop's odd side made even outward before H.264 is asked: the box drawn is the size encoded, no note", async () => {
+  it("a drawn crop's odd side made even outward before H.264 is asked: the region encoded is the box grown, no note", async () => {
     const backend = containerBackend(browserAvc());
     const p = await setupWith({ backend });
     const cropped = {
