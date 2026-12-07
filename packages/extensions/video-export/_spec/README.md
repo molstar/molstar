@@ -77,9 +77,10 @@ renderer as a drawn crop (so made even outward as one, and the output line says 
 - **Spin, Rock**: the scene's sphere (`boundingSphereVisible`) grown to be centred at the camera's target (its radius
   plus its centre's distance to it), projected at the frame's camera (`turnBox`): a turn about the target leaves that
   sphere's outline in place, so every frame's drawing is inside it. Known before the run: the plan's size and `region`
-  are the box's. An empty scene or the camera inside the sphere: no crop, the plan's `crop: 'whole'`. With Axes or Scale
-  on, the box also holds the camera helper (drawn in the frame's corner, as an image's Auto-crop keeps it): one frame
-  read when the run starts, its drawn box joined to the sphere's; the plan `upTo`.
+  are the box's. An empty scene or the camera inside the sphere: no Auto-crop to fit, Axes or Scale on or not: the
+  plan's `crop: 'whole'`, no `region`, no `upTo`. With Axes or Scale on, the box also holds the camera helper (drawn in
+  the frame's corner, as an image's Auto-crop keeps it): one frame read when the run starts, its drawn box joined to the
+  sphere's; the plan `upTo`.
 - **Story, Trajectory**: the union of the drawn boxes (`drawnBox`: what differs from the background drawn) of frames
   read before the run: 8 (`SampledFrames`) spread over it, its first and last among them; a story (its frames the
   clock's) stepped through every frame as the run steps it, and read again at each step's first frame. Why: a story
@@ -87,19 +88,23 @@ renderer as a drawn crop (so made even outward as one, and the output line says 
   little; a step's first frame is where its scene first draws. A trajectory sets its own frames: only the 8 are set.
   Each read is a draft (`draft`: no multi-sampling, no path tracing: a sample is read for what it draws, not its light),
   opaque, at 512 px on its long side in the frame's aspect (the short side at least `minPx`, the long one never past the
-  frame: `sampleSize`), with the camera helper's overlays (axes, scale; the legend is drawn after the crop, inside it);
-  the union scaled to the frame outward. After the clock is held and the scene saved: the task started, its frames at
-  whole milliseconds (the run's `t0` stays one), stopped; then the view put back as the restore does (the camera, the
-  story's step and time; an engine animation is played again only at the end), the encoder asked again at the fitted
+  frame, never larger than the frame on either side: `sampleSize`), with the camera helper's overlays (axes, scale; the
+  legend is drawn after the crop, inside it); the union scaled to the frame outward. After the clock is held and the
+  scene saved: the task started, its frames at whole milliseconds (the run's `t0` stays one), stopped; then the view put
+  back as the restore does (the camera, the story's step and time, the story's model read again (`sync`) so its current
+  step is the one put back; an engine animation is played again only at the end), the encoder asked again at the fitted
   size. Progress: "Fitting the crop". The plan cannot know the box (a dry run renders nothing): `upTo`, the whole
-  frame's size, "up to 1290 × 720" on the output line, no rounding note; the result's `region` is the box. A motion
-  between reads that leaves the union is cut (the margin and the Expand are the slack).
+  frame's size, "up to 1290 × 720" on the output line, no rounding note; the result's `region` is the box, and its
+  `rounded` where the box spans an odd side of the frame and is cut there by a pixel (said on the saved line: "Saved … ·
+  101 → 100 px for H.264"). A motion between reads that leaves the union is cut (the margin and the Expand are the
+  slack).
 - **Other** (an engine animation): the whole frame (EC-396). Why: stopping an engine animation does not put its scene
   back, so a sampling pass would start the run from another scene.
 
 The region encoded where it is a crop (a drawn one made even, a fitted one) is the plan's `region` and the result's
-(fractions of the frame): the Animation side writes it to `models.export.region` (the plan's, then the run's), and the
-shared preview outlines it.
+(fractions of the frame): the Animation side writes it to `models.export.region`: always the current request's (cleared
+at once when the request changes, then the dry run's; the run's when it ends; a kept file's, `video.last`, never: a view
+opened on one writes its own plan's), and the shared preview outlines it.
 
 ## The restore
 

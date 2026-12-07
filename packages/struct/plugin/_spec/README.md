@@ -2603,11 +2603,12 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   (its edge: `rounded`, said). An image's crop is as drawn (no `align`). A `draft` request (a video's Auto-crop samples:
   read for what they draw, not their light) renders without multi-sampling and with the path tracer off.
   `models.export.region`: the region another output (an extension's: hence a public writer, `setRegion`) encodes,
-  fractions of the frame, none where it is the whole frame. The rule: only the picked output's view writes it (its last
-  plan's region, then its run's); it is cleared when the output picked changes (the image model, before the new one
-  writes), when that view goes (the panel closed, the output dropped) and when its plan is refused or its run fails or
-  is cancelled; readers (the viewer's preview, which outlines it) take it as the last plan's or run's region, never as
-  live. The code is the image's chunk; the model's method alone is in the minimal bundle.
+  fractions of the frame, none where it is the whole frame. The rule: only the picked output's view writes it, for the
+  current request (its plan's region, then its run's; cleared at once when the request changes, never an earlier run's
+  or a kept file's); it is cleared when the output picked changes (the image model, before the new one writes), when
+  that view goes (the panel closed, the output dropped) and when its plan is refused or its run fails or is cancelled;
+  readers (the viewer's preview, which outlines it) take it as the last plan's or run's region, never as live. The code
+  is the image's chunk; the model's method alone is in the minimal bundle.
 - **One at a time**: an export takes the lane (`output`): a second waits behind it (`config.export.queue: 'wait'`,
   listed in `models.export.queue.waiting`) or is blocked while one is in flight (`refuse`, `struct.export.busy`).
   Cancelled only by its signal, between tiles (`aborted`); there is no `export.cancel`. Progress: the run's `onProgress`

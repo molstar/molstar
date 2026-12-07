@@ -81,7 +81,16 @@ function resolveArgs(host: TaskHost, args: VideoExportArgs) {
   const overlaid = !!(frame.overlays?.axes || frame.overlays?.scale);
   // the box known when the run starts (rendered), not in the plan: the whole frame's size at most
   const later = fit === 'sampled' || (fit === 'turn' && overlaid);
-  return { animation, fps, task, frames, frame, drawn, fit, later };
+  return {
+    animation,
+    fps,
+    task,
+    frames,
+    frame,
+    drawn,
+    fit: fit as 'turn' | 'sampled' | undefined,
+    later,
+  };
 }
 
 /** The file's name: the args' name, else `<entries>_<animation>` (`1tqn_spin`). */
@@ -118,7 +127,14 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
   if ('refused' in plan) throw codedError(plan.code, plan.refused);
   // the frame renderer's own rounding (`frameRegion`): one, for the plan and the frames; a drawn crop, a turn's
   // Auto-crop, else the whole frame (an Auto-crop known when the run starts: at most that)
-  const crop = r.drawn ? r.frame.crop : r.fit === 'turn' && !r.later ? turnCrop(host, plan, r.frame.crop) : 'none';
+  // a turn's box: none (the whole frame: an empty scene, the camera inside its sphere) is no Auto-crop to fit, with
+  // overlays too; else known now, or with overlays when the run starts
+  const turn = r.fit === 'turn' ? turnCrop(host, plan, r.frame.crop) : undefined;
+  if (turn === 'none') {
+    r.fit = undefined;
+    r.later = false;
+  }
+  const crop = r.drawn ? r.frame.crop : turn && turn !== 'none' && !r.later ? turn : 'none';
   const { width: w0, height: h0 } = frameRegion(plan.width, plan.height, crop);
   const format = args.format ?? VideoDefaults.format;
   const asked = codecAsked(args, format);
@@ -212,10 +228,17 @@ export const SampledFrames = 8;
 /** A sampled frame's long side (px): what it draws read small, its box scaled to the frame outward. */
 const SampleSide = 512;
 
-/** A sample's size: the frame's aspect, its long side `SampleSide` (never past the frame), its short one ≥ `minPx`. */
+/**
+ * A sample's size: the frame's aspect, its long side `SampleSide`, its short one ≥ `minPx`, never past the frame on
+ * either side.
+ */
 export function sampleSize(w: number, h: number, minPx: number): { width: number; height: number } {
   const k = Math.min(1, Math.max(SampleSide / Math.max(w, h), minPx / Math.min(w, h)));
-  return { width: Math.max(minPx, Math.round(w * k)), height: Math.max(minPx, Math.round(h * k)) };
+  // never past the frame on either side (a frame under `minPx` a side is read whole)
+  return {
+    width: Math.min(w, Math.max(minPx, Math.round(w * k))),
+    height: Math.min(h, Math.max(minPx, Math.round(h * k))),
+  };
 }
 
 /** The story's step shown now (a step's change is a boundary every sample pass sees), none without a story. */
@@ -418,6 +441,8 @@ async function saveScene(host: TaskHost) {
       snapshots.setCurrent(current);
       if (time) snapshots.setSnapshotAnimationFrame(time, false);
     } else snapshots.clearCurrent();
+    // the story's model reads the engine's list again: its current step the one put back
+    (host.ctx.models as { snapshots?: { sync?(): void } }).snapshots?.sync?.();
     if (camera) engine.canvas3d?.requestCameraReset({ snapshot: camera, durationMs: 0 });
   };
 }
@@ -444,6 +469,8 @@ export async function runVideo(
   // each frame's wait for its scene bounded (`config.video.frameTimeoutMs`), never settle's 30 s default silently
   const timeoutMs = ctx.config.video?.frameTimeoutMs ?? VideoDefaults.frameTimeoutMs;
   let frameCrop: ImageRequest['crop'] = crop;
+  // the region encoded's sides before an encoder's alignment cut them: the plan's, or a fitted box's
+  let cut = plan.rounded;
   try {
     restore = await saveScene(host);
     frameCrop = crop;
@@ -453,6 +480,11 @@ export async function runVideo(
       // the person's view put back before the run
       await restore(false);
       const fitted = frameRegion(frame.width, frame.height, frameCrop, align);
+      // a fitted box spanning an odd side of the frame is cut there (its edge): said after the run
+      if (fitted.rounded) {
+        const { width, height } = frameRegion(frame.width, frame.height, frameCrop);
+        cut = { width, height };
+      }
       config = { width: fitted.width, height: fitted.height, fps: plan.fps };
       ({ values } = await encoderFor(backend, config, encoderArgs, plan.format, plan.codec));
     }
@@ -492,6 +524,8 @@ export async function runVideo(
       frames: r.frames,
       seconds: r.frames / r.fps,
       bytes: out.data.byteLength,
+      codec: plan.codec,
+      ...(cut ? { rounded: cut } : {}),
       // the region encoded where it is a crop (a fitted Auto-crop's known only now)
       ...(frameCrop !== 'none'
         ? { region: asCrop(frameRegion(frame.width, frame.height, frameCrop, align), frame.width, frame.height) }

@@ -267,6 +267,15 @@ export function outputLine(plan: VideoPlan): string {
   return parts.join(' · ');
 }
 
+/** The info line for a saved file: its name and size, and the pixel an encoder's even sides cut (EC-394). */
+export function savedLine(r: VideoResult): string {
+  const parts = [`Saved ${r.file.name}`, mb(r.bytes)];
+  const codec = r.codec ? ` for ${codecLabel(r.codec)}` : '';
+  if (r.rounded && r.rounded.width !== r.width) parts.push(`${r.rounded.width} → ${r.width} px${codec}`);
+  else if (r.rounded) parts.push(`${r.rounded.height} → ${r.height} px${codec}`);
+  return parts.join(' · ');
+}
+
 /** Export › Animation's state; `dispose` when its view goes. */
 export class AnimationModel {
   readonly form: ParamsFormModel<AnimationParams>;
@@ -313,7 +322,7 @@ export class AnimationModel {
       f.kind === 'ready'
         ? outputLine(f.plan)
         : f.kind === 'saved'
-          ? `Saved ${f.result.file.name} · ${mb(f.result.bytes)}`
+          ? savedLine(f.result)
           : f.kind === 'cancelled'
             ? 'Cancelled · nothing saved'
             : f.kind === 'refused' || f.kind === 'failed'
@@ -331,15 +340,13 @@ export class AnimationModel {
         this.form.disableChoices('animation', animationReasons(o));
         this.form.load({ ...this.form.values.value });
       }),
-      plugin.models.export.request.subscribe(() => void this.check()),
       // the region the video encodes, outlined on the shared preview (plugin › Canvas › Image, The frame renderer:
-      // `models.export.region`): the last plan's, then the run's (a fitted Auto-crop's); kept while the encoder is
-      // checked again or a run renders, none when refused, failed or cancelled
-      this.footer.subscribe((f) => {
-        const exp = plugin.models.export;
-        if (f.kind === 'ready') exp.setRegion(f.plan.region);
-        else if (f.kind === 'saved') exp.setRegion(f.result.region);
-        else if (f.kind === 'refused' || f.kind === 'failed' || f.kind === 'cancelled') exp.setRegion(undefined);
+      // `models.export.region`): the current request's, never an earlier one's: gone at once when the request changes
+      // (a crop dragged, a size), then the dry run's; a run's (its fitted Auto-crop's) when it ends; none when refused,
+      // failed or cancelled; a kept file's (`video.last`) never
+      plugin.models.export.request.subscribe(() => {
+        plugin.models.export.setRegion(undefined);
+        void this.check();
       }),
     );
     this.#pickAnimation(this.form.values.value.animation);
@@ -493,6 +500,7 @@ export class AnimationModel {
     if (!keep) this.footer.set({ kind: 'checking' });
     const r = await this.#run(VideoCommandIds.export, this.args(), { dryRun: true });
     if (n !== this.#checks || this.#disposed || this.#rendering()) return;
+    this.plugin.models.export.setRegion(r.ok ? (r.value as VideoPlan).region : undefined);
     if (keep && this.footer.value === keep) return;
     this.footer.set(r.ok ? { kind: 'ready', plan: r.value as VideoPlan } : { kind: 'refused', reason: r.message });
   }
@@ -503,12 +511,18 @@ export class AnimationModel {
     const r = await this.#run(VideoCommandIds.export, this.args(), { origin: 'person' });
     if (!r.ok) {
       const cancelled = r.code === 'aborted';
-      if (!this.#disposed) this.footer.set(cancelled ? { kind: 'cancelled' } : { kind: 'failed', reason: r.message });
+      if (!this.#disposed) {
+        this.plugin.models.export.setRegion(undefined);
+        this.footer.set(cancelled ? { kind: 'cancelled' } : { kind: 'failed', reason: r.message });
+      }
       return cancelled ? 'Cancelled · nothing saved' : r.message;
     }
     // the run's result is the plugin's (`video.last`): saved even when the view went meanwhile, shown by the next one
     const result = r.value as VideoResult;
-    if (!this.#disposed) this.footer.set({ kind: 'saved', result });
+    if (!this.#disposed) {
+      this.plugin.models.export.setRegion(result.region);
+      this.footer.set({ kind: 'saved', result });
+    }
     await this.ports.save(result.file);
     return `Saved ${result.file.name} · ${mb(result.bytes)}`;
   }

@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { VideoRendererBackend } from '../backend.js';
 import { type VideoPlan, type VideoResult, videoExport } from '../struct-plugin.js';
 import { sampleSize } from '../struct/run.js';
+import { savedLine } from '../struct/animation-model.js';
 import { axisVector, turnedCamera } from '../struct/tasks.js';
 
 // `video.export`'s run against what else happens (the package's `_spec`, The run, The restore): the whole document put
@@ -467,5 +468,86 @@ describe("Auto-crop with an animation: the box every frame's drawing fits", () =
     );
     expect(spin.value).toMatchObject({ crop: 'whole' });
     expect(spin.value?.region).toBeUndefined();
+  });
+
+  it('a cancel and an error while fitting the crop: the story step and the camera put back', async () => {
+    const set = await setup(encoder().backend);
+    const { plugin: p, fake, standIn } = set;
+    const camera = standIn.canvas3d.camera;
+    await run(p, 'snapshot.add', { title: 'one' });
+    camera.setState({ ...camera.getSnapshot(), position: Vec3.create(40, 0, 60) });
+    await run(p, 'snapshot.add', { title: 'two' });
+    await run(p, 'snapshot.set-duration', { key: 'one', ms: 200 });
+    await run(p, 'snapshot.set-duration', { key: 'two', ms: 200 });
+    await run(p, 'snapshot.apply', { key: 'one' });
+    await p.settle();
+    const step = p.models.snapshots.current.value;
+    const at = [...camera.getSnapshot().position];
+    const own = fake.pass.getPixels.bind(fake.pass);
+    let fail: 'cancel' | 'error' = 'cancel';
+    fake.pass.getPixels = async (runtime, width, height, o) => {
+      // a draft is a sample: the run is fitting its crop; one past the first step
+      const draft = (fake.props.at(-1)?.multiSample as { mode: string } | undefined)?.mode === 'off';
+      if (draft && p.models.snapshots.current.value === 'two') {
+        if (fail === 'error') throw new Error('lost');
+        const task = p.models.tasks.list.value.find((t) => t.holds);
+        if (task) p.models.tasks.cancel(task.id);
+      }
+      return own(runtime, width, height, o);
+    };
+    const frame = { size: { width: 200, height: 100 }, crop: 'auto' as const };
+    for (const f of ['cancel', 'error'] as const) {
+      fail = f;
+      const r = await run(p, 'video.export', { animation: 'story', fps: 10, frame });
+      expect(r.ok, f).toBe(false);
+      await p.settle();
+      expect([f, p.models.snapshots.current.value]).toEqual([f, step]);
+      expect([...camera.getSnapshot().position].map((v) => +v.toFixed(6))).toEqual(at.map((v) => +v.toFixed(6)));
+    }
+  });
+
+  it('a fitted box spanning an odd side: cut there by a pixel, said by the run (its result, the saved line)', async () => {
+    const set = await setup(encoder().backend);
+    const { plugin: p, fake, standIn } = set;
+    await run(p, 'snapshot.add', { title: 'one' });
+    await run(p, 'snapshot.set-duration', { key: 'one', ms: 200 });
+    // a bar the frame's whole height in the middle
+    const own = fake.pass.getPixels.bind(fake.pass);
+    fake.pass.getPixels = async (runtime, width, height, o) => {
+      const px = await own(runtime, width, height, o);
+      const box = o?.region ?? { x: 0, y: 0, width, height };
+      const bg = standIn.canvas3d.props.renderer.backgroundColor as number;
+      for (let j = 0; j < box.height; j++)
+        for (let i = 0; i < box.width; i++) {
+          const x = (box.x + i) / width;
+          px.data.set(
+            x >= 0.45 && x < 0.55 ? [200, 100, 50, 255] : [(bg >> 16) & 255, (bg >> 8) & 255, bg & 255, 255],
+            (j * box.width + i) * 4,
+          );
+        }
+      return px;
+    };
+    const frame = { size: { width: 201, height: 101 }, crop: 'auto' as const };
+    const r = await run<VideoResult>(p, 'video.export', { animation: 'story', fps: 10, frame });
+    expect(r.ok, r.message).toBe(true);
+    expect(r.value?.height).toBe(100);
+    expect(r.value?.rounded?.height).toBe(101);
+    expect(savedLine(r.value!)).toMatch(/ · 101 → 100 px for H\.264$/);
+  });
+
+  it('a turn with Axes of an empty scene: the whole frame, as without them (no Auto-crop to fit, no region)', async () => {
+    const set = await setup(encoder().backend);
+    const { plugin: p, standIn } = set;
+    standIn.visible.radius = 0;
+    const frame = { size: { width: 200, height: 100 }, crop: 'auto' as const, overlays: { axes: true } };
+    const plan = await run<VideoPlan>(p, 'video.export', { animation: 'spin', frame }, { dryRun: true });
+    expect(plan.value).toMatchObject({ crop: 'whole', width: 200, height: 100 });
+    expect(plan.value?.upTo).toBeUndefined();
+    expect(plan.value?.region).toBeUndefined();
+  });
+
+  it('a sample is never larger than the frame on either side', () => {
+    expect(sampleSize(100, 20, 32)).toEqual({ width: 100, height: 20 });
+    expect(sampleSize(20, 20, 32)).toEqual({ width: 20, height: 20 });
   });
 });

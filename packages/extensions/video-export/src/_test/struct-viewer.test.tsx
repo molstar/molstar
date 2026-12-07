@@ -248,6 +248,40 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
     expect(region()).toBeUndefined();
   });
 
+  it('the region is the current request’s: a crop changed after a run, and a view opened on a kept file, never the earlier run’s', async () => {
+    const exp = plugin.models.export;
+    const before = exp.request.value.crop;
+    const a = { x: 0.125, y: 0.125, width: 0.75, height: 0.75 };
+    const b = { x: 0, y: 0, width: 0.75, height: 0.75 };
+    exp.edit({ crop: a });
+    let m = new AnimationModel(plugin, ports);
+    try {
+      m.form.set('length', 0.2);
+      await settle();
+      await m.render();
+      expect(m.footer.value.kind).toBe('saved');
+      expect(exp.region.value).toEqual(a);
+      // the crop moved while the file is kept: the earlier region gone at once, then the new plan's
+      exp.edit({ crop: b });
+      expect(exp.region.value).toBeUndefined();
+      await settle();
+      expect(m.footer.value.kind).toBe('saved');
+      expect(exp.region.value).toEqual(b);
+      // a view opened again on the kept file (`video.last`, made with `a`): the request's region, `b`
+      m.dispose();
+      expect(exp.region.value).toBeUndefined();
+      m = new AnimationModel(plugin, ports);
+      expect(m.footer.value.kind).toBe('saved');
+      expect(exp.region.value).toBeUndefined();
+      await settle();
+      expect(exp.region.value).toEqual(b);
+    } finally {
+      m.clear();
+      m.dispose();
+      exp.edit({ crop: before });
+    }
+  });
+
   it('each task’s form; v5’s presets set the frame rate and the quality; the line’s rounding and narration (EC-394, EC-401)', async () => {
     const m = new AnimationModel(plugin, ports);
     try {

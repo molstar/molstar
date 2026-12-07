@@ -169,6 +169,10 @@ export interface VideoResult {
   readonly frames: number;
   readonly seconds: number;
   readonly bytes: number;
+  /** The codec encoded. */
+  readonly codec?: VideoCodec;
+  /** The region encoded's sides before an encoder's even sides cut them (a fitted box's known only now, EC-394). */
+  readonly rounded?: { readonly width: number; readonly height: number };
   /** The region encoded where it is a crop (a fitted Auto-crop's as the run fitted it), fractions of the frame. */
   readonly region?: VideoRegion;
 }
