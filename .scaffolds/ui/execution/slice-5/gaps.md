@@ -6,8 +6,8 @@ where. Nothing here is final until the authors read it.
 
 ## Deferred, not decided
 
-- The words design (GATE 1): a public API change no design agreed yet (icons, placeholders, labels leaving
-  `@molstar/ui`); drafted (`drafts/domain-words.md`), not agreed; MOVES waits for the authors.
+- The words design (GATE 1), agreed by the authors 2026-12-07 ("agreed, as recommended"): a public API change no design agreed yet (icons, placeholders, labels leaving
+  `@molstar/ui`); drafted (`../../design/domain-words.md`), not agreed; MOVES waits for the authors.
 - GATE 2's use by the authors: deferred, not passed; the orchestrator's look and FIXES run, the authors' look in the
   morning.
 - The fold-back: drafted, not merged.

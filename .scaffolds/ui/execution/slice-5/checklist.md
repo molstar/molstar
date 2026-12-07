@@ -9,8 +9,8 @@
 - [x] **SHEETS** (`briefs/sheets.md`, fast) the test setup's sheets flattened; jsdom's filter removed
 - [x] **NAMES-2** axe reads the visible words inside an `overflow: hidden` ancestor in jsdom (SHEETS and NAMES together)
 - [x] **PASSES' inventory** (`briefs/passes.md`, strong) graphics' settings against Struct\*'s Canvas settings, a table
-- [x] The words design drafted (`drafts/domain-words.md`)
-- [ ] GATE 1: the words design agreed; PASSES' inventory read
+- [x] The words design drafted (`../../design/domain-words.md`)
+- [x] GATE 1: the words design agreed (2026-12-07, "agreed, as recommended"); PASSES' inventory read
 
 <!-- Stage 2: the moves and Struct* -->
 - [ ] **MOVES** (`briefs/moves.md`, strong) the words design carried out, callers moved

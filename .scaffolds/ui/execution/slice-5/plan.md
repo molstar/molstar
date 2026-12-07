@@ -32,7 +32,7 @@ canvas settings show what its canvas draws.
 |---|---|
 | [components](../../design/components.md) (C2, C4, C11, C13 adopted; C14 widened to the API by the words design) | ADOPT, MOVES |
 | [menus and selection](../../design/menus-and-selection.md) (the selection grammar, every list) | GRAMMAR |
-| the domain words (a draft, `drafts/domain-words.md`, agreed at GATE 1) | MOVES |
+| the domain words (a draft, `../../design/domain-words.md`, agreed at GATE 1) | MOVES |
 | slice-4's fold-back (B1, B2) and carried items (`../slice-4/fixes.md`, Carried) | NAMES, GRAMMAR, SHEETS, PASSES |
 
 ## How this work runs
@@ -121,7 +121,7 @@ canvas settings show what its canvas draws.
   tests and spec, `tree/`, `virtual-list/`.
 - **SHEETS** (`briefs/sheets.md`, fast): the flattened sheets in the test setup; the filter removed. Owns the test
   setup, `testing/sheet.ts`, the CSS-reading tests.
-- The words design drafted by the orchestrator (`drafts/domain-words.md`), beside the lanes.
+- The words design drafted by the orchestrator (`../../design/domain-words.md`), beside the lanes.
 - **GATE 1**: the words design agreed; PASSES' inventory read (PASSES runs its inventory in stage 1, alone in Struct\*'s
   canvas settings).
 

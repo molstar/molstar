@@ -4,11 +4,10 @@
 
 An app composes the shared UI and gives it what is the app's: its icons, its words. `@molstar/ui` draws, keys and
 lays out; it names no structure, residue, saccharide or file format of one domain. A third app with another domain (a
-microscope's, a genome's) composes the same parts without carrying another app's glyphs or capitals. Today four parts
-carry structural biology: 17 molecular glyphs in `Icon`'s names (`icon/molecular.ts`), SNFG's saccharide symbols
-(`icon/snfg.ts`'s `SnfgGlyph`), the label rule's domain words (`forms/labels.ts`: `pdb`, `cif`, `nmr`, `em`, `rmsd`,
-`sasa`, `dna`, `rna` in capitals, `PDBe`, `3-10`), and the stage's stand-in canvas for stories and tests (a three-chain
-assembly whose hover reads residues).
+microscope's, a genome's) composes the same parts without carrying another app's glyphs or capitals. The parts it
+concerns: an app's named glyphs (Struct\*'s molecular ones), SNFG's saccharide symbols, a domain's capitals in labels
+(`pdb`, `cif`, `nmr`, `em`, `rmsd`, `sasa`, `dna`, `rna`, `PDBe`, `3-10`), and the stage's stand-in scene for stories
+and tests.
 
 ## Precedents
 
@@ -77,7 +76,7 @@ shows Lucide's icons where it showed a molecular glyph, and the stand-in's hover
 
 ## Rejected alternatives
 
-- A shared `@molstar/molecular-ui` package for the glyphs, SNFG and words: one app uses them today (the model-archive
+- A shared `@molstar/molecular-ui` package for the glyphs, SNFG and words: one app uses them (the model-archive
   extension only cites the drawing rules); a package for one consumer is a move without a second user. Revisit when a
   second app (Seq\*, a MolViewSpec UI) needs the glyphs.
 - Keeping the glyphs and words with a comment: the package's invariant (no app word) would hold only by exception, and

@@ -52,6 +52,6 @@ reproduced by the orchestrator in the pane unless marked "check"):
 ## Carried
 
 - From slice-4: the package's domain words and the tests' and stories' domain fixtures: the words design drafted
-  (`drafts/domain-words.md`); MOVES waits for the authors' agreement.
+  (`../../design/domain-words.md`); MOVES waits for the authors' agreement.
 
 ## Fixed

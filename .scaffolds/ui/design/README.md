@@ -16,3 +16,4 @@ different domain reads right; an app's use of a mechanism stays in the app (mani
 | [menus-and-selection](menus-and-selection.md) | one context menu by kind, one selection grammar in every list and how it is drawn, the selection bar, find in the command menu, a pick along a path |
 | [keys](keys.md) | contexts the app names, the Escape ladder, the chord rules public |
 | [components](components.md) | the smaller parts every app composes (C1–C14) |
+| [domain-words](domain-words.md) | an app's named glyphs registered, SNFG's symbols in the app, a domain's label words from the app, the stage's stand-in in generic words (W1–W5) |
