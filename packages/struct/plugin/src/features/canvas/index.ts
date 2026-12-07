@@ -25,6 +25,7 @@ import {
   type CanvasLookPatch,
   type ColorValue,
   engineLook,
+  LookEffectIds,
   lookOf,
   patchLook,
   sameLook,
@@ -324,6 +325,12 @@ export const CanvasFeature: StructFeature = {
             ...next,
             marking: 'adaptive' in now.marking ? { ...marking, adaptive: now.marking.adaptive } : marking,
           };
+        }
+        const drawn = model.drawn.value;
+        if (drawn) {
+          // an effect this device cannot draw reads off whatever was asked (the engine turns it off): the look's kept
+          for (const [section, id] of Object.entries(LookEffectIds))
+            if (drawn.unsupported[id]) next = { ...next, [section]: now[section as keyof typeof LookEffectIds] };
         }
         if (!sameLook(now, next)) model.setLook(DefaultView, next);
         else if (shown !== undefined && !own) draw();

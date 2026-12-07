@@ -84,3 +84,39 @@ describe('what the canvas draws (`models.canvas.drawn`)', () => {
     expect(q!.models.canvas.drawn.value!.displayRange).toBe('HDR: not available (this screen is not HDR)');
   });
 });
+
+describe("an engine-side write keeps the look's effects", () => {
+  it('a canvas listing none keeps a value aside and reads it back: a snapshot step keeps the look on', async () => {
+    const standIn = await attached({ effects: [] });
+    await q!.commands.run('canvas.set', { look: { occlusion: { on: true }, outline: { on: true } } });
+    await q!.settle();
+    const key = (await q!.commands.run('snapshot.add', { title: 'on' })).value as { key: string };
+    await q!.commands.run('snapshot.apply', { key: key.key });
+    // the step's canvas written by the engine itself, its values as given
+    q!.host.engine.setCanvas3DProps({ postprocessing: { ...standIn.props.postprocessing } });
+    await q!.settle();
+    const look = q!.models.canvas.look().value;
+    expect(look.occlusion.on).toBe(true);
+    expect(look.outline.on).toBe(true);
+    expect(standIn.props.postprocessing.occlusion.name).toBe('on');
+  });
+
+  it('an effect this device cannot draw reads off whatever was asked: the look keeps its own', async () => {
+    const standIn = await attached({ effects: DefaultCanvasEffects, passes: DefaultPasses, graphics: NoOcclusion });
+    await q!.commands.run('canvas.set', { look: { occlusion: { on: true }, outline: { on: true } } });
+    await q!.settle();
+    // the engine turned occlusion off on this device; the outline it draws
+    expect(standIn.props.postprocessing.occlusion.name).toBe('off');
+    expect(standIn.props.postprocessing.outline.name).toBe('on');
+    q!.host.engine.setCanvas3DProps({ postprocessing: { ...standIn.props.postprocessing } });
+    await q!.settle();
+    expect(q!.models.canvas.look().value.occlusion.on).toBe(true);
+    // a write of what it draws is still the look's (the outline off)
+    q!.host.engine.setCanvas3DProps({
+      postprocessing: { ...standIn.props.postprocessing, outline: { name: 'off', params: {} } },
+    });
+    await q!.settle();
+    expect(q!.models.canvas.look().value.outline.on).toBe(false);
+    expect(q!.models.canvas.look().value.occlusion.on).toBe(true);
+  });
+});
