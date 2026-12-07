@@ -36,7 +36,19 @@ export interface ActionFooterProps {
    * A second, lesser action before the main one (Copy, Clear): in the muted text color; `reason` while it cannot run
    * (Clear all with nothing to clear): `aria-disabled`, said as its tooltip and description, a press does nothing.
    */
-  secondary?: { label: string; onClick(): void; reason?: MaybeReactive<string | undefined> };
+  secondary?: {
+    label: string;
+    onClick(): void;
+    reason?: MaybeReactive<string | undefined>;
+    /** While false, not drawn (Save again only while there is a file); default true. */
+    shown?: MaybeReactive<boolean>;
+  };
+  /**
+   * An icon button (an `x`, ghost) that ends the info line and clears what it says (a file kept: back to the output
+   * line), `label` its name and tooltip; `shown` while false, not drawn. Pressed, it goes: the focus moves to the
+   * action.
+   */
+  dismiss?: { label: string; onClick(): void; shown?: MaybeReactive<boolean> };
 }
 
 /**
@@ -68,6 +80,18 @@ export function ActionFooter(props: ActionFooterProps) {
       if (!disabled.value) props.onApply?.();
     });
   };
+  const { secondary, dismiss: clear } = props;
+  // The dismiss button goes once pressed: the focus it had moves to the action (else the footer's first button).
+  const dismiss = (button: HTMLElement) => {
+    const footer = button.parentElement;
+    const focused = button === document.activeElement;
+    clear?.onClick();
+    if (!focused || !footer) return;
+    queueMicrotask(() => {
+      if (button.isConnected && button === document.activeElement) return;
+      (footer.querySelector<HTMLElement>(`.${classes.apply}`) ?? footer.querySelector<HTMLElement>('button'))?.focus();
+    });
+  };
   const listen = (footer: HTMLElement) =>
     // The block is its parent, there once the footer is placed in it. No apply action: nothing for Enter to do.
     props.onApply &&
@@ -90,20 +114,42 @@ export function ActionFooter(props: ActionFooterProps) {
         </button>
       ) : null}
       {props.info !== undefined ? <span class={classes.info}>{props.info}</span> : null}
-      {props.secondary ? (
-        <button
-          type="button"
-          class={classes.secondary}
-          disabled={busy}
-          aria-disabled={derive(held(props.secondary.reason, undefined), (r) => (r ? 'true' : undefined))}
-          aria-description={derive(held(props.secondary.reason, undefined), (r) => r || undefined)}
-          data-tip={derive(held(props.secondary.reason, undefined), (r) => r || undefined)}
-          onClick={() => {
-            if (!held(props.secondary?.reason, undefined).value) props.secondary?.onClick();
+      {clear ? (
+        <Show when={held(clear.shown, true)}>
+          {() => (
+            <button
+              type="button"
+              class={classes.dismiss}
+              data-tip={clear.label}
+              aria-label={clear.label}
+              onClick={(e: MouseEvent) => dismiss(e.currentTarget as HTMLElement)}
+            >
+              <Icon name="x" />
+            </button>
+          )}
+        </Show>
+      ) : null}
+      {secondary ? (
+        <Show when={held(secondary.shown, true)}>
+          {() => {
+            const why = held(secondary.reason, undefined);
+            return (
+              <button
+                type="button"
+                class={classes.secondary}
+                disabled={busy}
+                aria-disabled={derive(why, (r) => (r ? 'true' : undefined))}
+                aria-description={derive(why, (r) => r || undefined)}
+                data-tip={derive(why, (r) => r || undefined)}
+                onClick={() => {
+                  if (!why.value) secondary.onClick();
+                }}
+              >
+                <span class={classes.secondaryLabel}>{secondary.label}</span>
+              </button>
+            );
           }}
-        >
-          <span class={classes.secondaryLabel}>{props.secondary.label}</span>
-        </button>
+        </Show>
       ) : null}
       {props.onApply ? (
         <button

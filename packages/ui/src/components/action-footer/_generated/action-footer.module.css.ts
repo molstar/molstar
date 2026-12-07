@@ -10,6 +10,7 @@ import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
   'apply': 'msui-action-footer-apply',
+  'dismiss': 'msui-action-footer-dismiss',
   'footer': 'msui-action-footer-footer',
   'info': 'msui-action-footer-info',
   'reason': 'msui-action-footer-reason',
@@ -29,7 +30,7 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
   display: flex;
 }
 
-.msui-action-footer-reset, .msui-action-footer-secondary, .msui-action-footer-apply {
+.msui-action-footer-reset, .msui-action-footer-dismiss, .msui-action-footer-secondary, .msui-action-footer-apply {
   height: var(--msui-control-height);
   border-radius: var(--msui-radius-md);
   font: inherit;
@@ -78,6 +79,23 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
 
 .msui-action-footer-reset + .msui-action-footer-info {
   margin-inline-start: var(--msui-icon-gap);
+}
+
+.msui-action-footer-info:has( + .msui-action-footer-dismiss) {
+  flex: 0 auto;
+}
+
+.msui-action-footer-dismiss {
+  width: var(--msui-control-height);
+  color: var(--msui-text-subtle);
+  flex: none;
+  justify-content: center;
+  margin-inline-end: auto;
+  padding: 0;
+
+  &:hover, &:focus-visible {
+    color: var(--msui-text);
+  }
 }
 
 .msui-action-footer-apply {

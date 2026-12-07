@@ -43,12 +43,16 @@ function Block(props: { title: string; children: Child }) {
   );
 }
 
-/** A plain footer, one with reset and an info line, and one with a secondary action; each echoes what it did. */
+/**
+ * A plain footer, one with reset and an info line, one with a secondary action, and a file kept (the info line says
+ * it, its `x` clears it, Save again while there is one; Render makes it again); each echoes what it did.
+ */
 export const Layouts: StoryObj = {
   render: () =>
     story(() => {
       const last = state('none');
       const did = (what: string) => () => last.set(what);
+      const saved = state(true);
       return (
         <div style={page}>
           <Block title="Plain">
@@ -62,6 +66,15 @@ export const Layouts: StoryObj = {
               label="Download"
               secondary={{ label: 'Copy', onClick: did('copy') }}
               onApply={did('download')}
+            />
+          </Block>
+          <Block title="A file kept">
+            <ActionFooter
+              label="Render"
+              info={derive(saved, (f) => (f ? 'Saved 1tqn_spin.mp4 · 0.9 MB' : '1288 × 720 · 120 frames · 4.0 s'))}
+              secondary={{ label: 'Save again', onClick: did('save again'), shown: saved }}
+              dismiss={{ label: 'Clear the file', onClick: () => (saved.set(false), last.set('clear')), shown: saved }}
+              onApply={() => (saved.set(true), last.set('render'))}
             />
           </Block>
           <Note>last: {last.asReadonly} (Enter in the field applies too)</Note>
