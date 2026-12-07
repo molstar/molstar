@@ -66,7 +66,8 @@ export function StepList(props: {
     <div
       class={classes.list}
       onKeyDown={(e: KeyboardEvent) => {
-        if (e.defaultPrevented) return;
+        // a key another handler took, or an IME's (composing), is not the list's
+        if (e.defaultPrevented || e.isComposing || e.key === 'Process') return;
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();

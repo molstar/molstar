@@ -158,6 +158,10 @@ describe('the stepper row', () => {
     filter.focus();
     expect(key('ArrowDown', { shiftKey: true }).defaultPrevented).toBe(false);
     expect(document.activeElement).toBe(filter);
+    // an IME's keys are the composition's
+    expect(key('ArrowDown', { isComposing: true }).defaultPrevented).toBe(false);
+    expect(key('Process').defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(filter);
     s.dispose();
   });
 

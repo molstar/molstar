@@ -61,8 +61,8 @@ story's scenes, a structure's models, a spin) is the app's.
   (else on the current step). Its rows are one Tab stop, the current step's (else the first shown): Tab from the filter
   lands there; ↑↓ move between the rows, stopping at the ends, Home and End to them; ↓ or ↑ in the filter goes into the
   rows, at the current step when it shows (else the first, or for ↑ the last), as a select's search does, and ↑ on the
-  first row back to the filter (a modified arrow in it is the field's). Why: only Tab reached the rows, every row a Tab
-  stop from the first, the current step out of view.
+  first row back to the filter (a modified arrow in it, and an IME's key, is the field's). Why: only Tab reached the
+  rows, every row a Tab stop from the first, the current step out of view.
 - **`StepCard`**: the title, the stepper's controls from two steps on, the description in its own scroll. A first
   heading that repeats the title (`headingRepeatsTitle`: trimmed, case and whitespace aside, either a prefix of the
   other) keeps its place and the title goes (its place kept empty). Why: the heading is the author's words in their own
