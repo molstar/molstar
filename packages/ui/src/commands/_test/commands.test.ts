@@ -40,14 +40,14 @@ const formats: CommandFormats<Ctx> = {
                   }
                 : { ok: false, message: `"${v}" is not beads.`, unreadable: !v.includes(':') },
             complete: (text) =>
-              [{ value: 'A:248-256', label: 'P-loop' }].filter((c) =>
+              [{ value: 'A:248-256', label: 'Front loop' }].filter((c) =>
                 c.label.toLowerCase().includes(text.toLowerCase()),
               ),
           }
         : undefined,
 };
 
-const REPRS = ['cartoon', 'sticks', 'spacefill'].map((r) => ({ value: r, label: r }));
+const REPRS = ['outline', 'lines', 'filled'].map((r) => ({ value: r, label: r }));
 
 function setup(options: { assistant?: CommandAssistant<Ctx> } = {}) {
   const context = new State<Ctx>({ selection: ['A:315'], working: false, log: [] });
@@ -61,7 +61,7 @@ function setup(options: { assistant?: CommandAssistant<Ctx> } = {}) {
     ...inline(
       [
         { id: 'target', label: 'what', format: 't.beads' },
-        { id: 'repr', before: 'as', label: 'representation', options: REPRS },
+        { id: 'repr', before: 'as', label: 'drawing', options: REPRS },
         { id: 'color', before: 'in', label: 'colour', optional: true },
       ],
       'Apply',
@@ -110,7 +110,7 @@ describe('inline fields', () => {
   it('reads params back as fields in order, with before-words, options, formats and what is required', () => {
     const spec: TestField[] = [
       { id: 'target', label: 'what', format: 't.beads' },
-      { id: 'repr', before: 'as', label: 'representation', options: REPRS },
+      { id: 'repr', before: 'as', label: 'drawing', options: REPRS },
       { id: 'opacity', label: 'opacity', slider: { min: 0, max: 1, step: 0.05 }, optional: true },
     ];
     const fields = formFields(paramsOf(spec), hintsOf(spec));
@@ -120,7 +120,7 @@ describe('inline fields', () => {
       ['opacity', 'slider', false, undefined],
     ]);
     expect(fields[0]?.format).toBe('t.beads');
-    expect(fields[1]?.options?.map((o) => o.value)).toEqual(['cartoon', 'sticks', 'spacefill']);
+    expect(fields[1]?.options?.map((o) => o.value)).toEqual(['outline', 'lines', 'filled']);
   });
 });
 
@@ -276,9 +276,9 @@ describe('CommandManager.query', () => {
 
   it("reads '<alias> <arguments>' as that command", () => {
     const { manager } = setup();
-    const q = manager.query('show as sticks red');
+    const q = manager.query('show as lines red');
     expect(q.direct?.command.id).toBe('look.show');
-    expect(q.direct?.tail).toBe('sticks red');
+    expect(q.direct?.tail).toBe('lines red');
   });
 
   it('keeps the start of a title a query; the longest alias that fits takes the arguments', () => {
@@ -313,17 +313,17 @@ describe('CommandManager.query', () => {
 describe('CommandInvocation', () => {
   it('starts from defaults and the typed tail, previews once complete, runs on Enter', async () => {
     const { manager, context, preview } = setup();
-    const r = manager.open('look.show', 'sticks');
+    const r = manager.open('look.show', 'lines');
     if (r.kind !== 'form') throw new Error('expected a form');
     const inv = r.invocation;
-    expect(inv.state.value.values).toMatchObject({ target: 'A:315', repr: 'sticks' });
+    expect(inv.state.value.values).toMatchObject({ target: 'A:315', repr: 'lines' });
     expect(inv.state.value.missing).toEqual([]);
-    expect(preview.set).toHaveBeenLastCalledWith('A:315 sticks');
+    expect(preview.set).toHaveBeenLastCalledWith('A:315 lines');
     const outcomes: string[] = [];
     const sub = manager.outcomes.subscribe((o) => outcomes.push(o.kind === 'done' ? `${o.result.message}` : o.kind));
     await inv.enter();
     sub.unsubscribe();
-    expect(context.asReadonly.value.log).toEqual(['show A:315 sticks -']);
+    expect(context.asReadonly.value.log).toEqual(['show A:315 lines -']);
     expect(outcomes).toEqual(['shown']);
     expect(manager.active.value).toBeUndefined();
     expect(preview.clear).toHaveBeenCalled();
@@ -332,14 +332,14 @@ describe('CommandInvocation', () => {
 
   it("reads a field's value after its before-word, up to the next one", () => {
     const { manager } = setup();
-    const r = manager.open('look.show', 'A:248-256, A:300 as spacefill in dark red');
+    const r = manager.open('look.show', 'A:248-256, A:300 as filled in dark red');
     if (r.kind !== 'form') throw new Error('expected a form');
     expect(r.invocation.state.value.values).toMatchObject({
       target: 'A:248-256, A:300',
-      repr: 'spacefill',
+      repr: 'filled',
       color: 'dark red',
     });
-    // A phrase that does not read is left for the rest: "as" before no representation.
+    // A phrase that does not read is left for the rest: "as" before no drawing.
     const loose = manager.open('look.show', 'A:300 as nothing');
     if (loose.kind !== 'form') throw new Error('expected a form');
     expect(loose.invocation.state.value.values.repr).toBeUndefined();
@@ -351,11 +351,11 @@ describe('CommandInvocation', () => {
     if (r.kind !== 'form') throw new Error('expected a form');
     const inv = r.invocation;
     expect(inv.state.value.field).toBe('repr');
-    inv.type('sp');
-    expect(inv.choices.value?.items.map((c) => c.value)).toEqual(['spacefill']);
-    expect(preview.set).toHaveBeenLastCalledWith('A:315 spacefill');
+    inv.type('fi');
+    expect(inv.choices.value?.items.map((c) => c.value)).toEqual(['filled']);
+    expect(preview.set).toHaveBeenLastCalledWith('A:315 filled');
     inv.accept();
-    expect(inv.state.value.values.repr).toBe('spacefill');
+    expect(inv.state.value.values.repr).toBe('filled');
     expect(inv.state.value.field).toBe('color');
     inv.close();
     expect(preview.clear).toHaveBeenCalled();
@@ -371,7 +371,7 @@ describe('CommandInvocation', () => {
     expect(inv.state.value.canAssist).toBe(false);
     inv.accept();
     expect(inv.state.value.error?.message).toBe('"A:900x" is not beads.');
-    inv.type('the gatekeeper');
+    inv.type('the keeper');
     expect(inv.state.value.canAssist).toBe(true);
     inv.type('A:100-120');
     inv.accept();
@@ -383,23 +383,23 @@ describe('CommandInvocation', () => {
       propose: vi.fn(async () => ({
         kind: 'values' as const,
         values: { beads: 'A:248-256,A:315' },
-        note: 'P-loop and T315',
+        note: 'Front loop and T315',
       })),
     };
     const { manager, context } = setup({ assistant });
-    const r = manager.open('view.select', 'the P-loop and the gatekeeper');
+    const r = manager.open('view.select', 'the front loop and the keeper');
     if (r.kind !== 'form') throw new Error('expected a form');
     const inv = r.invocation;
-    expect(inv.state.value.text).toBe('the P-loop and the gatekeeper');
+    expect(inv.state.value.text).toBe('the front loop and the keeper');
     expect(inv.state.value.canAssist).toBe(true);
     await inv.tab();
     expect(assistant.propose).toHaveBeenCalledWith(
-      expect.objectContaining({ text: 'the P-loop and the gatekeeper', field: 'beads' }),
+      expect.objectContaining({ text: 'the front loop and the keeper', field: 'beads' }),
       expect.any(AbortSignal),
     );
     expect(inv.state.value.values.beads).toBe('A:248-256, A:315');
     expect(inv.state.value.proposed).toEqual(['beads']);
-    expect(inv.state.value.note).toBe('P-loop and T315');
+    expect(inv.state.value.note).toBe('Front loop and T315');
     expect(context.asReadonly.value.log).toEqual([]);
     await inv.enter();
     expect(context.asReadonly.value.log).toEqual(['select A:248-256, A:315']);
@@ -419,7 +419,7 @@ describe('CommandInvocation', () => {
 
   it('blocks the run when the command cannot run any more', async () => {
     const { manager, context } = setup();
-    const r = manager.open('look.show', 'sticks');
+    const r = manager.open('look.show', 'lines');
     if (r.kind !== 'form') throw new Error('expected a form');
     context.set({ ...context.asReadonly.value, working: true });
     expect(r.invocation.state.value.blocked).toBe('Waits for the agent');
@@ -430,7 +430,7 @@ describe('CommandInvocation', () => {
 
   it('goes back a field on backspace, clearing values first', () => {
     const { manager } = setup();
-    const r = manager.open('look.show', 'sticks');
+    const r = manager.open('look.show', 'lines');
     if (r.kind !== 'form') throw new Error('expected a form');
     const inv = r.invocation;
     inv.focus('repr');
@@ -465,7 +465,7 @@ describe('forms that follow their values', () => {
     const context = new State<Ctx>({ selection: [], working: false, log: [] });
     const load: CommandDefinition<Ctx> = {
       id: 'load',
-      title: 'Load structure…',
+      title: 'Load sample…',
       category: 'Context',
       alias: 'load',
       params: (_c, v) => paramsOf(loadFields(v.source === 'ihm')),
@@ -492,24 +492,24 @@ describe('forms that follow their values', () => {
 
   it('builds the form again when a field that reshapes it is set or cleared, keeping the values it still has', async () => {
     const { manager, context } = setupLoad();
-    const r = manager.open('load', '8ZZE');
+    const r = manager.open('load', 'S-104');
     if (r.kind !== 'form') throw new Error('expected a form');
     const inv = r.invocation;
     expect(ids(inv.state.value.fields)).toEqual(['entry', 'source']);
     inv.set('source', 'ihm');
     expect(ids(inv.state.value.fields)).toEqual(['entry', 'model', 'source']);
     expect(inv.state.value.fields[0]?.label).toBe('Archive-IHM id');
-    expect(inv.state.value.values).toEqual({ entry: '8ZZE', source: 'ihm' });
+    expect(inv.state.value.values).toEqual({ entry: 'S-104', source: 'ihm' });
     expect(inv.state.value.field).toBe('model');
     inv.set('model', '2');
     inv.clear('source');
     expect(ids(inv.state.value.fields)).toEqual(['entry', 'source']);
     // Cleared, it stays on the field (Backspace), as every other field does.
     expect(inv.state.value.field).toBe('source');
-    expect(inv.state.value.values).toEqual({ entry: '8ZZE' });
+    expect(inv.state.value.values).toEqual({ entry: 'S-104' });
     inv.set('source', 'archive');
     await inv.confirm();
-    expect(context.asReadonly.value.log).toEqual(['load 8ZZE archive -']);
+    expect(context.asReadonly.value.log).toEqual(['load S-104 archive -']);
   });
 
   it('a form that fails to build for a value keeps the one it had, and says why', () => {
@@ -521,7 +521,7 @@ describe('forms that follow their values', () => {
       if (v.source === 'ihm') throw new Error('Archive-IHM is not available here.');
       return params?.(c, v) as ReturnType<NonNullable<typeof params>>;
     };
-    const r = manager.open('load', '8ZZE');
+    const r = manager.open('load', 'S-104');
     if (r.kind !== 'form') throw new Error('expected a form');
     r.invocation.set('source', 'ihm');
     expect(ids(r.invocation.state.value.fields)).toEqual(['entry', 'source']);
@@ -530,10 +530,10 @@ describe('forms that follow their values', () => {
 
   it('reshapes from the typed tail', () => {
     const { manager } = setupLoad();
-    const r = manager.open('load', '8ZZE from ihm');
+    const r = manager.open('load', 'S-104 from ihm');
     if (r.kind !== 'form') throw new Error('expected a form');
     expect(ids(r.invocation.state.value.fields)).toEqual(['entry', 'model', 'source']);
-    expect(r.invocation.state.value.values).toEqual({ entry: '8ZZE', source: 'ihm' });
+    expect(r.invocation.state.value.values).toEqual({ entry: 'S-104', source: 'ihm' });
   });
 
   it('finds presets by their words, never lists them unasked, and opens with their values', () => {
@@ -543,14 +543,14 @@ describe('forms that follow their values', () => {
     expect(manager.query('load').matches.map((m) => m.preset?.id ?? m.command.id)).toEqual(['load']);
     const ihm = manager.query('archive-ihm').matches;
     expect(ihm[0]?.preset?.id).toBe('ihm');
-    expect(manager.query('structure integrative').matches.map((m) => m.preset?.id)).toEqual(['ihm']);
+    expect(manager.query('sample integrative').matches.map((m) => m.preset?.id)).toEqual(['ihm']);
     const r = manager.open('load', undefined, 'ihm');
     if (r.kind !== 'form') throw new Error('expected a form');
     expect(ids(r.invocation.state.value.fields)).toEqual(['entry', 'model', 'source']);
     expect(r.invocation.state.value.values).toEqual({ source: 'ihm' });
     expect(manager.open('load', undefined, 'nope')).toEqual({
       kind: 'blocked',
-      reason: 'Load structure… has no "nope".',
+      reason: 'Load sample… has no "nope".',
     });
   });
 });

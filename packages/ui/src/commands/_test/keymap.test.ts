@@ -234,7 +234,7 @@ describe('keybinding scopes', () => {
       cmd('tree.open', { shortcut: { key: 'ArrowRight' }, scope: 'tree' }),
       cmd('canvas.only', { shortcut: { key: 'x' }, scope: 'canvas' }),
     ]);
-    const panel = el('panel:structure');
+    const panel = el('panel:sample');
     const tree = el('tree', panel);
     const leaf = el(undefined, tree);
     // One run at a time: each settles before the next key.

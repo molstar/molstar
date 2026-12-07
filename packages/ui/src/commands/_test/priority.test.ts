@@ -39,7 +39,7 @@ describe('a command’s priority', () => {
     const { m, ctx } = setup([
       cmd('undo', 'Undo', { category: 'History' }),
       cmd('files', 'Open files', { priority: whileEmpty(30) }),
-      cmd('entry', 'Download structure', { priority: whileEmpty(40) }),
+      cmd('entry', 'Download sample', { priority: whileEmpty(40) }),
       cmd('fixed', 'Always', { priority: () => 1 }),
     ]);
     let q = m.query('');
@@ -67,8 +67,8 @@ describe('a command’s priority', () => {
 
   it('ranks equal search matches by it, before category and title', () => {
     const { m, ctx } = setup([
-      cmd('a', 'Download density', { category: 'A' }),
-      cmd('b', 'Download structure', { category: 'B', priority: whileEmpty(40) }),
+      cmd('a', 'Download field', { category: 'A' }),
+      cmd('b', 'Download sample', { category: 'B', priority: whileEmpty(40) }),
     ]);
     expect(m.query('download').matches.map((x) => x.command.id)).toEqual(['b', 'a']);
     ctx.set({ loaded: 1 });
@@ -79,20 +79,20 @@ describe('a command’s priority', () => {
 describe('aliases', () => {
   it('a search finds a command by an alias, below a title that matches as well', () => {
     const { m } = setup([
-      cmd('pae', 'Fetch the PAE', { category: 'Quality' }),
-      cmd('entry', 'Download structure', {
+      cmd('map', 'Fetch the Map', { category: 'Quality' }),
+      cmd('entry', 'Download sample', {
         alias: ['fetch', 'load', 'open'],
         params: () => ({ ids: PD.Text('') }),
       }),
       cmd('files', 'Open files'),
     ]);
-    expect(m.query('fetch').matches.map((x) => x.command.id)).toEqual(['pae', 'entry']);
+    expect(m.query('fetch').matches.map((x) => x.command.id)).toEqual(['map', 'entry']);
     expect(m.query('load').matches.map((x) => x.command.id)).toEqual(['entry']);
     expect(m.query('open').matches.map((x) => x.command.id)).toEqual(['files', 'entry']);
     // an alias and words: that command, the words its tail
-    const q = m.query('fetch 1tqn');
+    const q = m.query('fetch s-101');
     expect(q.direct?.command.id).toBe('entry');
-    expect(q.direct?.tail).toBe('1tqn');
+    expect(q.direct?.tail).toBe('s-101');
   });
 });
 
@@ -100,13 +100,13 @@ describe('an alias with words (commands §4.3)', () => {
   const titled = (id: string, title: string, alias?: string[], params = true) =>
     cmd(id, title, { ...(alias ? { alias } : {}), ...(params ? { params: () => ({ x: PD.Text('') }) } : {}) });
   const { m } = setup([
-    titled('entry', 'Download structure', ['fetch', 'load', 'open', 'download']),
-    titled('density', 'Download density', ['map']),
-    titled('pae.fetch', 'Fetch the PAE', ['pae']),
-    titled('pae.show', 'Open the PAE plot', ['pae', 'confidence']),
-    titled('pae.strips', 'PAE confidence strips'),
+    titled('entry', 'Download sample', ['fetch', 'load', 'open', 'download']),
+    titled('field', 'Download field', ['map']),
+    titled('map.fetch', 'Fetch the Map', ['map']),
+    titled('map.show', 'Open the Map plot', ['map', 'confidence']),
+    titled('map.strips', 'Map confidence strips'),
     titled('console', 'Open the command console'),
-    titled('mvs', 'Load MolViewSpec'),
+    titled('mvs', 'Load MultiViewSpec'),
     titled('export', 'Export', ['export', 'screenshot']),
     cmd('grab', 'Take a picture', { alias: ['snap'] }),
   ]);
@@ -116,19 +116,19 @@ describe('an alias with words (commands §4.3)', () => {
   };
 
   it('yields to another command the whole text names: the list, that one first', () => {
-    expect(first('fetch pae')).toEqual({ direct: undefined, top: 'pae.fetch' });
+    expect(first('fetch map')).toEqual({ direct: undefined, top: 'map.fetch' });
     expect(first('open console')).toEqual({ direct: undefined, top: 'console' });
     expect(first('load mvs')).toEqual({ direct: undefined, top: 'mvs' });
-    expect(first('load density')).toEqual({ direct: undefined, top: 'density' });
-    expect(first('pae strips')).toEqual({ direct: undefined, top: 'pae.strips' });
-    expect(first('confidence strips')).toEqual({ direct: undefined, top: 'pae.strips' });
+    expect(first('load field')).toEqual({ direct: undefined, top: 'field' });
+    expect(first('map strips')).toEqual({ direct: undefined, top: 'map.strips' });
+    expect(first('confidence strips')).toEqual({ direct: undefined, top: 'map.strips' });
   });
 
   it('takes the words when they name nothing else', () => {
-    const q = m.query('download 1cbs');
+    const q = m.query('download s-102');
     expect(q.direct?.command.id).toBe('entry');
-    expect(q.direct?.tail).toBe('1cbs');
-    expect(m.query('fetch 1tqn').direct?.command.id).toBe('entry');
+    expect(q.direct?.tail).toBe('s-102');
+    expect(m.query('fetch s-101').direct?.command.id).toBe('entry');
   });
 
   it('a search finds a command by an alias in no title', () => {

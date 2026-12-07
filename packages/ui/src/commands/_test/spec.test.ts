@@ -192,14 +192,14 @@ describe('values', () => {
 });
 
 describe('the open form', () => {
-  const REPRS = ['cartoon', 'sticks'].map((r) => ({ value: r, label: r }));
+  const REPRS = ['outline', 'lines'].map((r) => ({ value: r, label: r }));
   const show: CommandDefinition<Ctx> = {
     id: 'look.show',
     title: 'Show as…',
     category: 'Look',
     alias: 'show as',
     when: (c) => (c.working ? 'Waits for the agent' : true),
-    ...inline([{ id: 'repr', before: 'as', label: 'representation', options: REPRS }], 'Apply'),
+    ...inline([{ id: 'repr', before: 'as', label: 'drawing', options: REPRS }], 'Apply'),
     preview: (v) => `${v.repr}`,
     run: (v, c) => {
       c.log.push(`show ${v.repr}`);
@@ -209,14 +209,14 @@ describe('the open form', () => {
 
   it('blocked appears and clears with `when`; the preview and the run come back', async () => {
     const { manager, context, preview } = make([show]);
-    const inv = form(manager, 'look.show', 'sticks');
-    expect(preview.set).toHaveBeenLastCalledWith('sticks');
+    const inv = form(manager, 'look.show', 'lines');
+    expect(preview.set).toHaveBeenLastCalledWith('lines');
     context.set({ ...context.value, working: true });
     expect(inv.state.value.blocked).toBe('Waits for the agent');
     expect(preview.clear).toHaveBeenCalled();
     context.set({ ...context.value, working: false });
     expect(inv.state.value.blocked).toBeUndefined();
-    expect(preview.set).toHaveBeenLastCalledWith('sticks');
+    expect(preview.set).toHaveBeenLastCalledWith('lines');
     expect((await inv.confirm())?.message).toBe('shown');
   });
 
@@ -444,8 +444,8 @@ describe('matching', () => {
       alias: ['align', 'superpose'],
       ...inline(
         [
-          { id: 'moving', label: 'structure' },
-          { id: 'fixed', before: 'onto', label: 'structure' },
+          { id: 'moving', label: 'sample' },
+          { id: 'fixed', before: 'onto', label: 'sample' },
         ],
         'Align',
       ),
@@ -460,7 +460,7 @@ describe('matching', () => {
   it('a blocked direct match is listed first, then what the whole text matches', () => {
     const addRepr: CommandDefinition<Ctx> = {
       id: 'look.add',
-      title: 'Add representation…',
+      title: 'Add drawing…',
       category: 'Look',
       alias: 'add',
       when: () => 'No scene in view.',
@@ -469,7 +469,7 @@ describe('matching', () => {
     };
     const other: CommandDefinition<Ctx> = {
       id: 't.other',
-      title: 'Load and add sticks',
+      title: 'Load and add lines',
       category: 'Test',
       run: () => ({}),
     };
@@ -485,12 +485,12 @@ describe('matching', () => {
     // The whole of another alias is that command, not "add" with an argument.
     expect(manager.query('add scene').direct).toBeUndefined();
     expect(manager.query('add scene').matches[0]?.command.id).toBe('scene.new');
-    expect(manager.query('add scene Heme').direct?.command.id).toBe('scene.new');
-    const q = manager.query('add cartoon');
-    expect(q.direct).toMatchObject({ command: { id: 'look.add' }, blocked: 'No scene in view.', tail: 'cartoon' });
+    expect(manager.query('add scene Tag').direct?.command.id).toBe('scene.new');
+    const q = manager.query('add outline');
+    expect(q.direct).toMatchObject({ command: { id: 'look.add' }, blocked: 'No scene in view.', tail: 'outline' });
     expect(q.matches.map((m) => m.command.id)).toEqual(['look.add']);
     // the whole text names another command (its title): that one, listed, not "add" with words (commands §4.3)
-    const named = manager.query('add sticks');
+    const named = manager.query('add lines');
     expect(named.direct).toBeUndefined();
     expect(named.matches[0]?.command.id).toBe('t.other');
   });
