@@ -38,3 +38,6 @@ where. Nothing here is final until the authors read it.
   State tree and (by its log line) History.
 - ADOPT's browser case for the mark not built (Struct\* has no browser tier; a config change is a hot file): checked by
   the orchestrator in the preview instead.
+- Asked of the authors from the novice pass: Shift+Home/End as moves; a select opening with the focus on its option,
+  not its search; "⌘F" and "⌘K" captions named "Search", "Commands" under the key exception; a partly hidden parent's
+  eye reading hidden (the tree spec's two states).

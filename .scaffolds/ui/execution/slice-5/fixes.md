@@ -11,6 +11,31 @@ From the orchestrator's look (2026-12-07, overnight; the authors' look deferred)
 - A parent eye's press says only one child in the status line ("Shown 'Ball & Stick'" after Components' press): it
   names the row pressed: FIXES.
 
+From the novice pass (2026-12-07: two agents, the stories and Struct\*'s viewer with 1cbs pasted; each bug below
+reproduced by the orchestrator in the pane unless marked "check"):
+
+- A listbox (`OptionList`, many) after Shift+click keeps the focus on the anchor, not the row clicked (the tree moves
+  it; M2: the cursor stays on the pressed row), so Shift+↓ then shrinks the range: FIXES-2-UI.
+- The rail's Tab stop is a tab other than the selected one (`Shell/Rail` Changed: Layers selected, Home tabbable):
+  FIXES-2-UI.
+- The playback stepper's scene list: ↓ in its filter does nothing (only Tab reaches the list); the list opens at the
+  top, the current scene out of view, Tab landing on the first: FIXES-2-UI.
+- Check: a row's focus ring clipped to a line in the listbox and the scene list (a full box in the grouped list);
+  the stepper's list icon looking like a trigger and doing nothing: FIXES-2-UI.
+- Struct\*: a bad paste ("this is not a structure", mmCIF) says "Cannot read properties of undefined (reading 'cell')":
+  FIXES-2-STRUCT.
+- Struct\*: the Scene eyes expose no state (no `aria-pressed`) and two rows' eyes share a name ("Show or hide Ball &
+  Stick" under Ligand and under Water): FIXES-2-STRUCT.
+- Check, Struct\*: Home › Paste data's Data field has no accessible name; Illumination's rows look live while it is off;
+  the effect order's numbers unexplained; the Visuals menu clipped at the window's right edge; Snapshots (empty) shows
+  "+ Add" twice: FIXES-2-STRUCT.
+- For Struct\*'s authors (filed in its TODO): the status toast's Undo gone in about 5 s; scene search results without
+  their parent; the state tree's "String", "CIF File"; Lighting's Shadow beside Illumination's Shadow enable; no
+  state-snapshot command in the palette; a second copy of a structure loaded without a word; the inspector cramped at
+  1024 × 768.
+- Asked of the authors (gaps): Shift+Home/End as moves; a select opening with the focus on its option, not its
+  search; "⌘F", "⌘K" captions under the key exception; a partly hidden parent's eye reading as hidden.
+
 ## Carried
 
 - From slice-4: `Tree` and `VirtualList` have no Shift+↑↓ extend (`ListSelection.extendFrom` is there for them):
