@@ -179,7 +179,7 @@ async function walk(plugin: StructPlugin, host: HTMLElement, step: Options['step
   await tick();
   if (step === 'fetched') return;
   await plugin.settle();
-  row()?.querySelector<HTMLButtonElement>('button[aria-label="Show or hide Assembly symmetry"]')?.click();
+  row()?.querySelector<HTMLButtonElement>('button[aria-label="Show Assembly symmetry"]')?.click();
   await plugin.settle();
   const color = () => body()?.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Color by cluster"]');
   for (let i = 0; i < 60 && !color(); i++) await frame();

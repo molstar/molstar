@@ -117,7 +117,9 @@ describe("ANVIL's Scene other row", () => {
     // Fit… opens `anvil.fit`'s form in the command menu, its values the membrane's settings
     expect(button(body()!, 'Fit…')).toBeDefined();
     // the eye hides it: Off, its thickness kept
-    await click(button(membraneRow()!, 'Show or hide Membrane'));
+    expect(button(membraneRow()!, 'Hide Membrane')!.getAttribute('aria-pressed')).toBe('false');
+    await click(button(membraneRow()!, 'Hide Membrane'));
+    expect(button(membraneRow()!, 'Show Membrane')!.getAttribute('aria-pressed')).toBe('true');
     expect(membraneRow()!.textContent).toMatch(/Off · \d+(\.\d)? Å thick/);
   });
 
