@@ -8,8 +8,9 @@
 
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { flush } from '@molstar/ui/dom';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { defaultPlugin, microtasks, mountViewer } from './fixture.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { followChangedViews } from '../changed-marks.js';
+import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 import { failedCell } from './state-tree-fixture.js';
 
 // The views changed out of sight (viewer › Layout, Changed marks): the Log under History on a warning or an error,
@@ -96,5 +97,42 @@ describe('changed views', () => {
     await microtasks();
     // its failure is an error in the log too
     expect(changed()).toEqual(['core.tab.history', 'core.tab.state-tree']);
+  });
+
+  it('the State tree derives no node list while its tab is unopened, and a failure is still told', async () => {
+    await open();
+    const nodes = vi.spyOn(plugin.models.stateTree, 'nodes', 'get');
+    await load1cbs(plugin);
+    await failedCell(plugin);
+    await microtasks();
+    expect(changed()).toContain('core.tab.state-tree');
+    expect(nodes).not.toHaveBeenCalled();
+  });
+
+  it('stopping the follower stops the marks', async () => {
+    const marked: string[] = [];
+    const stop = followChangedViews(plugin, { markChanged: (ref) => void marked.push(ref) }, () => true);
+    warn();
+    await microtasks();
+    expect(marked).toEqual(['core.tab.history']);
+    stop();
+    warn();
+    plugin.models.log.write({ text: 'Failed', kind: 'error', source: 'data' });
+    plugin.models.log.flush();
+    await plugin.commands.run('snapshot.add', { title: 'After' });
+    await microtasks();
+    expect(marked).toEqual(['core.tab.history']);
+  });
+
+  it('closing the viewer stops its marks', async () => {
+    await open();
+    const shell = m!.viewer.shell;
+    const mark = vi.spyOn(shell, 'markChanged');
+    await m!.close();
+    m = undefined;
+    warn();
+    await plugin.commands.run('snapshot.add', { title: 'After close' });
+    await microtasks();
+    expect(mark).not.toHaveBeenCalled();
   });
 });

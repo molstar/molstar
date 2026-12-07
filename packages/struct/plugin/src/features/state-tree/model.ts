@@ -101,6 +101,20 @@ export class StateTreeModel {
     return selectNodes(selector, this.nodes) as StateNode[];
   }
 
+  /**
+   * The cells that failed now among `refs` (all cells: none given), read off the engine's cells: no node list is made, so
+   * a follower of failures derives nothing while nobody reads the tree.
+   */
+  failedAmong(refs?: readonly Ref[]): Ref[] {
+    const state = this.engine().state.data;
+    const transient = transientCells(state);
+    const failed = (ref: Ref) => {
+      const cell = state.cells.get(ref);
+      return cell?.status === 'error' && !transient?.isTransient(state.tree.transforms.get(ref));
+    };
+    return [...(refs ?? state.cells.keys())].filter(failed);
+  }
+
   /** How many cells failed: the page's toolbar count. */
   get failed(): number {
     return this.nodes.filter((n) => n.failed).length;

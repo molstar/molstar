@@ -55,6 +55,17 @@ export function followChangedViews(
   );
 
   // Snapshots: a step that was not there (a step's id is its take of the key: a retake is another)
+  // a step the person's own undo, redo or jump brings back is theirs, not from elsewhere: nothing is marked while one
+  // settles
+  let moving = false;
+  const moved = plugin.events.command.subscribe((e) => {
+    if (e.id !== 'history.undo' && e.id !== 'history.redo' && e.id !== 'history.go') return;
+    moving = true;
+    void plugin.settle().then(() => {
+      moving = false;
+    });
+  });
+  stops.push(() => moved.unsubscribe());
   const snapshots = plugin.models.snapshots;
   if (snapshots) {
     let seen = new Set(snapshots.steps.value.map((s) => s.id));
@@ -62,7 +73,7 @@ export function followChangedViews(
       listen(snapshots.steps, () => {
         const now = new Set(snapshots.steps.value.map((s) => s.id));
         for (const id of now) {
-          if (!seen.has(id)) {
+          if (!seen.has(id) && !moving) {
             mark(ChangedViewIds.snapshots);
             break;
           }
@@ -72,21 +83,25 @@ export function followChangedViews(
     );
   }
 
-  // the State tree: a cell that fails
+  // the State tree: a cell that fails. Read off the written cells' status (`failedAmong`), never the node list: the
+  // tree derives nothing while its tab is unopened.
   const tree = 'stateTree' in plugin.models ? plugin.models.stateTree : undefined;
   if (tree) {
-    const failed = () => new Set(tree.nodes.filter((n) => n.failed).map((n) => n.ref));
-    let seen = failed();
+    const failed = new Set(tree.failedAmong());
     stops.push(
       listen(tree.revision, () => {
-        const now = failed();
-        for (const ref of now) {
-          if (!seen.has(ref)) {
-            mark(ChangedViewIds.state);
-            break;
+        const { changed, removed } = tree.revision.value;
+        for (const ref of removed) failed.delete(ref);
+        const now = new Set(tree.failedAmong(changed));
+        let fresh = false;
+        for (const ref of changed) {
+          if (!now.has(ref)) failed.delete(ref);
+          else if (!failed.has(ref)) {
+            failed.add(ref);
+            fresh = true;
           }
         }
-        seen = now;
+        if (fresh) mark(ChangedViewIds.state);
       }),
     );
   }
