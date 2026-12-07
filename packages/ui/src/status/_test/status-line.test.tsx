@@ -27,10 +27,13 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-/** What the announcer said (dom §7): its messages, a line each. */
+/** What the announcer said since the last read (dom §7): its messages, a line each; read, the region is emptied. */
 function said(): string[] {
   flushAnnouncements();
-  return [...(announcerRegion()?.children ?? [])].map((c) => c.textContent ?? '');
+  const region = announcerRegion();
+  const out = [...(region?.children ?? [])].map((c) => c.textContent ?? '');
+  region?.replaceChildren();
+  return out;
 }
 
 function mount(child: () => Child) {
@@ -84,7 +87,8 @@ describe('StatusLine', () => {
     expect(said()).toEqual(['Loaded notes']);
     status.post('Loaded notes', 'success');
     flush();
-    expect(said()).toEqual(['Loaded notes\u00a0']);
+    // said again (a new node), the model's no-break space trimmed
+    expect(said()).toEqual(['Loaded notes']);
     expect(host.querySelector('[data-kind="success"]')?.textContent).toContain('Loaded notes');
     // 3 s by default (a setting)
     vi.advanceTimersByTime(2900);

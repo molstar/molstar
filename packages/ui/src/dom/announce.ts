@@ -8,7 +8,8 @@
 // per document, made on first use at the body's end, visually hidden by its own style (no stylesheet needed: a page
 // that adopted none still hides it). A call empties the region at once and writes its words in the next frame, each
 // message a node of its own: the region exists before its words (a region made with its words is not read) and the
-// same words again are a new node, said again. Several calls in a frame are said together, a repeat in it once.
+// same words again are a new node, said again. Several calls in a frame are said together, a repeat in it once (its
+// words trimmed: a model's trailing no-break space, its own way of saying a repeat again, is the same words).
 
 import { cancelFrameCallback, requestFrameCallback } from './frame.js';
 import { getScope, type ViewScope } from './scope.js';
@@ -46,6 +47,7 @@ let frame: number | undefined;
  * Nothing is said for empty words, without a document, or for a disposed scope.
  */
 export function announce(text: string, options?: AnnounceOptions): void {
+  text = text.trim();
   if (!text) return;
   const scope = options?.scope ?? getScope();
   if (scope?.disposed) return;

@@ -68,11 +68,13 @@ describe('announce', () => {
     expect(region.firstElementChild).not.toBe(first);
   });
 
-  it('several calls in a frame are said together, a repeat in it once; empty words say nothing', () => {
+  it('several calls in a frame are said together, a repeat in it once (trimmed); empty words say nothing', () => {
     announce('Copied');
     announce('');
+    announce(' \u00a0');
     announce('3 selected');
-    announce('Copied');
+    // a model's repeat (a trailing no-break space) and another part's same words: once
+    announce('Copied\u00a0');
     tick();
     expect(lines(announcerRegion())).toEqual(['Copied', '3 selected']);
   });
