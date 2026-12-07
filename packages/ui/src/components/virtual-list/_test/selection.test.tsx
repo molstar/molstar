@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeyPlatform } from '../../../commands/keys.js';
 import { flush, render } from '../../../dom/index.js';
 import { ListSelection } from '../../../selection/list-selection.js';
@@ -308,6 +308,32 @@ describe('VirtualList with a selection: a row made anew', () => {
       expect(row('b')).not.toBe(before);
       expect(document.activeElement).toBe(row(n === 1 ? 'b' : 'c'));
     }
+    dispose();
+  });
+});
+
+describe('VirtualList with a selection: its role and name', () => {
+  it('is a listbox by default; a list with no name is warned about', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const items = state<readonly string[]>(['a', 'b']);
+    const selected = state<ReadonlySet<string>>(new Set());
+    const selection = new ListSelection<string>({
+      port: { value: selected, set: (k) => selected.set(new Set(k)), clear: () => selected.set(new Set()) },
+      rows: () => items.value,
+    });
+    const container = document.createElement('div');
+    document.body.append(container);
+    const dispose = render(
+      () => (
+        <VirtualList items={items.asReadonly} itemKey={(k) => k} selection={selection}>
+          {(k) => <ViewRow role="option" tabIndex={-1} label={k} />}
+        </VirtualList>
+      ),
+      container,
+    );
+    flush();
+    expect(container.querySelector('[role="listbox"][aria-multiselectable="true"]')).not.toBeNull();
+    expect(warn).toHaveBeenCalledTimes(1);
     dispose();
   });
 });

@@ -80,7 +80,9 @@ export function VirtualList<T, K = unknown>(props: {
   class?: string;
   /** Reaches into its parent's side padding (`ScrollArea`'s `edge`): a list that fills a panel. */
   edge?: boolean;
+  /** The rows' container's role: with a `selection`, `listbox` by default. */
   role?: string;
+  /** The list's name: required with a `selection` (a focusable widget; warned about without one). */
   'aria-label'?: string;
   /** The element that holds the rows (the one with `role`): a tree binds its keyboard there (`TreeNavigation`). */
   contentRef?: (el: HTMLElement) => void;
@@ -147,6 +149,9 @@ export function VirtualList<T, K = unknown>(props: {
   props.ref?.(list.handle);
   // The selection (`selection`): each row's key by its element, a press read by one listener on the window.
   const selection = props.selection;
+  // A list that selects is a focusable widget (a listbox by default): it needs a name
+  if (selection && !props['aria-label'])
+    console.warn('VirtualList: a list with a selection has no name (`aria-label`); a screen reader reads it unnamed.');
   const rowKeys = new WeakMap<Element, K>();
   // A member's place in its run of members among the items (`data-block`: first, middle, last; none alone), so a run is
   // one block (tree §1's drawing) whatever the window's DOM holds. The index by key is made once per items.
@@ -327,7 +332,7 @@ export function VirtualList<T, K = unknown>(props: {
       edge={props.edge}
       fade={false}
       viewportRef={(el) => list.attach(el)}
-      role={props.role}
+      role={props.role ?? (selection ? 'listbox' : undefined)}
       aria-label={props['aria-label']}
       aria-multiselectable={selection ? 'true' : undefined}
       ref={(el: HTMLElement) => {
