@@ -209,7 +209,8 @@ export function VirtualList<T, K = unknown>(props: {
     list.handle.scrollToIndex(i);
     rowEls.get(key)?.focus({ preventScroll: true });
   };
-  // A pointer press under way: the focus it moves is the pressed row's, never sent on to the last member.
+  // A press under way, until its click (a touch sends its mousedown and focus after its pointerup), a key, a cancel or
+  // the focus leaving the list: the focus it moves is the pressed one's, never sent on to the stop.
   let pressing = false;
   /**
    * A focus coming onto the list itself from outside (a Tab while the stop's row is not made; not a press) goes on to
@@ -233,7 +234,9 @@ export function VirtualList<T, K = unknown>(props: {
   /** The focus leaving the list: the stop is where Tab comes back in. */
   const focusOut = (e: FocusEvent) => {
     const to = e.relatedTarget;
-    if (!(to instanceof Node && content!.contains(to))) syncStop(false);
+    if (to instanceof Node && content!.contains(to)) return;
+    pressing = false;
+    syncStop(false);
   };
   const member = (row: Element, key: K) => {
     rowKeys.set(row, key);
@@ -340,8 +343,10 @@ export function VirtualList<T, K = unknown>(props: {
           on<FocusEvent>(el, 'focusin', focusIn);
           on<FocusEvent>(el, 'focusout', focusOut);
           on(el, 'pointerdown', () => (pressing = true));
-          on(el.ownerDocument, 'pointerup', () => (pressing = false), { capture: true });
-          on(el.ownerDocument, 'pointercancel', () => (pressing = false), { capture: true });
+          const released = () => (pressing = false);
+          on(el.ownerDocument, 'click', released, { capture: true });
+          on(el, 'keydown', released, { capture: true });
+          on(el.ownerDocument, 'pointercancel', released, { capture: true });
           watch([props.items, selection.value], () => syncStop());
         }
         props.contentRef?.(el);

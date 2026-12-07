@@ -122,6 +122,28 @@ describe('GroupedList selection', () => {
     t.dispose();
   });
 
+  it('a tap focuses the row tapped: the focus a touch sends after its pointerup is not sent on to the last member', () => {
+    const t = mountSelecting({ a: 3 }, ['a2']);
+    const a0 = t.item('a0')!;
+    // a touch: pointerdown, pointerup, then the compatibility mousedown's focus, then the click
+    a0.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    a0.focus();
+    flush();
+    expect(document.activeElement).toBe(a0);
+    t.press('a0');
+    expect(document.activeElement).toBe(a0);
+    expect(t.members()).toEqual(['a0']);
+    // the press over: a later focus coming in rings the last member again
+    a0.blur();
+    t.selected.set(new Set(['a1']));
+    flush();
+    a0.focus();
+    flush();
+    expect(document.activeElement).toBe(t.item('a1'));
+    t.dispose();
+  });
+
   it('Mod+A takes every shown row; Escape clears, then goes on', () => {
     const t = mountSelecting({ a: 2, b: 1 });
     t.press('a0');

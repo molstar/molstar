@@ -76,8 +76,9 @@ under their heads and its rows opening a body in place. Code comments cite its s
   other one block, the corners square where they meet (`data-block`, written from the column: a head or an open body
   between two members breaks the run); a row lit from elsewhere (`lit`, the row `hovered` names) the lit step; the focus
   a ring inside the focused row only, hidden after a pointer press until a key. Tab into the list rings the last member
-  when one is shown. The `hovered` row is written on a pointer over a row only when it changes, cleared when its row
-  leaves the rows and when the list goes, if it is still the one written.
+  when one is shown; a press's focus is never sent on (a press lasts until its click: a touch sends its focus after its
+  pointerup). The `hovered` row is written on a pointer over a row only when it changes, cleared when its row leaves the
+  rows and when the list goes, if it is still the one written.
 - **In a tree's roles**: a head a treeitem of level 1, a row of level 2 with its place in its group (`aria-posinset`,
   `aria-setsize`, written as laid out: a screen reader counts the group, not the window), a row's body a treeitem of
   level 3 under it (one of one), so a tree's reading mode and keys reach it; axe passes
