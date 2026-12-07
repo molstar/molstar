@@ -184,11 +184,11 @@ export function OptionList(props: {
   /**
    * A list of many (styles §10): the app's selection (its port); the options' members drawn and picked through the
    * grammar (selection §1, as a tree's rows: tree §1) over the options as shown (a search's matches, open groups; not
-   * the unavailable), built here, where the shown options are known; the list staying open. `aria-multiselectable`; each member `aria-selected`, the selected fill only;
-   * a press is `fromPointer` (Shift extends, Mod toggles, else a click) and focuses the option pressed, Shift+↑↓ moves and ranges to the option moved
-   * to (`extendFrom`), Mod+A `fromKey`. Escape closes the list and
-   * keeps the selection: the list is a layer, and its dismissal comes first (keys K2, shell §4); the selection is the
-   * app's (often the canvas's), never wiped from a popup.
+   * the unavailable), built here, where the shown options are known; the list staying open. `aria-multiselectable`;
+   * each member `aria-selected`, the selected fill only; a press is `fromPointer` (Shift extends, Mod toggles, else a
+   * click) and focuses the option pressed; Shift+↑↓, Shift+Home and Shift+End move and range to the option moved to
+   * (`extendFrom`), Mod+A `fromKey`. Escape closes the list and keeps the selection: the list is a layer, and its
+   * dismissal comes first (keys K2, shell §4); the selection is the app's (often the canvas's), never wiped from a popup.
    */
   selection?: SelectionPort<string>;
   onClose(): void;
@@ -452,18 +452,20 @@ export function OptionList(props: {
     if (field && at === field) {
       // from the search: ArrowDown into the matches, the field's own keys otherwise (Shift+↓ selects its text)
       if (e.key !== 'ArrowDown' || e.shiftKey) return;
-    } else if (
-      many &&
-      (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
-      e.shiftKey &&
-      !(e.altKey || e.ctrlKey || e.metaKey)
-    ) {
-      // Shift+↑↓ in a list of many: the focus to the next option that way (over a group's head), the selection ranged
-      // to it (selection §1, `extendFrom`: from the anchor, else from the option left; from a head, a click)
-      const step = e.key === 'ArrowDown' ? 1 : -1;
-      let j = i + step;
-      while (j >= 0 && j < all.length && !optionValues.has(all[j])) j += step;
-      const to = i < 0 ? undefined : all[j];
+    } else if (many && RangeKeys.has(e.key) && e.shiftKey && !(e.altKey || e.ctrlKey || e.metaKey)) {
+      // Shift+↑↓ in a list of many: the focus to the next option that way (over a group's head), Shift+Home and
+      // Shift+End to the first and last option shown; the selection ranged to it (selection §1, `extendFrom`: from the
+      // anchor, else from the option left; from a head, a click)
+      let to: HTMLElement | undefined;
+      if (e.key === 'Home' || e.key === 'End') {
+        const options = all.filter((b) => optionValues.has(b));
+        to = e.key === 'Home' ? options[0] : options[options.length - 1];
+      } else {
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        let j = i + step;
+        while (j >= 0 && j < all.length && !optionValues.has(all[j])) j += step;
+        to = i < 0 ? undefined : all[j];
+      }
       const value = to && optionValues.get(to);
       if (to && value !== undefined) {
         to.focus();
@@ -514,6 +516,9 @@ export function OptionList(props: {
   });
   return list;
 }
+
+/** The keys that move with Shift and range in a list of many (selection §1). */
+const RangeKeys: ReadonlySet<string> = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
 /** The last member of a selection (the last added), if any. */
 function lastOf<K>(keys: ReadonlySet<K>): K | undefined {

@@ -766,12 +766,14 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
           },
           focus: (key) => nav.focusIndex(navIndex.get(key)!),
           extend: (from, step) => {
-            // to the next row that way, over heads and bodies (heads are never members, list §3)
+            // to the next row that way, or the first or last row, over heads and bodies (heads are never members, list §3)
             const k = from.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey;
             const i = k === undefined ? undefined : navIndex.get(k);
             if (i === undefined || !selection) return;
-            let j = i + step;
-            while (j >= 0 && j < navKeys.length && navKeys[j].charCodeAt(0) !== 114 /* r */) j += step;
+            // Shift+Home and Shift+End: from the first or last entry, inward to the nearest row
+            const by = step === 'first' ? 1 : step === 'last' ? -1 : step;
+            let j = step === 'first' ? 0 : step === 'last' ? navKeys.length - 1 : i + by;
+            while (j >= 0 && j < navKeys.length && navKeys[j].charCodeAt(0) !== 114 /* r */) j += by;
             if (j < 0 || j >= navKeys.length) return;
             nav.focusIndex(j);
             selection.extendFrom(k!.charCodeAt(0) === 114 ? k!.slice(2) : undefined, navKeys[j].slice(2));

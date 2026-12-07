@@ -221,7 +221,7 @@ const Rows = [
     },
   },
   {
-    name: 'Home and End move the focus to the ends, Shift or not, the selection unchanged',
+    name: 'Home and End move the focus to the ends, the selection unchanged',
     async run(t, a) {
       const last = t.keys[t.keys.length - 1];
       const first = t.first ?? ((el: Element | null) => !!el && t.row(t.keys[0]).contains(el));
@@ -231,11 +231,27 @@ const Rows = [
       expect(t.focused()).toBe(last);
       await a.key({ key: 'Home' });
       expect(first(document.activeElement)).toBe(true);
-      // the grammar names no Shift+Home: a move
-      await a.focus(t.keys[2]);
-      await a.key({ key: 'End', shiftKey: true });
-      expect(t.focused()).toBe(last);
       expectMembers(t, k(t, 2));
+    },
+  },
+  {
+    name: 'Shift+Home and Shift+End range from the anchor to the first and last row; with no anchor, from the focus',
+    async run(t, a) {
+      const n = t.keys.length;
+      await a.click(t.keys[3]);
+      await a.focus(t.keys[3]);
+      expect((await a.key({ key: 'End', shiftKey: true })).defaultPrevented).toBe(true);
+      expect(t.focused()).toBe(t.keys[n - 1]);
+      expectMembers(t, range(t, 3, n - 1));
+      // the anchor kept: the other end ranges from the same row, to the first row (never a head before it)
+      expect((await a.key({ key: 'Home', shiftKey: true })).defaultPrevented).toBe(true);
+      expect(t.focused()).toBe(t.keys[0]);
+      expectMembers(t, range(t, 0, 3));
+      // the selection changed from outside: the range starts at the row the focus was on
+      await t.replace(k(t, 9));
+      await a.focus(t.keys[5]);
+      await a.key({ key: 'End', shiftKey: true });
+      expectMembers(t, range(t, 5, n - 1));
     },
   },
   {

@@ -661,10 +661,10 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
 - **A list's keys**: ↑/↓ (Home, End) move through the rows of layers, the State tree and notes; Enter opens (picks);
   Space shows or hides a row with an eye (tree §1, `onShowHide`), else picks; a right-click (Shift+F10, the menu key)
   opens the row's "…" menu. A list with a selection (`Tree`, `VirtualList`, a multi `OptionList`: selection §1): a press
-  selects the row alone, Shift+press the rows from the anchor, Mod+press toggles; Shift+↑↓ moves and ranges to the row
-  moved to; Mod+A selects every shown row; Escape clears, and with nothing selected goes on to the next rung; a list in
-  a layer (a multi `OptionList`) closes on Escape and keeps the selection; a single pick's tree (`selectionOfOne`) takes
-  neither Mod+A nor Escape.
+  selects the row alone, Shift+press the rows from the anchor, Mod+press toggles; Shift+↑↓ (Shift+Home, Shift+End) moves
+  and ranges to the row moved to; Mod+A selects every shown row; Escape clears, and with nothing selected goes on to the
+  next rung; a list in a layer (a multi `OptionList`) closes on Escape and keeps the selection; a single pick's tree
+  (`selectionOfOne`) takes neither Mod+A nor Escape.
 - **The toast** (`StatusPill`): its time a subtle ring around its first action (Undo), about 3 s, longer for a long
   message or a costly step, held while hovered: status §1, §2.
 - **Standard icons in menus**: a command menu row's picture is a monochrome glyph of the icon registry (a preset's rows

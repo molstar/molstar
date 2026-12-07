@@ -127,8 +127,9 @@ export class ListSelection<K> {
   }
 
   /**
-   * A Shift+↑↓ move from the row `from` to the row `to` (selection §1): `extend(to)`, the anchor first set to `from` when
-   * there is none shown (the range starts where the focus was). `from` undefined or not shown: `extend(to)` alone.
+   * A Shift+↑↓ (Shift+Home, Shift+End) move from the row `from` to the row `to` (selection §1): `extend(to)`, the
+   * anchor first set to `from` when there is none shown (the range starts where the focus was). `from` undefined or not
+   * shown: `extend(to)` alone.
    */
   extendFrom(from: K | undefined, to: K): void {
     const rows = this.#rows();

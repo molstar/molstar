@@ -235,6 +235,8 @@ const OnePick = {
     'one pick: no toggle, no range (a press picks)',
   'Shift+↑↓ move the focus and range from the anchor to the row moved to': 'one pick: Shift+↑↓ is a move',
   'Shift+↑↓ with no anchor range from the row the focus was on; a held key goes on': 'one pick: Shift+↑↓ is a move',
+  'Shift+Home and Shift+End range from the anchor to the first and last row; with no anchor, from the focus':
+    'one pick: Shift+Home and Shift+End are moves',
   'Mod+A selects every shown row': 'one pick: it takes no list key',
   'a change of the selection from outside forgets the anchor': 'one pick: no range, no anchor to forget',
 } as const;
