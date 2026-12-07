@@ -201,3 +201,6 @@
 - Stage: the bottom row (the status, its notices, the row's slots, the corner's toolbar) stays at the bottom at every
   width; the toolbar no longer moves when a selection bar or a toast appears (an app's scale bar may be covered at a
   narrow stage). Shell: the rail's Hide button and its menu row draw a panel closing toward the rail's side.
+- Struct\*: a background chosen in Settings reaches the canvas, and a transparent one shows checkers; what the canvas
+  draws is the viewer spec's (`StructViewerSpec.canvas`: effects, passes; the default spec leaves them to the host);
+  the effects' order is one row opening a reorder list; Storage lists the theme the page keeps, with Forget.
