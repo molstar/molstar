@@ -26,7 +26,7 @@
 - [x] **CANVAS** (`briefs/canvas.md`, strong) the background reaching the canvas; checkers while transparent; `StructViewerSpec.canvas`; the effect order as a reorder list; the kept theme in Storage
 - [x] **STAGE** (`briefs/stage.md`, strong) no lift over the scale bar; the rail's hide button a panel icon
 - [ ] **CROP** (`briefs/crop.md`, strong) a video's crop even; an Expand margin; an Auto-crop fitting the animation
-- [ ] **ROWS** (after CANVAS) a tree row is data (`compact` gone, every row audited); the console's rail tab at the top; the `command` icon for the command menu
+- [ ] **ROWS** (`briefs/rows.md`, strong) a tree row is data (`compact` gone, every row audited); the console's rail tab at the top; the `command` icon for the command menu
 
 <!-- Last stage: use, measure, finalize -->
 - [ ] GATE 2: the look (the built stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch; the browser cases)
