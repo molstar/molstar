@@ -231,6 +231,22 @@ describe("the effects' order (one row opening a list of the effects the canvas l
     expect(params.effectOrder.description).toMatch(/^The order the effects run in, first at the top/);
   });
 
+  it('two quick moves before the first commits: the second builds on the first, both kept, two steps', async () => {
+    const m = await on(Everything);
+    const order = m.card.order;
+    const ids = () => order.items.value.map((i) => i.id);
+    const [a, b, c, ...rest] = ids();
+    const steps = m.plugin.models.history.steps.value.length;
+    // the first's run is not settled when the second starts (two keys at once)
+    const first = order.move(0, 1);
+    expect(ids().slice(0, 3)).toEqual([b, a, c]);
+    const second = order.move(1, 2);
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    await m.plugin.settle();
+    expect(ids()).toEqual([b, c, a, ...rest]);
+    expect(m.plugin.models.history.steps.value.length).toBe(steps + 2);
+  });
+
   it('ties are spread before a move: each effect a number of its own', () => {
     const items = ['a', 'b', 'c'].map((id) => ({ id, label: id, rank: 5 }));
     expect(movedOrder(items, 2, 0)).toEqual({ c: 5, a: 15, b: 25 });

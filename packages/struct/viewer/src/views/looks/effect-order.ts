@@ -9,7 +9,7 @@
 // `postprocessing.priority`: lower runs earlier where the effects' stages and constraints leave the order open, ties by
 // id), each named as its section reads (`effectName`). A move is one `canvas.set` of the whole order (one undo step).
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
@@ -49,31 +49,48 @@ export function movedOrder(items: readonly EffectOrderItem[], from: number, to: 
   return Object.fromEntries(ids.map((id, i) => [id, slots[i]]));
 }
 
-/** The order of view `view`'s chain, followed (the look's, an undo, another canvas), and its moves. */
+/**
+ * The order of view `view`'s chain, followed (the look's, an undo, another canvas), and its moves. A move shows at once
+ * and the next builds on it: while moves are on their way the list is the order as moved (each sends it whole), so two
+ * quick keys never lose one; the look's again once they settled.
+ */
 export class EffectOrderModel {
   readonly items: ReadonlyState<readonly EffectOrderItem[]>;
+  /** The order as moved, while its runs are on their way. */
+  readonly #moved = new State<readonly EffectOrderItem[] | undefined>(undefined);
+  #sending = 0;
 
   constructor(
     private readonly plugin: StructPlugin,
     private readonly view = 'main',
   ) {
-    this.items = derive([plugin.models.canvas.committedLook(view), plugin.models.canvas.drawn], (look, drawn) =>
-      effectOrderOf(drawn, look),
+    this.items = derive(
+      [plugin.models.canvas.committedLook(view), plugin.models.canvas.drawn, this.#moved],
+      (look, drawn, moved) => moved ?? effectOrderOf(drawn, look),
     );
   }
 
   /**
-   * Moves the effect at `from` to `to` (indices of `items`): the look's `effectOrder`, one undo step a move. Nothing
-   * outside the list or in place.
+   * Moves the effect at `from` to `to` (indices of `items`, the order as moved): the look's `effectOrder`, one undo step
+   * a move. Nothing outside the list or in place.
    */
   async move(from: number, to: number): Promise<boolean> {
     const items = this.items.value;
     if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return false;
-    const r = await this.plugin.commands.run(
-      'canvas.set',
-      { view: this.view, look: { effectOrder: movedOrder(items, from, to) } },
-      { origin: 'person' },
-    );
-    return r.ok;
+    const order = movedOrder(items, from, to);
+    const moved = items.map((i) => ({ ...i, rank: order[i.id] })).sort((a, b) => a.rank - b.rank);
+    this.#moved.set(moved);
+    this.#sending += 1;
+    try {
+      const r = await this.plugin.commands.run(
+        'canvas.set',
+        { view: this.view, look: { effectOrder: order } },
+        { origin: 'person' },
+      );
+      return r.ok;
+    } finally {
+      this.#sending -= 1;
+      if (this.#sending === 0) this.#moved.set(undefined);
+    }
   }
 }

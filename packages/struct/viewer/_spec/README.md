@@ -1435,14 +1435,15 @@ same; an effect not there, its id as a sentence-case label). The list is ui's re
 row dragged by its grip, the grip's ArrowUp and ArrowDown a place at a time, the focus on the moved row's grip (rows by
 place, so the moved effect's row is the one at its new place); a move writes the whole order, each effect the number of
 the place it lands in (`movedOrder`: the order's own numbers, ties spread ten apart first), one `canvas.set`, one undo
-step; the list follows the look (an undo). Closed by its control, the focus stays on it. Why one row and a list: the
-order is one thing, and numbers per effect said nothing a person could read. With no canvas every row shows and the
-order has none. The card's sections and Settings' device groups are made again where the rows change (a canvas attached,
-another: the effects, passes and order listed, never the display range, so a screen change replaces no form, keeps the
-focus and a held row), the reasons set again otherwise (another backend); a form replaced holds no subscription of its
-own (`ParamsFormModel` has nothing to dispose). Why: a setting the canvas cannot draw would change nothing the person
-sees; a pass the host did not compose is not this viewer's to offer. Tested per row on the testing canvas
-(`canvas-drawn.test.ts`).
+step; a move shows at once and the next builds on it (the order as moved while its runs are on their way: two quick keys
+lose neither); the list follows the look (an undo). Closed by its control, the focus stays on it. Why one row and a
+list: the order is one thing, and numbers per effect said nothing a person could read. With no canvas every row shows
+and the order has none. The card's sections and Settings' device groups are made again where the rows change (a canvas
+attached, another: the effects, passes and order listed, never the display range, so a screen change replaces no form,
+keeps the focus and a held row), the reasons set again otherwise (another backend); a form replaced holds no
+subscription of its own (`ParamsFormModel` has nothing to dispose). Why: a setting the canvas cannot draw would change
+nothing the person sees; a pass the host did not compose is not this viewer's to offer. Tested per row on the testing
+canvas (`canvas-drawn.test.ts`).
 
 ## Snapshots
 
