@@ -15,7 +15,7 @@ import { render } from '@molstar/ui/dom';
 import { ParamsForm } from '@molstar/ui/components/params/params-form';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
-import { whereItLives } from '../views/scene/scene-view.js';
+import { whereItLives } from '../views/scene/scene-inspector-view.js';
 import { crowdedCif, key, load1cbs, microtasks } from './fixture.js';
 import { sceneView } from './scene-view-fixture.js';
 import { entitiesCif, hemeCif } from '@molstar/struct-plugin/testing';
