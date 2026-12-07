@@ -619,7 +619,11 @@ export class SceneTreeModel {
     const viaParent = parent && parentNode?.kind !== 'structure' ? this.node(parent) : undefined;
     // the structure above: a group's, an Other row's and Density's own, a node's up its chain
     let structure: Ref | undefined = node ? undefined : row.structure;
-    for (let up: SceneNode | undefined = parentNode; !structure && up; up = up.parent ? this.#get(up.parent) : undefined)
+    for (
+      let up: SceneNode | undefined = parentNode;
+      !structure && up;
+      up = up.parent ? this.#get(up.parent) : undefined
+    )
       if (up.kind === 'structure') structure = up.id;
     if (!viaParent && !structure) return label;
     const structureState = structure ? this.node(structure) : undefined;

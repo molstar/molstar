@@ -219,7 +219,9 @@ export class SettingsViewModel {
       }),
     );
     // Illumination switched: its budget and pace follow
-    this.#subs.push(illumination.subscribe(() => deviceForms.forEach((g) => disableDevice(g.form, drawn.value, illuminationOn()))));
+    this.#subs.push(
+      illumination.subscribe(() => deviceForms.forEach((g) => disableDevice(g.form, drawn.value, illuminationOn()))),
+    );
     // Forget everything's question does not outlive a change of the search
     this.#subs.push(this.query.subscribe(() => this.confirming.set(false)));
     // the forms follow what changed elsewhere (a host, another tab, Forget)

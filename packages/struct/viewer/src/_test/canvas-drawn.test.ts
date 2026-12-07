@@ -169,7 +169,11 @@ describe("illumination's rows depend on its own switch", () => {
     expect(deviceRow(m, 'sharpening').map((r) => r.reason)).toEqual([undefined, undefined]);
     m.card.form('illumination').set('enabled', true);
     await m.plugin.settle();
-    for (const row of rows) expect(deviceRow(m, row).map((r) => r.reason), row).toEqual([undefined, undefined]);
+    for (const row of rows)
+      expect(
+        deviceRow(m, row).map((r) => r.reason),
+        row,
+      ).toEqual([undefined, undefined]);
     m.card.form('illumination').set('enabled', false);
     await m.plugin.settle();
     expect(deviceRow(m, rows[0]).map((r) => r.reason)).toEqual([reason, reason]);
@@ -183,7 +187,10 @@ describe("illumination's rows depend on its own switch", () => {
     const device = 'Not supported by this device (no compute shaders).';
     expect(form.disabledBy('steps').value).toEqual({ path: '', reason: device });
     for (const row of ['illuminationBudget', 'illuminationPace'])
-      expect(deviceRow(m, row).map((r) => r.reason), row).toEqual([device, device]);
+      expect(
+        deviceRow(m, row).map((r) => r.reason),
+        row,
+      ).toEqual([device, device]);
   });
 });
 

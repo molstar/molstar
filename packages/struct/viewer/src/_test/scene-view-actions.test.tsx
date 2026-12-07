@@ -92,7 +92,11 @@ describe('Scene', () => {
     const one = names();
     expect(one.every((n) => !/, 1CBS/i.test(n))).toBe(true);
     const r = await S.plugin.api.data.loadData(
-      { data: readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'), 'utf8'), format: 'mmcif', copy: true } as never,
+      {
+        data: readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'), 'utf8'),
+        format: 'mmcif',
+        copy: true,
+      } as never,
       { origin: 'host' },
     );
     expect(r.ok).toBe(true);
