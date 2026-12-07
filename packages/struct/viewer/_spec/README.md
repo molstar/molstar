@@ -97,7 +97,7 @@ are `config.<area>.<item>` (plugin › Configuration).
 | `layout.mode`                                                        | `auto` (desktop, or compact below `compactBelowPx`); `desktop`, `compact`, `embedded`                                                   | Layout                     |
 | `layout.compactBelowPx`, `cornerRowBelowPx`                          | 720; 560                                                                                                                                | Layout, Stage              |
 | `layout.start`                                                       | none: Home when nothing is loaded                                                                                                       | Layout                     |
-| `canvas.effects`, `passes`                                           | the built-in sets (`DefaultCanvasEffects`, `DefaultPasses`); one left out is the built-in set                                           | Ports › Canvas host, Looks |
+| `canvas.effects`, `passes`                                           | left out: the built-in sets, composed by the canvas host (`DefaultCanvasEffects`, `DefaultPasses`)                                      | Ports › Canvas host, Looks |
 | `theme`                                                              | `auto` (the system's light or dark); `light`, `dark`, `blue`, `contrast`                                                                | Themes                     |
 | `backgroundFollowsTheme`                                             | on                                                                                                                                      | Themes                     |
 | `splash`                                                             | on: the glass empty mark                                                                                                                | Stage                      |
@@ -1813,25 +1813,26 @@ files; every location a person or a file names goes through the plugin's assets 
 `Canvas3D`. **What it draws is the viewer spec's** (`StructViewerSpec.canvas`: `effects`, `passes`, the one place a host
 says it): the viewer gives them to the canvas host at attach with the device's backend and power preference
 (`DomCanvasOptions.effects`, `passes`: their carrier), the built-in effects (`DefaultCanvasEffects`) and every optional
-pass (`DefaultPasses`) in the default spec and where one is left out; a spec gives fewer as the headless host does
-(`@molstar/plugin-headless`'s screenshot helper), and Settings hides the rows of what it leaves out (Looks › Canvas
-settings, What the canvas draws). Why: a canvas lists what it draws, and one given none draws no occlusion, shadow,
-outline, bloom, glow light, depth of field, tone mapping, antialiasing, sharpening, illumination, multi-sampling or clip
-ghost, its look's values kept, never drawn; the default effects' code is on the bundle that composes them (the viewer's
-root, which the plugin's entries never import). Tested with a stand-in canvas composed as asked
-(`dom-canvas-host.test.ts`): the defaults, fewer, a spec's without occlusion (no Occlusion row), a look's occlusion and
-outline listed and reaching the canvas; it resizes with the container (a `ResizeObserver`) and with the device pixel
-ratio (a media query on the current ratio, made again at each change). **A resize is sized and drawn in the observer's
-callback** (`handleResize`, then a `tick`: the callback runs after layout and before paint), and a size the canvas has
-(the container's fractional box in device pixels: ratio and pixel scale in) sets nothing, and a hidden container (0 × 0)
-keeps the last size: sizing a canvas clears it, so a draw a frame later (`requestResize`) showed a blank frame at each
-step of a drag, the panels' blink. The sequence band's canvas (Seq*'s surface) does the same on its own. A create that
-fails half way disposes what it made (the context, the canvas) before it rejects; `dispose` (the plugin's detach)
-disconnects the observer, removes the listener, disposes `Canvas3D` and the context and removes the canvas. Why in the
-viewer: it is the page's, and `@molstar/graphics` is the viewer's only for it (Names). **XR** is the viewer's too
-(plugin › Canvas › Look and device): the viewer wraps the host it is given (`withXr`) and follows the engine's XR of the
-canvas it made (`XrPort`, `viewer.xr`: `supported`, `presenting`, `set`), let go when the canvas goes; `view.xr` enters
-and leaves (refused, with why, where the browser offers no session).
+pass (`DefaultPasses`) where one is left out, as the default spec does (composed by the host, so a module that reads the
+spec never loads the effects' code); a spec gives fewer as the headless host does (`@molstar/plugin-headless`'s
+screenshot helper), and Settings hides the rows of what it leaves out (Looks › Canvas settings, What the canvas draws).
+Why: a canvas lists what it draws, and one given none draws no occlusion, shadow, outline, bloom, glow light, depth of
+field, tone mapping, antialiasing, sharpening, illumination, multi-sampling or clip ghost, its look's values kept, never
+drawn; the default effects' code is on the bundle that composes them (the viewer's root, which the plugin's entries
+never import). Tested with a stand-in canvas composed as asked (`dom-canvas-host.test.ts`): the defaults, fewer, a
+spec's without occlusion (no Occlusion row), a look's occlusion and outline listed and reaching the canvas; it resizes
+with the container (a `ResizeObserver`) and with the device pixel ratio (a media query on the current ratio, made again
+at each change). **A resize is sized and drawn in the observer's callback** (`handleResize`, then a `tick`: the callback
+runs after layout and before paint), and a size the canvas has (the container's fractional box in device pixels: ratio
+and pixel scale in) sets nothing, and a hidden container (0 × 0) keeps the last size: sizing a canvas clears it, so a
+draw a frame later (`requestResize`) showed a blank frame at each step of a drag, the panels' blink. The sequence band's
+canvas (Seq*'s surface) does the same on its own. A create that fails half way disposes what it made (the context, the
+canvas) before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes the listener, disposes
+`Canvas3D` and the context and removes the canvas. Why in the viewer: it is the page's, and `@molstar/graphics` is the
+viewer's only for it (Names). **XR** is the viewer's too (plugin › Canvas › Look and device): the viewer wraps the host
+it is given (`withXr`) and follows the engine's XR of the canvas it made (`XrPort`, `viewer.xr`: `supported`,
+`presenting`, `set`), let go when the canvas goes; `view.xr` enters and leaves (refused, with why, where the browser
+offers no session).
 
 ## Themes
 

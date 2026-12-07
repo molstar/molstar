@@ -177,6 +177,22 @@ describe('the app follows the theme', () => {
     }
   });
 
+  it("a first visit, nothing kept: the spec's theme, no pick, no Storage row, the key unwritten", async () => {
+    const storage = memory();
+    const { viewer, plugin, el } = await compose('', storage);
+    try {
+      expect(viewer.theme.value).toBe(DefaultStructViewerSpec().theme);
+      expect((plugin.models.settings.get('layout') as { theme?: string }).theme).toBeUndefined();
+      expect(viewer.kept.value).toEqual([]);
+      await plugin.settle();
+      expect(storage.map.has(ThemeStorageKey)).toBe(false);
+    } finally {
+      await viewer.dispose();
+      await plugin.dispose();
+      el.remove();
+    }
+  });
+
   it('an embedded viewer neither reads nor writes the shared key, nor touches <html>, and lists nothing kept', async () => {
     const storage = memory({ [ThemeStorageKey]: 'blue' });
     const { viewer, plugin, el } = await compose('?embedded=1', storage);

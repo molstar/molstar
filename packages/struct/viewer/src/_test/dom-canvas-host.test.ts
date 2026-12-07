@@ -203,8 +203,8 @@ describe('domCanvasHost', () => {
       await m.close();
       await plugin.dispose();
     }
-    // the default spec: the full sets
-    expect(DefaultStructViewerSpec().canvas).toEqual({ effects: DefaultCanvasEffects, passes: DefaultPasses });
+    // the default spec leaves them out: the host composes the full sets (the spec's module loads no effect's code)
+    expect(DefaultStructViewerSpec().canvas).toBeUndefined();
   });
 
   it('a context that cannot be made leaves no canvas', async () => {

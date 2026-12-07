@@ -9,9 +9,7 @@
 // fresh value (`DefaultStructViewerSpec`).
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
 import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
-import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconRef } from '@molstar/ui/components/icon/icon';
@@ -417,7 +415,10 @@ export interface StructViewerCanvasSpec {
 
 export interface StructViewerSpec {
   readonly layout?: StructViewerLayoutSpec;
-  /** What the canvas draws: its effects and optional passes (the full sets in the default spec). */
+  /**
+   * What the canvas draws: its effects and optional passes; left out (the default spec), the full sets, composed by the
+   * canvas host (`domCanvasHost`), so a module reading the spec never loads the effects' code.
+   */
   readonly canvas?: StructViewerCanvasSpec;
   /** The UI's theme until the person picks one (kept in the `layout` store); default `auto`. */
   readonly theme?: UiTheme;
@@ -502,7 +503,6 @@ export const DefaultViewerLayout = { compactBelowPx: 720, cornerRowBelowPx: 560 
 export function DefaultStructViewerSpec(): StructViewerSpec {
   return {
     layout: { mode: 'auto', ...DefaultViewerLayout },
-    canvas: { effects: DefaultCanvasEffects, passes: DefaultPasses },
     theme: 'auto',
     backgroundFollowsTheme: true,
     splash: true,
