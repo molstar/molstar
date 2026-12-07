@@ -210,3 +210,7 @@
 - An app registers its named glyphs (`registerIcons`, `@molstar/ui/icons`; names typed by augmenting `AppIconNames`;
   an unknown name draws `circle-help`) and adds its domain's label words (`addLabelWords`); Struct\*'s molecular
   glyphs, SNFG symbols and structure label words live in Struct\*.
+- Struct\*: a Scene tree row is data: an extension's row has no body under it (PAE opens from its row's Open, a
+  double-click or the inspector); a click in the Focus section picks the row, Focus again and Frame are in its menu, a
+  double-click and the inspector; Show all is a link (`TreeRowView.link`). The PyMOL / VMD console's rail tab sits with
+  the views (under More when narrow); the command menu draws the command icon everywhere.
