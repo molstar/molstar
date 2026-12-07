@@ -76,4 +76,11 @@ describe('what the canvas draws (`models.canvas.drawn`)', () => {
     // the engine's own lists stay empty for a canvas attached to it
     expect(q!.host.engine.canvas3dEffects.ids).toEqual([]);
   });
+
+  it('the display range in effect, said again as the device asks another', async () => {
+    await attached({ effects: [] });
+    await q!.commands.run('settings.set', { area: 'device', values: { displayRange: 'auto' } });
+    await q!.settle();
+    expect(q!.models.canvas.drawn.value!.displayRange).toBe('HDR: not available (this screen is not HDR)');
+  });
 });

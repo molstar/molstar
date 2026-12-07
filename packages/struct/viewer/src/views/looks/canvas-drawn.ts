@@ -57,7 +57,7 @@ export function disableLookSection(form: ParamsFormModel, drawn: CanvasDrawn | u
 
 /**
  * The device's params of a form (`params`, its rows by key) as the canvas draws them: a row of what it does not compose
- * hidden (a group's row in a copy of the group).
+ * hidden (a group's row in a copy of the group), the display range's description saying what is in effect.
  */
 export function deviceParamsOf(params: PD.Params, drawn: CanvasDrawn | undefined): PD.Params {
   if (!drawn) return params;
@@ -74,6 +74,8 @@ export function deviceParamsOf(params: PD.Params, drawn: CanvasDrawn | undefined
         out[key] = { ...group, params: { ...group.params, [row]: { ...group.params[row], isHidden: true } } };
     }
   }
+  const range = out.displayRange;
+  if (range) out.displayRange = { ...range, description: `${range.description ?? ''} (${drawn.displayRange})`.trim() };
   return out;
 }
 

@@ -331,7 +331,14 @@ export const CanvasFeature: StructFeature = {
     );
     // without the settings feature the device keeps its defaults
     const settings = ctx.models.settings as typeof ctx.models.settings | undefined;
-    if (settings) sub(settings.group(DeviceArea).subscribe(applyDeviceNow));
+    if (settings)
+      sub(
+        settings.group(DeviceArea).subscribe(() => {
+          applyDeviceNow();
+          // the display range asked: what is in effect said again
+          refreshDrawn();
+        }),
+      );
     offs.push(
       ctx.checkpoint.add({
         id: 'canvas',

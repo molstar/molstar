@@ -133,3 +133,14 @@ describe('what the device cannot draw is disabled, with why', () => {
     expect(deviceRow(m, 'sharpening').map((r) => r.reason)).toEqual([undefined, undefined]);
   });
 });
+
+describe('the display range says what is in effect', () => {
+  it('its description ends with the status, said again as the device asks another range', async () => {
+    const m = await on({ effects: [] });
+    for (const row of deviceRow(m, 'displayRange')) expect(row.description).toMatch(/\(HDR: off\)$/);
+    await m.plugin.commands.run('settings.set', { area: 'device', values: { displayRange: 'auto' } });
+    await m.plugin.settle();
+    for (const row of deviceRow(m, 'displayRange'))
+      expect(row.description).toMatch(/\(HDR: not available \(this screen is not HDR\)\)$/);
+  });
+});
