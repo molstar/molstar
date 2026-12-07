@@ -1426,10 +1426,17 @@ Advanced) and not drawn while it is off, so none of them gives a reason; its dev
 with "Turn on Illumination to change this." while it is off, in the card and in Settings (`disableDevice`; the device's
 reason first where it cannot draw the pass), the display range's row's help ends with what is in effect ("HDR: not
 available (this screen is not HDR)": `SettingsViewModel.help`, the form's host help, followed in place). The effects'
-order (Effect order, after tone mapping) is a row per effect of the output chain the canvas lists, each named as its
-section reads (Depth of field, Tone mapping, Antialiasing, Sharpening: `EffectNames`, the card's effect sections titled
-by the same; an effect not there, its id as a sentence-case label), the engine's own param (its own order by default,
-why its place is decided in the description), the look's `effectOrder` over it. With no canvas every row shows and the
+order (Effect order, after tone mapping) is one row (`EffectOrderModel`, `effect-order.ts`; drawn by
+`effect-order-view.tsx`): its control a disclosure saying how many effects (`aria-expanded`, `aria-controls`), opening
+under the row the list of the output chain's effects the canvas lists, first to run at the top (the look's `effectOrder`
+over the engine's own priorities, ties by id as the engine breaks them), each named as its section reads (Depth of
+field, Tone mapping, Antialiasing, Sharpening: `effectName`, `EffectNames`, the card's effect sections titled by the
+same; an effect not there, its id as a sentence-case label). The list is ui's reorder (Visual language › Reordering): a
+row dragged by its grip, the grip's ArrowUp and ArrowDown a place at a time, the focus on the moved row's grip (rows by
+place, so the moved effect's row is the one at its new place); a move writes the whole order, each effect the number of
+the place it lands in (`movedOrder`: the order's own numbers, ties spread ten apart first), one `canvas.set`, one undo
+step; the list follows the look (an undo). Closed by its control, the focus stays on it. Why one row and a list: the
+order is one thing, and numbers per effect said nothing a person could read. With no canvas every row shows and the
 order has none. The card's sections and Settings' device groups are made again where the rows change (a canvas attached,
 another: the effects, passes and order listed, never the display range, so a screen change replaces no form, keeps the
 focus and a held row), the reasons set again otherwise (another backend); a form replaced holds no subscription of its
@@ -1903,7 +1910,8 @@ Every use in the viewer:
 
 A list that can be reordered is dragged: `@molstar/ui`'s `reorderRows` on the list and a `ReorderGrip` on each row
 (`components/reorder`), its arrows the keyboard's path, never arrow buttons as the only control (the layers, Measure's
-picks). Why: one gesture for every ordered list (the author: "should obviously get drag and drop reorder").
+picks, the effects' order). Why: one gesture for every ordered list (the author: "should obviously get drag and drop
+reorder").
 
 ### Layout
 

@@ -20,10 +20,12 @@ import {
   type ParamsSearch,
   shownRows,
 } from '@molstar/ui/components/params/params-form';
+import { ParamsEditors } from '@molstar/ui/components/params/params-editors';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewHeading } from '@molstar/ui/shell/view-frame';
 import type { StructViewContext } from '../../spec.js';
 import type { CanvasCardForm, CanvasCardModel, CanvasCardSection } from './canvas-card-model.js';
+import { EffectOrderList, effectOrderParts } from './effect-order-view.js';
 
 /** One search per form (styles §8.4): made once per section, read by the section's visibility and the form alike. */
 type FormSearches = ReadonlyMap<CanvasCardForm, ReadonlyState<ParamsSearch | undefined>>;
@@ -41,6 +43,7 @@ function Forms(props: { model: CanvasCardModel; section: CanvasCardSection; sear
       (q, v) => titled && shownRows(f.form.params, v as Record<string, unknown>) > 1 && (!q || q.any),
     );
     // the forms stay the group's children (one grid, L2): a form with no match shows no row, its heading hides with it
+    if (f.order) return <EffectOrder form={f} search={search} />;
     return (
       <>
         <Show when={heading}>{() => <ViewHeading>{f.title}</ViewHeading>}</Show>
@@ -53,6 +56,29 @@ function Forms(props: { model: CanvasCardModel; section: CanvasCardSection; sear
     <div>
       <FormGroup>{props.section.forms.map((f) => one(f, props.section.forms.length > 1))}</FormGroup>
     </div>
+  );
+}
+
+/**
+ * The effects' order: its one row (its control the list's disclosure, `effectOrderParts`), the list under it while open
+ * and the row shows (the search). Across both columns, as any child of the group that is not a form.
+ */
+function EffectOrder(props: { form: CanvasCardForm; search: ReadonlyState<ParamsSearch | undefined> }) {
+  const order = props.form.order!;
+  const parts = effectOrderParts(order);
+  const editors = new ParamsEditors();
+  editors.register({ provider: 'effect-order' }, parts.editor);
+  const shown = derive([parts.open, props.search], (o, q) => o && (!q || q.any));
+  return (
+    <>
+      <ParamsForm
+        form={props.form.form}
+        search={props.search}
+        editors={editors}
+        describe={() => ({ provider: 'effect-order' })}
+      />
+      <Show when={shown}>{() => <EffectOrderList id={parts.listId} model={order} />}</Show>
+    </>
   );
 }
 
