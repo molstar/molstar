@@ -135,7 +135,7 @@ function Bar(props: SelectionBarProps & { labels: StatusLabels; stop: { at: numb
       {focus}
       <Button
         variant="ghost"
-        icon="x"
+        icon="square-dashed-x"
         title={labels.clearSelection}
         class={classes.fixed}
         onClick={() => props.clear()}
