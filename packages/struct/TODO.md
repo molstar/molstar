@@ -176,3 +176,6 @@
   theme's legend is wrong, not the viewer's. Either the theme's legend follows `carbonColor` (a graphics change, v5's
   legend alike) or Struct\*'s cut does (`drawnLegend` reading `carbonColor`, as the swatch does); how carbon then reads
   in a legend (its entry dropped, "C: by chain", the chains' entries in its place) is the authors' call.
+- **The screen-effects extension in Struct\***: its effects and shader backgrounds are not in Struct\*'s Canvas settings
+  (a generic effects section composed from the extension, and two app dependencies); origin/master's changelog says
+  Struct\* shows shader backgrounds, not true on this line. For Struct\*'s authors (`@molstar/ui`'s slice-6, Gate 0).

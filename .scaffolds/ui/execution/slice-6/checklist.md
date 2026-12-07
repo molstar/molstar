@@ -1,7 +1,7 @@
 # Checklist: slice-6
 
 <!-- Stage 0: the plan -->
-- [ ] GATE 0: the plan agreed, its nine questions answered
+- [x] GATE 0: the plan agreed, its nine questions answered (the authors, 2026-12-07: "as recommended, start slice 6")
 
 <!-- Stage 1: the lanes -->
 - [ ] **CANARIES** (`briefs/canaries.md`, strong) a canary for axe's helper, the allocation guard and the sheets' parse

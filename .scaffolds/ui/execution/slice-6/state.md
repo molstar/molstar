@@ -4,20 +4,20 @@ Branch: `ui/scaffold`
 
 ## Where it stands
 
-slice-5 closed 2026-12-07; its carried items are in `../slice-5/fixes.md` (Carried). The plan drafted; Gate 0 asked.
+slice-5 closed 2026-12-07; its carried items are in `../slice-5/fixes.md` (Carried). Gate 0 agreed 2026-12-07 as recommended.
 
 ## In progress
 
-- Nothing runs.
+- CANARIES, QUESTIONS and RESIDUE (`briefs/`), each in `.claude/worktrees/ui-<lane>` on `ui/<lane>`.
 
 ## Next
 
-1. Gate 0: the authors answer the plan's nine questions.
-2. The briefs (CANARIES, QUESTIONS, RESIDUE), then the lanes.
+1. Each lane reviewed, merged, recorded.
+2. GATE 1: the authors' look at QUESTIONS; then FIXES, the measurements, FINALIZE.
 
 ## Blockers and open questions
 
-- Gate 0 waits on the authors.
+- None.
 
 ## Verify
 

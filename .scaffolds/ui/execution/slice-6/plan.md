@@ -133,3 +133,6 @@ New components; Seq\*'s menus and keys; Struct\*'s viewer followups in its TODO.
 ## Briefs to write
 
 CANARIES, QUESTIONS and RESIDUE after Gate 0; FIXES after GATE 1.
+
+Re-planned 2026-12-07: Gate 0 agreed, its nine questions as recommended (the authors: "as recommended, start slice 6");
+the screen-effects extension in Struct\* filed for its authors (question 8).
