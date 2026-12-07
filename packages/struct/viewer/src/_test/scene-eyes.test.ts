@@ -9,6 +9,7 @@ import type { StructPlugin } from '@molstar/struct-plugin';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
+import { sayGesture } from '../gesture-words.js';
 import { statusBridge } from '../status.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
 
@@ -153,6 +154,32 @@ describe('Scene eyes', () => {
       await m.toggleVisible(repr);
       await tick();
       expect(said()?.text).toMatch(/^(Hidden|Shown) '/);
+    } finally {
+      bridge.dispose();
+    }
+  });
+
+  it('a gesture with words where a run failed: a later success says nothing, the failure stays the line', async () => {
+    const m = make();
+    const bridge = statusBridge(plugin);
+    try {
+      await load1cbs(plugin);
+      await tick();
+      const comp = kindRow(m, 'component');
+      const run = (args: object, o: object) =>
+        (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<unknown> }).run(
+          'scene.set-visibility',
+          args,
+          { origin: 'person', ...o },
+        );
+      const done = sayGesture(plugin, 'g:1', "Hidden 'All'");
+      await run({ node: 'no-such-node', visible: false }, { gesture: 'g:1' });
+      const failure = bridge.status.current.value?.text;
+      expect(failure).toBeTruthy();
+      await run({ node: comp.id, visible: false }, { gesture: 'g:1' });
+      done();
+      expect(plugin.models.scene.get(comp.id!)!.visible).toBe(false);
+      expect(bridge.status.current.value?.text).toBe(failure);
     } finally {
       bridge.dispose();
     }

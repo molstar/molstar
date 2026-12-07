@@ -173,6 +173,8 @@ export function statusBridge(
 
   // a gesture's runs (a drag's sends) say one line: the same words again in the same gesture are not posted again
   let said: { gesture: string; text: string } | undefined;
+  // a gesture with words of its own where a run failed: its later successes say nothing (the failure stays the line)
+  const failed = new Set<string>();
   const heard = plugin.events.command.subscribe((e) => {
     // a quiet run (a view's preview) is nobody's task: nothing said, success or not (its failure is in the Log)
     if (e.quiet) return;
@@ -193,7 +195,9 @@ export function statusBridge(
         });
       } else if (r.message && Recorded.has(effect)) {
         // a gesture that names what the person pressed (a parent's eye) says that, not each run's own words
-        const text = (e.gesture !== undefined ? gestureWords(plugin, e.gesture) : undefined) ?? r.message;
+        const words = e.gesture !== undefined ? gestureWords(plugin, e.gesture) : undefined;
+        if (e.gesture !== undefined && words !== undefined && failed.has(e.gesture)) return;
+        const text = words ?? r.message;
         if (e.gesture !== undefined && said?.gesture === e.gesture && said.text === text) return;
         said = e.gesture !== undefined ? { gesture: e.gesture, text } : undefined;
         const undo = effect === 'commit' && r.result.changed !== false;
@@ -221,6 +225,7 @@ export function statusBridge(
       }
       return;
     }
+    if (e.gesture !== undefined && gestureWords(plugin, e.gesture) !== undefined) failed.add(e.gesture);
     if (r.code === 'aborted') {
       // said, not logged: nothing happened
       status.post(`Cancelled ${title.toLowerCase()} · nothing changed`, 'info', { log: false });
