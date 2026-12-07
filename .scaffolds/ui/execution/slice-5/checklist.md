@@ -25,7 +25,7 @@
 - [x] **EXT-EYES** (`briefs/ext-eyes.md`, fast) the extensions' tests press the Scene eyes by their names
 - [x] **CANVAS** (`briefs/canvas.md`, strong) the background reaching the canvas; checkers while transparent; `StructViewerSpec.canvas`; the effect order as a reorder list; the kept theme in Storage
 - [x] **STAGE** (`briefs/stage.md`, strong) no lift over the scale bar; the rail's hide button a panel icon
-- [ ] **CROP** (`briefs/crop.md`, strong) a video's crop even; an Expand margin; an Auto-crop fitting the animation
+- [x] **CROP** (`briefs/crop.md`, strong) a video's crop even; an Expand margin; an Auto-crop fitting the animation
 - [ ] **ROWS** (`briefs/rows.md`, strong) a tree row is data (`compact` gone, every row audited); the console's rail tab at the top; the `command` icon for the command menu
 
 <!-- Last stage: use, measure, finalize -->

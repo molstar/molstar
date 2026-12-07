@@ -204,3 +204,6 @@
 - Struct\*: a background chosen in Settings reaches the canvas, and a transparent one shows checkers; what the canvas
   draws is the viewer spec's (`StructViewerSpec.canvas`: effects, passes; the default spec leaves them to the host);
   the effects' order is one row opening a reorder list; Storage lists the theme the page keeps, with Forget.
+- Video export: a crop is made even outward (the box drawn is the size encoded); a crop can Expand by frame pixels on
+  each side; Auto-crop fits the whole animation (a spin's or a rock's sphere, a story's or a trajectory's frames);
+  the region encoded is outlined on the preview, and a pixel an encoder cuts is said on the saved line.
