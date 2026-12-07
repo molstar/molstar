@@ -118,8 +118,8 @@ export const States: StoryObj = {
 /**
  * A disabled action that says why (`reason`): hover it, or Tab to it, and its tooltip says "Select something first."
  * (it stays focusable, `aria-disabled`, the reason its accessible description); tick "Something is selected" and it
- * applies, its own tooltip (`title`) instead. Then a footer with no apply action (a block that applies as it is edited):
- * set defaults and its info line only. Light and dark.
+ * applies, its own tooltip (`title`) instead. Then a footer with no apply action (a block that applies as it is
+ * edited): set defaults and its info line only. Light and dark.
  */
 export const DisabledReason: StoryObj = {
   render: () =>

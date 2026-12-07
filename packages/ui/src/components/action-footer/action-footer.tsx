@@ -177,7 +177,9 @@ export function ActionFooter(props: ActionFooterProps) {
   );
 }
 
-/** A one-line field whose Enter applies: text, number and the like; not a text area, a list box, a check or a slider. */
+/**
+ * A one-line field whose Enter applies: text, number and the like; not a text area, a list box, a check or a slider.
+ */
 function submitsOnEnter(el: HTMLElement): boolean {
   if (!(el instanceof HTMLInputElement)) return false;
   if (el.getAttribute('role') === 'combobox' || el.getAttribute('aria-expanded') === 'true') return false;

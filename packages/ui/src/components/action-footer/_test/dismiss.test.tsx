@@ -76,7 +76,7 @@ async function mount() {
 }
 
 describe('the info line’s dismiss and a secondary action by `shown`', () => {
-  it('while shown: the x ends the info line (named, its tooltip), then the lesser action, then the action', async () => {
+  it('while shown: the x ends the info line (named, its tooltip), then the lesser action, the action', async () => {
     const t = await mount();
     expect(t.names()).toEqual(['Clear the result', 'Export again', 'Export']);
     const x = t.x()!;
