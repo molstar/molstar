@@ -12,7 +12,7 @@ code's comments.
 - **The host's, over its own** (`ParamsForm`'s `help`, `FormOptions.help`): `(path, param)` (path `group/name`) returns
   a `HostHelp`, a function of the row's value as a state giving a state of `ParamHelp`, or none to keep the param's own.
   A state, so the host follows what else it reads (the data drawn), not only the value. Why: the engine's help knows the
-  theme, not what the host draws (a legend over what one representation draws, Struct*'s viewer).
+  theme, not what the host draws (a legend over what one layer draws, an app's viewer).
 - **`ParamHelp`**: `description`, `legend` (a Mol\* table or scale, drawn two entries to a line), and `more`: the host's
   controls under them (a "Show on canvas" button), drawn while the help is open. A help with none of the three is none
   (no ?). Two helps are the same when the three are (the legend by value, `more` by identity): a host keeps `more` one
@@ -25,6 +25,14 @@ code's comments.
   exactly `on` and `off` a switch with its settings behind a sliders button (`OnOffControl`). Never a strip: a form's
   field is set, not flipped, and a strip of long names wraps where a select stays one line. A host wanting a strip for a
   mode draws it itself, outside the form, by the rule (`segmentedFits`), or as an editor (`ParamsEditors`).
+- **A group switched by its boolean is one switch row** (`PD.Group`'s `switchedBy`, `SwitchControl`): the on/off mapped
+  param's shape, at any depth: the group's label and the boolean's switch on one row (the switch's name the label), its
+  other params behind the sliders button while on (`aria-expanded`), essentials first and the rest under Advanced as any
+  group's (`paramSections`: with none essential, all of them and no Advanced); off, no button and no rows. The switch
+  writes only the boolean: the other values are kept, so the value keeps its shape (a saved value, a session load as
+  before). A search finds its rows only while it is on. Turned off while the focus is on its sliders button or in its
+  rows (a command, an undo), the focus goes to its switch (dom §7); the on/off mapped row the same. Why: a group with an
+  on/off boolean laid out flat shows every row while it means nothing, and each row needs a reason it is off.
 - **A choice that cannot be picked now is listed greyed with why** (`ParamsFormModel.disableChoices`, by value; the
   `Select`'s `disabled`): the reason under its label, never in it, its description and tooltip; a press picks nothing,
   the arrows skip it, and a press leaves the focus where it was; with none to pick the list itself takes the focus; it
@@ -32,6 +40,13 @@ code's comments.
   `load`, a command or a session still take such a value (the command checks it). Why: a label with a reason in it reads
   as another choice, and a reason seen is a step the person can take (video export's Story: add a step).
 
+- **A text field commits on `change`** (blur; Enter in one line): what is typed before is a draft. **A draft owns
+  Escape**: it puts the committed value back and keeps the focus, the field claiming the key while the draft is open
+  (`data-msui-escape="own"`, shell §4), so an overlay or the Escape ladder waits for the next one; with no draft Escape
+  is not the field's (the ladder hears it); mid-composition it is the IME's. The field's own listener (not the runtime's
+  delegated one) takes it, so no listener between the field and the document (an app's Escape order on its root) hears
+  it: one Escape does one thing. Why: an Escape backs out one layer, and a draft is the nearest (an Escape kept the
+  typed text and the focus, and nothing backed out).
 - **A row's edit has a phase** (`FieldBinding.gesture`, the form's `gesture(path)`; a binding made from another passes
   its parent's on, `within`): a slider begins at its press (pointerdown, or a key that moves it), is live between (the
   frame lane), commits at its release with the last value (pointerup, its key's keyup, `change`, blur), and cancels on
@@ -42,15 +57,15 @@ code's comments.
 ## 3. A multi-select: the checklist
 
 - **Its dialog is lazy** (`multi-select-dialog.tsx`, a dynamic import at the first open; `MultiSelectRow` keeps the row
-  and its summary): a form's start carries no checklist, search or scroll area. Why: the representations field put the
-  dialog in the viewer's start chunk (slice-4's CLIPPING-3).
+  and its summary): a form's start carries no checklist, search or scroll area. Why: the drawings field put the dialog
+  in the viewer's start chunk.
 - **Closed, its field says what is chosen** (`checklistSummary`, `checklist.ts`): none, the param's `emptyValue` (a host
-  for which none means every one says so: "All representations"), else the form's None; every one of two or more, the
-  form's `everyChosen` (All; a host gives its own through `ParamsForm`'s `labels`: "All representations"); one or two,
-  their names ("Cartoon, Ball & Stick"); more, `someOf` ("3 of 7"). Values outside the options are counted after
-  (`others`: "3 of 7 + 1 other"), and every option is then not all. Names, never ids. No word is built from the row's
-  label (it is beside the field, and a label is no plural: "All include"). Why a count past two: a field a column wide
-  cuts a third name off.
+  for which none means every one says so: "All styles"), else the form's None; every one of two or more, the form's
+  `everyChosen` (All; a host gives its own through `ParamsForm`'s `labels`: "All styles"); one or two, their names
+  ("Outline, Dots & Lines"); more, `someOf` ("3 of 7"). Values outside the options are counted after (`others`: "3 of
+  7 + 1 other"), and every option is then not all. Names, never ids. No word is built from the row's label (it is beside
+  the field, and a label is no plural: "All include"). Why a count past two: a field a column wide cuts a third name
+  off.
 - **Opened, a small dialog under the field** (`aria-haspopup="dialog"`, `role="dialog"` named by the label; not over it:
   the summary stays seen as the picks change): a search past `ChecklistSearchPast` (5) options (Search; by label, case
   aside; what it leaves is hidden, the picks kept), All and None (two buttons, named Select all and Select none: each
@@ -63,8 +78,7 @@ code's comments.
   own, which clears its text) and a press outside close it (popover/dismiss.ts), the focus back on the field.
 - **A choice that cannot be picked now** (`disableChoices`, as a select's, §2): listed greyed with why under its label
   and as its tooltip; a press, All and None leave it as it is, the arrows skip it.
-- Why one field: every list of representations (a layer's types, what a cut goes through) is picked the same way, at any
-  count.
+- Why one field: every list of drawings (a layer's types, what a cut goes through) is picked the same way, at any count.
 - **One edit from open to close**: the dialog's choices are one transaction (§4), judged at close (commands §4.8): None
   mid-choice is allowed and shown; an empty set a host refuses (its `validate`) is refused at close with the reason
   under the field, and the field rolls back. Why: a choice is several clicks, and judging each refused the way to a

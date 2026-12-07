@@ -199,7 +199,7 @@ describe('a row’s async state (ui styles §8.5, ui’s `Pending`)', () => {
     disposers.push(() => spy.mockRestore());
     /** The eye of a row, and what the row and the eye say. */
     const state = (row: HTMLElement) => {
-      const eye = row.querySelector<HTMLButtonElement>('button[aria-label^="Show or hide"]')!;
+      const eye = row.querySelector<HTMLButtonElement>('button[aria-pressed]')!;
       return {
         row: row.getAttribute('aria-busy'),
         eye: eye.getAttribute('aria-busy'),
@@ -220,7 +220,7 @@ describe('a row’s async state (ui styles §8.5, ui’s `Pending`)', () => {
     const sceneRow = () =>
       scene().querySelector(`[data-scene-key="${cartoon.ref}"]`)!.closest<HTMLElement>('[role="treeitem"]')!;
     expect(state(sceneRow())).toEqual(idle);
-    sceneRow().querySelector<HTMLButtonElement>('button[aria-label^="Show or hide"]')!.click();
+    sceneRow().querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
     flush();
     await microtasks();
     expect(state(sceneRow())).toEqual(busy);
@@ -229,7 +229,7 @@ describe('a row’s async state (ui styles §8.5, ui’s `Pending`)', () => {
     await openPage({ node: cartoon.ref });
     const treeRow = () => rowOf(page()!, cartoon.ref)!;
     expect(state(treeRow())).toEqual(idle);
-    treeRow().querySelector<HTMLButtonElement>('button[aria-label^="Show or hide"]')!.click();
+    treeRow().querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
     flush();
     await microtasks();
     expect(state(treeRow())).toEqual(busy);
@@ -352,6 +352,25 @@ describe('over a fake tree', () => {
     button(column, 'Retry')!.click();
     await microtasks();
     expect(host.runs).toEqual([{ id: 'state.update', args: { ref: 'c11', params: {}, force: true } }]);
+  });
+
+  it('the tree’s keys as a single pick: Escape and Mod+A go on untouched, the pick kept', () => {
+    const { model, el } = body(12);
+    model.pick('c3');
+    flush();
+    expect(el.querySelector('[role="tree"]')!.hasAttribute('aria-multiselectable')).toBe(false);
+    const seen: KeyboardEvent[] = [];
+    el.addEventListener('keydown', (e) => seen.push(e));
+    const keys = [
+      new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    ];
+    for (const e of keys) rowOf(el, 'c3')!.dispatchEvent(e);
+    flush();
+    expect(keys.map((e) => e.defaultPrevented)).toEqual([false, false]);
+    expect(seen).toEqual(keys);
+    expect(model.picked.value).toBe('c3');
+    expect(rowOf(el, 'c3')!.getAttribute('aria-selected')).toBe('true');
   });
 
   it('empty: the tree points to Home', async () => {

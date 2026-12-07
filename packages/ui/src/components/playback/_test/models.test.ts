@@ -91,7 +91,7 @@ describe('a timed timeline', () => {
     t.seek(5);
     expect(t.time!.value).toBe(2);
     t.seek(0.4);
-    expect(timelinePosition(t)).toBe('0.4 / 2.0 s');
+    expect(timelinePosition(t)).toBe('0.4 s / 2.0 s');
     expect(timelineValueText(t)).toBe('0.4 s of 2.0 s');
     t.setSpeed(2);
     t.togglePlay();
@@ -157,7 +157,7 @@ describe('a counted timeline', () => {
     expect(t.index!.value).toBe(2);
     expect(timelinePosition(t)).toBe('3 / 10');
     expect(timelineValueText(t)).toBe('frame 3 of 10');
-    const models = { ...DefaultPlaybackLabels, countedValue: (i: number, n: number) => `model ${i} of ${n}` };
+    const models = { ...DefaultPlaybackLabels, countedValue: (i: string, n: string) => `model ${i} of ${n}` };
     expect(timelineValueText(new Timeline({ count: 4 }), models)).toBe('model 1 of 4');
     t.togglePlay();
     vi.advanceTimersByTime(1000);

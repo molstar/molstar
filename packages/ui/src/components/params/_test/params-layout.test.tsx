@@ -37,22 +37,22 @@ function fold(container: HTMLElement, title: string) {
   );
 }
 
-/** A representation's params, as Mol*'s: a type with its own params (essential and not), a color theme. */
-const cartoon = PD.Group({
+/** A drawing's params, as Mol*'s: a type with its own params (essential and not), a color theme. */
+const outline = PD.Group({
   alpha: PD.Numeric(1, { min: 0, max: 1, step: 0.01 }, { label: 'Opacity', isEssential: true }),
   quality: PD.Select('auto', PD.arrayToOptions(['auto', 'custom']), { isEssential: true }),
   detail: PD.Numeric(1, { min: 0, max: 3, step: 1 }, { hideIf: (p) => p.quality !== 'custom', isEssential: true }),
   emissive: PD.Numeric(0, { min: 0, max: 1, step: 0.01 }),
-  density: PD.Numeric(0.2, { min: 0, max: 1, step: 0.01 }),
+  field: PD.Numeric(0.2, { min: 0, max: 1, step: 0.01 }),
   celShaded: PD.Boolean(false, { category: 'Shading' }),
   secret: PD.Text('x', { isHidden: true }),
 });
-const spacefill = PD.Group({ sizeFactor: PD.Numeric(1, { min: 0, max: 2, step: 0.1 }, { isEssential: true }) });
+const filled = PD.Group({ sizeFactor: PD.Numeric(1, { min: 0, max: 2, step: 0.1 }, { isEssential: true }) });
 const params = {
-  type: PD.MappedStatic('cartoon', { cartoon, spacefill }),
+  type: PD.MappedStatic('outline', { outline, filled }),
   colorTheme: PD.MappedStatic('uniform', {
     uniform: PD.Group({ value: PD.Color(0xff0000 as any) }),
-    'chain-id': PD.Group({}),
+    'strand-id': PD.Group({}),
   }),
 };
 
@@ -80,13 +80,13 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
     await flush();
     fold(container, 'Advanced')!.click();
     await flush();
-    expect(shown(container)).toEqual(['Type', 'Opacity', 'Quality', 'Emissive', 'Density', 'Color theme']);
+    expect(shown(container)).toEqual(['Type', 'Opacity', 'Quality', 'Emissive', 'Field', 'Color theme']);
     fold(container, 'Shading')!.click();
     await flush();
     expect(shown(container)).toContain('Cel shaded');
 
     // Another type and back: the button stays open, Advanced and Shading as they were left.
-    form.set('type', { name: 'spacefill', params: { sizeFactor: 1 } } as any);
+    form.set('type', { name: 'filled', params: { sizeFactor: 1 } } as any);
     await flush();
     expect(shown(container)).toEqual(['Type', 'Size factor', 'Color theme']);
     expect(fold(container, 'Advanced')).toBeUndefined();
@@ -103,7 +103,7 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
     await flush();
     expect(shown(container)).not.toContain('Detail');
     const type = (form.values.value as any).type;
-    form.set('type', { name: 'cartoon', params: { ...type.params, quality: 'custom' } } as any);
+    form.set('type', { name: 'outline', params: { ...type.params, quality: 'custom' } } as any);
     await flush();
     expect(shown(container)).toEqual(['Type', 'Opacity', 'Quality', 'Detail', 'Color theme']);
 
@@ -115,7 +115,7 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
     flushFrame();
     await flush();
     expect((form.values.value as any).type).toEqual({
-      name: 'cartoon',
+      name: 'outline',
       params: { ...type.params, quality: 'custom', alpha: 0.5 },
     });
   });
@@ -132,7 +132,7 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
     expect(container.querySelector('button[aria-label="Color theme settings"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="Size settings"]')).toBeNull();
     expect(shown(container)).toEqual(['Type', 'Color theme', 'Size', 'Scale']);
-    form.set('colorTheme', { name: 'chain-id', params: {} } as any);
+    form.set('colorTheme', { name: 'strand-id', params: {} } as any);
     await flush();
     expect(container.querySelector('button[aria-label="Color theme settings"]')).toBeNull();
   });

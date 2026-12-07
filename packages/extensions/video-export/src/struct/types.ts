@@ -122,6 +122,14 @@ export interface VideoExportArgs {
   readonly frame?: VideoFrame;
 }
 
+/** A region of the frame, fractions of it. */
+export interface VideoRegion {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** `video.export`'s dry run: what Render would make, or a refusal (thrown, as `export.image`'s). */
 export interface VideoPlan {
   readonly width: number;
@@ -132,10 +140,21 @@ export interface VideoPlan {
   readonly format: VideoFormat;
   readonly codec: VideoCodec;
   readonly animation: string;
-  /** The frame's sides before an encoder's even sides (EC-394). */
+  /** The frame's sides before an encoder's even sides cut them (the whole frame's odd side, EC-394). */
   readonly rounded?: { readonly width: number; readonly height: number };
-  /** A drawn crop every frame, or the whole frame (Auto-crop with an animation, EC-396). */
-  readonly crop: 'drawn' | 'whole';
+  /** Encoded by the MP4 fallback (H.264 in software, the WASM encoder): the browser's cannot at the size, or none. */
+  readonly software?: true;
+  /** In the fallback, what the person set that it has no equivalent for ("bitrate"): said on the output line. */
+  readonly unused?: readonly string[];
+  /**
+   * A drawn crop every frame; Auto-crop's, the box every frame fits (a Spin's or a Rock's sphere, a story's or a
+   * trajectory's sampled frames); else the whole frame (another animation's Auto-crop, EC-396).
+   */
+  readonly crop: 'drawn' | 'auto' | 'whole';
+  /** An Auto-crop known when the run starts (a story's, a trajectory's, a turn's with overlays): at most this size. */
+  readonly upTo?: true;
+  /** The region encoded where it is a crop (a drawn one, a turn's Auto-crop), fractions of the frame. */
+  readonly region?: VideoRegion;
   /** The story has narration, not recorded (EC-401). */
   readonly silent?: boolean;
   /** The file's name with its extension. */
@@ -150,6 +169,12 @@ export interface VideoResult {
   readonly frames: number;
   readonly seconds: number;
   readonly bytes: number;
+  /** The codec encoded. */
+  readonly codec?: VideoCodec;
+  /** The region encoded's sides before an encoder's even sides cut them (a fitted box's known only now, EC-394). */
+  readonly rounded?: { readonly width: number; readonly height: number };
+  /** The region encoded where it is a crop (a fitted Auto-crop's as the run fitted it), fractions of the frame. */
+  readonly region?: VideoRegion;
 }
 
 /** `video.encoders`' args: the size and rate to check at. */

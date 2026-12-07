@@ -12,10 +12,11 @@ import { derive } from '@molstar/core/reactive';
 import { Asset } from '@molstar/core/util/assets';
 import { filePickerAccept } from '@molstar/core/util/browser';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { type Child, dropTarget, onCleanup, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
+import { type Child, dropTarget, on, onCleanup, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
 import { Button } from '../button/button.js';
 import { ColorPicker, colorToHex, colorToRgb } from '../color/color-picker.js';
 import { Icon } from '../icon/icon.js';
+import { EscapeClaim } from '../popover/dismiss.js';
 import { classes } from './_generated/params-form.module.css.js';
 import { IntervalControl, PanelRow, UrlControl, Vec3Control } from './extra-controls.js';
 import type { FieldBinding } from './field-binding.js';
@@ -203,9 +204,27 @@ export function Unclaimed(props: {
   );
 }
 
-/** Text: one line, or several (a description, a script: a field that grows by hand, Enter makes a new line). */
+/**
+ * Text: one line, or several (a description, a script: a field that grows by hand, Enter makes a new line). Committed on
+ * `change` (blur; Enter in one line). A draft (text that differs from the committed value) owns Escape: it puts the
+ * committed value back and keeps the focus (params §2, `data-msui-escape`); with no draft Escape is not the field's.
+ */
 function TextControl(props: { binding: FieldBinding; labelId?: string; placeholder?: string; multiline?: boolean }) {
   const { binding } = props;
+  const committed = () => {
+    const v = binding.value.value;
+    return v === null || v === undefined ? '' : String(v);
+  };
+  // the draft's claim on Escape, so an overlay or the ladder waits for the next one (shell §4)
+  const claim = () => setAttr(el, EscapeClaim, el.value !== committed() ? 'own' : false);
+  const onKeyDown = (e: KeyboardEvent) => {
+    // a key that ends an IME composition is the composition's
+    if (e.key !== 'Escape' || e.isComposing || el.value === committed()) return;
+    el.value = committed();
+    claim();
+    e.preventDefault();
+    e.stopPropagation();
+  };
   const el = (
     props.multiline ? (
       <textarea
@@ -213,6 +232,7 @@ function TextControl(props: { binding: FieldBinding; labelId?: string; placehold
         rows={6}
         aria-labelledby={props.labelId}
         placeholder={props.placeholder}
+        onInput={claim}
         onChange={(e) => binding.set(e.currentTarget.value)}
       />
     ) : (
@@ -220,11 +240,18 @@ function TextControl(props: { binding: FieldBinding; labelId?: string; placehold
         class={classes.input}
         aria-labelledby={props.labelId}
         placeholder={props.placeholder}
+        onInput={claim}
         onChange={(e) => binding.set(e.currentTarget.value)}
       />
     )
   ) as HTMLInputElement | HTMLTextAreaElement;
-  watch([binding.value], () => setValue(el, binding.value.value));
+  // on the field itself, not delegated: the Escape taken (prevented) before a listener between the field and the
+  // document hears it (an app's Escape order on its root), so one Escape does one thing
+  on(el, 'keydown', onKeyDown);
+  watch([binding.value], () => {
+    setValue(el, binding.value.value);
+    claim();
+  });
   return el;
 }
 
@@ -285,7 +312,7 @@ function NumberControl(props: { param: PD.Numeric; binding: FieldBinding<number>
   const { min, max } = track;
   const step = track.step ?? (max - min) / 100;
   // A drag in the frame lane (dom §3): input events come several a frame, the field is set once a frame (it may update
-  // a structure's representation).
+  // a drawing of the scene).
   const drag = frameInput<number>(
     (v) => binding.set(v),
     (v) => Object.is(v, binding.value.value),

@@ -39,6 +39,13 @@ describe('the runner', () => {
     expect(groupLabels(engine())).toEqual(['a']);
   });
 
+  it("a run given a scope only is its scope's origin, as the runner reads it (`runOrigin`): its step's origin too", async () => {
+    await plugin.commands.run('test.add', { label: 'h' }, { scope: { origin: 'host' } });
+    expect(plugin.models.history.steps.value[0]?.origin.kind).toBe('host');
+    await plugin.commands.run('test.add', { label: 'p' });
+    expect(plugin.models.history.steps.value[0]?.origin.kind).toBe('person');
+  });
+
   it('a step says what it changed (its run’s target); history.go 0 goes before every step (History’s Start)', async () => {
     await plugin.commands.run('test.add', { label: 'a' });
     await plugin.commands.run('test.add', { label: 'b' });

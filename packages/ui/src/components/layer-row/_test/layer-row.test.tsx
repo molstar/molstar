@@ -28,13 +28,13 @@ afterEach(() => {
 });
 
 const initial: LayerItem[] = [
-  { ref: 's/l1', kind: 'color', value: 0xedc948, where: '1CBS A:7', group: 's' },
-  { ref: 's/l2', kind: 'transparency', value: 0.4, where: '1CBS A:9', group: 's' },
+  { ref: 's/l1', kind: 'color', value: 0xedc948, where: 'S-102 A:7', group: 's' },
+  { ref: 's/l2', kind: 'transparency', value: 0.4, where: 'S-102 A:9', group: 's' },
   {
     ref: 's/l3',
     kind: 'substance',
     value: { metalness: 0.1, roughness: 0.5, bumpiness: 0 },
-    where: '1CBS',
+    where: 'S-102',
     group: 's',
   },
 ];
@@ -61,7 +61,7 @@ describe('LayerList', () => {
     const { rows } = setup();
     expect(rows().map((r) => r.dataset.id)).toEqual(['s/l1', 's/l2', 's/l3']);
     const first = rows()[0];
-    expect(first.textContent).toContain('1CBS A:7');
+    expect(first.textContent).toContain('S-102 A:7');
     expect(first.textContent).toContain('#edc948');
     const tile = first.querySelector<HTMLButtonElement>('button[aria-haspopup=dialog]')!;
     expect(tile.getAttribute('style')).toMatch(/#edc948/);

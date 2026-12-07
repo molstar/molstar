@@ -217,7 +217,7 @@ export const Canvas3DParams = {
   postprocessing: PD.Group(PostprocessingParams),
   marking: PD.Group(MarkingParams),
   clipGhost: ClipGhostOptionParams,
-  illumination: PD.Group(IlluminationParams),
+  illumination: PD.Group(IlluminationParams, { switchedBy: 'enabled' }),
   hiZ: PD.Group(HiZParams),
   renderer: PD.Group(RendererParams),
   trackball: PD.Group(TrackballControlsParams),

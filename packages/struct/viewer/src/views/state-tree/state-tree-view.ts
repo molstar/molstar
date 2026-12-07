@@ -9,13 +9,13 @@
 
 import type { ViewRenderer } from '@molstar/ui/dom';
 import type { StructViewContext } from '../../spec.js';
-import { chunkView } from '../../places.js';
+import { lazyView } from '@molstar/ui/shell/view-frame';
 
 /** Loads the page's chunk (once; a test or a host may load it ahead). */
 export const loadStateTreePage = () => import('./state-tree-page.js');
 
 // a chunk that fails to load (a redeploy since the page opened, the network) says so: never an empty panel
-export const StateTreeView: ViewRenderer<StructViewContext> = chunkView(
+export const StateTreeView: ViewRenderer<StructViewContext> = lazyView(
   () => loadStateTreePage().then((m) => m.StateTreePage),
-  'The State tree',
+  { what: 'The State tree' },
 );

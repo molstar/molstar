@@ -10,6 +10,7 @@ import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
   'content': 'msui-segmented-content',
+  'fallback': 'msui-segmented-fallback',
   'segment': 'msui-segmented-segment',
   'segmented': 'msui-segmented-segmented',
   'well': 'msui-segmented-well',
@@ -21,12 +22,24 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
   --msui-segmented-pad: var(--msui-surface-pad);
   --msui-segmented-radius: var(--msui-radius-lg);
   --msui-segmented-icon: var(--msui-icon);
+  --msui-segmented-row: 1;
   gap: var(--msui-space-1);
   min-width: 0;
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
   grid-template-columns: minmax(0, 1fr);
   display: grid;
+
+  &[data-labelled] {
+    --msui-segmented-row: 2;
+  }
+
+  &[data-narrow] > .msui-segmented-well {
+    visibility: hidden;
+    max-block-size: 0;
+    padding-block: 0;
+    overflow: hidden;
+  }
 
   &[data-size="sm"] {
     --msui-segmented-height: var(--msui-control-height);
@@ -38,6 +51,24 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
   &[data-size="lg"] {
     --msui-segmented-height: var(--msui-strip-height);
     --msui-segmented-icon: var(--msui-strip-icon);
+  }
+}
+
+.msui-segmented-segmented[data-narrow-pending] > .msui-segmented-well {
+  overflow: hidden;
+}
+
+.msui-segmented-well, .msui-segmented-fallback {
+  grid-row: var(--msui-segmented-row);
+  grid-column: 1;
+}
+
+.msui-segmented-fallback {
+  min-width: 0;
+  display: none;
+
+  & > *, .msui-segmented-segmented[data-narrow] > & {
+    display: block;
   }
 }
 
@@ -55,12 +86,6 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
 
   &[data-icons] {
     --msui-segmented-min: var(--msui-segmented-height);
-  }
-
-  &[data-wrap]:not([role="toolbar"] > .msui-segmented-segmented > &) {
-    grid-auto-columns: auto;
-    grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fit, minmax(min(var(--msui-segmented-column), 100%), 1fr));
   }
 }
 

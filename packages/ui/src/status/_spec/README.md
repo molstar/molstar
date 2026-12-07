@@ -4,11 +4,12 @@
 comments cite its sections (`status §2`). The app places the line (a stage's bottom-left slot) and the chips (its bottom
 right); the views are standalone.
 
-| File              | What                                                                    |
-| ----------------- | ----------------------------------------------------------------------- |
-| `status-model.ts` | `StatusModel`, `StatusMessage`, `StatusTask`, `StatusChip` (§1)         |
-| `status-line.tsx` | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill`, `StatusChips` (§2) |
-| `task-list.tsx`   | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
+| File                | What                                                                    |
+| ------------------- | ----------------------------------------------------------------------- |
+| `status-model.ts`   | `StatusModel`, `StatusMessage`, `StatusTask`, `StatusChip` (§1)         |
+| `status-line.tsx`   | `StatusLine`, `StatusPill`, `TaskPills`, `TaskPill`, `StatusChips` (§2) |
+| `task-list.tsx`     | `TaskList`, `cancelTask`, `TaskListLabels` (§2)                         |
+| `selection-bar.tsx` | `SelectionBar`, `SelectionKindCount`, `SelectionMoreOptions` (§2)       |
 
 ## 1. The model
 
@@ -27,16 +28,26 @@ right); the views are standalone.
 - **A message's actions** (`post(…, { actions })`, `StatusAction`: a label and `run`): what it offers to do about itself
   (a failed command's Retry, a Show that picks what failed). Kept on the `StatusMessage`, wrapped so a run dismisses
   that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still
-  stays until dismissed. The detail (`detail`) is what to do (the hint) or how long it took. Why: a command's failure is
-  posted here, never inline in the form it came from (the form keeps its height), so what to do about it must be here
-  too.
+  stays until dismissed. **A message with an action has a ✕** (`labels.dismiss`, "Dismiss"), as an error has, after its
+  actions and reached by Tab; a press elsewhere on the message never dismisses it (a stray click near Undo keeps it). A
+  message with no action has none and fades. Why: an offer the person read and does not want goes at once. **The message
+  gone with the focus in it** (its ✕, an action that dismissed it) gives the focus to the message that replaced it, if
+  one did (a Retry failing anew: its button of the same words, else its first action), else to the line's
+  `returnFocus()`, else to the canvas box of the stage the line is in when it takes the focus (`data-msui-stage-canvas`,
+  a stage given a `canvasLabel`: stage §2), else to the line's next focusable part (a task's Cancel); with none of them
+  the browser's. A focus already moved elsewhere stays. Why: a keyboard ✕ left the person on the body, Tab starting over
+  from the page's top; a stage's line needs no wiring from its app. The detail (`detail`) is what to do (the hint) or
+  how long it took. Why: a command's failure is posted here, never inline in the form it came from (the form keeps its
+  height), so what to do about it must be here too.
 - **A message's scope** (`post(…, { scope })`, a plain string the app chooses: a pane's id, a document's): when the app
   shows several status lines (a stage a pane), the message shows in the line of its scope, not where the command came
   from (a shared toolbar acting on the active pane posts with that pane). One message on show at a time, wherever it
   shows. The status model knows no panes. Why: a result belongs next to what it changed.
-- **`spoken`** is what the one polite live region says: the latest message posted or announced; the same words again get
-  a trailing no-break space, so they are said again. `announce(text)` says without showing or logging (a selection's
-  result).
+- **Shown, not said** (`post(…, { spoken: false })`): a message whose part said the same words already (a help view's
+  key change, shown and logged too): one path speaks, whatever the timing.
+- **`spoken`** is what the status says (by the announcer, dom §7): the latest message posted or announced; the same
+  words again get a trailing no-break space, so they are said again. `announce(text)` says without showing or logging (a
+  selection's result).
 - **Tasks from two writers**: `setTasks` mirrors one source whole (an app's task list); `putTask`/`removeTask` add one
   by one (an extension loading). `setTasks` never drops a put task. Overlay tasks (`overlay`) hold the whole app: in
   `tasks`, not the line's.
@@ -52,19 +63,19 @@ right); the views are standalone.
 
 ## 2. The views
 
-- **`StatusLine`**: a column growing upward: a visually hidden `role="status"` `aria-live="polite"` region (`spoken`),
+- **`StatusLine`**: a column growing upward: `spoken`'s changes said by the announcer (dom §7; not the tasks' progress),
   the message as a `StatusPill` (a button when `onOpenLog` is given: it sets the log's filter, `LogProblems` for an
   error, else `LogAll`, then calls the app), the task pills, then `after`. Ink on what is behind it, no frame, a halo of
   the background (`--msui-status-ink`, `--msui-status-halo`, which a stage may set). **`scope`** (several lines):
-  `{ id }` shows that scope's messages; `{ rest: true }` the messages without a scope, the tasks and the live region
-  (one line in the app takes the rest, so nothing is said twice); both on one line (the app's own stage). No scope:
-  everything (one line in the app).
+  `{ id }` shows that scope's messages; `{ rest: true }` the messages without a scope, the tasks and what is said (one
+  line in the app takes the rest, so nothing is said twice); both on one line (the app's own stage). No scope:
+  everything (one line in the app). **`returnFocus`**: where the focus goes when the message goes with it (§1).
 - **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between; cut
   and faded together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels
   never cut), a ✕. Focus order: the body (a button when it opens the log), the actions, the ✕; no button in another. The
-  polite region says the text only, once, not the buttons (they are reached by Tab). An action's label is the app's
-  words (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may set it), else the
-  muted text. A message that fades shows its time as a subtle ring running around its first action (Undo, Restore:
+  announcer says the text only, once, not the buttons (they are reached by Tab). An action's label is the app's words
+  (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may set it), else the muted
+  text. A message that fades shows its time as a subtle ring running around its first action (Undo, Restore:
   `countdown`, the message's `ms`), never a bar under the message (it read as an underline out of step with the button);
   none without an action (the time still runs). It is paused while the pointer or the focus is on the line (`onHold`,
   the model's `hold`); an error has none. Under reduced motion the ring stands still, full, and the time still runs.
@@ -82,8 +93,34 @@ right); the views are standalone.
   description, a Cancel named after it (`cancelTask`: the task's own `abort`, else its nearest ancestor's, a part
   stopping with its task; greyed when none can); nothing running, `labels.noTasks` (`TaskListLabels`). An app places it
   (History's head).
-- **`StatusChips`**: a raised chip each; a click activates it, its ✕ clears it.
+- **`StatusChips`**: a raised chip each; a click activates it, its ✕ clears it. `StatusChip` stays for one item; a
+  selection of many is the selection bar's.
+- **`SelectionBar`** (`selection-bar.tsx`, a module of its own), for a stage's `row` slot (stage §2): the selection in
+  the app's words (`label`, a state; empty or none: `labels.count(n)`, "3 items", plurals by `Intl.PluralRules`) with
+  its count (`count`), whole on hover while cut (styles §10, cut text: with a `focus`, the tip says what a press does
+  and the cut words before it); a press on them runs the app's `focus` (none: `aria-disabled`, so their tip still
+  shows), its clear `clear` (`square-dashed-x`, a dashed outline crossed out; a close or a dismissal stays `x`. Why: an
+  `x` on a clear reads as a close), past one kind (`kinds`: `{ id, label, count }`), a **Narrow to** button per kind
+  with its count (`narrow(id)`); then the app's first actions (`actions`, a state of `CommandItem`s, commands §7: greyed
+  with their reason while blocked, made once per id so a reason that clears keeps the button and its focus; an action's
+  sentence, its reason while blocked, else its `hint`, is its accessible description, the tip kept); ⋯
+  (`onMore(anchor, { side, keyboard })`) for the selection's menu, which the app opens through its menu routes
+  (context-menu §3: `{ above }` or `{ below }`; the bar imports none) on `side` (`menuSide`; default by the slot:
+  `above` in a stage's bottom row, `data-msui-stage-row`, else `below`), its first row ringed when `keyboard` (a key's
+  click, `detail` 0). **A toolbar**: one Tab stop, ← → between its buttons (wrapping; Home, End; `rovingFocus`, dom §7),
+  the stop kept while the bar is hidden; a press that removes its own button (a Narrow to leaving one kind, an action
+  gone) gives the focus to the next, else the previous (`keepFocus`); the bar gone with the focus (its ✕) gives it to
+  the app's `returnFocus()`, else leaves it. Nothing is drawn while `count` is 0, so the stage's row holds no bar and
+  the status keeps its line. **One line**: a raised surface a header high that never wraps; short of room, its actions
+  drop their words first (icon only, `data-compact`: the label still its accessible name and its tip; an action without
+  an icon keeps them), then its words cut (an ellipsis), then a Narrow to (its words before its count, clipped: never
+  over the next button); the ✕ and ⋯ never shrink. Measured, not estimated (the words whole and nothing past the bar's
+  width, with the actions' words): again when what it shows changes (a microtask), and when the room it has does, once a
+  frame (every box it sits in up to the page's is observed: a stage's row sizes to its content and never sees the room
+  it gains); one forced layout while its actions show their words, two while icon only. Why: the shell's slots yield by
+  cutting, never by wrapping or overlapping; the words carry the count (a count cut to "49 fi…" while the actions kept
+  their labels), and an action's icon and tip still say what it does.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,
-  `TaskPills`, `TaskPill`, `StatusChips`, one prop on each (no per-string props); parametrized ones are functions. A
-  task's Cancel is named after its task (`cancel(label)`, `Cancel Loading 1tqn`): two running tasks' buttons are told
-  apart.
+  `TaskPills`, `TaskPill`, `StatusChips`, `SelectionBar`, one prop on each (no per-string props); parametrized ones are
+  functions. A task's Cancel is named after its task (`cancel(label)`, `Cancel Loading file`): two running tasks'
+  buttons are told apart.

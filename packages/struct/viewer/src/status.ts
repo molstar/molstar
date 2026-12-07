@@ -15,6 +15,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ShellBusy } from '@molstar/ui/shell/shell-view';
 import { StatusModel, type StatusTask, type StatusTimers } from '@molstar/ui/status/status-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { gestureWords } from './gesture-words.js';
 
 export interface StatusBridgeOptions {
   /** Opens the Log at its problems (a failure's Show). */
@@ -172,6 +173,8 @@ export function statusBridge(
 
   // a gesture's runs (a drag's sends) say one line: the same words again in the same gesture are not posted again
   let said: { gesture: string; text: string } | undefined;
+  // a gesture with words of its own where a run failed: its later successes say nothing (the failure stays the line)
+  const failed = new Set<string>();
   const heard = plugin.events.command.subscribe((e) => {
     // a quiet run (a view's preview) is nobody's task: nothing said, success or not (its failure is in the Log)
     if (e.quiet) return;
@@ -191,8 +194,12 @@ export function statusBridge(
           actions: [{ label: 'Undo', icon: 'undo-2', run: () => run('history.undo') }],
         });
       } else if (r.message && Recorded.has(effect)) {
-        if (e.gesture !== undefined && said?.gesture === e.gesture && said.text === r.message) return;
-        said = e.gesture !== undefined ? { gesture: e.gesture, text: r.message } : undefined;
+        // a gesture that names what the person pressed (a parent's eye) says that, not each run's own words
+        const words = e.gesture !== undefined ? gestureWords(plugin, e.gesture) : undefined;
+        if (e.gesture !== undefined && words !== undefined && failed.has(e.gesture)) return;
+        const text = words ?? r.message;
+        if (e.gesture !== undefined && said?.gesture === e.gesture && said.text === text) return;
+        said = e.gesture !== undefined ? { gesture: e.gesture, text } : undefined;
         const undo = effect === 'commit' && r.result.changed !== false;
         // a load that skipped what is loaded already offers a copy of those (EC-50), beside Undo when others committed
         const skipped = loadedAlready(r.value);
@@ -211,13 +218,14 @@ export function statusBridge(
             : []),
         ];
         // a load or a removal is costly to redo: its message stays longer (ui's status §1)
-        status.post(r.message, undo ? 'success' : skipped.length ? 'info' : 'success', {
+        status.post(text, undo ? 'success' : skipped.length ? 'info' : 'success', {
           actions,
           ...(Costly.test(e.id) ? { costly: true } : {}),
         });
       }
       return;
     }
+    if (e.gesture !== undefined && gestureWords(plugin, e.gesture) !== undefined) failed.add(e.gesture);
     if (r.code === 'aborted') {
       // said, not logged: nothing happened
       status.post(`Cancelled ${title.toLowerCase()} · nothing changed`, 'info', { log: false });

@@ -88,11 +88,14 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
    */
   /**
    * What a hide or show acted on, in the person's words (the status toast's, plugin › Commands › Results): the
-   * selection's part ("1 residue"), else the target's words.
+   * selection's words ("A 23–38 · 16 residues"; beside other kinds its atoms' count, "16 residues"), else the target's.
    */
   const words = (target: TargetInput) => {
-    const sel = (ctx.models as { selection?: { summary: { value: { atoms?: string } } } }).selection;
-    if (target === 'selection' && sel?.summary.value.atoms) return sel.summary.value.atoms;
+    const sel = (
+      ctx.models as { selection?: { summary: { value: { atoms?: string; others?: string; label: string } } } }
+    ).selection;
+    const s = sel?.summary.value;
+    if (target === 'selection' && s?.atoms) return s.others ? s.atoms : s.label;
     return targetWords(target, nodeWords(ctx.models.scene));
   };
 

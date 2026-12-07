@@ -1,0 +1,109 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The toolbar line (stage §3.2): its segments side by side in the stage's `toolbar` slot, 36 high (the slot's
+   `--msui-stage-line`), a unit pair apart; the gaps take no pointer. A segment is a raised block (the toolbar's,
+   `elevated`), its buttons 28 square so the block is the line's height. */
+.line {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  gap: var(--msui-space-2);
+  min-width: 0;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.segment {
+  display: flex;
+
+  &[hidden] {
+    display: none;
+  }
+
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  pointer-events: auto;
+
+  /* a button the line's height less the block's pad on each side (36 - 2 * 4) */
+  & [data-toolbar-button] {
+    --msui-header: calc(7 * var(--msui-unit));
+  }
+}
+
+/* The options: one raised block of fields, each its declared width; it yields first (its fields go under its ⋯). */
+.options {
+  flex: 0 1 auto;
+  gap: var(--msui-space-1);
+  padding: 0 var(--msui-surface-pad);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow:
+    inset 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+  overflow: clip;
+}
+
+.field {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-width: 0;
+  overflow: clip;
+  white-space: nowrap;
+}
+
+/* The view at the line's end. */
+.view {
+  margin-left: auto;
+}
+
+/* The chip: never cut. */
+.chip {
+  flex: none;
+}
+
+/* The options' ⋯, after the fields on the line: a bare button in the options' block (the toolbar's block drawn by the
+   segment). */
+.more {
+  flex: none;
+}
+
+.options .more > * {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* Idle (`idleHideMs`, stage §3.2): the segments fade and take no pointer; the focus in the line shows them (a keyboard
+   user never works in an invisible line). Under reduced motion they show. */
+.segment {
+  transition: opacity var(--msui-exit);
+}
+
+.line[data-idle]:not(:focus-within) .segment {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line[data-idle]:not(:focus-within) .segment {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* A fit's part (the view's buttons, its menu, the ⋯): mounted in every fit, hidden where it does not show. */
+.viewPart {
+  display: flex;
+}
+
+.viewPart[hidden],
+.more[hidden] {
+  display: none;
+}

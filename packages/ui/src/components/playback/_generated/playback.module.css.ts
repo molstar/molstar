@@ -25,6 +25,7 @@ export const classes = {
   'descriptionContent': 'msui-playback-descriptionContent',
   'dot': 'msui-playback-dot',
   'dots': 'msui-playback-dots',
+  'empty': 'msui-playback-empty',
   'label': 'msui-playback-label',
   'lead': 'msui-playback-lead',
   'list': 'msui-playback-list',
@@ -171,19 +172,36 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 }
 
 .msui-playback-counter, .msui-playback-status {
-  min-width: 40px;
+  min-width: 0;
   padding-inline: var(--msui-space-1);
   color: var(--msui-text-muted);
   font-size: var(--msui-text-xs);
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
-  flex: none;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  flex: 0 auto;
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+  overflow: hidden;
+}
+
+.msui-playback-empty {
+  min-width: 0;
+  padding-inline: var(--msui-space-2);
+  color: var(--msui-text-muted);
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  flex: auto;
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+  overflow: hidden;
 }
 
 .msui-playback-status {
   text-align: start;
-  min-width: 56px;
   margin-inline-end: auto;
 
   &:empty {
@@ -367,6 +385,10 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   &[aria-current] {
     color: var(--msui-accent);
   }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 .msui-playback-listIndex {
@@ -397,8 +419,15 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 }
 
 .msui-playback-plain {
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
   white-space: pre-wrap;
   margin: 0;
+
+  &[data-size="md"] {
+    font-size: var(--msui-text-md);
+    line-height: var(--msui-leading-md);
+  }
 }
 
 @container msui-row-content (width < 200px) {
@@ -410,6 +439,26 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 @container msui-row-content (width < 150px) {
   .msui-playback-bar > .msui-playback-counter {
     display: none;
+  }
+}
+
+@container msui-row-content (width < 200px) {
+  .msui-playback-bar > .msui-playback-scrubber {
+    margin-inline: var(--msui-space-1);
+  }
+}
+
+@container msui-row-content (width < 170px) {
+  .msui-playback-bar[data-kind="counted"] .msui-playback-speed {
+    margin-inline-start: 0;
+
+    & button {
+      padding-inline: var(--msui-space-1);
+
+      & > :first-child {
+        display: none;
+      }
+    }
   }
 }
 
@@ -454,8 +503,13 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   & button {
     color: var(--msui-text-muted);
 
-    &:hover:not(:disabled), &[aria-pressed="true"], &[aria-expanded="true"] {
+    &:hover:not(:disabled, [aria-disabled="true"]), &[aria-pressed="true"], &[aria-expanded="true"] {
       color: var(--msui-text);
+    }
+
+    &[aria-disabled="true"] {
+      color: var(--msui-text-subtle);
+      opacity: .4;
     }
   }
 }

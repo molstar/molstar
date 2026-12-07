@@ -8,6 +8,13 @@
 // "@molstar/ui/dom"`. Named re-exports only (no `export *`: the cycle rule).
 
 export {
+  type AnnounceOptions,
+  type AnnounceOwner,
+  AnnouncerAttribute,
+  announce,
+  type Politeness,
+} from './announce.js';
+export {
   Dynamic,
   For,
   Match,
@@ -26,6 +33,7 @@ export {
   type ViewElementProps,
 } from './element.js';
 export { type DropTargetOptions, dragHasFiles, dropTarget } from './drop-target.js';
+export { Kept } from './kept.js';
 export { type LongPressOptions, longPress } from './long-press.js';
 export { activeElement, eventTarget, isEditable, isInside } from './events.js';
 export {

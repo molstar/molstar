@@ -1,11 +1,15 @@
 /**
- * Copyright (c) 2019-2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
 import { CIF } from '@molstar/io/reader/cif';
+import type { Model } from '@molstar/model/model/structure';
+import { trajectoryFromCifCore } from '../cif-core.js';
+import { ModelSymmetry } from '../property/symmetry.js';
 
 const cifCoreString = `data_n1379
 _audit_block_doi                 10.5517/ccy42jn
@@ -78,6 +82,24 @@ C3 0.038(4) 0.090(6) 0.054(5) 0.003(5) 0.013(4) -0.018(4)
 C6 0.045(4) 0.043(4) 0.038(4) 0.004(4) 0.008(3) -0.002(4)
 `;
 
+// a legacy file's compact space group name and no number
+const legacyP1String = `data_legacy
+_cell_length_a 10
+_cell_length_b 11
+_cell_length_c 12
+_cell_angle_alpha 90
+_cell_angle_beta 95
+_cell_angle_gamma 90
+_symmetry_space_group_name_H-M   P-1
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+C1 C 0.1 0.2 0.3
+`;
+
 describe('cif-core read', () => {
   it('frame', async () => {
     const parsed = await CIF.parseText(cifCoreString).run();
@@ -103,5 +125,13 @@ describe('cif-core read', () => {
       new Float64Array([0.0425, 0, 0, 0.00089, 0.0423, 0, 0.01515, 0.00066, 0.0375]),
     );
     expect.assertions(3);
+  });
+
+  it("a compact 'P-1' without a number keeps its inversion (P -1)", async () => {
+    const parsed = await CIF.parseText(legacyP1String).run();
+    if (parsed.isError) throw parsed;
+    const trajectory = await trajectoryFromCifCore(parsed.result.blocks[0]).run();
+    const model = (await trajectory.getFrameAtIndex(0)) as Model;
+    expect(ModelSymmetry.Provider.get(model)?.spacegroup.name).toBe('P -1');
   });
 });

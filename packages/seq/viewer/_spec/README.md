@@ -1201,42 +1201,43 @@ binding table; per move one hit record and one modifiers record are reused.
   `LayerType`) a visually hidden `role="group"` beside the canvas, labelled by its track's label (a section layer: its
   key), its text the summary, set when a frame settles. A lazy chunk: the mount loads it the first time a layer type
   summarizes, so a viewer without one bundles none of it. Why: ribbons are not focusable one by one; their counts are.
-- **Announcements** (`announcer.ts`, `Announcer`, DOM-free; the mount owns its one `role="status"` `aria-live="polite"`
-  region, visually hidden, in the container, and shows `announcer.message` in it, cleared and set so the same words
-  twice are heard twice). The words are `describe.ts`'s (`Describer`), the hover card's too: a place goes through the
-  description's sections in order (a pair: its label, its two ends, its kind; an item: its label, extent and category; a
-  rows layer's row: its label and the column cell named; a grid cell: its two positions, by their blocks' labels over a
-  complex, and its value; a cell: the section, the system and the position, its labels in every declared numbering of
-  the system (the section's shown one first: `kabat, h 13 (kabat 82B, imgt 107)`), the letter, each value track's value,
-  the items there; last a block's chain and copy), each adding a row and its words. The sections are internal (chrome
-  parts behind internal interfaces until a host needs one); the viewer has one describer (`describerFor`, by its spec
-  model), the announcer's and the card's. A declared numbering with no label at the place (absent, or its labels not
-  arrived) says `–`. A value says the unit its layer's theme declares (a `field` form's or a scale's `unit`: `9 Å`).
-  What is said: the keyboard cursor's place after each move of its own (section, system, 1-based position, the letter a
-  letters layer shows there, the items under it by their labels and extents: the same words as the exported SVG's
-  titles, `accessibility.ts`; on rows first its row's label, a summary row's as drawn, `HBA +1`, a lazy row not yet read
-  `pending`; on the header the row alone; on a grid the cell's two positions and value:
-  `Describer.describe({ cursor })`); the hover's when it rests (`restMs`, 500 ms: a pointer crossing the picture says
-  nothing; the item's label and extent, else the cell's place, with its label in the numbering the section's layers
-  show, the first naming one: `kabat, h 13 (kabat 82B), letter Q`); a selection's change once
-  (`Selected 6 positions, p 3–8`, `Selection cleared`; the same selection again says nothing). One rate limit for all
-  (`minGapMs`, 700 ms): a message never follows another sooner, the latest one waiting its turn (a held arrow key says
-  where it is each gap, not each key). A message is a token (a counter and its text), so equal words are said again: a
-  cursor key that leaves the cursor in place (the end of its axis) is announced (`viewer.commandRan` moves after every
-  command, with its message when it ran at once); another command that moved the keyboard cursor says its own message
-  (an extension's walk, `rondo:partner`'s: where, and why there); a part's state is said through `viewer.notify(text)`
-  (`viewer.notice`, a token too), at a priority of its own over the hover's (a hover never replaces it, the pointer
-  leaving never drops it; a ring's "Loading links…", once: the part decides when). A message waiting its turn is
-  replaced only by one of the same or a higher priority (selection over cursor over a notice over hover), and the
-  pointer leaving drops a waiting hover. While a gesture is dragged the cursor and the hover say nothing and the
-  selection says its end once, after the drag. Why one region and a limit: a live region queues what it is given and a
-  reader hears the queue after the cursor moved on. A navigator slider's value is its own (`aria-valuetext`), never this
-  region's. The highlight legend's Clear buttons and the legend's entries are real buttons and options in the page's tab
-  order, so they need nothing here. **The search's words** (Search; `viewer.notify`, a notice, the commands' messages
-  the same): a run's end ("14 hits for GAATTC on 2 sequences", "No hits for GAATTC", "10,000 of 182,331 hits held for
-  GAATTC"), a step ("Hit 2 of 14: pUC19 396 to 401, minus strand": the system's label, its ordinal numbering, the hover
-  card's words for a place; ", wrapped to the first hit" when it wraps), stale results once; progress once, after a
-  second; a cancelled run says nothing. Why once: a count read out per chunk drowns the reader.
+- **Announcements** (`announcer.ts`, `Announcer`, DOM-free; the mount says `announcer.message` through `@molstar/ui`'s
+  announcer, from its container (while a modal is open, heard in it), owned by the mount's life (words waiting when the
+  viewer retires are not said), and has no region of its own; each message a token the announcer writes as a new node,
+  so the same words twice are heard twice; the rate limit stays the model's). The words are `describe.ts`'s
+  (`Describer`), the hover card's too: a place goes through the description's sections in order (a pair: its label, its
+  two ends, its kind; an item: its label, extent and category; a rows layer's row: its label and the column cell named;
+  a grid cell: its two positions, by their blocks' labels over a complex, and its value; a cell: the section, the system
+  and the position, its labels in every declared numbering of the system (the section's shown one first:
+  `kabat, h 13 (kabat 82B, imgt 107)`), the letter, each value track's value, the items there; last a block's chain and
+  copy), each adding a row and its words. The sections are internal (chrome parts behind internal interfaces until a
+  host needs one); the viewer has one describer (`describerFor`, by its spec model), the announcer's and the card's. A
+  declared numbering with no label at the place (absent, or its labels not arrived) says `–`. A value says the unit its
+  layer's theme declares (a `field` form's or a scale's `unit`: `9 Å`). What is said: the keyboard cursor's place after
+  each move of its own (section, system, 1-based position, the letter a letters layer shows there, the items under it by
+  their labels and extents: the same words as the exported SVG's titles, `accessibility.ts`; on rows first its row's
+  label, a summary row's as drawn, `HBA +1`, a lazy row not yet read `pending`; on the header the row alone; on a grid
+  the cell's two positions and value: `Describer.describe({ cursor })`); the hover's when it rests (`restMs`, 500 ms: a
+  pointer crossing the picture says nothing; the item's label and extent, else the cell's place, with its label in the
+  numbering the section's layers show, the first naming one: `kabat, h 13 (kabat 82B), letter Q`); a selection's change
+  once (`Selected 6 positions, p 3–8`, `Selection cleared`; the same selection again says nothing). One rate limit for
+  all (`minGapMs`, 700 ms): a message never follows another sooner, the latest one waiting its turn (a held arrow key
+  says where it is each gap, not each key). A message is a token (a counter and its text), so equal words are said
+  again: a cursor key that leaves the cursor in place (the end of its axis) is announced (`viewer.commandRan` moves
+  after every command, with its message when it ran at once); another command that moved the keyboard cursor says its
+  own message (an extension's walk, `rondo:partner`'s: where, and why there); a part's state is said through
+  `viewer.notify(text)` (`viewer.notice`, a token too), at a priority of its own over the hover's (a hover never
+  replaces it, the pointer leaving never drops it; a ring's "Loading links…", once: the part decides when). A message
+  waiting its turn is replaced only by one of the same or a higher priority (selection over cursor over a notice over
+  hover), and the pointer leaving drops a waiting hover. While a gesture is dragged the cursor and the hover say nothing
+  and the selection says its end once, after the drag. Why one region and a limit: a live region queues what it is given
+  and a reader hears the queue after the cursor moved on. A navigator slider's value is its own (`aria-valuetext`),
+  never this region's. The highlight legend's Clear buttons and the legend's entries are real buttons and options in the
+  page's tab order, so they need nothing here. **The search's words** (Search; `viewer.notify`, a notice, the commands'
+  messages the same): a run's end ("14 hits for GAATTC on 2 sequences", "No hits for GAATTC", "10,000 of 182,331 hits
+  held for GAATTC"), a step ("Hit 2 of 14: pUC19 396 to 401, minus strand": the system's label, its ordinal numbering,
+  the hover card's words for a place; ", wrapped to the first hit" when it wraps), stale results once; progress once,
+  after a second; a cancelled run says nothing. Why once: a count read out per chunk drowns the reader.
 - **Forced colors** (`forced-colors: active`, whatever the `theme.source`: the root's CSS tokens through
   `readCssTokens`, a configured theme's table through `forcedColorTokens` over `readSystemColors`; `css-tokens.ts`):
   `readCssTokens` reads the system colors (`Canvas`, `CanvasText`, `Highlight`, `GrayText`, resolved by a probe
@@ -1874,19 +1875,20 @@ frame.
   spec, so a third owner would make "why is there no key" unanswerable. Hiding a **layer** (the eye, below) is not
   hiding a legend: it is the spec's `layer.hide`, and the layer's legend stays.
 - **A layer's eye** (`layers`, an option of the part, `true` by default): after a legend's title, an `@molstar/ui` ghost
-  icon button (eye; eye-off while hidden), named "Hide <layer>" or "Show <layer>" (its tooltip the same), runs
-  `layer.hide` or `layer.show` on the layer it keys: a patch, one undo step. A legend over several layers has one button
-  ("Layers of <title>", `aria-haspopup`) opening `@molstar/ui`'s context menu of its layers, each checked while shown
-  (the track header's Layers menu: the same component and rows, opened in the part's own element so the host's UI root
-  styles them, never on `document.body`), a choice the same command; the menu ends with a separator and "Show all" and
-  "Hide all" (`layers-menu.ts`, shared with the header's: one `layer.show` or `layer.hide` over the layers listed that
-  are in the other state, one patch, one undo step; disabled with "Every layer is shown" or "Every layer is hidden" when
-  it would change nothing). A layer's name (`LegendModel.layerName`) is core's `layerName` (a letters layer "Sequence
-  letters", never the track's name alone), the one the track header's Layers and "Hidden layers" menus say too; a layer
-  of no id (`<track>:<index>`) has no eye. The button is a native one in the part's tab order: Enter and Space click it,
-  never select an entry; the focus stays on it across the redraw a hide brings. The gestures: click the eye, hidden and
-  the row dimmed; click the eye-off, shown and the row as it was; a shown layer's entry unchanged (the click rule); a
-  hidden layer's entry nothing; undo one step. `layers: false` drops it (a figure's legend, printed, where the button is
+  icon button (eye; eye-off while hidden), a toggle of one name, "Visibility of <layer>" (its tooltip the same), pressed
+  while shown (`aria-pressed` the state, `data-eye`: `@molstar/ui`'s eye, styles §10), runs `layer.hide` or `layer.show`
+  on the layer it keys: a patch, one undo step. A legend over several layers has one button ("Layers of <title>",
+  `aria-haspopup`) opening `@molstar/ui`'s context menu of its layers, each checked while shown (the track header's
+  Layers menu: the same component and rows, opened in the part's own element so the host's UI root styles them, never on
+  `document.body`), a choice the same command; the menu ends with a separator and "Show all" and "Hide all"
+  (`layers-menu.ts`, shared with the header's: one `layer.show` or `layer.hide` over the layers listed that are in the
+  other state, one patch, one undo step; disabled with "Every layer is shown" or "Every layer is hidden" when it would
+  change nothing). A layer's name (`LegendModel.layerName`) is core's `layerName` (a letters layer "Sequence letters",
+  never the track's name alone), the one the track header's Layers and "Hidden layers" menus say too; a layer of no id
+  (`<track>:<index>`) has no eye. The button is a native one in the part's tab order: Enter and Space click it, never
+  select an entry; the focus stays on it across the redraw a hide brings. The gestures: click the eye, hidden and the
+  row dimmed; click the eye-off, shown and the row as it was; a shown layer's entry unchanged (the click rule); a hidden
+  layer's entry nothing; undo one step. `layers: false` drops it (a figure's legend, printed, where the button is
   chrome). Why in the part and never on the view: the part is what a host places, and the edit is the spec's existing
   command, so the legend gains no owner. The button and its tooltip are a chunk of their own (`legend-eye-dom.ts`),
   loaded the first time a part draws an eye, its room (20 px) held until it lands: the default viewer's first chunk

@@ -16,20 +16,11 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { BehaviorParams, BehaviorsModel, KeyTable, StructBehavior } from '../../behaviors/types.js';
 import type { StructCommandManager } from '../../commands/table.js';
 import { codeMessage } from '../../reporting/codes.js';
-import { isMac } from '@molstar/ui/commands/keys';
+import { isMac, parseChord } from '@molstar/ui/commands/keys';
 import type { KeyBindings } from '@molstar/ui/commands/types';
 import type { StructFeature } from '../../spec.js';
 import { keyInputOf } from './key-event.js';
-import {
-  buildKeymap,
-  candidates,
-  chordOfId,
-  isKeyEntry,
-  type Keymap,
-  keyId,
-  keyTableProblem,
-  typesNoText,
-} from './keymap.js';
+import { buildKeymap, candidates, isKeyEntry, type Keymap, keyId, keyTableProblem, typesNoText } from './keymap.js';
 
 export { DefaultKeys, type KeyBinding, type KeyConflict, type Keymap, type KeyShadow, keyId } from './keymap.js';
 
@@ -149,7 +140,8 @@ export function uiBindings(keymap: Keymap, table: KeyTable): KeyBindings {
   for (const [id, v] of Object.entries(table)) if (v === null) out[id] = null;
   for (const b of keymap.bindings)
     if (b.layer !== 'command')
-      out[b.command] = b.keys.length === 0 ? null : b.keys.length === 1 ? chordOfId(b.keys[0]) : b.keys.map(chordOfId);
+      out[b.command] =
+        b.keys.length === 0 ? null : b.keys.length === 1 ? parseChord(b.keys[0]) : b.keys.map((k) => parseChord(k));
   return out;
 }
 

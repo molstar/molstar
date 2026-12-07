@@ -94,6 +94,34 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     m.dispose();
   });
 
+  it('Add names a step "Snapshot n" by the next number no row uses (after a remove too, the removed one kept for Restore)', async () => {
+    await reset();
+    const m = model();
+    const titles = () => plugin.models.snapshots.steps.value.map((s) => s.title);
+    await m.add();
+    await m.add();
+    expect(titles()).toEqual(['Snapshot 1', 'Snapshot 2']);
+    await m.remove('snapshot-1');
+    m.dismissRestore();
+    await m.add();
+    await m.add();
+    expect(titles()).toEqual(['Snapshot 2', 'Snapshot 3', 'Snapshot 4']);
+    expect(plugin.models.snapshots.steps.value.map((s) => s.key)).toEqual(['snapshot-2', 'snapshot-3', 'snapshot-4']);
+    // a step named so elsewhere counts as used
+    await plugin.commands.run('snapshot.add', { title: 'Snapshot 5' });
+    await m.add();
+    expect(titles().at(-1)).toBe('Snapshot 6');
+    // the removed step while it can be restored keeps its name and key: Restore never makes one repeat
+    await m.remove('snapshot-6');
+    await m.add();
+    await m.restore();
+    expect(titles().slice(-2)).toEqual(['Snapshot 6', 'Snapshot 7']);
+    const keys = plugin.models.snapshots.steps.value.map((s) => s.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    await m.idle();
+    m.dispose();
+  });
+
   it('Add takes the view’s picture a moment later (the tile stands meanwhile); Retake takes it again; no view, no picture', async () => {
     await reset();
     let release: (png: string) => void = () => {};
@@ -131,8 +159,11 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     const m = model({ thumbnail: () => new Promise((resolve) => held.push(resolve)) });
     await m.add();
     const old = m.rows.value[0].key;
-    // the step goes and its title comes back (same key, another take) before the picture is there
+    // the step goes and its title comes back (same key, another take) before the picture is there; let go first (a
+    // newer removal: a restorable one keeps its key)
     await m.remove(old);
+    await plugin.commands.run('snapshot.add', { title: 'Filler' });
+    await plugin.commands.run('snapshot.remove', { key: 'filler' });
     await m.add();
     expect(m.rows.value.map((r) => r.key)).toEqual([old]);
     const second = m.idle();
@@ -221,6 +252,28 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     expect(m.removed.value).toBeUndefined();
     expect(plugin.models.snapshots.steps.value.map((s) => s.key)).toEqual(['one', 'view-3']);
     await m.remove('one');
+    t.fire();
+    expect(m.removed.value).toBeUndefined();
+    m.dispose();
+  });
+
+  it('Restore’s ✕ ends it and its time; without it the time-out stays', async () => {
+    await reset();
+    const t = manualTimers();
+    let cleared = 0;
+    const m = model({
+      timers: { setTimeout: t.timers.setTimeout, clearTimeout: () => (cleared++, t.timers.clearTimeout()) },
+      restoreMs: 8000,
+    });
+    await plugin.commands.run('snapshot.add', { title: 'One' });
+    await plugin.commands.run('snapshot.add', { title: 'Two' });
+    await m.remove('two');
+    m.dismissRestore();
+    expect(m.removed.value).toBeUndefined();
+    expect(cleared).toBe(1);
+    expect(plugin.models.snapshots.steps.value.map((s) => s.key)).toEqual(['one']);
+    await m.remove('one');
+    expect(m.removed.value?.key).toBe('one');
     t.fire();
     expect(m.removed.value).toBeUndefined();
     m.dispose();

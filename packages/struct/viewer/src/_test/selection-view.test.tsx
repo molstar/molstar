@@ -11,11 +11,13 @@
 // Measure button (F-MEAS-4), the atom and canvas menus (A5); each entry through its command.
 
 import { flush } from '@molstar/ui/dom';
+import { Icon } from '@molstar/ui/components/icon/icon';
 import type { StructPlugin, Target } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { selectionChrome } from '../views/selection/selection-bar-view.js';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
+import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { defaultPlugin, fakeFont, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -84,6 +86,29 @@ const closeMenus = () =>
     ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
 describe('the Selection panel (F-SEL-11)', () => {
+  it('its header’s Queries opens the command menu at Select: v5’s queries by category, the shared Mode', async () => {
+    // the menu's view a chunk: loaded here, so the open draws at once
+    await loadCommandMenu();
+    await open();
+    const queries = m!.el.querySelector<HTMLButtonElement>('[data-selection-queries]')!;
+    expect(queries.textContent?.trim()).toBe('Queries');
+    // in the tab's header, beside its title (ui shell's `actions`)
+    expect(queries.closest('header, [class*="header"]')?.textContent).toContain('Selection');
+    queries.click();
+    await settle();
+    flush();
+    expect(ran.find((r) => r.id === 'view.open-commands')).toMatchObject({ args: { group: 'select' } });
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Commands"]')!;
+    expect(dialog.querySelector('input')?.getAttribute('placeholder')).toBe('Search in Select');
+    const rows = [...dialog.querySelectorAll<HTMLElement>('[role=option]')].map((r) => r.textContent ?? '');
+    for (const group of ['Type', 'Structure', 'Amino acid', 'Element', 'Manipulate'])
+      expect(rows.some((r) => r.includes(group))).toBe(true);
+    // the menu holds the focus while open (its field)
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    m!.viewer.menu.close();
+    flush();
+  });
+
   it('empty in Interact: the hint, Switch to Select switches the mode and the hint', async () => {
     await open();
     expect(panel().textContent).toContain('Clicks on the canvas focus now');
@@ -128,7 +153,7 @@ describe('the Selection panel (F-SEL-11)', () => {
     // the status names what was colored, with Undo; the mark the look's as set (the adaptive mark is off by default:
     // plugin › Selection › Marks)
     const status = m!.viewer.status.current.value;
-    expect(status?.text).toBe('Colored 8 residues');
+    expect(status?.text).toBe('Colored A 10–17 · 8 residues');
     expect(status?.actions?.map((a) => a.label)).toContain('Undo');
     expect(plugin.models.canvas.shownMark.value).toBeUndefined();
     await plugin.api.representation.clearLayers({});
@@ -518,13 +543,19 @@ describe('the Selection panel (F-SEL-11)', () => {
     expect(ran.filter((r) => r.id === 'measurement.set-options').map((r) => r.args)).toEqual([
       { ref, values: { customText: 'Backbone' } },
     ]);
-    // the eye: Hide, shown while hidden
-    button(row(), 'Hide it').click();
+    // the eye: one name, pressed while shown; hidden, not pressed and shown while idle
+    const eye = () => row().querySelector<HTMLButtonElement>('button[data-eye]')!;
+    expect(eye().getAttribute('aria-label')).toMatch(/^Visibility of /);
+    expect(eye().getAttribute('aria-pressed')).toBe('true');
+    const name = eye().getAttribute('aria-label');
+    eye().click();
     await settle();
     expect(ran.filter((r) => r.id === 'measurement.set-visibility').map((r) => r.args)).toEqual([
       { ref, visible: false },
     ]);
-    expect(button(row(), 'Hidden: show it').dataset.rowState).toBe('');
+    expect(eye().getAttribute('aria-label')).toBe(name);
+    expect(eye().getAttribute('aria-pressed')).toBe('false');
+    expect(eye().dataset.rowState).toBe('');
     row().querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')!.click();
     flush();
     menuRows()
@@ -594,6 +625,10 @@ describe('the Selection panel (F-SEL-11)', () => {
     ]);
     // the plain ones are icon buttons (their label only where the toolbar is wide); the menus keep a short label
     expect(buttons(row()).map((b) => b.hasAttribute('data-icon-tool'))).toEqual([true, true, true, true, false, false]);
+    // Clear's glyph a dashed outline crossed out (`square-dashed-x`; a close stays `x`), as the bar's and the command's
+    const glyph = (name: 'square-dashed-x') => Icon({ name }).innerHTML;
+    expect(button(row(), 'Clear').querySelector('svg')?.innerHTML).toBe(glyph('square-dashed-x'));
+    expect(plugin.commands.get('selection.clear')?.icon).toBe('square-dashed-x');
     expect(button(row(), 'Expand to').textContent?.trim()).toBe('Expand');
     // nothing selected: the ones that need a selection greyed with the reason, still focusable
     const blocked = () => buttons(row()).map((b) => b.getAttribute('aria-disabled') === 'true');
@@ -629,19 +664,23 @@ describe('the selection bar (F-SEL-10)', () => {
     await plugin.api.selection.set({ target: 'ligand' });
     await settle();
     expect(bar()).not.toBeNull();
-    const what = plugin.models.selection.summary.value.atoms!;
+    // the selection's words: where, then how many (one residue by its name)
+    const what = plugin.models.selection.summary.value.label;
     button(bar()!, 'Hide').click();
     await settle();
     expect(ran.some((r) => r.id === 'representation.hide')).toBe(true);
     // the status toast says what was done, with Undo (as Move's "Placed")
     const toast = m!.viewer.status.current.value;
     expect(toast?.text).toBe(`Hidden: ${what}, transparency 100 %`);
+    expect(what).toBe('REA 200 A');
     expect(toast?.actions?.map((a) => a.label)).toEqual(['Undo']);
     expect(plugin.models.history.steps.value[0].label).toBe(`Hide ${what}`);
     button(bar()!, 'Color').click();
     await settle();
     expect(ran.at(-1)).toMatchObject({ id: 'view.show-section', args: { section: 'color' } });
-    button(bar()!, 'Clear the selection').click();
+    const x = button(bar()!, 'Clear the selection');
+    expect(x.querySelector('svg')?.innerHTML).toBe(Icon({ name: 'square-dashed-x' }).innerHTML);
+    x.click();
     await settle();
     // a toast (ui's StatusPill): the words, Restore a button with its icon (never text after a dot), its time a ring around Restore
     expect(bar()?.textContent).toContain('Selection cleared');
@@ -799,7 +838,7 @@ describe('the atom and canvas menus (A5)', () => {
     expect(items[4].items?.[0].picture).toEqual({ color: '#e15759' });
     items[0].run();
     await settle();
-    expect(plugin.models.selection.summary.value.label).toMatch(/^1 residue \(\d+ atoms\)$/);
+    expect(plugin.models.selection.summary.value.label).toBe('SER 12 A (6 atoms)');
     items[6].run();
     await settle();
     expect(plugin.models.tool.value?.id).toBe('measure');
@@ -873,6 +912,7 @@ describe('the atom and canvas menus (A5)', () => {
     const items = b.canvasMenu();
     expect(items.map((i) => i.label)).toEqual(['Reset camera', 'Back', 'Select all', 'Clear selection', 'Screenshot']);
     expect(items[3].disabled).toBe('Nothing is selected');
+    expect(items[3].icon).toBe('square-dashed-x');
     b.dispose();
   });
 

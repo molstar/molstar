@@ -3,19 +3,24 @@
 `@molstar/ui/stage/*` (`packages/ui/src/stage/`): the app's main area as a stage. The app draws its canvas (a WebGL
 canvas, an SVG, a document); the stage lays the chrome over it (a band on top, a lead, the bottom bar, the hover label,
 the empty mark) in the canvas's ink. Its sizes follow the foundations (`styles §8`); the shell places it as its `main`.
-Code comments cite this spec's sections (`stage §2`). The code is the truth for how.
+An app with tools and their options puts them in the toolbar line over its content (§2, §3.2). Code comments cite this
+spec's sections (`stage §2`). The code is the truth for how.
 
-| File                                                 | What                                                                                             |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `canvas-ink.ts`                                      | `luminance`, `themeForColor`, `parseColorAlpha`, `inkForColor`: the chrome's theme by color (§2) |
-| `stage-model.ts`                                     | `StageModel` and the hover label's types (§1)                                                    |
-| `stage.tsx`                                          | `Stage`: the layers and slots, what it measures, the pointer rules (§2)                          |
-| `hover-label.tsx`                                    | `HoverLabel`, `HoverFollower` (§3.1)                                                             |
-| `toolbar.tsx`                                        | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                |
-| `empty-stage.tsx`, `../components/splash/splash.tsx` | `EmptyStage`, `GlassSplash` (§4)                                                                 |
-| `glass-empty-mark.tsx`                               | `GlassEmptyMark`: the Mol\* glass as an empty mark, opt in (§4)                                  |
-| `../components/logo/theme-change.ts`                 | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                   |
-| `placeholders.tsx`                                   | `StagePlaceholder`, `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6)         |
+| File                                                 | What                                                                                                        |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `canvas-ink.ts`                                      | `luminance`, `themeForColor`, `parseColorAlpha`, `inkForColor`: the chrome's theme by color (§2)            |
+| `stage-model.ts`                                     | `StageModel`, the hover label's types (§1)                                                                  |
+| `stage.tsx`                                          | `Stage`: the layers and slots, what it measures, the pointer rules (§2); `ToolChip` (§3.3)                  |
+| `hover-label.tsx`                                    | `HoverLabel`, `HoverFollower` (§3.1); `relayHover` (§2, The relay)                                          |
+| `toolbar.tsx`                                        | `StageToolbar`, `collapsedRows`, `toolRow` (§3.2)                                                           |
+| `toolbar-line.tsx`                                   | `ToolbarLine`: the toolbar line's view (§3.2)                                                               |
+| `toolbar-line-model.ts`                              | `lineFit`, `ToolbarLineModel`: the line's fit and idle hide, DOM-free (§3.2)                                |
+| `corner-stack.tsx`                                   | `CornerStack`: a corner's contributed parts, "N more" (§2, Corner stacks)                                   |
+| `stage-labels.ts`                                    | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                              |
+| `empty-stage.tsx`, `../components/splash/splash.tsx` | `EmptyStage`, `GlassSplash` (§4)                                                                            |
+| `glass-empty-mark.tsx`                               | `GlassEmptyMark`: the Mol\* glass as an empty mark, opt in (§4)                                             |
+| `../components/logo/theme-change.ts`                 | `onThemeChange`: a theme switch around an element (§2 Ink, §4)                                              |
+| `placeholders.tsx`                                   | `StagePlaceholder` (a stand-in scene), `BandPlaceholder`: stand-ins for stories and tests, unpublished (§6) |
 
 ## 1. The model
 
@@ -42,47 +47,84 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
 ## 2. The stage
 
 - **Layers**: the app's canvas box (`data-msui-stage-canvas`, `data-quiet` while quiet), then one chrome layer in the
-  canvas's ink: the band (`top`), the empty mark, `lead` (top left, below the band), the hover label, the top-right
-  column (`topRight`), the bottom bar (`status` | `chips` | `corner`), `overlays`. The stage's background is the
-  canvas's color.
+  canvas's ink: the band (`top`), the toolbar line (`toolbar`), the empty mark, the hover label, the lead's line (`lead`
+  and the top-right column, `topRight`), the bottom bar (`status` | `chips` | `corner`), `overlays`. The stage's
+  background is the canvas's color.
+- **The slots, one line each**: `toolbar` (the toolbar line, §3.2: `--msui-stage-edge` in from the insets' top, left and
+  right, 36 high, `--msui-stage-line`), `top` (the band, under the line), the lead's line (`lead` and the top-right
+  column, under the band), the bottom row (`status`, the `row` slots, `corner`), `overlays`. A line's items sit side by
+  side and never wrap nor overlap: what does not fit is cut (`overflow: clip` with a margin for shadows and rings, its
+  text with an ellipsis, whole on hover: the stage marks an item `data-tip-overflow` as the pointer comes to it unless
+  it names itself, `data-tip`, `title`; the tip of an item's own text wraps, never cut by its own line: a cut pill read
+  whole), the first item first (the bottom row: the status, then the oldest row slot; the lead's column before the
+  top-right column). The corner, the chip and the hover label never yield; the top-right column never cuts (it scrolls
+  in its column, which ends above the bottom row: its height measured once a resize, `--msui-stage-bottom-height`); the
+  band is cut at the content's width. While the line draws anything the chrome under it starts past it
+  (`--msui-stage-toolbar-room`, by `:has`). Why one line each: slots on different lines never compete for one width, and
+  a slot that wrapped ran under the next.
+- **The lead stacks** (`lead`): its items one over another (a playback deck over a frames bar), each one line cut on its
+  own to the column (an ellipsis, whole on hover, marked as a line's are), the column yielding to the top-right column
+  beside it. Why: an app's lead holds several bars at once, and side by side the first was cut to nothing.
 - **The top-right column** (`topRight`, `data-msui-stage-top-right`): below the band and the edge, one column at the
-  right edge: the hover label first while it is at the top right, then the app's (legends), each its own width. Stacked,
-  never overlapping: what is under the label moves down while it shows, and up once it has faded (it leaves the flow
-  after the fade). Why: two things in one corner, each placed on its own, would cover each other.
+  right edge of the lead's line: the hover label first while it is at the top right, then the app's (legends), each its
+  own width. Stacked, never overlapping: what is under the label moves down while it shows, and up once it has faded (it
+  leaves the flow after the fade). Why: two things in one corner, each placed on its own, would cover each other.
+- **Corner stacks** (`CornerStack`): a corner's contributed parts (a legend, a folded band's button) after its own
+  chrome (`own`), at most `max` (a value or a state, default 2: the app gives 1 while compact), the rest behind a ghost
+  "N more" at the stack's end and back with "Fewer" (`StageLabels.more(n)`, `fewer`); a part's own `when` decides
+  whether it counts; a part is made when it shows and disposed when it goes (one keyed list: a change of the parts
+  around it keeps its view); "N more" and "Fewer" are one button while anything is left out, its label following (the
+  focus on it stays), and the stack does not stay open once nothing is left out; its `corner` puts its own chrome on the
+  corner's edge (a bottom corner stacks upward). Why: a corner never covers the content, however many parts an app
+  contributes.
+- **The relay** (`relayHover(from, stage)`): pointer moves over an element outside the stage (a band above it, a pane of
+  its own) drive the stage's hover label as a hover source inside it does (§3.1): the last move once a frame
+  (`requestFrameCallback`), dispatched on a hidden `data-msui-hover-source` it puts in the stage at the first move, the
+  leaving at once; its disposer (also its scope's, when made in one) removes the listeners, relays a leave and takes the
+  source out. Why: a band in a pane of its own is outside the stage's element, and its hover is the canvas's.
 - **The bottom row's slots** (`row`, `StageModel.row`, `showInRow(id, shown)`): what the person works on that shares the
-  bottom row (a selection bar, a trajectory's chip), one slot each, side by side before the corner's toolbar, in the
-  order they came (the newest nearest the toolbar; shown again, last). Why: what comes never moves what is there, and
-  the newest is nearest the tools that act on it.
+  bottom row (a selection bar, a playback chip), one slot each, side by side before the corner's toolbar, in the order
+  they came (the newest nearest the toolbar; shown again, last). Why: what comes never moves what is there, and the
+  newest is nearest the tools that act on it.
 - **Ink** (`inkForColor`): the chrome's theme is the canvas's, by its color's WCAG luminance at 0.179 (where black and
   white text contrast equally): `dark` chrome on a dark canvas. Why: the UI theme says nothing about what the app draws;
-  a light toolbar on a black scene is lost. The app's color is kept as given (`--msui-stage-color`), and shared with the
-  shell's main area the stage sits in, which paints it: what shows past the stage (a closed panel's room before the
-  canvas follows, the panes beside it, a sequence band's) is the canvas, never the shell's gray (the author: "the main
-  part of the shell should have the same background as the canvas"); written once placed and at each measure (a move),
-  taken back when the stage goes; the model parses hex, `rgb()`/`hsl()` (numbers or percentages, an alpha), the CSS
-  names and `transparent`. What it cannot read (`oklch()`, `var()`) or a color not opaque (alpha below 1) is
-  `resolved: false` (light, headless); the view then asks the CSS engine: the stage's computed background (drawn on a 1
-  px `OffscreenCanvas` where it is in another syntax) composited over each background behind it up to the first opaque
-  one (source over in sRGB, as CSS blends; past the last, white). Why: never a white stage for a color the app meant,
-  and a nearly transparent black is the page's color, not black. It resolves once per color, and again only on a theme
-  switch around the stage (`onThemeChange`: `data-msui-theme` on it or an ancestor, `prefers-color-scheme`; not its own
-  ink's), while the color is unresolved: a `var()` follows the theme, and a few style reads at a switch cost nothing
-  between them.
+  a light toolbar on a black canvas is lost. The app's color is kept as given (`--msui-stage-color`), and shared with
+  the shell's main area the stage sits in, which paints it: what shows past the stage (a closed panel's room before the
+  canvas follows, the panes beside it, a band's) is the canvas, never the shell's gray (the author: "the main part of
+  the shell should have the same background as the canvas"); written once placed and at each measure (a move), taken
+  back when the stage goes; the model parses hex, `rgb()`/`hsl()` (numbers or percentages, an alpha), the CSS names and
+  `transparent`. What it cannot read (`oklch()`, `var()`) or a color not opaque (alpha below 1) is `resolved: false`
+  (light, headless); the view then asks the CSS engine: the stage's computed background (drawn on a 1 px
+  `OffscreenCanvas` where it is in another syntax) composited over each background behind it up to the first opaque one
+  (source over in sRGB, as CSS blends; past the last, white). Why: never a white stage for a color the app meant, and a
+  nearly transparent black is the page's color, not black. It resolves once per color, and again only on a theme switch
+  around the stage (`onThemeChange`: `data-msui-theme` on it or an ancestor, `prefers-color-scheme`; not its own ink's),
+  while the color is unresolved: a `var()` follows the theme, and a few style reads at a switch cost nothing between
+  them.
 - **The canvas's keys** (`canvasLabel`, `canvasScope`, `canvasKeys`, `canvasRole`): an app whose canvas takes keys names
   it, and the canvas box is then a `group` in the tab order (`aria-roledescription` "3D view" by default, its name the
   label, a state followed: what is loaded), `data-msui-scope` the keymap's scope of its keys (so a key pressed with the
   focus on it runs the canvas's commands, as with the pointer over it) and `aria-keyshortcuts` those keys; its focus
   ring is inside the stage, from the keyboard only. Unlabelled, the box takes no focus (an app whose canvas names
   itself). Why: without it a keyboard never reached the canvas's keys (they ran only with the pointer over it).
+- **Marked for the shell's guides**: each slot carries `data-stage-chrome`; the docking drag reads what a slot holds
+  (`[data-stage-chrome] > *`) as boxes its guides keep clear of (shell §3.10).
 - **The chrome takes no pointer; its content does** (`:where(.slot) > *`, no specificity: a component's own
   `pointer-events`, the hover label's, the status line's, wins whatever the order the styles load in): the canvas under
   it stays the app's everywhere the chrome draws nothing.
-- **The band** is a slot over the canvas (a docked band is the shell's: a pane above the stage, shell §2.1; which one,
-  or both, is the app's choice (the shell's `top` option), and the shell hands the overlay's view to this slot): its
-  backdrop is the canvas color, fading out below its content over `--msui-stage-band-fade` (24), the faded part letting
-  the pointer through. The chrome below it starts at `--msui-stage-top-inset`, the band's content height measured by one
-  `ResizeObserver` into `topInset` (the app frames its scene below it). Hidden (`showBand(false)`): paused and inert
-  (`activity`), `topInset` 0.
+- **The band** is a slot over the canvas (`top`, the app's own): its backdrop is the canvas color, fading out below its
+  content over `--msui-stage-band-fade` (24), the faded part letting the pointer through. The chrome below it starts at
+  `--msui-stage-top-inset`, the band's content height measured by one `ResizeObserver` into `topInset` (the app frames
+  its scene below it). Hidden (`showBand(false)`): paused and inert (`activity`), `topInset` 0.
+- **The shell's bands** (shell §2.1, Bands) are not in this slot: a layer of the shell's main area over the region (z 1,
+  under the windows), outside the stage's element. Over the content a band's backdrop is the stage's color at 70 %
+  (`--msui-stage-color`, the one the main area paints), fading past its inner edge over `--msui-stage-band-fade` (where
+  the app sets it on the main area or above; else 8, `--msui-space-2`), the faded part taking no pointer; pushing it,
+  the band is opaque in that color, a hairline on its inner edge. The content's pane insets carry the bands over it
+  (shell §2.1), so a stage given them (`insets`) keeps its chrome past them. Their hover drives this stage's label
+  through the relay (below); a folded band's button is a part of a `CornerStack` (below) the shell places at the
+  content's share's corner, `--msui-stage-edge` in. Why: a band at any edge, over or pushing, is the layout's; the stage
+  keeps its chrome and its colour the same.
 - **Sizes** (`styles §8`): the chrome keeps `--msui-stage-edge` (8) from the stage's edges; the bottom bar's columns a
   unit pair apart; compact (`StageModel.compact`, `data-compact`), or while the corner's row shows a bar (the selection
   bar: `:has`), the status takes a row of its own above the chips and the corner. Why: at a narrow pane a toast's text
@@ -91,12 +133,20 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
   bar, so the page does not zoom there and a wheel elsewhere (the band, a panel) stays passive; Safari's `gesture*` are
   held on the root.
 
+- **The bottom row stays down** (the status and its notices, the row's slots, the corner's toolbar): on the stage's
+  bottom edge at every width, whatever shows or goes in it; nothing lifts it, and the corner's toolbar never moves when
+  a row slot, a notice or a toast comes. What the app draws at the canvas's bottom (a scale line) may be covered at a
+  narrow stage; `reserve` keeps its width clear where there is room. Why: the authors: a toolbar that jumped as a bar or
+  a toast came read as broken, a scale line covered now and then does not.
 - **`reserve`** (px, a value or a state; default 0): the bottom centre's width kept clear (`--msui-stage-reserve`, the
   `chips` column's minimum; not while compact): the status and the corner share the rest, so the status never runs under
   what the canvas draws at the middle of its bottom edge (a scale line). Why: the stage does not know what is drawn.
-- **`insets`** (a value or a state: px from the bottom-left and bottom-right corners): what of the stage's bottom edge
-  something over it covers (a shell's shared chrome over this pane: its port's insets, shell §2.1); the bottom bar keeps
-  clear. The stage does not know what covers it.
+- **`insets`** (a value or a state, `StageInsets`, px, each 0 when not given): what covers the stage: its four edges
+  (`top`, `right`, `bottom`, `left`: docked parts over it, the content's rectangle, shell §2.1) and its bottom edge from
+  each corner (`bottomLeft`, `bottomRight`: a shell's shared chrome over this pane, its port's insets). Every slot keeps
+  clear (`--msui-stage-inset-*`, `--msui-stage-cover-*`): the band and the overlays inside the four, the line and the
+  lead's line an edge in from them, the bottom row past the corners' covers too. The stage does not know what covers it:
+  the app passes the shell's rectangle.
 - **`toolbarShown`** (a value or a state; default shown): whether the corner's toolbar shows is the app's, from what it
   knows: a pane's status from its layout (shell §2.1: active, hovered, focused), so several stages show one toolbar. The
   stage reads no layout. Hidden, it fades out and takes no pointer; it stays in the tab order, and the focus in it shows
@@ -130,13 +180,14 @@ Code comments cite this spec's sections (`stage §2`). The code is the truth for
 
 ### 3.3 The active tool's chip
 
-`ToolChip` (`stage.tsx`), in a stage's `overlays`, one for every tool (measure, clip, move): while a tool is on, its
-modes as a strip when it has them (the measure tool's kinds; `onMode`), its name, what to click ("Click two atoms for a
-distance") and what it has so far ("1 of 2 picked", live), the Escape key named as a key cap and Done (the tool's end,
-what it made kept), as a raised pill at the top centre below the band, in the canvas's ink, its text whole (it wraps,
-never cut); its words alone a polite live region (never the strip nor Done: controls are not read out on a change). Why
-over the canvas: the chip is about the clicks there, and the bottom row's slots are what the person works on. Why one
-chip: a tool's state is one pattern, so every tool says it the same way.
+`ToolChip` (`stage.tsx`), in a stage's `overlays` (or first on the toolbar line, `placement: 'line'`: in the line's flow
+at its height, one line and never cut, the line's other segments yielding to it), one for every tool (measure, clip,
+move): while a tool is on, its modes as a strip when it has them (the measure tool's kinds; `onMode`), its name, what to
+click ("Click two points for a distance") and what it has so far ("1 of 2 picked", live), the Escape key named as a key
+cap and Done (the tool's end, what it made kept), as a raised pill at the top centre below the band, in the canvas's
+ink, its text whole (it wraps, never cut); its words alone a polite live region (never the strip nor Done: controls are
+not read out on a change). Why over the canvas: the chip is about the clicks there, and the bottom row's slots are what
+the person works on. Why one chip: a tool's state is one pattern, so every tool says it the same way.
 
 ### 3.2 The toolbar
 
@@ -156,6 +207,38 @@ chip: a tool's state is one pattern, so every tool says it the same way.
 - **Text and icon are the app's**: `labels` (`StageToolbarLabels`, `DefaultStageToolbarLabels` English; the row's name
   is `labels.tools`, no `aria-label` beside it), `foldedIcon` (`wrench`).
 - On touch a tap opens a button's menu with its own action first (`components/toolbar`'s rule).
+- Its menus are the one menu level (context-menu §1, §2): a folded toolbar's submenu stays while the pointer heads into
+  it across the rows between (menu aim), and opens on the side with room.
+
+**The toolbar line** (`ToolbarLine`, in the stage's `toolbar` slot): one line over the content for an app with tools and
+their options; the corner toolbar stays (an app picks the line, the corner or both, and repeats no action in each).
+
+- **Segments in one order**, each a raised block 36 high (its buttons 28): the chip (§3.3, while a tool is on), the tool
+  group (`tools`, a toggle group: `tool` the active one, pressed; a `refused` one greyed with its reason, still in the
+  arrows' order; `onTool`), the options (`options`: fields, each its declared `width`, and its row for a menu), the view
+  at the end (`view`: `components/toolbar`'s items). An empty segment is not drawn; nothing at all with no items (the
+  chrome under it takes its room back).
+- **Never a second line: three fits** (`lineFit`, pure: widths in, fit out; `data-fit` on the line): `full`; the
+  options' fields go under their ⋯ first, by their declared widths (`labels.more(n)`); below `viewMenuBelow` (800 px of
+  free width) the view is one "View" menu (`view-menu`); compact (`StageModel.compact`), or where not even the ⋯ fits
+  beside the tools and the view, the line is one menu (`one-menu`) whose face is the active tool's icon: the tools as a
+  choice (the refused greyed), then the options' rows, then the view's rows. The chip never yields. The menus' rows are
+  built as a menu is about to open (the items' faces now), never while one is open. A fit swaps what shows, never
+  rebuilds it: every part (the tools, the options and their ⋯, the view's buttons and its menu, the one menu) stays
+  mounted, shown or hidden (and inert) in one write; a focus in a part that goes moves to what replaces it (the one
+  menu, the View menu, the tools), and the ⋯ keeps its button as its count changes. Why: a refit under the focus dropped
+  it on the page's body.
+- **Measured once a write or a resize, never per frame** (`ToolbarLineModel`): the free width (the line's own plus its
+  edges, by one `ResizeObserver`, or the app's `width`: the shell's rectangle) and the chip's width (measured as it
+  resizes); the fields' widths are declared. A pointer frame over the stage allocates nothing and refits nothing
+  (`_test/toolbar-line.quick.ts`). Why: a line that measured its items per frame would cost on the hot path, and one
+  that measured what it draws would fold back and forth.
+- **Idle hide** (`idleHideMs`, default off: a toolbar hiding by itself surprises): with no pointer move, press or key
+  over the stage that long (at most a quarter more: the wait runs in ticks, a move writes a flag and reads no clock),
+  the segments fade (`--msui-exit`) and take no pointer (`data-idle`); any move or key, or the focus in the line
+  (`:focus-within`), brings them back; never under reduced motion (followed as it changes).
+- **Text**: `labels` (`ToolbarLineLabels`, `DefaultToolbarLineLabels` English: `tools`, `options`, `view`, `more(n)`,
+  `menu`).
 
 ## 4. The empty stage and the splash
 
@@ -183,16 +266,32 @@ whether a toolbar is per stage or shared over the main area is the app's.
 
 ## 6. Placeholders
 
-- `StagePlaceholder` (a three-chain assembly drawn space-filling, SVG) and `BandPlaceholder` (residue boxes under a
-  ruler, a selection, the hovered column written once a frame) stand in for a 3D canvas and a sequence band in stories
-  and tests; they feed the model's hover lines (`structureLines`, `residueLines`). The stories never load a real canvas.
-  Molecular stand-ins are not the library's: not published (`exports` null, left out of `files`); stories and tests
-  import them by relative path.
+- `StagePlaceholder` (a stand-in scene: three clusters of shaded spheres, SVG) and `BandPlaceholder` (lettered boxes
+  under a ruler, a selection, the hovered column written once a frame) stand in for a canvas and a band in stories and
+  tests; they feed the model's hover lines in generic words (`standInLines`: "Item 12 · Group B"; `bandLines`). The
+  stories never load a real canvas. Stand-ins are not the library's: not published (`exports` null, left out of
+  `files`); stories and tests import them by relative path.
+
+## API
+
+| Part                      | Props and members                                                                                               |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `Stage`                   | `toolbar`, `top`, `lead`, `topRight`, `status`, `row`, `corner`, `overlays`; `insets` (`StageInsets`)           |
+| `ToolbarLine`             | `stage`, `tools`, `tool`, `onTool`, `options`, `view`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels` |
+| `ToolbarLineModel`        | `layout`, `idle`, `fits`; `setFree`, `setChip`, `setItems`, `activity`, `setReducedMotion`, `dispose`           |
+| `lineFit`                 | `LineWidths` in, `LineLayout` (`fit`, `shown`) out; `LineSizes`, `ToolbarLineViewMenuBelow` (800)               |
+| `CornerStack`             | `parts` (`CornerPart`: `id`, `view`, `when`), `own`, `max` (`CornerStackMax`, 2), `corner`, `labels`            |
+| `relayHover(from, stage)` | returns its disposer                                                                                            |
+| `StageLabels`             | `more(n)` ("N more"), `fewer` ("Fewer"); `DefaultStageLabels`                                                   |
+| `ToolbarLineLabels`       | `tools`, `options`, `view`, `more(n)` ("N more options"), `menu` ("Tools and options")                          |
 
 ## Tests
 
-`_test/`: the model and the ink in plain Node (`stage-model.test.ts`, fake timers); the views in jsdom (`stage`,
-`hover-label`, `toolbar`, `placeholders`; `components/splash/_test`, `components/logo/_test`), axe over the stage's
-states (empty with the mark, loaded with the toolbar, a dark band, the label at the cursor); the CSS rules a test cannot
-see in jsdom read from the generated module. `test:perf`: `hover-label.quick.ts` (a cursor move and its frame, with the
-layer invalidated now and then; a corner move with holds: 0 B).
+`_test/`: the model and the ink in plain Node (`stage-model.test.ts`, fake timers), the line's fit and idle hide
+(`toolbar-line-model.test.ts`); the views in jsdom (`stage`, `stage-slots` (the insets, the lines at a narrow width, the
+Slots story), `hover-label`, `relay-hover` (frames faked), `toolbar`, `toolbar-line` (the fits, the story's width
+through the keymap), `corner-stack`, `placeholders`; `components/splash/_test`, `components/logo/_test`), axe over the
+stage's states (empty with the mark, loaded with the toolbar, a dark band, the label at the cursor); the CSS rules a
+test cannot see in jsdom read from the generated module. `test:perf`: `hover-label.quick.ts` (a cursor move and its
+frame, with the layer invalidated now and then; a corner move with holds: 0 B); `toolbar-line.quick.ts` (a pointer frame
+over the stage with the line's idle wait told: 0 B, no refit).

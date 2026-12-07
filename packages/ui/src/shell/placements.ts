@@ -1,0 +1,453 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Views placed on the stage (shell §2.1, Placements): one operation, `place(ref, placement, side?)`, over the region's
+// own operations: `beside` a split beside the content, `replace` the maximize of the view's pane, `over` the view over
+// the content (a session state of the model, like the maximize: never a place in the layout, never a drop target),
+// `band` a band along an edge (shell §2.1, Bands: `side` its edge), `off` its close. DOM-free; the view draws the `over`
+// view, the dim and the motion (`region-view.tsx`).
+
+import { batch, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import type { EscapeRung } from '../commands/escape.js';
+import {
+  type BandMode,
+  bandOf,
+  containsLeaf,
+  findView,
+  inRegion,
+  type LayoutNode,
+  mainNode,
+  type MoveRules,
+  moveRefusal,
+  type Refusal,
+  type ShellLayout,
+  type Side,
+  type ViewRef,
+} from './layout.js';
+import type { ShellModel } from './shell-model.js';
+import { DefaultBandEdges, keyOf, type StagePlacement, viewIdOf } from './shell-types.js';
+
+export type { StagePlacement, ViewPlacements } from './shell-types.js';
+
+/** What `place` did: moved (`changed`) or already so, or refused with the reason in the app's words. */
+export type PlaceResult =
+  | { readonly ok: true; readonly changed: boolean }
+  | { readonly ok: false; readonly reason: string };
+
+/** How a placement change moves the placed view (styles §7.1): a cut, a fade, a slide, or nothing. */
+export type PlacementMotion = 'cut' | 'fade' | 'slide' | 'none';
+
+/** A placement and its side (for `beside`, a band's edge; the side the view had for the others, when it had one). */
+export interface Placed {
+  readonly placement: StagePlacement;
+  readonly side?: Side;
+}
+
+/** The last placement change: which view, from where to where, and how it moves. */
+export interface PlacementMove {
+  readonly ref: ViewRef;
+  readonly from: Placed;
+  readonly to: Placed;
+  readonly motion: PlacementMotion;
+}
+
+/** The sides `beside` tries in a press's order after the view's first (shell §2.1, Toolbar items). */
+const AllSides: readonly Side[] = ['right', 'left', 'bottom', 'top'];
+
+/** `beside`'s share of the free rectangle (its width at the right or left, its height at the top or bottom): 40 %. */
+export const BesideShare = 0.4;
+
+/**
+ * The motion between two placements (shell §2.1, styles §7.1): to or from `off` a cut, into or out of `over` a fade,
+ * between `beside` and `replace` (or `beside` on another side) a slide. Under reduced motion the view makes a slide a
+ * fade (`region-view.tsx`).
+ */
+export function motionOf(from: Placed, to: Placed): PlacementMotion {
+  const sided = to.placement === 'beside' || to.placement === 'band';
+  if (from.placement === to.placement && (!sided || from.side === to.side)) return 'none';
+  if (from.placement === 'off' || to.placement === 'off') return 'cut';
+  if (from.placement === 'over' || to.placement === 'over') return 'fade';
+  if (from.placement === 'band' || to.placement === 'band') return 'fade';
+  return 'slide';
+}
+
+/** The side of the content a region group lies on: the first split on the way to the content where they part. */
+export function sideOf(l: ShellLayout, group: string): Side | undefined {
+  let n: LayoutNode | undefined = mainNode(l).root;
+  while (n?.kind === 'split') {
+    const at = n.children.findIndex((c) => containsLeaf(c, 'content'));
+    const g = n.children.findIndex((c) => holdsGroup(c, group));
+    if (at < 0 || g < 0) return undefined;
+    if (g !== at) return n.dir === 'row' ? (g < at ? 'left' : 'right') : g < at ? 'top' : 'bottom';
+    n = n.children[at];
+  }
+  return undefined;
+}
+
+/**
+ * The `over` placement's rung (shell §4, the Escape ladder): active while a view is over the content; it places it off.
+ * Heard with the focus on nothing too (`unfocused`). The shell's own ladder runs it first; an app with a ladder of its
+ * own places it in its order.
+ */
+export function overRung(shell: ShellModel): EscapeRung {
+  return {
+    id: 'over',
+    unfocused: true,
+    active: () => !!shell.placements.over.value,
+    run: () => shell.placements.escape(),
+  };
+}
+
+/** A reason as it is now: a plain value, or a state's (or a state holder's) value; a bare stream reads as none. */
+function reasonNow(r: unknown): string | undefined {
+  if (typeof r === 'string') return r || undefined;
+  if (!r || typeof r !== 'object') return undefined;
+  const state = 'asReadonly' in r ? (r as { asReadonly: unknown }).asReadonly : r;
+  const v = state && typeof state === 'object' && 'value' in state ? (state as { value: unknown }).value : undefined;
+  return typeof v === 'string' && v ? v : undefined;
+}
+
+function holdsGroup(n: LayoutNode, id: string): boolean {
+  if (n.kind === 'group') return n.id === id;
+  return n.kind === 'split' && n.children.some((c) => holdsGroup(c, id));
+}
+
+/**
+ * The views placed on the stage (shell §2.1), a collaborator of `ShellModel`: reads the model's public states and
+ * writes through its operations (`move`, `close`, `maximize`, `resize`), under the rules of who places (the person's
+ * or the app's, docking L1). At most one `over` and one `replace`: a new one ends the one before.
+ */
+export class StagePlacements {
+  readonly #shell: ShellModel;
+  readonly #over = new State<ViewRef | undefined>(undefined);
+  readonly #moved = new State<PlacementMove | undefined>(undefined);
+  /** Each view's last placement that was not `off` (a toggle brings it back). */
+  readonly #last = new Map<ViewRef, Placed>();
+  /** A band left for a `replace` (shell §2.1, Bands): what it returns to when the replace ends off, or laid again. */
+  readonly #bands = new Map<ViewRef, { readonly edge: Side; readonly mode?: BandMode; readonly size?: number }>();
+  /** The `over` view when placing it hid it where it was (`saved` writes it shown there). */
+  #hid: ViewRef | undefined;
+  /** A `beside` asked before the main area was measured: its share taken again at the first size. */
+  #pending: { readonly ref: ViewRef; readonly side: Side } | undefined;
+
+  readonly #forget: ((ref: ViewRef) => void) | undefined;
+
+  /** `forget`: what the model keeps for a ref goes (its port, subject, focus), as at a layout write it leaves. */
+  constructor(shell: ShellModel, forget?: (ref: ViewRef) => void) {
+    this.#shell = shell;
+    this.#forget = forget;
+    // The `over` view placed in the layout again (shown, put back, an undo, a restore): no longer over.
+    listen(shell.layout, () => {
+      const l = shell.layout.value;
+      const o = this.#over.value;
+      if (o && findView(l, o) && !l.hidden.includes(o)) this.#setOver(undefined);
+    });
+    // unregistered, or flagged off (`visible` false: absent, shell §2): no longer over
+    const gone = () => {
+      const o = this.#over.value;
+      if (o && (!shell.view(o) || shell.absent.value.has(viewIdOf(o)))) this.#setOver(undefined);
+    };
+    listen(shell.views, gone);
+    listen(shell.absent, gone);
+    listen(shell.area, () => this.#measured(shell.area.value.width));
+  }
+
+  /** A new `over` view, or none: the one before, in no place of the layout nor a layer, has what was kept for it go. */
+  #setOver(ref: ViewRef | undefined): void {
+    const s = this.#shell;
+    const prev = this.#over.value;
+    this.#over.set(ref);
+    if (!prev || prev === ref || findView(s.layout.value, prev)) return;
+    if (![s.card, s.page, s.modal].some((x) => x.value?.ref === prev)) this.#forget?.(prev);
+  }
+
+  /** The view over the content (one at a time), or none. */
+  get over(): ReadonlyState<ViewRef | undefined> {
+    return this.#over.asReadonly;
+  }
+
+  /**
+   * The layout as saved (`ShellModel.save`): the `over` view shown in the place it was hidden in to go over, as a
+   * maximized view is saved shown (a placement is not part of the layout).
+   */
+  saved(l: ShellLayout): ShellLayout {
+    const o = this.#over.value;
+    return o && o === this.#hid && l.hidden.includes(o) ? { ...l, hidden: l.hidden.filter((h) => h !== o) } : l;
+  }
+
+  /** The last placement change (the view's motion follows it). */
+  get moved(): ReadonlyState<PlacementMove | undefined> {
+    return this.#moved.asReadonly;
+  }
+
+  /** Where `ref` is on the stage now: `over`; `replace` (its pane maximized) or `beside` (a pane of the region); `off`. */
+  placementOf(ref: ViewRef): StagePlacement {
+    return this.placed(ref).placement;
+  }
+
+  /** `placementOf` with its side (a region pane's side of the content). */
+  placed(ref: ViewRef): Placed {
+    if (this.#over.value === ref) return { placement: 'over' };
+    const s = this.#shell;
+    const l = s.layout.value;
+    // a band (shell §2.1, Bands): at its edge while it shows (folded too: its button is in the corner stack)
+    const band = bandOf(l, ref);
+    if (band)
+      return !l.hidden.includes(ref) && s.shows(ref) ? { placement: 'band', side: band.edge } : { placement: 'off' };
+    const place = findView(l, ref);
+    // on screen in its pane only: its group's active view, the group open (a background tab is off)
+    const open = place && place.group.active === ref && !place.group.fold;
+    if (!place || !open || place.window || !inRegion(l, place.group.id) || l.hidden.includes(ref) || !s.shows(ref)) {
+      return { placement: 'off' };
+    }
+    const side = sideOf(l, place.group.id);
+    if (!side) return { placement: 'off' };
+    return { placement: s.maximized.value === ref ? 'replace' : 'beside', side };
+  }
+
+  /** The last placement of `ref` that was not `off`; `beside` at its first side when it had none. */
+  lastOf(ref: ViewRef): Placed {
+    return this.#last.get(ref) ?? { placement: 'beside', side: this.firstSide(ref) };
+  }
+
+  /**
+   * Where a press brings `ref` from off (shell §2.1, Toolbar items), for the person: its last placement when it is
+   * allowed now, else the first it allows (`beside` at its sides, its first side first; then `over`; then `replace`);
+   * every one refused, the last placement's reason. Why: a press never silently does nothing.
+   */
+  pressTarget(ref: ViewRef): Placed | { readonly reason: string } {
+    const last = this.lastOf(ref);
+    return this.pressTargets(ref)[0] ?? { reason: this.refusal(ref, last.placement, last.side) ?? '' };
+  }
+
+  /** Every placement a press may take now, in its order (`pressTarget`: the first; the next when a move refuses it). */
+  pressTargets(ref: ViewRef): Placed[] {
+    const first = this.firstSide(ref);
+    const sides = this.#shell.view(ref)?.placements?.sides ?? [first, ...AllSides.filter((x) => x !== first)];
+    const last = this.lastOf(ref);
+    const tries: Placed[] = [
+      last,
+      ...sides.map((side): Placed => ({ placement: 'beside', side })),
+      { placement: 'over' },
+      { placement: 'replace' },
+    ];
+    return tries.filter(
+      (p, i) =>
+        !this.refusal(ref, p.placement, p.side) &&
+        tries.findIndex((q) => q.placement === p.placement && q.side === p.side) === i,
+    );
+  }
+
+  /** The edge a band takes when none is given: the view's first (`placements.edges`), else the top. */
+  firstEdge(ref: ViewRef): Side {
+    return (this.#shell.view(ref)?.placements?.edges ?? DefaultBandEdges)[0] ?? 'top';
+  }
+
+  /** The side `beside` takes when none is given: the view's first (`placements.sides`, `region.side`), else the right. */
+  firstSide(ref: ViewRef): Side {
+    const def = this.#shell.view(ref);
+    return def?.placements?.sides?.[0] ?? def?.region?.side ?? 'right';
+  }
+
+  /**
+   * Why `ref` cannot be placed so now, in the app's words, or undefined (shell §2.1, Refusals): the view's own reason
+   * (`placements.refuse`, read now), a side it does not take; for the person, the lock, a view not chosen or kept out
+   * of the region (docking L1), a view they cannot remove taken off.
+   */
+  refusal(ref: ViewRef, placement: StagePlacement, side?: Side, by: 'person' | 'app' = 'person'): string | undefined {
+    const s = this.#shell;
+    const def = s.view(ref);
+    if (!def) return s.labels.noSuchView;
+    const own = reasonNow(def.placements?.refuse?.[placement]);
+    if (own) return own;
+    const sides = def.placements?.sides;
+    if (placement === 'beside' && sides && !sides.includes(side ?? this.firstSide(ref))) {
+      return s.labels.notAtSide(def.title, side ?? this.firstSide(ref));
+    }
+    // a band at an edge it may not lie at: the view's own words, else the shell's (shell §2.1, Bands)
+    const edge = side ?? this.firstEdge(ref);
+    if (placement === 'band' && !(def.placements?.edges ?? DefaultBandEdges).includes(edge)) {
+      return reasonNow(def.placements?.offEdge) ?? s.labels.notAtEdge(def.title, edge);
+    }
+    const title = s.paneTitle(ref).value;
+    if (placement === 'off') {
+      const away = this.placementOf(ref);
+      return by === 'person' && def.removable === false && away !== 'over' && away !== 'off'
+        ? s.labels.cannotRemove(title)
+        : undefined;
+    }
+    if (by === 'person' && s.locked.value) return s.labels.layoutLocked;
+    if (by === 'person' && !s.mayMove(ref, true)) return s.labels.cannotMove(title);
+    const moves = def.moves;
+    return moves && moves !== true && moves.region === false ? s.labels.cannotMove(title) : undefined;
+  }
+
+  /** Places `ref` (shell §2.1, `ShellModel.place`), under `rules`. */
+  place(ref: ViewRef, placement: StagePlacement, side: Side | undefined, rules: MoveRules): PlaceResult {
+    const s = this.#shell;
+    // a refusal changes nothing (shell §2.1, Refusals)
+    const reason = this.refusal(ref, placement, side, rules.person ? 'person' : 'app');
+    if (reason) return { ok: false, reason };
+    const before = this.placed(ref);
+    const to: Placed =
+      placement === 'beside'
+        ? { placement, side: side ?? this.firstSide(ref) }
+        : placement === 'band'
+          ? { placement, side: side ?? this.firstEdge(ref) }
+          : { placement };
+    if (motionOf(before, to) === 'none') return { ok: true, changed: false };
+    const by = rules.person ? 'person' : 'app';
+    const refused = batch(() => {
+      switch (placement) {
+        case 'off': {
+          if (before.placement === 'over') {
+            this.#setOver(undefined);
+            return undefined;
+          }
+          // a band left for the replace: back at its edge, its mode and kept size, hidden there
+          const band = this.#bands.get(ref);
+          this.#bands.delete(ref);
+          if (band && before.placement === 'replace') {
+            s.maximize(undefined);
+            s.move(ref, { kind: 'band', edge: band.edge, size: band.size }, { by: 'app' });
+            if (band.mode) s.bands.setMode(ref, band.mode);
+          }
+          return s.close(ref, { by });
+        }
+        case 'beside': {
+          // Its pane maximized: shown beside again (at that side already, nothing else moves).
+          if (before.placement === 'replace' && before.side === to.side) {
+            s.maximize(undefined);
+            return undefined;
+          }
+          // the move first: refused, nothing changed (over kept, the maximize too)
+          const no = this.#beside(ref, to.side!, by);
+          if (no) return no;
+          if (before.placement === 'over') this.#setOver(undefined);
+          if (before.placement === 'replace') s.maximize(undefined);
+          return undefined;
+        }
+        case 'replace': {
+          // At most one replace: the one before ends (closed where it is), read before this view comes in.
+          const m = s.maximized.value;
+          const other = m && m !== ref && this.placementOf(m) === 'replace' ? m : undefined;
+          // out of a band: what it keeps, for its way back (shell §2.1, Bands)
+          const band = bandOf(s.layout.value, ref);
+          if (band) this.#bands.set(ref, { edge: band.edge, mode: band.mode, size: band.size });
+          if (before.placement === 'off' || before.placement === 'over' || band) {
+            const no = this.#beside(ref, this.#paneSide(ref) ?? this.lastBeside(ref), by);
+            if (no) return no;
+          }
+          if (before.placement === 'over') this.#setOver(undefined);
+          if (other) s.close(other);
+          s.maximize(ref);
+          return undefined;
+        }
+        case 'band': {
+          // laid along its edge (shell §2.1, Bands), last in its stack: the move first, refused nothing changes
+          // laid again at the edge it left for a replace: its mode and kept size back too
+          const kept = this.#bands.get(ref);
+          this.#bands.delete(ref);
+          const back = kept?.edge === to.side ? kept : undefined;
+          const no = s.move(ref, { kind: 'band', edge: to.side!, size: back?.size }, { by });
+          if (no && no.refused !== 'unchanged') return no;
+          if (back?.mode) s.bands.setMode(ref, back.mode);
+          if (before.placement === 'over') this.#setOver(undefined);
+          if (s.maximized.value === ref) s.maximize(undefined);
+          return undefined;
+        }
+        case 'over': {
+          const l = s.layout.value;
+          const no = moveRefusal(l, [ref], { kind: 'region', side: 'right' }, rules, findView(l, ref)?.group.id);
+          if (no) return no;
+          // At most one over: the one before ends (it is in no place, so it is off). Over first, so the view's body
+          // and what is kept for it stay through its close below.
+          this.#setOver(ref);
+          if (s.maximized.value === ref) s.maximize(undefined);
+          // open in a layer (a card, a page, a modal): it leaves it, so its body is drawn once
+          if ([s.card, s.page, s.modal].some((x) => x.value?.ref === ref)) s.close(ref);
+          this.#hid = findView(l, ref) && !l.hidden.includes(ref) ? ref : undefined;
+          if (this.#hid) s.close(ref);
+          return undefined;
+        }
+      }
+    });
+    if (refused) return { ok: false, reason: this.#reason(refused, ref) };
+    const after = this.placed(ref);
+    if (after.placement !== 'off') this.#last.set(ref, after);
+    this.#moved.set({ ref, from: before, to: after, motion: motionOf(before, after) });
+    return { ok: true, changed: true };
+  }
+
+  /** Escape's rung (shell §4): the view over the content, if any, placed off (the person's); whether it ran. */
+  escape(): boolean {
+    const o = this.#over.value;
+    if (!o) return false;
+    this.#shell.place(o, 'off', undefined, { by: 'person' });
+    return true;
+  }
+
+  /** The side of the last `beside` (a replace from off comes in at it). */
+  lastBeside(ref: ViewRef): Side {
+    return this.#last.get(ref)?.side ?? this.firstSide(ref);
+  }
+
+  /** The side of the pane `ref` is in (a background tab, hidden), when it is in a pane of the region. */
+  #paneSide(ref: ViewRef): Side | undefined {
+    const l = this.#shell.layout.value;
+    const place = findView(l, ref);
+    return place && !place.window && inRegion(l, place.group.id) ? sideOf(l, place.group.id) : undefined;
+  }
+
+  /**
+   * Beside the content at `side`: in a pane at that side already (a background tab, hidden there), shown in it (its
+   * group's active view, open); else moved there at 40 % of the free rectangle along it, or the view's `region.size`.
+   */
+  #beside(ref: ViewRef, side: Side, by: 'person' | 'app'): Refusal | undefined {
+    const s = this.#shell;
+    if (this.#paneSide(ref) === side) {
+      s.show(viewIdOf(ref), { key: keyOf(ref), by });
+      return undefined;
+    }
+    const own = s.view(ref)?.region?.size;
+    const no = s.move(ref, { kind: 'region', side, size: own ?? this.#share(side) }, { by });
+    if (no?.refused === 'unchanged') return undefined;
+    // asked before the main area was measured: its share again at the first size (shell §2.1)
+    if (!no && own === undefined && !(s.area.value.width > 0)) this.#pending = { ref, side };
+    return no;
+  }
+
+  #share(side: Side): number {
+    const f = this.#shell.free.value;
+    return Math.round(BesideShare * (side === 'left' || side === 'right' ? f.width : f.height));
+  }
+
+  #measured(width: number): void {
+    const p = this.#pending;
+    if (!p || !(width > 0)) return;
+    this.#pending = undefined;
+    const s = this.#shell;
+    const place = findView(s.layout.value, p.ref);
+    if (place && sideOf(s.layout.value, place.group.id) === p.side) s.resize(place.group.id, this.#share(p.side));
+  }
+
+  #reason(r: Refusal, ref: ViewRef): string {
+    const t = this.#shell.labels;
+    const title = this.#shell.paneTitle(r.ref ?? ref).value;
+    switch (r.refused) {
+      case 'layoutLocked':
+        return t.layoutLocked;
+      case 'cannotMove':
+        return t.cannotMove(title);
+      case 'standsAlone':
+        return t.standsAlone(title);
+      case 'cannotRemove':
+        return t.cannotRemove(title);
+      default:
+        return t.noSuchPlace;
+    }
+  }
+}

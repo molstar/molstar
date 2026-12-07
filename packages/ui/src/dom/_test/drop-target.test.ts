@@ -78,7 +78,7 @@ describe('dropTarget', () => {
     t.child.dispatchEvent(over);
     expect(over.defaultPrevented).toBe(true);
     expect((over.dataTransfer as unknown as { dropEffect: string }).dropEffect).toBe('copy');
-    const files = Array.from({ length: 10 }, (_, i) => new File(['x'], `f${i}.cif`));
+    const files = Array.from({ length: 10 }, (_, i) => new File(['x'], `f${i}.dat`));
     const drop = drag('drop', ['Files'], files);
     t.child.dispatchEvent(drop);
     expect(drop.defaultPrevented).toBe(true);
@@ -92,10 +92,10 @@ describe('dropTarget', () => {
     const t = target();
     let seen = 0;
     document.body.addEventListener('drop', () => seen++, { once: true });
-    t.el.dispatchEvent(drag('drop', ['Files'], [new File(['x'], 'a.cif')]));
+    t.el.dispatchEvent(drag('drop', ['Files'], [new File(['x'], 'a.dat')]));
     expect(seen).toBe(1);
     t.dispose();
-    const after = drag('drop', ['Files'], [new File(['x'], 'b.cif')]);
+    const after = drag('drop', ['Files'], [new File(['x'], 'b.dat')]);
     const el = document.createElement('div');
     el.dispatchEvent(after);
     expect(t.dropped).toHaveLength(1);
@@ -112,7 +112,7 @@ describe('dropTarget', () => {
       dropTarget(inner, { onDrop: () => seen.push('inner') });
       return dispose;
     });
-    const file = new File(['x'], 'a.cif');
+    const file = new File(['x'], 'a.dat');
     inner.dispatchEvent(drag('drop', ['Files'], [file]));
     expect(seen).toEqual(['inner']);
     outer.dispatchEvent(drag('drop', ['Files'], [file]));

@@ -12,7 +12,7 @@ import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Canvas3DContext, Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import { flush, render } from '@molstar/ui/dom';
-import { viewOpen } from '@molstar/ui/shell/layout';
+import { freeCorner, viewOpen } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { until } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -31,7 +31,6 @@ import {
   ThemeTilesModel,
   tileKey,
 } from '../views/looks/looks-model.js';
-import { freeCorner } from '../layout.js';
 import { cornerLegends, legendsShown, StageLooks, topRightOccupied } from '../views/looks/stage-looks.js';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
@@ -121,14 +120,17 @@ function v5Items(): { path: string; param?: PD.Any }[] {
 
 /**
  * Where the card has each v5 item: a look section or a device group and its key (`pick` a param inside the card's: the
- * style's variant), or why it is not the card's. Look items are the engine's own params (`same`).
+ * style's variant), or why it is not the card's. Look items are the engine's own params (`same`), or the same with the
+ * label in sentence case (`relabelled`).
  */
-const V5Rows: Readonly<Record<string, readonly [string, string, ('same' | 'variant')?] | { not: string }>> = {
+const V5Rows: Readonly<
+  Record<string, readonly [string, string, ('same' | 'variant' | 'relabelled')?] | { not: string }>
+> = {
   animate: ['controls', 'animate', 'same'],
   'camera.mode': ['camera', 'projection', 'same'],
   'camera.helper': ['controls', 'cameraHelper', 'same'],
   'camera.stereo': ['xr', 'stereo'],
-  'camera.fov': ['camera', 'fov', 'same'],
+  'camera.fov': ['camera', 'fov', 'relabelled'],
   'camera.manualReset': { not: "the engine's own flag (hidden in v5)" },
   'background.color': ['background', 'color'],
   'background.transparent': ['background', 'transparent'],
@@ -153,7 +155,7 @@ const V5Rows: Readonly<Record<string, readonly [string, string, ('same' | 'varia
   'advanced.hiZ': ['performance', 'hiZ', 'same'],
   'advanced.sharpening': ['performance', 'sharpening', 'same'],
   'advanced.bloom': ['bloom', 'bloom', 'same'],
-  'advanced.toneMapping': ['toneMapping', 'toneMapping', 'same'],
+  'advanced.toneMapping': ['toneMapping', 'toneMapping', 'relabelled'],
   'advanced.colorSpace': ['lighting', 'colorSpace', 'same'],
   'advanced.displayRange': ['backend', 'displayRange'],
   'advanced.resolutionMode': ['performance', 'resolutionMode'],
@@ -179,9 +181,12 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
       expect(row, `${path}: a row`).toBeDefined();
       if (!row || 'not' in row) continue;
       const [section, key, how] = row;
-      const params = card.form(section as never).params as Record<string, PD.Any>;
+      const form = card.form(section as never).params as Record<string, PD.Any>;
+      // illumination's section is one row, the engine's group switched by its `enabled`: its items inside
+      const params = section === 'illumination' ? group(form.illumination) : form;
       expect(params[key], `${path} → ${section}.${key}`).toBeDefined();
       if (how === 'same') expect(params[key], path).toBe(param);
+      if (how === 'relabelled') expect(params[key], path).toEqual({ ...param, label: params[key].label });
       if (how === 'variant') expect(params[key], path).toBe(group(param!).variant);
     }
   });
@@ -539,17 +544,20 @@ describe('legends over the canvas (viewer › Looks)', () => {
   it('a floating stage pane opens in the first free corner: not over the legends, nor the top-right hover label', async () => {
     await plugin.commands.run('view.legends', { show: true });
     const occupied = topRightOccupied(plugin);
-    expect(freeCorner([])).toBe('top-right');
+    const area = { width: 1000, height: 800 };
+    const box = { width: 420, height: 480 };
+    // the top right taken: a point just inside it (the viewer's `PanePlaces`)
+    const topRight = { x: 1000 - 12 - 1, y: 12, width: 1, height: 1 };
+    expect(freeCorner(area, box, [], { inset: 12 })?.x).toBe(1000 - 12 - 420);
     await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
     await plugin.settle();
     expect(occupied()).toBe(true);
-    expect(freeCorner(occupied() ? ['top-right'] : [])).toBe('top-left');
+    expect(freeCorner(area, box, occupied() ? [topRight] : [], { inset: 12 })).toMatchObject({ x: 12, y: 12 });
     // hidden (the person's view.legends): free again, unless the hover label is placed there
     await plugin.commands.run('view.legends', { show: false });
     expect(occupied()).toBe(false);
     expect(topRightOccupied(plugin, {}, true)()).toBe(true);
     await plugin.commands.run('view.legends', { show: true });
-    expect(freeCorner(['top-right', 'top-left', 'bottom-left', 'bottom-right'])).toBe('top-right');
     await plugin.commands.run('history.undo');
   });
 

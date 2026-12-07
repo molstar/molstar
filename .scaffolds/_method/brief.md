@@ -23,7 +23,22 @@ the rule sections by id>.
      covers, so the lane's tests name them. Every new or changed test is shown failing on the parent (or with its fix
      reverted), recorded in the Items cell; one that passes there is rewritten before the review. A look item names
      the shared pattern it fixes, never one view. An item that removes something cites the design line it
-     contradicts, or asks: a designed part read as a bug is the brief's error. -->
+     contradicts, or asks: a designed part read as a bug is the brief's error. An item that moves an app onto a shared
+     part says "as it behaves now" for every mode the part offers, and the lane records the app's before (a mode, a
+     size, a corner) in a test before it switches; a different mode is the author's word, never the plan's pick
+     (slice-2: a band planned `over` had pushed the canvas, and the camera framed under it). An item whose action
+     removes the focused element names where the focus goes, and its test reads `activeElement` after a keyboard press
+     (slice-3: six parts dropped it to the page). An item that adds a design API an app could take names the app that
+     takes it in this work and its test, or says "none this work" (slice-3: a selection's menu built and never wired
+     in the app). An item that changes a shared part's behaviour lists every app that composes it (a search, not a
+     memory) and what changes there; an app's test of a shared behaviour drives the real part, never a stand-in
+     element with its attributes (slice-3: a field's Escape reached an app behind a raw input's test). An item whose
+     behaviour depends on real boxes (cut text, a sticky head, a part within its box, the focus in a frame) names its
+     browser-tier case (slice-4: nine bugs the browser tier found behind green jsdom tests). An item that adds shipped
+     code on a budgeted path names its expected size, from a similar part's figure, so a raise is asked before the code
+     (slice-6: three raises asked after it). An item that adds or
+     changes a check the tests share names its canary: a planted case in the real composition the check must report
+     (slice-5: a name check matched nothing inside a shell's root, green). -->
 
 1. **<item>**: <what, where>. Proof: <the test, the output, the section>.
 2. ...
@@ -31,6 +46,9 @@ the rule sections by id>.
 **How**:
 - **host neutral**: <what the host owns that the lane never takes>;
 - **two consumers**: a shared piece is tested with <its two consumers>, live in one test;
+- **the narrowest token**: a look correction the author names for some elements gets a token for those elements; a
+  shared token changes only with every use listed in the report and the author's word (a weight lowered for titles
+  lightened every strong label, slice-1 to slice-2);
 - **minimal code**: reuse <the base library's helpers> before writing new ones; a file grown past 800 lines is a
   question in the report, past 1500 a failure (§module-size);
 - **its performance representative**: <one quick case; a bound under the heavy lane for a time; an allocation case
@@ -46,7 +64,9 @@ rule>. Hot files never staged: <the lockfile, manifests, configs, the work folde
 declare what you need in the report. <What stops the lane: a change past the agreed surface of a base library.> Write
 only in your worktree and your own temporary space. Never touch the network.
 
-**Checks**, each its own command, green only on exit 0 with a non-zero test count: <the tests at the tiers the plan
+**Checks**, each its own command, green only on exit 0 with a non-zero test count; the type check rebuilt once with
+`--force` at the lane's start (a worktree's incremental build is stale: three lanes saw false reds); the workspace's
+export check for the files the lane adds, the entries it needs named in the report (the orchestrator adds them): <the tests at the tiers the plan
 names, the type check, lint, format, the performance representative, the size check, the scaffold's checks>. Already red
 at the base (the orchestrator ran each command there before the lane started): name it in the report, don't fix it
 unless it is in scope (the orchestrator gives it an owner at the next
@@ -61,6 +81,9 @@ run whatever its count. `file-size`, the workspace check and lint run before the
 system (report the action and why; don't work around it).
 
 **Report** (under <n> words): commits; each item with its proof; each check with its exit code and test count;
-assertions deleted, skipped or weakened, and every changed expectation with why; what you left out, refused or fell
+every allocation or size row that moved past its baseline (a "moved" row is a finding even at exit 0: a re-set
+baseline only with its cause; slice-2's layout write grew 296 B unseen until the close);
+every composition site of a shared part whose behaviour changed, and what changes there; assertions deleted,
+skipped or weakened, and every changed expectation with why; what you left out, refused or fell
 back on; drift, gaps and followups (you don't write the work folder); the changelog text; what to look at; for a
 rewrite across many files, the identifiers before and after and each one gone.

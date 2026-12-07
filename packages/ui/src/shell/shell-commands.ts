@@ -4,9 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { CommandDefinition } from '../commands/types.js';
-import { findView, mainNode } from './layout.js';
-import type { ShellModel } from './shell-model.js';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { CommandDefinition, CommandResult, CommandRunOptions } from '../commands/types.js';
+import { findView, mainNode, placedViews, type Refusal } from './layout.js';
+import { movePlaces, moveToPending, moveToReady, moveToZone } from './move-to.js';
+import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
+import { placementLabel, PlacementRows } from './placement-items.js';
+import { isLayerHome } from './shell-types.js';
 
 /**
  * The shell's own commands (shell §3.9, headless §0.1): what its controls do, so the command menu, a key and an agent
@@ -24,6 +28,34 @@ export function shellCommands<Ctx = unknown>(
     mainNode(shell.layout.value).root || findView(shell.layout.value, shell.activePane.value)?.window
       ? true
       : t.onePane;
+  // Who runs a command (docking L1, Whose moves the locks govern): the person when the run says so (the command
+  // manager's menu, palette and keys pass `origin: 'person'`), else the app (no origin: its own call).
+  const by = (options: CommandRunOptions | undefined): 'person' | 'app' =>
+    options?.origin === 'person' ? 'person' : 'app';
+  // The layout commands (docking L1, Locks): the person's run is refused while the layout is locked; the app's runs.
+  const lockedFor = (options: CommandRunOptions | undefined) => by(options) === 'person' && shell.locked.value;
+  // What a refused layout operation says (a refusal's reason in the shell's words), and that nothing changed.
+  const refused = (r: Refusal, title: string, nothing: string): CommandResult => ({
+    message:
+      r.refused === 'layoutLocked'
+        ? t.layoutLocked
+        : r.refused === 'cannotMove'
+          ? t.cannotMove(title)
+          : r.refused === 'cannotRemove'
+            ? t.cannotRemove(title)
+            : nothing,
+    changed: false,
+  });
+  const titleOf = (ref: string) => shell.view(ref)?.title ?? ref;
+  // The view a reset-location run is about: the argument, else the active pane.
+  const refOf = (args: Readonly<Record<string, unknown>>) => String(args.ref || shell.activePane.value);
+  const layoutRows = () => shell.layouts.map((l): [string, string] => [l.id, l.label]);
+  // The views a placement is for: registered, not a layer's (a card, a page, a modal), single.
+  const placeable = () =>
+    [...shell.views.value.values()]
+      .filter((d) => !isLayerHome(d.home) && (d.instances ?? 'single') === 'single')
+      .map((d) => d.id);
+  const rowOf = (args: Readonly<Record<string, unknown>>) => PlacementRows.find((r) => r.id === args.placement);
   return [
     {
       // Back in a card (shell §3.6): a command, so a host binds its key through the keymap (none by default).
@@ -91,8 +123,9 @@ export function shellCommands<Ctx = unknown>(
       icon: 'layout-grid',
       alias: ['grid', 'tile panes'],
       when: () => (mainNode(shell.layout.value).root ? true : t.onePane),
-      run: () => {
-        shell.arrangeGrid();
+      run: (_args, _ctx, _signal, options) => {
+        if (lockedFor(options)) return { message: t.layoutLocked, changed: false };
+        shell.arrangeGrid(undefined, { by: by(options) });
         return { message: t.gridMessage };
       },
     },
@@ -104,20 +137,182 @@ export function shellCommands<Ctx = unknown>(
       // The app's content is no pane to close; a view beside it is.
       when: () =>
         shell.activePane.value !== 'content' && shell.paneNode(shell.activePane.value) ? true : t.nothingToClose,
-      run: () => {
+      run: (_args, _ctx, _signal, options) => {
         // The active pane falls back to the content as its ref leaves (shell §2.1).
-        shell.close(shell.activePane.value);
-        return { message: t.paneClosedMessage };
+        const ref = shell.activePane.value;
+        const no = shell.close(ref, { by: by(options) });
+        return no ? refused(no, titleOf(ref), '') : { message: t.paneClosedMessage };
       },
+    },
+    {
+      // a view shown by its ref (shell §3.2, Put back): a hidden one back where it was, a folded one unfolded
+      id: 'view.show',
+      title: t.showViewTitle,
+      category,
+      icon: 'eye',
+      alias: ['put back', 'show view'],
+      params: () => {
+        const refs = [...new Set([...shell.layout.value.hidden, ...shell.views.value.keys()])].filter((r) =>
+          shell.view(r),
+        );
+        return {
+          ref: PD.Select(
+            refs[0] ?? '',
+            refs.map((r) => [r, shell.view(r)!.title] as [string, string]),
+          ),
+        };
+      },
+      run: (args, _ctx, _signal, options) => {
+        const ref = typeof args.ref === 'string' ? args.ref : '';
+        if (!shell.view(ref)) return { message: t.noSuchView, changed: false };
+        shell.show(viewIdOf(ref), { key: keyOf(ref), by: by(options) });
+        return {};
+      },
+    },
+    {
+      // the person's last layout step back (docking L2, Undo): a drop in the wrong place is one key back
+      id: 'view.undo-layout',
+      title: t.undoLayout,
+      category,
+      icon: 'undo-2',
+      alias: ['undo layout', 'undo move'],
+      shortcut: { key: 'z', mod: true, alt: true },
+      when: () => (shell.locked.value ? t.layoutLocked : shell.canUndoLayout.value ? true : t.nothingToUndo),
+      run: () =>
+        shell.undoLayout() ? { message: t.layoutUndoneMessage } : { message: t.nothingToUndo, changed: false },
     },
     {
       id: 'view.reset-layout',
       title: t.resetLayoutTitle,
       category,
       icon: 'list-restart',
-      run: () => {
-        shell.resetLayout();
-        return { message: t.layoutResetMessage };
+      // undoable (shell §2, Persistence): the status offers Undo
+      run: (_args, _ctx, _signal, options) => {
+        const r = shell.resetLayout({ by: by(options) });
+        return r ? refused(r, '', t.layoutUnchanged) : { message: t.layoutResetMessage, undoable: true, changed: true };
+      },
+    },
+    {
+      id: 'view.reset-location',
+      title: t.resetLocationTitle,
+      category,
+      icon: 'list-restart',
+      when: () => (shell.locked.value ? t.layoutLocked : true),
+      params: () => {
+        const views = placedViews(shell.layout.value).map((r): [string, string] => [r, titleOf(r)]);
+        return { ref: PD.Select(views.find(([r]) => r === shell.activePane.value)?.[0] ?? views[0]?.[0] ?? '', views) };
+      },
+      run: (args, _ctx, _signal, options) => {
+        const ref = refOf(args);
+        if (!shell.view(ref)) return { message: t.noSuchView, changed: false };
+        const r = shell.resetLocation(ref, { by: by(options) });
+        return r
+          ? refused(r, titleOf(ref), t.atHome(titleOf(ref)))
+          : { message: t.locationResetMessage(titleOf(ref)), undoable: true, changed: true };
+      },
+    },
+    {
+      // a view to a place, in the words Move to lists (docking L5): a row a place in the palette for the active pane
+      id: 'view.move',
+      title: t.moveViewTitle,
+      category,
+      icon: 'move-3d',
+      alias: ['move view', 'move to', 'dock'],
+      when: () => (shell.locked.value ? t.layoutLocked : true),
+      params: () => {
+        const views = placedViews(shell.layout.value)
+          .filter((r) => shell.mayMove(r))
+          .map((r): [string, string] => [r, titleOf(r)]);
+        return {
+          ref: PD.Select(views.find(([r]) => r === shell.activePane.value)?.[0] ?? views[0]?.[0] ?? '', views),
+          to: PD.Text(''),
+        };
+      },
+      // the places come from the drag's chunk (loaded on first use): the list is made again when it arrives
+      presetsChanged: moveToReady(shell),
+      presets: () => {
+        const ref = shell.activePane.value;
+        void moveToPending(shell);
+        return movePlaces(shell, ref).map((p) => ({ id: p.id, title: p.label, values: { ref, to: p.label } }));
+      },
+      run: (args, _ctx, _signal, options) => {
+        // the places are read by the drag's chunk (loaded on first use): a command before it arrived waits for it
+        const pending = moveToPending(shell);
+        const go = () => {
+          if (lockedFor(options)) return { message: t.layoutLocked, changed: false };
+          const ref = refOf(args);
+          if (!shell.view(ref)) return { message: t.noSuchView, changed: false };
+          const to = String(args.to ?? '').toLowerCase();
+          const place = movePlaces(shell, ref, by(options)).find(
+            (p) => p.id.toLowerCase() === to || p.label.toLowerCase() === to,
+          );
+          if (!place) return { message: t.noSuchPlace, changed: false };
+          // the message is the command's: the manager reports it
+          const refusal = moveToZone(shell, ref, place.zone, by(options), false);
+          return refusal
+            ? { message: refusal, changed: false }
+            : { message: t.moved(titleOf(ref), place.label), undoable: true, changed: true };
+        };
+        return pending ? pending.then(go) : go();
+      },
+    },
+    {
+      // a view placed on the stage (shell §2.1, Placements): a row a placement and side for each view, a refused one
+      // saying why (its reason the row's description, and the run blocked with it)
+      id: 'view.place',
+      title: t.placeViewTitle,
+      category,
+      icon: 'panel-right',
+      alias: ['place view', 'beside', 'over the content', 'replace the content'],
+      params: () => {
+        const views = placeable().map((r): [string, string] => [r, titleOf(r)]);
+        const at = views.find(([r]) => r === shell.activePane.value)?.[0] ?? views[0]?.[0] ?? '';
+        const rows = PlacementRows.map((r): [string, string] => [r.id, placementLabel(shell, r)]);
+        return { ref: PD.Select(at, views), placement: PD.Select('beside-right', rows) };
+      },
+      presets: () =>
+        placeable().flatMap((ref) =>
+          PlacementRows.map((r) => ({
+            id: `${ref}:${r.id}`,
+            title: `${titleOf(ref)}: ${placementLabel(shell, r)}`,
+            values: { ref, placement: r.id },
+            description: shell.placements.refusal(ref, r.placement, r.side),
+          })),
+        ),
+      check: (args) => {
+        const row = rowOf(args);
+        return row ? shell.placements.refusal(String(args.ref ?? ''), row.placement, row.side) : t.noSuchPlace;
+      },
+      run: (args, _ctx, _signal, options) => {
+        const ref = String(args.ref ?? '');
+        const row = rowOf(args);
+        if (!shell.view(ref)) return { message: t.noSuchView, changed: false };
+        if (!row) return { message: t.noSuchPlace, changed: false };
+        const r = shell.place(ref, row.placement, row.side, { by: by(options) });
+        if (!r.ok) return { message: r.reason, changed: false };
+        const where = placementLabel(shell, row);
+        return r.changed
+          ? { message: t.placedMessage(titleOf(ref), where), undoable: true, changed: true }
+          : { message: t.layoutUnchanged, changed: false };
+      },
+    },
+    {
+      // one row a layout in the palette (its label), each applying that layout
+      id: 'view.layouts',
+      title: t.layoutsTitle,
+      category,
+      icon: 'layout-grid',
+      when: () => (shell.locked.value ? t.layoutLocked : shell.layouts.length ? true : t.noSuchLayout),
+      params: () => ({ id: PD.Select(shell.layouts[0]?.id ?? '', layoutRows()) }),
+      presets: () => shell.layouts.map((l) => ({ id: l.id, title: l.label, values: { id: l.id } })),
+      run: (args, _ctx, _signal, options) => {
+        const id = String(args.id ?? '');
+        const label = shell.layouts.find((l) => l.id === id)?.label ?? id;
+        const r = shell.applyLayout(id, { by: by(options) });
+        if (!r) return { message: t.layoutAppliedMessage(label), undoable: true, changed: true };
+        return r.refused === 'nowhere'
+          ? { message: t.noSuchLayout, changed: false }
+          : refused(r, label, t.layoutUnchanged);
       },
     },
   ];

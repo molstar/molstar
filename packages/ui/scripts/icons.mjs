@@ -8,7 +8,7 @@
 // `src/components/icon/_generated/lucide/<name>.ts`, a module an icon (`lucide/eye-off.ts` exports `lucideEyeOff`), so a
 // consumer that needs a few imports only those modules and a bundler (splitting by module) carries no other; and
 // `src/components/icon/_generated/lucide.ts`, the map of them all by name (`LucideIcons`, what `Icon` reads), the same
-// markup inline (one module, not 133 imports: what `Icon` loads stays one module). Only the used icons are copied; the
+// markup inline (one module, not 137 imports: what `Icon` loads stays one module). Only the used icons are copied; the
 // package is a devDependency.
 //
 //   node scripts/icons.mjs            regenerate
@@ -57,6 +57,8 @@ const ICONS = [
   'fullscreen',
   'eye',
   'eye-off',
+  'panel-left-close',
+  'panel-right-close',
   'trash-2',
   'chevron-right',
   'chevron-down',
@@ -141,6 +143,8 @@ const ICONS = [
   'squares-subtract',
   'squares-intersect',
   'squares-exclude',
+  // Clearing a selection: a dashed outline crossed out (a close or a dismissal stays `x`).
+  'square-dashed-x',
   'pencil',
   'mouse-pointer-2',
   'scroll-text',
@@ -165,7 +169,7 @@ const ICONS = [
   'history',
   'user',
   'bot',
-  // Representation types beside the molecular glyphs (a segmented picker): putty, lines.
+  // Shapes for a segmented picker of types, beside an app's glyphs: a worm, a line.
   'worm',
   'line-squiggle',
 ];

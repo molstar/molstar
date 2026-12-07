@@ -154,22 +154,41 @@
   padding-inline-start: var(--msui-inner);
 }
 
-/* Where it is ("3 / 10", "0.4 / 0.8 s", "12 s · step 340"): figures in place. */
+/* Where it is ("3 / 10", "0.4 s / 0.8 s", "12 s · step 340"): figures in place; where the row is too narrow for it, cut
+   with a fade as a name is (styles §2), whole on hover. */
 .counter,
 .status {
-  flex: none;
-  min-width: 40px;
+  flex: 0 1 auto;
+  min-width: 0;
   padding-inline: var(--msui-space-1);
+  overflow: hidden;
   color: var(--msui-text-muted);
   font-size: var(--msui-text-xs);
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
+}
+
+/* A row with no clock: one line in its place, muted, cut with a fade as a name is (styles §2). */
+.empty {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--msui-space-2);
+  overflow: hidden;
+  color: var(--msui-text-muted);
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+  animation-name: msui-fade-overflow;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self inline);
 }
 
 /* A durationless model's status: as wide as it says; its buttons after it. */
 .status {
-  min-width: 56px;
   margin-inline-end: auto;
   text-align: start;
 
@@ -367,6 +386,11 @@
   &[aria-current] {
     color: var(--msui-accent);
   }
+
+  /* The ring inside the row (styles §8.5): outside it, the rows' scroll cuts it to its top and bottom lines. */
+  &:focus-visible {
+    outline-offset: -2px;
+  }
 }
 
 .listIndex {
@@ -396,10 +420,18 @@
   overflow-wrap: anywhere;
 }
 
-/* A plain-text description: its line breaks kept. */
+/* A plain-text description: its line breaks kept; at the card's text size (`textSize`: the UI's 12/16, or reading text
+   at 14/20). */
 .plain {
   margin: 0;
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
   white-space: pre-wrap;
+
+  &[data-size="md"] {
+    font-size: var(--msui-text-md);
+    line-height: var(--msui-leading-md);
+  }
 }
 
 /* A timeline in a row's text column (`ViewRow`'s `content`, styles §8.5) at a narrow panel's width (styles §8.4: 180):
@@ -414,6 +446,29 @@
 @container msui-row-content (width < 150px) {
   .bar > .counter {
     display: none;
+  }
+}
+
+/* Its fixed parts (buttons, the speed, a scrubber's least width) are what a row cannot drop: a counted row, which has
+   the most of them, makes room for them at the least width by a tighter scrubber, then by dropping the speed. */
+@container msui-row-content (width < 200px) {
+  .bar > .scrubber {
+    margin-inline: var(--msui-space-1);
+  }
+}
+
+@container msui-row-content (width < 170px) {
+  .bar[data-kind="counted"] .speed {
+    margin-inline-start: 0;
+
+    /* The chevron alone (the button keeps its name and its list): the value is in the list, marked. */
+    & button {
+      padding-inline: var(--msui-space-1);
+
+      & > :first-child {
+        display: none;
+      }
+    }
   }
 }
 
@@ -469,10 +524,16 @@
   & button {
     color: var(--msui-text-muted);
 
-    &:hover:not(:disabled),
+    &:hover:not(:disabled, [aria-disabled="true"]),
     &[aria-pressed="true"],
     &[aria-expanded="true"] {
       color: var(--msui-text);
+    }
+
+    /* Disabled with why: the toolbar's disabled ink (subtle text a few percent from the muted, so dimmed too). */
+    &[aria-disabled="true"] {
+      color: var(--msui-text-subtle);
+      opacity: 0.4;
     }
   }
 }

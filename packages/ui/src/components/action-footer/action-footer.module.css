@@ -20,6 +20,7 @@
 }
 
 .reset,
+.dismiss,
 .secondary,
 .apply {
   display: flex;
@@ -77,6 +78,26 @@
 
 .reset + .info {
   margin-inline-start: var(--msui-icon-gap);
+}
+
+/* The info line's clear (an x, ghost): right after its text, square at its height as the reset is; the room after it
+   is the line's, so the info takes only its text while it is there. */
+.info:has(+ .dismiss) {
+  flex: 0 1 auto;
+}
+
+.dismiss {
+  flex: none;
+  justify-content: center;
+  width: var(--msui-control-height);
+  margin-inline-end: auto;
+  padding: 0;
+  color: var(--msui-text-subtle);
+
+  &:hover,
+  &:focus-visible {
+    color: var(--msui-text);
+  }
 }
 
 /* Only as wide as its label (and a spinner), at the end: the empty row between is not a button (a stray click there

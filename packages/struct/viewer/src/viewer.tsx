@@ -13,27 +13,32 @@
 // backwards; a creation that fails half way disposes what it made before it rejects (EC-241).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { chordMatches, isMac } from '@molstar/ui/commands/keys';
-import { type Child, type ViewRenderer, render } from '@molstar/ui/dom';
+import { escapeLadder } from '@molstar/ui/commands/escape';
+import { chordMatches, fieldKeepsChord, isMac } from '@molstar/ui/commands/keys';
+import { domView, type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
-import { findView, viewOpen } from '@molstar/ui/shell/layout';
+import { followChangedViews } from './changed-marks.js';
+import { BandMaxShare, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
-import { ShellView } from '@molstar/ui/shell/shell-view';
+import { FoldedBands, ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { ParamsEditors } from '@molstar/ui/components/params/params-editors';
 import type { StatusModel } from '@molstar/ui/status/status-model';
 import {
   type CanvasHost,
+  addStructLabelWords,
   codedError,
+  registerStructIcons,
   type StructPlugin,
   type StructResult,
   type StructView,
 } from '@molstar/struct-plugin';
 import { bindBand } from './bands.js';
 import type { DomCanvasOptions } from './dom-canvas-host.js';
+import type { KeptItem } from './views/settings/settings-model.js';
 import { viewerExtension } from './commands.js';
-import { conditionalTabs, LayoutKeeper } from './layout.js';
+import { PanePlaces } from './layout.js';
 import { CornerOverlays } from './overlays.js';
 import { StagePanes } from './panes.js';
 import { composePlaces, partIdsOf, placeEditors, placeState, type ResolvedPlaces, sectionWhen } from './places.js';
@@ -49,7 +54,15 @@ import {
 } from './spec.js';
 import { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
 import { followMessageSeconds, statusBridge } from './status.js';
-import { defineViewerStyles, nextTheme, setTheme, themeKind, themeState, viewerStylesElement } from './theme.js';
+import {
+  defineViewerStyles,
+  nextTheme,
+  setTheme,
+  ThemeLabels,
+  themeKind,
+  themeState,
+  viewerStylesElement,
+} from './theme.js';
 import { ViewerRoot } from './root.js';
 import { CommandMenuModel } from './views/menu/menu-model.js';
 import {
@@ -72,10 +85,16 @@ import { type ViewerXr, withXr, XrPort } from './xr.js';
 export interface StructViewerOptions {
   /**
    * The canvas host for the stage's element (the page's `domCanvasHost`): attached once the stage is in the page,
-   * unless the plugin has a view already. None: no canvas (a test, a host that attaches its own).
+   * unless the plugin has a view already, given the device's backend and power preference and what the spec's canvas
+   * draws (`StructViewerSpec.canvas`: its effects and passes). None: no canvas (a test, a host that attaches its own).
    */
   readonly canvasHost?: (element: HTMLElement, device: DomCanvasOptions) => CanvasHost;
-  /** The timers the status's fade, the tasks' wait and the layout's write run on (a test's fake ones). */
+  /**
+   * What the page keeps between visits beside the plugin's stores (an app's: its theme in the browser), each a name, a
+   * value and its forget: Settings' Storage lists them (viewer › Settings). None: the page keeps nothing of its own.
+   */
+  readonly kept?: ReadonlyState<readonly KeptItem[]>;
+  /** The timers the status's fade, the tasks' wait, the layout's and the bands' writes run on (a test's fake ones). */
   readonly timers?: { setTimeout(fn: () => void, ms: number): unknown; clearTimeout(id: unknown): void };
 }
 
@@ -91,6 +110,8 @@ export interface StructViewer {
   readonly root: HTMLElement;
   /** The attached view, when a canvas host was given. */
   readonly view: StructView | undefined;
+  /** What the page keeps beside the plugin's stores (`StructViewerOptions.kept`; none: empty). */
+  readonly kept: ReadonlyState<readonly KeptItem[]>;
   /** The canvas's XR (viewer › Stage › The toolbar, XR): offered or not, presenting, `view.xr`. */
   readonly xr: ViewerXr;
   /** The command menu (viewer › Command menu): `open` at a group (a family's button) or on one command. */
@@ -153,9 +174,20 @@ export async function createStructViewer(
   };
   try {
     defineViewerStyles();
+    // Struct*'s glyphs and label words (plugin › Commands, Icons, Label words): the plugin added them; again for a
+    // plugin made elsewhere
+    registerStructIcons();
+    addStructLabelWords();
     const { mode, compactWidth } = shellMode(spec);
     const embedded = mode === 'embedded';
-    const shell = new ShellModel({ mode, compactWidth });
+    // a folded band's button heads the stage's top-right column (viewer › Stage, Bands), never over it; the most of the
+    // stage a band takes, the least its parts ask, a part that asks nothing the shell's default (`band.maxShare` is one
+    // for every band)
+    const band = {
+      foldTo: 'app' as const,
+      maxShare: places.tops.length ? Math.min(...places.tops.map((t) => t.maxShare ?? BandMaxShare)) : BandMaxShare,
+    };
+    const shell = new ShellModel({ mode, compactWidth, band });
     const stage = new StageModel({
       empty: plugin.models.scene.roots.value.length === 0,
       mark: spec.splash !== false,
@@ -196,18 +228,19 @@ export async function createStructViewer(
     // The kept layout (not embedded), and the panes' places; restored before the views register (they land where the
     // person left them).
     const topRight = topRightOccupied(plugin, spec.legends, spec.hoverLabel === 'top-right');
-    const keeper = new LayoutKeeper(plugin, shell, {
+    const keeper = new PanePlaces(plugin, shell, {
       ephemeral: embedded,
       floating: spec.stagePane?.floating ?? DefaultStagePaneBox,
       occupied: () => (topRight() ? ['top-right'] : []),
-      // the bands over the canvas (`stage-top` parts) shown now: a floating pane opens below them
+      // the bands over the canvas (`stage-top` parts) drawn now: a floating pane opens below the lowest of them, as the
+      // shell lays them (folded: none; its capped or fitted size)
       top: () => {
-        const groups = new Map<string, number>();
-        for (const t of places.tops) {
-          const g = findView(shell.layout.value, t.id)?.group;
-          if (g?.size !== undefined) groups.set(g.id, g.size);
+        let bottom = 0;
+        for (const b of shell.bands.geometry.value.boxes) {
+          if (b.edge === 'top' && places.tops.some((t) => t.id === b.ref))
+            bottom = Math.max(bottom, b.rect.y + b.rect.height);
         }
-        return [...groups.values()].reduce((a, b) => a + b, 0);
+        return bottom;
       },
       ...(options.timers ? { timers: options.timers } : {}),
     });
@@ -236,6 +269,7 @@ export async function createStructViewer(
       places,
       editors: placeEditors(plugin, places.editors),
       panes: openPanes,
+      kept: options.kept ?? new State<readonly KeptItem[]>([]).asReadonly,
       get view() {
         return view;
       },
@@ -243,7 +277,7 @@ export async function createStructViewer(
       run,
       settle: async () => {
         await plugin.settle();
-        await keeper.settle();
+        await keeper.flush();
       },
       dispose: async () => {
         await keeper.flush();
@@ -251,7 +285,8 @@ export async function createStructViewer(
       },
     };
 
-    // The parts as the shell's views: the rail's tabs (by their order), the cards, the panes (cards that pop out).
+    // The parts as the shell's views: the rail's tabs (by their order), the cards, the panes (cards that pop out). The
+    // viewer's own tabs, pages and bands are `removable: false`; the on-demand cards and panes stay removable.
     const panes = new StagePanes({
       shell,
       keeper,
@@ -284,23 +319,29 @@ export async function createStructViewer(
           id: t.id,
           title: t.label,
           ...(t.heading ? { heading: () => t.heading!(viewer) } : {}),
+          ...(t.actions ? { actions: domView(() => t.actions!(viewer)) } : {}),
           icon: t.icon,
           order: i,
+          removable: false,
           place: t.dock ?? 'strip',
           compactBar: t.compactBar ?? t.dock !== 'foot',
+          // a conditional tab gone while open gives way to the one before it: the shell's (ui shell §2, Visible flags; EC-209)
           ...(tabWhen.get(t.id) ? { visible: tabWhen.get(t.id)! } : {}),
           ...(t.fill ? { fill: true } : {}),
           render: wrap(t.view, viewer),
         }),
       ),
       // the on-demand panels (`card` parts: Story, an extension's form): docked in the panel as every side panel,
-      // hidden until opened, on the rail while open, ✕ back to the panel they were opened over (viewer › Layout)
+      // hidden until opened, on the rail while open, ✕ back to the panel they were opened over (viewer › Layout); the
+      // views the person may move (`moves`: the viewer's own stay where it puts them, the shell's default `chosen`)
+      // and remove (the viewer's own do not: `removable: false`)
       ...places.cards.map(
         (c, i): ShellViewDef => ({
           id: c.id,
           title: c.label,
           icon: c.icon,
           onDemand: true,
+          moves: true,
           order: places.tabs.length + i,
           ...(c.fill ? { fill: true } : {}),
           ...(c.heading ? { heading: () => c.heading!(viewer) } : {}),
@@ -317,17 +358,23 @@ export async function createStructViewer(
             title: p.label,
             icon: p.icon,
             home: 'page',
+            removable: false,
             fill: true,
             render: wrap(p.view, viewer),
           }),
         ),
-      // the bands over the canvas: panes of the split stage above it, no header (viewer › Sequence)
+      // the bands above the canvas: the shell's bands at the top, pushing it (the camera never framed under them), no
+      // header (viewer › Sequence); out of the layout while not shown (its view unmounted, its brush with it), its kept
+      // size in the `layout` store (bands.ts)
       ...places.tops.map(
         (t): ShellViewDef => ({
           id: t.id,
           title: t.label,
           icon: t.icon,
-          home: 'top',
+          home: 'band',
+          band: { mode: 'push', ...(t.endInset ? { end: t.endInset } : {}) },
+          placements: { edges: ['top'] },
+          removable: false,
           canvas: true,
           remember: false,
           ...(t.heightPx ? { region: { size: t.heightPx } } : {}),
@@ -336,24 +383,11 @@ export async function createStructViewer(
       ),
     ];
     undo.push(shell.registerViews(defs));
-    // a conditional tab gone while open gives way to the one before it (EC-209)
-    undo.push(
-      conditionalTabs(
-        shell,
-        places.tabs.map((t) => ({ id: t.id, ...(tabWhen.get(t.id) ? { when: tabWhen.get(t.id)! } : {}) })),
-      ),
-    );
-    // each band shows while its part says so, at its kept height, and leaves the layout when not (viewer › Stage)
-    for (const t of places.tops) {
-      const band = {
-        id: t.id,
-        shown: t.shown(viewer),
-        ...(t.heightPx ? { heightPx: t.heightPx } : {}),
-        ...(t.contentHeight ? { wanted: t.contentHeight(viewer) } : {}),
-        ...(t.maxShare !== undefined ? { maxShare: t.maxShare } : {}),
-      };
-      undo.push(bindBand(plugin, shell, band, options.timers));
-    }
+    // the tabs that changed out of sight carry the shell's mark (viewer › Layout, Changed marks)
+    const tabIds = new Set(places.tabs.map((t) => t.id));
+    undo.push(followChangedViews(plugin, shell, (id) => tabIds.has(id)));
+    // each band shows while its part says so, at its kept size, its content's height told to the shell (viewer › Stage)
+    for (const t of places.tops) undo.push(bindBand(plugin, shell, t, viewer, options.timers));
     // a section's `when` asked with the view's subject, a state answer followed (viewer › Places, sections)
     const whens = places.sections.map((s) => (s.when ? sectionWhen(plugin, s.id, s.when.bind(s)) : undefined));
     undo.push(() => whens.forEach((w) => w?.dispose()));
@@ -428,7 +462,7 @@ export async function createStructViewer(
         isPane: (id) => panes.isPane(id),
         popOut: (id) => panes.popOut(id),
         dock: (id) => panes.dock(id),
-        resetLayout: () => keeper.reset(),
+        forgetPlaces: (before) => keeper.forget(before),
         async legends(show) {
           const next = show ?? !legendsOn.value;
           await setLegendsShown(plugin, next);
@@ -479,12 +513,11 @@ export async function createStructViewer(
     undo.push(() => hosts.dispose());
     // a corner's overlays before its "N more": `overlay.maxPerCorner`, one on a narrow stage (viewer › Places)
     const overlayMax = derive(stage.compact, (narrow) => (narrow ? 1 : (spec.overlay?.maxPerCorner ?? 2)));
-    const main = (m: { top: () => Child; pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
+    const main = (m: { pane: import('@molstar/ui/shell/shell-model').PanePort }) => (
       <StructStage
         viewer={viewer}
         stage={stage}
         toolbar={toolbar}
-        top={m.top}
         pane={m.pane}
         splash={spec.splash !== false}
         reserve={spec.bottomRow?.reservePx ?? 160}
@@ -496,7 +529,7 @@ export async function createStructViewer(
         storyOpen={storyOpen}
         row={{ ...chrome.row, ...frames.row, ...hosts.row }}
         framesLead={frames.lead}
-        topRight={<StageLooks plugin={plugin} spec={spec.legends} />}
+        topRight={[<FoldedBands shell={shell} />, <StageLooks plugin={plugin} spec={spec.legends} />]}
         corners={(corner) =>
           places.overlays.some((p) => p.corner === corner) ? (
             <CornerOverlays viewer={viewer} parts={places.overlays} corner={corner} max={overlayMax} pane={m.pane} />
@@ -552,17 +585,37 @@ export async function createStructViewer(
         window.removeEventListener('blur', blur);
       });
     }
+    // Escape's one order wherever the focus is in the viewer (viewer › Command menu, Escape's one order): what has the
+    // focus first (a text field, an open menu's own: they prevent it), then the shell's rungs (its own ladder, on its
+    // root inside this one: Expand, a maximized pane, a view over the content), then this ladder's rungs (ui shell §4,
+    // the Escape ladder): the tool's drag and the tool (the chrome's), then the topmost overlay (the command menu); none
+    // active, the key goes on to the keymap, whose Escape is the last rung (`focus.escape`)
+    const rungs = [
+      { id: 'tool', title: 'Tool', active: () => chrome.toolOn(), run: () => chrome.endTool() },
+      { id: 'command-menu', title: 'Command menu', active: () => !!menu.opened.value, run: () => menu.close() },
+    ];
+    // An Escape ending an IME composition, which the ladder leaves, runs the same rungs (viewer › Command menu,
+    // Escape's one order). A field's own Escape (a search's text, a draft) is the field's: the ladder's rule, decided
+    // by the authors. Heard first (registered before the ladder).
+    const unladdered = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !e.isComposing) return;
+      const rung = rungs.find((r) => r.active());
+      if (!rung) return;
+      e.preventDefault();
+      rung.run();
+    };
+    root.addEventListener('keydown', unladdered);
+    undo.push(() => root.removeEventListener('keydown', unladdered));
+    const ladder = escapeLadder(root, rungs);
+    undo.push(() => ladder.dispose());
     // A focused viewer's keys (EC-240, viewer › Command menu): the plugin's key input runs the command on a key, and a
     // key it took never reaches the browser (mod+S, mod+O, mod+K); a text field keeps its own chords (mod+Z, mod+A, the
-    // clipboard). While the menu is open its keys are its own, but the menu's key closes it.
-    // Escape's one order wherever the focus is in the viewer (viewer › Command menu, Escape's one order): what has the focus first (a text field,
-    // an open menu's own: they prevent it), then the tool's drag and the tool (the chrome's), then the topmost overlay
-    // (the command menu), then the rest of the keymap
+    // clipboard, mod+Shift+V: ui's shared rule, commands §6.1; GATE 2, question 3). While the menu is open its keys are
+    // its own, but the menu's key closes it. An Escape the ladder took is prevented before this hears it.
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
-      if (e.key === 'Escape' && chrome.escape(e)) return e.preventDefault();
       if (menu.opened.value) {
-        if (e.key === 'Escape' || isMenuKey(plugin, e)) {
+        if (isMenuKey(plugin, e)) {
           e.preventDefault();
           menu.close();
         }
@@ -638,8 +691,8 @@ export async function createStructViewer(
       if (t !== doc.body && t !== doc.documentElement && t !== doc) return;
       if (!menu.opened.value) {
         if (chromePressed && !overCanvas()) {
-          // as the root's keys: Escape's order (the tool first), the keymap, the viewer's own
-          if ((e.key === 'Escape' && chrome.escape(e)) || plugin.commands.handleKey(e) || chrome.key(e)) {
+          // as the root's keys: the ladder (the tool first), the keymap, the viewer's own
+          if (ladder.handle(e) || plugin.commands.handleKey(e) || chrome.key(e)) {
             e.preventDefault();
             e.stopPropagation();
           }
@@ -656,9 +709,9 @@ export async function createStructViewer(
         if (!input) return;
         input.focus();
       } else if (e.key === 'Escape') {
-        // one press, one rung, in the order (the tool's drag and the tool, then the menu); the engine's window
+        // one press, one rung, in the ladder's order (the tool's drag and the tool, then the menu); the engine's window
         // listener (the canvas's keys, which end a tool too) never sees a press taken here
-        if (!chrome.escape(e)) menu.close();
+        if (!ladder.handle(e)) menu.close();
       } else return;
       e.preventDefault();
       e.stopPropagation();
@@ -695,7 +748,9 @@ export async function createStructViewer(
 
     // The canvas, before the first load (viewer › Ports › Canvas host).
     if (options.canvasHost && canvasEl && plugin.views.value.length === 0) {
-      view = await plugin.attachCanvas(withXr(options.canvasHost(canvasEl, deviceCanvas(plugin)), xr));
+      // what it draws is the spec's (its effects and passes), how it is made the device's (viewer › Ports › Canvas host)
+      const made = { ...deviceCanvas(plugin), ...spec.canvas };
+      view = await plugin.attachCanvas(withXr(options.canvasHost(canvasEl, made), xr));
       const attached = view;
       undo.push(() => plugin.detachCanvas(attached));
     }
@@ -706,35 +761,12 @@ export async function createStructViewer(
   }
 }
 
-/** The chords a text field acts on itself: undo, redo, select all, the clipboard. */
-const FieldChords = new Set(['z', 'y', 'a', 'c', 'v', 'x']);
-
-/** A ⌘/Ctrl chord a text field handles itself, in a text field: left to the field, never run on the scene. */
-function fieldKeepsChord(e: KeyboardEvent): boolean {
-  if (!(e.metaKey || e.ctrlKey) || e.altKey || !FieldChords.has(e.key.toLowerCase())) return false;
-  const t = (e.composedPath()[0] ?? e.target) as Element | null;
-  if (!t || typeof (t as HTMLElement).tagName !== 'string') return false;
-  const el = t as HTMLElement;
-  if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
-  return el.tagName === 'INPUT' && !NotTextInputs.has((el as HTMLInputElement).type);
-}
-
-const NotTextInputs = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'reset', 'color', 'file']);
-
 /** The menu's own key (`view.open-commands`' chord after the keymap). */
 function isMenuKey(plugin: StructPlugin, e: KeyboardEvent): boolean {
   const c = plugin.commands.get('view.open-commands');
   const chord = c ? plugin.commands.shortcut(c) : undefined;
   return !!chord && chordMatches(chord, e, isMac());
 }
-
-const ThemeLabels: Readonly<Record<UiTheme, string>> = {
-  auto: 'Auto (system)',
-  light: 'Light',
-  dark: 'Dark',
-  blue: 'Blue',
-  contrast: 'High contrast',
-};
 
 /**
  * What the device settings say of the canvas to make (plugin › Canvas › Look and device: the backend and the power

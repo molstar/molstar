@@ -19,17 +19,17 @@ const meta: Meta = { title: 'Components/LayerRow' };
 export default meta;
 
 const initial: LayerItem[] = [
-  { ref: 's/l1', kind: 'color', value: 0xedc948, where: '1CBS A:7', group: 's' },
-  { ref: 's/l2', kind: 'transparency', value: 0.4, where: '1CBS A:10-17', group: 's' },
-  { ref: 's/l3', kind: 'emissive', value: 0.25, where: '1CBS B:1-9', group: 's' },
+  { ref: 's/l1', kind: 'color', value: 0xedc948, where: 'S-102 A:7', group: 's' },
+  { ref: 's/l2', kind: 'transparency', value: 0.4, where: 'S-102 A:10-17', group: 's' },
+  { ref: 's/l3', kind: 'emissive', value: 0.25, where: 'S-102 B:1-9', group: 's' },
   {
     ref: 's/l4',
     kind: 'substance',
     value: { metalness: 0.2, roughness: 0.6, bumpiness: 0 },
-    where: '1CBS',
+    where: 'S-102',
     group: 's',
   },
-  { ref: 's/l5', kind: 'color', value: 'clear', where: '1CBS A:20', group: 's' },
+  { ref: 's/l5', kind: 'color', value: 'clear', where: 'S-102 A:20', group: 's' },
 ];
 
 /** The host's side, kept in state: what a command would do to the layers. */

@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-/* The stand-ins (stage §6): a canvas filling its host, a band of residue boxes. */
+/* The stand-ins (stage §6): a canvas filling its host, a band of lettered boxes. */
 .canvas {
   position: absolute;
   inset: 0;
 }
 
-.structure {
+.scene {
   display: block;
   width: 100%;
   height: 100%;
@@ -24,7 +24,7 @@
   scrollbar-width: thin;
 }
 
-.residues {
+.cells {
   display: block;
   font-family: var(--msui-font-mono);
   font-size: var(--msui-text-xs);
@@ -40,23 +40,23 @@
   }
 }
 
-/* A residue's box, by kind: quiet tints of the states, so the letters stay readable on them. */
+/* A letter's box, by kind: quiet tints of the states, so the letters stay readable on them. */
 .boxes rect {
   fill: color-mix(in oklab, var(--msui-text) 8%, transparent);
 
-  &[data-kind="hydrophobic"] {
+  &[data-kind="a"] {
     fill: color-mix(in oklab, var(--msui-warning) 22%, transparent);
   }
 
-  &[data-kind="positive"] {
+  &[data-kind="b"] {
     fill: color-mix(in oklab, var(--msui-info) 26%, transparent);
   }
 
-  &[data-kind="negative"] {
+  &[data-kind="c"] {
     fill: color-mix(in oklab, var(--msui-danger) 24%, transparent);
   }
 
-  &[data-kind="polar"] {
+  &[data-kind="d"] {
     fill: color-mix(in oklab, var(--msui-success) 22%, transparent);
   }
 }

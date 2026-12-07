@@ -9,6 +9,7 @@
 // saved, no undo step). A second view starts with a copy of the first's look.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import { atDotted, overlay, withDotted } from '../../models/overlay.js';
 import { type CanvasLook, type MarkTones, markTonesOf } from './look.js';
@@ -30,6 +31,27 @@ export interface ShownMark {
   readonly selectStrength: number;
 }
 
+/**
+ * What the main view's canvas draws (plugin › Canvas › Look and device): the effects it lists and the optional
+ * passes its context composes (the canvas's own, never the engine's lists), what this device cannot draw of them, and
+ * the display range in effect. A view's settings hide what is not composed and disable what cannot be drawn.
+ */
+export interface CanvasDrawn {
+  /** The effects the canvas lists (`Canvas3D.effects`), by id (its key in the canvas's post-processing props). */
+  readonly effects: readonly string[];
+  /** The optional passes its context composes (`Canvas3DContext.Attribs.passes`), by kind (`illumination`…). */
+  readonly passes: readonly string[];
+  /** Why the device cannot draw a feature (`getUnsupportedReasons`), by effect id or pass kind; drawn ones absent. */
+  readonly unsupported: Readonly<Record<string, string>>;
+  /**
+   * The order of the output chain's effects the canvas lists (`postprocessing.priority`, the engine's param: a field
+   * per effect, its own order by default); none where it lists no effect of the chain.
+   */
+  readonly order?: PD.Any;
+  /** The display range in effect, said as the engine says it (`describeDisplayRange`: `HDR: on (this screen)`…). */
+  readonly displayRange: string;
+}
+
 interface ViewLook {
   readonly look: State<CanvasLook>;
   /** Committed ⊕ pending (plugin › Models › Overlay): made at the first read once the transactions are set. */
@@ -47,6 +69,7 @@ export class CanvasModel {
   /** The selection's mark over the main view's look, none: the look's own (the selection feature's reaction). */
   readonly shownMark = new State<ShownMark | undefined>(undefined);
   readonly #styles = new State<readonly BackgroundStyle[]>([]);
+  readonly #drawn = new State<CanvasDrawn | undefined>(undefined);
 
   constructor(
     private readonly initial: () => CanvasLook,
@@ -163,6 +186,18 @@ export class CanvasModel {
     if (dup) throw new Error(`A background style '${dup.id}' is offered already`);
     this.#styles.set([...this.#styles.value, ...styles]);
     return () => this.#styles.set(this.#styles.value.filter((s) => !styles.includes(s)));
+  }
+
+  /** What the main view's canvas draws; none while no view is attached (plugin › Canvas › Look and device). */
+  get drawn(): ReadonlyState<CanvasDrawn | undefined> {
+    return this.#drawn.asReadonly;
+  }
+
+  /** @internal The canvas feature's: what the attached canvas draws, told when it changes. */
+  setDrawn(drawn: CanvasDrawn | undefined) {
+    // the order param as JSON: its fields' labels, defaults and descriptions (its `hideIf` is the engine's, the same)
+    if (JSON.stringify(drawn) === JSON.stringify(this.#drawn.value)) return;
+    this.#drawn.set(drawn);
   }
 
   /** Raised by every change of a look: the checkpoint's level (plugin › History › Checkpoint). */

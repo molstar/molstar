@@ -17,6 +17,7 @@ import type { UnitIndex } from '@molstar/model/model/structure/structure/element
 import { applyGranularity } from './pick.js';
 import { countsOf } from './reader.js';
 import type { Counts, Granularity, Ref } from './types.js';
+import { isCopy, type Numbering, type ResidueRun, unitRuns } from './words.js';
 
 export type Parts = ReadonlyMap<Ref, StructureElement.Loci>;
 
@@ -28,13 +29,19 @@ export class Sel {
   #loci?: StructureElement.Loci;
   /** Residues and chains per unit, computed when read and kept for the units an edit did not touch. */
   readonly #unitCounts: Map<number, { residues: number; chains: number }>;
+  /** Each unit's residue runs (the words', `words.ts`) in one numbering, kept as the counts are. */
+  readonly #unitRuns: Map<number, readonly ResidueRun[]>;
+  #runsNumbering: Numbering | undefined;
   private constructor(
     readonly structure: Structure,
     readonly units: ReadonlyMap<number, OrderedSet<UnitIndex>>,
     readonly atoms: number,
     unitCounts?: Map<number, { residues: number; chains: number }>,
+    unitRuns?: { runs: Map<number, readonly ResidueRun[]>; numbering: Numbering | undefined },
   ) {
     this.#unitCounts = unitCounts ?? new Map();
+    this.#unitRuns = unitRuns?.runs ?? new Map();
+    this.#runsNumbering = unitRuns?.numbering;
   }
 
   static of(loci: StructureElement.Loci): Sel {
@@ -76,6 +83,24 @@ export class Sel {
       chains += c.chains;
     }
     return { atoms: this.atoms, residues, chains };
+  }
+
+  /** The residue runs in the structure's unit order: each unit walked once and kept (a toggle walks its units). */
+  runs(numbering: Numbering): readonly ResidueRun[] {
+    if (this.#runsNumbering !== numbering) {
+      this.#unitRuns.clear();
+      this.#runsNumbering = numbering;
+    }
+    const out: ResidueRun[] = [];
+    for (const { unit, indices } of this.loci.elements) {
+      let r = this.#unitRuns.get(unit.id);
+      if (!r) {
+        r = unitRuns(unit, indices, numbering, isCopy(this.structure, unit));
+        this.#unitRuns.set(unit.id, r);
+      }
+      for (const x of r) out.push(x);
+    }
+    return out;
   }
 
   get isEmpty() {
@@ -147,6 +172,7 @@ export class Sel {
   ): Sel {
     let units: Map<number, OrderedSet<UnitIndex>> | undefined;
     let counts: Map<number, { residues: number; chains: number }> | undefined;
+    let runs: Map<number, readonly ResidueRun[]> | undefined;
     let atoms = this.atoms;
     for (const e of loci.elements) {
       const cur = (units ?? this.units).get(e.unit.id);
@@ -157,12 +183,16 @@ export class Sel {
       if (after === before) continue;
       units ??= new Map(this.units);
       counts ??= new Map(this.#unitCounts);
+      runs ??= new Map(this.#unitRuns);
       if (after) units.set(e.unit.id, next!);
       else units.delete(e.unit.id);
       counts.delete(e.unit.id);
+      runs.delete(e.unit.id);
       atoms += after - before;
     }
-    return units ? new Sel(this.structure, units, atoms, counts) : this;
+    return units
+      ? new Sel(this.structure, units, atoms, counts, { runs: runs!, numbering: this.#runsNumbering })
+      : this;
   }
 }
 

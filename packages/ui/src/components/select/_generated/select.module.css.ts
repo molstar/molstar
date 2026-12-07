@@ -156,6 +156,36 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
   }
 }
 
+[aria-multiselectable="true"] .msui-select-option {
+  &[aria-selected="true"] {
+    background: var(--msui-control-active);
+    color: var(--msui-text);
+  }
+
+  &[data-block="first"] {
+    border-end-end-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  &[data-block="middle"] {
+    border-radius: 0;
+  }
+
+  &[data-block="last"] {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+
+  & > .msui-select-check {
+    display: none;
+  }
+}
+
 .msui-select-optionLabel {
   min-width: 0;
 }

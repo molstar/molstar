@@ -69,6 +69,10 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
 .msui-tree-item {
   cursor: default;
 
+  &[data-lit], &[data-hover] {
+    background: var(--msui-control-lit);
+  }
+
   &:hover {
     background: var(--msui-control-hover);
   }
@@ -77,9 +81,42 @@ defineStyles('components/tree/tree.module.css', `@layer msui.components {
     background: var(--msui-control-active);
   }
 
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+
   &[data-muted] {
     opacity: .55;
   }
+
+  &[data-link] {
+    color: var(--msui-accent);
+    cursor: pointer;
+  }
+
+  &[data-link]:hover, &[data-link]:focus-visible {
+    color: var(--msui-accent-strong);
+    text-underline-offset: 3px;
+    text-decoration: underline;
+  }
+}
+
+.msui-tree-item[data-block="first"] {
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.msui-tree-item[data-block="middle"] {
+  border-radius: 0;
+}
+
+.msui-tree-item[data-block="last"] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+.msui-tree-content[data-pressed] .msui-tree-item:focus-visible {
+  outline: none;
 }
 
 .msui-tree-toggle {

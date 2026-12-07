@@ -41,7 +41,10 @@ it.>
 ## Gate 0
 
 <!-- The decisions asked before stage 1, each a question with a recommendation. The answers, with the author's words,
-     go into the designs or this plan's dated lines, never into the checklist. -->
+     go into the designs or this plan's dated lines, never into the checklist. An app moved onto a shared part keeps its
+     behaviour: the plan states it as it is now (measured), never picks the app's mode for it. Each design API an app
+     could take (a menu by selection, a focus target, an overlay box) names the app that takes it in this work and its
+     test, or "none this work" (slice-3: a selection's menu built in the package was never wired in the app). -->
 
 ## Testing strategy
 
@@ -75,7 +78,13 @@ loop's).>
 <!-- Budgets, not wishes: each bundle's expected growth a stage, as a number from its designs ("not grown" only where
      nothing is added); each time and allocation target with its path and its test, measured at the stage that builds
      the path. Each row names a runnable command; where none exists, writing it is an item of this plan, before the
-     lane that grows the number. -->
+     lane that grows the number. A lane adding code on a budgeted path has its size estimated in its brief and its raise
+     asked at the gate before it, never after the code (slice-6). A bundle's budget is set from its design (the mock's parts) at the design gate, or
+     re-set, measured, at the first drawing lane's merge; never carried from a guess made before the design (a +8 kB
+     guess met +60 kB). A budget names what it counts (a call's arguments, a result the caller keeps), so the API the
+     design agreed can meet it (slice-3: "0 B a row" for an extend whose ids array is its argument), and a raise names
+     the figure it counts from, the work's start kept beside it (slice-4: two raises counted from a later figure than
+     the table's). -->
 
 | What | Path and test | Budget | Stage |
 |---|---|---|---|

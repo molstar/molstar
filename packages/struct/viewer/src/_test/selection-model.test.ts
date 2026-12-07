@@ -14,6 +14,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ClippingSectionModel } from '../views/selection/clipping-model.js';
 import { SelectionPanelModel } from '../views/selection/selection-model.js';
+import { SelectionBarModel } from '../views/selection/selection-bar.js';
+import { Sel } from '@molstar/struct-plugin/selection/sel';
 import { SuperposeListed } from '../views/selection/superpose-model.js';
 import { defaultPlugin, fakeFont, load1cbs } from './fixture.js';
 
@@ -92,6 +94,55 @@ describe('a selection across several structures (EC-72)', () => {
   });
 });
 
+describe('the words read only where drawn (plugin › Selection, Words)', () => {
+  it('the bar and the panel walk no residue until their words are read; the lines shown only; a name never "+N more"', async () => {
+    const many = await defaultPlugin();
+    const panel = new SelectionPanelModel(
+      {
+        plugin: many,
+        run: (id, args) =>
+          (many.commands as unknown as { run(id: string, a: object, o: object): Promise<StructResult> }).run(id, args, {
+            origin: 'person',
+          }),
+      },
+      { summary: { namedStructures: 1 } },
+    );
+    const bar = new SelectionBarModel({
+      plugin: many,
+      run: (id, args) => many.commands.run(id as never, args as never),
+    });
+    const walks = vi.spyOn(Sel.prototype, 'runs');
+    try {
+      await load1cbs(many);
+      await load1cbs(many);
+      const [first, second] = many.models.scene.current.value;
+      await many.api.selection.set({ target: { structures: [first], select: { address: 'A:10, A:12, A:14, A:16' } } });
+      await many.api.selection.add({ target: { structures: [second], select: { address: 'A:20' } } });
+      flush();
+      walks.mockClear();
+      // drawn chrome that needs no words: the bar shown, the panel's state, how many lines
+      expect(bar.state.value?.kind).toBe('bar');
+      expect(panel.summary.value.empty).toBe(false);
+      expect(panel.summary.value.more).toBe(1);
+      expect(walks).not.toHaveBeenCalled();
+      // the one line shown: its structure's words only
+      expect(panel.summary.value.lines).toEqual(['1CBS · A 10, 12, 14 · +1 more range · 4 residues']);
+      expect(walks).toHaveBeenCalledTimes(1);
+      expect(walks.mock.contexts[0]?.structure).toBe(many.models.scene.structureData(first));
+      // a component's default name keeps the ranges, never "+N more"
+      await many.api.selection.clear();
+      await many.api.selection.set({ target: { structures: [first], select: { address: 'A:10, A:12, A:14, A:16' } } });
+      flush();
+      expect(panel.componentPlaceholder.value).toBe('1CBS A 10… · 4 residues');
+    } finally {
+      walks.mockRestore();
+      bar.dispose();
+      await panel.dispose();
+      await many.dispose();
+    }
+  });
+});
+
 describe('the summary (F-SEL-11)', () => {
   it('empty: the hint by mode; Interact offers Select on the canvas, which switches the mode', async () => {
     expect(model.summary.value.empty).toBe(true);
@@ -108,7 +159,7 @@ describe('the summary (F-SEL-11)', () => {
     await plugin.api.selection.set({ target: 'A:10-17' });
     flush();
     expect(model.hint.value).toBeUndefined();
-    expect(model.summary.value).toMatchObject({ empty: false, label: '8 residues', more: 0 });
+    expect(model.summary.value).toMatchObject({ empty: false, label: 'A 10–17 · 8 residues', more: 0 });
     // the count once: the one structure's line names it only
     expect(model.summary.value.lines).toEqual([expect.not.stringMatching(/residues/)]);
   });
@@ -126,11 +177,11 @@ describe('the summary (F-SEL-11)', () => {
       'Subtract from every component',
     ]);
     expect(menu[4].separated).toBe(true);
-    expect(menu[1].items?.[0].label).toBe('8 residues');
+    expect(menu[1].items?.[0].label).toBe('A 10–17 · 8 residues');
     menu[1].items![0].run();
     await plugin.settle();
     expect(runs.at(-1)).toEqual({ id: 'selection.restore', args: { index: 0 } });
-    expect(plugin.models.selection.summary.value.label).toBe('8 residues');
+    expect(plugin.models.selection.summary.value.label).toBe('A 10–17 · 8 residues');
     const named = menu[2].items!.find((i) => i.label === 'Retinoic acid')!;
     expect(named).toBeDefined();
     expect(named.items?.map((i) => i.label)).toEqual(['Apply', 'Remove']);
@@ -970,8 +1021,8 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await plugin.api.selection.add({ target: { structures: [third], select: { address: 'A:1-20' } } });
     const rows = sup.rows.value;
     expect(rows.length).toBe(6);
-    expect(rows[0]).toMatchObject({ ref: second, role: 'reference', why: '5 residues', label: '1CBS (2)' });
-    expect(rows[1]).toMatchObject({ ref: third, role: 'moves', why: '20 residues' });
+    expect(rows[0]).toMatchObject({ ref: second, role: 'reference', why: 'A 1–5 · 5 residues', label: '1CBS (2)' });
+    expect(rows[1]).toMatchObject({ ref: third, role: 'moves', why: 'A 1–20 · 20 residues' });
     expect(rows.filter((r) => r.role === 'out').every((r) => r.why === 'nothing selected in it')).toBe(true);
     expect(SuperposeListed).toBe(5);
     const big = new SelectionPanelModel({ plugin, run }, { superposeReference: 'most-atoms' });

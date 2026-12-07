@@ -22,7 +22,7 @@ interface Item {
   readonly label: string;
 }
 
-const items = state<readonly Item[]>(Array.from({ length: 10_000 }, (_, i) => ({ id: i, label: `Residue ${i + 1}` })));
+const items = state<readonly Item[]>(Array.from({ length: 10_000 }, (_, i) => ({ id: i, label: `Bead ${i + 1}` })));
 
 // A list on a surface (styles §5): rows `.msui-row` (24px), the icon in its slot on the inset, the text after it, the
 // count's end on the inner padding. The skeleton behind (a fast scroll) has its bars on the same text column.
@@ -34,7 +34,7 @@ export const Keyed: StoryObj = {
     story(() => (
       <div style={page}>
         <div class="msui-surface" style={box}>
-          <VirtualList items={items.asReadonly} itemKey={(r) => r.id} edge aria-label="Residues">
+          <VirtualList items={items.asReadonly} itemKey={(r) => r.id} edge aria-label="Beads">
             {(r) => (
               <div class="msui-row">
                 <span class="msui-slot">
@@ -63,7 +63,7 @@ export const Recycled: StoryObj = {
             items={items.asReadonly}
             itemKey={(r) => r.id}
             edge
-            aria-label="Residues"
+            aria-label="Beads"
             slot={() => {
               const text = document.createTextNode('');
               const count = document.createTextNode('');

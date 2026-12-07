@@ -88,7 +88,9 @@ describe('the stepper row', () => {
     const m = mount(() => <StepperRow model={s} />);
     const position = m.container.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
     expect(position.textContent).toBe('1 / 20');
-    expect(position.getAttribute('aria-label')).toBe('Steps: Step 1');
+    // its name holds the words it shows, then the step (styles §10, a name holds the visible words)
+    expect(position.getAttribute('aria-label')).toBe('1 / 20, Steps: Step 1');
+    expect(await axeViolations(m.container)).toBe('');
     position.click();
     await tick();
     const filter = m.container.querySelector<HTMLInputElement>('input[aria-label="Filter steps"]')!;
@@ -111,6 +113,56 @@ describe('the stepper row', () => {
     flush();
     expect(e.defaultPrevented).toBe(true);
     expect(m.container.querySelector('ul')).toBeNull();
+  });
+
+  it('the list: ↓ and ↑ in its filter go to the current step, one Tab stop there, the arrows from it', async () => {
+    const s = new Stepper({ steps: steps(32) });
+    s.goTo(19);
+    const m = mount(() => <StepperRow model={s} />);
+    m.container.querySelector<HTMLButtonElement>('button[aria-expanded]')!.click();
+    await tick();
+    flush();
+    const filter = m.container.querySelector<HTMLInputElement>('input[aria-label="Filter steps"]')!;
+    const items = () => [...m.container.querySelectorAll<HTMLButtonElement>('ul button')];
+    const key = (k: string, init: KeyboardEventInit = {}) => {
+      const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
+      document.activeElement!.dispatchEvent(e);
+      flush();
+      return e;
+    };
+    expect(document.activeElement).toBe(filter);
+    // Tab from the filter lands on the current step: the rows' one stop
+    expect(items().filter((b) => b.tabIndex === 0)).toEqual([items()[19]]);
+    expect(key('ArrowDown').defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(items()[19]);
+    key('ArrowDown');
+    expect(document.activeElement).toBe(items()[20]);
+    key('Home');
+    expect(document.activeElement).toBe(items()[0]);
+    // ↑ on the first row goes back to the filter; ↑ there goes to the current step too
+    key('ArrowUp');
+    expect(document.activeElement).toBe(filter);
+    key('ArrowUp');
+    expect(document.activeElement).toBe(items()[19]);
+    // filtered, the current step hidden: ↓ goes to the first match, ↑ to the last
+    filter.focus();
+    filter.value = 'step 1';
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    key('ArrowDown');
+    expect(document.activeElement?.textContent).toBe('1Step 1');
+    filter.focus();
+    key('ArrowUp');
+    expect(document.activeElement?.textContent).toBe('19Step 19');
+    // Shift+↓ is the field's own (its text selection)
+    filter.focus();
+    expect(key('ArrowDown', { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(filter);
+    // an IME's keys are the composition's
+    expect(key('ArrowDown', { isComposing: true }).defaultPrevented).toBe(false);
+    expect(key('Process').defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(filter);
+    s.dispose();
   });
 
   it('ends with its actions: a mute', () => {
@@ -152,6 +204,21 @@ describe('the step card', () => {
   });
 });
 
+describe("the step card's text size", () => {
+  it('the UI’s by default; `md` reads its description at 14/20, markdown or plain text', () => {
+    const plain = (m: ReturnType<typeof mount>) => m.container.querySelector<HTMLElement>('p[data-size]');
+    const md = (m: ReturnType<typeof mount>) => m.container.querySelector<HTMLElement>('[data-size]');
+    const small = mount(() => <StepCard model={new Stepper({ steps: steps(2) })} />);
+    expect(md(small)?.dataset.size).toBe('sm');
+    const reading = mount(() => <StepCard model={new Stepper({ steps: steps(2) })} textSize="md" />);
+    expect(md(reading)?.dataset.size).toBe('md');
+    expect(md(reading)?.textContent).toContain('Text 1');
+    const text = mount(() => <StepCard model={new Stepper({ steps: steps(2), plainText: true })} textSize="md" />);
+    expect(plain(text)?.dataset.size).toBe('md');
+    expect(plain(text)?.textContent).toContain('Text 1');
+  });
+});
+
 describe("the step card's slots (playback §4)", () => {
   it('a step row in place of its controls, a footer under the description, the title left to the frame', () => {
     const s = new Stepper({ steps: steps(3) });
@@ -174,10 +241,10 @@ describe("the step card's slots (playback §4)", () => {
   });
 
   it('with its title, the step row is under it; a heading that repeats it still drops it', () => {
-    const s = new Stepper({ steps: [{ title: 'Ligand', description: 'About it.' }, ...steps(1)] });
+    const s = new Stepper({ steps: [{ title: 'Cluster', description: 'About it.' }, ...steps(1)] });
     const m = mount(() => <StepCard model={s} step={() => <span data-mine="bar" />} />);
     const section = m.container.querySelector('section')!;
-    expect(section.firstElementChild?.textContent).toBe('Ligand');
+    expect(section.firstElementChild?.textContent).toBe('Cluster');
     expect(section.children[1].hasAttribute('data-step-row')).toBe(true);
     s.next();
     flush();
@@ -202,7 +269,7 @@ describe('the timeline row', () => {
     flush();
     expect(t.time!.value).toBe(1.5);
     expect(scrubber.getAttribute('aria-valuetext')).toBe('1.5 s of 4.0 s');
-    expect(m.container.textContent).toContain('1.5 / 4.0 s');
+    expect(m.container.textContent).toContain('1.5 s / 4.0 s');
     // Back to a value it sought before, after the model moved: sought again.
     t.seek(3);
     scrubber.value = '1.5';
@@ -220,7 +287,7 @@ describe('the timeline row', () => {
       frame: 'Model',
       previousFrame: 'Previous model',
       nextFrame: 'Next model',
-      countedValue: (i: number, n: number) => `model ${i} of ${n}`,
+      countedValue: (i: string, n: string) => `model ${i} of ${n}`,
     };
     const m = mount(() => <TimelineRow model={t} labels={labels} />);
     const scrubber = m.container.querySelector<HTMLInputElement>('input[type=range]')!;
@@ -308,7 +375,7 @@ describe('the rows’ names and words', () => {
       pause: 'Anhalten',
       mute: 'Stumm',
       time: 'Zeit',
-      timedValue: (t: string, d: string) => `${t} s von ${d} s`,
+      timedValue: (t: string, d: string) => `${t} von ${d}`,
       durationless: 'Lauf',
       status: (n: string) => `${n}: Zustand`,
       paused: (ran: string) => `angehalten bei ${ran}`,

@@ -10,7 +10,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructCommand } from '../../../commands/types.js';
 import type { StructPluginConfigPatch } from '../../../config.js';
 import { lazyChunk } from '../../../load/made.js';
-import type { LoadFilesResult, LoadResult, StructFormat } from '../../../load/types.js';
+import { parsedBy, type LoadContext } from '../../../load/pipeline.js';
+import type { LoadFilesResult, LoadResult, RegisteredFormat, StructFormat } from '../../../load/types.js';
 import type { StructPlugin, StructPluginInternals } from '../../../plugin.js';
 import { testSecurityDefaults } from '../../../security/policy.js';
 import type { StructFeature } from '../../../spec.js';
@@ -265,6 +266,52 @@ describe('data.load-data', () => {
       expect(r.detail).toMatchObject({ code: 'struct.data.unknown-format' });
       expect(r.message).toContain('mmcif');
     }
+  });
+
+  it('data that is not the format says so in words, never an engine error (the reason stays in the detail)', async () => {
+    const q = await make();
+    for (const [format, label] of [
+      ['mmcif', 'mmCIF'],
+      ['pdb', 'PDB'],
+      ['gro', 'GRO'],
+    ] as const) {
+      for (const data of ['this is not a structure', ' ']) {
+        const r = await q.api.data.loadData({ data, format });
+        expect(r.ok).toBe(false);
+        if (r.ok) continue;
+        expect(r.detail).toMatchObject({ code: 'struct.data.unreadable', data: { format } });
+        expect(r.message).toBe(`The data could not be read as ${label}`);
+        expect(r.message).not.toMatch(/undefined|Cannot read|TypeError/);
+      }
+    }
+    expect(structures(q)).toHaveLength(0);
+  });
+
+  it("the reason stays the Log entry's detail for Show", async () => {
+    const q = await make();
+    const r = await q.api.data.loadData({ data: 'this is not a structure', format: 'mmcif' });
+    expect(r.ok).toBe(false);
+    q.log.model.flush();
+    const entry = q.models.log.entries.value.find((e) => e.code === 'struct.data.unreadable');
+    expect(entry?.text).toBe('The data could not be read as mmCIF');
+    expect(typeof entry?.detail).toBe('string');
+    expect(entry?.detail).not.toBe('');
+  });
+
+  it('a cancel while it parses is a cancel, never the data being unreadable', async () => {
+    const controller = new AbortController();
+    const reader = {
+      parse: async () => {
+        controller.abort();
+        throw new Error('stopped');
+      },
+    };
+    const ctx = { signal: controller.signal, engine: {} } as unknown as LoadContext;
+    const format = { id: 'mmcif', label: 'mmCIF' } as RegisteredFormat;
+    await expect(parsedBy(ctx, format, reader as never, '')).rejects.toThrow('stopped');
+    // not cancelled: the data is unreadable
+    const live = { signal: new AbortController().signal, engine: {} } as unknown as LoadContext;
+    await expect(parsedBy(live, format, reader as never, '')).rejects.toMatchObject({ code: 'struct.data.unreadable' });
   });
 });
 

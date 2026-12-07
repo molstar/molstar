@@ -5,8 +5,9 @@
  */
 
 // The core's label lines (plugin › Interaction › Labels): the atom, the residue (in the person's numbering, the other
-// beside it when they differ), the chain with its entity, the structure; `html` lines whose data is escaped. And the
-// engine's label manager as one provider (`engine.labels`, as text) until its providers are ported.
+// beside it when they differ; several in the selection's words), the chain with its entity, the structure; `html`
+// lines whose data is escaped. And the engine's label manager as one provider (`engine.labels`, as text) until its
+// providers are ported.
 
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
@@ -14,6 +15,7 @@ import { StructureProperties as P } from '@molstar/model/model/structure/structu
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { PluginContext } from '@molstar/plugin/context';
 import { escapeHtml as e, type LabelContext, type LabelProvider } from '../../models/hover-labels.js';
+import { lociWords } from '../../selection/words.js';
 
 /** The target's first atom (a residue's, a chain's): where a line reads its names. */
 function first(ctx: LabelContext): StructureElement.Location | undefined {
@@ -46,7 +48,12 @@ export const ResidueLabel: LabelProvider = {
   priority: 30,
   core: true,
   line(t, ctx) {
-    if (t.count.residues !== 1) return t.count.residues > 1 ? { text: plural(t.count.residues, 'residue') } : undefined;
+    if (t.count.residues !== 1) {
+      if (t.count.residues === 0) return undefined;
+      // several: where, then how many ("A 23–38 · 16 residues"), the selection's words (`selection/words.ts`)
+      const loci = ctx.loci();
+      return { text: loci ? lociWords(loci, t.count, ctx.numbering) : plural(t.count.residues, 'residue') };
+    }
     const l = first(ctx);
     if (!l) return undefined;
     if (!Unit.isAtomic(l.unit)) {

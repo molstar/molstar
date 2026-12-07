@@ -19,9 +19,9 @@ export interface LayerItem {
   readonly kind: string;
   /** A color (`0xRRGGBB`), an amount (0 to 1), a material (`{ metalness, roughness, bumpiness }`) or `'clear'`. */
   readonly value: unknown;
-  /** The target in words ("1CBS A:7"): the row's label. */
+  /** The target in words ("Sample A:7"): the row's label. */
   readonly where: string;
-  /** What orders it: layers of one group (a structure) are moved among each other, in the list's order. */
+  /** What orders it: layers of one group (an item) are moved among each other, in the list's order. */
   readonly group?: string;
 }
 

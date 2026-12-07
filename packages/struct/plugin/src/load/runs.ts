@@ -105,7 +105,15 @@ export async function asStep<R extends LoadResult>(
   });
   if (!r.ok) {
     const detail = (r as { detail?: { code?: string; data?: unknown } }).detail;
-    throw codedError(detail?.code ?? 'struct.data.load-failed', r.message, undefined, undefined, detail?.data);
+    // what a lower layer said (a reader's reason) stays the Log entry's detail, behind Show
+    const reason = (detail?.data as { reason?: unknown } | undefined)?.reason;
+    throw codedError(
+      detail?.code ?? 'struct.data.load-failed',
+      r.message,
+      typeof reason === 'string' ? reason : undefined,
+      undefined,
+      detail?.data,
+    );
   }
   const result = r.value!;
   for (const i of result.issues) ctx.report(i);

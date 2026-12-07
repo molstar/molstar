@@ -8,7 +8,10 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
-import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
+import { changedProps } from './badge.js';
+import { type ContextMenuItem, menuPressActive, openContextMenu } from '../components/context-menu/context-menu.js';
+import { openRouteMenu } from '../components/context-menu/menu-routes.js';
+import type { ContextMenus } from '../components/context-menu/routes.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { ScrollArea } from '../components/scroll-area/scroll-area.js';
 import {
@@ -16,6 +19,7 @@ import {
   type ElementProps,
   type MaybeReactive,
   onCleanup,
+  render,
   requireScope,
   Show,
   type ViewRenderer,
@@ -23,6 +27,7 @@ import {
 import { classes as formClasses } from '../components/params/_generated/params-form.module.css.js';
 import { classes } from './_generated/view.module.css.js';
 import type { ViewRef } from './layout.js';
+import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel, ShellViewContext, ShellViewDef, ViewPlacement } from './shell-model.js';
 
 /** The context a view of `ref` is rendered with; `placement` is read where it is now (a view moves). */
@@ -41,7 +46,7 @@ export function viewContext(
     get placement() {
       return typeof placement === 'function' ? placement() : placement;
     },
-    close: () => shell.close(ref),
+    close: () => shell.close(ref, { by: 'person' }),
     pane: shell.panePort(ref),
   };
 }
@@ -84,6 +89,61 @@ export function ViewHost<C>(props: { renderer: ViewRenderer<C>; ctx: C; class?: 
   return host;
 }
 
+/**
+ * A renderer loaded on its first show (shell §2, Lazy views): `load` is asked when it is first mounted, once (what it
+ * gave is kept). A load that fails draws one line in the view, "<what> could not load", with a Retry that asks again;
+ * the app goes on. `labels` default to the shell's own (`ShellLabels.loadFailed`, `retry`).
+ */
+export function lazyView<C extends ShellViewContext>(
+  load: () => Promise<ViewRenderer<C>>,
+  options: { what: string; labels?: Partial<Pick<ShellLabels, 'loadFailed' | 'retry'>> },
+): ViewRenderer<C> {
+  let loaded: Promise<ViewRenderer<C>> | undefined;
+  const get = () =>
+    (loaded ??= new Promise<ViewRenderer<C>>((resolve) => resolve(load())).catch((e) => {
+      loaded = undefined;
+      throw e;
+    }));
+  return {
+    mount(host, ctx, scope) {
+      let stopped = false;
+      let leave: (() => void) | undefined;
+      const attempt = () => {
+        leave?.();
+        leave = undefined;
+        get()
+          .then((renderer) => {
+            if (!stopped) leave = renderer.mount(host, ctx, scope);
+          })
+          .catch(() => {
+            // a load that failed, or a renderer that threw as it mounted (asked for again at Retry)
+            loaded = undefined;
+            if (stopped) return;
+            host.replaceChildren();
+            const labels = { ...ctx.shell.labels, ...options.labels };
+            leave = render(
+              () => (
+                <div class={classes.loadFailed} role="status">
+                  <span>{labels.loadFailed(options.what)}</span>
+                  <Button size="xs" variant="ghost" onClick={attempt}>
+                    {labels.retry}
+                  </Button>
+                </div>
+              ),
+              host,
+              scope,
+            );
+          });
+      };
+      attempt();
+      return () => {
+        stopped = true;
+        leave?.();
+      };
+    },
+  };
+}
+
 export interface ViewFrameProps {
   readonly shell: ShellModel;
   readonly ref: ViewRef;
@@ -102,8 +162,10 @@ export interface ViewFrameProps {
    */
   readonly menu?: () => readonly ContextMenuItem[];
   readonly menuButton?: boolean;
-  /** Its ✕: what the host does (a layer, a window, a pane close it; a docked group folds or closes its split). */
+  /** Its ✕: what the host does (a layer, a window, a pane close it; a docked view is hidden where it is). */
   readonly onClose?: () => void;
+  /** Its fold button (a docked group's, shell §3.1): `icon` toward where the group folds to. */
+  readonly fold?: { readonly run: () => void; readonly icon: IconRef; readonly unfold?: boolean };
   /**
    * Its Back, before the title, while `target` (the view it returns to) is set: a card opened from another returns
    * there (shell §3.6), named by where it goes.
@@ -118,8 +180,8 @@ export interface ViewFrameProps {
 }
 
 /**
- * The frame every view is shown in (styles §8): a header (its title or its tabs, the view's own
- * actions, its menu, ✕) and a body that scrolls (one `ScrollArea`), or that the view fills (`fill`, a view that
+ * The frame every view is shown in (styles §8): a header (its title or its tabs, the view's own actions, its menu, then
+ * ✕ and a docked group's fold button at its outer end: shell §3.1) and a body that scrolls (one `ScrollArea`), or that the view fills (`fill`, a view that
  * scrolls its own parts). The same in a docked group, a window, a card, a page and a modal, so a view looks the same
  * wherever a person puts it.
  */
@@ -132,6 +194,34 @@ export function ViewFrame(props: ViewFrameProps) {
   const title = shell.paneTitle(ref);
   const heading = def.heading ?? title;
   const landmark = props.placement === 'docked' || props.placement === 'sheet' || props.placement === 'stage';
+  // The header's end (shell §3.1): ✕ (the open view hidden where it is) and the fold button (the group folds), at the
+  // header's outer end, the fold button last.
+  const closeButton = props.onClose ? (
+    <Button
+      variant="ghost"
+      size="sm"
+      icon={<Icon name="x" />}
+      title={derive(title, (t) => shell.labels.close(t))}
+      class={classes.headerButton}
+      onClick={() => props.onClose?.()}
+    />
+  ) : null;
+  // The fold button carries the view's changed mark (shell §3.2): a group folded to its header has no other button.
+  const foldTitle = derive(title, (t) =>
+    props.fold?.unfold ? shell.labels.unfoldGroup(t) : shell.labels.foldGroup(t),
+  );
+  const foldButton = props.fold ? (
+    <Button
+      variant="ghost"
+      size="sm"
+      icon={<Icon name={props.fold.icon} />}
+      title={foldTitle}
+      class={classes.headerButton}
+      data-fold=""
+      {...changedProps(shell, ref, foldTitle)}
+      onClick={() => props.fold?.run()}
+    />
+  ) : null;
   let menuButton!: HTMLElement;
   const openMenu = (at?: { x: number; y: number }, from?: Element) => {
     const items = props.menu?.();
@@ -219,16 +309,8 @@ export function ViewFrame(props: ViewFrameProps) {
               />
             </span>
           ) : null}
-          {props.onClose ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<Icon name="x" />}
-              title={derive(title, (t) => shell.labels.close(t))}
-              class={classes.headerButton}
-              onClick={() => props.onClose?.()}
-            />
-          ) : null}
+          {closeButton}
+          {foldButton}
         </header>
         {props.body ?? viewBody(def, ctx)}
       </section>
@@ -272,14 +354,24 @@ export function PinnedHeader(props: { header: Child; children: Child; label?: st
 /**
  * A row's "…" (styles §10, the row menu): a ghost button that opens the row's menu (`aria-haspopup="menu"`: it opens on
  * the press, `installMenuPress`), its press never picking the row. `when` false (a row with no menu now): an empty slot
- * of its width in its place, so the controls before it (the eye) keep one column on every row of a list. `open` gets
- * the button; the menu is the one a right-click on the row opens.
+ * of its width in its place, so the controls before it (the eye) keep one column on every row of a list. The menu is
+ * the one a right-click on the row opens: `menu`, the target's route (context-menu §3) under the button; else `open`,
+ * given the button.
  */
-export function RowMore(props: {
+export function RowMore<T>(props: {
   label: MaybeReactive<string>;
-  open: (anchor: HTMLElement) => void;
+  open?: (anchor: HTMLElement) => void;
+  menu?: { readonly menus: ContextMenus<T>; readonly target: T };
   when?: ReadonlyState<boolean>;
 }) {
+  const open = (anchor: HTMLElement, e: MouseEvent) => {
+    const menu = props.menu;
+    if (!menu) return props.open?.(anchor);
+    const root = anchor.closest<HTMLElement>('.msui-root') ?? (anchor.ownerDocument.body as HTMLElement);
+    // a key's click rings the first row; a press's (its click run at once, `installMenuPress`) is the pointer's
+    const keyboard = e.detail === 0 && !menuPressActive();
+    openRouteMenu(root, menu.menus, menu.target, { below: anchor }, { keyboard });
+  };
   const button = () => {
     const el = (
       <Button
@@ -289,7 +381,7 @@ export function RowMore(props: {
         icon={<Icon name="ellipsis" />}
         onClick={(e: MouseEvent) => {
           e.stopPropagation();
-          props.open(e.currentTarget as HTMLElement);
+          open(e.currentTarget as HTMLElement, e);
         }}
       />
     ) as HTMLElement;

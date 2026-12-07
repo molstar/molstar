@@ -43,6 +43,30 @@
   background-color: var(--msui-virtual-bg, var(--msui-surface));
 }
 
+/* A selection's members next to each other (`selection`, tree §1's drawing): one block, the corners square where they
+   meet, so no notch shows between their fills (the fill is the row's own: a `ViewRow`'s selected fill). A member's place
+   in its run is its `data-block`, written by the list from the items, not read from its siblings. */
+.window > [data-block="first"] {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.window > [data-block="middle"] {
+  border-radius: 0;
+}
+
+.window > [data-block="last"] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+/* A row lit from elsewhere (`data-lit`: a hover on the canvas, a member of a selected parent the app reports) takes
+   the lit step (`--msui-control-lit`), never an edge; a member keeps its selected fill (tree §1's drawing). As light
+   as a class (`:where`), so a row's own hover (`.row:hover`) wins over it, as in the tree. */
+.window > :where([data-lit]:not([aria-selected="true"])) {
+  background: var(--msui-control-lit);
+}
+
 /* A row of a `RecycledList`: placed by its own transform (its index × the row height); a recycled one is moved, never
    made again. Opaque like `.window`: the content's skeleton shows only at a place no slot has reached yet (a fast scroll
    uncovering more than a task's slice makes), the same bars as the keyed list's. */

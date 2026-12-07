@@ -56,7 +56,7 @@ describe('PinnedHeader (shell §3.1)', () => {
     document.body.append(container);
     const dispose = render(
       () => (
-        <PinnedHeader header={<h3>Polymer</h3>} label="Inspector">
+        <PinnedHeader header={<h3>Body</h3>} label="Inspector">
           <p>a long body</p>
         </PinnedHeader>
       ),
@@ -65,7 +65,7 @@ describe('PinnedHeader (shell §3.1)', () => {
     const pinned = container.querySelector<HTMLElement>('[data-msui-pinned]')!;
     const header = pinned.querySelector<HTMLElement>('[data-msui-pinned-header]')!;
     const body = pinned.querySelector('p')!;
-    expect(header.textContent).toBe('Polymer');
+    expect(header.textContent).toBe('Body');
     expect(pinned.firstElementChild).toBe(header);
     // the scrolling element (the scroll area's viewport) holds the body, never the header
     const viewport = body.closest('.msui-scroll-area-viewport')!;

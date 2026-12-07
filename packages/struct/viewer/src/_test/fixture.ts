@@ -18,7 +18,7 @@ import { loadPaneChrome } from '../panes.js';
 import { needFramesViews } from '../views/trajectory/frames-bar.js';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { loadSceneOther } from '../views/scene/scene-other.js';
-import { loadFocusView } from '../views/scene/scene-view.js';
+import { loadFocusView } from '../views/scene/scene-inspector-view.js';
 import { setImmediate } from 'node:timers/promises';
 import { loadSequenceBand } from '../views/sequence/sequence-band.js';
 import { createStructViewer, type StructViewer, type StructViewerOptions, type StructViewerSpec } from '../index.js';

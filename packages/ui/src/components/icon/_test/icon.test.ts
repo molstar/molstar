@@ -8,8 +8,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { LucideIcons } from '../_generated/lucide.js';
-import { Icon, type IconName } from '../icon.js';
-import { MolecularIcons } from '../molecular.js';
+import { Icon, type IconGlyph, type IconName, registerIcons } from '../icon.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -25,15 +24,10 @@ describe('Icon', () => {
     for (const child of Array.from(svg.children)) expect(child.namespaceURI).toBe(SVG_NS);
   });
 
-  it('renders every icon', () => {
-    for (const name of [...Object.keys(LucideIcons), ...Object.keys(MolecularIcons)] as IconName[]) {
+  it("renders every icon of the set and the library's mark", () => {
+    for (const name of [...Object.keys(LucideIcons), 'molstar'] as IconName[]) {
       expect(Icon({ name }).children.length).toBeGreaterThan(0);
     }
-  });
-
-  it('has no name clashes between Lucide and molecular icons', () => {
-    const lucide = new Set(Object.keys(LucideIcons));
-    for (const name of Object.keys(MolecularIcons)) expect(lucide.has(name)).toBe(false);
   });
 
   it('takes its size from its context unless given one; applies a class', () => {
@@ -142,13 +136,70 @@ describe('Icon', () => {
     it('leaves the names working beside it', () => {
       Icon({ name: glyph });
       expect(Icon({ name: 'eye' }).children.length).toBeGreaterThan(0);
-      expect(Icon({ name: 'cartoon' }).querySelector('path')).not.toBeNull();
+      expect(Icon({ name: 'molstar' }).querySelector('path')).not.toBeNull();
     });
   });
 
-  it('throws "Unknown icon" for unknown names, inherited keys and non-strings', () => {
-    for (const name of ['nope', 'constructor', '__proto__', undefined, 3, null]) {
-      expect(() => Icon({ name: name as unknown as IconName })).toThrow(/Unknown icon/);
+  it('draws circle-help for unknown names, inherited keys and non-strings, warned once a name', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const help = Icon({ name: 'circle-help' }).innerHTML;
+    // a name only this test draws is warned exactly once; the others at most once (another file may have drawn them:
+    // the warned names are module state the worker's files share)
+    const names = ['icon-test-unknown', 'constructor', '__proto__', undefined, 3, null];
+    for (const name of names) expect(Icon({ name: name as unknown as IconName }).innerHTML).toBe(help);
+    for (const name of names) Icon({ name: name as unknown as IconName });
+    const warned = (name: unknown) =>
+      warn.mock.calls.filter((c) => String(c[0]).startsWith(`Unknown icon "${String(name)}"`)).length;
+    expect(warned('icon-test-unknown')).toBe(1);
+    for (const name of names) expect(warned(name), String(name)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('registerIcons', () => {
+  // A third app's glyphs: a lens and a slide (names no other app or the set has).
+  const Lens: IconGlyph = '<circle cx="12" cy="12" r="7"/><path d="M12 5v14"/>';
+  const Slide: IconGlyph = '<rect x="4" y="7" width="16" height="10" rx="2"/>';
+
+  it("draws an app's glyph by name, parsed to the allowlist; removing it restores the unknown", () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const remove = registerIcons({ 'test-lens': Lens, 'test-slide': Slide });
+    try {
+      const svg = Icon({ name: 'test-lens' as IconName, size: 20 });
+      expect(Array.from(svg.children).map((c) => c.localName)).toEqual(['circle', 'path']);
+      expect(svg.getAttribute('stroke')).toBe('currentColor');
+      expect(svg.style.width).toBe('20px');
+      expect(Icon({ name: 'test-slide' as IconName }).querySelector('rect')).not.toBeNull();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      remove();
+    }
+    expect(Icon({ name: 'test-lens' as IconName }).innerHTML).toBe(Icon({ name: 'circle-help' }).innerHTML);
+  });
+
+  it('keeps the first of a name taken twice, warned; the same glyph again is a no-op', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const first = registerIcons({ 'test-lens': Lens });
+    const again = registerIcons({ 'test-lens': Lens });
+    const other = registerIcons({ 'test-lens': Slide, eye: Slide, molstar: Slide });
+    try {
+      expect(warn).toHaveBeenCalledTimes(3);
+      expect(String(warn.mock.calls[0]?.[0])).toMatch(/"test-lens" is taken/);
+      expect(Icon({ name: 'test-lens' as IconName }).querySelector('circle')).not.toBeNull();
+      expect(Icon({ name: 'eye' }).querySelector('rect')).toBeNull();
+      again();
+      other();
+      expect(Icon({ name: 'test-lens' as IconName }).querySelector('circle')).not.toBeNull();
+    } finally {
+      first();
+    }
+  });
+
+  it('refuses a registered glyph outside the allowlist when it draws', () => {
+    const remove = registerIcons({ 'test-bad': '<image href="x"/>' });
+    try {
+      expect(() => Icon({ name: 'test-bad' as IconName })).toThrow(/icon glyph/);
+    } finally {
+      remove();
     }
   });
 });

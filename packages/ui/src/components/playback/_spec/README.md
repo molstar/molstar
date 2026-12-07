@@ -2,7 +2,7 @@
 
 `components/playback/`: generic playback controls over small DOM-free models. A model says what it knows; a row shows
 only what that allows. Code comments cite its sections (`playback §2`). No app's names: what is stepped or played (a
-story's scenes, a structure's models, a spin) is the app's.
+story's scenes, a recording's frames, a spin) is the app's.
 
 | File                | What                                                                                             |
 | ------------------- | ------------------------------------------------------------------------------------------------ |
@@ -12,6 +12,7 @@ story's scenes, a structure's models, a spin) is the app's.
 | `labels.ts`         | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)        |
 | `playback.tsx`      | `PlaybackDeck`, `StepperRow`, `StepCard`, `MuteButton` (§3); `PlaybackBar` (§4)                  |
 | `timeline-row.tsx`  | `TimelineRow` (§3): a file of its own, so a start that uses the bar alone does not carry the row |
+| `step-list.tsx`     | `StepList`: the steps' list, the stepper's and the bar's (§3, §4)                                |
 | `bar-model.ts`      | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)    |
 
 ## 1. Three kinds
@@ -21,10 +22,10 @@ story's scenes, a structure's models, a spin) is the app's.
   previous the last; `goTo` holds to the steps and ignores NaN.
 - **Timed** (`TimelineModel` with a `duration` in seconds: `time`, `step`) and **counted** (with a `count` of frames:
   `index`, 0-based): `seek` to a time or a frame, playing, toggle play; `periodic`: past the end to the start.
-- **Durationless** (`TimelineModel` with neither): something that runs until stopped (a spin, a live simulation, a
-  stream). Play and pause, how long it ran (`elapsed`, s) and/or how far (`steps`), an optional `restart`, `stepOnce`
-  (one step while paused). No scrubber, nothing to seek, no end. Why: not every playback has a length, and a scrubber
-  over an unknown end lies.
+- **Durationless** (`TimelineModel` with neither): something that runs until stopped (a spin, a live feed, a stream).
+  Play and pause, how long it ran (`elapsed`, s) and/or how far (`steps`), an optional `restart`, `stepOnce` (one step
+  while paused). No scrubber, nothing to seek, no end. Why: not every playback has a length, and a scrubber over an
+  unknown end lies.
 - Any kind may offer a `speed` from a few `speeds` (`setSpeed`). `timelineKind` decides by the fields present, a
   `duration` first; the kind of a model never changes.
 
@@ -56,6 +57,12 @@ story's scenes, a structure's models, a spin) is the app's.
   title), past it "i / N", a button that opens the titles' list under the row (a filter from 12, by title or a step's
   number; a pick goes there and closes it; Esc closes it; the focus comes back to the button). Previous, play, next,
   then `actions` (a `MuteButton`).
+- **The steps' list** opens with the current step in view (centred in its rows once laid out), the focus on the filter
+  (else on the current step). Its rows are one Tab stop, the current step's (else the first shown): Tab from the filter
+  lands there; ↑↓ move between the rows, stopping at the ends, Home and End to them; ↓ or ↑ in the filter goes into the
+  rows, at the current step when it shows (else the first, or for ↑ the last), as a select's search does, and ↑ on the
+  first row back to the filter (a modified arrow in it, and an IME's key, is the field's). Why: only Tab reached the
+  rows, every row a Tab stop from the first, the current step out of view.
 - **`StepCard`**: the title, the stepper's controls from two steps on, the description in its own scroll. A first
   heading that repeats the title (`headingRepeatsTitle`: trimmed, case and whitespace aside, either a prefix of the
   other) keeps its place and the title goes (its place kept empty). Why: the heading is the author's words in their own
@@ -64,20 +71,43 @@ story's scenes, a structure's models, a spin) is the app's.
   §8.3). **Its slots**: `step`, the host's row in place of the controls under the title (a playback bar, `inline`), at
   the card's inset; `footer`, the host's row under the description (an audio bar), a hairline above it, never in the
   text; `title: false` leaves the title to the frame around it (a shell card's header says the step) and the heading
-  rule then is the frame's. `maxImageHeight` bounds the description's images (Markdown §4). Why slots: a story card
-  holds the app's bar and player, and the card keeps its order (title, step row, text, footer) for every host.
-- **`TimelineRow`**: timed and counted: where it is ("0.4 / 2.0 s", "3 / 10"), a range scrubber (`aria-valuetext` "1.2 s
-  of 4.0 s", "frame 3 of 10": as people count), previous and next frame (counted), play; shown while it has a length
+  rule then is the frame's. `maxImageHeight` bounds the description's images (Markdown §4). `textSize` is the
+  description's: `sm`, the UI's 12/16 (default), or `md`, reading text at 14/20 for a card read for itself, markdown
+  (its `size`) and plain text alike (styles §10, small parts). Why slots: a story card holds the app's bar and player,
+  and the card keeps its order (title, step row, text, footer) for every host.
+- **`TimelineRow`**: timed and counted: where it is ("0.4 s / 2.0 s", "3 / 10"), a range scrubber (`aria-valuetext` "1.2
+  s of 4.0 s", "frame 3 of 10": as people count), previous and next frame (counted), play; shown while it has a length
   (counted: more than one frame). The scrubber offers its value to a frame state that seeks once a frame (dom §3; never
   equal, so a value sought before seeks again after the model moved). Durationless: play, a status (`role="progressbar"`
   with no value: indeterminate, its `aria-valuetext` "running, 12 s", "paused at step 340"; not live, it changes every
-  step), one step (disabled while running), restart, speed. Then the host's `actions` (a playback mode's menu, a
-  periodic box's), last: what the host adds never moves play or the scrubber under the pointer.
-- In a row's text column (a `ViewRow`'s `content`, styles §8.5) it shrinks with the column: the scrubber down to 40 px,
-  then under 200 px its name goes (the row names it), under 150 px its position (the scrubber still says it), so play is
-  never cut at a docked group's least width (180).
+  step), one step (disabled while running), restart, speed (a `Select` named by its name and the speed it shows, "Speed
+  2×": styles §10, a name holds the visible words). Then the host's `actions` (a playback mode's menu, a periodic
+  box's), last: what the host adds never moves play or the scrubber under the pointer.
+- In a row's text column (a `ViewRow`'s `content`, styles §8.5) it shrinks with the column and draws nothing past its
+  box: the name, the position and a durationless status shrink (cut with the fade, whole on hover: `data-tip-overflow`),
+  the scrubber down to 40 px; under 200 px its name goes (the row names it) and the scrubber's margins halve, under 150
+  px its position (the scrubber still says it), under 170 px a counted row's speed is its chevron alone (it has the most
+  fixed parts: previous, play, next; the control keeps its name and its list, never removed). So play is never cut at a
+  docked group's least width (180). Why shrink and not a threshold per position: a position's width is the app's
+  (`format`), so no width can say when it fits; the thresholds only drop what the fixed parts leave no room for. The
+  host's `actions` are the host's width: a row that must hold them gives the column room. A test lays the row out
+  (Chromium, heavy lane: the components' markup and CSS in a page) and reads the boxes for every kind, speed and column
+  width from 180 up, and the bar's layouts from 240 up (its least with every part; a narrower container takes
+  `compact`).
+- **Positions through `format(position, unit)`** (`PositionFormat`; the unit `seconds` or `frames`, a frame 1-based):
+  the row's and the bar's one way to write a position, shown and said (`aria-valuetext`, the tooltip); default
+  `formatPosition`, the number with its unit ("1.2 s", the frame's number). The labels only join what it wrote
+  (`position`: "0.4 s / 2.0 s", `timedValue`: "1.2 s of 4.0 s"), never add a unit. Why: a unit is the app's (a minutes
+  and seconds, a scaled unit); words stay the labels'. A durationless row's elapsed time and steps are not positions:
+  `labels.elapsed`, `labels.stepCount`.
+- **No clock** (`model` undefined: nothing loaded yet): one muted line, `labels.noClock`, in the row's place at its
+  height, behind its leading icon; no control (not the host's `actions` either), since none can act. Why: a row that
+  appears and vanishes moves what is under it; a row of dead controls says play is possible. `model` may be a state of
+  one: the row and the line swap as the clock comes and goes; a control that held the focus when its clock went gives it
+  to the line (the row's group, `tabindex=-1`), never the page (dom §7).
 - A row's leading icon is shown unless `lead={false}`: a host whose row already has the icon in its slot (a tree row)
-  turns it off, so the row has one icon.
+  turns it off, so the row has one icon. It is decoration (hidden from the accessibility tree, no pointer, no hover
+  fill, a press does nothing): the position opens the list.
 - Play is one button whose name says what a press does (Play, Pause). Buttons are sm ghost, muted over content.
 - Not here: a periodic box, or an app's names for what it plays (its `label`, its `labels`).
 
@@ -85,8 +115,8 @@ story's scenes, a structure's models, a spin) is the app's.
 
 - **One bar for what plays over a canvas** (`PlaybackBar`): a sequence (`PlaybackSequenceModel`: a stepper's moves;
   `Stepper` is one) and, for steps, the current step's clip (`ClipModel`: duration and time in seconds, playing, loop;
-  seek, play, pause). With `frames` the scrubber goes over the sequence instead (a trajectory). Why one: a story, a
-  trajectory and a particle list's frames are learned once.
+  seek, play, pause). With `frames` the scrubber goes over the sequence instead (a recording). Why one: a story, a
+  recording and a particle list's frames are learned once.
 - **The sequence's group leads** (previous, play, next, "3 / 8"), then a hairline and the clip's (loop, scrubber, time,
   its button), then the host's `actions`. Why: the step buttons never move under the pointer; what comes and goes is at
   the end.
@@ -95,8 +125,12 @@ story's scenes, a structure's models, a spin) is the app's.
   glyph (`rotate-ccw`) for both, never the sequence's ▶: two plays told apart by place, glyph and name.
 - **Shown** (`playbackBarShown`) with more than one step or a clip's part; the sequence's group from two steps. The
   clip's part shows with a clip; a step without one shows nothing of it, unless `reserve` (a host's choice: another step
-  has one): then disabled with why (`labels.noAnimation`). Why nothing by default: what does not play has no controls;
-  the bar grows from its start, so the step buttons stay put.
+  has one): then disabled with why (`labels.noAnimation`): the group and each control in it give the reason as their tip
+  and description, never a control's enabled tip (the step's title, what a press does); its buttons greyed but focusable
+  (`Button`'s `reason`) in the toolbar's disabled ink (subtle text, dimmed: subtle is a few percent from the bar's
+  muted), the scrubber `disabled`. Why nothing by default: what does not play has no controls; the bar grows from its
+  start, so the step buttons stay put. Why each control: a tip on the control under the pointer is read before the
+  group's, and a disabled control's own tip said what it would do.
 - **The fold** (`foldable`): the clip's part folds behind the animation's control (`film`, a disclosure:
   `aria-expanded`, `aria-controls` the part; one name, `labels.animationScrubber`, its tooltip what a press does; the
   part opens sideways, `Show`'s `reveal`), so folded the bar is its step controls and that control, as wide as its
@@ -114,8 +148,8 @@ story's scenes, a structure's models, a spin) is the app's.
   (`role="status"`) saying "Step 3 of 8: title" (`labels.barPositionSaid`): the title by keyboard and screen reader.
   With the sequence's `titles` it is a button (`labels.goToStep`) opening the titles' list in a `Popover`, as
   `StepperRow`'s list (a filter from 12, matching a title or a step's number; a pick goes there and closes it; Esc
-  closes it; the focus back on the button), the live region beside it. Why: a long story's nth step is one pick away,
-  not n presses.
+  closes it; the focus back on the button), each move said by the announcer (dom §7: a button is no live region). Why: a
+  long story's nth step is one pick away, not n presses.
 - **Layouts** (`layout`, a value or a state): `full`; `compact` drops the time and the loop mark (the scrubber's value
   text says them). In its own container: under 360 px the time goes, under 280 px the position and the mark.
 - **A floating pill** (raised, a hairline, the float shadow; styles §6), buttons a row high (24 px targets), icons the

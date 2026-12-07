@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { accessibleName } from '../../../testing/axe.js';
 import { showPopovers } from '../../../testing/popovers.js';
 import { flush as flushDom, render, Show } from '../../../dom/index.js';
 import { state } from '../../../state.js';
@@ -32,6 +33,39 @@ afterEach(() => {
 });
 
 describe('Select', () => {
+  it('its button is named by its name and the option it shows, followed as it changes (WCAG 2.5.3)', async () => {
+    const value = state('a');
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          aria-label="Letter"
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value={value}
+        />
+      ),
+      container,
+    );
+    flushDom();
+    const button = container.querySelector<HTMLButtonElement>('button')!;
+    expect(button.textContent!.trim()).toBe('Alpha');
+    expect(accessibleName(button)).toBe('Letter Alpha');
+    value.set('b');
+    flushDom();
+    expect(accessibleName(button)).toBe('Letter Beta');
+    // with no name of its own, the option it shows names it
+    container.remove();
+    const bare = document.createElement('div');
+    document.body.append(bare);
+    render(() => <Select options={[['a', 'Alpha']]} value="a" />, bare);
+    flushDom();
+    expect(accessibleName(bare.querySelector('button')!)).toBe('Alpha');
+  });
+
   it('a disabled option is listed greyed with its reason, and a press on it picks nothing', async () => {
     const value = state('a');
     const container = document.createElement('div');

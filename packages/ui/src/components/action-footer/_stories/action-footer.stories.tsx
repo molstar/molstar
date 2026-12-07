@@ -35,7 +35,7 @@ function Block(props: { title: string; children: Child }) {
           <label class="msui-label" htmlFor="story-af-name">
             Name
           </label>
-          <input id="story-af-name" class="msui-control" value="1cbs" />
+          <input id="story-af-name" class="msui-control" value="s-102" />
         </div>
         {props.children}
       </div>
@@ -43,12 +43,16 @@ function Block(props: { title: string; children: Child }) {
   );
 }
 
-/** A plain footer, one with reset and an info line, and one with a secondary action; each echoes what it did. */
+/**
+ * A plain footer, one with reset and an info line, one with a secondary action, and a result kept (the info line says
+ * it, its `x` clears it, Export again while there is one; Export makes it again); each echoes what it did.
+ */
 export const Layouts: StoryObj = {
   render: () =>
     story(() => {
       const last = state('none');
       const did = (what: string) => () => last.set(what);
+      const saved = state(true);
       return (
         <div style={page}>
           <Block title="Plain">
@@ -62,6 +66,19 @@ export const Layouts: StoryObj = {
               label="Download"
               secondary={{ label: 'Copy', onClick: did('copy') }}
               onApply={did('download')}
+            />
+          </Block>
+          <Block title="A result kept">
+            <ActionFooter
+              label="Export"
+              info={derive(saved, (f) => (f ? 'Exported report.csv · 12 kB' : '120 rows'))}
+              secondary={{ label: 'Export again', onClick: did('export again'), shown: saved }}
+              dismiss={{
+                label: 'Clear the result',
+                onClick: () => (saved.set(false), last.set('clear')),
+                shown: saved,
+              }}
+              onApply={() => (saved.set(true), last.set('export'))}
             />
           </Block>
           <Note>last: {last.asReadonly} (Enter in the field applies too)</Note>
@@ -101,8 +118,8 @@ export const States: StoryObj = {
 /**
  * A disabled action that says why (`reason`): hover it, or Tab to it, and its tooltip says "Select something first."
  * (it stays focusable, `aria-disabled`, the reason its accessible description); tick "Something is selected" and it
- * applies, its own tooltip (`title`) instead. Then a footer with no apply action (a block that applies as it is edited):
- * set defaults and its info line only. Light and dark.
+ * applies, its own tooltip (`title`) instead. Then a footer with no apply action (a block that applies as it is
+ * edited): set defaults and its info line only. Light and dark.
  */
 export const DisabledReason: StoryObj = {
   render: () =>
@@ -120,7 +137,7 @@ export const DisabledReason: StoryObj = {
                     disabled={derive(selected, (s) => !s)}
                     reason="Select something first."
                     title="Color the selection"
-                    info={derive(selected, (s) => (s ? '12 residues' : 'Nothing selected'))}
+                    info={derive(selected, (s) => (s ? '12 beads' : 'Nothing selected'))}
                     onReset={() => last.set('reset')}
                     onApply={() => last.set('apply')}
                   />

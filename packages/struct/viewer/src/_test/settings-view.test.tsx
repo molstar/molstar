@@ -14,7 +14,9 @@ import { memoryStorage } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { loadSettingsPanel } from '../views/settings/settings-tab.js';
-import { defaultPlugin, microtasks, mountViewer } from './fixture.js';
+import { State } from '@molstar/core/reactive';
+import type { KeptItem } from '../index.js';
+import { defaultPlugin, key, microtasks, mountViewer } from './fixture.js';
 
 // The Settings tab in jsdom (viewer › Settings): its sections, the search, Behaviors, Storage.
 
@@ -214,6 +216,51 @@ describe('one Settings over the canvas and the preferences (viewer › Settings)
     expect(canvas('background').hidden).toBe(false);
   });
 
+  it('Lighting and effects: Illumination one row like Fog, its switch and its sliders; its rows behind the switch', async () => {
+    await openTab();
+    type('');
+    const lighting = el.querySelector<HTMLElement>('[data-canvas-section="lighting"]')!;
+    const rows = () =>
+      [...lighting.querySelectorAll<HTMLElement>('.msui-params-params-form-row')]
+        .filter((r) => !r.closest('[hidden]'))
+        .map((r) => r.querySelector('.msui-params-params-form-label')?.textContent?.trim());
+    const switchOf = (label: string) => {
+      const row = [...lighting.querySelectorAll<HTMLElement>('.msui-params-params-form-row')].find(
+        (r) => r.querySelector('.msui-params-params-form-label')?.textContent?.trim() === label,
+      );
+      return row?.querySelector<HTMLButtonElement>('[role=switch]');
+    };
+    expect(rows()).toContain('Illumination');
+    expect(switchOf('Illumination')).toBeTruthy();
+    expect(switchOf('Fog')).toBeTruthy();
+    // no heading over it, none of its rows while off, and no reason repeated under each
+    expect(rows()).not.toContain('Steps');
+    expect(rows()).not.toContain('Enabled');
+    const headings = () => [...lighting.querySelectorAll('h3')].filter((h) => !h.closest('[hidden]'));
+    expect(headings().map((h) => h.textContent)).toContain('Lighting');
+    expect(headings().map((h) => h.textContent)).not.toContain('Illumination');
+    expect(lighting.textContent).not.toContain('Turn on Illumination');
+    // on: its sliders button, opening all its rows (the engine marks none essential: nothing under Advanced)
+    const was = plugin.models.canvas.look().value.illumination;
+    switchOf('Illumination')!.click();
+    await plugin.settle();
+    flush();
+    expect(plugin.models.canvas.look().value.illumination).toEqual({ on: true, params: was.params });
+    lighting.querySelector<HTMLButtonElement>('[aria-label="Illumination settings"]')!.click();
+    flush();
+    expect(rows()).toEqual(
+      expect.arrayContaining(['Illumination', 'Denoise', 'Steps', 'Bounces', 'Ray distance', 'Shadow softness']),
+    );
+    const advanced = [...lighting.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find(
+      (b) => b.textContent?.trim() === 'Advanced' && !b.closest('[hidden]'),
+    );
+    expect(advanced).toBeUndefined();
+    switchOf('Illumination')!.click();
+    await plugin.settle();
+    flush();
+    expect(plugin.models.canvas.look().value.illumination.on).toBe(false);
+  });
+
   it('opened at a canvas section with words (`lookFocus`): that section opens, the search shows the row', async () => {
     await openTab();
     expect((await plugin.commands.run('view.open', { view: 'settings', section: 'lighting|Fog' })).ok).toBe(true);
@@ -224,6 +271,126 @@ describe('one Settings over the canvas and the preferences (viewer › Settings)
     type('');
     // a retired name opens Settings (`core.card.canvas`, `canvas`: RetiredParts)
     expect((await plugin.commands.run('view.open', { view: 'canvas' })).ok).toBe(true);
+  });
+});
+
+describe('Storage lists what the page keeps (StructViewerOptions.kept)', () => {
+  it('"Theme · Dark" with Forget; Enter on Forget forgets it, the focus on the Storage toggle, then nothing kept', async () => {
+    const page = await defaultPlugin();
+    const kept = new State<readonly KeptItem[]>([]);
+    let forgot = 0;
+    kept.set([
+      {
+        name: 'Theme',
+        value: 'Dark',
+        forget: () => {
+          forgot++;
+          kept.set([]);
+        },
+      },
+    ]);
+    const v = await mountViewer(page, undefined, { kept });
+    try {
+      await loadSettingsPanel();
+      await page.commands.run('view.open', { view: 'core.tab.settings' });
+      await until(async () => {
+        await microtasks();
+        await loadSettingsPanel();
+        return !!v.el.querySelector('[data-settings-group="storage"]');
+      });
+      flush();
+      const storage = v.el.querySelector<HTMLElement>('[data-settings-group="storage"]')!;
+      const head = storage.querySelector<HTMLButtonElement>('button')!;
+      head.click();
+      await until(async () => {
+        await microtasks();
+        flush();
+        return !!storage.querySelector('[data-settings-kept="Theme"]');
+      });
+      const row = storage.querySelector<HTMLElement>('[data-settings-kept="Theme"]')!;
+      expect(row.textContent).toContain('Theme · Dark');
+      // kept by the page: not "nothing kept", Forget everything offered
+      expect(storage.textContent).not.toContain('This viewer keeps nothing between visits.');
+      expect(storage.querySelector('[data-settings-forget-all]')).toBeTruthy();
+      // the search finds it by its name and value
+      const find = (text: string) => {
+        const input = v.el.querySelector<HTMLInputElement>('input[aria-label="Search settings"]')!;
+        input.value = text;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        flush();
+      };
+      find('theme dark');
+      expect(storage.hidden).toBe(false);
+      find('pixel scale');
+      expect(storage.hidden).toBe(true);
+      find('');
+      const forget = row.querySelector<HTMLButtonElement>('[data-settings-forget]')!;
+      forget.focus();
+      key(forget, 'Enter');
+      forget.click();
+      await until(async () => {
+        await microtasks();
+        flush();
+        return document.activeElement === head;
+      });
+      expect(forgot).toBe(1);
+      expect(storage.querySelector('[data-settings-kept]')).toBeNull();
+      expect(storage.textContent).toContain('This viewer keeps nothing between visits.');
+    } finally {
+      await v.close();
+      await page.dispose();
+    }
+  });
+});
+
+describe("Forget everything with no store that keeps (the page's items alone)", () => {
+  it("forgets the page's items, never this visit's settings; emptied, the focus on Storage's toggle", async () => {
+    const page = await defaultPlugin();
+    const kept = new State<readonly KeptItem[]>([]);
+    kept.set([{ name: 'Theme', value: 'Dark', forget: () => kept.set([]) }]);
+    const v = await mountViewer(page, undefined, { kept });
+    try {
+      // a preference of this visit (the plugin keeps nothing between visits)
+      await page.commands.run('settings.set', { area: 'device', values: { pixelScale: 0.5 } });
+      await loadSettingsPanel();
+      await page.commands.run('view.open', { view: 'core.tab.settings' });
+      await until(async () => {
+        await microtasks();
+        await loadSettingsPanel();
+        return !!v.el.querySelector('[data-settings-group="storage"]');
+      });
+      flush();
+      const storage = v.el.querySelector<HTMLElement>('[data-settings-group="storage"]')!;
+      const head = storage.querySelector<HTMLButtonElement>('button')!;
+      head.click();
+      await until(async () => {
+        await microtasks();
+        flush();
+        return !!storage.querySelector('[data-settings-forget-all]');
+      });
+      const forgetAll = () => storage.querySelector<HTMLButtonElement>('[data-settings-forget-all] button')!;
+      // it says what it forgets: the page's theme
+      expect(forgetAll().getAttribute('aria-description')).toBe('Forgets what this browser keeps: theme');
+      forgetAll().focus();
+      key(forgetAll(), 'Enter');
+      forgetAll().click();
+      await microtasks();
+      flush();
+      expect(forgetAll().textContent).toBe('Forget everything: sure?');
+      key(forgetAll(), 'Enter');
+      forgetAll().click();
+      await until(async () => {
+        await microtasks();
+        flush();
+        return document.activeElement === head;
+      });
+      expect(kept.value).toEqual([]);
+      expect(storage.querySelector('[data-settings-forget-all]')).toBeNull();
+      expect(page.models.settings.device.value.pixelScale).toBe(0.5);
+    } finally {
+      await v.close();
+      await page.dispose();
+    }
   });
 });
 

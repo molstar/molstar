@@ -7,9 +7,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   arrangeGrid,
-  TopGroup,
+  bandOf,
   findView,
   inRegion,
+  MinPaneSize,
   type LayoutNode,
   mainNode,
   moveView,
@@ -25,7 +26,7 @@ import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 
 // The main area's region (shell §2.1): views beside the app's content, the content always there and taking the rest,
-// no tree once only the content is left; the top overlay; stored layouts.
+// no tree once only the content is left; the bands; stored layouts.
 
 const base = () => rightLayout(['home', 'layers']);
 const leaves = (n: LayoutNode | undefined): string[] =>
@@ -39,7 +40,7 @@ const leaves = (n: LayoutNode | undefined): string[] =>
 
 describe('the main area’s region', () => {
   it('a view docked beside the content starts a tree: the content takes the rest, the view has a size', () => {
-    const l = moveView(base(), 'seq', { kind: 'edge', of: 'content', side: 'top', size: 96 });
+    const l = moveView(base(), 'seq', { kind: 'region', side: 'top', size: 96 });
     const region = mainNode(l).root!;
     expect(region.kind).toBe('split');
     expect(leaves(region)).toEqual(['g:seq', 'content']);
@@ -54,21 +55,21 @@ describe('the main area’s region', () => {
   });
 
   it('splits again beside a view in the region (a stage beside a stage, a plot beside it)', () => {
-    let l = moveView(base(), '3d#b', { kind: 'edge', of: 'content', side: 'right' });
+    let l = moveView(base(), '3d#b', { kind: 'region', side: 'right' });
     const b = findView(l, '3d#b')!.group.id;
-    l = moveView(l, 'plot', { kind: 'edge', of: b, side: 'bottom' });
+    l = moveView(l, 'plot', { kind: 'split', node: b, side: 'bottom' });
     expect(leaves(mainNode(l).root)).toEqual(['content', 'g:3d#b', 'g:plot']);
   });
 
   it('removing the last docked view leaves no tree: the content alone, as before', () => {
-    const l = moveView(base(), 'seq', { kind: 'edge', of: 'content', side: 'top' });
+    const l = moveView(base(), 'seq', { kind: 'region', side: 'top' });
     const back = removeView(l, 'seq');
     expect(mainNode(back).root).toBeUndefined();
     expect(back.root).toEqual(base().root);
   });
 
   it('keeps exactly one content in the region and none outside it; one main at the top', () => {
-    const l = moveView(base(), 'seq', { kind: 'edge', of: 'content', side: 'top' });
+    const l = moveView(base(), 'seq', { kind: 'region', side: 'top' });
     const main = mainNode(l);
     // A second content and a stray main in the region go; a content outside the region goes.
     const broken: ShellLayout = {
@@ -114,7 +115,7 @@ describe('the main area’s region', () => {
   });
 
   it('a region group resizes; the content has no size to set', () => {
-    let l = moveView(base(), 'seq', { kind: 'edge', of: 'content', side: 'top', size: 200 });
+    let l = moveView(base(), 'seq', { kind: 'region', side: 'top', size: 200 });
     const g = findView(l, 'seq')!.group.id;
     l = resizeNode(l, g, 260);
     expect(findView(l, 'seq')!.group.size).toBe(260);
@@ -122,19 +123,19 @@ describe('the main area’s region', () => {
     expect(findView(resizeNode(l, g, 10), 'seq')!.group.size).toBe(64);
   });
 
-  it('the top overlay: a group of its own, found, emptied away', () => {
-    let l = moveView(base(), 'seq', { kind: 'top' });
-    expect(mainNode(l).top?.views).toEqual(['seq']);
-    expect(findView(l, 'seq')?.group.id).toBe(TopGroup);
-    expect(inRegion(l, TopGroup)).toBe(true);
-    l = moveView(l, 'seq', { kind: 'edge', of: 'content', side: 'top' });
-    expect(mainNode(l).top).toBeUndefined();
+  it('a band: a group of its own in the region, found, emptied away', () => {
+    let l = moveView(base(), 'seq', { kind: 'band', edge: 'top' });
+    expect(mainNode(l).bands?.map((b) => b.views)).toEqual([['seq']]);
+    expect(bandOf(l, 'seq')?.edge).toBe('top');
+    expect(inRegion(l, bandOf(l, 'seq')!.id)).toBe(true);
+    l = moveView(l, 'seq', { kind: 'region', side: 'top' });
+    expect(mainNode(l).bands).toBeUndefined();
     expect(inRegion(l, findView(l, 'seq')!.group.id)).toBe(true);
   });
 
-  it('a stored layout keeps its region and top overlay; a region that is the content alone is none', () => {
-    let l = moveView(base(), '3d#b', { kind: 'edge', of: 'content', side: 'right' });
-    l = moveView(l, 'seq', { kind: 'top' });
+  it('a stored layout keeps its region and bands; a region that is the content alone is none', () => {
+    let l = moveView(base(), '3d#b', { kind: 'region', side: 'right' });
+    l = moveView(l, 'seq', { kind: 'band', edge: 'top' });
     const back = validateLayout(JSON.parse(JSON.stringify(l)))!;
     expect(back).toEqual(l);
     const alone = validateLayout(JSON.parse(JSON.stringify(removeView(removeView(l, '3d#b'), 'seq'))))!;
@@ -146,9 +147,9 @@ describe('the main area’s region', () => {
 describe('the region as a grid', () => {
   /** A region of the content and three stage views. */
   const four = () => {
-    let l = moveView(base(), '3d#b', { kind: 'edge', of: 'content', side: 'right' });
-    l = moveView(l, '3d#c', { kind: 'edge', of: 'content', side: 'bottom' });
-    return moveView(l, '3d#d', { kind: 'edge', of: findView(l, '3d#b')!.group.id, side: 'bottom' });
+    let l = moveView(base(), '3d#b', { kind: 'region', side: 'right' });
+    l = moveView(l, '3d#c', { kind: 'region', side: 'bottom' });
+    return moveView(l, '3d#d', { kind: 'split', node: findView(l, '3d#b')!.group.id, side: 'bottom' });
   };
   const area = { width: 1000, height: 800 };
   const grid = (l: ShellLayout) => mainNode(l).root as LayoutNode & { kind: 'split' };
@@ -202,12 +203,12 @@ describe('ShellModel: the main area’s region, headless', () => {
     render: { mount: () => () => {} },
     ...extra,
   });
-  const shell = (top?: 'overlay' | 'split' | 'both') => {
-    const s = new ShellModel({ top });
+  const shell = () => {
+    const s = new ShellModel();
     s.registerViews([
       view('home'),
       view('3d', { canvas: true, home: 'stage', instances: 'many' }),
-      view('seq', { home: 'top' }),
+      view('seq', { home: 'band' }),
       view('plot', { home: 'stage', region: { side: 'bottom', size: 200 } }),
     ]);
     return s;
@@ -222,27 +223,46 @@ describe('ShellModel: the main area’s region, headless', () => {
     expect(findView(s.layout.value, 'plot')!.group.size).toBe(200);
   });
 
-  it('a top view goes where the top option says: split above (default), or overlaid on the top', () => {
-    const docked = shell();
-    docked.show('seq');
-    expect(leaves(mainNode(docked.layout.value).root)).toEqual(['g:seq', 'content']);
-    for (const mode of ['overlay', 'both'] as const) {
-      const s = shell(mode);
-      s.show('seq');
-      expect(mainNode(s.layout.value).top?.views).toEqual(['seq']);
-    }
+  it('a band-home view lies at its first edge when shown, over the content; closed, it is hidden in its band', () => {
+    const s = shell();
+    expect(bandOf(s.layout.value, 'seq')).toBeUndefined();
+    s.show('seq');
+    expect(bandOf(s.layout.value, 'seq')?.edge).toBe('top');
+    expect(s.bands.modeOf('seq')).toBe('over');
+    expect(mainNode(s.layout.value).root).toBeUndefined();
+    s.close('seq');
+    expect(s.layout.value.hidden).toEqual(['seq']);
+    expect(bandOf(s.layout.value, 'seq')?.edge).toBe('top');
   });
 
-  it('split moves a placed view beside a pane; close takes it out; shown again it goes home', () => {
+  it('split moves a placed view beside a pane; close hides it there; shown again it comes back there', () => {
     const s = shell();
     s.show('home');
     s.show('3d', { key: 'b' });
     s.split('home', 'bottom', '3d#b');
     expect(leaves(mainNode(s.layout.value).root)).toEqual(['content', 'g:3d#b', 'g:home']);
+    const pane = findView(s.layout.value, 'home')!.group.id;
     s.close('home');
-    expect(findView(s.layout.value, 'home')).toBeUndefined();
+    // one close rule (docking L2): a hidden place in the region, no pane
+    expect(findView(s.layout.value, 'home')?.group.id).toBe(pane);
+    expect(s.layout.value.hidden).toEqual(['home']);
     s.show('home');
-    expect(findView(s.layout.value, 'home')?.group.id).toBe('right');
+    expect(findView(s.layout.value, 'home')?.group.id).toBe(pane);
+  });
+
+  it('split and move clamp the region’s panes: the content keeps its least size, each pane its own (§2.1)', () => {
+    const s = shell();
+    s.setArea(800, 440);
+    s.split('3d#b', 'bottom');
+    s.split('3d#c', 'bottom');
+    s.move('plot', { kind: 'region', side: 'bottom' });
+    const root = mainNode(s.layout.value).root as LayoutNode & { kind: 'split' };
+    expect(root.dir).toBe('column');
+    const sizes = root.children.map((c) => (c as { size?: number }).size);
+    const docked = sizes.filter((x): x is number => x !== undefined);
+    expect(docked.length).toBe(3);
+    for (const x of docked) expect(x).toBeGreaterThanOrEqual(MinPaneSize);
+    expect(440 - docked.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(MinPaneSize);
   });
 
   it('maximize: one pane alone; the commands follow the active pane; closing a maximized pane ends it', () => {
@@ -355,14 +375,14 @@ describe('ShellModel: the main area’s region, headless', () => {
     expect(panes.get('content')).toBe(a);
   });
 
-  it('saves and restores the region (a stage beside the content, the top overlay)', () => {
-    const s = shell('overlay');
+  it('saves and restores the region (a stage beside the content, a band)', () => {
+    const s = shell();
     s.show('3d', { key: 'b' });
     s.show('seq');
     const saved = JSON.parse(JSON.stringify(s.save()));
-    const t = shell('overlay');
+    const t = shell();
     expect(t.restore(saved)).toBe(true);
     expect(leaves(mainNode(t.layout.value).root)).toEqual(['content', 'g:3d#b']);
-    expect(mainNode(t.layout.value).top?.views).toEqual(['seq']);
+    expect(bandOf(t.layout.value, 'seq')?.edge).toBe('top');
   });
 });

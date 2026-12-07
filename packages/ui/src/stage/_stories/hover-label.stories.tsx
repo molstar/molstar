@@ -8,28 +8,30 @@
 
 import { State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
-import { story } from '../../_stories/support.js';
-import { HoverLabel } from '../hover-label.js';
-import { structureLines, StagePlaceholder } from '../placeholders.js';
-import type { HoverLine } from '../stage-model.js';
-import { StageBox } from './demo.js';
+import { StandInBackground, story } from '../../_stories/support.js';
+import { onCleanup } from '../../dom/index.js';
+import { HoverLabel, relayHover } from '../hover-label.js';
+import { standInLines, StagePlaceholder } from '../placeholders.js';
+import { Stage } from '../stage.js';
+import { type HoverLine, StageModel } from '../stage-model.js';
+import { DemoCanvas, StageBox } from './demo.js';
 
 const meta: Meta = { title: 'Stage/Hover label' };
 export default meta;
 
 /** A label's lines: the bead's, and on every fifth bead a long one (it is cut at its cap and fades). */
 function lines(i: number): readonly HoverLine[] {
-  if (i % 5) return structureLines(i);
+  if (i % 5) return standInLines(i);
   return [
-    ...structureLines(i),
-    { item: true, runs: [{ text: '• Ligand ' }, { text: 'NAG', code: true }, { text: ' bound at 2.8 Å' }] },
+    ...standInLines(i),
+    { item: true, runs: [{ text: '• Tag ' }, { text: 'T12', code: true }, { text: ' placed at 2.8 mm' }] },
     {
       runs: [
-        { text: 'C', bold: true },
+        { text: 'x', bold: true },
         { text: '6', sub: true },
-        { text: 'H' },
+        { text: ' y' },
         { text: '12', sub: true },
-        { text: 'O' },
+        { text: ' z' },
         { text: '6', sub: true },
       ],
     },
@@ -60,3 +62,46 @@ export const Corner: StoryObj = { render: () => story(() => <Over placement="cor
 
 /** Beside the pointer: placed once a frame, flipped near the edges; hidden while a button is held. */
 export const Cursor: StoryObj = { render: () => story(() => <Over placement="cursor" />) };
+
+/** A strip of cells outside the stage, its hovered cell's lines fed to the stage's model. */
+function RelayDemo() {
+  const stage = new StageModel({ empty: false, hoverPlacement: 'corner', background: StandInBackground });
+  onCleanup(() => stage.dispose());
+  const cells = Array.from({ length: 24 }, (_, i) => i);
+  const strip = (
+    <div
+      data-relay-strip=""
+      style="display: flex; gap: 2px; padding: var(--msui-space-2); border-radius: var(--msui-radius-md); background: var(--msui-surface); box-shadow: var(--msui-edge);"
+      onPointerLeave={() => stage.setHover([])}
+    >
+      {cells.map((i) => (
+        <span
+          style="flex: 1; height: 24px; border-radius: 3px; background: var(--msui-surface-sunken);"
+          onPointerEnter={() =>
+            stage.setHover([`Cell ${i + 1}`, `Column ${(i % 6) + 1} of row ${Math.floor(i / 6) + 1}`])
+          }
+        />
+      ))}
+    </div>
+  ) as HTMLElement;
+  const box = (<div style="position: relative; display: flex; height: 320px;" />) as HTMLElement;
+  const stageView = (<Stage model={stage} canvas={<DemoCanvas stage={stage} />} />) as HTMLElement;
+  box.append(stageView);
+  relayHover(strip, stageView);
+  return (
+    <div style="display: grid; gap: var(--msui-space-2); padding: var(--msui-space-4); max-width: 960px;">
+      {strip}
+      {box}
+    </div>
+  );
+}
+
+/**
+ * Relay (`relayHover`): a strip outside the stage drives the stage's hover label, as a hover source inside it would.
+ *
+ * Try: move the pointer along the strip above the stage, then off it.
+ *
+ * What should happen: the stage's label (its bottom right corner) shows the hovered cell ("Cell 7", "Column 1 of row 2")
+ * and follows the pointer cell to cell; off the strip it fades out.
+ */
+export const Relay: StoryObj = { render: () => story(() => <RelayDemo />) };

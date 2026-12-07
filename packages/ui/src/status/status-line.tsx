@@ -10,12 +10,18 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import {
+  announce,
   type Child,
   DomHost,
+  deepActiveElement,
   effect,
   For,
+  focusables,
+  follow,
   type MaybeReactive,
+  on,
   onCleanup,
+  requireScope,
   restartable,
   Show,
   setAttr,
@@ -46,7 +52,21 @@ export interface StatusLabels {
   clearTip: string;
   /** A task's progress as a share done (0..100), and while it is indeterminate. */
   progress: (percent: number) => string;
+  /** The selection bar's words for a count, when the app gives none (`SelectionBar`'s `label`): "3 items". */
+  count: (n: number) => string;
+  /** The selection bar's name (its toolbar). */
+  selection: string;
+  /** The selection bar's words: their tooltip (a press runs the app's `focus`). */
+  focus: string;
+  /** The selection bar's ✕. */
+  clearSelection: string;
+  /** A Narrow to button, by its kind's words. */
+  narrowTo: (kind: string) => string;
+  /** The selection bar's ⋯ (the selection's menu). */
+  moreSelection: string;
 }
+
+const EnglishPlural = new Intl.PluralRules('en');
 
 export const DefaultStatusLabels: StatusLabels = {
   showProblems: 'Show the problems in the log',
@@ -56,6 +76,12 @@ export const DefaultStatusLabels: StatusLabels = {
   clear: (chip) => `Clear ${chip}`,
   clearTip: 'Clear',
   progress: (p) => `${p} %`,
+  count: (n) => `${n} ${EnglishPlural.select(n) === 'one' ? 'item' : 'items'}`,
+  selection: 'Selection',
+  focus: 'Focus the selection',
+  clearSelection: 'Clear the selection',
+  narrowTo: (kind) => `Narrow to ${kind}`,
+  moreSelection: 'More for the selection',
 };
 
 export interface StatusLineProps {
@@ -69,16 +95,22 @@ export interface StatusLineProps {
   after?: Child;
   /**
    * Which messages this line shows (status §2), when the app has several lines (one a pane): `id`, the messages of
-   * that scope (`post(…, { scope })`); `rest`, the messages without one, the tasks, and the one live region (one line
-   * in the app takes it). No scope: everything (one line in the app).
+   * that scope (`post(…, { scope })`); `rest`, the messages without one, the tasks, and what is said (`spoken`, by
+   * the announcer: one line in the app takes it). No scope: everything (one line in the app).
    */
   scope?: { readonly id?: string; readonly rest?: boolean };
+  /**
+   * Where the focus goes when the message goes with it (its ✕, an action that dismisses it). None: the canvas box of
+   * the stage the line is in, when it takes the focus (a stage with a `canvasLabel`), else the line's next focusable
+   * part (status §1).
+   */
+  returnFocus?(): HTMLElement | null | undefined;
   labels?: Partial<StatusLabels>;
   class?: string;
 }
 
 /**
- * The status line (status §2): the one polite live region (`spoken`), the message on show, the running tasks (a pill
+ * The status line (status §2): what is said (`spoken`, by the announcer: dom §7), the message on show, the running tasks (a pill
  * each, made once per id), then `after`. A column growing upward from the bottom: the app places it (a stage's
  * bottom-left slot).
  */
@@ -92,47 +124,107 @@ export function StatusLine(props: StatusLineProps) {
       }
     : undefined;
   const scope = props.scope;
-  // The line that speaks and shows the tasks: the only one, or the one taking the rest (one live region in the app).
+  // The line that speaks and shows the tasks: the only one, or the one taking the rest (nothing said twice).
   const home = !scope || !!scope.rest;
   const mine = scope
     ? derive(status.current, (m) =>
         m && (m.scope === undefined ? !!scope.rest : m.scope === scope.id) ? m : undefined,
       )
     : status.current;
-  const spoken = document.createTextNode('');
-  if (home) watch([status.spoken], () => setText(spoken, status.spoken.value));
+  // said by the announcer (dom §7): each change, not what was said before the line was made
+  if (home) {
+    const owner = requireScope('StatusLine');
+    follow(status.spoken, (text, first) => !first && announce(text, { scope: owner, from: line }));
+  }
+  let line: HTMLElement | undefined;
   return (
-    <div class={props.class ? `${classes.status} ${props.class}` : classes.status}>
-      {/* One polite live region for results: the latest message only, not the tasks' progress. */}
-      {home ? (
-        <div class={classes.announce} role="status" aria-live="polite">
-          {spoken}
-        </div>
-      ) : null}
+    <div
+      class={props.class ? `${classes.status} ${props.class}` : classes.status}
+      ref={(el: HTMLElement) => (line = el)}
+    >
       <Show when={mine}>
-        {(m) => (
-          <StatusPill
-            kind={m.kind}
-            icon={<Icon name={LogKindIcons[m.kind]} />}
-            text={m.text}
-            detail={m.detail}
-            actions={m.actions}
-            // a message that fades (not an error) shows its time as the ring around its first action, held with the
-            // model's timer
-            countdown={m.ms}
-            onHold={(on) => status.hold(m.id, on)}
-            tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
-            onClick={openLog ? () => openLog(m.kind) : undefined}
-            // An error stays until its ✕ (the others fade, the model's timer).
-            onDismiss={m.kind === 'error' ? () => status.dismiss(m.id) : undefined}
-            labels={labels}
-          />
-        )}
+        {(m) => {
+          const pill = (
+            <StatusPill
+              kind={m.kind}
+              icon={<Icon name={LogKindIcons[m.kind]} />}
+              text={m.text}
+              detail={m.detail}
+              actions={m.actions}
+              // a message that fades (not an error) shows its time as the ring around its first action, held with the
+              // model's timer
+              countdown={m.ms}
+              onHold={(held) => status.hold(m.id, held)}
+              tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
+              onClick={openLog ? () => openLog(m.kind) : undefined}
+              // An error stays until its ✕ (the others fade, the model's timer); a message that offers an action (Undo,
+              // Restore, Retry) has its ✕ too, after the actions, so it goes on a press there only (status §1)
+              onDismiss={m.kind === 'error' || m.actions?.length ? () => status.dismiss(m.id) : undefined}
+              labels={labels}
+            />
+          ) as HTMLElement;
+          keepLineFocus(
+            pill,
+            () => line,
+            () => props.returnFocus?.() ?? (line ? (stageCanvas(line) ?? focusables(line)[0]) : undefined),
+          );
+          return pill;
+        }}
       </Show>
       {home ? <TaskPills status={status} labels={labels} /> : null}
       {props.after}
     </div>
   );
+}
+
+/** The canvas box of the stage `line` is in (`data-msui-stage`, stage §2), when it takes the focus. */
+function stageCanvas(line: Element): HTMLElement | undefined {
+  const box = line.closest('[data-msui-stage]')?.querySelector<HTMLElement>('[data-msui-stage-canvas]');
+  return box && box.tabIndex >= 0 ? box : undefined;
+}
+
+/**
+ * A message's pill gone with the focus in it (status §2: its ✕, an action that dismissed it): to the message that
+ * replaced it, if one did (a Retry failing anew: its button of the same words, else its first action), else to
+ * `next()`, never left on the page's body; a focus already moved elsewhere stays.
+ */
+function keepLineFocus(
+  pill: HTMLElement,
+  line: () => HTMLElement | undefined,
+  next: () => HTMLElement | null | undefined,
+) {
+  let held = false;
+  let focused: HTMLElement | undefined;
+  on<FocusEvent>(pill, 'focusin', (e) => {
+    held = true;
+    focused = e.target as HTMLElement;
+  });
+  on<FocusEvent>(pill, 'focusout', (e) => {
+    if (e.relatedTarget instanceof Node) {
+      if (!pill.contains(e.relatedTarget)) held = false;
+      return;
+    }
+    // to nothing: a press outside (its button still there) lets it go; a button removed under it does not
+    const from = e.target as HTMLElement;
+    DomHost.queueMicrotask(() => {
+      if (from.isConnected && !pill.contains(deepActiveElement(pill.ownerDocument) ?? null)) held = false;
+    });
+  });
+  onCleanup(() => {
+    if (!held && !pill.contains(deepActiveElement(pill.ownerDocument) ?? null)) return;
+    const words = focused?.textContent || focused?.getAttribute('aria-label');
+    DomHost.queueMicrotask(() => {
+      const active = deepActiveElement(pill.ownerDocument);
+      if (active && !pill.contains(active)) return;
+      const replaced = [...(line()?.querySelectorAll<HTMLElement>(`.${classes.pill}[data-kind]`) ?? [])].find(
+        (p) => p !== pill,
+      );
+      const parts = replaced ? focusables(replaced) : [];
+      const actions = parts.filter((b) => !b.classList.contains(classes.main) && !b.classList.contains(classes.button));
+      const same = parts.find((b) => (b.textContent || b.getAttribute('aria-label')) === words);
+      (same ?? actions[0] ?? parts[0] ?? next())?.focus({ preventScroll: true });
+    });
+  });
 }
 
 export interface StatusPillProps {

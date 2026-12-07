@@ -58,6 +58,11 @@ export const SelectionCodes = {
     message: 'No named selection "{name}"',
     when: '`selection.apply-named` or `.remove-named` of a name not saved',
   },
+  'struct.selection.query-key-taken': {
+    class: 'issue',
+    message: 'The keyword "{name}" makes the query key "{key}" another has: it is left out of the menu',
+    when: 'two keywords whose names make one generated query key (`selection.set.keyword.<key>`), said once each',
+  },
   'struct.focus.surroundings-failed': {
     class: 'issue',
     message: 'The focus surroundings could not be drawn: {message}',

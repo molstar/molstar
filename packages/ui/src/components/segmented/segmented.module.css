@@ -13,12 +13,30 @@
   --msui-segmented-radius: var(--msui-radius-lg);
   --msui-segmented-icon: var(--msui-icon);
 
+  /* The label (a caption) is a row of its own above the strip, at every width, never beside it; the strip's own
+     width is what decides whether the strip fits (below). */
+  --msui-segmented-row: 1;
+
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--msui-space-1);
   min-width: 0;
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
+
+  &[data-labelled] {
+    --msui-segmented-row: 2;
+  }
+
+  /* Narrower than its line of segments (the script measures, `data-narrow`): a select of the same options takes the
+     strip's place, in the well's grid cell. The well stays (hidden, no height), so the width the script reads is
+     the same either way. */
+  &[data-narrow] > .well {
+    visibility: hidden;
+    max-block-size: 0;
+    padding-block: 0;
+    overflow: hidden;
+  }
 
   /* sm: segments a control high, in a well a row high (a form row, styles §4), 12px icons as a control's; the well a
      control's radius. */
@@ -29,7 +47,7 @@
     --msui-segmented-icon: var(--msui-icon-sm);
   }
 
-  /* lg: a strip of primary choices (a representation's type at the top of its inspector): segments a header high, in a
+  /* lg: a strip of primary choices (a drawing's type at the top of its inspector): segments a header high, in a
      well a surface pad around them, 20px icons (styles §4.1), so the choices are told apart at a glance; the segments
      concentric with the well as md's. */
   &[data-size="lg"] {
@@ -38,11 +56,37 @@
   }
 }
 
+/* Past the well before the select takes its place (`data-narrow-pending`: its module loading, or the swap's frame):
+   the line clipped to the well, never drawn past its box. */
+.segmented[data-narrow-pending] > .well {
+  overflow: hidden;
+}
+
 /* The well: segments as an even grid (styles §5, strips that wrap): every segment one width, at least the widest
    one's content (the script measures it, `evenColumns`: a label is never cut, styles §2). One line by default, the
    segments sharing its width: so a strip whose width is its content's (in a row, a corner, a toolbar) is that line.
-   Where that line does not fit (`data-wrap`, set by the script), as many on a line as fit, the next lines on the same
-   columns, the last one on the first columns, never stretched or centred alone. An icon segment is square at least. */
+   Where that line does not fit the strip (`data-narrow` on the strip) it is a select instead, never more lines. An icon
+   segment is square at least. */
+.well,
+.fallback {
+  grid-row: var(--msui-segmented-row);
+  grid-column: 1;
+}
+
+.fallback {
+  display: none;
+  min-width: 0;
+
+  /* The select fills the strip's width. */
+  & > * {
+    display: block;
+  }
+
+  .segmented[data-narrow] > & {
+    display: block;
+  }
+}
+
 .well {
   /* Until measured. */
   --msui-segmented-min: 64px;
@@ -60,13 +104,6 @@
 
   &[data-icons] {
     --msui-segmented-min: var(--msui-segmented-height);
-  }
-
-  /* In a toolbar (one line by its role) it never wraps. */
-  &[data-wrap]:not(:global([role="toolbar"]) > .segmented > &) {
-    grid-auto-flow: row;
-    grid-auto-columns: auto;
-    grid-template-columns: repeat(auto-fit, minmax(min(var(--msui-segmented-column), 100%), 1fr));
   }
 }
 

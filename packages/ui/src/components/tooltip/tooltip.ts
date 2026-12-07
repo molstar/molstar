@@ -12,6 +12,9 @@ const ShowDelayMs = 350;
 /** After a tip hides, the next anchor of its group still shows at once for this long (the pointer crossing the gap). */
 const GroupGraceMs = 300;
 
+/** What carries a tip: a title, an element's own text while cut, a row's parts while one is cut. */
+const Anchors = '[data-tip], [data-tip-overflow], [data-tip-row]';
+
 /** The containers that are a tooltip group without `data-tip-group`: composite widgets and lists' rows. */
 const ImplicitGroups =
   '[role="toolbar"], [role="menu"], [role="menubar"], [role="listbox"], [role="tree"], [role="tablist"], [role="grid"], [role="list"], ul, ol';
@@ -30,13 +33,17 @@ function groupOf(el: HTMLElement): Element | undefined {
  * (`left` for the rail and the canvas stack, `right`, `top` for the bottom of the canvas, `bottom` by default; to the
  * other side where there is no room), on hover or keyboard focus (never for an element in an `inert` part: hidden UI takes no pointer). One element is reused,
  * positioned in the viewport; buttons keep their `aria-label` for assistive technology (no native `title` as well).
- * `data-tip-overflow` (no text) shows the element's own text, only while it is cut off (a long label, faded at its end).
- * `data-tip-row` (a list or tree row) shows its parts' text (`data-tip-part`: the label, then the description, muted)
- * while one is cut off, from a pointer over a part or the keyboard's focus on the row: a card beside the row, outside
- * its panel (the closest `data-tip-edge`, else `role="tabpanel"`) and clear of its edge, at the row's height and its
- * parts' sizes and weights, its text level with the row's. Its side: the edge's `data-tip-edge="left"` or `"right"` if
- * there is room there, else the side with more room (toward the content a panel sits beside); none where neither has
- * room (a card over the panel would cover the next rows).
+ * `data-tip-overflow` (no text) shows the element's own text, only while it (or a `data-tip-part` in it) is cut off (a
+ * long label, faded at its end), whole: wrapped, never cut by the tip's own one line; never over a native `title` the
+ * element has, or that an element between the pointer and it has. A titled element's own words (`data-tip-part` inside
+ * a `data-tip`: a toolbar button's caption) are said whole with its title only while cut, never a word twice
+ * (`titleWithCut`: the title alone when it says them, else the words, " · ", the title when it adds to them).
+ * `data-tip-row` (a list or tree row) shows its parts' text (`data-tip-part`: the label, then the description, muted,
+ * joined by " · ") while one is cut off, from a pointer over a part or the keyboard's focus on the row: a card beside
+ * the row, outside its panel (the closest `data-tip-edge`, else `role="tabpanel"`) and clear of its edge, at the row's
+ * height and its parts' sizes and weights, its text level with the row's. Its side: the edge's `data-tip-edge="left"`
+ * or `"right"` if there is room there, else the side with more room (toward the content a panel sits beside); none
+ * where neither has room (a card over the panel would cover the next rows).
  * Tooltip groups: once a tip is shown, the next anchor of the same group shows at once while the pointer stays in the
  * group (or within a short grace after it hides, the pointer having left it); another group's waits. A group is the nearest ancestor with `data-tip-group` (`none` opts out), else a
  * toolbar, menu, menubar, listbox, tree, tablist, grid or list. The keyboard's focus always shows at once.
@@ -89,12 +96,16 @@ export function installTooltips(root: HTMLElement): () => void {
 
   const place = (el: HTMLElement) => {
     const row = el.dataset.tipRow !== undefined;
+    const title = el.dataset.tip;
+    // A titled control's own words cut inside it (its parts): said whole with its title, while cut, never twice.
+    const text = title === undefined || row ? title : titleWithCut(title, cutWords(el));
     if (row) fillRow(tip, el);
-    else tip.textContent = el.dataset.tip ?? el.textContent ?? '';
+    else tip.textContent = text ?? shownWords(el);
     // A tip with no text (an empty `data-tip`, a row whose parts are empty) is no tooltip: it would be a role=tooltip
     // without a name (axe `aria-tooltip-name`), shown empty.
     if (!tip.textContent?.trim()) return hide();
-    tip.dataset.kind = row ? 'row' : '';
+    // A cut element's own text (`data-tip-overflow`) is shown whole: it wraps, never cut again (stage §2, whole on hover)
+    tip.dataset.kind = row ? 'row' : title === undefined || text !== title ? 'overflow' : '';
     tip.style.paddingBlock = '';
     reveal();
     // A row's card on one line is the row's height, its text level with the row's; wrapped (a long text), it keeps its
@@ -183,8 +194,8 @@ export function installTooltips(root: HTMLElement): () => void {
     pending = undefined;
     byPointer = pointer;
     // Its own text, only when cut off (by more than rounding: scrollWidth rounds a fractional width up, clientWidth
-    // down, so text that fits can read 1 px over).
-    if (el.dataset.tip === undefined && !cutOff(el)) {
+    // down, so text that fits can read 1 px over), and never over a title it has (the browser's own tip).
+    if (el.dataset.tip === undefined && (el.hasAttribute('title') || !cutOff(el))) {
       target = undefined;
       conceal();
       return;
@@ -202,7 +213,7 @@ export function installTooltips(root: HTMLElement): () => void {
 
   const tipOf = (e: Event, focus = false) => {
     const at = e.target as Element | null;
-    const el = at?.closest?.<HTMLElement>('[data-tip], [data-tip-overflow], [data-tip-row]') ?? undefined;
+    const el = at?.closest?.<HTMLElement>(Anchors) ?? undefined;
     // Hidden UI is inert (a panel behind a card, a folded section): no tip for it, whatever hit it.
     if (el?.closest('[inert]')) return undefined;
     // A row answers a pointer only over its text (not its chevron or its buttons), the keyboard's focus on the row itself
@@ -216,7 +227,11 @@ export function installTooltips(root: HTMLElement): () => void {
       // A pointer event anywhere: a tip whose anchor was removed ends now (a connected check, nothing more).
       if (target && !target.isConnected) hide();
       const el = tipOf(e);
-      if (!el || el === target) return;
+      if (!el) return;
+      // A native title from the pointer's target up to the anchor (a summary's in a cut header): the browser's tip, not
+      // a second one over it.
+      if (titledBetween(e.target as Element, el)) return hide();
+      if (el === target) return;
       // warm by where the pointer was before this move (entering the group from outside is not staying in it)
       show(el, handsOff(el), true);
     } finally {
@@ -265,21 +280,79 @@ function usable(el: HTMLElement | undefined): el is HTMLElement {
   return !!el && el.isConnected && (el.checkVisibility?.() ?? true) && !el.closest('[inert]');
 }
 
-/** Cut off by more than rounding (scrollWidth rounds a fractional width up, clientWidth down: text that fits can read
- * 1 px over); a row, when one of its parts is. */
-function cutOff(el: HTMLElement): boolean {
-  if (el.dataset.tipRow === undefined) return el.scrollWidth - el.clientWidth > 1;
-  for (const part of el.querySelectorAll<HTMLElement>('[data-tip-part]')) {
-    if (part.scrollWidth - part.clientWidth > 1) return true;
+/** Whether an element from `at` up to `anchor` (both included) has a native `title`. */
+function titledBetween(at: Element | null, anchor: HTMLElement): boolean {
+  for (let n = at; n; n = n.parentElement) {
+    if (n.hasAttribute('title')) return true;
+    if (n === anchor) return false;
   }
   return false;
 }
 
-/** A row's tip: its parts' text, the first as it is, the rest muted, each in its part's size and weight. */
+/** Cut off by more than rounding (scrollWidth rounds a fractional width up, clientWidth down: text that fits can read
+ * 1 px over). */
+const cut = (el: HTMLElement) => el.scrollWidth - el.clientWidth > 1;
+
+/** An anchor's own parts (`data-tip-part`), not those of an anchor inside it. */
+function partsOf(el: HTMLElement): HTMLElement[] {
+  return [...el.querySelectorAll<HTMLElement>('[data-tip-part]')].filter((p) => p.closest(Anchors) === el);
+}
+
+/**
+ * Whether the anchor's text is cut off: a row's, when one of its parts is; another's, when it or one of its parts is.
+ */
+function cutOff(el: HTMLElement): boolean {
+  if (el.dataset.tipRow === undefined && cut(el)) return true;
+  return partsOf(el).some(cut);
+}
+
+/** A titled anchor's words cut inside it (its parts, whole, joined by " · "); empty while none is cut. */
+function cutWords(el: HTMLElement): string {
+  const words: string[] = [];
+  for (const part of partsOf(el)) {
+    const text = shownWords(part).trim();
+    if (text && cut(part)) words.push(text);
+  }
+  return words.join(' · ');
+}
+
+/**
+ * An element's shown words: its text, a key drawn as a hint (`data-key-hint`, generated content: no text of its own,
+ * styles §10) in its place, so a cut caption that is a key is said whole.
+ */
+function shownWords(el: Element): string {
+  let out = '';
+  for (const n of el.childNodes) {
+    if (n.nodeType === 3) out += n.textContent ?? '';
+    else if (n.nodeType === 1) out += (n as Element).getAttribute('data-key-hint') ?? shownWords(n as Element);
+  }
+  return el.getAttribute('data-key-hint') ?? out;
+}
+
+/** The words of a text, by letters and digits, case aside. */
+const wordsOf = (text: string) => new Set(text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+
+/**
+ * A titled control's tip with its cut words, never saying one twice: the title alone when it has every word of them (it
+ * says them, in its own way), the cut words alone when they have every word of the title, else the cut words, " · ",
+ * the title.
+ */
+export function titleWithCut(title: string, words: string): string {
+  if (!words) return title;
+  const inTitle = wordsOf(title);
+  const inWords = wordsOf(words);
+  if ([...inWords].every((w) => inTitle.has(w))) return title;
+  if ([...inTitle].every((w) => inWords.has(w))) return words;
+  return `${words} · ${title}`;
+}
+
+/**
+ * A row's tip: its parts' text joined by " · ", the first as it is, the rest muted, each in its part's size and weight.
+ */
 function fillRow(tip: HTMLElement, row: HTMLElement) {
   tip.textContent = '';
   let first = true;
-  for (const part of row.querySelectorAll<HTMLElement>('[data-tip-part]')) {
+  for (const part of partsOf(row)) {
     const text = part.textContent?.trim();
     if (!text) continue;
     const span = document.createElement('span');
@@ -288,7 +361,7 @@ function fillRow(tip: HTMLElement, row: HTMLElement) {
     span.style.fontSize = font.fontSize;
     span.style.fontWeight = font.fontWeight;
     if (!first) span.className = classes.muted;
-    if (!first) tip.append(' ');
+    if (!first) tip.append(' · ');
     tip.append(span);
     first = false;
   }

@@ -1,0 +1,5 @@
+{
+  "why": "drawn: what @molstar/ui's designs add that is drawn (a region, a part, a toolbar, a menu, a row, a legend, a list). exempt: none; only shrinks.",
+  "drawn": "\\b(regions?|panels?|parts?|toolbars?|menus?|rows?|legends?|lists?|cards?|tabs?|strips?|chips?)\\b",
+  "exempt": []
+}

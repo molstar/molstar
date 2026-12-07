@@ -6,13 +6,16 @@
  */
 
 import { Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
-import type { StructPlugin } from '@molstar/struct-plugin';
+import { memoryStorage, type StructPlugin } from '@molstar/struct-plugin';
+import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import { StatusModel } from '@molstar/ui/status/status-model';
 import { DefaultStructViewerSpec } from '../spec.js';
 import { followMessageSeconds, MessageSeconds, messageSeconds } from '../status.js';
-import { DeviceSettingsGroups, SettingsViewModel } from '../views/settings/settings-model.js';
+import { State } from '@molstar/core/reactive';
+import { DeviceSettingsGroups, type KeptItem, SettingsViewModel } from '../views/settings/settings-model.js';
 import { defaultPlugin } from './fixture.js';
 
 // The Settings view's model in Node (viewer › Settings): the grouped forms through `settings.set`, the behaviors
@@ -111,7 +114,7 @@ const V5Settings: Record<string, readonly [group: string, key: string, value: un
   'Canvas3DParams.dpoitIterations': ['performance', 'dpoitIterations', 4],
   'Canvas3DParams.cameraResetDurationMs': ['camera', 'cameraReset', { durationMs: 500 }],
   'Canvas3DParams.trackball.panSpeed': ['camera', 'trackball', { panSpeed: 2 }],
-  'Canvas3DParams.checkeredTransparentBackground': ['advanced', 'checkeredTransparentBackground', true],
+  'Canvas3DParams.checkeredTransparentBackground': ['advanced', 'checkeredTransparentBackground', false],
   'Canvas3DParams.renderer.pickingAlphaThreshold': ['advanced', 'pickingAlphaThreshold', 0.2],
   'Canvas3DParams.camera.stereo (eyes)': ['advanced', 'stereoCamera', { eyeSeparation: 0.05 }],
 };
@@ -289,27 +292,66 @@ describe('Storage', () => {
   });
 
   it('Forget everything asks once, inline: the first press asks, the second forgets', async () => {
-    expect(await m.forgetEverything()).toBeUndefined();
-    expect(m.confirming.value).toBe(true);
-    expect(await m.forgetEverything()).toBe('Forgot everything this viewer kept');
-    expect(m.confirming.value).toBe(false);
-    // the question does not outlive a search, a fold (cancelForget) or a reload of the list
-    await m.forgetEverything();
-    m.query.set('x');
-    expect(m.confirming.value).toBe(false);
-    m.query.set('');
-    await m.forgetEverything();
+    const keeps = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      storage: { ...memoryStorage(), keepsBetweenVisits: true },
+    });
+    const k = new SettingsViewModel(keeps);
+    try {
+      await k.refreshStorage();
+      expect(await k.forgetEverything()).toBeUndefined();
+      expect(k.confirming.value).toBe(true);
+      expect(await k.forgetEverything()).toBe('Forgot everything this viewer kept');
+      expect(k.confirming.value).toBe(false);
+      // the question does not outlive a search, a fold (cancelForget) or a reload of the list
+      await k.forgetEverything();
+      k.query.set('x');
+      expect(k.confirming.value).toBe(false);
+      k.query.set('');
+      await k.forgetEverything();
+      await k.refreshStorage();
+      expect(k.confirming.value).toBe(false);
+      // a press while it forgets does nothing: one clear
+      const spy = vi.spyOn(keeps.commands, 'run');
+      await k.forgetEverything();
+      const first = k.forgetEverything();
+      expect(await k.forgetEverything()).toBeUndefined();
+      await first;
+      expect(spy.mock.calls.filter(([id]) => id === 'storage.clear')).toHaveLength(1);
+      spy.mockRestore();
+    } finally {
+      k.dispose();
+      await keeps.dispose();
+    }
+  });
+
+  it('a press before the list is loaded: no store that keeps, so still no clear', async () => {
+    const kept = new State<readonly KeptItem[]>([{ name: 'Theme', value: 'Dark', forget: () => kept.set([]) }]);
+    const early = new SettingsViewModel(plugin, { kept });
+    const spy = vi.spyOn(plugin.commands, 'run');
+    try {
+      expect(early.storage.value).toBeUndefined();
+      await early.forgetEverything();
+      expect(await early.forgetEverything()).toBe('Forgot what this browser kept');
+      expect(kept.value).toEqual([]);
+      expect(spy.mock.calls.filter(([id]) => id === 'storage.clear')).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+      early.dispose();
+    }
+  });
+
+  it('without a store that keeps, Forget everything never clears this visit’s settings', async () => {
     await m.refreshStorage();
-    expect(m.confirming.value).toBe(false);
-    // a press while it forgets does nothing: one clear
+    expect(m.storage.value).toBe('none');
+    await plugin.commands.run('settings.set', { area: 'layout', values: { theme: 'dark' } });
     const spy = vi.spyOn(plugin.commands, 'run');
     await m.forgetEverything();
-    const first = m.forgetEverything();
-    expect(await m.forgetEverything()).toBeUndefined();
-    await first;
-    expect(spy.mock.calls.filter(([id]) => id === 'storage.clear')).toHaveLength(1);
+    expect(await m.forgetEverything()).toBe('Forgot what this browser kept');
+    expect(spy.mock.calls.filter(([id]) => id === 'storage.clear')).toHaveLength(0);
     spy.mockRestore();
-    // Forget resets what is shown: the theme back to its default
-    expect(group('appearance').form.values.value.theme).toBe('auto');
+    expect(group('appearance').form.values.value.theme).toBe('dark');
+    await plugin.commands.run('settings.set', { area: 'layout', values: { theme: 'auto' } });
   });
 });

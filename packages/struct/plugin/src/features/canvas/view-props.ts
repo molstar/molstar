@@ -14,9 +14,14 @@ import {
   type Canvas3DContext,
   Canvas3DParams,
   type Canvas3DProps,
+  getPostprocessingParams,
   type PartialCanvas3DProps,
 } from '@molstar/graphics/canvas3d/canvas3d';
+import { describeDisplayRange } from '@molstar/graphics/canvas3d/light-mode';
+import { PassKinds, type PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
+import { getUnsupportedReasons } from '@molstar/graphics/canvas3d/passes/supported-props';
 import type { DeviceSettings } from './device.js';
+import type { CanvasDrawn } from './model.js';
 import {
   type CanvasLook,
   type CanvasLookPatch,
@@ -84,6 +89,8 @@ export function propsOfLook(look: CanvasLookPatch, now: Canvas3DProps): PartialC
     const m = mappedOf(look[section] as LookEffect, now.postprocessing[key] as Mapped, onDefaults(PP[key]));
     if (m) pp[key] = m;
   }
+  // the order as a whole: an effect it does not name runs at its own order (a look saved before it: today's)
+  if (look.effectOrder) pp.priority = { ...look.effectOrder };
   if (fog) {
     const on = fog.on ?? now.cameraFog.name === 'on';
     const intensity = fog.intensity ?? (now.cameraFog.name === 'on' ? now.cameraFog.params.intensity : 15);
@@ -200,4 +207,28 @@ export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undef
     pointer: { ...p.pointer, ...(d.pointer as object) },
     xr: { ...p.xr, ...(d.xrView as object) },
   });
+}
+
+/**
+ * What a view's canvas draws (plugin › Canvas › Look and device): its own effects and its context's passes (the
+ * engine's lists stay empty for a canvas attached to it), what the device cannot draw of them, the order param of the
+ * output chain's effects it lists, and the display range in effect for the one asked (`asked`, the device's).
+ */
+export function drawnOf(
+  canvas3d: Canvas3D,
+  context: Canvas3DContext | undefined,
+  asked: DeviceSettings['displayRange'],
+): CanvasDrawn {
+  const list = (canvas3d as Partial<Pick<Canvas3D, 'effects'>>).effects;
+  const set = (context as { passes?: { set?: PassRegistry } } | undefined)?.passes?.set;
+  const graphics = (canvas3d as Partial<Pick<Canvas3D, 'graphics'>>).graphics;
+  const order = list?.screen.length ? getPostprocessingParams(list).priority : undefined;
+  return {
+    effects: list ? list.ids : [],
+    passes: set ? PassKinds.filter((k) => set.has(k)) : [],
+    // a canvas with no graphics context of its own (a test's stand-in) has nothing it cannot draw
+    unsupported: graphics?.capabilities ? getUnsupportedReasons(graphics, list?.all ?? [], set) : {},
+    ...(order ? { order } : {}),
+    displayRange: describeDisplayRange(asked, context),
+  };
 }

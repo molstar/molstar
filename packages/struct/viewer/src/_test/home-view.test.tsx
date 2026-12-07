@@ -223,6 +223,7 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
     expect(button(home(), 'Search every command')).toBeUndefined();
     await m.close();
     await open();
+    expect(button(home(), 'Search every command').getAttribute('aria-keyshortcuts')).toMatch(/^(Meta|Control)\+K$/);
     button(home(), 'Search every command').click();
     await microtasks();
     expect(m.viewer.menu.opened.value).toBeTruthy();
@@ -356,6 +357,39 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await microtasks();
     expect(status()).toMatchObject({ kind: 'error' });
     expect(idsField().value).toBe('9xyz');
+  });
+});
+
+describe('Paste data', () => {
+  /** The accessible name of a field: its `aria-labelledby` text, else its `aria-label`. */
+  const nameOf = (el: Element) =>
+    (el.getAttribute('aria-labelledby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
+      .join(' ')
+      .trim() ||
+    el.getAttribute('aria-label') ||
+    '';
+
+  it('the Data field is named by its label, and a bad paste says the data could not be read, not an engine error', async () => {
+    await open();
+    const w = well('data.load-data');
+    w.querySelector<HTMLElement>('[role="heading"] button')!.click();
+    await microtasks();
+    const field = w.querySelector('textarea') as HTMLTextAreaElement;
+    expect(nameOf(field)).toBe('Data');
+    field.value = 'this is not a structure';
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    await microtasks();
+    const go = [...w.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Load') as HTMLButtonElement;
+    expect(go).toBeDefined();
+    go.click();
+    await plugin.settle();
+    await microtasks();
+    expect(structures()).toBe(0);
+    expect(status()).toMatchObject({ kind: 'error' });
+    expect(status()?.text).toMatch(/could not be read as mmCIF/);
+    expect(status()?.text).not.toMatch(/Cannot read|undefined|TypeError/);
   });
 });
 

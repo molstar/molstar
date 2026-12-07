@@ -58,6 +58,12 @@ export interface CanvasLook {
   readonly glowLight?: LookEffect;
   /** The output step's tone mapping; absent in a look saved before it. */
   readonly toneMapping?: LookEffect;
+  /**
+   * The order of the output chain's effects where their groups and constraints leave it open (`postprocessing.priority`:
+   * lower runs earlier), by effect id; an effect not in it runs at its own order. Absent in a look saved before it: read
+   * with today's order (the defaults' empty map).
+   */
+  readonly effectOrder?: Readonly<Record<string, number>>;
   readonly fog: { readonly on: boolean; readonly intensity: number };
   /** Its look; its iteration budget is the device's. */
   readonly illumination: LookEffect;
@@ -143,7 +149,7 @@ export const CanvasPropSides = {
     bloom: L,
     glowLight: L,
     toneMapping: L,
-    // the output chain's order of effects (hidden; each canvas's effect list fills it): not in the look yet
+    // the output chain's order of effects: the look's `effectOrder`
     priority: L,
   },
   marking: L,
@@ -200,6 +206,18 @@ export const CanvasPropSides = {
   pointer: D,
   xr: D,
 } as const satisfies { readonly [K in keyof Canvas3DProps]: PropSide | Readonly<Record<string, PropSide>> };
+
+/** The look's effect sections by the effect's id (its key in the canvas's post-processing props). */
+export const LookEffectIds = {
+  occlusion: 'occlusion',
+  shadow: 'shadow',
+  outline: 'outline',
+  depthOfField: 'dof',
+  bloom: 'bloom',
+  glowLight: 'glowLight',
+  toneMapping: 'toneMapping',
+} as const;
+export type LookEffectSection = keyof typeof LookEffectIds;
 
 export type Mapped = { readonly name: string; readonly params: Readonly<Record<string, unknown>> };
 
@@ -270,6 +288,7 @@ export function lookOf(p: Canvas3DProps): CanvasLook {
     bloom: effectOf(p.postprocessing.bloom as Mapped, onDefaults(PP.bloom)),
     glowLight: effectOf(p.postprocessing.glowLight as Mapped, onDefaults(PP.glowLight)),
     toneMapping: effectOf(p.postprocessing.toneMapping as Mapped, onDefaults(PP.toneMapping)),
+    effectOrder: { ...(p.postprocessing.priority ?? {}) },
     fog: {
       on: p.cameraFog.name === 'on',
       intensity: p.cameraFog.name === 'on' ? p.cameraFog.params.intensity : 15,
@@ -333,11 +352,13 @@ function merge(now: unknown, patch: unknown, key = ''): unknown {
 }
 
 /**
- * `look` with `patch` over it, by section and item (colors as numbers, lists whole); a background style of another name
- * starts from its own params.
+ * `look` with `patch` over it, by section and item (colors as numbers, lists whole, the effects' order whole); a
+ * background style of another name starts from its own params.
  */
 export function patchLook(look: CanvasLook, patch: CanvasLookPatch): CanvasLook {
   const out = merge(look, patch) as { background: { style: { name: string; params?: object } } };
+  // the effects' order is replaced whole (an id it no longer names runs at its own order)
+  if (patch.effectOrder !== undefined) (out as { effectOrder?: object }).effectOrder = { ...patch.effectOrder };
   const style = patch.background?.style;
   if (style?.name && style.name !== look.background.style.name)
     out.background.style = { name: style.name, params: { ...(style.params ?? {}) } };

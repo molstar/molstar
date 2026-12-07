@@ -14,6 +14,10 @@ import { State } from '@molstar/core/reactive';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { now } from '@molstar/core/util/now';
 import { Canvas3D, Canvas3DContext } from '@molstar/graphics/canvas3d/canvas3d';
+import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
+import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
 import type { GraphicsBackendDescriptor } from '@molstar/graphics/gl/backend';
 import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
@@ -23,7 +27,9 @@ import type { CanvasHost } from '@molstar/struct-plugin';
 
 /**
  * What the page's canvas is made with (viewer › Ports › Canvas host): the device's backend and power preference (the
- * viewer passes the device settings' at attach), and v5's major-performance-caveat switch (a host's option).
+ * viewer passes the device settings' at attach), v5's major-performance-caveat switch (a host's option), and what it
+ * draws: its effects and its context's optional passes, carried from the viewer spec's (`StructViewerSpec.canvas`, the
+ * one place a host says them), the built-in ones where left out.
  */
 export interface DomCanvasOptions {
   /** `auto` (default): the default backends (WebGPU where it has WebGL2's features, else WebGL2, then WebGL1). */
@@ -32,6 +38,10 @@ export interface DomCanvasOptions {
   readonly powerPreference?: 'default' | 'high-performance' | 'low-power';
   /** v5's `allowMajorPerformanceCaveat`, inverted: off (default) accepts a slow (software) context. */
   readonly failIfMajorPerformanceCaveat?: boolean;
+  /** The canvas's effects (`Canvas3DOptions.effects`): the built-in ones where undefined (`DefaultCanvasEffects`). */
+  readonly effects?: EffectList | Iterable<CanvasEffect>;
+  /** The context's optional passes (`Canvas3DContext.Attribs.passes`): every one where undefined (`DefaultPasses`). */
+  readonly passes?: PassRegistry | PassSet;
 }
 
 /** The backends of a choice, in the order tried: one named first, the others after it (a page still draws). */
@@ -85,9 +95,10 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
           backendsOf(options.backend),
           {
             handleResize: resize,
-            // the engine's optional passes (its registry's): without them no multi-sampling, WBOIT or DPOIT
-            // transparency, volume pass, clip ghost or illumination
-            ...(createOptions?.passes ? { passes: createOptions.passes } : {}),
+            // the optional passes: the viewer spec's (`StructViewerSpec.canvas`), else the engine's (its registry's),
+            // else every one: without them no multi-sampling, WBOIT or DPOIT transparency, volume pass, clip ghost or
+            // illumination
+            passes: options.passes ?? createOptions?.passes ?? DefaultPasses,
             ...(options.powerPreference ? { powerPreference: options.powerPreference } : {}),
             ...(options.failIfMajorPerformanceCaveat !== undefined
               ? { failIfMajorPerformanceCaveat: options.failIfMajorPerformanceCaveat }
@@ -100,8 +111,16 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
         throw e;
       }
       try {
-        // the engine's effects (its registry's): without them the canvas draws no post-processing
-        canvas3d = Canvas3D.create(context, {}, {}, { effects: createOptions?.effects });
+        // the effects: the viewer spec's, else the engine's (its registry's), else the built-in ones: without them the
+        // canvas draws no post-processing
+        canvas3d = Canvas3D.create(
+          context,
+          {},
+          {},
+          {
+            effects: options.effects ?? createOptions?.effects ?? DefaultCanvasEffects,
+          },
+        );
       } catch (e) {
         // made half way: what was made goes with it (the context, the canvas)
         context.dispose();

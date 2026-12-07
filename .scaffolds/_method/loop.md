@@ -18,6 +18,11 @@ fold-back it applies ("the <previous> slice's loop with its fold-back, B1–Bn, 
 (plan, Order and parallelism): never two lanes in one file, never two on <the parts one lane owns at a time>, never
 two heavy test runs at once.
 
+- **A lane that needs another's unmerged work merges that branch** rather than wait; the other merges first, and the
+  brief says so (two lanes so landed with no rework). This is for a branch the lane needs at its start: a change the
+  orchestrator makes on the scaffold while a lane runs reaches it by the lane's merge first and a follow-up branch
+  from the scaffold, never by a merge into the lane's branch. Why: such a merge was refused by the permission system
+  mid-lane, and the follow-up branch landed cleanly (slice-2's STRUCT).
 - **Every agent counts**: a lane's reviewer and fix round count as that lane, and so does every other agent the
   orchestrator runs (a review of designs, a measurement, a draft). Before starting one, the orchestrator lists what
   runs, with start times, in `state.md`'s In progress, and takes a finished one off it.
@@ -93,13 +98,19 @@ two heavy test runs at once.
      new person-facing string. Look items
      are proven by the layout check in a real browser (every story, two widths, both themes) or this look, never by
      jsdom alone. A look item names its controls, and the look uses each in a fresh tab of the built app; reading the
-     code or the tests never proves one (two "done" items were broken, Struct* slice-5).
-   - **review**: a separate reviewer **in a worktree of its own, installed as a lane's**, running the lane's new tests
+     code or the tests never proves one (two "done" items were broken, Struct* slice-5). A story that shows a
+     command's control has a smoke test running it through the real keymap (an undo key was dead in every story of a
+     slice whose model tests passed).
+   - **review**, of every lane that adds behaviour, whatever its tests say (four lanes with green tests held 26 bugs a
+     review found); a lane of a few lines (one option, a short fix list) may be read by the orchestrator instead, who
+     says so in its findings row: a separate reviewer **in a worktree of its own, installed as a lane's**, running the lane's new tests
      once on the parent (a "red on parent" checked, not read), given the diff, the designs and the screenshots,
      never the lane's conclusions; fast by default, strong where the lane designs a command or a shared pattern or
      touches the read policy or the engine (a pure split adds the "no behaviour change" check); aimed at what only a
      read finds, leaving looks,
-     the composition and sizes to the look and the checks; its cost goes in the findings row. It checks:
+     the composition and sizes to the look and the checks; its cost goes in the findings row. Its unverified items go
+     back to the lane with the confirmed ones, as "check and fix if real", each verified by a test (18 of slice-2's
+     were real). It checks:
      - the design followed: its rules, its Configuration table, its matrix cells;
      - host neutrality: nothing the host owns taken (<the undo stack, the keymap, the chrome, the animation loop>);
      - minimal code and module size (§module-size): reuse before new helpers; a file past 800 lines is a question in
@@ -115,8 +126,12 @@ two heavy test runs at once.
        ids, spec sections), the set before and the set after, from its report, compared; one gone with no reason is a
        finding. Why: a rewrite of 240 citations dropped one id that was still cited elsewhere, and every check passed.
    - **fix round**: one round (SendMessage to the lane), or the orchestrator's; a finding that is a design question
-     becomes a drift note.
-   - **merge** with `--no-ff`, after the size check shows no failing row on the merged tree (read its rows, never only
+     becomes a drift note. The calls the orchestrator sends with the findings (a behaviour decided, a rule chosen) are
+     listed, one by one, in the re-review's prompt as behaviours to verify, each met or not with file:line (slice-5: a
+     re-review found two of four calls not built behind green checks).
+   - **merge** with `--no-ff`; its result read before anything runs on it (its exit and `git status` for unmerged
+     paths, the output never filtered to a few lines: slice-6, a conflict hidden by a filtered output, the checks run on
+     an unmerged tree), after the size check shows no failing row on the merged tree (read its rows, never only
      its exit code); a merge that conflicts is aborted, and the lane merges <the integration branch> in and resolves.
      The merge commit names the lane and the review's refuted or unfixed findings, and why. Then apply the hot-file
      changes the lane asked for; lower the file-size baseline (`file-size.ts --update`) when a listed file shrank;
@@ -164,6 +179,17 @@ cold pickup (where it stands, what runs, the next steps, the open questions) and
 When the author says to continue without them, the loop runs through the gates without waiting: a decision a gate
 would ask for is made as recommended and listed in `gaps.md`; the stop conditions still stop it; a public API change
 beyond what a design agreed is never decided this way; use gates are deferred, not passed (§used-before-done).
+Before such a run starts, the plan's design drafts are agreed, or the lanes that build on them move after the run;
+the plan says which lanes the author's absence stops (slice-5: a third of a slice's work waited on a design no one
+had agreed).
+
+## Merging another line
+
+When <the integration branch> takes a merge from another line (the main line), the orchestrator reads the merged
+line's breaking entries for what an app must now compose (a registry entry, an option, a default made opt-in),
+searches each app's composition sites for it, and opens each app at its real content before the merge is recorded.
+Why: a main-line change made a canvas's effects opt-in; an app passed none and drew without them for a day, unseen by
+every check (slice-5).
 
 ## Gates
 
@@ -181,12 +207,20 @@ At every `GATE` in `checklist.md`:
 - the allocation tiers: no avoidable allocation in a warm frame (a small constant with a stated cause passes), a
   regression fixed before the gate passes;
 - the sizes against the plan's budgets (a number a stage, from its designs); a growth past one is trimmed first, then lazy-loaded
-  only where it is rare, then raised with its cause. Timing and allocation bounds are hard: never loosened to land a
+  only where it is rare, then raised with its cause; never met by loading late what the first interaction needs (a
+  control's name, the focus's place, what a key does), which is asked of the author (slice-4: a trim made both arrive
+  a tick late, reverted). Timing and allocation bounds are hard: never loosened to land a
   lane;
 - a check a lane found red at its base gets an owner here (`fixes.md` or the fix point's brief), never only a followup;
 - drawing checked against the data in every view the stage touched;
+- the real-layout cases the briefs named (cut text, sticky heads, a part within its box, the focus in a frame), run by
+  the orchestrator in the browser tier: jsdom has no boxes (slice-4: nine bugs on green jsdom tests);
 - the interaction matrix's cells the stage fills: a cell built (a test names its gesture), or "no, because" stated;
 - the gaps and drift notes raised since the last gate, each a yes or no with a recommendation;
+- **the shared parts played inside each app that composes them** (the look gate, before the sheet goes to the
+  author): each app opened at its real content, light and dark, and the parts' chrome checked against the app's own
+  (alignment, size, ink, which mode); not only the package's stories. Why: the authors found six look items in an
+  app's use of a shared part within minutes, after the stories had played clean (slice-2);
 - a short report to the author: what merged, the checks, screenshots from a visible pane, the representatives' numbers,
   the sizes, the decisions needed. The gate's row goes into `findings.md` and its line of `checklist.md` is ticked. The
   loop continues unless a decision is needed.
@@ -231,6 +265,10 @@ node .scaffolds/principles/_checks/merge-gate.ts --package .scaffolds/principles
 node .scaffolds/_method/_checks/<check>.ts --instance .scaffolds/<name>
 node .scaffolds/<name>/_checks/<check>.ts
 ```
+
+A test that fails once is run again with a seeded shuffle of its folder (`--sequence.shuffle`, the seed in the
+report) until it fails again, and its leak fixed where it is; one not reproduced in 20 seeded runs is named, not
+guessed at (slice-6: two flakes found their causes this way).
 
 ## Stop and ask the author
 

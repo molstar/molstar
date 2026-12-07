@@ -21,7 +21,7 @@ import { ExtensionEntries } from '../support/extension-entries.js';
 import { DesignNotes, mock } from '../support/mock-frame.js';
 import { createRealPlugin, type RealPlugin } from '../support/real-plugin.js';
 import { RealRanStrip } from '../support/real-stage.js';
-import { viewerHostStyle } from './Viewer.stories.js';
+import { viewerHostStyle } from '../support/viewer-host.js';
 
 const meta: Meta = { title: 'Viewer/Extensions/Console', parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -112,7 +112,7 @@ function consoleStory(options: ConsoleOptions, notes: readonly string[]): StoryO
 
 export const Empty: StoryObj = {
   ...consoleStory({ empty: true }, [
-    'check: the rail’s tab "PyMOL / VMD console"; the bar: PyMOL | VMD, Import, Clear greyed ("Nothing to clear").',
+    'check: the rail’s tab "PyMOL / VMD console" at the top with the views (after Export), not at the foot; the bar: PyMOL | VMD, Import, Clear greyed ("Nothing to clear").',
     'check: one muted line, then Examples; the live line says the keys; Run greyed ("Type a command first").',
     'gesture: an example fills the field (nothing runs); VMD swaps the examples and the placeholder.',
   ]),

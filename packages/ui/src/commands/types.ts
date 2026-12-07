@@ -184,7 +184,7 @@ export interface CommandDefinition<Ctx> {
   order?: number;
   /**
    * Other names it is found by (commands §4.3): a search matches them a little below its title ("fetch", "load" find
-   * Download structure), and one followed by more words starts it with them ("show as" in "show as sticks"; the longest
+   * Download sample), and one followed by more words starts it with them ("show as" in "show as lines"; the longest
    * that fits wins).
    */
   alias?: string | readonly string[];
@@ -200,6 +200,16 @@ export interface CommandDefinition<Ctx> {
    * that an element around the focus names with `data-msui-scope`. Inside its scope it wins over a global command.
    */
   scope?: string;
+  /**
+   * The key context its shortcut works in (commands §6.2): only while the app has that context entered
+   * (`manager.contexts.enter`), before the global commands on its key, the last entered context first.
+   */
+  context?: string;
+  /**
+   * Where its key cannot run (its `when` refuses), the next command on the key takes it (commands §6.2); default off:
+   * a context's command that cannot run refuses the key (a chord taken, `blocked`; a plain key left).
+   */
+  yields?: boolean;
   /**
    * Can it run now? A string says why not; the command stays listed, greyed. `{ message, code, data? }` says why for a
    * program too: the menu shows `message`, a host's run is `blocked` with `detail` `{ code, data }` (commands §4.6).
@@ -223,6 +233,8 @@ export interface CommandDefinition<Ctx> {
   reshapes?: readonly string[];
   /** Ways in that a search finds (never listed unasked), each opening the invocation with its values. */
   presets?(ctx: Ctx): readonly CommandPreset[];
+  /** Changes when its presets do for a reason outside the context (a part loaded): the menu lists them again. */
+  presetsChanged?: ReadonlyState<unknown>;
   /** Initial values, e.g. from the selection. */
   defaults?(ctx: Ctx): CommandValues;
   /**
@@ -231,7 +243,7 @@ export interface CommandDefinition<Ctx> {
    */
   preview?(args: CommandArgs, ctx: Ctx): unknown;
   /**
-   * How much it would do, in a few words ("412 residues"), shown on its highlighted row: computed for that row only, and
+   * How much it would do, in a few words ("412 items"), shown on its highlighted row: computed for that row only, and
    * `signal` aborts when the highlight moves (commands §4.5). Commands without params only.
    */
   count?(args: CommandArgs, ctx: Ctx, signal: AbortSignal): string | undefined | Promise<string | undefined>;
@@ -297,11 +309,11 @@ export interface SharedArgument {
   default: string;
 }
 
-/** A ready start of a command: "Load structure… from AlphaFold DB". */
+/** A ready start of a command: "Load sample… from Model DB". */
 export interface CommandPreset {
   /** Unique within its command. */
   id: string;
-  /** Said after the command's title: "from AlphaFold DB". */
+  /** Said after the command's title: "from Model DB". */
   title: string;
   values: CommandValues;
   /** Other words it is found by (a source's id). */
@@ -363,7 +375,7 @@ export interface CommandFormat<Ctx> {
   /** Its second control for this text, if one applies (commands §2.2). */
   control?(text: string, ctx: Ctx): FormatControl | undefined;
   /**
-   * How a value it gave reads in the sentence (commands §2.2): a structure's ref as its name. Absent or `undefined`:
+   * How a value it gave reads in the sentence (commands §2.2): an item's ref as its name. Absent or `undefined`:
    * the value itself.
    */
   label?(value: string, ctx: Ctx): string | undefined;

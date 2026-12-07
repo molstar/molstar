@@ -55,15 +55,24 @@ function choice(
   }));
 }
 
+/** The picking levels: id, name, icon. */
+const pickLevels: readonly (readonly [string, string, IconName])[] = [
+  ['point', 'Point', 'circle'],
+  ['group', 'Group', 'hexagon'],
+  ['row', 'Row', 'list'],
+  ['set', 'Set', 'layout-grid'],
+  ['whole', 'Whole', 'square'],
+];
+
 /** The viewer's bar: camera and picking, view, lighting and style; the picking level is a menu of two groups. */
 function viewerGroups(ran: (what: string) => void): ToolbarGroup[] {
   const spin = state(false);
-  const level = state('residue');
+  const level = state('group');
   const instances = state('off');
   const lighting = state('studio');
   const ghost = state(false);
   const levelIcon = derive(level, (l): ToolbarFace => {
-    const icon = `pick-${l}` as IconName;
+    const icon = pickLevels.find((p) => p[0] === l)?.[2] ?? 'circle';
     return { icon, title: `Pick: ${l}` };
   });
   return [
@@ -93,20 +102,14 @@ function viewerGroups(ran: (what: string) => void): ToolbarGroup[] {
           title: 'Picking level',
           face: levelIcon,
           menu: [
-            ...choice(level, 'level', [
-              ['atom', 'Atom', 'pick-atom'],
-              ['residue', 'Residue', 'pick-residue'],
-              ['chain', 'Chain', 'pick-chain'],
-              ['entity', 'Entity', 'pick-entity'],
-              ['model', 'Model', 'pick-model'],
-            ]),
+            ...choice(level, 'level', pickLevels),
             ...choice(
               instances,
               'instances',
               [
                 ['off', 'Only the picked one'],
-                ['same-residue', 'Same residue name'],
-                ['same-entity', 'Same entity'],
+                ['same-name', 'Same name'],
+                ['same-set', 'Same set'],
               ],
               'All instances',
             ),
@@ -195,6 +198,49 @@ export const Above: StoryObj = {
         area="display: flex; align-items: flex-end; justify-content: flex-end; height: 360px; padding: var(--msui-space-3); border-radius: var(--msui-radius-lg); background: var(--msui-surface-sunken); box-shadow: inset 0 0 0 1px var(--msui-line);"
       >
         {(ran) => <Toolbar groups={viewerGroups(ran)} menuSide="above" elevated aria-label="Viewer" />}
+      </Frame>
+    )),
+};
+
+/**
+ * Menu aim (context-menu §2, the one menu level): a menu whose rows open submenus, rows between them. Hover Camera, then
+ * Reset: its submenu opens at once; move diagonally into it across Fit and Spin, and it stays; stop on a row, or move
+ * straight down, and that row takes over.
+ */
+export const MenuAim: StoryObj = {
+  render: () =>
+    story(() => (
+      <Frame
+        note="Hover Camera, rest on Reset, then move diagonally into its submenu across the rows below."
+        area="display: flex; align-items: flex-end; justify-content: flex-start; height: 360px; padding: var(--msui-space-3); border-radius: var(--msui-radius-lg); background: var(--msui-surface-sunken); box-shadow: inset 0 0 0 1px var(--msui-line);"
+      >
+        {(ran) => {
+          const sub = (id: string) =>
+            ['Front', 'Top', 'Side', 'Fit all', 'Fit selection'].map((label) => ({
+              id: `${id}:${label}`,
+              label,
+              run: () => ran(`${id} ${label}`),
+            }));
+          const groups: ToolbarGroup[] = [
+            {
+              id: 'camera',
+              items: [
+                {
+                  id: 'camera',
+                  icon: 'camera',
+                  title: 'Camera',
+                  menu: [
+                    { id: 'reset', label: 'Reset', icon: 'rotate-ccw', items: sub('reset') },
+                    { id: 'fit', label: 'Fit', icon: 'maximize-2', run: () => ran('fit') },
+                    { id: 'spin', label: 'Spin', icon: 'rotate-3d', run: () => ran('spin') },
+                    { id: 'orient', label: 'Orient', icon: 'crosshair', items: sub('orient') },
+                  ],
+                },
+              ],
+            },
+          ];
+          return <Toolbar groups={groups} menuSide="above" elevated aria-label="Camera" />;
+        }}
       </Frame>
     )),
 };
@@ -334,15 +380,6 @@ export const States: StoryObj = {
     )),
 };
 
-/** The picking levels: id, name, icon. */
-const pickLevels: readonly (readonly [string, string, IconName])[] = [
-  ['atom', 'Atom', 'pick-atom'],
-  ['residue', 'Residue', 'pick-residue'],
-  ['chain', 'Chain', 'pick-chain'],
-  ['entity', 'Entity', 'pick-entity'],
-  ['model', 'Model', 'pick-model'],
-];
-
 /**
  * A canvas's pill: one elevated block, hairlines between groups, menus above. The select button carries the picking
  * level as a badge on its corner (`badge`, following the level); a press runs it, a press held (or on the badge, or on
@@ -354,7 +391,7 @@ export const Pill: StoryObj = {
       <ThemePair>
         {() => {
           const select = state(true);
-          const level = state('residue');
+          const level = state('group');
           const ran = state('nothing yet');
           const groups: ToolbarGroup[] = [
             {
@@ -403,6 +440,71 @@ export const Pill: StoryObj = {
             >
               <Toolbar groups={groups} grouping="separators" elevated menuSide="above" aria-label="Canvas tools" />
               <Note>ran: {ran}</Note>
+            </div>
+          );
+        }}
+      </ThemePair>
+    )),
+};
+
+/**
+ * A caption and a badge as one item: the badge on the icon's corner, the caption beside it (a row) or under it (a
+ * column), clear of the badge. One Tab stop, the title its name; a caption past 240px fades and the button's tip says
+ * it whole before the title. Last, a caption kept whole (`captionWhole`) in a 220px slot: never cut, it wraps in the
+ * room it is given. Light and dark.
+ */
+export const CaptionAndBadge: StoryObj = {
+  render: () =>
+    story(() => (
+      <ThemePair>
+        {() => {
+          const groups = (long: boolean): ToolbarGroup[] => [
+            {
+              id: 'g',
+              label: 'Pick',
+              items: [
+                {
+                  id: 'pick',
+                  icon: 'mouse-pointer-click',
+                  title: 'Pick',
+                  caption: long ? '12 picked across three long-named groups of items' : '12 picked',
+                  badge: 'box',
+                  run() {},
+                },
+                { id: 'spin', icon: 'rotate-3d', title: 'Spin', run() {} },
+              ],
+            },
+          ];
+          return (
+            <div
+              ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
+              style="display: grid; gap: var(--msui-space-3); justify-items: start;"
+            >
+              <Toolbar groups={groups(false)} aria-label="Beside" />
+              <Toolbar groups={groups(true)} aria-label="Beside, long" />
+              <Toolbar groups={groups(false)} orientation="vertical" aria-label="Below" />
+              <div style="width: 220px; display: flex; justify-content: flex-end; outline: 1px dashed var(--msui-border);">
+                <Toolbar
+                  groups={[
+                    {
+                      id: 'agree',
+                      items: [
+                        {
+                          id: 'agree',
+                          icon: 'shield',
+                          title: 'Agree to these, once',
+                          caption: 'Agree once: north.example, south.example, east.example, west.example',
+                          captionWhole: true,
+                          run() {},
+                        },
+                        { id: 'cancel', icon: 'x', title: 'Cancel', caption: 'Cancel', run() {} },
+                      ],
+                    },
+                  ]}
+                  grouping="separators"
+                  aria-label="Kept whole"
+                />
+              </div>
             </div>
           );
         }}

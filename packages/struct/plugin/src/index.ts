@@ -40,6 +40,8 @@ export type {
   StructDryRunTable,
   StructGroupScope,
 } from './commands/table.js';
+export { registerStructIcons, type StructIconName, StructIcons } from './commands/icons.js';
+export { addStructLabelWords, StructLabelWords } from './commands/label-words.js';
 export {
   applyConfigPatch,
   type ConfigPatch,

@@ -10,7 +10,6 @@ import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
   'action': 'msui-status-status-line-action',
-  'announce': 'msui-status-status-line-announce',
   'button': 'msui-status-status-line-button',
   'chip': 'msui-status-status-line-chip',
   'chipMain': 'msui-status-status-line-chipMain',
@@ -46,15 +45,6 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   & > * {
     pointer-events: auto;
   }
-}
-
-.msui-status-status-line-announce {
-  clip-path: inset(50%);
-  white-space: nowrap;
-  width: 1px;
-  height: 1px;
-  position: absolute;
-  overflow: hidden;
 }
 
 .msui-status-status-line-pill {
@@ -168,11 +158,11 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   border-radius: var(--msui-radius-md);
   color: inherit;
   font: inherit;
+  font-weight: var(--msui-weight-strong);
   cursor: pointer;
   background: none;
   border: 0;
   flex: none;
-  font-weight: 600;
 
   &:hover {
     background: var(--msui-control-hover);

@@ -7,8 +7,10 @@
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { DomCounts, flush } from '@molstar/ui/dom';
+import { isMac } from '@molstar/ui/commands/keys';
+import { DomCounts, domView, flush } from '@molstar/ui/dom';
 import { findView, viewOpen } from '@molstar/ui/shell/layout';
+import { viewMenu } from '@molstar/ui/shell/view-menu';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec } from '../index.js';
 import { loadExportPanel } from '../views/export/export-view.js';
@@ -38,6 +40,61 @@ const railLabels = (root: Element) =>
   [...root.querySelectorAll('nav button[aria-label]')].map((b) => b.getAttribute('aria-label'));
 
 describe('the shell', () => {
+  it('the panels an extension contributes (card parts) are the person’s to move; the viewer’s own stay put', async () => {
+    const d = DefaultStructViewerSpec();
+    const m = await mountViewer(plugin, {
+      ...d,
+      places: [
+        ...d.places,
+        { place: 'card', id: 'ext.card.plot', label: 'Plot', icon: 'layout-grid', view: domView(() => null) },
+      ],
+    });
+    close = m.close;
+    const shell = m.viewer.shell;
+    expect(shell.mayMove('ext.card.plot')).toBe(true);
+    expect(shell.mayMove('core.tab.scene')).toBe(false);
+    shell.show('ext.card.plot');
+    shell.show('core.tab.scene');
+    flush();
+    const rows = (ref: string) => viewMenu(shell, ref).map((i) => i.id);
+    expect(rows('ext.card.plot')).toEqual(expect.arrayContaining(['float', 'move-to']));
+    expect(rows('core.tab.scene')).not.toContain('float');
+    // the person's move of a built-in panel is refused; the viewer's own calls still move it
+    expect(shell.move('core.tab.scene', { kind: 'edge', home: 'left' }, { by: 'person' })).toMatchObject({
+      refused: 'cannotMove',
+    });
+    expect(shell.move('ext.card.plot', { kind: 'edge', home: 'left' }, { by: 'person' })).toBeUndefined();
+    expect(findView(shell.layout.value, 'ext.card.plot')!.group.id).not.toBe('right');
+  });
+
+  it('the viewer’s own views cannot be removed by the person (no ✕, no Remove row); an extension’s card can', async () => {
+    const d = DefaultStructViewerSpec();
+    const m = await mountViewer(plugin, {
+      ...d,
+      places: [
+        ...d.places,
+        { place: 'card', id: 'ext.card.plot', label: 'Plot', icon: 'layout-grid', view: domView(() => null) },
+      ],
+    });
+    close = m.close;
+    const shell = m.viewer.shell;
+    for (const id of ['core.tab.home', 'core.tab.scene']) {
+      expect(shell.view(id)?.removable, id).toBe(false);
+      expect(shell.close(id, { by: 'person' })).toEqual({ refused: 'cannotRemove', ref: id });
+    }
+    expect(shell.view('ext.card.plot')?.removable).toBeUndefined();
+    shell.show('core.tab.home');
+    flush();
+    const buttons = (ref: string) =>
+      [...m.el.querySelectorAll(`[data-msui-view="${ref}"] header button`)].map((b) => b.getAttribute('aria-label'));
+    expect(buttons('core.tab.home')).not.toContain('Close Home');
+    shell.show('ext.card.plot');
+    flush();
+    expect(buttons('ext.card.plot')).toContain('Close Plot');
+    expect(viewMenu(shell, 'core.tab.home').map((i) => i.id)).not.toContain('hide');
+    expect(shell.close('ext.card.plot', { by: 'person' })).toBeUndefined();
+  });
+
   it("F-SHELL-1, F-SHELL-4, Home's session line, the first render: one mount from empty to loaded", async () => {
     // performance: the default spec's first render in one frame, and nothing more on the next
     const before = DomCounts.render;
@@ -85,10 +142,10 @@ describe('the shell', () => {
     flush();
     const group = findView(m.viewer.shell.layout.value, 'core.tab.scene')!.group;
     expect(group.active).toBe('core.tab.scene');
-    expect(group.collapsed).toBeFalsy();
+    expect(group.fold).toBeUndefined();
     m.el.querySelector<HTMLButtonElement>('nav button[aria-label="Scene"]')!.click();
     flush();
-    expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')!.group.collapsed).toBe(true);
+    expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')!.group.fold?.by).toBe('person');
     // an unknown view is refused with its code
     const r = await plugin.commands.run('view.open', { view: 'nope' });
     expect(r).toMatchObject({ ok: false, detail: { code: 'struct.viewer.unknown-view' } });
@@ -111,6 +168,44 @@ describe('the shell', () => {
     // nothing the person hid; the on-demand panels (Story, a plot) hidden until asked for (shell §2, hidden views)
     const shell = m.viewer.shell;
     expect(shell.hiddenViews.value.filter((id) => !shell.view(id)?.onDemand)).toHaveLength(0);
+  });
+
+  it("view.back, view.reset-layout and view.undo-layout are the shell's: its titles and icons; a reset the shell's layout undo takes back", async () => {
+    const m = await mountViewer(plugin);
+    close = m.close;
+    const shell = m.viewer.shell;
+    const labels = shell.labels;
+    expect(plugin.commands.get('view.back')).toMatchObject({ title: labels.backTitle, icon: 'chevron-left' });
+    expect(plugin.commands.get('view.reset-layout')).toMatchObject({
+      title: labels.resetLayoutTitle,
+      icon: 'list-restart',
+    });
+    shell.close('core.tab.snapshots');
+    const r = await plugin.commands.run('view.reset-layout', {}, { origin: 'person' });
+    expect(r).toMatchObject({ ok: true, message: labels.layoutResetMessage });
+    expect(shell.hiddenViews.value).not.toContain('core.tab.snapshots');
+    // the person's reset is one layout step back (ui shell §2, Resets): the shell's view.undo-layout, its title and key
+    expect(plugin.commands.get('view.undo-layout')).toMatchObject({
+      title: labels.undoLayout,
+      shortcut: { key: 'z', mod: true, alt: true },
+    });
+    expect(await plugin.commands.run('view.undo-layout', {}, { origin: 'person' })).toMatchObject({
+      ok: true,
+      message: labels.layoutUndoneMessage,
+    });
+    expect(shell.hiddenViews.value).toContain('core.tab.snapshots');
+    // its key on the viewer runs it, no other command (mod+Z is History's undo): reset again, the key takes it back
+    expect(plugin.commands.shortcuts(plugin.commands.get('view.undo-layout')!)).toEqual([
+      { key: 'z', mod: true, alt: true },
+    ]);
+    await plugin.commands.run('view.reset-layout', {}, { origin: 'person' });
+    expect(shell.hiddenViews.value).not.toContain('core.tab.snapshots');
+    const root = m.el.querySelector<HTMLElement>('.msui-root')!;
+    key(root, 'z', isMac() ? { metaKey: true, altKey: true } : { ctrlKey: true, altKey: true });
+    await m.viewer.settle();
+    expect(shell.hiddenViews.value).toContain('core.tab.snapshots');
+    // nothing to go back to: refused with its reason, the command's `when`
+    expect(plugin.commands.get('view.back')!.when?.({} as never)).toBe(labels.noBack);
   });
 
   it('F-SHELL-6: every side panel docks as Scene does: on the rail while open, another panel over it keeps it, ✕ back', async () => {

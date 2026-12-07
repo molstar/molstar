@@ -243,7 +243,7 @@ function Results(props: { query: string }) {
         <TextInput search value={props.query} aria-label="Search commands" />
       </div>
       <div class="mk-cmd-part mk-cmd-list" role="listbox" aria-label="Commands">
-        <div class="msui-list">
+        <div>
           {results.map((r) => (
             <ViewRow
               role="option"

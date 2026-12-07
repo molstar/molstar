@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The selection's chrome over the canvas, with no DOM (viewer › Selection › Bar, menus): the selection bar (the
-// summary as a menu, Color, Show as, Hide, Clear), "Selection cleared" with Restore in its place after a clear (a toast,
-// its time held on hover and focus), the tool's hint while a tool is on, the atom menu and the canvas menu. Every entry
-// runs its command; the views draw.
+// The selection's chrome over the canvas, with no DOM (viewer › Selection › Bar, menus): the selection bar (its words
+// focus it, Clear, Color, Show as, Hide, the selection's menu on ⋯), "Selection cleared" with Restore in its place after
+// a clear (a toast, its time held on hover and focus), the tool's hint while a tool is on, the atom menu, the selection's
+// menu on a thing in it and the canvas menu. Every entry runs its command; the views draw.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
@@ -22,6 +22,9 @@ import {
 import type {} from '@molstar/struct-plugin/default';
 import { LayerColors, ShowTypes } from './selection-words.js';
 import { hexOf as hex } from '../volume/volume-words.js';
+
+/** What the bar reads of the selection's summary. */
+export type SelectionSummaryLike = StructPlugin['models']['selection']['summary']['value'];
 
 /** What the bar shows: the selection's actions, Restore after a clear, or nothing. */
 export type BarState = { readonly kind: 'bar'; readonly label: string } | { readonly kind: 'restore' } | undefined;
@@ -45,6 +48,39 @@ export interface SelectionBarHost {
 
 const SelectionView = 'core.tab.selection';
 
+/** What a row runs, wrapped: the selection's menu checks the selection is still there first. */
+type Guard = (f: () => unknown) => () => void;
+const run: Guard = (f) => () => void f();
+
+/** A target's resolution failing with these is a real "not in it": a pick of no structure, a node gone. */
+const NotThere = new Set(['struct.target.no-structure', 'struct.scene.not-found']);
+
+/**
+ * Whether a target has atoms in the selection (viewer › Selection › Menus): the selection's menu on the canvas, a
+ * scene node's Focus. Any other failure of the check is false too, but said in the log
+ * (`struct.viewer.selection-check-failed`, a warning): never hidden.
+ */
+export function holdsSelection(plugin: StructPlugin, target: Target): boolean {
+  const summary = plugin.models.selection.summary.value;
+  if (summary.empty || summary.count.atoms === 0) return false;
+  try {
+    const both = plugin.targets.resolve({
+      ...(target.structures ? { structures: target.structures } : {}),
+      select: { combine: 'intersect', of: [target.select, { selection: true }] },
+    });
+    return both.count.atoms > 0;
+  } catch (e) {
+    const code = (e as { code?: unknown } | undefined)?.code;
+    if (typeof code === 'string' && NotThere.has(code)) return false;
+    plugin.models.log.write({
+      text: `Could not tell whether it is in the selection: ${e instanceof Error ? e.message : String(e)}`,
+      kind: 'warning',
+      code: 'struct.viewer.selection-check-failed',
+    });
+    return false;
+  }
+}
+
 export class SelectionBarModel {
   readonly #host: SelectionBarHost;
   readonly #restore = new State(false);
@@ -57,6 +93,8 @@ export class SelectionBarModel {
   #timers: NonNullable<SelectionBarHost['timers']>;
   #now: () => number;
   readonly state: ReadonlyState<BarState>;
+  /** The selection's summary (any kind): the bar's words and its count. */
+  readonly summary: ReadonlyState<SelectionSummaryLike>;
   /** How long Restore stays after a clear (ms): its toast's band drains over it (styles §8.5). */
   readonly restoreMs: number;
   /** The tool on, as its chip says it (plugin › Tools › Tool mode): name, what to click, what it has so far. */
@@ -72,6 +110,7 @@ export class SelectionBarModel {
     this.#host = host;
     const { plugin } = host;
     const summary = plugin.models.selection.summary;
+    this.summary = summary;
     const timers = host.timers ?? {
       setTimeout: (f, ms) => setTimeout(f, ms),
       clearTimeout: (id) => clearTimeout(id as never),
@@ -97,8 +136,18 @@ export class SelectionBarModel {
         if (this.#timer !== undefined) timers.clearTimeout(this.#timer);
       },
     );
+    // the words read only by what draws them (a getter: plugin › Selection, Words)
     this.state = derive([summary, this.#restore], (v, restore) =>
-      !v.empty ? { kind: 'bar', label: v.label } : restore ? { kind: 'restore' } : undefined,
+      !v.empty
+        ? {
+            kind: 'bar',
+            get label() {
+              return v.label;
+            },
+          }
+        : restore
+          ? { kind: 'restore' }
+          : undefined,
     );
     this.atoms = derive(summary, (v) =>
       v.empty || (v.atoms && !v.others)
@@ -135,6 +184,8 @@ export class SelectionBarModel {
   /** Show as: the Selection panel at its Show as card (as Color opens Color's), not the command menu. */
   showAs = () => this.#run('view.show-section', { view: SelectionView, section: 'show-as' });
   hide = () => this.#run('representation.hide', { target: 'selection' });
+  /** A press on the bar's words: the camera to the selection (the menu's Focus). */
+  focus = () => this.#run('focus.set', { target: 'selection' });
   clear = () => this.#run('selection.clear');
   /**
    * The pointer or the focus on Restore's toast (true) holds its time; leaving (false) runs the rest (styles §8.5, the
@@ -162,6 +213,13 @@ export class SelectionBarModel {
   }
 
   restore = () => this.#run('selection.previous');
+  /** Restore's ✕ (status §1: a notice with an action has one): the toast goes now, its time with it. */
+  dismissRestore() {
+    if (this.#timer !== undefined) this.#timers.clearTimeout(this.#timer);
+    this.#timer = undefined;
+    this.#held = false;
+    this.#restore.set(false);
+  }
   endTool = () => this.#run('tool.clear');
   /** Another mode of the tool on (its kind): the tool again in that mode. */
   toolMode = (value: string) => {
@@ -170,7 +228,7 @@ export class SelectionBarModel {
     return undefined;
   };
 
-  /** The summary's menu on the bar: Focus, then rows that open their section in Selection, then More in Selection. */
+  /** The selection's menu (the bar's ⋯): Focus, then rows that open their section in Selection, then More in Selection. */
   menu(): ContextMenuItem[] {
     const section = (id: string, label: string, s: string, icon: ContextMenuItem['icon']): ContextMenuItem => ({
       id,
@@ -193,6 +251,90 @@ export class SelectionBarModel {
         run: () => void this.#run('view.open', { view: SelectionView }),
       },
     ];
+  }
+
+  /**
+   * Color…: a swatch per color, `representation.color` on the target (an atom's, the selection); `on` wraps each run
+   * (the selection's menu: `#ifSelected`).
+   */
+  #colorRow(target: TargetInput, on: Guard = run): ContextMenuItem {
+    return {
+      id: 'color',
+      label: 'Color…',
+      icon: 'palette',
+      items: LayerColors.map(([color, label]) => ({
+        id: `c${color}`,
+        label,
+        picture: { color: hex(color) },
+        run: on(() => this.#run('representation.color', { target, color })),
+      })),
+      run() {},
+    };
+  }
+
+  /** Show as…: a row per representation type, `representation.set` on the target. */
+  #showAsRow(target: TargetInput, on: Guard = run): ContextMenuItem {
+    return {
+      id: 'show-as',
+      label: 'Show as…',
+      icon: 'shapes',
+      items: ShowTypes.map(([type, label]) => ({
+        id: type,
+        label,
+        run: on(() => this.#run('representation.set', { target, type })),
+      })),
+      run() {},
+    };
+  }
+
+  /**
+   * Whether the atom under the pointer is in the selection: a right-click there opens the selection's menu (viewer ›
+   * Selection › Menus). The picked atom, never the whole pick (a residue sharing one selected atom, a chain with one
+   * selected residue: their Color… would color something else than what was pointed at).
+   */
+  holds(atom: Target): boolean {
+    return holdsSelection(this.#host.plugin, atom);
+  }
+
+  /**
+   * A row of the selection's menu runs only while the selection has atoms: cleared while the menu was open, it says so
+   * in the log (`struct.selection.empty`, the selection's own words) rather than failing in its command.
+   */
+  #ifSelected: Guard = (f) => () => {
+    const { plugin } = this.#host;
+    const selection = plugin.models.selection;
+    if (selection.summary.value.empty || selection.summary.value.count.atoms === 0) {
+      plugin.models.log.write({
+        text: selection.noAtoms() ?? 'The selection is empty: select something first',
+        kind: 'warning',
+        code: 'struct.selection.empty',
+      });
+      return;
+    }
+    void f();
+  };
+
+  /** The selection in the bar's words ("3 residues"): the selection's menu's title. */
+  get label(): string {
+    return this.#host.plugin.models.selection.summary.value.label;
+  }
+
+  /**
+   * The selection's menu on a thing in it (viewer › Selection › Menus, context-menu §3 `inSelection`): every row acts on
+   * the set (`target: 'selection'`): Focus, Color…, Show as…, Hide, then the summary's rows after its Focus.
+   */
+  selectionMenu(): ContextMenuItem[] {
+    const has = (id: string) => this.#host.plugin.commands.get(id) !== undefined;
+    const on = this.#ifSelected;
+    const [, ...rest] = this.menu();
+    const rows: (ContextMenuItem | false)[] = [
+      { id: 'focus', label: 'Focus', icon: 'focus', run: on(() => this.#run('focus.set', { target: 'selection' })) },
+      has('representation.color') && this.#colorRow('selection', on),
+      has('representation.set') && this.#showAsRow('selection', on),
+      has('representation.hide') && { id: 'hide', label: 'Hide', icon: 'eye-off', run: on(() => this.hide()) },
+      ...rest,
+    ];
+    return rows.filter((r): r is ContextMenuItem => !!r);
   }
 
   /**
@@ -224,29 +366,8 @@ export class SelectionBarModel {
         icon: 'locate',
         run: run('focus.set', { target, frame: false }),
       },
-      has('representation.color') && {
-        id: 'color',
-        label: 'Color…',
-        icon: 'palette',
-        items: LayerColors.map(([color, label]) => ({
-          id: `c${color}`,
-          label,
-          picture: { color: hex(color) },
-          run: run('representation.color', { target, color }),
-        })),
-        run() {},
-      },
-      has('representation.set') && {
-        id: 'show-as',
-        label: 'Show as…',
-        icon: 'shapes',
-        items: ShowTypes.map(([type, label]) => ({
-          id: type,
-          label,
-          run: run('representation.set', { target, type }),
-        })),
-        run() {},
-      },
+      has('representation.color') && this.#colorRow(target),
+      has('representation.set') && this.#showAsRow(target),
       has('tool.set') &&
         has('measurement.start') &&
         atom !== undefined && {
@@ -306,7 +427,7 @@ export class SelectionBarModel {
       has('selection.clear') && {
         id: 'clear',
         label: 'Clear selection',
-        icon: 'x',
+        icon: 'square-dashed-x',
         ...(empty ? { disabled: 'Nothing is selected' } : {}),
         run: run('selection.clear'),
       },

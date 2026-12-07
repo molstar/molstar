@@ -7,6 +7,8 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { CommandManager } from '../../commands/manager.js';
+import { shellCommands } from '../shell-commands.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ActionFooter } from '../../components/action-footer/action-footer.js';
 import { Button } from '../../components/button/button.js';
@@ -19,7 +21,7 @@ import { TextInput } from '../../components/text-input/text-input.js';
 import type { ToolbarGroup } from '../../components/toolbar/toolbar.js';
 import { type Child, domView, For, onCleanup, Show } from '../../dom/index.js';
 import { GlassEmptyMark } from '../../stage/glass-empty-mark.js';
-import { BandPlaceholder, StagePlaceholder, structureLines } from '../../stage/placeholders.js';
+import { BandPlaceholder, StagePlaceholder, standInLines } from '../../stage/placeholders.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { StageToolbar } from '../../stage/toolbar.js';
@@ -31,6 +33,7 @@ import { type PanePort, ShellModel, type ShellOptions, type ShellViewDef } from 
 import { type ShellBusy, ShellView } from '../shell-view.js';
 import { SectionList } from '../section-list.js';
 import { ViewEmpty, ViewFooter, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '../view-frame.js';
+import { StandInBackground } from '../../_stories/support.js';
 
 // Generic views for the shell's stories: what an app (or an extension) contributes, written only with the view
 // primitives (shell foundations, styles §8): no padding, gaps or type of their own.
@@ -73,7 +76,7 @@ function HomeView() {
         Nothing is open yet. Open a file, or drop one anywhere.
       </ViewEmpty>
       <ViewHeading>Recent</ViewHeading>
-      <div class="msui-list">
+      <div>
         {['session-03.json', 'notes.md', 'survey.csv'].map((name) => (
           <div class="msui-row">
             <span class="msui-slot">
@@ -96,7 +99,7 @@ function LayersView() {
         <TextInput value={filter} onInput={(v) => filter.set(v)} placeholder="Filter layers" />
         <Button variant="ghost" size="sm" icon={<Icon name="plus" />} title="Add a layer" />
       </ViewToolbar>
-      <div class="msui-list" role="tree" aria-label="Layers">
+      <div role="tree" aria-label="Layers">
         <For each={shown} by={(l) => l.name}>
           {(l) => (
             // Cut off, its name and description show whole in a card beside the view (the shell's side tooltip).
@@ -108,7 +111,16 @@ function LayersView() {
               icon={l.icon}
               label={l.name}
               description={l.description}
-              trailing={<Button variant="ghost" size="xs" icon={<Icon name="eye" />} title={`Hide ${l.name}`} />}
+              trailing={
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  icon={<Icon name="eye" />}
+                  title={`Visibility of ${l.name}`}
+                  pressed
+                  data-eye=""
+                />
+              }
             />
           )}
         </For>
@@ -151,7 +163,7 @@ function HelpView() {
   return (
     <ViewStack>
       <ViewHeading>Keys</ViewHeading>
-      <div class="msui-list">
+      <div>
         {[
           ['F6', 'Next region'],
           ['Esc', 'Close the innermost'],
@@ -373,7 +385,6 @@ function DemoStage(props: {
   toolbars: DemoToolbars;
   /** Its status line's scope: its pane's messages, and with `rest` the rest (the one line that takes it). */
   rest?: boolean;
-  top?: () => Child;
   colors?: readonly string[];
   /** The toolbar only while the pane is active, hovered or focused (its port's status: the stage decides). */
   activeOnly?: boolean;
@@ -389,15 +400,15 @@ function DemoStage(props: {
   return (
     <Stage
       model={stage}
+      canvasLabel="Stand-in view"
       emptyMark={GlassEmptyMark}
-      top={props.top?.()}
       canvas={
         <Show
           when={stage.empty}
           fallback={() => (
             <StagePlaceholder
               colors={props.colors}
-              onHover={(i) => stage.setHover(i === undefined ? [] : structureLines(i))}
+              onHover={(i) => stage.setHover(i === undefined ? [] : standInLines(i))}
             />
           )}
         >
@@ -413,7 +424,7 @@ function DemoStage(props: {
   );
 }
 
-/** Another look a stage view's instance: its chains' colors by its key. */
+/** Another look a stage view's instance: its groups' colors by its key. */
 const PaneColors: readonly (readonly string[])[] = [
   ['#5fae8b', '#c98a4b', '#7b74c9'],
   ['#c56b8a', '#5b9bd6', '#d1b04a'],
@@ -421,8 +432,8 @@ const PaneColors: readonly (readonly string[])[] = [
 ];
 
 /**
- * The demo's stage views (shell §2.1): a stage beside the app's (`stage`, one a key, its own model), a sequence for the
- * top (overlaid or split by the shell's option), a panel for a pane beside the stage.
+ * The demo's stage views (shell §2.1): a stage beside the app's (`stage`, one a key, its own model), a sequence for a
+ * band along the stage's top (shell §2.1, Bands), a panel for a pane beside the stage.
  */
 function stageViews(
   shell: ShellModel,
@@ -442,7 +453,7 @@ function stageViews(
       instances: 'many',
       fill: true,
       render: domView(({ ctx }) => {
-        const model = new StageModel({ empty: false });
+        const model = new StageModel({ empty: false, background: StandInBackground });
         onCleanup(() => model.dispose());
         const name = `Stage ${(ctx.key ?? '').toUpperCase()}`;
         // Its title to the layout (its port: tabs, a window's header); its stage to the app's map (a shared toolbar).
@@ -466,7 +477,7 @@ function stageViews(
       id: 'sequence',
       title: 'Sequence',
       icon: 'panel-top',
-      home: 'top',
+      home: 'band',
       fill: true,
       render: domView(() => <BandPlaceholder rows={2} length={160} selection={[11, 18]} />),
     },
@@ -508,9 +519,10 @@ export interface DemoOptions extends ShellOptions {
 /** A shell with the demo's views, sections and rail items, in a box of the given size. */
 export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
   const o = props.options ?? {};
-  const shell = new ShellModel(o);
+  // the demo plays the layout: every view movable unless a story says `chosen` (docking L1)
+  const shell = new ShellModel({ moves: 'all', ...o });
   const toolbars = o.toolbars ?? 'pane';
-  const stage = new StageModel({ empty: o.empty ?? false });
+  const stage = new StageModel({ empty: o.empty ?? false, background: StandInBackground });
   const status = new StatusModel();
   onCleanup(() => {
     stage.dispose();
@@ -580,6 +592,14 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
     },
   ]);
   o.setup?.(shell);
+  // As a host does: the shell's commands with a command manager (their default keys, as ⌥⌘Z for undo), the shell's
+  // keydowns forwarded to it.
+  const commands = new CommandManager<unknown>({
+    context: new State<unknown>({}).asReadonly,
+    formats: { get: () => undefined },
+  });
+  onCleanup(commands.register(shellCommands(shell)));
+  onCleanup(() => commands.retire());
   // A shared toolbar acts on the active pane: the app's entry for it (`PaneMap`), the shell saying only which pane.
   const activeTarget = (): CameraTarget | undefined => {
     const a = panes.active.value;
@@ -596,11 +616,14 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
   return (
     <div
       data-msui-theme={derive(theme, (t) => (t === 'auto' ? undefined : t))}
+      onKeyDown={(e: KeyboardEvent) => {
+        if (commands.handleKey(e)) e.preventDefault();
+      }}
       style={`width: ${o.width ?? '100%'}; height: ${o.height ?? '100vh'}; display: flex; background: var(--msui-bg); color: var(--msui-text);`}
     >
       <ShellView
         shell={shell}
-        main={({ top, pane }) => {
+        main={({ pane }) => {
           // The app's content as a pane: its title to the layout, its stage to the app's map.
           onCleanup(pane.setTitle('Stage A'));
           onCleanup(panes.set('content', { stage, title: 'Stage A' }));
@@ -613,7 +636,6 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
               toolbars={toolbars}
               port={pane}
               rest={toolbars === 'pane'}
-              top={top}
               activeOnly={o.activeOnly}
             />
           );

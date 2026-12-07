@@ -10,13 +10,12 @@
 import { listHeight } from '@molstar/ui/components/virtual-list/virtual-list';
 import { until } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { findView } from '@molstar/ui/shell/layout';
+import { BandMaxShare, findView } from '@molstar/ui/shell/layout';
 import { flush } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { BandMaxShare } from '../bands.js';
 import { inkProperties, LegendRowPx } from '../views/sequence/band-view.js';
 import { loadSequenceBand, loadGroupInspectors, mountSequenceBand } from '../views/sequence/sequence-band.js';
 import { sequenceMenu } from '../views/sequence/sequence-menu.js';
@@ -68,6 +67,8 @@ const settle = async () => {
   await microtasks();
 };
 const band = () => m!.el.querySelector<HTMLElement>('[data-msui-view="core.top.sequence"]');
+/** The band's size as the shell draws it now (its content's, capped, or the size the person keeps). */
+const drawn = () => m!.viewer.shell.bands.boxOf('core.top.sequence')?.size;
 const scene = () => m!.el.querySelector('[data-msui-view="core.tab.scene"]') as HTMLElement;
 const sequenceRow = () =>
   [...scene().querySelectorAll<HTMLElement>('[role="treeitem"]')].find((r) => r.textContent?.startsWith('Sequence'))!;
@@ -130,16 +131,43 @@ describe('the band', () => {
     expect(findView(m.viewer.shell.layout.value, 'core.top.sequence')).toBeDefined();
   });
 
+  it('pushes the canvas: the stage starts below it (nothing framed under it); folded, its button heads the top-right column', async () => {
+    stubCanvas();
+    m = await mountViewer(plugin);
+    m.viewer.shell.setArea(1000, 900);
+    await load1cbs(plugin);
+    await settle();
+    const shell = m.viewer.shell;
+    const size = shell.bands.boxOf('core.top.sequence')!.size;
+    expect(size).toBeGreaterThan(0);
+    const stage = m.el.querySelector<HTMLElement>('[data-msui-stage]')!;
+    // pushing the canvas: the content's box starts below it, so the stage needs no inset past it
+    expect(shell.bands.modeOf('core.top.sequence')).toBe('push');
+    expect(shell.contentRect.value.y).toBe(size);
+    expect(stage.style.getPropertyValue('--msui-stage-inset-top') || '0px').toBe('0px');
+    shell.bands.fold('core.top.sequence', true);
+    await settle();
+    expect(shell.contentRect.value.y).toBe(0);
+    const column = stage.querySelector('[data-msui-stage-top-right]')!;
+    const button = column.querySelector('[data-band-fold="unfold"] button')!;
+    expect(button.getAttribute('aria-label')).toBe('Unfold Sequence');
+    // the first thing in the column, no stack of the shell's over it
+    expect(column.firstElementChild?.contains(button) || column.children[1]?.contains(button)).toBe(true);
+    expect(m.el.querySelector('[data-msui-bands] [data-band-stack]')).toBeNull();
+    (button as HTMLButtonElement).click();
+    await settle();
+    expect(shell.bands.folded()).toEqual([]);
+  });
+
   it("its pointer relayed to the canvas's hover label: a move over the band shows the label (one relayed a frame), its leaving and its going hide it", async () => {
     stubCanvas();
     await load1cbs(plugin);
     m = await mountViewer(plugin);
     await settle();
+    // the shell's band relays its pointer (ui shell §2.1, Bands: `relayHover`), from the pointer's coming in
+    const section = () => m!.el.querySelector<HTMLElement>('[data-band="core.top.sequence"]')!;
     const el = () => band()!.querySelector<HTMLElement>('[data-struct-sequence-band]')!;
-    const relay = m.el.querySelector<HTMLElement>('[data-struct-hover-relay]')!;
-    expect(relay.hasAttribute('data-msui-hover-source')).toBe(true);
-    // the relay is the stage's (outside the band's pane)
-    expect(band()!.contains(relay)).toBe(false);
+    section().dispatchEvent(new MouseEvent('pointerenter', { clientX: 40, clientY: 12 }));
     const label = () => m!.el.querySelector<HTMLElement>('[class*="hover-label-label"]')!;
     const shown = () => label().getAttribute('aria-hidden') !== 'true';
     const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -151,8 +179,12 @@ describe('the band', () => {
     await frame();
     await frame();
     expect(shown()).toBe(true);
+    // the relay is the stage's (outside the band's pane): a hover source the shell put in it
+    const relay = m.el.querySelector<HTMLElement>('[data-msui-stage] [data-msui-hover-relay]')!;
+    expect(relay.hasAttribute('data-msui-hover-source')).toBe(true);
+    expect(section().contains(relay)).toBe(false);
     // the pointer leaving the band: hidden a frame later (`HoverFollower` waits a frame, not a time)
-    el().dispatchEvent(new MouseEvent('pointerleave', { clientX: 44, clientY: 12 }));
+    section().dispatchEvent(new MouseEvent('pointerleave', { clientX: 44, clientY: 12 }));
     await frame();
     await frame();
     expect(shown()).toBe(false);
@@ -241,14 +273,18 @@ describe('the band', () => {
     const content = seq.height;
     expect(content).toBeGreaterThanOrEqual(Math.ceil(s.y + s.height));
     // the legend off (the default): the tracks' height
-    expect(group()?.size).toBe(content);
+    expect(drawn()).toBe(content);
+    // another measure told to the shell (its band's own observer, a page's layout): the part's height wins
+    m.viewer.shell.bands.setContent('core.top.sequence', 500);
+    await settle();
+    expect(drawn()).toBe(content);
     // on: and the legend row
     await m.viewer.run('sequence.set-legend', { visible: true });
     await settle();
-    expect(group()?.size).toBe(content + LegendRowPx);
+    expect(drawn()).toBe(content + LegendRowPx);
     await m.viewer.run('sequence.set-legend', { visible: false });
     await settle();
-    expect(group()?.size).toBe(content);
+    expect(drawn()).toBe(content);
     // the band's own fits are no person's resize: past the write's wait, nothing kept
     const kept = () =>
       (plugin.models.settings.group('layout').value.bands as Record<string, number> | undefined)?.['core.top.sequence'];
@@ -258,10 +294,10 @@ describe('the band', () => {
     // a stage shrinking (nothing else changing): at most its share, the band scrolls; growing: its content again
     m.viewer.shell.setArea(1000, 200);
     await settle();
-    expect(group()?.size).toBe(Math.ceil(200 * BandMaxShare));
+    expect(drawn()).toBe(Math.floor(200 * BandMaxShare));
     m.viewer.shell.setArea(1000, 900);
     await settle();
-    expect(group()?.size).toBe(content);
+    expect(drawn()).toBe(content);
     for (const fn of pending.splice(0)) fn();
     await settle();
     expect(kept()).toBeUndefined();
@@ -274,12 +310,12 @@ describe('the band', () => {
     await settle();
     expect(group()?.size).toBe(150);
     // its resize bar's double-click (ui's shell §3.3): back to what its content wants, the kept height forgotten
-    const bar = m.el.querySelector(`[data-node="${group()!.id}"] > [role="separator"]`)!;
+    const bar = m.el.querySelector('[data-band="core.top.sequence"] > [role="separator"]')!;
     bar.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     await settle();
     for (const fn of pending.splice(0)) fn();
     await settle();
-    expect(group()?.size).toBe(content);
+    expect(drawn()).toBe(content);
     expect(kept()).toBeUndefined();
     await plugin.commands.run('settings.set', { area: 'layout', values: { bands: {} } } as never);
   });
@@ -319,15 +355,15 @@ describe('the band', () => {
     rowPx = 22;
     await m.viewer.run('sequence.set-legend', { visible: true });
     await settle();
-    expect(group()?.size).toBe(content + 22);
+    expect(drawn()).toBe(content + 22);
     // wrapped to two lines: the observer tells it
     rowPx = 44;
     for (const cb of observed) cb();
     await settle();
-    expect(group()?.size).toBe(content + 44);
+    expect(drawn()).toBe(content + 44);
     await m.viewer.run('sequence.set-legend', { visible: false });
     await settle();
-    expect(group()?.size).toBe(content);
+    expect(drawn()).toBe(content);
     height.mockRestore();
     vi.unstubAllGlobals();
   });
@@ -347,7 +383,7 @@ describe('the band', () => {
     await settle();
     const group = () => findView(m!.viewer.shell.layout.value, 'core.top.sequence')?.group;
     // shown at its content's height, or the part's while none is known
-    expect(group()?.size).toBeGreaterThan(0);
+    expect(drawn()).toBeGreaterThan(0);
     m.viewer.shell.resize(group()!.id, 150);
     runTimers();
     await settle();

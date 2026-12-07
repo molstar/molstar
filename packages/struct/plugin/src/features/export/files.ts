@@ -15,13 +15,14 @@ import { Asset } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { LoadedStructure } from '../../commands/adapter.js';
 import type { Cmd } from '../../commands/table.js';
+import { runOrigin } from '../../commands/runner.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { StructFile } from '../../engine/ports.js';
 import { tipOf } from '../../models/scene-cells.js';
 import { optional } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import type { PolicyAssetManager } from '../../security/assets.js';
-import { readOriginOf, type StructOrigin } from '../../security/codes.js';
+import { readOriginOf } from '../../security/codes.js';
 import type { SavedFile } from '../../session/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 
@@ -192,8 +193,8 @@ export function exportFileCommands(ctx: StructFeatureContext): StructCommand[] {
       // through the engine's asset manager: the read policy judges the server (hosts, the private network, the bounds)
       // as the run's own origin (an output runs beside the lane: no lane scope), with no credentials, aborted with it
       const assets = ctx.engine.managers.asset as Partial<PolicyAssetManager> & typeof ctx.engine.managers.asset;
-      // none given: a person's (the runner's default)
-      const origin = readOriginOf((options.origin as StructOrigin | undefined) ?? 'person');
+      // who asked as the runner reads it (`runOrigin`: a run given a scope only is its scope's, none a person's)
+      const origin = readOriginOf(runOrigin(options));
       const scoped = assets.forScope ? assets.forScope({ origin }) : assets;
       const read = (url: string, body?: string) =>
         scoped

@@ -120,7 +120,7 @@ function ListView() {
         <TextInput value={filter} onInput={(v) => filter.set(v)} placeholder="Filter" aria-label="Filter" />
         <Button variant="ghost" size="sm" icon={<Icon name="plus" />} title="Add a layer" />
       </ViewToolbar>
-      <div class="msui-list" role="list">
+      <div role="list">
         <For each={shown} by={(n) => n}>
           {(name) => (
             <div class="msui-row" role="listitem">
@@ -128,7 +128,14 @@ function ListView() {
                 <Icon name="layers" />
               </span>
               <span>{name}</span>
-              <Button variant="ghost" size="xs" icon={<Icon name="eye" />} title={`Hide ${name}`} />
+              <Button
+                variant="ghost"
+                size="xs"
+                icon={<Icon name="eye" />}
+                title={`Visibility of ${name}`}
+                pressed
+                data-eye=""
+              />
             </div>
           )}
         </For>
@@ -161,7 +168,7 @@ function ErrorView() {
     <ViewStack>
       <ViewError action={<Button size="xs">Retry</Button>}>Could not load the layers.</ViewError>
       <ViewHeading>Kept from before</ViewHeading>
-      <div class="msui-list">
+      <div>
         {items.slice(0, 3).map((name) => (
           <div class="msui-row">
             <span class="msui-slot">
@@ -202,9 +209,9 @@ function ComposedView() {
         <TextInput value="" placeholder="Search" aria-label="Search" />
         <Button variant="ghost" size="sm" icon={<Icon name="plus" />} title="Add" />
       </ViewToolbar>
-      <div class="msui-list">
+      <div>
         {[
-          ['Distance', '12.40 Å'],
+          ['Distance', '12.40 nm'],
           ['Angle', '104.5°'],
         ].map(([name, value]) => (
           <div class="msui-row">
@@ -257,7 +264,8 @@ let next = 0;
 function Framed(props: { view: () => Child; options?: FrameOptions }) {
   const o = props.options ?? {};
   const placement = o.placement ?? 'docked';
-  const shell = new ShellModel();
+  // its ⋯ shows the layout rows: the view movable (docking L1)
+  const shell = new ShellModel({ moves: 'all' });
   const id = `story-view-${next++}`;
   const def: ShellViewDef = {
     id,
@@ -342,12 +350,12 @@ export const Headers = stage(() => (
       />
     </Labelled>
     <Labelled label="Its kind (muted, before the actions)">
-      <Framed view={Paragraph} options={{ height: 120, title: 'Polymer', kind: 'Representation', actions: true }} />
+      <Framed view={Paragraph} options={{ height: 120, title: 'Body', kind: 'Drawing', actions: true }} />
     </Labelled>
     <Labelled label="Narrow: the kind goes first">
       <Framed
         view={Paragraph}
-        options={{ height: 120, width: 200, title: 'Polymer of chain A', kind: 'Representation', actions: true }}
+        options={{ height: 120, width: 200, title: 'Body of strand A', kind: 'Drawing', actions: true }}
       />
     </Labelled>
     <Labelled label="A heading other than the title">
@@ -406,7 +414,7 @@ const treeRows: { name: string; description: string; level: number; icon: 'layer
 function RowsView() {
   return (
     <ViewStack>
-      <div class="msui-list" role="tree" aria-label="Layers">
+      <div role="tree" aria-label="Layers">
         {treeRows.map((r) => (
           <ViewRow
             role="treeitem"
@@ -416,7 +424,16 @@ function RowsView() {
             icon={r.icon}
             label={r.name}
             description={r.description}
-            trailing={<Button variant="ghost" size="xs" icon={<Icon name="eye" />} title={`Hide ${r.name}`} />}
+            trailing={
+              <Button
+                variant="ghost"
+                size="xs"
+                icon={<Icon name="eye" />}
+                title={`Visibility of ${r.name}`}
+                pressed
+                data-eye=""
+              />
+            }
           />
         ))}
       </div>
@@ -443,8 +460,8 @@ export const Rows = stage(() => (
 ));
 
 const mediaRows: { name: string; description: string; hue?: number }[] = [
-  { name: '1. Overview', description: '#overview · The whole complex, colored by chain', hue: 210 },
-  { name: '2. The binding site', description: '#binding-site · The ligand in its pocket', hue: 140 },
+  { name: '1. Overview', description: '#overview · The whole complex, colored by strand', hue: 210 },
+  { name: '2. The contact site', description: '#contact site · The cluster in its pocket', hue: 140 },
   { name: '3. Without a picture', description: '#bare · Its slot is kept: the names stay on one column' },
   { name: '4. A step with a very long name that does not fit', description: '#long · Both lines fade', hue: 20 },
 ];
@@ -458,9 +475,9 @@ function Picture(props: { hue: number }) {
 }
 
 function MediaRowsView(props: { size: 'md' | 'lg' }) {
-  const picked = new State('2. The binding site');
+  const picked = new State('2. The contact site');
   return (
-    <div class="msui-list" role="listbox" aria-label="Snapshots">
+    <div role="listbox" aria-label="Snapshots">
       {mediaRows.map((r) => (
         <ViewRow
           role="option"

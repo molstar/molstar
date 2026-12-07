@@ -22,6 +22,7 @@ import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
 import { type Child, For, Show, uniqueId } from '@molstar/ui/dom';
 import { RowOptions, ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
 import type { MeasurementInfo } from '@molstar/struct-plugin/default';
+import { Eye } from '../scene/scene-eye.js';
 import { MeasureKinds, type MeasureKindRow, type MeasureSectionModel } from './measure-model.js';
 
 /** A form of options: each row's edit a transaction of its own (a slider's drag: one step). */
@@ -44,7 +45,7 @@ function Points(props: { model: MeasureSectionModel }) {
   ) as HTMLElement;
   toggle.setAttribute('aria-keyshortcuts', 'M');
   return (
-    <div class="msui-list" data-picked="">
+    <div data-picked="">
       <ViewRow
         plain
         label="Points"
@@ -63,7 +64,6 @@ function Points(props: { model: MeasureSectionModel }) {
         )}
       </Show>
       <div
-        class="msui-list"
         data-picks=""
         ref={(el: HTMLElement) => reorderRows(el, '[data-grip]', (id, to) => void model.movePick(Number(id), to))}
       >
@@ -130,6 +130,7 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
   const m = derive(model.added, (l) => l.find((x) => x.ref === props.measurement));
   const kind = (x: MeasurementInfo | undefined) => MeasureKinds.find((k) => k[0] === x?.kind);
   const open = derive(model.editing, (e) => e?.ref === props.measurement);
+  const label = derive(m, (x) => (x ? `${kind(x)?.[1] ?? x.label}${x.value ? ` ${x.value}` : ''}` : ''));
   // the options toggle is a disclosure of the well under the row (aria-expanded, aria-controls)
   const optionsId = uniqueId('row-options');
   const more = (
@@ -157,7 +158,7 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
     <div data-measurement={props.measurement}>
       <ViewRow
         icon={kind(m.value)?.[2] ?? 'ruler'}
-        label={derive(m, (x) => (x ? `${kind(x)?.[1] ?? x.label}${x.value ? ` ${x.value}` : ''}` : ''))}
+        label={label}
         description={derive(m, (x) => (x ? x.points.map((p) => p.name).join(' – ') : ''))}
         trailing={
           <>
@@ -172,16 +173,10 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
               reason={derive(m, (x) => (x && !Object.keys(x.style.params).length ? 'It has no options' : undefined))}
               onClick={() => model.edit(open.value ? undefined : m.value)}
             />
-            <Button
-              variant="ghost"
-              size="xs"
-              rowState={derive(m, (x) => x?.visible === false)}
-              icon={
-                <Show when={derive(m, (x) => x?.visible === false)} fallback={() => <Icon name="eye" />}>
-                  {() => <Icon name="eye-off" />}
-                </Show>
-              }
-              title={derive(m, (x) => (x?.visible === false ? 'Hidden: show it' : 'Hide it'))}
+            {/* Scene's eye: one name, pressed while shown (ui's styles §10, an eye) */}
+            <Eye
+              visible={derive(m, (x) => x?.visible !== false)}
+              name={label}
               onClick={() => {
                 const now = m.value;
                 if (now) void model.setVisible(now, !now.visible);
@@ -217,7 +212,7 @@ export function MeasureBody(props: { model: MeasureSectionModel }) {
         {() => (
           <>
             <ViewHeading>Added</ViewHeading>
-            <div class="msui-list" data-measurements="">
+            <div data-measurements="">
               <For each={derive(model.added, (l) => l.map((m) => m.ref))} by={(r) => r}>
                 {(ref) => <AddedRow model={model} measurement={ref} />}
               </For>

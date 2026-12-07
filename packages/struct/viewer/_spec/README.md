@@ -12,10 +12,11 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `overlays.tsx`      | the canvas overlays, a corner's stack and its "N more" (Places)                                                                                                                                                         |
 | `viewer.tsx`        | `createStructViewer`, `StructViewer`: creation and disposal (Composition)                                                                                                                                               |
 | `commands.ts`       | the `view.*` commands, mounted as the `viewer` extension (Layout)                                                                                                                                                       |
-| `layout.ts`         | `LayoutKeeper`: the kept layout and the panes' places (Layout)                                                                                                                                                          |
+| `changed-marks.ts`  | `followChangedViews`: the tabs changed out of sight, marked on the shell (Layout, Changed marks)                                                                                                                        |
+| `layout.ts`         | `PanePlaces`: the panes' places and the kept layout, the shell's `keepLayout` over `layoutStore` (Layout)                                                                                                               |
 | `views.tsx`         | the default parts: the rail's tabs, the cards, the toolbar's buttons (Layout, Stage)                                                                                                                                    |
 | `views/home/`       | Home: `home-model.ts`, `home-forms.ts`, `home-view.tsx` (Home)                                                                                                                                                          |
-| `views/scene/`      | Scene: `scene-tree.ts`, its node menus `scene-menus.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene)                                                                                               |
+| `views/scene/`      | Scene: `scene-tree.ts`, its node menus `scene-menus.ts`, `scene-inspector.ts`, `scene-focus.ts`, `scene-view.tsx` (Scene), `scene-inspector-view.tsx` (its inspector), `scene-shared.tsx` (what they share)             |
 | `views/menu/`       | the command menu: `menu-model.ts`, `menu-view.tsx` (Command menu)                                                                                                                                                       |
 | `views/selection/`  | Selection: `selection-model.ts`, `selection-view.tsx`; the bar and menus: `selection-bar.ts`, `selection-bar-view.tsx` (Selection)                                                                                      |
 | `views/volume/`     | Volume: `volume-rows.ts` (Scene's rows), the chunk's `volume-inspector.ts` and `volume-view.tsx` (Volume)                                                                                                               |
@@ -24,7 +25,7 @@ code is the truth for how. Its views' sections land with their lanes (Home, Scen
 | `views/state-tree/` | the state tree page: `state-tree-model.ts` (headless), the chunk's `state-tree-page.tsx`, its loader `state-tree-view.ts` (State tree)                                                                                  |
 | `views/trajectory/` | the frames' timeline (`frames.ts`), the picked group rows and framed structures (`frame-rows.ts`), the frame row (`frame-row.tsx`), its inspector, the chip and bar (`frames-bar.tsx`, `frames-views.tsx`) (Trajectory) |
 | `stage.tsx`         | `StructStage`, `bindStage`, `toolbarGroups` (Stage)                                                                                                                                                                     |
-| `bands.ts`          | the bands over the canvas: shown, closed, their kept height (Stage)                                                                                                                                                     |
+| `bands.ts`          | the bands over the canvas on the shell's bands: when they show, their content's height told, their kept size in the store (Stage)                                                                                       |
 | `status.ts`         | `statusBridge`: the plugin's runs and tasks on the status column, the busy overlay (Stage)                                                                                                                              |
 | `playback.tsx`      | the playback bar's host pieces (Stage › Playback)                                                                                                                                                                       |
 | `ports.ts`          | `domPorts`, `frameClock`, `domMediaPort` (Ports)                                                                                                                                                                        |
@@ -52,9 +53,11 @@ like any other; what it needs that the root lacks is the plugin's to add.
 
 - **A spec is plain data** (`StructViewerSpec`): `places` (the one list of contributions: the built-ins' parts, then a
   host's or an extension's), `tabs`, `cards`, `toolbar` (`PlaceOrder`: ids, `'...'` every entry not named, in the
-  places' order, at most one), `overrides` by part id (`null` removes, an object patches), `layout`, `theme`, `splash`,
-  `badge`, `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `overlay` (Places). The default is a fresh
-  value.
+  places' order, at most one; a list without it keeps only the parts it names, where the shell's `ordered` puts the
+  others last; an id named twice counts once), `overrides` by part id (`null` removes, an object patches; the shell's
+  `ordered` and `overridden` under both, ui shell §2 Contributions, their refusals the codes below), `layout`, `theme`,
+  `splash`, `badge`, `selection` and `restoreMs` (Selection), `playback`, `stagePane`, `overlay` (Places). The default
+  is a fresh value.
 - **Parts have ids** `<owner>.<kind>.<name>` (`core.tab.scene`). An id a list or an override names that no part has
   fails creation, `struct.viewer.unknown-part` / `unknown-override`, with `data.id` (EC-221), before anything is made;
   an id an override removes is skipped in a list; two parts with one id fail `struct.compose.duplicate-id` (the places
@@ -66,10 +69,10 @@ like any other; what it needs that the root lacks is the plugin's to add.
   placeholders; its chunk loads as its plugin part starts loading, and its rows replace the stubs (same id) once both
   are in: until then the owner reads `loading`, so a picked stub stays. Its other places are given whole in the stub (a
   stage pane, a toolbar button, a menu row) and composed at creation as an eager part's, owned by its id: their views
-  are the part's own chunks (`chunkView`), so the start carries their ids, labels and `when`s only. A chunk that fails,
-  or rows the model refuses (an id taken), leave the owner `failed` with the error: the stub says so with Retry, which
-  asks the chunk again; said once (`struct.place.view-threw`). A mounted extension removed from the plugin takes its
-  viewer part's entries with it.
+  are the part's own chunks (`chunkView`, the shell's `lazyView`), so the start carries their ids, labels and `when`s
+  only. A chunk that fails, or rows the model refuses (an id taken), leave the owner `failed` with the error: the stub
+  says so with Retry, which asks the chunk again; said once (`struct.place.view-threw`). A mounted extension removed
+  from the plugin takes its viewer part's entries with it.
 - **A part's view** is a `ViewRenderer<StructViewContext>`: the shell's context with `plugin` and `viewer`. Every view
   reads the plugin's models and runs its commands; none reaches the engine.
 - **Creation** (`createStructViewer(plugin, element, spec?, options?)`, after the plugin is made): resolve the places;
@@ -94,6 +97,7 @@ are `config.<area>.<item>` (plugin › Configuration).
 | `layout.mode`                                                        | `auto` (desktop, or compact below `compactBelowPx`); `desktop`, `compact`, `embedded`                                                   | Layout                     |
 | `layout.compactBelowPx`, `cornerRowBelowPx`                          | 720; 560                                                                                                                                | Layout, Stage              |
 | `layout.start`                                                       | none: Home when nothing is loaded                                                                                                       | Layout                     |
+| `canvas.effects`, `passes`                                           | left out: the built-in sets, composed by the canvas host (`DefaultCanvasEffects`, `DefaultPasses`)                                      | Ports › Canvas host, Looks |
 | `theme`                                                              | `auto` (the system's light or dark); `light`, `dark`, `blue`, `contrast`                                                                | Themes                     |
 | `backgroundFollowsTheme`                                             | on                                                                                                                                      | Themes                     |
 | `splash`                                                             | on: the glass empty mark                                                                                                                | Stage                      |
@@ -118,20 +122,32 @@ are `config.<area>.<item>` (plugin › Configuration).
 - **The shell is `@molstar/ui`'s** (`ShellModel`, `ShellView`): the right group docked beside the stage, the rail its
   strip (head: Home; strip: the work; foot: History, Settings, Help; the Theme item under the foot), compact below
   `layout.compactBelowPx` (720) of the viewer's own width, embedded by `layout.mode` only. A tab's `dock` is its part of
-  the rail; its order the `tabs` list's.
+  the rail; its order the `tabs` list's, an extension's after the viewer's own in its part (the PyMOL / VMD console: the
+  strip, after Export). The foot is the viewer's (History, Settings, Help); a tool to work with is in the strip. The
+  compact bar holds a tab with `compactBar` (default: not at the foot), the rest under its More (the console:
+  `compactBar: false`).
 - **Every side panel docks as Scene does** (the author, 2026-11-30): the `card` parts (Story, an extension's) and the
   docked stage panes are the shell's on-demand views (ui shell §2, hidden views): in the panel, hidden until opened, on
   the rail (after the tabs) while open, resizable with the panel, one at a time; another panel shown over one leaves it
   open (Settings never closes the PAE pane); its ✕ hides it, the panel it was opened over shown again (none: the panel
   folds). A saved layout leaves them out (they open when asked). The shell's card layer is unused: a layer over the
   panel could not be resized and hid the panel under it. A `card` part's `persistent` and `widthPx` are ignored.
+- **Who moves what** (ui shell §2, chosen views): the viewer's own views stay where it puts them (the shell's default
+  `moves: 'chosen'`); the `card` parts (an extension's panels) opt in (`moves: true`): the person moves them by the
+  shell's layout rows. The viewer's own calls (a pane's Pop out and Dock: the shell's `move` and `dock`) move any view.
+  Why: the viewer's frame is its design; the panels an extension brings have no better place than the one a person
+  picks.
 - **Moving between views is a command** (`view.open`, `view.show-section`, `view.back`, `view.close`, `view.pop-out`,
   `view.dock`, `view.expand`, `view.fullscreen`, `view.reset-layout`, `view.show-tabs`, `view.set-layout`, `view.xr`,
   `view.next-theme`, `view.legends` (show, hide, toggle; kept in the settings' `layout.legends` over
-  `viewerSpec.legends.show`); effect `view`, never a step). They are the page's: the viewer mounts them on its plugin as
-  the `viewer` extension and removes them with itself, so a headless plugin has none. A view is named by its part id or
-  its last segment (`scene`); an unknown one fails `struct.viewer.unknown-view`, one several parts end in
-  `struct.viewer.ambiguous-view` naming them. Why: a host's rail, a key and ours do the same.
+  `viewerSpec.legends.show`); effect `view`, never a step). `view.back`, `view.reset-layout` and `view.undo-layout`
+  (mod+alt+Z, no other command's key) are the shell's own (`shellCommands`, ui shell §3.9: their titles, icons and
+  rules; a person's reset one step of the shell's layout undo, the panes' kept places forgotten with it once it ran,
+  back with its undo); `view.expand` and `view.fullscreen` stay the viewer's while the shell's take no `on`. They are
+  the page's: the viewer mounts them on its plugin as the `viewer` extension and removes them with itself, so a headless
+  plugin has none. A view is named by its part id or its last segment (`scene`); an unknown one fails
+  `struct.viewer.unknown-view`, one several parts end in `struct.viewer.ambiguous-view` naming them. Why: a host's rail,
+  a key and ours do the same.
 - **Stage panes** (`stage-pane` parts, `panes.ts`, F-SHELL-17): docked in the panel (on-demand, above) or a window over
   the canvas, kept inside the stage when moved, resized or the stage shrinks (the shell's windows, EC-359); the bottom
   sheet when compact (never a third column). Their chrome (the title bar's buttons, the strip of names) is a chunk
@@ -144,7 +160,7 @@ are `config.<area>.<item>` (plugin › Configuration).
   while another pane's tab shows (EC-226). `viewer.panes` is the open list (a pane's toolbar button is pressed while its
   id is in it). `view.open` opens one where the person left it (the kept place: floating stays floating), else at
   `stagePane.open`; `view.pop-out` floats it at its kept box, else in the stage's first free top corner below the bands
-  over the canvas (`stage-top`, their heights now: `LayoutKeeper`'s `top`), `stagePane.floating` (420 × 480, 12 px in),
+  over the canvas (`stage-top`, their heights now: `PanePlaces`' `top`), `stagePane.floating` (420 × 480, 12 px in),
   drawn over every stage chrome (the shell's windows are over its region's dividers: a band's never crosses a pane, ui
   shell §3.4); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out (docked; its ✕ goes back to the
   panel it was opened over), Dock (floating). One open pane shows its title only; two or more their names over the body
@@ -152,37 +168,53 @@ are `config.<area>.<item>` (plugin › Configuration).
   switching keeps the others open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`.
   `view.reset-layout` forgets every kept place.
 - **A conditional tab** (`rail-tab` with `when`): on the rail while it holds; when it turns false while open, the tab
-  shown before it opens (`conditionalTabs`, EC-209); its place in a kept layout stays (EC-202).
+  shown before it opens (the shell's giving way, ui shell §2 Visible flags; EC-209); its place in a kept layout stays
+  (EC-202).
 - **Pages** (`page` parts): the full main area, opaque, over the stage (the shell's page layer), off the rail; opened by
   a command (`view.open` names one, its `context` the shell's subject); a page whose `command` the plugin lacks is not
   made. The default viewer has none (the state tree is a docked panel: State tree).
 - **The rail's corner** (`rail-item` parts): an item with `corner` is the rail's last button in the shell's bottom-right
   corner, kept when the rail runs short: the command menu's place (`core.rail.commands`, Command menu); other items sit
   under the foot (the Theme item's place).
-- **The kept layout** (`LayoutKeeper`): the shell's `save()` and each pane's place (docked or floating, its box) in the
-  plugin's `layout` store, written by `settings.set` 150 ms after the last change; read back at creation (restored
-  before the parts register, so they land where the person left them). Embedded keeps nothing (F-SHELL-10). Never in a
-  session or a snapshot. `viewer.settle()` (after the plugin's) and `dispose()` write what waits: no write runs later
-  from its timer, inside another test or after the viewer. Why: the debounce's timer outliving a settle put a
-  `settings.set` into other tests' recorded runs on a slow machine.
+- **The kept layout** (`PanePlaces`): the shell's keeper (`keepLayout`, ui shell §2 Persistence) over a port on the
+  plugin's `layout` store (`layoutStore`): the shell's `save()` and each pane's place (docked or floating, its box),
+  written by `settings.set` the keeper's 150 ms after the last layout write, on `StructViewerOptions.timers`; read back
+  at creation (restored before the parts register, so they land where the person left them). Embedded keeps nothing
+  (F-SHELL-10). Never in a session or a snapshot. `viewer.settle()` (after the plugin's) and `dispose()` write what
+  waits: no write runs later from its timer, inside another test or after the viewer. Why: the debounce's timer
+  outliving a settle put a `settings.set` into other tests' recorded runs on a slow machine. A new floating pane's
+  corner is the shell's `freeCorner` (ui shell §2, Window geometry), what shows in a corner taking it.
+- **Changed marks** (`changed-marks.ts`, `followChangedViews`; ui shell §3.2): three tabs change out of sight and say so
+  on their button with the shell's mark (`markChanged`): **History** when the Log gets a warning or an error (or one
+  written again: its count), **Snapshots** when a step appears that was not there (a command, a load; not while the
+  history restores (an undo, a redo, a rolled-back run: the person's own); a step is told by its engine id, so a retake
+  is another), **State tree** when a cell fails that had not (a ref newly failed). What is there when the viewer starts
+  is no change; info, success and debug lines mark nothing. The shell marks a view not shown only and clears the mark
+  when it shows, so a change the person makes in a view is never marked. A tab the viewer does not have (the State tree
+  without `state.get`) is not marked. A cell's failure is read off the engine's cells each write
+  (`stateTree.failedAmong`, a pass over the cells), never the node list: the tree derives nothing while its tab is
+  unopened. Stopping the viewer stops the marks. Why: the three change from elsewhere (a load's warning, a story's step,
+  a rebuild's failure) with nothing on the rail to say so.
 
 ## Places
 
 The viewer's places (`spec.ts`' parts; the design's list, plugin › Extensions › Places): a part's `place` names one, its
 `id` reaches it in the order lists and the overrides (`null` removes; a patch keeps the part's `id` and `place`). A
 host's or an extension's viewer part is entries in `viewerSpec.places`, after the built-ins. `viewer.places` is the
-resolution. Built: `rail-tab` (Layout), `card`, `stage-pane` (Layout), `stage-top` (Stage), `canvas-toolbar` (Stage),
-`rail-item`, `canvas-overlay`, the menu rows, `scene-row-part`, `editor`, and the sections (`home-import`,
-`selection-section`, `settings-section`, `export-section`, `export-output`, `canvas-section`, `inspector-section`: a
-view's `SectionList`). The plugin's own places are its parts' (palette prefixes: `menu.prefixes`, a lazy part's
-`stub.prefixes` before it loads; label lines: `labels`; load options: `formats`; tool modes: `tools`; sequence tracks:
-`sequenceTracks`, plugin › Sequence), and `scene-other-row` (Scene › Other rows).
+resolution. Built: `rail-tab` (Layout; its `heading` a view for its header, its `actions` what goes in its header after
+the title, ui shell's `actions`: Selection's Queries), `card`, `stage-pane` (Layout), `stage-top` (Stage),
+`canvas-toolbar` (Stage), `rail-item`, `canvas-overlay`, the menu rows, `scene-row-part`, `editor`, and the sections
+(`home-import`, `selection-section`, `settings-section`, `export-section`, `export-output`, `canvas-section`,
+`inspector-section`: a view's `SectionList`). The plugin's own places are its parts' (palette prefixes: `menu.prefixes`,
+a lazy part's `stub.prefixes` before it loads; label lines: `labels`; load options: `formats`; tool modes: `tools`;
+sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (Scene › Other rows).
 
 - **Extensions are trusted** (plugin › Extensions › Trust): their views run in the page as the person, no sandbox; the
   places only keep a failing one from taking the shell down. A `when` factory (a tab's, a pane's, an overlay's) that
   throws leaves its entry out (`placeState`); a view whose mount throws draws nothing (`mountPlace`,
   `struct.place.view-threw`); a menu row whose `args` throw runs nothing (`struct.place.args-threw`); each said once a
-  plugin, a warning. A lazy chunk that fails to load leaves one line in its place (`chunkView`).
+  plugin, a warning. A lazy chunk that fails to load leaves one line in its place with Retry (the shell's `lazyView`, ui
+  shell §2 Lazy views; `chunkView` for an extension's part).
 - **One places model** (`viewer.places.model`, the plugin's `PlacesModel`, plugin › Extensions › Places): every entry,
   the spec's first (owner `viewer`), then each extension's, one id each. A per-context place (the menu rows, a scene row
   part, a Scene other row) is read from it (`placeEntries`, `shown`): its `when` asked there, again each time the place
@@ -212,8 +244,8 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
 - **Menu rows** (`atom-menu`, `summary-menu`, `node-menu`; `menuRows`): a label, an icon, a `command` run with
   `args(on)` as the person's, `when(on)` on the target (`{ target }`: the atom's, the selection) or the node
   (`{ node }`), with `plugin` (the viewer's: a `when` reads its models); left out when its command is not composed. The
-  atom menu's after its own rows (Copy address), the selection summary's before More in Selection, a node's after its
-  own; the first separated.
+  atom menu's after its own rows (Copy address; past nine, under More…: Selection › Menus), the selection summary's
+  before More in Selection, a node's after its own; the first separated.
 
 ## Stage
 
@@ -285,6 +317,10 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
   listed, "Update Tree" never shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle
   (ui stage `reserve`), where the canvas draws the camera helper's scale line, so a long pill is cut (its label first,
   its words whole) before it runs under it.
+- **The scale bar**: the camera helper's scale line is the engine's drawing inside the canvas, at the middle of its
+  bottom edge by default; the bottom row keeps `reserve` clear for it (above) and otherwise stays down (ui stage §2, The
+  bottom row stays down): at a narrow stage a notice, a row's bar or the toolbar may cover it. Why: the authors:
+  "covering the scale bar sometimes is fine"; a corner toolbar that jumped up as a bar or a toast came was not.
 - **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for a running root task that
   holds it (`StructTask.holds`, the task's choice: plugin › Reporting › Tasks; an export, a structural alignment), only
   once it has run the wait: a short one never flashes it, and a quiet run (the preview) is no task. Until then it is the
@@ -299,23 +335,32 @@ view's `SectionList`). The plugin's own places are its parts' (palette prefixes:
 - **Hosts** (`hosts-prompt.tsx`, plugin › Security › Files): while an open waits on `plugin.models.hostsPrompt`'s
   pending request, the bottom row's `hosts` slot asks: Allow once, naming each host and what it serves ("rcsb.org: 2
   structures"), or Cancel (nothing opens). It stays until answered (the open waits), never a toast another message
-  replaces. None without the prompt's model (headless and embedded refuse per read).
+  replaces. Allow once's caption is kept whole (the toolbar's `captionWhole`: never cut, wrapping in the room the bottom
+  row gives it on a narrow stage), every other caption cut at 240 px. Why: the hosts are what the person allows, read
+  before the press, and a cut caption's tip shows only on hover, never on a touch screen. None without the prompt's
+  model (headless and embedded refuse per read).
 - **Playback** (`viewerSpec.playback`): `StoryPlaybackBar` in the stage's top-left corner while the place is `stage`
   (`auto` with the Story card closed) and the story has two steps or an animation; the fold kept in the `layout` store
   (`playback.expanded`); under reduced motion a step's animation waits for its play unless `autoplayReducedMotion`. Its
   position ("3 / 48", here and in the Story card) opens the steps' titles in a popover, to go straight to one (ui
   playback, the position). The corner holds the story's bar first, else the playing frames' bar (Trajectory).
-- **Bands over the canvas** (`stage-top` parts, `StageTopPart`): each a view with `home: 'top'` and `canvas` (no header)
-  in the shell's split above the main view (`top: split`, ui shell §2.1), resizable by its edge, never over the
-  structure; shown while its `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept
-  layout never brings back a band that should not show); shown at its last height, kept in the plugin's `layout` store
-  (`bands.<id>`, written 400 ms after a resize ends: `bands.ts`), else at what its content wants (`contentHeight`,
-  followed while shown and as the stage's size changes, at most `maxShare` of the stage, default `BandMaxShare` 0.4:
-  past it the band scrolls), else `heightPx` (a band hidden and shown again, a reload). A double-click on its resize bar
-  goes back to what its content wants and follows it again, the kept height forgotten (ui shell §3.3, `setFitter`). Why
-  its content's height: a fixed one cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of
-  the residues); why a share: many tracks never take the canvas. Why a split, not the stage's overlaid band: the
-  structure keeps all of its canvas (the author: never over the structure).
+- **Bands above the canvas** (`stage-top` parts, `StageTopPart`): each a view with `home: 'band'` at the top
+  (`placements.edges: ['top']`), `band.mode: 'push'` and `canvas` (ui shell §2.1, Bands: no header, resizable by its
+  inner edge): it takes its own room and the canvas ends below it, so the camera's framing never goes under it (the
+  author: "before it took normal space ... in this case it should be taking space"; `over` lay on the canvas and a
+  structure's default zoom went behind it); the stage keeps its chrome below it (the content pane's insets), and a
+  folded band's button heads the stage's top-right column (`band.foldTo: 'app'`, `FoldedBands`); its fold sits at the
+  part's `endInset` (the sequence band's in the ruler's well, 8 px in: Seq*'s frame inset); shown while its
+  `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept layout never brings back a
+  band that should not show, and its view unmounts with its brush); its size the shell's band's (ui shell §2.1, Bands):
+  what its content wants (`contentHeight`, told as the band's content, `bands.setContent`, as it changes, as the band
+  comes back and over any other measure told to the shell, its own observer's: the part's wins), at most `band.maxShare`
+  of the main area (the least its parts' `maxShare`, the shell's one for every band, default 0.4: past it the band
+  scrolls), else `heightPx` (its `region.size`); a size the person keeps (a drag on its inner edge) kept in the plugin's
+  `layout` store (`bands.<id>`, written 400 ms after it changes: `bands.ts`) and shown again at it (a band hidden and
+  shown again, a reload). A double-click on its resize bar fits it again (the shell's `bands.fit`), the kept size
+  forgotten in the store too. Why its content's height: a fixed one cut the band's tracks (the orchestrator's look at
+  1TQN: the ruler and a sliver of the residues); why a share: many tracks never take the canvas.
 
 ## Command menu
 
@@ -327,12 +372,17 @@ starts with that text, and the focus goes back to what had it before the menu dr
 a press on a button that takes no focus (Safari) left it in the field that had it, and the line went there.
 
 - **Centred over the stage wherever it is opened from** (F-CMD-1, `viewerSpec.menu.placement`: `centred`; `anchored`
-  opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, its key as caption),
-  mod+K (`view.open-commands`, effect `view`: a key, the rail and a host open it the same way; no args toggles it), a
-  family's button at its group (`view.open-commands { group, values }`: Preset, Styles; `values` start every sentence
-  opened from that menu where its params take them, the family's target), a row's menu on one command
-  (`open({ command, values })`: its sentence is the menu, Esc closes it, EC-7). Why the stage: the canvas stays live for
-  previews, and a menu anchored to its button ends up too small.
+  opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, named "Search
+  commands", its key its shortcut and a hint as caption: ui's styles §10), mod+K (`view.open-commands`, effect `view`: a
+  key, the rail and a host open it the same way; no args toggles it), a family's button at its group
+  (`view.open-commands { group, values }`: Preset, Styles; `values` start every sentence opened from that menu where its
+  params take them, the family's target), a row's menu on one command (`open({ command, values })`: its sentence is the
+  menu, Esc closes it, EC-7). Why the stage: the canvas stays live for previews, and a menu anchored to its button ends
+  up too small.
+- **Its icon is `command`** wherever the menu is drawn or named: the rail's corner item, `view.open-commands`' own row
+  (the `?` keys' list, the menu's rows) and Home's footer; the console keeps `terminal`, a search field (the menu's own,
+  Scene's) keeps `search`. Why: one menu, one icon (the authors: the corner drew `search`, Home's footer `command`);
+  `search` is a field's.
 - **The plugin's menu model** (`createStructMenu`, plugin › Commands › Menu), made with the viewer and released with it:
   the formats port (`target`), the groups shown from `viewerSpec.menu.groupMin` (3: a group of fewer lists under its
   area; a group the plugin does not show opens the menu at the top), the parts' prefixes, the commands' own forms
@@ -358,30 +408,42 @@ a press on a button that takes no focus (Safari) left it in the field that had i
   target from them; closed, none. No view writes a plugin model (navigation is the app's).
 - **Opened while open**: the menu goes first, then opens where asked (the view closes the invocation it showed).
 - **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input); a key it took
-  is prevented (mod+S, mod+O, mod+K never reach the browser); a ⌘/Ctrl chord a text field acts on itself (undo, redo,
-  select all, the clipboard) in a text field is the field's, never run on the scene. While the menu is open its keys are
-  its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). A press on the viewer's own
-  chrome where nothing takes the focus (a panel's text) leaves it on the page's body: the viewer's keys are still its
-  own there, run once (the canvas keeps its own path while the pointer is over it), until the focus goes elsewhere or a
-  press lands outside. Why: the author (2026-12-02), "Cmd + K only works when the canvas has focus". The rail's corner
-  item runs `view.open-commands`, as the key does.
+  is prevented (mod+S, mod+O, mod+K never reach the browser); a chord a text field acts on itself (undo, redo, select
+  all, the clipboard, paste as plain text) in a text field is the field's, never run on the scene (ui's shared rule,
+  `fieldKeepsChord`, commands §6.1: the platform's Mod only, Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, Mod+C, Mod+X,
+  Mod+V, Mod+Shift+V, no other modifier, the letter by `code` on a non-Latin layout; a text input, a textarea or an
+  editable element; a `<select>` and an `image` input keep none; GATE 2, question 3). While the menu is open its keys
+  are its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). A press on the viewer's
+  own chrome where nothing takes the focus (a panel's text) leaves it on the page's body: the viewer's keys are still
+  its own there, run once (the canvas keeps its own path while the pointer is over it), until the focus goes elsewhere
+  or a press lands outside. Why: the author (2026-12-02), "Cmd + K only works when the canvas has focus". The rail's
+  corner item runs `view.open-commands`, as the key does.
 - **Closed however the focus moved** (the author, 2026-11-26: "it's very hard to close the command menu if it doesn't
   have focus"): its scrim lets the pointer through (ui's `passThrough`), so the canvas behind stays usable. **Escape's
   one order** wherever the focus is in the viewer, or on nothing (a press on the canvas leaves it on the page's body):
   what has the focus first (a text field's, an open popover's or the menu's own Escape: they prevent it; ui's overlays,
   a popover, a menu, a select's list, a toolbar's menu, a card, take it wherever the focus is: ui shell §4, the
-  dismissal rule), then the tool's drag and the tool (the selection chrome's, EC-345; CLIPPING's drag first), then the
-  topmost overlay (the command menu), then the keymap, whose Escape is the last rung: the focus cleared, else the
-  selection (`focus.escape`, plugin › Focus › Escape); on the page's body too, one press one rung (taken there, the
-  engine's window listener, the canvas's keys, never sees it; with the menu closed and the pointer over the canvas, its
-  keys run the same keymap). Never in a text field (the key input's rule). Why the focus and the selection on two
-  presses: one press is one rung everywhere in the order, and the focus (what a click made) goes before the selection
-  (what the person built, which Escape should not lose with it); the cleared selection's Restore stays in the bar's
-  place. **A press outside it** closes it and does nothing else: on the page's chrome (a panel, the toolbar, the rail,
-  its own corner item) the press and its click are held; on the canvas a click is taken by the plugin's `canvasClicks`
-  port (the viewer extension's), no binding run; a drag is no click: it turns the camera and leaves the menu. **Not
-  modal** (no `aria-modal`, no Tab trap): with the focus on the page's body, Tab or the menu's key goes back into its
-  input; closing gives the focus back to what opened it.
+  dismissal rule), then the shell's rungs (its own ladder on its root, inside the viewer's: a view over the content,
+  Expand, a maximized pane; ui shell §4), then the viewer's **Escape ladder** (ui's `escapeLadder` on its root, ui shell
+  §4): `tool`, the tool's drag and the tool (`tool.escape`, the selection chrome's, EC-345; CLIPPING's drag first), then
+  `command-menu`, the topmost overlay; none active, the keymap, whose Escape is the last rung: the focus cleared, else
+  the selection (`focus.escape`, plugin › Focus › Escape). On the page's body too, one press one rung: after a press on
+  the viewer's chrome the same ladder then the keymap; with the menu open the ladder (the tool, then the menu); taken
+  there, the engine's window listener, the canvas's keys, never sees it; with the menu closed and the pointer over the
+  canvas, its keys run the same keymap. An Escape ending an IME composition, which the ladder leaves (unprevented
+  mid-composition), runs the same rungs, as before the ladder. A field's own Escape is the field's (the ladder's rule,
+  decided by the authors): a search with text clears it, a draft reverts (ui params §2, `data-msui-escape="own"`), and
+  the tool stays; the next Escape, the field empty, ends it. Why: one Escape backs out one layer, and the text is the
+  nearest. The shell's Expand is not the body's (its rung is not `unfocused`). Why a ladder of the viewer's own, beside
+  the shell's: the shell's rungs act first wherever the focus is inside it, and the body's rules (a press on the chrome,
+  the orphaned menu key) are the viewer's. Never in a text field (the key input's rule). Why the focus and the selection
+  on two presses: one press is one rung everywhere in the order, and the focus (what a click made) goes before the
+  selection (what the person built, which Escape should not lose with it); the cleared selection's Restore stays in the
+  bar's place. **A press outside it** closes it and does nothing else: on the page's chrome (a panel, the toolbar, the
+  rail, its own corner item) the press and its click are held; on the canvas a click is taken by the plugin's
+  `canvasClicks` port (the viewer extension's), no binding run; a drag is no click: it turns the camera and leaves the
+  menu. **Not modal** (no `aria-modal`, no Tab trap): with the focus on the page's body, Tab or the menu's key goes back
+  into its input; closing gives the focus back to what opened it.
 - **Centred on the stage's own rect** (`within`: the scrim, which fills the stage's overlays; ui's `placeWhenLaid`:
   placed once laid out, never from a zero rect, again at each resize), not the viewport's nor the shell's; below the
   stage's narrow width (`layout.cornerRowBelowPx`, 560) it takes the stage's whole width.
@@ -476,10 +538,10 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   a particle list; the rest closed. The tree is at least five rows tall, then as tall as its rows (a `fit` view part
   that shrinks to scroll; ui's tree §1: a short tree keeps its place, a step of padding under its last row), the
   inspector right under it.
-- **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)", which stays open (a
-  search too); shown in full, a "Show fewer" row after it folds it back (the author: "now ability to collapse subtree
-  once show more was clicked"). The tree is `@molstar/ui`'s virtual `Tree`: 2,000 chains shown in full are 2,000 rows,
-  drawn by window.
+- **Long lists** (EC-35): a list past `showAllAfter` (8) shows its first eight and "Show all (N)" (a link row: Other
+  rows, the one exception), which stays open (a search too); shown in full, a "Show fewer" row after it folds it back
+  (the author: "now ability to collapse subtree once show more was clicked"). The tree is `@molstar/ui`'s virtual
+  `Tree`: 2,000 chains shown in full are 2,000 rows, drawn by window.
 - **Following the plugin**: the model reads only what is open (the lists, the lazy group's state, the facts it shows)
   and makes the rows again once per burst of changes (a microtask), keeping a row whose shape is the same, so its
   element stays; what a pass did not read is let go.
@@ -488,18 +550,39 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   overlay's, `viewerSpec.busy.showAfterMs`, 1,000 ms; `delayed`: a hide, a show or a quick update never flash it), the
   own-look dot (a representation with its own values of the look's defaults, `looks.overrides`), the eye
   (`scene.set-visibility`; the Components group's `<structure>/components`; an Entities row's `contents.set-visibility`;
-  Density's and a channel's the stream's), "…" (a node with a menu). **A row's async state** (ui's `Pending`, styles
-  §8.5): from the eye's press until its run settles, a spinner in the eye's place, the eye disabled, the row `aria-busy`
-  (the model's `pending`, by row key); the extensions' rows and the state tree's cells the same. Why: Density's eye
-  starts a load that may take a while, and the row said nothing (the author: "maybe some "async/active" state for the
-  rows?"). A saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon (`@molstar/ui`'s `SnfgGlyph`
+  Density's and a channel's the stream's; **a toggle of one name**, "Visibility of <name>", pressed while shown
+  (`aria-pressed` alone the state; ui's `data-eye` look), as a legend's eye (ui's legend §1), its name the row's label
+  and, for a node under a node other than a structure, its parent's after it ("Ball & Stick, Ligand"), and the
+  structure's display label while there are several ("Polymer, 1CBS (2)"): no two eyes share a name,
+  `SceneTreeModel.eyeName`), "…" (a node with a menu). **A row's async state** (ui's `Pending`, styles §8.5): from the
+  eye's press until its run settles, a spinner in the eye's place, the eye disabled, the row `aria-busy` (the model's
+  `pending`, by row key); the extensions' rows and the state tree's cells the same. Why: Density's eye starts a load
+  that may take a while, and the row said nothing (the author: "maybe some "async/active" state for the rows?"). A
+  saccharide's row (a branched entity's leaf) draws its SNFG symbol for its icon (`SnfgGlyph`, `views/scene/snfg.ts`,
   from the node's `saccharide`: the plugin maps the residue to its symbol), its name in the icon's tooltip
-  (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate that". A hidden node's row dims.
-  The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's),
-  leaving it `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part carries (no
-  listener a row). Its kind icon follows the node (a representation's type). "…" is decided by the kind, without making
-  the menu. The actions show on hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s
-  row, styles §8.5).
+  (`β-D-mannopyranose (BMA)`). Why (the author): "the glycan community would appreciate that". **SNFG symbols**
+  (`SnfgGlyph`): a saccharide's symbol from a shape and colors (a divided shape in two, SNFG's halves), outlined in
+  `currentColor`, drawn through ui's `Icon` as a glyph of the viewer's (its fills its own colors, escaped), so sized as
+  an icon (ui's styles §4.1); a tree row, a band and a hover label share it. Why the viewer's: its one caller; ui names
+  no domain. A hidden node's row dims. **A parent's eye** (the Components group, a component, a volume, a particle list;
+  `scene-cascade.ts`) is ui's cascading eye (ui tree §2, `cascadeShown`): it reads shown only while it and everything
+  under it is shown (hidden otherwise: the tree spec has no mixed state; a parent that draws with something under it
+  hidden says "some hidden" after its facts on its line, `rowLine`), and a press shows all of them when any is hidden,
+  else hides all, as one gesture of `scene.set-visibility` runs, asked at once, through the viewer's `run` (one undo
+  step while the command is a commit, none with `scene.visibilityUndoable` off, as a leaf's; only the nodes that differ
+  run); the status line says the row pressed, once ("Shown the components of '1CBS'", "Hidden 'Ligand'":
+  `gesture-words.ts`, the words of the gesture the status bridge puts over each run's own), a leaf's press its own
+  words, Undo as for a leaf; the row dims by its own eye only. A child shown alone under a hidden parent reads shown,
+  its parent hidden. A particle list's press leaves its cell box as it is (a helper, not content); a volume's reaches
+  its representations as a component's. The cascade follows every pass of the tree, a search's too, from the lists and
+  nodes the pass watches (a change anywhere makes it again: about 1 ms a change at 150 components). A Components group
+  with no component has no eye. Why: an eye that hid only its own row left its children drawn, and the parent read open
+  beside its hidden child. The group's command keeps no memory of what it hid (plugin › Scene). A structure's and a
+  leaf's eye are their own cell's. The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a
+  representation: its component's), leaving it `hover.clear`: one pointer listener for the tree, the row found by the
+  key its trailing part carries (no listener a row). Its kind icon follows the node (a representation's type). "…" is
+  decided by the kind, without making the menu. The actions show on hover for a fine pointer, always on a coarse one and
+  on the picked row (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
   inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click
@@ -522,9 +605,11 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   volume: Add representation ›, Move…, Clip this…, Slab through this… (a map loaded alone is cut too), Remove; a volume
   representation: Remove; a structure's Density: Stream density, Stop streaming or Retry (Volume); a particle list: Add
   representation ›, Focus, Move…, Remove; a particle representation: Remove (Particles); a shape: Move…; a measurement:
-  Remove. Assembly, Crystal symmetry, the model index and the hierarchy presets are the structure and trajectory lanes';
-  a preset's preview, the mode, thumbnails and Save look as preset are the menu's Preset group (Looks); Undo is
-  History's.
+  Remove. A structure's and a component's Focus focuses the selection (`focus.set` of `selection`) where the node holds
+  part of it (`holdsSelection`, read when it runs), else the node, as the canvas's selection menu; a click or a
+  double-click stays on the row's own target (the authors). Assembly, Crystal symmetry, the model index and the
+  hierarchy presets are the structure and trajectory lanes'; a preset's preview, the mode, thumbnails and Save look as
+  preset are the menu's Preset group (Looks); Undo is History's.
 - **Lazy rows** (an entity, a chain, a residue) are no scene model nodes: the tree reads them from their lists
   (`node(id)`).
 - **Search** (F-SCENE-4) takes the toolbar's place: the matches by label in tree order, flat, over every node and the
@@ -553,22 +638,30 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   residue's or an entity's label, a chain's with its entity's) or a recent one's, else as v5's focus named it
   (`REA 200 | A`, the model's `label`), never the keyword it was asked by; a refocus of the same target (its options)
   keeps the name, the same atoms focused anew from elsewhere name themselves. Its facts the surroundings' radius. A
-  click picks it (its options in the inspector) and frames the camera on it again (`camera.frame` of the live focus);
-  Keep this view (`focus.keep`) and Unfocus (`focus.clear`) trail it and are its menu with Frame again and, with a view,
-  Unfocus and reset the camera (v5's Reset: `focus.clear`, `camera.reset`). Nothing focused any more unpicks it.
+  click picks it only (its options in the inspector; the camera stays: a tree row is data, Other rows); Frame again
+  (`camera.frame` of the live focus) is its menu's, a double-click's and the inspector's footer's. Keep this view
+  (`focus.keep`) and Unfocus (`focus.clear`) trail it and are its menu with Frame again and, with a view, Unfocus and
+  reset the camera (v5's Reset: `focus.clear`, `camera.reset`). Nothing focused any more unpicks it.
 - **Recent**: a fold, closed until opened, its facts the count: the focus history but the current one
   (`plugin.models.focus.history`), newest first, each target its own row (never one hidden behind another of the same
   name), same names told apart as Scene tells copies apart (`sceneDisplayLabels`: `heme`, `heme (2)`, the focused one
-  counted first; the names kept from when each was focused), at most `RecentLimit` (5); a click Focus again
-  (`focus.again { index }`); one in a structure now gone, or selecting nothing now, is not shown.
-- **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header; the focus's options as the one
-  form, from `focus.set`'s own params (surroundings in Å, showInteractions, frame), each change a `focus.set` of the
-  same target with the other options kept; the camera stays (plugin › Focus), Frame again frames. Below it the
-  surroundings' drawing (`focus.behavior.surroundings`, plugin › Focus › Surroundings) through the generic behavior
-  commands Settings uses: its switch the first row, on or off (drawn or off, Turn off or Turn on:
+  counted first; the names kept from when each was focused), at most `RecentLimit` (5); a click picks it only (its key
+  `focus:recent:<target>`, the target's identity; its inspector: its name as it reads now, the target printed, its
+  residues and atoms), Focus again its menu's, a double-click's and its inspector's footer's, by that key: its place in
+  the history (`focus.again { index }`) and its name asked when it runs. Why: a focus between shifts the history, and an
+  index read earlier focused another entry under the first one's name. Focused again, the focused row is picked in its
+  place, and a keyboard's press in the inspector leaves the focus on that inspector's first action (dom §7); gone from
+  Recent otherwise, unpicked (EC-37). One in a structure now gone, or selecting nothing now, is not shown. Keys as every
+  row's (Enter picks).
+- **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header, Frame again its footer
+  (`ActionFooter`, in a block of its own: Enter in the options' fields refocuses with them and never moves the camera);
+  the focus's options as the one form, from `focus.set`'s own params (surroundings in Å, showInteractions, frame), each
+  change a `focus.set` of the same target with the other options kept; the camera stays (plugin › Focus), Frame again
+  frames. Below it the surroundings' drawing (`focus.behavior.surroundings`, plugin › Focus › Surroundings) through the
+  generic behavior commands Settings uses: its switch the first row, on or off (drawn or off, Turn off or Turn on:
   `behavior.set-enabled`), then, on, v5's params as a form over `behavior.params`, each change a `behavior.update`. Why
   generic: Settings lists the same toggle by its category, and one path keeps the two in step.
-- **Its inspector is a chunk** (`scene-focus-view.tsx`, `loadFocusView`), loaded when the Focus row is first picked.
+- **Its inspectors are a chunk** (`scene-focus-view.tsx`, `loadFocusView`), loaded when a Focus row is first picked.
   Why: the app's start carries none of it (−1.9 kB, room for the places model).
 - The Selection panel has no Focus card (decided, 2026-11-30): the selection header's Focus is the way in, Scene's Focus
   row the place to keep it.
@@ -597,8 +690,9 @@ row has them.
   state is followed, so outside state that changes (a fetched file) shows or hides it (EC-40, EC-222).
 - **Unavailable** (`unavailable(on)`, a state of a reason or none; ui tree §4): an answer found only by running leaves
   the row, muted, its description "Not available: <reason>", Open and the eye disabled with it (`refused`, `Eye`'s
-  `disabled`), its compact body not mounted and its inspector body replaced by the reason; the status line says it once
-  (`SceneOtherHost.say`); its ⋯ › Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load
+  `disabled`), its inspector body replaced by the reason; the status line says it once, as soon as it is known
+  (`SceneOtherHost.say`: the row drawn with the answer, or the answer arriving while it is drawn, as Assembly symmetry's
+  after its eye's fetch); its ⋯ › Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load
   asks again). What is cheaply known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model
   Archive entry). Assembly symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
 - **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
@@ -618,15 +712,14 @@ row has them.
   cancelled as the body unmounts: unpicked, the structure gone (EC-224). A row gone (`when` false, its structure
   removed) is unpicked. Why the body in the inspector: the tree is one row high a row (virtualized, ui tree §1); a body
   of its own height lives where the picked row's details do.
-- **A compact body** (`compact`, optional): the extension's view under its row in the tree, one row high (a select, a
-  line with a button: `place-body`, its key `<row key>:compact`), shown whenever its row is (folded only with the
-  structure's Other group: the row itself does not open and keeps its icon); never empty (a state in words while there
-  is nothing to choose); a placeholder has none. Mounted while drawn (the tree's window), with the body's context;
-  `edit` waits once a row and command, shared with the inspector's body (the last call runs), and a body's unmount
-  cancels what it armed (EC-224). A press on one of its controls is the control's (stopped, as a trailing button's: ui
-  tree, `TreeRowView`); one on its text picks its row. The full body stays the inspector's. Why both: the tree's row is
-  where a quick choice is made without picking (Assembly symmetry's symmetry select, PAE's Open), the inspector where
-  the whole of it is read; one row high keeps the tree virtualized (ui tree §1).
+- **A tree row is data**: its name, its line, its eye, its trailing buttons (Open) and its "…" menu; nothing is drawn
+  under it (no body, no action row) and a click on it picks it (no action). Its actions are those buttons, the menu, a
+  double-click (`opens`), Enter (it picks: the inspector) and the inspector's footer (`ActionFooter`); an extension's
+  body is the inspector's only (`view`). Why: an action drawn as a row under the row (PAE's "Open the PAE plot")
+  repeated the row's Open and the inspector's, and read as data (the authors: "an action does not belong in the tree as
+  a row"). The rule is every Scene row's (the Focus rows too: Focus). **The one exception**: "Show all (N)" and "Show
+  fewer" (Long lists) stay rows, drawn as links (ui tree §2, `link`: the action's color, no eye, no menu), a click
+  paging the list. Why: they page the tree and act on no data.
 - **A lazy part's stub** (Composition): its label, "Loads when opened" (then "Loading…", or "Could not load: …" with
   Retry); picked or opened, it loads (its first use); its loaded row then takes its place.
 
@@ -644,14 +737,17 @@ row has them.
   it here."; a node that goes closes it (EC-37). One `NodeInspector` per picked node, made again for another node and
   for a new definition (its `formShape`: the params, each choice list, the choices not loaded; a type or theme that
   loaded), else loaded in place; the node's params and definition read by `scene.read-node` (plugin › Scene › Read a
-  node), again each time its version moves; never made again under an open edit (`NodeInspector.editing`: a drag's
-  transaction, a picker's press), the node read again when the last one ends; a second pointer down while a press is
-  open ends that press first (committed), and a press ends at its own pointer's release only (`beginGesture`'s gesture
-  passed to `endGesture`); a press open when its inspector goes (another pick, the node removed: EC-37) or its view
-  unmounts is cancelled, never committed. Why: a replaced or abandoned press orphaned its transactions (`editing` stuck,
-  `transactions.idle()` never resolved). The full form's Type, Color theme and Size theme list the plugin's catalog
-  (plugin › Themes › Catalog), a pick of one not loaded registering it first. Why: a form kept from the first inspection
-  never offered what loaded after (§late-parts-read-now).
+  node), again each time its version moves; a read composed under an edit of the node (`scene.read-node`'s overlay: a
+  type picked before it loaded reads with no params of its own) read again when the inspector's last open edit ends, or
+  at once when none is open and the overlay went meanwhile (its update landed with the version read, the overlay went
+  with no new one); the node gone (EC-37) drops a read in flight; never made again under an open edit
+  (`NodeInspector.editing`: a drag's transaction, a picker's press), the node read again when the last one ends; a
+  second pointer down while a press is open ends that press first (committed), and a press ends at its own pointer's
+  release only (`beginGesture`'s gesture passed to `endGesture`); a press open when its inspector goes (another pick,
+  the node removed: EC-37) or its view unmounts is cancelled, never committed. Why: a replaced or abandoned press
+  orphaned its transactions (`editing` stuck, `transactions.idle()` never resolved). The full form's Type, Color theme
+  and Size theme list the plugin's catalog (plugin › Themes › Catalog), a pick of one not loaded registering it first.
+  Why: a form kept from the first inspection never offered what loaded after (§late-parts-read-now).
 - **A pick replaces the inspector when the next one is read**: the one shown stays until the new read lands, then is
   replaced in one write; only an unpick or a node that goes (EC-37) empties it. The volume inspectors' chunk, once
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
@@ -679,16 +775,20 @@ row has them.
   `themes.appliesNow`, each painted with what it applies to what the node draws, Looks › Swatches; Uniform a dot on its
   own color, `NodeInspector.uniform`: the node's while uniform, else the theme's default; picked, a press opens its
   picker, ui's `Swatches` `color`, the color run at `colorTheme.params.value`, a drag one gesture) under "Color
-  <current>"; opacity (%) and size (×, where the type has a size factor) as a small form, made again for a new type. A
-  theme runs `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
+  <current>"; opacity (%) and size (×, where the type has a size factor that draws: a molecular surface's is its
+  wireframe's line, so its Size is out while only the mesh draws, the full form keeping the factor) as a small form,
+  made again for a new type and for a size factor that came or went, never under an open edit (made again when the last
+  one ends; an undo back to a type reads the params it had: they and its rows as before the switch). A theme runs
+  `representation.update` at `colorTheme.name`; opacity at `type.params.alpha` (÷ 100), size at
   `type.params.sizeFactor`. A type (the strip's or the form's) runs it at `type` with the new type's defaults and what
   carries over: the params both types have with one default (opacity, quality, …; EC-249); a param whose default differs
   is the type's own scale (`sizeFactor`: a cartoon's 0.2, a spacefill's 1) and takes the new type's default, so a
   switched type draws as Show as draws it (a spacefill from a cartoon drew dots); a scale changed on purpose carries as
-  a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2). Its
-  message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No theme
-  help here: a theme's description, its legend and its canvas toggle are under the full form's Color theme (Looks ›
-  Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits; it belongs where a
+  a ratio to the old type's default, within the new type's range (a cartoon's 0.4, twice its own, a spacefill's 2); the
+  size theme follows the type where it was the old type's default (plugin › Scene › Commands: a spacefill's physical).
+  Its message is a sentence in the person's terms ("Polymer shown as Ball & Stick", plugin › Commands › Results). No
+  theme help here: a theme's description, its legend and its canvas toggle are under the full form's Color theme (Looks
+  › Theme help). Why (the author, 2026-11-27): the legend under the swatches crowded the quick edits; it belongs where a
   theme's params are.
 - **The full form**: a `ParamsFormModel` over the node's own params and definition (`scene.read-node`), drawn by
   `ParamsForm` with an editor registry (`ParamsEditors`; a choice's provider `representation:<type>`,
@@ -702,8 +802,12 @@ row has them.
   Uniform tile's picker the same (the picker's drag, a press on what is no form row, one transaction kept until its
   release: a press begun on another theme keeps editing the whole theme, though Uniform shows after its first move; a
   `pointercancel` cancels it, and its rollback reads the node again, as `scene.read-node` composed the pending value).
-  The header's eye is `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it is pressed
-  (the inspector takes the node at once and reads its params after).
+  The header's eye reads its row's state and presses as the row's eye (`headerEye`; its busy state held, `Pending.hold`,
+  while its row is folded away or filtered out; the header's line says "some hidden" as the row's does): a parent's (a
+  component, a volume, a particle list) is the cascade's, hidden while anything under it is, its press the tree's one
+  gesture; a leaf's is `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it is
+  pressed (the inspector takes the node at once and reads its params after). Why: a header reading its node alone said
+  shown beside a row that said hidden.
 - **Following**: a change from elsewhere loads into the forms at once, committed ⊕ pending, sharing what is equal
   (`keepSame`), so only the changed rows render (the representative: a representation's full form, over 100 controls
   open at three levels, renders in one frame; an edit typed into a field renders that one row, with at most two writes);
@@ -775,18 +879,18 @@ person's.
 
 ### Density
 
-- **Density's inspector** (`DensityModel`): its eye in the pinned header; off, "Streaming is off." with Stream density;
-  failed, why with Retry; waiting for its first data, "Waiting for density" in the histograms' place (EC-116); on, the
-  form (View, Radius in Å for Auto and Around the focus only, Detail by the server's words), each channel group's levels
-  over its values' axis (2Fo-Fc; Fo-Fc's two, the negative below the mean, EC-115; a drag one run at its release: one
-  step) with the region's histogram in the well (`volume.get-streaming`'s, the region read now: the stream is read again
-  when `plugin.models.densityRegions` moves, as no node does), then a level row per channel (the map's: its color tile,
-  name, level in the other unit, a field in the unit shown that moves with its marker; a typed value one run, written in
-  σ), and each channel's v5 params (Shown, Level in σ, Color, Opacity, Wireframe). Why a row per channel: a level is
-  read by its number, not its marker's place. A level, color or eye edit asks the server nothing: the behavior's query
-  cache answers the same box and detail and the visuals are made again locally (v5's); only a new view, box, radius or
-  detail reads a region. Its defaults are the plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5
-  σ, Fo-Fc at ±3 σ).
+- **Density's inspector** (`DensityModel`): its eye in the pinned header (Scene's `Eye`, "Visibility of Density",
+  pressed while streaming); off, "Streaming is off." with Stream density; failed, why with Retry; waiting for its first
+  data, "Waiting for density" in the histograms' place (EC-116); on, the form (View, Radius in Å for Auto and Around the
+  focus only, Detail by the server's words), each channel group's levels over its values' axis (2Fo-Fc; Fo-Fc's two, the
+  negative below the mean, EC-115; a drag one run at its release: one step) with the region's histogram in the well
+  (`volume.get-streaming`'s, the region read now: the stream is read again when `plugin.models.densityRegions` moves, as
+  no node does), then a level row per channel (the map's: its color tile, name, level in the other unit, a field in the
+  unit shown that moves with its marker; a typed value one run, written in σ), and each channel's v5 params (Shown,
+  Level in σ, Color, Opacity, Wireframe). Why a row per channel: a level is read by its number, not its marker's place.
+  A level, color or eye edit asks the server nothing: the behavior's query cache answers the same box and detail and the
+  visuals are made again locally (v5's); only a new view, box, radius or detail reads a region. Its defaults are the
+  plugin's (`config.volume.streaming.*`: radius 5 Å, detail 3, 2Fo-Fc at 1.5 σ, Fo-Fc at ±3 σ).
 - **Make the box permanent** (v5's Boxify, `volume.boxify-streaming`): a button under the form while the view is Around
   the focus; the box the focus made becomes the view, shown as "Fixed box" (a View choice that makes the focus's box
   permanent as the button does; any other view leaves it). A refusal (nothing focused yet) is said on the status line.
@@ -896,10 +1000,10 @@ code: `@molstar/struct-plugin/testing-picks`).
   Overlay).
 - **Hover label**: a residue hovered in the band shows the canvas's hover label (its lines the plugin's hover from the
   `sequence` surface), at the stage's corner or beside the pointer as the label's setting says (beside it: kept inside
-  the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed (`hoverRelay`):
-  its moves (the last one a frame) and its leaving dispatched from a hidden hover source in its stage
-  (`data-struct-hover-relay`, found once a mount), as the stage's own; the band unmounted relays a leave. Why one label:
-  the band and the canvas name a residue the same way, in one place.
+  the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed by the shell's
+  band (`relayHover`, ui shell §2.1 Bands): its moves (the last one a frame) and its leaving dispatched from a hidden
+  hover source in its stage, as the stage's own; the band unmounted relays a leave. Why one label: the band and the
+  canvas name a residue the same way, in one place.
 - **Brush** (`BandBrush`): the ruler's rail, always shown (Seq\*'s `navigator.rail.atFit: shown`, the plugin's viewer's
   config: drawn at the fit as at any zoom, a hover growing it), is the band's range brush: a sweep along it zooms to
   that range, its window's grips zoom, its body pans, a double-click fits. Seq\*'s `navigator` behavior, registered on
@@ -971,26 +1075,38 @@ code: `@molstar/struct-plugin/testing-picks`).
 ## Selection
 
 `views/selection/` (the `core.tab.selection` part, shown with the selection feature): what is selected on top, then what
-to do with it, each action on the selection as its target. The panel (its model, its sections' models and views) is a
-chunk loaded at its first open (`selection-tab.ts`, `loadSelectionPanel`); the bar's words are `selection-words.ts`.
-`SelectionPanelModel` and `SelectionBarModel` hold everything, with no DOM (tested in Node); the views draw them. Every
-action is a command run as the person's (`viewer.run`): its result and failure are the status line's.
+to do with it, each action on the selection as its target. **Picks**: no Struct\* list picks many (Scene's tree and the
+State tree pick one row, ui's `selectionOfOne`: Shift and Mod pick the pressed row alone); a list that comes to pick
+many takes ui's `ListSelection` (selection §1) with the plugin's selection as its port. The canvas keeps its own
+binding: Shift extends, Mod toggles (plugin › Events › Bindings; a canvas has no order to range over, selection §1). The
+panel (its model, its sections' models and views) is a chunk loaded at its first open (`selection-tab.ts`,
+`loadSelectionPanel`); the bar's words are `selection-words.ts`. `SelectionPanelModel` and `SelectionBarModel` hold
+everything, with no DOM (tested in Node); the views draw them. Every action is a command run as the person's
+(`viewer.run`): its result and failure are the status line's.
 
 ### Panel
 
-- **The summary** (F-SEL-11): the count in Mol\* words by kind ("8 residues", "2 residues · 14 volume cells · 1 shape",
-  `models.selection.summary`), a line per structure ("1CBS · 8 residues") then per node of another kind ("blob · 14
-  volume cells"), the first `viewerSpec.selection.summary.namedStructures` (3) named, "and N more structures" (EC-72);
-  Focus (`focus.set` of the selection), Clear, and its menu (…). Under it, with a selection or without, **its row** (a
-  toolbar, "Selection actions"): Select all, Invert, Expand to ▾ (residue, chain, entity, structure), Around ▾ (3, 5, 8
-  Å), each a button, the two menus greyed with "Select something first" while nothing is selected. The menu (…) holds
-  what is kept rather than done: Previous selection, History (`selection.restore { index }`), Named selections (each
-  Apply, Remove), Save as… (a name row: `selection.save-named`, the summary as the name to type over); then, apart,
-  Subtract from every component (v5's: `component.modify` of each component of its structures, one group, one step; in
-  the menu because it edits the components, not the selection). Why a row: the common actions seen, not found behind one
-  button (the author: the "…" "carries quite a lot of weight"); the body stays the sections. v5's
-  Set/Add/Remove/Intersect by query and its residue-list helper are the command menu's Select group (its shared mode, a
-  query or an address list in the target field).
+- **Queries** (the tab's header, `views/selection/selection-queries.tsx`; the part's `actions`): a labelled button that
+  opens the command menu on the Select group (`view.open-commands { group: 'select' }`): v5's selection queries by
+  category (Type, Structure, Rings and bridges, Amino acid, Nucleotide, Element, Manipulate, each part's keywords under
+  its title; plugin › Commands › Generated), By chain, By entity, the shared Mode (Replace, Add, Subtract, Intersect).
+  In the start bundle with the header (a label and a press). Why: v5's panel offered its queries in its own menu; the
+  command menu is where every command lives, and the header reaches it in one press (the authors: "we have lost the
+  selection queries").
+- **The summary** (F-SEL-11): where, then how many, by kind (the plugin's words, plugin › Selection, Words: "A 10–17 · 8
+  residues", "ALA 23 A (8 atoms)", "A 10–11 · 2 residues · 14 volume cells · 1 shape", `models.selection.summary`), a
+  line per structure ("1CBS · A 10–17 · 8 residues", the part's `words`, made only for the lines shown and when read)
+  then per node of another kind ("blob · 14 volume cells"), the first `viewerSpec.selection.summary.namedStructures` (3)
+  named, "and N more structures" (EC-72); Focus (`focus.set` of the selection), Clear, and its menu (…). Under it, with
+  a selection or without, **its row** (a toolbar, "Selection actions"): Select all, Invert, Expand to ▾ (residue, chain,
+  entity, structure), Around ▾ (3, 5, 8 Å), each a button, the two menus greyed with "Select something first" while
+  nothing is selected. The menu (…) holds what is kept rather than done: Previous selection, History
+  (`selection.restore { index }`), Named selections (each Apply, Remove), Save as… (a name row: `selection.save-named`,
+  the summary as the name to type over); then, apart, Subtract from every component (v5's: `component.modify` of each
+  component of its structures, one group, one step; in the menu because it edits the components, not the selection). Why
+  a row: the common actions seen, not found behind one button (the author: the "…" "carries quite a lot of weight"); the
+  body stays the sections. v5's Set/Add/Remove/Intersect by query and its residue-list helper are the command menu's
+  Select group (its shared mode, a query or an address list in the target field).
 - **Empty**: the hint by mode: Interact "Clicks on the canvas focus now. …" with **Switch to Select**
   (`selection.set-mode`; named for what happens next, Visual language › Words), Select "Click to add, click again to
   remove, Shift+click a range; or type a target (⌘K)." with the menu (the Select mode's clicks, plugin › Events ›
@@ -1011,9 +1127,9 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     every registered type by its name, read once from a representation's form by `scene.read-node`; the representations
     field, ui's params §3, its `everyChosen` "All representations": none or every one is that and sends none, so a type
     registered later is on too); Reset (v5's Reset color, Reset material) the kind's `clear`. An Apply shows at once:
-    the status line says what was colored ("Colored 8 residues") with Undo, and the selection's mark turns to an outline
-    (plugin › Selection › Marks) so the color reads while the selection stays. Below, the layers of the selection's
-    structures (every current one with nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec;
+    the status line says what was colored ("Colored A 10–17 · 8 residues") with Undo, and the selection's mark turns to
+    an outline (plugin › Selection › Marks) so the color reads while the selection stays. Below, the layers of the
+    selection's structures (every current one with nothing selected) as `@molstar/ui`'s layer list (`layer-row` spec;
     `SelectionPanelModel.layerList`): each row's value is its picture or control and edits in place: a pick in the
     swatch's picker or a change of an amount runs `representation.update-layer { ref, value }` (a drag one gesture, one
     step: `viewer.run`'s `gesture`, a text unique to the press that ends when another command runs (the list calls no
@@ -1023,8 +1139,9 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     selection and says where it is (plugin › Themes › Layers). The wiggle layer (v5's) is the looks lane's.
   - **Show as** (one card with Make a component, mocks › Show as): Type (a select of the common types; None only for a
     New component), Action (a select: Add beside what is shown, Replace it: `replace: true`, New component), for a New
-    component its Name (the selection's words, `nameOf`, followed until typed over; empty: "Name the component"); one
-    Apply named for what happens (Add, Replace, Make component): `representation.set { target: 'selection', type }`, or
+    component its Name (the selection's words for a name, `nameOf`: the summary's `name`, the first range, "…" where
+    more follow, never "+N more"; followed until typed over; empty: "Name the component"); one Apply named for what
+    happens (Add, Replace, Make component): `representation.set { target: 'selection', type }`, or
     `component.add { label }` / `representation.set { type, label }` (one step). A muted hint: a removal is Scene's
     (Open Scene). The selection bar's Show as opens this card.
   - **Measure and label** (its own model and body, `measure-model.ts`, `measure-view.tsx`; no Apply: a kind's row is the
@@ -1042,14 +1159,15 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     it at once (`measurement.add { kind }`, one step; a part is a point at its center, as v5). Why rows and not a strip
     with Add: the author ("click the type of measurement and it directly adds it"), each saying what it will take.
     **Added** (`measurement.list`, read again on the scene's roots and each step): a row each, its kind's icon, the kind
-    and value ("Distance 3.81 Å", "Angle 109.47°"), its points' names; its eye (`measurement.set-visibility`, shown
-    while hidden); its "…" (named for what it holds, "More: options, hide, focus, select, remove"): Options (the
-    measurement's own, v5's per-measurement params, under the row: Label (text), Unit, Text color, Text size, Line color
-    or Color, Line width, an orientation's and a plane's Size; each change one
-    `measurement.set-options { ref, values }`, each row's edit a transaction (`measurement:<ref>/<key>`): a slider's
-    drag one step; the form follows an undo), Hide or Show, Focus (`camera.frame` of its points' atoms), Select its
-    points (v5's: `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's
-    two (distance unit, text color: each change one `measurement.set-options`).
+    and value ("Distance 3.81 Å", "Angle 109.47°"), its points' names; its eye (`measurement.set-visibility`, Scene's
+    `Eye`: "Visibility of Distance 3.81 Å", pressed while shown; shown while hidden); its "…" (named for what it holds,
+    "More: options, hide, focus, select, remove"): Options (the measurement's own, v5's per-measurement params, under
+    the row: Label (text), Unit, Text color, Text size, Line color or Color, Line width, an orientation's and a plane's
+    Size; each change one `measurement.set-options { ref, values }`, each row's edit a transaction
+    (`measurement:<ref>/<key>`): a slider's drag one step; the form follows an undo), Hide or Show (a command, so its
+    words an action; the eye a toggle), Focus (`camera.frame` of its points' atoms), Select its points (v5's:
+    `selection.set` of them), Remove (`measurement.remove`). "Options for every measurement" folds v5's two (distance
+    unit, text color: each change one `measurement.set-options`).
   - **Clipping** (its own model and body, `clipping-model.ts`, `clipping-view.tsx`; no Apply: its actions make the cut).
     Built from the core tasks (a ligand's pocket, a slab through an assembly, a volume's inside, the front half off for
     a figure), each in the fewest presses. **Cut** (the mock `clipping-cut--cut`): the shape chosen once (the strip:
@@ -1139,22 +1257,22 @@ action is a command run as the person's (`viewer.run`): its result and failure a
     (`alignSequences`, v5's option): selects too. Its foot shows with its body (the lazy chunk), never alone. A row per
     loaded structure (EC-93): the reference first, then those moved onto it, then those left out, each with its part and
     why; five, then "Show all (N)" (EC-368). What a structure contributes is picked in a select labelled "Contributes"
-    under its row, per method: by chains and TM-align, the Selection (default: "Selection · 8 residues", or "Selection
-    (nothing selected)", which leaves it out), each polymer chain, Leave out; by ligands the same over its ligand
-    residues; the chains and ligands are the structure's Entities rows (`scene.children`), read while the section is
-    open (a survey of each structure) and sent as `targets { <ref>: { structures: [ref], select: { node: <row> } } }`;
-    the pick is kept per kind (chains, ligands). By atoms the single atoms picked (the selection's additions of one
-    atom, in the order picked: Measure's points) per structure, paired by place and shown as Pairs ("CA · ILE 10 · A ↔
-    CA · ILE 10 · A", a dash where a structure has no partner); Apply sends them as `atoms { <ref>: targets }` (the
-    plugin pairs them in that order, v5's one-atom history entries), greyed with "3 atoms in 1CBS, 2 in 1TQN" while the
-    counts differ and "3 atoms per structure are needed, 2 picked" under `config.superposition.minAtoms`. By database
-    every loaded structure takes part by its SIFTS mapping; the plugin leaves out one with none and says so. The
-    reference is a select over the structures taking part (the first by default:
-    `viewerSpec.selection.superposeReference`: `first`, or `most-atoms`); fewer than two taking part: "Needs 2
-    structures with a selection or a chain picked, 1 has one". The results (`superposition.list`, RMSD) with Put back
-    (`superposition.remove`). Why a select per structure: v5 took what each structure had selected (one chain, the atoms
-    of its history); a select reaches every chain and ligand without selecting it first, and the selection stays the
-    default.
+    under its row, per method: by chains and TM-align, the Selection (default: "Selection · A 10–17 · 8 residues", or
+    "Selection (nothing selected)", which leaves it out), each polymer chain, Leave out; by ligands the same over its
+    ligand residues; the chains and ligands are the structure's Entities rows (`scene.children`), read while the section
+    is open (a survey of each structure) and sent as
+    `targets { <ref>: { structures: [ref], select: { node: <row> } } }`; the pick is kept per kind (chains, ligands). By
+    atoms the single atoms picked (the selection's additions of one atom, in the order picked: Measure's points) per
+    structure, paired by place and shown as Pairs ("CA · ILE 10 · A ↔ CA · ILE 10 · A", a dash where a structure has no
+    partner); Apply sends them as `atoms { <ref>: targets }` (the plugin pairs them in that order, v5's one-atom history
+    entries), greyed with "3 atoms in 1CBS, 2 in 1TQN" while the counts differ and "3 atoms per structure are needed, 2
+    picked" under `config.superposition.minAtoms`. By database every loaded structure takes part by its SIFTS mapping;
+    the plugin leaves out one with none and says so. The reference is a select over the structures taking part (the
+    first by default: `viewerSpec.selection.superposeReference`: `first`, or `most-atoms`); fewer than two taking part:
+    "Needs 2 structures with a selection or a chain picked, 1 has one". The results (`superposition.list`, RMSD) with
+    Put back (`superposition.remove`). Why a select per structure: v5 took what each structure had selected (one chain,
+    the atoms of its history); a select reaches every chain and ligand without selecting it first, and the selection
+    stays the default.
   - Extensions' sections: the `selection-section` slot.
 - **Read again** (the cuts, the superpositions: their `list` commands) after each step, an undo too (`history` events).
 - **A section asked for** (`view.show-section { view, section }`: the bar's Color, "Measure…", "Clip…") opens, the
@@ -1169,17 +1287,26 @@ action is a command run as the person's (`viewer.run`): its result and failure a
 
 ### Bar
 
-The stage's `selection` slot (F-SEL-10): while something is selected (any kind: its caption the summary's words), an
-elevated toolbar, made once (its items keyed by id, its caption, title and menu followed in place: a new pick keeps the
-focus and an open menu): the summary as a menu button (its caption the count: Focus, Make a component…, Measure…, Clip…
-open their section in the panel, More in Selection), then Color (the panel at Color: `view.show-section`, the one
-exception to the command-menu rule), Show as (the command menu on `representation.set` with the selection as its
-target), Hide (`representation.hide`), Clear (the focus is the toolbar's Clear focus: Stage). A clear of a selection
-leaves "Selection cleared" with Restore (`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new
-selection ends it): a toast (ui's `StatusPill`: Restore a button with its icon, the time a band at its foot, held while
-the pointer or the focus is on it, `SelectionBarModel.holdRestore`). Color, Show as and Hide read atoms: over other
-kinds only they are greyed "Select atoms first (the selection is 1 volume cell)" (`SelectionBarModel.atoms`), beside
-other kinds their title says what they act on ("Color the 1 residue …; leaves 1 volume cell as is").
+The stage's `selection` slot (F-SEL-10): while something is selected (any kind), ui's `SelectionBar` (status §2; GATE 2,
+question 2: the bar the same in every app), made once (its actions keyed by id, its words followed in place: a new pick
+keeps the focus): the summary's words, where then how many ("A 23–38 · 16 residues"; a press focuses the selection:
+`focus.set`), its clear right after them (`selection.clear`; every clear of the selection, the bar's, the panel's Clear,
+the canvas menu's row and the command's own icon, is `square-dashed-x`, a dashed outline crossed out: a close or a
+dismissal stays `x`; the authors: an "X" for Clear read as a close), Color (the panel at Color: `view.show-section`, the
+one exception to the command-menu rule), Show as (the panel at its Show as card), Hide (`representation.hide`), labelled
+buttons with no separators, then ⋯, the selection's menu (Menus: its own rows, uncut: Focus, Make a component…,
+Measure…, Clip… open their section in the panel, an extension's `summary-menu` rows, More in Selection), opened above
+the bar (the stage's bottom row: `side`), its first row ringed from the keyboard. A toolbar: one Tab stop, ← → between
+its buttons. Its clear emptying it while it held the focus gives the focus to the canvas (`returnFocus`: the stage's
+canvas box). No Narrow to: no command narrows the selection to a kind. A clear of a selection leaves "Selection cleared"
+with Restore (`selection.previous`) in its place for `viewerSpec.restoreMs` (8,000 ms; a new selection ends it): a toast
+(ui's `StatusPill`: Restore a button with its icon, the time a ring around it, held while the pointer or the focus is on
+it, `SelectionBarModel.holdRestore`), then its ✕ ("Dismiss", reached by Tab: `dismissRestore`, the toast and its time
+gone; the focus in it goes to the canvas box); a press elsewhere on it does nothing. Why the ✕: a notice with an action
+has one (ui status §1; the authors: "would work with toasts with undo as well"), and Restore stays safe from a stray
+click. Color, Show as and Hide read atoms: over other kinds only they are greyed "Select atoms first (the selection is 1
+volume cell)" (`SelectionBarModel.atoms`), beside other kinds the sentence saying what they act on ("Color the 1 residue
+…; leaves 1 volume cell as is") is their accessible description and tip, their name their word.
 
 ### Tools
 
@@ -1196,17 +1323,47 @@ and its focus and selection rung (EC-345; Command menu › Escape's one order).
 
 ### Menus
 
+The canvas's menus are routes by kind on ui's `ContextMenus` (context-menu §3; `stageMenus`,
+`views/selection/selection-bar-view.tsx`): `atom` (titled by the pick's label), `canvas` and `selection`, each its
+`SelectionBarModel` rows, opened through `openRouteMenu` (one route menu open at a time), at most nine rows each, the
+rest under More… (ui's default cut: the atom menu's nine rows, an extension's after them under More…; GATE 2).
+
+- **The selection's menu on a thing in it**: where the atom under the pointer (`atom`, the pick at `element`) is
+  selected (`inSelection`: `SelectionBarModel.holds`; `selectionKind` `selection`), a right-click opens the selection's
+  menu, so a row acts on the set: titled in the bar's words ("5 residues"), its rows `selectionMenu` (Focus, Color…,
+  Show as…, Hide, then the summary's after its Focus), each on `target: 'selection'`. The picked atom, never the whole
+  pick: a residue sharing one selected atom, right-clicked on another, keeps its atom menu (its Color… colors what was
+  pointed at); a selection in another structure, or of other kinds only, is not one the pick is in. Why: the authors,
+  with GATE 2's answer: Color…, Show as… and Focus on a selected range acted on the one residue (menus and selection,
+  M1).
+- **The thing's own rows, a narrow away**: the selection's route has a path, [the selection, the thing]: the title row's
+  narrow button ("Narrow to GLU 12", Alt+↓) re-opens the menu at the same point as the thing's atom menu (Measure from
+  here, Copy address, an extension's rows), its widen (Alt+↑) comes back (M5). Why: on a selected atom the selection's
+  menu would hide them.
+- **The check is said when it fails** (`holdsSelection`, also a scene node's Focus): false for a real "not in it" (a
+  pick of no structure, a node gone, `struct.target.no-structure`, `struct.scene.not-found`); any other failure false
+  too, with a warning in the log, `struct.viewer.selection-check-failed`. A row of the selection's menu whose selection
+  was cleared while it was open runs nothing and says so (a warning, `struct.selection.empty`, the selection's words).
+- **The bar's ⋯ menu is not one of these**: its own rows (`menu`) on a `ContextMenus` of its own (`mostRows` unbounded,
+  opened through `openRouteMenu`, so it is the one route menu open), uncut (its separated More in Selection last), its
+  Color, Show as and Hide the bar's buttons. Why: ui's cut is per `ContextMenus`, and the bar's menu was never cut.
+
+Why not `installMenuRoutes` on the canvas: its `find` is synchronous, and the canvas's kind is known only after
+`scene.pick` answers; its gesture is the canvas's own (below).
+
 A right-click on the canvas (A5; `rightClick`, `views/selection/canvas-menu.ts`: a right press within the click slop,
 `config.interaction.clickSlopPx`, the canvas's one click rule; a right drag, a pan, opens nothing; the browser's menu
-suppressed on the canvas either way; `contextmenu` at the press, macOS, waits for the release), or a press held on touch
+suppressed on the canvas either way; `contextmenu` at the press, macOS, waits for the release; a right press released
+off the canvas is forgotten; the menu's first row takes the focus on every path), or a press held on touch
 (`@molstar/ui`'s `longPress`: iOS sends no `contextmenu`; a touch's `contextmenu` is left to it), listened once a canvas
 (attached again, it moves), asks `scene.pick` at the point (CSS px from the canvas's top-left; no view, none): on
-something, the atom menu, titled by its label (`@molstar/ui`'s context menu `title`): Select, Add to selection, Focus,
-Show surroundings (`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…, Measure from here
-(the atom under the pointer, picked again at `element`: the next pick of the measurement running, its kind kept; else
-the tool on at its last kind, this its first pick), Make a component, Copy address (`targets.print`, the clipboard where
-there is one); on nothing, the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when empty), Hide
-legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row runs its command.
+something whose atom under the pointer is selected, the selection's menu (above); on something else, the atom menu,
+titled by its label (the route's `title`): Select, Add to selection, Focus, Show surroundings (`focus.set` without
+framing), Color… (a swatch per color, `picture`), Show as…, Measure from here (the atom under the pointer, picked again
+at `element`: the next pick of the measurement running, its kind kept; else the tool on at its last kind, this its first
+pick), Make a component, Copy address (`targets.print`, the clipboard where there is one); on nothing, the canvas menu:
+Reset camera, Back, Select all, Clear selection (greyed when empty), Hide legends or Show legends (`view.legends`),
+Screenshot (`view.export`). Each row runs its command.
 
 ## Looks
 
@@ -1254,7 +1411,7 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
 - **Legends** (`stage-looks.tsx`, in the stage's `topRight` column): the legends of the themes the visible
   representations are colored by (`lookMenu.legends`; uniform none), in the stage's top-right column, under the hover
   label's `top-right` place (stacked, never overlapping; a floating stage pane opens in another corner while they show,
-  `layout.ts` `freeCorner`), on the raised surface (the same in both UI themes), at most `viewerSpec.legends.max` (3),
+  the shell's `freeCorner`), on the raised surface (the same in both UI themes), at most `viewerSpec.legends.max` (3),
   each table at most 12 items then "… n more", a gradient a ramp, one with no entries never drawn;
   `viewerSpec.legends.show` is the default, **false** (legends off until asked for: the author, 2026-11-27), and the
   person's `view.legends` (the command menu's View group, the canvas menu's Hide legends) is kept over it in the
@@ -1272,21 +1429,55 @@ legends or Show legends (`view.legends`), Screenshot (`view.export`). Each row r
 Settings' first part (`CanvasSections`, viewer › Settings; the toolbar's Canvas settings opens Settings at it): one
 search with the rest of Settings (ui's `formSearch`, styles §8.4: a section with no match hides, one that matches
 opens), `CanvasCardModel`'s look sections as expandable wells (a form of one row draws no heading), in the design's
-order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of field,
-bloom), Marking, Camera, Clipping, then extensions' `canvas-section` parts. The model's This device section (the
-canvas's design: Performance, Graphics backend, XR, Camera and controls) is not drawn: the device's rows are the
-preferences' groups (the same settings). Marking has one row of the look's own beside the engine's: Adapt the selection
-color (`marking.adaptive`, off by default: plugin › Selection › Marks). Each look section is the one form over the
-engine's params (`canvasLookParams`, plugin › Canvas › Look and device): each row's edit is a transaction on its section
-of the look (`models.canvas.edit(view, section)`, `canvas.set` with the section as the row makes it: every reader of the
-look has it at once, a drag one step); a device row's on its setting (`setting:device/<key>`, `settings.set`, no step;
-Settings' rows of the same setting are the same key). The forms load in place when the look and the device change (an
-undo, another view); a row held by its press keeps what is being edited. The background's style carries the offered
-background styles (plugin › Canvas › Background styles) as its Presets: a flat group around the style (v5's Presets menu
-over it), none offered no group; followed (`sectionList`: a style offered or taken while the card is open makes the
-Background section again). Every v5 canvas setting is a row (a test reads v5's `SimpleSettingsParams` from its source):
-its look items are the engine's own params (Clipping's Near beside Far, the engine's `cameraClipping.near`), the
-device's v5's groups; the trackball's spin is the device's (and the toolbar's Spin), the layout the shell's.
+order: Background, Lighting and effects (lighting, occlusion, shadow, outline, fog, illumination, depth of field, bloom,
+glow light, tone mapping, effect order), Marking, Camera, Clipping, then extensions' `canvas-section` parts. The model's
+This device section (the canvas's design: Performance, Graphics backend, XR, Camera and controls) is not drawn: the
+device's rows are the preferences' groups (the same settings). Marking has one row of the look's own beside the
+engine's: Adapt the selection color (`marking.adaptive`, off by default: plugin › Selection › Marks). Each look section
+is the one form over the engine's params (`canvasLookParams`, plugin › Canvas › Look and device): each row's edit is a
+transaction on its section of the look (`models.canvas.edit(view, section)`, `canvas.set` with the section as the row
+makes it: every reader of the look has it at once, a drag one step); a device row's on its setting
+(`setting:device/<key>`, `settings.set`, no step; Settings' rows of the same setting are the same key). The forms load
+in place when the look and the device change (an undo, another view); a row held by its press keeps what is being
+edited. The background's style carries the offered background styles (plugin › Canvas › Background styles) as its
+Presets: a flat group around the style (v5's Presets menu over it), none offered no group; followed (`sectionList`: a
+style offered or taken while the card is open makes the Background section again). Every v5 canvas setting is a row (a
+test reads v5's `SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near
+beside Far, the engine's `cameraClipping.near`), their labels in sentence case where the engine's are not (Glow light,
+Tone mapping, Field of view: Struct\*'s labels over graphics' params, graphics untouched), the device's v5's groups; the
+trackball's spin is the device's (and the toolbar's Spin), the layout the shell's.
+
+**What the canvas draws** (`views/looks/canvas-drawn.ts`, over `models.canvas.drawn`, plugin › Canvas › Look and device;
+the classic UI's rule, its `limitCanvasSettings`): a row of what the canvas does not compose is hidden (an effect
+section it does not list; illumination, multi-sampling and the volumes' resolution where its context lacks the pass,
+illumination's budget and pace with it; sharpening and antialiasing where it does not list them), a row the device
+cannot draw is disabled with the device's reason (`ParamsFormModel.disable`: an effect's row, illumination's switch row,
+the device's rows). Illumination is one row like Fog: the engine's group switched by its `enabled` (ui's `switchedBy`,
+params §2), its switch and its sliders, its rows behind the switch (all of them, the engine marking none essential: no
+Advanced) and not drawn while it is off, so none of them gives a reason; its device rows, Budget and Pace, are disabled
+with "Turn on Illumination to change this." while it is off, in the card and in Settings (`disableDevice`; the device's
+reason first where it cannot draw the pass), the display range's row's help ends with what is in effect ("HDR: not
+available (this screen is not HDR)": `SettingsViewModel.help`, the form's host help, followed in place). The effects'
+order (Effect order, after tone mapping) is one row (`EffectOrderModel`, `effect-order.ts`; drawn by
+`effect-order-view.tsx`): its control a disclosure saying how many effects (`aria-expanded`, `aria-controls`), opening
+under the row the list of the output chain's effects the canvas lists, first to run at the top (the look's `effectOrder`
+over the engine's own priorities, ties by id as the engine breaks them), each named as its section reads (Depth of
+field, Tone mapping, Antialiasing, Sharpening: `effectName`, `EffectNames`, the card's effect sections titled by the
+same; an effect not there, its id as a sentence-case label). The list is ui's reorder (Visual language › Reordering): a
+row dragged by its grip, the grip's ArrowUp and ArrowDown a place at a time, the focus on the moved row's grip (rows by
+place, so the moved effect's row is the one at its new place); a move writes the whole order, each effect the number of
+the place it lands in (`movedOrder`: the order's own numbers, ties spread ten apart first), one `canvas.set`, one undo
+step; a move shows at once and the next builds on it (the order as moved while its runs are on their way: two quick keys
+lose neither), standing only on the look and the canvas it was made from: an undo (at once, even back to an order of the
+moves in flight), another edit or another canvas drops it, so a later move never sends an undone one again; the list
+follows the look (an undo). Closed by its control, the focus stays on it. Why one row and a list: the order is one
+thing, and numbers per effect said nothing a person could read. With no canvas every row shows and the order has none.
+The card's sections and Settings' device groups are made again where the rows change (a canvas attached, another: the
+effects, passes and order listed, never the display range, so a screen change replaces no form, keeps the focus and a
+held row), the reasons set again otherwise (another backend); a form replaced holds no subscription of its own
+(`ParamsFormModel` has nothing to dispose). Why: a setting the canvas cannot draw would change nothing the person sees;
+a pass the host did not compose is not this viewer's to offer. Tested per row on the testing canvas
+(`canvas-drawn.test.ts`).
 
 ## Snapshots
 
@@ -1296,12 +1487,14 @@ edits are saved, never undone (plugin › Session › Snapshots).
 
 - **Split as Scene** (the author, 2026-11-30; ui's `ViewSplit`): the rows above, the picked step's editor below ("Pick a
   snapshot to edit it here." with none), the lower part's share kept (`keptSplit`, `splits.snapshots`).
-- **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", then applied and picked, so its
-  editor shows), what Add includes beside it (a popover of the session's levels, at least one; `config.snapshot.include`
-  until the person picks), Play (from two steps; none with none: EC-180), the Story (docked: Story), the list's view (an
-  icon-only `Segmented`, compact or expanded). The view and what Add includes are kept per viewer in the `layout` store
-  (`snapshots.view`, `snapshots.include`), never in a session or a snapshot. Clear all is the command menu's only
-  (`snapshot.clear`). More (⋯) opens its menu under the button (ui's `openMenuBelow`, its `aria-expanded`).
+- **Toolbar**: Add (a ghost button at the start: the current scene as "Snapshot n", n the next number from the count
+  that no step's name uses, nor the removed one's while it can be restored (neither a remove nor a Restore makes one
+  repeat), then applied and picked, so its editor shows), what Add includes beside it (a popover of the session's
+  levels, at least one; `config.snapshot.include` until the person picks), Play (from two steps; none with none:
+  EC-180), the Story (docked: Story), the list's view (an icon-only `Segmented`, compact or expanded). The view and what
+  Add includes are kept per viewer in the `layout` store (`snapshots.view`, `snapshots.include`), never in a session or
+  a snapshot. Clear all is the command menu's only (`snapshot.clear`). More (⋯) opens its menu under the button (ui's
+  `openMenuBelow`, its `aria-expanded`).
 - **Rows** (`role="option"`, numbered, `#key` · the description's first line as text): compact, one line, its icon slot
   kept empty (the titles on the text column under the toolbar's labels) and the shared grip (`ReorderGrip`: drag, or its
   arrows) among the trailing actions before Retake, as every reorderable list's (the author: "maybe we should show the
@@ -1318,8 +1511,17 @@ edits are saved, never undone (plugin › Session › Snapshots).
   row; ↑/↓, Home and End move the focus through the rows; a right-click (Shift+F10) opens the row's "…" menu. The view
   switches in place: no row is made again.
 - **Remove** is no undo step and asks nothing: "Removed "…" · Restore" under the toolbar for `viewerSpec.restoreMs`
-  (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`).
-- **Empty** (EC-180): "No snapshots. Add the current scene as one." with Add; no playback chrome.
+  (`snapshot.restore-removed`; the plugin decides "too late" by `config.snapshot.restoreMs`), then its ✕ ("Dismiss",
+  reached by Tab: `dismissRestore`, the row and its time gone; the focus in it goes to the list's Tab stop, else the
+  list); a press elsewhere on the row does nothing. Why: a notice with an action has one (ui status §1), and Restore
+  stays safe from a stray click. The focus (`removeRow`): a row's Remove with it in the row (itself or its ⋯, where the
+  menu gives it back) or lost on the page goes to the row now at the removed one's place, else the previous row, else
+  the list, with no row left the notice's Restore; Restore from the notice gives it to the restored row; elsewhere (a
+  field, Add, the canvas) it stays, and a failed remove moves nothing. Why: the row and its menu go with the focus,
+  which a keyboard user would find on the page (`body`); a focus the person put elsewhere is theirs.
+- **Empty** (EC-180): "No snapshots. Add the current scene as one." with no Add of its own (the toolbar's is the one:
+  two would be one control twice, and a press on a body's Add would take the focused control away as the row appears);
+  no playback chrome.
 - **Session** (the toolbar's More, v5's Save as File and Remote States): Save session (`session.save`, `archive`: with
   its data, v5's Session) and Save state (`tree`, v5's State) to the page's download, Open session… (`.molx`, `.molj`,
   `.molsx`, `.molsj`: `session.open { file }`), each with its story. While one runs, More is greyed with what runs. No
@@ -1393,10 +1595,10 @@ is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`ex
   (`offerOutputs`), and the plugin's request follows the switch (`output`). `view.export { output }` opens the tab with
   that output picked (its subject; the command menu's "Export a video…"). Why a slot, not a command check: the output
   brings its own options and footer (Image & animation).
-- **The shared frame**: the preview with its crop, Resolution (and its Custom and Print rows), Axes, Scale and Legend
-  are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`). The rows are drawn by the output
-  in its own `FormGroup`, first: the image's with its own rows (Format and its quality, Transparent, Name, the path
-  tracer's: `imageForm`) and footer; a part's with its form, given as `ExportOutputContext.exportFrame`. Why: the
+- **The shared frame**: the preview with its crop, Resolution (and its Custom and Print rows), Expand, Axes, Scale and
+  Legend are drawn for every output and kept when the switch flips (`frameForm`, `FrameKeys`). The rows are drawn by the
+  output in its own `FormGroup`, first: the image's with its own rows (Format and its quality, Transparent, Name, the
+  path tracer's: `imageForm`) and footer; a part's with its form, given as `ExportOutputContext.exportFrame`. Why: the
   labelled rows of a section share one value column (Visual language › Layout, L2), and only forms in one group do. Both
   forms are views of the one `form` (an edit is its). An output reads the frame from the plugin's request
   (`models.export.request`: size, crop, overlays). Why: an animation is framed as the image is; flipping the switch
@@ -1422,27 +1624,32 @@ is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`ex
   selection over the picture was a "selected" tint; v5's Crop fits the settled preview's content box with a tenth around
   it once, then it is a box like a drawn one); Auto-crop is `crop: 'auto'` (the content box with
   `config.export.crop.autoMargin` around it, inside the frame: the box shown on the preview is the render's), on for a
-  new export (why: an image without the empty frame around it). The controls are v5's model (`CropControls`, the
-  screenshot helper; the author: the earlier three buttons' logic "doesn't make sense"): **Auto-crop** a switch,
-  "Auto-crop On" / "Auto-crop Off" (pressed while on): on, every render crops to its content and the box follows; turned
-  off, the whole frame (v5 resets the crop as it turns off); off, **Crop** fits the content once (the content: pixels
-  not the background drawn, the shown one over the look's, as v5 crops against the canvas's) and **Reset crop** (shown
-  only while a box is not the whole frame, `cropped`) restores the whole frame, Auto-crop staying off; a box that is the
-  whole frame is none. Each change is one write of the request (one step), so the switch, the buttons, the box shown and
-  the image exported always agree; the controls a row under the preview's well (v5's place: never over the picture or
-  the box's handles), the switch at its start, Crop and Reset crop at its end; the picture centred in its well, the
-  frame's aspect, at most 80 units high; Auto-crop's box shown only once the preview settled (the content box of its
-  picture, EC-195), and Download with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then
-  the render crops itself; the options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum,
-  128 px) and Print rows by `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where
-  shown (back and forth keeps the pixels); Format (JPEG HDR, a JPEG with its gain map, everywhere; WebP only where the
-  page encodes it: `imageFormats`) and quality, v5's 0.9, JPEG HDR's headroom (v5's 4); Transparent not for JPEG nor
-  JPEG HDR; Axes, Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration
-  time, sent as `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its
-  info, Copy as its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the
-  clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for
-  images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to
-  the status line.
+  new export (why: an image without the empty frame around it); **Expand (px)** (0) adds frame pixels on each side of
+  Auto-crop's box or a drawn one, inside the frame (the request's `crop.expand`; no crop, none): the dashed box stays
+  the one the person moves, the footer's size has the Expand; the row shown only with a crop (Auto-crop on or a box: the
+  form's hidden `hasCrop`). Where the region encoded is not that box (an Expand; another output's region,
+  `models.export.region`: an animation's drawn crop made even or its fitted Auto-crop), the preview outlines it too,
+  dotted and muted, not a target (`encoded`, `data-export-encoded`). Why: the box moved and the picture encoded are both
+  seen, the handles stay on the one moved. The controls are v5's model (`CropControls`, the screenshot helper; the
+  author: the earlier three buttons' logic "doesn't make sense"): **Auto-crop** a switch, "Auto-crop On" / "Auto-crop
+  Off" (pressed while on): on, every render crops to its content and the box follows; turned off, the whole frame (v5
+  resets the crop as it turns off); off, **Crop** fits the content once (the content: pixels not the background drawn,
+  the shown one over the look's, as v5 crops against the canvas's) and **Reset crop** (shown only while a box is not the
+  whole frame, `cropped`) restores the whole frame, Auto-crop staying off; a box that is the whole frame is none. Each
+  change is one write of the request (one step), so the switch, the buttons, the box shown and the image exported always
+  agree; the controls a row under the preview's well (v5's place: never over the picture or the box's handles), the
+  switch at its start, Crop and Reset crop at its end; the picture centred in its well, the frame's aspect, at most 80
+  units high; Auto-crop's box shown only once the preview settled (the content box of its picture, EC-195), and Download
+  with it waits for the settle up to `viewerSpec.export.frame.maxWaitMs` (2,000), then the render crops itself; the
+  options as one form (`imageParams(formats)`: Resolution with its Custom (v5's minimum, 128 px) and Print rows by
+  `hideIf`, a unit's change converting the numbers, the exact size held and rounded only where shown (back and forth
+  keeps the pixels); Format (JPEG HDR, a JPEG with its gain map, everywhere; WebP only where the page encodes it:
+  `imageFormats`) and quality, v5's 0.9, JPEG HDR's headroom (v5's 4); Transparent not for JPEG nor JPEG HDR; Axes,
+  Scale, Legend as `overlays`; Name, the file's; v5's path tracer rows, Extra iterations and Iteration time, sent as
+  `illumination` with the look's illumination on); the footer (ui's `ActionFooter`: the output line as its info, Copy as
+  its second action, Download greyed with `export.image`'s refusal or its dry run's). Copy makes the clipboard's item at
+  once, in the gesture, its PNG a promise (Safari takes a write only there); without a clipboard for images, or the
+  write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action did goes to the status line.
 - **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
   text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy are what
   the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).
@@ -1467,18 +1674,18 @@ is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`ex
 ## State tree
 
 The plugin's cells for experts (F-TREE-1), a docked rail tab (`core.tab.state-tree`, list-tree, after Selection, while
-the plugin has `state.get`; a chunk loaded at its first open through `chunkView`, as Settings, Snapshots, Animation,
-Export and History are: a chunk that fails, one line saying so and to reload, never an empty panel (the review's empty
-first open: an app rebuilt under an open page, its chunk's old name gone; reproduced, the panel itself reads the tree as
-it is when it mounts); `core.page.state-tree` its retired name), **split as Scene** (the author, 2026-11-30; ui's
-`ViewSplit`, one ratio of the panel): the toolbar and the tree above, the picked cell below, the lower part's share kept
-(`keptSplit`, the `layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it is about, and had
-no rail icon. Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state commands
-do: not found and ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open` with
-`context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene is
-mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens the
-folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a command
-run as the person's.
+the plugin has `state.get`; a chunk loaded at its first open through the shell's `lazyView`, as Settings, Snapshots,
+Animation, Export and History are: a chunk that fails, one line saying so with Retry, never an empty panel (the review's
+empty first open: an app rebuilt under an open page, its chunk's old name gone; reproduced, the panel itself reads the
+tree as it is when it mounts); `core.page.state-tree` its retired name), **split as Scene** (the author, 2026-11-30;
+ui's `ViewSplit`, one ratio of the panel): the toolbar and the tree above, the picked cell below, the lower part's share
+kept (`keptSplit`, the `layout` store's `splits.stateTree`). Why: a wide page over the canvas hid what it is about, and
+had no rail icon. Opened by `view.state-tree { node? }` (`node` a ref or a selector of one, resolved as the state
+commands do: not found and ambiguous fail; the command menu's State tree; Scene's "Open where it lives", `view.open`
+with `context: { node, path }`): at `node`, else at the cell of the row picked in Scene (Scene's pick shared while Scene
+is mounted, `scene-picked.ts`: a lazy group's row its structure's), else as it was. Opening at a cell picks it, opens
+the folds above it and clears a filter that hides it. All state is `StateTreePageModel`'s (headless); every change a
+command run as the person's.
 
 - **The tree** (`@molstar/ui`'s `Tree`, virtual): `plugin.models.stateTree`'s nodes, a level a step (12 px), the kind's
   icon (a scene kind's, else the object's type class), the label, the object's description muted, no transformer id; a
@@ -1487,8 +1694,9 @@ run as the person's.
   folds were the cells', and a session keeps them.
 - **The toolbar**: the filter (a plain text over label, transformer and ref, ignoring case: the matches and the cells
   above them, shown open, the folds untouched; nothing matching says so with Clear), the failed count (shown while any
-  failed; a press picks the next failed cell). No Add under the root and no root row (the author: "the root will always
-  get populated from Home"); an empty tree says "Nothing is loaded yet. Open an entry from Home." with Home.
+  failed; a press picks the next failed cell; its `data-state-tree-failed` draws it in the danger ink, as a failed row's
+  mark: the page's rule, `Button` passing `data-*`). No Add under the root and no root row (the author: "the root will
+  always get populated from Home"); an empty tree says "Nothing is loaded yet. Open an entry from Home." with Home.
 - **"…"** (a row's, the column's, a right-click; read as it opens: `state.applicable`): v5's actions that apply (each
   `Name…`), Add (a submenu of every transformer that applies, by name), Retry when failed, Remove. Under a failed cell
   nothing can be added (greyed with why). Choosing an action or a transformer opens its form in the column
@@ -1555,10 +1763,18 @@ scrolls to the canvas's part. `core.card.canvas` and `canvas` are retired names 
   (`behavior.params` at the first unfold; a failed read is not kept: its reason and Try again; an edit is
   `behavior.update` with the changed param), Reset while it differs from the composition's (`behavior.reset`). Only the
   generic commands.
-- Extensions' `settings-section` parts, then **Storage**: `storage.list`'s rows with Forget (`storage.forget`), and
-  Forget everything, which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
-  search, a reload of the list; a press while it clears does nothing); without a store that keeps
-  (`models.settings.keeps`), "This viewer keeps nothing between visits".
+- Extensions' `settings-section` parts, then **Storage**: what the page keeps beside the plugin
+  (`StructViewerOptions.kept`, `KeptItem`: a name, a value and its forget; the app's theme, "Theme · Dark", this
+  browser), then `storage.list`'s rows, each with Forget (`storage.forget`, the page's item's own forget), and Forget
+  everything (the page's items too; without a store that keeps (`models.settings.keeps`, never the list, loaded later),
+  the page's items alone, never `storage.clear`, which would reset this visit's settings; its help says what it forgets,
+  `forgetsAll`), which alone asks, inline, once (`storage.clear { confirm }`; the question withdrawn on a fold, a
+  search, a reload of the list; a press while it clears does nothing); "This viewer keeps nothing between visits" only
+  without a store that keeps (`models.settings.keeps`) and with nothing the page keeps (an embedded viewer's: no item
+  given). A Forget that takes its row moves the focus to the Forget now in its place, else the last, else Forget
+  everything, else Storage's toggle; Forget everything that empties the list sends it to Storage's toggle too. Why the
+  page's items: the app's theme is kept in the browser, not in the plugin's stores (memory in the app), and Storage said
+  nothing was kept while it was.
 
 ## History and Log
 
@@ -1602,9 +1818,10 @@ its search a `ViewToolbar` over the scroll (`PinnedHeader`: the field stays whil
   sentence, the keys of its commands as the keymap has them now (a remap shows), and a button that runs its command as
   the person's (`view.open` Home, `selection.set-mode`, `view.export`, `view.open-commands`, `history.undo`).
 - **The keys** by area (a command's category) and scope (the plugin's keymap's: a default's scope too, so the canvas's
-  keys are told apart, "on the canvas"), several keys per command with "or" between, conflicts first (and under them the
-  shadows: a canvas key that a global command has too), naming the one that runs (plugin › Keys › Conflicts: the table's
-  over a command's own over a default, then the order).
+  keys are told apart, "on the canvas"; a chord id read back with ui's `parseChord`, commands §6.5, as the stage's
+  canvas keys are), several keys per command with "or" between, conflicts first (and under them the shadows: a canvas
+  key that a global command has too), naming the one that runs (plugin › Keys › Conflicts: the table's over a command's
+  own over a default, then the order).
 - **Change keys** (`pluginKeyEdits`): Change, Add (one more key), Clear, Reset, Give a key to…, Reset all; each one
   `behavior.update` of `core.behavior.keys`'s table as the person's (`remapUpdate`; Reset the entry as `undefined`, so
   the host's or the command's own shows again), so a remap is kept like any preference and the keymap follows. What a
@@ -1632,23 +1849,30 @@ key (and its storage, with the settings lane).
 stage's `[data-struct-canvas]` (`StructViewerOptions.canvasHost`), at creation, before a host loads (plugin › Lifetime
 allows either; at creation the first load draws with no attach after it). `create` puts a canvas filling the container,
 makes the graphics context on the first of the default backends (its own asset manager reads only the graphics layer's
-files; every location a person or a file names goes through the plugin's assets port and its read policy) with the
-engine's optional passes (`create`'s `passes`, the engine's `canvas3dPasses`: its registry's, the canvas feature's
-`DefaultPasses`; a context made without them has no multi-sampling, WBOIT or DPOIT, volume pass, clip ghost or
-illumination, their settings kept), then `Canvas3D` drawing the engine's effects (`create`'s `effects`, the engine's
-`canvas3dEffects`: its registry's, the canvas feature's `DefaultEffects`; a canvas made without them draws no
-post-processing); it resizes with the container (a `ResizeObserver`) and with the device pixel ratio (a media query on
-the current ratio, made again at each change). **A resize is sized and drawn in the observer's callback**
-(`handleResize`, then a `tick`: the callback runs after layout and before paint), and a size the canvas has (the
-container's fractional box in device pixels: ratio and pixel scale in) sets nothing, and a hidden container (0 × 0)
-keeps the last size: sizing a canvas clears it, so a draw a frame later (`requestResize`) showed a blank frame at each
-step of a drag, the panels' blink. The sequence band's canvas (Seq*'s surface) does the same on its own. A create that
-fails half way disposes what it made (the context, the canvas) before it rejects; `dispose` (the plugin's detach)
-disconnects the observer, removes the listener, disposes `Canvas3D` and the context and removes the canvas. Why in the
-viewer: it is the page's, and `@molstar/graphics` is the viewer's only for it (Names). **XR** is the viewer's too
-(plugin › Canvas › Look and device): the viewer wraps the host it is given (`withXr`) and follows the engine's XR of the
-canvas it made (`XrPort`, `viewer.xr`: `supported`, `presenting`, `set`), let go when the canvas goes; `view.xr` enters
-and leaves (refused, with why, where the browser offers no session).
+files; every location a person or a file names goes through the plugin's assets port and its read policy), then
+`Canvas3D`. **What it draws is the viewer spec's** (`StructViewerSpec.canvas`: `effects`, `passes`, the one place a host
+says it): the viewer gives them to the canvas host at attach with the device's backend and power preference
+(`DomCanvasOptions.effects`, `passes`: their carrier); where the spec leaves one out, the engine's (`create`'s `effects`
+and `passes`: its registry's, the canvas feature's), else the built-in effects (`DefaultCanvasEffects`) and every
+optional pass (`DefaultPasses`), as the default spec does (composed by the host, so a module that reads the spec never
+loads the effects' code); a spec gives fewer as the headless host does (`@molstar/plugin-headless`'s screenshot helper),
+and Settings hides the rows of what it leaves out (Looks › Canvas settings, What the canvas draws). Why: a canvas lists
+what it draws, and one given none draws no occlusion, shadow, outline, bloom, glow light, depth of field, tone mapping,
+antialiasing, sharpening, illumination, multi-sampling or clip ghost, its look's values kept, never drawn; the default
+effects' code is on the bundle that composes them (the viewer's root, which the plugin's entries never import). Tested
+with a stand-in canvas composed as asked (`dom-canvas-host.test.ts`): the defaults, fewer, a spec's without occlusion
+(no Occlusion row), a look's occlusion and outline listed and reaching the canvas; it resizes with the container (a
+`ResizeObserver`) and with the device pixel ratio (a media query on the current ratio, made again at each change). **A
+resize is sized and drawn in the observer's callback** (`handleResize`, then a `tick`: the callback runs after layout
+and before paint), and a size the canvas has (the container's fractional box in device pixels: ratio and pixel scale in)
+sets nothing, and a hidden container (0 × 0) keeps the last size: sizing a canvas clears it, so a draw a frame later
+(`requestResize`) showed a blank frame at each step of a drag, the panels' blink. The sequence band's canvas (Seq*'s
+surface) does the same on its own. A create that fails half way disposes what it made (the context, the canvas) before
+it rejects; `dispose` (the plugin's detach) disconnects the observer, removes the listener, disposes `Canvas3D` and the
+context and removes the canvas. Why in the viewer: it is the page's, and `@molstar/graphics` is the viewer's only for it
+(Names). **XR** is the viewer's too (plugin › Canvas › Look and device): the viewer wraps the host it is given
+(`withXr`) and follows the engine's XR of the canvas it made (`XrPort`, `viewer.xr`: `supported`, `presenting`, `set`),
+let go when the canvas goes; `view.xr` enters and leaves (refused, with why, where the browser offers no session).
 
 ## Themes
 
@@ -1661,12 +1885,15 @@ and leaves (refused, with why, where the browser offers no session).
   color (F-SHELL-14).
 - **The kept theme** (the app's page): the browser keeps the theme in `localStorage` under `ThemeStorageKey`
   (`readStoredTheme`, `writeStoredTheme`, `keepTheme`: every read and write in try/catch, the spec's default when the
-  storage is unavailable). The app's spec starts from it and keeps each change; its `index.html` reads the same key in a
-  tiny inline script before the first paint and sets `data-msui-theme` and the theme's background on the page's root, so
-  a dark theme never flashes white (the viewer's root sets the same attribute from the same value, never another). The
-  app keeps `<html>` in step with each change (what body-mounted menus read) and stops with the viewer; an embedded
-  viewer neither reads nor writes the key. Why: the plugin's stores are memory in the app (no browser storage port), and
-  the first paint cannot wait for the app.
+  storage is unavailable). The app starts with it as the person's pick (`layout.theme`, set before the viewer is made,
+  not the spec's) and keeps each pick (`keepTheme` over `pickedTheme`: none picked writes nothing); it tells the viewer
+  what it keeps (`kept`: "Theme · Dark" in Storage), whose Forget clears the key (`forgetStoredTheme`) and the pick, so
+  the spec's theme shows and stays (the next visit's too); its `index.html` reads the same key in a tiny inline script
+  before the first paint and sets `data-msui-theme` and the theme's background on the page's root, so a dark theme never
+  flashes white (the viewer's root sets the same attribute from the same value, never another). The app keeps `<html>`
+  in step with each change (what body-mounted menus read) and stops with the viewer; an embedded viewer neither reads
+  nor writes the key. Why: the plugin's stores are memory in the app (no browser storage port), and the first paint
+  cannot wait for the app.
 - **The splash** (the app's page): `index.html` draws the favicon's star (its outline, the logo's colors around it; the
   light or dark set by `data-msui-theme`, else the system's) on the theme's background over `#app` before any script.
   Its inline script fades it out and removes it once the app sends `struct-viewer:ready` on the document (`index.ts`,
@@ -1683,7 +1910,9 @@ and leaves (refused, with why, where the browser offers no session).
 
 - **Long forms and one row** (ui's styles §8.4): Settings takes one search over its forms, the canvas's and the
   preferences' (ui's `formSearch`): the matching rows show, their sections open, the rest hide; a section or form of one
-  row draws no heading (Occlusion, Fog: the row's label names it).
+  row draws no heading (Occlusion, Fog: the row's label names it). A switched group's rows (Illumination's Steps) are
+  found only while it is on (ui's params §2): off, they are not drawn, so a search for one finds its switch row only by
+  the group's own name.
 
 A view composes `@molstar/ui`'s components and tokens; its own styling is layout only (a display, a gap from a token, a
 fixed region's width), never a control's or a row's look, the accent or a color outside data. Why: one look for every
@@ -1733,7 +1962,8 @@ Every use in the viewer:
 
 A list that can be reordered is dragged: `@molstar/ui`'s `reorderRows` on the list and a `ReorderGrip` on each row
 (`components/reorder`), its arrows the keyboard's path, never arrow buttons as the only control (the layers, Measure's
-picks). Why: one gesture for every ordered list (the author: "should obviously get drag and drop reorder").
+picks, the effects' order). Why: one gesture for every ordered list (the author: "should obviously get drag and drop
+reorder").
 
 ### Layout
 
@@ -1865,7 +2095,8 @@ Help, the command menu; `accessibility.test.ts`, the quick lane), with fixes as 
 
 - **Landmarks**: the shell is `@molstar/ui`'s (`application` "Workspace"); its main area a named region ("Main area"),
   never a `main` (the page that embeds it has its own); the rail a `nav` ("Views and tools") of named tab lists, its
-  tabs roving (one in the tab order); the panes' titles headings; the status line `role="status"`, polite.
+  tabs roving (one in the tab order); the panes' titles headings; the status line said politely by ui's one announcer
+  (no region of the viewer's own).
 - **The canvas** (`StructStage`: ui's stage `canvasLabel`, stage §2): a `group` in the tab order, "3D view" its role's
   description, named by what is loaded (the scene's roots: "1CBS", "2 structures"; "Nothing loaded" when empty; never
   the facts, which are counted only when read), its keys the keymap's `canvas` scope (`data-msui-scope`), listed as
@@ -1874,6 +2105,10 @@ Help, the command menu; `accessibility.test.ts`, the quick lane), with fixes as 
   `<canvas>`'s), so a key runs once.
 - **Focus order**: the main area (the canvas, the stage's chrome), the rail, the open panel; the command menu returns
   the focus where it was (Command menu).
+- **The check's canary** (ui's dom § Tests, canaries): the test's copy of ui's axe helper reports a name without its
+  visible words and an unnamed button planted in an open view, under the shell root's `overflow: hidden`, by a run over
+  the whole viewer, and nothing else ('the canary', the medium lane: `pnpm test:medium`). Why: a copy that reads every
+  word under that root as clipped (jsdom's sizeless boxes) passes every state.
 
 ### Parameters
 

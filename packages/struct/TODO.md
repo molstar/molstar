@@ -92,9 +92,13 @@
   ligand atom, made once a structure and kept per its data), describe a `pairs` node a ligand over the complex's units
   and draw it as a track of its own (`contacts`, off by default, in the tracks list, not a kind: arcs across a row of
   many chains read as clutter by default). Measure the description's cost on a large structure first.
-- **The band's shell workarounds** (SEQUENCE, slice-5): the seamless join is viewer CSS and the hover label is relayed
-  from the band's pane; `@molstar/ui`'s shell should offer a seamless `top` view and a HoverLabel over more than one
-  area, replacing both.
+- **The band's shell workarounds** (SEQUENCE, slice-5): the seamless join is viewer CSS; `@molstar/ui`'s shell should
+  offer a seamless band view, replacing it (the hover label is the shell's band relay now).
+- **The shared parts Struct\* does not compose yet** (the shell's reconciliation): `view.expand` and `view.fullscreen`
+  stay the viewer's while the shell's take no `on`; the corner overlays stay `CornerOverlays` (`CornerStack` reverses a
+  bottom corner: its own chrome at the edge, "N more" farthest); a pane's toolbar button stays the viewer's
+  (`paneToggle` reveals the view, past the panes' open list and kept place); a band's kept size is mirrored to the
+  `layout` store while a band leaves the layout hidden.
 - **The Copies control** (SEQUENCE, slice-5; FIX-1, slice-6): an assembly's copies of a chain show as one row (`A ×60`)
   whose hover and selection reach every copy; a choice of one copy in the Sequence inspector is not built.
 - **A lazy part's settings** (EXT-DATA, slice-6): the host doesn't apply a lazy extension part's `settings` (PDBe's and
@@ -136,7 +140,42 @@
   (a feature naming its kinds, its chunk loaded before the tree is read, as a stub's `session.kinds`) would keep them in
   the chunk. Structure formats other than mmCIF (PDB, GRO, …) are probably not in the language either (not checked: the
   built-in list has only mmCIF's; v5's test expects `trajectory-from-pdb` dropped): a test, then the same fix.
-- **The output chain's effect order in the look**: `postprocessing.priority` (the person's order of the output chain's
-  effects, by effect id) is classified as the look's but not carried in it: each canvas's effect list fills it, so the
-  MolViewSpec parity check sees entries Struct\*'s canvas lacks. Carry it once the look can say which effects a view
-  lists.
+- **Viewer followups (menus, selection, keys)**: the scene search's Escape with the field empty closes it and ends the
+  tool in one press (its close does not prevent the key, `views/scene/scene-view.tsx`), and the focus falls to the page:
+  one press one layer, the focus back to the search button. The Snapshots view's tests build one scenario across a
+  describe (`{ shuffle: false }`): each its own fixture. A removed snapshot's notice expires before a keyboard reaches
+  its Restore (a hold while the panel has the focus, or a longer time). The canvas menu's title words ("ASP 194 label
+  173 Chain A …"), the command search's matches on scattered letters ("color" finding "Build a chemical component's …"),
+  a scene node's Focus (Polymer zooming deep, Cartoon with none): for the authors. `scene-view-actions` › the
+  inspector's representative saw 3 renders for 1 once in a full quick run: watched.
+- **The novice pass's viewer notes (2026-12-06)**: a parent row's eye stays open with its only child hidden (until the
+  scene tree takes `cascadeShown`); the eyes' and rail buttons' state not read (`aria-pressed`); Opacity 0 hides a
+  representation with nothing on its row; the selection bar's Color gives no feedback by keyboard, Hide's notice says
+  "transparency 100 %"; a hidden residue stays hidden after the selection is cleared, its notice over the previous one;
+  Export's Image starts with axes, scale and legend off while the canvas shows them; the phone sheet shows ~4 rows of
+  the tree and ~3 of the inspector; Paste data's box in a proportional font. For the authors.
+- **`@molstar/ui`'s new components to adopt** (the authors' call): a legend that acts (an eye, a select and a menu per
+  entry, a header: the canvas legend in `views/looks/stage-looks.tsx`); a grouped list (groups that fold, a row that
+  opens in place); a cascading eye (`cascadeShown`, for a parent row whose children are hidden); a changed view's mark
+  (`markChanged`, a dot on a view's rail button while something changed out of sight).
+- **A first-time user's notes on the viewer** (for its authors): the status toast's Undo goes in about 5 s, before a
+  slow reader reaches it (History's Undo stays); a scene search's results show no parent (two "Ball & Stick" rows); the
+  state tree shows "String", "CIF File"; Lighting's Shadow beside Illumination's Shadow enable, and Molecular Surface's
+  two Opacity rows, read as duplicates; the command palette has no command to add a state snapshot; a second copy of a
+  loaded structure is stacked over the first without a word; the inspector at 1024 × 768 shows about 250 px of a
+  Molecular Surface's form.
+- **The plugin's `engine, default` size row fails** (`pnpm -C packages/struct/plugin size`): 1402.1 kB gzip against its
+  1393 kB bound on origin/master since graphics' modular render passes (`fa0d09748`; 1281.8 kB before): for graphics'
+  authors, a bound re-set or the passes' code trimmed.
+- **Element Symbol's legend says carbon grey while carbon is drawn by chain**: the theme's own legend
+  (`@molstar/graphics` `theme/color/element-symbol.ts`, `legend: TableLegend(colorMap)`) lists every element in its
+  color map, carbon's 0x909090 (0x999999 lightened), whatever `carbonColor` is (`chain-id` by default, so carbons draw
+  by chain); `features/look/drawn.ts` cuts that table to what is drawn and passes carbon's entry as the theme gave it,
+  so the canvas corner and the theme help say grey (found on 1CBS: `carbonColor` `chain-id`, the corner's C `999999`).
+  The viewer's swatch already paints carbon's band with its carbon theme's (`views/looks/swatch.ts`, `carbonOf`). The
+  theme's legend is wrong, not the viewer's. Either the theme's legend follows `carbonColor` (a graphics change, v5's
+  legend alike) or Struct\*'s cut does (`drawnLegend` reading `carbonColor`, as the swatch does); how carbon then reads
+  in a legend (its entry dropped, "C: by chain", the chains' entries in its place) is the authors' call.
+- **The screen-effects extension in Struct\***: its effects and shader backgrounds are not in Struct\*'s Canvas settings
+  (a generic effects section composed from the extension, and two app dependencies); origin/master's changelog says
+  Struct\* shows shader backgrounds, not true on this line. For Struct\*'s authors (`@molstar/ui`'s slice-6, Gate 0).

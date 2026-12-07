@@ -26,10 +26,10 @@ function mount(form: ParamsFormModel<any>) {
 }
 
 const params = {
-  id: PD.Text('1cbs', { label: 'Entry' }),
-  source: PD.Select('pdb', [
-    ['pdb', 'PDB'],
-    ['afdb', 'AlphaFold DB'],
+  id: PD.Text('s-102', { label: 'Entry' }),
+  source: PD.Select('archive', [
+    ['archive', 'Archive'],
+    ['afdb', 'Model DB'],
   ]),
   view: PD.Group({ radius: PD.Numeric(5, { min: 0, max: 20 }) }, { isFlat: true }),
 };
@@ -42,10 +42,10 @@ describe('the field error', () => {
     expect(input.getAttribute('aria-invalid')).toBeNull();
     expect(container.querySelector(`.${classes.fieldError}`)).toBeNull();
 
-    form.setError('id', 'An id is 4 characters: 1cbs.');
+    form.setError('id', 'An id is 5 characters: s-102.');
     await flush();
     const line = container.querySelector(`.${classes.fieldError}`) as HTMLElement;
-    expect(line.textContent).toBe('An id is 4 characters: 1cbs.');
+    expect(line.textContent).toBe('An id is 5 characters: s-102.');
     expect(line.hidden).toBe(false);
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toBe(line.id);
@@ -70,17 +70,17 @@ describe('the field error', () => {
   it('works for a select and for a field inside a group, by its path', async () => {
     const form = new ParamsFormModel(params);
     const { container, dispose } = mount(form);
-    form.setError('source', 'AlphaFold DB has no 1cbs.');
-    form.setError('view/radius', 'At most 20 Å.');
+    form.setError('source', 'Model DB has no s-102.');
+    form.setError('view/radius', 'At most 20 nm.');
     await flush();
     // Every control its label names (a number: its slider and its field), in the two fields only.
     const invalid = [...container.querySelectorAll('[aria-invalid="true"]')];
     const owners = new Set(
       invalid.map((c) => c.closest(`.${classes.field}`)?.querySelector(`.${classes.fieldError}`)?.textContent),
     );
-    expect([...owners]).toEqual(['AlphaFold DB has no 1cbs.', 'At most 20 Å.']);
+    expect([...owners]).toEqual(['Model DB has no s-102.', 'At most 20 nm.']);
     const lines = [...container.querySelectorAll(`.${classes.fieldError}`)].map((l) => l.textContent);
-    expect(lines).toEqual(['AlphaFold DB has no 1cbs.', 'At most 20 Å.']);
+    expect(lines).toEqual(['Model DB has no s-102.', 'At most 20 nm.']);
     dispose();
     container.remove();
   });

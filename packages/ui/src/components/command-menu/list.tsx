@@ -15,13 +15,16 @@ import { fuzzyScore } from '../../commands/match.js';
 import type { CommandMatch } from '../../commands/query.js';
 import type { CommandGroup, CommandMenuItem, CommandMenuPrefix } from '../../commands/types.js';
 import {
+  announce,
   effect,
   For,
+  follow,
   flushFrame,
   frameState,
   observeResize,
   on,
   onCleanup,
+  requireScope,
   restartable,
   Show,
   setAttr,
@@ -35,6 +38,7 @@ import { Icon } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { keepRows } from '../virtual-list/virtual-list.js';
 import { classes } from './_generated/command-menu.module.css.js';
+import { findSourceOf, type FindSource } from './find.js';
 import { Footer } from './footer.js';
 import { CommandRow, GroupRow, ItemRow, type Pickable, type Row, RowPx, rowKey, sameRow } from './rows.js';
 import type { CommandMenuAssistant, CommandMenuProps } from './types.js';
@@ -42,7 +46,13 @@ import type { CommandMenuAssistant, CommandMenuProps } from './types.js';
 /** Rows rendered at first, and added at a time as the list scrolls or the highlight goes past them. */
 const Screenful = 24;
 
-export function ListMode(props: CommandMenuProps & { onPropose(words: string): void }) {
+export function ListMode(
+  props: CommandMenuProps & {
+    onPropose(words: string): void;
+    /** A find source's prefix typed (commands §5.6): the menu goes to its find mode with the text. */
+    onFind?(source: FindSource<any>, text: string): void;
+  },
+) {
   const { manager } = props;
   const text = state(props.initial ?? '');
   // What the list is filtered by: the typed text, once a frame (dom §3); the input shows each key.
@@ -71,7 +81,11 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
   // Made again when the context changes too: a row's reason it cannot run (`when`) follows it while the menu is open.
   // The same rows (kept objects) are the same list: nothing downstream is told.
   // and when a prefix says its rows changed (a part loaded)
-  const changed = prefixes.flatMap((p) => (p.changed ? [p.changed] : []));
+  const changed = [
+    ...prefixes.flatMap((p) => (p.changed ? [p.changed] : [])),
+    // and when a command's presets say theirs did (the commands registered when the menu was made)
+    ...manager.commands.value.flatMap((c) => (c.presetsChanged ? [c.presetsChanged] : [])),
+  ];
   const rows = derive(
     [query, group, manager.commands, manager.groups, manager.context, ...changed],
     (t, g) => keepSame(listRows(manager, prefixOf, t, g)),
@@ -153,7 +167,7 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
   const shared = derive([group, manager.groups], (g) => [...manager.groupPath(g)].reverse().find((x) => x.shared));
   const active = derive([highlight, rows], (h, r) => (r.some((x) => x.kind !== 'caption') ? optionId(h) : undefined));
 
-  // What a search found, said once the typing pauses (the list itself is not live).
+  // What a search found, said once the typing pauses (the list itself is not live; the announcer says it).
   const found = state('');
   const say = () => {
     const t = query.value;
@@ -243,6 +257,9 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
       autocomplete="off"
       spellcheck={false}
       onInput={(e) => {
+        const typed = e.currentTarget.value;
+        const source = props.find ? findSourceOf(props.find.sources, typed) : undefined;
+        if (source && props.onFind) return props.onFind(source, typed);
         text.set(e.currentTarget.value);
         query.offer(e.currentTarget.value);
         highlight.set(0);
@@ -287,8 +304,10 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
     setAttr(input, 'placeholder', placeholder.value);
     if (input.value !== text.value) input.value = text.value;
   });
-  const foundText = document.createTextNode('');
-  watch([found], () => writeText(foundText, found.value));
+  // said by the announcer (dom §7) when it changes; an empty query says nothing
+  const owner = requireScope('CommandList');
+  // from its box: heard inside the menu's modal (dom §7)
+  follow(found, (t, first) => !first && announce(t, { scope: owner, from: input }));
 
   return (
     <>
@@ -316,9 +335,6 @@ export function ListMode(props: CommandMenuProps & { onPropose(words: string): v
           </p>
         )}
       </Show>
-      <span class={classes.srOnly} role="status" aria-live="polite">
-        {foundText}
-      </span>
       <ScrollArea
         class={classes.list}
         contentClass={classes.listContent}

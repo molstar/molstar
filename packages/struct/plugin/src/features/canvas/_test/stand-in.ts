@@ -5,4 +5,4 @@
  */
 
 // The stand-in view, shared with the viewer's tests (`@molstar/struct-plugin/testing-canvas`).
-export { standInCanvasHost } from '../../../testing-canvas.js';
+export { type StandInComposition, standInCanvasHost } from '../../../testing-canvas.js';

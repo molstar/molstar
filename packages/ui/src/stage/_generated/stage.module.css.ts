@@ -16,26 +16,40 @@ export const classes = {
   'corner': 'msui-stage-corner',
   'hint': 'msui-stage-hint',
   'hintKey': 'msui-stage-hintKey',
+  'hintModes': 'msui-stage-hintModes',
   'hintStatus': 'msui-stage-hintStatus',
   'hintText': 'msui-stage-hintText',
   'hintTitle': 'msui-stage-hintTitle',
   'ink': 'msui-stage-ink',
   'lead': 'msui-stage-lead',
+  'line': 'msui-stage-line',
   'overlays': 'msui-stage-overlays',
   'row': 'msui-stage-row',
   'slot': 'msui-stage-slot',
   'stage': 'msui-stage-stage',
   'status': 'msui-stage-status',
+  'toolbar': 'msui-stage-toolbar',
   'tools': 'msui-stage-tools',
   'top': 'msui-stage-top',
   'topRight': 'msui-stage-topRight',
+  'upper': 'msui-stage-upper',
 } as const;
 
 defineStyles('stage/stage.module.css', `@layer msui.components {
 .msui-stage-stage {
   --msui-stage-edge: var(--msui-space-2);
   --msui-stage-band-fade: var(--msui-space-5);
+  --msui-stage-line: calc(9 * var(--msui-unit));
+  --msui-stage-toolbar-room: 0px;
   --msui-stage-top-inset: 0px;
+  --msui-stage-inset-top: 0px;
+  --msui-stage-inset-right: 0px;
+  --msui-stage-inset-bottom: 0px;
+  --msui-stage-inset-left: 0px;
+  --msui-stage-cover-left: 0px;
+  --msui-stage-cover-right: 0px;
+  --msui-stage-bottom-height: 0px;
+  --msui-stage-above: calc(var(--msui-stage-inset-top) + var(--msui-stage-toolbar-room) + var(--msui-stage-top-inset));
   background: var(--msui-stage-color, #fff);
   isolation: isolate;
   flex: auto;
@@ -84,12 +98,46 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   pointer-events: auto;
 }
 
+:where(.msui-stage-line) {
+  overflow-clip-margin: var(--msui-space-2);
+  white-space: nowrap;
+  flex-wrap: nowrap;
+  min-width: 0;
+  display: flex;
+  overflow: clip;
+}
+
+:where(.msui-stage-line) > * {
+  overflow-clip-margin: var(--msui-space-1);
+  text-overflow: ellipsis;
+  flex: 0 auto;
+  min-width: 0;
+  overflow: clip;
+}
+
+:where(.msui-stage-line) > :not(:last-child) {
+  flex-shrink: 1000;
+}
+
+.msui-stage-toolbar {
+  top: calc(var(--msui-stage-inset-top) + var(--msui-stage-edge));
+  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
+  left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left));
+  height: var(--msui-stage-line);
+  align-items: stretch;
+  position: absolute;
+}
+
+.msui-stage-stage:has( > .msui-stage-ink > .msui-stage-toolbar > *) {
+  --msui-stage-toolbar-room: calc(var(--msui-stage-line) + var(--msui-stage-edge));
+}
+
 .msui-stage-top {
+  top: calc(var(--msui-stage-inset-top) + var(--msui-stage-toolbar-room));
+  right: var(--msui-stage-inset-right);
+  left: var(--msui-stage-inset-left);
   pointer-events: none;
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
 
   &:after {
     content: "";
@@ -106,23 +154,46 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 .msui-stage-band {
   background: var(--msui-stage-color, #fff);
   pointer-events: auto;
+  overflow-x: clip;
 }
 
-.msui-stage-lead {
-  top: calc(var(--msui-stage-top-inset) + var(--msui-stage-edge));
-  left: var(--msui-stage-edge);
-  justify-items: start;
+.msui-stage-upper {
+  top: calc(var(--msui-stage-above) + var(--msui-stage-edge));
+  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
+  bottom: calc(var(--msui-stage-edge) +
+    var(--msui-stage-inset-bottom) +
+    var(--msui-stage-bottom-height) +
+    var(--msui-stage-edge));
+  left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left));
+  align-items: flex-start;
   gap: var(--msui-space-2);
-  max-width: calc(100% - 2 * var(--msui-stage-edge));
-  grid-template-columns: minmax(0, auto);
-  display: grid;
+  pointer-events: none;
+  display: flex;
   position: absolute;
 }
 
+.msui-stage-lead {
+  justify-items: start;
+  gap: var(--msui-space-2);
+  flex: 0 auto;
+  grid-template-columns: minmax(0, auto);
+  min-width: 0;
+  display: grid;
+}
+
+:where(.msui-stage-lead) > * {
+  overflow-clip-margin: var(--msui-space-1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow: clip;
+}
+
 .msui-stage-bottom {
-  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right, 0px));
-  bottom: var(--msui-stage-edge);
-  left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left, 0px));
+  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-right));
+  bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom));
+  left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left) + var(--msui-stage-cover-left));
   align-items: end;
   gap: var(--msui-space-2);
   pointer-events: none;
@@ -135,10 +206,8 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 .msui-stage-status {
   align-items: end;
   gap: var(--msui-space-1);
-  flex-wrap: wrap;
   grid-area: status;
   min-width: 0;
-  display: flex;
 }
 
 .msui-stage-chips {
@@ -166,9 +235,8 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   gap: var(--msui-space-2);
   margin-right: var(--msui-space-2);
   pointer-events: none;
-  flex-wrap: wrap-reverse;
+  flex: 0 auto;
   min-width: 0;
-  display: flex;
 
   & > * {
     pointer-events: auto;
@@ -177,6 +245,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
 .msui-stage-tools {
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
+  flex: none;
   display: flex;
 
   .msui-stage-stage[data-toolbar="hidden"] & {
@@ -210,23 +279,26 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-overlays {
+  inset: var(--msui-stage-inset-top) var(--msui-stage-inset-right) var(--msui-stage-inset-bottom)
+    var(--msui-stage-inset-left);
   position: absolute;
-  inset: 0;
 }
 
 .msui-stage-topRight {
-  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-stage-edge, var(--msui-space-2)));
-  right: var(--msui-stage-edge, var(--msui-space-2));
   align-items: flex-end;
   gap: var(--msui-space-2);
   max-width: min(calc(70 * var(--msui-unit)), 60%);
+  max-height: 100%;
+  margin: calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) auto;
+  padding: var(--msui-space-2);
   flex-direction: column;
+  flex: none;
   display: flex;
-  position: absolute;
+  overflow-y: auto;
 }
 
 .msui-stage-hint {
-  top: calc(var(--msui-stage-top-inset, 0px) + var(--msui-space-3));
+  top: calc(var(--msui-stage-toolbar-room, 0px) + var(--msui-stage-top-inset, 0px) + var(--msui-space-3));
   z-index: var(--msui-z-raised, 1);
   align-items: center;
   gap: var(--msui-space-2);
@@ -244,6 +316,26 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+}
+
+.msui-stage-hintModes {
+  flex: none;
+}
+
+.msui-stage-hint[data-placement="line"] {
+  z-index: auto;
+  box-sizing: border-box;
+  white-space: nowrap;
+  max-width: none;
+  height: 100%;
+  position: relative;
+  top: auto;
+  left: auto;
+  transform: none;
+
+  & .msui-stage-hintText {
+    white-space: nowrap;
+  }
 }
 
 .msui-stage-hintText {

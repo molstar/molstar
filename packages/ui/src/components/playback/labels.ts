@@ -26,6 +26,8 @@ export interface PlaybackLabels {
   next: string;
   play: string;
   pause: string;
+  /** A timeline row's line when it has no clock (no model to play): what stands in place of its controls. */
+  noClock: string;
   /** A timed row's name when given none. */
   timeline: string;
   /** A counted row's name when given none. */
@@ -38,12 +40,12 @@ export interface PlaybackLabels {
   frame: string;
   previousFrame: string;
   nextFrame: string;
-  /** A timed row's position as shown, from formatted seconds: "0.4 / 2.0 s". */
-  timedPosition: (time: string, duration: string) => string;
-  /** A timed scrubber's value as said: "1.2 s of 4.0 s". */
+  /** A row's position as shown, from the formatted position and length (`format`): "0.4 s / 2.0 s", "3 / 10". */
+  position: (time: string, duration: string) => string;
+  /** A timed scrubber's value as said, from the formatted time and duration: "1.2 s of 4.0 s". */
   timedValue: (time: string, duration: string) => string;
-  /** A counted scrubber's value as said, 1-based: "frame 3 of 10". */
-  countedValue: (frame: number, count: number) => string;
+  /** A counted scrubber's value as said, from the formatted frame (1-based) and count (`format`): "frame 3 of 10". */
+  countedValue: (frame: string, count: string) => string;
   /** How long a durationless model ran (seconds, whole): "12 s", "1:05". */
   elapsed: (seconds: number) => string;
   /** How far a durationless model ran: "step 340". */
@@ -85,7 +87,7 @@ export interface PlaybackLabels {
   barPosition: (index: number, count: number) => string;
   /** The position's button, where it opens the steps' list: its name, from where it is (`barPosition` or the title). */
   goToStep: (where: string) => string;
-  /** The bar's position as said, with the step's title ("Step 3 of 8: Ligand"). */
+  /** The bar's position as said, with the step's title ("Step 3 of 8: Detail"). */
   barPositionSaid: (index: number, count: number, title: string | undefined) => string;
   /** A value said, or a tooltip, while it loops ("1.2 s of 4.0 s, looping"). */
   loopingValue: (said: string) => string;
@@ -112,6 +114,7 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   next: 'Next',
   play: 'Play',
   pause: 'Pause',
+  noClock: 'Nothing to play',
   timeline: 'Timeline',
   frames: 'Frames',
   durationless: 'Playback',
@@ -119,8 +122,8 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   frame: 'Frame',
   previousFrame: 'Previous frame',
   nextFrame: 'Next frame',
-  timedPosition: (time, duration) => `${time} / ${duration} s`,
-  timedValue: (time, duration) => `${time} s of ${duration} s`,
+  position: (time, duration) => `${time} / ${duration}`,
+  timedValue: (time, duration) => `${time} of ${duration}`,
   countedValue: (frame, count) => `frame ${frame} of ${count}`,
   elapsed: formatElapsed,
   stepCount: (steps) => `step ${steps}`,

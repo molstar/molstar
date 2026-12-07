@@ -5,7 +5,7 @@
  */
 
 /* The status line (status §2): ink on what is behind it (a stage's canvas), no frame, a soft halo of the background so
-   it reads over a molecule too. The stage may set the ink and the halo (`--msui-status-ink`, `--msui-status-halo`). A
+   it reads over a picture too. The stage may set the ink and the halo (`--msui-status-ink`, `--msui-status-halo`). A
    column of lines growing upward; only the lines take the pointer. */
 .status {
   display: flex;
@@ -20,16 +20,6 @@
   & > * {
     pointer-events: auto;
   }
-}
-
-/* Read by screen readers, not shown (the pill shows the same message). */
-.announce {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* A line: a row high, its icon, its text (fading when cut), what follows, its ✕ a small square at its end. */
@@ -158,7 +148,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--msui-weight-strong);
   cursor: pointer;
 
   &:hover {

@@ -11,6 +11,7 @@
 import { type Observable, type ReadonlyState, ReactiveModel, State, Subject } from '@molstar/core/reactive';
 import { argsFor } from '../forms/flat-fields.js';
 import { type CommandBrowse, CommandBrowser } from './browse.js';
+import { KeyContexts } from './contexts.js';
 import { CommandInvocation } from './invocation.js';
 import { errorMessage } from './invocation-model.js';
 import { isMac, isPlainChord, type KeyEventLike } from './keys.js';
@@ -105,6 +106,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
   readonly #registry: CommandRegistry<Ctx>;
   /** Which key runs which command: the commands' own, the app's, the person's (commands §6.3). */
   readonly keymap: Keymap;
+  /** The key contexts the app enters and leaves (commands §6.2): a command's `context` works only while it is active. */
+  readonly contexts: KeyContexts = new KeyContexts();
   readonly #keys: KeyIndex<Ctx>;
   readonly #active = new State<CommandInvocation<Ctx> | undefined>(undefined);
   readonly #queue = new RunQueue<Ctx>();
@@ -233,7 +236,13 @@ export class CommandManager<Ctx> extends ReactiveModel {
 
   /** Why the command cannot run now (its `when`'s message, or the error it threw), if it cannot. */
   blocked(command: CommandDefinition<Ctx>): string | undefined {
-    return this.#refusal(command)?.message;
+    // `#refusal`'s message without its object: every keydown on a bound key asks (commands §6.1, allocates nothing)
+    try {
+      const answer = command.when?.(this.#options.context.value);
+      return answer === true || !answer ? undefined : typeof answer === 'string' ? answer : answer.message;
+    } catch (e) {
+      return errorMessage(e);
+    }
   }
 
   /** Its `when`'s refusal with its `detail` (commands §4.6), or the error it threw. */
@@ -401,7 +410,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
             if (blocked) throw new Error(blocked);
           });
         },
-        runOptions: { onProgress: (p) => this.#progress(this.#entryOf(invocation), p) },
+        runOptions: { origin: 'person', onProgress: (p) => this.#progress(this.#entryOf(invocation), p) },
         onSettled: (outcome) => this.#settled(invocation, outcome),
       });
     } catch (e) {
@@ -604,7 +613,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
           ...(r.hint ? { hint: r.hint } : {}),
           ...(r.code ? { detail: { code: r.code } } : {}),
         };
-      // what the format made of it, as the menu's run gets (a structure's name as its ref; commands §4.6)
+      // what the format made of it, as the menu's run gets (an item's name as its ref; commands §4.6)
       args[field] = r.value;
     }
     try {
@@ -620,7 +629,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
 
   /**
    * Runs a command's key from a keydown the host forwards while the menu is closed; true when it took the event. A
-   * refused command is a `blocked` outcome, except on a plain key, which is then not taken.
+   * refused command is a `blocked` outcome, except on a plain key, which is then not taken. Among the commands on its
+   * key: element scopes, then the active contexts, then global (commands §6.2).
    */
   handleKey(e: KeyEventLike, mac = isMac()): boolean {
     if (e.defaultPrevented || e.repeat || e.isComposing || e.key === 'Process') return false;
@@ -628,7 +638,7 @@ export class CommandManager<Ctx> extends ReactiveModel {
     // A key the app or the person bound may name a lazy command that is not made yet: made first. An unbound key
     // makes nothing (this runs at every keystroke).
     if (registry.anyStale && this.#keys.bound(registry.commands.value, e, mac)) registry.fresh();
-    const hit = this.#keys.find(registry.commands.value, e, mac, this.#blocked);
+    const hit = this.#keys.find(registry.commands.value, e, mac, this.#blocked, this.contexts.active.value);
     if (!hit) return false;
     const { command } = hit;
     // A plain key (an arrow: the next snapshot) is ambient: where its command cannot run, the key is not taken.
@@ -679,7 +689,8 @@ export class CommandManager<Ctx> extends ReactiveModel {
     }
     if (this.#cancelsFirst(command)) await this.transactions.cancelAll();
     if (this.#waitsForEdits(command)) await this.transactions.idle();
-    const r = await this.#execute(command, args, {}, true);
+    // the menu's, the palette's or a key's run: the person's (commands §4.6, `origin`)
+    const r = await this.#execute(command, args, { origin: 'person' }, true);
     return r.ok ? r.result : undefined;
   }
 

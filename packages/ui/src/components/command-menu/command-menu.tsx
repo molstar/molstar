@@ -11,11 +11,23 @@ import { placeWhenLaid } from './place.js';
 import type { CommandInvocation } from '../../commands/invocation.js';
 import { state } from '../../state.js';
 import { classes } from './_generated/command-menu.module.css.js';
+import { FindMode } from './find-mode.js';
+import { checkFindPrefixes, findSourceOf } from './find.js';
 import { ListMode } from './list.js';
 import { SentenceMode } from './sentence-mode.js';
 import type { CommandMenuProps } from './types.js';
 
 export type { CommandMenuItem, CommandMenuPrefix } from '../../commands/types.js';
+export {
+  type CommandMenuFind,
+  DefaultFindLabels,
+  type FindAnswer,
+  type FindGroup,
+  type FindLabels,
+  FindMostRows,
+  type FindResult,
+  type FindSource,
+} from './find.js';
 export type {
   CommandFieldView,
   CommandFieldViewProps,
@@ -65,6 +77,24 @@ export function CommandMenu(props: CommandMenuProps) {
     props.onClose();
   });
   onCleanup(() => manager.close());
+  // Find (commands §5.6): opened for it (`findMode`), or by a source's prefix in the initial text or typed in the list;
+  // back to the list with a text (`back`), unless opened for find alone.
+  const find = props.find;
+  // a find prefix never shadows the menu's own (`?` help included): refused here, where both are given
+  if (find) checkFindPrefixes(find.sources, [...(props.prefixes ?? []).map((p) => p.char), '?']);
+  const finding = state<{ text: string; byPrefix: boolean } | undefined>(
+    find && props.findMode !== undefined
+      ? { text: props.initial ?? '', byPrefix: false }
+      : find && props.initial && findSourceOf(find.sources, props.initial)
+        ? { text: props.initial, byPrefix: true }
+        : undefined,
+  );
+  let back = props.initial;
+  const toList = (text: string) => {
+    back = text;
+    finding.set(undefined);
+  };
+  const scope = typeof props.findMode === 'string' ? props.findMode : undefined;
   // where the focus goes when what opened it went (a run removed it): the host's, else nowhere (commands §5.1)
   const fallback = () => props.returnFocus?.() ?? undefined;
   const restore = rememberFocus(fallback);
@@ -138,7 +168,35 @@ export function CommandMenu(props: CommandMenuProps) {
           props.onClose();
         }}
       >
-        <Show when={manager.active} fallback={() => <ListMode {...props} onPropose={(t) => proposed.set(t)} />}>
+        <Show
+          when={manager.active}
+          fallback={() => (
+            <Show
+              when={finding}
+              fallback={() => (
+                <ListMode
+                  {...props}
+                  {...(back !== undefined ? { initial: back } : {})}
+                  onPropose={(t) => proposed.set(t)}
+                  onFind={(_, text) => finding.set({ text, byPrefix: true })}
+                />
+              )}
+            >
+              {(f) =>
+                find ? (
+                  <FindMode
+                    find={find}
+                    initial={f.text}
+                    {...(scope !== undefined ? { scope } : {})}
+                    byPrefix={f.byPrefix}
+                    {...(f.byPrefix || props.findMode === undefined ? { onBack: toList } : {})}
+                    onClose={props.onClose}
+                  />
+                ) : null
+              }
+            </Show>
+          )}
+        >
           {(invocation) => (
             <SentenceMode
               manager={manager}

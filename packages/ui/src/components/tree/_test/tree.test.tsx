@@ -10,13 +10,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { derive } from '@molstar/core/reactive';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { flattenTree, keepRows } from '../../virtual-list/virtual-list.js';
 import { foldOf } from '../fold.js';
 import { RowMore } from '../../../shell/view-frame.js';
-import { Tree, type TreeProps } from '../tree.js';
+import { selectionOfOne, Tree, type TreeProps } from '../tree.js';
 
 // The tree (tree §1–§3): the chevron is the row's toggle and never picks it; `aria-expanded` follows the host; only a
 // fold the person asked for plays, from rows made before it starts, and a fold toggled back mid-way ends as the list is.
@@ -113,7 +113,11 @@ function mount(options: { open?: string[]; motion?: boolean; extra?: Partial<Tre
           else next.delete(r.id);
           expanded.set(next);
         }}
-        selected={picked}
+        selection={selectionOfOne(picked, {
+          rows: () => rows.value.map((r) => r.id),
+          pick: (k) => picked.set(k),
+          unpick: () => picked.set(undefined),
+        })}
         onPick={(r) => picked.set(r.id)}
         render={(r) => ({ label: r.id, icon: 'box' })}
         aria-label="Test tree"
@@ -262,6 +266,50 @@ describe('Tree', () => {
     t.dispose();
   });
 
+  it('a focused row keeps the focus as a closing fold moves it into its clip and, toggled back, out again', async () => {
+    const t = mount({ motion: true, open: ['a'] });
+    t.item('a2')!.focus();
+    // Chrome blurs a focused element it moves (a `blur`, a `focusout` with no related target, the focus to the page):
+    // as it does here, on every move of a node holding the focus
+    const insert = Node.prototype.insertBefore;
+    const append = Element.prototype.append;
+    const blurIfFocused = (n: unknown) => {
+      const a = document.activeElement;
+      if (n instanceof Node && a instanceof HTMLElement && a !== document.body && n.contains(a)) a.blur();
+    };
+    Node.prototype.insertBefore = function <T extends Node>(this: Node, n: T, ref: Node | null): T {
+      blurIfFocused(n);
+      return insert.call(this, n, ref) as T;
+    };
+    Element.prototype.append = function (this: Element, ...ns: (Node | string)[]) {
+      for (const n of ns) blurIfFocused(n);
+      return append.apply(this, ns);
+    };
+    onTestFinished(() => {
+      Node.prototype.insertBefore = insert;
+      Element.prototype.append = append;
+    });
+    t.press('a');
+    const row = t.item('a2')!.closest<HTMLElement>('[data-tree-key]')!;
+    const content = t.item('a')!.closest('[data-tree-key]')!.parentElement;
+    // in the closing fold's clip, the focus kept
+    expect(row.parentElement).not.toBe(content);
+    expect(document.activeElement).toBe(t.item('a2'));
+    // toggled back mid-fold: when it ends, the rows go back among the others, the focus kept (dom §7)
+    t.press('a');
+    FakeAnimation.all[0].finish();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(t.shown()).toEqual(['a', 'a1', 'a2', 'a3', 'b', 'c']);
+    expect(t.item('a2')!.closest('[data-tree-key]')!.parentElement).toBe(content);
+    expect(document.activeElement).toBe(t.item('a2'));
+    // a key from there moves on from the kept row
+    t.item('a2')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    flush();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.activeElement?.closest<HTMLElement>('[data-tree-key]')?.dataset.treeKey).toBe('a3');
+    t.dispose();
+  });
+
   it('without Web Animations, a fold is instant', () => {
     const t = mount();
     t.press('a');
@@ -269,6 +317,29 @@ describe('Tree', () => {
       t.item('a')!.closest('[data-tree-key]')!.parentElement,
     );
     t.dispose();
+  });
+});
+
+// tree §2: a link row (a pager over the tree's own rows, never data): marked, drawn in the action's color, still a row
+describe('a link row', () => {
+  it('marked `data-link`, in the accent, underlined on hover; a click still picks it (the host acts)', () => {
+    const t = mount({
+      extra: { render: (r) => ({ label: r.id, ...(r.id === 'c' ? { link: true } : { icon: 'box' }) }) },
+    });
+    expect(t.item('c')!.hasAttribute('data-link')).toBe(true);
+    expect(t.item('b')!.hasAttribute('data-link')).toBe(false);
+    t.item('c')!.click();
+    flush();
+    expect(t.picked.value).toBe('c');
+    t.dispose();
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/tree.module.css.ts'), 'utf8');
+    const at = css.slice(css.indexOf('&[data-link]'));
+    expect(at.slice(0, at.indexOf('}'))).toContain('color: var(--msui-accent)');
+    // a pointer as on the footer's action; underlined on hover and on a key's focus alike
+    expect(at.slice(0, at.indexOf('}'))).toContain('cursor: pointer');
+    const hover = css.slice(css.indexOf('&[data-link]:hover'));
+    expect(hover.slice(0, hover.indexOf('{'))).toContain('&[data-link]:focus-visible');
+    expect(hover.slice(0, hover.indexOf('}'))).toContain('text-decoration: underline');
   });
 });
 

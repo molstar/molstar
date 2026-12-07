@@ -22,6 +22,11 @@ export const DataCodes = {
     message: 'No reader for {what}: the known formats are {formats}',
     when: 'a format given that is not registered, or one neither the extension nor the content tells (EC-52, EC-55)',
   },
+  'struct.data.unreadable': {
+    class: 'failed',
+    message: 'The data could not be read as {format}',
+    when: "a reader of a registered format that could not parse the data it was given (the engine's words are the detail)",
+  },
   'struct.data.lazy-format': {
     class: 'failed',
     message: '{format} is read by "{owner}", which could not load: {why}',

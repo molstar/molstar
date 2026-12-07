@@ -73,7 +73,7 @@ function TrackRowView(props: { model: SequenceInspectorModel; track: TrackRow })
       trailing={
         <Eye
           visible={new State(track.shown)}
-          label={`${track.shown ? 'Hide' : 'Show'} the ${track.label.toLowerCase()} track`}
+          name={`the ${track.label.toLowerCase()} track`}
           onClick={() => void model.toggleTrack(track.id)}
         />
       }
@@ -100,12 +100,12 @@ export function SequenceInspector(props: {
     m === 'some' ? undefined : m,
   );
   const header = (
-    <div class="msui-list">
+    <div>
       <ViewRow
         icon="sequence"
         label="Sequence"
         description={model.facts}
-        trailing={<Eye visible={shown} label="Show or hide the band" onClick={toggle} />}
+        trailing={<Eye visible={shown} name="the sequence band" onClick={toggle} />}
       />
     </div>
   );
@@ -170,7 +170,6 @@ export function SequenceInspector(props: {
             />
           </div>
           <div
-            class="msui-list"
             data-chain-list=""
             style={derive(
               model.chains,
@@ -207,7 +206,7 @@ export function SequenceInspector(props: {
           />
           <SwitchRow label="Legend" on={model.legend} onChange={(on) => void model.setLegend(on === true)} />
         </ViewStack>
-        <section aria-label="Tracks" class="msui-list" data-tracks="">
+        <section aria-label="Tracks" data-tracks="">
           <For each={model.tracks} by={(t) => `${t.id}:${t.shown}`}>
             {(t) => <TrackRowView model={model} track={t} />}
           </For>

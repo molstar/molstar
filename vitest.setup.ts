@@ -6,6 +6,7 @@
  */
 
 import { afterAll, vi } from 'vitest';
+import { flattenSheet } from './packages/ui/src/testing/flatten.js';
 
 // The root scopes of the DOM runtime (`@molstar/ui/dom`) a file leaves are disposed when it
 // ends, and the document emptied: the worker's next files share the document, and a view left listening on it wakes up
@@ -19,6 +20,12 @@ const reportRoots = !!process.env.MOLSTAR_REPORT_ROOTS;
   add: (scope: { dispose(): void }) => rootScopes.set(scope, reportRoots ? new Error().stack : undefined),
   delete: (scope: { dispose(): void }) => rootScopes.delete(scope),
 };
+
+// The module state a file leaves that the libraries reset themselves (the announcer's unsaid words): a module adds its
+// reset when it loads, once a worker (the set is kept on the global, as this module runs again for each file), and each
+// runs when a file ends.
+const TestResets = Symbol.for('molstar.test.resets');
+const testResets = ((globalThis as Record<symbol, Set<() => void> | undefined>)[TestResets] ??= new Set<() => void>());
 
 // The document a worker's DOM files share (vitest.config.ts: one project of DOM files, a worker kept across them), as
 // the first file found it: what a file leaves on it is put back when the file ends (below). Kept on the global, as the
@@ -43,6 +50,32 @@ const domBaseline = (): DomBaseline | undefined => {
   return g[DomBaselineKey];
 };
 domBaseline();
+
+// jsdom's parser refuses the nested rules of `@molstar/ui`'s stylesheets whose selector does not begin with `&`
+// (`[data-x] > &`, `.a:hover &`: valid CSS nesting, read by every browser) and applies no rule inside a layer. The
+// registry's sheet (it starts with its layer order) is written flat for jsdom where a `<style>` takes it, so the
+// computed styles hold every rule and the parser has nothing to refuse; the shipped CSS is unchanged. Only the
+// `textContent` setter is wrapped (what the registry writes): `innerHTML`, an appended text node and `replaceSync` of a
+// constructed sheet bypass it. Once per environment: the prototype is the worker's, kept across files.
+const UiSheetsFlattened = Symbol.for('molstar.test.uiSheetsFlattened');
+if (typeof HTMLStyleElement !== 'undefined') {
+  const proto = HTMLStyleElement.prototype as unknown as Record<symbol, boolean>;
+  const own = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+  if (!proto[UiSheetsFlattened] && own?.set) {
+    proto[UiSheetsFlattened] = true;
+    Object.defineProperty(HTMLStyleElement.prototype, 'textContent', {
+      configurable: true,
+      enumerable: own.enumerable,
+      get: own.get,
+      set(this: HTMLStyleElement, value: string | null) {
+        own.set!.call(
+          this,
+          typeof value === 'string' && value.startsWith('@layer msui.reset') ? flattenSheet(value) : value,
+        );
+      },
+    });
+  }
+}
 
 function restoreAttributes(el: Element, base: Map<string, string>) {
   for (const a of [...el.attributes]) if (!base.has(a.name)) el.removeAttribute(a.name);
@@ -101,6 +134,7 @@ afterAll(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   resetDocument();
+  for (const reset of testResets) reset();
   vi.unstubAllEnvs();
   vi.useRealTimers();
 });

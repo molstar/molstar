@@ -50,6 +50,9 @@
     --msui-step-2: 6%;
     --msui-step-3: 9%;
     --msui-step-4: 13%;
+    /* A row lit from elsewhere (a member of a selected parent, a hover on the canvas): nearer the surface than the
+       selected fill, so the two read apart (styles §8.5). */
+    --msui-step-lit: 7%;
     /* How far muted and subtle text go toward the background, keeping 4.5:1 on a surface. */
     --msui-mix-muted: 25%;
     --msui-mix-subtle: 32%;
@@ -72,6 +75,7 @@
     --msui-step-2: 9%;
     --msui-step-3: 14%;
     --msui-step-4: 19%;
+    --msui-step-lit: 11%;
     --msui-mix-muted: 26%;
     --msui-mix-subtle: 36%;
     --msui-well-mix: 14%;
@@ -92,6 +96,7 @@
     --msui-step-2: 9%;
     --msui-step-3: 14%;
     --msui-step-4: 19%;
+    --msui-step-lit: 11%;
     /* A mid-tone base leaves less room: muted text stays nearer the text. */
     --msui-mix-muted: 18%;
     --msui-mix-subtle: 30%;
@@ -113,6 +118,7 @@
     --msui-step-2: 16%;
     --msui-step-3: 24%;
     --msui-step-4: 32%;
+    --msui-step-lit: 18%;
     --msui-mix-muted: 12%;
     --msui-mix-subtle: 22%;
     --msui-well-mix: 20%;
@@ -134,6 +140,7 @@
       --msui-step-2: 9%;
       --msui-step-3: 14%;
       --msui-step-4: 19%;
+      --msui-step-lit: 11%;
       --msui-mix-muted: 26%;
       --msui-mix-subtle: 36%;
       --msui-well-mix: 14%;
@@ -155,6 +162,8 @@
     --msui-control: var(--msui-surface-raised);
     --msui-control-hover: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-3));
     --msui-control-active: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-4));
+    /* A row lit from elsewhere: its own step, short of the hover step (styles §8.5). */
+    --msui-control-lit: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-lit));
     /* Text. */
     --msui-text: var(--msui-fg);
     --msui-text-muted: color-mix(in oklab, var(--msui-fg), var(--msui-bg) var(--msui-mix-muted));
@@ -195,6 +204,8 @@
     --msui-leading-lg: 24px;
     --msui-weight-regular: 400;
     --msui-weight-strong: 600;
+    /* a view's title and its tabs: Medium (600 drew Helvetica Neue's Bold on macOS, every title and tab heavy) */
+    --msui-weight-title: 500;
 
     /* §3 Spacing: one unit, and a scale of its multiples. Every padding, margin, gap and size is on the 4px grid; only
        hairlines (1px) are off it. */
@@ -216,7 +227,7 @@
     --msui-icon-sm: calc(3 * var(--msui-unit)); /* 12: with small text (xs), in a tiny control */
     --msui-icon: calc(4 * var(--msui-unit)); /* 16: in rows, controls, buttons, headers */
     --msui-icon-lg: calc(5 * var(--msui-unit)); /* 20: with large text, empty states */
-    /* An icon strip (styles §10): a row of icon-only choices or actions (a representation's type, Clipping's Cut,
+    /* An icon strip (styles §10): a row of icon-only choices or actions (a drawing's type, Clipping's Cut,
        Measure's kinds), every one this size: cells a header high, large icons. */
     --msui-strip-height: var(--msui-header); /* 32 */
     --msui-strip-icon: var(--msui-icon-lg); /* 20 */
@@ -344,7 +355,7 @@
     --msui-icon-size: var(--msui-icon);
     height: var(--msui-header);
     padding-inline: var(--msui-inner);
-    font-weight: var(--msui-weight-strong);
+    font-weight: var(--msui-weight-title);
   }
 
   /* A row: an icon slot (kept when empty), the text, what trails (a count, an action). `--msui-level` indents it. */
@@ -417,6 +428,11 @@
     justify-content: center;
     width: var(--msui-icon-slot);
     height: var(--msui-icon);
+    color: var(--msui-text-muted);
+  }
+
+  /* Secondary text (a note, a description over a form, an empty line): the muted ink, at its contrast (styles §2). */
+  .msui-muted {
     color: var(--msui-text-muted);
   }
 

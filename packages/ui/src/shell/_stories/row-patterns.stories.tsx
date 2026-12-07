@@ -55,19 +55,19 @@ export const RowActions: StoryObj = {
           {() => (
             <Panel>
               <Heading>A list (Cuts)</Heading>
-              <div class="msui-list">
+              <div>
                 {['Plane 1', 'Sphere 2'].map((n) => (
-                  <ViewRow icon="scissors" label={n} description="Cartoon of Polymer" trailing={actions(n)} />
+                  <ViewRow icon="scissors" label={n} description="Outline of Body" trailing={actions(n)} />
                 ))}
               </div>
               <Heading>A tree (Scene)</Heading>
               <div style="display: flex; flex-direction: column; height: 96px;">
                 <Tree
-                  rows={state([{ id: 'Polymer' }, { id: 'Ligand' }, { id: 'Water' }])}
+                  rows={state([{ id: 'Body' }, { id: 'Cluster' }, { id: 'Haze' }])}
                   rowKey={(r) => r.id}
                   level={() => 0}
                   render={(r) => ({
-                    icon: 'cartoon',
+                    icon: 'layers',
                     label: r.id,
                     trailing: (
                       <Button variant="ghost" size="xs" icon="ellipsis" title={`More for ${r.id}`} />
@@ -97,7 +97,7 @@ export const FixedSplit: StoryObj = {
             const count = state(6);
             const size = state<number | undefined>(undefined);
             const rows = (
-              <div class="msui-list" style="overflow: auto; min-height: 0;">
+              <div style="overflow: auto; min-height: 0;">
                 <For each={derive(count, (n) => Array.from({ length: n }, (_, i) => i + 1))} by={(i) => i}>
                   {(i) => <ViewRow icon="box" label={`Row ${i}`} />}
                 </For>
@@ -146,7 +146,7 @@ export const RowBusy: StoryObj = {
         <ThemePair>
           {() => {
             const pending = new Pending<string>();
-            const shown = new Map(['Density', 'Polymer', 'Ligand'].map((k) => [k, state(true)]));
+            const shown = new Map(['Field', 'Body', 'Cluster'].map((k) => [k, state(true)]));
             const eye = (key: string) => (
               <Button
                 variant="ghost"
@@ -156,7 +156,9 @@ export const RowBusy: StoryObj = {
                     {() => <Icon name="eye" />}
                   </Show>
                 }
-                title={`Show or hide ${key}`}
+                title={`Visibility of ${key}`}
+                pressed={shown.get(key)!}
+                data-eye=""
                 busy={pending.busy(key)}
                 rowState={derive(shown.get(key)!, (v) => !v)}
                 onClick={() =>
@@ -169,21 +171,21 @@ export const RowBusy: StoryObj = {
             return (
               <Panel>
                 <Heading>A list</Heading>
-                <div class="msui-list">
+                <div>
                   <ViewRow
                     icon="cloud"
-                    label="Density"
-                    trailing={eye('Density')}
-                    aria-busy={derive(pending.busy('Density'), (b) => (b ? 'true' : undefined))}
+                    label="Field"
+                    trailing={eye('Field')}
+                    aria-busy={derive(pending.busy('Field'), (b) => (b ? 'true' : undefined))}
                   />
                 </div>
                 <Heading>A tree</Heading>
                 <div style="display: flex; flex-direction: column; height: 64px;">
                   <Tree
-                    rows={state([{ id: 'Polymer' }, { id: 'Ligand' }])}
+                    rows={state([{ id: 'Body' }, { id: 'Cluster' }])}
                     rowKey={(r) => r.id}
                     level={() => 0}
-                    render={(r) => ({ icon: 'cartoon', label: r.id, trailing: eye(r.id), working: pending.busy(r.id) })}
+                    render={(r) => ({ icon: 'layers', label: r.id, trailing: eye(r.id), working: pending.busy(r.id) })}
                     aria-label="Scene"
                   />
                 </div>

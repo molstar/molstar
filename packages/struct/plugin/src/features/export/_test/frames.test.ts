@@ -70,6 +70,56 @@ describe('the frame renderer', () => {
     expect(fake.calls.at(-1)?.options?.region).toEqual({ x: 101, y: 0, width: 100, height: 100 });
   });
 
+  it("a crop's sides made even outward (a pixel more of the frame), at the frame's edge from its start; an image's not", async () => {
+    // 577 high from 100: 578, the box grown at its end; nothing cut, so nothing to say
+    const box = { x: 0.1, y: 0.1, width: 0.5, height: 0.577 };
+    expect(frameRegion(1000, 1000, box, 2)).toEqual({ x: 100, y: 100, width: 500, height: 578, rounded: false });
+    // ending at the frame's edge: grown at its start
+    const edge = { x: 0.509, y: 0, width: 0.491, height: 1 };
+    expect(frameRegion(1000, 1000, edge, 2)).toEqual({ x: 508, y: 0, width: 492, height: 1000, rounded: false });
+    // with its Expand (3 px a side), then made even: 506 × 583 → 506 × 584
+    expect(frameRegion(1000, 1000, { ...box, expand: 3 }, 2)).toEqual({
+      x: 97,
+      y: 97,
+      width: 506,
+      height: 584,
+      rounded: false,
+    });
+    // the whole of an odd side: inward (its edge), said
+    expect(frameRegion(1001, 1000, { x: 0, y: 0, width: 1, height: 1 }, 2)).toMatchObject({
+      width: 1000,
+      rounded: true,
+    });
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    const frames = await p.models.export.frames({
+      size: { width: 1000, height: 1000 },
+      crop: box,
+      format: 'rgba',
+      align: 2,
+    });
+    expect([frames.width, frames.height]).toEqual([500, 578]);
+    // an image's crop as drawn: no encoder's alignment
+    const image = await p.plugin.commands.run('export.image', {
+      size: { width: 1000, height: 1000 },
+      crop: box,
+      format: 'rgba',
+    });
+    expect(image.ok, image.message).toBe(true);
+    expect((image.value as Uint8Array).length).toBe(500 * 577 * 4);
+  });
+
+  it('a draft (a sample read for what it draws): no multi-sampling, the path tracer off; a frame otherwise as asked', async () => {
+    const fake = fakeImagePass();
+    await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);
+    const props = () => fake.props.at(-1) as { multiSample: { mode: string }; illumination: { enabled: boolean } };
+    await (await p.models.export.frames({ size: { width: 64, height: 48 }, draft: true })).frame();
+    expect(props().multiSample.mode).toBe('off');
+    expect(props().illumination.enabled).toBe(false);
+    await (await p.models.export.frames({ size: { width: 64, height: 48 } })).frame();
+    expect(props().multiSample.mode).toBe('on');
+  });
+
   it('an aborted signal stops a frame between tiles', async () => {
     const fake = fakeImagePass();
     await p.plugin.attachCanvas(withImagePass(standInCanvasHost(), fake).host);

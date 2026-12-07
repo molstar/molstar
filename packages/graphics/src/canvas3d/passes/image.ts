@@ -63,7 +63,7 @@ export const ImageParams = {
   postprocessing: PD.Group(PostprocessingParams),
   marking: PD.Group(MarkingParams),
   clipGhost: ClipGhostOptionParams,
-  illumination: PD.Group(IlluminationParams),
+  illumination: PD.Group(IlluminationParams, { switchedBy: 'enabled' }),
   guardBand: PD.MappedStatic(
     'off',
     {

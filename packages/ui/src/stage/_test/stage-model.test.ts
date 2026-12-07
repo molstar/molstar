@@ -119,7 +119,7 @@ describe('StageModel', () => {
 
   it('holds the hover lines; an equal list changes nothing', () => {
     const stage = new StageModel();
-    const lines = ['ALA 12', 'A'];
+    const lines = ['Item 12', 'A'];
     stage.setHover(lines);
     let changes = 0;
     const off = stage.hover.lines.subscribe(() => changes++);

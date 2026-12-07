@@ -10,7 +10,7 @@
 // section the one form of its params, then extensions' `canvas-section` parts; drawn by Settings, which holds the one
 // search (its `query`). The device's rows are Settings' own groups (the same settings), so its section is not drawn.
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type FedState, type ReadonlyState, State, switchMap, toState } from '@molstar/core/reactive';
 import { For, onCleanup, Show } from '@molstar/ui/dom';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import {
@@ -20,10 +20,12 @@ import {
   type ParamsSearch,
   shownRows,
 } from '@molstar/ui/components/params/params-form';
+import { ParamsEditors } from '@molstar/ui/components/params/params-editors';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewHeading } from '@molstar/ui/shell/view-frame';
 import type { StructViewContext } from '../../spec.js';
 import type { CanvasCardForm, CanvasCardModel, CanvasCardSection } from './canvas-card-model.js';
+import { EffectOrderList, effectOrderParts } from './effect-order-view.js';
 
 /** One search per form (styles §8.4): made once per section, read by the section's visibility and the form alike. */
 type FormSearches = ReadonlyMap<CanvasCardForm, ReadonlyState<ParamsSearch | undefined>>;
@@ -41,6 +43,7 @@ function Forms(props: { model: CanvasCardModel; section: CanvasCardSection; sear
       (q, v) => titled && shownRows(f.form.params, v as Record<string, unknown>) > 1 && (!q || q.any),
     );
     // the forms stay the group's children (one grid, L2): a form with no match shows no row, its heading hides with it
+    if (f.order) return <EffectOrder form={f} search={search} />;
     return (
       <>
         <Show when={heading}>{() => <ViewHeading>{f.title}</ViewHeading>}</Show>
@@ -53,6 +56,29 @@ function Forms(props: { model: CanvasCardModel; section: CanvasCardSection; sear
     <div>
       <FormGroup>{props.section.forms.map((f) => one(f, props.section.forms.length > 1))}</FormGroup>
     </div>
+  );
+}
+
+/**
+ * The effects' order: its one row (its control the list's disclosure, `effectOrderParts`), the list under it while open
+ * and the row shows (the search). Across both columns, as any child of the group that is not a form.
+ */
+function EffectOrder(props: { form: CanvasCardForm; search: ReadonlyState<ParamsSearch | undefined> }) {
+  const order = props.form.order!;
+  const parts = effectOrderParts(order);
+  const editors = new ParamsEditors();
+  editors.register({ provider: 'effect-order' }, parts.editor);
+  const shown = derive([parts.open, props.search], (o, q) => o && (!q || q.any));
+  return (
+    <>
+      <ParamsForm
+        form={props.form.form}
+        search={props.search}
+        editors={editors}
+        describe={() => ({ provider: 'effect-order' })}
+      />
+      <Show when={shown}>{() => <EffectOrderList id={parts.listId} model={order} />}</Show>
+    </>
   );
 }
 
@@ -99,10 +125,17 @@ export function CanvasSections(props: {
   );
 }
 
-/** Whether any canvas section shows under the search (none: the canvas's heading goes too). */
-export function canvasShown(model: CanvasCardModel, query: ReadonlyState<string>): ReadonlyState<boolean> {
-  const all = model.sections
-    .filter((s) => !s.device)
-    .flatMap((s) => s.forms.map((f) => formSearch(f.form, query, `${s.title} ${f.title}`)));
-  return derive(all, (...q) => q.every((x) => !x) || q.some((x) => x?.any));
+/**
+ * Whether any canvas section shows under the search (none: the canvas's heading goes too), the sections followed (made
+ * again as styles and what the canvas draws change). The caller disposes it.
+ */
+export function canvasShown(model: CanvasCardModel, query: ReadonlyState<string>): FedState<boolean> {
+  const shown = (sections: readonly CanvasCardSection[]) =>
+    derive(
+      sections
+        .filter((s) => !s.device)
+        .flatMap((s) => s.forms.map((f) => formSearch(f.form, query, `${s.title} ${f.title}`))),
+      (...q) => q.every((x) => !x) || q.some((x) => x?.any),
+    );
+  return toState(model.sectionList.pipe(switchMap(shown)), true);
 }

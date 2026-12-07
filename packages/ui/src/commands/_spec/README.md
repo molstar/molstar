@@ -21,6 +21,8 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 | `sentence.ts`          | pure: building the params, the sentence's fields, the choices, the options (§3.2–3.4)       |
 | `tail.ts`              | reading the words typed after an alias (§3.6)                                               |
 | `keys.ts`, `keymap.ts` | chords, the keymap's layers, the per-key index (§6)                                         |
+| `contexts.ts`          | `KeyContexts`: the key contexts an app enters (§6.2)                                        |
+| `escape.ts`            | `escapeLadder`, `EscapeRung`: the Escape ladder (shell §4)                                  |
 | `items.ts`             | `commandItem`, `commandItems` (§7)                                                          |
 | `keys-model.ts`        | `KeysModel`: what Help lists, conflicts, keys recorded, cleared, reset (§6.6)               |
 | `help-view.tsx`        | `HelpView`: the one view in the layer, over `KeysModel` (§6.6)                              |
@@ -39,9 +41,10 @@ why; code comments cite its sections (`commands §3.3`). The code is the truth f
 
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
 `group?`, `alias?`, `priority?(ctx)` (§4.3), `shortcut?`, `scope?`, `when?(ctx): true | string | CommandRefusal` (a
-reason greys it and says why), `params?(ctx, values)`, `fields?`, `primary?` (§2.2), `action?`, `reshapes?`, `presets?`,
-`defaults?`, `preview?`, `count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
-`dryRun?(args, ctx, signal, options?)` (§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
+reason greys it and says why), `params?(ctx, values)`, `fields?`, `primary?` (§2.2), `action?`, `reshapes?`, `presets?`
+(`presetsChanged?`: its list is made again when a part loaded), `defaults?`, `preview?`, `count?`,
+`check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4), `dryRun?(args, ctx, signal, options?)`
+(§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
 
 - **A refusal for a program**: `when` and `check` may answer a `CommandRefusal` (`{ message, code, data?, field? }`; a
   `check`'s `field` names the param: the outcome's `field`, the form's) instead of a string. The menu, a button and the
@@ -71,19 +74,19 @@ reason greys it and says why), `params?(ctx, values)`, `fields?`, `primary?` (§
 
 - `fields` by param name (`CommandFieldHint`): `before` (a quiet word: "as", "in"), `format` (a named input type),
   `presets` (a number's ready values, `n` or `[n, label]`).
-- **`primary`**: the few params a person sets (Download structure: its source and ID). The sentence holds those and
-  every required one; the rest that would read inline are the Options (§3.4). Absent: every param that reads inline. Why
+- **`primary`**: the few params a person sets (Download sample: its source and ID). The sentence holds those and every
+  required one; the rest that would read inline are the Options (§3.4). Absent: every param that reads inline. Why
   declared: which params matter is the command's, and a sentence of every param read as too much.
 - **Formats** are looked up through the `CommandFormats` port: `hint(ctx)`, `check(text, ctx)` (`{ ok, value }` or a
   message, `unreadable` for words), `complete(text, ctx)` (a completion with `fill` fills the text for editing). Why a
   port: what a "selection" or a "color" reads as is the app's.
-- **`invalid` or `not-found`**: a refusal with `notFound` read the text but it names nothing there is (a chain the
-  structure lacks); without it the text is not the format's. The sentence shows the first as a warning, the second as an
+- **`invalid` or `not-found`**: a refusal with `notFound` read the text but it names nothing there is (a layer the
+  document lacks); without it the text is not the format's. The sentence shows the first as a warning, the second as an
   error (§5.3); a host's run is `not-found` or `invalid` on the field (§4.6). Why: "fix what you typed" and "that is not
   there" are different answers, for a person and a program.
 - **A long explanation**: a completion's `explanation` (a query read back, lines kept) is drawn whole under the choices
   while it is highlighted; `detail` stays one line.
-- **A value's label** (`label(value, ctx)`): how a value the format gave reads in the sentence (a structure's ref as its
+- **A value's label** (`label(value, ctx)`): how a value the format gave reads in the sentence (an item's ref as its
   name), guarded (`formatLabel`: a throw or none reads the value). The value stays what the run gets.
 - **A second control** (`control(text, ctx)`: `FormatControl`, `label`, `options`, `default`): a few named values beside
   the field while they apply to its text (a query's language while the text reads as a query). The value picked is the
@@ -255,10 +258,10 @@ alone. A blocked direct match lists what the whole text matches after it.
   none, a non-number or a throw is 0. Empty text: `suggested` lists those above 0, highest first (registration order on
   a tie), and neither `recent` nor `matches` lists them again. Why from the context: what comes first depends on the
   app's state (loading while nothing is loaded), and the command knows what it is for.
-- **Aliases** (`alias`): other names a search finds it by ("fetch" finds Download structure), and the words of a direct
+- **Aliases** (`alias`): other names a search finds it by ("fetch" finds Download sample), and the words of a direct
   run. Why on the command: what a person calls it is not always its title.
 - **An alias with words yields** when the whole text names another command (fuzzy over its title or an alias, the words
-  after the alias starting one of its words): "fetch pae" lists Fetch the PAE first, not Download structure with "pae".
+  after the alias starting one of its words): "fetch plot" lists Fetch the plot first, not Download sample with "plot".
   Why: a one-word alias would otherwise take over every longer name that starts with it.
 
 ### 4.4 Open, close, cancel
@@ -280,10 +283,10 @@ preview.
 
 ### 4.6 A host's run
 
-A field's format checks a host's text as the menu's does, and the run gets what the format made of it (a structure's
-name as its ref). `run(id, args?, options?: CommandRunOptions)` (`{ signal?, dryRun?, origin?, gesture?, onProgress? }`;
-named apart from `history`'s `RunOptions`) runs a command without an invocation and returns a `RunOutcome`, never
-thrown: `{ ok: true, value?, message?, result }` (`value`: the result's `data`, or a dry run's value) or
+A field's format checks a host's text as the menu's does, and the run gets what the format made of it (an item's name as
+its ref). `run(id, args?, options?: CommandRunOptions)` (`{ signal?, dryRun?, origin?, gesture?, onProgress? }`; named
+apart from `history`'s `RunOptions`) runs a command without an invocation and returns a `RunOutcome`, never thrown:
+`{ ok: true, value?, message?, result }` (`value`: the result's `data`, or a dry run's value) or
 `{ ok: false, code, message, hint?, detail?, field?, allowed? }` (`code`: `not-found`, `invalid`, `blocked`, `aborted`,
 `failed`; `detail`: the `code` and `data` a failing run threw with, or a `when` or `check` refusal's, §2). Why: a host,
 a test and an assistant reach the same commands the menu does, with the same checks, and read a result instead of the
@@ -315,10 +318,10 @@ by id narrows it.
 - **Outcomes**: a host's run reports `done`, `failed` and `cancelled` on `outcomes` as any run does (only while its
   registration lasts), but it is not the person's pick: `recents` keep only the menu's and keys' runs.
 - **The options a command reads**: `origin` (who asked; the host's names, a string here: the manager does not read it;
-  absent, the run is the menu's or a key's, a person's: the manager passes none on those paths), `gesture` (a host makes
-  runs of one gesture one history step), `onProgress({ current, max, label? })` (the command reports; the manager writes
-  it to the run's `progress` in `runs`, then calls the caller's). They reach the command as `run`'s fourth argument
-  (§2), its `signal` the run's own, `dryRun` left out.
+  on the menu's, the palette's and the keys' paths it passes `person`; absent, the caller said nothing: an app's own
+  call), `gesture` (a host makes runs of one gesture one history step), `onProgress({ current, max, label? })` (the
+  command reports; the manager writes it to the run's `progress` in `runs`, then calls the caller's). They reach the
+  command as `run`'s fourth argument (§2), its `signal` the run's own, `dryRun` left out.
 - **`endGesture(gesture, { discard? })`** ends a gesture's step now (the manager's `endGesture` option, the host's
   history: the struct runner closes the open group its runs joined): a transaction's commit calls it (§4.8), so the step
   is told at release, not at the next other run, and an unrelated later run of the same coalescing key is a step of its
@@ -389,7 +392,7 @@ Every run (the menu's invocation, a command without params, a key, a host's `run
 
 `CommandManager.transactions` (`transactions.ts`, headless): one person's edit of one key shows at once, is sent as the
 latest value, ends as one step, and settles or rolls back. The keys are opaque here: an area's key function makes them
-(`cell:<ref>/<path>`, `density:<structure>/<channel>/<field>`), and its read model lays the optimistic values over its
+(`cell:<ref>/<path>`, `layer:<item>/<channel>/<field>`), and its read model lays the optimistic values over its
 committed one (the host's overlay). Why on the manager: it owns the lane, the gestures and the outcomes, and every view,
 the host and an agent reach it.
 
@@ -427,10 +430,10 @@ the host and an agent reach it.
 ## 5. The command menu
 
 `components/command-menu` (`CommandMenu`; files: `command-menu.tsx` the shell, `list.tsx` + `rows.tsx` the list,
-`sentence-mode.tsx` + `sentence.tsx` the sentence, `choices.tsx`, `options-fold.tsx`, `footer.tsx` keys, `types.ts` the
-props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?`, `anchor?`, `prefixes?`, `assistant?`,
-`help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`. `CommandButton` is in `components/button/command-button.tsx`
-(§7's rules, as a button).
+`sentence-mode.tsx` + `sentence.tsx` the sentence, `choices.tsx`, `options-fold.tsx`, `footer.tsx` keys, `find.ts` +
+`find-mode.tsx` find, `types.ts` the props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?`,
+`anchor?`, `prefixes?`, `assistant?`, `help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`, `find?`, `findMode?`.
+`CommandButton` is in `components/button/command-button.tsx` (§7's rules, as a button).
 
 ### 5.1 The shell and the list
 
@@ -451,7 +454,8 @@ props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?
   the host's keys still reach it. **An IME's keys** (`isComposing`) are never the menu's: Enter takes the composition,
   not a row or the run.
 - **One input, a combobox that keeps the focus**: rows are `option`s in a `listbox`, captions `presentation`; the input
-  names the highlighted one (`aria-activedescendant`). A polite status says what a search found once typing pauses.
+  names the highlighted one (`aria-activedescendant`). The announcer (dom §7) says what a search found once typing
+  pauses.
 - **Browsing** (empty): Suggested (a priority above 0 now, §4.3), Recent, the top-level groups (Browse), then the
   ungrouped commands under their categories' captions; inside a group (a crumb before the input; ⌫ or ← on an empty
   input goes up, → on a group row opens it), its subgroups then its commands. Rows show the category only while
@@ -495,7 +499,7 @@ the footer says which.
   a row tall, then ⌥↵ "Open in …" (the host's `openIn(command)`, else the command's `view`) and the run button
   (`action`, ↵). Why one row: a field is edited where it reads, not in an input away from it.
 - **The caret is in the active field's token**: the one input moves into it (keeping the focus), sized to its text by a
-  hidden copy. A token names its param, muted, before its value ("Source PDB"; a bare value never stands alone). Not
+  hidden copy. A token names its param, muted, before its value ("Source file"; a bare value never stands alone). Not
   active, its value is a button (named `label: value`); required and empty, only its name, dashed and italic, muted;
   optional and empty, its default, muted. A boolean named like one of its values ("on") says it once, by its value.
   Active, the input's placeholder is what the token reads as (a set value in the text's color: typing replaces it).
@@ -535,27 +539,75 @@ the footer says which.
 
 The keys for what is active (the list's, or the sentence's), as caps.
 
+### 5.6 Find
+
+- **Find sources** (`find?: CommandMenuFind`: `sources`, `pick(answer, source)`, `menu?(answer, anchor, source)`,
+  `labels?`): a `FindSource` is `{ id, title, prefix?, hint?, check?(query), search(query, signal) }`; the search is the
+  app's and answers one `FindGroup` (`{ id?, title?, answers }`) or several, sync or a promise; a `FindAnswer` is
+  `{ id, label, detail?, icon? }`. Why the app's: what a thing is and how a query reads (a name, a query language) are
+  its.
+- **A find mode**, by a source's prefix typed in the list (that source alone; the prefix removed, back to the list with
+  the text), or opened for it (`findMode`: `true` every source, or a source's id; `initial` its query; a prefix typed
+  still narrows to its source). The query in its own box (the head; its name `labels.find`, its placeholder the
+  source's); under it one line: the source's `hint` while the query is empty or fine (its language), `labels.hint`
+  ("Type to find.") only while it is empty, or the query's parse error (`check`) in the danger ink, the box's
+  `aria-describedby`; empty, the line keeps its height; a parse error runs no search.
+- **Prefixes never shadow**: a find source whose prefix starts, or is started by, one of the menu's prefixes (`?` help
+  included) is refused when the menu is made (`checkFindPrefixes`, an error naming both). Why: typed, one would open and
+  the other could never be reached.
+- **Each source on its own**: a search that throws or rejects shows its message under that source's caption, in the
+  danger ink, and the other sources' answers stay. Why: one source down (offline, not built) must not blank the others.
+- **The answers** under a caption per source or per group a source returns (the group's title, else the source's), each
+  with its count; a group shows `FindMostRows` (8) rows, then a **Show all N** row that shows it whole, the highlight
+  staying at its place. Rows are the list's (`option`s of the box's `listbox`, the box names the highlighted one;
+  captions `presentation`); ↑↓ move, Enter or a click picks (`pick`, then the menu closes); an Enter while this query's
+  search runs waits for it and picks its first answer (none: nothing), never an answer to the query before. A row's menu
+  (`menu`): its ⋯ (shown on hover and highlight; not a button inside the option, so a reader meets one control a row), a
+  right-click, the menu key or Shift+F10 on the highlighted row, under the row. No `menu`: no ⋯.
+- **Searching**: the query is a frame state (§5.1's filter): keys faster than frames search once; each search aborts the
+  one before through its `signal`, and what an aborted one answers is dropped (only when the menu aborted it: a source's
+  own `AbortError`, a timeout, is that source's failure). While a promise runs the announcer says `labels.searching`,
+  then `labels.found(n)` or `labels.nothing`. Escape with a query clears it, a prefix kept (still in find, whichever way
+  it was entered); with none, Escape is the menu's (it closes); ⌫ on an empty box goes back to the list (not when opened
+  for find alone). Words through `labels` (`FindLabels`, `DefaultFindLabels` English).
+
 ## 6. Keys
 
 ### 6.1 `handleKey(event, mac?)`
 
 Runs a command's key from a keydown the host forwards while the menu is closed; true when it took the event.
 
-- Ignored: repeats, IME composition, handled events. In a text field only ⌘/Ctrl chords without Alt run; a control that
-  steps with arrows keeps plain keys. The key is matched first, then its `code` when the key is not a plain letter or
-  digit (⌥T is "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not taken.
-- **The per-key index** (`KeyIndex`): commands by their key in lower case, made once per list of commands and keymap. A
-  keydown looks up its key and code, and reads the target and its path only when a command is on that key; it allocates
-  no list. Whether a lazy contribution is stale is a count the registry keeps, not a walk of them. Why: every keydown in
-  the app comes here.
+- Ignored: repeats, IME composition, handled events. In a text field only ⌘/Ctrl chords without Alt run, and the field
+  keeps its editing chords (exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, C, X, V, Mod+Shift+V: paste as plain
+  text, no other modifier; a `<select>` keeps none: `fieldKeepsChord(event)`, exported from `commands/keys` for a host
+  that forwards keys itself); a control that steps with arrows keeps plain keys. The key is matched first, then its
+  `code` when the key is not a plain letter or digit (⌥T is "†" on macOS). A refused command is a `blocked` outcome,
+  except on a plain key, which is then not taken. Why public: two apps had copies of the field rule.
+- **The per-key index** (`KeyIndex`): commands by their key in lower case, made once per list of commands and keymap,
+  each entry with its scope and context. A keydown looks up its key and code (an event's key lowered once per key, not
+  per keydown), checks only the modifiers of the entries found, reads the target and its path only when a command is on
+  that key, and reads the active contexts once; the hit is the index's entry. It allocates nothing warm
+  (`contexts.quick.ts`). Whether a lazy contribution is stale is a count the registry keeps, not a walk of them. Why:
+  every keydown in the app comes here.
 
 ### 6.2 Scopes
 
 `scope` on a command: `global` (the default) works anywhere; a scope id works only while the key's target is inside an
-element with that `data-msui-scope` (`ScopeAttribute`; read from the composed path, across shadow roots). Among commands
-on one key the nearest scope comes first, global last, then the first registered; the first that can run takes it, else
-the nearest is refused. Why: a key can mean one thing in a panel and another elsewhere, and a scoped command that cannot
-run never swallows the global one.
+element with that `data-msui-scope` (`ScopeAttribute`; read from the composed path, across shadow roots).
+
+**Contexts**: a name the app turns on (`manager.contexts`, `KeyContexts`: `enter(id)` returns the leave, `active` the
+active ones, the last entered first; one entered twice is active once and leaves at its last leave, keeping its place).
+`context` on a command makes its key work only while that context is active. Why not a DOM scope: a context is not a
+place; a key pressed over a panel still means the mode's. Why no expression language: a name on and off covers it, an
+expression is the command's own `when`.
+
+**Resolution**, among the commands on one key: element scopes nearest first, then contexts as `active` lists them,
+global last, then the first registered. The first that can run takes it. A context's command that cannot run holds its
+rank unless it `yields`: no later rank takes the key, but another command of its context that can run does; none can, it
+is refused (a chord taken, `blocked`; a plain key left); a scoped or global one always hands on, and none taking it, the
+nearest is refused. The status says only what ran. Why yield off by default: a context's key silently running the global
+one surprises. Why scopes always hand on: a scoped command that cannot run never swallows the global one. A context left
+while its key is held changes nothing until the next keydown.
 
 ### 6.3 The keymap
 
@@ -570,10 +622,11 @@ command: a command names its everyday key, an app or the person adds the rest.
 
 ### 6.4 Conflicts
 
-`keymap.conflicts(commands)`: commands on one key in one scope, each key of a command apart, the one that runs first
-(registration order); a scoped one over a global one is not a conflict. `sharing(id, chord, commands)`: what a remap
-would collide with. `shadows(commands)`: a scoped command's key a global one has too (inside the scope the scoped one
-runs first): not a conflict, said under the conflicts. Help names the one that runs ("only the first that can run takes
+`keymap.conflicts(commands)`: commands on one key in one scope and context, each key of a command apart, the one that
+runs first (registration order); a scoped or a context's one over a global one is not a conflict.
+`sharing(id, chord, commands)`: what a remap would collide with (same scope and context). `shadows(commands)`: a scoped
+command's key a global one has too (inside the scope the scoped one runs first), or a context's (`context` set: while it
+is active): not a conflict, said under the conflicts. Help names the one that runs ("only the first that can run takes
 it").
 
 ### 6.5 Chords
@@ -582,17 +635,25 @@ Written once with `mod` (⌘ on macOS, Ctrl elsewhere); `chordKeys` (one cap per
 platform, `chordId` compares them (a symbol's Shift is part of it). **The platform** is `KeyPlatform.mac`, detected once
 from the browser by core's `isApplePlatform` (false outside a browser) and settable by a host (tests, a forced
 platform); every default `mac` reads it. Why: one detection for the whole UI, in core with the other browser checks.
-`ariaKeyShortcut` writes a chord in `aria-keyshortcuts`' syntax (`Meta+Z` on macOS, `Control+Z` elsewhere).
+`ariaKeyShortcut` writes a chord in `aria-keyshortcuts`' syntax (`Meta+Z` on macOS, `Control+Z` elsewhere; the plus key
+`Plus`, as `+` separates keys: `Control+Plus`). `keyShortcutOf` reads a key hint as shown (`⇧⌘Z`, `Ctrl+Shift+Z`) back
+in that syntax, undefined for text that is no chord with a modifier: a caption that is a key becomes its button's
+shortcut, drawn as a hint, its name the action's (styles §10, a name holds the visible words). `parseChord(id)` is
+`chordId`'s inverse (`mod+shift+z`, `mod++`): an app storing keys by id reads them back with it. Why public: two apps
+had copies.
 
 ### 6.6 Help and changing keys
 
 `KeysModel(manager, { labels?, edits? })` (DOM-free): `listed` (commands with a key, those the person remapped or
-cleared, the one being recorded), `areas` (the listed ones the search takes, by category and key scope, in the order of
-their first command), `query` and `matches(text)` (the search), `conflicts`, `keyless`; `setEditing`,
-`record(id, mode?)` (`change` replaces the command's keys, `add` adds one), `recorded(chord)`, `cancel`, `clear`,
-`reset`, `resetAll`, and `said`: what the last change did (with what a new key now shares), in `KeysLabels`' words. The
-same text again toggles a trailing no-break space (as `StatusModel.spoken`), so a live region is told and says it again
-(Reset all twice). Why a model: an agent or a test changes keys as the view does.
+cleared, the one being recorded), `areas` (the listed ones the search takes, by category, key scope and context, in the
+order of their first command), `inContexts` (a key listed once: by a global command, or for a key no global command has
+its first context's command, the contexts' commands on one of its keys, listed under it by that key only, the command's
+other keys left in its own row, `shownKeys(c)`; none while changing keys, when every command has its row), `query` and
+`matches(text)` (the search), `conflicts`, `keyless`; `setEditing`, `record(id, mode?)` (`change` replaces the command's
+keys, `add` adds one), `recorded(chord)`, `cancel`, `clear`, `reset`, `resetAll`, and `said`: what the last change did
+(with what a new key now shares), in `KeysLabels`' words. The same text again toggles a trailing no-break space (as
+`StatusModel.spoken`), so a follower is told and the announcer says it again (Reset all twice). Why a model: an agent or
+a test changes keys as the view does.
 
 - **Edits** (`KeyEdits`): where a change goes, `remapped`, `remap(id, chords | null)`, `reset`, `resetAll`, optional
   `conflicts` (the one that runs first by the app's own rule). Default `keymapEdits(keymap)`, the person's layer. An app
@@ -613,13 +674,18 @@ built over the app's manager with its `KeysLabels`, so what a change says is rel
 first, the app's `intro` (shown while the search is blank, or as `introMatches` says), its bindings as tables by mode
 (`InputBindingTable`: an input per row, a column per mode, a dash where it does nothing; a gesture whose meaning follows
 the mode is one row) and as groups (`InputBindingGroup`), the keys that work everywhere, then the commands under their
-area's caption with its scope ("Camera · on the canvas"), each key a cap, "or" between several. Tables and groups may be
-states (a behavior replaced draws again). The search narrows every part; nothing taken says so, with Clear the search.
-"Change keys" shows Change, Add, Clear and Reset on a row; a recorder takes every key but Tab (no chord: it leaves, and
-leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` in a polite live region. "Give a key to…"
-is controlled: it names the keyless command while it is recorded, its placeholder again after a key is taken or the
-recording is cancelled. Every word is `HelpLabels`' (`DefaultHelpLabels`). It has no scroll of its own (a view's body is
-the one, styles §8.4); the search field is the app's (a `ViewToolbar` over the scroll, bound to `keys.query`).
+area's caption with its scope ("Camera · on the canvas") or its context ("Recording · in Recording"), each key a cap,
+"or" between several; a global command's row names the contexts' commands on its key ("Play · in Recording: Mark the
+take"), the shared key named when the row has others (none of them implied to work in the context), each context by
+`manager.contexts.contextTitle(id)` (its registered title, else its id). The contexts an app registers
+(`contexts.register([{ id, title, caption? }])`) are listed with their captions; none registered, none. Tables and
+groups may be states (a behavior replaced draws again). The search narrows every part; nothing taken says so, with Clear
+the search. "Change keys" shows Change, Add, Clear and Reset on a row; a recorder takes every key but Tab (no chord: it
+leaves, and leaving cancels, so a keyboard user is never trapped; Esc cancels too), `said` by the announcer (dom §7).
+"Give a key to…" is controlled: it names the keyless command while it is recorded, its placeholder again after a key is
+taken or the recording is cancelled. Every word is `HelpLabels`' (`DefaultHelpLabels`). It has no scroll of its own (a
+view's body is the one, styles §8.4); the search field is the app's (a `ViewToolbar` over the scroll, bound to
+`keys.query`).
 
 ## 7. Menus and buttons by command id
 

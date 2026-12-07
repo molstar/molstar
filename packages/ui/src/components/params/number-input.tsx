@@ -152,8 +152,8 @@ export function NumberInput(props: {
 }
 
 /**
- * Input published in the frame lane (dom §3: input events come several a frame; a set may update a structure's
- * representation): `offer` keeps the latest, the frame sets it unless the field already `holds` it. Only what was
+ * Input published in the frame lane (dom §3: input events come several a frame; a set may update a drawing of
+ * the scene): `offer` keeps the latest, the frame sets it unless the field already `holds` it. Only what was
  * offered since the last frame is published, so a drag back to the last dragged value after a change from elsewhere (a
  * typed value, a reset) is set again, and a resume sets nothing stale.
  */
