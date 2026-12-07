@@ -18,6 +18,7 @@ import { codedError } from '../reporting/errors.js';
 import type { StructFeatureContext } from '../spec.js';
 import type { Counts, Target } from '../selection/types.js';
 import { BuiltInKeywords } from '../selection/keywords.js';
+import { noAtomsReason } from '../selection/kind-words.js';
 import type { TargetKeyword } from '../selection/types.js';
 import type { GeneratedCommands, GeneratedPrefix } from './menu-generated.js';
 import {
@@ -25,6 +26,7 @@ import {
   fixedQueries,
   type KeywordSource,
   missingResidues,
+  MoreSource,
   QueryGenerated,
   queryGroups,
 } from './menu-queries.js';
@@ -97,7 +99,7 @@ function keywordSources(ctx: StructFeatureContext): KeywordSource[] {
   };
   for (const f of ctx.composed) add(f.id, f.title, f.targets?.keywords);
   for (const l of ctx.lazy) add(l.id, l.title, l.stub.keywords);
-  add('more', 'More', ctx.targets.keywords);
+  add(MoreSource.id, MoreSource.title, ctx.targets.keywords);
   return out;
 }
 
@@ -124,9 +126,22 @@ function contents(ctx: StructFeatureContext) {
 /** The selection's generated source; the feature stales it when the engine's data or the current structures change. */
 export function selectionGenerated(ctx: StructFeatureContext): GeneratedCommands {
   let made = '';
-  const sources = keywordSources(ctx);
-  // the keywords', residues' and parts' queries: what they are never changes, only whether they select anything
-  const fixed = fixedQueries(sources);
+  // a keyword whose query key another has: said once, left out (`struct.selection.query-key-taken`)
+  const said = new Set<string>();
+  const taken = (name: string, key: string) => {
+    if (said.has(name)) return;
+    said.add(name);
+    ctx.models.log.write({
+      text: `The keyword "${name}" makes the query key "${key}" another has: it is left out of the menu`,
+      kind: 'warning',
+      code: 'struct.selection.query-key-taken',
+    });
+  };
+  // the keywords', residues' and parts' queries: made again when the registry's keywords change (one registered later
+  // goes under More)
+  let sources = keywordSources(ctx);
+  let fixed = fixedQueries(sources, taken);
+  let keywordsKey = ctx.targets.keywords.map((k) => k.name).join(' ');
   const command = (
     id: string,
     title: string,
@@ -161,16 +176,26 @@ export function selectionGenerated(ctx: StructFeatureContext): GeneratedCommands
         : new Error(r.message);
     },
   });
-  const selected = () =>
-    ctx.models.selection.summary.value.empty ? 'Select something first: it reads the selection' : true;
+  // a query of the selection reads its atoms: none selected (nothing, or a volume's cells only) greyed with why
+  const selected = () => {
+    const s = ctx.models.selection.summary.value;
+    if (s.count.atoms > 0) return true;
+    return s.empty ? 'Select something first: it reads the selection' : noAtomsReason(s.others ?? '');
+  };
   return {
     groups: [...SelectionGroups, ...queryGroups(sources)],
     make() {
       const { chains, entities } = contents(ctx);
       const structures = currentStructures(ctx);
       const elements = elementQueries(structures);
-      // the ids, the entities' descriptions (a title names them) and the elements held
-      const key = `${[...chains].join('\u0000')}\u0001${[...entities].join('\u0000')}\u0001${elements.map((e) => e.id).join(' ')}`;
+      const names = ctx.targets.keywords.map((k) => k.name).join(' ');
+      if (names !== keywordsKey) {
+        keywordsKey = names;
+        sources = keywordSources(ctx);
+        fixed = fixedQueries(sources, taken);
+      }
+      // the ids, the entities' descriptions (a title names them), the elements held and the keywords
+      const key = `${[...chains].join('\u0000')}\u0001${[...entities].join('\u0000')}\u0001${elements.map((e) => e.id).join(' ')}\u0001${names}`;
       if (key === made) return undefined;
       made = key;
       const out: StructCommand[] = [];

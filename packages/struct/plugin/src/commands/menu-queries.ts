@@ -12,6 +12,7 @@
 
 import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
 import { ElementNames } from '@molstar/model/model/structure/model/properties/atomic/types';
+import type { Model } from '@molstar/model/model/structure/model/model';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { CommandGroup } from '@molstar/ui/commands/types';
 import { BuiltInKeywords } from '../selection/keywords.js';
@@ -120,16 +121,24 @@ export interface QuerySpec {
   readonly residues?: readonly string[];
 }
 
-/** The groups, in the menu's order after Select's own: the keywords', then residues and elements, then the parts'. */
+/** A keyword no known part adds (one registered later): its heading. */
+export const MoreSource = { id: 'more', title: 'More' } as const;
+
+/**
+ * The groups, in the menu's order after Select's own: the keywords', then residues and elements, then the parts' and
+ * More (a keyword registered later).
+ */
 export function queryGroups(sources: readonly KeywordSource[]): CommandGroup[] {
   const at = (id: string, title: string): CommandGroup => ({ id, title, parent: 'select' });
+  const parts = sources.filter((s) => s.id !== MoreSource.id);
   return [
     ...KeywordGroups.slice(0, 3).map(([id, title]) => at(id, title)),
     at('select.amino-acid', 'Amino acid'),
     at('select.nucleotide', 'Nucleotide'),
     at('select.element', 'Element'),
     at(KeywordGroups[3][0], KeywordGroups[3][1]),
-    ...sources.map((s) => at(`select.part.${s.id}`, s.title)),
+    ...parts.map((s) => at(`select.part.${s.id}`, s.title)),
+    at(`select.part.${MoreSource.id}`, MoreSource.title),
   ];
 }
 
@@ -158,16 +167,40 @@ function elementTarget(symbol: string): Target {
 
 const KeywordKey = QueryGenerated[0].key!;
 
-/** The keywords', amino acids' and nucleotides' queries: made once (they follow nothing loaded). */
-export function fixedQueries(sources: readonly KeywordSource[]): QuerySpec[] {
+/** A keyword's query key: its name, else made from it (lower case, any other character `-`): never dropped. */
+export function keywordKey(name: string): string {
+  if (KeywordKey.test(name)) return name;
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * The keywords', amino acids' and nucleotides' queries (they follow nothing loaded); `taken` is told a keyword whose
+ * key another already has (left out).
+ */
+export function fixedQueries(
+  sources: readonly KeywordSource[],
+  taken: (name: string, key: string) => void = () => {},
+): QuerySpec[] {
   const out: QuerySpec[] = [];
   const builtIn = new Map(BuiltInKeywords.map((k) => [k.name, k]));
-  const listed = new Set<string>();
+  const listed = new Map<string, string>();
   const keyword = (k: TargetKeyword, group: string) => {
-    if (!KeywordKey.test(k.name) || listed.has(k.name)) return;
-    listed.add(k.name);
+    const key = keywordKey(k.name);
+    const had = listed.get(key);
+    if (had !== undefined) {
+      if (had !== k.name) taken(k.name, key);
+      return;
+    }
+    if (!KeywordKey.test(key)) {
+      taken(k.name, key);
+      return;
+    }
+    listed.set(key, k.name);
     out.push({
-      id: `selection.set.keyword.${k.name}`,
+      id: `selection.set.keyword.${key}`,
       title: `Select ${lowerFirst(k.description)}`,
       group,
       target: keywordTarget(k.name),
@@ -221,9 +254,25 @@ export function elementQueries(structures: readonly Structure[]): QuerySpec[] {
     }));
 }
 
-/** Why a residues' query is greyed: none of its components in the current structures. */
+/** A model's residue names as the queries read them (author component ids), read once. */
+const AuthNames = new WeakMap<Model, ReadonlySet<string>>();
+function authResidueNames(model: Model): ReadonlySet<string> {
+  let names = AuthNames.get(model);
+  if (names) return names;
+  const { residueAtomSegments, atoms } = model.atomicHierarchy;
+  const set = new Set<string>();
+  for (let r = 0; r < residueAtomSegments.count; r++) set.add(atoms.auth_comp_id.value(residueAtomSegments.offsets[r]));
+  AuthNames.set(model, (names = set));
+  return names;
+}
+
+/** Why a residues' query is greyed: none of its components (author ids, as the query reads) in the current structures. */
 export function missingResidues(spec: QuerySpec, structures: readonly Structure[]): string | undefined {
   if (!spec.residues) return undefined;
-  for (const s of structures) for (const code of spec.residues) if (s.uniqueResidueNames.has(code)) return undefined;
+  for (const s of structures)
+    for (const m of s.models) {
+      const names = authResidueNames(m);
+      for (const code of spec.residues) if (names.has(code)) return undefined;
+    }
   return `None in the loaded structures`;
 }
