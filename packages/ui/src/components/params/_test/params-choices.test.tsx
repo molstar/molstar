@@ -15,8 +15,8 @@ import { fieldNamed } from './named.js';
 import { ParamsForm } from '../params-form.js';
 
 const params = {
-  theme: PD.Select('chain-id', [
-    ['chain-id', 'Chain ID'],
+  theme: PD.Select('strand-id', [
+    ['strand-id', 'Strand ID'],
     ['pae', 'PAE'],
     ['plddt', 'pLDDT'],
   ]),
@@ -38,14 +38,14 @@ describe("a select's choices with their own `when`", () => {
   it('lists the choices that apply, and not the others, for a select and a choice', () => {
     // PAE and pLDDT need a model from AlphaFold; the sheet shape needs a polymer.
     const choiceWhen = (path: string, [value]: PD.SelectOption<any>) =>
-      path === 'theme' ? value === 'chain-id' : value !== 'sheet';
-    expect(listed({ choiceWhen }, 'Theme').options).toEqual(['Chain ID']);
+      path === 'theme' ? value === 'strand-id' : value !== 'sheet';
+    expect(listed({ choiceWhen }, 'Theme').options).toEqual(['Strand ID']);
     expect(listed({ choiceWhen }, 'Shape').options).toEqual(['Ball']);
   });
 
   it('names the current choice on the field even where it no longer applies', () => {
-    const { container } = listed({ choiceWhen: (_, [value]) => value !== 'chain-id' }, 'Theme');
-    expect(fieldNamed(container, 'Theme')!.textContent).toContain('Chain ID');
+    const { container } = listed({ choiceWhen: (_, [value]) => value !== 'strand-id' }, 'Theme');
+    expect(fieldNamed(container, 'Theme')!.textContent).toContain('Strand ID');
     expect([...container.querySelectorAll('[role=option]')].map((o) => o.textContent?.trim())).toEqual([
       'PAE',
       'pLDDT',
@@ -53,8 +53,8 @@ describe("a select's choices with their own `when`", () => {
   });
 
   it('lists every choice when none has a `when`', () => {
-    expect(listed({}, 'Theme').options).toEqual(['Chain ID', 'PAE', 'pLDDT']);
-    expect(listed({ choiceWhen: () => true }, 'Theme').options).toEqual(['Chain ID', 'PAE', 'pLDDT']);
+    expect(listed({}, 'Theme').options).toEqual(['Strand ID', 'PAE', 'pLDDT']);
+    expect(listed({ choiceWhen: () => true }, 'Theme').options).toEqual(['Strand ID', 'PAE', 'pLDDT']);
   });
 
   it('draws no row for a select, a choice or a conditioned param none of whose choices applies', () => {
@@ -87,7 +87,7 @@ describe("a select's unavailable choices (`ParamsFormModel.disableChoices`)", ()
     expect(option('PAE').getAttribute('data-tip')).toBe('Needs a model from AlphaFold');
     expect(option('pLDDT').hasAttribute('aria-disabled')).toBe(false);
     option('PAE').click();
-    expect(form.values.value.theme).toBe('chain-id');
+    expect(form.values.value.theme).toBe('strand-id');
     option('pLDDT').click();
     expect(form.values.value.theme).toBe('plddt');
     fieldNamed(container, 'Shape')!.click();

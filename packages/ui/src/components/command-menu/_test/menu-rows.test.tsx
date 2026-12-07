@@ -36,10 +36,10 @@ const target: CommandFormat<object> = {
         }
       : undefined,
   check: (text) =>
-    text === 'Z' ? { ok: false, message: 'No chain Z.', notFound: true } : { ok: true, value: text.trim() },
+    text === 'Z' ? { ok: false, message: 'No strand Z.', notFound: true } : { ok: true, value: text.trim() },
   complete: (text, _ctx, language) =>
     text.includes(' ')
-      ? [{ value: text, label: text, explanation: `Read as ${language ?? 'pymol'}: residues named REA.` }]
+      ? [{ value: text, label: text, explanation: `Read as ${language ?? 'pymol'}: beads named REA.` }]
       : [],
 };
 
@@ -123,7 +123,7 @@ describe('the sentence’s rows', () => {
     const { t } = sentence();
     t.type('resn REA');
     t.key('ArrowDown');
-    expect(t.container.textContent).toContain('Read as pymol: residues named REA.');
+    expect(t.container.textContent).toContain('Read as pymol: beads named REA.');
   });
 
   it('a text that reads but names nothing is a warning line, not an error', () => {
@@ -131,7 +131,7 @@ describe('the sentence’s rows', () => {
     t.type('Z');
     t.key('Enter');
     const line = t.container.querySelector('[role=alert]')!;
-    expect(line.textContent).toContain('No chain Z.');
+    expect(line.textContent).toContain('No strand Z.');
     expect(line.getAttribute('data-tone')).toBe('warning');
   });
 
@@ -151,7 +151,7 @@ describe('the list’s rows', () => {
         category: 'Preset',
         icon: 'layers',
         thumbnail: 'data:image/png;base64,AAAA',
-        description: 'Cartoon by chain, ligands as sticks',
+        description: 'Cartoon by strand, clusters as sticks',
         presets: () => [{ id: 'surface', title: 'Surface', values: {}, description: 'A molecular surface' }],
         run: () => ({}),
       },
@@ -160,17 +160,17 @@ describe('the list’s rows', () => {
     const row = t.options().find((r) => r.textContent?.includes('Apply preset'))!;
     expect(row.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
     expect(row.querySelector('svg')).toBeNull();
-    expect(row.textContent).toContain('Cartoon by chain, ligands as sticks');
+    expect(row.textContent).toContain('Cartoon by strand, clusters as sticks');
     // no tooltip over what the menu sits on (a preview draws there): the description whole is the menu's detail line
     expect(row.hasAttribute('data-tip')).toBe(false);
-    expect(row.getAttribute('aria-description')).toBe('Cartoon by chain, ligands as sticks');
+    expect(row.getAttribute('aria-description')).toBe('Cartoon by strand, clusters as sticks');
     t.type('apply preset surface');
     const preset = t.options().find((r) => r.textContent?.includes('Surface'))!;
     expect(preset.textContent).toContain('A molecular surface');
   });
 
   it("a row's label keeps its width; its description stays in its own cell, cut with an ellipsis, whole in its title", () => {
-    const long = 'Cartoon by chain, ligands as sticks, waters hidden, the rest as a gaussian surface';
+    const long = 'Cartoon by strand, clusters as sticks, waters hidden, the rest as a gaussian surface';
     const m = manager([
       { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
     ]);
@@ -307,7 +307,7 @@ describe('the detail line (commands §5.1)', () => {
   });
 
   it('a description cut in its row is the line, whole', () => {
-    const long = 'Cartoon by chain, ligands as sticks, waters hidden, the rest as a gaussian surface';
+    const long = 'Cartoon by strand, clusters as sticks, waters hidden, the rest as a gaussian surface';
     const m = manager([
       { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
     ]);
@@ -333,7 +333,7 @@ describe('the detail line (commands §5.1)', () => {
     }
   });
   it('measured again after the frame: a meta cut once laid out shows the line', async () => {
-    const long = 'Cartoon by chain, ligands as sticks, waters hidden, the rest as a gaussian surface';
+    const long = 'Cartoon by strand, clusters as sticks, waters hidden, the rest as a gaussian surface';
     const m = manager([
       { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
     ]);

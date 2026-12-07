@@ -27,8 +27,8 @@ function mount(form: ParamsFormModel<any>) {
 
 const params = {
   id: PD.Text('1cbs', { label: 'Entry' }),
-  source: PD.Select('pdb', [
-    ['pdb', 'PDB'],
+  source: PD.Select('archive', [
+    ['archive', 'Archive'],
     ['afdb', 'AlphaFold DB'],
   ]),
   view: PD.Group({ radius: PD.Numeric(5, { min: 0, max: 20 }) }, { isFlat: true }),

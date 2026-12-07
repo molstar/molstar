@@ -48,7 +48,7 @@ export const InAForm: StoryObj = {
     story(() => {
       const style = state<string | undefined>('cartoon');
       const name = state('1tqn');
-      const color = state('chain-id');
+      const color = state('strand-id');
       return (
         <Panel width={420}>
           <div class="msui-form">
@@ -60,7 +60,7 @@ export const InAForm: StoryObj = {
               size="sm"
               aria-label="Color"
               options={[
-                ['chain-id', 'Chain Id'],
+                ['strand-id', 'Strand Id'],
                 ['uniform', 'Uniform'],
               ]}
               value={color}
@@ -150,7 +150,7 @@ export const Disabled: StoryObj = {
               choices={[
                 { id: 'default', label: 'Default' },
                 { id: 'cartoon', label: 'Cartoon' },
-                { id: 'spacefill', label: 'Spacefill', disabled: 'Too many atoms for spacefill' },
+                { id: 'spacefill', label: 'Spacefill', disabled: 'Too many grains for spacefill' },
                 { id: 'surface', label: 'Surface' },
               ]}
               active={style}

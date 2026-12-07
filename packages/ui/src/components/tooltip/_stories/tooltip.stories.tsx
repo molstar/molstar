@@ -151,11 +151,11 @@ export const Tree: StoryObj = {
           <div role="treeitem" tabIndex={0} style={item} data-tip="Structure 1cbs">
             1cbs
           </div>
-          <div role="treeitem" tabIndex={-1} style={item} data-tip="Polymer chain A">
-            Chain A
+          <div role="treeitem" tabIndex={-1} style={item} data-tip="Polymer strand A">
+            Strand A
           </div>
-          <div role="treeitem" tabIndex={-1} style={item} data-tip="Ligand REA">
-            Ligand
+          <div role="treeitem" tabIndex={-1} style={item} data-tip="Cluster REA">
+            Cluster
           </div>
         </div>
         <span style={muted}>Rest on a row, then move to the next: it shows at once.</span>

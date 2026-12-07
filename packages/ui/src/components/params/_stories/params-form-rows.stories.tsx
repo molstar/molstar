@@ -76,7 +76,7 @@ export const Editors = render(() => {
     opacity: PD.Numeric(1, { min: 0, max: 1, step: 0.1 }),
     palette: PD.Text('red', { label: 'Palette' }),
     theme: PD.Text('low', { label: 'Theme' }),
-    name: PD.Text('Chain A', { label: 'Name' }),
+    name: PD.Text('Strand A', { label: 'Name' }),
   });
   const describe = (path: string) =>
     path === 'palette'
@@ -97,7 +97,7 @@ const alien = (value: unknown, label: string) =>
  */
 export const OpenWhereItLives = render(() => {
   const form = new ParamsFormModel({
-    name: PD.Text('Chain A', { label: 'Name' }),
+    name: PD.Text('Strand A', { label: 'Name' }),
     source: alien({ ref: 'volume-1' }, 'Source'),
     reference: alien('1cbs', 'Reference'),
   });
@@ -111,7 +111,7 @@ export const OpenWhereItLives = render(() => {
 
 const changedParams = {
   opacity: PD.Numeric(1, { min: 0, max: 1, step: 0.1 }),
-  name: PD.Text('Chain A', { label: 'Name' }),
+  name: PD.Text('Strand A', { label: 'Name' }),
   quality: PD.Group(
     {
       samples: PD.Numeric(32, { min: 1, max: 256, step: 1 }),
@@ -146,7 +146,7 @@ export const Changed = render(() => (
  */
 export const Disabled = render(() => {
   const params = {
-    name: PD.Text('Chain A', { label: 'Name' }),
+    name: PD.Text('Strand A', { label: 'Name' }),
     quality: PD.Select('auto', PD.arrayToOptions(['auto', 'high']), { label: 'Quality' }),
     detail: PD.Group({ level: PD.Numeric(2, { min: 0, max: 4, step: 1 }) }, { isExpanded: true }),
   };
@@ -195,13 +195,13 @@ export const Paging = render(() => {
  */
 export const ChoicesWhen = render(() => {
   const themes: PD.SelectOption<string>[] = [
-    ['chain-id', 'Chain ID'],
+    ['strand-id', 'Strand ID'],
     ['element', 'Element'],
     ['pae', 'PAE (AlphaFold)'],
     ['plddt', 'pLDDT (AlphaFold)'],
   ];
   const form = new ParamsFormModel({
-    theme: PD.Select('chain-id', themes, { label: 'Color theme' }),
+    theme: PD.Select('strand-id', themes, { label: 'Color theme' }),
     style: PD.Select('cartoon', PD.arrayToOptions(['cartoon', 'surface', 'spacefill']), { label: 'Style' }),
   });
   return (

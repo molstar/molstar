@@ -119,7 +119,7 @@ describe('ParamsForm', () => {
     });
     try {
       const form = new ParamsFormModel({
-        model: PD.File({ accept: '.pdb,.gro' }),
+        model: PD.File({ accept: '.archive,.gro' }),
         coordinates: PD.FileList({ accept: '.xtc' }),
         image: PD.File({ accept: 'image/*' }),
       });
@@ -352,8 +352,8 @@ describe('ParamsForm', () => {
   });
 
   it("the host's help over a param's own: for its value, a description, a legend and the host's controls", async () => {
-    const theme = PD.Select('chain', [
-      ['chain', 'Chain'],
+    const theme = PD.Select('strand', [
+      ['strand', 'Strand'],
       ['uniform', 'Uniform'],
     ]);
     const form = new ParamsFormModel({ theme, plain: PD.Boolean(true) });
@@ -370,9 +370,9 @@ describe('ParamsForm', () => {
             return path === 'theme'
               ? (value: ReadonlyState<string>) =>
                   derive(value, (v): ParamHelp | undefined =>
-                    v === 'chain'
+                    v === 'strand'
                       ? {
-                          description: 'Each chain its color.',
+                          description: 'Each strand its color.',
                           legend: { kind: 'table-legend' as const, table: [['A', Color(0xff0000)] as [string, Color]] },
                           more,
                         }
@@ -391,14 +391,14 @@ describe('ParamsForm', () => {
     expect(plain.hasAttribute('data-help')).toBe(false);
     helped.click();
     await flush();
-    expect(container.textContent).toContain('Each chain its color.');
+    expect(container.textContent).toContain('Each strand its color.');
     expect(container.textContent).toContain('A');
     expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'Show on canvas')).toBe(true);
     // a value the host has no help for: none (the ? goes)
     form.set('theme', 'uniform');
     await flush();
     expect(helped.hasAttribute('data-help')).toBe(false);
-    expect(container.textContent).not.toContain('Each chain its color.');
+    expect(container.textContent).not.toContain('Each strand its color.');
     container.remove();
   });
 

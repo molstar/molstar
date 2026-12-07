@@ -32,25 +32,25 @@ interface Row {
   readonly place: readonly [number, number];
 }
 
-const chains = (prefix: string, n: number): Node[] =>
+const strands = (prefix: string, n: number): Node[] =>
   Array.from({ length: n }, (_, i) => ({
     id: `${prefix}-${i}`,
-    label: `Chain ${String.fromCharCode(65 + i)}`,
+    label: `Strand ${String.fromCharCode(65 + i)}`,
     kids: [
       { id: `${prefix}-${i}-poly`, label: 'Polymer' },
-      { id: `${prefix}-${i}-lig`, label: 'Ligands' },
+      { id: `${prefix}-${i}-lig`, label: 'Clusters' },
       { id: `${prefix}-${i}-wat`, label: 'Water' },
     ],
   }));
 
 const roots: readonly Node[] = [
-  { id: '1cbs', label: '1CBS', kids: [{ id: '1cbs-model', label: 'Model 1', kids: chains('1cbs', 3) }] },
+  { id: '1cbs', label: '1CBS', kids: [{ id: '1cbs-model', label: 'Model 1', kids: strands('1cbs', 3) }] },
   {
     id: '4hhb',
     label: '4HHB',
-    kids: [{ id: '4hhb-model', label: 'Model 1', kids: chains('4hhb', 4) }],
+    kids: [{ id: '4hhb-model', label: 'Model 1', kids: strands('4hhb', 4) }],
   },
-  { id: 'big', label: 'Many residues', kids: chains('big', 26) },
+  { id: 'big', label: 'Many beads', kids: strands('big', 26) },
   { id: 'note', label: 'A measurement' },
 ];
 
@@ -146,8 +146,8 @@ export const Animated: StoryObj = {
     story(() => (
       <div style={page}>
         <Note>
-          Open and close nodes: the chevron turns, the rows fold. "Many residues" is taller than the tree: only what
-          shows moves. Expand all and Collapse all are instant, as is everything under reduced motion.
+          Open and close nodes: the chevron turns, the rows fold. "Many beads" is taller than the tree: only what shows
+          moves. Expand all and Collapse all are instant, as is everything under reduced motion.
         </Note>
         <ThemePair>{() => <Demo />}</ThemePair>
       </div>

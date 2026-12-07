@@ -91,20 +91,20 @@ describe('Toolbar: the toolbar pattern', () => {
 
 describe('Toolbar: a caption that changes', () => {
   it('a state caption is followed in place: the same button, its focus kept', () => {
-    const count = state('8 residues');
+    const count = state('8 beads');
     const t = mount({
       groups: [{ id: 'g', items: [{ id: 's', icon: 'box', title: 'The selection', caption: count }] }],
     });
     const b = t.button('The selection');
     b.focus();
-    expect(b.textContent).toContain('8 residues');
-    expect(accessibleName(b)).toBe('8 residues, The selection');
-    count.set('1 atom');
+    expect(b.textContent).toContain('8 beads');
+    expect(accessibleName(b)).toBe('8 beads, The selection');
+    count.set('1 grain');
     flush();
     expect(t.button('The selection')).toBe(b);
-    expect(b.textContent).toContain('1 atom');
+    expect(b.textContent).toContain('1 grain');
     // its name follows: the words shown, then what a press does (styles §10, a name holds the visible words)
-    expect(accessibleName(b)).toBe('1 atom, The selection');
+    expect(accessibleName(b)).toBe('1 grain, The selection');
     expect(document.activeElement).toBe(b);
   });
 });

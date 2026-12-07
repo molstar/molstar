@@ -19,7 +19,7 @@ afterEach(() => {
 const styles: Choice[] = [
   { id: 'default', label: 'Default' },
   { id: 'cartoon', label: 'Cartoon' },
-  { id: 'spacefill', label: 'Spacefill', disabled: 'Too many atoms' },
+  { id: 'spacefill', label: 'Spacefill', disabled: 'Too many grains' },
   { id: 'surface', label: 'Surface' },
 ];
 
@@ -91,7 +91,7 @@ describe('Choices with an active choice: a radio group', () => {
   it('a disabled choice is marked, carries its reason, and a click does not pick it', () => {
     const { radios, onPick } = setup();
     expect(radios[2].getAttribute('aria-disabled')).toBe('true');
-    expect(radios[2].dataset.tip).toBe('Too many atoms');
+    expect(radios[2].dataset.tip).toBe('Too many grains');
     radios[2].click();
     expect(onPick).not.toHaveBeenCalled();
   });

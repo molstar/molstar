@@ -174,14 +174,14 @@ describe('Expandable', () => {
 
   it('a fixed title keeps the start; its description goes to the end against the chevron, cut with its tooltip', () => {
     const m = mount(() => (
-      <Expandable title="Download structure" fixedTitle trailing={<span>From PDB, AlphaFold DB</span>}>
+      <Expandable title="Download structure" fixedTitle trailing={<span>From Archive, AlphaFold DB</span>}>
         {() => <p>body</p>}
       </Expandable>
     ));
     const header = m.header();
     const [title, trailing, chevron] = [...header.children];
     expect(title.textContent).toBe('Download structure');
-    expect(trailing.textContent).toBe('From PDB, AlphaFold DB');
+    expect(trailing.textContent).toBe('From Archive, AlphaFold DB');
     // whole in its tooltip when cut; the chevron after it, never under it
     expect(trailing.hasAttribute('data-tip-overflow')).toBe(true);
     expect(chevron.tagName.toLowerCase()).toBe('svg');

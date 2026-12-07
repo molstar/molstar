@@ -75,7 +75,7 @@ describe('button links', () => {
 
 describe('link destinations', () => {
   it('hold balanced parentheses (a MolScript query left unencoded), nested; unbalanced ends at the first )', () => {
-    const href = '!query=(sel.atom.atom-groups%20%3Aresidue-test%20(%3D%20atom.label_entity_id%201))&lang=mol-script';
+    const href = '!query=(sel.grain.grain-groups%20%3Abead-test%20(%3D%20grain.label_entity_id%201))&lang=mol-script';
     const links: string[] = [];
     const el = Markdown({ source: `Compare [whale](${href}) and [b](#k) (aside).`, onLink: (h) => links.push(h) });
     expect(el.textContent).toBe('Compare whale and b (aside).');
@@ -143,9 +143,9 @@ describe('character references', () => {
 describe('Markdown with a host', () => {
   it('renders GFM tables with their alignment, fenced code and rules', () => {
     const el = Markdown({
-      source: '| Residue | Count |\n|:--|--:|\n| **HEM** | 1 |\n| A\\|B | 2 |\n\n```\nx = 1\n```\n\n---',
+      source: '| Bead | Count |\n|:--|--:|\n| **HEM** | 1 |\n| A\\|B | 2 |\n\n```\nx = 1\n```\n\n---',
     });
-    expect([...el.querySelectorAll('th')].map((c) => c.textContent)).toEqual(['Residue', 'Count']);
+    expect([...el.querySelectorAll('th')].map((c) => c.textContent)).toEqual(['Bead', 'Count']);
     expect([...el.querySelectorAll('tbody tr')].map((r) => r.textContent)).toEqual(['HEM1', 'A|B2']);
     expect(el.querySelector('td strong')?.textContent).toBe('HEM');
     expect((el.querySelectorAll('td')[1] as HTMLElement).style.textAlign).toBe('right');

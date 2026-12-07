@@ -25,9 +25,9 @@ const representations: SelectOption[] = [
 ];
 
 const colorThemes: SelectOption[] = [
-  'atom-id',
+  'grain-id',
   'carbohydrate-symbol',
-  'chain-id',
+  'strand-id',
   'element-index',
   'element-symbol',
   'entity-id',
@@ -40,7 +40,7 @@ const colorThemes: SelectOption[] = [
   'operator-name',
   'partial-charge',
   'polymer-id',
-  'residue-name',
+  'bead-name',
   'secondary-structure',
   'sequence-id',
   'shape-group',
@@ -50,11 +50,11 @@ const colorThemes: SelectOption[] = [
 
 const grouped: SelectOption[] = [
   ['uniform', 'Uniform'],
-  ['element-symbol', 'Element Symbol', 'Atom Property'],
-  ['occupancy', 'Occupancy', 'Atom Property'],
-  ['chain-id', 'Chain Id', 'Chain Property'],
-  ['entity-id', 'Entity Id', 'Chain Property'],
-  ['secondary-structure', 'Secondary Structure', 'Residue Property'],
+  ['element-symbol', 'Element Symbol', 'Grain Property'],
+  ['occupancy', 'Occupancy', 'Grain Property'],
+  ['strand-id', 'Strand Id', 'Strand Property'],
+  ['entity-id', 'Entity Id', 'Strand Property'],
+  ['secondary-structure', 'Secondary Structure', 'Bead Property'],
 ];
 
 /**
@@ -66,7 +66,7 @@ export const InAForm: StoryObj = {
   render: () =>
     story(() => {
       const repr = state('cartoon');
-      const color = state('chain-id');
+      const color = state('strand-id');
       return (
         <div class="msui-surface" style={panel}>
           <div class="msui-form">
@@ -113,7 +113,7 @@ export const Groups: StoryObj = {
 export const Inline: StoryObj = {
   render: () =>
     story(() => {
-      const value = state('chain-id');
+      const value = state('strand-id');
       return (
         <div class="msui-surface" style={panel}>
           <div class="msui-form">

@@ -52,7 +52,7 @@ const params = {
   type: PD.MappedStatic('cartoon', { cartoon, spacefill }),
   colorTheme: PD.MappedStatic('uniform', {
     uniform: PD.Group({ value: PD.Color(0xff0000 as any) }),
-    'chain-id': PD.Group({}),
+    'strand-id': PD.Group({}),
   }),
 };
 
@@ -132,7 +132,7 @@ describe('ParamsForm layout (v5 ParameterControls)', () => {
     expect(container.querySelector('button[aria-label="Color theme settings"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="Size settings"]')).toBeNull();
     expect(shown(container)).toEqual(['Type', 'Color theme', 'Size', 'Scale']);
-    form.set('colorTheme', { name: 'chain-id', params: {} } as any);
+    form.set('colorTheme', { name: 'strand-id', params: {} } as any);
     await flush();
     expect(container.querySelector('button[aria-label="Color theme settings"]')).toBeNull();
   });

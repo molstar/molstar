@@ -33,8 +33,8 @@ describe('a description without its repeated title', () => {
     const md = '# The Structural Story of BCR-ABL: A Kinase Out of Control\n\nText';
     expect(withoutTitle(md, 'A Kinase Out of Control')).toBe(md);
     expect(withoutTitle('Just text', 'Just text')).toBe('Just text');
-    // The words must be whole: "Arg" is not "Arginine Residues".
-    const tbp = '### Arginine Residues\nText';
+    // The words must be whole: "Arg" is not "Arginine Beads".
+    const tbp = '### Arginine Beads\nText';
     expect(withoutTitle(tbp, 'TBP: Arginine [2/5]')).toBe(tbp);
     const conserved = '### TATA-Binding Protein Is Highly Conserved in Eukaryotes\nText';
     expect(withoutTitle(conserved, 'TBP: Highly Conserved in Eukaryotes [1/2]')).toBe(conserved);

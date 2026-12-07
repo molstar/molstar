@@ -26,11 +26,11 @@ function mount(content: () => Node) {
 describe('TextInput', () => {
   it('follows its value and placeholder, and reports what is typed', () => {
     const value = new State('1tqn');
-    const placeholder = new State('PDB ID');
+    const placeholder = new State('Archive ID');
     const onInput = vi.fn((v: string) => value.set(v));
     const { input } = mount(() => <TextInput value={value} placeholder={placeholder} onInput={onInput} />);
     expect(input.value).toBe('1tqn');
-    expect(input.placeholder).toBe('PDB ID');
+    expect(input.placeholder).toBe('Archive ID');
     value.set('7bv2');
     placeholder.set('');
     flush();
@@ -62,7 +62,7 @@ describe('TextInput', () => {
   });
 
   it('keeps what was typed in an uncontrolled field when the placeholder or disabled changes', () => {
-    const placeholder = new State('PDB ID');
+    const placeholder = new State('Archive ID');
     const disabled = new State(false);
     const { input } = mount(() => <TextInput value="" placeholder={placeholder} disabled={disabled} />);
     input.value = '1tq';

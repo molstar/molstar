@@ -160,7 +160,7 @@ describe('the dismissal rule, each overlay kind', () => {
                   id: 'select',
                   icon: 'mouse-pointer-2',
                   title: 'Select',
-                  menu: [{ id: 'atom', label: 'Atom', run: () => {} }],
+                  menu: [{ id: 'grain', label: 'Grain', run: () => {} }],
                 },
               ],
             },

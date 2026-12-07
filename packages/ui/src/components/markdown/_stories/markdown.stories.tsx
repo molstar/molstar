@@ -30,7 +30,7 @@ This snapshot shows the **heme** pocket of *CYP3A4*, colored by \`element-symbol
 1. Load the structure
 2. Apply the style
 
-| Residue | Atoms |
+| Bead | Grains |
 |:--|--:|
 | **HEM** | 43 |
 | CYS 442 | 6 |
@@ -41,7 +41,7 @@ select resn HEM
 
 ---
 
-See the [PDB entry](https://www.rcsb.org/structure/1TQN) for details.`;
+See the [Archive entry](https://www.rcsb.org/structure/1TQN) for details.`;
 
 /** A help text with a heading, a list, code and links: `#` links go to `onLink`, web links open in a new tab. */
 export const HelpText: StoryObj = {

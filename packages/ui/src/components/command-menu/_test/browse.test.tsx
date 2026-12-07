@@ -27,7 +27,7 @@ function selectGroup() {
     category: 'Select',
     group: 'select',
     preview: () => `light ${id}`,
-    count: async () => `${n} residues`,
+    count: async () => `${n} beads`,
     run: (args) => {
       ran.push(args);
       return { message: id };
@@ -50,7 +50,7 @@ function selectGroup() {
     },
   ]);
   m.register([
-    query('Ligands', 3),
+    query('Clusters', 3),
     query('Water', 186),
     {
       id: 'other',
@@ -86,17 +86,17 @@ describe('browsing a group', () => {
     await tick();
     // opening the group previews nothing (commands §5.1): its first row is not a choice yet
     expect(preview.set).not.toHaveBeenCalled();
-    expect(t.rows()[0]).not.toContain('3 residues');
+    expect(t.rows()[0]).not.toContain('3 beads');
     // a move through the list (the pointer here; an arrow key below) previews where it rests
     t.options()[0]!.dispatchEvent(new Event('pointermove', { bubbles: true }));
     await tick();
-    expect(preview.set).toHaveBeenLastCalledWith('light Ligands');
-    expect(t.rows()[0]).toContain('3 residues');
+    expect(preview.set).toHaveBeenLastCalledWith('light Clusters');
+    expect(t.rows()[0]).toContain('3 beads');
     t.key('ArrowDown');
     await tick();
     expect(preview.set).toHaveBeenLastCalledWith('light Water');
-    expect(t.rows()[0]).not.toContain('3 residues');
-    expect(t.rows()[1]).toContain('186 residues');
+    expect(t.rows()[0]).not.toContain('3 beads');
+    expect(t.rows()[1]).toContain('186 beads');
     t.dispose();
     expect(preview.clear).toHaveBeenCalled();
     expect(m.browsing.value).toBeUndefined();

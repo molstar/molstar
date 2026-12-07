@@ -27,14 +27,14 @@ const optionsHead = (t: ReturnType<typeof mount>) =>
     b.textContent?.startsWith('Options'),
   )!;
 
-const residues: CommandFormat<object> = {
-  hint: () => 'A chain, a residue range: A 10-20',
+const beads: CommandFormat<object> = {
+  hint: () => 'A strand, a bead range: A 10-20',
   check: (text) =>
     /^[A-Z]( \d+(-\d+)?)?$/.test(text) ? { ok: true, value: text } : { ok: false, message: 'Not a selection.' },
   complete: (text) =>
     ['A', 'B', 'A 10-20']
       .filter((x) => x.toLowerCase().startsWith(text.toLowerCase()))
-      .map((x) => ({ value: x, label: x, detail: 'chain' })),
+      .map((x) => ({ value: x, label: x, detail: 'strand' })),
 };
 
 function open(fail = false) {
@@ -55,7 +55,7 @@ function open(fail = false) {
           style: PD.Group({ flat: PD.Boolean(false) }, { isFlat: true }),
         }),
         fields: {
-          what: { format: 'residues' },
+          what: { format: 'beads' },
           type: { before: 'as' },
           size: { before: 'size', presets: [0.5, 1, 2] },
         },
@@ -67,7 +67,7 @@ function open(fail = false) {
         },
       },
     ],
-    { formats: { get: (n) => (n === 'residues' ? residues : undefined) } },
+    { formats: { get: (n) => (n === 'beads' ? beads : undefined) } },
   );
   const r = m.open('look.show');
   if (r.kind !== 'form') throw new Error(r.kind);
@@ -100,7 +100,7 @@ describe('the sentence', () => {
     const { t, token, invocation } = open();
     // The format's completions and hint.
     expect(t.rows().map((r) => r.slice(0, 1))).toEqual(['A', 'B', 'A']);
-    expect(t.container.textContent).toContain('A chain, a residue range');
+    expect(t.container.textContent).toContain('A strand, a bead range');
     t.type('B');
     expect(t.input().value).toBe('B');
     expect(token('what').contains(t.input())).toBe(true);
@@ -299,7 +299,7 @@ describe('a command’s few params (commands §2.2) and Enter (commands §3.5)',
           title: 'Download structure',
           category: 'Data',
           params: () => ({
-            source: PD.Optional(PD.Select('pdb', PD.arrayToOptions(['pdb', 'afdb']))) as PD.Any,
+            source: PD.Optional(PD.Select('archive', PD.arrayToOptions(['archive', 'afdb']))) as PD.Any,
             ids: PD.Text(''),
             server: PD.Optional(PD.Text('s1')) as PD.Any,
             label: PD.Optional(PD.Text('')) as PD.Any,
@@ -328,7 +328,7 @@ describe('a command’s few params (commands §2.2) and Enter (commands §3.5)',
     expect(invocation.state.value.fields.map((f) => f.id)).toEqual(['source', 'ids', 'server']);
     expect(invocation.state.value.formOnly).toEqual(['label', 'visuals']);
     expect(token('label')).toBeNull();
-    expect(token('source')!.textContent).toBe('SourcePdb');
+    expect(token('source')!.textContent).toBe('SourceArchive');
     expect(optionsHead(t).textContent).toBe('Options');
   });
 

@@ -27,19 +27,19 @@ const Tour: readonly Step[] = [
   {
     title: 'Overview',
     description:
-      '# Overview\n\nThe whole assembly, colored by chain. Use **next** to step through, or [jump to the site](#3).',
+      '# Overview\n\nThe whole assembly, colored by strand. Use **next** to step through, or [jump to the site](#3).',
   },
   {
     title: 'The binding pocket',
-    description: 'A deep cleft between the two domains, lined with *hydrophobic* residues.',
+    description: 'A deep cleft between the two domains, lined with *hydrophobic* beads.',
   },
-  { title: 'The ligand', description: '## The ligand\n\nHeld by three hydrogen bonds and a salt bridge.' },
-  { title: 'Conservation', description: 'Residues colored from variable (light) to conserved (dark).' },
+  { title: 'The cluster', description: '## The cluster\n\nHeld by three hydrogen bonds and a salt bridge.' },
+  { title: 'Conservation', description: 'Beads colored from variable (light) to conserved (dark).' },
   { title: 'Summary', description: 'Back to the whole assembly.' },
 ];
 
 const many: readonly Step[] = Array.from({ length: 32 }, (_, i) => ({
-  title: `Scene ${i + 1}: ${['Overview', 'Pocket', 'Ligand', 'Interface', 'Surface', 'Cavity'][i % 6]}`,
+  title: `Scene ${i + 1}: ${['Overview', 'Pocket', 'Cluster', 'Interface', 'Surface', 'Cavity'][i % 6]}`,
 }));
 
 /** A stage-like backdrop for the floating controls, tooltips on. */

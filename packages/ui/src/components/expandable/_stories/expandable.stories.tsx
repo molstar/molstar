@@ -111,7 +111,7 @@ export const Variants: StoryObj = {
             </Expandable>
           </ExpandableList>
           <Heading>A long title</Heading>
-          <Expandable title="Electron density around the selected ligand and its neighbours">
+          <Expandable title="Electron density around the selected cluster and its neighbours">
             {() => form(camera)}
           </Expandable>
         </Panel>

@@ -30,7 +30,7 @@ function nameOf(el: Element): string {
 describe('ParamsForm labels (WCAG 4.1.2)', () => {
   it('names every control by its row label', () => {
     const form = new ParamsFormModel({
-      pdbId: PD.Text('1cbs', { label: 'PDB Id(s)', description: 'The entry to load' }),
+      archiveId: PD.Text('1cbs', { label: 'Archive Id(s)', description: 'The entry to load' }),
       count: PD.Numeric(3),
       opacity: PD.Numeric(0.5, { min: 0, max: 1, step: 0.1 }),
       shadows: PD.Boolean(true),
@@ -54,8 +54,8 @@ describe('ParamsForm labels (WCAG 4.1.2)', () => {
     for (const c of controls) expect(nameOf(c), c.outerHTML).not.toBe('');
 
     const byName = (name: string) => controls.filter((c) => nameOf(c) === name);
-    // The label's text, not its ? (help) button: "PDB Id(s)", not "PDB Id(s) About PDB Id(s)".
-    expect(byName('PDB Id(s)').map((c) => c.tagName)).toEqual(['INPUT']);
+    // The label's text, not its ? (help) button: "Archive Id(s)", not "Archive Id(s) About Archive Id(s)".
+    expect(byName('Archive Id(s)').map((c) => c.tagName)).toEqual(['INPUT']);
     // An unbounded number is text (a native number field shows the locale's decimal comma), with a decimal keyboard.
     expect(byName('Count').map((c) => [(c as HTMLInputElement).type, c.getAttribute('inputmode')])).toEqual([
       ['text', 'decimal'],
@@ -79,7 +79,7 @@ describe('ParamsForm labels (WCAG 4.1.2)', () => {
         ['b', 'Beta'],
       ] as [string, string][]),
       kind: PD.MappedStatic('x', { x: PD.Group({}), y: PD.Group({}) }),
-      chains: PD.MultiSelect(['A'], PD.arrayToOptions(['A', 'B'])),
+      strands: PD.MultiSelect(['A'], PD.arrayToOptions(['A', 'B'])),
       colors: PD.ColorList('viridis' as any),
       transform: PD.Mat4([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] as any),
       curve: PD.LineGraph([
@@ -95,7 +95,7 @@ describe('ParamsForm labels (WCAG 4.1.2)', () => {
     expect(names).toEqual([
       'Mode Alpha',
       'Kind X',
-      'Chains A',
+      'Strands A',
       'Colors Viridis',
       'Transform Identity',
       'Curve 2 points',

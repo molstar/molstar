@@ -137,7 +137,7 @@ export const DisabledReason: StoryObj = {
                     disabled={derive(selected, (s) => !s)}
                     reason="Select something first."
                     title="Color the selection"
-                    info={derive(selected, (s) => (s ? '12 residues' : 'Nothing selected'))}
+                    info={derive(selected, (s) => (s ? '12 beads' : 'Nothing selected'))}
                     onReset={() => last.set('reset')}
                     onApply={() => last.set('apply')}
                   />

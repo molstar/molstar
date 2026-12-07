@@ -37,12 +37,12 @@ describe('ParamsForm overlays: nothing opens inline', () => {
   it('opens a select, a multi-select and a color list over their field', async () => {
     const form = new ParamsFormModel({
       mode: PD.Select('a', PD.arrayToOptions(['a', 'b'])),
-      chains: PD.MultiSelect(['A'], PD.arrayToOptions(['A', 'B', 'C'])),
+      strands: PD.MultiSelect(['A'], PD.arrayToOptions(['A', 'B', 'C'])),
       colors: PD.ColorList('viridis' as any),
     });
     const container = mount(form);
     const rows = rowCount(container);
-    for (const label of ['Mode', 'Chains', 'Colors']) {
+    for (const label of ['Mode', 'Strands', 'Colors']) {
       const field = fieldNamed(container, label)!;
       field.click();
       await import('../multi-select-dialog.js'); // the checklist's dialog: a dynamic import at its first open
@@ -50,7 +50,7 @@ describe('ParamsForm overlays: nothing opens inline', () => {
       const list = container.querySelector('[role=listbox]')!;
       // a multi-select's checklist opens under its field, its summary seen as it changes (params §3)
       expect(list.closest('[popover]')!.getAttribute('data-placement'), label).toBe(
-        label === 'Chains' ? 'below' : 'over',
+        label === 'Strands' ? 'below' : 'over',
       );
       expect(rowCount(container)).toBe(rows);
       field.click();
@@ -60,18 +60,18 @@ describe('ParamsForm overlays: nothing opens inline', () => {
   });
 
   it('keeps a multi-select open while its options toggle', async () => {
-    const form = new ParamsFormModel({ chains: PD.MultiSelect(['A'], PD.arrayToOptions(['A', 'B', 'C'])) });
+    const form = new ParamsFormModel({ strands: PD.MultiSelect(['A'], PD.arrayToOptions(['A', 'B', 'C'])) });
     const container = mount(form);
-    fieldNamed(container, 'Chains')!.click();
+    fieldNamed(container, 'Strands')!.click();
     await import('../multi-select-dialog.js'); // the checklist's dialog: a dynamic import at its first open
     await flush();
     const options = () => [...container.querySelectorAll<HTMLButtonElement>('[role=option]')];
     expect(options().map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
     options()[2].click();
     await flush();
-    expect((form.values.value as any).chains).toEqual(['A', 'C']);
+    expect((form.values.value as any).strands).toEqual(['A', 'C']);
     expect(options().map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false', 'true']);
-    expect(fieldNamed(container, 'Chains')!.textContent).toContain('A, C');
+    expect(fieldNamed(container, 'Strands')!.textContent).toContain('A, C');
   });
 
   it('opens a color picker and a matrix in a panel under their field', async () => {

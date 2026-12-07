@@ -31,7 +31,7 @@ function Panel(props: { width?: number; children: Child }) {
 
 /** The common color themes (data colors: they keep their values in every theme). */
 const themes: SwatchOption<string>[] = [
-  { value: 'chain-id', label: 'Chain ID', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a'] },
+  { value: 'strand-id', label: 'Strand ID', colors: ['#1b9e77', '#d95f02', '#7570b3', '#e7298a'] },
   { value: 'element-symbol', label: 'Element symbol', colors: ['#909090', '#3050f8', '#ff0d0d', '#ffff30'] },
   { value: 'secondary-structure', label: 'Secondary structure', colors: ['#ff0080', '#ffc800', '#ffffff'] },
   { value: 'hydrophobicity', label: 'Hydrophobicity', colors: ['#2166ac', '#f7f7f7', '#b2182b'] },
@@ -53,7 +53,7 @@ export const Themes: StoryObj = {
     story(() => (
       <ThemePair>
         {() => {
-          const theme = state('chain-id');
+          const theme = state('strand-id');
           return (
             <Panel>
               <Swatches label="Color" options={themes} value={theme} />
@@ -82,7 +82,7 @@ export const OutsideAndNarrow: StoryObj = {
           <Panel width={150}>
             <Swatches
               label="Color"
-              options={themes.map((t) => (t.value === 'hydrophobicity' ? { ...t, disabled: 'No residues' } : t))}
+              options={themes.map((t) => (t.value === 'hydrophobicity' ? { ...t, disabled: 'No beads' } : t))}
               value="uniform"
             />
           </Panel>

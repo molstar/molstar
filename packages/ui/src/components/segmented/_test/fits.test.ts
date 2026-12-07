@@ -22,7 +22,7 @@ describe('segmentedFits (styles §5, when a strip fits)', () => {
     expect(segmentedFits(named('A', 'B', 'C', 'D', 'E'))).toBe(false);
     // Selection's kinds: "Transparency" left "Material" alone on a second line
     expect(segmentedFits(named('Color', 'Transparency', 'Glow', 'Material'))).toBe(false);
-    expect(segmentedFits(named('Plain', 'Residue classes', 'Hydrophobicity'))).toBe(false);
+    expect(segmentedFits(named('Plain', 'Bead classes', 'Hydrophobicity'))).toBe(false);
   });
 
   it('takes up to six icons, whatever their names; the flag alone (options without icons) is names', () => {

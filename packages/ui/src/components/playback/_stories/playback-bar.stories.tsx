@@ -32,7 +32,7 @@ export default meta;
 const Steps: readonly StoryStep[] = [
   { title: 'Overview' },
   { title: 'The pocket opens', clip: 2.5 },
-  { title: 'The ligand docks', clip: 1.5, autoplay: false },
+  { title: 'The cluster docks', clip: 1.5, autoplay: false },
   { title: 'Rock and roll', clip: 3, loop: true },
   { title: 'Summary' },
 ];

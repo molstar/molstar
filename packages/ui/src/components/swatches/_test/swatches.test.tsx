@@ -20,12 +20,12 @@ afterEach(() => {
 });
 
 const themes: SwatchOption<string>[] = [
-  { value: 'chain-id', label: 'Chain ID', colors: ['#1b9e77', '#d95f02'] },
-  { value: 'element', label: 'Element symbol', colors: ['#909090', '#3050f8'], disabled: 'No atoms' },
+  { value: 'strand-id', label: 'Strand ID', colors: ['#1b9e77', '#d95f02'] },
+  { value: 'element', label: 'Element symbol', colors: ['#909090', '#3050f8'], disabled: 'No grains' },
   { value: 'uniform', label: 'Uniform', colors: ['#9aa3ad'], dot: true },
 ];
 
-function setup(value = new State('chain-id'), onChange = vi.fn(), valueLabel?: State<string>) {
+function setup(value = new State('strand-id'), onChange = vi.fn(), valueLabel?: State<string>) {
   const container = document.createElement('div');
   document.body.append(container);
   render(
@@ -44,18 +44,18 @@ describe('Swatches', () => {
   it('is a radio group named by its caption; tiles named by their labels, painted, tooltips', () => {
     const { tiles, group, caption, checked } = setup();
     expect(document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent).toBe('Color');
-    expect(tiles.map((t) => t.getAttribute('aria-label'))).toEqual(['Chain ID', 'Element symbol', 'Uniform']);
-    expect(tiles[0].dataset.tip).toBe('Chain ID');
-    expect(tiles[1].dataset.tip).toBe('Element symbol: No atoms');
+    expect(tiles.map((t) => t.getAttribute('aria-label'))).toEqual(['Strand ID', 'Element symbol', 'Uniform']);
+    expect(tiles[0].dataset.tip).toBe('Strand ID');
+    expect(tiles[1].dataset.tip).toBe('Element symbol: No grains');
     expect(tiles[1].getAttribute('aria-disabled')).toBe('true');
-    expect(caption()).toBe('Chain ID');
+    expect(caption()).toBe('Strand ID');
     expect(checked()).toEqual(['true', 'false', 'false']);
   });
 
   it('a click picks (not a disabled tile); the arrows skip a disabled tile', () => {
     const { tiles, value, onChange, caption, checked } = setup();
     tiles[1].click();
-    expect(value.value).toBe('chain-id');
+    expect(value.value).toBe('strand-id');
     tiles[2].click();
     flush();
     expect(value.value).toBe('uniform');
@@ -63,7 +63,7 @@ describe('Swatches', () => {
     expect(caption()).toBe('Uniform');
     tiles[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     flush();
-    expect(value.value).toBe('chain-id');
+    expect(value.value).toBe('strand-id');
     expect(checked()).toEqual(['true', 'false', 'false']);
   });
 
@@ -94,7 +94,7 @@ describe('Swatches: the dot option’s color, set in place', () => {
   });
   afterAll(() => removePopoverStyle?.());
 
-  function mountColor(start = 'chain-id') {
+  function mountColor(start = 'strand-id') {
     const value = new State(start);
     const color = new State(0x3362b2);
     const onColor = vi.fn((c: number) => color.set(c));
@@ -202,10 +202,10 @@ describe('ColorTile', () => {
   });
 
   it('without onClick is a mark (an image, not a button): it says a state, so a row never hides it', () => {
-    const c = mount(() => <ColorTile colors={['#1b9e77']} label="Chain A color" />);
+    const c = mount(() => <ColorTile colors={['#1b9e77']} label="Strand A color" />);
     expect(c.querySelector('button')).toBeNull();
     const mark = c.querySelector('[role=img]')!;
-    expect(mark.getAttribute('aria-label')).toBe('Chain A color');
+    expect(mark.getAttribute('aria-label')).toBe('Strand A color');
   });
 
   it('sizes its box by where it sits (a slot) else a control, its tile a small icon (styles §4.1)', () => {

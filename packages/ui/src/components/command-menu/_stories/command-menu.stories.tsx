@@ -75,7 +75,7 @@ export const Browsing = make({ menu: { prefixes } });
 /** Typed: every command at any depth, the matched letters marked; a direct alias ("show surface") first. */
 export const Search = make({ menu: { initial: 'col', prefixes } });
 
-/** Inside a group with a shared argument: the mode as toggles; the highlighted row counted ("3 residues"). */
+/** Inside a group with a shared argument: the mode as toggles; the highlighted row counted ("3 beads"). */
 export const GroupWithSharedMode = make({ menu: { group: 'select' } });
 
 /**
@@ -86,7 +86,7 @@ export const Sentence = make({ open: ['look.show'] });
 
 /** The sentence with values set; the fold says what differs from the defaults. */
 export const OptionsFold = make({
-  open: ['look.show', { what: 'ligands', type: 'ball-and-stick', quality: 'high', opacity: 0.6 }],
+  open: ['look.show', { what: 'clusters', type: 'ball-and-stick', quality: 'high', opacity: 0.6 }],
 });
 
 /** A command's own form: the representations as tiles for its `type` field, under the sentence. */
@@ -94,7 +94,7 @@ export const OwnForm = make({ open: ['look.show', { what: 'A' }], menu: { forms:
 
 /** A field editor by format: every `color` field gets the swatch grid in place of the choices (←/→ move). */
 export const FieldEditorByFormat = make({
-  open: ['look.color', { what: 'ligands' }],
+  open: ['look.color', { what: 'clusters' }],
   menu: { fieldViews: { color: colorSwatches } },
 });
 
@@ -110,8 +110,8 @@ export const BlockedRows = make({ loaded: false, menu: { initial: 'o' } });
 /** A run that fails keeps the sentence open with its error; ⌥↵ offers the command's place in the UI. */
 export const Failure = make({ open: ['look.failing'] });
 
-/** The Ask row: ↵ asks when no command matches; "paint the ligands red" proposes Color…, filled in. */
-export const Assistant = make({ menu: { initial: 'paint the ligands red', assistant: fakeAssistant() } });
+/** The Ask row: ↵ asks when no command matches; "paint the clusters red" proposes Color…, filled in. */
+export const Assistant = make({ menu: { initial: 'paint the clusters red', assistant: fakeAssistant() } });
 
 /** No model set up: a quiet way to the setup. */
 export const AssistantNotSetUp = make({ menu: { assistant: fakeAssistant(false) } });

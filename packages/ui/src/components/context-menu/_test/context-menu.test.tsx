@@ -354,7 +354,7 @@ describe('a submenu (a flyout)', () => {
           run: vi.fn(),
           items: [
             { id: 'a', label: 'By pLDDT', run: pick },
-            { id: 'b', label: 'By chain', run: vi.fn() },
+            { id: 'b', label: 'By strand', run: vi.fn() },
           ],
         },
       ],
@@ -446,7 +446,7 @@ describe('a submenu (a flyout)', () => {
         label: 'Color',
         run: vi.fn(),
         items: [
-          { id: 'chain', label: 'By chain', run: vi.fn() },
+          { id: 'strand', label: 'By strand', run: vi.fn() },
           { id: 'palette', label: 'Palette', run: vi.fn(), items: [{ id: 'warm', label: 'Warm', run: deep }] },
         ],
       },
@@ -529,7 +529,7 @@ describe('a submenu (a flyout)', () => {
       id: 'color',
       label: 'Color',
       run: vi.fn(),
-      items: ['pLDDT', 'chain', 'element'].map((id) => ({ id, label: id, checked: id === chosen, run: vi.fn() })),
+      items: ['pLDDT', 'strand', 'element'].map((id) => ({ id, label: id, checked: id === chosen, run: vi.fn() })),
     });
     const flyout = (chosen?: string, by: 'key' | 'press' = 'key') => {
       root.innerHTML = '';
@@ -540,7 +540,7 @@ describe('a submenu (a flyout)', () => {
       else color.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       return document.activeElement?.textContent;
     };
-    expect(flyout('chain')).toBe('chain');
+    expect(flyout('strand')).toBe('strand');
     key(document.activeElement!, 'Escape');
     key(document.activeElement!, 'Escape');
     expect(flyout('element', 'press')).toBe('element');

@@ -101,14 +101,14 @@ export const AllTypes = render({
   boolean: PD.Boolean(true),
   number: PD.Numeric(5, { min: 0, max: 20, step: 0.5 }),
   integer: PD.Numeric(3),
-  text: PD.Text('1tqn', { placeholder: 'PDB ID' }),
+  text: PD.Text('1tqn', { placeholder: 'Archive ID' }),
   select: PD.Select('cartoon', [
     ['cartoon', 'Cartoon'],
     ['ball-and-stick', 'Ball & Stick'],
     ['spacefill', 'Spacefill'],
   ]),
   color: PD.Color(0x3362b2 as any),
-  file: PD.File({ accept: '.cif,.pdb' }),
+  file: PD.File({ accept: '.cif,.archive' }),
   files: PD.FileList({ multiple: true }),
   outline: onOff(true, { scale: PD.Numeric(1, { min: 1, max: 5, step: 1 }) }, { label: 'Outline' }),
   mode: PD.MappedStatic(
@@ -158,7 +158,7 @@ export const Numbers = render({
 
 /** Text: a value, empty with a placeholder, a long value, multiline. */
 export const Text = render({
-  id: PD.Text('1tqn', { label: 'PDB ID' }),
+  id: PD.Text('1tqn', { label: 'Archive ID' }),
   url: PD.Text('', { label: 'URL', placeholder: 'https://…' }),
   label: PD.Text('Cytochrome P450 3A4 with the heme cofactor and a long name', { label: 'Label' }),
   description: PD.Text('A note\non two lines', { multiline: true, label: 'Description (multiline)' }),
@@ -173,11 +173,11 @@ export const Selects = render({
     ['molecular-surface', 'Molecular Surface'],
   ]),
   colorTheme: PD.Select(
-    'chain-id',
+    'strand-id',
     [
-      'atom-id',
+      'grain-id',
       'carbohydrate-symbol',
-      'chain-id',
+      'strand-id',
       'element-index',
       'element-symbol',
       'entity-id',
@@ -190,7 +190,7 @@ export const Selects = render({
       'operator-name',
       'partial-charge',
       'polymer-id',
-      'residue-name',
+      'bead-name',
       'secondary-structure',
       'sequence-id',
       'shape-group',
@@ -200,10 +200,10 @@ export const Selects = render({
     { label: 'Color theme (many)' },
   ),
   server: PD.Select(
-    'pdbe',
+    'mirror',
     [
-      ['pdbe', 'PDBe · Protein Data Bank in Europe (EMBL-EBI)'],
-      ['rcsb', 'RCSB PDB · Research Collaboratory for Structural Bioinformatics'],
+      ['mirror', 'Archivee · Protein Data Bank in Europe (EMBL-EBI)'],
+      ['rcsb', 'RCSB Archive · Research Collaboratory for Structural Bioinformatics'],
     ],
     { label: 'Server (long labels)' },
   ),
@@ -224,7 +224,7 @@ export const Files = render({
 
 /** Groups: flat (more rows at the same level), folded, open by default, and a group in a group. */
 export const Groups = render({
-  flat: PD.Group({ id: PD.Text('1tqn', { label: 'PDB ID' }), assembly: PD.Text('1') }, { isFlat: true }),
+  flat: PD.Group({ id: PD.Text('1tqn', { label: 'Archive ID' }), assembly: PD.Text('1') }, { isFlat: true }),
   folded: PD.Group(
     { samples: PD.Numeric(32, { min: 1, max: 256, step: 1 }), bias: PD.Numeric(0.8) },
     { label: 'Folded' },
@@ -342,15 +342,15 @@ export const Presets = render({
 /** Mapped: a choice with its own params under it, flat or nested, or a single value. */
 export const Mapped = render({
   source: PD.MappedStatic(
-    'pdb',
+    'archive',
     {
-      pdb: PD.Group({ id: PD.Text('1tqn', { label: 'PDB ID' }) }, { isFlat: true }),
+      archive: PD.Group({ id: PD.Text('1tqn', { label: 'Archive ID' }) }, { isFlat: true }),
       url: PD.Group({ url: PD.Text('', { label: 'URL' }), binary: PD.Boolean(false) }, { isFlat: true }),
     },
     {
       label: 'Source (flat)',
       options: [
-        ['pdb', 'PDB'],
+        ['archive', 'Archive'],
         ['url', 'URL'],
       ],
     },
@@ -462,15 +462,15 @@ const toRelative = (value: number) => Math.round((value / 0.1) * 10) / 10;
  * value has no row (as in the classic UI).
  */
 export const MoreTypes = render({
-  chains: PD.MultiSelect(
+  strands: PD.MultiSelect(
     ['A', 'C'],
     [
-      ['A', 'Chain A'],
-      ['B', 'Chain B'],
-      ['C', 'Chain C'],
-      ['D', 'Chain D'],
+      ['A', 'Strand A'],
+      ['B', 'Strand B'],
+      ['C', 'Strand C'],
+      ['D', 'Strand D'],
     ],
-    { label: 'Chains (multi-select)' },
+    { label: 'Strands (multi-select)' },
   ),
   axis: PD.Vec3(Vec3.create(0, 0, 1), undefined, { label: 'Axis (vec3)' }),
   transform: PD.Mat4(Mat4.identity(), { label: 'Transform (mat4)' }),
@@ -502,7 +502,7 @@ export const MoreTypes = render({
       ctor: () => ({ name: 'Channel', isoValue: 1, color: 0x808080 }),
     },
   ),
-  source: PD.Url('https://www.ebi.ac.uk/pdbe/entry-files/download/1tqn.bcif', { label: 'Source (url)' }),
+  source: PD.Url('https://www.ebi.ac.uk/mirror/entry-files/download/1tqn.bcif', { label: 'Source (url)' }),
   opacity: PD.Converted(
     (v: number) => v * 100,
     (v: number) => v / 100,
@@ -536,7 +536,7 @@ export const MoreTypes = render({
   data: PD.Value({ a: 1 }),
 });
 
-const ChainColors: [string, number][] = [
+const StrandColors: [string, number][] = [
   ['A', 0x1b9e77],
   ['B', 0xd95f02],
   ['C', 0x7570b3],
@@ -557,39 +557,39 @@ export const HelpAndLegends = render({
     ],
     { description: 'How finely surfaces and cartoons are tessellated; `auto` follows the structure size.' },
   ),
-  chainColors: PD.Boolean(true, {
-    label: 'Chain colors',
-    description: 'Gives every chain a color based on its `asym_id` value.',
-    legend: { kind: 'table-legend', table: ChainColors as any },
+  strandColors: PD.Boolean(true, {
+    label: 'Strand colors',
+    description: 'Gives every strand a color based on its `asym_id` value.',
+    legend: { kind: 'table-legend', table: StrandColors as any },
   }),
   bFactor: PD.Boolean(false, {
     label: 'B-factor',
-    description: 'Colors by the atoms’ B-factor, low to high.',
+    description: 'Colors by the grains’ B-factor, low to high.',
     legend: { kind: 'scale-legend', minLabel: '12.4', maxLabel: '86.1', colors: [0x0000ff, 0xffffff, 0xff0000] as any },
   }),
   colorTheme: PD.MappedStatic(
-    'chain-id',
+    'strand-id',
     {
-      'chain-id': PD.Group({}),
+      'strand-id': PD.Group({}),
       'element-symbol': PD.Group({ carbonColor: PD.Color(0x808080 as any, { label: 'Carbon color' }) }),
       uncertainty: PD.Group({}),
     },
     {
       label: 'Color theme',
       options: [
-        ['chain-id', 'Chain ID'],
+        ['strand-id', 'Strand ID'],
         ['element-symbol', 'Element'],
         ['uncertainty', 'Uncertainty'],
       ],
       help: (v: { name: string }) =>
-        v.name === 'chain-id'
+        v.name === 'strand-id'
           ? {
-              description: 'Gives every chain a color based on its `asym_id` value.',
-              legend: { kind: 'table-legend', table: ChainColors as any },
+              description: 'Gives every strand a color based on its `asym_id` value.',
+              legend: { kind: 'table-legend', table: StrandColors as any },
             }
           : v.name === 'element-symbol'
             ? {
-                description: 'Colors atoms by their element; carbons in the chosen carbon color.',
+                description: 'Colors grains by their element; carbons in the chosen carbon color.',
                 legend: {
                   kind: 'table-legend',
                   table: [
@@ -602,7 +602,7 @@ export const HelpAndLegends = render({
                 },
               }
             : {
-                description: 'Colors by the atoms’ uncertainty (B-factor or pLDDT).',
+                description: 'Colors by the grains’ uncertainty (B-factor or pLDDT).',
                 legend: {
                   kind: 'scale-legend',
                   minLabel: 'certain',
@@ -718,8 +718,8 @@ function CheckedForm() {
   const form: ParamsFormModel<any> = new ParamsFormModel(
     {
       id: PD.Text('9xyz!', { label: 'Entry' }),
-      source: PD.Select('pdb', [
-        ['pdb', 'PDB'],
+      source: PD.Select('archive', [
+        ['archive', 'Archive'],
         ['afdb', 'AlphaFold DB'],
       ]),
       view: PD.Group({ radius: PD.Numeric(25, { min: 0, max: 40 }) }, { isFlat: true }),
