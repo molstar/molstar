@@ -522,7 +522,7 @@ export function DefaultParts(): PlaceContribution[] {
       place: 'rail-item',
       id: 'core.rail.commands',
       label: 'Search commands',
-      icon: 'search',
+      icon: 'command',
       corner: true,
       caption: formatChord({ key: 'k', mod: true }),
       // the command, as mod+K: a key, the rail and a host open it the same way

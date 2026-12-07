@@ -350,7 +350,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       title: 'Search commands',
       category: Category,
       effect: 'view',
-      icon: 'search',
+      // the command menu's icon wherever it is drawn (the rail's corner, Home's footer); a search field keeps `search`
+      icon: 'command',
       shortcut: { key: 'k', mod: true },
       // no params: a key or the rail opens it as it is (a toggle); a host's args name where
       async run(args) {

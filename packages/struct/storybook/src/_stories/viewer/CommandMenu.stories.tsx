@@ -83,7 +83,7 @@ function menuStory(options: MenuOptions, notes: readonly string[]): StoryObj {
 }
 
 const common = [
-  "check: the menu is a modal centred over the stage (the canvas stays visible behind its scrim), wherever it was opened from; the rail's corner item (Search commands, its key under it) and mod+K open it, Esc or a press on the scrim closes it.",
+  "check: the menu is a modal centred over the stage (the canvas stays visible behind its scrim), wherever it was opened from; the rail's corner item (Search commands, the command icon, its key under it) and mod+K open it, Esc or a press on the scrim closes it.",
   'check: rows are 24 px: icon, title, the meta (a path, a reason, a count) fading, the key as caps; the footer says the keys.',
 ];
 

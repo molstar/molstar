@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { Icon } from '@molstar/ui/components/icon/icon';
 import { flush, flushFrame, render } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewer } from '../index.js';
@@ -265,6 +266,28 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     const caption = [...dialog()!.querySelectorAll('[role=presentation]')].map((c) => c.textContent);
     expect(caption[0]).toBe('Recent');
     expect(rows()[0]!.textContent).toContain('Reset');
+  });
+
+  it("the command menu draws the `command` icon everywhere it is drawn: the rail's corner, its own row, Home's footer", async () => {
+    // a glyph's markup, as drawn (`Icon` clones one template a name)
+    const drawn = (host: Element | null | undefined) => host?.querySelector('svg')?.innerHTML;
+    const command = Icon({ name: 'command' }).innerHTML;
+    expect(Icon({ name: 'search' }).innerHTML).not.toBe(command);
+    expect(plugin.commands.get('view.open-commands')!.icon).toBe('command');
+    expect(drawn(corner())).toBe(command);
+    // the keys' list (`?`): the command's own row
+    viewer.menu.open({ initial: '?' });
+    flush();
+    expect(drawn(row('Search commands'))).toBe(command);
+    viewer.menu.close();
+    flush();
+    // Home's footer
+    await viewer.run('view.open', { view: 'home' });
+    flush();
+    const footer = [...el.querySelectorAll<HTMLElement>('button')].find((b) =>
+      b.textContent?.includes('Search every command'),
+    );
+    expect(drawn(footer)).toBe(command);
   });
 
   it('prefixes: ? lists the prefixes and every command with a key', () => {

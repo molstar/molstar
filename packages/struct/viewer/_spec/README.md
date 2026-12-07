@@ -375,6 +375,10 @@ a press on a button that takes no focus (Safari) left it in the field that had i
   opened from that menu where its params take them, the family's target), a row's menu on one command
   (`open({ command, values })`: its sentence is the menu, Esc closes it, EC-7). Why the stage: the canvas stays live for
   previews, and a menu anchored to its button ends up too small.
+- **Its icon is `command`** wherever the menu is drawn or named: the rail's corner item, `view.open-commands`' own row
+  (the `?` keys' list, the menu's rows) and Home's footer; the console keeps `terminal`, a search field (the menu's own,
+  Scene's) keeps `search`. Why: one menu, one icon (the authors: the corner drew `search`, Home's footer `command`);
+  `search` is a field's.
 - **The plugin's menu model** (`createStructMenu`, plugin › Commands › Menu), made with the viewer and released with it:
   the formats port (`target`), the groups shown from `viewerSpec.menu.groupMin` (3: a group of fewer lists under its
   area; a group the plugin does not show opens the menu at the top), the parts' prefixes, the commands' own forms
