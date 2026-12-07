@@ -23,13 +23,15 @@ import {
   Ambiguity,
   type State,
   computeOpenValence,
+  distSq,
   getOrder,
   groupRingsBySharedAtoms,
   hasMultipleBond,
   isAssignedBond,
   setBond,
 } from './common.js';
-import { exceedsMaxDoubleLength, hasPlanarDihedral } from './thresholds.js';
+import { exceedsMaxDoubleLength, getUnambiguousSingleBondThreshold, hasPlanarDihedral } from './thresholds.js';
+import { getElementIdx } from '@molstar/model/model/structure/structure/unit/bonds/common';
 
 type RingAtomType = { electrons: number; ambiguous: 'N' | null };
 
@@ -174,7 +176,9 @@ export function isAromaticCandidate(state: State, atoms: number[]): boolean {
  * atoms greedily (steps 8b and 8c: the first ambiguous N, the first ambiguous C, the latter not typed here). In a ring system the choice matters:
  * the 4n+2 count does not tell which N is pyrrole-like, the Kekulé structure does. So the ambiguous atoms are resolved
  * together: the assignments are tried by the number of atoms taking their alternative (fewest first, Sayle's single
- * flip included), and the first one that reaches 4n+2 and has a Kekulé structure is kept, with its matching.
+ * flip included). Of those with the fewest that reach 4n+2 and have a Kekulé structure, the one with the most rings
+ * 4n+2 on their own is kept (`ownAromaticRings`: 1LZ's NH in the 5-ring, 6 + 6, not in the 6-ring, 5 + 7), then the one
+ * whose doubles are the shortest (`shortness`: the tautomer the bond lengths show, WBE's triazole), with its matching.
  */
 function resolveAromaticDOF(
   state: State,
@@ -191,32 +195,65 @@ function resolveAromaticDOF(
   const k = ambIdx.length;
   const electrons = atoms.map((_, i) => ringAtomTypes[i].electrons);
   for (const i of ambIdx) electrons[i] = 1;
+  // the set's 5- and 6-rings, as indices into `atoms`
+  const idxOf = new Map(atoms.map((a, idx) => [a, idx]));
+  const rings = state.localRings5or6
+    .filter((r) => r.every((a) => ringSet.has(a)))
+    .map((r) => r.map((a) => idxOf.get(a)!));
 
   // the subsets of `flips` ambiguous atoms taking their alternative, from `from` on; at most 2^16 tries in all
   let budget = 1 << 16;
-  let winning: number[] = [];
-  const tryFlips = (flips: number, from: number, total: number): [number, number][] | null => {
+  type Best = { electrons: number[]; doubles: [number, number][]; own: number; score: number };
+  let best: Best | null = null;
+  const tryFlips = (flips: number, from: number, total: number) => {
     if (flips === 0) {
-      if (total % 4 !== 2 || budget-- <= 0) return null;
+      if (total % 4 !== 2 || budget-- <= 0) return best;
       const doubles = feasibleRingKekule(state, atoms, ringSet, electrons);
-      if (doubles) winning = electrons.slice();
-      return doubles;
+      if (!doubles) return best;
+      const own = ownAromaticRings(rings, electrons);
+      if (best && own < best.own) return best;
+      const score = shortness(state, doubles);
+      if (!best || own > best.own || score > best.score) best = { electrons: electrons.slice(), doubles, own, score };
+      return best;
     }
     for (let j = from; j <= k - flips; j++) {
       const i = ambIdx[j];
       electrons[i] = 2; // an ambiguous N: 1 electron (pyridine-like) or 2 (pyrrole-like)
-      const found = tryFlips(flips - 1, j + 1, total + 1);
+      tryFlips(flips - 1, j + 1, total + 1);
       electrons[i] = 1;
-      if (found) return found;
     }
-    return null;
+    return best;
   };
   for (let flips = 0; flips <= k && budget > 0; flips++) {
-    const doubles = tryFlips(flips, 0, sumFixed + k);
-    if (!doubles) continue;
-    return { typed: winning.map((electrons) => ({ electrons, ambiguous: null })), doubles };
+    best = tryFlips(flips, 0, sumFixed + k);
+    if (!best) continue;
+    const { electrons, doubles } = best;
+    return { typed: electrons.map((electrons) => ({ electrons, ambiguous: null })), doubles };
   }
   return null;
+}
+
+/** The rings whose own π count, the electrons of their atoms as typed, is 4n+2: aromatic alone, not only fused. */
+function ownAromaticRings(rings: number[][], electrons: number[]) {
+  let count = 0;
+  for (const ring of rings) {
+    let e = 0;
+    for (const k of ring) e += electrons[k];
+    if (e % 4 === 2) count++;
+  }
+  return count;
+}
+
+/**
+ * How short the doubles are: the sum of their lengths below the unambiguous single bond threshold (Labute 2005)
+ */
+function shortness(state: State, doubles: [number, number][]) {
+  let score = 0;
+  for (const [i, j] of doubles) {
+    const t = getUnambiguousSingleBondThreshold(getElementIdx(state.el[i]), getElementIdx(state.el[j]));
+    if (t >= 0) score += t * t - distSq(state, i, j);
+  }
+  return score;
 }
 
 /**
