@@ -628,13 +628,14 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   says the caption as shown, else the caption, ", ", the title ("12 picked, Pick"; a caption kept whole read whole); a
   title written to hold its caption reads best (the prefix is for one that does not). A control showing only a key with
   a modifier (a caption `⌘K`, `Ctrl+Shift+Z`: `keyShortcutOf`) is named by its action ("Search", "Commands": its title),
-  the key its `aria-keyshortcuts` and drawn as a hint (`data-key-hint`, generated content: no text of the control's), so
-  the words it shows are its name's ("Theme", not "⌘T, Theme"). A key alone (`?`, `F1`) is words: in the name. Why: a
-  chord is pressed, not read, and a name that held it read as keys; a voice user says the action, and hears it named so.
-  A `Select`'s button: its name, then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button itself
-  (its `aria-label`) and its label, so a label the caller writes is read too. Why: a person who speaks a control's
-  visible words to press it, or hears its name while seeing it, met a name without them ("Pick" on a button showing "12
-  picked").
+  the key its `aria-keyshortcuts` and drawn as a hint (`data-key-hint`, generated content: no text of the control's; a
+  cut hint's tip says its key, the tooltip reading the hint as shown words; its ink the caption's token,
+  `--msui-text-subtle` on the rail's surface, 4.9:1 or more in every theme), so the words it shows are its name's
+  ("Theme", not "⌘T, Theme"). A key alone (`?`, `F1`) is words: in the name. Why: a chord is pressed, not read, and a
+  name that held it read as keys; a voice user says the action, and hears it named so. A `Select`'s button: its name,
+  then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button itself (its `aria-label`) and its label,
+  so a label the caller writes is read too. Why: a person who speaks a control's visible words to press it, or hears its
+  name while seeing it, met a name without them ("Pick" on a button showing "12 picked").
   - **Checked**: the views' axe helper (`testing/axe.ts`, `axeViolations`) runs axe's `label-content-name-mismatch` on
     every view it checks, never turned off by a test; an app's own axe call runs it too. In jsdom it reads text through
     a 2D canvas the helper gives it (without one the check throws, and axe files a throw as incomplete, not a violation;
