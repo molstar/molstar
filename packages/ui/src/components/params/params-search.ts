@@ -36,8 +36,9 @@ export interface ParamsSearchOptions {
  * is normalized (trimmed, lower case, single spaces); `scope` takes the words it contains, the rest go to the rows: a
  * row shows when its label and description take every word left, or a row inside it shows (its words passed down).
  * Rows that are never shown are never counted: hidden params, plain values, a `hideIf` that holds on the `values` (the
- * form's, a group's own), a choice's other cases, a switched group's rows while it is off. A choice also shows when one of its options' labels (or ids) takes
- * the words. Without `values`, hideIfs are not asked and every case of a choice is searched.
+ * form's, a group's own), a choice's other cases, a switched group's rows while it is off. A choice also shows when one
+ * of its options' labels (or ids) takes the words. Without `values`, hideIfs are not asked and every case of a choice is
+ * searched.
  */
 export function searchParams(
   params: PD.Params,

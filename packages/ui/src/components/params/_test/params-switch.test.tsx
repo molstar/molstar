@@ -137,4 +137,56 @@ describe('A group switched by its boolean (params §2)', () => {
     expect(searchParams(params, 'enabled', { values: on })?.rows.has('/glow/enabled')).toBe(false);
     expect(searchParams(params, 'glow', { values: off })?.rows.get('/glow')).toBe(true);
   });
+
+  /** Focus `target`, then a key the host takes (an undo) runs `off` while the focus is there. */
+  const offByKey = async (target: HTMLElement, off: () => void) => {
+    target.focus();
+    expect(document.activeElement).toBe(target);
+    const undo = (e: KeyboardEvent) => {
+      if (e.key === 'z' && e.ctrlKey) off();
+    };
+    document.addEventListener('keydown', undo);
+    try {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+      await flush();
+    } finally {
+      document.removeEventListener('keydown', undo);
+    }
+  };
+
+  it('turned off while the focus is on its sliders button, gives the focus to its switch', async () => {
+    const form = new ParamsFormModel(
+      { glow: glow() },
+      { glow: { enabled: true, strength: 1, radius: 2, falloff: 0.5 } },
+    );
+    const container = mount(form);
+    const settings = container.querySelector<HTMLButtonElement>('[aria-label="Glow settings"]')!;
+    await offByKey(settings, () => form.set('glow', { ...form.values.value.glow, enabled: false }));
+    expect(container.querySelector('[aria-label="Glow settings"]')).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('[role=switch]'));
+    container.remove();
+  });
+
+  it('an on/off mapped param the same: from its sliders button and from its rows, the focus goes to its switch', async () => {
+    const outline = PD.MappedStatic('on', {
+      on: PD.Group({ scale: PD.Numeric(1, { min: 0, max: 5, step: 1 }) }),
+      off: PD.Group({}),
+    });
+    const form = new ParamsFormModel({ outline });
+    const container = mount(form);
+    const off = () => form.set('outline', { name: 'off', params: {} });
+    const settings = () => container.querySelector<HTMLButtonElement>('[aria-label="Outline settings"]');
+    await offByKey(settings()!, off);
+    expect(settings()).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('[role=switch]'));
+
+    form.set('outline', { name: 'on', params: { scale: 1 } });
+    await flush();
+    settings()!.click();
+    await flush();
+    await offByKey(container.querySelector<HTMLInputElement>('input[type=range]')!, off);
+    expect(container.querySelector('input[type=range]')).toBeNull();
+    expect(document.activeElement).toBe(container.querySelector('[role=switch]'));
+    container.remove();
+  });
 });

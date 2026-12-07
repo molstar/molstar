@@ -1847,7 +1847,9 @@ why, where the browser offers no session).
 
 - **Long forms and one row** (ui's styles §8.4): Settings takes one search over its forms, the canvas's and the
   preferences' (ui's `formSearch`): the matching rows show, their sections open, the rest hide; a section or form of one
-  row draws no heading (Occlusion, Fog: the row's label names it).
+  row draws no heading (Occlusion, Fog: the row's label names it). A switched group's rows (Illumination's Steps) are
+  found only while it is on (ui's params §2): off, they are not drawn, so a search for one finds its switch row only by
+  the group's own name.
 
 A view composes `@molstar/ui`'s components and tokens; its own styling is layout only (a display, a gap from a token, a
 fixed region's width), never a control's or a row's look, the accent or a color outside data. Why: one look for every
