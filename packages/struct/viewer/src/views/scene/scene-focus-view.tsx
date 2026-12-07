@@ -6,17 +6,19 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Focus row's inspector (viewer › Scene › Focus), a chunk loaded when the Focus row is first picked: the focus's
-// options as the one form and the surroundings' drawing, with their models.
+// The Focus group's inspectors (viewer › Scene › Focus), a chunk loaded when a Focus row is first picked: the focused
+// row's (the focus's options as the one form and the surroundings' drawing, with their models; Frame again its action)
+// and a recent row's (its facts; Focus again its action).
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
 import { onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { PinnedHeader, ViewRow } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader, ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
 import type { StructViewContext } from '../../spec.js';
 import type { SceneFocusHost } from './scene-focus.js';
 import type { SceneTreeModel } from './scene-tree.js';
@@ -131,16 +133,20 @@ export function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext;
             description="Focus"
             trailing={
               <>
-                {props.tree.focus!.actions().map((a) => (
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    title={a.label}
-                    aria-label={a.label}
-                    icon={<Icon name={a.icon!} />}
-                    onClick={() => a.run()}
-                  />
-                ))}
+                {/* Frame again is the footer's action, the rest trail the header as they trail the tree's row */}
+                {props.tree
+                  .focus!.actions()
+                  .filter((a) => a.id !== 'frame')
+                  .map((a) => (
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      title={a.label}
+                      aria-label={a.label}
+                      icon={<Icon name={a.icon!} />}
+                      onClick={() => a.run()}
+                    />
+                  ))}
               </>
             }
           />
@@ -152,6 +158,39 @@ export function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext;
         <ParamsForm form={options.form} units={{ surroundings: 'Å' }} />
         <FocusSurroundings ctx={props.ctx} run={props.run} />
       </FormGroup>
+      <ActionFooter label="Frame again" onApply={() => void props.tree.focus!.frame()} />
+    </PinnedHeader>
+  );
+}
+
+/**
+ * A recent row's inspector (viewer › Scene › Focus): its name, what it addressed (the target printed, its size) and
+ * Focus again, the action a click on the row never runs.
+ */
+export function RecentFocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; recentKey: string }) {
+  const focus = props.tree.focus!;
+  const r = focus.recentOf(props.recentKey);
+  if (!r) return <ViewEmpty>No longer recent.</ViewEmpty>;
+  const { plugin } = props.ctx;
+  let size = '';
+  try {
+    const n = plugin.targets.resolve(r.target).count;
+    size = `${n.residues.toLocaleString('en-US')} ${n.residues === 1 ? 'residue' : 'residues'} · ${n.atoms.toLocaleString('en-US')} ${n.atoms === 1 ? 'atom' : 'atoms'}`;
+  } catch {
+    size = '';
+  }
+  return (
+    <PinnedHeader
+      header={
+        <div>
+          <ViewRow icon="history" label={r.label} description="Recent focus" />
+        </div>
+      }
+    >
+      <div data-scene-recent-facts="">
+        <ViewRow label={plugin.targets.print(r.target) || r.label} description={size} />
+      </div>
+      <ActionFooter label="Focus again" onApply={() => void focus.again(r)} />
     </PinnedHeader>
   );
 }

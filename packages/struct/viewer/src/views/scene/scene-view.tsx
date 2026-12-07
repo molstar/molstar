@@ -34,7 +34,7 @@ import { LookParams, type LookValues, type StructResult } from '@molstar/struct-
 import type { StructViewContext } from '../../spec.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
 import { SourceView, StructureFacts } from './scene-source-view.js';
-import { FocusKey, type SceneFocusHost } from './scene-focus.js';
+import { FocusKey, isRecentFocusKey, type SceneFocusHost } from './scene-focus.js';
 import { DoubleClickMs } from './scene-pick.js';
 import { nodeIcon, type SceneRow, SceneTreeModel, shareScenePicked } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
@@ -652,11 +652,24 @@ let focusChunk: Promise<typeof import('./scene-focus-view.js')> | undefined;
 /** The Focus inspector's chunk (the tests preload it): the app's start carries none of it. */
 export const loadFocusView = () => (focusChunk ??= import('./scene-focus-view.js'));
 
-/** The Focus row's inspector, drawn once its chunk is in. */
-function LazyFocusView(props: { tree: SceneTreeModel; ctx: StructViewContext; run: SceneFocusHost['run'] }) {
+/** A Focus row's inspector (the focused row's, a recent one's), drawn once its chunk is in. */
+function LazyFocusView(props: {
+  tree: SceneTreeModel;
+  ctx: StructViewContext;
+  run: SceneFocusHost['run'];
+  picked: string;
+}) {
   const chunk = new State<typeof import('./scene-focus-view.js') | undefined>(undefined);
   void loadFocusView().then((m) => chunk.set(m));
-  return <Show when={chunk}>{(m) => m.FocusView(props)}</Show>;
+  return (
+    <Show when={chunk}>
+      {(m) =>
+        props.picked === FocusKey
+          ? m.FocusView(props)
+          : m.RecentFocusView({ tree: props.tree, ctx: props.ctx, recentKey: props.picked })
+      }
+    </Show>
+  );
 }
 
 /**
@@ -699,12 +712,13 @@ function Inspector(props: {
   );
   return (
     <section aria-label="Inspector" data-scene-inspector="" {...viewPart(true)} style="box-sizing: border-box;">
-      <Show
-        when={derive(props.tree.picked, (p) => p === FocusKey)}
+      <For
+        each={derive(props.tree.picked, (p) => (p === FocusKey || isRecentFocusKey(p) ? [p] : []))}
+        by={(p) => p}
         fallback={() => <DensityOr tree={props.tree} fallback={orNodes} />}
       >
-        {() => <LazyFocusView tree={props.tree} ctx={props.ctx} run={props.run} />}
-      </Show>
+        {(p) => <LazyFocusView tree={props.tree} ctx={props.ctx} run={props.run} picked={p} />}
+      </For>
     </section>
   );
 }

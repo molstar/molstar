@@ -23,7 +23,7 @@ import {
   sceneDisplayLabels,
 } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import { FocusKey, focusWords, hasFocus, SceneFocus } from './scene-focus.js';
+import { FocusKey, focusWords, hasFocus, isRecentFocusKey, SceneFocus } from './scene-focus.js';
 import { placeKey, placeOf, SceneOther, type SceneOtherHost, sameItem } from './scene-other.js';
 import { bandShownFor, hasSequenceNode, sequenceFacts, sequenceMenu, toggleBand } from '../sequence/sequence-menu.js';
 import { FramedStructures, pickedGroup } from '../trajectory/frame-rows.js';
@@ -439,12 +439,6 @@ export class SceneTreeModel {
       if (row.fewer) this.showFewer(row.list!);
       else this.showAll(row.list!);
     } else if (row.focus === 'recent-fold') this.setOpen(row, !this.isOpen(row));
-    else if (row.focus === 'recent') void this.focus?.pick(row);
-    else if (row.type === 'focus') {
-      // the focused row: its options in the inspector, the camera to it again
-      this.pickNode(FocusKey);
-      void this.focus?.frame();
-    }
   }
 
   /** Whether a click on the row unpicks it (its node is the picked one): the view waits out a double-click first. */
@@ -465,6 +459,20 @@ export class SceneTreeModel {
       // unpicked when nothing is focused any more (EC-37's rule for the Focus row)
       this.#stopPicked = listen(current, () => {
         if (!current.value) this.pickNode(undefined);
+      });
+      return;
+    }
+    if (isRecentFocusKey(id)) {
+      const focus = this.focus;
+      const key = id;
+      if (!focus?.recentOf(key)) return;
+      this.#picked.set(key);
+      // gone from Recent: focused again (the focused row picked in its place), else unpicked (EC-37)
+      const listed = derive([focus.current, this.host.plugin.models.focus.history, this.#scene.roots], () =>
+        focus.recentOf(key),
+      );
+      this.#stopPicked = listen(listed, () => {
+        if (!listed.value) this.pickNode(focus.isCurrent(key) ? FocusKey : undefined);
       });
       return;
     }
@@ -493,6 +501,12 @@ export class SceneTreeModel {
   /** A double-click (never Enter, which picks): the camera to the row's target (`focus.set`); a row with no target, its own view. */
   activate(row: SceneRow) {
     if (row.type === 'place') return void this.other.rows?.open(row);
+    // the focused row: Frame again; a recent one: Focus again (viewer › Scene › Focus)
+    if (row.type === 'focus') {
+      if (row.focus === 'current') void this.focus?.frame();
+      else if (row.recent) void this.focus?.again(row.recent);
+      return;
+    }
     const target = this.target(row);
     const n = row.type === 'node' ? this.#get(row.id!) : undefined;
     if (target && n && isEntitiesRow(n.kind) && this.focus) {

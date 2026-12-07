@@ -472,9 +472,20 @@ describe('Scene', () => {
     expect(rowText(focused)).toMatch(/^REA 200 \| B \[auth A\]/);
     expect(button(focused, 'Keep this view')).toBeDefined();
     expect(button(focused, 'Unfocus')).toBeDefined();
-    // picked: its options in the inspector, the radius among them
+    // picked: its options in the inspector, the radius among them; a click frames nothing (it picks only)
+    const frames = () => S.ran.filter((x) => x.id === 'camera.frame').length;
+    const framed = frames();
     await click(focused);
+    expect(frames()).toBe(framed);
     expect(inspector().textContent).toContain('Surroundings');
+    // Frame again: the inspector's footer (not its header's buttons)
+    const header = inspector().querySelector<HTMLElement>('[data-msui-pinned-header]')!;
+    expect(button(header, 'Frame again')).toBeUndefined();
+    const footerAction = [...inspector().querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === 'Frame again',
+    )!;
+    await click(footerAction);
+    expect(frames()).toBe(framed + 1);
     const label = [...inspector().querySelectorAll<HTMLElement>('[id^=msui-field]')].find(
       (e) => e.textContent === 'Surroundings',
     )!;
@@ -508,6 +519,48 @@ describe('Scene', () => {
     expect(S.plugin.models.focus.current.value).toBeUndefined();
     expect(focusKey('focus:current')).toBeFalsy();
     expect(inspector().textContent).toContain('Pick a row to see it here.');
+  });
+});
+
+describe("Scene's Focus group: a click picks only", () => {
+  it('a recent row: a click picks it (its facts in the inspector, nothing run); Focus again its footer; Enter picks', async () => {
+    await open();
+    const focusRow = (k: string) =>
+      scene().querySelector(`[data-scene-key^="${k}"]`)?.closest<HTMLElement>('[role="treeitem"]') as HTMLElement;
+    await click(row('Entities').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    await click(row('RETINOIC ACID').querySelector<HTMLElement>('[data-tree-toggle]')!);
+    await settle();
+    for (const label of ['REA 200 | B [auth A]', 'RETINOIC ACID']) {
+      row(label).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      flush();
+      await settle();
+    }
+    await click(row('Recent'));
+    const recent = focusRow('focus:recent:');
+    expect(rowText(recent)).toMatch(/^REA 200/);
+    const again = () => S.ran.filter((x) => x.id === 'focus.again').length;
+    await click(recent);
+    expect(again()).toBe(0);
+    expect(recent.getAttribute('aria-selected')).toBe('true');
+    await settle();
+    expect(inspector().textContent).toContain('Recent focus');
+    const action = [...inspector().querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === 'Focus again',
+    )!;
+    await click(action);
+    await settle();
+    expect(again()).toBe(1);
+    // focused again: the focused row picked in its place, its options shown
+    expect(focusRow('focus:current').getAttribute('aria-selected')).toBe('true');
+    expect(inspector().textContent).toContain('Surroundings');
+    // Enter on a recent row picks it, as on every row
+    const other = focusRow('focus:recent:');
+    other.focus();
+    key(other, 'Enter');
+    await settle();
+    expect(other.getAttribute('aria-selected')).toBe('true');
+    expect(again()).toBe(1);
   });
 });
 

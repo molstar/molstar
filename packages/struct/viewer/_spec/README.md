@@ -631,22 +631,27 @@ The Focus group (`scene-focus.ts`, with the focus feature), the last root group,
   residue's or an entity's label, a chain's with its entity's) or a recent one's, else as v5's focus named it
   (`REA 200 | A`, the model's `label`), never the keyword it was asked by; a refocus of the same target (its options)
   keeps the name, the same atoms focused anew from elsewhere name themselves. Its facts the surroundings' radius. A
-  click picks it (its options in the inspector) and frames the camera on it again (`camera.frame` of the live focus);
-  Keep this view (`focus.keep`) and Unfocus (`focus.clear`) trail it and are its menu with Frame again and, with a view,
-  Unfocus and reset the camera (v5's Reset: `focus.clear`, `camera.reset`). Nothing focused any more unpicks it.
+  click picks it only (its options in the inspector; the camera stays: a tree row is data, Other rows); Frame again
+  (`camera.frame` of the live focus) is its menu's, a double-click's and the inspector's footer's. Keep this view
+  (`focus.keep`) and Unfocus (`focus.clear`) trail it and are its menu with Frame again and, with a view, Unfocus and
+  reset the camera (v5's Reset: `focus.clear`, `camera.reset`). Nothing focused any more unpicks it.
 - **Recent**: a fold, closed until opened, its facts the count: the focus history but the current one
   (`plugin.models.focus.history`), newest first, each target its own row (never one hidden behind another of the same
   name), same names told apart as Scene tells copies apart (`sceneDisplayLabels`: `heme`, `heme (2)`, the focused one
-  counted first; the names kept from when each was focused), at most `RecentLimit` (5); a click Focus again
-  (`focus.again { index }`); one in a structure now gone, or selecting nothing now, is not shown.
-- **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header; the focus's options as the one
-  form, from `focus.set`'s own params (surroundings in Å, showInteractions, frame), each change a `focus.set` of the
-  same target with the other options kept; the camera stays (plugin › Focus), Frame again frames. Below it the
-  surroundings' drawing (`focus.behavior.surroundings`, plugin › Focus › Surroundings) through the generic behavior
-  commands Settings uses: its switch the first row, on or off (drawn or off, Turn off or Turn on:
-  `behavior.set-enabled`), then, on, v5's params as a form over `behavior.params`, each change a `behavior.update`. Why
-  generic: Settings lists the same toggle by its category, and one path keeps the two in step.
-- **Its inspector is a chunk** (`scene-focus-view.tsx`, `loadFocusView`), loaded when the Focus row is first picked.
+  counted first; the names kept from when each was focused), at most `RecentLimit` (5); a click picks it only (its key
+  `focus:recent:<target>`; its inspector: its name, the target printed, its residues and atoms), Focus again
+  (`focus.again { index }`) its menu's, a double-click's and its inspector's footer's; focused again, the focused row is
+  picked in its place; gone from Recent otherwise, unpicked (EC-37). One in a structure now gone, or selecting nothing
+  now, is not shown. Keys as every row's (Enter picks).
+- **Its inspector**: the focused part, Keep this view and Unfocus in the pinned header, Frame again its footer
+  (`ActionFooter`); the focus's options as the one form, from `focus.set`'s own params (surroundings in Å,
+  showInteractions, frame), each change a `focus.set` of the same target with the other options kept; the camera stays
+  (plugin › Focus), Frame again frames. Below it the surroundings' drawing (`focus.behavior.surroundings`, plugin ›
+  Focus › Surroundings) through the generic behavior commands Settings uses: its switch the first row, on or off (drawn
+  or off, Turn off or Turn on: `behavior.set-enabled`), then, on, v5's params as a form over `behavior.params`, each
+  change a `behavior.update`. Why generic: Settings lists the same toggle by its category, and one path keeps the two in
+  step.
+- **Its inspectors are a chunk** (`scene-focus-view.tsx`, `loadFocusView`), loaded when a Focus row is first picked.
   Why: the app's start carries none of it (−1.9 kB, room for the places model).
 - The Selection panel has no Focus card (decided, 2026-11-30): the selection header's Focus is the way in, Scene's Focus
   row the place to keep it.
