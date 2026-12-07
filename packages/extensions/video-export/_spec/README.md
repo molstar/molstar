@@ -9,12 +9,13 @@ they are. This spec is for working on the Struct\* code (`src/struct-plugin.ts`,
 ## Lazy
 
 - `./struct-plugin` exports `videoExport({ backend?, fallback? })` and `VideoExport` (a `LazyStructExtension`: the
-  WebCodecs encoder, the H.264 WASM one its MP4 fallback), the ids and the shapes as types; `./struct-viewer` exports
-  `VideoExportViews` (the `export-output` place, its id and label, its view a `chunkView`) and `loadAnimationView`. The
-  stubs import `src/struct/ids.ts` only. Why: the app's start carries the ids (about 0.6 kB with both stubs); the plugin
-  part (`src/struct/plugin.ts`) loads at the first use (a command, the Animation side shown), the encoder library
+  WebCodecs encoder, no MP4 fallback), the ids and the shapes as types; `./struct-viewer` exports `VideoExportViews`
+  (the `export-output` place, its id and label, its view a `chunkView`) and `loadAnimationView`. The stubs import
+  `src/struct/ids.ts` only. Why: the app's start carries the ids (about 0.6 kB with both stubs); the plugin part
+  (`src/struct/plugin.ts`) loads at the first use (a command, the Animation side shown), the encoder library
   (`mediabunny`) is a chunk of its own loaded by the first `video.encoders` or run, the H.264 WASM encoder
-  (`h264-mp4-encoder`) one loaded only when an MP4 needs the fallback.
+  (`h264-mp4-encoder`, about 1 MB) is opt-in (`fallback`), one loaded only when an MP4 needs it. Why opt-in: a bundle
+  that inlines its lazy parts (Struct\*'s single-file viewer) would carry it whole.
 - Biome holds both entries and `src/struct/` to core, io, model, graphics, the Struct\* plugin and viewer and ui (no
   `@molstar/plugin`): the engine is reached through the hook's handle; the engine's exportable animations through the
   plugin's `engine/animations.ts`, imported by the hook.
@@ -132,9 +133,11 @@ v5's `customBackground` is the look's.
   worse than a refusal. A codec chosen stays possible, its label naming it ("MP4 (VP9)"). Another format with none
   chosen: its first that encodes.
 - **The MP4 fallback** (`videoExport({ fallback })`, `composedEncoders`): an H.264 encoder for an MP4 as H.264 that the
-  backend cannot encode at the size (a browser's hardware H.264 ends near 4096 px a side) or at all (no WebCodecs). The
-  one given (a backend or its loader), else the H.264 WASM encoder where the backend is the default one, none where the
-  composition gives its own backend (it chose its encoder) or `false`. Only where H.264 itself cannot encode: the
+  backend cannot encode at the size (a browser's hardware H.264 ends near 4096 px a side) or at all (no WebCodecs). Only
+  the one given (a backend or its loader:
+  `() => import('@molstar/video-export-extension/backends/h264-wasm').then((m) => m.H264WasmBackend)`, lazy); none by
+  default: such an MP4 is refused (`struct.video.no-encoder`). Why: the WASM encoder is about 1 MB, which a bundle that
+  inlines its lazy parts (Struct\*'s single-file viewer) carries whole. Only where H.264 itself cannot encode: the
   backend asked again at the size with the defaults (no Encoding rows); where that encodes, the refusal was of the
   person's settings (a bitrate ≤ 0, a profile the browser does not know) and it stands, in the backend's own words (no
   size hint). A fallback that fails to load is `struct.video.failed` ("The H.264 encoder could not load: …") and is not

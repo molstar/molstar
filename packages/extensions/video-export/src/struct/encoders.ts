@@ -44,21 +44,13 @@ const loaderOf = (option: BackendOption) => (typeof option === 'function' ? opti
 
 /**
  * The composition's encoders (the package's `_spec`, Encoders): the backend (the WebCodecs one by default:
- * `mediabunny`, a chunk of its own); the MP4 fallback the one given, else the H.264 WASM encoder where the backend is
- * the default one (a chunk of its own, loaded only when an MP4 needs it), none with `false` or a backend of the
- * composition's own. A load that fails is not kept: the next use loads again.
+ * `mediabunny`, a chunk of its own); the MP4 fallback only the one given (the H.264 WASM encoder is opt-in: a bundle
+ * that composes none carries none). A load that fails is not kept: the next use loads again.
  */
 export function composedEncoders(
-  options: { backend?: BackendOption; fallback?: BackendOption | false } = {},
+  options: { backend?: BackendOption; fallback?: BackendOption } = {},
 ): ComposedEncoders {
-  const fallback =
-    options.fallback === false
-      ? undefined
-      : options.fallback
-        ? loaderOf(options.fallback)
-        : options.backend
-          ? undefined
-          : () => import('../backends/h264-wasm.js').then((m) => m.H264WasmBackend);
+  const fallback = options.fallback ? loaderOf(options.fallback) : undefined;
   return {
     backend: once(
       options.backend

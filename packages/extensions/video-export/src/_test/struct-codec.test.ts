@@ -209,12 +209,13 @@ function sampleEntry(file: Uint8Array): string {
 }
 
 describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", () => {
-  it('composed by default with the default backend, lazily; none with a backend of its own or false', async () => {
-    const d = composedEncoders();
-    expect(d.fallback).toBeDefined();
-    expect(await d.fallback!()).toBe(H264WasmBackend);
+  it('opt-in: none by default, with the default backend or one of its own; the one given, lazily', async () => {
+    expect(composedEncoders().fallback).toBeUndefined();
     expect(composedEncoders({ backend: noWebCodecs }).fallback).toBeUndefined();
-    expect(composedEncoders({ fallback: false }).fallback).toBeUndefined();
+    const loader = vi.fn(async () => H264WasmBackend);
+    const given = composedEncoders({ fallback: loader });
+    expect(loader).not.toHaveBeenCalled();
+    expect(await given.fallback!()).toBe(H264WasmBackend);
     expect(await composedEncoders({ backend: noWebCodecs, fallback: H264WasmBackend }).fallback!()).toBe(
       H264WasmBackend,
     );

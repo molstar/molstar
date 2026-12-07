@@ -43,7 +43,7 @@ import {
 /** The composition's options (`videoExport({ backend, fallback })`): the encoders (`composedEncoders`). */
 export interface VideoExportOptions {
   readonly backend?: BackendOption;
-  readonly fallback?: BackendOption | false;
+  readonly fallback?: BackendOption;
 }
 
 /** Each plugin's engine (its engine hook's), by its models. */
