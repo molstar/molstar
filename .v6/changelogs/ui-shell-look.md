@@ -187,3 +187,7 @@
 - Lists: a press, with Shift or Mod too, moves the focus to the row pressed; a focused row's ring is drawn whole. The
   rail's Tab stop is the selected view. The playback steps' list: the arrows go from its filter into the steps, one
   Tab stop at the current step, which shows when it opens.
+- Video export: an MP4 is H.264 unless another codec is chosen; an odd side or a size past the browser's H.264 no
+  longer writes VP8, which QuickTime Player cannot play. Past the browser's H.264 the H.264 WASM encoder renders it (up
+  to 4096 × 2304 at its level's rate), Quality mapped to its quantization and what it cannot use said. The saved file
+  sits on the footer's row with Save again and its clear button (`ActionFooter`'s `dismiss` and `secondary.shown`).
