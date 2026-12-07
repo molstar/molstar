@@ -409,7 +409,7 @@ function trailing(rows: OtherRows, row: SceneRow): Child {
       {shown ? (
         <Eye
           visible={shown}
-          label={`Show or hide ${item.entry.label ?? ''}`}
+          name={item.entry.label ?? ''}
           onClick={() => void rows.toggle(row)}
           busy={busy}
           {...(why ? { disabled: why } : {})}

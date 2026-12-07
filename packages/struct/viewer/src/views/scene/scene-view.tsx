@@ -124,7 +124,7 @@ function rowView(model: SceneTreeModel, row: SceneRow, ctx: StructViewContext): 
       {visible ? (
         <Eye
           visible={visible}
-          label={derive(label, (l) => `Show or hide ${l}`)}
+          name={model.eyeName(row)}
           onClick={() => void model.toggleVisible(row)}
           busy={model.pending.busy(row.key)}
         />
@@ -489,7 +489,7 @@ function NodeView(props: {
               )}
             </Show>
           ) : null}
-          <Eye visible={derive(node, (n) => n.visible)} label="Show or hide" onClick={() => i.toggleVisible()} />
+          <Eye visible={derive(node, (n) => n.visible)} name={title} onClick={() => i.toggleVisible()} />
         </>
       }
     />

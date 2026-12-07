@@ -546,7 +546,10 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   overlay's, `viewerSpec.busy.showAfterMs`, 1,000 ms; `delayed`: a hide, a show or a quick update never flash it), the
   own-look dot (a representation with its own values of the look's defaults, `looks.overrides`), the eye
   (`scene.set-visibility`; the Components group's `<structure>/components`; an Entities row's `contents.set-visibility`;
-  Density's and a channel's the stream's), "…" (a node with a menu). **A row's async state** (ui's `Pending`, styles
+  Density's and a channel's the stream's; **a pressed toggle** named "Hide <name>" while shown, "Show <name>" while
+  hidden (`aria-pressed`: hidden), as a legend's eye, its name the row's label and, for a node under a node other than
+  a structure, its parent's after it ("Ball & Stick, Ligand"): no two eyes share a name, `SceneTreeModel.eyeName`),
+  "…" (a node with a menu). **A row's async state** (ui's `Pending`, styles
   §8.5): from the eye's press until its run settles, a spinner in the eye's place, the eye disabled, the row `aria-busy`
   (the model's `pending`, by row key); the extensions' rows and the state tree's cells the same. Why: Density's eye
   starts a load that may take a while, and the row said nothing (the author: "maybe some "async/active" state for the

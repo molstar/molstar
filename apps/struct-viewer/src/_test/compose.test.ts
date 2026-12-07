@@ -442,7 +442,7 @@ describe("the app's assembly symmetry (lazy)", () => {
       row()!.click();
       await viewer.settle();
       expect(await plugin.extensions.load('assembly-symmetry')).toEqual({ ok: true });
-      const eye = () => row()?.querySelector<HTMLButtonElement>('button[aria-label="Show or hide Assembly symmetry"]');
+      const eye = () => row()?.querySelector<HTMLButtonElement>('button[aria-pressed]');
       await shown(eye);
       eye()!.click();
       await shown(() => row()?.textContent?.includes('C2 axes'));
@@ -495,7 +495,7 @@ describe("the app's assembly symmetry (lazy)", () => {
       expect(await plugin.extensions.load('assembly-symmetry')).toEqual({ ok: true });
       await settle();
       expect(row()!.textContent).toContain('Show fetches from RCSB PDB');
-      row()!.querySelector<HTMLButtonElement>('button[aria-label="Show or hide Assembly symmetry"]')!.click();
+      row()!.querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
       await settle();
       expect(row()!.textContent).toContain('C2 axes');
       expect(assets.reads).toEqual(['https://data.rcsb.org/graphql']);

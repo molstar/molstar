@@ -399,7 +399,7 @@ describe('Scene', () => {
     // before the eye, in the header's trailing
     expect(
       button.nextElementSibling?.getAttribute('aria-label') ?? button.nextElementSibling?.getAttribute('title'),
-    ).toMatch(/Show or hide/);
+    ).toMatch(/^(Hide|Show) /);
     const name = (await type())?.name;
     const steps = S.plugin.models.history.steps.value.length;
     const before = S.ran.length;
@@ -413,6 +413,6 @@ describe('Scene', () => {
     expect(read()).toBeDefined();
     expect(S.plugin.models.history.steps.value).toHaveLength(steps + 1);
     expect(reset()).toBeNull();
-    expect(document.activeElement?.getAttribute('aria-label') ?? '').toMatch(/Show or hide/);
+    expect(document.activeElement?.getAttribute('aria-label') ?? '').toMatch(/^(Hide|Show) /);
   });
 });

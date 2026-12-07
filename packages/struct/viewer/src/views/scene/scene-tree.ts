@@ -606,6 +606,21 @@ export class SceneTreeModel {
     );
   }
 
+  /**
+   * What a row's eye names: the label, with the parent's after it where the parent is no structure (a representation's
+   * label repeats under each component: "Ball & Stick, Ligand"), so no two eyes share a name.
+   */
+  eyeName(row: SceneRow): ReadonlyState<string> {
+    const label = this.label(row);
+    const parent = row.type === 'node' && row.id ? this.#get(row.id)?.parent : undefined;
+    if (!parent || this.#get(parent)?.kind === 'structure') return label;
+    const up = this.node(parent);
+    return derive([label, this.#labels, up], (l, labels, p) => {
+      const named = labels.get(parent) ?? p?.label;
+      return named ? `${l}, ${named}` : l;
+    });
+  }
+
   /** The facts on the label's line (B6): a structure's counts, a group's size, a node's state. */
   facts(row: SceneRow): ReadonlyState<string> {
     if (row.type === 'focus' || (row.type === 'section' && row.section === 'focus')) return this.focus!.facts(row);

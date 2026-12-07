@@ -178,7 +178,7 @@ function rowView(model: StateTreePageModel, row: StateRow): TreeRowView {
         </Show>
         <Eye
           visible={derive(node, (n) => !n?.hidden)}
-          label={derive(label, (l) => `Show or hide ${l}`)}
+          name={label}
           onClick={() => void model.toggleVisible(row.ref)}
           busy={model.pending.busy(row.ref)}
         />
@@ -385,7 +385,7 @@ function CellView(props: { model: StateTreePageModel; ref: string }) {
               <>
                 <Eye
                   visible={derive(node, (n) => !n?.hidden)}
-                  label={derive(label, (l) => `Show or hide ${l}`)}
+                  name={label}
                   onClick={() => void model.toggleVisible(ref)}
                   busy={model.pending.busy(ref)}
                 />

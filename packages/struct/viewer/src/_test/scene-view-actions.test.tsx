@@ -50,7 +50,7 @@ describe('Scene', () => {
     await open();
     const comp = nodeOf('component');
     const r = row(S.plugin.models.scene.get(comp.id)!.label);
-    await click(button(r, `Show or hide ${S.plugin.models.scene.get(comp.id)!.label}`));
+    await click(button(r, `Hide ${S.plugin.models.scene.get(comp.id)!.label}`));
     // a parent's eye hides what is under it too, in one group
     expect(S.plugin.models.scene.get(comp.id)!.visible).toBe(false);
     expect(S.plugin.models.scene.children(comp.id).value.every((n) => !n.visible)).toBe(true);
@@ -59,6 +59,26 @@ describe('Scene', () => {
     await S.plugin.commands.run('component.remove', { ref: comp.id });
     await settle();
     expect(inspector().textContent).toContain('Pick a row to see it here.');
+  });
+
+  it("each eye says whether it shows (aria-pressed, Hide/Show), and no two rows' eyes share a name", async () => {
+    await open();
+    const eyes = () =>
+      [...scene().querySelectorAll<HTMLButtonElement>('[role="treeitem"] button[aria-pressed]')].filter((b) =>
+        /^(Hide|Show) /.test(b.getAttribute('aria-label') ?? ''),
+      );
+    const names = eyes().map((b) => b.getAttribute('aria-label'));
+    // the structure, its components and their representations: the same representation label under each component
+    expect(names.length).toBeGreaterThan(3);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.some((n) => /^Hide .+, .+/.test(n!))).toBe(true);
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const eye = () => button(row(label), `Hide ${label}`);
+    expect(eye()!.getAttribute('aria-pressed')).toBe('false');
+    await click(eye()!);
+    const hidden = button(row(label), `Show ${label}`)!;
+    expect(hidden.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('the "…" of a component opens its menu: Focus, Rename, Remove; F-COMP: Rename in place', async () => {
@@ -323,7 +343,7 @@ describe('Scene', () => {
     expect(rowText(rowOfNode(comp.id))).toContain(long);
     expect(inspector().textContent).toContain(long);
     expect(button(rowOfNode(comp.id), `More for ${long}`)).toBeDefined();
-    expect(button(rowOfNode(comp.id), `Show or hide ${long}`)).toBeDefined();
+    expect(button(rowOfNode(comp.id), `Hide ${long}`)).toBeDefined();
   });
 
   it('EC-248: a param the form draws no control for opens where it lives (the state tree at the node)', async () => {
