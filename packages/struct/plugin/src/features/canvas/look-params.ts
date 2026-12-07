@@ -11,6 +11,7 @@
 // minimal bundle carries none of it.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { nameToLabel } from '@molstar/ui/forms/labels';
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import {
   type CanvasLook,
@@ -51,7 +52,8 @@ export type CanvasLookSection = (typeof CanvasLookSections)[number];
 
 /**
  * The effects' names as the card's sections read (sentence case), by effect id: the order's rows are named by these, not
- * by the id in words or the engine's title case. An effect not here keeps the engine's label.
+ * by the id in words or the engine's title case. An effect not here (an extension's) is named by its id
+ * in sentence case (`nameToLabel`).
  */
 export const EffectNames: Readonly<Record<string, string>> = {
   occlusion: 'Occlusion',
@@ -65,10 +67,10 @@ export const EffectNames: Readonly<Record<string, string>> = {
   sharpening: 'Sharpening',
 };
 
-/** The order's fields, each named as its effect (`EffectNames`). */
+/** The order's fields, each named as its effect (`EffectNames`, else its id as a label). */
 function orderFields(order: PD.Any): PD.Params {
   const fields = { ...(order as Group).params } as Record<string, PD.Any>;
-  for (const id of Object.keys(fields)) if (EffectNames[id]) fields[id] = { ...fields[id], label: EffectNames[id] };
+  for (const id of Object.keys(fields)) fields[id] = { ...fields[id], label: EffectNames[id] ?? nameToLabel(id) };
   return fields;
 }
 

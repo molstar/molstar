@@ -4,7 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ParamDefinition as PDValue, type ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { nameToLabel } from '@molstar/ui/forms/labels';
+import { LookEffectIds } from '@molstar/struct-plugin/features/canvas/look';
+import { canvasLookParams, EffectNames } from '@molstar/struct-plugin/features/canvas/look-params';
 import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
 import { OcclusionProducer } from '@molstar/graphics/canvas3d/effects/occlusion';
 import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
@@ -162,7 +165,24 @@ describe("the effects' order's names", () => {
     expect(params.antialiasing.label).toBe('Antialiasing');
     expect(params.sharpening.label).toBe('Sharpening');
   });
+
+  it('an effect no one named here (an extension’s) is its id as a sentence-case label, not the engine’s title case', () => {
+    const order = PDValue.Group({
+      myGlowFx: PDValue.Numeric(0, {}, { label: 'My Glow Fx' }),
+    });
+    const params = canvasLookParams(order).effectOrder as PD.Params;
+    expect(params.myGlowFx.label).toBe('My glow fx');
+  });
+
+  it('the card’s effect sections are titled by the same names', async () => {
+    const m = await on(Everything);
+    const titles = Object.fromEntries(m.card.sections.flatMap((s) => s.forms.map((f) => [f.id, f.title])));
+    for (const [section, id] of Object.entries(LookEffectIds)) expect(titles[section], section).toBe(EffectNames[id]);
+  });
 });
+
+/** Proper names in a label, written as such (people's, techniques'). */
+const ProperNames: ReadonlySet<string> = new Set(['Blinn', 'Phong', 'Lambert', 'Beer', 'Fresnel', 'Gaussian']);
 
 describe('the canvas settings read in sentence case', () => {
   it('no row of a look section is labelled in title case (the engine labels over)', async () => {
@@ -184,8 +204,20 @@ describe('the canvas settings read in sentence case', () => {
       }
     }
     expect(labels).toEqual(expect.arrayContaining(['Glow light', 'Tone mapping', 'Field of view']));
-    // a capital after the first word, except an acronym
-    expect(labels.filter((l) => /\s\p{Lu}\p{Ll}/u.test(l))).toEqual([]);
+    // a word after the first in capitals-then-lower case is a title-cased common word, unless the label rule spells it
+    // that way (an initialism, a spelled name) or it is a proper name
+    const spelled = (w: string) => {
+      const lower = w.toLowerCase();
+      return nameToLabel(lower) !== lower[0].toUpperCase() + lower.slice(1);
+    };
+    const titled = (l: string) =>
+      l
+        .split(/\s+/)
+        .slice(1)
+        .filter((w) => /^\p{Lu}\p{Ll}/u.test(w) && !spelled(w) && !ProperNames.has(w));
+    expect(labels.filter((l) => titled(l).length)).toEqual([]);
+    // the rule itself: it flags a title-cased common word
+    expect(titled('Glow Light')).toEqual(['Light']);
   });
 });
 
