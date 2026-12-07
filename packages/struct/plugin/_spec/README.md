@@ -36,6 +36,7 @@ together.
 | **`@molstar/struct-plugin`**                                                                                                                                                                                                                         |                                                                                                                                                               |                                                                        |      |
 | `createStructPlugin`, `StructPlugin`, `StructPluginOptions`, `StructView`                                                                                                                                                                            | the plugin, its options (ports), a view                                                                                                                       | `plugin.ts`                                                            | V, T |
 | `StructIcons`, `StructIconName`, `registerStructIcons`                                                                                                                                                                                               | Struct\*'s named glyphs, registered with ui's `Icon` (Commands › Icons)                                                                                       | `commands/icons.ts`                                                    | V, T |
+| `StructLabelWords`, `addStructLabelWords`                                                                                                                                                                                                            | Struct\*'s words in labels, added to ui's label rule (Commands › Label words)                                                                                 | `commands/label-words.ts`                                              | V    |
 | `MinimalStructPluginSpec`                                                                                                                                                                                                                            | the minimal spec, a fresh value                                                                                                                               | `spec-minimal.ts`                                                      | V    |
 | `Core`, `Security`, `Settings`, `Data`, `Scene`, `Structure`, `Component`, `Representation`, `Canvas`, `Camera`, `Export`, `Session`, `Look`, `DataLoads`                                                                                            | the minimal spec's features (`Data`, `Representation`, `Look` with `.with`)                                                                                   | `features/*/index.ts`, `session/index.ts`                              | V    |
 | `DataOptions`, `RepresentationOptions`, `LookOptions`                                                                                                                                                                                                | what `Data.with` (`formats`), `Representation.with` (`types`), `Look.with` (`wrapped`, `presets`) take                                                        | `features/{data,representation,look}/index.ts`                         | T    |
@@ -550,6 +551,14 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   `registerStructIcons()`: `createStructPlugin` before its commands are made (a command's `icon` names them), the viewer
   at its start, the tests' and stories' setups. Again is a no-op. Their names type-check by augmenting ui's
   `AppIconNames`. Why: `@molstar/ui` names no app's concept; commands, menus and toolbars carry icon names as data.
+
+### Label words
+
+- **Struct\*'s words in labels are its own** (`commands/label-words.ts`, `StructLabelWords`): the initialisms `pdb`,
+  `cif`, `nmr`, `em`, `rmsd`, `sasa`, `dna`, `rna` and the spellings `PDBe`, `3-10` (`threeTenHelix` → "3-10 helix"),
+  added to ui's label rule (`addLabelWords`, ui's styles §2) by `addStructLabelWords()` where the glyphs are registered
+  (Icons). Again is a no-op. Why: `nameToLabel` runs in the forms, the params rows, the command sentences and Struct\*'s
+  own words; ui keeps the web's and drawing's words only.
 
 ### Effects
 
