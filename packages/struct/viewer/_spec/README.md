@@ -557,19 +557,19 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   cascading eye (ui tree §2, `cascadeShown`): it reads shown only while it and everything under it is shown (hidden
   otherwise: the tree spec has no mixed state), and a press shows all of them when any is hidden, else hides all, as one
   gesture of `scene.set-visibility` runs, asked at once, through the viewer's `run` (one undo step while the command is
-  a commit, none with `scene.visibilityUndoable` off, as a leaf's; only the nodes that differ run); the status line says the row pressed, once ("Shown Components", "Hidden Ligand": `gesture-words.ts`, the words of the
-  gesture the status bridge puts over each run's own), a leaf's press its own words, Undo as for a leaf; the row dims by its
-  own eye only. A child shown alone under a hidden parent reads shown, its parent hidden. A particle list's press leaves
-  its cell box as it is (a helper, not content); a volume's reaches its representations as a component's. The cascade
-  follows every pass of the tree, a search's too, from the lists and nodes the pass watches (a change anywhere makes it
-  again: about 1 ms a change at 150 components). A Components group with no component has no eye. Why: an eye that hid
-  only its own row left its children drawn, and the parent read open beside its hidden child. The group's command keeps
-  no memory of what it hid (plugin › Scene). A structure's and a leaf's eye are their own cell's. The pointer over a row
-  runs `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's), leaving it
-  `hover.clear`: one pointer listener for the tree, the row found by the key its trailing part carries (no listener a
-  row). Its kind icon follows the node (a representation's type). "…" is decided by the kind, without making the menu.
-  The actions show on hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row,
-  styles §8.5).
+  a commit, none with `scene.visibilityUndoable` off, as a leaf's; only the nodes that differ run); the status line says
+  the row pressed, once ("Shown Components", "Hidden Ligand": `gesture-words.ts`, the words of the gesture the status
+  bridge puts over each run's own), a leaf's press its own words, Undo as for a leaf; the row dims by its own eye only.
+  A child shown alone under a hidden parent reads shown, its parent hidden. A particle list's press leaves its cell box
+  as it is (a helper, not content); a volume's reaches its representations as a component's. The cascade follows every
+  pass of the tree, a search's too, from the lists and nodes the pass watches (a change anywhere makes it again: about 1
+  ms a change at 150 components). A Components group with no component has no eye. Why: an eye that hid only its own row
+  left its children drawn, and the parent read open beside its hidden child. The group's command keeps no memory of what
+  it hid (plugin › Scene). A structure's and a leaf's eye are their own cell's. The pointer over a row runs
+  `hover.set { target: '@<node>', surface: 'scene' }` (a representation: its component's), leaving it `hover.clear`: one
+  pointer listener for the tree, the row found by the key its trailing part carries (no listener a row). Its kind icon
+  follows the node (a representation's type). "…" is decided by the kind, without making the menu. The actions show on
+  hover for a fine pointer, always on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
   inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click
@@ -1407,8 +1407,8 @@ Presets: a flat group around the style (v5's Presets menu over it), none offered
 style offered or taken while the card is open makes the Background section again). Every v5 canvas setting is a row (a
 test reads v5's `SimpleSettingsParams` from its source): its look items are the engine's own params (Clipping's Near
 beside Far, the engine's `cameraClipping.near`), their labels in sentence case where the engine's are not (Glow light,
-Tone mapping, Field of view: Struct\*'s labels over graphics' params, graphics untouched), the device's v5's groups; the trackball's spin is the device's (and the
-toolbar's Spin), the layout the shell's.
+Tone mapping, Field of view: Struct\*'s labels over graphics' params, graphics untouched), the device's v5's groups; the
+trackball's spin is the device's (and the toolbar's Spin), the layout the shell's.
 
 **What the canvas draws** (`views/looks/canvas-drawn.ts`, over `models.canvas.drawn`, plugin › Canvas › Look and device;
 the classic UI's rule, its `limitCanvasSettings`): a row of what the canvas does not compose is hidden (an effect
@@ -1418,14 +1418,14 @@ cannot draw is disabled with the device's reason (`ParamsFormModel.disable`: an 
 section, the device's rows), the display range's row's help ends with what is in effect ("HDR: not available (this
 screen is not HDR)": `SettingsViewModel.help`, the form's host help, followed in place). The effects' order (Effect
 order, after tone mapping) is a row per effect of the output chain the canvas lists, each named as its section reads
-(Depth of field, Tone mapping, Antialiasing, Sharpening: `EffectNames`, never the id in words), the engine's own param (its own
-order by default, why its place is decided in the description), the look's `effectOrder` over it. With no canvas every
-row shows and the order has none. The card's sections and Settings' device groups are made again where the rows change
-(a canvas attached, another: the effects, passes and order listed, never the display range, so a screen change replaces
-no form, keeps the focus and a held row), the reasons set again otherwise (another backend); a form replaced holds no
-subscription of its own (`ParamsFormModel` has nothing to dispose). Why: a setting the canvas cannot draw would change
-nothing the person sees; a pass the host did not compose is not this viewer's to offer. Tested per row on the testing
-canvas (`canvas-drawn.test.ts`).
+(Depth of field, Tone mapping, Antialiasing, Sharpening: `EffectNames`, never the id in words), the engine's own param
+(its own order by default, why its place is decided in the description), the look's `effectOrder` over it. With no
+canvas every row shows and the order has none. The card's sections and Settings' device groups are made again where the
+rows change (a canvas attached, another: the effects, passes and order listed, never the display range, so a screen
+change replaces no form, keeps the focus and a held row), the reasons set again otherwise (another backend); a form
+replaced holds no subscription of its own (`ParamsFormModel` has nothing to dispose). Why: a setting the canvas cannot
+draw would change nothing the person sees; a pass the host did not compose is not this viewer's to offer. Tested per row
+on the testing canvas (`canvas-drawn.test.ts`).
 
 ## Snapshots
 
