@@ -137,6 +137,33 @@ describe('what the device cannot draw is disabled, with why', () => {
   });
 });
 
+describe("illumination's rows depend on its own switch", () => {
+  const reason = 'Turn on Illumination to change this.';
+
+  it('off: its rows are disabled with why, the switch live; on: enabled again', async () => {
+    const m = await on(Everything);
+    const form = m.card.form('illumination');
+    expect(form.values.value.enabled).toBe(false);
+    expect(form.disabledBy('enabled').value).toBeUndefined();
+    for (const key of ['steps', 'denoise', 'shadowSoftness'])
+      expect(form.disabledBy(key).value, key).toEqual({ path: key, reason });
+    form.set('enabled', true);
+    await m.plugin.settle();
+    for (const key of ['enabled', 'steps', 'denoise', 'shadowSoftness'])
+      expect(form.disabledBy(key).value, key).toBeUndefined();
+    form.set('enabled', false);
+    await m.plugin.settle();
+    expect(form.disabledBy('steps').value).toEqual({ path: 'steps', reason });
+  });
+
+  it("where the device cannot draw it, the device's reason covers the form, not this one", async () => {
+    const m = await on(Limited);
+    expect(m.card.form('illumination').disabledBy('steps').value?.reason).toBe(
+      'Not supported by this device (no compute shaders).',
+    );
+  });
+});
+
 describe("the effects' order (a look section over the effects the canvas lists)", () => {
   it('a row per effect of the output chain, its own order by default; an edit is the look’s, undone', async () => {
     const m = await on(Everything);

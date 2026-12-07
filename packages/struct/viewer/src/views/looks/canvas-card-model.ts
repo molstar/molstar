@@ -42,6 +42,7 @@ import {
   deviceParamsOf,
   disableDevice,
   disableLookSection,
+  disableWhileOff,
   drawnParamsKey,
   lookSectionShown,
   orderValues,
@@ -225,7 +226,10 @@ export class CanvasCardModel {
         for (const s of this.#sections.value)
           for (const f of s.forms)
             if (s.device) disableDevice(f.form, drawn);
-            else disableLookSection(f.form, drawn, f.id as CanvasLookSection);
+            else {
+              disableLookSection(f.form, drawn, f.id as CanvasLookSection);
+              disableWhileOff(f.form, drawn, f.id as CanvasLookSection);
+            }
       }),
     );
     // the offered background styles followed: the background's section made again with its presets (a style offered
@@ -300,6 +304,7 @@ export class CanvasCardModel {
             transactions: { begin: (path) => this.#lookEdit(view, id, form, path) },
           });
           disableLookSection(form, drawn, id);
+          disableWhileOff(form, drawn, id);
           this.#forms.set(id, form);
           return { id, title, form };
         }),
@@ -350,7 +355,10 @@ export class CanvasCardModel {
   /** The look loaded into the forms, in place (committed ⊕ pending; a held row keeps what is being edited). */
   #follow() {
     const look = this.#look.value;
-    for (const [id, form] of this.#forms) form.load(formValues(look, id, this.#wrapped, this.#drawn.value) as never);
+    for (const [id, form] of this.#forms) {
+      form.load(formValues(look, id, this.#wrapped, this.#drawn.value) as never);
+      disableWhileOff(form, this.#drawn.value, id);
+    }
   }
 
   dispose() {
