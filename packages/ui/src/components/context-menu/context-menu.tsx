@@ -6,56 +6,22 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Child, createRoot, DomHost, isInside, menuItems, menuKeys, on, rememberFocus } from '../../dom/index.js';
-import { keyHint } from '../../commands/keys.js';
-import { Icon, type IconRef } from '../icon/icon.js';
+import { type Child, createRoot, DomHost, on, rememberFocus } from '../../dom/index.js';
 import { dismissable } from '../popover/dismiss.js';
-import { classes } from './_generated/context-menu.module.css.js';
+import { classes as level } from './_generated/context-menu.module.css.js';
+import { classes } from './_generated/title.module.css.js';
+import { type ContextMenuItem, menuLevels } from './menu-level.js';
 
-/** One entry: what it is called, what it does; an icon is optional. */
-export interface ContextMenuItem {
-  id: string;
-  label: string;
-  icon?: IconRef;
-  /** Why it cannot be used now: greyed, not run, the reason in its tooltip and its description (still focusable). */
-  disabled?: string;
-  /**
-   * Its picture in the icon's slot, in place of an icon: a data color as a swatch (`{ color }`, a CSS color: a theme's
-   * or a layer's), or a small view of its own (a type's glyph). A menu with a picture keeps the slot for every row.
-   */
-  picture?: ContextMenuPicture;
-  /** Its key, as text (`⌘K`, or `mod+K`, `Alt+↑`: shown per platform, `keyHint`), quiet at the row's end. */
-  shortcut?: string;
-  /**
-   * One of a single choice (`menuitemradio`): the chosen one (true) in the accent with a check at the row's end. Set on
-   * every item of the choice.
-   */
-  checked?: boolean;
-  /**
-   * An on-off row (`menuitemcheckbox`): `checked` its state, a check at the row's end when on, not the accent (a choice's
-   * mark); not focused first as a choice's chosen row is.
-   */
-  toggle?: boolean;
-  run(): void;
-  /** It starts a group of its own: a separator above it (a menu's "Show all" and "Hide all" after its choices). */
-  separated?: boolean;
-  /**
-   * A submenu: a flyout beside this row (right of it, left of the menu where there is no room), the menu staying open
-   * and the row `aria-expanded`. A click, →, Enter, Space or the pointer resting on the row (`restMs`) opens it; ← or
-   * Escape in it closes it alone (the focus back on the row), a choice in it closes the whole menu. `run` is not called
-   * for such a row.
-   */
-  items?: readonly ContextMenuItem[];
-  /**
-   * The row took the focus or the pointer (a preview of its choice): each time, in the flyouts too. A function it returns
-   * ends the preview: called when another row takes the focus or the pointer (a greyed one too), and when the menu closes
-   * (a choice, Escape, a press outside), before a choice's `run`.
-   */
-  onActive?(): void | (() => void);
-}
-
-/** A row's picture: a data color's swatch, or a view of its own. */
-export type ContextMenuPicture = { readonly color: string } | (() => Child);
+export {
+  AimStopMs,
+  aimsAt,
+  type ContextMenuItem,
+  type ContextMenuPicture,
+  flyoutSide,
+  type MenuLevelOptions,
+  type MenuLevels,
+  menuLevels,
+} from './menu-level.js';
 
 /** How a menu behaves beyond its items. */
 export interface ContextMenuOptions {
@@ -75,7 +41,7 @@ export interface ContextMenuOptions {
    * How long the pointer rests on a submenu's row before its flyout opens (with no flyout open); default 300 ms. 0 turns
    * resting off: a click or a key opens a flyout, and it stays until another opens or it is closed. With a flyout open,
    * another row of its level switches at once, unless the pointer heads into the flyout (menu aim, `aimsAt`: inside the
-   * triangle from where it was to the flyout's near corners): the flyout then stays, and the switch waits until the
+   * area spanned by where it was and the flyout's four corners): the flyout then stays, and the switch waits until the
    * pointer stops (`AimStopMs`) or turns away. Why: a diagonal move into a flyout crosses the rows between.
    */
   readonly restMs?: number;
@@ -93,65 +59,6 @@ export interface ContextMenuOptions {
    */
   readonly from?: Element;
 }
-
-/** The default rest, ms. */
-const DefaultRestMs = 300;
-
-/** How long the pointer stays still, while it aims at a flyout over another row, before that row takes over (ms). */
-export const AimStopMs = 100;
-
-/** A point of the viewport (client px). */
-interface Point {
-  readonly x: number;
-  readonly y: number;
-}
-
-/**
- * Whether a move from `from` to `to` heads into `flyout` (menu aim): `to` lies inside the triangle from `from` to the
- * flyout's two corners nearest the menu (its left edge when it is right of `from`, its right edge otherwise), widened a
- * little so a move along its edge counts.
- */
-export function aimsAt(from: Point, to: Point, flyout: { left: number; right: number; top: number; bottom: number }) {
-  if (from.x === to.x && from.y === to.y) return false;
-  const right = flyout.left >= from.x;
-  const x = right ? flyout.left : flyout.right;
-  // not moving toward its side
-  if (right ? to.x < from.x : to.x > from.x) return false;
-  const slack = 8;
-  const a = from;
-  const b = { x, y: flyout.top - slack };
-  const c = { x, y: flyout.bottom + slack };
-  const side = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
-  const d1 = side(a, b, to);
-  const d2 = side(b, c, to);
-  const d3 = side(c, a, to);
-  const neg = d1 < 0 || d2 < 0 || d3 < 0;
-  const pos = d1 > 0 || d2 > 0 || d3 > 0;
-  return !(neg && pos);
-}
-
-/**
- * Where a flyout of width `w` goes beside its parent menu `p` in a window `windowWidth` wide (context-menu §2): to the
- * right unless it would leave the window, then to the left; never over the parent. Where neither side holds it whole,
- * on the roomier one, `width` the room there (the flyout narrowed to it).
- */
-export function flyoutSide(
-  p: { readonly left: number; readonly right: number },
-  w: number,
-  windowWidth: number,
-): { x: number; width?: number } {
-  // a hair clear of the parent, 4 px clear of the window's edges (styles §3's unit)
-  const gap = 2;
-  const edge = 4;
-  const right = p.right + gap;
-  const roomRight = windowWidth - edge - right;
-  const roomLeft = p.left - gap - edge;
-  if (w <= roomRight) return { x: right };
-  if (w <= roomLeft) return { x: p.left - gap - w };
-  if (roomRight >= roomLeft) return { x: right, width: Math.max(0, roomRight) };
-  return { x: edge, width: Math.max(0, roomLeft) };
-}
-
 /** Where a menu goes: its corner (x, y), and where it goes instead when it would leave the window. */
 interface MenuPlace {
   /** The menu's left edge, or its right edge with `alignEnd`. */
@@ -258,30 +165,6 @@ function openAtAnchor(
   return openMenu(root, at, items, onClose, { ...options, anchor });
 }
 
-/** An open flyout: its element, the row it opened from, the menu level that row is in. */
-interface Flyout {
-  readonly el: HTMLElement;
-  readonly row: HTMLElement;
-  readonly dispose: () => void;
-}
-
-/** Ids for the flyouts and their rows. */
-let flyoutIds = 0;
-
-/** A level's first usable row, else its first (the title row's tools are no rows to open on). */
-const firstRow = (el: HTMLElement) =>
-  el.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"], [data-step])') ??
-  el.querySelector<HTMLElement>('[role^="menuitem"]:not([data-step])');
-
-/** Whether a level holds a choice with a chosen row that can be picked (a toggle on is none). */
-const hasChoice = (items: readonly ContextMenuItem[]) =>
-  items.some((i) => i.checked === true && !i.toggle && !i.disabled);
-
-/** Where a level opens (context-menu §1): the chosen one of a choice, else its first usable row (a toggle on is none). */
-const startRow = (el: HTMLElement) =>
-  el.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]:not([aria-disabled="true"])') ??
-  firstRow(el);
-
 function openMenu(
   root: HTMLElement,
   at: MenuPlace,
@@ -294,7 +177,6 @@ function openMenu(
   if (press && !options.anchor) options = { ...options, anchor: press.anchor };
   let closed = false;
   let dispose = () => {};
-  const restMs = options.restMs ?? DefaultRestMs;
   const restore = rememberFocus();
   // where its levels go: `root`, or a wrapper outside the ancestor that would make its `fixed` offset (`mountFor`)
   const { mount, unmount } = mountFor(root);
@@ -304,74 +186,16 @@ function openMenu(
   const themeOf = (el: Element | undefined) => el?.closest('[data-msui-theme]')?.getAttribute('data-msui-theme');
   const opener = themeOf(options.from ?? options.anchor);
   const theme = opener != null && opener !== themeOf(mount) ? opener : undefined;
-  // The open flyouts: `flyouts[d]` hangs from a row of level `d` (the menu is level 0).
-  const flyouts: Flyout[] = [];
-  let timer: unknown;
-  let timerRow: HTMLElement | undefined;
-  // The pointer's last places, the latest first (menu aim: where it came from).
-  const pointer: Point[] = [];
-  const stopTimer = () => {
-    if (timer !== undefined) DomHost.clearTimeout(timer);
-    timer = timerRow = undefined;
-  };
-  /** Closes the flyouts of levels `from` and deeper, the innermost first. */
-  const closeFlyouts = (from: number, tell = true) => {
-    const was = flyouts.length;
-    // the preview of a row in a level that closes ends with it
-    if (activeDepth > from) endActive();
-    while (flyouts.length > from) {
-      const f = flyouts.pop()!;
-      f.row.setAttribute('aria-expanded', 'false');
-      f.dispose();
-      f.el.remove();
-    }
-    if (tell && was > flyouts.length) options.onSubmenuClose?.();
-  };
   // its button says it is open while it is (`aria-expanded` on the anchor: a menu button's state)
   options.anchor?.setAttribute('aria-expanded', 'true');
-  // The preview of the row now active (`onActive`'s end), over every level.
-  let activeEnd: (() => void) | undefined;
-  let activeDepth = -1;
-  let activeItem: ContextMenuItem | undefined;
-  const endActive = () => {
-    const end = activeEnd;
-    activeEnd = undefined;
-    activeDepth = -1;
-    activeItem = undefined;
-    end?.();
-  };
-  // A focus the menu gives itself as a level opens (its chosen or first row): no preview, only the person's own move
-  let quiet = false;
-  const focusQuietly = (row: HTMLElement | null) => {
-    quiet = true;
-    try {
-      row?.focus({ preventScroll: true });
-    } finally {
-      quiet = false;
-    }
-  };
-  const activate = (item: ContextMenuItem, depth: number) => {
-    if (quiet) return;
-    // the same row again (a pointer over its inner parts, a focus after the pointer): its preview stays as it is
-    if (item === activeItem) return;
-    endActive();
-    activeItem = item;
-    if (!item.disabled) {
-      activeEnd = item.onActive?.() || undefined;
-      activeDepth = depth;
-    }
-  };
   const close = () => {
     if (closed) return;
     closed = true;
-    endActive();
     if (options.anchor && openByAnchor.get(options.anchor) === close) openByAnchor.delete(options.anchor);
     options.anchor?.setAttribute('aria-expanded', 'false');
-    stopTimer();
     // the focus in a flyout (a choice there, Tab) is lost with it: put back all the same
-    const active = menu.ownerDocument.activeElement;
-    const hadFocus = !!active && (menu.contains(active) || flyouts.some((f) => f.el.contains(active)));
-    closeFlyouts(0, false);
+    const hadFocus = levels.contains(menu.ownerDocument.activeElement);
+    levels.closeAll();
     // Its listeners go with its scope.
     dispose();
     restore(hadFocus ? menu.ownerDocument.body : menu);
@@ -380,241 +204,20 @@ function openMenu(
     onClose?.();
   };
 
-  /** One level's element for `list`; `depth` 0 is the menu, 1 its flyout, and so on. */
-  const level = (list: readonly ContextMenuItem[], depth: number): HTMLElement => {
-    const icons = list.some((i) => i.icon || i.picture);
-    const title = depth === 0 ? options.title : undefined;
-    const tools = depth === 0 ? options.titleTools : undefined;
-    const checks = list.some((i) => i.checked !== undefined);
-    // a choice's rows keep the check's slot on every row (the labels hold their column); an on-off row's slot is its
-    // own: a menu with one toggle gives the other rows no empty column
-    const radios = list.some((i) => i.checked !== undefined && !i.toggle);
-    const rowOf = new Map<Element, ContextMenuItem>();
-    const choose = (item: ContextMenuItem, row: HTMLElement, fromKeys: boolean) => {
-      if (item.disabled) return;
-      // a press opens a flyout with the focus in it only when it holds a choice (on its chosen row, context-menu §1);
-      // else as before: the focus goes in from the keyboard only
-      if (item.items?.length) return openFlyout(item, row, depth, fromKeys || hasChoice(item.items));
-      close();
-      item.run();
-    };
-    const el = (
-      <div
-        class={classes.menu}
-        role="menu"
-        data-msui-theme={theme}
-        data-icons={icons ? '' : undefined}
-        onKeyDown={(e: KeyboardEvent) => {
-          if (e.defaultPrevented) return;
-          // the title's tools are reached by ↑ from the first row only: Home, End, ↓ from the menu itself (opened by the
-          // pointer) and ↓'s wrap from the last row go to the rows
-          if (tools || e.target === el) {
-            const rows = menuItems(el).filter((i) => !i.hasAttribute('data-step'));
-            const last = rows[rows.length - 1];
-            const to =
-              e.key === 'Home' || (e.key === 'ArrowDown' && (e.target === el || e.target === last))
-                ? rows[0]
-                : e.key === 'End'
-                  ? last
-                  : undefined;
-            if (to) {
-              e.preventDefault();
-              return to.focus({ preventScroll: true });
-            }
-          }
-          const row = (e.target as Element).closest?.('[role^="menuitem"]') ?? null;
-          const item = row && rowOf.get(row);
-          if (e.key === 'ArrowRight' && item?.items?.length && !item.disabled) {
-            e.preventDefault();
-            openFlyout(item, row as HTMLElement, depth, true);
-          } else if (e.key === 'ArrowLeft' && depth > 0) {
-            // back to the row this flyout came from: the flyout alone closed
-            e.preventDefault();
-            const from = flyouts[depth - 1]?.row;
-            closeFlyouts(depth - 1);
-            from?.focus({ preventScroll: true });
-          } else menuKeys(e);
-        }}
-        onContextMenu={(e: Event) => e.preventDefault()}
-        onPointerEnter={stopTimer}
-        // off the level (into its flyout, whose own enter takes over, or away): no rest runs after
-        onPointerLeave={stopTimer}
-        aria-label={title}
-      >
-        {title ? (
-          <>
-            {/* with tools (a path's widen and narrow) the words are a cut span of their own, the tools after them */}
-            <div
-              class={classes.title}
-              role="presentation"
-              title={tools ? undefined : title}
-              data-tools={tools ? '' : undefined}
-            >
-              {tools ? (
-                <span class={classes.titleText} title={title}>
-                  {title}
-                </span>
-              ) : (
-                title
-              )}
-              {tools?.()}
-            </div>
-            <div class={classes.separator} role="separator" />
-          </>
-        ) : null}
-        {list.map((item, index) => {
-          let row!: HTMLElement;
-          const rest = (e?: PointerEvent) => {
-            if (restMs <= 0) return;
-            const open = flyouts[depth];
-            if (open?.row === row) return stopTimer();
-            const sub = !item.disabled && item.items?.length ? item : undefined;
-            // a row with a submenu opens it; another row closes this level's flyout
-            if (!sub && !open) return;
-            const act = () => {
-              timer = timerRow = undefined;
-              if (sub) openFlyout(sub, row, depth, false);
-              else closeFlyouts(depth);
-            };
-            if (open) {
-              // a flyout from another row: kept while the pointer heads into it (each move restarts the wait), switched
-              // once it stops or turns away
-              stopTimer();
-              const to = e ? { x: e.clientX, y: e.clientY } : undefined;
-              const from = to && pointer.find((p) => p.x !== to.x || p.y !== to.y);
-              if (from && to && aimsAt(from, to, open.el.getBoundingClientRect())) {
-                timerRow = row;
-                timer = DomHost.setTimeout(act, AimStopMs);
-              } else act();
-              return;
-            }
-            if (timerRow === row) return;
-            stopTimer();
-            timerRow = row;
-            timer = DomHost.setTimeout(act, restMs);
-          };
-          row = (
-            <button
-              type="button"
-              role={item.checked === undefined ? 'menuitem' : item.toggle ? 'menuitemcheckbox' : 'menuitemradio'}
-              aria-checked={item.checked === undefined ? undefined : String(item.checked)}
-              aria-haspopup={item.items?.length ? 'menu' : undefined}
-              aria-expanded={item.items?.length ? 'false' : undefined}
-              tabIndex={-1}
-              class={classes.row}
-              aria-disabled={item.disabled ? 'true' : undefined}
-              aria-description={item.disabled || undefined}
-              data-tip={item.disabled}
-              onClick={(e: MouseEvent) => choose(item, row, e.detail === 0)}
-              onFocus={() => activate(item, depth)}
-              onPointerOver={(e: PointerEvent) => {
-                activate(item, depth);
-                rest(e);
-              }}
-              // a menu that opened under a still pointer gets no pointerover for its row: the first move is the rest's start
-              onPointerMove={rest}
-            >
-              {icons ? <span class={classes.slot}>{pictureOf(item)}</span> : null}
-              <span class={classes.label}>{item.label}</span>
-              {item.shortcut && item.items?.length ? (
-                // both: one trailing cell (the row's columns stay), the key then the arrow in its slot
-                <span style="display: inline-flex; align-items: center">
-                  <kbd class={classes.keys}>{keyHint(item.shortcut)}</kbd>
-                  <span class={classes.check} data-submenu-arrow="">
-                    <Icon name="chevron-right" />
-                  </span>
-                </span>
-              ) : item.shortcut ? (
-                <kbd class={classes.keys}>{keyHint(item.shortcut)}</kbd>
-              ) : item.items?.length ? (
-                // a submenu's arrow at the row's end, as menus have it (the label never carries it)
-                <span class={classes.check} data-submenu-arrow="">
-                  <Icon name="chevron-right" />
-                </span>
-              ) : checks && (radios || item.checked !== undefined) ? (
-                <span class={classes.check}>{item.checked ? <Icon name="check" /> : null}</span>
-              ) : (
-                <span />
-              )}
-            </button>
-          ) as HTMLElement;
-          rowOf.set(row, item);
-          // a separator is no row (the arrows skip it); none above the first item
-          return item.separated && index > 0 ? (
-            <>
-              <div class={classes.separator} role="separator" />
-              {row}
-            </>
-          ) : (
-            row
-          );
-        })}
-      </div>
-    ) as HTMLElement;
-    return el;
-  };
-
-  const openFlyout = (item: ContextMenuItem, row: HTMLElement, depth: number, focus: boolean) => {
-    stopTimer();
-    const open = flyouts[depth];
-    if (open?.row === row) {
-      if (focus) focusQuietly(startRow(open.el));
-      return;
-    }
-    closeFlyouts(depth);
-    const parent = row.closest<HTMLElement>('[role="menu"]')!;
-    let stop = () => {};
-    let el!: HTMLElement;
-    createRoot((d) => {
-      stop = d;
-      el = level(item.items!, depth + 1);
-      // A layer of its own inside the menu's (dismiss.ts): Escape closes this flyout back to its row (anywhere in the
-      // menu: the innermost layer takes it), a press elsewhere is the menu's own, a press on the row its click's.
-      dismissable({
-        layer: () => el,
-        anchor: row,
-        outside: false,
-        // Tab in a flyout closes the whole menu (its rows are no Tab stops; the focus goes back where it was)
-        tab: true,
-        close: (reason) => (reason === 'tab' ? close() : closeFlyouts(depth)),
-        refocus: () => row,
-        ownsKey: (e) => isInside(e, parent),
-      });
-    });
-    // a long list scrolls inside the window
-    el.style.maxHeight = `${window.innerHeight - 8}px`;
-    el.style.overflowY = 'auto';
-    mount.append(el);
-    // the row names what it opens, the flyout what it came from (ARIA's menu button pattern)
-    row.id ||= `msui-cm-row-${++flyoutIds}`;
-    el.id = `msui-cm-sub-${flyoutIds}`;
-    el.setAttribute('aria-labelledby', row.id);
-    row.setAttribute('aria-controls', el.id);
-    row.setAttribute('aria-expanded', 'true');
-    flyouts[depth] = { el, row, dispose: stop };
-    // Beside the row, the menu staying: on the side with room (context-menu §2), its top at the row's (less the menu's
-    // padding); kept inside the window.
-    const r = row.getBoundingClientRect();
-    const p = parent.getBoundingClientRect();
-    const h = el.offsetHeight;
-    const side = flyoutSide(p, el.offsetWidth, window.innerWidth);
-    const x = side.x;
-    // no side holds it whole: as wide as the roomier side, never over its parent
-    // (its rows' labels cut with an ellipsis, `data-narrow`: nothing drawn past its edge)
-    if (side.width !== undefined) {
-      el.dataset.narrow = '';
-      el.style.cssText += `min-width: 0; max-width: ${side.width}px; overflow-x: hidden`;
-    }
-    const top = r.top - 6;
-    const y = top + h > window.innerHeight - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
-    el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-    if (focus) focusQuietly(startRow(el));
-  };
-
+  let levels!: ReturnType<typeof menuLevels>;
   let menu!: HTMLElement;
   createRoot((d) => {
     dispose = d;
-    menu = level(items, 0);
+    levels = menuLevels(items, {
+      swatch: classes.swatch,
+      ...(options.title ? { header: titleRow(options.title, options.titleTools), label: options.title } : {}),
+      restMs: options.restMs,
+      onSubmenuClose: options.onSubmenuClose,
+      theme,
+      mount: () => mount,
+      close,
+    });
+    menu = levels.el;
     // In the menu's own scope (dom §6): removed when it closes. The shared Escape rule in the UI it was opened in
     // (`root`: Escape in another UI root on the page is not its); Tab closes it, the focus back where it was (and on
     // from there). Its flyouts are layers opened after it: a press in one is not outside.
@@ -635,7 +238,7 @@ function openMenu(
         (e) => {
           const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y) > DragSlopPx;
           const row = (e.target as Element | null)?.closest?.<HTMLElement>('[role^="menuitem"]');
-          if (!closed && moved && row && (menu.contains(row) || flyouts.some((f) => f.el.contains(row)))) {
+          if (!closed && moved && row && levels.contains(row)) {
             // the row's own click, not the press's (which `installMenuPress` eats)
             releasing = true;
             try {
@@ -647,11 +250,6 @@ function openMenu(
         },
         { once: true },
       );
-    // after the rows' own handlers (bubbling): a row reads where the pointer was before this move
-    on<PointerEvent>(window, 'pointermove', (e) => {
-      pointer.unshift({ x: e.clientX, y: e.clientY });
-      if (pointer.length > 3) pointer.length = 3;
-    });
   });
   mount.append(menu);
   // Measured once, now: the flip at the window's edges.
@@ -677,7 +275,7 @@ function openMenu(
   if (options.pointer) {
     menu.tabIndex = -1;
     menu.focus({ preventScroll: true });
-  } else focusQuietly(startRow(menu));
+  } else levels.focusStart();
   if (options.anchor) openByAnchor.set(options.anchor, close);
   return close;
 }
@@ -815,10 +413,18 @@ function mountFor(root: HTMLElement): { mount: HTMLElement; unmount: () => void 
   return { mount: wrap, unmount: () => wrap.remove() };
 }
 
-/** A row's slot: its picture (a swatch, its own view), else its icon. */
-function pictureOf(item: ContextMenuItem): Child {
-  const p = item.picture;
-  if (p === undefined) return item.icon ? <Icon name={item.icon} /> : null;
-  if (typeof p === 'function') return p();
-  return <span class={classes.swatch} style={{ background: p.color }} />;
+/** The title row (what the menu is about) and its separator; with tools (a path's widen and narrow) at its end. */
+function titleRow(title: string, tools: (() => Child) | undefined): () => Child {
+  // the words a cut span of their own (whole in its tip), the tools after them
+  return () => (
+    <>
+      <div class={classes.title} role="presentation">
+        <span class={classes.titleText} title={title}>
+          {title}
+        </span>
+        {tools?.()}
+      </div>
+      <div class={level.separator} role="separator" />
+    </>
+  );
 }

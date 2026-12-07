@@ -211,6 +211,8 @@ the person works on. Why one chip: a tool's state is one pattern, so every tool 
 - **Text and icon are the app's**: `labels` (`StageToolbarLabels`, `DefaultStageToolbarLabels` English; the row's name
   is `labels.tools`, no `aria-label` beside it), `foldedIcon` (`wrench`).
 - On touch a tap opens a button's menu with its own action first (`components/toolbar`'s rule).
+- Its menus are the one menu level (context-menu §1, §2): a folded toolbar's submenu stays while the pointer heads into
+  it across the rows between (menu aim), and opens on the side with room.
 
 **The toolbar line** (`ToolbarLine`, in the stage's `toolbar` slot): one line over the content for an app with tools and
 their options; the corner toolbar stays (an app picks the line, the corner or both, and repeats no action in each).

@@ -282,7 +282,11 @@ describe('the three fits', () => {
 });
 
 describe('the narrow line’s menus (500 px): rows that can run read as enabled', () => {
-  const toolbarModule = path.resolve(import.meta.dirname, '../../components/toolbar/_generated/toolbar.module.css.ts');
+  // a toolbar's menu rows are the shared menu level's (context-menu §1)
+  const menuModule = path.resolve(
+    import.meta.dirname,
+    '../../components/context-menu/_generated/context-menu.module.css.ts',
+  );
 
   it('the ⋯ and View rows not greyed, in the menu’s ink (never the disabled one); a toggle’s check shown', () => {
     const container = document.createElement('div');
@@ -294,9 +298,9 @@ describe('the narrow line’s menus (500 px): rows that can run read as enabled'
     press(named(line, 'View')!);
     expect(menuRows()).toEqual(['Grid', 'Snap', 'Zoom to fit']);
     for (const r of ['Grid', 'Snap', 'Zoom to fit']) expect(menuRow(r).getAttribute('aria-disabled'), r).toBeNull();
-    // a toggle on shows its check (the end column's check visible while checked)
+    // a toggle on shows its check (the end cell's check, seen while checked: the shared menu level's)
     expect(menuRow('Grid').getAttribute('aria-checked')).toBe('true');
-    expect(menuRow('Grid').querySelector('.msui-toolbar-end > .msui-toolbar-check')).not.toBeNull();
+    expect(menuRow('Grid').querySelector('.msui-context-menu-check > svg')).not.toBeNull();
     expect(menuRow('Snap').getAttribute('aria-checked')).toBe('false');
     for (const el of document.querySelectorAll('[role="menu"]')) el.remove();
     const more = [...line.querySelectorAll('button')].find((b) =>
@@ -306,7 +310,7 @@ describe('the narrow line’s menus (500 px): rows that can run read as enabled'
     expect(menuRows().length).toBeGreaterThan(0);
     for (const r of menuRows()) expect(menuRow(r!).getAttribute('aria-disabled'), r).toBeNull();
     // a row that can run takes the menu's text ink; only a refused one the subtle (disabled) ink
-    const remove = applyGeneratedSheet(toolbarModule);
+    const remove = applyGeneratedSheet(menuModule);
     try {
       const ink = (el: Element) => getComputedStyle(el).color;
       for (const r of menuRows()) expect(ink(menuRow(r!)), r).toBe('var(--msui-text)');

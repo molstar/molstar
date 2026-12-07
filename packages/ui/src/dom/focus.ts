@@ -91,10 +91,11 @@ const usable = (i: Element) => i.getAttribute('aria-disabled') !== 'true';
 /**
  * Focuses a menu's first usable item (or, `checked`, the chosen one of a choice: a usable `menuitemradio` checked; a
  * toggle on is no choice), else its first; true when there was one. Opening on a usable item: Enter there runs
- * something.
+ * something. `skip`: items that are no place to open on (a title row's controls), a selector.
  */
-export function focusFirstItem(menu: Element, checked = false): boolean {
-  const items = menuItems(menu);
+export function focusFirstItem(menu: Element, checked = false, skip?: string): boolean {
+  const all = menuItems(menu);
+  const items = skip ? all.filter((i) => !i.matches(skip)) : all;
   const item =
     (checked
       ? items.find(
@@ -103,7 +104,7 @@ export function focusFirstItem(menu: Element, checked = false): boolean {
       : undefined) ??
     items.find(usable) ??
     items[0];
-  item?.focus();
+  item?.focus({ preventScroll: true });
   return !!item;
 }
 

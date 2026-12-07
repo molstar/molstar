@@ -10,7 +10,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { describe, expect, it, vi } from 'vitest';
 import { createRoot, delegateEvents, DomProbe, flush, render, ViewScope } from '../../../dom/index.js';
-import { installMenuPress } from '../../context-menu/context-menu.js';
+import { AimStopMs, installMenuPress } from '../../context-menu/context-menu.js';
 import { styleText } from '../../../styles/registry.js';
 import { state } from '../../../state.js';
 import { countListeners } from '../../../testing/gestures.js';
@@ -34,7 +34,8 @@ describe('Toolbar: the menu button pattern', () => {
     select.focus();
     key(select, 'ArrowDown');
     await settle();
-    const hints = t.rows().map((r) => r.querySelector('[class*="hint"]')?.textContent);
+    // a key in its `kbd`, a value in its quiet text; a row with neither has none
+    const hints = t.rows().map((r) => r.querySelector('kbd, [class*="hint"]')?.textContent ?? '');
     expect(hints[0]).toBe('');
     expect(['⌘E', 'Ctrl+E']).toContain(hints[1]);
     // a value hint shown as it is (only `keys` is a key)
@@ -336,7 +337,8 @@ describe('Toolbar: menu rows', () => {
     expect(t.menus()).toHaveLength(2);
     expect(more.getAttribute('aria-expanded')).toBe('true');
     const sub = t.menus()[1];
-    expect(sub.getAttribute('aria-label')).toBe('More');
+    // named by the row it opened from
+    expect(document.getElementById(sub.getAttribute('aria-labelledby')!)).toBe(more);
     expect(document.activeElement).toBe(t.rows(sub)[0]);
     key(document.activeElement!, 'ArrowLeft');
     flush();
@@ -358,7 +360,7 @@ describe('Toolbar: menu rows', () => {
     expect(t.menu()).toBeNull();
   });
 
-  it('Esc in a submenu closes only it; Tab there closes the whole menu; ← or → back follows the side it opened on', async () => {
+  it('Esc in a submenu closes only it; Tab there closes the whole menu; ← goes back on either side', async () => {
     const rows: ToolbarMenuRow[] = [
       { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: () => {} }] },
     ];
@@ -382,20 +384,21 @@ describe('Toolbar: menu rows', () => {
     flush();
     expect(t.menu()).toBeNull();
 
-    // At the window's right edge the submenu flips to the left: → is back, ← does nothing.
+    // At the window's right edge the submenu flips to the left (the side with room beside the menu, context-menu §2):
+    // the keys are the same, → on a row without a submenu does nothing, ← goes back.
     key(select, 'ArrowDown');
     await settle();
     const row = t.rows()[0] as HTMLElement;
-    row.getBoundingClientRect = () =>
+    t.menu()!.getBoundingClientRect = () =>
       ({ top: 0, bottom: 20, left: 1000, right: 1020, width: 20, height: 20, x: 1000, y: 0 }) as DOMRect;
     key(row, 'ArrowRight');
     await settle();
     const sub = t.menus()[1];
     expect(sub.closest<HTMLElement>('[popover]')!.dataset.side).toBe('left');
-    key(document.activeElement!, 'ArrowLeft');
+    key(document.activeElement!, 'ArrowRight');
     flush();
     expect(t.menus()).toHaveLength(2);
-    key(document.activeElement!, 'ArrowRight');
+    key(document.activeElement!, 'ArrowLeft');
     flush();
     expect(t.menus()).toHaveLength(1);
     expect(document.activeElement).toBe(row);
@@ -484,6 +487,188 @@ describe('Toolbar: menu rows', () => {
     on.set(true);
     flush();
     expect(rotate.getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('Toolbar: one menu level with the context menu (context-menu §1, §2)', () => {
+  it('menu aim: a diagonal toward a submenu over another row keeps it; a stop, or a move straight down, switches', async () => {
+    vi.useFakeTimers();
+    // the flyout right of the menu, from y 0 to 100; the menu's rows at x 50
+    const Flyout = { left: 200, right: 360, top: 0, bottom: 100, width: 160, height: 100 } as DOMRect;
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (
+        this.id.startsWith('msui-cm-sub') ? Flyout : { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 }
+      ) as DOMRect;
+    });
+    try {
+      const rows: ToolbarMenuRow[] = [
+        { id: 'reset', label: 'Reset', group: 'a', items: [{ id: 'fit', label: 'Fit', run: vi.fn() }] },
+        { id: 'expand', label: 'Expand', group: 'a', run: vi.fn() },
+        { id: 'spin', label: 'Spin', group: 'a', run: vi.fn() },
+      ];
+      const t = mount({ groups: groups({ select: { menu: rows } }) });
+      over(t.button('Select'));
+      await settle();
+      const row = (i: number) => t.rows()[i] as HTMLElement;
+      const move = (el: Element, x: number, y: number) => {
+        el.dispatchEvent(
+          new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse', clientX: x, clientY: y }),
+        );
+        el.dispatchEvent(
+          new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: x, clientY: y }),
+        );
+      };
+      // the pointer comes to Reset: its submenu opens at once (the menu itself opened on hover)
+      move(row(0), 50, 10);
+      expect(t.menus()).toHaveLength(2);
+      // a diagonal toward it over Expand: kept while moving
+      move(row(1), 80, 25);
+      vi.advanceTimersByTime(AimStopMs - 10);
+      move(row(1), 110, 35);
+      vi.advanceTimersByTime(AimStopMs - 10);
+      expect(t.menus(), 'kept while aiming').toHaveLength(2);
+      // the pointer stops on Expand: Expand takes over
+      vi.advanceTimersByTime(20);
+      expect(t.menus(), 'switched once still').toHaveLength(1);
+      // opened again, then straight down onto Spin: switched at once
+      move(row(0), 50, 10);
+      expect(t.menus()).toHaveLength(2);
+      move(row(2), 50, 60);
+      expect(t.menus(), 'switched on a turn away').toHaveLength(1);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
+  describe('a flyout is placed once: what it hangs from moving closes it, the focus back on its row (dom §7)', () => {
+    const rows: ToolbarMenuRow[] = [
+      { id: 'plain', label: 'Plain', run: vi.fn() },
+      { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] },
+    ];
+    const triggers: [string, (menu: HTMLElement) => void][] = [
+      ['its level scrolls', (menu) => menu.dispatchEvent(new Event('scroll'))],
+      ['the window resizes', () => window.dispatchEvent(new Event('resize'))],
+      ['the window scrolls', () => document.dispatchEvent(new Event('scroll'))],
+      [
+        'the first level is placed again by its floating layer',
+        (menu) => {
+          menu.closest<HTMLElement>('[popover]')!.style.top = '123px';
+        },
+      ],
+    ];
+    for (const [name, move] of triggers)
+      it(name, async () => {
+        const t = mount({ groups: groups({ select: { menu: rows } }) });
+        const select = t.button('Select');
+        select.focus();
+        key(select, 'ArrowDown');
+        await settle();
+        const more = t.rows()[1] as HTMLElement;
+        more.focus();
+        key(more, 'ArrowRight');
+        await settle();
+        expect(t.menus()).toHaveLength(2);
+        expect(t.menus()[1].contains(document.activeElement)).toBe(true);
+        move(t.menu()!);
+        await settle();
+        expect(t.menus()).toHaveLength(1);
+        expect(t.menu()).not.toBeNull();
+        expect(document.activeElement).toBe(more);
+      });
+  });
+
+  it('another panel’s scroll keeps the flyout; a scrolled flyout closes only the deeper ones', async () => {
+    const rows: ToolbarMenuRow[] = [
+      {
+        id: 'more',
+        label: 'More',
+        items: [{ id: 'deeper', label: 'Deeper', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] }],
+      },
+    ];
+    const t = mount({ groups: groups({ select: { menu: rows } }) });
+    const panel = document.createElement('div');
+    document.body.append(panel);
+    const select = t.button('Select');
+    select.focus();
+    key(select, 'ArrowDown');
+    await settle();
+    key(document.activeElement!, 'ArrowRight');
+    await settle();
+    const deeper = document.activeElement as HTMLElement;
+    key(deeper, 'ArrowRight');
+    await settle();
+    expect(t.menus()).toHaveLength(3);
+    // a list a row's preview scrolled, elsewhere on the page
+    panel.dispatchEvent(new Event('scroll'));
+    await settle();
+    expect(t.menus(), 'another panel’s scroll').toHaveLength(3);
+    // the first flyout's own list scrolled: the one beside its rows closes, the focus back on its row
+    t.menus()[1].dispatchEvent(new Event('scroll'));
+    await settle();
+    expect(t.menus()).toHaveLength(2);
+    expect(document.activeElement).toBe(deeper);
+  });
+
+  it('a touch over a row opens no submenu (hover is a mouse’s); a mouse over it does', async () => {
+    const rows: ToolbarMenuRow[] = [
+      { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] },
+    ];
+    const t = mount({ groups: groups({ select: { menu: rows } }) });
+    over(t.button('Select'));
+    await settle();
+    const more = t.rows()[0];
+    for (const pointerType of ['touch', 'pen'])
+      more.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType }));
+    flush();
+    expect(t.menus()).toHaveLength(1);
+    over(more);
+    flush();
+    expect(t.menus()).toHaveLength(2);
+  });
+
+  it('beside a vertical bar the arrow back closes the menu, the focus on its button; → on a row opens its submenu', async () => {
+    const rows: ToolbarMenuRow[] = [
+      { id: 'plain', label: 'Plain', run: vi.fn() },
+      { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] },
+    ];
+    const t = mount({ groups: groups({ select: { menu: rows } }), orientation: 'vertical' });
+    const select = t.button('Select');
+    select.focus();
+    key(select, 'ArrowRight');
+    await settle();
+    expect(t.menu()!.closest<HTMLElement>('[popover]')!.dataset.side).toBe('right');
+    expect(document.activeElement).toBe(t.rows()[0]);
+    key(document.activeElement!, 'ArrowDown');
+    key(document.activeElement!, 'ArrowRight');
+    expect(t.menus()).toHaveLength(2);
+    key(document.activeElement!, 'ArrowLeft');
+    expect(t.menus()).toHaveLength(1);
+    expect(document.activeElement).toBe(t.rows()[1]);
+    key(document.activeElement!, 'ArrowLeft');
+    flush();
+    expect(t.menu()).toBeNull();
+    expect(document.activeElement).toBe(select);
+  });
+
+  it('a row says a value as it is, and a group its heading; a check follows its state while the menu is open', async () => {
+    const snap = state(false);
+    const rows: ToolbarMenuRow[] = [
+      { id: 'size', label: 'Size', hint: '12 px', group: 'a', run: vi.fn() },
+      { id: 'snap', label: 'Snap', group: 'b', heading: 'Grid', pressed: snap, run: vi.fn() },
+    ];
+    const t = mount({ groups: groups({ select: { menu: rows } }) });
+    const select = t.button('Select');
+    select.focus();
+    key(select, 'ArrowDown');
+    await settle();
+    const [size, box] = t.rows();
+    expect(size.textContent).toBe('Size12 px');
+    expect(t.menu()!.querySelector('[class*="heading"]')?.textContent).toBe('Grid');
+    expect(box.getAttribute('aria-checked')).toBe('false');
+    snap.set(true);
+    flush();
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    expect(t.menu()).not.toBeNull();
   });
 });
 

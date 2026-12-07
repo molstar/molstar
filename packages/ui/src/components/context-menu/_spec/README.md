@@ -7,6 +7,19 @@ key hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" neve
 `ContextMenus` (`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.ts`), §3. Only the rules
 below are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
 
+**One menu level** (`menuLevels`, `menu-level.tsx`): the rows, their keys, the flyouts, menu aim, the side with room and
+a row's preview, for every menu with rows: a context menu places it at a point; a toolbar's menu (`components/toolbar`)
+in its floating layer under its button (`hosted`), its flyouts manual popovers in the top layer with it (`popovers`),
+opened as the pointer comes to a row (`openOnHover`: the menu itself opened on hover), the arrow back from its first
+level closing it beside a vertical bar (`back`). A host gives where the flyouts go, how the menu closes and where Tab
+leaves the focus, and what shows above the rows (`header`: a context menu's title row); the level never places its first
+level nor takes the focus unasked (`focusStart`). Its look is `context-menu.module.css`; what only a context menu draws
+(the title row, its tools, a data color's swatch: `swatch`, the class it gives) is `title.module.css`, so a toolbar's
+path loads none of it. Its rows carry a value at their end as it is (`hint`), a group's heading in place of its
+separator (`heading`), a reason or none for a greyed row (`disabled: true`), and a check that follows a state while open
+(`checked` as a state). Why: two implementations drifted, and the toolbar's had no menu aim (its flyouts closed under a
+diagonal move).
+
 ## 1. Checked rows
 
 - **A choice** (`checked` set on every item of it): `menuitemradio` rows, the chosen one in the accent with a check at
@@ -19,19 +32,37 @@ below are here; the rest is in the code's comments and the styles spec (styles �
   accent (no choice is made). It is not focused first. Only the toggle rows take the check's slot: a menu with one
   toggle (a layer list's "Show legend") gives the other rows no empty column. Why: a toggle is one row's state, not a
   list's.
-- A run closes the menu either way; the host reads the state again the next time it opens the menu.
+- **A key and a check** on one row: both, the key then the check, in one trailing cell (as a key and a submenu's arrow).
+  Why: a checked command keeps its key in sight, and the check is the row's state.
+- A run closes the menu either way; the host reads the state again the next time it opens the menu, unless `checked` is
+  a state, which the row follows while open.
 
 ## 2. Submenus: menu aim
 
 - With no flyout open, resting on a submenu's row (`restMs`, 300 ms) opens it. With one open, another row of its level
-  takes over at once, unless the pointer heads into the flyout (`aimsAt`: inside the triangle from where it was to the
-  flyout's near corners): the flyout stays, each move restarting the wait, and the row under the pointer takes over once
-  it stops (`AimStopMs`, 100 ms) or turns away. Why: a diagonal move into a flyout crosses the rows between; a time
-  window alone switched or closed it under the pointer.
+  takes over at once, unless the pointer heads into the flyout (`aimsAt`: inside the area spanned by where it was and
+  the flyout's four corners, their convex hull, the flyout widened 8 px above and below): the flyout stays, each move
+  restarting the wait, and the row under the pointer takes over once it stops (`AimStopMs`, 100 ms) or turns away. Why:
+  a diagonal move into a flyout crosses the rows between; a time window alone switched or closed it under the pointer;
+  the four corners, not the near two: a flyout moved to stay in the window reaches above or below its row, and a move
+  toward its far part is aimed at it too. Where it was is the move before: a move to the same spot (sent after a scroll
+  or a layout) is a still pointer, and the row under it takes over at once.
+- **Hover is a mouse's or a pen's**: a touch's pointerover, sent before its tap, starts no preview, no rest and no aim
+  (the tap does what it does); a level that opens on hover (`openOnHover`) takes a mouse's alone. Why: a long press's
+  menu previewed the row under the finger, and a toolbar's menu opened on a mouse's hover only.
+- **Placed once**: a flyout is placed as it opens, beside its row, and closes as what it hangs from moves: its level
+  scrolls (the deeper flyouts of a scrolled flyout), the window resizes, the page or what holds the first level scrolls,
+  or the host places the first level again (a toolbar's floating layer following its button). Another panel's scroll
+  moves nothing it hangs from and closes nothing (a row's preview may scroll a list to what it shows). The focus in a
+  closed flyout goes to the row it opened from. Why: placed by a transform, it stayed where its row had been.
 - **The side with room** (`flyoutSide`): a flyout opens to the right of its menu unless it would leave the window, then
   to the left; never over its parent menu. Where neither side holds it whole, it opens on the roomier side, as wide as
   the room there, clipped, its labels cut with an ellipsis (`data-narrow`). Why: clamped into the window, it covered the
   rows it came from. Right to left is not mirrored (the rule says right, then left).
+- **The arrows**: in every level, → opens a row's flyout and ← closes the flyout it is in (the focus back on its row),
+  whatever side the flyout opened on, as native menus. Only a toolbar's first level beside a vertical bar goes back to
+  its button by the arrow toward it (← for a menu on the right, → for one on the left: `back`, by its layer's
+  `data-side`). Why: the keys a person knows from native menus; the bar's way back points at the bar.
 
 ## 3. Menus open on the press
 
