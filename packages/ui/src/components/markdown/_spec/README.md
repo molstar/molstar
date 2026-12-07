@@ -9,7 +9,7 @@ A small, safe renderer for descriptions: no HTML is parsed, everything becomes D
 `onLink`; images load from `data:` and the page's origin only unless the host resolves them or opts in (`remoteImages`).
 Its doc comment lists what it reads.
 
-- **Button links**: `[[label]](href)` (MolViewSpec's form) is the link of `[label](href)` with a button's surface
+- **Button links**: `[[label]](href)` (a story format's form) is the link of `[label](href)` with a button's surface
   (`.button`); the host and `onLink` get the same `href`. Why: the stories' descriptions write their command buttons
   this way, and a link that reads as literal text runs nothing.
 - **Destinations** hold balanced parentheses, four deep (CommonMark's rule, bounded): a story's MolScript query link is

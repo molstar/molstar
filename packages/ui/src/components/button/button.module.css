@@ -200,7 +200,7 @@
 }
 
 /* An icon strip (`ActionToolbar`'s `strip`, styles §10): its actions as the cells of a well, the size of every icon
-   strip (a representation's type, Clipping's Cut: `Segmented` lg): a header high, large icons, sharing the width;
+   strip (a drawing's type, Clipping's Cut: `Segmented` lg): a header high, large icons, sharing the width;
    never labelled (each is named by its tooltip). */
 .toolbar[data-strip] {
   display: grid;

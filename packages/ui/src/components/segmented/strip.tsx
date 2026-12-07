@@ -47,7 +47,7 @@ export interface SegmentedProps<T> {
   iconOnly?: boolean;
   /**
    * `md` (default): segments a row high (24px) in a well a header high (32px), 16px icons (an icon names an object, a
-   * representation type); `sm`: segments a control high (20px) in a well a row high, 12px icons, for a form row; `lg`:
+   * drawing type); `sm`: segments a control high (20px) in a well a row high, 12px icons, for a form row; `lg`:
    * segments a header high (32px) in a well a surface pad around them (40px), 20px icons, for a strip of primary
    * choices (styles §4.1).
    */
@@ -77,7 +77,7 @@ export interface SegmentedStripProps<T> extends SegmentedProps<T> {
 }
 
 /**
- * A segmented picker: one option of a few (a representation's type: cartoon, ball & stick, spacefill, surface), as a
+ * A segmented picker: one option of a few (a drawing's type: outline, dots & lines, filled, smooth), as a
  * row of equal segments in a quiet well (`--msui-surface-sunken`), the chosen one raised in it (a raised segment with a
  * hairline, its icon and text in the accent); with `label`, a caption over it (`Caption`), the label muted, then
  * the chosen option's name strong. Segments are an even grid (styles §5, strips that wrap): one width, the widest

@@ -229,7 +229,7 @@ const Destination = (() => {
   return `(${d}+)`;
 })();
 
-// `[[label]](href)` (a button-styled link, MolViewSpec's form) is tried before `[label](href)`.
+// `[[label]](href)` (a button-styled link, a story format's form) is tried before `[label](href)`.
 const InlinePattern = new RegExp(
   [
     '\\*\\*([^*]+)\\*\\*',

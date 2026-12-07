@@ -26,7 +26,7 @@ export interface ShellViewContext {
   readonly ref: ViewRef;
   /** The instance's key (`instances: 'many'`). */
   readonly key?: string;
-  /** What it is about (given to `show`): the structure a plot is of, an item an inspector shows. */
+  /** What it is about (given to `show`): the item a plot is of, an item an inspector shows. */
   readonly subject: ReadonlyState<unknown>;
   /** The section to bring into view (`show(id, { section })`), anew at each such `show`. */
   readonly focus: ReadonlyState<string | undefined>;
@@ -151,7 +151,7 @@ export interface ShellViewDef {
   readonly icon: IconRef;
   readonly render: ViewRenderer<ShellViewContext>;
   /**
-   * What kind of thing the view shows now, when its title names the thing ("Representation" under a title "Polymer"):
+   * What kind of thing the view shows now, when its title names the thing ("Style" under a title "Body"):
    * a muted word in its header after the title, before the actions; a narrow header drops it before the title fades
    * (styles §8.3).
    */

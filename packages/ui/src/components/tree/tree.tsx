@@ -318,7 +318,7 @@ export function Tree<R>(props: TreeProps<R>) {
     let entry = next.get(key);
     if (entry) return entry;
     entry = entries.get(key);
-    // the same row made again for a new value (its node changed: Density turned on): the focus in it is kept on the
+    // the same row made again for a new value (its node changed: a layer turned on): the focus in it is kept on the
     // same control of the new one (tree §1), never dropped to the page's body
     let focus: FocusAt | undefined;
     if (entry && entry.item !== item) {

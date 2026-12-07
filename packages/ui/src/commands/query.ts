@@ -92,7 +92,7 @@ function collapse(text: string): string {
  * The command whose alias the text starts with and goes on past: the longest alias that fits, and among commands
  * sharing it one that can run. None while the text is still the start of a title or an alias ("focus on" of "Focus
  * on…", "add scene" of "add scene"): that is a query, not a command with arguments. None either when the whole text
- * names another command (commands §4.3): "fetch pae" is Fetch the PAE, not Download structure's "fetch" with "pae".
+ * names another command (commands §4.3): "fetch plot" is Fetch the plot, not Download sample's "fetch" with "plot".
  */
 function directAlias<Ctx>(
   all: readonly CommandDefinition<Ctx>[],
@@ -126,7 +126,7 @@ function directAlias<Ctx>(
 
 /**
  * Whether the whole text names a command other than `direct`: it fuzzy-matches that one's title or an alias, and the
- * words after the alias start one of its words ("load mvs": Load MolViewSpec; "download 1cbs" names none).
+ * words after the alias start one of its words ("load mvs": Load MultiViewSpec; "download s-102" names none).
  */
 function namesAnother<Ctx>(
   all: readonly CommandDefinition<Ctx>[],

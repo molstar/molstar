@@ -127,7 +127,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     const sValues = slice('values');
     const sField = slice('field');
     const sParams = slice('params');
-    // a format's value reads as its label (a ref as its structure's name): read again as the context changes
+    // a format's value reads as its label (a ref as its item's name): read again as the context changes
     this.sentence = derive(
       [sParams, sFields, sValues, sField, slice('proposed'), slice('error'), context],
       (params, fields, values, field, proposed, error, ctx) =>

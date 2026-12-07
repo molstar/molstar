@@ -86,8 +86,8 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   - 12px where an icon marks a control or a command: in a 20px control (a small button, a select's chevron, a field's
     clear), in a menu or an option list (an item's icon, a check, a submenu chevron), next to small text.
   - 20px with large text, in empty states, and in a strip of primary choices (`Segmented`'s `lg`: 32px segments, a
-    representation's type at the top of its inspector), where the icons are the choices. Why: 12px text beside a 16px
-    command icon reads heavy; an object's icon is what a row is recognized by, so it keeps the larger size.
+    drawing's type at the top of its inspector), where the icons are the choices. Why: 12px text beside a 16px command
+    icon reads heavy; an object's icon is what a row is recognized by, so it keeps the larger size.
 - **An icon takes its size from where it sits.** The container sets `--msui-icon-size` (a button by its size, a slot, a
   header, a menu); an icon reads it (else `--msui-icon`). `Icon`'s `size` prop overrides it, for the rare icon that
   stands alone. Why: a button and its icon cannot drift apart, and one change to a container's size resizes its icons.
@@ -267,7 +267,7 @@ Things that belong together visually share a column; each column is a token, so 
     `Segmented` hands it as its `fallback`. `segmentedFits(options, iconOnly, width)` answers whether names fit for a
     host that knows the width.
 - **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
-  own; a caption over it names the control muted and its current value strong ("Type **Cartoon**"), on the strip's
+  own; a caption over it names the control muted and its current value strong ("Type **Outline**"), on the strip's
   column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). It is one
   line at any width: the name keeps its width, the value fades where it is cut (§2), whole in its tooltip. Why: the
   caption says in words which one is picked, also when the strip cannot show it; a label beside the strip only repeated
@@ -575,7 +575,7 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   focusable with the focus ring. The caller places it (absolutely, kept inside the drawing) beside the drawing's
   element, not in it: an `img` role makes its content presentational, and the drawing's listeners never see its press,
   which still bubbles (never stopped: the tooltip layer hides on the root's pointerdown). Why: a control drawn per plot
-  read on one theme's cells and not another's, and the PAE box's only ✕ sat under the scale, off the docked pane (the
+  read on one theme's cells and not another's, and the plot box's only ✕ sat under the scale, off the docked pane (the
   author: "quite hard to figure out how to close").
 - **A row's own content** (`content`) is a size container (`msui-row-content`): what is in it drops its least needed
   parts where the column is narrow (a playback row: its name, then its position, before play is cut). Why: at a docked
@@ -669,10 +669,10 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   message or a costly step, held while hovered: status §1, §2.
 - **Standard icons in menus**: a command menu row's picture is a monochrome glyph of the icon registry (a preset's rows
   too, `icon`), never a colored thumbnail at a row's size.
-- **One icon-strip size**: a row of icon-only choices or actions (a representation's type and Clipping's Cut:
-  `Segmented` lg; Measure's kinds: `ActionToolbar` `strip`) has cells `--msui-strip-height` (a header, 32) high with
-  `--msui-strip-icon` (20) icons, in a sunken well sharing its width. Why: one strip drawn small beside another large
-  read as two kinds of control.
+- **One icon-strip size**: a row of icon-only choices or actions (a drawing's type and Clipping's Cut: `Segmented` lg;
+  Measure's kinds: `ActionToolbar` `strip`) has cells `--msui-strip-height` (a header, 32) high with `--msui-strip-icon`
+  (20) icons, in a sunken well sharing its width. Why: one strip drawn small beside another large read as two kinds of
+  control.
 - **The eye's column**: a row's "…" is `RowMore`; a row without a menu keeps its slot empty, so the eye before it is in
   one column on every row of a list (a layer list's rows and its Extras').
 - **A tree's height**: at least five rows in a part that fits it, then it hugs its rows; a step of padding below its

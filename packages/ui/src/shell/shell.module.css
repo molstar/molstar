@@ -1105,7 +1105,7 @@
 
 /* What holds the app (a task with `busy`): a scrim and one card with its progress and Cancel. Its own compositing
    layer (`will-change: transform`): a GPU canvas under it (the stage's WebGPU or WebGL one, drawing each frame of a
-   video) is composited as a layer of its own, and a scrim and card painted with the page went under it, the structure
+   video) is composited as a layer of its own, and a scrim and card painted with the page went under it, the scene
    drawn over the card. */
 .busy {
   position: absolute;

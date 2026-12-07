@@ -74,8 +74,8 @@ reason greys it and says why), `params?(ctx, values)`, `fields?`, `primary?` (§
 
 - `fields` by param name (`CommandFieldHint`): `before` (a quiet word: "as", "in"), `format` (a named input type),
   `presets` (a number's ready values, `n` or `[n, label]`).
-- **`primary`**: the few params a person sets (Download structure: its source and ID). The sentence holds those and
-  every required one; the rest that would read inline are the Options (§3.4). Absent: every param that reads inline. Why
+- **`primary`**: the few params a person sets (Download sample: its source and ID). The sentence holds those and every
+  required one; the rest that would read inline are the Options (§3.4). Absent: every param that reads inline. Why
   declared: which params matter is the command's, and a sentence of every param read as too much.
 - **Formats** are looked up through the `CommandFormats` port: `hint(ctx)`, `check(text, ctx)` (`{ ok, value }` or a
   message, `unreadable` for words), `complete(text, ctx)` (a completion with `fill` fills the text for editing). Why a
@@ -86,7 +86,7 @@ reason greys it and says why), `params?(ctx, values)`, `fields?`, `primary?` (§
   there" are different answers, for a person and a program.
 - **A long explanation**: a completion's `explanation` (a query read back, lines kept) is drawn whole under the choices
   while it is highlighted; `detail` stays one line.
-- **A value's label** (`label(value, ctx)`): how a value the format gave reads in the sentence (a structure's ref as its
+- **A value's label** (`label(value, ctx)`): how a value the format gave reads in the sentence (an item's ref as its
   name), guarded (`formatLabel`: a throw or none reads the value). The value stays what the run gets.
 - **A second control** (`control(text, ctx)`: `FormatControl`, `label`, `options`, `default`): a few named values beside
   the field while they apply to its text (a query's language while the text reads as a query). The value picked is the
@@ -258,10 +258,10 @@ alone. A blocked direct match lists what the whole text matches after it.
   none, a non-number or a throw is 0. Empty text: `suggested` lists those above 0, highest first (registration order on
   a tie), and neither `recent` nor `matches` lists them again. Why from the context: what comes first depends on the
   app's state (loading while nothing is loaded), and the command knows what it is for.
-- **Aliases** (`alias`): other names a search finds it by ("fetch" finds Download structure), and the words of a direct
+- **Aliases** (`alias`): other names a search finds it by ("fetch" finds Download sample), and the words of a direct
   run. Why on the command: what a person calls it is not always its title.
 - **An alias with words yields** when the whole text names another command (fuzzy over its title or an alias, the words
-  after the alias starting one of its words): "fetch pae" lists Fetch the PAE first, not Download structure with "pae".
+  after the alias starting one of its words): "fetch plot" lists Fetch the plot first, not Download sample with "plot".
   Why: a one-word alias would otherwise take over every longer name that starts with it.
 
 ### 4.4 Open, close, cancel
@@ -283,10 +283,10 @@ preview.
 
 ### 4.6 A host's run
 
-A field's format checks a host's text as the menu's does, and the run gets what the format made of it (a structure's
-name as its ref). `run(id, args?, options?: CommandRunOptions)` (`{ signal?, dryRun?, origin?, gesture?, onProgress? }`;
-named apart from `history`'s `RunOptions`) runs a command without an invocation and returns a `RunOutcome`, never
-thrown: `{ ok: true, value?, message?, result }` (`value`: the result's `data`, or a dry run's value) or
+A field's format checks a host's text as the menu's does, and the run gets what the format made of it (an item's name as
+its ref). `run(id, args?, options?: CommandRunOptions)` (`{ signal?, dryRun?, origin?, gesture?, onProgress? }`; named
+apart from `history`'s `RunOptions`) runs a command without an invocation and returns a `RunOutcome`, never thrown:
+`{ ok: true, value?, message?, result }` (`value`: the result's `data`, or a dry run's value) or
 `{ ok: false, code, message, hint?, detail?, field?, allowed? }` (`code`: `not-found`, `invalid`, `blocked`, `aborted`,
 `failed`; `detail`: the `code` and `data` a failing run threw with, or a `when` or `check` refusal's, §2). Why: a host,
 a test and an assistant reach the same commands the menu does, with the same checks, and read a result instead of the
@@ -392,7 +392,7 @@ Every run (the menu's invocation, a command without params, a key, a host's `run
 
 `CommandManager.transactions` (`transactions.ts`, headless): one person's edit of one key shows at once, is sent as the
 latest value, ends as one step, and settles or rolls back. The keys are opaque here: an area's key function makes them
-(`cell:<ref>/<path>`, `density:<structure>/<channel>/<field>`), and its read model lays the optimistic values over its
+(`cell:<ref>/<path>`, `layer:<item>/<channel>/<field>`), and its read model lays the optimistic values over its
 committed one (the host's overlay). Why on the manager: it owns the lane, the gestures and the outcomes, and every view,
 the host and an agent reach it.
 

@@ -6,7 +6,7 @@
 
 // A param's name as its label (styles §2, sentence case): the words of a camelCase, snake_case or kebab-case name
 // (split on case and digit boundaries: `useHiZ`, `blur2D`), the first capitalized, the rest lower; a word already in
-// capitals kept as written (`XR`, `Å`), an initialism in capitals (`targetFps` → "Target FPS"), a name spelled its
+// capitals kept as written (`XR`, `Ω`), an initialism in capitals (`targetFps` → "Target FPS"), a name spelled its
 // own way (`hiZ` → "Hi-Z", `webgl2` → "WebGL 2"). Every form derives a label without its own `label` here, so all
 // read alike. The words here are the web's and drawing's; a domain's come from its app (`addLabelWords`).
 
@@ -49,9 +49,9 @@ const Spelled: Record<string, string> = {
 
 /** The words a domain adds to the rule (styles §2): its initialisms, and its names spelled their own way. */
 export interface LabelWords {
-  /** Words written in capitals wherever they stand (`rmsd` → "RMSD"); any case. */
+  /** Words written in capitals wherever they stand (`fps` → "FPS"); any case. */
   readonly initialisms?: readonly string[];
-  /** A name (one word, or two read as one: `threeTen`) and its spelling (`3-10`); the name in any case. */
+  /** A name (one word, or two read as one: `hiZ`) and its spelling (`Hi-Z`); the name in any case. */
   readonly spelled?: Readonly<Record<string, string>>;
 }
 
@@ -82,7 +82,7 @@ export function addLabelWords(words: LabelWords): () => void {
 }
 
 /**
- * A name's words: runs of capitals (`SASA`, `RMSD` before `Value`), a capital and its lower case letters (`Hi`), lower
+ * A name's words: runs of capitals (`SSAO`, `LOD` before `Value`), a capital and its lower case letters (`Hi`), lower
  * case letters, digits with a capital after them (`2D`), digits; any other character separates.
  */
 const Word = /\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\d+\p{Lu}(?!\p{Ll})|\d+/gu;

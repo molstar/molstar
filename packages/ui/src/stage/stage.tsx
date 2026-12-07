@@ -62,7 +62,7 @@ export interface StageProps {
   /** The app's canvas (a WebGL canvas, an SVG, a document): it fills the stage; its role and name are the app's. */
   canvas: Child;
   /**
-   * The canvas reached by the keyboard (stage §2, The canvas's keys): its name ("3D view: 1CBS"), given, the canvas's
+   * The canvas reached by the keyboard (stage §2, The canvas's keys): its name ("3D view: Sample A"), given, the canvas's
    * box is a focusable group in the tab order, with `canvasScope` (the keymap's scope of its keys) and `canvasKeys`
    * (`aria-keyshortcuts`). None: the box is not focusable (an app whose canvas takes no keys, or names itself).
    */
