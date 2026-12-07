@@ -10,7 +10,7 @@
 import { KeyPlatform, keyHint } from '../../commands/keys.js';
 import { DomHost, on } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
-import { classes } from './_generated/context-menu.module.css.js';
+import { classes } from './_generated/title.module.css.js';
 import { DragSlopPx, openContextMenu, openMenuAbove, openMenuBelow } from './context-menu.js';
 import type { ContextMenus, MenuPath } from './routes.js';
 

@@ -29,7 +29,7 @@ import {
 import { keyHint } from '../../commands/keys.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
-import { classes } from './_generated/menu-level.module.css.js';
+import { classes } from './_generated/context-menu.module.css.js';
 
 /** One entry: what it is called, what it does; an icon is optional. */
 export interface ContextMenuItem {
@@ -67,9 +67,9 @@ export interface ContextMenuItem {
   heading?: string;
   /**
    * A submenu: a flyout beside this row (right of it, left of the menu where there is no room), the menu staying open
-   * and the row `aria-expanded`. A click, →, Enter, Space or the pointer resting on the row (`restMs`) opens it; the
-   * arrow back toward its row (← for a flyout on the right, → for one on the left) or Escape in it closes it alone (the
-   * focus back on the row), a choice in it closes the whole menu. `run` is not called for such a row.
+   * and the row `aria-expanded`. A click, →, Enter, Space or the pointer resting on the row (`restMs`) opens it; ← or
+   * Escape in it closes it alone (the focus back on the row, whatever side it opened on), a choice in it closes the
+   * whole menu. `run` is not called for such a row.
    */
   items?: readonly ContextMenuItem[];
   /**
@@ -90,6 +90,8 @@ export interface MenuLevelOptions {
    * marked `data-step` are reached by ↑ from the first row only, never the row a level opens on.
    */
   readonly header?: () => Child;
+  /** The class a data color's swatch takes (`picture: { color }`: a context menu's look; none, no swatch). */
+  readonly swatch?: string;
   /** The first level's accessible name (a context menu's title, a toolbar's menu: its button's name). */
   readonly label?: string;
   /** How long the pointer rests on a submenu's row before its flyout opens (`ContextMenuOptions.restMs`). */
@@ -211,14 +213,14 @@ const valueOf = (v: boolean | ReadonlyState<boolean> | undefined) =>
 const hasChoice = (items: readonly ContextMenuItem[]) =>
   items.some((i) => valueOf(i.checked) === true && !i.toggle && !i.disabled);
 
-/** The arrow back toward what a level opened from, by the side it was placed on (`data-side`). */
+/** The arrow back toward what a first level opened from, by the side its layer was placed on (`data-side`). */
 const backKey = (side: string | undefined) =>
   side === 'right' ? 'ArrowLeft' : side === 'left' ? 'ArrowRight' : undefined;
 
 /**
  * A menu's first level and its flyouts (context-menu §1, §2), made in the caller's scope (they close with it). ↓ ↑ Home
  * End move between rows (wrapping), →, Enter, Space, a click or the pointer's rest (or its arrival, `openOnHover`)
- * opens a row's flyout beside it, on the side with room; the arrow back or Escape closes a flyout to its row; Tab in a
+ * opens a row's flyout beside it, on the side with room; ← or Escape closes a flyout to its row; Tab in a
  * flyout closes the menu; a choice closes the menu (`close`), then runs. With a flyout open, another row takes over at
  * once unless the pointer heads into the flyout (menu aim). The focus is the host's to give (`focusStart`).
  */
@@ -229,8 +231,8 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
   const flyouts: Flyout[] = [];
   let timer: unknown;
   let timerRow: HTMLElement | undefined;
-  // The pointer's last places, the latest first (menu aim: where it came from).
-  const pointer: Point[] = [];
+  // Where the pointer was at its last move (menu aim: where it came from).
+  let last: Point | undefined;
   const stopTimer = () => {
     if (timer !== undefined) DomHost.clearTimeout(timer);
     timer = timerRow = undefined;
@@ -302,13 +304,9 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
     // a choice's rows keep the check's slot on every row (the labels hold their column); an on-off row's slot is its
     // own: a menu with one toggle gives the other rows no empty column
     const radios = list.some((i) => i.checked !== undefined && !i.toggle);
-    const rowOf = new Map<Element, ContextMenuItem>();
-    // Each row's rest (the pointer over it, or its first move: below, one listener a level, not one a row)
-    const restOf = new Map<Element, (e?: PointerEvent) => void>();
-    const rowAt = (e: Event) => {
-      const row = (e.target as Element).closest?.('[role^="menuitem"]');
-      return row && rowOf.has(row) ? row : undefined;
-    };
+    // Each row's item and its rest (the pointer over it, or its first move: below, one listener a level, not one a row)
+    const rowOf = new Map<Element, readonly [ContextMenuItem, (e: PointerEvent) => void]>();
+    const rowAt = (e: Event) => rowOf.get((e.target as Element).closest?.('[role^="menuitem"]') as Element);
     const choose = (item: ContextMenuItem, row: HTMLElement, fromKeys: boolean) => {
       if (item.disabled) return;
       // a press opens a flyout with the focus in it only when it holds a choice (on its chosen row, context-menu §1);
@@ -345,34 +343,38 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
             }
           }
           const row = (e.target as Element).closest?.('[role^="menuitem"]') ?? null;
-          const item = row && rowOf.get(row);
-          // the way back: toward the side the level was placed on (a flyout's own, the first level's layer's)
-          const back = backKey(depth > 0 ? el.dataset.side : el.closest<HTMLElement>('[data-side]')?.dataset.side);
+          const item = row && rowOf.get(row)?.[0];
+          // → opens a row's flyout and ← goes back, whatever side the flyout took (as native menus)
           if (e.key === 'ArrowRight' && item?.items?.length && !item.disabled) {
             e.preventDefault();
             openFlyout(item, row as HTMLElement, depth, true);
-          } else if (e.key === back && depth > 0) {
+          } else if (e.key === 'ArrowLeft' && depth > 0) {
             // back to the row this flyout came from: the flyout alone closed
             e.preventDefault();
             const from = flyouts[depth - 1]?.row;
             closeFlyouts(depth - 1);
             from?.focus({ preventScroll: true });
-          } else if (e.key === back && options.back) {
+          } else if (
+            !depth &&
+            options.back &&
+            // the first level's way back to what it opened from: toward it, by the side its layer took
+            e.key === backKey(el.closest<HTMLElement>('[data-side]')?.dataset.side)
+          ) {
             e.preventDefault();
             options.back();
           } else menuKeys(e);
         }}
         onContextMenu={(e: Event) => e.preventDefault()}
         onFocusIn={(e: FocusEvent) => {
-          const row = rowAt(e);
-          if (row) activate(rowOf.get(row)!, depth);
+          const at = rowAt(e);
+          if (at) activate(at[0], depth);
         }}
         aria-label={depth === 0 ? options.label : undefined}
       >
         {header?.()}
         {list.map((item, index) => {
           let row!: HTMLElement;
-          const rest = (e?: PointerEvent) => {
+          const rest = (e: PointerEvent) => {
             if (restMs <= 0 && !options.openOnHover) return;
             const open = flyouts[depth];
             if (open?.row === row) return stopTimer();
@@ -388,11 +390,9 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
               // a flyout from another row: kept while the pointer heads into it (each move restarts the wait), switched
               // once it stops or turns away
               stopTimer();
-              const to = e ? { x: e.clientX, y: e.clientY } : undefined;
               // where it was at the move before: the same spot is a still pointer (a move sent after a scroll or a
               // layout), which aims at nothing
-              const from = to && pointer[0];
-              if (from && to && aimsAt(from, to, open.el.getBoundingClientRect())) {
+              if (last && aimsAt(last, { x: e.clientX, y: e.clientY }, open.el.getBoundingClientRect())) {
                 timerRow = row;
                 timer = DomHost.setTimeout(act, AimStopMs);
               } else act();
@@ -407,7 +407,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
           const checked = item.checked;
           const reason = typeof item.disabled === 'string' && item.disabled ? item.disabled : undefined;
           const text = item.shortcut ? (
-            <kbd class={classes.keys}>{keyHint(item.shortcut)}</kbd>
+            <kbd class={classes.hint}>{keyHint(item.shortcut)}</kbd>
           ) : item.hint ? (
             <span class={classes.hint}>{item.hint}</span>
           ) : null;
@@ -435,7 +435,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
               data-tip={reason}
               onClick={(e: MouseEvent) => choose(item, row, e.detail === 0)}
             >
-              {icons ? <span class={classes.slot}>{pictureOf(item)}</span> : null}
+              {icons ? <span class={classes.slot}>{pictureOf(item, options.swatch)}</span> : null}
               <span class={classes.label}>{item.label}</span>
               {text && mark ? (
                 // both: one trailing cell (the row's columns stay), the text then the mark in its slot
@@ -452,8 +452,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
             const state = checked as ReadonlyState<boolean>;
             watch([state], () => setAttr(row, 'aria-checked', String(state.value)));
           }
-          rowOf.set(row, item);
-          restOf.set(row, rest);
+          rowOf.set(row, [item, rest]);
           // a heading or a separator is no row (the arrows skip it); no separator above the first item
           return item.heading ? (
             <>
@@ -476,14 +475,14 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
     // The pointer over a row: its preview, and its rest; a menu that opened under a still pointer gets no pointerover
     // for its row, so the first move is the rest's start. In the level's scope (gone with it, held while paused).
     on<PointerEvent>(el, 'pointerover', (e) => {
-      const row = hovers(e) && rowAt(e);
-      if (!row) return;
-      activate(rowOf.get(row)!, depth);
-      restOf.get(row)!(e);
+      const at = hovers(e) && rowAt(e);
+      if (!at) return;
+      activate(at[0], depth);
+      at[1](e);
     });
     on<PointerEvent>(el, 'pointermove', (e) => {
-      const row = hovers(e) && rowAt(e);
-      if (row) restOf.get(row)!(e);
+      const at = hovers(e) && rowAt(e);
+      if (at) at[1](e);
     });
     // off the level (into its flyout, whose own enter takes over, or away): no rest runs after
     on(el, 'pointerenter', stopTimer);
@@ -539,7 +538,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
     const h = el.offsetHeight;
     const side = flyoutSide(p, el.offsetWidth, window.innerWidth);
     const x = side.x;
-    // the side it took, for the arrow back toward its row
+    // the side it took (a host's reading; the keys are the same on either side)
     el.dataset.side = x >= p.right ? 'right' : 'left';
     // no side holds it whole: as wide as the roomier side, never over its parent
     // (its rows' labels cut with an ellipsis, `data-narrow`: nothing drawn past its edge)
@@ -556,8 +555,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
   const el = level(items, 0);
   // after the rows' own handlers (bubbling): a row reads where the pointer was before this move
   on<PointerEvent>(window, 'pointermove', (e) => {
-    pointer.unshift({ x: e.clientX, y: e.clientY });
-    if (pointer.length > 3) pointer.length = 3;
+    last = { x: e.clientX, y: e.clientY };
   });
   // A flyout is placed once, beside its row (context-menu §2): what it hangs from moving (its level scrolled, the window
   // resized or scrolled, the first level placed again by its host) closes it, and the deeper ones; the focus in one goes
@@ -603,12 +601,10 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
   };
 }
 
-/**
- * A row's slot: its picture's view, else its icon. A data color (`{ color }`) is a context menu's swatch, drawn by it
- * (`openContextMenu`: the level's hosts that draw none do not load its look).
- */
-function pictureOf(item: ContextMenuItem): Child {
+/** A row's slot: its picture (a swatch of `swatch`'s look, its own view), else its icon. */
+function pictureOf(item: ContextMenuItem, swatch: string | undefined): Child {
   const p = item.picture;
+  if (p === undefined) return item.icon ? <Icon name={item.icon} /> : null;
   if (typeof p === 'function') return p();
-  return item.icon ? <Icon name={item.icon} /> : null;
+  return swatch ? <span class={swatch} style={{ background: p.color }} /> : null;
 }

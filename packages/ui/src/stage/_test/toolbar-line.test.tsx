@@ -285,7 +285,7 @@ describe('the narrow line’s menus (500 px): rows that can run read as enabled'
   // a toolbar's menu rows are the shared menu level's (context-menu §1)
   const menuModule = path.resolve(
     import.meta.dirname,
-    '../../components/context-menu/_generated/menu-level.module.css.ts',
+    '../../components/context-menu/_generated/context-menu.module.css.ts',
   );
 
   it('the ⋯ and View rows not greyed, in the menu’s ink (never the disabled one); a toggle’s check shown', () => {
@@ -300,7 +300,7 @@ describe('the narrow line’s menus (500 px): rows that can run read as enabled'
     for (const r of ['Grid', 'Snap', 'Zoom to fit']) expect(menuRow(r).getAttribute('aria-disabled'), r).toBeNull();
     // a toggle on shows its check (the end cell's check, seen while checked: the shared menu level's)
     expect(menuRow('Grid').getAttribute('aria-checked')).toBe('true');
-    expect(menuRow('Grid').querySelector('.msui-context-menu-menu-level-check > svg')).not.toBeNull();
+    expect(menuRow('Grid').querySelector('.msui-context-menu-check > svg')).not.toBeNull();
     expect(menuRow('Snap').getAttribute('aria-checked')).toBe('false');
     for (const el of document.querySelectorAll('[role="menu"]')) el.remove();
     const more = [...line.querySelectorAll('button')].find((b) =>

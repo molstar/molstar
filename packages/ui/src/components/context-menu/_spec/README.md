@@ -13,12 +13,12 @@ in its floating layer under its button (`hosted`), its flyouts manual popovers i
 opened as the pointer comes to a row (`openOnHover`: the menu itself opened on hover), the arrow back from its first
 level closing it beside a vertical bar (`back`). A host gives where the flyouts go, how the menu closes and where Tab
 leaves the focus, and what shows above the rows (`header`: a context menu's title row); the level never places its first
-level nor takes the focus unasked (`focusStart`). Its look is `menu-level.module.css`; what only a context menu draws
-(the title row, its tools, a data color's swatch, which it turns into a picture's view) is `context-menu.module.css`, so
-a toolbar's path loads none of it. Its rows carry a value at their end as it is (`hint`), a group's heading in place of
-its separator (`heading`), a reason or none for a greyed row (`disabled: true`), and a check that follows a state while
-open (`checked` as a state). Why: two implementations drifted, and the toolbar's had no menu aim (its flyouts closed
-under a diagonal move).
+level nor takes the focus unasked (`focusStart`). Its look is `context-menu.module.css`; what only a context menu draws
+(the title row, its tools, a data color's swatch: `swatch`, the class it gives) is `title.module.css`, so a toolbar's
+path loads none of it. Its rows carry a value at their end as it is (`hint`), a group's heading in place of its
+separator (`heading`), a reason or none for a greyed row (`disabled: true`), and a check that follows a state while open
+(`checked` as a state). Why: two implementations drifted, and the toolbar's had no menu aim (its flyouts closed under a
+diagonal move).
 
 ## 1. Checked rows
 
@@ -58,9 +58,10 @@ under a diagonal move).
   to the left; never over its parent menu. Where neither side holds it whole, it opens on the roomier side, as wide as
   the room there, clipped, its labels cut with an ellipsis (`data-narrow`). Why: clamped into the window, it covered the
   rows it came from. Right to left is not mirrored (the rule says right, then left).
-- **The arrow back** goes toward where the flyout came from, by the side it took (`data-side`): ← closes a flyout on the
-  right, → one on the left (← there does nothing). Why: the arrow points at the row it returns to, as a toolbar's menu
-  beside a vertical bar returns to its button.
+- **The arrows**: in every level, → opens a row's flyout and ← closes the flyout it is in (the focus back on its row),
+  whatever side the flyout opened on, as native menus. Only a toolbar's first level beside a vertical bar goes back to
+  its button by the arrow toward it (← for a menu on the right, → for one on the left: `back`, by its layer's
+  `data-side`). Why: the keys a person knows from native menus; the bar's way back points at the bar.
 
 ## 3. Menus open on the press
 

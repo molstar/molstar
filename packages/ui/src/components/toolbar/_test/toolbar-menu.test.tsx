@@ -360,7 +360,7 @@ describe('Toolbar: menu rows', () => {
     expect(t.menu()).toBeNull();
   });
 
-  it('Esc in a submenu closes only it; Tab there closes the whole menu; ← or → back follows the side it opened on', async () => {
+  it('Esc in a submenu closes only it; Tab there closes the whole menu; ← goes back on either side', async () => {
     const rows: ToolbarMenuRow[] = [
       { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: () => {} }] },
     ];
@@ -385,7 +385,7 @@ describe('Toolbar: menu rows', () => {
     expect(t.menu()).toBeNull();
 
     // At the window's right edge the submenu flips to the left (the side with room beside the menu, context-menu §2):
-    // → is back, ← does nothing.
+    // the keys are the same, → on a row without a submenu does nothing, ← goes back.
     key(select, 'ArrowDown');
     await settle();
     const row = t.rows()[0] as HTMLElement;
@@ -395,10 +395,10 @@ describe('Toolbar: menu rows', () => {
     await settle();
     const sub = t.menus()[1];
     expect(sub.closest<HTMLElement>('[popover]')!.dataset.side).toBe('left');
-    key(document.activeElement!, 'ArrowLeft');
+    key(document.activeElement!, 'ArrowRight');
     flush();
     expect(t.menus()).toHaveLength(2);
-    key(document.activeElement!, 'ArrowRight');
+    key(document.activeElement!, 'ArrowLeft');
     flush();
     expect(t.menus()).toHaveLength(1);
     expect(document.activeElement).toBe(row);

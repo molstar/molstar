@@ -436,20 +436,47 @@ describe('a submenu (a flyout)', () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it('the arrow back follows the side the flyout took: on the left (no room on the right), → closes it, ← does not', () => {
-    const { menus, color } = setup();
-    // the menu at the window's right edge: its flyout goes left
-    menus()[0].getBoundingClientRect = () =>
+  it('in a flyout on the left (no room on the right) the keys are a native menu’s: → opens a row’s submenu, ← goes back', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const deep = vi.fn();
+    const close = openContextMenu(root, { x: 1000, y: 0 }, [
+      {
+        id: 'color',
+        label: 'Color',
+        run: vi.fn(),
+        items: [
+          { id: 'chain', label: 'By chain', run: vi.fn() },
+          { id: 'palette', label: 'Palette', run: vi.fn(), items: [{ id: 'warm', label: 'Warm', run: deep }] },
+        ],
+      },
+    ]);
+    const menus = () => [...root.querySelectorAll<HTMLElement>('[role="menu"]')];
+    // the menu at the window's right edge: its flyouts go left
+    const edge = () =>
       ({ left: 1000, right: 1020, top: 0, bottom: 40, width: 20, height: 40, x: 1000, y: 0 }) as DOMRect;
+    menus()[0].getBoundingClientRect = edge;
+    const color = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
     color.focus();
     key(color, 'ArrowRight');
     expect(menus()).toHaveLength(2);
     expect(menus()[1].dataset.side).toBe('left');
+    menus()[1].getBoundingClientRect = edge;
+    key(document.activeElement!, 'ArrowDown');
+    const palette = document.activeElement as HTMLElement;
+    expect(palette.textContent).toBe('Palette');
+    key(palette, 'ArrowRight');
+    expect(menus(), '→ opens the row’s submenu').toHaveLength(3);
+    expect(menus()[2].dataset.side).toBe('left');
+    expect(document.activeElement?.textContent).toBe('Warm');
     key(document.activeElement!, 'ArrowLeft');
-    expect(menus(), '← points away from its row').toHaveLength(2);
-    key(document.activeElement!, 'ArrowRight');
+    expect(menus(), '← goes back').toHaveLength(2);
+    expect(document.activeElement).toBe(palette);
+    key(palette, 'ArrowLeft');
     expect(menus()).toHaveLength(1);
     expect(document.activeElement).toBe(color);
+    expect(deep).not.toHaveBeenCalled();
+    close();
   });
 
   it('a row says a value as it is, a group its heading; a greyed row may give no reason; a check follows its state', () => {
