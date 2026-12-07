@@ -192,6 +192,8 @@ export function OptionList(props: {
    * dismissal comes first (keys K2, shell §4); the selection is the app's (often the canvas's), never wiped from a popup.
    */
   selection?: SelectionPort<string>;
+  /** With `selection`, a range's words: how many options it selected (`ListSelectionOptions.said`; "998 selected"). */
+  said?: (count: number) => string;
   onClose(): void;
   /** Floating over the page (a popover): the wheel stays in it. Inline (default), at its ends it scrolls the panel. */
   floating?: boolean;
@@ -220,7 +222,9 @@ export function OptionList(props: {
     }
     return out;
   };
-  const many = props.selection ? new ListSelection({ port: props.selection, rows: shownValues }) : undefined;
+  const many = props.selection
+    ? new ListSelection({ port: props.selection, rows: shownValues, said: props.said })
+    : undefined;
   // The current value when opened (with many, the last member): its group starts open, its option takes the focus.
   const current = many ? lastOf(many.value.value) : props.value?.value;
   // The marked option: one selector over the value, so a change rewrites two options, not all.
@@ -470,7 +474,7 @@ export function OptionList(props: {
       const value = to && optionValues.get(to);
       if (to && value !== undefined) {
         to.focus();
-        many.extendFrom(optionValues.get(at), value);
+        many.extendFrom(optionValues.get(at), value, e.key === 'Home' || e.key === 'End');
       }
       e.preventDefault();
       e.stopPropagation();

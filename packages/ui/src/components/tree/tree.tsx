@@ -183,7 +183,7 @@ export function Tree<R>(props: TreeProps<R>) {
     // Shift+↑↓ ranges to the row moved to (tree §1, selection §1); a single pick's is a move
     extend:
       props.selection && !(props.selection instanceof SingleSelection)
-        ? (from, to) => props.selection!.extendFrom(from, to)
+        ? (from, to, end) => props.selection!.extendFrom(from, to, end)
         : undefined,
   });
 

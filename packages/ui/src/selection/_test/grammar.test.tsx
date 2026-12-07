@@ -21,7 +21,7 @@ import { DomHost, flush, render } from '../../dom/index.js';
 import { ViewRow } from '../../shell/view-frame.js';
 import { state } from '../../state.js';
 import { ListSelection, type SelectionPort } from '../list-selection.js';
-import { type GrammarList, grammarCases, type MountedList, type MountOptions } from './grammar-table.js';
+import { type GrammarList, grammarCases, heard, type MountedList, type MountOptions } from './grammar-table.js';
 
 const Keys = Array.from({ length: 12 }, (_, i) => `k${i}`);
 
@@ -106,7 +106,7 @@ function mounted(
 
 const field = () => (<input type="text" aria-label="Note" />) as HTMLInputElement;
 
-function mountTree(one: boolean): MountedList {
+function mountTree(one: boolean, o: MountOptions = {}): MountedList {
   const rows = state<readonly { id: string }[]>(Keys.map((id) => ({ id })));
   const { selected, port } = portOf([]);
   const picked = state<string | undefined>(undefined);
@@ -116,7 +116,7 @@ function mountTree(one: boolean): MountedList {
         pick: (key) => picked.set(key),
         unpick: () => picked.set(undefined),
       })
-    : new ListSelection<string>({ port, rows: () => rows.value.map((r) => r.id) });
+    : new ListSelection<string>({ port, rows: () => rows.value.map((r) => r.id), said: o.said });
   const c = container();
   const dispose = render(
     () => (
@@ -147,7 +147,12 @@ function mountVirtualList(_members?: readonly string[], o: MountOptions = {}): M
   const items = state<readonly string[]>(Keys);
   const { selected, port } = portOf([]);
   const off = o.disabledAt === undefined ? undefined : Keys[o.disabledAt];
-  const selection = new ListSelection<string>({ port, rows: () => items.value, disabled: (k) => k === off });
+  const selection = new ListSelection<string>({
+    port,
+    rows: () => items.value,
+    disabled: (k) => k === off,
+    said: o.said,
+  });
   const c = container();
   const dispose = render(
     () => (
@@ -188,7 +193,7 @@ function mountOptionList(many: boolean, o: MountOptions = {}): MountedList {
       <OptionList
         options={options}
         {...(o.disabledAt === undefined ? {} : { disabled: { [Keys[o.disabledAt]]: 'Not now' } })}
-        {...(many ? { selection: port } : { value, onPick: (v: string) => value.set(v) })}
+        {...(many ? { selection: port, said: o.said } : { value, onPick: (v: string) => value.set(v) })}
         onClose={vi.fn()}
         aria-label="Options"
       />
@@ -211,7 +216,7 @@ function mountOptionList(many: boolean, o: MountOptions = {}): MountedList {
   });
 }
 
-function mountGroupedList(): MountedList {
+function mountGroupedList(_members?: readonly string[], o: MountOptions = {}): MountedList {
   const groups = state([{ key: 'g', label: 'Rows', rows: Keys.map((id) => ({ id })) }]);
   const { selected, port } = portOf([]);
   const c = container();
@@ -221,6 +226,7 @@ function mountGroupedList(): MountedList {
         groups={groups}
         rowKey={(r) => r.id}
         selection={port}
+        said={o.said}
         render={(r) => ({ label: r.id, trailing: r.id === Keys[1] ? field() : undefined })}
         aria-label="Rows"
       />
@@ -257,6 +263,8 @@ const OnePick = {
     'one pick: no range',
   'Mod+A selects every shown row': 'one pick: it takes no list key',
   'a change of the selection from outside forgets the anchor': 'one pick: no range, no anchor to forget',
+  'a range to an end and Mod+A say how many rows are selected, once; Shift+↑↓ and a press say nothing':
+    'one pick: no range, nothing to count',
 } as const;
 
 /** The disabled-row row, and why a list without disabled rows opts out of it. */
@@ -268,7 +276,7 @@ const NoDisabled = 'no disabled row: a row it cannot take is muted, still a row 
 const InLayer = 'a layer: Escape closes it and keeps the selection, its dismissal first';
 
 const Lists: GrammarList[] = [
-  { name: 'Tree', mount: () => mountTree(false), optOut: { [Disabled]: NoDisabled } },
+  { name: 'Tree', mount: (_, o) => mountTree(false, o), optOut: { [Disabled]: NoDisabled } },
   { name: 'VirtualList', mount: mountVirtualList },
   {
     name: 'OptionList (many)',
@@ -303,6 +311,28 @@ describe.each(Lists)('the grammar in $name', (list) => {
     if (c.optOut) it.skip(`${c.name}: opted out (${c.optOut})`, () => {});
     else (c.fails ? it.fails : it)(c.name, () => c.run());
   }
+});
+
+describe.each([
+  ['Tree', (o: MountOptions) => mountTree(false, o)],
+  ['VirtualList', (o: MountOptions) => mountVirtualList(undefined, o)],
+  ['OptionList (many)', (o: MountOptions) => mountOptionList(true, o)],
+  ['GroupedList', (o: MountOptions) => mountGroupedList(undefined, o)],
+] as const)('a range said in the list’s own words: %s', (_, mount) => {
+  it('its `said` words the count of a range to an end', async () => {
+    const t = mount({ said: (n) => `${n} rows picked` });
+    await settle();
+    heard();
+    t.row(t.keys[2]).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    t.row(t.keys[2]).focus();
+    await settle();
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'End', shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    await settle();
+    expect(heard()).toEqual([`${t.keys.length - 2} rows picked`]);
+    t.dispose();
+  });
 });
 
 describe.each([

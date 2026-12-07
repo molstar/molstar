@@ -46,9 +46,10 @@ export interface TreeNavigationOptions<R> {
   /**
    * Shift+↑↓, Shift+Home and Shift+End (no other modifier) extend a selection: the move is made as the key's without
    * Shift, and `extend` is told, within the key, the keys of the row moved from (with a move not landed, the row moved
-   * to) and of the row moved to; at an end, neither. Without it, they are moves.
+   * to) and of the row moved to; at an end, neither; `end` for a Shift+Home or Shift+End (its range says its count,
+   * selection §1). Without it, they are moves.
    */
-  extend?(from: string, to: string): void;
+  extend?(from: string, to: string, end: boolean): void;
 }
 
 /**
@@ -260,7 +261,7 @@ export class TreeNavigation<R> {
     const rows = this.#o.rows();
     const end = e.key === 'Home' || e.key === 'End';
     if ((from === to && !end) || from < 0 || to < 0 || from >= rows.length || to >= rows.length) return;
-    extend(this.#o.key(rows[from]), this.#o.key(rows[to]));
+    extend(this.#o.key(rows[from]), this.#o.key(rows[to]), end);
   }
 
   /** The last index first (the active row, where every arrow key starts), then its neighbors, then a scan. */

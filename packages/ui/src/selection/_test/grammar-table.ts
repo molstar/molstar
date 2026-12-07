@@ -10,6 +10,7 @@
 
 import { expect } from 'vitest';
 import { KeyPlatform } from '../../commands/keys.js';
+import { announcerRegion, flushAnnouncements } from '../../dom/announce.js';
 
 /** A list mounted for the table: its rows (`keys`, in order, all shown), what it draws and where its focus is. */
 export interface MountedList {
@@ -36,9 +37,13 @@ export interface MountedList {
   dispose(): void;
 }
 
-/** How a row asks the list mounted: `disabledAt`, the index of a row drawn `aria-disabled` (it cannot be selected). */
+/**
+ * How a row asks the list mounted: `disabledAt`, the index of a row drawn `aria-disabled` (it cannot be selected);
+ * `said`, the list's words for a range's count (its option, `ListSelectionOptions.said` or the list's prop).
+ */
 export interface MountOptions {
   readonly disabledAt?: number;
+  readonly said?: (count: number) => string;
 }
 
 /** A list the table runs against: how to mount it, and the rows it opts out of, each with why. */
@@ -87,6 +92,15 @@ interface GrammarRow {
 
 const k = (t: MountedList, ...at: number[]) => at.map((i) => t.keys[i]);
 const range = (t: MountedList, from: number, to: number) => t.keys.slice(from, to + 1);
+
+/** What the announcer said since the last read (dom §7), a message each; read, the region is emptied. */
+export function heard(): string[] {
+  flushAnnouncements();
+  const region = announcerRegion();
+  const out = [...(region?.children ?? [])].map((c) => c.textContent ?? '');
+  region?.replaceChildren();
+  return out;
+}
 
 /** The members, and what is drawn: the same rows. */
 function expectMembers(t: MountedList, keys: readonly string[]) {
@@ -310,6 +324,31 @@ const Rows = [
       await t.replace(k(t, 9));
       await a.click(t.keys[6], { shiftKey: true });
       expectMembers(t, k(t, 9));
+    },
+  },
+  {
+    name: 'a range to an end and Mod+A say how many rows are selected, once; Shift+↑↓ and a press say nothing',
+    mac: 'both',
+    async run(t, a) {
+      const n = t.keys.length;
+      heard();
+      await a.click(t.keys[3]);
+      await a.focus(t.keys[3]);
+      // a row a step, a Shift press: the rows drawn say it, the announcer nothing
+      await a.key({ key: 'ArrowDown', shiftKey: true });
+      await a.click(t.keys[6], { shiftKey: true });
+      expectMembers(t, range(t, 3, 6));
+      expect(heard()).toEqual([]);
+      // to an end: thousands of rows in a long list, one message for the gesture
+      await a.key({ key: 'End', shiftKey: true });
+      expectMembers(t, range(t, 3, n - 1));
+      expect(heard()).toEqual([`${n - 3} selected`]);
+      await a.key({ key: 'Home', shiftKey: true });
+      expectMembers(t, range(t, 0, 3));
+      expect(heard()).toEqual(['4 selected']);
+      await a.key({ key: 'a', ...a.mod() });
+      expectMembers(t, t.keys);
+      expect(heard()).toEqual([`${n} selected`]);
     },
   },
   {

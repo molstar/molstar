@@ -327,12 +327,12 @@ export function VirtualList<T, K = unknown>(props: {
     const key = props.itemKey(items[to]);
     // already there: a Shift+Home or End still ranges from the anchor (selection §1), the focus where it is
     if (to === at) {
-      if (e.shiftKey && (e.key === 'Home' || e.key === 'End')) selection!.extendFrom(from, key);
+      if (e.shiftKey && (e.key === 'Home' || e.key === 'End')) selection!.extendFrom(from, key, true);
       return true;
     }
     list.handle.scrollToIndex(to);
     rowEls.get(key)?.focus({ preventScroll: true });
-    if (e.shiftKey) selection!.extendFrom(from, key);
+    if (e.shiftKey) selection!.extendFrom(from, key, e.key === 'Home' || e.key === 'End');
     return true;
   };
   return (

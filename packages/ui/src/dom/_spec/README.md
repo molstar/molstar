@@ -215,10 +215,11 @@ its sections (`dom §2.2`). The code is the truth for how.
   `inFrame`: a key's move focuses its row in the frame lane's next tick, §3, once a frame, a later move going on from
   it, any other key landing it first and read as its row's by `keyRow`, never re-sent; the tree's own DOM moves run in
   `own`, so the blur Chrome sends for a focused element moved does not drop it; `extend`: Shift+↑↓, Shift+Home and
-  Shift+End, no other modifier, move as the key without Shift and are told the rows moved from and to within the key, a
-  selection's range (Home and End with the focus already at that end too: from the anchor); a key a row's own handler
-  took, `defaultPrevented`, is not the tree's), across shadow roots; `events.ts` for composed targets. A menu's
-  `aria-disabled` items take the focus (APG: their reason is read), only `disabled` or hidden ones are skipped.
+  Shift+End, no other modifier, move as the key without Shift and are told the rows moved from and to within the key and
+  whether it was Home or End (an end's range says its count, selection §1), a selection's range (Home and End with the
+  focus already at that end too: from the anchor); a key a row's own handler took, `defaultPrevented`, is not the
+  tree's), across shadow roots; `events.ts` for composed targets. A menu's `aria-disabled` items take the focus (APG:
+  their reason is read), only `disabled` or hidden ones are skipped.
 
 ## 8. Work queues
 
