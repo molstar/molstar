@@ -4,19 +4,23 @@ Branch: `ui/scaffold`
 
 ## Where it stands
 
-slice-4 closed 2026-12-07; its carried items are in `fixes.md`. Gate 0 agreed 2026-12-07 as recommended; stage 1 running. Overnight run (the authors, 2026-12-07): through to FINALIZE, the fold-back drafted not merged; decisions in `gaps.md`.
+slice-4 closed 2026-12-07; its carried items are in `fixes.md`. Gate 0 agreed 2026-12-07 as recommended. Overnight run
+(the authors, 2026-12-07) done: NAMES, SHEETS, NAMES-2, GRAMMAR, PASSES, ADOPT, FIXES, FIXES-2-UI and FIXES-2-STRUCT
+merged, each reviewed (NAMES-2 read by the orchestrator); the novice pass and the measurements recorded; the fold-back
+drafted, not merged. Decisions and questions in `gaps.md`.
 
 ## In progress
 
-- NAMES, GRAMMAR, SHEETS (lanes); PASSES' inventory (read-only); the words design (the orchestrator).
+- Nothing running. Waiting on the authors: GATE 1 (the words design), GATE 2's use, `gaps.md`, the fold-back.
 
 ## Next
 
-1. Stage 1's reviews and merges; GATE 1 (the words design, PASSES' inventory).
+1. The authors' morning review: `gaps.md` and `drafts/domain-words.md` (GATE 1), their look (GATE 2), `foldback.md`.
+2. MOVES once the words design is agreed; then FINALIZE (the record, the closing line, slice-6's plan).
 
 ## Blockers and open questions
 
-- None.
+- The authors' decisions: the words design (MOVES), the questions in `gaps.md`, the fold-back.
 
 ## Verify
 
