@@ -41,7 +41,7 @@ describe('rovingFocus', () => {
     scope.dispose();
   });
 
-  it('a preferred stop: the focus leaving the group gives the stop back to it (the selected tab)', async () => {
+  it('rovingTabs: the focus leaving keeps the stop on the tab last focused', async () => {
     const list = document.createElement('div');
     list.innerHTML =
       '<button role="tab">a</button><button role="tab" aria-selected="true">b</button><button role="tab">c</button>';
@@ -52,10 +52,34 @@ describe('rovingFocus', () => {
     const [a, b, c] = list.querySelectorAll<HTMLElement>('[role="tab"]');
     b.focus();
     key(b, 'ArrowRight');
-    expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([-1, -1, 0]);
     outside.focus();
     await Promise.resolve();
-    expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([-1, 0, -1]);
+    expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([-1, -1, 0]);
+    scope.dispose();
+  });
+
+  it('resetOnLeave: the focus leaving gives the stop back to the preferred item', async () => {
+    const bar = document.createElement('div');
+    bar.innerHTML =
+      '<button class="i">1</button><button class="i" aria-selected="true">2</button><button class="i">3</button>';
+    const outside = document.createElement('button');
+    document.body.append(bar, outside);
+    const scope = new ViewScope();
+    runInScope(scope, () =>
+      rovingFocus(bar, {
+        items: '.i',
+        axis: 'vertical',
+        preferred: (all) => all.find((t) => t.getAttribute('aria-selected') === 'true'),
+        resetOnLeave: true,
+      }),
+    );
+    const [one, two, three] = bar.querySelectorAll<HTMLElement>('.i');
+    two.focus();
+    key(two, 'ArrowDown');
+    expect([one.tabIndex, two.tabIndex, three.tabIndex]).toEqual([-1, -1, 0]);
+    outside.focus();
+    await Promise.resolve();
+    expect([one.tabIndex, two.tabIndex, three.tabIndex]).toEqual([-1, 0, -1]);
     scope.dispose();
   });
 

@@ -156,10 +156,15 @@ export interface RovingFocusOptions {
    */
   axis: 'horizontal' | 'vertical' | 'both';
   /**
-   * The Tab stop when no item has the focus, before the first: a tab list's selected tab; the stop goes back to it when
-   * the focus leaves the group. Default: the last focused that still shows.
+   * The Tab stop when no item has the focus, before the first: a tab list's selected tab. Default: the last focused
+   * that still shows.
    */
   preferred?(items: readonly HTMLElement[]): HTMLElement | undefined;
+  /**
+   * The stop goes back to `preferred` when the focus leaves the group (Tab comes back in on the selected item, not the
+   * last focused). Default false: the last focused keeps it.
+   */
+  resetOnLeave?: boolean;
   /** Attributes whose change can move the Tab stop (besides items added, removed or `hidden`). */
   attributes?: readonly string[];
   /**
@@ -241,9 +246,9 @@ export function rovingFocus(root: HTMLElement, options: RovingFocusOptions): () 
   // Scoped (dom §6): detached while the scope is paused, gone with it (or with the returned function).
   const offKey = on(root, 'keydown', onKey);
   const offFocus = on(root, 'focusin', settle);
-  // The focus leaving the group: the stop goes back to `preferred` (a tab list's selected tab), so Tab comes back in
-  // there, not on the item last focused. Once the focus has moved (a focus lost with its item is `keepFocus`'s).
-  const offLeave = options.preferred
+  // The focus leaving the group (`resetOnLeave`): the stop goes back to `preferred`, so Tab comes back in there, not on
+  // the item last focused. Once the focus has moved (a focus lost with its item is `keepFocus`'s).
+  const offLeave = options.resetOnLeave
     ? on<FocusEvent>(root, 'focusout', (e) => {
         const to = e.relatedTarget;
         if (to instanceof Node && root.contains(to)) return;
