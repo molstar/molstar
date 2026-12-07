@@ -123,7 +123,9 @@ are `config.<area>.<item>` (plugin › Configuration).
   strip (head: Home; strip: the work; foot: History, Settings, Help; the Theme item under the foot), compact below
   `layout.compactBelowPx` (720) of the viewer's own width, embedded by `layout.mode` only. A tab's `dock` is its part of
   the rail; its order the `tabs` list's, an extension's after the viewer's own in its part (the PyMOL / VMD console: the
-  strip, after Export). The foot is the viewer's (History, Settings, Help); a tool to work with is in the strip.
+  strip, after Export). The foot is the viewer's (History, Settings, Help); a tool to work with is in the strip. The
+  compact bar holds a tab with `compactBar` (default: not at the foot), the rest under its More (the console:
+  `compactBar: false`).
 - **Every side panel docks as Scene does** (the author, 2026-11-30): the `card` parts (Story, an extension's) and the
   docked stage panes are the shell's on-demand views (ui shell §2, hidden views): in the panel, hidden until opened, on
   the rail (after the tabs) while open, resizable with the panel, one at a time; another panel shown over one leaves it

@@ -256,6 +256,27 @@ describe('the Console on Struct*', () => {
     expect(input.value).toBe('color red, chain A');
   });
 
+  it('narrow: the compact bar holds no console button; More lists it and opens it', async () => {
+    const { el, viewer } = await open({ load: false });
+    viewer.shell.setWidth(390);
+    await tick();
+    expect(viewer.shell.mode.value).toBe('compact');
+    const bar = el.querySelector<HTMLElement>('[role="tablist"][aria-label="Views"]')!;
+    expect([...bar.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('PyMOL / VMD console');
+    const more = [...el.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="menu"]')].find(
+      (b) => b.parentElement === bar.parentElement,
+    )!;
+    more.click();
+    flush();
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) =>
+      i.textContent?.includes('PyMOL / VMD console'),
+    )!;
+    expect(item).toBeTruthy();
+    item.click();
+    await tick();
+    expect(el.querySelector('[data-console-input]')).toBeTruthy();
+  });
+
   it('compact: the composer and the last entry', async () => {
     const { model, settle, el, viewer } = await open();
     await model.submit('color red, chain A');
