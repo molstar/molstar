@@ -193,6 +193,7 @@
       "types": "./lib/components/playback/playback.d.ts",
       "import": "./lib/components/playback/playback.js"
     },
+    "./components/playback/step-list": null,
     "./components/playback/timeline-row": {
       "molstar-src": "./src/components/playback/timeline-row.tsx",
       "types": "./lib/components/playback/timeline-row.d.ts",
