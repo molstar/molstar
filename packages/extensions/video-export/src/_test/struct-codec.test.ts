@@ -25,13 +25,20 @@ import { composedEncoders } from '../struct/encoders.js';
 const Examples = new URL('../../../../../data/examples/', import.meta.url);
 const bytes = (name: string) => new Uint8Array(readFileSync(new URL(name, Examples)));
 
-/** A WebCodecs-shaped backend: MP4 (H.264, VP8, VP9), WebM (VP8, VP9); `avc` says where H.264 encodes. */
-function containerBackend(avc: (c: VideoRendererConfig) => boolean): VideoRendererBackend & {
+/**
+ * A WebCodecs-shaped backend: MP4 (H.264, VP8, VP9), WebM (VP8, VP9); `avc` says where H.264 encodes, `others` where
+ * the rest do (everywhere by default). As Mediabunny's, it refuses a bitrate ≤ 0 and a profile it does not know (only
+ * `avc1.42001f`), whatever the size.
+ */
+function containerBackend(
+  avc: (c: VideoRendererConfig) => boolean,
+  others: (c: VideoRendererConfig) => boolean = () => true,
+): VideoRendererBackend & {
   created: string[];
 } {
   const created: string[] = [];
   const codecs = { mp4: ['avc', 'vp8', 'vp9'], webm: ['vp8', 'vp9'] } as Record<string, string[]>;
-  const encodes = (c: VideoRendererConfig, codec: string) => codec !== 'avc' || avc(c);
+  const encodes = (c: VideoRendererConfig, codec: string) => (codec === 'avc' ? avc(c) : others(c));
   const group = () =>
     PD.Group(
       {
@@ -64,6 +71,10 @@ function containerBackend(avc: (c: VideoRendererConfig) => boolean): VideoRender
       };
     },
     async validate(config, values) {
+      const p = values.codec.params;
+      if (p.rate?.name === 'bitrate' && !(p.rate.params.bitrate > 0)) return 'Bitrate must be positive.';
+      if (p.fullCodecString && p.fullCodecString !== 'avc1.42001f')
+        return 'The selected codec/settings cannot be encoded.';
       if (!encodes(config, values.codec.name)) return 'The selected codec cannot be encoded at this resolution.';
     },
     async create(config, values) {
@@ -237,16 +248,52 @@ describe("past the browser's H.264: the H.264 WASM encoder, the MP4 fallback", (
     expect(backend.created).toEqual([]);
   });
 
-  it("a codec chosen is not the fallback's: VP9 in an MP4 refused stays refused", async () => {
-    const backend = containerBackend(() => false);
-    const p = await setupWith({ backend, fallback: H264WasmBackend });
+  it("a codec chosen is not the fallback's: VP9 in an MP4 the backend refuses stays refused", async () => {
+    const fallback = vi.fn(async () => H264WasmBackend);
+    const p = await setupWith({
+      backend: containerBackend(
+        () => false,
+        () => false,
+      ),
+      fallback,
+    });
     const vp9 = await run<VideoPlan>(
       p,
       { animation: 'spin', ...frame(64, 48), encoding: { codec: 'vp9' } },
       { dryRun: true },
     );
-    expect(vp9.value).toMatchObject({ codec: 'vp9' });
-    expect(vp9.value?.software).toBeUndefined();
+    expect(vp9.ok).toBe(false);
+    expect(vp9.detail?.code).toBe('struct.video.no-encoder');
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
+  it('a refusal of the settings where H.264 encodes stands: never the fallback (a bitrate ≤ 0, a profile)', async () => {
+    const fallback = vi.fn(async () => H264WasmBackend);
+    const p = await setupWith({ backend: containerBackend(browserAvc()), fallback });
+    const bitrate = await run<VideoPlan>(
+      p,
+      { animation: 'spin', ...frame(64, 48), quality: 'bitrate', encoding: { bitrate: -1 } },
+      { dryRun: true },
+    );
+    expect(bitrate.ok).toBe(false);
+    expect(bitrate.message).toMatch(/^Bitrate must be positive/);
+    const profile = await run(p, {
+      animation: 'spin',
+      length: 0.1,
+      fps: 10,
+      ...frame(64, 48),
+      encoding: { profile: 'avc1.640034' },
+    });
+    expect(profile.ok).toBe(false);
+    expect(profile.detail?.code).toBe('struct.video.no-encoder');
+    expect(fallback).not.toHaveBeenCalled();
+    // the same settings where H.264 itself cannot encode at the size: the fallback
+    const past = await run<VideoPlan>(
+      p,
+      { animation: 'spin', ...frame(4200, 1000), encoding: { profile: 'avc1.640034' } },
+      { dryRun: true },
+    );
+    expect(past.value).toMatchObject({ codec: 'avc', software: true });
   });
 
   it('no WebCodecs: an MP4 rendered by the WASM encoder, its sample entry avc1', async () => {

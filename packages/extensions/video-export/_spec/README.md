@@ -96,10 +96,13 @@ v5's `customBackground` is the look's.
 - **The MP4 fallback** (`videoExport({ fallback })`, `composedEncoders`): an H.264 encoder for an MP4 as H.264 that the
   backend cannot encode at the size (a browser's hardware H.264 ends near 4096 px a side) or at all (no WebCodecs). The
   one given (a backend or its loader), else the H.264 WASM encoder where the backend is the default one, none where the
-  composition gives its own backend (it chose its encoder) or `false`. The plan says it (`software`: "H.264 in software"
-  on the output line). Its refusal stands, never another codec: the WASM encoder writes H.264 level 5.1 at most
-  (Baseline), so at most 36,864 macroblocks a frame and 543 a side (`H264WasmLimits`): "At most 4096 × 2304 for MP4".
-  Why the bound: past it the stream still says 5.1 and a player may refuse it; far past it the encoder aborts.
+  composition gives its own backend (it chose its encoder) or `false`. Only where H.264 itself cannot encode: the
+  backend asked again at the size with the defaults (no Encoding rows); where that encodes, the refusal was of the
+  person's settings (a bitrate ≤ 0, a profile the browser does not know) and it stands as it is. The plan says it
+  (`software`: "H.264 in software" on the output line). Its refusal stands, never another codec: the WASM encoder writes
+  H.264 level 5.1 at most (Baseline), so at most 36,864 macroblocks a frame and 543 a side (`H264WasmLimits`): "At most
+  4096 × 2304 for MP4". Why the bound: past it the stream still says 5.1 and a player may refuse it; far past it the
+  encoder aborts.
 
 ## Defaults
 

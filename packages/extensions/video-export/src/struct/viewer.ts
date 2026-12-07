@@ -5,9 +5,10 @@
  */
 
 // Export › Animation's view (the package's `_spec`, Viewer part; viewer › Export, Outputs): below the shared frame the
-// Image section draws, the animation's form and the footer (the output line, Render greyed with its reason; a file kept
-// on the footer's row: "Saved …" with its x and Save again). A chunk loaded with the plugin part the first time the Animation side is shown. Written with the
-// JSX runtime's `jsx` (a `.ts` module: the package's `./*` export maps `.ts` files only).
+// Image section draws, the animation's form and the footer (the output line, Render greyed with its reason; a file
+// kept on the footer's row: "Saved …" with its x and Save again). A chunk loaded with the plugin part the first time
+// the Animation side is shown. Written with the JSX runtime's `jsx` (a `.ts` module: the package's `./*` export maps
+// `.ts` files only).
 
 import { derive, State } from '@molstar/core/reactive';
 import type { ExportOutputContext } from '@molstar/struct-viewer';

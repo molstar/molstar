@@ -7,9 +7,9 @@
 // `video.export`'s run (the package's `_spec`, The run), in order: resolve the frame once (the image path's plan, the
 // sides rounded to the encoder's, EC-394), check the encoder, hold the clock, set the animation at its start, then for
 // each frame step the clock by 1000 / fps (the step settles without the screen's frames, EC-309, EC-399), read the
-// frame as RGBA through the frame renderer and add it to the encoder; finish; restore the scene, the camera, the story's
-// step and the frames as they were (EC-397), on every outcome. The loop is ours: the engine's is not (its loop and its
-// screenshot helper's pass).
+// frame as RGBA through the frame renderer and add it to the encoder; finish; restore the scene, the camera, the
+// story's step and the frames as they were (EC-397), on every outcome. The loop is ours: the engine's is not (its loop
+// and its screenshot helper's pass).
 
 import type { Camera } from '@molstar/graphics/canvas3d/camera';
 import { codedError, isCodedError } from '@molstar/struct-plugin';
@@ -126,6 +126,9 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
   } catch (e) {
     if (!(encoders.fallback && format === 'mp4' && asked === 'avc' && isCodedError(e))) throw e;
     if (e.code !== 'struct.video.no-encoder') throw e;
+    // the fallback only where H.264 itself cannot encode at the size: asked again with the defaults (no Encoding
+    // rows), a refusal of the person's settings (a bitrate, a profile) stands as it is
+    if (await encodesH264(backend, plan.width, plan.height, crop, r.fps)) throw e;
     backend = await encoders.fallback();
     s = await sized(backend, false);
     software = true;
@@ -147,6 +150,23 @@ async function planned(host: TaskHost, encoders: ComposedEncoders, args: VideoEx
     name: videoFileName(baseName(host, args, r.animation), probe.format),
   };
   return { plan: out, backend, r };
+}
+
+/** Whether `backend` encodes an MP4 as H.264 at the frame's even sides with the default settings. */
+async function encodesH264(
+  backend: VideoRendererBackend,
+  width: number,
+  height: number,
+  crop: Parameters<typeof frameRegion>[2],
+  fps: number,
+): Promise<boolean> {
+  const sides = frameRegion(width, height, crop, alignmentOf(backend, 'avc'));
+  try {
+    await backendValues(backend, { ...sides, fps }, { format: 'mp4', codec: 'avc', quality: VideoDefaults.quality });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

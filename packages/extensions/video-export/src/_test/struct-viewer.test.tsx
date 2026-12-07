@@ -224,7 +224,7 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
     }
   });
 
-  it('Render in the view: the file saved, on the footer’s row: its info line, its x, Save again (no block of its own)', async () => {
+  it('Render in the view: the file saved on the footer’s row: its info line, its x, Save again (no block)', async () => {
     const urls = { create: vi.fn(() => 'blob:x'), revoke: vi.fn() };
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: urls.create, revokeObjectURL: urls.revoke }));
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
