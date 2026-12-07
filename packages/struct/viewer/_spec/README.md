@@ -1388,13 +1388,16 @@ the classic UI's rule, its `limitCanvasSettings`): a row of what the canvas does
 section it does not list; illumination, multi-sampling and the volumes' resolution where its context lacks the pass,
 illumination's budget and pace with it; sharpening and antialiasing where it does not list them), a row the device
 cannot draw is disabled with the device's reason (`ParamsFormModel.disable`: an effect's row, illumination's whole
-section, the device's rows), the display range's row ends its description with what is in effect ("HDR: not available
-(this screen is not HDR)"). The effects' order (Effect order, after tone mapping) is a row per effect of the output
-chain the canvas lists, the engine's own param (its own order by default, why its place is decided in the description),
-the look's `effectOrder` over it. With no canvas every row shows and the order has none. The card's sections and
-Settings' device groups are made again where the rows change (a canvas attached, another), the reasons set again
-otherwise (another backend). Why: a setting the canvas cannot draw would change nothing the person sees; a pass the host
-did not compose is not this viewer's to offer. Tested per row on the testing canvas (`canvas-drawn.test.ts`).
+section, the device's rows), the display range's row's help ends with what is in effect ("HDR: not available (this
+screen is not HDR)": `SettingsViewModel.help`, the form's host help, followed in place). The effects' order (Effect
+order, after tone mapping) is a row per effect of the output chain the canvas lists, the engine's own param (its own
+order by default, why its place is decided in the description), the look's `effectOrder` over it. With no canvas every
+row shows and the order has none. The card's sections and Settings' device groups are made again where the rows change
+(a canvas attached, another: the effects, passes and order listed, never the display range, so a screen change replaces
+no form, keeps the focus and a held row), the reasons set again otherwise (another backend); a form replaced holds no
+subscription of its own (`ParamsFormModel` has nothing to dispose). Why: a setting the canvas cannot draw would change
+nothing the person sees; a pass the host did not compose is not this viewer's to offer. Tested per row on the testing
+canvas (`canvas-drawn.test.ts`).
 
 ## Snapshots
 

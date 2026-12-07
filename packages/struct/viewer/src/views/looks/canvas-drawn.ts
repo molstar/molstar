@@ -9,7 +9,9 @@
 // cannot draw disabled with why, the display range's row saying what is in effect. Read from `models.canvas.drawn`
 // (the plugin's, the canvas's own effects and passes), never the engine. With no canvas every row shows.
 
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { HostHelp } from '@molstar/ui/components/params/help';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { CanvasDrawn } from '@molstar/struct-plugin/features/canvas/model';
 import { LookEffectIds } from '@molstar/struct-plugin/features/canvas/look';
@@ -58,7 +60,7 @@ export function disableLookSection(form: ParamsFormModel, drawn: CanvasDrawn | u
 
 /**
  * The device's params of a form (`params`, its rows by key) as the canvas draws them: a row of what it does not compose
- * hidden (a group's row in a copy of the group), the display range's description saying what is in effect.
+ * hidden (a group's row in a copy of the group).
  */
 export function deviceParamsOf(params: PD.Params, drawn: CanvasDrawn | undefined): PD.Params {
   if (!drawn) return params;
@@ -75,8 +77,6 @@ export function deviceParamsOf(params: PD.Params, drawn: CanvasDrawn | undefined
         out[key] = { ...group, params: { ...group.params, [row]: { ...group.params[row], isHidden: true } } };
     }
   }
-  const range = out.displayRange;
-  if (range) out.displayRange = { ...range, description: `${range.description ?? ''} (${drawn.displayRange})`.trim() };
   return out;
 }
 
@@ -89,15 +89,34 @@ export function disableDevice(form: ParamsFormModel, drawn: CanvasDrawn | undefi
   }
 }
 
-/** What of `drawn` the params depend on (the rows hidden, the order's fields, the display range): made again then. */
+/**
+ * What of `drawn` the params depend on (the rows hidden, the order's fields): the forms made again when it changes.
+ * Not the display range: its status is the row's help (`displayRangeHelp`), so a screen change replaces no form.
+ */
 export function drawnParamsKey(drawn: CanvasDrawn | undefined): string {
   if (!drawn) return '';
   const order = Object.keys((drawn.order as PD.Group<PD.Params> | undefined)?.params ?? {});
-  return JSON.stringify([drawn.effects, drawn.passes, order, drawn.displayRange]);
+  return JSON.stringify([drawn.effects, drawn.passes, order]);
 }
 
 /** The order section's values: the canvas's own order of each effect it lists, the look's over it. */
 export function orderValues(drawn: CanvasDrawn | undefined, values: Record<string, unknown>): Record<string, unknown> {
   const order = drawn?.order as PD.Group<PD.Params> | undefined;
   return order ? { ...PD.getDefaultValues(order.params), ...values } : values;
+}
+
+/**
+ * The display range row's help: its description, then what is in effect (`drawn.displayRange`, "HDR: off"), followed
+ * in place (a screen change, another range asked); none for another row.
+ */
+export function displayRangeHelp(
+  drawn: ReadonlyState<CanvasDrawn | undefined>,
+  path: string,
+  param: PD.Any,
+): HostHelp | undefined {
+  if (path !== 'displayRange') return undefined;
+  return () =>
+    derive(drawn, (d) => ({
+      description: d ? `${param.description ?? ''} (${d.displayRange})`.trim() : (param.description ?? ''),
+    }));
 }

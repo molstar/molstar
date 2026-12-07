@@ -14,6 +14,7 @@
 // `canvas` (the canvas toolbar's Canvas settings) or a canvas section, it shows the canvas's part. A chunk of its own
 // (`settings-tab.ts`).
 
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { derive, type ReadonlyState, State, switchMap, toState } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
@@ -47,6 +48,8 @@ function SettingsSection(props: { model: SettingsViewModel; group: SettingsFormG
         This device: neither undone nor saved in a session.
       </p>
     ) : null;
+  // the display range's status, followed in place (a screen change replaces no form)
+  const help = (path: string, param: PD.Any) => model.help(path, param);
   const single = derive(group.form.values, (v) => shownRows(group.form.params, v as Record<string, unknown>) <= 1);
   const o = opened(false, searching);
   return (
@@ -59,7 +62,7 @@ function SettingsSection(props: { model: SettingsViewModel; group: SettingsFormG
             {() => (
               <ViewStack>
                 {note()}
-                <ParamsForm form={group.form} search={search} />
+                <ParamsForm form={group.form} search={search} help={help} />
               </ViewStack>
             )}
           </Expandable>
@@ -68,7 +71,7 @@ function SettingsSection(props: { model: SettingsViewModel; group: SettingsFormG
         {() => (
           <>
             {note()}
-            <ParamsForm form={group.form} search={search} />
+            <ParamsForm form={group.form} search={search} help={help} />
           </>
         )}
       </Show>

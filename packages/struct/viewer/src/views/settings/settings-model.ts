@@ -23,7 +23,8 @@ import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import { UiThemes } from '../../spec.js';
 import { MessageSeconds, messageSeconds } from '../../status.js';
 import { deviceEdit, deviceValues, settingEdit, topName } from '../edit-through.js';
-import { deviceParamsOf, disableDevice, drawnParamsKey } from '../looks/canvas-drawn.js';
+import { deviceParamsOf, disableDevice, displayRangeHelp, drawnParamsKey } from '../looks/canvas-drawn.js';
+import type { HostHelp } from '@molstar/ui/components/params/help';
 
 /** A group of preferences: its title, the area it is kept in, its form. */
 export interface SettingsFormGroup {
@@ -266,6 +267,11 @@ export class SettingsViewModel {
   /** The preferences' groups: Appearance, then the device's (made again as what the canvas draws changes them). */
   get groups(): readonly SettingsFormGroup[] {
     return this.#groups.value;
+  }
+
+  /** A device row's help over its param's own: the display range's says what is in effect, followed in place. */
+  help(path: string, param: PD.Any): HostHelp | undefined {
+    return displayRangeHelp(this.plugin.models.canvas.drawn, path, param);
   }
 
   /** `groups`, followed: what a view draws. */

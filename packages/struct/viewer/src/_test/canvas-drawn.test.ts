@@ -65,7 +65,6 @@ function deviceRow(models: { settings: SettingsViewModel; card: CanvasCardModel 
   return [inSettings, inCard].map((form) => ({
     hidden: !!param(form, path).isHidden,
     reason: form.disabledBy(path).value?.reason,
-    description: param(form, path).description,
   }));
 }
 
@@ -155,12 +154,29 @@ describe("the effects' order (a look section over the effects the canvas lists)"
 });
 
 describe('the display range says what is in effect', () => {
-  it('its description ends with the status, said again as the device asks another range', async () => {
+  it("its row's help ends with the status, followed in place: no form made again, a held row kept", async () => {
     const m = await on({ effects: [] });
-    for (const row of deviceRow(m, 'displayRange')) expect(row.description).toMatch(/\(HDR: off\)$/);
+    const group = () => m.settings.groups.find((g) => 'displayRange' in (g.form.params as object))!;
+    const before = group();
+    const param = (before.form.params as PD.Params).displayRange;
+    const help = m.settings.help('displayRange', param)!(before.form.values)!;
+    expect(help.value?.description).toMatch(/\(HDR: off\)$/);
+    // a row of the same form held mid-edit (a slider's press) while the range changes
+    const groups = m.settings.groups;
+    const pick = before.form.params as PD.Params;
+    const held = Object.keys(pick).find((k) => pick[k].type === 'number')!;
+    before.form.begin(held);
+    before.form.setAt(held, (pick[held] as PD.Numeric).min ?? 0);
     await m.plugin.commands.run('settings.set', { area: 'device', values: { displayRange: 'auto' } });
     await m.plugin.settle();
-    for (const row of deviceRow(m, 'displayRange'))
-      expect(row.description).toMatch(/\(HDR: not available \(this screen is not HDR\)\)$/);
+    expect(help.value?.description).toMatch(/\(HDR: not available \(this screen is not HDR\)\)$/);
+    // the groups, their forms and the held edit are the same
+    expect(m.settings.groups).toBe(groups);
+    expect(group()).toBe(before);
+    expect(m.plugin.commands.transactions.has(`setting:device/${held}`)).toBe(true);
+    before.form.commit(held);
+    await m.plugin.commands.transactions.idle();
+    // another row's help is the param's own
+    expect(m.settings.help('pixelScale', param)).toBeUndefined();
   });
 });
