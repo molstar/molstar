@@ -266,6 +266,25 @@ describe('data.load-data', () => {
       expect(r.message).toContain('mmcif');
     }
   });
+
+  it('data that is not the format says so in words, never an engine error (the reason stays in the detail)', async () => {
+    const q = await make();
+    for (const [format, label] of [
+      ['mmcif', 'mmCIF'],
+      ['pdb', 'PDB'],
+      ['gro', 'GRO'],
+    ] as const) {
+      for (const data of ['this is not a structure', ' ']) {
+        const r = await q.api.data.loadData({ data, format });
+        expect(r.ok).toBe(false);
+        if (r.ok) continue;
+        expect(r.detail).toMatchObject({ code: 'struct.data.unreadable', data: { format } });
+        expect(r.message).toBe(`The data could not be read as ${label}`);
+        expect(r.message).not.toMatch(/undefined|Cannot read|TypeError/);
+      }
+    }
+    expect(structures(q)).toHaveLength(0);
+  });
 });
 
 /** A stand-in MolViewSpec feature: its format and a `data.load-mvs` that records what it was given. */
