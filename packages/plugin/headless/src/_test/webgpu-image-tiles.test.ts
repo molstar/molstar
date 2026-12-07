@@ -334,6 +334,10 @@ const Cases: Case[] = [
     postprocessing: on('bloom', { mode: 'luminosity', threshold: 0, reach: 0.25 }),
     illumination: { maxIterations: 3, rayDistance: 4 },
     line: [6, "a ray's hit tested against the context's coarser input: a pixel's sample off, scattered"],
+    pixels: [
+      0.0015,
+      "the context's texels centered on every other frame pixel (as the depth levels' cells): a read 0 or 1 pixel off",
+    ],
   },
   {
     // its reach (two levels) within the overlap

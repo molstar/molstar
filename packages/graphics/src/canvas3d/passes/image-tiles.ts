@@ -150,18 +150,25 @@ export namespace ImageTiles {
    * (`context`: whole context texels): its size (`contextSize`, its sides rounded up), `crop` the crop rendering it (in
    * its texels: the frame at its scale, the band's first texel its first, counted from a target's first texel: its
    * top-left, its bottom-left `fromBottom`), `uv` what a frame's uv (from the first texel) maps to the context's by:
-   * `uv * [0, 1] + [2, 3]`
+   * `uv * [0, 1] + [2, 3]`, `cellUv` the same for the depth levels' cells (`DepthLevels`).
+   * The crop is shifted by `(1 - scale) / 2` texels toward the first texel: the context's levels (`DepthLevels.plan`)
+   * then read the frame pixels the frame's own levels of the same size read, the pixel at a cell's center, where
+   * unshifted they are half a frame pixel off, and a tile's samples past its overlap step against the frame's near its
+   * edges. `cellUv` is not shifted (a cell's index is the same in both), `uv` is (a point of the frame is where the
+   * context drew it).
    */
   export function contextView(width: number, height: number, scale: number, fromBottom: boolean, guard = 0) {
     const g = guard * scale;
     const [w, h] = contextSize(width + 2 * guard, height + 2 * guard, scale);
     const fullWidth = width * scale;
     const fullHeight = height * scale;
+    const o = (1 - scale) / 2;
     return {
       width: w,
       height: h,
-      crop: { fullWidth, fullHeight, offsetX: -g, offsetY: fromBottom ? fullHeight + g - h : -g },
-      uv: [fullWidth / w, fullHeight / h, g / w, g / h] as [number, number, number, number],
+      crop: { fullWidth, fullHeight, offsetX: -g - o, offsetY: fromBottom ? fullHeight + g - h + o : -g - o },
+      uv: [fullWidth / w, fullHeight / h, (g + o) / w, (g + o) / h] as [number, number, number, number],
+      cellUv: [fullWidth / w, fullHeight / h, g / w, g / h] as [number, number, number, number],
     };
   }
 

@@ -521,7 +521,9 @@ export class ImagePass {
       this._colorTarget = illuminationPass.colorTarget;
     } else {
       if (isTimingMode) this.graphics.timer.group('ImagePass.render', { captureStats: true });
-      if (multiSamplePass && multiSampleHelper && this.props.multiSample.mode !== 'off') {
+      // the frame's context once, unjittered: its depths are what a tile reads, a sample's jitter (in context pixels,
+      // `1 / scale` frame pixels) would move them off the frame's (`ImageTiles.contextView`)
+      if (multiSamplePass && multiSampleHelper && this.props.multiSample.mode !== 'off' && !this.contextRender) {
         multiSampleHelper.render(ctx, this.props, true);
         this._colorTarget = multiSamplePass.colorTarget;
       } else {
@@ -930,7 +932,7 @@ export class ImagePass {
     const fromBottom = this.graphics.capabilities.backend !== 'webgpu';
     const view = ImageTiles.contextView(width, height, scale, fromBottom, guard);
     const { width: w, height: h } = view;
-    context.setSize(w, h, scale, view.uv);
+    context.setSize(w, h, scale, view.uv, view.cellUv);
     for (let changes = 0; ; ++changes) {
       const version = this.contextVersion;
       // the context's own render reads none; the frame and its band at its scale, its sides rounded up (`contextView`)

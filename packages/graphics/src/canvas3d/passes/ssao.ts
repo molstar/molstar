@@ -484,7 +484,7 @@ export class SsaoPass {
       const { width: lw, height: lh } = context.levels.layout;
       ValueCell.update(cv.uContextLevelsSize, Vec2.set(cv.uContextLevelsSize.ref.value, lw, lh));
       ValueCell.update(cv.uContextSize, Vec2.set(cv.uContextSize.ref.value, context.width, context.height));
-      ValueCell.update(cv.uContextUv, Vec4.set(cv.uContextUv.ref.value, ...context.uv));
+      ValueCell.update(cv.uContextUv, Vec4.set(cv.uContextUv.ref.value, ...context.cellUv));
       // a level j texel is 2^j / s frame pixels, a context level c one 2^c / scale: c = j + log2(scale / s)
       ValueCell.updateIfChanged(cv.uContextLevelShift, Math.round(Math.log2(context.scale / s)));
       const fb = this.renderable.values.uFrameBounds;
@@ -768,7 +768,7 @@ export const SsaoSchema = {
   uContextLevelsSize: UniformSpec('v2'),
   /** the context's size, in its texels */
   uContextSize: UniformSpec('v2'),
-  /** what the frame's uv maps to the context's by: `uv * xy + zw` (`FrameContext.uv`) */
+  /** what the frame's uv maps to the context's cells by: `uv * xy + zw` (`FrameContext.cellUv`) */
   uContextUv: UniformSpec('v4'),
   /** the context's level of the pass's level j: j + `uContextLevelShift` (its texel as wide in the frame) */
   uContextLevelShift: UniformSpec('i'),

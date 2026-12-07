@@ -85,12 +85,16 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
   overlap a side), so a tile reads its own levels, and the context's pyramid as wide in the frame for a cell whose
   center is past the tile; its near samples, blur and upsampling stay in the tile. Why: whole and tiled one computation,
   but for the context's texels being rendered at its scale rather than taken from the frame's; a far sample reading a
-  level, not the full depth, is what makes the context's coarser depth the same input. Shadows: a ray's step past the
-  tile reads the context's depth (`contextReach` 1). Illumination (a pass before the chain, its reach
-  `illuminationReach`: a path of `bounces` rays, each `rayDistance` projected, and the denoise's ±6): a ray's step past
-  the tile reads the context's tracing input (`FrameContext.trace`: the depth, colour, normal and thickness its hits
-  read, copied after the context's one iteration), the denoise stays in the tile; its quality fixed by the iteration
-  (`targetFps` 0 in an image render), so that every tile traces the same samples.
+  level, not the full depth, is what makes the context's coarser depth the same input. The context renders once,
+  unjittered, its crop shifted `(1 − scale) / 2` texels toward the first (`contextView`), so that its levels read the
+  frame pixels the frame's own levels do (a cell's center pixel): unjittered and unshifted they are half a frame pixel
+  off, a band of steps where a tile's samples cross into it. Its cells keep the frame's index (`FrameContext.cellUv`,
+  SSAO's), its image is shifted (`uv`, the shadows' and illumination's: a read 0 or 1 frame pixel off, not ½). Shadows:
+  a ray's step past the tile reads the context's depth (`contextReach` 1). Illumination (a pass before the chain, its
+  reach `illuminationReach`: a path of `bounces` rays, each `rayDistance` projected, and the denoise's ±6): a ray's step
+  past the tile reads the context's tracing input (`FrameContext.trace`: the depth, colour, normal and thickness its
+  hits read, copied after the context's one iteration), the denoise stays in the tile; its quality fixed by the
+  iteration (`targetFps` 0 in an image render), so that every tile traces the same samples.
 - **A guard band past the frame, optional** (`ImageParams.guardBand`: `off` by default, `auto` the effects' whole reach,
   `on` a share of the longer side; at most an eighth of it, `ImageTiles.maxGuard`, rounded up to the frame's grids'
   period, `align`, so that it is the same however the frame tiles, with `auto` bloom's no coarser than the band rounded

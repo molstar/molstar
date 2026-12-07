@@ -374,9 +374,11 @@ describe('what tiles', () => {
     // the band's texels before the frame's: the crop starts a band's width before it, the frame's uv inset by it
     const view = ImageTiles.contextView(240, 240, 0.25, false, 12);
     expect([view.width, view.height]).toEqual([66, 66]);
-    expect(view.crop).toEqual({ fullWidth: 60, fullHeight: 60, offsetX: -3, offsetY: -3 });
-    expect(view.uv).toEqual([60 / 66, 60 / 66, 3 / 66, 3 / 66]);
-    expect(ImageTiles.contextView(240, 240, 0.25, true, 12).crop.offsetY).toBe(60 + 3 - 66);
+    // shifted by (1 - 0.25) / 2 texels toward the first: a texel's center is its cell's first frame pixel's
+    expect(view.crop).toEqual({ fullWidth: 60, fullHeight: 60, offsetX: -3.375, offsetY: -3.375 });
+    expect(view.uv).toEqual([60 / 66, 60 / 66, 3.375 / 66, 3.375 / 66]);
+    expect(view.cellUv).toEqual([60 / 66, 60 / 66, 3 / 66, 3 / 66]);
+    expect(ImageTiles.contextView(240, 240, 0.25, true, 12).crop.offsetY).toBe(60 + 3 - 66 + 0.375);
   });
 
   it('pixels per world unit at the nearest depth drawn; a tile keeps a quarter of itself', () => {

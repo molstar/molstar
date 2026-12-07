@@ -121,6 +121,8 @@ export class FrameContext {
   readonly done = new Set<string>();
   /** what a frame's uv (from a target's first texel) maps to the context's by (`ImageTiles.contextView`) */
   readonly uv: [number, number, number, number] = [1, 1, 0, 0];
+  /** the same for the depth levels' cells (`ImageTiles.contextView`): what SSAO's samples read */
+  readonly cellUv: [number, number, number, number] = [1, 1, 0, 0];
 
   get depth() {
     return this.depthTarget.texture;
@@ -166,9 +168,18 @@ export class FrameContext {
     this.done.clear();
   }
 
-  setSize(width: number, height: number, scale: number, uv: readonly [number, number, number, number]) {
+  setSize(
+    width: number,
+    height: number,
+    scale: number,
+    uv: readonly [number, number, number, number],
+    cellUv: readonly [number, number, number, number],
+  ) {
     this.scale = scale;
-    for (let i = 0; i < 4; ++i) this.uv[i] = uv[i];
+    for (let i = 0; i < 4; ++i) {
+      this.uv[i] = uv[i];
+      this.cellUv[i] = cellUv[i];
+    }
     this.depthTarget.setSize(width, height);
     this.depthTransparentTarget.setSize(width, height);
     this.levels.setSize(width, height);
