@@ -15,13 +15,16 @@ import { fuzzyScore } from '../../commands/match.js';
 import type { CommandMatch } from '../../commands/query.js';
 import type { CommandGroup, CommandMenuItem, CommandMenuPrefix } from '../../commands/types.js';
 import {
+  announce,
   effect,
   For,
+  follow,
   flushFrame,
   frameState,
   observeResize,
   on,
   onCleanup,
+  requireScope,
   restartable,
   Show,
   setAttr,
@@ -164,7 +167,7 @@ export function ListMode(
   const shared = derive([group, manager.groups], (g) => [...manager.groupPath(g)].reverse().find((x) => x.shared));
   const active = derive([highlight, rows], (h, r) => (r.some((x) => x.kind !== 'caption') ? optionId(h) : undefined));
 
-  // What a search found, said once the typing pauses (the list itself is not live).
+  // What a search found, said once the typing pauses (the list itself is not live; the announcer says it).
   const found = state('');
   const say = () => {
     const t = query.value;
@@ -301,8 +304,10 @@ export function ListMode(
     setAttr(input, 'placeholder', placeholder.value);
     if (input.value !== text.value) input.value = text.value;
   });
-  const foundText = document.createTextNode('');
-  watch([found], () => writeText(foundText, found.value));
+  // said by the announcer (dom §7) when it changes; an empty query says nothing
+  const owner = requireScope('CommandList');
+  // from its box: heard inside the menu's modal (dom §7)
+  follow(found, (t, first) => !first && announce(t, { scope: owner, from: input }));
 
   return (
     <>
@@ -330,9 +335,6 @@ export function ListMode(
           </p>
         )}
       </Show>
-      <span class={classes.srOnly} role="status" aria-live="polite">
-        {foundText}
-      </span>
       <ScrollArea
         class={classes.list}
         contentClass={classes.listContent}

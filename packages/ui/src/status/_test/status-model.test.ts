@@ -106,6 +106,15 @@ describe('StatusModel messages', () => {
     expect(status.log.entries.value[0].source).toBeUndefined();
   });
 
+  it('a message shown, not said (`spoken: false`): its part said the same words, one path speaks', () => {
+    const status = new StatusModel({ timers: manualTimers().timers });
+    status.post('Undo: ⌘Z again.', 'info', { spoken: false });
+    expect(status.current.value?.text).toBe('Undo: ⌘Z again.');
+    expect(status.spoken.value).toBe('');
+    status.log.flush();
+    expect(status.log.entries.value.map((e) => e.text)).toEqual(['Undo: ⌘Z again.']);
+  });
+
   it('writes into a log it is given, after what was written before', () => {
     const log = new LogModel();
     const status = new StatusModel({ log, timers: manualTimers().timers });

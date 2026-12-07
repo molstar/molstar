@@ -10,7 +10,19 @@
 // bar. Views render the models' state; the ticking is the models' (or the app's).
 
 import { derive, isState, KeyedSelector, type ReadonlyState, State } from '@molstar/core/reactive';
-import { type Child, effect, For, frameState, type MaybeReactive, Show, toStream, uniqueId } from '../../dom/index.js';
+import {
+  announce,
+  type Child,
+  effect,
+  For,
+  follow,
+  frameState,
+  type MaybeReactive,
+  requireScope,
+  Show,
+  toStream,
+  uniqueId,
+} from '../../dom/index.js';
 import { held, state } from '../../state.js';
 import { Button } from '../button/button.js';
 import { Icon, type IconName } from '../icon/icon.js';
@@ -474,19 +486,12 @@ function SequenceGroup(props: PlaybackBarProps & { labels: PlaybackLabels }) {
 /**
  * Where it is ("3 / 48"): focusable, so its tooltip (the step's title) shows by keyboard too; a polite live region, so a
  * screen reader hears each move ("Step 3 of 8: Detail"), its title included. With the steps' titles it is a button that
- * opens their list in a popover, to go straight to any step.
+ * opens their list in a popover, to go straight to any step, and the announcer says each move (dom §7).
  */
 function BarPosition(props: PlaybackBarProps & { labels: PlaybackLabels }) {
   const { sequence, labels } = props;
   const position = derive([sequence.index, sequence.count], (i, n) => labels.barPosition(i + 1, n));
   const tip = derive([sequence.title ?? None, position], (t, p) => t ?? p);
-  const said = (
-    <span class={classes.barSr} role="status">
-      {derive([sequence.index, sequence.count, sequence.title ?? None], (i, n, t) =>
-        labels.barPositionSaid(i + 1, n, t),
-      )}
-    </span>
-  );
   const titles = sequence.titles;
   if (!titles)
     return (
@@ -523,10 +528,15 @@ function BarPosition(props: PlaybackBarProps & { labels: PlaybackLabels }) {
   ) as HTMLElement;
   anchor.setAttribute('aria-haspopup', 'dialog');
   anchor.dataset.positionList = '';
+  // a button is no live region: each move said by the announcer (dom §7)
+  const owner = requireScope('BarPosition');
+  follow(
+    derive([sequence.index, sequence.count, sequence.title ?? None], (i, n, t) => labels.barPositionSaid(i + 1, n, t)),
+    (t, first) => !first && announce(t, { scope: owner, from: anchor }),
+  );
   return (
     <>
       {anchor}
-      {said}
       <Show when={open}>
         {() => (
           <Popover anchor={anchor} column={null} aria-label={label.value} onClose={(r) => close(r ?? false)}>

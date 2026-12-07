@@ -1305,13 +1305,3 @@
 [data-msui-drags] [role="tablist"] > [role="tab"][data-ref]:not([data-rail-button]) {
   touch-action: pan-x;
 }
-
-/* What a drop said, for assistive tech (polite). */
-.live {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}

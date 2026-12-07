@@ -22,16 +22,6 @@
   }
 }
 
-/* Read by screen readers, not shown (the pill shows the same message). */
-.announce {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* A line: a row high, its icon, its text (fading when cut), what follows, its ✕ a small square at its end. */
 .pill {
   --msui-icon-size: var(--msui-icon);

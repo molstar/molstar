@@ -1,13 +1,13 @@
 # Selection: the specification
 
 `packages/ui/src/selection/`: how a person selects in a list, and a pick that widens and narrows along a path. Both
-DOM-free models; nothing here draws (a list draws its members, an app its canvas). Code comments cite its sections
-(`selection §1`).
+DOM-free models; nothing here draws (a list draws its members, an app its canvas); a range's count goes to the announcer
+(dom §7), which says nothing without a document. Code comments cite its sections (`selection §1`).
 
-| File                | What                                                                         |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `list-selection.ts` | `ListSelection`, `SelectionPort`, `ListSelectionOptions`, `PointerLike` (§1) |
-| `pick-path.ts`      | `PickPath`, `PickStep`, `PickPathOptions`, `PickPathValue` (§2)              |
+| File                | What                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------ |
+| `list-selection.ts` | `ListSelection`, `SelectionPort`, `ListSelectionOptions`, `PointerLike`, `DefaultRangeSaid` (§1) |
+| `pick-path.ts`      | `PickPath`, `PickStep`, `PickPathOptions`, `PickPathValue` (§2)                                  |
 
 ## 1. The grammar
 
@@ -52,6 +52,15 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
   (`defaultPrevented`) are never taken, as the command manager's keys (commands §6.1). Why: the field owns its
   select-all and its Escape; a held key acts once, and a held Escape does not run the next rung. The text-field rule is
   the keymap's (commands §6.1), repeated until `commands/keys` exports it.
+- **A range's count is said**: a Shift+Home or Shift+End (`extendFrom(from, to, true)`: the list tells an end from a
+  step) and Mod+A (`fromKey`) say how many rows the range asked the port for (its `set`: the app's port may land
+  another, a member of its own kept), once a gesture, through the announcer (dom §7), from the focused element (a key's
+  gesture: the list has the focus, so a list in a modal is heard in it): `said(count)`, the list's words
+  (`ListSelectionOptions.said`; a list that builds its own `ListSelection`, `GroupedList` and `OptionList`, takes them
+  as its `said` prop), else `DefaultRangeSaid` ("998 selected"). A Shift+↑↓ and a press say nothing (a row a step: the
+  rows drawn say it), nor a Shift+End that is a click (no anchor, no row to range from), nor a range that took none
+  (Mod+A on an empty list or one of disabled rows), nor `all()` called by the app (its own command says its result).
+  Why: a range to an end selects up to thousands of rows and a screen reader hears only the focused one.
 - **A Shift press selects no text**: a list taking the grammar (a tree's rows, a virtual list's) prevents the default of
   a primary Shift+mousedown on a row itself or its words (a control in a row, a field or a button, keeps its own press:
   its caret, its focus), so the browser does not extend the page's text selection over the labels; the row's click
@@ -66,16 +75,17 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 - **The grammar's test is one table** (`_test/grammar-table.ts`): each rule above a row (a press alone, with Mod, with
   Shift, with both; the focus after a press, Shift and Mod too; ↑↓, Shift+↑↓ from the anchor and from the focused row,
   held; Home and End; Shift+Home and Shift+End from the anchor and from the focused row, and with the focus already at
-  that end; a disabled row never taken, by a range by keys or a press, Mod+A or a Shift press with no anchor; Mod+A;
-  Escape's clear and its return; a Mac's ⌃-press; another button; a repeat and an IME's key; a text field's keys), run
-  by real events against every list that takes the grammar (`_test/grammar.test.tsx`: `Tree`, `VirtualList`,
-  `OptionList` of many and of one, `GroupedList`, a tree of one pick). A list opts out of a row only by naming it and
-  why in that file; the opt-outs: a list of one pick (`selectionOfOne`, an `OptionList` without `selection`) has no
-  toggle, no range (Shift press, Shift with Mod, Shift+↑↓, Shift+Home and Shift+End: a move) and takes no Mod+A; a tree
-  of one pick takes no Escape (the host's); an `OptionList` is a layer, its Escape the dismissal (it closes, the
-  selection kept); an `OptionList` of one picks on any click (a ⌃-press and another button send none). A new list that
-  takes the grammar joins the table. Why: each list's own tests covered what its author remembered, and three lists
-  shipped without Shift+↑↓.
+  that end; a disabled row never taken, by a range by keys or a press, Mod+A or a Shift press with no anchor; a range to
+  an end and Mod+A said, read from the announcer, once a gesture, and Shift+↑↓ and a press not; Mod+A; Escape's clear
+  and its return; a Mac's ⌃-press; another button; a repeat and an IME's key; a text field's keys), run by real events
+  against every list that takes the grammar (`_test/grammar.test.tsx`: `Tree`, `VirtualList`, `OptionList` of many and
+  of one, `GroupedList`, a tree of one pick; each list's own `said` words besides). A list opts out of a row only by
+  naming it and why in that file; the opt-outs: a list of one pick (`selectionOfOne`, an `OptionList` without
+  `selection`) has no toggle, no range (Shift press, Shift with Mod, Shift+↑↓, Shift+Home and Shift+End: a move; nothing
+  counted) and takes no Mod+A; a tree of one pick takes no Escape (the host's); an `OptionList` is a layer, its Escape
+  the dismissal (it closes, the selection kept); an `OptionList` of one picks on any click (a ⌃-press and another button
+  send none). A new list that takes the grammar joins the table. Why: each list's own tests covered what its author
+  remembered, and three lists shipped without Shift+↑↓.
 - **Not here**: how members are drawn (the lists', styles, from `value`: the port's, read through the list's
   `ListSelection`), a hover the app sets (the lists'), ranges on a canvas (a canvas has no order: Shift adds, Mod
   toggles, the app's binding).
@@ -110,6 +120,7 @@ DOM-free models; nothing here draws (a list draws its members, an app its canvas
 | ----------------------- | --------------------- | ---------------------------------- | ----------------- |
 | `selectOne`             | `set([key])`          | a click selects what was pressed   | the app's         |
 | `disabled`              | none                  | every row can be selected          | the app's         |
+| `said`                  | `DefaultRangeSaid`    | generic words for any app          | the app's words   |
 | Shift with no anchor    | a click               | nothing to range from              | none              |
 | `KeyPlatform.mac` (Mod) | detected (⌘ on a Mac) | the platform's own key             | a forced platform |
 | `PickPath` `level`      | the finest level      | a click lands on what was under it | any level         |

@@ -8,6 +8,13 @@
 // "@molstar/ui/dom"`. Named re-exports only (no `export *`: the cycle rule).
 
 export {
+  type AnnounceOptions,
+  type AnnounceOwner,
+  AnnouncerAttribute,
+  announce,
+  type Politeness,
+} from './announce.js';
+export {
   Dynamic,
   For,
   Match,

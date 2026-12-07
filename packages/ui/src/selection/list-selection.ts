@@ -5,11 +5,14 @@
  */
 
 // The grammar (selection §1): one selection the app owns, reached through a port; a `ListSelection` per list says what
-// the person did to it. DOM-free: an event is anything with the fields read.
+// the person did to it. DOM-free: an event is anything with the fields read; a range's count goes to the announcer
+// from the focused element (a key's gesture: the list has the focus), which says nothing without a document.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { chordMatches, isMac, type KeyEventLike, typesText } from '../commands/keys.js';
 import type { KeyChord } from '../commands/types.js';
+import { announce } from '../dom/announce.js';
+import { deepActiveElement } from '../dom/focus.js';
 
 /** The app's selection, as a list sees it (selection §1): read, replaced whole, cleared. */
 export interface SelectionPort<K> {
@@ -37,7 +40,15 @@ export interface ListSelectionOptions<K> {
    * (selection §1). None by default.
    */
   disabled?: (key: K) => boolean;
+  /**
+   * The words a range to an end or Mod+A says: how many rows are selected (selection §1, the announcer). Default
+   * `DefaultRangeSaid` ("998 selected"); the app's words where it has them ("998 residues selected").
+   */
+  said?: (count: number) => string;
 }
+
+/** A range's words in generic English (selection §1): "998 selected". */
+export const DefaultRangeSaid = (count: number): string => `${count} selected`;
 
 /**
  * One list's gestures on the app's selection (selection §1): click, toggle (Mod), extend (Shift, Shift+↑↓), all
@@ -48,6 +59,7 @@ export class ListSelection<K> {
   readonly #rows: () => readonly K[];
   readonly #selectOne: ((key: K) => void) | undefined;
   readonly #disabled: ((key: K) => boolean) | undefined;
+  readonly #said: (count: number) => string;
   #anchor: K | undefined = undefined;
   /**
    * The list's own last call (selection §1): the port's value when it was made (`#before`: its set may land later) and
@@ -62,6 +74,16 @@ export class ListSelection<K> {
     this.#rows = options.rows;
     this.#selectOne = options.selectOne;
     this.#disabled = options.disabled;
+    this.#said = options.said ?? DefaultRangeSaid;
+  }
+
+  /**
+   * A range made by a gesture says how many rows it asked for, once (selection §1: the port may land another); nothing
+   * for a click (-1) or none taken (an empty or all-disabled list). From the focus: a list in a modal is heard in it.
+   */
+  #say(count: number): void {
+    if (count > 0)
+      announce(this.#said(count), { from: typeof document === 'undefined' ? undefined : deepActiveElement() });
   }
 
   /** The rows from `lo` to `hi` a range or Mod+A takes: every one but the disabled, one array (selection §1). */
@@ -130,25 +152,36 @@ export class ListSelection<K> {
    * filter hides or a change from outside forgot, makes it a click; a `key` not shown changes nothing (selection §1).
    */
   extend(key: K): void {
+    this.#extend(key);
+  }
+
+  /**
+   * `extend`, returning how many rows the range asked the port for (its `set`; the app's port may land another); -1
+   * when it was a click or the key is not shown (nothing set).
+   */
+  #extend(key: K): number {
     const rows = this.#rows();
     const b = rows.indexOf(key);
-    if (b < 0) return;
+    if (b < 0) return -1;
     const anchor = this.anchor;
     const a = anchor === undefined ? -1 : rows.indexOf(anchor);
     if (a < 0) {
       // no anchor: a click, never on a disabled row
       if (!this.#disabled?.(key)) this.click(key);
-      return;
+      return -1;
     }
-    this.#set(a <= b ? this.#take(rows, a, b) : this.#take(rows, b, a));
+    const keys = a <= b ? this.#take(rows, a, b) : this.#take(rows, b, a);
+    this.#set(keys);
+    return keys.length;
   }
 
   /**
    * A Shift+↑↓ (Shift+Home, Shift+End) move from the row `from` to the row `to` (selection §1): `extend(to)`, the
    * anchor first set to `from` when there is none shown (the range starts where the focus was). `from` undefined or not
-   * shown: `extend(to)` alone.
+   * shown: `extend(to)` alone. `end`: a Shift+Home or Shift+End, whose range says how many rows it selected (`said`);
+   * a Shift+↑↓ (a row a step) says nothing.
    */
-  extendFrom(from: K | undefined, to: K): void {
+  extendFrom(from: K | undefined, to: K, end = false): void {
     const rows = this.#rows();
     const anchor = this.anchor;
     const anchored = anchor !== undefined && rows.indexOf(anchor) >= 0;
@@ -156,13 +189,20 @@ export class ListSelection<K> {
       this.#anchor = from;
       this.#own(undefined);
     }
-    this.extend(to);
+    const count = this.#extend(to);
+    if (end) this.#say(count);
   }
 
   /** The shown rows, in their order: a copy (the app may keep what it is given; the rows are the list's). */
   all(): void {
+    this.#all();
+  }
+
+  #all(): number {
     const rows = this.#rows();
-    this.#set(this.#take(rows, 0, rows.length - 1));
+    const keys = this.#take(rows, 0, rows.length - 1);
+    this.#set(keys);
+    return keys.length;
   }
 
   /** Clears the selection and the anchor; false when already empty, so Escape goes on to the next rung (keys K2). */
@@ -187,7 +227,8 @@ export class ListSelection<K> {
   }
 
   /**
-   * A keydown to its call (selection §1): Mod+A all, Escape `escape`; true when taken. Never taken, as the command
+   * A keydown to its call (selection §1): Mod+A all (how many it selected said, `said`), Escape `escape`; true when
+   * taken. Never taken, as the command
    * manager's keys (commands §6.1): a text field's keys, an IME's (composing, `Process`), a repeat, a key another
    * handler took (`defaultPrevented`).
    */
@@ -196,7 +237,7 @@ export class ListSelection<K> {
     const path = e.composedPath?.();
     if (typesText(path?.length ? path[0] : e.target)) return false;
     if (chordMatches(SelectAll, e, mac)) {
-      this.all();
+      this.#say(this.#all());
       return true;
     }
     if (chordMatches(Escape, e, mac)) return this.escape();

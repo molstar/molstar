@@ -73,6 +73,8 @@ export interface GroupedListProps<R> {
   readonly selection?: SelectionPort<string>;
   /** A click's selection of one, when the app's differs (`ListSelectionOptions.selectOne`). */
   readonly selectOne?: (key: string) => void;
+  /** A range's words: how many rows it selected (`ListSelectionOptions.said`; default "998 selected"). */
+  readonly said?: (count: number) => string;
   /** The hovered row, the app's (list §3): written on a pointer over a row, read back to light the row it names. */
   readonly hovered?: State<string | undefined>;
   /** Enter and a double-click: what the row opens elsewhere (a view of its own). Without it Enter presses the row. */
@@ -137,7 +139,12 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
   // What this list wrote to `hovered`: cleared when its row leaves the rows, and when the list goes (list §3)
   const hover = props.hovered ? new HoverWriter(props.hovered) : undefined;
   const selection = props.selection
-    ? new ListSelection<string>({ port: props.selection, rows: () => shownRows, selectOne: props.selectOne })
+    ? new ListSelection<string>({
+        port: props.selection,
+        rows: () => shownRows,
+        selectOne: props.selectOne,
+        said: props.said,
+      })
     : undefined;
 
   // The window: `listWindow`'s over the column's offsets (list §2), its policy every list's (ahead of a scroll at its
@@ -777,7 +784,12 @@ export function GroupedList<R>(props: GroupedListProps<R>) {
             while (j >= 0 && j < navKeys.length && navKeys[j].charCodeAt(0) !== 114 /* r */) j += by;
             if (j < 0 || j >= navKeys.length) return;
             nav.focusIndex(j);
-            selection.extendFrom(k?.charCodeAt(0) === 114 ? k.slice(2) : undefined, navKeys[j].slice(2));
+            // an end's range says its count (selection §1)
+            selection.extendFrom(
+              k?.charCodeAt(0) === 114 ? k.slice(2) : undefined,
+              navKeys[j].slice(2),
+              typeof step === 'string',
+            );
           },
         });
         nav.tree(el);

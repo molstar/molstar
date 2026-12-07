@@ -6,10 +6,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { classes } from './_generated/shell.module.css.js';
 import {
+  announce,
   DomHost,
-  effect,
+  follow,
   eventTarget,
   flush,
   focusables,
@@ -69,15 +69,16 @@ export const DockIdleMs = 200;
 const Pressable = '[data-msui-view] > header, [data-rail-button], [data-edge-button], [role="tab"], [data-band-end]';
 
 /**
- * The drag's one listener (shell §3.10): made once with the desktop layout. Returns the polite status that says where a
- * drop went, and, once the drag's chunk loaded, the overlay beside it.
+ * The drag's one listener (shell §3.10): made once with the desktop layout. Where a drop went is said by the announcer
+ * (dom §7). Returns its place in the shell (an empty, hidden mark) and, once the drag's chunk loaded, the overlay
+ * beside it.
  */
 export function DockDrag(props: { shell: ShellModel }) {
   const { shell } = props;
   const t = shell.labels;
   const owner = requireScope('DockDrag');
-  const live = (<div class={classes.live} role="status" aria-live="polite" />) as HTMLElement;
-  const doc = live.ownerDocument;
+  const place = (<span hidden data-dock-place="" />) as HTMLElement;
+  const doc = place.ownerDocument;
   const win = doc.defaultView;
 
   let press: Press | undefined;
@@ -88,12 +89,10 @@ export function DockDrag(props: { shell: ShellModel }) {
   /** The pointer of a drag cancelled while still down: its release's click is the drag's too. */
   let cancelled: number | undefined;
 
-  const shellRoot = () => live.closest<HTMLElement>('[data-msui-shell]') ?? undefined;
-  const say = (text: string) => {
-    live.textContent = text;
-  };
-  // what the shell says itself (a view the person hid, with its way back)
-  effect(shell.said, (s) => s && say(s.text));
+  const shellRoot = () => place.closest<HTMLElement>('[data-msui-shell]') ?? undefined;
+  const say = (text: string) => announce(text, { scope: owner, from: place });
+  // what the shell says itself (a view the person hid, with its way back); what it said before is not said again
+  follow(shell.said, (s, first) => !first && s && say(s.text));
   const movable = (source: DockSource, ignoreLock = false) => {
     const views = viewsOf(shell, source.dragged);
     return views.length > 0 && views.every((v) => shell.mayMove(v, ignoreLock));
@@ -130,8 +129,8 @@ export function DockDrag(props: { shell: ShellModel }) {
         },
       }),
     );
-    // beside the status, in the shell (the overlay covers its containing block)
-    live.before(session.root);
+    // beside its mark, in the shell (the overlay covers its containing block)
+    place.before(session.root);
     // what lists Move to (the palette's presets) is made again
     moveToArrived(shell);
     return session;
@@ -396,10 +395,10 @@ export function DockDrag(props: { shell: ShellModel }) {
   return early ? (
     <>
       {early.root}
-      {live}
+      {place}
     </>
   ) : (
-    live
+    place
   );
 }
 

@@ -10,6 +10,8 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { flush, flushFrame, render } from '../../dom/index.js';
+import { flushAnnouncements } from '../../dom/announce.js';
+import { announcerRegion } from '../../testing/announcer.js';
 import { Stage, ToolChip } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { dockLoader } from '../dock-load.js';
@@ -28,6 +30,9 @@ let mounted: Mounted | undefined;
 afterEach(() => {
   mounted?.dispose();
   mounted = undefined;
+  // what a test said is not the next one's (the announcer's region is the document's)
+  flushAnnouncements();
+  announcerRegion()?.remove();
 });
 
 /** Files and Properties at the left, Notes and Outline in the rail's group; every view moves unless said. */
@@ -52,7 +57,11 @@ function pointer(type: string, x: number, y: number, pointerType = 'mouse', butt
 const tab = (m: Mounted, title: string) => m.qa('[role="tab"]').find((t) => t.textContent?.includes(title))!;
 const railButton = (m: Mounted, title: string) => m.railButton(title)!;
 const overlay = (m: Mounted) => m.q('[data-msui-dock]')!;
-const status = (m: Mounted) => m.q('[role="status"][aria-live="polite"]')?.textContent;
+/** What the announcer said last (dom §7): its last message of the frame. */
+const status = (_m: Mounted) => {
+  flushAnnouncements();
+  return announcerRegion()?.lastElementChild?.textContent ?? '';
+};
 const groupOf = (m: Mounted, ref: string) => findView(m.shell.layout.value, ref)!.group;
 
 /** Press at `from`, past the slop, to `to` (the layout checked unchanged on the way); then release and click. */
@@ -1013,6 +1022,8 @@ describe('dock-drag: what starts nothing, what moves nothing', () => {
     expect(status(m)).toBe('The layout is locked');
     up(m, tab(m, 'Files'), [790, 200]);
     const fixed = mount({ locked: true }, { properties: { moves: true } });
+    // the document's one announcer: what the first shell said is not the second's
+    announcerRegion()?.remove();
     drag(fixed, tab(fixed, 'Files'), [40, 16], [790, 200], false);
     expect(status(fixed)).toBe('');
   });

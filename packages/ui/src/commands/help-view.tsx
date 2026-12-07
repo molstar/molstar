@@ -10,7 +10,7 @@ import { derive, KeyedSelector, type ReadonlyState } from '@molstar/core/reactiv
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import { Select } from '../components/select/select.js';
-import { type Child, For, Show, timeout } from '../dom/index.js';
+import { announce, type Child, For, follow, requireScope, Show, timeout } from '../dom/index.js';
 import { ViewEmpty, ViewHeading, ViewStack } from '../shell/view-frame.js';
 import { classes } from './_generated/help-view.module.css.js';
 import { chordFromEvent, chordId, chordKeys } from './keys.js';
@@ -153,6 +153,10 @@ export function HelpView(props: {
 }) {
   const l = { ...DefaultHelpLabels, ...props.labels };
   const model = props.keys;
+  // what a change did, said by the announcer (dom §7)
+  const owner = requireScope('HelpView');
+  let view: HTMLElement | undefined;
+  follow(model.said, (t, first) => !first && announce(t, { scope: owner, from: view }));
   const contexts = model.manager.contexts;
   const shownContexts = derive([contexts.registered, model.query], (list) => {
     const taken = list.filter((c) => model.matches(`${c.title} ${c.caption ?? ''}`));
@@ -191,7 +195,7 @@ export function HelpView(props: {
     [searching, model.areas, tables, groups, everywhere, intro],
     (s, a, t, g, e, i) => s && !a.length && !t.length && !g.length && !e && !i,
   );
-  return (
+  view = (
     <ViewStack class={classes.help}>
       <Show when={conflicts}>
         {(list) => (
@@ -292,12 +296,10 @@ export function HelpView(props: {
             </div>
           )}
         </Show>
-        <span class={classes.srOnly} role="status" aria-live="polite">
-          {model.said}
-        </span>
       </section>
     </ViewStack>
-  );
+  ) as HTMLElement;
+  return view;
 }
 
 /** An area's commands under its title and scope ("Camera · on the canvas"). */

@@ -10,6 +10,8 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../dom/index.js';
+import { flushAnnouncements } from '../../dom/announce.js';
+import { announcerRegion } from '../../testing/announcer.js';
 import { axeViolations } from '../../testing/axe.js';
 import { HelpView } from '../help-view.js';
 import { KeysModel } from '../keys-model.js';
@@ -103,7 +105,9 @@ describe('the help view', () => {
     expect(p.container.querySelector('[aria-label="Shortcut conflicts"]')?.textContent).toContain(
       'Next step and Reset camera',
     );
-    expect(p.container.querySelector('[role="status"]')?.textContent).toContain('also used by Next step');
+    // said by the announcer (dom §7)
+    flushAnnouncements();
+    expect(announcerRegion()?.textContent).toContain('also used by Next step');
     p.button(p.row('Reset camera'), 'Reset').click();
     flush();
     expect(p.manager.shortcut(p.manager.get('reset')!)).toEqual({ key: 'r', alt: true });
@@ -203,7 +207,8 @@ describe('the help view', () => {
     dispose = render(() => <HelpView keys={keys} />, container);
     keys.clear('next');
     flush();
-    expect(container.querySelector('[role="status"]')?.textContent).toBe('Suivant : aucune touche.');
+    flushAnnouncements();
+    expect(announcerRegion()?.lastElementChild?.textContent).toBe('Suivant : aucune touche.');
   });
 
   it('is accessible (axe), changing keys too', async () => {
