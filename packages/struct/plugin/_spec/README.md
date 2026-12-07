@@ -2422,10 +2422,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   background equal to the shown one is the model's own draw; another is the engine's, taken, and the shown one drawn
   over it again), so the model stays the one owner of what is drawn again, saved and undone. Why: a write the model
   missed is undone by its next draw (a MolViewSpec's white background drawn black). Two items read from the canvas are
-  not what was asked, so the look keeps or completes its own: an effect this device cannot draw (`drawn.unsupported`:
-  the engine turns it off, whatever the write asked) keeps the look's value, and the effects' order is the effects' own
-  (`drawn.order`'s defaults) where the write names none (a reset to the defaults). An effect the canvas does not list
-  needs nothing: the canvas keeps its value aside and reads it back as given (`EffectList.apply`).
+  not taken: an effect this device cannot draw (`drawn.unsupported`: the engine turns it off, whatever the write asked)
+  keeps the look's value, `drawn` read in the same step (the engine tells a new backend and its settings at once; the
+  view code loaded, it is read synchronously), and the effects' order stays the look's (a person's or a session's, drawn
+  again over the write's: a reset writes each effect's own order, a change no one made). An effect the canvas does not
+  list needs nothing: the canvas keeps its value aside and reads it back as given (`EffectList.apply`).
 - **What the canvas draws** (`models.canvas.drawn`, `CanvasDrawn`; none while no view is attached): the effects the main
   view's canvas lists and the optional passes its context composes (the canvas's own, `Canvas3D.effects` and the
   context's pass registry: the engine's lists stay empty for a canvas attached to it), why the device cannot draw a

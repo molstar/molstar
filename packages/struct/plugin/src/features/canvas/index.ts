@@ -221,11 +221,14 @@ export const CanvasFeature: StructFeature = {
     const device = () => ({ ...PD.getDefaultValues(DeviceParams), ...ctx.settings[DeviceArea] }) as DeviceSettings;
     // what writes a view loads with the first view (a plugin with no view never needs it); settle waits for it
     let props: Promise<typeof import('./view-props.js')> | undefined;
+    /** The view code once loaded: what the canvas draws is read at once then (an event's step sees it). */
+    let loaded: typeof import('./view-props.js') | undefined;
     let pending = 0;
     const changed = new Set<() => void>();
     const viewProps = <T>(f: (m: typeof import('./view-props.js')) => T) => {
       pending += 1;
-      return (props ??= import('./view-props.js')).then(f).finally(() => {
+      props ??= import('./view-props.js').then((m) => (loaded = m));
+      return props.then(f).finally(() => {
         pending -= 1;
         for (const fn of changed) fn();
       });
@@ -262,9 +265,13 @@ export const CanvasFeature: StructFeature = {
       const v = ctx.views.value[0];
       drawnView = v;
       if (!v) return model.setDrawn(undefined);
-      void viewProps(({ drawnOf }) => {
+      const read = ({ drawnOf }: typeof import('./view-props.js')) => {
         if (drawnView === v) model.setDrawn(drawnOf(v.canvas.canvas3d, v.canvas.context, device().displayRange));
-      });
+      };
+      // read at once once the view code is in: the engine tells a new backend and its settings in one step, and the
+      // settings' handler reads what the new device draws
+      if (loaded) read(loaded);
+      else void viewProps(read);
     };
     let drawnSubs: { unsubscribe(): void }[] = [];
     const followDrawn = () => {
@@ -316,6 +323,8 @@ export const CanvasFeature: StructFeature = {
         // a new graphics context (another backend, a restore) draws what its device can
         if (e.kind === 'backend' || e.kind === 'context-restored') refreshDrawn();
         if (e.kind !== 'settings' || !engine.canvas3d) return;
+        // what the canvas draws now (another device may have come with this step's backend)
+        if (loaded) refreshDrawn();
         const now = model.committedLook(DefaultView).value;
         const read = lookOf(engine.canvas3d.props);
         const shown = model.shownBackground(DefaultView).value;
@@ -332,17 +341,19 @@ export const CanvasFeature: StructFeature = {
             marking: 'adaptive' in now.marking ? { ...marking, adaptive: now.marking.adaptive } : marking,
           };
         }
+        // the effects' order is the person's or a session's, never an engine write's (a reset to the defaults would
+        // write the listed effects' own order into the look: a change no one made)
+        const { effectOrder: written, ...rest } = next;
+        next = now.effectOrder ? { ...rest, effectOrder: now.effectOrder } : rest;
+        // the look's order drawn again over another the write put on the canvas
+        const order = !sameLook(written ?? {}, now.effectOrder ?? {});
         const drawn = model.drawn.value;
-        if (drawn) {
-          // the order over the effects the canvas lists: theirs where the write names none (a reset to the defaults)
-          const own = drawn.order ? PD.getDefaultValues((drawn.order as PD.Group<PD.Params>).params) : {};
-          next = { ...next, effectOrder: { ...own, ...next.effectOrder } };
-          // an effect this device cannot draw reads off whatever was asked (the engine turns it off): the look's kept
+        // an effect this device cannot draw reads off whatever was asked (the engine turns it off): the look's kept
+        if (drawn)
           for (const [section, id] of Object.entries(LookEffectIds))
             if (drawn.unsupported[id]) next = { ...next, [section]: now[section as keyof typeof LookEffectIds] };
-        }
         if (!sameLook(now, next)) model.setLook(DefaultView, next);
-        else if (shown !== undefined && !own) draw();
+        else if ((shown !== undefined && !own) || order) draw();
       }),
     );
     // without the settings feature the device keeps its defaults

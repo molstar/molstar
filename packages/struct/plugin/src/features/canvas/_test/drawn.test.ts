@@ -103,6 +103,31 @@ describe("an engine-side write keeps the look's effects", () => {
     expect(standIn.props.postprocessing.occlusion.name).toBe('on');
   });
 
+  it('a fallback to a backend that cannot draw occlusion, told with its settings in one step: the look keeps it', async () => {
+    const blocked = new Set<unknown>();
+    const standIn = await attached({
+      effects: DefaultCanvasEffects,
+      passes: DefaultPasses,
+      graphics: { backend: 'webgl2', unsupported: (code) => blocked.has(code) },
+    });
+    await q!.commands.run('canvas.set', { look: { occlusion: { on: true } } });
+    await q!.settle();
+    expect(q!.models.canvas.drawn.value!.unsupported).toEqual({});
+    const revision = q!.models.canvas.revision;
+    // the new device cannot draw occlusion: the engine tells the backend, then its settings, in one step
+    for (const c of OcclusionProducer.programs) blocked.add(c);
+    const engine = q!.host.engine;
+    standIn.canvas3d.setProps({ postprocessing: { ...standIn.props.postprocessing } });
+    expect(standIn.props.postprocessing.occlusion.name).toBe('off');
+    engine.events.canvas3d.backendChanged.next(void 0);
+    engine.events.canvas3d.settingsUpdated.next(void 0);
+    expect(q!.models.canvas.drawn.value!.unsupported.occlusion).toBeDefined();
+    expect(q!.models.canvas.look().value.occlusion.on).toBe(true);
+    await q!.settle();
+    expect(q!.models.canvas.look().value.occlusion.on).toBe(true);
+    expect(q!.models.canvas.revision).toBe(revision);
+  });
+
   it('an effect this device cannot draw reads off whatever was asked: the look keeps its own', async () => {
     const standIn = await attached({ effects: DefaultCanvasEffects, passes: DefaultPasses, graphics: NoOcclusion });
     await q!.commands.run('canvas.set', { look: { occlusion: { on: true }, outline: { on: true } } });
@@ -135,7 +160,7 @@ describe("the effects' order in the look (`effectOrder`, the canvas's `postproce
     expect(bad).toMatchObject({ ok: false, code: 'invalid', message: 'The order of "sharpening" is not a number' });
   });
 
-  it("an older look (none) is read with today's order; an engine write to the defaults fills the listed effects' own", async () => {
+  it("an older look (none) is read with today's order; an engine write never writes the order into the look", async () => {
     const standIn = await attached({ effects: DefaultCanvasEffects });
     // a look saved before the order, read over the defaults (a session, a step: `patchLook(lookDefaults, saved)`)
     const { effectOrder: _, ...older } = engineLook();
@@ -147,12 +172,19 @@ describe("the effects' order in the look (`effectOrder`, the canvas's `postproce
       postprocessing: { ...standIn.props.postprocessing, priority: { sharpening: -30 } },
     };
     expect(propsOfLook(read, now).postprocessing?.priority).toEqual({});
-    // the engine resetting the canvas to the defaults (an empty order): the look reads the effects' own order
+    // the engine resetting the canvas to the defaults (the listed effects' own order): the look's order stays, no change
+    const revision = q!.models.canvas.revision;
+    const own: Record<string, number> = {};
+    for (const e of DefaultCanvasEffects) if ('stage' in e) own[e.id] = e.order;
+    q!.host.engine.setCanvas3DProps({ postprocessing: { ...standIn.props.postprocessing, priority: own } });
+    await q!.settle();
+    expect(q!.models.canvas.look().value.effectOrder).toEqual({});
+    expect(q!.models.canvas.revision).toBe(revision);
+    // a person's order stays through a reset too, drawn again
     await q!.commands.run('canvas.set', { look: { effectOrder: { sharpening: -30 } } });
     q!.host.engine.setCanvas3DProps({ postprocessing: { ...standIn.props.postprocessing, priority: {} } });
     await q!.settle();
-    const own: Record<string, number> = {};
-    for (const e of DefaultCanvasEffects) if ('stage' in e) own[e.id] = e.order;
-    expect(q!.models.canvas.look().value.effectOrder).toEqual(own);
+    expect(q!.models.canvas.look().value.effectOrder).toEqual({ sharpening: -30 });
+    expect(standIn.props.postprocessing.priority).toEqual({ sharpening: -30 });
   });
 });
