@@ -81,6 +81,31 @@ describe('Scene', () => {
     expect(hidden.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it("a keyboard press on an eye keeps the focus on that row's eye, though its name flips", async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const eyeOf = () => rowOfNode(comp.id).querySelector<HTMLButtonElement>('button[aria-pressed]')!;
+    for (const k of [' ', 'Enter']) {
+      const before = eyeOf();
+      before.focus();
+      expect(document.activeElement).toBe(before);
+      // a button's key is its click (the browser's), the tree's keys leave it alone
+      const e = key(before, k);
+      if (!e.defaultPrevented) before.click();
+      await settle();
+      const active = document.activeElement as HTMLElement | null;
+      expect(active, k).toBe(eyeOf());
+      expect(active?.getAttribute('aria-label')).toMatch(new RegExp(`^(Hide|Show) ${label}$`));
+    }
+    // Space on the row itself shows or hides it, the focus staying on the row
+    const row0 = rowOfNode(comp.id);
+    row0.focus();
+    key(row0, ' ');
+    await settle();
+    expect(rowOfNode(comp.id).contains(document.activeElement)).toBe(true);
+  });
+
   it('the "…" of a component opens its menu: Focus, Rename, Remove; F-COMP: Rename in place', async () => {
     // the viewer's own container only: a menu left in the shared document by another file is not this one's
     await open();
