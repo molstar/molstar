@@ -191,3 +191,7 @@
   longer writes VP8, which QuickTime Player cannot play. Past the browser's H.264 the H.264 WASM encoder renders it (up
   to 4096 × 2304 at its level's rate), Quality mapped to its quantization and what it cannot use said. The saved file
   sits on the footer's row with Save again and its clear button (`ActionFooter`'s `dismiss` and `secondary.shown`).
+- `PD.Group` can name the boolean that switches it on and off (`switchedBy`); graphics' illumination params use it.
+  `@molstar/ui`'s params form draws such a group as one switch row, its other params behind the sliders button and
+  none while off. Struct\*'s Lighting and effects shows Illumination as one row like Fog, without a "Turn on
+  Illumination" reason under each row. The classic UI is unchanged.
