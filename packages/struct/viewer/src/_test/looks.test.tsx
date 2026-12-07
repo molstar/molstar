@@ -123,7 +123,9 @@ function v5Items(): { path: string; param?: PD.Any }[] {
  * style's variant), or why it is not the card's. Look items are the engine's own params (`same`), or the same with the
  * label in sentence case (`relabelled`).
  */
-const V5Rows: Readonly<Record<string, readonly [string, string, ('same' | 'variant' | 'relabelled')?] | { not: string }>> = {
+const V5Rows: Readonly<
+  Record<string, readonly [string, string, ('same' | 'variant' | 'relabelled')?] | { not: string }>
+> = {
   animate: ['controls', 'animate', 'same'],
   'camera.mode': ['camera', 'projection', 'same'],
   'camera.helper': ['controls', 'cameraHelper', 'same'],

@@ -172,7 +172,8 @@ describe('the canvas settings read in sentence case', () => {
       for (const p of Object.values(params) as PD.Any[]) {
         if (p.label) labels.push(p.label);
         if (p.type === 'group') walk(p.params);
-        if (p.type === 'mapped') for (const g of Object.values(p.map ?? {})) walk((g as PD.Group<PD.Params>).params ?? {});
+        if (p.type === 'mapped')
+          for (const g of Object.values(p.map ?? {})) walk((g as PD.Group<PD.Params>).params ?? {});
       }
     };
     for (const s of m.card.sections.filter((s) => !s.device)) {
