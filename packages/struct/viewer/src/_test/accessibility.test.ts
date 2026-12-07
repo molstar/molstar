@@ -195,9 +195,11 @@ describe('the shell, by axe', () => {
 
   // The canary of the copy above (ui's dom § Tests: canaries): planted inside an open view, under the shell root's
   // `overflow: hidden` (jsdom's sizeless box) and under one of their own, a name without its visible words and an
-  // unnamed button are reported by a run over the whole viewer. Why: the copy went blind there once and every run here
-  // stayed green; this fails when it reports nothing.
-  it('the canary: violations planted in an open view, under the clipping root, are reported', async () => {
+  // unnamed button are reported by a run over the whole viewer. Why: a check that reports nothing passes every state;
+  // this fails then. Medium (a run over the whole viewer, a second or more): ui's own canary is the quick one.
+  it('the canary: violations planted in an open view, under the clipping root, are reported', {
+    tags: ['medium'],
+  }, async () => {
     await open('settings');
     const frame = viewer.root.querySelector('[data-msui-view]');
     expect(frame).not.toBeNull();
