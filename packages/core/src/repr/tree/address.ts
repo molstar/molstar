@@ -13,12 +13,17 @@
 // node(s) before it by kind and params (plain child selection); a caller's form resolver table gives a form kind
 // another meaning (a range, an item, a rect), whose result may be no nodes at all.
 //
-//   address = "/" | ("/" step)+ ["/*"]
-//   step    = id | form
-//   form    = "(" head value* (":" key value)* ")"
-//   head    = kind | operator
-//   value   = atom | list | form | address
-//   list    = "[" value* "]"
+//   address  = "/" | ("/" step)+ ["/*"]
+//   relative = ("." ("/" step)* | ".." ("/" "..")* ("/" step)*) ["/*"]
+//   step     = id | form
+//   form     = "(" head value* (":" key value)* ")"
+//   head     = kind | operator
+//   value    = atom | list | form | address
+//   list     = "[" value* "]"
+//
+// A relative address (`.`, `./a`, `../c`) is read only where a reader asks for it (`relative`): it names a node from its
+// holder, the node whose value holds it, and is resolved against the holder's address (`resolveRelative`). Every other
+// reader refuses it, so a relative pattern never reaches one that reads its segments as from the root.
 //
 // Positional values (a form's `args`) come before its keyword params: an expression's operands (`(> (prop b) 60)`),
 // which the language reading the form accepts or refuses; operator symbols (`OperatorKinds`) are heads too.
@@ -26,8 +31,8 @@
 // Resolution, matching and selection are select.ts's.
 //
 // Forms are read here by their own small reader (the tree knows no codec; the S-expression codec reads an address
-// word through this one); values may be lists, strings and addresses; atoms are atoms.ts's (a word that parses as a JavaScript number is a number), relative addresses wait for definitions, and
-// selection takes a form-resolver table.
+// word through this one); values may be lists, strings and addresses; atoms are atoms.ts's (a word that parses as a
+// JavaScript number is a number), and selection takes a form-resolver table.
 
 import { fromBase64 } from '../../util/base64.js';
 import {
@@ -70,10 +75,15 @@ export type Address = readonly string[];
 /** One step of an address pattern: an id, or a query form (a node with a kind and params, no id, no children). */
 export type Segment = string | Node;
 
-/** An address, or with `subtree` every address it is a prefix of (`/a/*`); with forms among its segments, a set. */
+/**
+ * An address, or with `subtree` every address it is a prefix of (`/a/*`); with forms among its segments, a set. With
+ * `up` it is relative: `up` steps up from its holder (`..` each, `.` none), then its segments.
+ */
 export interface AddressPattern {
   readonly segments: readonly Segment[];
   readonly subtree: boolean;
+  /** Absent for an address from the root; else how many `..` steps open it (`.` is 0). */
+  readonly up?: number;
 }
 
 type Code = keyof typeof TreeIssues.codes;
@@ -105,6 +115,19 @@ export function isExactAddress(pattern: AddressPattern): boolean {
  * throws.
  */
 export function printAddress(segments: readonly Segment[], subtree = false, atoms: AtomsDialect = 'strings'): string {
+  const path = printSegments(segments, atoms);
+  return subtree ? `${path}/*` : path || '/';
+}
+
+/** A pattern's canonical text, relative or not: `./a`, `../../c/*`, `.`, `/a/b`. */
+export function printPattern(pattern: AddressPattern, atoms: AtomsDialect = 'strings'): string {
+  const { up } = pattern;
+  if (up === undefined) return printAddress(pattern.segments, pattern.subtree, atoms);
+  const head = up === 0 ? '.' : Array.from({ length: up }, () => '..').join('/');
+  return `${head}${printSegments(pattern.segments, atoms)}${pattern.subtree ? '/*' : ''}`;
+}
+
+function printSegments(segments: readonly Segment[], atoms: AtomsDialect): string {
   let path = '';
   for (const s of segments) {
     if (typeof s === 'string') {
@@ -116,7 +139,7 @@ export function printAddress(segments: readonly Segment[], subtree = false, atom
       path += `/${printForm(s, atoms)}`;
     }
   }
-  return subtree ? `${path}/*` : path || '/';
+  return path;
 }
 
 /** A query form on one line: `(range :from 94 :to 292)`. */
@@ -201,6 +224,9 @@ export function patternIssue(pattern: AddressPattern): Issue | undefined {
   if (!Array.isArray(segments) || typeof pattern.subtree !== 'boolean')
     return issue('repr.tree.address.syntax', 'A pattern is {segments, subtree}');
   if (segments.length > MaxDepth) return issue('repr.tree.address.depth_exceeded', `More than ${MaxDepth} segments`);
+  const { up } = pattern;
+  if (up !== undefined && !(Number.isInteger(up) && up >= 0 && up <= MaxDepth))
+    return issue('repr.tree.address.syntax', 'A relative pattern steps up a count of levels');
   for (let i = 0; i < segments.length; i++) {
     const s: unknown = segments[i];
     if (typeof s === 'string') {
@@ -216,17 +242,38 @@ export function patternIssue(pattern: AddressPattern): Issue | undefined {
 
 // ---- reading ----
 
+/** How an address text is read. */
+export interface ParseAddressOptions {
+  /** The dialect of a form's words (`strings` by default). */
+  readonly atoms?: AtomsDialect;
+  /**
+   * Read a relative address too (`.`, `./a`, `../c`), its pattern with `up`; by default one is
+   * `repr.tree.address.relative`, so a reader that reads segments from the root never meets one.
+   */
+  readonly relative?: boolean;
+}
+
 /**
- * `/`, `/a/b`, `/a/b/*`, `/*`, `/data/p53/(range :from 94 :to 292)`; strictly. Issues carry an offset into the text,
- * never the text. A form's words read in the dialect `atoms` (`strings` by default); id steps, kinds and keys are
- * always strings, and an address nested in a form is a string (part of this one, never an atom of its own).
+ * `/`, `/a/b`, `/a/b/*`, `/*`, `/data/p53/(range :from 94 :to 292)`; with `relative`, `.`, `./a`, `../../c/*` too;
+ * strictly. Issues carry an offset into the text, never the text. A form's words read in the dialect `atoms`
+ * (`strings` by default); id steps, kinds and keys are always strings, and an address nested in a form is a string
+ * (part of this one, never an atom of its own) and never relative.
  */
 export function parseAddress(
   text: string,
-  options: { readonly atoms?: AtomsDialect } = {},
+  options: ParseAddressOptions = {},
 ): { pattern?: AddressPattern; issues: readonly Issue[] } {
-  return parseAddressIn(text, 0, text.length, 0, options.atoms);
+  return parseAddressIn(text, 0, text.length, 0, options.atoms, options.relative);
 }
+
+/** Whether the text at `i` opens a relative address: `.` or `..`, then `/` or the end of `end`. */
+function opensRelative(text: string, i: number, end: number): boolean {
+  if (text[i] !== '.') return false;
+  const j = text[i + 1] === '.' ? i + 2 : i + 1;
+  return j === end || text[j] === '/' || Delimiter.test(text[j] ?? ' ');
+}
+
+const RelativeHint = 'a relative address (., ./a, ../c) is read where it has a holder: a ref in a tree';
 
 /** `parseAddress` of `text` between `start` and `end`, offsets into the whole text (an address word in a spec). */
 export function parseAddressIn(
@@ -235,15 +282,49 @@ export function parseAddressIn(
   end: number,
   depth = 0,
   atoms: AtomsDialect = 'strings',
+  relative = false,
 ): { pattern?: AddressPattern; issues: readonly Issue[] } {
   const fail = (code: Code, message: string, offset: number, hint?: string) => ({
     issues: [issue(code, message, offset, hint)],
   });
-  if (start >= end || text[start] !== '/') return fail('repr.tree.address.syntax', 'An address opens with /', start);
-  if (end - start === 1) return { pattern: { segments: [], subtree: false }, issues: [] };
+  let up: number | undefined;
+  let i = start;
+  if (start < end && opensRelative(text, start, end)) {
+    if (!relative)
+      return fail(
+        'repr.tree.address.relative',
+        'A relative address where one from the root is read',
+        start,
+        RelativeHint,
+      );
+    // `.`, or `..` then `/..` each
+    if (text[i + 1] === '.') {
+      up = 1;
+      i += 2;
+      while (
+        i + 2 < end &&
+        text[i] === '/' &&
+        text[i + 1] === '.' &&
+        text[i + 2] === '.' &&
+        (i + 3 === end || text[i + 3] === '/')
+      ) {
+        if (up === MaxDepth) return fail('repr.tree.address.depth_exceeded', `More than ${MaxDepth} segments`, i);
+        up++;
+        i += 3;
+      }
+    } else {
+      up = 0;
+      i += 1;
+    }
+    if (i === end) return { pattern: { segments: [], subtree: false, up }, issues: [] };
+  } else {
+    if (start >= end || text[start] !== '/')
+      return fail('repr.tree.address.syntax', 'An address opens with /, or ., or ..', start);
+    if (end - start === 1) return { pattern: { segments: [], subtree: false }, issues: [] };
+  }
   const segments: Segment[] = [];
   let subtree = false;
-  let i = start;
+  if (text[i] !== '/') return fail('repr.tree.address.syntax', 'A segment ends at / or at the end', i);
   while (i < end) {
     const from = ++i; // past a `/`
     if (text[from] === '(') {
@@ -269,7 +350,29 @@ export function parseAddressIn(
     if (i < end && text[i] !== '/') return fail('repr.tree.address.syntax', 'A segment ends at / or at the end', i);
     if (i === end - 1) return fail('repr.tree.address.syntax', 'An address does not end with /', i);
   }
-  return { pattern: { segments, subtree }, issues: [] };
+  return { pattern: { segments, subtree, ...(up !== undefined ? { up } : {}) }, issues: [] };
+}
+
+/**
+ * The absolute pattern a relative one names from its holder (the address of the node whose value holds it): `up`
+ * levels above the holder, then its segments. An absolute pattern is itself. No holder (content without an address) or
+ * a step above the root is `repr.tree.address.relative`.
+ */
+export function resolveRelative(
+  pattern: AddressPattern,
+  holder: Address | undefined,
+): { pattern?: AddressPattern; issues: readonly Issue[] } {
+  const { up } = pattern;
+  if (up === undefined) return { pattern, issues: [] };
+  const fail = (message: string) => ({
+    issues: [issue('repr.tree.address.relative', message, undefined, RelativeHint)],
+  });
+  if (!holder) return fail('A relative address in content with no address has no holder to start from');
+  if (up > holder.length) return fail('A relative address steps above the root');
+  const segments = [...holder.slice(0, holder.length - up), ...pattern.segments];
+  if (segments.length > MaxDepth)
+    return { issues: [issue('repr.tree.address.depth_exceeded', `More than ${MaxDepth} segments`)] };
+  return { pattern: { segments, subtree: pattern.subtree }, issues: [] };
 }
 
 type Read<T> = { readonly issue: Issue } | ({ readonly next: number } & T);
@@ -429,6 +532,10 @@ function readValue(text: string, i: number, end: number, depth: number, atoms: A
     return { value: printAddress(r.pattern.segments, r.pattern.subtree), next: e };
   }
   if (c === ':') return { issue: issue('repr.tree.address.form', 'A keyword has no value', i, FormHint) };
+  if (opensRelative(text, i, end))
+    return {
+      issue: issue('repr.tree.address.relative', 'A relative address inside a form of another', i, RelativeHint),
+    };
   const e = wordEnd(text, i, end);
   const atom = e > i ? readWord(text.slice(i, e), atoms) : undefined;
   if (atom === undefined) return { issue: issue('repr.tree.address.syntax', 'Not a word', i, 'quote it for a string') };
@@ -521,7 +628,7 @@ const mintAddress = addressAtomMint();
 export function addressAtomOf(pattern: AddressPattern): AddressAtom {
   const why = patternIssue(pattern);
   if (why) throw new Error(`Not an address pattern: ${why.message}`);
-  return mintAddress(printAddress(pattern.segments, pattern.subtree), deepFreeze(pattern));
+  return mintAddress(printPattern(pattern), deepFreeze(pattern));
 }
 
 /** A value frozen to its leaves (an address's forms, their args and params, nested lists and forms). */
@@ -534,11 +641,11 @@ function deepFreeze<T>(v: T): T {
 }
 
 /**
- * The address atom of `text`, its `text` the canonical printing (_spec/README.md "Values"); a malformed address is a
- * programmer error: this throws (a codec reports one as issues).
+ * The address atom of `text`, relative or not, its `text` the canonical printing (_spec/README.md "Values"); a malformed
+ * address is a programmer error: this throws (a codec reports one as issues).
  */
 export function address(text: string): AddressAtom {
-  const { pattern } = parseAddress(text);
+  const { pattern } = parseAddress(text, { relative: true });
   if (!pattern) throw new Error('Not an address');
   return addressAtomOf(pattern);
 }

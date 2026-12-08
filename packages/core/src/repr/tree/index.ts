@@ -18,10 +18,13 @@ export {
   isCanonicalAddress,
   isExactAddress,
   OperatorKinds,
+  type ParseAddressOptions,
   parseAddress,
   parseAddressIn,
   printAddress,
   printAddressAtom,
+  printPattern,
+  resolveRelative,
   type Segment,
 } from './address.js';
 export {
