@@ -387,8 +387,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     went from 0.06 to 0.009 ms). A ref matches by its leading id run, forms after it kept; addresses nested in its forms
     follow too. A rewritten atom stays an atom, a rewritten string a string, printed canonically; an untouched one keeps
     its spelling. Without a language only atoms are rewritten, and the result says so: `refs: 'rewritten'` when a move
-    rewrote one, else `refs: 'not-rewritten'` (string refs, which only a language finds, never are); with one, no
-    `refs`.
+    rewrote one, else `refs: 'not-rewritten'`; with one, no `refs`. It speaks of atoms only: in a tree not normalized
+    (refs as strings in typed slots) a move without a language leaves the string refs naming the old addresses under
+    either value, so a caller holding such a tree normalizes it first or applies with the language.
   - **A stored patch** (a slot of a patch language) is walked by its own rule, not by its params' types: `at` and
     `parent`; the refs of an embedded node, by the target language; a `set` value when the target language types its key
     as a ref in any kind that has it. Typing reads the language alone, never the spec: whether a value is a ref never

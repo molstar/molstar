@@ -96,8 +96,9 @@ export type PatchResult =
       /** The net difference, ref rewrites included as `params` (or custom keys). */
       readonly changes: Changes;
       /**
-       * Said when there was no language: `rewritten` when a move rewrote address atoms, else `not-rewritten` (string
-       * refs in typed slots, which only a language finds, never are).
+       * Said when there was no language, of address atoms only: `rewritten` when a move rewrote one, else
+       * `not-rewritten`. Neither says anything of string refs: in a tree not normalized (refs written as strings in
+       * typed slots) a move leaves them as they were either way, naming the old addresses; only a language finds them.
        */
       readonly refs?: 'rewritten' | 'not-rewritten';
       /** Warnings and infos. */
