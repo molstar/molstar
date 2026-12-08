@@ -4,23 +4,21 @@ Branch: `claude/core-repr-needs-323828` (from `master` at `edf9a5668`)
 
 ## Where it stands
 
-Gate 0 agreed 2026-12-08, questions 1–13 as recommended (the authors: "agree the rest as recommended"). The six
-designs are in `design/` (definitions Provisional, for slice-2), their `## In the specs` rows naming the sections of
-`repr`'s spec each lane writes into (the sections exist, so the check passes before the content lands). Nothing implemented; no code changed.
+Gate 0 and the review's refinements agreed; building now (the authors, 2026-12-08: "Build it now"). Base green on
+`core/scaffold`: the quick lane (1060 files), `tsc -b`, lint, format, the workspace check.
 
 ## In progress
 
-- Nothing runs.
+- 2026-12-08: ATOMS, strong (Opus), `briefs/atoms.md`, worktree `.claude/worktrees/core-atoms`, branch `core/atoms`.
 
 ## Next
 
-1. When a language on the tree starts building on it: the integration branch `core/scaffold` from `master`, this
-   branch merged into it; the ATOMS brief from the plan's stage 1 (it adds `packages/core/AGENTS.md`, Q12, and its
-   pointer to `no-design-citations.json`).
+1. ATOMS's review (a fresh strong agent), its fixes, the merge, the changelog entry.
+2. REFS (`briefs/refs.md`) from `core/scaffold` after ATOMS's merge; then REMARKS; GATE 1.
 
 ## Blockers and open questions
 
-- None: Gate 0 and the review's four refinements agreed (2026-12-08). The build waits for the language's need.
+- None.
 
 ## Verify
 
