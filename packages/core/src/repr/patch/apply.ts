@@ -41,6 +41,7 @@ import {
   PatchIssues,
   type PatchResult,
 } from './patch.js';
+import { isAtomObject } from '../tree/values.js';
 import { deferDerive, LiveRefs, type LiveSite, RefPass, rewriteRef, type Step } from './refs.js';
 import { type Draft, type Normalizer, sameAddress, Work } from './work.js';
 
@@ -147,7 +148,7 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
 function valueAt(n: Node | undefined, rel: TreePath): Value | undefined {
   let v: unknown = n;
   for (const k of rel) {
-    if (v === null || typeof v !== 'object') return undefined;
+    if (v === null || typeof v !== 'object' || isAtomObject(v)) return undefined;
     v = Array.isArray(v) ? v[k as number] : Object.hasOwn(v, k) ? (v as Record<string, unknown>)[k] : undefined;
   }
   return v as Value | undefined;

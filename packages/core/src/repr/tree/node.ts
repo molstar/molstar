@@ -11,7 +11,7 @@
 // the language's declaration (schema `KindSpec.data`), passed to the readers that need it.
 
 import { type Column, isColumn } from './column.js';
-import type { AddressAtom, Bytes, Quantity, Sym } from './values.js';
+import { type AddressAtom, type Bytes, isAtomObject, type Quantity, type Sym } from './values.js';
 
 /**
  * Lossless atoms: float64 numbers including -0, NaN and the infinities, and bigints; and the four atom objects
@@ -91,9 +91,12 @@ export function assertKeys(record: ValueRecord): void {
   for (const key of Object.keys(record)) if (isReservedKey(key)) throw new Error('A param or record key is reserved');
 }
 
-/** Whether a value is an object that is neither a list nor a column (a node or a record). */
+/** Whether a value is an object that is neither a list, an atom object nor a column (a node or a record). */
 function isPlainObject(value: unknown): value is object {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) && !isColumn(value);
+  // the atom objects first (_spec/README.md "Values"): one of them is never a record
+  return (
+    typeof value === 'object' && value !== null && !Array.isArray(value) && !isAtomObject(value) && !isColumn(value)
+  );
 }
 
 export function isNode(value: unknown): value is Node {

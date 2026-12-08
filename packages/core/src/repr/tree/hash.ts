@@ -15,6 +15,7 @@
 import { murmurHash3_128, murmurHash3_128_fromBytes } from '../../data/util/hash-functions.js';
 import { type Column, columnsEqual, columnType, hashColumn, isColumn } from './column.js';
 import { isNode, type Node, type Value, type ValueRecord } from './node.js';
+import { isAddressAtom, isAtomObject, isBytes, isQuantity } from './values.js';
 
 const Seed = 0x6d65736f; // pinned: a stored hash depends on it (the pinned test)
 const Cache = new WeakMap<Node, string>();
@@ -40,12 +41,14 @@ export function nodesEqual(a: Node, b: Node): boolean {
 }
 
 /**
- * Whether two values are equal: atoms by `Object.is` (`0` is not `-0`, NaN is NaN, `1` is not `1n`), columns by
- * element type and bytes, lists item by item, records key by key (order aside, `undefined` absent), nodes by hash.
+ * Whether two values are equal: atoms by `Object.is` (`0` is not `-0`, NaN is NaN, `1` is not `1n`), the atom objects
+ * by their content (a symbol by identity, being interned; never equal to a string), columns by element type and bytes,
+ * lists item by item, records key by key (order aside, `undefined` absent), nodes by hash.
  */
 export function valuesEqual(a: Value | undefined, b: Value | undefined): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (isAtomObject(a) || isAtomObject(b)) return atomObjectsEqual(a, b);
   if (isColumn(a) || isColumn(b)) return isColumn(a) && isColumn(b) && columnsEqual(a, b);
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
@@ -58,6 +61,20 @@ export function valuesEqual(a: Value | undefined, b: Value | undefined): boolean
   const ka = Object.keys(ra).filter((k) => ra[k] !== undefined);
   if (ka.length !== Object.keys(rb).filter((k) => rb[k] !== undefined).length) return false;
   for (const k of ka) if (!Object.hasOwn(rb, k) || !valuesEqual(ra[k], rb[k])) return false;
+  return true;
+}
+
+/** Two values one of which is an atom object: the same class and content (a symbol is interned: identity). */
+function atomObjectsEqual(a: object, b: object): boolean {
+  if (isQuantity(a)) return isQuantity(b) && Object.is(a.value, b.value) && a.unit === b.unit;
+  if (isAddressAtom(a)) return isAddressAtom(b) && a.text === b.text;
+  if (isBytes(a)) return isBytes(b) && bytesEqual(a.data, b.data);
+  return false; // two symbols equal are the same object
+}
+
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 }
 

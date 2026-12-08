@@ -31,7 +31,7 @@
 
 import { Delimiter, KeywordPattern, printAtom, printKey, readQuoted, readWord } from './atoms.js';
 import { type Issue, issueOf, TreeIssues } from './issues.js';
-import { type AddressAtom, addressAtomOf } from './values.js';
+import { type AddressAtom, addressAtomOf, isAtomObject } from './values.js';
 import {
   type Atom,
   IdHint,
@@ -157,7 +157,12 @@ function formValueIssue(v: Value): string | undefined {
 }
 
 const isAtom = (v: unknown) =>
-  v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'bigint' || typeof v === 'boolean';
+  v === null ||
+  typeof v === 'string' ||
+  typeof v === 'number' ||
+  typeof v === 'bigint' ||
+  typeof v === 'boolean' ||
+  isAtomObject(v);
 
 /** The issue of a pattern built in code, checked as `parseAddress` checks text, or undefined. */
 export function patternIssue(pattern: AddressPattern): Issue | undefined {

@@ -19,6 +19,7 @@ import {
 import { valuesEqual } from './hash.js';
 import { hasErrors, type Issue, issueOf, TreeIssues } from './issues.js';
 import { isNode, MaxDepth, type Node, own, type Value } from './node.js';
+import { isAtomObject } from './values.js';
 
 type Code = keyof typeof TreeIssues.codes;
 const issue = (code: Code, message: string, offset?: number, hint?: string): Issue =>
@@ -110,11 +111,15 @@ function matchesValue(want: Value, have: Value | undefined): boolean {
   if (Array.isArray(want)) return valuesEqual(want, have);
   // an atom also matches a list param holding it (one scan of the node's own list, which its schema bounds)
   if (Array.isArray(have)) {
-    for (const h of have) if (Object.is(want, h)) return true;
+    for (const h of have) if (sameAtom(want, h)) return true;
     return false;
   }
-  return Object.is(want, have);
+  return sameAtom(want, have);
 }
+
+/** The same atom: `Object.is`, an atom object by its content (a quantity or an address is not interned). */
+const sameAtom = (want: Value, have: Value | undefined) =>
+  Object.is(want, have) || (isAtomObject(want) && valuesEqual(want, have));
 
 /**
  * Whether `address` is named by `pattern`: equal to it, or below it when the pattern names a subtree. A pattern test,
