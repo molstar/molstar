@@ -54,8 +54,9 @@ export type RemarkAnchor =
 - **The meaning hash is `hashNode`, unchanged**: it skips `remarks` everywhere (a slot's node included), so every
   hash stored without remarks stands and a tree's meaning hash is the same with or without its remarks.
   `nodesEqual` and `valuesEqual` stay meaning equality.
-- **The remark hash** (`hashRemarks(node)`, the same function and seed): over the node's remarks (type, text, data,
-  anchor, in order) and its children's and its values' nodes' remark hashes in order; `''` for a subtree with none.
+- **The remark hash** (`hashRemarks(node)`, the same function and seed): over the node's remarks grouped by anchor
+  (type, text, data and order within an anchor; the text spellings print remarks by anchor, so an order across
+  anchors is no meaning), nodes inside a remark's data by both their hashes, and its children's and its values' nodes' remark hashes in order; `''` for a subtree with none.
   It is computed in `hashNode`'s walk and cached beside it, so whether a subtree has remarks is known at no cost past
   its meaning hash.
 - **A revision is named by both**: `revisionOf(root)` is the meaning hash when the remark hash is empty, else
@@ -89,6 +90,9 @@ export type RemarkAnchor =
 - **S-expression**: one `comment` remark at an anchor prints as `;` lines there, and a run of `;` lines reads back as
   one comment remark (blank `;` lines kept as empty lines in its text); a second comment at the same anchor, a comment
   with `data`, and any other remark print as `(@type "text" :key value …)` at the anchor and read back as written.
+- **An anchor position cannot show** (a key unset, an argument gone, an argument that is itself a form): the remark
+  prints as `(@type … :$at (:key "k"))` and reads back to its anchor.
+- **The default reader skips `(@…)` forms too**, so the printer's default output reads back.
 - **Reading comments is the stored codec's** (the authors, 2026-12-08: "Agree all four"): `sexprCodec({ stored: true })` reads `;` runs and `(@…)` forms as
   remarks; the people's reader skips `;` comments, as it does, so a text read by a composer today keeps its
   revision. Both printers print remarks unless `remarks: false`; the people's printing may drop tool remarks
