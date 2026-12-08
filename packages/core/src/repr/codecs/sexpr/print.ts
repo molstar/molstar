@@ -9,6 +9,7 @@
 
 import { type ColumnPlaces, declaredColumnPlaces, type Language } from '../../schema/index.js';
 import { isAddressAtom, isAtomObject } from '../../tree/values.js';
+import { declaredKeys, heldKeys, type KeyOrder, sortedKeys } from './order.js';
 import { ColumnKey, CustomKey } from './read.js';
 import { AtKey, commentLines, type PrintRemarks, type Placed, type Printed, placeRemarks } from './remarks.js';
 import {
@@ -56,12 +57,15 @@ export interface PrintOptions {
   readonly atoms?: AtomsDialect;
   /** Which remarks print (remarks.ts): all (`true`, the default), `comments` only (a people's view), or none. */
   readonly remarks?: PrintRemarks;
+  /**
+   * The order of keys (order.ts): as each record holds them (the default), or `declared`, the canonical printing: a
+   * node's params in its kind's declared order (by `language`), a declared record's fields and a table's columns
+   * likewise, every key nothing declares after them, sorted. Equal trees of one language then print alike.
+   */
+  readonly order?: 'declared';
 }
 
 const close = (o: '(' | '[') => (o === '(' ? ')' : ']');
-
-/** A record's or params' entries, `undefined` ones absent (as in JSON and the hash). */
-const entries = (r: ValueRecord) => Object.keys(r).filter((k) => r[k] !== undefined);
 
 /** `3000000` as `3,000,000`. */
 const grouped = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -86,6 +90,7 @@ function printer(
   atoms: AtomsDialect = 'strings',
   which: PrintRemarks = true,
   oneLine = false,
+  entries: KeyOrder = heldKeys,
 ) {
   const declared = (container: object, key: string | number) => places?.get(container)?.has(key) ?? false;
   const atom = (v: Atom) => printAddressAtom(v, atoms);
@@ -281,7 +286,8 @@ function printerFor(node: Node, options: PrintOptions, oneLine = false) {
   const places = options.language
     ? declaredColumnPlaces(options.language, node, { languages: options.languages })
     : undefined;
-  return printer(options.head ?? 8, places, options.atoms, options.remarks ?? true, oneLine);
+  const keys = options.order === 'declared' ? declaredKeys(node, options.language, options.languages) : heldKeys;
+  return printer(options.head ?? 8, places, options.atoms, options.remarks ?? true, oneLine, keys);
 }
 
 /** The tree's printing: `parseSexpr(printSexpr(x))` is `x` once normalized, unless a column was elided. */
@@ -299,7 +305,8 @@ export function printForm(
   column = 0,
   options: PrintOptions = {},
 ): string {
-  const { valueDoc } = printer(options.head ?? 8, undefined, options.atoms);
+  const keys = options.order === 'declared' ? sortedKeys : heldKeys;
+  const { valueDoc } = printer(options.head ?? 8, undefined, options.atoms, undefined, undefined, keys);
   return layout({ open: '(', head, parts: args.map(([k, v]) => [k, valueDoc(v)] as [string | null, Doc]) }, column);
 }
 
