@@ -47,9 +47,13 @@ by type (R1–R4).
 - **The units hook** (`UnitsHook`: `isUnit(unit)`, `quantity(text, unit)`) gains `accepts(quantity, unit)`: whether
   a quantity fits a slot declared in `unit` (its dimension; the table's). Without a hook a `unit` stays
   documentation, as it is, and any quantity fits.
+- **Unions** read a value by the member of its exact type first (a symbol by `symbol`, a quantity by `quantity` or
+  `number` with a `unit`, a string by `string`), the lenient conversions only when none matches.
 - **Slots**: a `number` slot with a `unit` takes a quantity the hook accepts, and normalization keeps the quantity
   (never converts); a quantity string there (`"4.2nm"`, the `strings` dialect's input) normalizes to the quantity by
-  the unit grammar alone, hook or not, so both dialects give one tree.
+  the unit grammar alone, hook or not, so both dialects give one tree. Validation agrees with normalization: a slot's `min`, `max`
+  and finite rule apply to a quantity's value when its unit is the slot's or the hook converts it; a quantity neither
+  can compare is not range-checked, and the spec says so.
   A `quantity` param type (`{ type: 'quantity', unit? }`) takes only quantities. `ParamValue`'s typing of a number
   with a unit becomes `number | Quantity` (its `Q` parameter today defaults to `number`).
 
