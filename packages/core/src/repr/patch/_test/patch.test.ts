@@ -194,6 +194,21 @@ describe('repr/patch: an anonymous node holding an atom that already dangled', (
   }
 });
 
+describe('repr/patch: a rewrite no key names, in Changes', () => {
+  it('in a node’s args, or in an anonymous node: an entry at the nearest addressed node, with no keys', () => {
+    const root = doc(
+      box('a'),
+      { kind: 'data', id: 'n', args: [address('/a')] },
+      box('x', undefined, { kind: 'data', args: [address('/a')] }, { kind: 'item', custom: { s: address('/a') } }),
+    );
+    const r = applied(root, { ops: [{ op: 'move', at: ['a'], parent: [], place: { last: true }, rename: 'b' }] });
+    expect(r.changes.params).toEqual([
+      { at: ['n'], keys: [], where: 'params' },
+      { at: ['x'], keys: [], where: 'params' },
+    ]);
+  });
+});
+
 describe('repr/patch: the inverse, with what it needs only', () => {
   const back = (written: Node, patch: Patch, options: ApplyOptions) => {
     const root = norm(written);

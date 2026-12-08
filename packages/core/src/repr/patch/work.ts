@@ -27,6 +27,7 @@ import {
   type Node,
   own,
   type Params,
+  printAddress,
   resolveAddress,
   type TreePath,
   type Value,
@@ -617,11 +618,15 @@ export class Work {
     const params: ParamChange[] = [];
     const children: Address[] = [];
     const moved: { from: Address; to: Address }[] = [];
-    const walk = (d: Draft, address: Address | undefined, parentMade: boolean) => {
+    // a ref rewrite no key names (in a node's args, or in a node without an address): its nearest addressed ancestor,
+    // with no keys, unless that node has an entry already
+    const below = new Map<string, Address>();
+    const walk = (d: Draft, address: Address | undefined, parentMade: boolean, anchor: Address) => {
       if (d.made && !parentMade && address) made.push(address);
       if (d.relocated && d.oldAddress && address && !sameAddress(d.oldAddress, address))
         moved.push({ from: d.oldAddress, to: address });
-      if (!d.made && d.origin && address) {
+      if (!d.made && d.origin) {
+        let unnamed = d.args !== d.origin.args;
         for (const where of ['params', 'custom'] as const) {
           const keys = d.touched?.[where];
           if (!keys) continue;
@@ -630,14 +635,24 @@ export class Work {
           const changed = [...keys].filter(
             (k) => !valuesEqual(before ? own(before, k) : undefined, now ? own(now, k) : undefined),
           );
-          if (changed.length) params.push({ at: address, keys: changed.sort(), where });
+          if (!changed.length) continue;
+          if (address) params.push({ at: address, keys: changed.sort(), where });
+          else unnamed = true;
         }
-        if (d.kids && kidsChanged(d)) children.push(address);
+        if (unnamed) below.set(printAddress(anchor), anchor);
+        if (address && d.kids && kidsChanged(d)) children.push(address);
       }
       if (d.kids)
-        for (const k of d.kids) walk(k, address && k.id !== undefined ? [...address, k.id] : undefined, d.made);
+        for (const k of d.kids) {
+          const at = address && k.id !== undefined ? [...address, k.id] : undefined;
+          walk(k, at, d.made, at ?? anchor);
+        }
     };
-    walk(this.root.draft, [], false);
+    walk(this.root.draft, [], false, []);
+    if (below.size) {
+      const has = new Set(params.map((p) => printAddress(p.at)));
+      for (const [k, at] of below) if (!has.has(k)) params.push({ at, keys: [], where: 'params' });
+    }
     const removed: Address[] = [];
     const collect = (d: Draft, cover: Address | undefined) => {
       let c = cover;

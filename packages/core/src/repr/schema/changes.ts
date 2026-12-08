@@ -15,6 +15,10 @@ export type Where = 'params' | 'custom';
 
 export interface ParamChange {
   readonly at: Address;
+  /**
+   * The keys that changed; none when only a ref rewrite no key names changed: in the node's args, or in a node below it
+   * with no address (an anonymous data form child), `at` its nearest addressed ancestor.
+   */
   readonly keys: readonly string[];
   readonly where: Where;
 }

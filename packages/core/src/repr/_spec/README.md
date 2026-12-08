@@ -442,7 +442,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **`Changes`** (declared in `repr/schema`, re-exported here) is net: one entry a node whatever ops reached it; `made`
   and `children` in the new root, `removed` in the old (the top of each removed subtree, and a node moved into it from
   elsewhere at its own old address), `moved` from old to new; a made node is not also in `params` or `children`; a node
-  removed after other ops changed it is only in `removed`; a reorder is in `children` only; ref rewrites are `params`.
+  removed after other ops changed it is only in `removed`; a reorder is in `children` only; ref rewrites are `params`
+  (or custom keys). A rewrite no key names (in a node's args, or in a node without an address) is an entry at the
+  nearest addressed node with no keys, unless that node has one already.
 - **The inverse's restoring sets**: every ref the inverse's moves would take along without the forward patch having
   rewritten it gets a `set` of its key's old value at the end of the inverse. Each ref is followed from where the
   inverse has it (the new root, the op restoring its key, or the content a remove or replace restores, by lineage)
