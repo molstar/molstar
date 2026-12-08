@@ -10,19 +10,18 @@ Stage 1 merged (ATOMS, REFS, REMARKS) and GATE 1 passed, `hashNode` at +2.4 % ac
 
 ## In progress
 
-- 2026-12-08: STORED's review fixes (`core/stored`), the review found no must-fix.
 - 2026-12-08: CLASSES, strong (Opus), `briefs/classes.md`, worktree `.claude/worktrees/core-classes`, branch
   `core/classes`.
-- CBOR (cc27c5be3) and ROWS (53b92ffef) merged.
+- CBOR (cc27c5be3), ROWS (53b92ffef) and STORED (66388b2d5) merged.
 
 ## Next
 
-1. STORED's merge; CLASSES's review, fixes, merge.
+1. CLASSES's review, fixes, merge.
 2. GATE 2 with the workspace's quick and medium lanes and the stage-2 measurements.
 
 ## Blockers and open questions
 
-- None.
+- `float32Text` public in `util/number.ts` or private: asked of the authors.
 
 ## Verify
 

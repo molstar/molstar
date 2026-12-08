@@ -13,7 +13,7 @@
 
 <!-- Stage 2: spellings and patches -->
 - [x] **CBOR** (`briefs/cbor.md`, strong) `data/cbor` and `repr/codecs/cbor`, the tag block, the conformance suite, the fuzz, the throughput test (cc27c5be3)
-- [ ] **STORED** (`briefs/stored.md`, strong) the stored S-expression: whole columns, canonical printing, comments as remarks
+- [x] **STORED** (`briefs/stored.md`, strong) the stored S-expression: whole columns, canonical printing, comments as remarks (66388b2d5)
 - [x] **ROWS** (`briefs/rows.md`, strong) `set-rows`, its inverse and patch tree, `ParamChange.rows`, the heavy row (53b92ffef)
 - [ ] **CLASSES** (`briefs/classes.md`, strong) `Changes.reordered` and `rewritten`, `classifyChanges`, `KindSpec.ordered`, the oracle test
 - [ ] GATE 2
