@@ -73,6 +73,11 @@
       "types": "./lib/repr/codecs/msgpack/index.d.ts",
       "import": "./lib/repr/codecs/msgpack/index.js"
     },
+    "./data/cbor": {
+      "molstar-src": "./src/data/cbor/index.ts",
+      "types": "./lib/data/cbor/index.d.ts",
+      "import": "./lib/data/cbor/index.js"
+    },
     "./data/msgpack": {
       "molstar-src": "./src/data/msgpack/index.ts",
       "types": "./lib/data/msgpack/index.d.ts",
@@ -101,6 +106,7 @@
     "./data/immutable/*": null,
     "./data/immutable/_test/*": null,
     "./data/int/_test/*": null,
+    "./data/cbor/_test/*": null,
     "./data/msgpack/_test/*": null,
     "./data/text/_test/*": null,
     "./data/util/_test/*": null,
