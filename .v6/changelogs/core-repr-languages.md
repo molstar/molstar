@@ -10,3 +10,7 @@
 - The S-expression and address readers take a dialect: `strings` (the default, as before) or `typed` (bare words are
   symbols, `7.1uM` a quantity).
 - `@molstar/core/util/base64`: strict base-64.
+- `@molstar/core/repr`: refs are address atoms. A `ref` slot normalizes an address string to an atom (a `ref` with `in`
+  stays an id string); an address atom anywhere (params, custom data, `any`, lists, data forms) is followed by moves
+  and judged by link integrity, with or without a language. A printer or JSON encoder given the language writes
+  declared refs plain, as before.

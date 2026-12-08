@@ -35,3 +35,6 @@ refinements, the authors, 2026-12-08: "Agree all four").
 9. **The spec**: The tree, Identity, Patches, Merge, Codecs for remarks. Proof: the diff.
 
 **How, Where, Checks, Commit, Stop, Report**: as [atoms.md](atoms.md)'s, with the Seq\* sites of item 7 in scope.
+`patch/refs.ts` is 974 lines: a change that takes it past 1,000 first splits it as a pure move at the seam between the
+ref pass (`mayHoldAtom`, `RefPass`) and the index (`MapRefIndex`, `LiveRefs`). Refs are address atoms now (REFS):
+remarks' data holds atoms that are never refs (M1).

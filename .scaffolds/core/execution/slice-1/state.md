@@ -9,8 +9,8 @@ Gate 0 and the review's refinements agreed; building now (the authors, 2026-12-0
 
 ## In progress
 
-- 2026-12-08: REFS, strong (Opus), `briefs/refs.md`, worktree `.claude/worktrees/core-refs` (inside this branch's
-  worktree, gitignored), branch `core/refs`.
+- 2026-12-08: REMARKS, strong (Opus), `briefs/remarks.md`, worktree `.claude/worktrees/core-remarks` (inside this
+  branch's worktree, gitignored), branch `core/remarks`.
 - CBOR part 1 merged; part 2 waits for REMARKS.
 
 ## Next
