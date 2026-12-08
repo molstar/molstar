@@ -6,7 +6,7 @@
 
 // A patch is also a tree (_spec/README.md "Patches", A patch as a tree): kind `patch`, one child per op, laid out by
 // `patchToNode` the same way for every language. `at` and `parent` are plain address strings (not `ref`: the stored-
-// patch rule walks them, refs.ts), embedded nodes slots of the target language. `patchLanguage(language)` is one
+// patch rule walks them, ref-pass.ts), embedded nodes slots of the target language. `patchLanguage(language)` is one
 // object per language, its id the language's with `.patch` after it, so a slot names it; `AnyPatchLanguage` is the
 // same over no particular language (embedded nodes `any`). Both print, encode and decode through the existing codecs.
 

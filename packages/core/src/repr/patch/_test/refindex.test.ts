@@ -17,7 +17,7 @@ import { defineLanguage } from '../../schema/check.js';
 import type { Language } from '../../schema/language.js';
 import { address, hashNode, type Node, quantity, sym } from '../../tree/index.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
-import { freshRefIndex, peekIndex, refIndexOf, type Site } from '../refs.js';
+import { freshRefIndex, peekIndex, refIndexOf, type Site } from '../ref-index.js';
 
 const languages = (id: string) => (id === 'pc.patch' ? patchLanguage(PC) : undefined);
 const validate = { languages };

@@ -47,18 +47,9 @@ import {
 } from './patch.js';
 import { valueAtPath } from '../tree/path.js';
 import { isAddressAtom } from '../tree/values.js';
-import {
-  deferDerive,
-  keyOfSite,
-  LiveRefs,
-  type LiveSite,
-  RefPass,
-  type RefValue,
-  refText,
-  rewriteRef,
-  type Step,
-  siteKey,
-} from './refs.js';
+import { deferDerive, LiveRefs, type LiveSite } from './ref-index.js';
+import { RefPass, type Step } from './ref-pass.js';
+import { keyOfSite, type RefValue, refText, rewriteRef, siteKey } from './refs.js';
 import { sameAddress } from './paths.js';
 import { type Draft, type Normalizer, Work } from './work.js';
 
