@@ -10,7 +10,7 @@
 // color keeping the others'); the scheme picker's fitting schemes; the reader's substitution redraws without a patch.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec, theme } from '@molstar/seq-core/lang';
+import { createSeqSpec, refText, theme } from '@molstar/seq-core/lang';
 import { recordDrawLists } from '@molstar/seq-core/render';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ThemingBehavior } from '../behaviors/theming.js';
@@ -203,10 +203,10 @@ describe('theme commands', () => {
     const steps = () => v.spec.revision.value;
     const r0 = steps();
     await v.execute('layer.filter', { address: Layer, entry: 'binding' });
-    expect(layerParams(v, Layer).data).toBe('/data/domains/(except :of (item :category binding))');
+    expect(refText(layerParams(v, Layer).data)).toBe('/data/domains/(except :of (item :category binding))');
     expect(steps()).not.toBe(r0);
     await v.execute('layer.filter', { address: Layer, entry: 'linker' });
-    expect(layerParams(v, Layer).data).toBe('/data/domains/(except :of (item :category [binding linker]))');
+    expect(refText(layerParams(v, Layer).data)).toBe('/data/domains/(except :of (item :category [binding linker]))');
     await v.execute('layer.filter', { address: Layer, entry: 'linker' });
     await v.settle();
     frames!.flush();
@@ -216,7 +216,7 @@ describe('theme commands', () => {
     // the chip's click: the input clears the filter
     v.input.click(chip!.x + 1, chip!.box.y + chip!.box.height / 2);
     await v.settle();
-    expect(layerParams(v, Layer).data).toBe('/data/domains');
+    expect(refText(layerParams(v, Layer).data)).toBe('/data/domains');
   });
 
   it('offers the schemes that fit a layer', async () => {

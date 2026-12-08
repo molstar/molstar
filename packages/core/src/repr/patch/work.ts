@@ -27,6 +27,7 @@ import {
   type Node,
   own,
   type Params,
+  printAddress,
   resolveAddress,
   type TreePath,
   type Value,
@@ -52,11 +53,13 @@ export interface Draft {
   id: string | undefined;
   params: Params | undefined;
   custom: Params | undefined;
+  /** A data form's positional values (a ref rewrite may change them; no op does). */
+  args: readonly Value[] | undefined;
   /** Keys changed by ops or ref rewrites, by where. */
   touched: { params?: Set<string>; custom?: Set<string> } | undefined;
-  /** Params keys an op set (not a ref rewrite, not an unset): what the patch wrote. */
+  /** Keys an op set (not a ref rewrite, not an unset): what the patch wrote, as site keys (refs.ts `siteKey`). */
   written: Set<string> | undefined;
-  /** Params keys an op set or unset. */
+  /** Keys an op set or unset, as site keys. */
   byOp: Set<string> | undefined;
   kids: Draft[] | undefined;
   /** The kids by id (the first of two with one id), with `kids`. */
@@ -85,6 +88,7 @@ function draftOf(
     id: node.id,
     params: node.params,
     custom: node.custom,
+    args: node.args,
     touched: undefined,
     written: undefined,
     byOp: undefined,
@@ -178,15 +182,22 @@ class Refused {
   constructor(readonly issue: Issue) {}
 }
 
+/**
+ * A key of a node as one string: a param's own key, a custom key marked apart (`custom` NUL key), an arg's index
+ * (`args` NUL index). What an op writes and a ref rewrite changes; refs.ts reads it back (`keyOfSite`).
+ */
+export const siteKeyOf = (where: Where | 'args', key: string | number): string =>
+  where === 'params' ? String(key) : `${where}\u0000${key}`;
+
 /** What the ref index hears of the ops, so it is derived across them (refs.ts, `LiveRefs`). */
 export interface WorkListener {
-  /** An op set or unset a key of a draft's params. */
+  /** An op set or unset a key of a draft (a site key: params, or custom marked apart). */
   key(d: Draft, key: string): void;
   /** A draft was made (inserted, or a replacement of `old`). */
   made(d: Draft, old?: Draft): void;
 }
 
-/** What an inverse op restores, for the inverse's restoring sets (apply.ts). */
+/** What an inverse op restores, for the inverse's restoring sets (apply.ts); `key` a site key. */
 export type InverseMeta =
   | { readonly kind: 'key'; readonly draft: Draft; readonly key: string }
   | { readonly kind: 'node'; readonly draft: Draft }
@@ -360,11 +371,12 @@ export class Work {
   private touch(d: Draft, where: Where, key: string, op: 'set' | 'unset' | 'rewrite') {
     d.touched ??= {};
     (d.touched[where] ??= new Set()).add(key);
-    if (where !== 'params' || op === 'rewrite') return;
-    (d.byOp ??= new Set()).add(key);
-    if (op === 'set') (d.written ??= new Set()).add(key);
-    else d.written?.delete(key);
-    this.listener?.key(d, key);
+    if (op === 'rewrite') return;
+    const site = siteKeyOf(where, key);
+    (d.byOp ??= new Set()).add(site);
+    if (op === 'set') (d.written ??= new Set()).add(site);
+    else d.written?.delete(site);
+    this.listener?.key(d, site);
   }
 
   private set(at: Address, key: string, value: Value, where: Where = 'params') {
@@ -380,7 +392,7 @@ export class Work {
     this.push(old === undefined ? { op: 'unset', at, key, where } : { op: 'set', at, key, value: old, where }, {
       kind: 'key',
       draft: d,
-      key,
+      key: siteKeyOf(where, key),
     });
     d[where] = { ...record, [key]: v };
     this.touch(d, where, key, 'set');
@@ -392,7 +404,7 @@ export class Work {
     const record = d[where];
     const old = record ? own(record, key) : undefined;
     if (old === undefined) return;
-    this.push({ op: 'set', at, key, value: old, where }, { kind: 'key', draft: d, key });
+    this.push({ op: 'set', at, key, value: old, where }, { kind: 'key', draft: d, key: siteKeyOf(where, key) });
     const next = { ...record };
     delete next[key];
     d[where] = Object.keys(next).length ? next : undefined;
@@ -545,16 +557,31 @@ export class Work {
     this.listener?.made(next, d);
   }
 
-  /** Sets a value at `rel` (`['params', key, …]`) in a draft (a ref rewritten): not written by an op. */
-  rewrite(d: Draft, rel: TreePath, value: string) {
-    if (rel[0] !== 'params' || typeof rel[1] !== 'string') return;
-    const key = rel[1];
-    const old = d.params ? own(d.params, key) : undefined;
-    if (old === undefined) return;
+  /**
+   * Sets a value at `rel` in a draft (a ref rewritten): `['params', key, …]`, `['custom', key, …]` or `['args', i,
+   * …]`, at any depth. Not written by an op; true when it changed the draft.
+   */
+  rewrite(d: Draft, rel: TreePath, value: Value): boolean {
+    const [where, key] = rel;
+    if (where === 'args') {
+      const old = typeof key === 'number' ? d.args?.[key] : undefined;
+      if (old === undefined) return false;
+      const next = setIn(old, rel.slice(2), value);
+      if (next === old) return false;
+      const args = [...d.args!];
+      args[key as number] = next;
+      d.args = args;
+      return true;
+    }
+    if ((where !== 'params' && where !== 'custom') || typeof key !== 'string') return false;
+    const record = d[where];
+    const old = record ? own(record, key) : undefined;
+    if (old === undefined) return false;
     const next = setIn(old, rel.slice(2), value);
-    if (next === old) return;
-    d.params = { ...d.params, [key]: next };
-    this.touch(d, 'params', key, 'rewrite');
+    if (next === old) return false;
+    d[where] = { ...record, [key]: next };
+    this.touch(d, where, key, 'rewrite');
+    return true;
   }
 
   /** The node a draft stands for now. */
@@ -572,7 +599,8 @@ export class Work {
       d.kind === base.kind &&
       d.id === base.id &&
       d.params === base.params &&
-      d.custom === base.custom
+      d.custom === base.custom &&
+      d.args === base.args
     )
       return base;
     const n: { -readonly [K in keyof Node]: Node[K] } = { kind: d.kind };
@@ -580,7 +608,7 @@ export class Work {
     if (d.params !== undefined) n.params = d.params;
     if (d.custom !== undefined) n.custom = d.custom;
     if (children !== undefined && (children.length || base.children)) n.children = children;
-    if (base.args !== undefined) n.args = base.args;
+    if (d.args !== undefined) n.args = d.args;
     return n;
   }
 
@@ -590,11 +618,15 @@ export class Work {
     const params: ParamChange[] = [];
     const children: Address[] = [];
     const moved: { from: Address; to: Address }[] = [];
-    const walk = (d: Draft, address: Address | undefined, parentMade: boolean) => {
+    // a ref rewrite no key names (in a node's args, or in a node without an address): its nearest addressed ancestor,
+    // with no keys, unless that node has an entry already
+    const below = new Map<string, Address>();
+    const walk = (d: Draft, address: Address | undefined, parentMade: boolean, anchor: Address) => {
       if (d.made && !parentMade && address) made.push(address);
       if (d.relocated && d.oldAddress && address && !sameAddress(d.oldAddress, address))
         moved.push({ from: d.oldAddress, to: address });
-      if (!d.made && d.origin && address) {
+      if (!d.made && d.origin) {
+        let unnamed = d.args !== d.origin.args;
         for (const where of ['params', 'custom'] as const) {
           const keys = d.touched?.[where];
           if (!keys) continue;
@@ -603,14 +635,24 @@ export class Work {
           const changed = [...keys].filter(
             (k) => !valuesEqual(before ? own(before, k) : undefined, now ? own(now, k) : undefined),
           );
-          if (changed.length) params.push({ at: address, keys: changed.sort(), where });
+          if (!changed.length) continue;
+          if (address) params.push({ at: address, keys: changed.sort(), where });
+          else unnamed = true;
         }
-        if (d.kids && kidsChanged(d)) children.push(address);
+        if (unnamed) below.set(printAddress(anchor), anchor);
+        if (address && d.kids && kidsChanged(d)) children.push(address);
       }
       if (d.kids)
-        for (const k of d.kids) walk(k, address && k.id !== undefined ? [...address, k.id] : undefined, d.made);
+        for (const k of d.kids) {
+          const at = address && k.id !== undefined ? [...address, k.id] : undefined;
+          walk(k, at, d.made, at ?? anchor);
+        }
     };
-    walk(this.root.draft, [], false);
+    walk(this.root.draft, [], false, []);
+    if (below.size) {
+      const has = new Set(params.map((p) => printAddress(p.at)));
+      for (const [k, at] of below) if (!has.has(k)) params.push({ at, keys: [], where: 'params' });
+    }
     const removed: Address[] = [];
     const collect = (d: Draft, cover: Address | undefined) => {
       let c = cover;

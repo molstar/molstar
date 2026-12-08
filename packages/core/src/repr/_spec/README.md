@@ -56,7 +56,8 @@ re-exports both at their old paths: a reader of JSON's binary twin needs no io d
     letter then letters, digits and `^ * . / -` (`UnitPattern`: `uM`, `eV`, `kT/nm2`, `Å`); `7.1uM` and `0.0071mM` are
     two quantities, converting is an edit, never a normalization;
   - an **address** `AddressAtom { text, pattern }` (`address(text)`, which throws on a malformed one): a parsed address
-    carried as a value, `text` its canonical printing; the addresses nested in its forms are part of it;
+    carried as a value, `text` its canonical printing (also its `toString`, so a ref read by `String` or a template
+    literal is its address); the addresses nested in its forms are part of it;
   - **bytes** `Bytes { data }` (`bytes(data)`): a byte string the tree owns as it owns a column, apart from a `uint8`
     column (a value a row).
 - **Each atom object is a frozen object of a private class** (`isSym`, `isQuantity`, `isAddressAtom`, `isBytes`), one
@@ -127,6 +128,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   symbol under `typed`); an address nested in a form is a string (part of the outer one). An address atom's text is
   printed under `strings` (its atom objects tagged), so it reads back the same in both; under `typed` the printer
   re-prints it in the dialect.
+- **A ref in a declared plain `ref` slot prints as a word** when the printer has the language (Codecs, Where an atom is
+  plain): its canonical address, bare under `strings` (a string, which normalization makes its atom again) and the atom
+  under `typed`. Without the language it is tagged (`(:$addr "/a/b")`). Why: a Seq\* spec printed with its language
+  reads as it was written.
 - **The default stays `strings`**, so a text written before `typed` existed reads as it was written. A language that
   wants `typed` says so to its reader. Why: every Seq\* text, fixture and stored patch would read differently at once.
 
@@ -158,6 +163,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `signal` and `deadline`, and returns a result or issues. A form without a resolver is plain child selection
   (`matchesForm`), which applies to nodes only; an id, a resolver-less form or `/*` after a result that is not nodes is
   `repr.tree.address.resolver`. Why: one grammar, each language deciding what its forms mean.
+- **`exactAddress`** reads a string or an address atom (by its text) and gives the canonical printing of an exact
+  one-node address, else undefined: a ref as normalized and as written read alike.
 - **A selected node's address is segments**: ids, or a form where a resolver names a node no id path does
   (`/data/genes/(node :key T1)`, a dynamic node).
 - **A resolver's errors fail the selection; its warnings and infos are carried** into the selection's issues. Its
@@ -202,8 +209,12 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `7.1uM`); a `symbol` slot a symbol or a string; a `number` slot with a `unit` a number or a quantity; a quantity where
   a pure number is, `repr.schema.param.unit`. Outside typed slots (`any`, `custom`, a record of `any`) a value is what
   the text wrote. A symbol where a `ref` with `in` takes a bare id, or in a category column's plain list, is its name
-  (the `typed` dialect reads `p53` and `[a b]` as symbols). Not yet: an address atom in a plain `ref` (validation takes
-  a string there; refs as atoms are the next work).
+  (the `typed` dialect reads `p53` and `[a b]` as symbols).
+- **A plain `ref` (no `in`) holds an address atom**: normalization makes an address string there its atom (one that does
+  not parse stays a string, its issue validation's); `ParamValue`'s third parameter `R` (`AddressAtom`) types it, and
+  the builder takes a string or an atom and writes the atom. A `ref` with `in` (a bare id) stays a string, and an atom
+  there is `repr.schema.ref.address`. A union reads an atom by its plain `ref` member. Why: a ref is then a ref by its
+  value, anywhere, with or without a language (Patches).
 - **Units are a hook** (`UnitsHook`): with it, `checkLanguage` checks a param's `unit` and validation asks whether a
   quantity fits a slot's unit (`accepts`: its dimension, the table's; never converting). A quantity string in a `number`
   slot with a `unit` (`4.2nm`) is read by the unit grammar alone (`readQuantity`, interning nothing), hook or not, as
@@ -234,7 +245,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   quietly (a symbol a `symbol`, a quantity a `quantity` or a number with a unit, a string a `string`), then by the first
   member it fits quietly: a lenient reading (a symbol as its name, a string as a symbol) only when no member takes the
   value as it is. Normalization reads it by the same member.
-- **Refs**: their spelling only (an address that parses, or an id). What they name is a resolve pass's, not built.
+- **Refs**: their spelling only: an address atom (an address by construction) or a string that parses in a plain `ref`,
+  an id with `in`. What they name is a resolve pass's, not built; link integrity judges it under a patch.
 
 ## Normalization
 
@@ -266,6 +278,13 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   which normalization types on read. Every other column (in `custom`, an `any` param, an undeclared table column, or all
   of them without a language) is tagged, and decodes typed with no language. Why: JSON stays plain where a reader knows
   the language, and no column is ever lost to a plain array nothing types.
+- **Where an atom is plain**: the same places mark an address atom in a declared plain `ref` slot
+  (`declaredColumnPlaces`, a list's, record's, union's or table's included): JSON writes its text as a plain string, the
+  S-expression printer a word (Atoms' spelling), and normalization makes it the atom again. Everywhere else, and without
+  a language, it is tagged: in a union whose member for its text is not a plain ref (a `string` first), and in a
+  container an untyped place (custom, `any`, an undeclared param or arg) holds too, the same object (a codec writes it
+  once; a column there is tagged too). MessagePack takes no language and always tags it (`0x1d`); so do archives (read
+  back with no language).
 - **JSON** (`codecs/json`): `{ kind, id?, params?, custom?, children?, args? }`; atoms JSON lacks as
   `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`; the atom objects `{ "$sym": "a" }`,
   `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }`, `{ "$bytes": "<base-64>" }`
@@ -354,14 +373,23 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   the addressable check are O(1) and many ops on one wide parent are not quadratic (a splice stays O(fan-out)).
 - **The inverse** is each op's inverse against the state just before it, in reverse order, with `base` the new revision
   and `result` the old.
-- **With a language** (`ApplyOptions.language`, slots through `validate.languages`), in order after the ops:
+- **With a language** (`ApplyOptions.language`, slots through `validate.languages`), in order after the ops (refs
+  following, the index and link integrity run without one too, on address atoms):
   - **Normalization** of what the patch made: an inserted or replaced node by `normalize`, a `set` value against its
     kind's param by `normalizeValue`. It costs what the patch made. Without a language nothing is normalized.
-  - **Refs follow a move or a rename**, op by op, so a ref an earlier op wrote follows a later move. Walked: values
-    typed `ref` (not with `in`) in params, inside lists, records, maps, unions (the member validation would choose),
-    tables, data forms' args and slots; not `any`, `custom`, or addresses in strings. A ref matches by its leading id
-    run, forms after it kept; addresses nested in its forms follow too. A rewritten ref prints canonically; an untouched
-    one keeps its spelling. Without a language nothing is rewritten, and the result says `refs: 'not-rewritten'`.
+  - **Refs follow a move or a rename**, op by op, so a ref an earlier op wrote follows a later move. A ref is an address
+    atom anywhere (params, custom data, `any`, lists, records, maps, tables, data forms' args and slots), with or
+    without a language; and, with one, an address string in a value typed `ref` (not with `in`) in params, inside lists,
+    records, maps, unions (the member validation would choose), tables, data forms' args and slots. A string anywhere
+    else is never a ref. With a language, a value whose type cannot hold an atom in a valid tree (`list<number>`, a
+    record of strings: not a plain ref, `any`, a slot, a table or a container of one) is not walked, so an atom there
+    (refused by validation) is no ref; a large typed number list costs nothing (on 20 lists of 10,000 numbers the build
+    went from 0.06 to 0.009 ms). A ref matches by its leading id run, forms after it kept; addresses nested in its forms
+    follow too. A rewritten atom stays an atom, a rewritten string a string, printed canonically; an untouched one keeps
+    its spelling. Without a language only atoms are rewritten, and the result says so: `refs: 'rewritten'` when a move
+    rewrote one, else `refs: 'not-rewritten'`; with one, no `refs`. It speaks of atoms only: in a tree not normalized
+    (refs as strings in typed slots) a move without a language leaves the string refs naming the old addresses under
+    either value, so a caller holding such a tree normalizes it first or applies with the language.
   - **A stored patch** (a slot of a patch language) is walked by its own rule, not by its params' types: `at` and
     `parent`; the refs of an embedded node, by the target language; a `set` value when the target language types its key
     as a ref in any kind that has it. Typing reads the language alone, never the spec: whether a value is a ref never
@@ -371,9 +399,14 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     dry run, started from that op's state. So a step that inserts a node and sets a key on it is not dangling, and a
     stored patch follows renames and counts in link integrity as any ref: left dangling or rebound, it refuses. An op of
     a step that no longer applies (its target gone, its sibling renamed, its own move refused) is the step's to report,
-    never a refusal of the edit that caused it. `place.after` (a bare sibling id) is not rewritten.
+    never a refusal of the edit that caused it. `place.after` (a bare sibling id) is not rewritten. Without a language a
+    stored patch's atoms are refs too (its strings are not), and with no target language to run its steps they resolve
+    against the spec's root: an atom naming a node its own earlier op inserts dangles without a language (refused unless
+    `allowDangling`) and is accepted with one, and merge's dependencies read it the same way.
   - **The ref index** (`patch/refs.ts`, internal): `RefIndex` answers `under(prefix)` and `dangling()`; this one is on
-    plain `Map`s, cached per root, language and options. Its sites are kept in chunks by node object (a node's own
+    plain `Map`s, cached per root, language (or none: atoms only) and options. A site is keyed in its node by where it
+    is: a param's key, custom data's and a data form's args' marked apart (`siteKey`), so a set, an unset and a rewrite
+    of custom data or args are tracked as a param's are. Its sites are kept in chunks by node object (a node's own
     sites, a chunk per child that has any): `derive` walks only the paths the ops changed and shares every chunk of a
     node that is the same object at the same position (a subtree without sites is skipped at any position; no site reads
     the root, a stored patch's included; `derive` is by identity and position and reads no `Changes`). `applyPatch`
@@ -390,19 +423,23 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     index for what the ops left alone (a site counts while its node is where the moves so far put it, still the old
     root's, and its key untouched), and an overlay, by the draft that holds it, for each key an op set or a rewrite
     changed and each node an op made. The old root's index is built only when an op changes an address (a move to
-    another parent, a rename, an insert, a remove, a replace); a patch of sets and reorders builds none.
+    another parent, a rename, an insert, a remove, a replace); a patch of sets and reorders builds none. It is built
+    with or without a language (without one it reads atoms only). Normalized refs cost the build about 5% on
+    `scale.test.ts`'s spec (0.25 against 0.24 ms).
   - **Validation** (`validateChanges` in `repr/schema`, on the net `Changes`): a made node whole (its subtree, kept
     children under a changed kind included, its parent rule, a root's kind); a node whose params changed, for the
     changed keys and that no unset key is required; a moved node, for its parent rule; a changed child list, for the
     uniqueness of the ids the change brought. A path copy is checked for nothing, so an error present before is never
     reported again and only what the patch introduced refuses it.
-  - **Link integrity**, the old root against the new, never op by op. Read through the apply's index: the refs the ops
+  - **Link integrity**, the old root against the new, never op by op, with or without a language (without one, of atoms
+    only: setting a dangling atom is refused unless `allowDangling`). Read through the apply's index: the refs the ops
     wrote, made or rewrote, and the old root's under an address the patch changed (removed, made, moved from or to). A
     stored patch's ref under none of them is not judged, though an edit may change its dry run: that is an op of the
     step no longer applying, the step's to report.
     - Dangling: a ref naming no node that named one in the old root or was written by the patch (made, or a key an op
       set), `repr.patch.dangling`, a warning with `allowDangling`. A ref in made content that was in the old root with
-      the same value at the same address and dangled there is not written: a replace that keeps it is not refused.
+      the same value at the same place and dangled there is not written: a replace that keeps it is not refused. A node
+      without an address is placed by its nearest addressed ancestor and the child positions below it.
     - Rebound: a ref the patch did not change whose target changed identity, `repr.patch.rebound` unless `allowRebind`:
       it named no node and names one now, or the node it named was removed or moved away and its address names another
       node. A ref a move rewrote is judged the same way, by what it named before and names now. Identity is lineage: the
@@ -414,12 +451,18 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **`Changes`** (declared in `repr/schema`, re-exported here) is net: one entry a node whatever ops reached it; `made`
   and `children` in the new root, `removed` in the old (the top of each removed subtree, and a node moved into it from
   elsewhere at its own old address), `moved` from old to new; a made node is not also in `params` or `children`; a node
-  removed after other ops changed it is only in `removed`; a reorder is in `children` only; ref rewrites are `params`.
+  removed after other ops changed it is only in `removed`; a reorder is in `children` only; ref rewrites are `params`
+  (or custom keys). A rewrite no key names (in a node's args, or in a node without an address) is an entry at the
+  nearest addressed node with no keys, unless that node has one already.
 - **The inverse's restoring sets**: every ref the inverse's moves would take along without the forward patch having
   rewritten it gets a `set` of its key's old value at the end of the inverse. Each ref is followed from where the
   inverse has it (the new root, the op restoring its key, or the content a remove or replace restores, by lineage)
-  through the inverse's later moves; one that would not end as the old root has it is set back. So a move back never
-  drags a ref the move forward did not touch.
+  through the inverse's later moves; one that would not end as the old root has it is set back: its key (a param, a
+  custom key) set to its old value. A ref no op can set (in a node's args, or in a node without an address, a data form
+  child) is set back by one replace of the node, or of its nearest addressed ancestor, as the old root has it, each of
+  its refs followed from the op that restores it; that content's refs are judged against the old root (`inverseNeeds`).
+  So a move back never drags a ref the move forward did not touch. Content the inverse restores is walked whole, its
+  anonymous descendants too: a ref there that dangled in the old root makes the inverse need `allowDangling`.
 - **The allowances turned around** (`inverseNeeds`): a patch that left refs dangling has an inverse that rebinds them
   (`allowRebind`); one that rebound refs, an inverse that needs both. The inverse also needs `allowDangling` when it
   writes a ref that dangled in the old root (a restoring set, or content it restores: an inverse's restored content is
@@ -441,10 +484,12 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   slot. `patchLanguage(language)` describes it for a language (memoized; id `<id>.patch`, embedded nodes slots of the
   language); `AnyPatchLanguage` over none (embedded nodes `any`). `patchFromNode` reads it back, a malformed op
   `repr.patch.op` at its path.
-- **The conformance suite** (`patch/conformance.ts`, `@molstar/core/repr/patch/conformance`): `PatchCases`, each with
-  its options, and `checkPatches(apply, cases?)`: the result and its codes as expected, the root by hash, the `changes`
-  and `inverseNeeds` where a case gives them, the caller's root unchanged, and every inverse giving the root back
-  applied with its `inverseNeeds` only (the case's allowances stripped). A language runs it with its own cases.
+- **The conformance suite** (`patch/conformance.ts`, `@molstar/core/repr/patch/conformance`; the atom cases in
+  `conformance-atoms.ts`): `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with a
+  language is written as text reads and checked on its roots normalized (a ref slot's address string its atom). It
+  checks the result and its codes as expected, the root by hash, the `changes`, `inverseNeeds` and `refs` where a case
+  gives them, the caller's root unchanged, and every inverse giving the root back applied with its `inverseNeeds` only
+  (the case's allowances stripped). A language runs it with its own cases.
 
 ## Merge
 
@@ -473,11 +518,11 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   nearest predecessor on that side that still stands, else first; ours' before theirs' after one sibling. It never fails
   the merge.
 - **Independence by node**: a change of theirs depends on theirs' changes that made what it names: the sibling its place
-  names when theirs inserted it, and, with a language, the targets of the refs it writes (by their id runs, under an
-  insert or a replace of theirs; every run of a ref, those of the addresses nested in its forms too). A stored patch's
-  refs make none: they name nodes of its own dry run, and link integrity judges them. A change whose dependency is in a
-  conflict is left out with it, listed in that conflict's `theirs`. Other changes to one node do not make a dependency
-  (two keys of one node both apply).
+  names when theirs inserted it, and the targets of the refs it writes (by their id runs, under an insert or a replace
+  of theirs; its atoms with or without a language, its string refs with one; every run of a ref, those of the addresses
+  nested in its forms too). A stored patch's refs make none: they name nodes of its own dry run, and link integrity
+  judges them. A change whose dependency is in a conflict is left out with it, listed in that conflict's `theirs`. Other
+  changes to one node do not make a dependency (two keys of one node both apply).
 - **Theirs as one patch on ours**, under the options (`applyPatch` with `maxOps` unbounded): removes, replaces, sets and
   unsets as they are, then per parent the merged child order by the fewest moves that keep the longest run, as `diff`
   emits them. So normalization, link integrity and the validators judge the merged root against ours: a ref of ours to
@@ -486,7 +531,7 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   refused, ours. **`invalid`**: the merged root refused, `at` the address of the first error in the merged root (or
   `[]`), `ours` empty, `theirs` every change left out, `issues` the refusal's; `partial` ours.
 - **Issues**: the apply's warnings (dangling refs kept under `allowDangling`), and without a language
-  `repr.patch.unvalidated` (an info): nothing was normalized, rewritten or validated.
+  `repr.patch.unvalidated` (an info): nothing was normalized or validated, and only atoms were rewritten.
 - **Rebase**: a stale patch `p` made on `base` is `merge3(base, current, applyPatch(base, p, options).root, options)`,
   the same options on both, so `p`'s moves rewrite refs as they would have. The host's opt-in; `repr` has no helper.
 
@@ -502,7 +547,9 @@ node-heavy document guarded at 20 MB/s), the S-expression's two dialects (the ta
 hash in both), `hashNode` of a 10^5-node tree without atom objects (heavy), the issue catalog against the sources, and a
 short seeded fuzz of the three readers (never a throw, always a tree or issues). Patches: the conformance suite, net
 `Changes`, structural sharing, issue paths, the patch tree's round trip, and diff's three laws as seeded property tests
-(without a language, and with one on valid trees with dangling and rebinding allowed); the child index. Merge: its laws
-as seeded property tests (`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without
-conflicts up to one-side siblings' order, every `partial` valid), every conflict kind both ways round, dependents,
-placement, orders, `invalid`, a rebase, and its result consumed by `applyPatch` and `diff`.
+(without a language, and with one on valid trees with dangling and rebinding allowed); the child index. Refs as atoms,
+with and without a language: normalization and the codecs' plain refs, the index, rewrites (custom data, `any`, data
+forms' args) and their inverses, link integrity and merge. Merge: its laws as seeded property tests (`merge3(b, x, b)`
+and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without conflicts up to one-side siblings' order,
+every `partial` valid), every conflict kind both ways round, dependents, placement, orders, `invalid`, a rebase, and its
+result consumed by `applyPatch` and `diff`.

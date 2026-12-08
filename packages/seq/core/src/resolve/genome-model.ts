@@ -7,6 +7,7 @@
 // What resolve reads of data over assemblies, in the genome chunk (_spec/README.md "Resolve", Assemblies): a source
 // naming another assembly, inline rows naming no sequence, and a map between assemblies as its pairs of sequences.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { exactAddress, type Issue, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
 import { assemblySystem } from './assemblies.js';
 import type { AssemblyEntry } from './genome.js';
@@ -14,7 +15,8 @@ import { GenomeIssues } from './genome-issues.js';
 import type { Placed } from './model-molecules.js';
 import { overAssembly, type SystemEntry } from './model.js';
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /**
  * What resolve says of data over an assembly: a source naming another assembly (`seq.resolve.assembly.mismatch`), and

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { type Node, type Value } from '@molstar/core/repr/tree';
 import { type StaticModel } from '@molstar/seq-core/resolve';
 import {
@@ -100,8 +101,9 @@ export function pictureOf(
     // `of`, `classes`, `include` and block children: the same block list, identity in units), or of the assemblies
     // `system` names, their lattice whole (a bound section of them lends its blocks' directions and scales, never its
     // `include`)
-    const of = nav.assemblies ? (nav.assemblies.length === 1 ? nav.assemblies[0] : nav.assemblies) : node?.params?.of;
-    const own = !nav.assemblies || JSON.stringify(node?.params?.of) === JSON.stringify(of);
+    const written = refsAsText(node?.params?.of);
+    const of = nav.assemblies ? (nav.assemblies.length === 1 ? nav.assemblies[0] : nav.assemblies) : written;
+    const own = !nav.assemblies || JSON.stringify(written) === JSON.stringify(of);
     if (of !== undefined) params.of = of as Value;
     else delete params.of;
     for (const k of nav.assemblies ? ['classes'] : ['classes', 'include', 'copies'])

@@ -7,12 +7,14 @@
 // The checks of a map's and a numbering's methods (_spec/README.md, Language, Maps and Numberings): which params a
 // method takes, and the runs of `segments` and `structure` maps and of `segments` numberings.
 
+import { refsAsText } from './refs.js';
 import { CategoryColumn, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import type { Code } from './check.js';
 
 type Say = (code: Code, message: string, ...tail: (string | number)[]) => void;
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /**
  * A column of strings as the normalized spec holds it: a category column, or an array where it has nulls (the one

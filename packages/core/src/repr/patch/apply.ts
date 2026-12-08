@@ -31,6 +31,7 @@ import {
   resolveAddress,
   type TreePath,
   type Value,
+  valuesEqual,
 } from '../tree/index.js';
 import {
   type ApplyOptions,
@@ -40,9 +41,21 @@ import {
   type PatchCode,
   PatchIssues,
   type PatchResult,
+  type Where,
 } from './patch.js';
-import { isAtomObject } from '../tree/values.js';
-import { deferDerive, LiveRefs, type LiveSite, RefPass, rewriteRef, type Step } from './refs.js';
+import { isAddressAtom, isAtomObject } from '../tree/values.js';
+import {
+  deferDerive,
+  keyOfSite,
+  LiveRefs,
+  type LiveSite,
+  RefPass,
+  type RefValue,
+  refText,
+  rewriteRef,
+  type Step,
+  siteKey,
+} from './refs.js';
 import { type Draft, type Normalizer, sameAddress, Work } from './work.js';
 
 const refuse = (...issues: Issue[]): PatchResult => ({ ok: false, issues });
@@ -65,7 +78,7 @@ function normalizerOf(language: Language, options: ValidateOptions): Normalizer 
 export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {}): PatchResult {
   const revision = hashNode(root);
   const language = options.language;
-  const refs = language ? {} : { refs: 'not-rewritten' as const };
+  let refs: { refs?: 'rewritten' | 'not-rewritten' } = language ? {} : { refs: 'not-rewritten' };
   if (patch.result !== undefined && patch.result === revision)
     return { ok: true, changed: false, root, revision, changes: NoChanges, issues: [], ...refs };
   if (patch.base !== undefined && patch.base !== revision)
@@ -78,16 +91,17 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
 
   const validate = options.validate ?? {};
   const work = new Work(root, language ? normalizerOf(language, validate) : undefined);
-  // one ref index for the apply, derived across the ops
-  const live = language ? new LiveRefs(work, language, options.validate) : undefined;
+  // one ref index for the apply, derived across the ops (without a language, of the address atoms alone)
+  const live = new LiveRefs(work, language, options.validate);
   work.listener = live;
   let moves = 0;
   for (let i = 0; i < patch.ops.length; i++) {
     const failed = work.apply(patch.ops[i], i);
     if (failed) return refuse(failed);
     // refs follow a move or a rename, op by op: a ref an earlier op wrote follows a later move
-    for (; live && moves < work.moves.length; moves++) live.move(work.moves[moves].from, work.moves[moves].to);
+    for (; moves < work.moves.length; moves++) live.move(work.moves[moves].from, work.moves[moves].to);
   }
+  if (!language && live.rewritten) refs = { refs: 'rewritten' };
 
   let after = work.finalize();
   let next = hashNode(after);
@@ -100,16 +114,21 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
   const issues: Issue[] = [];
   const needs: { allowDangling?: true; allowRebind?: true } = {};
   let fixups: Op[] = [];
-  if (language && live && changed) {
-    const found = validateChanges(language, after, changes, validate);
-    if (hasErrors(found)) return refuse(...found);
-    issues.push(...found);
+  if (changed) {
+    if (language) {
+      const found = validateChanges(language, after, changes, validate);
+      if (hasErrors(found)) return refuse(...found);
+      issues.push(...found);
+    }
+    // without a language, the address atoms alone are judged
     const links = linkIntegrity(after, work, live, changes, options);
     if (hasErrors(links.issues)) return refuse(...links.issues);
     issues.push(...links.issues);
     // the allowances turned around: refs left dangling rebind on the way back, and the other way
     if (links.dangled) needs.allowRebind = true;
     if (links.rebound) needs.allowDangling = needs.allowRebind = true;
+  }
+  if (changed) {
     const restoring = restoringSets(root, work, live);
     fixups = restoring.fixups;
     if (restoring.dangling) needs.allowDangling = true;
@@ -128,7 +147,7 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
 
   // the new root's ref index is derived from the old root's, when the old one exists, once the next apply reads it:
   // a chain of applies never builds from scratch, and a run of sets that read no index derives nothing
-  if (language) deferDerive(root, after, language, options.validate);
+  deferDerive(root, after, language, options.validate);
 
   const inverse: Patch = { ops: [...work.inverse].reverse().concat(fixups), base: next, result: revision };
   return {
@@ -143,6 +162,15 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
     ...refs,
   };
 }
+
+/** The restoring entry of an anonymous node's refs: a replace of its addressed ancestor (no key is one). */
+const ReplaceKey = '\u0000replace';
+
+/** Whether a value may be a ref: a string (in a typed slot) or an address atom. */
+const isRefValue = (v: unknown): v is RefValue => typeof v === 'string' || isAddressAtom(v);
+
+/** Whether two values are the same ref: equal texts, a string and an atom alike (normalization makes one the other). */
+const sameRef = (a: unknown, b: RefValue): boolean => isRefValue(a) && refText(a) === refText(b);
 
 /** The value at `rel` (`['params', key, …]`) in a node, or undefined. */
 function valueAt(n: Node | undefined, rel: TreePath): Value | undefined {
@@ -160,6 +188,25 @@ function oldStep(h: Draft, step: Step | undefined): Step | undefined {
   const slot = valueAt(h.origin, step.rel);
   const outer = oldStep(h, step.outer);
   return { ...step, ...(isNode(slot) ? { slot } : {}), ...(outer ? { outer } : {}) };
+}
+
+/**
+ * A draft's node in the old root by place: its nearest addressed ancestor's node there, then the same child positions
+ * (a node without an address, a data form child, has no other name).
+ */
+function oldByPlace(work: Work, h: Draft): Node | undefined {
+  const tail: number[] = [];
+  let d = h;
+  let at = work.addressOf(d);
+  while (!at) {
+    if (!d.parent) return undefined;
+    tail.unshift(d.parent.kids!.indexOf(d));
+    d = d.parent;
+    at = work.addressOf(d);
+  }
+  let n = resolveAddress(work.old, at);
+  for (const i of tail) n = n?.children?.[i];
+  return n;
 }
 
 /** A draft's step path in the new root. */
@@ -220,12 +267,12 @@ function linkIntegrity(
 
   for (const s of live.written()) {
     const h = s.holder;
-    const key = String(s.rel[1]);
+    const key = siteKey(s.rel);
     if (h.made) {
-      const at = work.addressOf(h);
-      const old = at && valueAt(resolveAddress(work.old, at), s.rel);
+      // by place: an anonymous node's old self is under its nearest addressed ancestor
+      const old = valueAt(oldByPlace(work, h), s.rel);
       // the same ref at the same place, dangling before: not introduced
-      if (old === s.value && !names(oldPass, s.run, s.step)) untouched(s, false);
+      if (sameRef(old, s.value) && !names(oldPass, s.run, s.step)) untouched(s, false);
       else if (!names(newPass, s.run, s.step)) report('repr.patch.dangling', 'The ref names no node', s);
     } else if (h.written?.has(key)) {
       if (!names(newPass, s.run, s.step)) report('repr.patch.dangling', 'The ref names no node', s);
@@ -235,7 +282,7 @@ function linkIntegrity(
       if (old === s.value) untouched(s, names(oldPass, s.run, oldStep(h, s.step)));
       else {
         // a ref a move took along: judged by what it named before and names now, as one left alone
-        const was = typeof old === 'string' ? live.runOf(old) : undefined;
+        const was = isRefValue(old) ? live.runOf(old) : undefined;
         const before = !!was && names(oldPass, was, oldStep(h, s.step));
         const now = names(newPass, s.run, s.step);
         if (!now && (before || !was)) report('repr.patch.dangling', 'The ref names no node', s);
@@ -307,12 +354,24 @@ function restoringSets(
   });
   moves.sort((a, b) => a.pos - b.pos);
   const oldPass = live.oldPass;
-  type Entry = { pos: number; sites: { value: string; run: Address; step?: Step; expected: Value | undefined }[] };
+  type Entry = {
+    pos: number;
+    sites: { value: RefValue; run: Address; step?: Step; expected: Value | undefined; pos?: number }[];
+  };
   /** By the old address of a node and a key: where the inverse last gives that key its value. */
   const entries = new Map<string, { at: Address; key: string; entry: Entry }>();
-  const put = (at: Address, key: string, entry: Entry) => {
+  const put = (at: Address, site: string, entry: Entry) => {
+    // no op sets a data form's args: a node's args are set back by a replace of the node, as an anonymous node's refs
+    // by a replace of its nearest addressed ancestor; such a replace restores every site, each judged from its own op
+    const key = site === ReplaceKey || keyOfSite(site).where === 'args' ? ReplaceKey : site;
     const k = `${printAddress(at)}\u0000${key}`;
     const had = entries.get(k);
+    if (key === ReplaceKey) {
+      const sites = entry.sites.map((x) => ({ ...x, pos: entry.pos }));
+      if (had) had.entry.sites.push(...sites);
+      else entries.set(k, { at, key, entry: { pos: entry.pos, sites } });
+      return;
+    }
     if (!had || had.entry.pos < entry.pos) entries.set(k, { at, key, entry });
     else if (had.entry.pos === entry.pos) had.entry.sites.push(...entry.sites);
   };
@@ -329,12 +388,19 @@ function restoringSets(
       const k = `${printAddress(d.oldAddress)}\u0000${m.key}`;
       if (firstKey.has(k)) return; // the first op on a key restores the old root's value: the last in the inverse
       firstKey.add(k);
-      if (op.op !== 'set' || (op.where ?? 'params') !== 'params') return;
+      if (op.op !== 'set') return;
       const sites: Entry['sites'] = [];
-      oldPass.walkKey(d.origin.kind, m.key, op.value, (rel, value, step) => {
-        const run = live.runOf(value);
-        if (run) sites.push({ value, run, step, expected: valueAt(d.origin, rel) });
-      });
+      const { where, key } = keyOfSite(m.key);
+      oldPass.walkKey(
+        d.origin.kind,
+        key,
+        op.value,
+        (rel, value, step) => {
+          const run = live.runOf(value);
+          if (run) sites.push({ value, run, step, expected: valueAt(d.origin, rel) });
+        },
+        where as Where,
+      );
       put(d.oldAddress, m.key, { pos, sites });
     } else if (m?.kind === 'node') {
       if (op.op !== 'insert' && op.op !== 'replace') return;
@@ -342,7 +408,21 @@ function restoringSets(
       restored(work, m.draft, (node, origin, at) => {
         oldPass.walkNode(node, (rel, value, step) => {
           const run = live.runOf(value);
-          if (run) put(at, String(rel[1]), { pos, sites: [{ value, run, step, expected: valueAt(origin, rel) }] });
+          if (run) put(at, siteKey(rel), { pos, sites: [{ value, run, step, expected: valueAt(origin, rel) }] });
+        });
+        // its anonymous children's subtrees: no address, so set back by a replace of this node; a ref there that
+        // dangled in the old root is written by the inverse (made content), and needs `allowDangling`
+        node.children?.forEach((c, i) => {
+          if (c.id !== undefined) return;
+          const was = origin.children?.[i];
+          oldPass.walkSubtree(c, (tail, rel, value, step) => {
+            const run = live.runOf(value);
+            if (!run) return;
+            if (!oldPass.names(run, step)) dangling = true;
+            let o: Node | undefined = was;
+            for (const j of tail) o = o?.children?.[j];
+            put(at, ReplaceKey, { pos, sites: [{ value, run, step, expected: valueAt(o, rel) }] });
+          });
         });
       });
     }
@@ -353,14 +433,19 @@ function restoringSets(
     for (const m of work.moves) {
       for (const s of live.under(m.to)) {
         const h = s.holder;
-        const key = String(s.rel[1]);
-        if (h.made || !h.origin || !h.oldAddress || h.byOp?.has(key)) continue;
+        const key = siteKey(s.rel);
+        if (h.made || !h.origin || h.byOp?.has(key)) continue;
+        // a node without an address (an anonymous child: a data form's args) is set back by a replace of its nearest
+        // ancestor that has one, with that ancestor as the old root has it
+        let owner: Draft | undefined = h;
+        while (owner && !owner.oldAddress) owner = owner.parent;
+        if (!owner?.oldAddress || owner.made) continue;
         let set = seen.get(h);
         if (!set) seen.set(h, (set = new Set()));
         const k = s.rel.join('\u0000');
         if (set.has(k)) continue;
         set.add(k);
-        put(h.oldAddress, key, {
+        put(owner.oldAddress, owner === h ? key : ReplaceKey, {
           pos: -1,
           sites: [{ value: s.value, run: s.run, step: s.step, expected: valueAt(h.origin, s.rel) }],
         });
@@ -369,25 +454,45 @@ function restoringSets(
   }
 
   const fixups: Op[] = [];
-  for (const { at, key, entry } of entries.values()) {
+  for (const { at, key: site, entry } of entries.values()) {
     let off = false;
     for (const s of entry.sites) {
       let v = s.value;
-      for (const m of moves) if (m.pos > entry.pos) v = rewriteRef(v, m.from, m.to);
-      if (v !== s.expected) off = true;
+      const from = s.pos ?? entry.pos;
+      for (const m of moves) if (m.pos > from) v = rewriteRef(v, m.from, m.to);
+      if (s.expected === undefined || !valuesEqual(v, s.expected)) off = true;
     }
     // the inverse writes the key when an op of it restores the key or its node, or a set at its end does
     if (!off && entry.pos < 0) continue;
+    if (site === ReplaceKey) {
+      // an anonymous node's ref: its addressed ancestor made over as the old root has it, its refs judged there
+      const node = resolveAddress(before, at);
+      if (!off || !node) continue;
+      fixups.push({ op: 'replace', at, node });
+      oldPass.walkSubtree(node, (_tail, _rel, v, step) => {
+        const run = live.runOf(v);
+        if (run && !oldPass.names(run, step)) dangling = true;
+      });
+      continue;
+    }
+    const { where, key } = keyOfSite(site) as { where: Where; key: string };
     const node = resolveAddress(before, at);
-    const value = node?.params ? own(node.params, key) : undefined;
+    const record = node?.[where];
+    const value = record ? own(record, key) : undefined;
     if (value === undefined || !isNode(node)) continue;
-    if (off) fixups.push({ op: 'set', at, key, value });
+    if (off) fixups.push({ op: 'set', at, key, value, ...(where === 'custom' ? { where } : {}) });
     // a ref it writes that dangled in the old root, as the old root holds it: a stored patch's ref by the old root's
     // dry run of the step as it was there (a restored step may hold an `at` a move rewrote)
-    oldPass.walkKey(node.kind, key, value, (_rel, v, step) => {
-      const run = live.runOf(v);
-      if (run && !oldPass.names(run, step)) dangling = true;
-    });
+    oldPass.walkKey(
+      node.kind,
+      key,
+      value,
+      (_rel, v, step) => {
+        const run = live.runOf(v);
+        if (run && !oldPass.names(run, step)) dangling = true;
+      },
+      where,
+    );
   }
   // content the inverse makes again that a ref of the old root named: the ref names a node the inverse made (its
   // identity changed, from the inverse's side) unless the inverse writes it

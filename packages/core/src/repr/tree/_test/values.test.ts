@@ -127,3 +127,12 @@ describe('repr/tree: the atom objects', () => {
     expect(typeof misuse).toBe('function');
   });
 });
+
+describe('repr/tree: an address atom as a string', () => {
+  it('String and a template literal give its canonical text (a safety net for a ref read as text)', () => {
+    const a = address('/a/(range :to 9 :from 1)');
+    expect(String(a)).toBe('/a/(range :from 1 :to 9)');
+    expect(`${a}`).toBe(a.text);
+    expect(Object.keys(a)).toEqual(['text', 'pattern']);
+  });
+});

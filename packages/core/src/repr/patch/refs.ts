@@ -5,18 +5,23 @@
  */
 
 // The core's pass over refs (_spec/README.md "Patches", Refs): what a ref names is the node at its id run, the
-// leading ids of its address. Walked are the values a language types `ref` (not those with `in`), in params only,
-// inside lists, records, maps, unions (by the member validation would choose), tables, data forms' args and slots.
-// A stored patch's slot is walked by its own rule: its `at` and `parent`, the refs in the nodes it embeds by the target
-// language, and a `set` value whose key the target language types as a ref in any kind that has it (by the language
-// alone, never by reading the spec), each resolved over a dry run of the step's earlier ops. The ref index answers by
-// address prefix behind `RefIndex`; this one is built on plain maps, kept in chunks by node, and `derive` walks only
-// what changed.
+// leading ids of its address. A ref is an address atom anywhere (params, custom data, `any`, lists, records, data
+// forms' args, tables), with or without a language; and, with a language, an address string in a value it types `ref`
+// (not those with `in`), in params only, inside lists, records, maps, unions (by the member validation would choose),
+// tables, data forms' args and slots. A string anywhere else is never a ref. A stored patch's slot is walked by its own
+// rule: its `at` and `parent`, the refs in the nodes it embeds by the target language, and a `set` value whose key the
+// target language types as a ref in any kind that has it (by the language alone, never by reading the spec), each
+// resolved over a dry run of the step's earlier ops. The ref index answers by address prefix behind `RefIndex`; this
+// one is built on plain maps, kept in chunks by node, and `derive` walks only what changed.
 
 import { type Fields, type KindSpec, type Language, type ParamType, type ValidateOptions } from '../schema/index.js';
 import {
   type Address,
+  type AddressAtom,
   type AddressPattern,
+  address,
+  isAddressAtom,
+  isColumn,
   isNode,
   isRecord,
   type Node,
@@ -29,14 +34,37 @@ import {
   type Value,
 } from '../tree/index.js';
 import { unionMember } from '../schema/validate.js';
+import { isAtomObject } from '../tree/values.js';
 import { patchFromNode, patchTarget } from './language.js';
-import { type Draft, isUnder, Work, type WorkListener } from './work.js';
+import type { Where } from './patch.js';
+import { type Draft, isUnder, siteKeyOf, Work, type WorkListener } from './work.js';
 
-/** A ref in a tree: the address of the node that holds it, its step path from the root, and its text. */
+/** A ref's value: an address atom (a ref anywhere), or an address string in a slot a language types `ref`. */
+export type RefValue = string | AddressAtom;
+
+/** A ref's text: the string, or the atom's canonical printing. */
+export const refText = (v: RefValue): string => (typeof v === 'string' ? v : v.text);
+
+/**
+ * Where in its node a ref is, as one key: a param's own key, custom data's and a data form's args' marked apart (`rel`
+ * is `['params', key, …]`, `['custom', key, …]` or `['args', i, …]`). What an op sets or unsets, and what a rewrite
+ * writes, is one such key.
+ */
+export function siteKey(rel: TreePath): string {
+  return siteKeyOf(rel[0] as Where | 'args', rel[1]);
+}
+
+/** A site key read back: where it is in its node and its key there (an arg's index for `args`). */
+export function keyOfSite(key: string): { readonly where: Where | 'args'; readonly key: string } {
+  const i = key.indexOf('\u0000');
+  return i < 0 ? { where: 'params', key } : { where: key.slice(0, i) as Where | 'args', key: key.slice(i + 1) };
+}
+
+/** A ref in a tree: the address of the node that holds it, its step path from the root, and its value. */
 export interface RefSite {
   readonly at?: Address;
   readonly path: readonly (string | number)[];
-  readonly value: string;
+  readonly value: RefValue;
 }
 
 export interface RefIndex {
@@ -99,16 +127,25 @@ function runsOf(pattern: AddressPattern): Address[] {
 
 /**
  * A ref with `from` (an address prefix) moved to `to`: its id run if `from` is a prefix of it, and the addresses
- * nested in its forms the same way. The text unchanged when nothing matches, else printed canonically.
+ * nested in its forms the same way (they are part of it, an atom's too). The value unchanged (the same string or atom)
+ * when nothing matches, else printed canonically: a string as a string, an atom as an atom.
  */
-export function rewriteRef(value: string, from: Address, to: Address): string {
+export function rewriteRef(value: RefValue, from: Address, to: Address): RefValue {
+  if (typeof value !== 'string') {
+    const text = rewriteText(value.text, from, to);
+    return text === value.text ? value : address(text);
+  }
+  return rewriteText(value, from, to);
+}
+
+function rewriteText(value: string, from: Address, to: Address): string {
   if (from.length && !value.includes(from[0])) return value;
   const pattern = parseAddress(value).pattern;
   if (!pattern) return value;
   let changed = false;
   const nested = (v: Value | undefined): Value | undefined => {
     if (typeof v === 'string' && v.startsWith('/')) {
-      const w = rewriteRef(v, from, to);
+      const w = rewriteText(v, from, to);
       if (w !== v) changed = true;
       return w;
     }
@@ -171,7 +208,43 @@ function holds(t: ParamType): boolean {
   return h;
 }
 
-type Emit = (rel: TreePath, value: string, step?: Step) => void;
+/**
+ * Whether a value of a type may hold an address atom in a valid tree (memoized per type object): a plain ref, `any`, a
+ * slot, a table (its undeclared columns), and lists, maps, records and unions of them. A value of another type
+ * (`list<number>`, a record of strings) is not walked: an atom there is refused by validation, never a ref.
+ */
+const MayHoldAtom = new WeakMap<object, boolean>();
+function mayHoldAtom(t: ParamType): boolean {
+  let h = MayHoldAtom.get(t);
+  if (h !== undefined) return h;
+  MayHoldAtom.set(t, true); // a recursive type: assumed to, while its parts are read
+  switch (t.type) {
+    case 'ref':
+      h = t.in === undefined;
+      break;
+    case 'any':
+    case 'node':
+    case 'table':
+      h = true;
+      break;
+    case 'list':
+    case 'map':
+      h = mayHoldAtom(t.of);
+      break;
+    case 'record':
+      h = Object.values(t.fields).some(mayHoldAtom);
+      break;
+    case 'union':
+      h = t.of.some(mayHoldAtom);
+      break;
+    default:
+      h = false;
+  }
+  MayHoldAtom.set(t, h);
+  return h;
+}
+
+type Emit = (rel: TreePath, value: RefValue, step?: Step) => void;
 
 /**
  * The types a language gives a params key across its kinds, those that may hold a ref or a slot (memoized per language
@@ -200,7 +273,14 @@ function keyTypes(language: Language, key: string): readonly ParamType[] {
 
 /** A ref's runs, parsed once per text (most refs of a spec repeat a few texts); undefined when it is no address. */
 const Parsed = new Map<string, readonly Address[] | null>();
-export function parsedRuns(value: string): readonly Address[] | undefined {
+/** An atom's runs, read once per atom from its pattern (an atom is always an address). */
+const AtomRuns = new WeakMap<AddressAtom, readonly Address[]>();
+export function parsedRuns(value: RefValue): readonly Address[] | undefined {
+  if (typeof value !== 'string') {
+    let r = AtomRuns.get(value);
+    if (!r) AtomRuns.set(value, (r = runsOf(value.pattern)));
+    return r;
+  }
   let runs = Parsed.get(value);
   if (runs === undefined) {
     const pattern = parseAddress(value).pattern;
@@ -211,7 +291,10 @@ export function parsedRuns(value: string): readonly Address[] | undefined {
   return runs ?? undefined;
 }
 
-/** The pass over one root: its sites, and the dry runs of its stored patches. */
+/**
+ * The pass over one root: its sites, and the dry runs of its stored patches. Without a language it finds the address
+ * atoms alone (a stored patch is then plain values: its atoms resolve in the root).
+ */
 export class RefPass {
   private readonly resolve: (id: string) => Language | undefined;
   /** The dry runs, by stored patch node and the root it starts from. */
@@ -222,12 +305,12 @@ export class RefPass {
 
   constructor(
     root: Node | (() => Node),
-    readonly language: Language,
+    readonly language: Language | undefined,
     readonly options: ValidateOptions = {},
   ) {
     if (typeof root === 'function') this.rootOf = root;
     else this.rootNode = root;
-    this.resolve = (id) => (id === language.id ? language : options.languages?.(id));
+    this.resolve = (id) => (id === language?.id ? language : options.languages?.(id));
   }
 
   private rootOf?: () => Node;
@@ -235,20 +318,29 @@ export class RefPass {
     return (this.rootNode ??= this.rootOf!());
   }
 
-  /** The refs of a node of the tree: its params by its kind, its data form's args (`rel` from the node). */
+  /** The refs of a node of the tree: its params by its kind, its custom data, its data form's args (`rel` from it). */
   walkNode(n: Node, emit: Emit) {
     this.node(this.language, n, [], emit);
   }
 
-  /** The refs of one param of a node of kind `kind`. */
-  walkKey(kind: string, key: string, v: Value, emit: Emit) {
-    const spec: KindSpec | undefined = own(this.language.kinds, kind);
+  /** The refs of one key of a node of kind `kind`: a param by its type, custom data and an untyped param by atoms. */
+  walkKey(kind: string, key: string, v: Value, emit: Emit, where: Where = 'params') {
+    const path = [where, key];
+    const spec: KindSpec | undefined = where === 'params' && this.language ? own(this.language.kinds, kind) : undefined;
     const t = spec?.params ? own(spec.params, key) : undefined;
-    if (t && holds(t)) this.value(t, v, ['params', key], emit);
+    if (t) this.value(t, v, path, emit);
+    else this.untyped(v, path, emit);
+  }
+
+  /** The refs of one positional value of a data form of kind `kind`. */
+  walkArg(kind: string, i: number, v: Value, emit: Emit) {
+    const specs = this.language ? own(this.language.kinds, kind)?.data?.args : undefined;
+    if (specs?.length) this.value(specs[Math.min(i, specs.length - 1)], v, ['args', i], emit);
+    else this.untyped(v, ['args', i], emit);
   }
 
   /** The refs of a subtree of the tree's nodes, each with its node's child positions below the subtree's root. */
-  walkSubtree(n: Node, emit: (tail: readonly number[], rel: TreePath, value: string, step?: Step) => void) {
+  walkSubtree(n: Node, emit: (tail: readonly number[], rel: TreePath, value: RefValue, step?: Step) => void) {
     const go = (x: Node, tail: number[]) => {
       this.walkNode(x, (rel, v, step) => emit(tail, rel, v, step));
       x.children?.forEach((c, i) => go(c, [...tail, i]));
@@ -287,61 +379,110 @@ export class RefPass {
     return states;
   }
 
-  private node(lang: Language, n: Node, path: TreePath, emit: Emit) {
-    const spec: KindSpec | undefined = own(lang.kinds, n.kind);
-    if (!spec) return;
-    if (spec.params && n.params) this.fields(spec.params, n.params, [...path, 'params'], emit);
-    if (spec.data && n.args) {
-      const specs = spec.data.args;
+  /** A node's params (by its kind, when the language has it), custom data and args; not its children. */
+  private node(lang: Language | undefined, n: Node, path: TreePath, emit: Emit) {
+    const spec: KindSpec | undefined = lang ? own(lang.kinds, n.kind) : undefined;
+    if (n.params) this.fields(spec?.params, n.params, [...path, 'params'], emit);
+    if (n.custom) this.untyped(n.custom, [...path, 'custom'], emit);
+    if (n.args) {
+      const specs = spec?.data?.args;
       n.args.forEach((v, i) => {
-        if (specs.length) this.value(specs[Math.min(i, specs.length - 1)], v, [...path, 'args', i], emit);
+        if (typeof v !== 'object' && !(typeof v === 'string' && specs?.length)) return;
+        if (specs?.length) this.value(specs[Math.min(i, specs.length - 1)], v, [...path, 'args', i], emit);
+        else this.untyped(v, [...path, 'args', i], emit);
       });
     }
   }
 
-  private fields(specs: Fields, values: Readonly<Record<string, Value>>, path: TreePath, emit: Emit) {
+  /**
+   * A record's values by its fields' types: a string only where a type may hold a ref, an object always (an atom in it
+   * is a ref whatever its type); a primitive never allocates.
+   */
+  private fields(specs: Fields | undefined, values: Readonly<Record<string, Value>>, path: TreePath, emit: Emit) {
     for (const key in values) {
-      const spec = own(specs, key);
       const v = values[key];
-      if (spec && v !== undefined && holds(spec)) this.value(spec, v, [...path, key], emit);
+      if (typeof v === 'string') {
+        const spec = specs && own(specs, key);
+        if (spec && holds(spec)) this.value(spec, v, [...path, key], emit);
+      } else if (typeof v === 'object' && v !== null) {
+        const spec = specs && own(specs, key);
+        if (spec) this.value(spec, v, [...path, key], emit);
+        else this.untyped(v, [...path, key], emit);
+      }
     }
   }
 
+  /** A typed value: a string ref where the type says so, an address atom anywhere, a slot by its language. */
   private value(t: ParamType, v: Value, path: TreePath, emit: Emit) {
+    if (typeof v === 'object' && v !== null) {
+      if (!mayHoldAtom(t)) return;
+      if (isAtomObject(v) || !holds(t)) return this.untyped(v, path, emit);
+    }
     if (!holds(t)) return;
     switch (t.type) {
       case 'ref':
-        if (typeof v === 'string') emit(path, v);
+        if (typeof v === 'string' && t.in === undefined) emit(path, v);
         return;
       case 'list':
         if (Array.isArray(v)) v.forEach((x, i) => this.value(t.of, x, [...path, i], emit));
+        else this.untyped(v, path, emit);
         return;
       case 'map':
         if (isRecord(v)) for (const k of Object.keys(v)) this.value(t.of, v[k], [...path, k], emit);
+        else this.untyped(v, path, emit);
         return;
       case 'record':
         if (isRecord(v)) this.fields(t.fields, v, path, emit);
+        else this.untyped(v, path, emit);
         return;
       case 'table':
         if (isRecord(v)) this.fields(t.columns, v, path, emit);
+        else this.untyped(v, path, emit);
         return;
       case 'union': {
         const m = unionMember(t.of, v, { ...this.options, languages: this.resolve });
         if (m) this.value(m, v, path, emit);
+        else this.untyped(v, path, emit);
         return;
       }
       case 'node': {
         const lang = isNode(v) ? this.resolve(t.language) : undefined;
-        if (!lang || !isNode(v)) return;
+        if (!lang || !isNode(v)) return this.untyped(v, path, emit);
         const patch = patchTarget(lang);
         if (patch) this.storedPatch(patch.target, v, path, emit);
         else this.slot(lang, v, path, emit);
         return;
       }
+      default:
+        this.untyped(v, path, emit);
     }
   }
 
-  /** A slot's body: its nodes' params and args, and its children. */
+  /**
+   * A value no type reads: its address atoms, at any depth (a node in it is read as the record it is: its params,
+   * custom data, args and children). A string here is never a ref.
+   */
+  private untyped(v: Value, path: TreePath, emit: Emit) {
+    if (typeof v !== 'object' || v === null || isColumn(v)) return;
+    if (isAtomObject(v)) {
+      if (isAddressAtom(v)) emit(path, v);
+      return;
+    }
+    if (Array.isArray(v)) {
+      for (let i = 0; i < v.length; i++) {
+        const x = v[i];
+        if (typeof x === 'object' && x !== null) this.untyped(x, [...path, i], emit);
+      }
+      return;
+    }
+    const r = v as Readonly<Record<string, Value>>;
+    for (const k in r) {
+      const x = r[k];
+      if (typeof x === 'object' && x !== null) this.untyped(x, [...path, k], emit);
+    }
+  }
+
+  /** A slot's body: its nodes' params, custom data and args, and its children. */
   private slot(lang: Language, n: Node, path: TreePath, emit: Emit) {
     this.node(lang, n, path, emit);
     n.children?.forEach((c, i) => this.slot(lang, c, [...path, 'children', i], emit));
@@ -368,22 +509,28 @@ export class RefPass {
       const at = [...path, 'children', i, 'params'];
       if ('at' in op) emit([...at, 'at'], printAddress(op.at), stepOf(i, false));
       if ('parent' in op) emit([...at, 'parent'], printAddress(op.parent), stepOf(i, false));
-      if (!target) return;
       const through = stepOf(i, true);
       // a ref of the op's own content resolves through the op; a stored patch inside carries its own step
       const inner: Emit = (p, v, step) => emit(p, v, step ?? through);
       this.outer = through;
       try {
-        if (op.op === 'insert' || op.op === 'replace') this.slot(target, op.node, [...at, 'node'], inner);
-        if (op.op === 'set' && (op.where ?? 'params') === 'params') {
-          const seen = new Set<string>();
-          const once: Emit = (p, v, step) => {
-            const k = p.join('\u0000');
-            if (seen.has(k)) return;
-            seen.add(k);
-            inner(p, v, step);
-          };
-          for (const t of keyTypes(target, op.key)) this.value(t, op.value, [...at, 'value'], once);
+        if (op.op === 'insert' || op.op === 'replace') {
+          if (target) this.slot(target, op.node, [...at, 'node'], inner);
+          else this.untyped(op.node, [...at, 'node'], inner);
+        }
+        if (op.op === 'set') {
+          const types = target && (op.where ?? 'params') === 'params' ? keyTypes(target, op.key) : [];
+          if (!types.length) this.untyped(op.value, [...at, 'value'], inner);
+          else {
+            const seen = new Set<string>();
+            const once: Emit = (p, v, step) => {
+              const k = p.join('\u0000');
+              if (seen.has(k)) return;
+              seen.add(k);
+              inner(p, v, step);
+            };
+            for (const t of types) this.value(t, op.value, [...at, 'value'], once);
+          }
         }
       } finally {
         this.outer = outer;
@@ -584,33 +731,37 @@ function firsts(runs: readonly Address[]): Set<string> {
   return out;
 }
 
-const Indices = new WeakMap<Node, WeakMap<Language, Map<ValidateOptions | undefined, Entry>>>();
+const Indices = new WeakMap<Node, WeakMap<object, Map<ValidateOptions | undefined, Entry>>>();
+
+/** The caches' key for no language: an index of the address atoms alone. */
+const NoLanguage = {};
+const languageKey = (language: Language | undefined): object => language ?? NoLanguage;
 
 /** The chunks of a language, by the options object callers pass (held weakly), and the ones for none. */
-const Families = new WeakMap<Language, { none?: Family; by: WeakMap<object, Family> }>();
+const Families = new WeakMap<object, { none?: Family; by: WeakMap<object, Family> }>();
 
-function familyOf(language: Language, options: ValidateOptions | undefined): Family {
-  let slot = Families.get(language);
-  if (!slot) Families.set(language, (slot = { by: new WeakMap() }));
+function familyOf(language: Language | undefined, options: ValidateOptions | undefined): Family {
+  let slot = Families.get(languageKey(language));
+  if (!slot) Families.set(languageKey(language), (slot = { by: new WeakMap() }));
   if (!options) return (slot.none ??= newFamily());
   let family = slot.by.get(options);
   if (!family) slot.by.set(options, (family = newFamily()));
   return family;
 }
 
-function entryOf(root: Node, language: Language, options: ValidateOptions | undefined): Entry | undefined {
-  return Indices.get(root)?.get(language)?.get(options);
+function entryOf(root: Node, language: Language | undefined, options: ValidateOptions | undefined): Entry | undefined {
+  return Indices.get(root)?.get(languageKey(language))?.get(options);
 }
 
-function put(root: Node, language: Language, options: ValidateOptions | undefined, entry: Entry) {
+function put(root: Node, language: Language | undefined, options: ValidateOptions | undefined, entry: Entry) {
   let byLanguage = Indices.get(root);
   if (!byLanguage) Indices.set(root, (byLanguage = new WeakMap()));
-  let byOptions = byLanguage.get(language);
-  if (!byOptions) byLanguage.set(language, (byOptions = new Map()));
+  let byOptions = byLanguage.get(languageKey(language));
+  if (!byOptions) byLanguage.set(languageKey(language), (byOptions = new Map()));
   byOptions.set(options, entry);
 }
 
-function store(root: Node, language: Language, options: ValidateOptions | undefined, index: MapRefIndex) {
+function store(root: Node, language: Language | undefined, options: ValidateOptions | undefined, index: MapRefIndex) {
   put(root, language, options, index);
   return index;
 }
@@ -619,35 +770,35 @@ function store(root: Node, language: Language, options: ValidateOptions | undefi
  * Leaves the new root's index to be derived from the old root's when it is next read, if the old root has one (built,
  * derived or pending): nothing is walked now. The cache hits only for the same `options` object the caller passes.
  */
-export function deferDerive(root: Node, after: Node, language: Language, options?: ValidateOptions) {
+export function deferDerive(root: Node, after: Node, language: Language | undefined, options?: ValidateOptions) {
   const old = entryOf(root, language, options);
   if (!old || entryOf(after, language, options)) return;
   put(after, language, options, new Pending(old instanceof Pending ? old.from : old));
 }
 
 /** Whether the root has an index, derived later or not. */
-export function hasIndex(root: Node, language: Language, options?: ValidateOptions): boolean {
+export function hasIndex(root: Node, language: Language | undefined, options?: ValidateOptions): boolean {
   return !!entryOf(root, language, options);
 }
 
 /** The ref index of a root if it has one (a pending derive is done now). */
-export function peekIndex(root: Node, language: Language, options?: ValidateOptions): RefIndex | undefined {
+export function peekIndex(root: Node, language: Language | undefined, options?: ValidateOptions): RefIndex | undefined {
   return hasIndex(root, language, options) ? mapIndexOf(root, language, options) : undefined;
 }
 
 /** The ref index of a revision, cached per root, language and options. */
-export function refIndexOf(root: Node, language: Language, options?: ValidateOptions): RefIndex {
+export function refIndexOf(root: Node, language: Language | undefined, options?: ValidateOptions): RefIndex {
   return mapIndexOf(root, language, options);
 }
 
 /** An index built from scratch, sharing nothing and cached nowhere: what a derived one must equal. */
-export function freshRefIndex(root: Node, language: Language, options?: ValidateOptions): RefIndex {
+export function freshRefIndex(root: Node, language: Language | undefined, options?: ValidateOptions): RefIndex {
   const pass = new RefPass(root, language, options);
   const family = newFamily();
   return new MapRefIndex(pass, family, buildChunks(pass, family), options);
 }
 
-function mapIndexOf(root: Node, language: Language, options?: ValidateOptions): MapRefIndex {
+function mapIndexOf(root: Node, language: Language | undefined, options?: ValidateOptions): MapRefIndex {
   const had = entryOf(root, language, options);
   if (had instanceof MapRefIndex) return had;
   if (had) return had.from.derive(root) as MapRefIndex;
@@ -660,7 +811,7 @@ function mapIndexOf(root: Node, language: Language, options?: ValidateOptions): 
 export interface LiveSite {
   readonly holder: Draft;
   readonly rel: TreePath;
-  readonly value: string;
+  readonly value: RefValue;
   readonly run: Address;
   readonly runs: readonly Address[];
   readonly step?: Step;
@@ -678,10 +829,12 @@ export class LiveRefs implements WorkListener {
   private readonly overlay = new Map<Draft, Map<string, LiveSite[]>>();
   private readonly byFirst = new Map<string, Set<LiveSite>>();
   private overlayPass?: RefPass;
+  /** How many refs the moves rewrote. */
+  rewritten = 0;
 
   constructor(
     readonly work: Work,
-    readonly language: Language,
+    readonly language: Language | undefined,
     readonly options: ValidateOptions | undefined,
   ) {}
 
@@ -694,7 +847,7 @@ export class LiveRefs implements WorkListener {
   private namesPass?: RefPass;
 
   /** A ref's id run, or undefined when it is no address. */
-  runOf(value: string): Address | undefined {
+  runOf(value: RefValue): Address | undefined {
     return parsedRuns(value)?.[0];
   }
 
@@ -707,13 +860,21 @@ export class LiveRefs implements WorkListener {
     return (this.overlayPass ??= new RefPass(() => this.work.finalize(), this.language, this.options));
   }
 
+  /** A key of a draft changed (a site key): its sites derived again. */
   key(d: Draft, key: string) {
     if (d.origin && !d.made)
       (this.superseded.get(d.origin) ?? this.superseded.set(d.origin, new Set()).get(d.origin)!).add(key);
     this.drop(d, key);
-    const v = d.params ? own(d.params, key) : undefined;
-    if (v === undefined) return;
-    this.pass.walkKey(d.kind, key, v, (rel, value, step) => this.add(d, rel, value, step));
+    const k = keyOfSite(key);
+    const emit: Emit = (rel, value, step) => this.add(d, rel, value, step);
+    if (k.where === 'args') {
+      const v = d.args?.[Number(k.key)];
+      if (v !== undefined) this.pass.walkArg(d.kind, Number(k.key), v, emit);
+      return;
+    }
+    const record = d[k.where];
+    const v = record ? own(record, k.key) : undefined;
+    if (v !== undefined) this.pass.walkKey(d.kind, k.key, v, emit, k.where);
   }
 
   made(d: Draft) {
@@ -723,11 +884,11 @@ export class LiveRefs implements WorkListener {
     });
   }
 
-  private add(holder: Draft, rel: TreePath, value: string, step?: Step) {
+  private add(holder: Draft, rel: TreePath, value: RefValue, step?: Step) {
     const runs = parsedRuns(value);
     if (!runs) return;
     const site: LiveSite = { holder, rel, value, run: runs[0], runs, ...(step ? { step } : {}) };
-    const key = String(rel[1]);
+    const key = siteKey(rel);
     let byKey = this.overlay.get(holder);
     if (!byKey) this.overlay.set(holder, (byKey = new Map()));
     let list = byKey.get(key);
@@ -749,8 +910,7 @@ export class LiveRefs implements WorkListener {
 
   /** The draft a base site's node is now, or undefined (removed, made over, or its key changed). */
   private locate(s: Site): Draft | undefined {
-    const key = s.rel[1];
-    if (typeof key === 'string' && this.superseded.get(s.node)?.has(key)) return undefined;
+    if (this.superseded.get(s.node)?.has(siteKey(s.rel))) return undefined;
     let anchor = s.anchor;
     for (const m of this.work.moves) if (isUnder(anchor, m.from)) anchor = [...m.to, ...anchor.slice(m.from.length)];
     const at = this.work.find(anchor);
@@ -798,16 +958,16 @@ export class LiveRefs implements WorkListener {
     return out;
   }
 
-  /** `from` moved to `to`: every live ref under it rewritten, its key's sites derived again. */
+  /** `from` moved to `to`: every live ref under it rewritten (a string as a string, an atom as an atom), its key's sites derived again. */
   move(from: Address, to: Address) {
     const keys = new Map<Draft, Set<string>>();
     for (const s of this.under(from)) {
       const next = rewriteRef(s.value, from, to);
-      if (next === s.value) continue;
-      this.work.rewrite(s.holder, s.rel, next);
+      if (next === s.value || !this.work.rewrite(s.holder, s.rel, next)) continue;
+      this.rewritten++;
       let set = keys.get(s.holder);
       if (!set) keys.set(s.holder, (set = new Set()));
-      set.add(String(s.rel[1]));
+      set.add(siteKey(s.rel));
     }
     for (const [d, set] of keys) for (const k of set) this.key(d, k);
   }

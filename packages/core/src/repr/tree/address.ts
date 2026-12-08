@@ -550,10 +550,12 @@ export function isCanonicalAddress(text: string): boolean {
 }
 
 /**
- * The address an exact one-node address names, printed canonically; undefined when it is not one (not a string, not
- * an address, a query form, `/*`, or the root).
+ * The address an exact one-node address names, printed canonically; undefined when it is not one (not a string or an
+ * address atom, not an address, a query form, `/*`, or the root). An address atom is read by its text: a ref as
+ * normalized and as written read alike.
  */
 export function exactAddress(text: unknown): string | undefined {
+  if (isAddressAtom(text)) text = text.text;
   if (typeof text !== 'string') return undefined;
   const p = parseAddress(text);
   if (p.issues.length || !p.pattern || p.pattern.subtree || !isExactAddress(p.pattern) || !p.pattern.segments.length)

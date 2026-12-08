@@ -32,7 +32,7 @@ import {
 } from '../tree/index.js';
 import { quantityText, readQuantity } from '../tree/atoms.js';
 import { childIndex } from '../tree/select.js';
-import { isBytes, isQuantity, isSym, type Quantity } from '../tree/values.js';
+import { isAddressAtom, isBytes, isQuantity, isSym, type Quantity } from '../tree/values.js';
 import type { Changes } from './changes.js';
 import type {
   ColumnSpec,
@@ -507,6 +507,9 @@ function checker(language: Language | undefined, options: ValidateOptions) {
         return wrong();
       }
       case 'ref': {
+        // an address atom is an address by construction; never a bare id
+        if (isAddressAtom(v))
+          return t.in === undefined || (report('repr.schema.ref.address', 'Expected an id', refHint(t)), false);
         // a bare id may be read as a symbol (the `typed` dialect): its name, as normalization writes it
         const r = t.in !== undefined && isSym(v) ? v.name : v;
         if (typeof r !== 'string') return wrong();
@@ -697,6 +700,7 @@ function exactMember(m: ParamType, v: Value): boolean {
   if (typeof v === 'string') return m.type === 'string';
   if (isSym(v)) return m.type === 'symbol';
   if (isQuantity(v)) return m.type === 'quantity' || (m.type === 'number' && m.unit !== undefined);
+  if (isAddressAtom(v)) return m.type === 'ref' && m.in === undefined;
   return false;
 }
 

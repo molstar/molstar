@@ -318,8 +318,9 @@ interface Plan {
 
 /**
  * Leaves out with a conflict every change of theirs that depends on one in it, transitively: an insert placed after a
- * sibling theirs inserted, and a change writing a ref to what theirs inserted or replaced (with a language), by every id
- * run of the ref, those of the addresses nested in its forms included. A stored patch's refs name nodes of its own dry
+ * sibling theirs inserted, and a change writing a ref to what theirs inserted or replaced (an address atom anywhere,
+ * custom data included; with a language, a string in a ref slot too), by every id run of the ref, those of the
+ * addresses nested in its forms included. A stored patch's refs name nodes of its own dry
  * run, not of theirs: they make no dependency (link integrity still judges them).
  */
 function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOptions, outOf: Map<Op, Open>) {
@@ -335,7 +336,8 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
     for (let n = 1; n <= run.length; n++) depend(op, makers.get(key(run.slice(0, n))));
     depend(op, makers.get(''));
   };
-  const pass = options.language ? new RefPass(theirs, options.language, options.validate) : undefined;
+  // without a language, the address atoms alone are refs
+  const pass = new RefPass(theirs, options.language, options.validate);
   for (const op of t.ops) {
     if (op.op === 'insert') {
       const after = 'after' in op.place ? op.place.after : null;
@@ -344,17 +346,22 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
         if (!resolveAddress(base, sib)) depend(op, makers.get(key(sib)));
       }
     }
-    if (!pass) continue;
     if (op.op === 'insert' || op.op === 'replace')
       pass.walkSubtree(op.node, (_tail, _rel, value, step) => {
         if (!step) for (const run of parsedRuns(value) ?? []) named(run, op);
       });
-    else if (op.op === 'set' && (op.where ?? 'params') === 'params') {
+    else if (op.op === 'set') {
       const node = resolveAddress(theirs, op.at);
       if (node)
-        pass.walkKey(node.kind, op.key, op.value, (_rel, value, step) => {
-          if (!step) for (const run of parsedRuns(value) ?? []) named(run, op);
-        });
+        pass.walkKey(
+          node.kind,
+          op.key,
+          op.value,
+          (_rel, value, step) => {
+            if (!step) for (const run of parsedRuns(value) ?? []) named(run, op);
+          },
+          op.where ?? 'params',
+        );
     }
   }
   const queue = [...outOf.keys()];

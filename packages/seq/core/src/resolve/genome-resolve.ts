@@ -8,6 +8,7 @@
 // derived systems, and its sources' coverage carried to the next resolve inside the `Lengths` (opaque: the systems ride
 // along, the key's value their content's hash, computed once when the source opens).
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { hashString } from '@molstar/core/data/util/hash-functions';
 import type { Node, Value } from '@molstar/core/repr/tree';
 import type { Coverage, SystemInfo } from '@molstar/seq-core/data';
@@ -87,7 +88,8 @@ export function listedSystems(
   return k ? { systems: Coverages.get(given)?.get(k), hash: given.get(k) } : undefined;
 }
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /** The assemblies by address, their derived systems added to the build's. */
 export function resolveAssemblies(b: AssemblyBuild): Map<string, AssemblyEntry> {

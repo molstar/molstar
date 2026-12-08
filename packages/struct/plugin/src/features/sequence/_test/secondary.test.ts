@@ -10,7 +10,7 @@
 
 import { readFileSync } from 'node:fs';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
-import type { Node } from '@molstar/core/repr/tree';
+import { isAddressAtom, type Node } from '@molstar/core/repr/tree';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import { DefaultAssetManager } from '@molstar/core/util/assets';
 import { SecondaryStructureType } from '@molstar/model/model/structure/model/types';
@@ -30,6 +30,9 @@ import { Sequence } from '../index.js';
 import { assemblyCif } from './copies.js';
 import type { StructTargetReader } from '../../../selection/reader.js';
 import { bundleTarget } from '../../../selection/pick.js';
+
+/** A ref as text: Seq*'s normalized spec holds address atoms. */
+const text = (v: unknown) => (isAddressAtom(v) ? v.text : v);
 
 const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
 
@@ -199,7 +202,8 @@ describe('copies', () => {
     // no operator: the row stands for every copy (the link joins them all)
     expect(units.map((n) => [n.params?.label, n.params?.operator])).toEqual([['A ×60', undefined]]);
     const ranges = nodes(root, 'ranges');
-    expect(ranges.map((n) => [n.id, n.params?.target])).toEqual([['ss-u0', '/data/structure/u0']]);
+    // Seq* normalizes its spec: a ref is its address atom, read as text
+    expect(ranges.map((n) => [n.id, text(n.params?.target)])).toEqual([['ss-u0', '/data/structure/u0']]);
     expect(rowsOf(ranges[0])).toEqual([
       [2, 12, 'helix'],
       [39, 60, 'helix'],
@@ -302,7 +306,7 @@ describe('copies', () => {
     const root = (q.models.sequence.current as SeqViewer).spec.root.value;
     expect(nodes(root, 'unit').map((n) => n.params?.label)).toEqual(['A', 'A', 'A']);
     const ranges = nodes(root, 'ranges');
-    expect(ranges.map((n) => [n.id, n.params?.target])).toEqual([
+    expect(ranges.map((n) => [n.id, text(n.params?.target)])).toEqual([
       ['ss-u0', '/data/structure/u0'],
       ['ss-u1', '/data/structure/u1'],
       ['ss-u2', '/data/structure/u2'],
@@ -310,7 +314,7 @@ describe('copies', () => {
     // one assignment for the copies: the same rows
     expect(rowsOf(ranges[1])).toEqual(rowsOf(ranges[0]));
     // a helix element's extent is on its node's target: the copy hovered alone
-    const target = ranges[1].params?.target as string;
+    const target = text(ranges[1].params?.target) as string;
     expect(await litUnits(q, ref, location({ parts: [{ system: target, ranges: [2, 12] }] }))).toBe(1);
     expect(CollapsedCopies).toBe(10);
   });

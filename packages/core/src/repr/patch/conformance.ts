@@ -8,12 +8,18 @@
 // `checkPatches`, which says how an `apply` breaks them. No test framework, as `repr/codec`'s suite: a language's own
 // test runs it with its own cases (a Seq spec's), and expects no failure. Every op and its inverse at the root, in the
 // middle and at the leaves; every refusal by code; normalization, refs following a move, rebinding and dangling refs
-// refused and allowed, a remove-then-insert passing link integrity, validation of what changed, and a stored patch.
+// refused and allowed, a remove-then-insert passing link integrity, validation of what changed, and a stored patch;
+// address atoms in custom data and `any`, followed and judged with and without a language (`conformance-atoms.ts`). A
+// case with a language is written as text reads (an address string in a ref slot) and checked on the tree as read: its
+// root and expected root normalized, so its refs are address atoms.
 
 import { defineLanguage } from '../schema/check.js';
 import type { Language } from '../schema/language.js';
-import { hashNode, type Node, type Value } from '../tree/index.js';
+import { normalize } from '../schema/normalize.js';
+import { hashNode, isColumn, type Node, type Value } from '../tree/index.js';
+import { isAtomObject } from '../tree/values.js';
 import { patchLanguage, patchToNode } from './language.js';
+import { atomCases } from './conformance-atoms.js';
 import type { ApplyOptions, Changes, Patch, PatchResult } from './patch.js';
 
 export interface PatchCase {
@@ -31,6 +37,8 @@ export interface PatchCase {
     readonly changes?: Changes;
     /** The result's `inverseNeeds`, exactly (none: absent). */
     readonly inverseNeeds?: { readonly allowDangling?: true; readonly allowRebind?: true };
+    /** The result's `refs`, exactly (none: absent). */
+    readonly refs?: 'rewritten' | 'not-rewritten';
   };
 }
 
@@ -431,7 +439,7 @@ function patchCases(): PatchCase[] {
       },
     },
     {
-      name: 'refs in custom data and in an any param are not rewritten',
+      name: 'address strings in custom data and in an any param are text: not rewritten',
       root: doc(undefined, box('a', undefined, leaf('x')), {
         ...box('r', { extra: '/a/x' }),
         custom: { link: '/a/x' },
@@ -447,6 +455,7 @@ function patchCases(): PatchCase[] {
         ),
       },
     },
+    ...atomCases({ lang, leaf, box, doc, step, no }),
     {
       name: 'refs inside the moved subtree to itself move with it',
       root: doc(undefined, box('a', { link: '/a/x' }, leaf('x', { link: '/a' })), box('b', undefined)),
@@ -615,15 +624,21 @@ export function checkPatches(
   const failures: string[] = [];
   for (const c of cases) {
     const fail = (why: string) => failures.push(`${c.name}: ${why}`);
-    const before = hashNode(structuredClone(c.root));
+    // with a language, the trees as read: a ref slot's address string is its atom
+    const language = c.options?.language;
+    const languages = c.options?.validate?.languages;
+    const read = (n: Node) => (language ? normalize(language, n, languages ? { languages } : {}) : n);
+    const root = read(c.root);
+    const expected = c.expect.root && read(c.expect.root);
+    const before = hashNode(copy(root));
     let r: PatchResult;
     try {
-      r = apply(c.root, c.patch, c.options);
+      r = apply(root, c.patch, c.options);
     } catch (e) {
       fail(`apply threw (${e instanceof Error ? e.message : String(e)})`);
       continue;
     }
-    if (hashNode(structuredClone(c.root)) !== before) fail("the caller's root changed");
+    if (hashNode(copy(root)) !== before) fail("the caller's root changed");
     if (r.ok !== c.expect.ok)
       fail(
         `expected ${c.expect.ok ? 'it applied' : 'a refusal'}, got ${r.ok ? 'it applied' : r.issues.map((i) => i.code).join(', ')}`,
@@ -635,20 +650,31 @@ export function checkPatches(
         fail(`expected the codes ${want.join(', ') || 'none'}, got ${got.join(', ') || 'none'}`);
     }
     if (!r.ok) continue;
-    if (c.expect.root && hashNode(r.root) !== hashNode(c.expect.root)) fail('the root is not the expected one');
+    if (expected && hashNode(r.root) !== hashNode(expected)) fail('the root is not the expected one');
     if (r.revision !== hashNode(r.root)) fail("the revision is not the root's hash");
-    if (!r.changed && hashNode(r.root) !== hashNode(c.root)) fail('unchanged, and the root changed');
+    if (!r.changed && hashNode(r.root) !== hashNode(root)) fail('unchanged, and the root changed');
     if (r.changed && !r.inverse) fail('changed, and no inverse');
     if (!r.inverse) continue;
     if (c.expect.changes && JSON.stringify(r.changes) !== JSON.stringify(c.expect.changes))
       fail(`the changes are ${JSON.stringify(r.changes)}`);
     if ('inverseNeeds' in c.expect && JSON.stringify(r.inverseNeeds) !== JSON.stringify(c.expect.inverseNeeds))
       fail(`the inverse needs ${JSON.stringify(r.inverseNeeds ?? {})}`);
+    if ('refs' in c.expect && r.refs !== c.expect.refs) fail(`the refs are ${r.refs ?? 'absent'}`);
     // the inverse with what it needs only: the case's own allowances are not its
     const { allowDangling: _d, allowRebind: _r, ...own } = c.options ?? {};
     const back = apply(r.root, r.inverse, { ...own, ...r.inverseNeeds, maxOps: Number.POSITIVE_INFINITY });
     if (!back.ok) fail(`the inverse was refused (${back.issues.map((i) => i.code).join(', ')})`);
-    else if (hashNode(back.root) !== hashNode(c.root)) fail('the inverse does not give the root back');
+    else if (hashNode(back.root) !== hashNode(root)) fail('the inverse does not give the root back');
   }
   return failures;
+}
+
+/** A deep copy that keeps the atom objects (immutable): `structuredClone` would drop their classes. */
+function copy<T extends Value>(v: T): T {
+  if (typeof v !== 'object' || v === null || isAtomObject(v)) return v;
+  if (isColumn(v)) return (v as unknown as { slice(): T }).slice();
+  if (Array.isArray(v)) return v.map(copy) as unknown as T;
+  const out: Record<string, Value> = {};
+  for (const k of Object.keys(v)) out[k] = copy((v as Record<string, Value>)[k]);
+  return out as T;
 }
