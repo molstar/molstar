@@ -7,7 +7,8 @@
 // The S-expression printing of the tree and its reader (_spec/README.md "Codecs"; format.md): for people, docs, tests
 // and agents; never a file type, never stored. The reader lowers the same spelling to the same tree: a column in a
 // declared column param (the printer is given the language) prints as a list, any other tagged,
-// `(:$column int32 :values [1 2])`; past its head a column is elided in a brace form the reader refuses,
+// `(:$column int32 :values [1 2])`, and an address atom in a declared plain ref param bare (normalization reads it
+// back), any other tagged under `strings`, `(:$addr "/a")`; past its head a column is elided in a brace form the reader refuses,
 // `{float32 × 3,000,000: 0.12 0.15 …}`.
 //
 //   node    (kind [id] :param value … :$custom (…) child …)   a word head; an optional id; keyword params; custom
@@ -29,7 +30,7 @@ import { CodecIssues, type Codec, type DecodeOptions, type Decoded } from '../..
 import { type ColumnPlaces, declaredColumnPlaces, type Language } from '../../schema/index.js';
 import { addressAtomOf, readTaggedAtom, type TaggedItem } from '../../tree/address.js';
 import { TaggedAtomKeys } from '../../tree/atoms.js';
-import { isAtomObject, isSym } from '../../tree/values.js';
+import { isAddressAtom, isAtomObject, isSym } from '../../tree/values.js';
 import {
   addressWordEnd,
   assertKeys,
@@ -427,8 +428,9 @@ export interface PrintOptions {
   /** A column longer than this prints elided, its first `head` values shown (default 8). */
   readonly head?: number;
   /**
-   * The language whose declared column params print as plain lists; every other column is tagged
-   * (`(:$column int32 :values [1 2])`). Without one, every column is tagged.
+   * The language whose declared column params print as plain lists, and whose declared plain `ref` params print an
+   * address atom bare; every other column is tagged (`(:$column int32 :values [1 2])`), every other address atom tagged
+   * under `strings` (`(:$addr "/a")`). Without one, every column and (under `strings`) every address atom is tagged.
    */
   readonly language?: Language;
   /** The languages its slots name. */
@@ -498,6 +500,9 @@ function printer(head: number, places?: ColumnPlaces, atoms: AtomsDialect = 'str
   }
 
   function valueDoc(v: Value, plain = false): Doc {
+    // an address atom in a declared ref place: its text (bare, a canonical address), which normalization reads back as
+    // the atom; elsewhere tagged under `strings`
+    if (plain && isAddressAtom(v)) return atom(atoms === 'typed' ? v : v.text);
     if (v === null || typeof v !== 'object' || isAtomObject(v)) return atom(v as Atom);
     if (isColumn(v)) return columnDoc(v, plain);
     if (Array.isArray(v))

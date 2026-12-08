@@ -11,7 +11,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { createBuilder } from '../../builder/index.js';
-import { parseSexpr } from '../../codecs/sexpr/index.js';
+import { parseJson, printJson } from '../../codecs/json/index.js';
+import { MsgPackCodec } from '../../codecs/msgpack/index.js';
+import { parseSexpr, printSexpr } from '../../codecs/sexpr/index.js';
 import { type AddressAtom, address, hashNode, isAddressAtom, type Node, sym } from '../../tree/index.js';
 import { defineLanguage, normalize, normalizeValue, type ParamsOf, validate } from '../index.js';
 
@@ -134,5 +136,44 @@ describe('repr/schema: refs as address atoms', () => {
     expect(asText).toBeDefined();
     // @ts-expect-error a ref with `in` takes no atom
     b.root({ id: address('/a') });
+  });
+
+  it('prints a ref bare with the language and tagged without; every codec reads it back to the same tree', () => {
+    const tree = normalize(
+      Refs,
+      root({
+        to: '/a/b',
+        many: ['/a', '/b/(range :from 1 :to 2)'],
+        rec: { at: '/c' },
+        rows: { at: ['/f'] },
+        slot: { kind: 'leaf', id: 'x', params: { to: '/g' } },
+        extra: [address('/h')],
+      }),
+      { languages: (id) => (id === 'refs' ? Refs : undefined) },
+    );
+    const custom: Node = { ...tree, custom: { see: address('/i') } };
+    const options = { language: Refs };
+    const text = printSexpr(custom, options);
+    expect(text).toContain(':to /a/b');
+    expect(text).toContain('[/a /b/(range :from 1 :to 2)]');
+    // outside a declared ref slot an atom stays tagged, with the language too
+    expect(text).toContain('(:$addr "/h")');
+    expect(text).toContain('(:$addr "/i")');
+    const json = JSON.parse(printJson(custom, options));
+    expect(json.params.to).toBe('/a/b');
+    expect(json.params.slot.params.to).toBe('/g');
+    expect(json.params.extra).toEqual([{ $addr: '/h' }]);
+    // without a language every atom is tagged
+    expect(printSexpr(custom)).toContain(':to (:$addr "/a/b")');
+    expect(JSON.parse(printJson(custom)).params.to).toEqual({ $addr: '/a/b' });
+    const want = hashNode(custom);
+    const read = (n: Node | undefined) => hashNode(normalize(Refs, n!));
+    expect(read(parseSexpr(text).node)).toBe(want);
+    expect(read(parseJson(printJson(custom, options)).node)).toBe(want);
+    expect(read(parseSexpr(printSexpr(custom, { ...options, atoms: 'typed' }), { atoms: 'typed' }).node)).toBe(want);
+    expect(read(MsgPackCodec.decode(MsgPackCodec.encode(custom)).node)).toBe(want);
+    // tagged, it reads back as atoms with no language at all
+    expect(hashNode(parseSexpr(printSexpr(custom)).node!)).toBe(want);
+    expect(hashNode(parseJson(printJson(custom)).node!)).toBe(want);
   });
 });

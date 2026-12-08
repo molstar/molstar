@@ -31,7 +31,7 @@ import {
 } from '../tree/index.js';
 import { addressAtomOf } from '../tree/address.js';
 import { quantityText, readQuantity } from '../tree/atoms.js';
-import { isQuantity, isSym, sym } from '../tree/values.js';
+import { isAddressAtom, isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
 import { categoryNames, unionMember, type ValidateOptions, validate, validateValue } from './validate.js';
 
@@ -223,10 +223,11 @@ export function validateAndNormalize(
 }
 
 /**
- * Where a tree's columns sit in declared column params (a table's declared columns included): each container (a
- * params record, a table, a list, a data form's args) with the keys or indices that hold one. A codec writes a column
- * there as a plain array (normalization types it on read) and tags every other column (`$column`), so a column in
- * `custom`, an `any` param or an undeclared table column comes back typed (_spec/README.md "Codecs").
+ * Where a tree's columns sit in declared column params (a table's declared columns included), and its address atoms in
+ * declared plain `ref` params: each container (a params record, a table, a list, a data form's args) with the keys or
+ * indices that hold one. A codec writes a column there as a plain array and an address atom as its text (normalization
+ * types both on read), and tags every other one (`$column`, `$addr`), so one in `custom`, an `any` param or an
+ * undeclared table column comes back typed (_spec/README.md "Codecs").
  */
 export type ColumnPlaces = WeakMap<object, Set<string | number>>;
 
@@ -260,6 +261,9 @@ export function declaredColumnPlaces(language: Language, root: Node, options: No
     switch (t.type) {
       case 'column':
         if (columnType(v) === t.of) mark(container, key);
+        return;
+      case 'ref':
+        if (t.in === undefined && isAddressAtom(v)) mark(container, key);
         return;
       case 'table':
       case 'record':

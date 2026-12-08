@@ -72,8 +72,9 @@ export interface JsonOptions {
   /** Indentation for people; compact by default. */
   readonly indent?: number;
   /**
-   * The language whose declared column params are written as plain arrays; every other column is tagged
-   * (`{ "$column": "int32", "values": […] }`). Without one, every column is tagged.
+   * The language whose declared column params are written as plain arrays, and whose declared plain `ref` params hold
+   * an address atom as its text (a plain string); every other column and address atom is tagged
+   * (`{ "$column": "int32", "values": […] }`, `{ "$addr": "/a" }`). Without one, every column and atom is tagged.
    */
   readonly language?: Language;
   /** The languages its slots name. */
@@ -151,7 +152,8 @@ function valueToJson(value: Value, places: ColumnPlaces | undefined, declared: b
   if (value === null || typeof value !== 'object') return value;
   if (isAtomObject(value)) {
     if (isQuantity(value)) return { $q: [numberToJson(value.value), value.unit] };
-    if (isAddressAtom(value)) return { $addr: value.text };
+    // in a declared ref place its text: normalization reads it back as the atom
+    if (isAddressAtom(value)) return declared ? value.text : { $addr: value.text };
     if (isBytes(value)) return { $bytes: toBase64(value.data) };
     return { $sym: value.name };
   }

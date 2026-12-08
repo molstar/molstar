@@ -41,7 +41,7 @@ describe('the p53 example', () => {
   });
 
   it('prints as the description shows it', () => {
-    const text = printSexpr(spec, { head: 64 });
+    const text = printSexpr(spec, { head: 64, language: SeqLanguage });
     expect(text).toContain(`(spec :version ${SeqLanguageVersion} :title p53`);
     expect(text).toContain(`(sequence p53 :alphabet protein :letters ${P53_LETTERS}`);
     expect(text).toContain('(map p53-on-gene');
