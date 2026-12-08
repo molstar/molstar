@@ -32,8 +32,9 @@ export interface ExposedTarget {
  * matched use: the step ends an address (a step after it is `repr.tree.address.resolver`). A matched node that is no
  * use and holds none is passed over (`repr.schema.def.surface` when every one is); a name the def does not expose is
  * `repr.schema.def.surface`; a slot's use naming its def by a relative address `repr.tree.address.relative`; a use
- * whose def is found nowhere `repr.schema.def.unresolved`, a warning, and no target. One selection's steps share the
- * defs' skeletons (by the tree's root).
+ * whose def is found nowhere `repr.schema.def.unresolved`, a warning, and no target; a use whose def has no instance
+ * `repr.schema.def.surface`. The resolver keeps the defs' skeletons and `resolve`'s answers per tree root for its own
+ * life: `resolve` answers alike over it.
  */
 export function exposedResolver(language: Language, resolve?: DefResolver): FormResolver {
   const shared = new WeakMap<Node, Skeletons>();

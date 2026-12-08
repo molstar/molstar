@@ -143,7 +143,7 @@ JSON's binary twin needs no io dependency.
   `(filter :test (> (prop b-factor) 60))`. Which forms take them is the language's that reads the form; the tree reads
   and prints them. A positional value after a keyword is `repr.tree.address.form`. **Operator heads**: `OperatorKinds`
   (`=`, `!=`, `<`, `<=`, `>`, `>=`) head a form beside a kind; never a node's kind in a tree (`KindPattern` is
-  unchanged). Why: a predicate nests deep and reads as MolQL's.
+  unchanged). Why: a predicate nests deep and reads as a query language's.
 - **A numeric-looking key is a number**: `(chain :id 1)` compares the number 1 and never matches a string id `"1"`;
   quote it to match one, `(chain :id "1")`. The atoms' rule decides, not the param's type (a form is read without a
   language).
