@@ -103,7 +103,7 @@ apply.
 **Performance representatives**: `applyPatch` of a `set-rows` of 1,000 dense rows into a 10^7-row float32 column,
 hashing and comparing included, measured at ROWS's start (the column's hash and compare alone) and budgeted then at
 no more than one copy, one hash and one compare of the column; 1,000 sparse rows the same; quick representatives at
-10^4 rows. Whether that meets a holder's write rate decides the chunked hash (Tensions).
+10^4 rows. Whether that meets a holder's write rate decides the chunked hash (Tensions) (the authors, 2026-12-08: "Agree all four").
 
 ## Tensions
 

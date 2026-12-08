@@ -40,7 +40,7 @@ export type RemarkAnchor =
 - **`head`**: before the node's own form (a comment line above a child is the child's head remark, so it travels with
   the child on a move); **`{ key, where? }`**: before a param or a custom key; **`{ arg }`**: before a data form's
   positional value; **`tail`**: after the node's last item. Order among remarks with one anchor is kept.
-- **Any node carries remarks**: an addressed node, a node in a slot, a data form in a list or in args.
+- **Any node carries remarks**: an addressed node, a node in a slot, a data form in a list or in args (the authors, 2026-12-08: "Agree all four").
 - **An anchor stays as written**: a remark whose `{ key }` is unset or whose `{ arg }` is gone keeps its anchor, and
   the printers place it at the tail; set the key again and it is back in place. No op moves a remark, so every
   inverse restores the remarks with the rest.
@@ -89,7 +89,7 @@ export type RemarkAnchor =
 - **S-expression**: one `comment` remark at an anchor prints as `;` lines there, and a run of `;` lines reads back as
   one comment remark (blank `;` lines kept as empty lines in its text); a second comment at the same anchor, a comment
   with `data`, and any other remark print as `(@type "text" :key value …)` at the anchor and read back as written.
-- **Reading comments is the stored codec's**: `sexprCodec({ stored: true })` reads `;` runs and `(@…)` forms as
+- **Reading comments is the stored codec's** (the authors, 2026-12-08: "Agree all four"): `sexprCodec({ stored: true })` reads `;` runs and `(@…)` forms as
   remarks; the people's reader skips `;` comments, as it does, so a text read by a composer today keeps its
   revision. Both printers print remarks unless `remarks: false`; the people's printing may drop tool remarks
   (`remarks: 'comments'`).

@@ -84,7 +84,7 @@ move to `design/` and into this plan's dated lines.
    this slice? (Recommended: yes. Alternatives: register the block now; pass unknown tags through as a value now.)
 9. **The stored S-expression** (spellings, S2): one codec, two printings; the stored one prints every column whole and
    keeps comments as remarks; the spec's "a printing for people, never stored" is rewritten? (Recommended: yes.)
-10. **Change classes** ([change-classes](../../design/change-classes.md)): six classes read from net `Changes` (which gains
+10. **Change classes** ([change-classes](../../design/change-classes.md)): six classes (seven after the review: `relink`) read from net `Changes` (which gains
     `reordered`, `rewritten`, `rows`, `remarks`); a ref rewrite classed `rename`; `KindSpec.ordered` turns `order`
     into `structural`; a resolution's class stays the holder's? (Recommended: yes.)
 11. **Column ranges** ([column-ranges](../../design/column-ranges.md)): `set-rows`, copied once a column a patch; the column
@@ -196,3 +196,5 @@ alternatives, a document's header).
 Re-planned 2026-12-08: Gate 0 agreed: questions 1–13 as recommended (the authors: "agree the rest as recommended"); the six drafts moved to `design/` (definitions Provisional, built in slice-2) their spec rows naming sections that exist, so none is pending; `repr`'s API changes are no break (Q3); the drafts' independent review runs before ATOMS, against the agreed designs.
 
 Re-planned 2026-12-08: the designs' review (25 findings, fixed in the designs): the `set-rows` row of Measurements is budgeted with its hash and compare ("no more than one copy, one hash and one compare of the column", measured at ROWS's start), not "under 20 ms without hashing", which `applyPatch` cannot do; change classes are seven (`relink` added), pending the authors' word with three other refinements (remarks on any node, comments read by the stored codec only, the `set-rows` budget).
+
+Re-planned 2026-12-08: the review's four refinements agreed (the authors: "Agree all four"): the seventh change class `relink`; remarks on any node, the `remark` op with a `path`; `;` comments read as remarks by the stored S-expression codec only; `set-rows` budgeted with its whole-column hash and compare, the chunked hash decided on ROWS's measurement.

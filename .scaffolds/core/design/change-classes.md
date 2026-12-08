@@ -25,7 +25,7 @@ the same classes (R8).
 |---|---|---|---|
 | `structural` | `made` (insert, replace), `removed`; a reorder under a kind its language declares ordered | the node (removed: its old address) | |
 | `value` | `params` keys set or unset by an op (`where` params or custom) | the node | `keys`, `where`; `rows` for a column range ([column ranges](column-ranges.md)) |
-| `relink` | keys changed only by a ref rewrite: what they name is the same node at another address | the referrer | `keys`, `where` |
+| `relink` | keys changed only by a ref rewrite: what they name is the same node at another address (the authors, 2026-12-08: "Agree all four") | the referrer | `keys`, `where` |
 | `rename` | `moved` within one parent with another id | the node's new address | `was` |
 | `reparent` | `moved` to another parent (renamed or not) | the new address | `was` |
 | `order` | `reordered`: a parent whose kept children's relative order changed | the parent | |
