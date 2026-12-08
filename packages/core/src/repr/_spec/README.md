@@ -438,7 +438,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     step no longer applying, the step's to report.
     - Dangling: a ref naming no node that named one in the old root or was written by the patch (made, or a key an op
       set), `repr.patch.dangling`, a warning with `allowDangling`. A ref in made content that was in the old root with
-      the same value at the same address and dangled there is not written: a replace that keeps it is not refused.
+      the same value at the same place and dangled there is not written: a replace that keeps it is not refused. A node
+      without an address is placed by its nearest addressed ancestor and the child positions below it.
     - Rebound: a ref the patch did not change whose target changed identity, `repr.patch.rebound` unless `allowRebind`:
       it named no node and names one now, or the node it named was removed or moved away and its address names another
       node. A ref a move rewrote is judged the same way, by what it named before and names now. Identity is lineage: the
@@ -457,9 +458,11 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   rewritten it gets a `set` of its key's old value at the end of the inverse. Each ref is followed from where the
   inverse has it (the new root, the op restoring its key, or the content a remove or replace restores, by lineage)
   through the inverse's later moves; one that would not end as the old root has it is set back: its key (a param, a
-  custom key) set to its old value. A ref in the args of a node without an address (a data form child) has no key an op
-  can set, so its nearest addressed ancestor is replaced as the old root has it, and that content's refs are judged
-  against the old root (`inverseNeeds`). So a move back never drags a ref the move forward did not touch.
+  custom key) set to its old value. A ref no op can set (in a node's args, or in a node without an address, a data form
+  child) is set back by one replace of the node, or of its nearest addressed ancestor, as the old root has it, each of
+  its refs followed from the op that restores it; that content's refs are judged against the old root (`inverseNeeds`).
+  So a move back never drags a ref the move forward did not touch. Content the inverse restores is walked whole, its
+  anonymous descendants too: a ref there that dangled in the old root makes the inverse need `allowDangling`.
 - **The allowances turned around** (`inverseNeeds`): a patch that left refs dangling has an inverse that rebinds them
   (`allowRebind`); one that rebound refs, an inverse that needs both. The inverse also needs `allowDangling` when it
   writes a ref that dangled in the old root (a restoring set, or content it restores: an inverse's restored content is
