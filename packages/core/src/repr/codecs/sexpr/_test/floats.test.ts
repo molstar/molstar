@@ -55,7 +55,53 @@ function digits(word: string): number {
   return Math.max(1, m.length);
 }
 
-function roundTrip(column: Float32Array | Float64Array, fround: (x: number) => number) {
+type Format = 'float32' | 'float64';
+
+/** A positive finite float's bits, its neighbours' and its value exactly: `m * 2^e`, scaled by `2^scale` to an integer. */
+function exact(v: number, format: Format) {
+  const f32 = format === 'float32';
+  const scale = f32 ? 150n : 1075n;
+  const bits = f32
+    ? BigInt(new Uint32Array(Float32Array.of(Math.abs(v)).buffer)[0])
+    : new BigUint64Array(Float64Array.of(Math.abs(v)).buffer)[0];
+  const mantissa = f32 ? 23n : 52n;
+  const bias = f32 ? 150n : 1075n;
+  const scaled = (b: bigint) => {
+    const field = b >> mantissa;
+    const frac = b & ((1n << mantissa) - 1n);
+    const [m, e] = field === 0n ? [frac, 1n - bias] : [frac | (1n << mantissa), field - bias];
+    return [m, m << (e + scale)] as const;
+  };
+  const [m, at] = scaled(bits);
+  const below = bits === 0n ? 0n : scaled(bits - 1n)[1];
+  const above = scaled(bits + 1n)[1];
+  // the interval that reads back to `v`: to its neighbours' midpoints, those included when `m` is even (ties to even)
+  return { lo: (below + at) / 2n, hi: (at + above) / 2n, closed: m % 2n === 0n, den: 1n << scale };
+}
+
+const ceilDiv = (a: bigint, b: bigint) => (a + b - 1n) / b;
+
+/**
+ * The oracle: the fewest significant digits of a decimal that reads back to `v`, by exact rational arithmetic over its
+ * rounding interval (no float formatting): some `M * 10^k` with `M < 10^q` inside it.
+ */
+function shortest(v: number, format: Format): number {
+  const { lo, hi, closed, den } = exact(v, format);
+  for (let q = 1; q <= 17; q++) {
+    const top = Math.floor(Math.log10(Math.abs(v))) - q + 1;
+    for (let k = top - 1; k <= top + 1; k++) {
+      const [l, h, d] =
+        k >= 0 ? [lo, hi, den * 10n ** BigInt(k)] : [lo * 10n ** BigInt(-k), hi * 10n ** BigInt(-k), den];
+      const first = closed ? ceilDiv(l, d) : l / d + 1n;
+      const last = closed ? h / d : ceilDiv(h, d) - 1n;
+      const end = last < 10n ** BigInt(q) - 1n ? last : 10n ** BigInt(q) - 1n;
+      if (first >= 1n && first <= end) return q;
+    }
+  }
+  throw new Error(`no decimal reads back to ${v}`);
+}
+
+function roundTrip(column: Float32Array | Float64Array, format: Format) {
   const words = printed(column);
   expect(words.length).toBe(column.length);
   const back = stored.decode(stored.encode({ kind: 'x', params: { c: column } })).node!.params!.c as typeof column;
@@ -71,16 +117,26 @@ function roundTrip(column: Float32Array | Float64Array, fround: (x: number) => n
     // the same bits, -0 included
     expect(Object.is(back[i], v), `${word} for ${v}`).toBe(true);
     if (!Number.isFinite(v) || v === 0) continue;
-    // the shortest: one digit fewer reads back to another float
-    const d = digits(word);
-    if (d > 1) expect(fround(Number(v.toPrecision(d - 1))), `${word} is not the shortest`).not.toBe(v);
+    // the shortest, by the oracle
+    expect(digits(word), `${word} for ${v}`).toBe(shortest(v, format));
   }
 }
 
+/** Every power of two of a format, or every `step`th: where the rounding interval is twice as wide above as below. */
+const powers = (format: Format, step = 1) =>
+  format === 'float32'
+    ? Float32Array.from({ length: Math.ceil(277 / step) }, (_, i) => 2 ** (i * step - 149))
+    : Float64Array.from({ length: Math.ceil(2098 / step) }, (_, i) => 2 ** (i * step - 1074));
+
 describe('repr/codecs/sexpr: floats', () => {
   it('a float32 prints by its shortest text, read back to the same bits (a seeded sweep)', () => {
-    const column = new Float32Array(patterns(7, 4096, 1).buffer);
-    roundTrip(column, Math.fround);
+    roundTrip(new Float32Array(patterns(7, 2048, 1).buffer), 'float32');
+    roundTrip(powers('float32'), 'float32');
+    expect(printed(Float32Array.of(2 ** -96, 2 ** 87, 2 ** 90))).toEqual([
+      '1.2621775e-29',
+      '1.5474251e+26',
+      '1.2379401e+27',
+    ]);
     expect(SexprCodec.encode({ kind: 'x', params: { c: new Float32Array([0.1]) } })).toBe(
       '(x :c (:$column float32 :values [0.10000000149011612]))',
     );
@@ -93,8 +149,14 @@ describe('repr/codecs/sexpr: floats', () => {
   });
 
   it('a float64 prints by its shortest text, read back to the same bits (a seeded sweep)', () => {
-    const column = new Float64Array(patterns(11, 4096, 2).buffer);
-    roundTrip(column, (x) => x);
+    roundTrip(new Float64Array(patterns(11, 512, 2).buffer), 'float64');
+    roundTrip(powers('float64', 16), 'float64');
     expect(printed(new Float64Array([0.1, 5e-324, -0, Number.NaN]))).toEqual(['0.1', '5e-324', '-0', 'nan']);
+  });
+
+  it('the sweeps whole: more bit patterns, every float64 power of two', { tags: ['medium'] }, () => {
+    roundTrip(new Float32Array(patterns(13, 32768, 1).buffer), 'float32');
+    roundTrip(new Float64Array(patterns(17, 8192, 2).buffer), 'float64');
+    roundTrip(powers('float64'), 'float64');
   });
 });

@@ -73,15 +73,25 @@ const grouped = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 /**
  * A float32's text: the shortest decimal that reads back to the same float32 bits (at most 9 significant digits), as
  * JavaScript spells that decimal; NaN (any payload: a column's is canonical), the infinities and -0 as every number.
- * The nearest decimal of `p` digits (`toPrecision`) is the one that reads back if any of `p` digits does.
+ * At `p` digits the decimal that reads back, if any, is the nearest (`toPrecision`) or one unit beside it in its last
+ * digit: at a power of two the float32's rounding interval is twice as wide above as below, so the nearest may fall
+ * outside it while its neighbour above is inside. Of those that read back, the nearest to `v`. An integer below 2^24
+ * is exact and its own shortest text.
  */
 function float32Text(v: number): string {
   if (!Number.isFinite(v) || v === 0 || (Number.isInteger(v) && Math.abs(v) <= 0x1000000)) return printAddressAtom(v);
-  for (let p = 1; p < 9; p++) {
-    const x = Number(v.toPrecision(p));
-    if (Math.fround(x) === v) return String(x);
+  for (let p = 1; p <= 9; p++) {
+    const [digits, exponent] = v.toExponential(p - 1).split('e');
+    const m = Number(digits.replace('.', ''));
+    const e = Number(exponent) - (p - 1);
+    let best: number | undefined;
+    for (const d of [m, m - 1, m + 1]) {
+      const x = Number(`${d}e${e}`);
+      if (Math.fround(x) === v && (best === undefined || Math.abs(x - v) < Math.abs(best - v))) best = x;
+    }
+    if (best !== undefined) return String(best);
   }
-  return String(Number(v.toPrecision(9)));
+  return String(v);
 }
 
 function printer(
