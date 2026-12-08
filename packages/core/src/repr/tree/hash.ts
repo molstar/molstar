@@ -113,7 +113,10 @@ function canonicalRecord(record: ValueRecord): string {
   return `${s}}`;
 }
 
-/** A bytes atom's hash, once per object (the tree owns its data, never changed after). */
+/**
+ * A bytes atom's hash, once per object: the tree owns a `Bytes`' data as it owns a column (`bytes()` takes it, no copy)
+ * and never mutates it after, so the cached hash stays the data's. A caller that changes the array it gave breaks that.
+ */
 const BytesHashes = new WeakMap<Bytes, string>();
 
 /**
