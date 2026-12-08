@@ -9,13 +9,23 @@
 // stable across key order and across encodings: hashes are over the tree, never over an encoding. A typed column
 // enters as its own hash (its element type and bytes, column.ts), computed once per column. Cached per immutable node,
 // so an unchanged subtree costs nothing to hash again (Merkle). The hash is @molstar/core's MurmurHash3 x86 128-bit
-// over the text's UTF-8 bytes. Absent `params`, `custom` and `children` hash as empty ones (absent or empty `args` as
+// over the text's UTF-8 bytes. The four atom objects (values.ts) have a prefix each. Absent `params`, `custom` and `children` hash as empty ones (absent or empty `args` as
 // nothing): `{ kind }` and `{ kind, params: {} }` are the same node.
 
 import { murmurHash3_128, murmurHash3_128_fromBytes } from '../../data/util/hash-functions.js';
 import { type Column, columnsEqual, columnType, hashColumn, isColumn } from './column.js';
 import { isNode, type Node, type Value, type ValueRecord } from './node.js';
-import { isAddressAtom, isAtomObject, isBytes, isQuantity } from './values.js';
+import {
+  type AddressAtom,
+  type Bytes,
+  isAddressAtom,
+  isAtomObject,
+  isBytes,
+  isQuantity,
+  isSym,
+  type Quantity,
+  type Sym,
+} from './values.js';
 
 const Seed = 0x6d65736f; // pinned: a stored hash depends on it (the pinned test)
 const Cache = new WeakMap<Node, string>();
@@ -103,19 +113,39 @@ function canonicalRecord(record: ValueRecord): string {
   return `${s}}`;
 }
 
+/** A bytes atom's hash, once per object (the tree owns its data, never changed after). */
+const BytesHashes = new WeakMap<Bytes, string>();
+
+/**
+ * An atom object's text, a prefix each that no other value's text opens with (`"`, a digit, `-`, `N`, `I`, `t`, `f`,
+ * `n`, `%`, `[`, `#`, `{`): `y"name"`, `q<number>"<unit>"` (the number as a bare number's), `@"<text>"`,
+ * `b<hash of the bytes>`. A tree without them keeps its hash.
+ */
+function canonicalAtom(value: Sym | Quantity | AddressAtom | Bytes): string {
+  if (isSym(value)) return `y${JSON.stringify(value.name)}`;
+  if (isQuantity(value)) return `q${canonicalNumber(value.value)}${JSON.stringify(value.unit)}`;
+  if (isAddressAtom(value)) return `@${JSON.stringify(value.text)}`;
+  let hash = BytesHashes.get(value);
+  if (hash === undefined) BytesHashes.set(value, (hash = hashBytes(value.data)));
+  return `b${hash}`;
+}
+
+/** A number's text: bare, String() spelling NaN and the infinities, -0 its own. */
+const canonicalNumber = (value: number) => (Object.is(value, -0) ? '-0' : String(value));
+
 function canonicalValue(value: Value): string {
   switch (typeof value) {
     case 'string':
       return JSON.stringify(value);
     case 'number':
-      // bare numbers; String() spells NaN and the infinities, -0 needs its own
-      return Object.is(value, -0) ? '-0' : String(value);
+      return canonicalNumber(value);
     case 'bigint':
       return `${value}n`;
     case 'boolean':
       return value ? 't' : 'f';
   }
   if (value === null) return 'n';
+  if (isAtomObject(value)) return canonicalAtom(value);
   if (isColumn(value)) return `%${columnType(value)}:${hashColumn(value as Column)}`;
   if (Array.isArray(value)) return `[${value.map(canonicalValue).join(',')}]`;
   if (isNode(value)) return `#${hashNode(value)}`;

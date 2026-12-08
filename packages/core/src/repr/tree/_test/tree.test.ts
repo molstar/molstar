@@ -6,6 +6,8 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  address,
+  bytes,
   CategoryColumn,
   categoryColumn,
   categoryFromCodes,
@@ -19,7 +21,9 @@ import {
   type Node,
   nodesEqual,
   printAtom,
+  quantity,
   readWord,
+  sym,
   toColumn,
   TreeIssues,
   valuesEqual,
@@ -38,6 +42,49 @@ describe('repr/tree: hashNode', () => {
   it('is pinned for a tree without custom data: the canonical text and the hash function are a contract', () => {
     const node: Node = { kind: 'population', id: 'p1', params: { name: 'ä', count: 3 } };
     expect(hashNode(node)).toBe('066e920268ab0cde469132d9e0a89ea2');
+  });
+
+  it('is pinned for each atom object: its prefix in the canonical text is a contract', () => {
+    const hash = (v: Node['params']) => hashNode({ kind: 'population', id: 'p1', params: v });
+    expect(hash({ v: sym('cytoplasm') })).toBe('3b5c2a8fb014eb011c195e9c16487e89');
+    expect(hash({ v: quantity(7.1, 'uM') })).toBe('f5007fbc6580464bab0d2bca8331a62e');
+    expect(hash({ v: address('/data/p53') })).toBe('c18bef9172b68884966082fcd448f89f');
+    expect(hash({ v: bytes(new Uint8Array([1, 2, 3])) })).toBe('e50e186df1d4912fde892a0d36300b01');
+  });
+
+  it('tells each atom object apart from the string, record, list or column that looks like it', () => {
+    const values = [
+      sym('a'),
+      'a',
+      { name: 'a' },
+      quantity(7.1, 'uM'),
+      quantity(7.1, 'mM'),
+      quantity(-0, 'uM'),
+      quantity(0, 'uM'),
+      quantity(Number.NaN, 'uM'),
+      '7.1uM',
+      { value: 7.1, unit: 'uM' },
+      address('/data/p53'),
+      '/data/p53',
+      { text: '/data/p53' },
+      bytes(new Uint8Array([1, 2])),
+      new Uint8Array([1, 2]),
+      [1, 2],
+      bytes(new Uint8Array(0)),
+      '',
+    ];
+    const hashes = new Set(values.map((v) => hashNode({ kind: 'p', params: { v } })));
+    expect(hashes.size).toBe(values.length);
+    // equal content, one hash: a quantity, an address and bytes are not interned
+    const twins = [
+      [quantity(Number.NaN, 'uM'), quantity(Number.NaN, 'uM')],
+      [address('/a/(r :b 1 :a 2)'), address('/a/(r :a 2 :b 1)')],
+      [bytes(new Uint8Array([9, 1, 2]).subarray(1)), bytes(new Uint8Array([1, 2]))],
+    ];
+    for (const [a, b] of twins) {
+      expect(hashNode({ kind: 'p', params: { a } })).toBe(hashNode({ kind: 'p', params: { a: b } }));
+      expect(valuesEqual(a, b)).toBe(true);
+    }
   });
 
   it('is stable across key order, and absent params, custom or children are empty ones', () => {

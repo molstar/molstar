@@ -133,7 +133,9 @@ describe('repr: the atom objects at every value position', () => {
         { ops: [{ op: 'set', at: [], key: 'rec', value: { x: atom } }] },
       );
       expect(inside.ok && inside.changed).toBe(false);
-      expect(hashNode(tree)).toMatch(/^[0-9a-f]{32}$/);
+      // the hash: a twin's tree hashes alike, the record of its fields does not
+      expect(hashNode(normalize(Positions, place.tree(twin)))).toBe(hashNode(tree));
+      expect(hashNode(place.tree(asRecord(atom)))).not.toBe(hashNode(tree));
     });
   }
 });
