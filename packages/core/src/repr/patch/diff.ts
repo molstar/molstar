@@ -10,14 +10,14 @@
 // children left to right, each not in the kept run placed after its predecessor in `b`, then the descents into the
 // kept children. Changes of parent and renames come out as a remove and an insert.
 
-import { type Address, hashNode, type Node, own, type Params, valuesEqual } from '../tree/index.js';
+import { type Address, type Node, own, type Params, revisionOf, sameRevision, valuesEqual } from '../tree/index.js';
 import type { Op, Patch, Where } from './patch.js';
 
 /** A patch taking `a` to `b`: `base` is `a`'s revision, `result` `b`'s. */
 export function diff(a: Node, b: Node): Patch {
   const ops: Op[] = [];
-  const base = hashNode(a);
-  const result = hashNode(b);
+  const base = revisionOf(a);
+  const result = revisionOf(b);
   if (base !== result) {
     if (a.kind !== b.kind || a.id !== b.id || !argsEqual(a, b)) ops.push({ op: 'replace', at: [], node: b });
     else descend(a, b, [], ops);
@@ -42,7 +42,7 @@ function childrenEqual(a: readonly Node[] | undefined, b: readonly Node[] | unde
   const x = a ?? [];
   const y = b ?? [];
   if (x.length !== y.length) return false;
-  for (let i = 0; i < x.length; i++) if (x[i] !== y[i] && hashNode(x[i]) !== hashNode(y[i])) return false;
+  for (let i = 0; i < x.length; i++) if (!sameRevision(x[i], y[i])) return false;
   return true;
 }
 
@@ -53,7 +53,7 @@ function keys(a: Params | undefined, b: Params | undefined, at: Address, where: 
     const vb = b ? own(b, key) : undefined;
     if (vb === undefined) {
       if (va !== undefined) ops.push(where === 'params' ? { op: 'unset', at, key } : { op: 'unset', at, key, where });
-    } else if (!valuesEqual(va, vb))
+    } else if (!sameRevision(va, vb))
       ops.push(where === 'params' ? { op: 'set', at, key, value: vb } : { op: 'set', at, key, value: vb, where });
   }
 }
@@ -86,7 +86,7 @@ function descend(a: Node, b: Node, at: Address, ops: Op[]) {
   for (const j of kept) {
     const x = ac[inA.get(bc[j].id!)!];
     const y = bc[j];
-    if (x === y || hashNode(x) === hashNode(y)) continue;
+    if (sameRevision(x, y)) continue;
     const there = [...at, y.id!];
     if (x.kind !== y.kind || !argsEqual(x, y)) ops.push({ op: 'replace', at: there, node: y });
     else descend(x, y, there, ops);

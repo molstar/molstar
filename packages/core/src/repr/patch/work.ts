@@ -13,7 +13,6 @@
 import type { Changes, ParamChange } from '../schema/index.js';
 import {
   type Address,
-  hashNode,
   IdHint,
   IdPattern,
   type Issue,
@@ -29,6 +28,7 @@ import {
   type Params,
   printAddress,
   resolveAddress,
+  sameRevision,
   type TreePath,
   type Value,
   valuesEqual,
@@ -388,7 +388,7 @@ export class Work {
     const v = where === 'params' && this.normalizer ? this.normalizer.value(d.kind, key, value) : value;
     const record = d[where];
     const old = record ? own(record, key) : undefined;
-    if (old !== undefined && valuesEqual(old, v)) return; // a no-op keeps the node
+    if (old !== undefined && sameRevision(old, v)) return; // a no-op keeps the node (equal remarks too)
     this.push(old === undefined ? { op: 'unset', at, key, where } : { op: 'set', at, key, value: old, where }, {
       kind: 'key',
       draft: d,
@@ -540,7 +540,7 @@ export class Work {
       this.refuse('repr.patch.depth', `The node would sit past ${MaxDepth} levels`, 'node');
     const n = this.normalizer ? this.normalizer.node(node) : node;
     const old = this.finalize(d);
-    if (hashNode(n) === hashNode(old)) return; // equal by hash: keeps the old object
+    if (sameRevision(n, old)) return; // equal by both hashes: keeps the old object
     this.push({ op: 'replace', at, node: old }, { kind: 'node', draft: d });
     const next = draftOf(n, d.origin, d.oldAddress, true, d.parent);
     next.relocated = d.relocated;

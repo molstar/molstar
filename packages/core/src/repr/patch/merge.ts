@@ -16,13 +16,12 @@ import { NoChanges } from '../schema/changes.js';
 import type { Changes, Language, ValidateOptions } from '../schema/index.js';
 import {
   type Address,
-  hashNode,
   type Issue,
   issueOf,
   type Node,
   parseAddress,
   resolveAddress,
-  valuesEqual,
+  sameRevision,
 } from '../tree/index.js';
 import { applyPatch } from './apply.js';
 import { diff, longestIncreasing } from './diff.js';
@@ -189,7 +188,7 @@ export function merge3(base: Node, ours: Node, theirs: Node, options: MergeOptio
           if (mine === 'theirs') dropped.add(op);
         } else pair(self ? 'remove' : 'replace');
       } else if (op.op === 'replace' && self && r.op === 'replace') {
-        if (hashNode(op.node) === hashNode((r as Op & { op: 'replace' }).node)) {
+        if (sameRevision(op.node, (r as Op & { op: 'replace' }).node)) {
           if (mine === 'theirs') dropped.add(op);
         } else pair('replace');
       } else pair(r.op === 'remove' ? 'remove' : 'replace');
@@ -206,13 +205,13 @@ export function merge3(base: Node, ours: Node, theirs: Node, options: MergeOptio
     if (op.op === 'set' || op.op === 'unset') {
       const mine = o.sets.get(setKey(op));
       if (!mine) continue;
-      const same = mine.op === op.op && (op.op === 'unset' || valuesEqual((mine as typeof op).value, op.value));
+      const same = mine.op === op.op && (op.op === 'unset' || sameRevision((mine as typeof op).value, op.value));
       if (same) dropped.add(op);
       else conflict('set', op.at, mine, op, `${op.where ?? 'params'}\u0000${op.key}`);
     } else if (op.op === 'insert') {
       const mine = o.inserts.get(key(touched(op)));
       if (!mine) continue;
-      if (hashNode(mine.node) === hashNode(op.node)) dropped.add(op);
+      if (sameRevision(mine.node, op.node)) dropped.add(op);
       else conflict('insert', touched(op), mine, op);
     }
   }

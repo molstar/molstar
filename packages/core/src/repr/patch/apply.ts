@@ -21,7 +21,6 @@ import {
 import {
   type Address,
   hasErrors,
-  hashNode,
   type Issue,
   isNode,
   issueOf,
@@ -29,6 +28,7 @@ import {
   own,
   printAddress,
   resolveAddress,
+  revisionOf,
   type TreePath,
   type Value,
   valuesEqual,
@@ -76,7 +76,8 @@ function normalizerOf(language: Language, options: ValidateOptions): Normalizer 
 
 /** Applies a patch to a root: a new revision with the patch's inverse and what changed, or the issues refusing it. */
 export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {}): PatchResult {
-  const revision = hashNode(root);
+  // a revision is named by both hashes (revisionOf): a remark-only patch is not already applied
+  const revision = revisionOf(root);
   const language = options.language;
   let refs: { refs?: 'rewritten' | 'not-rewritten' } = language ? {} : { refs: 'not-rewritten' };
   if (patch.result !== undefined && patch.result === revision)
@@ -104,7 +105,7 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
   if (!language && live.rewritten) refs = { refs: 'rewritten' };
 
   let after = work.finalize();
-  let next = hashNode(after);
+  let next = revisionOf(after);
   const changed = next !== revision;
   if (!changed) {
     after = root;
