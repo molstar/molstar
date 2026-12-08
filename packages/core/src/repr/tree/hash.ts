@@ -100,7 +100,7 @@ export function remarksEqual(a: readonly Remark[] | undefined, b: readonly Remar
 }
 
 /** The remark hashes of the nodes in a value, by their place in a walk (records by sorted keys); `''` for none. */
-function valueRemarks(v: Value | undefined): string {
+export function valueRemarks(v: Value | undefined): string {
   let n = 0;
   let sub = '';
   const go = (x: Value) => {

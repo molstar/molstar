@@ -333,3 +333,56 @@ describe('repr/patch: remarks inside a remark’s data', () => {
     expect(diff(a, b).ops).toEqual([{ op: 'remark', at: ['b'], remarks: b.children![0].remarks }]);
   });
 });
+
+describe('repr/patch: remarks on children without ids', () => {
+  const anon = (x?: Remark[], y?: Remark[]): Node => ({
+    kind: 'doc',
+    children: [
+      {
+        kind: 'g',
+        id: 'g',
+        children: [
+          { kind: 'x', ...(x ? { remarks: x } : {}) },
+          { kind: 'y', ...(y ? { remarks: y } : {}) },
+        ],
+      },
+    ],
+  });
+
+  it('diff emits a remark op at the parent with the child’s path, not a replace; apply and inverse', () => {
+    const a = anon();
+    const b = anon([comment('c')]);
+    const p = diff(a, b);
+    expect(p.ops).toEqual([{ op: 'remark', at: ['g'], path: ['children', 0], remarks: [comment('c')] }]);
+    const r = applyPatch(a, p);
+    expect(r.ok && r.revision).toBe(revisionOf(b));
+    if (!r.ok) return;
+    expect(r.changes).toEqual({
+      made: [],
+      params: [],
+      children: [],
+      removed: [],
+      moved: [],
+      remarks: [{ at: ['g'], path: ['children', 0] }],
+    });
+    const back = applyPatch(r.root, r.inverse!);
+    expect(back.ok && back.revision).toBe(revisionOf(a));
+    // a child with an id is reached by its address, never by a path
+    const named: Node = { kind: 'doc', children: [{ kind: 'g', id: 'g', children: [{ kind: 'x', id: 'x' }] }] };
+    const refused = applyPatch(named, {
+      ops: [{ op: 'remark', at: ['g'], path: ['children', 0], remarks: [comment('c')] }],
+    });
+    expect(!refused.ok && refused.issues.map((i) => i.code)).toEqual(['repr.patch.op']);
+  });
+
+  it('merge3 of two comment edits on two such children: no conflict, both kept', () => {
+    const base = anon();
+    for (const [x, y] of [
+      [anon([comment('x')]), anon(undefined, [comment('y')])],
+      [anon(undefined, [comment('y')]), anon([comment('x')])],
+    ]) {
+      const m = merge3(base, x, y);
+      expect(m.ok && revisionOf(m.root)).toBe(revisionOf(anon([comment('x')], [comment('y')])));
+    }
+  });
+});

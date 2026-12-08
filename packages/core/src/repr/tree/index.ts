@@ -64,6 +64,7 @@ export {
   remarksEqual,
   revisionOf,
   sameRevision,
+  valueRemarks,
   valuesEqual,
 } from './hash.js';
 export {
