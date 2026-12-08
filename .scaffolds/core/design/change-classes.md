@@ -58,7 +58,12 @@ export function classifyChanges(changes: Changes, options?: { readonly language?
 ### C2 What `Changes` gains
 
 - **`reordered`**: the parents whose kept children's relative order changed, in the new root (apart from `children`, which
-  also holds membership changes).
+  also holds membership changes), each `{ at, kind }`: the kind travels with the address, so `classifyChanges` decides
+  `ordered` from the language alone, with no root to resolve addresses in.
+- **A removed node's entry is marked** (`removed: true`): its old address and a made node's new one at the same path
+  are told apart. A node replaced and then moved is one `structural` entry carrying `was`.
+- **`ParamChange.relinked`**: a ref rewrite no key names (an argument, an anonymous child) on a node whose entry
+  exists for other keys, so its `relink` is never folded away.
 - **`ParamChange.rewritten`**: the keys of a `params` entry changed only by ref rewriting (otherwise folded into
   `params`).
 - **`ParamChange.rows`**: `readonly ColumnRows[]`, one entry a column a `set-rows` wrote: its key, its `path` inside
