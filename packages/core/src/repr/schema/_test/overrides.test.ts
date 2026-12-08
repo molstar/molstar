@@ -57,22 +57,64 @@ function doubling(levels: number): Node {
 }
 
 describe('repr/schema: instances shared and bounded', () => {
-  it('place a def by reference: a doubling of 30 levels (2^30 placed nodes) validates and selects', () => {
-    const tree = doubling(30);
+  // doubling(L) places 3 * 2^(L-1) - 1 nodes a use of d0: a def's two uses of the next and its body root
+  const placedOf = (levels: number) => 3 * 2 ** (levels - 1) - 1;
+
+  it('place a def by reference: a doubling of 20 levels (3 * 2^19 - 1 placed nodes) validates and selects', () => {
+    const tree = doubling(20);
     expect(validate(Lab, tree)).toEqual([]);
     const sel = selectAddress(tree, '/u/(exposed tip)', { limit: 10, resolvers: { exposed: exposedResolver(Lab) } });
     expect(sel.issues).toEqual([]);
-    expect((sel.result?.value as { path: string[] }[])[0].path.length).toBe(30);
+    expect((sel.result?.value as { path: string[] }[])[0].path.length).toBe(20);
     expect(throughUses(Lab, tree, ['u', 'a', 'a'])).toMatchObject({ kind: 'instance', path: ['a', 'a'] });
   });
 
-  it('count the nodes made against maxNodes, an error and never a truncation', () => {
-    const Small = { ...Lab, definitions: { ...Lab.definitions!, maxNodes: 40 } } as Language;
-    expect(checkLanguage(Small)).toEqual([]);
-    expect(codes(validate(Small, doubling(8)))).toEqual([]);
-    const over = validate(Small, doubling(30));
+  it('count the placed nodes, never materialized: a doubling of 30 levels (2^30) is past the default 10^7', () => {
+    const over = validate(Lab, doubling(30));
     expect(codes(over)).toContain('repr.schema.def.nodes');
     expect(over.find((i) => i.code === 'repr.schema.def.nodes')?.severity).toBe('error');
+    const sel = selectAddress(doubling(30), '/u/(exposed tip)', {
+      limit: 10,
+      resolvers: { exposed: exposedResolver(Lab) },
+    });
+    expect(sel.issues.length).toBeGreaterThan(0);
+  });
+
+  it('count a shared instance at every place, against maxNodes exactly', () => {
+    const bound = (maxNodes: number) => ({ ...Lab, definitions: { ...Lab.definitions!, maxNodes } }) as Language;
+    expect(checkLanguage(bound(1))).toEqual([]);
+    // 383 placed by 24 distinct nodes: at the bound clean, one under it refused
+    expect(placedOf(8)).toBe(383);
+    expect(validate(bound(383), doubling(8))).toEqual([]);
+    expect(codes(validate(bound(382), doubling(8)))).toContain('repr.schema.def.nodes');
+  });
+
+  it('count the nodes in slots, id-less nodes, arguments and a set’s inserts', () => {
+    const bound = (maxNodes: number) => ({ ...Lab, definitions: { ...Lab.definitions!, maxNodes } }) as Language;
+    const nodes = (t: Node, maxNodes: number) => codes(validate(bound(maxNodes), t)).includes('repr.schema.def.nodes');
+    const leaf = () => n('leaf', undefined, { radius: 1 });
+    const pair = () => n('group', undefined, undefined, n('group'));
+    // r, its slot's two groups, c and its three id-less leaves: 7
+    const k = n(
+      'def',
+      'k',
+      undefined,
+      n('group', 'r', { look: pair() }, n('group', 'c', undefined, leaf(), leaf(), leaf())),
+    );
+    const plain = doc([k], use('u', 'k'));
+    expect(nodes(plain, 7)).toBe(false); // the id-less nodes are id.missing here, placed all the same
+    expect(nodes(plain, 6)).toBe(true);
+    // an insert places its node at the use: 8
+    const inserted = doc(
+      [k],
+      use('u', 'k', { set: set(op('insert', { parent: '.', last: true, node: n('group', 'z') })) }),
+    );
+    expect(nodes(inserted, 8)).toBe(false);
+    expect(nodes(inserted, 7)).toBe(true);
+    // an argument's nodes: 9
+    const args = doc([k], use('u', 'k', { with: { x: pair() } }));
+    expect(nodes(args, 9)).toBe(false);
+    expect(nodes(args, 8)).toBe(true);
   });
 });
 

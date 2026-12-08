@@ -369,7 +369,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     if (ds === 'nodes')
       return c.report(
         'repr.schema.def.nodes',
-        'Its instances make more nodes than the bound',
+        'Its instances place more nodes than the bound',
         `at most ${maxNodesOf(d)}`,
         'params',
         d.keys.def,
@@ -396,20 +396,24 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
       at(['params'], () => c.fields(specs, other, 'param', lang.id, open));
     }
     args(n, found.def, holder, inBody);
-    if (isNode(setValue))
-      sk().place(n, holder, inBody, undefined, (index, key, issue, message) =>
-        c.report(
-          IssueCodes[issue],
-          message,
-          issue === 'nodes' ? `at most ${maxNodesOf(d)}` : undefined,
-          'params',
-          d.keys.set,
-          'children',
-          index,
-          'params',
-          key,
-        ),
+    let atOp = false;
+    const placed = sk().place(n, holder, inBody, undefined, (index, key, issue, message) => {
+      if (issue === 'nodes') atOp = true;
+      c.report(
+        IssueCodes[issue],
+        message,
+        issue === 'nodes' ? `at most ${maxNodesOf(d)}` : undefined,
+        'params',
+        d.keys.set,
+        'children',
+        index,
+        'params',
+        key,
       );
+    });
+    // its arguments or its overrides place more nodes than the bound (_spec/schema.md "Definitions")
+    if (placed === 'nodes' && !atOp)
+      c.report('repr.schema.def.nodes', 'Its instance places more nodes than the bound', `at most ${maxNodesOf(d)}`);
   }
 
   /** A use's address of a node its op writes (`at` or `parent`), from the instance before the `set`; or none. */

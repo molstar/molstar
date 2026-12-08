@@ -12,8 +12,9 @@
 // ids are judged where `applyPatch` would find them.
 //
 // Skeletons are immutable and shared: a use with no `set` places its def's skeleton by reference (one node, its id),
-// and a `set` copies only the paths its ops change. So the nodes made are the distinct ones, bounded by the
-// language's `maxNodes`; an exposed name is an id path from its instance's root, rewritten as a ref is by the moves.
+// and a `set` copies only the paths its ops change; an exposed name is an id path from its instance's root, rewritten
+// as a ref is by the moves. The placed nodes (a shared instance at every place) are a number summed over the distinct
+// ones and checked against the language's `maxNodes`, so memory stays the distinct nodes and the bound expansion's.
 
 import { isUnder } from '../tree/address.js';
 import {
@@ -21,11 +22,13 @@ import {
   type AddressPattern,
   IdPattern,
   isNode,
+  isRecord,
   KindPattern,
   type Node,
   own,
   resolveRelative,
   type Segment,
+  type Value,
 } from '../tree/index.js';
 import {
   addressValue,
@@ -54,6 +57,8 @@ export interface SkeletonNode {
   readonly unresolved?: true;
   /** The override that inserted it (an instance's `owner`): on that instance's surface. */
   readonly insertedBy?: object;
+  /** The nodes placed in its params (a use's: its arguments), each counted as `placed` counts. */
+  readonly slots?: number;
 }
 
 export interface Instance {
@@ -64,7 +69,7 @@ export interface Instance {
 }
 
 /**
- * Why a def has no skeleton: it is on a cycle of definitions, or reaches one; nesting past the bound; more nodes than
+ * Why a def has no skeleton: it is on a cycle of definitions, or reaches one; nesting past the bound; more placed nodes than
  * the bound; no body root.
  */
 export type SkeletonProblem = 'cycle' | 'reach' | 'nesting' | 'nodes' | 'body';
@@ -97,19 +102,6 @@ export type OverrideReport = (
   message: string,
 ) => void;
 
-/** The skeleton nodes made, against a bound: past it, `Over` is thrown and the build is `nodes`. */
-export interface Budget {
-  made: number;
-  readonly max: number;
-}
-
-class Over extends Error {}
-
-const made = (b: Budget, n: SkeletonNode): SkeletonNode => {
-  if (++b.made > b.max) throw new Over();
-  return n;
-};
-
 /**
  * Skeletons over one tree: the defs it holds (and a resolver's, asked once an address) by node, each built once, a
  * cycle, the nesting bound and the node bound found while building. One object a validation or a selection.
@@ -123,7 +115,9 @@ export class Skeletons {
   private cut = false;
   private readonly lookup: DefResolver | undefined;
   readonly maxNesting: number;
-  readonly budget: Budget;
+  readonly maxNodes: number;
+  /** A skeleton's placed nodes, up to one past the bound (shared nodes counted once a place, never materialized). */
+  private readonly sizes = new WeakMap<SkeletonNode, number>();
 
   constructor(
     readonly language: Language,
@@ -132,7 +126,7 @@ export class Skeletons {
     resolve: DefResolver | undefined,
   ) {
     this.maxNesting = maxNestingOf(d);
-    this.budget = { made: 0, max: maxNodesOf(d) };
+    this.maxNodes = maxNodesOf(d);
     if (resolve) {
       // one answer an address: a resolver making fresh objects reads as one def, and is asked once
       const memo = new Map<string, ResolvedDef | undefined>();
@@ -191,11 +185,8 @@ export class Skeletons {
       else {
         out = this.exposing(root, body, depth.value + 1);
         if (out.depth > this.maxNesting) out = 'nesting';
+        else if (this.placed(out.root) > this.maxNodes) out = 'nodes';
       }
-    } catch (e) {
-      if (!(e instanceof Over)) throw e;
-      this.cut = true;
-      out = 'nodes';
     } finally {
       this.building.pop();
     }
@@ -225,7 +216,7 @@ export class Skeletons {
         else exposes.set(name, t.path);
       }
     for (const name of issues.keys()) exposes.delete(name);
-    return { root: made(this.budget, { ...root, instance: { exposes, owner: {} } }), depth, exposeIssues: issues };
+    return { root: { ...root, instance: { exposes, owner: {} } }, depth, exposeIssues: issues };
   }
 
   /** A written node's skeleton, uses placed as instances; `token` marks it inserted by that override. */
@@ -233,8 +224,10 @@ export class Skeletons {
     if (n.kind === this.d.use) {
       const p = this.place(n, undefined, true, depth);
       // an inserted use is on its instance's surface, its own instance's nodes on its own surface only
-      return typeof p === 'string' || !token ? p : made(this.budget, { ...p, insertedBy: token });
+      return typeof p === 'string' || !token ? p : { ...p, insertedBy: token };
     }
+    const slots = n.params ? this.slotSize(n.params, true, depth) : 0;
+    if (typeof slots === 'string') return slots;
     const children: SkeletonNode[] = [];
     if (n.children)
       for (const c of n.children) {
@@ -242,14 +235,63 @@ export class Skeletons {
         if (typeof k === 'string') return k;
         children.push(k);
       }
-    return made(this.budget, { id: n.id, kind: n.kind, children, ...(token ? { insertedBy: token } : {}) });
+    return { id: n.id, kind: n.kind, children, ...(token ? { insertedBy: token } : {}), ...(slots ? { slots } : {}) };
   }
 
   /**
-   * A use's instance at its place: its def's skeleton under the use's id (shared, one node), its `set` dry-run on a
-   * copy of the paths it changes (ops that name no node, or one off the surface, skipped; `report` told of the
-   * latter). A use whose def is found nowhere is a leaf; a def with no skeleton, or an inserted use with none, is the
-   * problem.
+   * The nodes a value places (_spec/schema.md "Definitions", The instance skeleton): a node in it as `placed` counts
+   * it, a use as its instance; up to one past the bound, or the problem of a use in it with no instance.
+   */
+  private slotSize(v: Value, inBody: boolean, depth: { value: number }): number | SkeletonProblem {
+    let s = 0;
+    const add = (x: Value): SkeletonProblem | undefined => {
+      if (s > this.maxNodes) return undefined;
+      if (isNode(x)) {
+        const k = x.kind === this.d.use ? this.place(x, undefined, inBody, depth) : this.build(x, depth);
+        if (typeof k === 'string') return k;
+        s += this.placed(k);
+      } else if (Array.isArray(x)) {
+        for (const y of x) {
+          const r = add(y);
+          if (r) return r;
+        }
+      } else if (isRecord(x)) {
+        for (const key of Object.keys(x)) {
+          const y = x[key];
+          if (y === undefined) continue;
+          const r = add(y);
+          if (r) return r;
+        }
+      }
+      return undefined;
+    };
+    const r = add(v);
+    return r ?? Math.min(s, this.maxNodes + 1);
+  }
+
+  /**
+   * The nodes placed at a skeleton (_spec/definitions.md "Bounded"): itself, its slots and its children's, a shared
+   * instance once at every place; computed by sums over the distinct nodes, never by materializing, and counting
+   * stops one past `maxNodes`.
+   */
+  placed(n: SkeletonNode): number {
+    const known = this.sizes.get(n);
+    if (known !== undefined) return known;
+    let s = 1 + (n.slots ?? 0);
+    for (const c of n.children) {
+      if (s > this.maxNodes) break;
+      s += this.placed(c);
+    }
+    s = Math.min(s, this.maxNodes + 1);
+    this.sizes.set(n, s);
+    return s;
+  }
+
+  /**
+   * A use's instance at its place: its def's skeleton under the use's id (shared, one node), its arguments' nodes in
+   * its slots, its `set` dry-run on a copy of the paths it changes (ops that name no node, or one off the surface,
+   * skipped; `report` told of the latter). A use whose def is found nowhere is a leaf; a def with no skeleton, an
+   * inserted use with none, or an instance placing more nodes than `maxNodes` is the problem.
    */
   place(
     use: Node,
@@ -258,20 +300,21 @@ export class Skeletons {
     depth: { value: number } = { value: 0 },
     report?: OverrideReport,
   ): SkeletonNode | SkeletonProblem {
-    try {
-      const found = this.defOf(use, holder, inBody);
-      if (!('def' in found)) return made(this.budget, { id: use.id, kind: use.kind, children: [], unresolved: true });
-      const ds = this.def(found.def);
-      if (typeof ds === 'string') return ds;
-      depth.value = Math.max(depth.value, ds.depth);
-      const set = use.params ? own(use.params, this.d.keys.set) : undefined;
-      if (!isNode(set)) return made(this.budget, { ...ds.root, id: use.id });
-      const inst = made(this.budget, { ...ds.root, id: use.id, instance: { ...ds.root.instance!, owner: {} } });
-      return this.override(inst, set, depth, report);
-    } catch (e) {
-      if (!(e instanceof Over)) throw e;
-      return 'nodes';
-    }
+    const found = this.defOf(use, holder, inBody);
+    if (!('def' in found)) return { id: use.id, kind: use.kind, children: [], unresolved: true };
+    const ds = this.def(found.def);
+    if (typeof ds === 'string') return ds;
+    depth.value = Math.max(depth.value, ds.depth);
+    const w = use.params ? own(use.params, this.d.keys.with) : undefined;
+    const args = w === undefined ? 0 : this.slotSize(w, inBody, depth);
+    if (typeof args === 'string') return args;
+    const slots = args ? { slots: (ds.root.slots ?? 0) + args } : {};
+    const set = use.params ? own(use.params, this.d.keys.set) : undefined;
+    let inst: SkeletonNode | SkeletonProblem = isNode(set)
+      ? { ...ds.root, id: use.id, instance: { ...ds.root.instance!, owner: {} }, ...slots }
+      : { ...ds.root, id: use.id, ...slots };
+    if (isNode(set)) inst = this.override(inst, set, depth, report);
+    return typeof inst !== 'string' && this.placed(inst) > this.maxNodes ? 'nodes' : inst;
   }
 
   /**
@@ -344,7 +387,7 @@ export class Skeletons {
       if ((o.at && !a) || (o.parent && !p)) continue;
       const op = plainOp(o, a, p);
       if (!op) continue;
-      const r = applyIdOp(inst, op, (n) => this.build(n, depth, owner), this.budget);
+      const r = applyIdOp(inst, op, (n) => this.build(n, depth, owner));
       if (typeof r === 'string') {
         if (r === 'body') continue;
         report?.(o.index, 'node', r, problemMessage(r));
@@ -365,7 +408,7 @@ function problemMessage(p: Exclude<SkeletonProblem, 'body'>): string {
     case 'nesting':
       return 'The inserted use nests past the bound';
     case 'nodes':
-      return 'The instances make more nodes than the bound';
+      return 'The instances place more nodes than the bound';
   }
 }
 
@@ -479,12 +522,12 @@ function position(children: readonly SkeletonNode[], place: Place): number {
 }
 
 /** The skeleton with the node at `path` made `f(node)`, the nodes on the way copied, the rest shared. */
-function update(b: Budget, n: SkeletonNode, path: Address, i: number, f: (n: SkeletonNode) => SkeletonNode) {
+function update(n: SkeletonNode, path: Address, i: number, f: (n: SkeletonNode) => SkeletonNode) {
   if (i === path.length) return f(n);
   const k = n.children.findIndex((c) => c.id === path[i]);
   const children = n.children.slice();
-  children[k] = update(b, n.children[k], path, i + 1, f);
-  return made(b, { ...n, children });
+  children[k] = update(n.children[k], path, i + 1, f);
+  return { ...n, children };
 }
 
 /**
@@ -492,7 +535,6 @@ function update(b: Budget, n: SkeletonNode, path: Address, i: number, f: (n: Ske
  * new one, undefined when it names nothing), as refs follow a move or dangle on a remove.
  */
 function rewrite(
-  b: Budget,
   n: SkeletonNode,
   path: Address,
   i: number,
@@ -514,14 +556,14 @@ function rewrite(
   let children = n.children;
   if (i < path.length) {
     const k = children.findIndex((c) => c.id === path[i]);
-    const c = rewrite(b, children[k], path, i + 1, [...prefix, path[i]], fn);
+    const c = rewrite(children[k], path, i + 1, [...prefix, path[i]], fn);
     if (c !== children[k]) {
       const copy = children.slice();
       copy[k] = c;
       children = copy;
     }
   }
-  return instance === n.instance && children === n.children ? n : made(b, { ...n, children, instance });
+  return instance === n.instance && children === n.children ? n : { ...n, children, instance };
 }
 
 /**
@@ -534,7 +576,6 @@ export function applyIdOp(
   root: SkeletonNode,
   op: Op,
   make: (n: Node) => SkeletonNode | SkeletonProblem,
-  b: Budget,
 ): SkeletonNode | false | SkeletonProblem {
   switch (op.op) {
     case 'set':
@@ -551,9 +592,10 @@ export function applyIdOp(
       if (i < 0) return false;
       const s = make(n);
       if (typeof s === 'string') return s;
-      return update(b, root, op.parent, 0, (x) =>
-        made(b, { ...x, children: [...x.children.slice(0, i), s, ...x.children.slice(i)] }),
-      );
+      return update(root, op.parent, 0, (x) => ({
+        ...x,
+        children: [...x.children.slice(0, i), s, ...x.children.slice(i)],
+      }));
     }
     case 'remove': {
       if (!op.at.length) return false;
@@ -561,8 +603,8 @@ export function applyIdOp(
       const p = findPath(root, from);
       const d = p && childOf(p, op.at[op.at.length - 1]);
       if (!p || !d || anonymous(p)) return false;
-      const r = update(b, root, from, 0, (x) => made(b, { ...x, children: x.children.filter((c) => c !== d) }));
-      return rewrite(b, r, from, 0, [], (abs) => (isUnder(abs, op.at) ? undefined : abs));
+      const r = update(root, from, 0, (x) => ({ ...x, children: x.children.filter((c) => c !== d) }));
+      return rewrite(r, from, 0, [], (abs) => (isUnder(abs, op.at) ? undefined : abs));
     }
     case 'move': {
       if (!op.at.length) return false;
@@ -580,14 +622,14 @@ export function applyIdOp(
         const k = childOf(dst, place.after);
         if (!k || k === d) return false;
       }
-      const out = update(b, root, from, 0, (x) => made(b, { ...x, children: x.children.filter((c) => c !== d) }));
-      const moved = made(b, { ...d, id });
-      const into = update(b, out, op.parent, 0, (x) => {
+      const out = update(root, from, 0, (x) => ({ ...x, children: x.children.filter((c) => c !== d) }));
+      const moved = { ...d, id };
+      const into = update(out, op.parent, 0, (x) => {
         const i = position(x.children, place);
-        return made(b, { ...x, children: [...x.children.slice(0, i), moved, ...x.children.slice(i)] });
+        return { ...x, children: [...x.children.slice(0, i), moved, ...x.children.slice(i)] };
       });
       const to = [...op.parent, id];
-      return rewrite(b, into, from, 0, [], (abs) => (isUnder(abs, op.at) ? [...to, ...abs.slice(op.at.length)] : abs));
+      return rewrite(into, from, 0, [], (abs) => (isUnder(abs, op.at) ? [...to, ...abs.slice(op.at.length)] : abs));
     }
     case 'replace': {
       const d = findPath(root, op.at);
@@ -596,9 +638,11 @@ export function applyIdOp(
       const s = make(n);
       if (typeof s === 'string') return s;
       // a name below it names the node at the same ids in the new content, as a ref does
-      return update(b, root, op.at, 0, (x) =>
-        made(b, { ...s, id: x.id, instance: s.instance ?? (op.at.length ? undefined : x.instance) }),
-      );
+      return update(root, op.at, 0, (x) => ({
+        ...s,
+        id: x.id,
+        instance: s.instance ?? (op.at.length ? undefined : x.instance),
+      }));
     }
   }
 }
@@ -617,10 +661,9 @@ export const idsOf = (segments: readonly Segment[]): Address | undefined =>
  * index of that op. What `applyPatch` does to ids, all or nothing (a test holds them equal).
  */
 export function dryRunIds(root: SkeletonNode, ops: readonly Op[]): SkeletonNode | number {
-  const b: Budget = { made: 0, max: Number.POSITIVE_INFINITY };
   let r = root;
   for (let i = 0; i < ops.length; i++) {
-    const next = applyIdOp(r, ops[i], plainSkeleton, b);
+    const next = applyIdOp(r, ops[i], plainSkeleton);
     if (!next || typeof next === 'string') return i;
     r = next;
   }

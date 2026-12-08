@@ -80,9 +80,11 @@ it by address, with arguments by name and overrides. The surface and the exposed
   their instances, each use's `set` dry-run over ids, holes left unfilled; built once a def a validation (or a
   selection), the resolver asked once an address. It is immutable and shared: a use with no `set` places its def's
   skeleton by reference, a `set` copies only the paths its ops change, an exposed name is an id path from its instance's
-  root, rewritten by a move as a ref is. The nodes made are counted against `maxNodes`: past it the use is
-  `repr.schema.def.nodes`, an error, never a truncation. Why: a doubling of uses would otherwise cost its placed nodes
-  (2^n), and a holder of a large document cannot be made to build them to read it.
+  root, rewritten by a move as a ref is. Its **placed** nodes are counted against `maxNodes`, as expansion counts them
+  (definitions.md "Bounded"): a shared instance at every place, a node in a slot, an id-less node, a use's arguments'
+  nodes and a `set`'s inserts; a number summed bottom-up over the distinct nodes, never by materializing, stopping one
+  past the bound. Past it, a def or a use is `repr.schema.def.nodes`, an error, never a truncation. Why: validation
+  refuses what expansion would, and a doubling of uses (2^n placed) costs n distinct nodes to read.
 - **The dry run** is the patch work's on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent
   missing, the root removed or moved, an id missing, malformed or taken, a place naming no sibling, a move under itself,
   a parent with an id-less child), on trees whose siblings' ids are unique (validation holds them so; a resolver's defs
