@@ -6,7 +6,7 @@ Work id `slice-1`. What `repr` gains so that a language on the tree can keep nam
 apart from text with no language at hand; carry comments and a tool's data outside its meaning; store a document in a
 binary spelling with open tags and in a text spelling people write; tell a holder what kind of change a patch made;
 and write a few rows of a large column. Each need is restated from the [sources](../../sources/README.md) as `repr`'s own
-and drafted in [drafts/](drafts/README.md): five build here, the sixth (definitions and relative addresses) is drafted
+drafted and agreed into [design/](../../design/README.md): five build here, the sixth (definitions and relative addresses) is drafted
 here and built in slice-2. Planned now, beside a language's design; built after the authors' Gate 0, when a language
 on the tree starts building on it.
 
@@ -21,12 +21,12 @@ on the tree starts building on it.
 
 | Design | Lanes |
 |---|---|
-| [atoms](drafts/atoms.md) | ATOMS |
-| [remarks](drafts/remarks.md) | REMARKS |
-| [spellings](drafts/spellings.md) | CBOR, STORED |
-| [change-classes](drafts/change-classes.md) | CLASSES |
-| [column-ranges](drafts/column-ranges.md) | ROWS |
-| [definitions](drafts/definitions.md) | (slice-2) |
+| [atoms](../../design/atoms.md) | ATOMS |
+| [remarks](../../design/remarks.md) | REMARKS |
+| [spellings](../../design/spellings.md) | CBOR, STORED |
+| [change-classes](../../design/change-classes.md) | CLASSES |
+| [column-ranges](../../design/column-ranges.md) | ROWS |
+| [definitions](../../design/definitions.md) | (slice-2) |
 
 ## How this work runs
 
@@ -64,7 +64,7 @@ move to `design/` and into this plan's dated lines.
    is no break: nothing goes into `.v6/plans/breaking-v6-changes.md`, no shim is kept, and the composers (Seq\*,
    Struct\*'s plugin, `@molstar/io`, `cli/seq-render`) move in the same lane; a user-facing addition gets its
    `.v6/changelogs/` entry? (Recommended: yes, as for `@molstar/ui`, Struct\* and Seq\*.)
-4. **Refs become address atoms** ([atoms](drafts/atoms.md), A3): normalization turns an address string in a `ref`
+4. **Refs become address atoms** ([atoms](../../design/atoms.md), A3): normalization turns an address string in a `ref`
    slot into an address atom, which moves once the hash of every normalized tree that holds a ref; and an address
    atom anywhere (`custom`, `any`, a list) is a ref that follows moves, a string never? (Recommended: yes: one rule a
    tool with no language can follow. The alternative keeps refs as strings in typed slots, no hash moves, and two
@@ -74,20 +74,20 @@ move to `design/` and into this plan's dated lines.
    same; `94A` would read as a quantity under `typed`.)
 6. **Atoms in memory** (atoms, A6): frozen objects of private classes, symbols interned, bytes a wrapper apart from
    the `uint8` column; no `$` key in the in-memory tree? (Recommended: yes.)
-7. **Remarks** ([remarks](drafts/remarks.md)): a node field with anchors (`head`, `tail`, a key, an argument), not
+7. **Remarks** ([remarks](../../design/remarks.md)): a node field with anchors (`head`, `tail`, a key, an argument), not
    children of a reserved kind; the meaning hash is today's `hashNode`, unchanged; a revision is named by both hashes
    (`revisionOf`), which is today's name for a tree with no remark? (Recommended: yes: no walker of children changes,
    and no stored hash or revision name moves.)
-8. **CBOR** ([spellings](drafts/spellings.md), S1): its own encoder and decoder in `data/cbor`, no dependency;
+8. **CBOR** ([spellings](../../design/spellings.md), S1): its own encoder and decoder in `data/cbor`, no dependency;
    RFC 8746 typed-array tags and CBOR's bignums where they exist; a block of eight tags for the rest, given by
    `tagBase`, its default a first-come first-served block registered once the shapes hold; unknown tags refused in
    this slice? (Recommended: yes. Alternatives: register the block now; pass unknown tags through as a value now.)
 9. **The stored S-expression** (spellings, S2): one codec, two printings; the stored one prints every column whole and
    keeps comments as remarks; the spec's "a printing for people, never stored" is rewritten? (Recommended: yes.)
-10. **Change classes** ([change-classes](drafts/change-classes.md)): six classes read from net `Changes` (which gains
+10. **Change classes** ([change-classes](../../design/change-classes.md)): six classes read from net `Changes` (which gains
     `reordered`, `rewritten`, `rows`, `remarks`); a ref rewrite classed `rename`; `KindSpec.ordered` turns `order`
     into `structural`; a resolution's class stays the holder's? (Recommended: yes.)
-11. **Column ranges** ([column-ranges](drafts/column-ranges.md)): `set-rows`, copied once a column a patch; the column
+11. **Column ranges** ([column-ranges](../../design/column-ranges.md)): `set-rows`, copied once a column a patch; the column
     hash stays whole (a chunked column hash is a hash version, carried); `diff` and `merge3` unchanged for columns?
     (Recommended: yes; the chunked hash when a holder streams writes at frame rate, measured first.)
 12. **A pointer in the package**: `packages/core` has no `AGENTS.md`; the method puts the scaffold's pointer in the
@@ -192,3 +192,5 @@ alternatives, a document's header).
 ## Briefs to write
 
 `atoms`, `remarks` after Gate 0; `cbor`, `stored`, `rows`, `classes` after Gate 1.
+
+Re-planned 2026-12-08: Gate 0 agreed: questions 1–13 as recommended (the authors: "agree the rest as recommended"); the six drafts moved to `design/` (definitions Provisional, built in slice-2) their spec rows naming sections that exist, so none is pending; `repr`'s API changes are no break (Q3); the drafts' independent review runs before ATOMS, against the agreed designs.

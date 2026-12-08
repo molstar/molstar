@@ -80,7 +80,7 @@ the patch conformance suite (a case per element type, dense and sparse, with its
 
 - *Hashing*: the new column is hashed whole on first use, so a holder that hashes after every write of a few rows
   pays the column (10^7 float32: about 40 MB a hash). A pose stream at frame rate cannot; chunked column hashing is
-  the answer, and it moves every column's hash (a hash version). Asked at Gate 0, carried as a tension.
+  the answer, and it moves every column's hash (a hash version): carried as a tension (the authors, 2026-12-08: "agree the rest as recommended").
 - *Copy cost*: one copy a column a patch (10^7 float32: about 40 MB copied); a stream writes many patches. Measured in
   the heavy lane; a holder batches writes into one patch.
 - *Category columns*: re-canonicalizing the dictionary is O(rows) of the column on every write that adds a value.

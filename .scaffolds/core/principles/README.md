@@ -72,9 +72,11 @@ them.
 - **Performance tiers**: quick representatives in the quick lane, throughput and scaling in the heavy lane
   (`itWithin`), the shared harness's guards by hand at checkpoints; a path a design names has its row in the plan's
   Measurements before the lane that changes it.
-- **New in v6** {#repr-unreleased}: `@molstar/core/repr` has no v5 counterpart; whether a change to it is a break
-  recorded in `.v6/plans/breaking-v6-changes.md` is asked at slice-1's Gate 0. Its composers move in the same change
-  either way.
+- **New in v6, never released** {#repr-unreleased}: `@molstar/core/repr` has no v5 counterpart, so a change to it is
+  no break: nothing goes into `.v6/plans/breaking-v6-changes.md`, no shim or deprecated alias is kept, and its composers
+  (Seq\*, Struct\*'s plugin, `@molstar/io`, `cli/seq-render`) move in the same change. An API change is still a design
+  decision, agreed in its design; a user-facing addition gets its `.v6/changelogs/` entry. Why: the authors,
+  2026-12-08, slice-1's Gate 0: "agree the rest as recommended".
 - **No mocks, no novice pass**: core draws nothing; a design's examples are compiled types and conformance cases, and
   `## Defaults` is cut where nothing is drawn (the defaults-designed check reads Consequences for drawn words).
 - **The checks' scope** (`--allow`): `paths-check` reads `.scaffolds/core/` and `packages/core/src/repr/`, and

@@ -11,4 +11,9 @@ different domain reads right; a language's use of a mechanism stays in the langu
 
 | Design | Covers |
 |---|---|
-| none agreed yet | the first drafts wait for slice-1's Gate 0 |
+| [atoms](atoms.md) | a symbol, a quantity, an address and bytes; two text dialects; refs as address atoms (R1–R4) |
+| [remarks](remarks.md) | remarks and their anchors; the meaning hash and the remark hash; revisions named by both (R5) |
+| [spellings](spellings.md) | the CBOR codec and its tag block; the stored S-expression with its comments (R6, R7) |
+| [change-classes](change-classes.md) | six classes read from a patch's net changes (R8) |
+| [column-ranges](column-ranges.md) | `set-rows` on a column, dense or sparse, with its inverse (R9) |
+| [definitions](definitions.md) | relative addresses; definitions, uses, expansion, exposed names; **Provisional** (R10, R11) |

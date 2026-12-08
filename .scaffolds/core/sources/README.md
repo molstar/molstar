@@ -2,8 +2,8 @@
 
 What the core work is drawn from (§sources). Each source says what it is, what we take, what we leave and why.
 Sources point at the designs, never the other way (§self-contained); the designs restate every idea taken as `repr`'s
-own need, in its own words (manifest, §core-own-terms). The drafts named here are in the open work folder (`slice-1`);
-agreed, each is a design in [design/](../design/README.md).
+own need, in its own words (manifest, §core-own-terms). The drafts named here were agreed at slice-1's Gate 0
+(2026-12-08); each is a design in [design/](../design/README.md).
 
 ## The table
 

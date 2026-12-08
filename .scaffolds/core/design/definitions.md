@@ -8,7 +8,7 @@ reuse differs. `repr` gives one mechanism: a **definition** with typed parameter
 names it by address with arguments and overrides by **relative address**, one override rule, and an **expansion** pass
 whose result a holder computes from, while patches edit only what was written (R10, R11).
 
-**Provisional**: the direction is asked at this Gate 0; the details (D3's parameter form, D4's bounds, D5's
+**Provisional**: the direction is agreed (the authors, 2026-12-08: "agree the rest as recommended"); the details (D3's parameter form, D4's bounds, D5's
 exposure rule) are settled by slice-2's plan against a language's cases, written before it builds.
 
 ## Precedents

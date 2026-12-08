@@ -39,7 +39,7 @@ S-expression** (R7).
   first-served range, checked free in the IANA registry by the lane and registered once the shapes have held through
   a language's corpus; a holder that writes documents names the base it used beside them (its header's).
 - **Unknown tags**: `repr.codec.cbor.tag`, an error with the tag and the offset, in this slice. Passing one through
-  as a value is its own need, asked when a language needs it (Gate 0).
+  as a value is its own need, designed when a language needs it (the authors, 2026-12-08: "agree the rest as recommended").
 - **Reading**: never throws; `repr.codec.cbor.syntax` (offset), `.duplicate_key`, `.key_type`, `.tag`; the parser's
   stack overflow `repr.tree.depth_exceeded`; indefinite-length items read, never written; the self-describe prefix
   written by default (`selfDescribe: true`) and skipped on read, so a reader tells CBOR, MessagePack and JSON apart by

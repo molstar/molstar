@@ -140,7 +140,7 @@ export function isSym(v: unknown): v is Sym; // and isQuantity, isAddressAtom, i
 - *Hashing and identity*: a tree with none of the four atoms keeps its hash (the canonical text adds a prefix only
   for them: `y"a"`, `q<float>"<unit>"`, `@"<text>"`, `b<hash>`); the pinned test stands, plus one pinned hash a new
   atom. Normalizing a `ref` string to an atom changes the hash of every normalized tree that holds a ref: Seq\*'s
-  stored hashes, if any are kept, move once. Asked at Gate 0 (Q4).
+  stored hashes, if any are kept, move once; agreed (the authors, 2026-12-08: "agree the rest as recommended").
 - *Codec round trips*: four atoms in the conformance suite, every codec; the S-expression in both dialects; a quantity
   whose number is NaN or -0 (`nanuM` is not a word: the printing is `(quantity nan uM)`'s tagged form in text).
 - *Refs everywhere*: the ref index walks `custom` and `any` for address atoms: its build cost on a spec with large
