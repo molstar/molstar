@@ -31,3 +31,7 @@
   `PrintOptions.order: 'held' | 'declared'` (params and declared records in their kind's declared order, undeclared
   keys sorted). Both printings write a float32 value by its shortest text that reads back to the same bits (`0.6`, not
   `0.6000000238418579`).
+- `@molstar/core/repr/patch`: `classifyChanges(changes, { language? })` sorts a patch's net changes into seven classes
+  (structural, value, relink, rename, reparent, order, remark) for a holder of derived state; `Changes.reordered` and
+  `ParamChange.rewritten` and `relinked` record reorders and ref-only rewrites, a removed node's entry is marked
+  (`ClassedChange.removed`); `KindSpec.ordered` marks kinds whose children's order is meaning.
