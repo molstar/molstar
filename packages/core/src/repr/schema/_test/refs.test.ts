@@ -176,4 +176,16 @@ describe('repr/schema: refs as address atoms', () => {
     expect(hashNode(parseSexpr(printSexpr(custom)).node!)).toBe(want);
     expect(hashNode(parseJson(printJson(custom)).node!)).toBe(want);
   });
+  it('tags an atom with the language where a union would read its text back as a string', () => {
+    const tree: Node = root({ text: address('/x'), either: address('/y') });
+    const options = { language: Refs };
+    const text = printSexpr(tree, options);
+    expect(text).toContain(':text (:$addr "/x")');
+    expect(text).toContain(':either /y');
+    expect(JSON.parse(printJson(tree, options)).params.text).toEqual({ $addr: '/x' });
+    const want = hashNode(tree);
+    const read = (n: Node | undefined) => hashNode(normalize(Refs, n!));
+    expect(read(parseSexpr(text).node)).toBe(want);
+    expect(read(parseJson(printJson(tree, options)).node)).toBe(want);
+  });
 });

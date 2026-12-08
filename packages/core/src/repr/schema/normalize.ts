@@ -276,6 +276,12 @@ export function declaredColumnPlaces(language: Language, root: Node, options: No
         if (isRecord(v) && needs(t.of)) for (const k of Object.keys(v)) value(t.of, v[k], v, k);
         return;
       case 'union': {
+        if (isAddressAtom(v)) {
+          // plain only where the union reads its text back as a plain ref (not as a string member first)
+          const m = unionMember(t.of, v.text, { languages: resolve });
+          if (m?.type === 'ref' && m.in === undefined) mark(container, key);
+          return;
+        }
         const m = isColumn(v)
           ? t.of.find((x) => x.type === 'column' && x.of === columnType(v as Column))
           : t.of.find((x) => needs(x) && validateValue(x, v, { languages: resolve, maxIssues: 1 }).length === 0);
