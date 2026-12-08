@@ -266,8 +266,14 @@ function decodeTree(base: number, data: Uint8Array): Decoded {
     };
   }
   const issues: Issue[] = [];
-  const node = decodeNode(value, [], issues, 1, made);
+  const node = decodeNode(value, [], issues, 1, { made, base });
   return issues.length ? { issues } : { node, issues };
+}
+
+/** The walk's context: the columns the decoder made, the block's base. */
+interface Walk {
+  readonly made: WeakSet<object>;
+  readonly base: number;
 }
 
 type Stack = (string | number)[];
@@ -283,14 +289,20 @@ function tooDeep(depth: number, path: Stack, issues: Issue[]) {
   return true;
 }
 
-function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number, made: WeakSet<object>): Node {
+function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number, ctx: Walk): Node {
   if (tooDeep(depth, path, issues)) return { kind: '' };
   if (value instanceof Malformed) {
     report(issues, 'repr.tree.value.tag', path, `A malformed tag: not ${value.why}`);
     return { kind: '' };
   }
   if (!(value instanceof NodeMap) || typeof value.map.kind !== 'string') {
-    report(issues, 'repr.tree.node.shape', path, 'A node must be a map with a string `kind` under the node tag');
+    report(
+      issues,
+      'repr.tree.node.shape',
+      path,
+      'A node must be a map with a string `kind` under the node tag',
+      `the node tag ${ctx.base} (this codec's tagBase) over { kind, … }`,
+    );
     return { kind: '' };
   }
   const map = value.map;
@@ -334,7 +346,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
     if (!isMap(v)) report(issues, 'repr.tree.node.shape', [...path, key], `\`${key}\` must be a record (a map)`);
     else {
       path.push(key);
-      node[key] = decodeRecord(v, path, issues, depth, made);
+      node[key] = decodeRecord(v, path, issues, depth, ctx);
       path.pop();
     }
   }
@@ -346,7 +358,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
       const out: Node[] = new Array(children.length);
       for (let i = 0; i < children.length; i++) {
         path[path.length - 1] = i;
-        out[i] = decodeNode(children[i], path, issues, depth + 1, made);
+        out[i] = decodeNode(children[i], path, issues, depth + 1, ctx);
       }
       path.length -= 2;
       node.children = out;
@@ -365,7 +377,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
       const out: Value[] = new Array(args.length);
       for (let i = 0; i < args.length; i++) {
         path[path.length - 1] = i;
-        out[i] = decodeValue(args[i], path, issues, depth + 1, made);
+        out[i] = decodeValue(args[i], path, issues, depth + 1, ctx);
       }
       path.length -= 2;
       node.args = out;
@@ -376,7 +388,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
       remarks,
       [...path, 'remarks'],
       issues,
-      (d, at) => decodeRecord(d, [...at], issues, depth + 1, made),
+      (d, at) => decodeRecord(d, [...at], issues, depth + 1, ctx),
       (d, at) => {
         if (!(d instanceof Malformed)) return false;
         report(issues, 'repr.tree.value.tag', at, `A malformed tag: not ${d.why}`);
@@ -393,7 +405,7 @@ function decodeRecord(
   path: Stack,
   issues: Issue[],
   depth: number,
-  made: WeakSet<object>,
+  ctx: Walk,
 ): ValueRecord {
   const out: Record<string, Value> = {};
   for (const key of Object.keys(value)) {
@@ -401,14 +413,14 @@ function decodeRecord(
       report(issues, 'repr.tree.value.reserved_key', [...path, key], 'A reserved key', 'kind, __proto__, $…');
     else {
       path.push(key);
-      out[key] = decodeValue(value[key], path, issues, depth, made);
+      out[key] = decodeValue(value[key], path, issues, depth, ctx);
       path.pop();
     }
   }
   return out;
 }
 
-function decodeValue(value: unknown, path: Stack, issues: Issue[], depth: number, made: WeakSet<object>): Value {
+function decodeValue(value: unknown, path: Stack, issues: Issue[], depth: number, ctx: Walk): Value {
   switch (typeof value) {
     case 'string':
     case 'number':
@@ -422,22 +434,22 @@ function decodeValue(value: unknown, path: Stack, issues: Issue[], depth: number
     return null;
   }
   if (isAtomObject(value)) return value;
-  if (isColumn(value) && made.has(value)) return value;
+  if (isColumn(value) && ctx.made.has(value)) return value;
   // a byte string (a column is a tag the decoder made): bytes, owning the decoder's copy
   if (value instanceof Uint8Array) return bytes(value);
-  if (value instanceof NodeMap) return decodeNode(value, path, issues, depth + 1, made);
+  if (value instanceof NodeMap) return decodeNode(value, path, issues, depth + 1, ctx);
   if ((Array.isArray(value) || isMap(value)) && tooDeep(depth + 1, path, issues)) return null;
   if (Array.isArray(value)) {
     path.push(0);
     const out: Value[] = new Array(value.length);
     for (let i = 0; i < value.length; i++) {
       path[path.length - 1] = i;
-      out[i] = decodeValue(value[i], path, issues, depth + 1, made);
+      out[i] = decodeValue(value[i], path, issues, depth + 1, ctx);
     }
     path.pop();
     return out;
   }
-  if (isMap(value)) return decodeRecord(value, path, issues, depth + 1, made);
+  if (isMap(value)) return decodeRecord(value, path, issues, depth + 1, ctx);
   // `undefined` and the simple values CBOR has and the tree has not
   report(issues, 'repr.tree.value.shape', path, 'Not a value');
   return null;

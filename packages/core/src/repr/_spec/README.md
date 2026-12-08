@@ -387,8 +387,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `encodeCbor` and `decodeCbor` and their tag hooks. The shape is MessagePack's: a node is a map
   `{ kind, id?, params?, custom?, children?, args?, remarks? }` (keys in that order) under the **node tag**, a record a
   map with no tag, a list an array; so a reader with no tag table sees maps, and `json(cbor(x))` is `json(x)`. A node
-  tag over anything but a map is `repr.tree.value.tag`; a map with no tag where a node stands is `repr.tree.node.shape`,
-  and one holding `kind` where a record stands `repr.tree.value.reserved_key`.
+  tag over anything but a map is `repr.tree.value.tag`; a map with no tag where a node stands is `repr.tree.node.shape`
+  (its hint names the node tag expected: the base), and one holding `kind` where a record stands
+  `repr.tree.value.reserved_key`.
   - **Atoms are CBOR's where it has them**: a number an integer when a safe integer and not -0, else a float64; NaN
     (one: `f97e00`), ±Infinity and -0 half floats; a bigint a bignum (tags 2, 3) always, and an integer a foreign
     encoder wrote past ±2^53 a bigint (a re-encoder that writes `5n` as the integer 5 makes it a number: the codec's
@@ -408,10 +409,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     the big-endian tags (65, 66, 73, 74, 81, 82) with a swap, uint8-clamped (68) as uint8; the 64-bit integer, float16
     and float128 tags are `repr.codec.cbor.tag` (no column holds them). A byte string under no tag is bytes, never a
     column. A column is always tagged (`typedColumns: true`).
-  - **The self-describe prefix** (tag 55799, `d9d9f7`) is written by default (`selfDescribe: true`) and skipped on read,
-    so a reader tells CBOR, MessagePack and JSON apart by their first bytes. Without it a tag's head (`0xd8`–`0xdb`) is
-    also a MessagePack head (fixext 16, str 8/16/32): sniffing then holds only for a tree, whose MessagePack starts with
-    a map.
+  - **The self-describe prefix** (tag 55799, `d9d9f7`) is written by default (`selfDescribe: true`) and skipped on read
+    wherever it stands (RFC 8949 §3.4.6 allows it on any item, not only the first), so a reader tells CBOR, MessagePack
+    and JSON apart by their first bytes. Without it a tag's head (`0xd8`–`0xdb`) is also a MessagePack head (fixext 16,
+    str 8/16/32): sniffing then holds only for a tree, whose MessagePack starts with a map.
   - **Reading what is not a tree**: `decode` never throws. Bytes that are not one CBOR item (truncated, bad UTF-8,
     reserved additional information, a break outside an indefinite item, bytes after it) are `repr.codec.cbor.syntax`; a
     key given twice `repr.codec.cbor.duplicate_key`; a key not a text string `repr.codec.cbor.key_type`; a tag the tree

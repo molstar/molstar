@@ -181,6 +181,13 @@ describe('repr/codecs/cbor', () => {
     expect(remark({ k: 1 })).toEqual([]);
   });
 
+  it('names the node tag it expected when a node has none', () => {
+    const [issue] = CborCodec.decode(encodeCbor({ kind: 'x' })).issues;
+    expect(issue.code).toBe('repr.tree.node.shape');
+    expect(issue.hint).toContain(String(B));
+    expect(cborCodec({ tagBase: 1000 }).decode(encodeCbor({ kind: 'x' })).issues[0].hint).toContain('1000');
+  });
+
   it('refuses what is not a tree, with issues and never a throw', () => {
     const codes = (b: Uint8Array) => CborCodec.decode(b).issues.map((i) => [i.code, i.offset]);
     expect(codes(new Uint8Array(0))).toEqual([['repr.codec.cbor.syntax', 0]]);
