@@ -25,6 +25,7 @@ export {
   type Segment,
 } from './address.js';
 export {
+  type AtomsDialect,
   Delimiter,
   isBareString,
   KeywordPattern,

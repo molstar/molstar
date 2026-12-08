@@ -7,7 +7,18 @@
 import { checkCodec, ConformanceLanguage } from '../../../codec/index.js';
 import { JsonCodec } from '../../json/index.js';
 import { normalize } from '../../../schema/normalize.js';
-import { CategoryColumn, categoryColumn, hashNode, type Node, pathToPointer } from '../../../tree/index.js';
+import {
+  address,
+  bytes,
+  CategoryColumn,
+  categoryColumn,
+  hashNode,
+  isBytes,
+  type Node,
+  pathToPointer,
+  quantity,
+  sym,
+} from '../../../tree/index.js';
 import { describe, expect, it } from 'vitest';
 import { decodeMsgPack } from '../../../../data/msgpack/decode.js';
 import { encodeMsgPack } from '../../../../data/msgpack/encode.js';
@@ -177,9 +188,8 @@ describe('repr/codecs/msgpack', () => {
     const good = MsgPackCodec.encode({ kind: 'x' });
     expect(issue(good.subarray(0, good.length - 1))).toEqual(['repr.codec.msgpack.syntax']);
     expect(issue(Uint8Array.of(...good, 0))).toEqual(['repr.codec.msgpack.syntax']);
-    // not a node, a bin taken for a column, a reserved key, a bad kind, a key a node lacks
+    // not a node, a reserved key, a bad kind, a key a node lacks
     expect(issue(encodeMsgPack(5))).toEqual(['repr.tree.node.shape']);
-    expect(issue(encodeMsgPack({ kind: 'x', params: { a: new Uint8Array([1]) } }))).toEqual(['repr.tree.value.shape']);
     expect(issue(encodeMsgPack({ kind: 'x', params: { $a: 1 } }))).toEqual(['repr.tree.value.reserved_key']);
     expect(issue(encodeMsgPack({ kind: 'X' }))).toEqual(['repr.tree.node.kind']);
     expect(issue(encodeMsgPack({ kind: 'x', other: 1 }))).toEqual(['repr.tree.node.shape']);
@@ -291,6 +301,68 @@ describe('repr/codecs/msgpack', () => {
   });
 });
 
+describe('repr/codecs/msgpack: the atom objects', () => {
+  it('writes a symbol, a quantity and an address as 0x1b-0x1d, bytes as bin; a bin is bytes, never a column', () => {
+    const node: Node = {
+      kind: 'x',
+      params: {
+        s: sym('ä'),
+        q: quantity(-0, 'kT/nm2'),
+        a: address('/a/(r :to 2 :from 1)'),
+        b: bytes(new Uint8Array([1, 2])),
+        c: new Uint8Array([1, 2]),
+      },
+    };
+    const encoded = MsgPackCodec.encode(node);
+    const plain = decodeMsgPack(encoded) as { params: Record<string, { type: number; data: Uint8Array }> };
+    expect(plain.params.s.type).toBe(MsgPackExt.symbol);
+    expect(new TextDecoder().decode(plain.params.s.data)).toBe('ä');
+    expect(plain.params.q.type).toBe(MsgPackExt.quantity);
+    expect(new DataView(plain.params.q.data.buffer, plain.params.q.data.byteOffset).getFloat64(0, true)).toBe(-0);
+    expect(new TextDecoder().decode(plain.params.q.data.subarray(8))).toBe('kT/nm2');
+    expect(plain.params.a.type).toBe(MsgPackExt.address);
+    expect(new TextDecoder().decode(plain.params.a.data)).toBe('/a/(r :from 1 :to 2)');
+    expect(plain.params.b).toEqual(new Uint8Array([1, 2])); // a bin
+    expect(plain.params.c.type).toBe(MsgPackExt.uint8);
+    const back = MsgPackCodec.decode(encoded).node!;
+    expect(back.params!.s).toBe(sym('ä'));
+    expect(isBytes(back.params!.b)).toBe(true);
+    expect(back.params!.c).toBeInstanceOf(Uint8Array);
+    expect(hashNode(back)).toBe(hashNode(node));
+    // a bin written by another encoder is bytes
+    const bin = MsgPackCodec.decode(encodeMsgPack({ kind: 'x', params: { a: new Uint8Array([7]) } })).node!;
+    expect(isBytes(bin.params!.a) && Array.from(bin.params!.a.data)).toEqual([7]);
+  });
+
+  it('refuses a malformed atom extension: repr.tree.value.tag, with its path', () => {
+    const ext = (type: number, ...payload: number[]) =>
+      Uint8Array.from([
+        0x82,
+        0xa4,
+        ...Buffer.from('kind'),
+        0xa1,
+        0x78,
+        0xa6,
+        ...Buffer.from('params'),
+        0x81,
+        0xa1,
+        0x61,
+        0xc7,
+        payload.length,
+        type,
+        ...payload,
+      ]);
+    const seen = (bytes: Uint8Array) =>
+      MsgPackCodec.decode(bytes).issues.map((i) => [i.code, pathToPointer(i.path ?? [])]);
+    const tag = [['repr.tree.value.tag', '/params/a']];
+    expect(seen(ext(MsgPackExt.symbol, 0xff))).toEqual(tag); // not UTF-8
+    expect(seen(ext(MsgPackExt.quantity, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f))).toEqual(tag); // no unit
+    expect(seen(ext(MsgPackExt.quantity, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f, 0x33))).toEqual(tag); // a unit opening with a digit
+    expect(seen(ext(MsgPackExt.address, 0x61))).toEqual(tag); // no address
+    expect(seen(ext(MsgPackExt.quantity, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f, 0x75, 0x4d))).toEqual([]); // 1uM
+  });
+});
+
 describe('msgPackColumnDecoder', () => {
   it('reads the column extensions into a plain value: maps stay maps, `kind` too', () => {
     const bytes = MsgPackCodec.encode({
@@ -315,6 +387,16 @@ describe('msgPackColumnDecoder', () => {
     expect(plain.params.v).toBeInstanceOf(Float32Array);
     expect(plain.params.nan).toBeNaN();
     expect(plain.params.rec).toEqual({ kind: 'y' });
+  });
+
+  it('leaves the atom objects to the decoder: a plain value reader gets their `{ type, data }` (bin its bytes)', () => {
+    const bytes = MsgPackCodec.encode({ kind: 'x', params: { s: sym('a'), q: quantity(1, 'uM'), a: address('/a') } });
+    const plain = decodeMsgPack(bytes, msgPackColumnDecoder) as { params: Record<string, { type: number }> };
+    expect([plain.params.s.type, plain.params.q.type, plain.params.a.type]).toEqual([
+      MsgPackExt.symbol,
+      MsgPackExt.quantity,
+      MsgPackExt.address,
+    ]);
   });
 
   it('throws on a malformed payload and leaves another type to the decoder', () => {

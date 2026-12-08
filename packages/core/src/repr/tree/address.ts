@@ -29,9 +29,28 @@
 // word through this one); values may be lists, strings and addresses; atoms are atoms.ts's (a word that parses as a JavaScript number is a number), relative addresses wait for definitions, and
 // selection takes a form-resolver table.
 
-import { Delimiter, KeywordPattern, printAtom, printKey, readQuoted, readWord } from './atoms.js';
+import {
+  type AtomsDialect,
+  Delimiter,
+  KeywordPattern,
+  printAtom,
+  printKey,
+  readQuoted,
+  readWord,
+  TaggedAtomKeys,
+} from './atoms.js';
 import { type Issue, issueOf, TreeIssues } from './issues.js';
-import { type AddressAtom, addressAtomOf, isAtomObject } from './values.js';
+import {
+  type AddressAtom,
+  addressAtomOf,
+  bytes,
+  fromBase64,
+  isAddressAtom,
+  isAtomObject,
+  quantity,
+  sym,
+  UnitPattern,
+} from './values.js';
 import {
   type Atom,
   IdHint,
@@ -80,8 +99,12 @@ export function isExactAddress(pattern: AddressPattern): boolean {
 
 // ---- printing ----
 
-/** The canonical text, forms on one line. A segment that is not a query form is a programmer error: this throws. */
-export function printAddress(segments: readonly Segment[], subtree = false): string {
+/**
+ * The canonical text, forms on one line; a form's atoms in a dialect (`strings` by default: the canonical text, which
+ * reads back the same in both, its atom objects tagged). A segment that is not a query form is a programmer error: this
+ * throws.
+ */
+export function printAddress(segments: readonly Segment[], subtree = false, atoms: AtomsDialect = 'strings'): string {
   let path = '';
   for (const s of segments) {
     if (typeof s === 'string') {
@@ -90,35 +113,41 @@ export function printAddress(segments: readonly Segment[], subtree = false): str
     } else {
       const why = formIssue(s);
       if (why) throw new Error(`An address segment is not a query form: ${why}`);
-      path += `/${printForm(s)}`;
+      path += `/${printForm(s, atoms)}`;
     }
   }
   return subtree ? `${path}/*` : path || '/';
 }
 
 /** A query form on one line: `(range :from 94 :to 292)`. */
-function printForm(form: Node): string {
+function printForm(form: Node, atoms: AtomsDialect): string {
   let out = `(${form.kind}`;
-  for (const v of form.args ?? []) out += ` ${printFormValue(v)}`;
+  for (const v of form.args ?? []) out += ` ${printFormValue(v, atoms)}`;
   const params = form.params ?? {};
   // keys sorted: a form's canonical spelling does not depend on the order it was written in
   for (const key of Object.keys(params).sort()) {
     if (params[key] === undefined) continue;
-    out += ` ${printKey(key)} ${printFormValue(params[key])}`;
+    out += ` ${printKey(key)} ${printFormValue(params[key], atoms)}`;
   }
   return `${out})`;
 }
 
-function printFormValue(v: Value): string {
-  if (isNode(v)) return printForm(v);
-  if (Array.isArray(v)) return `[${v.map(printFormValue).join(' ')}]`;
-  return printAddressAtom(v as Atom);
+function printFormValue(v: Value, atoms: AtomsDialect): string {
+  if (isNode(v)) return printForm(v, atoms);
+  if (Array.isArray(v)) return `[${v.map((x) => printFormValue(x, atoms)).join(' ')}]`;
+  return printAddressAtom(v as Atom, atoms, true);
 }
 
-/** An atom as an address or the S-expression codec spells it: a canonical address string bare, others by atoms.ts. */
-export function printAddressAtom(v: Atom): string {
-  if (typeof v === 'string' && v.startsWith('/') && isCanonicalAddress(v)) return v;
-  return printAtom(v);
+/**
+ * An atom as an address or the S-expression codec spells it in a dialect: under `strings` a canonical address string
+ * bare; under `typed` an address atom bare outside an address (printed in the dialect, so it reads back as itself);
+ * others by atoms.ts (`inAddress`: a form's value inside an address, where a unit with `/` is tagged).
+ */
+export function printAddressAtom(v: Atom, atoms: AtomsDialect = 'strings', inAddress = false): string {
+  if (typeof v === 'string' && atoms === 'strings' && v.startsWith('/') && isCanonicalAddress(v)) return v;
+  if (isAddressAtom(v) && atoms === 'typed' && !inAddress)
+    return printAddress(v.pattern.segments, v.pattern.subtree, atoms);
+  return printAtom(v, atoms, inAddress);
 }
 
 /**
@@ -187,10 +216,14 @@ export function patternIssue(pattern: AddressPattern): Issue | undefined {
 
 /**
  * `/`, `/a/b`, `/a/b/*`, `/*`, `/data/p53/(range :from 94 :to 292)`; strictly. Issues carry an offset into the text,
- * never the text.
+ * never the text. A form's words read in the dialect `atoms` (`strings` by default); id steps, kinds and keys are
+ * always strings, and an address nested in a form is a string (part of this one, never an atom of its own).
  */
-export function parseAddress(text: string): { pattern?: AddressPattern; issues: readonly Issue[] } {
-  return parseAddressIn(text, 0, text.length);
+export function parseAddress(
+  text: string,
+  options: { readonly atoms?: AtomsDialect } = {},
+): { pattern?: AddressPattern; issues: readonly Issue[] } {
+  return parseAddressIn(text, 0, text.length, 0, options.atoms);
 }
 
 /** `parseAddress` of `text` between `start` and `end`, offsets into the whole text (an address word in a spec). */
@@ -199,6 +232,7 @@ export function parseAddressIn(
   start: number,
   end: number,
   depth = 0,
+  atoms: AtomsDialect = 'strings',
 ): { pattern?: AddressPattern; issues: readonly Issue[] } {
   const fail = (code: Code, message: string, offset: number, hint?: string) => ({
     issues: [issue(code, message, offset, hint)],
@@ -211,7 +245,7 @@ export function parseAddressIn(
   while (i < end) {
     const from = ++i; // past a `/`
     if (text[from] === '(') {
-      const r = readForm(text, from, end, depth + 1);
+      const r = readForm(text, from, end, depth + 1, atoms);
       if ('issue' in r) return { issues: [r.issue] };
       if (segments.length === MaxDepth)
         return fail('repr.tree.address.depth_exceeded', `More than ${MaxDepth} segments`, from);
@@ -284,7 +318,7 @@ export function formEnd(text: string, start: number, end: number): number {
 }
 
 /** A query form at `i` (at its `(`). */
-function readForm(text: string, i: number, end: number, depth: number): Read<{ form: Node }> {
+function readForm(text: string, i: number, end: number, depth: number, atoms: AtomsDialect): Read<{ form: Node }> {
   const syntax = (message: string, at: number, hint?: string) => ({
     issue: issue('repr.tree.address.syntax', message, at, hint),
   });
@@ -314,7 +348,7 @@ function readForm(text: string, i: number, end: number, depth: number): Read<{ f
       // a positional value: before every keyword param
       if (params)
         return { issue: issue('repr.tree.address.form', 'A positional value after a keyword param', i, FormHint) };
-      const v = readValue(text, i, end, depth);
+      const v = readValue(text, i, end, depth, atoms);
       if ('issue' in v) return v;
       (args ??= []).push(v.value);
       i = v.next;
@@ -344,7 +378,7 @@ function readForm(text: string, i: number, end: number, depth: number): Read<{ f
     if (Object.hasOwn(params, key))
       return { issue: issue('repr.tree.address.form', 'A query form names a key twice', keyAt) };
     i = skipSpace(text, i, end);
-    const v = readValue(text, i, end, depth);
+    const v = readValue(text, i, end, depth, atoms);
     if ('issue' in v) return v;
     params[key] = v.value;
     i = v.next;
@@ -354,12 +388,13 @@ function readForm(text: string, i: number, end: number, depth: number): Read<{ f
 }
 
 /** A form value at `i`: an atom, a string, a list, a nested form or an address. */
-function readValue(text: string, i: number, end: number, depth: number): Read<{ value: Value }> {
+function readValue(text: string, i: number, end: number, depth: number, atoms: AtomsDialect): Read<{ value: Value }> {
   if (i >= end || text[i] === ')' || text[i] === ']')
     return { issue: issue('repr.tree.address.form', 'A keyword has no value', i, FormHint) };
   const c = text[i];
+  if (c === '(' && text.startsWith(':$', skipSpace(text, i + 1, end))) return readTaggedForm(text, i, end, atoms);
   if (c === '(') {
-    const r = readForm(text, i, end, depth + 1);
+    const r = readForm(text, i, end, depth + 1, atoms);
     return 'issue' in r ? r : { value: r.form, next: r.next };
   }
   if (c === '[') {
@@ -373,7 +408,7 @@ function readValue(text: string, i: number, end: number, depth: number): Read<{ 
       j = skipSpace(text, j, end);
       if (j >= end) return { issue: issue('repr.tree.address.syntax', 'An unclosed list', i) };
       if (text[j] === ']') return { value: items, next: j + 1 };
-      const v = readValue(text, j, end, depth + 1);
+      const v = readValue(text, j, end, depth + 1, atoms);
       if ('issue' in v) return v;
       items.push(v.value);
       j = v.next;
@@ -393,9 +428,75 @@ function readValue(text: string, i: number, end: number, depth: number): Read<{ 
   }
   if (c === ':') return { issue: issue('repr.tree.address.form', 'A keyword has no value', i, FormHint) };
   const e = wordEnd(text, i, end);
-  const atom = e > i ? readWord(text.slice(i, e)) : undefined;
+  const atom = e > i ? readWord(text.slice(i, e), atoms) : undefined;
   if (atom === undefined) return { issue: issue('repr.tree.address.syntax', 'Not a word', i, 'quote it for a string') };
   return { value: atom, next: e };
+}
+
+/**
+ * A tagged atom form's item as a reader read it: a quoted string, a word (its text, and its atom in the dialect) or an
+ * address (a string, or an address atom where the dialect reads one).
+ */
+export type TaggedItem =
+  | { readonly t: 'string'; readonly value: string }
+  | { readonly t: 'word'; readonly text: string; readonly value: Atom };
+
+/**
+ * The atom of a tagged form, the same in both dialects: `(:$sym a)` (a word or a string, its text the name),
+ * `(:$q 7.1 uM)` (a number, then a unit word or string), `(:$addr "/a/b")` (an address string, or an address), `(:$bytes
+ * "AQI=")` (base-64); undefined when it does not read (`repr.tree.value.tag`).
+ */
+export function readTaggedAtom(tag: string, items: readonly TaggedItem[]): Atom | undefined {
+  const text = (x: TaggedItem | undefined) => (x?.t === 'string' ? x.value : x?.text);
+  if (tag === '$sym') return items.length === 1 ? sym(text(items[0])!) : undefined;
+  if (tag === '$q') {
+    const unit = text(items[1]);
+    const value = items[0]?.t === 'word' ? items[0].value : undefined;
+    return items.length === 2 && typeof value === 'number' && unit !== undefined && UnitPattern.test(unit)
+      ? quantity(value, unit)
+      : undefined;
+  }
+  if (items.length !== 1) return undefined;
+  const v = items[0].value;
+  if (tag === '$addr') {
+    if (isAddressAtom(v)) return v;
+    const p = typeof v === 'string' ? parseAddress(v).pattern : undefined;
+    return p && addressAtomOf(printAddress(p.segments, p.subtree), p);
+  }
+  if (tag === '$bytes') {
+    const data = fromBase64(text(items[0])!);
+    return data && bytes(data);
+  }
+  return undefined;
+}
+
+/** A tagged atom form inside an address, `(:$q 2 "kT/nm2")`, at its `(`. */
+function readTaggedForm(text: string, i: number, end: number, atoms: AtomsDialect): Read<{ value: Value }> {
+  const malformed = () => ({
+    issue: issueOf(TreeIssues, 'repr.tree.value.tag', 'A malformed tagged atom', { offset: i, hint: '(:$q 2 uM)' }),
+  });
+  let j = skipSpace(text, i + 1, end);
+  const tagEnd = wordEnd(text, j + 1, end);
+  const tag = text.slice(j + 1, tagEnd);
+  if (!TaggedAtomKeys.has(tag)) return malformed();
+  const items: TaggedItem[] = [];
+  for (j = skipSpace(text, tagEnd, end); j < end && text[j] !== ')'; j = skipSpace(text, j, end)) {
+    if (text[j] === '"') {
+      const q = readQuoted(text, j, end);
+      if (!q) return malformed();
+      items.push({ t: 'string', value: q[0] });
+      j = q[1];
+    } else {
+      const e = text[j] === '/' ? addressWordEnd(text, j, end) : wordEnd(text, j, end);
+      const word = e > j ? text.slice(j, e) : '';
+      const value = word.startsWith('/') ? word : readWord(word, atoms);
+      if (value === undefined) return malformed();
+      items.push({ t: 'word', text: word, value });
+      j = e;
+    }
+  }
+  const atom = j < end ? readTaggedAtom(tag, items) : undefined;
+  return atom === undefined ? malformed() : { value: atom, next: j + 1 };
 }
 
 /**

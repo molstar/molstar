@@ -10,6 +10,10 @@
 // its fields, compare equal to a record of them, or come back from a codec as one.
 
 import { describe, expect, it } from 'vitest';
+import type { Codec } from '../../codec/index.js';
+import { JsonCodec } from '../../codecs/json/index.js';
+import { MsgPackCodec } from '../../codecs/msgpack/index.js';
+import { sexprCodec } from '../../codecs/sexpr/index.js';
 import { applyPatch } from '../../patch.js';
 import { defineLanguage, normalize, validate } from '../../schema/index.js';
 import {
@@ -51,6 +55,9 @@ const Positions = defineLanguage({
     expr: { doc: 'A data form.', parents: [], data: { args: [{ name: 'x', ...any }] } },
   },
 });
+
+const Codecs: readonly Codec[] = [JsonCodec, MsgPackCodec, sexprCodec(), sexprCodec({ atoms: 'typed' })];
+const DataForms = new Set(['expr']);
 
 /** A small seeded generator (mulberry32). */
 function random(seed: number) {
@@ -136,6 +143,12 @@ describe('repr: the atom objects at every value position', () => {
       // the hash: a twin's tree hashes alike, the record of its fields does not
       expect(hashNode(normalize(Positions, place.tree(twin)))).toBe(hashNode(tree));
       expect(hashNode(place.tree(asRecord(atom)))).not.toBe(hashNode(tree));
+      // every codec gives it back
+      for (const codec of Codecs) {
+        const back = (codec as Codec<string>).decode((codec as Codec<string>).encode(tree), { dataForms: DataForms });
+        expect(back.issues, codec.id).toEqual([]);
+        expect(hashNode(normalize(Positions, back.node!)), codec.id).toBe(hashNode(tree));
+      }
     });
   }
 });
