@@ -2,7 +2,7 @@
 
 <!-- Stage 0: the design settled -->
 - [x] GATE 0: the plan's questions answered against a language's cases; [definitions](../../design/definitions.md) out of Provisional (the authors' words in the tick's commit) ("Agree, maxNodes 10^7", 2026-12-08)
-- [ ] the design's independent review against `repr`'s spec and code, its findings fixed in the design
+- [x] the design's independent review against `repr`'s spec and code, its findings fixed in the design (910b16f80: three reviews, four revisions)
 
 <!-- Stage 1: addresses -->
 - [x] **SPLIT** (strong) `patch/refs.ts` under 800 lines along its seams, no behaviour change: the tests unchanged pass; `file-size` with no note (9b01a17f0)
