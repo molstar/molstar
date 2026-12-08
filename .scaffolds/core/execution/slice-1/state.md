@@ -4,19 +4,21 @@ Branch: `claude/core-repr-needs-323828` (from `master` at `edf9a5668`)
 
 ## Where it stands
 
-Gate 0 and the review's refinements agreed; building now (the authors, 2026-12-08: "Build it now"). Base green on
-`core/scaffold`: the quick lane (1060 files), `tsc -b`, lint, format, the workspace check.
+Stage 1 merged (ATOMS, REFS, REMARKS) and GATE 1 passed, `hashNode` at +2.4 % accepted (the authors, 2026-12-08:
+"Accept, go on"). Base green on `core/scaffold` (b3a74db21 and after): the quick lane (1076 files), the medium lane,
+`tsc -b`, lint, format, the workspace check, the scaffold's checks.
 
 ## In progress
 
-- 2026-12-08: REMARKS, strong (Opus), `briefs/remarks.md`, worktree `.claude/worktrees/core-remarks` (inside this
-  branch's worktree, gitignored), branch `core/remarks`.
-- CBOR part 1 merged; part 2 waits for REMARKS.
+- 2026-12-08: CBOR part 2 (items 4–7), strong (Opus), `briefs/cbor.md`, worktree `.claude/worktrees/core-cbor`,
+  branch `core/cbor`, `core/scaffold` merged into it.
+- 2026-12-08: ROWS, strong (Opus), `briefs/rows.md`, worktree `.claude/worktrees/core-rows`, branch `core/rows`.
 
 ## Next
 
-1. ATOMS's review (a fresh strong agent), its fixes, the merge, the changelog entry.
-2. REFS (`briefs/refs.md`) from `core/scaffold` after ATOMS's merge; then REMARKS; GATE 1.
+1. Each lane's review (a fresh strong agent), its fixes, the merge, the changelog entry; CBOR's tag block checked free
+   in the IANA registry and the package's exports.
+2. STORED when the first lane merges; CLASSES after ROWS; GATE 2.
 
 ## Blockers and open questions
 
@@ -24,4 +26,4 @@ Gate 0 and the review's refinements agreed; building now (the authors, 2026-12-0
 
 ## Verify
 
-The instance's checks in `../../AGENTS.md` (Checks); all green on 2026-12-08 at Gate 0's commit.
+The instance's checks in `../../AGENTS.md` (Checks).

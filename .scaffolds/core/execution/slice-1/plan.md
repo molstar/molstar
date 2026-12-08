@@ -200,3 +200,5 @@ Re-planned 2026-12-08: the designs' review (25 findings, fixed in the designs): 
 Re-planned 2026-12-08: the review's four refinements agreed (the authors: "Agree all four"): the seventh change class `relink`; remarks on any node, the `remark` op with a `path`; `;` comments read as remarks by the stored S-expression codec only; `set-rows` budgeted with its whole-column hash and compare, the chunked hash decided on ROWS's measurement.
 
 Re-planned 2026-12-08: built now, not when a language starts (the authors: "Build it now"); ATOMS split in two lanes one after the other, ATOMS (the values, A1, A2, A4–A6) then REFS (A3: refs as address atoms, Seq\*'s sites), so each is reviewable alone; the integration branch `core/scaffold` is made from this scaffold's branch head.
+
+Re-planned 2026-12-08: GATE 1 passed with `hashNode` at +2.4 % of its parent (medians +3–5 %) against a 2 % budget, accepted as it is, no perf lane (the authors: "Accept, go on"); stage 2 starts with CBOR part 2 and ROWS at once (ROWS leads to CLASSES), STORED after the first of them merges.
