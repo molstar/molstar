@@ -23,7 +23,10 @@ import {
   type Sym,
   sym,
   type Value,
+  hashNode,
+  isRecord,
   type Node,
+  valuesEqual,
 } from '../index.js';
 import { addressAtomOf } from '../address.js';
 import { addressAtomMint } from '../values.js';
@@ -82,6 +85,14 @@ describe('repr/tree: the atom objects', () => {
     const b = addressAtomOf({ segments: ['a', { kind: 'r', params: { to: 2, from: 1 } }], subtree: false });
     expect(b.text).toBe('/a/(r :from 1 :to 2)');
     expect(() => addressAtomOf({ segments: ['a b'], subtree: false })).toThrow();
+  });
+
+  it('refuses an atom object of another copy of the module: never read as a record', () => {
+    const foreign = Object.assign(Object.create({ [Symbol.for('molstar.repr.atom')]: true }), { name: 'a' });
+    expect(() => isRecord(foreign)).toThrow(/another copy/);
+    expect(() => hashNode({ kind: 'x', params: { v: foreign } })).toThrow(/another copy/);
+    expect(() => valuesEqual(foreign, { name: 'a' })).toThrow(/another copy/);
+    expect(isRecord({ name: 'a' })).toBe(true);
   });
 
   it('owns the bytes it is given: no copy', () => {

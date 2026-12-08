@@ -64,7 +64,9 @@ at their old paths: a reader of JSON's binary twin needs no io dependency.
   `isRecord`, the hash, `valuesEqual`, `setIn`, a value's height, normalization, validation, the encoders): a record can
   never be mistaken for one, nor forge one, and no `$` key enters the tree in memory. Why: tagged records in memory
   would enter every walker's record branch. Trees cross a realm only through a codec: `structuredClone` and
-  `postMessage` drop the classes, and interning is per realm.
+  `postMessage` drop the classes (a clone is plain records, which no check can tell), and interning is per realm. The
+  classes carry a registered brand (`Symbol.for('molstar.repr.atom')`): an object with it that is not of this copy's
+  classes (a second copy of the module, another bundle) makes the walkers throw, never read as a record.
 - **Typed columns** (`tree/column.ts`): `Int8Array` … `Float64Array` (not `Uint8ClampedArray`, whose writes clamp), and
   `CategoryColumn` (`{ dict, codes: Int32Array }`, `-1` missing). Why: real data without a per-value cost.
 - **A category is canonical**: made by `categoryColumn` / `categoryFromCodes` only, its dictionary in the order of first

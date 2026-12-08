@@ -11,7 +11,7 @@
 // the language's declaration (schema `KindSpec.data`), passed to the readers that need it.
 
 import { type Column, isColumn } from './column.js';
-import { type AddressAtom, type Bytes, isAtomObject, type Quantity, type Sym } from './values.js';
+import { type AddressAtom, AtomBrand, type Bytes, isAtomObject, type Quantity, type Sym } from './values.js';
 
 /**
  * Lossless atoms: float64 numbers including -0, NaN and the infinities, and bigints; and the four atom objects
@@ -94,9 +94,13 @@ export function assertKeys(record: ValueRecord): void {
 /** Whether a value is an object that is neither a list, an atom object nor a column (a node or a record). */
 function isPlainObject(value: unknown): value is object {
   // the atom objects first (_spec/README.md "Values"): one of them is never a record
-  return (
-    typeof value === 'object' && value !== null && !Array.isArray(value) && !isAtomObject(value) && !isColumn(value)
-  );
+  if (typeof value !== 'object' || value === null || Array.isArray(value) || isAtomObject(value) || isColumn(value))
+    return false;
+  // an atom object of another copy of values.ts (another bundle, another realm) carries the brand but is none of ours:
+  // read as a record it would hash and encode as its fields, so it is refused loudly
+  if (AtomBrand in value)
+    throw new Error('An atom object of another copy of @molstar/core: trees cross through a codec');
+  return true;
 }
 
 export function isNode(value: unknown): value is Node {

@@ -43,8 +43,18 @@ export interface Bytes {
   readonly [BytesBrand]: true;
 }
 
+/**
+ * The brand every copy of this module puts on its atom objects (a registered symbol, the same in every copy and realm):
+ * an object carrying it that is not of this copy's classes is refused by the walkers (node.ts), never read as a record.
+ * A `structuredClone` drops it with the class (no symbol key, no prototype survives): a cloned tree is plain records.
+ */
+export const AtomBrand: unique symbol = Symbol.for('molstar.repr.atom') as never;
+
 /** The four classes' base: what every generic walker checks before it reads an object as a record. */
-abstract class AtomObject {}
+abstract class AtomObject {
+  declare readonly [AtomBrand]: true;
+}
+Object.defineProperty(AtomObject.prototype, AtomBrand, { value: true });
 
 class SymClass extends AtomObject {
   constructor(readonly name: string) {
