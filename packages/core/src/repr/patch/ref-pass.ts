@@ -192,7 +192,14 @@ export class RefPass {
    * its address, where it has one.
    */
   walkNode(n: Node, emit: Emit, at?: Address) {
-    this.within(at, () => this.node(this.language, n, [], emit));
+    // no closure a node: the index's build walks every node of a tree
+    const outer = this.at;
+    this.at = at;
+    try {
+      this.node(this.language, n, [], emit);
+    } finally {
+      this.at = outer;
+    }
   }
 
   /** The refs of one key of a node of kind `kind`: a param by its type, custom data and an untyped param by atoms. */
