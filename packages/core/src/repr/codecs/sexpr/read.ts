@@ -4,8 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The S-expression reader (_spec/README.md "Codecs"; the grammar is sexpr.ts's): text to forms, forms to the tree.
-// Remarks are read only when asked (`ReadOptions.remarks`), else skipped, the `;` comments and the `(@…)` forms alike.
+// The S-expression reader (_spec/README.md "Codecs"; the grammar is sexpr.ts's): text to forms, forms to the
+// tree. Remarks are read only when asked (`ReadOptions.remarks`), else skipped, the `;` comments and the `(@…)`
+// forms alike.
 
 import { CodecIssues, type Decoded } from '../../codec/codec.js';
 import { addressAtomOf, readTaggedAtom, type TaggedItem } from '../../tree/address.js';
@@ -174,9 +175,10 @@ function read(
 }
 
 /**
- * A form as the reader reads it, before it is a tree: a list `( … )`, a vector `[ … ]`, an atom (`word`: written bare)
- * or a keyword, each with its offset. For spellings over the tree's own (a patch's positional arguments): they read
- * their forms here and their values through `formToValue`, so atoms, nodes and issues are the tree's.
+ * A form as the reader reads it, before it is a tree: a list `( … )`, a vector `[ … ]`, an atom (`word`:
+ * written bare) or a keyword, each with its offset. For spellings over the tree's own (a patch's positional
+ * arguments): they read their forms here and their values through `formToValue`, so atoms, nodes and issues are the
+ * tree's.
  */
 export type Form = SNode;
 
@@ -190,9 +192,10 @@ export interface ReadOptions {
    */
   readonly atoms?: AtomsDialect;
   /**
-   * Read remarks (default false: skipped): a run of `;` lines as a comment remark, a `(@type …)` form as written, each
-   * at the anchor its place gives (a comment before a child or a slot's node is its head, before a keyword that key's,
-   * before a data form's positional value that arg's, before the closing bracket the tail) or its `:$at` says.
+   * Read remarks (default false: skipped): a run of `;` lines as a comment remark, a `(@type …)` form as
+   * written, each at the anchor its place gives (a comment before a child or a slot's node is its head, before a
+   * keyword that key's, before a data form's positional value that arg's, before the closing bracket the tail) or its
+   * `:$at` says.
    */
   readonly remarks?: boolean;
 }
@@ -256,8 +259,8 @@ function isRemarkForm(s: SNode): boolean {
 const isRemarkItem = (s: SNode) => s.t === 'comment' || isRemarkForm(s);
 
 /**
- * A comment run, or a remark form `(@type "text"? :key value … :$at anchor?)` and the comments inside it (after it, at
- * its anchor: remarks do not nest); none when malformed (an issue says why).
+ * A comment run, or a remark form `(@type "text"? :key value … :$at anchor?)` and the comments inside it
+ * (after it, at its anchor: remarks do not nest); none when malformed (an issue says why).
  */
 function remarkOf(s: SNode, path: TreePath, issues: Issue[], data: DataForms): Pending[] {
   if (s.t === 'comment') return [{ type: 'comment', text: s.text }];

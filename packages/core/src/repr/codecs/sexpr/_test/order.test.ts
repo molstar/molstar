@@ -62,7 +62,8 @@ describe('repr/codecs/sexpr: the canonical order', () => {
 
   it('orders params by their declaration, then the undeclared sorted; nothing else changes', () => {
     const text = printSexpr(b, options);
-    // the root declares any, slot, list; `item` any, i8, …, f32, …, rows; a table its columns start, score, label; then
+    // the root declares any, slot, list; `item` any, i8, …, f32, …, rows; a table its columns start, score,
+    // label; then
     // the undeclared sorted: an extension's key, custom data, an `any`'s records, a remark's data, an extension kind
     expect(text).toBe(
       [

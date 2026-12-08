@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Floats in the stored S-expression (_spec/README.md "Codecs"): each float32 and float64 of a column printed by the
+// Floats in the S-expression (_spec/README.md "Codecs"): each float32 and float64 of a column printed by the
 // shortest text that reads back to the same bits; NaN canonical, as `nan`. The people's printing prints them alike.
 
 import { describe, expect, it } from 'vitest';
@@ -56,7 +56,7 @@ function digits(word: string): number {
 
 type Format = 'float32' | 'float64';
 
-/** A positive finite float's bits, its neighbours' and its value exactly: `m * 2^e`, scaled by `2^scale` to an integer. */
+/** A positive finite float's rounding interval, exactly: its value `m * 2^e` scaled by `2^scale` to an integer. */
 function exact(v: number, format: Format) {
   const f32 = format === 'float32';
   const scale = f32 ? 150n : 1075n;
