@@ -10,7 +10,7 @@
 // Slots (`type: 'node'`) name the language they embed by id, resolved late at validation. Definitions
 // (`def`, uses) wait.
 
-import type { Bytes, CategoryColumn, ColumnType, Node, Quantity, Sym, Value } from '../tree/index.js';
+import type { AddressAtom, Bytes, CategoryColumn, ColumnType, Node, Quantity, Sym, Value } from '../tree/index.js';
 
 export type ParamType =
   | { readonly type: 'string'; readonly enum?: readonly string[]; readonly pattern?: string }
@@ -47,9 +47,10 @@ export type ParamType =
   | { readonly type: 'any' };
 
 /**
- * A reference: a string naming another node of the spec, never holding it. Its value is an address word
- * (`/data/p53`, with query segments where its slot reads them) or, with `in`, a bare id resolved where `in` says.
- * Validation reads its spelling (`repr.schema.ref.address`); what it names is a resolve pass's (not built yet).
+ * A reference: a value naming another node of the spec, never holding it. Its value is an address (`/data/p53`, with
+ * query segments where its slot reads them), an address atom once normalized (an address string read there becomes
+ * one), or, with `in`, a bare id resolved where `in` says (a string). Validation reads its spelling
+ * (`repr.schema.ref.address`); patches follow it and judge what it names (link integrity).
  */
 export interface RefType {
   readonly type: 'ref';
@@ -201,10 +202,14 @@ export type ColumnValue<T> = T extends { of: 'category'; missing: true }
 
 /**
  * A param's value as TypeScript writes it. `Q` is what a number with a `unit` may be: a number or a quantity (kept as
- * written), a quantity string too where one is authored (the builder). Lists are read-only: a spec's values are never
- * changed in place.
+ * written), a quantity string too where one is authored (the builder). `R` is what a `ref` (not with `in`) may be: its
+ * address atom once normalized, an address string too where one is authored. Lists are read-only: a spec's values are
+ * never changed in place.
  */
-export type ParamValue<T, Q = number | Quantity> = T extends { type: 'string'; enum: readonly (infer E)[] }
+export type ParamValue<T, Q = number | Quantity, R = AddressAtom> = T extends {
+  type: 'string';
+  enum: readonly (infer E)[];
+}
   ? E
   : T extends { type: 'string' }
     ? string
@@ -221,30 +226,32 @@ export type ParamValue<T, Q = number | Quantity> = T extends { type: 'string'; e
               : T extends { type: 'boolean' }
                 ? boolean
                 : T extends { type: 'list'; of: infer O }
-                  ? readonly ParamValue<O, Q>[]
+                  ? readonly ParamValue<O, Q, R>[]
                   : T extends { type: 'record'; fields: infer F }
-                    ? ParamValues<F, Q>
+                    ? ParamValues<F, Q, R>
                     : T extends { type: 'map'; of: infer O }
-                      ? Readonly<Record<string, ParamValue<O, Q>>>
+                      ? Readonly<Record<string, ParamValue<O, Q, R>>>
                       : T extends { type: 'union'; of: readonly (infer O)[] }
-                        ? ParamValue<O, Q>
+                        ? ParamValue<O, Q, R>
                         : T extends { type: 'node' }
                           ? Node
-                          : T extends { type: 'ref' }
+                          : T extends { type: 'ref'; in: string }
                             ? string
-                            : T extends { type: 'column' }
-                              ? ColumnValue<T>
-                              : T extends { type: 'table'; columns: infer C }
-                                ? ParamValues<C, Q> & { readonly [extra: string]: Value }
-                                : Value;
+                            : T extends { type: 'ref' }
+                              ? R
+                              : T extends { type: 'column' }
+                                ? ColumnValue<T>
+                                : T extends { type: 'table'; columns: infer C }
+                                  ? ParamValues<C, Q, R> & { readonly [extra: string]: Value }
+                                  : Value;
 
 /**
  * A kind's params as one object type: its required ones required, the rest optional. The two mapped types are
  * flattened into one.
  */
-export type ParamValues<F, Q = number | Quantity> = Flat<
-  { [K in keyof F as F[K] extends { required: true } ? K : never]: ParamValue<F[K], Q> } & {
-    [K in keyof F as F[K] extends { required: true } ? never : K]?: ParamValue<F[K], Q>;
+export type ParamValues<F, Q = number | Quantity, R = AddressAtom> = Flat<
+  { [K in keyof F as F[K] extends { required: true } ? K : never]: ParamValue<F[K], Q, R> } & {
+    [K in keyof F as F[K] extends { required: true } ? never : K]?: ParamValue<F[K], Q, R>;
   }
 >;
 

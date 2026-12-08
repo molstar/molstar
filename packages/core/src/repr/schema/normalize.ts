@@ -10,10 +10,12 @@
 // pipeline is decode, migrate, then validate and normalize (`validateAndNormalize`). Unchanged subtrees are shared:
 // a tree that is already normalized comes back as the same object. Atoms are read by their slot's type: a string in a
 // `symbol` slot is a symbol, a symbol in a `string` slot its name and a quantity its printing (`7.1uM`), a quantity
-// string in a `number` slot with a unit a quantity (kept as written, never converted). Elsewhere (`any`, `custom`, a
-// data form's untyped args) a value is what the text wrote.
+// string in a `number` slot with a unit a quantity (kept as written, never converted), an address string in a `ref`
+// slot (not with `in`: that is a bare id) an address atom. Elsewhere (`any`, `custom`, a data form's untyped args) a
+// value is what the text wrote.
 
 import {
+  type AddressAtom,
   type Column,
   columnType,
   hasErrors,
@@ -23,9 +25,11 @@ import {
   isRecord,
   type Node,
   own,
+  parseAddress,
   toColumn,
   type Value,
 } from '../tree/index.js';
+import { addressAtomOf } from '../tree/address.js';
 import { quantityText, readQuantity } from '../tree/atoms.js';
 import { isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
@@ -56,7 +60,7 @@ function needs(t: ParamType): boolean {
       n = t.unit !== undefined;
       break;
     case 'ref':
-      n = t.in !== undefined;
+      n = true;
       break;
     case 'list':
     case 'map':
@@ -73,6 +77,22 @@ function needs(t: ParamType): boolean {
   }
   Needs.set(t, n);
   return n;
+}
+
+/**
+ * The address atom of an address string, or undefined when it is none (validation says why). Atoms are immutable, so
+ * one text's atom is shared: most refs of a spec repeat a few texts, and a spec read again normalizes cheaply.
+ */
+const RefAtoms = new Map<string, AddressAtom | null>();
+function refAtom(text: string): AddressAtom | undefined {
+  let a = RefAtoms.get(text);
+  if (a === undefined) {
+    const pattern = text.startsWith('/') ? parseAddress(text).pattern : undefined;
+    a = pattern ? addressAtomOf(pattern) : null;
+    if (RefAtoms.size > 50_000) RefAtoms.clear();
+    RefAtoms.set(text, a);
+  }
+  return a ?? undefined;
 }
 
 /**
@@ -141,8 +161,9 @@ function normalizer(resolve: (id: string) => Language | undefined) {
         return (typeof v === 'string' && readQuantity(v)) || v;
       }
       case 'ref':
-        // a bare id read as a symbol (`typed`) is its name; an address atom in a plain ref is REFS's (not yet)
-        return isSym(v) ? v.name : v;
+        // a bare id read as a symbol (`typed`) is its name; an address string in a plain ref is its atom
+        if (t.in !== undefined) return isSym(v) ? v.name : v;
+        return typeof v === 'string' ? (refAtom(v) ?? v) : v;
       case 'column':
         return toColumn(t.of, Array.isArray(v) ? categoryNames(t, v) : v, t.missing) ?? v;
       case 'table':
