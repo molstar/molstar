@@ -41,13 +41,15 @@ by type (R1–R4).
   number (`1.50uM` reads as `1.5uM`); the unit is its text as written. `7.1uM` and `0.0071mM` are two quantities:
   converting is an edit, never a normalization.
 - **A unit is a word that starts with a letter** (`um3`, `uM`, `eV`, `kT/nm2`, `A`), letters, digits and `^ * . / -`
-  after it. A `/` in a unit is written only outside an address; inside one the quantity is the tagged form.
+  after it. A word opening with `0x`, `0b` or `0o` (either case) is never a quantity, so a hexadecimal-looking
+  label stays a name. A `/` in a unit is written only outside an address; inside one the quantity is the tagged form.
 - **Hashed as it is**: value by its float64 bits (one NaN, -0 apart), unit by its text.
 - **The units hook** (`UnitsHook`: `isUnit(unit)`, `quantity(text, unit)`) gains `accepts(quantity, unit)`: whether
   a quantity fits a slot declared in `unit` (its dimension; the table's). Without a hook a `unit` stays
   documentation, as it is, and any quantity fits.
 - **Slots**: a `number` slot with a `unit` takes a quantity the hook accepts, and normalization keeps the quantity
-  (never converts); a quantity string there (`"4.2nm"`, the `strings` dialect's input) normalizes to the quantity.
+  (never converts); a quantity string there (`"4.2nm"`, the `strings` dialect's input) normalizes to the quantity by
+  the unit grammar alone, hook or not, so both dialects give one tree.
   A `quantity` param type (`{ type: 'quantity', unit? }`) takes only quantities. `ParamValue`'s typing of a number
   with a unit becomes `number | Quantity` (its `Q` parameter today defaults to `number`).
 
