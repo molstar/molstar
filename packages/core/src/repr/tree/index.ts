@@ -56,7 +56,17 @@ export {
   type NumericColumnType,
   toColumn,
 } from './column.js';
-export { hashBytes, hashNode, nodesEqual, valuesEqual } from './hash.js';
+export {
+  hashBytes,
+  hashNode,
+  hashRemarks,
+  nodesEqual,
+  remarksEqual,
+  revisionOf,
+  sameRevision,
+  valueRemarks,
+  valuesEqual,
+} from './hash.js';
 export {
   defineIssues,
   hasErrors,
@@ -73,7 +83,10 @@ export {
 export {
   type Atom,
   assertKeys,
+  anchorMisfit,
+  anchorOf,
   assertPrintable,
+  CommentRemark,
   IdHint,
   IdPattern,
   isNode,
@@ -86,6 +99,9 @@ export {
   type Node,
   own,
   type Params,
+  type Remark,
+  type RemarkAnchor,
+  remarkMisfit,
   type Value,
   type ValueRecord,
   visitTree,

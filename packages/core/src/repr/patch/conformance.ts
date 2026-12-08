@@ -16,10 +16,11 @@
 import { defineLanguage } from '../schema/check.js';
 import type { Language } from '../schema/language.js';
 import { normalize } from '../schema/normalize.js';
-import { hashNode, isColumn, type Node, type Value } from '../tree/index.js';
+import { isColumn, type Node, revisionOf, type Value } from '../tree/index.js';
 import { isAtomObject } from '../tree/values.js';
 import { patchLanguage, patchToNode } from './language.js';
 import { atomCases } from './conformance-atoms.js';
+import { remarkCases } from './conformance-remarks.js';
 import type { ApplyOptions, Changes, Patch, PatchResult } from './patch.js';
 
 export interface PatchCase {
@@ -203,7 +204,7 @@ function patchCases(): PatchCase[] {
     {
       name: 'a patch already applied (its result is the root)',
       root: base(),
-      patch: { ops: [{ op: 'remove', at: ['zz'] }], base: T, result: hashNode(base()) },
+      patch: { ops: [{ op: 'remove', at: ['zz'] }], base: T, result: revisionOf(base()) },
       expect: { ok: true, root: base() },
     },
     // every refusal, by code
@@ -456,6 +457,7 @@ function patchCases(): PatchCase[] {
       },
     },
     ...atomCases({ lang, leaf, box, doc, step, no }),
+    ...remarkCases({ lang, leaf, box, doc, step, no }),
     {
       name: 'refs inside the moved subtree to itself move with it',
       root: doc(undefined, box('a', { link: '/a/x' }, leaf('x', { link: '/a' })), box('b', undefined)),
@@ -614,7 +616,7 @@ export const PatchCases: readonly PatchCase[] = patchCases();
 
 /**
  * How `apply` breaks the cases (empty when it holds them all): a result other than expected, a root other than
- * expected (by hash), issue codes other than expected, the caller's root changed, or an inverse that does not give
+ * expected (by revision: both hashes), issue codes other than expected, the caller's root changed, or an inverse that does not give
  * the root back when applied with what it needs.
  */
 export function checkPatches(
@@ -630,7 +632,7 @@ export function checkPatches(
     const read = (n: Node) => (language ? normalize(language, n, languages ? { languages } : {}) : n);
     const root = read(c.root);
     const expected = c.expect.root && read(c.expect.root);
-    const before = hashNode(copy(root));
+    const before = revisionOf(copy(root));
     let r: PatchResult;
     try {
       r = apply(root, c.patch, c.options);
@@ -638,7 +640,7 @@ export function checkPatches(
       fail(`apply threw (${e instanceof Error ? e.message : String(e)})`);
       continue;
     }
-    if (hashNode(copy(root)) !== before) fail("the caller's root changed");
+    if (revisionOf(copy(root)) !== before) fail("the caller's root changed");
     if (r.ok !== c.expect.ok)
       fail(
         `expected ${c.expect.ok ? 'it applied' : 'a refusal'}, got ${r.ok ? 'it applied' : r.issues.map((i) => i.code).join(', ')}`,
@@ -650,9 +652,9 @@ export function checkPatches(
         fail(`expected the codes ${want.join(', ') || 'none'}, got ${got.join(', ') || 'none'}`);
     }
     if (!r.ok) continue;
-    if (expected && hashNode(r.root) !== hashNode(expected)) fail('the root is not the expected one');
-    if (r.revision !== hashNode(r.root)) fail("the revision is not the root's hash");
-    if (!r.changed && hashNode(r.root) !== hashNode(root)) fail('unchanged, and the root changed');
+    if (expected && revisionOf(r.root) !== revisionOf(expected)) fail('the root is not the expected one');
+    if (r.revision !== revisionOf(r.root)) fail("the revision is not the root's (revisionOf)");
+    if (!r.changed && revisionOf(r.root) !== revisionOf(root)) fail('unchanged, and the root changed');
     if (r.changed && !r.inverse) fail('changed, and no inverse');
     if (!r.inverse) continue;
     if (c.expect.changes && JSON.stringify(r.changes) !== JSON.stringify(c.expect.changes))
@@ -664,7 +666,7 @@ export function checkPatches(
     const { allowDangling: _d, allowRebind: _r, ...own } = c.options ?? {};
     const back = apply(r.root, r.inverse, { ...own, ...r.inverseNeeds, maxOps: Number.POSITIVE_INFINITY });
     if (!back.ok) fail(`the inverse was refused (${back.issues.map((i) => i.code).join(', ')})`);
-    else if (hashNode(back.root) !== hashNode(root)) fail('the inverse does not give the root back');
+    else if (revisionOf(back.root) !== revisionOf(root)) fail('the inverse does not give the root back');
   }
   return failures;
 }

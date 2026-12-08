@@ -5,7 +5,7 @@
  */
 
 // The JSON encoding of the tree (_spec/README.md "Codecs"; format.md): the default interchange, readable by any tool.
-// A node is `{ kind, id?, params?, custom?, children?, args? }`, a list an array, a record an object without `kind`
+// A node is `{ kind, id?, params?, custom?, children?, args?, remarks? }` (remarks by position, `type` not `kind`), a list an array, a record an object without `kind`
 // (the keys `kind`, `__proto__` and `$…` are reserved); the atoms JSON lacks are tagged objects,
 // `{ "$number": "NaN" }` (also `Infinity`, `-Infinity`, `-0`) and `{ "$bigint": "123" }`, and the atom objects
 // `{ "$sym": "a" }`, `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }` and
@@ -19,6 +19,7 @@
 
 import { fromBase64, toBase64 } from '../../../util/base64.js';
 import { type Codec, CodecIssues, type DecodeOptions, type Decoded } from '../../codec/codec.js';
+import { readRemarks, remarkToPlain } from '../../codec/remarks.js';
 import { type ColumnPlaces, declaredColumnPlaces, type Language } from '../../schema/index.js';
 import { addressAtomOf } from '../../tree/address.js';
 import {
@@ -53,6 +54,7 @@ import {
   MaxDepth,
   type Node,
   parseAddress,
+  type Remark,
   TreeIssues,
   type TreePath,
   toColumn,
@@ -60,7 +62,7 @@ import {
   type ValueRecord,
 } from '../../tree/index.js';
 
-const NodeKeys = new Set(['kind', 'id', 'params', 'custom', 'children', 'args']);
+const NodeKeys = new Set(['kind', 'id', 'params', 'custom', 'children', 'args', 'remarks']);
 const SpecialNumbers: Readonly<Record<string, number>> = {
   NaN: Number.NaN,
   Infinity: Number.POSITIVE_INFINITY,
@@ -97,6 +99,8 @@ function nodeToJson(node: Node, places: ColumnPlaces | undefined): unknown {
   if (node.custom !== undefined) out.custom = recordToJson(node.custom, places);
   if (node.children !== undefined) out.children = node.children.map((c) => nodeToJson(c, places));
   if (node.args?.length) out.args = listToJson(node.args, places);
+  // a remark's data has no language: its columns and atoms tagged
+  if (node.remarks?.length) out.remarks = node.remarks.map((r) => remarkToPlain(r, (d) => recordToJson(d, undefined)));
   return out;
 }
 
@@ -259,7 +263,7 @@ function decodeNode(value: unknown, path: TreePath, issues: Issue[], depth: numb
     report(issues, 'repr.tree.node.shape', path, 'A node must be an object with a string `kind`');
     return { kind: '' };
   }
-  const { kind, id, params, custom, children, args } = value;
+  const { kind, id, params, custom, children, args, remarks } = value;
   for (const key of Object.keys(value)) {
     if (!NodeKeys.has(key))
       report(
@@ -267,7 +271,7 @@ function decodeNode(value: unknown, path: TreePath, issues: Issue[], depth: numb
         'repr.tree.node.shape',
         [...path, key],
         'Not a node key',
-        'kind, id, params, custom, children, args',
+        'kind, id, params, custom, children, args, remarks',
       );
   }
   if (!KindPattern.test(kind)) report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
@@ -278,6 +282,7 @@ function decodeNode(value: unknown, path: TreePath, issues: Issue[], depth: numb
     custom?: ValueRecord;
     children?: Node[];
     args?: Value[];
+    remarks?: Remark[];
   } = { kind };
   if (id !== undefined) {
     if (typeof id !== 'string' || !IdPattern.test(id))
@@ -312,6 +317,10 @@ function decodeNode(value: unknown, path: TreePath, issues: Issue[], depth: numb
         '`args` must be a list of values, on a node without id or children',
       );
     else if (args.length) node.args = args.map((a, i) => decodeValue(a, [...path, 'args', i], issues, depth + 1));
+  }
+  if (remarks !== undefined) {
+    const read = readRemarks(remarks, [...path, 'remarks'], issues, (d, at) => decodeRecord(d, at, issues, depth + 1));
+    if (read?.length) node.remarks = read;
   }
   return node;
 }

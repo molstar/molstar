@@ -24,6 +24,8 @@ export {
   type PatchResult,
   type PatchValidator,
   type Place,
+  type RemarkChange,
+  type RemarkOp,
   type RemoveOp,
   type ReplaceOp,
   type SetOp,

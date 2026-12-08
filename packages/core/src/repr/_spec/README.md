@@ -28,9 +28,19 @@ re-exports both at their old paths: a reader of JSON's binary twin needs no io d
 
 ## The tree
 
-- **One node shape**: `{ kind, id?, params?, custom?, children?, args? }`. `id` is local (unique among siblings), so an
-  address is the path of ids. `args` holds a data form's positional values (a query, a theme expression); a node with
-  `args` has no id and no children. Why: one recursive form every language is spelled in.
+- **One node shape**: `{ kind, id?, params?, custom?, children?, args?, remarks? }`. `id` is local (unique among
+  siblings), so an address is the path of ids. `args` holds a data form's positional values (a query, a theme
+  expression); a node with `args` has no id and no children. Why: one recursive form every language is spelled in.
+- **Remarks** (`Remark { type, text?, data?, at }`): comments and a tool's data on any node (an addressed node, a slot's
+  node, a data form in a list or in args), outside its meaning. `type` a word as a kind is (`comment` is the text
+  spellings' `;`; any other a tool's, `editor`, `ext:layout`), never `kind`: the JSON and MessagePack readers take an
+  object with `kind` for a node. `at` (`RemarkAnchor`): `head` (before the node's own form: a comment above a child
+  travels with it on a move), `tail` (after its last item), `{ key, where? }` (before a param, or a custom key),
+  `{ arg }` (before a data form's positional value). An anchor stays as written: one whose key is unset or whose arg is
+  gone is kept, and printed at the tail; set the key again and it is back in place. Never validated, never normalized,
+  never a ref (an address atom in `data` is data). `assertPrintable` checks their shape (`remarkMisfit`). Why: a
+  hand-written spec keeps its comments and an editor its data through any save and edit, and neither re-runs what a
+  holder computed from the tree.
 - **Ids** (`IdPattern`): a letter, digit or `_`, then letters, digits, `_`, `.`, `+` or `-` (Unicode letters and
   digits). A name outside it (one with a space, a `:` or a `/`) is reached by a form, never by loosening the pattern.
   Why: an address of ids is a bare word with nothing to quote.
@@ -95,7 +105,21 @@ re-exports both at their old paths: a reader of JSON's binary twin needs no io d
 - **`valuesEqual`** compares atoms by `Object.is`, the atom objects by content (a symbol by identity, a quantity by
   `Object.is` of its number and its unit, an address by its text, bytes by their bytes; never equal to a string, a
   record or a column), columns by bytes, lists and records structurally, nodes by hash. A query form matches an atom
-  object by content too.
+  object by content too. `nodesEqual` and `valuesEqual` are meaning equality: remarks aside.
+- **Two hashes**: `hashNode` is the meaning hash and skips remarks everywhere (a slot's node included), so every hash
+  stored without remarks stands and a tree hashes the same with or without them. `hashRemarks(node)` (the same function
+  and seed) is over the node's remarks (type, text, data, anchor) and its children's and its values' nodes' remark
+  hashes, each at its place in the walk; `''` for a subtree with none. It is computed in `hashNode`'s walk and cached
+  beside it (a module-level counter saved around each node, no allocation a node), so a subtree's "no remarks" costs
+  nothing past its meaning hash. A node in a remark's data counts by both its hashes, walked apart (the counter reset
+  for it and restored after), so a tree's revision never depends on what was hashed before it. Remarks are grouped by
+  anchor: the order among one anchor's remarks is data, the order across anchors is not (a text spelling prints them by
+  anchor). Why: a holder that computes reads the meaning hash, so a comment edited re-runs nothing; a holder that saves
+  or diffs reads both.
+- **A revision is named by both**: `revisionOf(root)` is the meaning hash when the remark hash is empty, else
+  `<meaning>+<remarks>`; a tree without remarks keeps today's names. `sameRevision(a, b)` (two nodes, or two values:
+  their nodes' remarks by place) is equal meaning and equal remarks; `remarksEqual` compares two lists. What decides "no
+  change" compares so (Patches, Merge): otherwise a change only in remarks would be dropped as a no-op.
 
 ## Atoms' spelling
 
@@ -266,13 +290,17 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 ## Codecs
 
 - **The interface** (`codec/codec.ts`): `encode`, `decode` (never throws: issues), `typedColumns`, `elides`. The
-  guarantees: `decode(encode(x))` normalized is `x` (by hash) unless the codec elides; `encode` is deterministic.
+  guarantees: `decode(encode(x))` normalized is `x` (by revision: remarks too) unless the codec elides; `encode` is
+  deterministic. `checkCodec(codec, { remarks: false })` holds a reader that skips remarks (the S-expression's for
+  people) to the meaning hash only.
 - **The conformance suite** (`codec/conformance.ts`) is data and a function (`checkCodec`), no test framework, so a
   codec elsewhere runs the same suite from its own test. Its trees cover every atom, odd keys, slots, data forms, custom
   data, extension kinds, columns of every element type with their edge values, NaNs with a payload and a sign bit,
   columns in custom data and in an `any` param, a table, the atom objects at every value position (a param, a list, a
   record, custom data, a data form's args, a table's extra column) with the names, numbers and units a spelling might
-  get wrong, and a deep tree; its columns are short (at most 8 values).
+  get wrong, remarks at every anchor and place (two at one anchor, a comment without text or with data, a tool's data
+  with atom objects and a column, anchors gone, an arg anchor before an arg that is a form, texts with lines, blank
+  lines, brackets and `;`), and a deep tree; its columns are short (at most 8 values).
 - **Where a column is plain and where tagged**: given the language (`language`, `languages` options), an encoder writes
   a column in a declared column param (a table's declared columns included; `declaredColumnPlaces`) as a plain list,
   which normalization types on read. Every other column (in `custom`, an `any` param, an undeclared table column, or all
@@ -285,7 +313,7 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   container an untyped place (custom, `any`, an undeclared param or arg) holds too, the same object (a codec writes it
   once; a column there is tagged too). MessagePack takes no language and always tags it (`0x1d`); so do archives (read
   back with no language).
-- **JSON** (`codecs/json`): `{ kind, id?, params?, custom?, children?, args? }`; atoms JSON lacks as
+- **JSON** (`codecs/json`): `{ kind, id?, params?, custom?, children?, args?, remarks? }`; atoms JSON lacks as
   `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`; the atom objects `{ "$sym": "a" }`,
   `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }`, `{ "$bytes": "<base-64>" }`
   (malformed: `repr.tree.value.tag`; an address that does not parse, its own `repr.tree.address.*` issue with the offset
@@ -294,6 +322,12 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `{ "$column": "category", "dict": […], "codes": […] }` (malformed: `repr.tree.value.tag`). Strict: a key given twice
   in an object is `repr.codec.json.duplicate_key` (JSON.parse would keep the last silently), every issue with its path;
   a byte order mark skipped.
+- **Remarks in JSON and MessagePack** (`codec/remarks.ts`): a node's `remarks` key, after `args`, a list of
+  `{ type, text?, data?, at }`, `at` as `"head"`, `"tail"`, `{ "key": …, "where"?: "custom" }` (a params key without
+  `where`: an anchor has one spelling, `anchorOf`) or `{ "arg": … }`; `data` a record encoded with no language (its
+  columns and atoms tagged). The readers take the entries as remarks by position, never as nodes; a malformed one (an
+  object with `kind`, a type not a word, a text not a string, data not a record, an anchor of another shape, another
+  key) is `repr.tree.node.shape` at its path.
 - **S-expressions** (`codecs/sexpr`): a printing for people, never stored.
   `(kind id :param value … :$custom (…) child …)`; one line when it fits in 80 columns, else one argument a line; a word
   opening with `/` is an address, read through its forms (a string, an address atom under `typed`). Words read and print
@@ -303,17 +337,33 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `(:$column category :dict [a b] :codes [0 1 -1])`, both up to the head (8 by default); past it a column is elided in a
   brace form, `{float32 × 3,000,000: 0.5 0.5 … …}`, which no value reads as (braces are reserved) and the reader refuses
   (`repr.codec.sexpr.elided`). Data forms are read as such when the reader is told their kinds (`dataForms`).
+  - **Remarks** (`codecs/sexpr/remarks.ts`) print unless `PrintOptions.remarks` is `false` (`comments`: comments only, a
+    people's view): `head` before the node's form (by whoever prints it), a key's before its keyword (a custom key's
+    inside `:$custom`), an arg's before that value, `tail` before the closing bracket. One comment with text (no `\r`)
+    and no data at an anchor prints as `;` lines (`; ` a line, `;` an empty one; a form holding one never prints on one
+    line, and its bracket goes on the next line); a second at that anchor, a comment without text or with data, and any
+    other remark print as `(@type "text" :key value …)`, the data its pairs. Where the place cannot say the anchor (a
+    key unset, an arg gone: at the tail; an arg anchor before an arg that is a form, whose head comes first) the form
+    adds `:$at` (`"head"`, `"tail"`, `(:key "k" :where "custom")`, `(:arg 0)`; `$` keeps it apart from data keys).
+    `printSexprLine` prints comments as forms.
+  - **Read only when asked** (`ReadOptions.remarks`; the stored codec's): a run of `;` lines on adjacent lines is one
+    comment remark (a blank `;` line an empty line of its text), a `(@type …)` form a remark as written, each at the
+    anchor its place gives (before a child or a node's form its head; before a keyword that key's; inside a non-node
+    value the key's or arg's holding it; before a data form's positional value that arg's; at the end the tail; before
+    the root its head) unless its `:$at` says; a malformed form is `repr.codec.sexpr.shape`. The default reader skips
+    `;` comments as it always did and `(@…)` forms likewise (at the reader, wherever they stand), so a text read by a
+    composer today keeps its revision.
 - **MessagePack** (`codecs/msgpack`, `MsgPackCodec`, a `Codec<Uint8Array>`), on `data/msgpack`'s `encodeMsgPack` and
   `decodeMsgPack`/`parseMsgPackValue` and their extension hooks. A node is a map
-  `{ kind, id?, params?, custom?, children?, args? }` (keys in that order), a list an array, a record a map without
-  `kind`: JSON's shape, so `json(msgpack(x))` is `json(x)`; a reader tells the encodings apart by the first byte (a map,
-  never `{`). What MessagePack lacks is an extension (type, payload): `0x10` NaN, ±Infinity, -0 (one byte: 0 NaN, 1
-  +Infinity, 2 -Infinity, 3 -0); `0x11`–`0x18` a typed column (the elements' bytes, little-endian: int8, uint8, int16,
-  uint16, int32, uint32, float32, float64); `0x19` a category column (u32 dictionary size; each entry a u32 byte length
-  and its UTF-8; the int32 codes); `0x1a` a bigint (its decimal digits); `0x1b` a symbol (its name, UTF-8), `0x1c` a
-  quantity (its float64, little-endian, then its unit, UTF-8), `0x1d` an address (its canonical text, UTF-8); bytes are
-  MessagePack's `bin`. Why: `encodeMsgPack` writes a non-finite number as nil and -0 as 0, and has no bigint; the
-  specials are one byte, being rare. A column is always tagged (`typedColumns: true`).
+  `{ kind, id?, params?, custom?, children?, args?, remarks? }` (keys in that order), a list an array, a record a map
+  without `kind`: JSON's shape, so `json(msgpack(x))` is `json(x)`; a reader tells the encodings apart by the first byte
+  (a map, never `{`). What MessagePack lacks is an extension (type, payload): `0x10` NaN, ±Infinity, -0 (one byte: 0
+  NaN, 1 +Infinity, 2 -Infinity, 3 -0); `0x11`–`0x18` a typed column (the elements' bytes, little-endian: int8, uint8,
+  int16, uint16, int32, uint32, float32, float64); `0x19` a category column (u32 dictionary size; each entry a u32 byte
+  length and its UTF-8; the int32 codes); `0x1a` a bigint (its decimal digits); `0x1b` a symbol (its name, UTF-8),
+  `0x1c` a quantity (its float64, little-endian, then its unit, UTF-8), `0x1d` an address (its canonical text, UTF-8);
+  bytes are MessagePack's `bin`. Why: `encodeMsgPack` writes a non-finite number as nil and -0 as 0, and has no bigint;
+  the specials are one byte, being rare. A column is always tagged (`typedColumns: true`).
   - **Zero copy**: the encoder writes a column's bytes where they are; the wire is little-endian, a big-endian host
     byte-swaps a copy on both sides (`swapBytes`). The decoder gives a column as a view into its input where the
     payload's offset is a multiple of the element size, else one copy; never writing into its input, so a float column
@@ -348,22 +398,33 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 
 `repr/patch` (`patch/`; entry `repr/patch.ts`). Git's model: revisions are the truth, patches derived.
 
-- **A revision** is an immutable root named by its `hashNode`. A patch is what `diff(a, b)` says takes `a` to `b`, or
-  what a writer asks for; applying one gives a revision, and the revision is what a history records (its patch from a
-  parent is `diff(parent, root)` when wanted). The core has no commit type and no undo stack: a holder's history is its
-  own. The hash (MurmurHash3) names revisions and is no security boundary.
+- **A revision** is an immutable root named by `revisionOf` (Identity: both hashes; its `hashNode` when it has no
+  remarks). A patch is what `diff(a, b)` says takes `a` to `b`, or what a writer asks for; applying one gives a
+  revision, and the revision is what a history records (its patch from a parent is `diff(parent, root)` when wanted).
+  The core has no commit type and no undo stack: a holder's history is its own. The hash (MurmurHash3) names revisions
+  and is no security boundary.
 - **A patch**: `{ ops, base?, result? }`, no metadata (that is its holder's). Checks in order: `result` equal to the
   root's revision is already applied (`changed: false`, the caller's root, no inverse); else a `base` that is not the
   root's revision is `repr.patch.stale` (never rebased automatically); else, with `requireBase`, no `base` is
-  `repr.patch.base`.
-- **Six ops** by address of ids (`[]` the root; a form or `/*` is never a target): `set` and `unset` one key (`where`
-  params by default, or custom; a record param set whole; an equal value or an absent key is a no-op keeping the node; a
-  reserved key `repr.patch.key`); `insert` a node with an id unique among its new siblings at a `place` (after a
-  sibling, first with `after: null`, or last); `remove` a subtree; `move` to a parent and place, `rename` giving a new
-  id (never under itself: `repr.patch.cycle`); `replace` a whole node keeping its id, its kind free (equal by hash: a
-  no-op keeping the old object). On the root: `set`, `unset` and `replace` only (`repr.patch.op`). Under a parent with
-  any child without an id, `insert`, `remove` and `move` are `repr.patch.unaddressable`: a position after a sibling
-  cannot be restored among siblings with no names, so that parent changes by `replace`.
+  `repr.patch.base`. `changed` and the result's `revision` are by `revisionOf`: a remark-only patch is a change, not
+  already applied.
+- **Seven ops** by address of ids (`[]` the root; a form or `/*` is never a target): `set` and `unset` one key (`where`
+  params by default, or custom; a record param set whole; an equal value, by `sameRevision`, or an absent key is a no-op
+  keeping the node; a reserved key `repr.patch.key`); `insert` a node with an id unique among its new siblings at a
+  `place` (after a sibling, first with `after: null`, or last); `remove` a subtree; `move` to a parent and place,
+  `rename` giving a new id (never under itself: `repr.patch.cycle`); `replace` a whole node keeping its id, its kind
+  free (equal by both hashes: a no-op keeping the old object; equal by meaning only: the `remark` ops between the two,
+  the node kept, reported in `Changes.remarks` alone); `remark` (`{ at, path?, remarks }`) sets the remark list of the
+  node at `at` whole, or with `path` of a node inside its values (`['params', 'q']`, `['args', 0]`, deeper through
+  lists, records and a node's `params`, `custom` and `args`, and `['children', i]` to a child without an id (one with an
+  id is reached by its address: `repr.patch.op`); never through `remarks`); an empty list takes them all, an equal one
+  is a no-op; a malformed list or path `repr.patch.op`, a path to no node `repr.patch.target`. Every other op keeps a
+  node's remarks with their anchors (`set`, `unset`, `move` and its rename); `replace` writes the new node's (a writer
+  that keeps them copies them), `remove` takes them with the subtree, a `set` writes those inside its value. No op moves
+  a remark, so every inverse restores them with the rest. On the root: `set`, `unset`, `replace` and `remark` only
+  (`repr.patch.op`). Under a parent with any child without an id, `insert`, `remove` and `move` are
+  `repr.patch.unaddressable`: a position after a sibling cannot be restored among siblings with no names, so that parent
+  changes by `replace`.
 - **All or nothing** (`patch/work.ts`): a draft over the root holds the nodes along the touched paths, each knowing its
   origin (the old root's node and address, or made). Every op is checked whole before it changes anything, and the first
   refused op refuses the patch: the caller's root is never touched. `finalize` shares every untouched subtree. Bounds:
@@ -381,15 +442,17 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     atom anywhere (params, custom data, `any`, lists, records, maps, tables, data forms' args and slots), with or
     without a language; and, with one, an address string in a value typed `ref` (not with `in`) in params, inside lists,
     records, maps, unions (the member validation would choose), tables, data forms' args and slots. A string anywhere
-    else is never a ref. With a language, a value whose type cannot hold an atom in a valid tree (`list<number>`, a
-    record of strings: not a plain ref, `any`, a slot, a table or a container of one) is not walked, so an atom there
-    (refused by validation) is no ref; a large typed number list costs nothing (on 20 lists of 10,000 numbers the build
-    went from 0.06 to 0.009 ms). A ref matches by its leading id run, forms after it kept; addresses nested in its forms
-    follow too. A rewritten atom stays an atom, a rewritten string a string, printed canonically; an untouched one keeps
-    its spelling. Without a language only atoms are rewritten, and the result says so: `refs: 'rewritten'` when a move
-    rewrote one, else `refs: 'not-rewritten'`; with one, no `refs`. It speaks of atoms only: in a tree not normalized
-    (refs as strings in typed slots) a move without a language leaves the string refs naming the old addresses under
-    either value, so a caller holding such a tree normalizes it first or applies with the language.
+    else is never a ref, and nothing in remarks is (a node's remarks are never walked, nor a stored `remark` op's
+    `remarks` in an untyped place). With a language, a value whose type cannot hold an atom in a valid tree
+    (`list<number>`, a record of strings: not a plain ref, `any`, a slot, a table or a container of one) is not walked,
+    so an atom there (refused by validation) is no ref; a large typed number list costs nothing (on 20 lists of 10,000
+    numbers the build went from 0.06 to 0.009 ms). A ref matches by its leading id run, forms after it kept; addresses
+    nested in its forms follow too. A rewritten atom stays an atom, a rewritten string a string, printed canonically; an
+    untouched one keeps its spelling. Without a language only atoms are rewritten, and the result says so:
+    `refs: 'rewritten'` when a move rewrote one, else `refs: 'not-rewritten'`; with one, no `refs`. It speaks of atoms
+    only: in a tree not normalized (refs as strings in typed slots) a move without a language leaves the string refs
+    naming the old addresses under either value, so a caller holding such a tree normalizes it first or applies with the
+    language.
   - **A stored patch** (a slot of a patch language) is walked by its own rule, not by its params' types: `at` and
     `parent`; the refs of an embedded node, by the target language; a `set` value when the target language types its key
     as a ref in any kind that has it. Typing reads the language alone, never the spec: whether a value is a ref never
@@ -453,7 +516,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   elsewhere at its own old address), `moved` from old to new; a made node is not also in `params` or `children`; a node
   removed after other ops changed it is only in `removed`; a reorder is in `children` only; ref rewrites are `params`
   (or custom keys). A rewrite no key names (in a node's args, or in a node without an address) is an entry at the
-  nearest addressed node with no keys, unless that node has one already.
+  nearest addressed node with no keys, unless that node has one already. `remarks` (absent when none): the nodes not
+  made whose remark list changed, in the new root, `{ at }` or `{ at, path }` for a node in its values (a `set` that
+  changed only the remarks inside a value: `[where, key]`; a remark op's path into a key a later `set` or `unset` wrote
+  is not one). Nothing else moves for a remark-only patch: validation, link integrity and the validators see no change.
 - **The inverse's restoring sets**: every ref the inverse's moves would take along without the forward patch having
   rewritten it gets a `set` of its key's old value at the end of the inverse. Each ref is followed from where the
   inverse has it (the new root, the op restoring its key, or the content a remove or replace restores, by lineage)
@@ -472,16 +538,22 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   made). Law 3 holds with these only: the patch's own allowances are not the inverse's.
 - **Issue paths**: an issue about the spec has the new root's path and address; one about an op the patch tree's
   (`['children', i, 'params', key]`, as `patchToNode` lays it out). Codes: `repr.patch.*` (`PatchIssues`).
-- **`diff(a, b)`** (`patch/diff.ts`): `base` and `result` the two revisions. Merkle descent (equal hashes skipped);
-  children matched by id within a parent; a kept id with a changed subtree descended into. Fallbacks: a kind change, a
-  `replace` of that node; duplicate ids or a child without an id among either side's children, a `replace` of the parent
-  (the nearest node with an address); a root of another kind or id, a `replace` of the root. Moves within a parent are
-  the fewest that keep the longest run in order (a longest increasing subsequence, O(n log n)). Emission, so every
-  `place` is valid in order: removes, then `b`'s children left to right (each not in the kept run placed after its
-  predecessor in `b`), then the descents. Changes of parent and renames come out as a remove and an insert.
+- **`diff(a, b)`** (`patch/diff.ts`): `base` and `result` the two revisions. Merkle descent (equal revisions skipped,
+  `sameRevision`: a subtree equal by meaning and other in remarks is descended into); children matched by id within a
+  parent; a kept id with a changed subtree descended into. Fallbacks: a kind change, a `replace` of that node; duplicate
+  ids or a child without an id among either side's children, a `replace` of the parent (the nearest node with an
+  address); a root of another kind or id, a `replace` of the root. Moves within a parent are the fewest that keep the
+  longest run in order (a longest increasing subsequence, O(n log n)). Emission, so every `place` is valid in order:
+  removes, then `b`'s children left to right (each not in the kept run placed after its predecessor in `b`), then the
+  descents. Changes of parent and renames come out as a remove and an insert. Where only remarks differ it emits
+  `remark` ops: a node's own list at its address; a value equal by meaning (a param, a custom key, a data form's args)
+  walked to each node whose list differs, at its path; children equal by meaning under a parent with a child without an
+  id, per child (`['children', i]`) rather than a `replace`. Remarks are compared only after the meaning is equal.
 - **The patch as a tree** (`patch/language.ts`): `patchToNode` lays a patch out as `(patch :base … op …)`, one child per
   op, `at` and `parent` plain address strings, a place as `:after id`, `:first true` or `:last true`, an embedded node a
-  slot. `patchLanguage(language)` describes it for a language (memoized; id `<id>.patch`, embedded nodes slots of the
+  slot; `(remark :at … :path [...] :remarks [...])`, each remark a record (`type`, `text`, `data`, `at`), both `any` (a
+  stored remark op's `at` follows renames as any op's; its remarks are no refs, with a language).
+  `patchLanguage(language)` describes it for a language (memoized; id `<id>.patch`, embedded nodes slots of the
   language); `AnyPatchLanguage` over none (embedded nodes `any`). `patchFromNode` reads it back, a malformed op
   `repr.patch.op` at its path.
 - **The conformance suite** (`patch/conformance.ts`, `@molstar/core/repr/patch/conformance`; the atom cases in
@@ -502,14 +574,17 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   touches: a set's key on its node, a remove's or replace's node, an insert's new node, a reorder's parent. `diff`
   infers no move across parents and no rename, so every address it writes stands in the base, and in the other side
   unless that side removed or replaced it or above it.
-- **Changes that both apply**: to different nodes, to different keys of one node; equal changes (the same value, the
-  same node by hash, both removed, the same new order) once. A remove under what the other side removed is in it.
+- **Changes that both apply**: to different nodes, to different keys of one node; equal changes (the same value and the
+  same node by `sameRevision`, the same remark list, both removed, the same new order) once. A remove under what the
+  other side removed is in it.
 - **Conflicts**, each row both ways round, one a key, node or parent: `set` (a key set to two values, or set and unset);
   `remove` (any change at or under what the other removed, but a remove: a set, an unset, an insert under it, a reorder
   of its children, a replace of it or under it); `insert` (one id under one parent, other content); `replace` (any
-  change under it, or another replace of it); `order` (two different new orders of the children on both sides). `move`
-  is reserved for a merge of written patches: `diff` gives no move across parents and no rename, so `merge3` never gives
-  one. `at` is in the base, but for `invalid`; `ours` and `theirs` the ops of the two diffs, in their order.
+  change under it, or another replace of it); `order` (two different new orders of the children on both sides); `remark`
+  (a node's remark list is one key: two different lists for one node and path, or a list set inside a value the other
+  side set or unset; a remark at or under what the other removed is a `remove` conflict). `move` is reserved for a merge
+  of written patches: `diff` gives no move across parents and no rename, so `merge3` never gives one. `at` is in the
+  base, but for `invalid`; `ours` and `theirs` the ops of the two diffs, in their order.
 - **Orders are compared as orders**, so the result never depends on which child `diff` chose to move: per parent, the
   children on both sides: kept from the base, or inserted on both with equal content. One side's new order of the kept
   children is taken, the same one once; two different ones, or a node both inserted placed two ways, conflict and ours
@@ -545,11 +620,16 @@ conformance suite and their own cases, the builder (normalized output, handles, 
 keys, BOM, surrogates, the plain-value hook; decode throughput in the heavy lane: columns at least 200 MB/s, a
 node-heavy document guarded at 20 MB/s), the S-expression's two dialects (the table of words both ways, round trips by
 hash in both), `hashNode` of a 10^5-node tree without atom objects (heavy), the issue catalog against the sources, and a
-short seeded fuzz of the three readers (never a throw, always a tree or issues). Patches: the conformance suite, net
+short seeded fuzz of the three readers (never a throw, always a tree or issues). Remarks: the shape, both hashes at
+every place and anchor, the codecs' keys and their refusals, the S-expression's printing and reading (and its default
+reader skipping them), and a seeded tree with remarks at every anchor kept by each codec, `normalize`, each op kind,
+`diff` and `merge3` (both hashes); `diff` of two 10^5-node revisions without remarks (heavy, its bound absolute; it
+reports the time against hashing both trees and a pair with remarks, unasserted). Patches: the conformance suite, net
 `Changes`, structural sharing, issue paths, the patch tree's round trip, and diff's three laws as seeded property tests
-(without a language, and with one on valid trees with dangling and rebinding allowed); the child index. Refs as atoms,
-with and without a language: normalization and the codecs' plain refs, the index, rewrites (custom data, `any`, data
-forms' args) and their inverses, link integrity and merge. Merge: its laws as seeded property tests (`merge3(b, x, b)`
-and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without conflicts up to one-side siblings' order,
-every `partial` valid), every conflict kind both ways round, dependents, placement, orders, `invalid`, a rebase, and its
-result consumed by `applyPatch` and `diff`.
+(without a language, and with one on valid trees with dangling and rebinding allowed, and over trees with remarks); the
+child index; no change decided by revision at each site. Refs as atoms, with and without a language: normalization and
+the codecs' plain refs, the index, rewrites (custom data, `any`, data forms' args) and their inverses, link integrity
+and merge. Merge: its laws as seeded property tests (`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)`
+is `y`, symmetry without conflicts up to one-side siblings' order, every `partial` valid; by revision over trees with
+remarks), every conflict kind both ways round, dependents, placement, orders, `invalid`, a rebase, and its result
+consumed by `applyPatch` and `diff`.

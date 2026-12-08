@@ -19,9 +19,10 @@ lives in them, never in the spec or its history. Time and frames are `@molstar/u
 ### SpecModel
 
 `models/spec.ts`: revisions are the truth, patches derived. It holds the head commit (`SpecCommit`: the spec's immutable
-`root`, its `revision`, `hashNode(root)`, and its parents' revisions), a `preview` (a patch), the story `step` shown,
-`shown` and `model`, the static model of what is shown, by a resolver that keeps its entries by node hash, so a patch
-recompiles the entries whose nodes (or the nodes they read) it changed and a view edit keeps every data entry.
+`root`, its `revision`, `revisionOf(root)` (both hashes: a remark-only edit is a revision), and its parents' revisions),
+a `preview` (a patch), the story `step` shown, `shown` and `model`, the static model of what is shown, by a resolver
+that keeps its entries by node hash, so a patch recompiles the entries whose nodes (or the nodes they read) it changed
+and a view edit keeps every data entry.
 
 - **A source-backed system's length** (the `lengths` state the viewer passes `SpecModel`, set from `sourceLengths` over
   `StoreModel.openedCoverage` after each sync and store change): the model is derived from what is shown and the

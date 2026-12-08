@@ -8,7 +8,7 @@
 // entry a node whatever sequence of ops reached it. Declared here, beside the validation that reads it
 // (`validateChanges`), and re-exported by `repr/patch`, so imports go `tree` ← `schema` ← `patch`.
 
-import type { Address } from '../tree/index.js';
+import type { Address, TreePath } from '../tree/index.js';
 
 /** Which of a node's records a key is in: its params (the default) or its custom data. */
 export type Where = 'params' | 'custom';
@@ -34,6 +34,17 @@ export interface Changes {
   readonly removed: readonly Address[];
   /** Nodes moved or renamed: `from` in the old root, `to` in the new; a reorder within a parent is not a move. */
   readonly moved: readonly { readonly from: Address; readonly to: Address }[];
+  /**
+   * Nodes whose remark list changed (not made), in the new root: `at`, or a node inside one of its values at `path`
+   * (`['params', 'q']`; for a `set` that changed only the remarks inside a value, that value's key). Absent when none:
+   * nothing else in `Changes` moves for a remark-only patch.
+   */
+  readonly remarks?: readonly RemarkChange[];
+}
+
+export interface RemarkChange {
+  readonly at: Address;
+  readonly path?: TreePath;
 }
 
 /** No change at all. */

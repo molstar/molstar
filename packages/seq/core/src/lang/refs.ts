@@ -11,12 +11,12 @@
 
 import type { Patch } from '@molstar/core/repr/patch';
 import {
-  hashNode,
   isAddressAtom,
   type Node,
   parseAddress,
   printAddress,
   resolveAddress,
+  revisionOf,
   type Segment,
 } from '@molstar/core/repr/tree';
 
@@ -159,7 +159,7 @@ export function addRefPatch(root: Node, ref: RefInput): Patch {
   const node: Node = { kind: 'ref', id: ref.id, params };
   const has = root.children?.some((c) => c.id === RefsId);
   return {
-    base: hashNode(root),
+    base: revisionOf(root),
     ops: [
       has
         ? { op: 'insert', parent: [RefsId], place: { last: true }, node }

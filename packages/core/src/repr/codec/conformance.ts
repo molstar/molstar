@@ -21,6 +21,9 @@ import {
   type Node,
   pathToPointer,
   quantity,
+  type Remark,
+  type RemarkAnchor,
+  revisionOf,
   sym,
   type Value,
 } from '../tree/index.js';
@@ -259,8 +262,87 @@ export function conformanceTrees(): readonly { readonly name: string; readonly n
       },
     },
     { name: 'a deep tree', node: deep(64) },
+    { name: 'remarks at every anchor and place', node: remarked() },
   ];
   return trees.map(({ name, node }) => ({ name, node: normalize(ConformanceLanguage, node) }));
+}
+
+const comment = (text: string | undefined, at: RemarkAnchor = 'head'): Remark =>
+  text === undefined ? { type: 'comment', at } : { type: 'comment', text, at };
+
+/**
+ * Remarks at every anchor (head, tail, a param's key, a custom key, an arg) and place (the root, a child, a child
+ * without an id, a slot's node, a data form in args and in a list), with the texts and data a spelling might get
+ * wrong: lines, blank lines, a leading space, brackets and `;`; two comments at one anchor, a comment without text,
+ * a comment with data, a tool's remark with atom objects and a column; anchors gone (a key unset, an arg past the
+ * end), and a data form's arg anchor before an arg that is itself a data form with remarks.
+ */
+function remarked(): Node {
+  const tool: Remark = {
+    type: 'ext:layout',
+    data: {
+      fold: true,
+      n: [1, -0, Number.NaN],
+      at: address('/a/b'),
+      s: sym('x'),
+      q: quantity(2, 'nm'),
+      c: new Int32Array([1, 2]),
+      r: { deep: [{}] },
+    },
+    at: 'tail',
+  };
+  const inner: Node = { kind: 'expr', args: [[1, 2]], remarks: [comment('inner form')] };
+  return {
+    kind: 'doc',
+    params: {
+      any: 1,
+      slot: {
+        kind: 'expr',
+        args: ['/data/p53', 2, inner],
+        params: { any: 1 },
+        remarks: [
+          comment('slot head'),
+          comment('first arg', { arg: 0 }),
+          comment('before a form arg', { arg: 2 }),
+          comment('gone arg', { arg: 7 }),
+          comment('param', { key: 'any' }),
+        ],
+      },
+      list: [
+        { kind: 'doc', remarks: [comment('in a list'), { type: 'editor', at: 'head' }] },
+        { kind: 'expr', args: [1], remarks: [comment('t', 'tail')] },
+      ],
+    },
+    custom: { note: 'kept' },
+    remarks: [
+      comment('the root'),
+      comment('a second at the head'),
+      comment(' lines\n\n  ; (with) "brackets" ä\nend'),
+      comment(undefined, { key: 'any' }),
+      { type: 'comment', text: 'with data', data: { k: 1 }, at: { key: 'any' } },
+      comment('custom', { key: 'note', where: 'custom' }),
+      comment('', { key: 'slot' }),
+      tool,
+      comment('the end', 'tail'),
+    ],
+    children: [
+      {
+        kind: 'item',
+        id: 'a',
+        params: { any: 'x' },
+        custom: { c: 1 },
+        remarks: [
+          comment('child'),
+          comment('key', { key: 'any' }),
+          comment('gone', { key: 'gone' }),
+          comment('ck', { key: 'c', where: 'custom' }),
+          comment('child tail', 'tail'),
+        ],
+        children: [{ kind: 'item', id: 'b', remarks: [{ type: 'ext:mark', text: 'only text', at: 'head' }] }],
+      },
+      { kind: 'item', remarks: [comment('no id')] },
+    ],
+  };
 }
 
 /** NaNs with a payload and with the sign bit set, which must hash and compare as the canonical NaN. */
@@ -285,11 +367,25 @@ function deep(depth: number): Node {
   return { kind: 'doc', children: [node] };
 }
 
+/** What `checkCodec` holds a codec to. */
+export interface CheckCodecOptions {
+  /**
+   * Whether the trees come back with their remarks (by revision: both hashes; the default), or by meaning only: for a
+   * reader that skips remarks (the S-expression's for people).
+   */
+  readonly remarks?: boolean;
+}
+
 /**
  * How a codec breaks the guarantees on the conformance trees (none: it conforms): a decode issue, a tree that does
- * not come back (by hash, after normalization), an encoding that is not deterministic.
+ * not come back (by revision, after normalization; by meaning hash for a reader that skips remarks), an encoding that
+ * is not deterministic.
  */
-export function checkCodec<T extends string | Uint8Array>(codec: Codec<T>): string[] {
+export function checkCodec<T extends string | Uint8Array>(codec: Codec<T>, options: CheckCodecOptions = {}): string[] {
+  const same =
+    options.remarks === false
+      ? (a: Node, b: Node) => hashNode(a) === hashNode(b)
+      : (a: Node, b: Node) => revisionOf(a) === revisionOf(b);
   const failures: string[] = [];
   const dataForms = dataFormsOf([ConformanceLanguage]);
   for (const { name, node } of conformanceTrees()) {
@@ -307,8 +403,10 @@ export function checkCodec<T extends string | Uint8Array>(codec: Codec<T>): stri
       continue;
     }
     const back = normalize(ConformanceLanguage, decoded.node);
-    if (hashNode(back) !== hashNode(node)) failures.push(`${name}: the decoded tree is not the tree`);
-    if (!sameOutput(codec.encode(back), encoded)) failures.push(`${name}: encoding is not deterministic`);
+    if (!same(back, node)) failures.push(`${name}: the decoded tree is not the tree`);
+    // a reader that skips remarks gives a tree that prints without them: its encoding is checked on the tree
+    if (!sameOutput(codec.encode(options.remarks === false ? node : back), encoded))
+      failures.push(`${name}: encoding is not deterministic`);
   }
   return failures;
 }

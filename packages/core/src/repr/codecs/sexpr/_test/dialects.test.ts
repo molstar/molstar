@@ -150,8 +150,8 @@ describe('repr/codecs/sexpr: the text dialects', () => {
   });
 
   it('round-trips the conformance trees by hash in both dialects', () => {
-    expect(checkCodec(sexprCodec())).toEqual([]);
-    expect(checkCodec(sexprCodec({ atoms: 'typed' }))).toEqual([]);
+    expect(checkCodec(sexprCodec(), { remarks: false })).toEqual([]);
+    expect(checkCodec(sexprCodec({ atoms: 'typed' }), { remarks: false })).toEqual([]);
     // a text written for `strings` reads as written under it, and as atom objects under `typed`
     const text = '(doc :a cytoplasm :b 7.1uM :c /a/b :d "x")';
     const s = parseSexpr(text).node!;
