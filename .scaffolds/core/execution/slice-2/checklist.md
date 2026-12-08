@@ -7,7 +7,7 @@
 <!-- Stage 1: addresses -->
 - [x] **SPLIT** (strong) `patch/refs.ts` under 800 lines along its seams, no behaviour change: the tests unchanged pass; `file-size` with no note (9b01a17f0)
 - [x] **RELATIVE** (strong) relative addresses: grammar, atoms, canonical printing, resolution, moves, link integrity (b439b040e)
-- [ ] GATE 1
+- [x] GATE 1 (2026-12-09, merge of 13e7f72e1): the checks at every merge since RELATIVE; RELATIVE's review closed and its cost accepted; the spec read against D1, D2, D3, D5, D7 by a fresh agent (B6), the code and spec made true (GATE1), the design's stale lines fixed (47442b2d5)
 
 <!-- Stage 2: definitions -->
 - [x] **SPLIT-V** (strong) `schema/validate.ts` (784) split along its seams, no behaviour change, before DEFS (merge of 20a46033e)

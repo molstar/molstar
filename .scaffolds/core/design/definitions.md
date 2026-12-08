@@ -431,15 +431,16 @@ plainness by place. Needs [atoms](atoms.md) (address atoms, relative ones) and s
 | Decision | Where | Lane |
 |---|---|---|
 | Relative addresses: grammar, one base, atoms, resolution, unresolved patterns, no base without an address; the "not read" line removed | repr › Addresses › Relative addresses | RELATIVE |
-| Relative refs in moves and link integrity; a stored patch's `at` absolute | repr-patches › Patches › Refs follow a move or a rename | RELATIVE |
+| Relative refs in moves and link integrity; a stored patch's `at` absolute | repr-patches › Patches › Relative refs | RELATIVE |
 | The word rule | repr-codecs › Atoms' spelling | RELATIVE |
 | Relative text in `$addr`, `0x1d` and CBOR's address tag | repr-codecs › Codecs | RELATIVE |
 | `schema/validate.ts` along its seams, no behaviour change | design-only: a split with no decision of its own | SPLIT-V |
 | Definitions and uses, their kinds, forms and keys named by the language; the body root; a use read as its root's kind; the skeleton and the ops' shapes; the transitive uses; the def resolver in validation; the "No definitions" line removed | repr-schema › Schema › Definitions | DEFS-SCHEMA |
 | Holes, defaults in the declaration, arguments by name, `with` untyped | repr-schema › Schema › Parameters inside a body | DEFS-SCHEMA |
-| The surface, `exposes`, the exposed step and its resolver; refs inside a body | repr-definitions › Definitions › The surface | DEFS-SCHEMA |
-| The override patch language; an applied op never targets a form | repr-patches › Patches › Eight ops | DEFS-INTEGRITY |
-| Integrity: refs through a use, name sites, ids a `set` names, removing and renaming a def, re-validation of uses, the resolver's addresses | repr-patches › Patches › Link integrity | DEFS-INTEGRITY |
+| The surface, `exposes`, the exposed step and its resolver | repr-definitions › Definitions › The surface | DEFS-SCHEMA |
+| Refs inside a body stay inside it | repr-schema › Schema › Parameters inside a body › Relative refs inside a body stay inside it | DEFS-SCHEMA |
+| The override patch language; an applied op never targets a form | repr-patches › Patches › The override patch language | DEFS-INTEGRITY |
+| Integrity: refs through a use, name sites, ids a `set` names, removing and renaming a def, re-validation of uses, the resolver's addresses | repr-patches › Patches › Through uses | DEFS-INTEGRITY |
 | A use's `set` one key to merge and diff | design-only: a test DEFS-INTEGRITY writes, no mechanism | DEFS-INTEGRITY |
 | Expansion: the override rule, refs into instances and the exposed table, applying a `set`, bounds, the expanded hash, sharing, the cache, severities | repr-definitions › Definitions › Expansion | EXPAND |
 | Change classes from `Changes` alone; `usesOf` | repr-patches › Patches › Change classes | EXPAND |
