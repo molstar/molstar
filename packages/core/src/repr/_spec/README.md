@@ -197,7 +197,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **Slots read atoms by type**: a `string` slot takes a string, a symbol (its name) or a quantity (its printing,
   `7.1uM`); a `symbol` slot a symbol or a string; a `number` slot with a `unit` a number or a quantity; a quantity where
   a pure number is, `repr.schema.param.unit`. Outside typed slots (`any`, `custom`, a record of `any`) a value is what
-  the text wrote.
+  the text wrote. A symbol where a `ref` with `in` takes a bare id, or in a category column's plain list, is its name
+  (the `typed` dialect reads `p53` and `[a b]` as symbols). Not yet: an address atom in a plain `ref` (validation takes
+  a string there; refs as atoms are the next work).
 - **Units are a hook** (`UnitsHook`): with it, `checkLanguage` checks a param's `unit` and validation asks whether a
   quantity fits a slot's unit (`accepts`: its dimension, the table's; never converting). A quantity string in a `number`
   slot with a `unit` (`4.2nm`) is read by the unit grammar alone (`readQuantity`, interning nothing), hook or not, as

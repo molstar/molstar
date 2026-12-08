@@ -29,7 +29,7 @@ import {
 import { quantityText, readQuantity } from '../tree/atoms.js';
 import { isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
-import { unionMember, type ValidateOptions, validate, validateValue } from './validate.js';
+import { categoryNames, unionMember, type ValidateOptions, validate, validateValue } from './validate.js';
 
 export interface NormalizeOptions {
   /** The languages slots may name, resolved late, as validation's. */
@@ -54,6 +54,9 @@ function needs(t: ParamType): boolean {
       break;
     case 'number':
       n = t.unit !== undefined;
+      break;
+    case 'ref':
+      n = t.in !== undefined;
       break;
     case 'list':
     case 'map':
@@ -137,8 +140,11 @@ function normalizer(resolve: (id: string) => Language | undefined) {
         // by the unit grammar alone, hook or not (validation reads it the same way)
         return (typeof v === 'string' && readQuantity(v)) || v;
       }
+      case 'ref':
+        // a bare id read as a symbol (`typed`) is its name; an address atom in a plain ref is REFS's (not yet)
+        return isSym(v) ? v.name : v;
       case 'column':
-        return toColumn(t.of, v, t.missing) ?? v;
+        return toColumn(t.of, Array.isArray(v) ? categoryNames(t, v) : v, t.missing) ?? v;
       case 'table':
         return isRecord(v) ? record(t.columns, v) : v;
       case 'record':

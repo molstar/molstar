@@ -506,15 +506,18 @@ function checker(language: Language | undefined, options: ValidateOptions) {
         if (ref) return member(ref);
         return wrong();
       }
-      case 'ref':
-        if (typeof v !== 'string') return wrong();
+      case 'ref': {
+        // a bare id may be read as a symbol (the `typed` dialect): its name, as normalization writes it
+        const r = t.in !== undefined && isSym(v) ? v.name : v;
+        if (typeof r !== 'string') return wrong();
         // the spelling only: what it names is a resolve pass's
-        if (t.in !== undefined ? IdPattern.test(v) : v.startsWith('/') && parseAddress(v).pattern !== undefined)
+        if (t.in !== undefined ? IdPattern.test(r) : r.startsWith('/') && parseAddress(r).pattern !== undefined)
           return true;
         return (
           report('repr.schema.ref.address', t.in !== undefined ? 'Expected an id' : 'Expected an address', refHint(t)),
           false
         );
+      }
       case 'node': {
         if (!isNode(v)) return wrong();
         const lang = resolve(t.language);
@@ -551,7 +554,7 @@ function checker(language: Language | undefined, options: ValidateOptions) {
       ok = false;
     }
     if (have === undefined) {
-      const i = columnMisfit(t.of, v as readonly unknown[], t.missing);
+      const i = columnMisfit(t.of, categoryNames(t, v as readonly Value[]), t.missing);
       if (i >= 0) {
         report(
           'repr.schema.column.type',
@@ -708,6 +711,11 @@ export function unionNodeMember(
     slots.find((m) => m.kinds?.includes(kind)) ??
     slots.find((m) => !m.kinds && Object.hasOwn(resolve(m.language)?.kinds ?? {}, kind))
   );
+}
+
+/** A category column's plain list with its symbols as their names (the `typed` dialect's words), as normalized. */
+export function categoryNames(t: ColumnSpec, v: readonly Value[]): readonly Value[] {
+  return t.of === 'category' && v.some(isSym) ? v.map((x) => (isSym(x) ? x.name : x)) : v;
 }
 
 function columnHint(t: ColumnSpec): string {

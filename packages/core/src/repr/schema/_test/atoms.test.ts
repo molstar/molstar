@@ -202,6 +202,35 @@ describe('repr/schema: the atom objects', () => {
     expect(normalizeValue(union(str, { type: 'number', doc }), sym('a'))).toBe('a');
   });
 
+  it('reads a Seq*-style spec under typed: a bare-id ref and a category column of symbols are their names', () => {
+    const Track = defineLanguage({
+      id: 'track',
+      version: '0.0.0',
+      root: 'view',
+      doc: '',
+      kinds: {
+        view: {
+          doc: '',
+          parents: [],
+          params: {
+            target: { type: 'ref', in: '/data', doc: '' },
+            labels: { type: 'column', of: 'category', doc: '' },
+            rows: { type: 'table', columns: { type: { type: 'column', of: 'category', doc: '' } }, doc: '' },
+          },
+        },
+      },
+    });
+    const text = '(view :target p53 :labels [a b a] :rows (:type [x y]))';
+    const [s, t] = [parseSexpr(text).node!, parseSexpr(text, { atoms: 'typed' }).node!];
+    expect(t.params!.target).toBe(sym('p53'));
+    expect(validate(Track, t)).toEqual([]);
+    expect(hashNode(normalize(Track, t))).toBe(hashNode(normalize(Track, s)));
+    expect(normalize(Track, t).params!.target).toBe('p53');
+    expect(validate(Track, { kind: 'view', params: { target: sym('a b') } }).map((i) => i.code)).toEqual([
+      'repr.schema.ref.address',
+    ]);
+  });
+
   it('normalizes an atom by its slot: string to symbol, symbol to name, quantity to its printing, a quantity string to a quantity', () => {
     const n = normalize(
       Cell,
