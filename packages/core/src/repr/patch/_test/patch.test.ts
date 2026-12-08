@@ -94,7 +94,7 @@ describe('repr/patch: Changes are net', () => {
     expect(r.inverse).toBeUndefined();
   });
 
-  it('a reorder within a parent is in children only; a ref rewrite is in params', () => {
+  it('a reorder within a parent is in children and reordered, not moved; a ref rewrite is in params, rewritten', () => {
     const tree = doc(box('a', undefined, leaf('x')), box('b', { link: '/a/x' }));
     const r = applied(
       tree,
@@ -107,7 +107,8 @@ describe('repr/patch: Changes are net', () => {
       lang,
     );
     expect(r.changes.children).toEqual([[], ['a']]);
-    expect(r.changes.params).toEqual([{ at: ['b'], keys: ['link'], where: 'params' }]);
+    expect(r.changes.reordered).toEqual([{ at: [], kind: 'doc' }]);
+    expect(r.changes.params).toEqual([{ at: ['b'], keys: ['link'], where: 'params', rewritten: ['link'] }]);
     expect(r.changes.moved).toEqual([{ from: ['a', 'x'], to: ['a', 'w'] }]);
   });
 

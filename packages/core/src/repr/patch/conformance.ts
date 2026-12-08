@@ -20,8 +20,10 @@ import { CategoryColumn, isColumn, type Node, revisionOf, type Value } from '../
 import { isAtomObject } from '../tree/values.js';
 import { patchLanguage, patchToNode } from './language.js';
 import { atomCases } from './conformance-atoms.js';
+import { classCases } from './conformance-classes.js';
 import { remarkCases } from './conformance-remarks.js';
 import { rowCases } from './conformance-rows.js';
+import { type ClassedChange, classifyChanges } from './classes.js';
 import type { ApplyOptions, Changes, Patch, PatchResult } from './patch.js';
 
 export interface PatchCase {
@@ -37,6 +39,8 @@ export interface PatchCase {
     readonly codes?: readonly string[];
     /** The result's `changes`, exactly. */
     readonly changes?: Changes;
+    /** `classifyChanges` of the result's `changes`, with the case's language, exactly. */
+    readonly classes?: readonly ClassedChange[];
     /** The result's `inverseNeeds`, exactly (none: absent). */
     readonly inverseNeeds?: { readonly allowDangling?: true; readonly allowRebind?: true };
     /** The result's `refs`, exactly (none: absent). */
@@ -413,6 +417,10 @@ function patchCases(): PatchCase[] {
           box('c', { cols: new Float32Array([1, 2]) }, box('d', { cols: new Float32Array([3]) })),
         ),
         changes: { made: [['b'], ['c']], params: [], children: [[]], removed: [], moved: [] },
+        classes: [
+          { class: 'structural', at: ['b'] },
+          { class: 'structural', at: ['c'] },
+        ],
       },
     },
     {
@@ -433,11 +441,17 @@ function patchCases(): PatchCase[] {
         ),
         changes: {
           made: [],
-          params: [{ at: ['ab'], keys: ['links'], where: 'params' }],
+          params: [{ at: ['ab'], keys: ['links'], where: 'params', rewritten: ['links'] }],
           children: [[]],
           removed: [],
           moved: [{ from: ['a'], to: ['c'] }],
+          reordered: [{ at: [], kind: 'doc' }],
         },
+        classes: [
+          { class: 'relink', at: ['ab'], keys: ['links'], where: 'params' },
+          { class: 'rename', at: ['c'], was: ['a'] },
+          { class: 'order', at: [] },
+        ],
       },
     },
     {
@@ -460,6 +474,7 @@ function patchCases(): PatchCase[] {
     ...atomCases({ lang, leaf, box, doc, step, no }),
     ...remarkCases({ lang, leaf, box, doc, step, no }),
     ...rowCases({ lang, leaf, box, doc, step, no }),
+    ...classCases({ lang, leaf, box, doc, step, no }),
     {
       name: 'refs inside the moved subtree to itself move with it',
       root: doc(undefined, box('a', { link: '/a/x' }, leaf('x', { link: '/a' })), box('b', undefined)),
@@ -471,13 +486,18 @@ function patchCases(): PatchCase[] {
         changes: {
           made: [],
           params: [
-            { at: ['b', 'a'], keys: ['link'], where: 'params' },
-            { at: ['b', 'a', 'x'], keys: ['link'], where: 'params' },
+            { at: ['b', 'a'], keys: ['link'], where: 'params', rewritten: ['link'] },
+            { at: ['b', 'a', 'x'], keys: ['link'], where: 'params', rewritten: ['link'] },
           ],
           children: [[], ['b']],
           removed: [],
           moved: [{ from: ['a'], to: ['b', 'a'] }],
         },
+        classes: [
+          { class: 'relink', at: ['b', 'a'], keys: ['link'], where: 'params' },
+          { class: 'relink', at: ['b', 'a', 'x'], keys: ['link'], where: 'params' },
+          { class: 'reparent', at: ['b', 'a'], was: ['a'] },
+        ],
       },
     },
     {
@@ -512,6 +532,7 @@ function patchCases(): PatchCase[] {
         codes: ['repr.patch.dangling'],
         inverseNeeds: { allowRebind: true },
         changes: { made: [], params: [], children: [[]], removed: [['b']], moved: [] },
+        classes: [{ class: 'structural', at: ['b'], removed: true }],
       },
     },
     {
@@ -661,6 +682,10 @@ export function checkPatches(
     if (!r.inverse) continue;
     if (c.expect.changes && JSON.stringify(r.changes) !== JSON.stringify(c.expect.changes))
       fail(`the changes are ${JSON.stringify(r.changes)}`);
+    if (c.expect.classes) {
+      const classes = JSON.stringify(classifyChanges(r.changes, language ? { language } : {}));
+      if (classes !== JSON.stringify(c.expect.classes)) fail(`the classes are ${classes}`);
+    }
     if ('inverseNeeds' in c.expect && JSON.stringify(r.inverseNeeds) !== JSON.stringify(c.expect.inverseNeeds))
       fail(`the inverse needs ${JSON.stringify(r.inverseNeeds ?? {})}`);
     if ('refs' in c.expect && r.refs !== c.expect.refs) fail(`the refs are ${r.refs ?? 'absent'}`);

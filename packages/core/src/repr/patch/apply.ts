@@ -14,6 +14,7 @@ import { columnSpecAt } from '../schema/rows.js';
 import {
   type Changes,
   type Language,
+  type ParamChange,
   normalize,
   normalizeValue,
   type ValidateOptions,
@@ -58,7 +59,8 @@ import {
   type Step,
   siteKey,
 } from './refs.js';
-import { type Draft, type Normalizer, sameAddress, Work } from './work.js';
+import { sameAddress } from './paths.js';
+import { type Draft, type Normalizer, Work } from './work.js';
 
 const refuse = (...issues: Issue[]): PatchResult => ({ ok: false, issues });
 const issue = (code: PatchCode, message: string, path: TreePath) =>
@@ -120,7 +122,7 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
     after = root;
     next = revision;
   }
-  const changes = changed ? work.changes() : NoChanges;
+  let changes = changed ? work.changes() : NoChanges;
   const issues: Issue[] = [];
   const needs: { allowDangling?: true; allowRebind?: true } = {};
   let fixups: Op[] = [];
@@ -134,6 +136,7 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
     const links = linkIntegrity(after, work, live, changes, options);
     if (hasErrors(links.issues)) return refuse(...links.issues);
     issues.push(...links.issues);
+    if (links.unnamed.length) changes = namingNothing(changes, work, links.unnamed);
     // the allowances turned around: refs left dangling rebind on the way back, and the other way
     if (links.dangled) needs.allowRebind = true;
     if (links.rebound) needs.allowDangling = needs.allowRebind = true;
@@ -230,12 +233,14 @@ function linkIntegrity(
   live: LiveRefs,
   changes: Changes,
   options: ApplyOptions,
-): { issues: Issue[]; dangled: boolean; rebound: boolean } {
+): { issues: Issue[]; dangled: boolean; rebound: boolean; unnamed: LiveSite[] } {
   const oldPass = live.oldPass;
   const newPass = new RefPass(after, live.language, options.validate);
   const issues: Issue[] = [];
   let dangled = false;
   let rebound = false;
+  // refs a move rewrote that name no node now (their target removed after the move)
+  const unnamed: LiveSite[] = [];
 
   const report = (code: 'repr.patch.dangling' | 'repr.patch.rebound', message: string, s: LiveSite) => {
     const at = work.addressOf(s.holder);
@@ -285,6 +290,7 @@ function linkIntegrity(
         const was = isRefValue(old) ? live.runOf(old) : undefined;
         const before = !!was && names(oldPass, was, oldStep(h, s.step));
         const now = names(newPass, s.run, s.step);
+        if (!now) unnamed.push(s);
         if (!now && (before || !was)) report('repr.patch.dangling', 'The ref names no node', s);
         else if (now && !before) report('repr.patch.rebound', 'A ref that named no node names one now', s);
         else if (now && was && !s.step) {
@@ -309,7 +315,7 @@ function linkIntegrity(
       }
     }
   }
-  return { issues, dangled, rebound };
+  return { issues, dangled, rebound, unnamed };
 }
 
 /**
@@ -505,4 +511,31 @@ function restoringSets(
     });
   }
   return { fixups, dangling, rebinds };
+}
+
+/**
+ * `changes` with the keys of rewritten refs that name no node now out of `rewritten` (a relink names the node it named
+ * at another address; one whose node a later op removed is a value change). A ref no key names stays a keyless relink.
+ */
+function namingNothing(changes: Changes, work: Work, sites: readonly LiveSite[]): Changes {
+  const out = new Map<ParamChange, Set<string>>();
+  for (const s of sites) {
+    const at = work.addressOf(s.holder);
+    const [where, key] = s.rel;
+    if (!at || (where !== 'params' && where !== 'custom') || typeof key !== 'string') continue;
+    const p = changes.params.find((c) => c.where === where && sameAddress(c.at, at));
+    if (!p?.rewritten?.includes(key)) continue;
+    let keys = out.get(p);
+    if (!keys) out.set(p, (keys = new Set()));
+    keys.add(key);
+  }
+  if (!out.size) return changes;
+  const params = changes.params.map((p) => {
+    const gone = out.get(p);
+    if (!gone) return p;
+    const { rewritten, ...rest } = p;
+    const kept = rewritten!.filter((k) => !gone.has(k));
+    return kept.length ? { ...p, rewritten: kept } : rest;
+  });
+  return { ...changes, params };
 }

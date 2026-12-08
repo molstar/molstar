@@ -37,7 +37,8 @@ import { unionMember } from '../schema/validate.js';
 import { isAtomObject } from '../tree/values.js';
 import { patchFromNode, patchTarget } from './language.js';
 import type { Where } from './patch.js';
-import { type Draft, isUnder, siteKeyOf, Work, type WorkListener } from './work.js';
+import { isUnder } from './paths.js';
+import { type Draft, siteKeyOf, Work, type WorkListener } from './work.js';
 
 /** A ref's value: an address atom (a ref anywhere), or an address string in a slot a language types `ref`. */
 export type RefValue = string | AddressAtom;

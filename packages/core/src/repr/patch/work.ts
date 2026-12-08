@@ -10,14 +10,13 @@
 // root by structural sharing: an untouched subtree is the old object. The draft also gives the net `Changes` and
 // records each op's inverse against the state just before it.
 
-import type { Changes, ParamChange, RemarkChange } from '../schema/index.js';
+import type { Changes, ParamChange, RemarkChange, Reordered } from '../schema/index.js';
 import {
   type Address,
   type Column,
   IdHint,
   IdPattern,
   type Issue,
-  isColumn,
   isNode,
   isRecord,
   isReservedKey,
@@ -37,7 +36,7 @@ import {
   valuesEqual,
 } from '../tree/index.js';
 import { childIndex } from '../tree/select.js';
-import { isAtomObject } from '../tree/values.js';
+import { isUnder, nodeHeight, sameAddress, setIn, valueHeight } from './paths.js';
 import { type Op, type PatchCode, PatchIssues, type Place, type RemarkOp, type Where } from './patch.js';
 import { nodeRemarkOps, remark, remarkChanges } from './remark-ops.js';
 import { columnRowsOf, type Held, type KeyRows, seal, setRows, wholeKey } from './rows.js';
@@ -148,45 +147,6 @@ export interface Normalizer {
   value(kind: string, key: string, value: Value): Value;
   /** A `set-rows`'s values, typed by the column declared at `path` inside the param's value; undefined: none is. */
   column(kind: string, key: string, path: readonly (string | number)[], value: Value): Value | undefined;
-}
-
-export const isUnder = (a: Address, prefix: Address) => a.length >= prefix.length && prefix.every((s, i) => a[i] === s);
-
-export const sameAddress = (a: Address, b: Address) => a.length === b.length && isUnder(a, b);
-
-/** How many levels a value nests (lists, records and nodes count one each), or more than `budget` past it. */
-export function valueHeight(v: Value, budget: number): number {
-  if (typeof v !== 'object' || v === null || isAtomObject(v) || isColumn(v)) return 0;
-  if (isNode(v)) return nodeHeight(v, budget);
-  if (budget <= 0) return 1;
-  let h = 0;
-  const items = Array.isArray(v) ? v : Object.values(v as Params);
-  for (const x of items) {
-    h = Math.max(h, valueHeight(x, budget - 1));
-    if (h > budget - 1) return budget + 1;
-  }
-  return h + 1;
-}
-
-/**
- * A node's height, 1 for a leaf, its values' nesting counted; exact up to `budget`, and past it some number above it
- * (so a hostile depth costs no more than the bound).
- */
-export function nodeHeight(n: Node, budget: number): number {
-  if (budget <= 0) return 1;
-  let h = 0;
-  const parts: Value[] = [];
-  for (const r of [n.params, n.custom]) if (r) parts.push(...Object.values(r));
-  if (n.args) parts.push(...n.args);
-  for (const x of parts) {
-    h = Math.max(h, valueHeight(x, budget - 1));
-    if (h > budget - 1) return budget + 1;
-  }
-  for (const c of n.children ?? []) {
-    h = Math.max(h, nodeHeight(c, budget - 1));
-    if (h > budget - 1) return budget + 1;
-  }
-  return h + 1;
 }
 
 const isAddress = (a: unknown): a is Address => Array.isArray(a) && a.every((s) => typeof s === 'string');
@@ -659,13 +619,14 @@ export class Work {
     const params: ParamChange[] = [];
     const children: Address[] = [];
     const moved: { from: Address; to: Address }[] = [];
+    const reordered: Reordered[] = [];
     const remarks: RemarkChange[] = [];
     // a ref rewrite no key names (in a node's args, or in a node without an address): its nearest addressed ancestor,
-    // with no keys, unless that node has an entry already
+    // with no keys, or `relinked` on that node's entry when it has one
     const below = new Map<string, Address>();
     const walk = (d: Draft, address: Address | undefined, parentMade: boolean, anchor: Address) => {
       if (d.made && !parentMade && address) made.push(address);
-      if (d.relocated && d.oldAddress && address && !sameAddress(d.oldAddress, address))
+      if (d.relocated && d.oldAddress && address && !sameAddress(d.oldAddress, address) && !backHome(d))
         moved.push({ from: d.oldAddress, to: address });
       if (!d.made && d.origin) {
         // a remark op's path into args changes them in remarks only
@@ -685,11 +646,22 @@ export class Work {
           }
           if (!changed.length) continue;
           const rows = columnRowsOf(d, where, changed.sort());
-          if (address) params.push({ at: address, keys: changed, where, ...(rows ? { rows } : {}) });
+          const rewritten = rewrittenOnly(d, where, changed);
+          if (address)
+            params.push({
+              at: address,
+              keys: changed,
+              where,
+              ...(rewritten.length ? { rewritten } : {}),
+              ...(rows ? { rows } : {}),
+            });
           else unnamed = true;
         }
         if (unnamed) below.set(printAddress(anchor), anchor);
-        if (address && d.kids && kidsChanged(d)) children.push(address);
+        if (address && d.kids && kidsChanged(d)) {
+          children.push(address);
+          if (keptReordered(d)) reordered.push({ at: address, kind: d.kind });
+        }
       }
       if (d.kids)
         for (const k of d.kids) {
@@ -699,8 +671,13 @@ export class Work {
     };
     walk(this.root.draft, [], false, []);
     if (below.size) {
-      const has = new Set(params.map((p) => printAddress(p.at)));
-      for (const [k, at] of below) if (!has.has(k)) params.push({ at, keys: [], where: 'params' });
+      const has = new Map<string, number>();
+      for (let i = params.length - 1; i >= 0; i--) has.set(printAddress(params[i].at), i);
+      for (const [k, at] of below) {
+        const i = has.get(k);
+        if (i === undefined) params.push({ at, keys: [], where: 'params' });
+        else params[i] = { ...params[i], relinked: true };
+      }
     }
     const removed: Address[] = [];
     const collect = (d: Draft, cover: Address | undefined) => {
@@ -712,7 +689,15 @@ export class Work {
       if (d.kids) for (const k of d.kids) collect(k, c);
     };
     for (const g of this.gone) collect(g.draft, g.cover);
-    return { made, params, children, removed, moved, ...(remarks.length ? { remarks } : {}) };
+    return {
+      made,
+      params,
+      children,
+      removed,
+      moved,
+      ...(reordered.length ? { reordered } : {}),
+      ...(remarks.length ? { remarks } : {}),
+    };
   }
 }
 
@@ -724,30 +709,50 @@ function kidsChanged(d: Draft): boolean {
   return false;
 }
 
-/** `value` with the leaf at `path` (keys and list indices) set to `leaf`; the same object when nothing changes. */
-export function setIn(value: Value, path: TreePath, leaf: Value): Value {
-  if (!path.length) return Object.is(value, leaf) ? value : leaf;
-  const [head, ...rest] = path;
-  if (Array.isArray(value) && typeof head === 'number') {
-    const next = setIn(value[head], rest, leaf);
-    if (next === value[head]) return value;
-    const out = [...value];
-    out[head] = next;
-    return out;
+// What change classes read (_spec/README.md "Patches", Change classes)
+
+/**
+ * Whether a relocated draft is back under its own old parent (by lineage: the draft of its old address) with its old
+ * id: its address moved with its parent's, so it is no move of its own (`Changes.moved` is net).
+ */
+function backHome(d: Draft): boolean {
+  const old = d.oldAddress!;
+  const p = d.parent?.oldAddress;
+  return !!p && d.id === old[old.length - 1] && p.length === old.length - 1 && isUnder(old, p);
+}
+
+/** The keys among a draft's changed ones no op changed: neither set nor unset (`byOp`) nor written by `set-rows`. */
+function rewrittenOnly(d: Draft, where: Where, changed: readonly string[]): string[] {
+  return changed.filter((k) => {
+    const site = siteKeyOf(where, k);
+    return !d.byOp?.has(site) && !d.columnRows?.has(site);
+  });
+}
+
+/**
+ * Whether a draft's kept kids (its origin's children, under it still, renamed or not: their old address one level
+ * below its own) are in another relative order than in its origin: read from its kids alone, nothing below them.
+ */
+function keptReordered(d: Draft): boolean {
+  const old = d.oldAddress;
+  if (!old) return false;
+  let position: Map<string, number> | undefined;
+  let last = -1;
+  for (const k of d.kids!) {
+    const o = k.oldAddress;
+    if (!o || o.length !== old.length + 1 || !isUnder(o, old)) continue;
+    if (!position) {
+      position = new Map();
+      const before = d.origin!.children ?? [];
+      for (let i = 0; i < before.length; i++) {
+        const id = before[i].id;
+        if (id !== undefined && !position.has(id)) position.set(id, i);
+      }
+    }
+    const i = position.get(o[o.length - 1]);
+    if (i === undefined) continue;
+    if (i < last) return true;
+    last = i;
   }
-  if (
-    typeof value === 'object' &&
-    value !== null &&
-    !isAtomObject(value) &&
-    !isColumn(value) &&
-    typeof head === 'string'
-  ) {
-    // a record, or a node in a slot (its params, args and children are read the same way)
-    const rec = value as unknown as Record<string, Value>;
-    const inner = Object.hasOwn(rec, head) ? rec[head] : undefined;
-    if (inner === undefined) return value;
-    const next = setIn(inner, rest, leaf);
-    return next === inner ? value : ({ ...rec, [head]: next } as Value);
-  }
-  return value;
+  return false;
 }

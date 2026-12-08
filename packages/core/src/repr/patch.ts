@@ -10,6 +10,12 @@
 // package's wildcard export; its conformance suite is `@molstar/core/repr/patch/conformance`.
 
 export { applyPatch } from './patch/apply.js';
+export {
+  type ChangeClass,
+  type ClassedChange,
+  type ClassifyOptions,
+  classifyChanges,
+} from './patch/classes.js';
 export { diff } from './patch/diff.js';
 export { type Conflict, type ConflictKind, type MergeOptions, type MergeResult, merge3 } from './patch/merge.js';
 export { AnyPatchLanguage, patchFromNode, patchLanguage, patchToNode } from './patch/language.js';
@@ -27,6 +33,7 @@ export {
   type Place,
   type RemarkChange,
   type RemarkOp,
+  type Reordered,
   type RemoveOp,
   type ReplaceOp,
   type RowSet,

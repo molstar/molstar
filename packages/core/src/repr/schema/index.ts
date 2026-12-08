@@ -14,7 +14,7 @@ export {
   type LanguageCode,
   LanguageIssues,
 } from './check.js';
-export type { Changes, ColumnRows, ParamChange, RemarkChange, RowSet, Where } from './changes.js';
+export type { Changes, ColumnRows, ParamChange, RemarkChange, Reordered, RowSet, Where } from './changes.js';
 export { languageToMarkdown, signature, withDefaults } from './docs.js';
 export {
   type ArgSpec,

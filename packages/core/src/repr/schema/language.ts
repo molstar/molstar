@@ -128,6 +128,11 @@ export interface KindSpec {
    * error here).
    */
   readonly fallbackParam?: string;
+  /**
+   * Whether its children's order is meaning (a sequence's items, a story's steps): a reorder under it is a structural
+   * change, not an `order` one (`classifyChanges` with the language). Default false: children are a set by id.
+   */
+  readonly ordered?: boolean;
 }
 
 export interface Language {

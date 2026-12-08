@@ -219,7 +219,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **A language is plain data** (`Language`: `id`, `version`, `doc`, `root`, `kinds`); `defineLanguage<const L>` checks
   it (`checkLanguage`) and throws on a broken one: a programmer error. Its type gives the builder's types.
 - **Kinds**: `doc`, `parents`, `ids`, `params`, `data` (a data form's positionals), `fallback` (what a reader without
-  the kind uses; documented, not acted on yet).
+  the kind uses; documented, not acted on yet), `ordered` (its children's order is meaning: a reorder under it is a
+  structural change class, Patches; default false, children a set by id, so a reorder is `order` and rebuilds nothing).
 - **Param types**: `string`, `number`, `integer`, `boolean`, `list`, `record`, `map`, `union`, `node` (a slot, its
   language by id, resolved late), `ref` (an address word, or a bare id with `in`), `any`, the atom objects' and the
   delta:
@@ -608,15 +609,50 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **`Changes`** (declared in `repr/schema`, re-exported here) is net: one entry a node whatever ops reached it; `made`
   and `children` in the new root, `removed` in the old (the top of each removed subtree, and a node moved into it from
   elsewhere at its own old address), `moved` from old to new; a made node is not also in `params` or `children`; a node
-  removed after other ops changed it is only in `removed`; a reorder is in `children` only; ref rewrites are `params`
-  (or custom keys). A key `set-rows` alone changed has `rows` in its entry (`ParamChange.rows`, `ColumnRows` a column:
-  its key, path, and the union of the rows written, by `OrderedSet` inside the apply, as a range or sorted rows); a key
-  an op set, unset or rewrote whole, before or after, is in `keys` alone. A rewrite no key names (in a node's args, or
-  in a node without an address) is an entry at the nearest addressed node with no keys, unless that node has one
-  already. `remarks` (absent when none): the nodes not made whose remark list changed, in the new root, `{ at }` or
-  `{ at, path }` for a node in its values (a `set` that changed only the remarks inside a value: `[where, key]`; a
-  remark op's path into a key a later `set` or `unset` wrote is not one). Nothing else moves for a remark-only patch:
-  validation, link integrity and the validators see no change.
+  removed after other ops changed it is only in `removed`; a reorder is in `children`, never `moved`; ref rewrites are
+  `params` (or custom keys). `reordered` (absent when none): the parents whose kept children (under them in both roots,
+  renamed or not) changed their relative order, `{ at, kind }` in the new root, each in `children` too; membership alone
+  (an insert, a remove, a move in or out) is no reorder. `ParamChange.rewritten` (absent when none): the keys of `keys`
+  only a ref rewrite changed, no `set`, `unset` or `set-rows` (a key set before or after its rewrite is not one), and
+  whose refs a rewrite changed all name a node at the end (one whose node a later op removed is a value change: link
+  integrity reads it). Both are recorded by the draft from the nodes it touched (a parent's kept kids against its
+  origin's child ids), never a walk of the tree. A key `set-rows` alone changed has `rows` in its entry
+  (`ParamChange.rows`, `ColumnRows` a column: its key, path, and the union of the rows written, by `OrderedSet` inside
+  the apply, as a range or sorted rows); a key an op set, unset or rewrote whole, before or after, is in `keys` alone. A
+  rewrite no key names (in a node's args, or in a node without an address) is an entry at the nearest addressed node
+  with no keys, or, when that node has an entry already, `relinked: true` on it. `moved` is net: a node back under its
+  old parent (by lineage) with its old id is no move, whatever address its parent's move gave it. `remarks` (absent when
+  none): the nodes not made whose remark list changed, in the new root, `{ at }` or `{ at, path }` for a node in its
+  values (a `set` that changed only the remarks inside a value: `[where, key]`; a remark op's path into a key a later
+  `set` or `unset` wrote is not one). Nothing else moves for a remark-only patch: validation, link integrity and the
+  validators see no change.
+- **Change classes** (`classifyChanges(changes, { language? })`, `patch/classes.ts`): what kind of change, read from
+  `Changes` alone in time proportional to them, so every holder that redoes the least after a patch reads the same
+  classes. `ClassedChange`: `{ class, at, was?, keys?, where?, rows?, removed? }`, in this order of `Changes`:
+  - `structural`: each node made (`made`) and each removed (`removed`, at its old address, `removed: true`): rebuild
+    there. A node removed and another made at its address are two entries, told apart by `removed`. A node replaced and
+    moved is one entry with `was`, its old address, and no move of its own: a holder drops the old state and rebuilds
+    once.
+  - `value`: a `params` entry's keys an op changed (`keys` but `rewritten`), with `where` and its `rows`.
+  - `relink`: its `rewritten` keys (what they name is the same node at another address: re-key, recompute nothing); an
+    entry of no keys or `relinked` (a rewrite in args or below a node without an address) is a keyless relink, no `keys`
+    named and no `where`. Never one key in both. A keyless relink stays one when its ref names nothing at the end
+    (`Changes` cannot say which ref).
+  - `rename` and `reparent`, each `moved` entry at its new address, `was` its old: a rename when the old parent,
+    followed through the nearest of its own or its ancestors' moves (none when one nearer was removed), is the new
+    parent and nothing between that move's new address and the parent was made (a replaced parent is itself, by lineage;
+    a parent inside a replaced node's new content is another; what sits above the move's new address says nothing of
+    it); else a reparent (what it inherits is the holder's to read).
+  - `order`: each `reordered` parent; `structural` instead when the language given declares its kind `ordered` (Schema).
+  - `remark`: each node in `remarks`, once (its own list and its values' at once).
+
+  One entry a node, class and `where`; a parent in `children` only for its children's sake has none. `diff` infers no
+  move across parents and no rename, so its patches (and `merge3`'s changes) class such a change `structural`, with a
+  `value` for a ref it sets, where the written patch would class `reparent` and `relink`. Measured: on `scale.test.ts`'s
+  spec, 10 renames and 10 reorders, 30 classes, about 0.005 ms (bound 0.1 ms, `classes.test.ts`). A node moved away from
+  an address and another put back at it (its old parent removed, a new one inserted) is no move in `Changes`: the same
+  address.
+
 - **The inverse's restoring sets**: every ref the inverse's moves would take along without the forward patch having
   rewritten it gets a `set` of its key's old value at the end of the inverse. Each ref is followed from where the
   inverse has it (the new root, the op restoring its key, or the content a remove or replace restores, by lineage)
@@ -655,20 +691,21 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   language (memoized; id `<id>.patch`, embedded nodes slots of the language); `AnyPatchLanguage` over none (embedded
   nodes `any`). `patchFromNode` reads it back, a malformed op `repr.patch.op` at its path.
 - **The conformance suite** (`patch/conformance.ts`, `@molstar/core/repr/patch/conformance`; the atom cases in
-  `conformance-atoms.ts`, `set-rows`'s in `conformance-rows.ts`: every element type dense and sparse, paths, refusals):
-  `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with a language is written as text
-  reads and checked on its roots normalized (a ref slot's address string its atom). It checks the result and its codes
-  as expected, the root by hash, the `changes`, `inverseNeeds` and `refs` where a case gives them, the caller's root
-  unchanged, and every inverse giving the root back applied with its `inverseNeeds` only (the case's allowances
-  stripped). A language runs it with its own cases.
+  `conformance-atoms.ts`, `set-rows`'s in `conformance-rows.ts`: every element type dense and sparse, paths, refusals;
+  the change classes' in `conformance-classes.ts`: each class, an ordered kind, and the sequences that must land in one
+  class): `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with a language is written as
+  text reads and checked on its roots normalized (a ref slot's address string its atom). It checks the result and its
+  codes as expected, the root by hash, the `changes`, their `classes` (with the case's language), `inverseNeeds` and
+  `refs` where a case gives them, the caller's root unchanged, and every inverse giving the root back applied with its
+  `inverseNeeds` only (the case's allowances stripped). A language runs it with its own cases.
 
 ## Merge
 
 `merge3(base, ours, theirs, options)` in `repr/patch` (`patch/merge.ts`): three-way, by node identity.
 
 - **Only `ok: true` has a `root`**, with `changes` the net change from ours to it (`Changes`, so a holder recompiles
-  only what the merge changed). `ok: false` has the `conflicts` and a `partial`. Why: a caller cannot commit a merge and
-  ignore its conflicts by accident.
+  only what the merge changed; the merged apply's, `reordered` and `rewritten` included). `ok: false` has the
+  `conflicts` and a `partial`. Why: a caller cannot commit a merge and ignore its conflicts by accident.
 - **Keyed by node**: `diff(base, ours)` and `diff(base, theirs)`, each change keyed by the address in the base it
   touches: a set's key on its node, a remove's or replace's node, an insert's new node, a reorder's parent. `diff`
   infers no move across parents and no rename, so every address it writes stands in the base, and in the other side
@@ -732,12 +769,18 @@ trees and a pair with remarks, unasserted). Patches: the conformance suite, net 
 paths, the patch tree's round trip, and diff's three laws as seeded property tests (without a language, and with one on
 valid trees with dangling and rebinding allowed, and over trees with remarks); the child index; no change decided by
 revision at each site. Refs as atoms, with and without a language: normalization and the codecs' plain refs, the index,
-rewrites (custom data, `any`, data forms' args) and their inverses, link integrity and merge. `set-rows`: its
-conformance cases, copy once (hashed and compared between ops), the no-op, normalization, validation of the written
-rows, `ColumnRows`, its patch tree through every codec (CBOR included), and 1,000 rows into a 10^7-row column (heavy: a
-copy and a hash with a margin, copies and hashes counted, a category's ten writes within 1.5 times one; 10^4 rows quick,
-copies counted across writes, a set of another key and a move); its cases with a remove, a move, a rename a ref in the
-key follows, a remark into the key, and one column object at two places. Merge: its laws as seeded property tests
-(`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without conflicts up to one-side
-siblings' order, every `partial` valid; by revision over trees with remarks), every conflict kind both ways round,
-dependents, placement, orders, `invalid`, a rebase, and its result consumed by `applyPatch` and `diff`.
+rewrites (custom data, `any`, data forms' args) and their inverses, link integrity and merge. Change classes: the
+conformance cases that state their changes and their own, `classifyChanges` on hand-made `Changes`, `reordered` and
+`rewritten` per op sequence, the sequences that once misclassed, and a seeded property test against an oracle that walks
+both roots by a lineage id in custom data and reads the op log for the keys an op wrote and the rows `set-rows` wrote
+(refs in params, anonymous children and args, a custom key, a column; a container inserted and a node moved in and
+renamed, a move out and back, a replace then a move, an insert then a remove; with and without a language; a few seeds
+quick, 600 medium). `set-rows`: its conformance cases, copy once (hashed and compared between ops), the no-op,
+normalization, validation of the written rows, `ColumnRows`, its patch tree through every codec (CBOR included), and
+1,000 rows into a 10^7-row column (heavy: a copy and a hash with a margin, copies and hashes counted, a category's ten
+writes within 1.5 times one; 10^4 rows quick, copies counted across writes, a set of another key and a move); its cases
+with a remove, a move, a rename a ref in the key follows, a remark into the key, and one column object at two places.
+Merge: its laws as seeded property tests (`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`,
+symmetry without conflicts up to one-side siblings' order, every `partial` valid; by revision over trees with remarks),
+every conflict kind both ways round, dependents, placement, orders, `invalid`, a rebase, and its result consumed by
+`applyPatch` and `diff`.
