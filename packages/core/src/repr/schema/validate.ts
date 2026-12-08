@@ -30,7 +30,7 @@ import {
   type TreePath,
   type Value,
 } from '../tree/index.js';
-import { childIndex } from '../tree/address.js';
+import { childIndex } from '../tree/select.js';
 import type { Changes } from './changes.js';
 import type {
   ColumnSpec,

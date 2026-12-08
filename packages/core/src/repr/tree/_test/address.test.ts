@@ -20,7 +20,7 @@ import {
   resolveAddress,
   selectAddress,
 } from '../index.js';
-import { ChildIndexThreshold, childIndex } from '../address.js';
+import { ChildIndexThreshold, childIndex } from '../select.js';
 
 const print = (p: AddressPattern) => printAddress(p.segments, p.subtree);
 
