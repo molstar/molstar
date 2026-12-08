@@ -30,8 +30,8 @@ overrides by relative address and a bounded expansion, from the Provisional desi
   against a language's written cases, and moves the design out of Provisional.
 - SPLIT first (the authors, 2026-12-08: "split refs.ts under 800 lines during slice-2"): `patch/refs.ts` (983
   lines) split along its seams with no behaviour change, the tests unchanged the proof, before RELATIVE reads it.
-- Then RELATIVE (the address grammar and atoms every later lane reads), then DEFS, then EXPAND. DEFS
-  and EXPAND share `schema/` and cannot run at once.
+- Then RELATIVE (the address grammar and atoms every later lane reads), then DEFS-SCHEMA, then DEFS-INTEGRITY,
+  then EXPAND, one after another: each builds on the one before.
 
 ## Done when
 
@@ -126,3 +126,9 @@ detail inside the agreed design): `exposes` read by its role on a body root, nev
 instance skeleton in `schema` while its dry run is over ids; an exposed step ends an override's address; an unresolved
 use a warning; `atoms.md`'s stored-patch line names the override language. The fallback body and the memo in
 `packages/core/TODO.md`.
+
+Re-planned 2026-12-08: the design's re-review (N1–N3 must-fix, S1–S15) settled by the orchestrator inside the agreed
+rules and applied (768399494); DEFS split in DEFS-SCHEMA and DEFS-INTEGRITY. The revision's four invented rules
+confirmed: a relative `at` in a stored patch `repr.patch.op`; `Expansion.exposed` keyed by the ref's canonical text; no
+relative ref in content without an address (the slot-holder rule dropped); `usesOf` gives a slot-held use by its
+holder's address. RELATIVE starts beside the design's last check: D2 and D7 were not reopened by it.
