@@ -37,7 +37,7 @@ import { unionMember } from '../schema/validate.js';
 import { isAtomObject } from '../tree/values.js';
 import { patchFromNode, patchTarget } from './language.js';
 import type { Where } from './patch.js';
-import { type Draft, isUnder, Work, type WorkListener } from './work.js';
+import { type Draft, isUnder, siteKeyOf, Work, type WorkListener } from './work.js';
 
 /** A ref's value: an address atom (a ref anywhere), or an address string in a slot a language types `ref`. */
 export type RefValue = string | AddressAtom;
@@ -51,7 +51,7 @@ export const refText = (v: RefValue): string => (typeof v === 'string' ? v : v.t
  * writes, is one such key.
  */
 export function siteKey(rel: TreePath): string {
-  return rel[0] === 'params' ? String(rel[1]) : `${rel[0]}\u0000${rel[1]}`;
+  return siteKeyOf(rel[0] as Where | 'args', rel[1]);
 }
 
 /** A site key read back: where it is in its node and its key there (an arg's index for `args`). */
@@ -790,10 +790,12 @@ export class LiveRefs implements WorkListener {
   private readonly overlay = new Map<Draft, Map<string, LiveSite[]>>();
   private readonly byFirst = new Map<string, Set<LiveSite>>();
   private overlayPass?: RefPass;
+  /** How many refs the moves rewrote. */
+  rewritten = 0;
 
   constructor(
     readonly work: Work,
-    readonly language: Language,
+    readonly language: Language | undefined,
     readonly options: ValidateOptions | undefined,
   ) {}
 
@@ -819,13 +821,21 @@ export class LiveRefs implements WorkListener {
     return (this.overlayPass ??= new RefPass(() => this.work.finalize(), this.language, this.options));
   }
 
+  /** A key of a draft changed (a site key): its sites derived again. */
   key(d: Draft, key: string) {
     if (d.origin && !d.made)
       (this.superseded.get(d.origin) ?? this.superseded.set(d.origin, new Set()).get(d.origin)!).add(key);
     this.drop(d, key);
-    const v = d.params ? own(d.params, key) : undefined;
-    if (v === undefined) return;
-    this.pass.walkKey(d.kind, key, v, (rel, value, step) => this.add(d, rel, value, step));
+    const k = keyOfSite(key);
+    const emit: Emit = (rel, value, step) => this.add(d, rel, value, step);
+    if (k.where === 'args') {
+      const v = d.args?.[Number(k.key)];
+      if (v !== undefined) this.pass.walkArg(d.kind, Number(k.key), v, emit);
+      return;
+    }
+    const record = d[k.where];
+    const v = record ? own(record, k.key) : undefined;
+    if (v !== undefined) this.pass.walkKey(d.kind, k.key, v, emit, k.where);
   }
 
   made(d: Draft) {
@@ -839,7 +849,7 @@ export class LiveRefs implements WorkListener {
     const runs = parsedRuns(value);
     if (!runs) return;
     const site: LiveSite = { holder, rel, value, run: runs[0], runs, ...(step ? { step } : {}) };
-    const key = String(rel[1]);
+    const key = siteKey(rel);
     let byKey = this.overlay.get(holder);
     if (!byKey) this.overlay.set(holder, (byKey = new Map()));
     let list = byKey.get(key);
@@ -861,8 +871,7 @@ export class LiveRefs implements WorkListener {
 
   /** The draft a base site's node is now, or undefined (removed, made over, or its key changed). */
   private locate(s: Site): Draft | undefined {
-    const key = s.rel[1];
-    if (typeof key === 'string' && this.superseded.get(s.node)?.has(key)) return undefined;
+    if (this.superseded.get(s.node)?.has(siteKey(s.rel))) return undefined;
     let anchor = s.anchor;
     for (const m of this.work.moves) if (isUnder(anchor, m.from)) anchor = [...m.to, ...anchor.slice(m.from.length)];
     const at = this.work.find(anchor);
@@ -910,16 +919,16 @@ export class LiveRefs implements WorkListener {
     return out;
   }
 
-  /** `from` moved to `to`: every live ref under it rewritten, its key's sites derived again. */
+  /** `from` moved to `to`: every live ref under it rewritten (a string as a string, an atom as an atom), its key's sites derived again. */
   move(from: Address, to: Address) {
     const keys = new Map<Draft, Set<string>>();
     for (const s of this.under(from)) {
       const next = rewriteRef(s.value, from, to);
-      if (next === s.value) continue;
-      this.work.rewrite(s.holder, s.rel, next);
+      if (next === s.value || !this.work.rewrite(s.holder, s.rel, next)) continue;
+      this.rewritten++;
       let set = keys.get(s.holder);
       if (!set) keys.set(s.holder, (set = new Set()));
-      set.add(String(s.rel[1]));
+      set.add(siteKey(s.rel));
     }
     for (const [d, set] of keys) for (const k of set) this.key(d, k);
   }

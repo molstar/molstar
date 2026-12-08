@@ -17,8 +17,8 @@ import {
   patchLanguage,
   patchToNode,
 } from '../../patch.js';
-import { validate } from '../../schema/index.js';
-import { hashNode, type Issue, type Node, type Value } from '../../tree/index.js';
+import { normalize, validate } from '../../schema/index.js';
+import { address, hashNode, type Issue, type Node, type Value } from '../../tree/index.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
 import { longestIncreasing } from '../diff.js';
 
@@ -32,6 +32,8 @@ const box = (id: string, params: Node['params'] | undefined, ...children: Node[]
 const doc = (...children: Node[]): Node => ({ kind: 'doc', children });
 const languages = (id: string) => (id === 'pc.patch' ? patchLanguage(PC) : undefined);
 const lang: ApplyOptions = { language: PC, validate: { languages } };
+/** A tree as read: its refs address atoms (a patch with a language holds on normalized trees). */
+const norm = (n: Node): Node => normalize(PC, n, { languages });
 
 function applied(root: Node, patch: Patch, options?: ApplyOptions) {
   const r = applyPatch(root, patch, options);
@@ -121,8 +123,23 @@ describe('repr/patch: Changes are net', () => {
   });
 });
 
+describe('repr/patch: refs rewritten as they are spelled', () => {
+  it('a string ref in a typed slot of a tree not normalized stays a string; an atom stays an atom', () => {
+    const root = doc(box('a', undefined, leaf('x')), box('r', { link: '/a/x', links: [address('/a'), '/a/x'] }));
+    const r = applied(root, { ops: [{ op: 'move', at: ['a'], parent: [], place: { last: true }, rename: 'c' }] }, lang);
+    expect(r.root.children![0].params).toEqual({ link: '/c/x', links: [address('/c'), '/c/x'] });
+    expect(r.refs).toBeUndefined();
+    // without a language the strings are text: the atom alone follows, and the result says so
+    const bare = applied(root, { ops: [{ op: 'move', at: ['a'], parent: [], place: { last: true }, rename: 'c' }] });
+    expect(bare.root.children![0].params).toEqual({ link: '/a/x', links: [address('/c'), '/a/x'] });
+    expect(bare.refs).toBe('rewritten');
+    expect(applied(root, { ops: [{ op: 'set', at: ['a'], key: 'label', value: 'L' }] }).refs).toBe('not-rewritten');
+  });
+});
+
 describe('repr/patch: the inverse, with what it needs only', () => {
-  const back = (root: Node, patch: Patch, options: ApplyOptions) => {
+  const back = (written: Node, patch: Patch, options: ApplyOptions) => {
+    const root = norm(written);
     const r = applied(root, patch, options);
     const undo = applyPatch(r.root, r.inverse!, { ...lang, ...r.inverseNeeds });
     expect(undo.ok && hashNode(undo.root)).toBe(hashNode(root));
@@ -338,7 +355,7 @@ describe('repr/patch: the inverse, with what it needs only', () => {
       ['repr.patch.rebound', ['children', 1, 'params', 'link']],
     ]);
     const r = back(tree, patch, { ...lang, allowRebind: true });
-    expect(r.root.children![1].params).toEqual({ link: '/b/y', links: ['/b/y'] });
+    expect(r.root.children![1].params).toEqual({ link: address('/b/y'), links: [address('/b/y')] });
   });
 
   it("the inverse's moves never drag a ref the forward patch did not rewrite", () => {
@@ -642,7 +659,8 @@ describe('repr/patch: the laws of diff (seeded)', () => {
 
   it('with a language, on valid trees, with dangling and rebinding allowed', () => {
     const options: ApplyOptions = { ...lang, allowDangling: true, allowRebind: true, maxOps: Number.POSITIVE_INFINITY };
-    for (const [a, b] of pairs(200, 11)) {
+    for (const [x, y] of pairs(200, 11)) {
+      const [a, b] = [norm(x), norm(y)];
       expect(validate(PC, a).filter((i) => i.severity === 'error')).toEqual([]);
       expect(validate(PC, b).filter((i) => i.severity === 'error')).toEqual([]);
       const r = applied(a, diff(a, b), options);
@@ -656,7 +674,7 @@ describe('repr/patch: the laws of diff (seeded)', () => {
   it('a patch and its inverse, with a move that rewrites refs', () => {
     const r = rng(3);
     for (let i = 0; i < 100; i++) {
-      const a = randomTree(r, refs);
+      const a = norm(randomTree(r, refs));
       const kids = a.children ?? [];
       if (kids.length < 2) continue;
       const from = kids[0].id!;

@@ -65,7 +65,10 @@ export interface Patch {
 export type PatchValidator = (before: Node, after: Node, changes: Changes) => readonly Issue[];
 
 export interface ApplyOptions {
-  /** With a language, a patch is normalized, its refs follow moves, and it is validated and checked for links. */
+  /**
+   * With a language, a patch is normalized, its refs follow moves, and it is validated and checked for links. Without
+   * one, its address atoms still follow moves (a string is a ref only in a slot a language types).
+   */
   readonly language?: Language;
   /** The slots' languages and the units hook, as validation and normalization take them. */
   readonly validate?: ValidateOptions;
@@ -90,10 +93,13 @@ export type PatchResult =
       readonly inverse?: Patch;
       /** What applying the inverse needs: the allowances this patch used, turned around. */
       readonly inverseNeeds?: { readonly allowDangling?: true; readonly allowRebind?: true };
-      /** The net difference, ref rewrites included as `params`. */
+      /** The net difference, ref rewrites included as `params` (or custom keys). */
       readonly changes: Changes;
-      /** Said once when there was no language to rewrite refs with. */
-      readonly refs?: 'not-rewritten';
+      /**
+       * Said when there was no language: `rewritten` when a move rewrote address atoms, else `not-rewritten` (string
+       * refs in typed slots, which only a language finds, never are).
+       */
+      readonly refs?: 'rewritten' | 'not-rewritten';
       /** Warnings and infos. */
       readonly issues: readonly Issue[];
     }

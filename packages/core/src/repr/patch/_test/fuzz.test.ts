@@ -5,17 +5,30 @@
  */
 
 // Law 3 over seeded multi-op patches with refs and a language: whatever a patch does (sets of refs, inserts, removes,
-// moves and renames that rewrite refs, replaces), its inverse applied with what it needs only gives the root back.
-// Short in the quick lane, long in the heavy one.
+// moves and renames that rewrite refs, replaces), its inverse applied with what it needs only gives the root back. The
+// trees are normalized (typed refs are address atoms); atoms in custom data and an `any` param ride along, drawn from
+// a second generator so the first one's cases stay what they were. Short in the quick lane, long in the heavy one.
 
 import { describe, expect, it } from 'vitest';
 import { type ApplyOptions, applyPatch, type Op, type Patch, patchLanguage, patchToNode } from '../../patch.js';
-import { type Address, hashNode, type Node, resolveAddress, type Value } from '../../tree/index.js';
+import { normalize } from '../../schema/index.js';
+import { type Address, address, hashNode, isColumn, type Node, resolveAddress, type Value } from '../../tree/index.js';
+import { isAtomObject } from '../../tree/values.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
 import { freshRefIndex, peekIndex, type RefIndex, refIndexOf, type Site } from '../refs.js';
 
 const languages = (id: string) => (id === 'pc.patch' ? patchLanguage(PC) : undefined);
 const lang: ApplyOptions = { language: PC, validate: { languages } };
+
+/** A deep copy that keeps the atom objects (immutable; `structuredClone` would drop their classes). */
+function clone<T extends Value>(v: T): T {
+  if (typeof v !== 'object' || v === null || isAtomObject(v)) return v;
+  if (isColumn(v)) return (v as unknown as { slice(): T }).slice();
+  if (Array.isArray(v)) return v.map(clone) as T;
+  const out: Record<string, Value> = {};
+  for (const k of Object.keys(v)) out[k] = clone((v as Record<string, Value>)[k]);
+  return out as T;
+}
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -83,6 +96,8 @@ function expectSameIndex(derived: RefIndex, root: Node) {
  */
 function fuzz(cases: number, seed: number, derived = false) {
   const r = rng(seed);
+  // the atoms outside typed slots: their own generator, so `r` draws what it did before them
+  const r2 = rng(seed + 1000);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   const refTo = (root: Node) => {
     const all = nodes(root);
@@ -99,7 +114,12 @@ function fuzz(cases: number, seed: number, derived = false) {
     if (r() < 0.3) p.label = pick(['x', 'y']);
     // a stored patch (derived mode): its typed `set` reads the root, so its sites depend on it
     if (derived && kind === 'box' && r() < 0.25) p.step = stepOf(root);
+    if (kind === 'box' && r2() < 0.2) p.extra = { at: [address(refTo2(root))] };
     return Object.keys(p).length ? p : undefined;
+  };
+  const refTo2 = (root: Node) => {
+    const all = nodes(root);
+    return r2() < 0.8 && all.length ? text(all[Math.floor(r2() * all.length)]) : `/${Ids[Math.floor(r2() * 4)]}`;
   };
   // a stored patch; at the top, one whose insert may hold a stored patch of its own (resolved from that op's state)
   const stepOf = (root: Node, nest = true): Node => {
@@ -141,13 +161,22 @@ function fuzz(cases: number, seed: number, derived = false) {
     const withRefs = (n: Node): Node => ({
       ...n,
       ...(n.kind === 'doc' ? {} : { params: params(root, n.kind as 'box' | 'leaf') }),
+      ...(n.kind !== 'doc' && r2() < 0.2 ? { custom: { see: address(refTo2(root)) } } : {}),
       ...(n.children ? { children: n.children.map(withRefs) } : {}),
     });
-    return withRefs(root);
+    return normalize(PC, withRefs(root), { languages });
   };
   const op = (root: Node): Op | undefined => {
     const all = nodes(root);
     const bx = boxes(root);
+    if (all.length && r2() < 0.1)
+      return {
+        op: 'set',
+        at: all[Math.floor(r2() * all.length)],
+        key: 'see',
+        value: address(refTo2(root)),
+        where: 'custom',
+      };
     const roll = r();
     if (roll < 0.25 && all.length) return { op: 'set', at: pick(all), key: 'link', value: refTo(root) };
     if (roll < 0.35 && all.length) return { op: 'unset', at: pick(all), key: 'link' };
@@ -196,10 +225,10 @@ function fuzz(cases: number, seed: number, derived = false) {
     }
     const patch: Patch = { ops };
     const allow = { allowDangling: r() < 0.5 || undefined, allowRebind: r() < 0.5 || undefined };
-    const before = hashNode(structuredClone(root));
+    const before = hashNode(clone(root));
     if (derived) refIndexOf(root, PC, lang.validate);
     const res = applyPatch(root, patch, { ...lang, ...allow });
-    expect(hashNode(structuredClone(root))).toBe(before);
+    expect(hashNode(clone(root))).toBe(before);
     if (!res.ok || !res.inverse) continue;
     applied++;
     const back = applyPatch(res.root, res.inverse, { ...lang, ...res.inverseNeeds });
@@ -213,7 +242,7 @@ function fuzz(cases: number, seed: number, derived = false) {
         expectSameIndex(next!, back.root);
       }
       // link integrity over the derived index and over none
-      const alone = applyPatch(structuredClone(res.root), res.inverse, { ...lang, ...res.inverseNeeds });
+      const alone = applyPatch(clone(res.root), res.inverse, { ...lang, ...res.inverseNeeds });
       expect(alone.ok, `case ${c}`).toBe(back.ok);
       if (alone.ok && back.ok) {
         expect(hashNode(alone.root)).toBe(hashNode(back.root));

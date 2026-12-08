@@ -25,7 +25,17 @@ import {
   patchLanguage,
   patchToNode,
 } from '../../patch.js';
-import { type Address, hashNode, type Issue, type Node, resolveAddress, type Value } from '../../tree/index.js';
+import { normalize } from '../../schema/index.js';
+import {
+  type Address,
+  address,
+  hashNode,
+  type Issue,
+  isAddressAtom,
+  type Node,
+  resolveAddress,
+  type Value,
+} from '../../tree/index.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
 
 const languages = (id: string) => (id === 'pc.patch' ? patchLanguage(PC) : undefined);
@@ -332,8 +342,12 @@ describe('repr/patch merge3: dependents and the merged root', () => {
   it('refuses a merged root its validators refuse: two links making a cycle', () => {
     const cycle: PatchValidator = (_before, after) => {
       const links = new Map<string, string>();
-      for (const c of after.children ?? [])
-        if (typeof c.params?.link === 'string') links.set(`/${c.id}`, c.params.link);
+      // a ref as written (a string) or as read (an atom): its text
+      for (const c of after.children ?? []) {
+        const link = c.params?.link;
+        if (typeof link === 'string' || isAddressAtom(link))
+          links.set(`/${c.id}`, isAddressAtom(link) ? link.text : link);
+      }
       const out: Issue[] = [];
       for (const [from] of links) {
         let at = links.get(from);
@@ -381,7 +395,10 @@ describe('repr/patch merge3: dependents and the merged root', () => {
 
 describe('repr/patch merge3: rebase', () => {
   it("rebases a stale patch, its move's ref rewrites following", () => {
-    const b = doc(box('a', undefined, leaf('x', { label: 'X' })), box('b', undefined), box('c', { link: '/a/x' }));
+    const b = normalize(
+      PC,
+      doc(box('a', undefined, leaf('x', { label: 'X' })), box('b', undefined), box('c', { link: '/a/x' })),
+    );
     const p: Patch = {
       ops: [{ op: 'move', at: ['a', 'x'], parent: ['b'], place: { last: true }, rename: 'w' }],
       base: hashNode(b),
@@ -392,7 +409,7 @@ describe('repr/patch merge3: rebase', () => {
     expect(theirs.ok).toBe(true);
     if (!theirs.ok) return;
     const root = merged(merge3(b, current, theirs.root, lang));
-    expect(resolveAddress(root, ['c'])!.params).toEqual({ link: '/b/w' });
+    expect(resolveAddress(root, ['c'])!.params).toEqual({ link: address('/b/w') });
     expect(resolveAddress(root, ['a'])!.params).toEqual({ label: 'A' });
     const fresh = applyPatch(current, { ops: p.ops }, lang);
     expect(fresh.ok && hashNode(fresh.root)).toBe(hashNode(root));
