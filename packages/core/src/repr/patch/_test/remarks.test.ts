@@ -10,8 +10,12 @@
 
 import { describe, expect, it } from 'vitest';
 import { JsonCodec } from '../../codecs/json/index.js';
-import { applyPatch, diff, merge3, patchFromNode, patchToNode } from '../../patch.js';
-import { hashNode, hashRemarks, type Node, type Remark, revisionOf, sameRevision } from '../../tree/index.js';
+import { applyPatch, diff, merge3, patchFromNode, patchLanguage, patchToNode } from '../../patch.js';
+import { address, hashNode, hashRemarks, type Node, type Remark, revisionOf, sameRevision } from '../../tree/index.js';
+import { PatchConformanceLanguage as PC } from '../conformance.js';
+import { refIndexOf } from '../refs.js';
+
+const pcLanguages = (id: string) => (id === 'pc.patch' ? patchLanguage(PC) : undefined);
 
 const note = (text: string): Remark => ({ type: 'comment', text, at: 'head' });
 const slot = (remarks?: Remark[]): Node => ({ kind: 'track', params: { n: 1 }, ...(remarks ? { remarks } : {}) });
@@ -93,9 +97,8 @@ describe('repr/patch: no change is decided by revision', () => {
     });
     if (r2.ok) {
       expect(r2.revision).toBe(revisionOf({ kind: 'doc', children: [deeper] }));
-      expect(applyPatch(r2.root, r2.inverse!).ok && revisionOf(applyPatch(r2.root, r2.inverse!).root as Node)).toBe(
-        revisionOf({ kind: 'doc', children: [deep] }),
-      );
+      const back = applyPatch(r2.root, r2.inverse!);
+      expect(back.ok && back.revision).toBe(revisionOf({ kind: 'doc', children: [deep] }));
     }
     const same = applyPatch(r.ok ? r.root : root, { ops: [{ op: 'replace', at: ['a'], node: { ...next } }] });
     expect(same.ok && !same.changed).toBe(true);
@@ -434,5 +437,35 @@ describe('repr/patch: Changes.remarks and a key set after', () => {
       removed: [],
       moved: [],
     });
+  });
+});
+
+describe('repr/patch: remarks hold no refs', () => {
+  const nowhere = address('/nowhere');
+  const remarks: Remark[] = [{ type: 'ed', at: 'head', data: { x: nowhere } }];
+  const stored = patchToNode({ ops: [{ op: 'remark', at: ['a'], remarks }] });
+
+  it('neither a node’s remarks nor a stored remark op’s, in an untyped place, without a language', () => {
+    const t: Node = {
+      kind: 'doc',
+      custom: { story: stored, n: { kind: 'q', remarks } },
+      children: [{ kind: 'box', id: 'a', remarks }],
+    };
+    expect(refIndexOf(t, undefined).dangling()).toEqual([]);
+    // a real ref beside them still is one
+    const withRef: Node = { ...t, custom: { ...t.custom, see: nowhere } };
+    expect(
+      refIndexOf(withRef, undefined)
+        .dangling()
+        .map((s) => s.path),
+    ).toEqual([['custom', 'see']]);
+  });
+
+  it('nor with a language: a stored remark op in an `any` param and in a stored-patch slot', () => {
+    const t: Node = {
+      kind: 'doc',
+      children: [{ kind: 'box', id: 'a', params: { extra: { story: stored }, step: stored } }],
+    };
+    expect(refIndexOf(t, PC, { languages: pcLanguages }).dangling()).toEqual([]);
   });
 });

@@ -462,7 +462,7 @@ export class RefPass {
    * A value no type reads: its address atoms, at any depth (a node in it is read as the record it is: its params,
    * custom data, args and children; never its remarks, which hold data). A string here is never a ref.
    */
-  private untyped(v: Value, path: TreePath, emit: Emit) {
+  private untyped(v: Value, path: TreePath, emit: Emit, remarkOp?: 'op' | 'params') {
     if (typeof v !== 'object' || v === null || isColumn(v)) return;
     if (isAtomObject(v)) {
       if (isAddressAtom(v)) emit(path, v);
@@ -476,10 +476,17 @@ export class RefPass {
       return;
     }
     const r = v as Readonly<Record<string, Value>>;
+    // a stored patch's `remark` op: its `remarks` param is remarks' data, never refs, as a node's own remarks
+    const patch = r.kind === 'patch' && Array.isArray(r.children) ? (r.children as Value[]) : undefined;
     for (const k in r) {
       const x = r[k];
-      if (k === 'remarks' && 'kind' in r) continue;
-      if (typeof x === 'object' && x !== null) this.untyped(x, [...path, k], emit);
+      if (k === 'remarks' && ('kind' in r || remarkOp === 'params')) continue;
+      if (patch && k === 'children')
+        patch.forEach((c, i) =>
+          this.untyped(c, [...path, k, i], emit, isNode(c) && c.kind === 'remark' ? 'op' : undefined),
+        );
+      else if (typeof x === 'object' && x !== null)
+        this.untyped(x, [...path, k], emit, remarkOp === 'op' && k === 'params' ? 'params' : undefined);
     }
   }
 
