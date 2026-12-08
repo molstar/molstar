@@ -109,6 +109,12 @@ patches edit only what is written (R10, R11).
   count of `..` steps, `.` is 0) ([atoms](atoms.md), A3); printed canonically. `resolveRelative(pattern, holder)`
   (`repr/tree`) gives the absolute pattern or the issue. An unresolved relative pattern is no exact address
   (`isExactAddress` false, `exactAddress` undefined) and is `repr.tree.address.relative` in `selectAddress`.
+- **Read only when asked**: `parseAddress(text, { relative: true })` (`ParseAddressOptions`) reads relative text; every
+  other caller gets `repr.tree.address.relative`. The tree's own readers ask (the codecs, normalization, `address()`),
+  so a reader of absolute patterns never sees `up`. `printPattern` prints a pattern, relative or not, canonically;
+  `isRelativeWord` is the word rule's test (D7).
+- **Cost**: building the ref index with relative refs costs up to about 15 % more than with absolute ones (the holder
+  found and the resolution cached per holder); accepted by the authors (2026-12-08, "Accept them").
 - **A stored patch's `at` and `parent` are absolute**: a relative one is refused (`repr.patch.op`); only the override
   patch language reads them relative (D5), and there an absolute one is `repr.patch.op`.
 - **Moves**: a relative ref whose holder and target move together is unchanged; one whose target or holder moves
@@ -268,7 +274,9 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
   address step only, read by the address grammar.
 - **The word rule**: a word `.`, `..`, `./…` or `../…` reads as `/a/b` does: a string under `strings`, an address
   atom under `typed` and in a ref slot. The change is under `typed` alone: `.`, `..`, `./…` and `../…` read as
-  address atoms, not symbols. `.5` stays a number.
+  address atoms, not symbols. `.5` stays a number. Inside a form, a bare `.` or `..` stays a word (a blank code, a
+  form's own value), and `./…` or `../…` there is refused: a form holds no relative address. A `string` or `symbol`
+  slot takes `.` and `..` as the string or symbol they were.
 - **Relative text in the binary and tagged spellings**: JSON's `$addr`, MessagePack's `0x1d` and CBOR's address tag
   accept relative text.
 - Each is a case of the codecs' conformance suite.
@@ -325,7 +333,8 @@ resolver table (`exposed`), the spec's reserved "Definitions wait" and "Relative
   override language `<id>.override` (built and memoized here),
   `repr.schema.def.*` codes; `declaredColumnPlaces` and `ColumnPlaces` leave it (no composer reads them;
   §repr-unreleased).
-- `repr/tree`: `AddressPattern.up`, `resolveRelative`, relative address atoms and the grammar.
+- `repr/tree`: `AddressPattern.up`, `resolveRelative`, `printPattern`, `isRelativeWord`, `ParseAddressOptions`
+  (`parseAddress`'s `relative`), relative address atoms and the grammar.
 - `repr/patch`: `patchLanguage(language, { override: true })`; the eight ops' rule reads "an applied op never targets
   a form".
 - `@molstar/core/repr/def`, an entry above `patch` (`patch` ← `def`): `expand`, `ExpandOptions`, `Expansion`,

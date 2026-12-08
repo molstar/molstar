@@ -132,3 +132,7 @@ rules and applied (768399494); DEFS split in DEFS-SCHEMA and DEFS-INTEGRITY. The
 confirmed: a relative `at` in a stored patch `repr.patch.op`; `Expansion.exposed` keyed by the ref's canonical text; no
 relative ref in content without an address (the slot-holder rule dropped); `usesOf` gives a slot-held use by its
 holder's address. RELATIVE starts beside the design's last check: D2 and D7 were not reopened by it.
+
+Re-planned 2026-12-08: RELATIVE's four names the design did not give (`parseAddress`'s `relative` option and
+`ParseAddressOptions`, `printPattern`, `isRelativeWord`) and its ref index build with relative refs at +13–16 % of the
+parent's with absolute refs (budget 10 %) accepted (the authors: "Accept them"); written into definitions D2 and D7.
