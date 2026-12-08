@@ -8,7 +8,7 @@
 // on a node and on a node inside its values, its no-op, its refusals and `Changes.remarks`; every other op keeping a
 // node's remarks with their anchors; a `set` writing the remarks inside its value. Written with the suite's helpers.
 
-import { address, type Node, type Remark } from '../tree/index.js';
+import { type Address, address, type Node, type Remark } from '../tree/index.js';
 import type { PatchCase } from './conformance.js';
 import type { CaseKit } from './conformance-atoms.js';
 
@@ -38,17 +38,37 @@ export function remarkCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] 
   for (const options of [undefined, lang]) {
     const w = options ? 'with a language' : 'without a language';
     const o = options ? { options } : {};
-    const remarked = (name: string, ops: PatchCase['patch']['ops'], from: Node, to: Node, changes?: object) =>
+    // a remark-only patch: its changes, and the one class of each node in them, `remark`
+    const remarked = (
+      name: string,
+      ops: PatchCase['patch']['ops'],
+      from: Node,
+      to: Node,
+      changes?: object,
+      remarkedAt?: Address,
+    ) =>
       cases.push({
         name: `${name}, ${w}`,
         root: from,
         patch: { ops },
         ...o,
-        expect: { ok: true, root: to, ...(changes ? { changes: { ...none, ...changes } } : {}) },
+        expect: {
+          ok: true,
+          root: to,
+          ...(changes ? { changes: { ...none, ...changes } } : {}),
+          ...(remarkedAt ? { classes: [{ class: 'remark', at: remarkedAt }] } : {}),
+        },
       });
-    remarked("remark sets the root's remarks", [{ op: 'remark', at: [], remarks: all }], tree(), tree({ root: all }), {
-      remarks: [{ at: [] }],
-    });
+    remarked(
+      "remark sets the root's remarks",
+      [{ op: 'remark', at: [], remarks: all }],
+      tree(),
+      tree({ root: all }),
+      {
+        remarks: [{ at: [] }],
+      },
+      [],
+    );
     remarked(
       "remark sets a node's remarks whole",
       [{ op: 'remark', at: ['a', 'x'], remarks: all }],
@@ -57,6 +77,7 @@ export function remarkCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] 
       {
         remarks: [{ at: ['a', 'x'] }],
       },
+      ['a', 'x'],
     );
     remarked(
       'remark with an empty list takes them all',
@@ -66,6 +87,7 @@ export function remarkCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] 
       {
         remarks: [{ at: ['a'] }],
       },
+      ['a'],
     );
     remarked(
       "remark with a path sets a slot node's remarks",
@@ -73,6 +95,7 @@ export function remarkCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] 
       tree(),
       tree({ slot: all }),
       { remarks: [{ at: ['a'], path: ['params', 'extra', 'n'] }] },
+      ['a'],
     );
     remarked(
       "remark with a path sets a data form's remarks in args",
@@ -80,6 +103,7 @@ export function remarkCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] 
       tree(),
       tree({ arg: all }),
       { remarks: [{ at: ['a'], path: ['params', 'extra', 'f', 'args', 0] }] },
+      ['a'],
     );
     remarked(
       'remark of an equal list is a no-op',
@@ -120,6 +144,7 @@ export function remarkCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] 
       tree(),
       tree({ slot: all }),
       { remarks: [{ at: ['a'], path: ['params', 'extra'] }] },
+      ['a'],
     );
     remarked(
       "a replace writes the new node's remarks",

@@ -68,6 +68,11 @@ export function atomCases({ lang, leaf, box, doc, step, no }: CaseKit): PatchCas
             removed: [],
             moved: [{ from: ['a'], to: ['c'] }],
           },
+          classes: [
+            { class: 'relink', at: ['r'], keys: options ? ['extra', 'link'] : ['extra'], where: 'params' },
+            { class: 'relink', at: ['r'], keys: ['see'], where: 'custom' },
+            { class: 'rename', at: ['c'], was: ['a'] },
+          ],
         },
       },
       {

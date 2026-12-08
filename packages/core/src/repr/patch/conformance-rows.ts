@@ -69,6 +69,15 @@ export function rowCases({ lang, box, doc, no }: CaseKit): PatchCase[] {
             removed: [],
             moved: [],
           },
+          classes: [
+            {
+              class: 'value',
+              at: ['a'],
+              keys: ['c'],
+              where: 'params',
+              rows: [{ key: 'c', rows: { from: 1, count: 2 } }],
+            },
+          ],
         },
       ),
       ok(
@@ -211,6 +220,16 @@ export function rowCases({ lang, box, doc, no }: CaseKit): PatchCase[] {
           removed: [],
           moved: [{ from: ['a'], to: ['b', 'a'] }],
         },
+        classes: [
+          {
+            class: 'value',
+            at: ['b', 'a'],
+            keys: ['c'],
+            where: 'params',
+            rows: [{ key: 'c', rows: { rows: Int32Array.of(0, 2) } }],
+          },
+          { class: 'reparent', at: ['b', 'a'], was: ['a'] },
+        ],
       },
     ),
     ok(
@@ -226,6 +245,11 @@ export function rowCases({ lang, box, doc, no }: CaseKit): PatchCase[] {
           removed: [],
           moved: [{ from: ['b'], to: ['z'] }],
         },
+        // a key set-rows wrote and a rewrite changed: by an op, so a value change, never a relink
+        classes: [
+          { class: 'value', at: ['a'], keys: ['c'], where: 'params' },
+          { class: 'rename', at: ['z'], was: ['b'] },
+        ],
         inverseNeeds: undefined,
         refs: 'rewritten',
       },
@@ -260,6 +284,16 @@ export function rowCases({ lang, box, doc, no }: CaseKit): PatchCase[] {
           moved: [],
           remarks: [{ at: ['a'], path: ['params', 'c', 'n'] }],
         },
+        classes: [
+          {
+            class: 'value',
+            at: ['a'],
+            keys: ['c'],
+            where: 'params',
+            rows: [{ key: 'c', path: ['x'], rows: { rows: Int32Array.of(0, 2) } }],
+          },
+          { class: 'remark', at: ['a'] },
+        ],
       },
     ),
     ok(
