@@ -140,6 +140,7 @@ function read(
     } else if (c === '.' && isRelativeWord(text.slice(i, addressWordEnd(text, i, end)))) {
       // a relative address (the word rule): read as `/a/b` is, a string under `strings`, an atom under `typed`
       const close = addressWordEnd(text, i, end);
+      if (close < 0) return fail('An unclosed or malformed query form in an address', i);
       const { pattern, issues } = parseAddressIn(text, i, close, 0, atoms, true);
       if (!pattern) return { forms: top, error: issues[0] };
       const canonical = printPattern(pattern);

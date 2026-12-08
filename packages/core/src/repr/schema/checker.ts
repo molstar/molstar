@@ -240,7 +240,10 @@ export function checker(language: Language | undefined, options: ValidateOptions
               ? v.name
               : isQuantity(v) && t.type === 'string'
                 ? quantityText(v.value, v.unit)
-                : undefined;
+                : // `.` and `..` read as address atoms under `typed`: their text, as normalization writes it
+                  isAddressAtom(v) && (v.text === '.' || v.text === '..')
+                  ? v.text
+                  : undefined;
         if (text === undefined) return wrong();
         if (t.enum && !t.enum.includes(text))
           return report('repr.schema.param.enum', 'Not an allowed value', list(t.enum)), false;

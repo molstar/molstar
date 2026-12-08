@@ -18,7 +18,15 @@ const Refs = defineLanguage({
   root: 'doc',
   doc: 'A ref slot.',
   kinds: {
-    doc: { doc: 'The root.', parents: [], params: { link: { type: 'ref', doc: 'A ref.' } } },
+    doc: {
+      doc: 'The root.',
+      parents: [],
+      params: {
+        link: { type: 'ref', doc: 'A ref.' },
+        ins: { type: 'string', doc: 'An insertion code.' },
+        mark: { type: 'symbol', doc: 'A mark.' },
+      },
+    },
     box: { doc: 'A box.', parents: ['doc'], ids: 'required', params: { link: { type: 'ref', doc: 'A ref.' } } },
   },
 });
@@ -36,6 +44,21 @@ describe('the word rule', () => {
         parseSexpr(`(x :a ${t})`).issues.map((i) => i.code),
         t,
       ).toEqual(['repr.tree.address.syntax']);
+    // an unclosed form in a relative word, as in an absolute one
+    for (const t of ['./(r :from 1', '/a/(r :from 1'])
+      expect(
+        parseSexpr(`(x :a ${t}`).issues.map((i) => i.code),
+        t,
+      ).toEqual(['repr.codec.sexpr.syntax']);
+  });
+
+  it('under typed, . and .. in a string or a symbol slot are the text they were (a blank insertion code)', () => {
+    const read = parseSexpr('(doc :ins . :mark ..)', { atoms: 'typed' }).node!;
+    expect(read.params).toEqual({ ins: address('.'), mark: address('..') });
+    const n = normalize(Refs, read);
+    expect(n.params).toEqual({ ins: '.', mark: sym('..') });
+    expect(validate(Refs, read).filter((i) => i.severity === 'error')).toEqual([]);
+    expect(validate(Refs, n).filter((i) => i.severity === 'error')).toEqual([]);
   });
 
   it('in a plain ref slot, a relative word normalizes to its atom and validates', () => {

@@ -38,6 +38,29 @@ describe('a relative ref is never read from the root', () => {
   });
 });
 
+describe("a relative ref in a data form's args has no holder", () => {
+  it('names nothing: written, it dangles; an absolute one there follows a move', () => {
+    const root = doc(box('a', undefined, leaf('x')));
+    const insert = (arg: Value) =>
+      applyPatch(root, {
+        ops: [
+          {
+            op: 'insert',
+            parent: ['a'],
+            place: { last: true },
+            node: box('n', undefined, { kind: 'data', args: [arg] }),
+          },
+        ],
+      });
+    expect(insert(address('./x') as Value).issues.map((i) => i.code)).toEqual(['repr.patch.dangling']);
+    const r = insert(address('/a/x') as Value);
+    expect(r.ok).toBe(true);
+    const rename = { op: 'move', at: ['a'], parent: [], place: { last: true }, rename: 'b' } as const;
+    const moved = r.ok ? applyPatch(r.root, { ops: [rename] }) : undefined;
+    expect(moved?.ok && String(moved.root.children![0].children![1].children![0].args![0])).toBe('/b/x');
+  });
+});
+
 describe('merge3 reads a relative ref from its holder', () => {
   it('leaves out a relative ref theirs wrote to what only theirs inserted, when ours inserted another there', () => {
     const b = doc(box('a', undefined), box('c', undefined));

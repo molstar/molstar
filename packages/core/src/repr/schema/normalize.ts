@@ -99,6 +99,13 @@ function refAtom(text: string): AddressAtom | undefined {
 }
 
 /**
+ * The text of an address atom `.` or `..`, else undefined: under `typed` the words read as address atoms (the word
+ * rule), and in a string or symbol slot they are the text they were (a blank insertion code is `.`).
+ */
+const bareDot = (v: Value): string | undefined =>
+  isAddressAtom(v) && (v.text === '.' || v.text === '..') ? v.text : undefined;
+
+/**
  * The tree with every column param as its declared typed array; best effort: a value that does not fit its type is
  * left as it is (validation says why). Kinds the language lacks are left as they are.
  */
@@ -155,9 +162,9 @@ function normalizer(resolve: (id: string) => Language | undefined) {
     if (!needs(t)) return v;
     switch (t.type) {
       case 'string':
-        return isSym(v) ? v.name : isQuantity(v) ? quantityText(v.value, v.unit) : v;
+        return isSym(v) ? v.name : isQuantity(v) ? quantityText(v.value, v.unit) : (bareDot(v) ?? v);
       case 'symbol':
-        return typeof v === 'string' ? sym(v) : v;
+        return typeof v === 'string' ? sym(v) : bareDot(v) !== undefined ? sym(bareDot(v)!) : v;
       case 'number': {
         // a quantity string (`4.2nm`) in a slot with a unit: the quantity, as written
         // by the unit grammar alone, hook or not (validation reads it the same way)
