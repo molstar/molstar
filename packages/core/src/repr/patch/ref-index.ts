@@ -553,7 +553,7 @@ export class LiveRefs implements WorkListener {
   }
 
   /** Every relative ref in the draft now: the old root's where they stand, and the overlay's. */
-  private allRelatives(): LiveSite[] {
+  allRelatives(): LiveSite[] {
     const out = this.baseRelatives();
     for (const s of this.relatives) if (this.work.attached(s.holder)) out.push(s);
     return out;

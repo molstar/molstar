@@ -453,7 +453,7 @@ function restoringSets(
   if (moves.length) {
     const seen = new Map<Draft, Set<string>>();
     for (const m of [...work.moves, undefined]) {
-      for (const s of m ? live.under(m.to) : live.under([]).filter((x) => x.relative)) {
+      for (const s of m ? live.under(m.to) : live.allRelatives()) {
         const h = s.holder;
         const key = siteKey(s.rel);
         if (h.made || !h.origin || h.byOp?.has(key)) continue;
