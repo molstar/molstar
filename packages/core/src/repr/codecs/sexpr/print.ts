@@ -15,6 +15,7 @@ import {
   type ParamType,
 } from '../../schema/index.js';
 import { float32Text } from '../../../util/number.js';
+import { slotLanguage } from '../../schema/ops.js';
 import { unionMember } from '../../schema/validate.js';
 import { isAddressAtom, isAtomObject } from '../../tree/values.js';
 import { type KeyOrder, orderedKeys } from './order.js';
@@ -322,7 +323,8 @@ function printing(options: PrintOptions, root?: Node, oneLine = false): Printing
     which: options.remarks ?? true,
     oneLine,
     order: options.order ?? 'held',
-    resolve: (id) => (id === language?.id ? language : languages?.(id)),
+    // a use's override patch language (`<id>.override`) with no registration, as normalization resolves it
+    resolve: (id) => slotLanguage(id, language, languages),
   };
 }
 

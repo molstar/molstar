@@ -19,7 +19,16 @@ export {
 } from './patch/classes.js';
 export { diff } from './patch/diff.js';
 export { type Conflict, type ConflictKind, type MergeOptions, type MergeResult, merge3 } from './patch/merge.js';
-export { AnyPatchLanguage, patchFromNode, patchLanguage, patchToNode } from './patch/language.js';
+export {
+  AnyPatchLanguage,
+  type ExposedLookup,
+  overrideFromNode,
+  type PatchLanguageOptions,
+  patchFromNode,
+  patchLanguage,
+  patchToNode,
+} from './patch/language.js';
+export { applyOverride, type OverrideOptions } from './patch/override.js';
 export {
   type ApplyOptions,
   type Changes,

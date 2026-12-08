@@ -10,11 +10,14 @@
 // object per language, its id the language's with `.patch` after it, so a slot names it; `AnyPatchLanguage` is the
 // same over no particular language (embedded nodes `any`). Both print, encode and decode through the existing codecs.
 
+import { nameOf } from '../schema/definitions.js';
 import { defineLanguage, type Language, type ParamType } from '../schema/index.js';
-import { patchKinds } from '../schema/ops.js';
+import { overrideLanguage, patchKinds } from '../schema/ops.js';
 import {
   type Address,
+  type AddressPattern,
   anchorOf,
+  isAddressAtom,
   type Issue,
   isColumn,
   isExactAddress,
@@ -35,6 +38,8 @@ import { type Op, type Patch, PatchIssues, type Place, type RowSet, type SetRows
 /** Each patch language's target (undefined for `AnyPatchLanguage`): what the stored-patch rule types refs by. */
 const Targets = new WeakMap<Language, Language | undefined>();
 const ByLanguage = new WeakMap<Language, Language>();
+/** The override patch languages registered as targets of their language (`patchLanguage(l, { override: true })`). */
+const Overrides = new WeakSet<Language>();
 
 function describe(id: string, version: string, node: ParamType, target: Language | undefined): Language {
   const language = defineLanguage({
@@ -48,8 +53,28 @@ function describe(id: string, version: string, node: ParamType, target: Language
   return language;
 }
 
-/** The patch language of a language: memoized, its id `<language id>.patch`. */
-export function patchLanguage(language: Language): Language {
+export interface PatchLanguageOptions {
+  /**
+   * The override patch language (`<language id>.override`): a use's `set`, its `at` and `parent` relative to the
+   * instance's root, no `base` or `result` (_spec/patches.md "Patches", Eight ops). The same object `schema` builds.
+   */
+  readonly override?: boolean;
+}
+
+/**
+ * The patch language of a language: memoized, its id `<language id>.patch`; with `override`, its override patch
+ * language (`<language id>.override`, the one `schema` memoizes, so validation, normalization and the codecs resolve
+ * it with no registration).
+ */
+export function patchLanguage(language: Language, options?: PatchLanguageOptions): Language {
+  if (options?.override) {
+    const o = overrideLanguage(language);
+    if (!Overrides.has(o)) {
+      Overrides.add(o);
+      Targets.set(o, language);
+    }
+    return o;
+  }
   let p = ByLanguage.get(language);
   if (!p) {
     p = describe(`${language.id}.patch`, language.version, { type: 'node', language: language.id }, language);
@@ -61,9 +86,17 @@ export function patchLanguage(language: Language): Language {
 /** Patches over no particular language: embedded nodes are `any`, addresses strings. */
 export const AnyPatchLanguage: Language = describe('patch', '1.0.0', { type: 'any' }, undefined);
 
-/** Whether a language is a patch language, and of what (undefined: `AnyPatchLanguage`). */
-export function patchTarget(language: Language): { readonly target: Language | undefined } | undefined {
-  return Targets.has(language) ? { target: Targets.get(language) } : undefined;
+/**
+ * Whether a language is a patch language, and of what (undefined: `AnyPatchLanguage`); `override` for an override
+ * patch language, whose `at` and `parent` are relative to an instance's root.
+ */
+export function patchTarget(
+  language: Language,
+): { readonly target: Language | undefined; readonly override?: true } | undefined {
+  if (!Targets.has(language)) return undefined;
+  return Overrides.has(language)
+    ? { target: Targets.get(language), override: true }
+    : { target: Targets.get(language) };
 }
 
 /** A patch as a tree: `(patch :base … (set :at /a :key k :value 1) …)`. */
@@ -308,4 +341,97 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
   if (base !== undefined) patch.base = base;
   if (result !== undefined) patch.result = result;
   return { patch, issues };
+}
+
+/**
+ * Where an override's exposed step leads: the ids from the instance's root of the node the use at `prefix` (ids from
+ * the instance's root) exposes under `name`, or undefined when it names none.
+ */
+export type ExposedLookup = (prefix: Address, name: string) => Address | undefined;
+
+/**
+ * An override's address read (_spec/patches.md "Patches", Eight ops; _spec/definitions.md "The surface"): from the
+ * instance's root (`.`, `./a/b`), its ids then at most one exposed step, last; the ids from the instance's root it
+ * names, `gone` when its exposed step names nothing, or why it is malformed (`repr.patch.op`, as validation says it).
+ */
+export function overrideAddress(
+  exposedKind: string,
+  text: unknown,
+  exposed?: ExposedLookup,
+): { readonly path: Address } | { readonly gone: true } | { readonly malformed: string } {
+  const value = isAddressAtom(text) ? text.text : text;
+  const p: AddressPattern | undefined =
+    typeof value === 'string' ? parseAddress(value, { relative: true }).pattern : undefined;
+  if (!p) return { malformed: 'An address' };
+  if (p.up === undefined) return { malformed: "An override names its nodes from the instance's root (./a)" };
+  if (p.up > 0) return { malformed: 'An override stays inside its instance' };
+  if (p.subtree) return { malformed: 'An override names one node' };
+  const segs = p.segments;
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    if (typeof s === 'string') continue;
+    if (s.kind !== exposedKind) return { malformed: 'An override never targets a form' };
+    if (i !== segs.length - 1) return { malformed: 'An exposed step ends an address' };
+    const name = nameOf(s);
+    if (name === undefined) return { malformed: 'An exposed step names one exposed node' };
+    const prefix = segs.slice(0, i) as Address;
+    const e = exposed?.(prefix, name);
+    return e ? { path: e } : { gone: true };
+  }
+  return { path: segs as Address };
+}
+
+/**
+ * An override patch read from its tree (a use's `set`, _spec/patches.md "Patches", Eight ops): `at` and `parent`
+ * relative to the instance's root, an exposed step resolved to its ids by `exposed` before the op applies (an applied
+ * op never targets a form). A malformed address is `repr.patch.op` at its path, as validation says it; an op whose
+ * exposed step names nothing is left out, its index in `gone`.
+ */
+export function overrideFromNode(
+  language: Language,
+  node: Node,
+  exposed?: ExposedLookup,
+): { readonly patch?: Patch; readonly issues: readonly Issue[]; readonly gone: readonly number[] } {
+  const kind = language.definitions?.exposed;
+  const issues: Issue[] = [];
+  const gone: number[] = [];
+  if (!isNode(node) || node.kind !== 'patch' || kind === undefined) {
+    issues.push(
+      issueOf(PatchIssues, 'repr.patch.op', kind === undefined ? 'The language has no definitions' : 'A patch', {
+        path: ['kind'],
+      }),
+    );
+    return { issues, gone };
+  }
+  if (node.params && (own(node.params, 'base') !== undefined || own(node.params, 'result') !== undefined))
+    issues.push(issueOf(PatchIssues, 'repr.patch.op', 'An override has no base or result', { path: ['params'] }));
+  const kept: Node[] = [];
+  (node.children ?? []).forEach((c, i) => {
+    const params: Record<string, Value> = { ...(c.params ?? {}) };
+    let skip = false;
+    for (const key of ['at', 'parent']) {
+      const v = own(params, key);
+      if (v === undefined) continue;
+      const a = overrideAddress(kind, v, exposed);
+      if ('malformed' in a)
+        issues.push(issueOf(PatchIssues, 'repr.patch.op', a.malformed, { path: ['children', i, 'params', key] }));
+      else if ('gone' in a) skip = true;
+      else params[key] = printAddress(a.path);
+    }
+    if (skip) gone.push(i);
+    else kept.push({ ...c, params });
+  });
+  if (issues.length) return { issues, gone };
+  const read = patchFromNode({ kind: 'patch', children: kept });
+  if (!read.patch) {
+    // a path into the kept ops: back to the written ones
+    const index = (node.children ?? []).map((_, i) => i).filter((i) => !gone.includes(i));
+    const back = read.issues.map((x) =>
+      x.path?.[0] === 'children' && typeof x.path[1] === 'number'
+        ? { ...x, path: ['children', index[x.path[1]], ...x.path.slice(2)] }
+        : x,
+    );
+    return { issues: back, gone };
+  }
+  return { patch: read.patch, issues: [], gone };
 }
