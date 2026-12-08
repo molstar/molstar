@@ -28,13 +28,14 @@ export, its suite `@molstar/core/repr/patch/conformance`. Why: a codec needs no 
 `@molstar/io` re-exports MessagePack's encoder and decoder (`@molstar/core/data/msgpack`) and this codec: a reader of
 JSON's binary twin needs no io dependency.
 
-| File                     | What                                                                                                                 |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| README.md                | the ground: the tree, values, identity, addresses, issues, the builder, configuration, tests                         |
-| [codecs.md](codecs.md)   | the atoms' spelling (two dialects) and the codecs: their interface and suite, JSON, S-expressions, MessagePack, CBOR |
-| [schema.md](schema.md)   | languages as data: the schema, validation, normalization                                                             |
-| [patches.md](patches.md) | revisions and patches: the ops, applying, refs, link integrity, `Changes`, change classes, the inverse, `diff`       |
-| [merge.md](merge.md)     | `merge3`: the three-way merge by node identity                                                                       |
+| File                             | What                                                                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| README.md                        | the ground: the tree, values, identity, addresses, issues, the builder, configuration, tests                         |
+| [codecs.md](codecs.md)           | the atoms' spelling (two dialects) and the codecs: their interface and suite, JSON, S-expressions, MessagePack, CBOR |
+| [schema.md](schema.md)           | languages as data: the schema, definitions and their parameters, validation, normalization                           |
+| [definitions.md](definitions.md) | what a use may name inside its instance: the surface, exposed names, refs through a use                              |
+| [patches.md](patches.md)         | revisions and patches: the ops, applying, refs, link integrity, `Changes`, change classes, the inverse, `diff`       |
+| [merge.md](merge.md)             | `merge3`: the three-way merge by node identity                                                                       |
 
 ## The tree
 
@@ -177,16 +178,18 @@ JSON's binary twin needs no io dependency.
   the dry run (a `set`'s target, an inserted node and its descendants). Why: a part names its neighbours by where it
   sits, so a subtree placed elsewhere keeps its links; `..` only at the head, so resolving is one cut of the holder's
   address. No holder (a slot's node, a data form child), a step above the root or a form holding one is
-  `repr.tree.address.relative` (validation does not report it; Patches, Relative refs). Unresolved, it names nothing: no
-  exact address, no match, no selection. It is read only where asked (`parseAddress`'s `relative`: `address()`, the
-  codecs, normalization): a reader rebuilding an address from `segments` would read it from the root.
+  `repr.tree.address.relative` (validation reports it only inside a definition's body and on a use, schema.md
+  "Definitions"; elsewhere Patches, Relative refs). Unresolved, it names nothing: no exact address, no match, no
+  selection. It is read only where asked (`parseAddress`'s `relative`: `address()`, the codecs, normalization): a reader
+  rebuilding an address from `segments` would read it from the root.
 
 ## Issues
 
 - **One shape**: `{ code, severity, message, hint?, offset?, path?, address?, count?, places? }`; `count` and `places`
   (the first ten) are for deduplicated issues. `code` is stable and namespaced (`repr.tree.*`, `repr.schema.*`,
-  `repr.schema.language.*`, `repr.codec.*`); `severity` is the code's, from its catalog: `error` the input is invalid,
-  `warning` something is lost (kept, skipped, not reported), `info` never changes what is drawn. `path` is the step path
+  `repr.schema.language.*`, `repr.schema.def.*` (definitions and uses validated), `repr.def.*` (expansion),
+  `repr.codec.*`); `severity` is the code's, from its catalog: `error` the input is invalid, `warning` something is lost
+  (kept, skipped, not reported), `info` never changes what is drawn. `path` is the step path
   (`['children', 3, 'params', 'x']`); `address` is beside it where the place has one.
 - **Catalogs** (`defineIssues`): each code with its severity, description and hint; a test fails on a code used in a
   source and not cataloged. Messages name only the language's vocabulary, never what the input wrote.
@@ -216,6 +219,11 @@ JSON's binary twin needs no io dependency.
 | `sexprCodec({ stored })`                                                                            | `false`: the people's printing                         | docs, tests and agents read it; a stored text asks for the stored printing                                      |
 | The printing's width                                                                                | 80 columns, fixed, no option                           | equal trees print alike, so line diffs of stored texts stay small                                               |
 | `KindSpec.ordered`                                                                                  | `false`                                                | children are a set by id, so a reorder is `order` and rebuilds nothing                                          |
+| `Language.definitions`                                                                              | absent: no definitions                                 | a language opts in, naming its kinds, forms and keys; fixed words in core would be words in its tree            |
+| `DefinitionsSpec.maxNesting` (the bound on nested uses)                                             | 32                                                     | nested templates are shallow (3 to 4 deep); `MaxDepth` (512) would find a cycle late                            |
+| `DefinitionsSpec.maxNodes` (the bound on placed nodes)                                              | 10^7                                                   | a hundred times a large written document; per-copy data is columns, never uses                                  |
+| The def resolver (`ValidateOptions.resolve`)                                                        | absent: the tree's defs only                           | a library is the host's; a global registry would be state outside the call                                      |
+| `exposes`                                                                                           | absent: the surface is the instance root's             | a def's inner body can change; exposing the whole body would make every use brittle                             |
 
 ## Tests
 
