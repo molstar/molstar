@@ -135,6 +135,28 @@ describe('encodeCbor', () => {
     for (const v of [24, 31, 256, -1]) expect(() => encodeCbor(new CborSimple(v)), String(v)).toThrow(/simple/);
   });
 
+  it('writes plain objects only as maps: a class instance, a Date or a RegExp needs the hook', () => {
+    class Point {
+      x = 1;
+    }
+    for (const v of [new Point(), new Date(0), /a/, new URL('http://a.b/')])
+      expect(() => encodeCbor({ v }), v.constructor.name).toThrow(v.constructor.name);
+    expect(hex(encodeCbor(Object.assign(Object.create(null), { a: 1 })))).toBe('a1616101');
+    const tags: CborTagEncoder = (v) => (v instanceof Date ? new CborTag(1, v.getTime() / 1000) : undefined);
+    expect(hex(encodeCbor(new Date(1363896240000), { tags }))).toBe('c11a514b67b0');
+  });
+
+  it('refuses a cyclic value with an error that says so; a shared one is written twice', () => {
+    const a: unknown[] = [1];
+    a.push(a);
+    const o: Record<string, unknown> = {};
+    o.self = { o };
+    expect(() => encodeCbor(a)).toThrow(/cycl/);
+    expect(() => encodeCbor(o)).toThrow(/cycl/);
+    const shared = [1];
+    expect(hex(encodeCbor([shared, shared]))).toBe('8281018101');
+  });
+
   it('starts with the self-describe tag when asked', () => {
     expect(hex(encodeCbor(1, { selfDescribe: true }))).toBe('d9d9f701');
     expect(hex(encodeCbor({}, { selfDescribe: true }))).toBe('d9d9f7a0');

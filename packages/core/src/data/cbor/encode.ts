@@ -13,8 +13,9 @@
 //   a string                     a text string (UTF-8; a lone surrogate throws)
 //   a Uint8Array                 a byte string (unless the hook claims it)
 //   an array                     an array
-//   another object               a map of its own string keys in insertion order (a key whose value is undefined is
-//                                left out, as JSON.stringify does)
+//   a plain object               a map of its own string keys in insertion order (a key whose value is undefined is
+//                                left out, as JSON.stringify does); any other object (a class instance, a Date) the
+//                                hook's
 //   CborTag, CborSimple          the tag over its content, the simple value
 
 import { utf8ByteCount, utf8Write } from '../../util/utf8.js';
@@ -53,7 +54,7 @@ export function encodeCbor(value: unknown, options?: CborEncodeOptions): Uint8Ar
   const claimed = new Map<object, CborTag>();
   const tags = options?.tags;
   const prefix = options?.selfDescribe ? 3 : 0;
-  const bytes = new Uint8Array(prefix + sizeOf(value, tags, claimed));
+  const bytes = new Uint8Array(prefix + sizeOf(value, { tags, claimed, path: new Set() }));
   const w: Writer = { bytes, view: new DataView(bytes.buffer), offset: 0, claimed };
   if (prefix) writeHead(w, 6, CborSelfDescribeTag);
   write(w, value);
@@ -151,7 +152,14 @@ function unknownObject(value: object): never {
   throw new Error(`CBOR cannot encode a ${value.constructor?.name ?? 'value'} without a tag encoder that claims it`);
 }
 
-function sizeOf(value: unknown, tags: CborTagEncoder | undefined, claimed: Map<object, CborTag>): number {
+/** The size pass's state: the hook, its answers, and the containers being walked (a cycle's guard). */
+interface Sizer {
+  readonly tags: CborTagEncoder | undefined;
+  readonly claimed: Map<object, CborTag>;
+  readonly path: Set<object>;
+}
+
+function sizeOf(value: unknown, s: Sizer): number {
   switch (typeof value) {
     case 'string': {
       assertWellFormed(value);
@@ -171,38 +179,41 @@ function sizeOf(value: unknown, tags: CborTagEncoder | undefined, claimed: Map<o
     }
     case 'object': {
       if (value === null) return 1;
-      if (tags) {
-        const t = tags(value);
-        if (t) {
-          claimed.set(value, t);
-          return tagHeadSize(t.tag) + contentSize(t.value, tags, claimed);
-        }
-      }
-      return objectSize(value, tags, claimed);
+      if (s.path.has(value)) throw new Error('CBOR cannot encode a cyclic value: it contains itself');
+      s.path.add(value);
+      let size: number;
+      const t = s.tags?.(value);
+      if (t) {
+        s.claimed.set(value, t);
+        size = tagHeadSize(t.tag) + contentSize(t.value, s);
+      } else size = objectSize(value, s);
+      s.path.delete(value);
+      return size;
     }
   }
   throw new Error(`CBOR cannot encode a ${typeof value}`);
 }
 
-function contentSize(content: unknown, tags: CborTagEncoder | undefined, claimed: Map<object, CborTag>): number {
+function contentSize(content: unknown, s: Sizer): number {
   if (content instanceof Uint8Array) return headSize(content.byteLength) + content.byteLength;
-  return sizeOf(content, tags, claimed);
+  return sizeOf(content, s);
 }
 
-function objectSize(value: object, tags: CborTagEncoder | undefined, claimed: Map<object, CborTag>): number {
+function objectSize(value: object, s: Sizer): number {
   if (value instanceof Uint8Array) return headSize(value.byteLength) + value.byteLength;
   if (Array.isArray(value)) {
     let size = headSize(value.length);
-    for (let i = 0; i < value.length; i++) size += sizeOf(value[i], tags, claimed);
+    for (let i = 0; i < value.length; i++) size += sizeOf(value[i], s);
     return size;
   }
-  if (value instanceof CborTag) return tagHeadSize(value.tag) + contentSize(value.value, tags, claimed);
+  if (value instanceof CborTag) return tagHeadSize(value.tag) + contentSize(value.value, s);
   if (value instanceof CborSimple) return simpleSize(value.value);
-  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer || value instanceof Map || value instanceof Set)
-    unknownObject(value);
+  // a map is a plain object: a class instance, a Date, a RegExp, a typed array or a Map is the hook's to claim
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) unknownObject(value);
   const keys = definedKeys(value);
   let size = headSize(keys.length);
-  for (const key of keys) size += sizeOf(key, tags, claimed) + sizeOf((value as any)[key], tags, claimed);
+  for (const key of keys) size += sizeOf(key, s) + sizeOf((value as any)[key], s);
   return size;
 }
 
