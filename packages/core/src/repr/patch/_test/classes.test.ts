@@ -4,11 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Change classes (_spec/README.md "Patches", Change classes): `classifyChanges` on hand-made `Changes`, and a seeded
+// Change classes (_spec/README.md "Patches", Change classes): `classifyChanges` on hand-made `Changes`, its cost on
+// scale.test.ts's spec (quick without the clock, heavy with it: itWithin), and a seeded
 // property test against an oracle that walks both roots, with and without a language: every node carries its lineage
 // in custom data (`uid`, and `gen` bumped by a replace), so the oracle knows what was made, removed, moved and kept
 // without the draft. Its patches never set a ref (`link`), so a changed `link` is a rewrite.
 
+import { bestOf, itWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import {
   type ApplyOptions,
@@ -17,11 +19,14 @@ import {
   type ClassedChange,
   classifyChanges,
   type Op,
+  patchLanguage,
+  patchToNode,
 } from '../../patch.js';
 import { defineLanguage } from '../../schema/check.js';
 import {
   type Address,
   address,
+  hashNode,
   type Node,
   printAddress,
   type Remark,
@@ -29,6 +34,7 @@ import {
   type Value,
   valuesEqual,
 } from '../../tree/index.js';
+import { PatchConformanceLanguage as PC } from '../conformance.js';
 
 const none: Changes = { made: [], params: [], children: [], removed: [], moved: [] };
 
@@ -101,6 +107,97 @@ describe('repr/patch: classifyChanges', () => {
       'remark /b',
       'remark /',
     ]);
+  });
+});
+
+describe('repr/patch: what classifyChanges costs', () => {
+  // scale.test.ts's p53-size spec: data, 12 boxes of 25 leaves; views, 10 boxes of 15 leaves naming the data; a story
+  // of 30 stored patches of 4 ops each
+  function spec(): Node {
+    const data = Array.from({ length: 12 }, (_, i) => ({
+      kind: 'box',
+      id: `d${i}`,
+      children: Array.from({ length: 25 }, (_, j) => ({
+        kind: 'leaf',
+        id: `f${j}`,
+        params: { link: `/data/d${i}/f0` },
+      })),
+    }));
+    const views = Array.from({ length: 10 }, (_, i) => ({
+      kind: 'box',
+      id: `v${i}`,
+      params: { link: `/data/d${i}`, links: [`/data/d${i}/f1`, `/data/d${(i + 1) % 12}`] },
+      children: Array.from({ length: 15 }, (_, j) => ({
+        kind: 'leaf',
+        id: `t${j}`,
+        params: { link: `/data/d${i}/f${j}` },
+      })),
+    }));
+    const story = Array.from({ length: 30 }, (_, i) => {
+      const v = `v${i % 10}`;
+      const w = `v${(i + 3) % 10}`;
+      const ops: Op[] = [
+        { op: 'set', at: ['views', v, 't0'], key: 'link', value: `/data/d${i % 12}/f${i % 25}` },
+        { op: 'move', at: ['views', v, 't1'], parent: ['views', v], place: { last: true }, rename: `r${i}` },
+        {
+          op: 'insert',
+          parent: ['views', w],
+          place: { last: true },
+          node: { kind: 'leaf', id: `n${i}`, params: { link: `/data/d${(i + 5) % 12}/f3` } },
+        },
+        { op: 'set', at: ['views', w, `n${i}`], key: 'link', value: `/data/d${(i + 7) % 12}` },
+      ];
+      return { kind: 'box', id: `s${i}`, params: { step: patchToNode({ ops }) } };
+    });
+    return {
+      kind: 'doc',
+      children: [
+        { kind: 'box', id: 'data', children: data },
+        { kind: 'box', id: 'views', children: views },
+        { kind: 'box', id: 'story', children: story },
+      ],
+    };
+  }
+
+  itWithin('10 renames and 10 reorders: under 0.1 ms', (within) => {
+    const root = spec();
+    hashNode(root);
+    const ops: Op[] = [
+      // reorders: f20 first; renames: f10 to h, in place
+      ...Array.from(
+        { length: 10 },
+        (_, i) =>
+          ({ op: 'move', at: ['data', `d${i}`, 'f20'], parent: ['data', `d${i}`], place: { after: null } }) as Op,
+      ),
+      ...Array.from(
+        { length: 10 },
+        (_, i) =>
+          ({
+            op: 'move',
+            at: ['data', `d${i}`, 'f10'],
+            parent: ['data', `d${i}`],
+            place: { after: 'f9' },
+            rename: `h${i}`,
+          }) as Op,
+      ),
+    ];
+    const options = {
+      language: PC,
+      validate: { languages: (id: string) => (id === 'pc.patch' ? patchLanguage(PC) : undefined) },
+      allowDangling: true,
+      allowRebind: true,
+    };
+    const r = applyPatch(root, { ops }, options);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const count = (c: readonly ClassedChange[], k: string) => c.filter((x) => x.class === k).length;
+    for (let i = 0; i < 20; i++) classifyChanges(r.changes, { language: PC }); // warm
+    const classes = bestOf(within, 0.1, () => classifyChanges(r.changes, { language: PC }));
+    expect(count(classes, 'rename')).toBe(10);
+    expect(count(classes, 'order')).toBe(10);
+    // the views' leaves naming each f10, and the story's steps naming them, follow
+    expect(count(classes, 'relink')).toBeGreaterThanOrEqual(10);
+    expect(classes.length).toBe(count(classes, 'rename') + count(classes, 'order') + count(classes, 'relink'));
   });
 });
 
