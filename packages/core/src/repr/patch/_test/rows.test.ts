@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { applyPatch, type SetRowsOp } from '../../patch.js';
-import { type Node, revisionOf } from '../../tree/index.js';
+import { CategoryColumn, categoryColumn, type Node, revisionOf } from '../../tree/index.js';
 import { checkPatches, PatchCases } from '../conformance.js';
 
 // `set-rows` (_spec/README.md "Patches", set-rows): its conformance cases, the caller's column untouched, the inverse
@@ -140,6 +140,20 @@ describe('repr/patch: set-rows', () => {
       expect(r.ok && r.changes.params[0].rows).toEqual([{ key: 'c', rows }]);
       const back = r.ok ? applyPatch(r.root, r.inverse!) : undefined;
       expect(back?.ok && back.revision).toBe(revisionOf(root));
+    }
+  });
+
+  it('refuses category values with a code out of their dictionary', () => {
+    const root: Node = { kind: 'doc', params: { n: categoryColumn(['a', 'b', 'c']) } };
+    for (const codes of [Int32Array.of(5), Int32Array.of(-2), Int32Array.of(1)]) {
+      const r = applyPatch(root, {
+        ops: [
+          { op: 'set-rows', at: [], key: 'n', rows: { from: 1, count: 1 }, values: new CategoryColumn(['z'], codes) },
+        ],
+      });
+      expect(r.ok ? [] : r.issues.map((i) => [i.code, i.path])).toEqual([
+        ['repr.patch.rows', ['children', 0, 'params', 'values']],
+      ]);
     }
   });
 });

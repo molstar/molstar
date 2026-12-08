@@ -74,6 +74,13 @@ function columnAt(value: Value, path: readonly (string | number)[]): Value | und
   return v;
 }
 
+/** Whether every code of a category is in its dictionary or missing (-1): one built by hand may not be. */
+function codesFit(c: CategoryColumn): boolean {
+  const n = c.dict.length;
+  for (const code of c.codes) if (code < -1 || code >= n) return false;
+  return true;
+}
+
 /** A copy of a column the draft may write. */
 function copyOf(c: Column): Column {
   return c instanceof CategoryColumn ? new CategoryColumn(c.dict.slice(), c.codes.slice()) : c.slice();
@@ -189,6 +196,8 @@ export function setRows(work: Work, op: SetRowsOp) {
   if (columnType(values) !== type)
     work.refuse('repr.patch.rows', `Values of another element type than the column's (${type})`, 'values');
   if (values.length !== sizeOf(rows)) work.refuse('repr.patch.rows', 'One value a row', 'values');
+  if (values instanceof CategoryColumn && !codesFit(values))
+    work.refuse('repr.patch.rows', 'A category code out of its dictionary', 'values');
   checkRows(work, rows, column.length);
   // a no-op by the written rows' bytes alone: no copy, no inverse
   if (sameRows(column, rows, values)) return;
