@@ -255,48 +255,71 @@ function isRemarkForm(s: SNode): boolean {
 
 const isRemarkItem = (s: SNode) => s.t === 'comment' || isRemarkForm(s);
 
-/** A comment run or a remark form `(@type "text"? :key value … :$at anchor?)`, or undefined (an issue said why). */
-function remarkOf(s: SNode, path: TreePath, issues: Issue[], data: DataForms): Pending | undefined {
-  if (s.t === 'comment') return { type: 'comment', text: s.text };
-  if (s.t !== 'list') return undefined;
+/**
+ * A comment run, or a remark form `(@type "text"? :key value … :$at anchor?)` and the comments inside it (after it, at
+ * its anchor: remarks do not nest); none when malformed (an issue says why).
+ */
+function remarkOf(s: SNode, path: TreePath, issues: Issue[], data: DataForms): Pending[] {
+  if (s.t === 'comment') return [{ type: 'comment', text: s.text }];
+  if (s.t !== 'list') return [];
   const head = s.items[0] as Extract<SNode, { t: 'atom' }>;
   const type = head.text!.slice(1);
   const bad = (message: string, at: number) => {
     issues.push(issue('repr.codec.sexpr.shape', message, at, path, '(@type "text" :key value …)'));
-    return undefined;
+    return [];
   };
   if (!KindPattern.test(type)) return bad('A remark form opens with @ and its type, a word', head.start);
-  let k = 1;
+  // the remarks inside the form, at its own level and inside its values
+  const inner: Pending[] = [];
+  const hoist = (r: Pending) => inner.push(r);
+  const items: SNode[] = [];
+  for (const x of s.items.slice(1)) {
+    if (isRemarkItem(x)) inner.push(...remarkOf(x, path, issues, data));
+    else items.push(x);
+  }
+  let k = 0;
   let text: string | undefined;
-  const x = s.items[1];
+  const x = items[0];
   if (x?.t === 'atom' && !x.word && typeof x.value === 'string') {
     text = x.value;
-    k = 2;
+    k = 1;
   }
   const rest: SNode[] = [];
   let at: RemarkAnchor | undefined;
-  for (let i = k; i < s.items.length; i++) {
-    const item = s.items[i];
+  for (let i = k; i < items.length; i++) {
+    const item = items[i];
     if (item.t !== 'keyword' || item.name !== AtKey) {
       rest.push(item);
       continue;
     }
-    at = s.items[i + 1] && readAnchor(s.items[++i], data);
+    if (at) return bad('A remark form says its anchor once', item.start);
+    at = items[i + 1] && readAnchor(items[++i], data, hoist);
     if (!at) return bad('`:$at` is head, tail, (:key "k" :where "custom") or (:arg 0)', item.start);
   }
-  const fields = pairs(rest, [...path, 'data'], issues, data, (_, offset) => {
-    bad('A remark form holds its text, then keyword pairs', offset);
-  });
+  let malformed = false;
+  const fields = pairs(
+    rest,
+    [...path, 'data'],
+    issues,
+    data,
+    (_, offset) => {
+      malformed = true;
+      bad('A remark form holds its text, then keyword pairs', offset);
+    },
+    undefined,
+    hoist,
+  );
+  if (malformed) return [];
   const remark: { -readonly [K in keyof Pending]: Pending[K] } = { type };
   if (text !== undefined) remark.text = text;
   if (fields && Object.keys(fields).length) remark.data = fields;
   if (at) remark.at = at;
-  return remark;
+  return [remark, ...inner.map((r) => (at && !r.at ? { ...r, at } : r))];
 }
 
 /** An anchor as `:$at` spells it: `"head"`, `"tail"`, `(:key "k")`, `(:key "k" :where "custom")`, `(:arg 0)`. */
-function readAnchor(s: SNode, data: DataForms): RemarkAnchor | undefined {
-  const v = named(toValue(s, [], [], data));
+function readAnchor(s: SNode, data: DataForms, hoist: (r: Pending) => void): RemarkAnchor | undefined {
+  const v = named(toValue(s, [], [], data, hoist));
   if (v === 'head' || v === 'tail') return v;
   if (!isRecord(v)) return undefined;
   const at: Record<string, unknown> = {};
@@ -322,8 +345,7 @@ function withRemarks(
       pending = [];
       continue;
     }
-    const r = remarkOf(s, path, issues, data);
-    if (r) pending.push(r);
+    pending.push(...remarkOf(s, path, issues, data));
   }
   return pending;
 }
@@ -363,8 +385,7 @@ function toNode(
   const lead = rest.findIndex((x) => !isRemarkItem(x));
   if (lead > 0 && rest[lead].t === 'atom' && !data.has(kind)) {
     for (const x of rest.slice(0, lead)) {
-      const r = remarkOf(x, path, issues, data);
-      if (r) place(r, 'head');
+      for (const r of remarkOf(x, path, issues, data)) place(r, 'head');
     }
     rest = rest.slice(lead);
   }
@@ -469,8 +490,7 @@ function pairs(
   for (let i = 0; i < items.length; i++) {
     const s = items[i];
     if (isRemarkItem(s)) {
-      const r = remarkOf(s, path, issues, data);
-      if (r) pending.push(r);
+      pending.push(...remarkOf(s, path, issues, data));
       continue;
     }
     if (s.t !== 'keyword') {
@@ -484,8 +504,7 @@ function pairs(
     const before: Pending[] = [];
     let j = i + 1;
     for (; j < items.length && isRemarkItem(items[j]); j++) {
-      const r = remarkOf(items[j], path, issues, data);
-      if (r) before.push(r);
+      before.push(...remarkOf(items[j], path, issues, data));
     }
     const value = items[j];
     if (!value || value.t === 'keyword') {
@@ -556,8 +575,17 @@ function toValue(
       return { ...node, remarks: [...own.map((r) => ({ ...r, at: 'head' as const })), ...(node.remarks ?? [])] };
     }
     lift();
-    if (first?.t === 'keyword' && first.name === ColumnKey) return taggedColumn(s.items, s.start, path, issues, data);
-    if (first?.t === 'keyword' && TaggedAtomKeys.has(first.name)) return taggedAtom(first.name, s, path, issues);
+    if (first?.t === 'keyword' && (first.name === ColumnKey || TaggedAtomKeys.has(first.name))) {
+      // a tagged form's remarks are the key's or arg's holding it, as inside a list
+      const items: SNode[] = [];
+      for (const x of s.items) {
+        if (!isRemarkItem(x)) items.push(x);
+        else for (const r of remarkOf(x, path, issues, data)) hoist?.(r);
+      }
+      return first.name === ColumnKey
+        ? taggedColumn(items, s.start, path, issues, data, hoist)
+        : taggedAtom(first.name, items, s.start, path, issues);
+    }
     if (!first || first.t === 'keyword' || isRemarkItem(first))
       return (
         pairs(
@@ -584,17 +612,17 @@ function toValue(
 }
 
 /** A tagged atom, `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`, `(:$bytes "AQI=")`: the same in both dialects. */
-function taggedAtom(tag: string, s: Extract<SNode, { items: SNode[] }>, path: TreePath, issues: Issue[]): Value {
+function taggedAtom(tag: string, forms: readonly SNode[], at: number, path: TreePath, issues: Issue[]): Value {
   const items: TaggedItem[] = [];
-  for (const x of s.items.slice(1)) {
+  for (const x of forms.slice(1)) {
     if (x.t !== 'atom') break;
     items.push(
       x.text !== undefined ? { t: 'word', text: x.text, value: x.value } : { t: 'string', value: x.value as string },
     );
   }
-  const atom = items.length === s.items.length - 1 ? readTaggedAtom(tag, items) : undefined;
+  const atom = items.length === forms.length - 1 ? readTaggedAtom(tag, items) : undefined;
   if (atom !== undefined) return atom;
-  issues.push(issue('repr.tree.value.tag', 'A malformed tagged atom', s.start, path, '(:$sym a), (:$q 2 uM)'));
+  issues.push(issue('repr.tree.value.tag', 'A malformed tagged atom', at, path, '(:$sym a), (:$q 2 uM)'));
   return null;
 }
 
@@ -605,12 +633,19 @@ const named = (v: Value) => (isSym(v) ? v.name : v);
  * A tagged column, `(:$column int32 :values [1 2])` or `(:$column category :dict [a b] :codes [0 1 -1])`, typed here;
  * one that does not read is `repr.tree.value.tag`.
  */
-function taggedColumn(items: readonly SNode[], at: number, path: TreePath, issues: Issue[], data: DataForms): Value {
+function taggedColumn(
+  items: readonly SNode[],
+  at: number,
+  path: TreePath,
+  issues: Issue[],
+  data: DataForms,
+  hoist?: (r: Pending) => void,
+): Value {
   const fields: Record<string, Value> = {};
   for (let i = 0; i + 1 < items.length; i += 2) {
     const k = items[i];
     if (k.t !== 'keyword') break;
-    fields[k.name] = toValue(items[i + 1], path, issues, data);
+    fields[k.name] = toValue(items[i + 1], path, issues, data, hoist);
   }
   // the same in both dialects: a type word, or a category's entries, read as symbols under `typed`
   if (fields[ColumnKey] !== undefined) fields[ColumnKey] = named(fields[ColumnKey]);

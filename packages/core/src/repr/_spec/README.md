@@ -369,10 +369,11 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   - **Read only when asked** (`ReadOptions.remarks`; the stored codec's): a run of `;` lines on adjacent lines is one
     comment remark (a blank `;` line an empty line of its text), a `(@type …)` form a remark as written, each at the
     anchor its place gives (before a child or a node's form its head; before a keyword that key's; inside a non-node
-    value the key's or arg's holding it; before a data form's positional value that arg's; at the end the tail; before
-    the root its head) unless its `:$at` says; a malformed form is `repr.codec.sexpr.shape`. The default reader skips
-    `;` comments as it always did and `(@…)` forms likewise (at the reader, wherever they stand), so a text read by a
-    composer today keeps its revision.
+    value (a tagged column or atom included) the key's or arg's holding it; inside a remark form, that remark's anchor,
+    after it (remarks do not nest); before a data form's positional value that arg's; at the end the tail; before the
+    root its head) unless its `:$at` says; a malformed form (a second `:$at` too) is `repr.codec.sexpr.shape`. The
+    default reader skips `;` comments as it always did and `(@…)` forms likewise (at the reader, wherever they stand),
+    so a text read by a composer today keeps its revision.
 - **MessagePack** (`codecs/msgpack`, `MsgPackCodec`, a `Codec<Uint8Array>`), on `data/msgpack`'s `encodeMsgPack` and
   `decodeMsgPack`/`parseMsgPackValue` and their extension hooks. A node is a map
   `{ kind, id?, params?, custom?, children?, args?, remarks? }` (keys in that order), a list an array, a record a map

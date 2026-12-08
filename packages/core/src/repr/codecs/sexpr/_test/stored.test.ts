@@ -144,3 +144,57 @@ describe('repr/codecs/sexpr: the stored printing reads remarks', () => {
     expect(revisionOf(people)).toBe(hashNode(node));
   });
 });
+
+describe("repr/codecs/sexpr: the stored reader takes comments wherever the people's skips them", () => {
+  it("in tagged forms, an anchor and a remark's data: hoisted to the key, arg or remark holding them", () => {
+    const text = [
+      '(doc',
+      '  :any',
+      '    (:a (:$column int32 ; in a column',
+      '          :values [1 ; in its values',
+      '                   2])',
+      '     :b (:$q 1 ; in a quantity',
+      '         uM))',
+      '  :slot (expr (:$sym ; in an arg',
+      '                 x))',
+      '  (@ext:tool ; before its text',
+      '    "text"',
+      '    :k [1 ; in its data',
+      '        2]',
+      '    :$at ; before its anchor',
+      '      (:key ; in its anchor',
+      '        "any")))',
+    ].join('\n');
+    const dataForms = new Set(['expr']);
+    const stored = sexprCodec({ stored: true });
+    const people = SexprCodec.decode(text, { dataForms });
+    expect(people.issues).toEqual([]);
+    const read = stored.decode(text, { dataForms });
+    expect(read.issues).toEqual([]);
+    const node = read.node!;
+    expect(hashNode(node)).toBe(hashNode(people.node!));
+    const by = (n: Node) => (n.remarks ?? []).map((r) => [r.type, r.text, r.at]);
+    const any = { key: 'any' };
+    expect(by(node)).toEqual([
+      ['comment', 'in a column', any],
+      ['comment', 'in its values', any],
+      ['comment', 'in a quantity', any],
+      ['ext:tool', 'text', any],
+      ['comment', 'before its text', any],
+      ['comment', 'before its anchor', any],
+      ['comment', 'in its anchor', any],
+      ['comment', 'in its data', any],
+    ]);
+    expect(by(node.params!.slot as Node)).toEqual([['comment', 'in an arg', { arg: 0 }]]);
+    // printed and read again: the same tree by both hashes
+    const back = stored.decode(stored.encode(node), { dataForms }).node!;
+    expect(hashNode(back)).toBe(hashNode(node));
+    expect(revisionOf(back)).toBe(revisionOf(node));
+  });
+
+  it('refuses a remark form that says its anchor twice', () => {
+    const { node, issues } = parseSexpr('(doc :a 1 (@x :$at "head" :$at "tail"))', { remarks: true });
+    expect(node).toBeUndefined();
+    expect(issues.map((i) => [i.code, i.offset])).toEqual([['repr.codec.sexpr.shape', 26]]);
+  });
+});
