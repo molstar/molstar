@@ -163,6 +163,18 @@ export function atomCases({ lang, leaf, box, doc, step, no }: CaseKit): PatchCas
       },
     );
   }
+  // a node's args have no key an op sets: the inverse's move back would drag an atom there, so it replaces the node
+  cases.push({
+    name: "an atom in an addressed node's args the inverse's move would drag: set back by a replace of the node",
+    root: doc(undefined, box('a', undefined, leaf('x')), box('b', undefined, leaf('x')), {
+      kind: 'data',
+      id: 'n',
+      args: [at('/b/x')],
+    }),
+    patch: { ops: [{ op: 'remove', at: ['b'] }, rename('a', 'b')] },
+    options: { allowDangling: true, allowRebind: true },
+    expect: { ok: true, refs: 'not-rewritten' },
+  });
   // a stored patch's `at` and `parent` stay strings, its set value an atom, by their own rules
   cases.push({
     name: "a stored patch's at and parent stay strings; an atom it sets in custom data follows as an atom",

@@ -335,12 +335,24 @@ function restoringSets(
   });
   moves.sort((a, b) => a.pos - b.pos);
   const oldPass = live.oldPass;
-  type Entry = { pos: number; sites: { value: RefValue; run: Address; step?: Step; expected: Value | undefined }[] };
+  type Entry = {
+    pos: number;
+    sites: { value: RefValue; run: Address; step?: Step; expected: Value | undefined; pos?: number }[];
+  };
   /** By the old address of a node and a key: where the inverse last gives that key its value. */
   const entries = new Map<string, { at: Address; key: string; entry: Entry }>();
-  const put = (at: Address, key: string, entry: Entry) => {
+  const put = (at: Address, site: string, entry: Entry) => {
+    // no op sets a data form's args: a node's args are set back by a replace of the node, as an anonymous node's refs
+    // by a replace of its nearest addressed ancestor; such a replace restores every site, each judged from its own op
+    const key = site === ReplaceKey || keyOfSite(site).where === 'args' ? ReplaceKey : site;
     const k = `${printAddress(at)}\u0000${key}`;
     const had = entries.get(k);
+    if (key === ReplaceKey) {
+      const sites = entry.sites.map((x) => ({ ...x, pos: entry.pos }));
+      if (had) had.entry.sites.push(...sites);
+      else entries.set(k, { at, key, entry: { pos: entry.pos, sites } });
+      return;
+    }
     if (!had || had.entry.pos < entry.pos) entries.set(k, { at, key, entry });
     else if (had.entry.pos === entry.pos) had.entry.sites.push(...entry.sites);
   };
@@ -413,7 +425,8 @@ function restoringSets(
     let off = false;
     for (const s of entry.sites) {
       let v = s.value;
-      for (const m of moves) if (m.pos > entry.pos) v = rewriteRef(v, m.from, m.to);
+      const from = s.pos ?? entry.pos;
+      for (const m of moves) if (m.pos > from) v = rewriteRef(v, m.from, m.to);
       if (s.expected === undefined || !valuesEqual(v, s.expected)) off = true;
     }
     // the inverse writes the key when an op of it restores the key or its node, or a set at its end does
@@ -429,9 +442,7 @@ function restoringSets(
       });
       continue;
     }
-    // no op sets a data form's args: the node is restored whole or not at all
-    const { where, key } = keyOfSite(site);
-    if (where === 'args') continue;
+    const { where, key } = keyOfSite(site) as { where: Where; key: string };
     const node = resolveAddress(before, at);
     const record = node?.[where];
     const value = record ? own(record, key) : undefined;
