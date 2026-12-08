@@ -6,7 +6,7 @@
 
 // A language's own consistency (_spec/schema.md "Schema"): `defineLanguage` throws on its issues, a broken description
 // written in code being a programmer error. Each issue carries the address of what it is about in the description
-// (`/sequence/alphabet`: a kind, then its params by name).
+// (`/sequence/alphabet`: a kind, then its params by name). A language's definitions are checked here too.
 
 import {
   ColumnTypes,
@@ -23,6 +23,7 @@ import {
   own,
   printAddress,
 } from '../tree/index.js';
+import { definitionsMisfits } from './definitions.js';
 import type { Fields, Language, ParamSpec, ParamType, UnitsHook } from './language.js';
 import { validateValue } from './validate.js';
 
@@ -72,6 +73,11 @@ export const LanguageIssues = defineIssues('repr.schema.language', {
     severity: 'error',
     description: "A table's column that is neither a column nor a list, or a key naming no column",
   },
+  'repr.schema.language.definitions': {
+    severity: 'error',
+    description:
+      "The language's definitions name a kind it lacks, a kind, form or key twice, or a kind that does not declare its keys",
+  },
 });
 export type LanguageCode = keyof typeof LanguageIssues.codes;
 
@@ -103,6 +109,8 @@ export function checkLanguage(language: Language, options: CheckLanguageOptions 
         report('repr.schema.language.range', 'min > max', [kind]);
     }
   }
+  // definitions (_spec/schema.md "Definitions"): their kinds, forms and keys
+  for (const m of definitionsMisfits(language)) report('repr.schema.language.definitions', m.message, m.at);
   return issues;
 
   function fields(specs: Fields, at: readonly string[]) {

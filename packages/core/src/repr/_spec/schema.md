@@ -1,11 +1,13 @@
 # repr: languages
 
-Part of the [`repr` spec](README.md): a language as data, validation and normalization.
+Part of the [`repr` spec](README.md): a language as data, definitions and their parameters, validation and
+normalization.
 
 ## Schema
 
-- **A language is plain data** (`Language`: `id`, `version`, `doc`, `root`, `kinds`); `defineLanguage<const L>` checks
-  it (`checkLanguage`) and throws on a broken one: a programmer error. Its type gives the builder's types.
+- **A language is plain data** (`Language`: `id`, `version`, `doc`, `root`, `kinds`, and `definitions` when it has
+  them); `defineLanguage<const L>` checks it (`checkLanguage`) and throws on a broken one: a programmer error. Its type
+  gives the builder's types.
 - **Kinds**: `doc`, `parents`, `ids`, `params`, `data` (a data form's positionals), `fallback` (what a reader without
   the kind uses; documented, not acted on), `ordered` (its children's order is meaning: a reorder under it is a
   structural change class, Patches; default false, children a set by id, so a reorder is `order` and rebuilds nothing).
@@ -38,7 +40,99 @@ Part of the [`repr` spec](README.md): a language as data, validation and normali
   value when its unit is the slot's, or through the hook's conversion (`quantity` of its printing); when neither can
   compare it, it is not range-checked. So `validate(x)` and `validate(normalize(x))` report the same. Why: units are a
   language's table, not the core's.
-- **No definitions**: no `def` type, no uses, no `(arg …)`, no containers of definitions.
+
+### Definitions
+
+A subtree written once and used by name: a **definition** holding one body root, with typed parameters; a **use** naming
+it by address, with arguments by name and overrides. The surface and the exposed names are
+[definitions](definitions.md)'s.
+
+- **A language opts in** (`Language.definitions`, a `DefinitionsSpec`): it names the def kind, the use kind, the hole
+  kind (`param`), the exposed step's word (`exposed`) and the keys by their role (`DefinitionKeys`: `parameters` on a
+  def, `exposes` on its body root, `def`, `with` and `set` on a use), and the default bounds `maxNesting` (32) and
+  `maxNodes` (10^7). Absent: no definitions. Why: no word of `repr`'s sits in a language's tree.
+- **`checkLanguage` checks them** (`repr.schema.language.definitions`): the three kinds are the language's, the exposed
+  step a word that is no kind of it, no kind, form or key named twice, the keys ids, the bounds positive integers; the
+  def kind takes an id and declares `parameters`, and the use kind `with`, as untyped records (`any` or a `map` of
+  `any`: a `record` would make every name it lacks an unknown param), the use kind `def` as a plain `ref` and `set` as a
+  `node` slot of `<language id>.override`; the hole is a data form of one positional value, its name, a `string`. Why
+  untyped: parameters and arguments are read as data and typed by validation, so a text reads alike with and without its
+  library.
+- **A def**: its id its name. Its `parameters` a record from a name (an id) to a param type as data (a symbol is its
+  name, a `doc` optional), each checked as a language's param is (`repr.schema.def.parameter`; a default not of its type
+  `repr.schema.def.default`; required or defaulted, never both). It holds one child, the **body root**, with an id (else
+  `repr.schema.def.body`), checked with no parent rule: that rule is read at each use. Defs stay in the tree as written,
+  their bodies unexpanded; where they live (a container, a library slot) is the language's.
+- **A def by address**: a use's `def` names the tree's def there, else the **def resolver**'s
+  (`ValidateOptions.resolve`, a `DefResolver`: an address to a def and its hash, call-stable); an address the tree holds
+  another kind at is no def. A relative `def` resolves against its use; inside a body, or on a use with no address, it
+  is refused (`repr.schema.def.outward`, `repr.tree.address.relative`). A use whose def is found nowhere is
+  `repr.schema.def.unresolved`, a warning, and its parent rule, params and arguments are not checked. Why a warning: a
+  library may come later, and what is unknown is not wrong.
+- **A use is read as its def root's kind**: its parent rule, a kind-typed slot and a union's node member read that kind;
+  its params other than the definition keys are typed by the root kind's (validation), a param the chain's roots write
+  no longer required of it, and stay as written (normalization does not read them by the root kind). Why: as for `with`,
+  a tree's hash must not depend on resolving its defs; its id is its own kind's rule. It has no children
+  (`repr.schema.parent.invalid`): its content is its overrides. A chain (a body root that is a use) is followed: a def
+  reached again is `repr.schema.def.cycle` at the uses of the cycle's defs; a def that only reaches a cycle is said
+  once, at a use outside every body, never at each use on the way; nesting past `maxNesting` is
+  `repr.schema.def.nesting`. Why: a use fits wherever its instance would, and one cycle is one mistake.
+- **The instance skeleton** (internal): a def's body as ids and kinds, its chain followed, the uses inside it placed as
+  their instances, each use's `set` dry-run over ids, holes left unfilled; built once a def a validation or a lookup (a
+  selection, a ref through a use), the resolver asked once an address; never cached across calls. Why: a cache across
+  calls is expansion's, keyed by the expanded hash. It is immutable and shared: a use with no `set` places its def's
+  skeleton by reference, a `set` copies only the paths its ops change, an exposed name is an id path from its instance's
+  root, rewritten by a move as a ref is. Its **placed** nodes are counted against `maxNodes`, as expansion counts them
+  (definitions.md "Bounded"): a shared instance at every place, a node in a slot, an id-less node, a use's arguments'
+  nodes and a `set`'s inserts; a number summed bottom-up over the distinct nodes, never by materializing, stopping one
+  past the bound. Past it, a def or a use is `repr.schema.def.nodes`, an error, never a truncation. Why: validation
+  refuses what expansion would, and a doubling of uses (2^n placed) costs n distinct nodes to read.
+- **The dry run** is the patch work's on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent
+  missing, the root removed or moved, an id missing, malformed or taken, a place naming no sibling, a move under itself,
+  a parent with an id-less child), on trees whose siblings' ids are unique (validation holds them so; a resolver's defs
+  are never validated), and under an override an op that names no node is skipped. A use a `set` inserts is placed as
+  any use: a cycle, nesting or node bound it meets is said at the op and is its instance's. Why: validation, refs
+  through uses and expansion read one structure, and a dry run that disagreed with the apply would judge an override
+  against ids it never has.
+- **The ops' shapes** (`Op` and its eight, the patch language's kinds as data) are declared in `schema` with an ids-only
+  reader of a patch tree, and re-exported by `repr/patch`, which applies them; the **override patch language**
+  (`<language id>.override`: the patch language's kinds, `at` and `parent` relative to an instance's root, no `base` or
+  `result`) is described here, memoized, and resolved by validation and normalization with no registration
+  (`repr.schema.slot.language` never fires for it). Why: imports go `schema` ← `patch`, and the skeleton reads
+  overrides.
+- **The uses a def's edit reaches** (internal): its direct referrers, from a function the caller gives (`(def) => uses`:
+  the ref index's, or a walk's; a use in a slot by its holder's address), then, for each use inside another def's body,
+  that def's, each use once, to `maxNesting` levels. Why: what re-checks or recomputes after an edit of a def costs its
+  uses, never the tree.
+- **A use's overrides** are a patch of the override language, its ops checked by that language; an op's value and an
+  embedded node are read in the use's body, at the node the op writes (the use's address, then the op's ids): holes by
+  the enclosing def's parameters (`repr.schema.def.hole_outside` outside every body), relative refs kept inside the
+  body.
+- **Changes**: `validateChanges` checks a use whose keys changed whole, a def's changed `parameters` and a body root's
+  changed `exposes` by their role, and a node made inside a body with that body's parameters.
+
+### Parameters inside a body
+
+- **The hole**, `(<param> <name>)`: a data form the language declares, so every codec reads it by `dataFormsOf`; its
+  name a string. A body writes it where a value goes. In a typed slot it fits where every value of its parameter's type
+  fits the slot (else `repr.schema.def.hole_type`): a constraint the parameter does not carry (a range, an enum, a
+  pattern, a unit, kinds) does not fit, and a string goes where a symbol does and back, as validation reads them; in
+  `any` it always fits. A hole of an optional parameter with no default in a required slot is
+  `repr.schema.def.hole_type` too: the def gives it a default or makes it required. Why: an absent argument would leave
+  the slot empty. A name its def lacks is `repr.schema.def.hole_unknown`; a hole outside every body
+  `repr.schema.def.hole_outside`. Why: an instance's values are then of their slots' types whatever its arguments.
+- **A default lives only in the parameter's declaration**; a hole carries none. Why: one place for a default, and the
+  holes of one parameter never disagree.
+- **Arguments are a record by name** (`with`): a name the def lacks is `repr.schema.def.arg_unknown`, a required one
+  absent `repr.schema.def.arg_missing`, a value checked by its parameter's type (validation's codes); an argument may be
+  a hole of an enclosing def, checked by that parameter's type and, in a required parameter, its presence as a hole is.
+  `with` is untyped for the codecs and normalization: always tagged, lossless.
+- **A ref argument** that is relative resolves against its use, so it names the same node wherever the body places it;
+  inside a body it is `repr.schema.def.outward`.
+- **Relative refs inside a body stay inside it**: one whose resolution leaves the body root is
+  `repr.schema.def.outward`; one in a body's content that has no address (a slot's node) has no holder,
+  `repr.tree.address.relative`. An absolute ref names the same node from every instance. Why: an instance is shared by
+  its uses, and a ref leaving it would name a different node at each place.
 
 ## Validation
 

@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The issues validation reports (_spec/schema.md "Validation"): every code, with its severity and what it means.
+// The issues validation reports (_spec/schema.md "Validation", "Definitions"): every code, with its severity and what
+// it means.
 
 import { defineIssues } from '../tree/index.js';
 
@@ -57,6 +58,53 @@ export const SchemaIssues = defineIssues('repr.schema', {
   'repr.schema.args.shape': {
     severity: 'error',
     description: 'A data form has an id or children, or a node of another kind has args',
+  },
+  'repr.schema.def.parameter': {
+    severity: 'error',
+    description:
+      "A definition's parameter is not a param type as data (a type, its fields, required or a default), or not an id",
+  },
+  'repr.schema.def.default': { severity: 'error', description: "A parameter's default is not of its type" },
+  'repr.schema.def.body': {
+    severity: 'error',
+    description: 'A definition holds no body root, more than one, or one without an id',
+    hint: 'one child, with an id: the body root',
+  },
+  'repr.schema.def.cycle': { severity: 'error', description: 'A use reaches its own definition again' },
+  'repr.schema.def.nesting': {
+    severity: 'error',
+    description: "Uses nest past the language's bound (maxNesting)",
+  },
+  'repr.schema.def.nodes': {
+    severity: 'error',
+    description:
+      "A def's or a use's instance places more nodes than the language's bound (maxNodes): never a truncation",
+  },
+  'repr.schema.def.unresolved': {
+    severity: 'warning',
+    description:
+      "A use's definition is found nowhere: neither in the tree nor by the resolver; its uses are not checked",
+    hint: 'give the definition, or a resolver that finds it',
+  },
+  'repr.schema.def.hole_type': {
+    severity: 'error',
+    description: "A hole's parameter has a type whose values do not all fit the slot it is written in",
+  },
+  'repr.schema.def.hole_unknown': { severity: 'error', description: 'A hole names no parameter of its definition' },
+  'repr.schema.def.hole_outside': { severity: 'error', description: "A hole outside a definition's body" },
+  'repr.schema.def.arg_missing': { severity: 'error', description: 'A use lacks an argument its definition requires' },
+  'repr.schema.def.arg_unknown': { severity: 'error', description: 'A use names an argument its definition lacks' },
+  'repr.schema.def.outward': {
+    severity: 'error',
+    description:
+      "A relative address inside a body leaves its root, or a body's use names its definition or a ref argument by one",
+    hint: 'an address from the root (/a/b): it names the same node from every instance',
+  },
+  'repr.schema.def.surface': {
+    severity: 'error',
+    description:
+      "An override or a ref names a node of an instance off its surface (the root's children and the names its definition exposes)",
+    hint: 'expose the node by name in the definition (exposes), and name it by its exposed step',
   },
   'repr.schema.limit_exceeded': {
     severity: 'warning',

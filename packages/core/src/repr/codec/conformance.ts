@@ -79,6 +79,11 @@ export const ConformanceLanguage = defineLanguage({
       data: { args: [{ name: 'x', ...any }], rest: true, max: 8 },
       params: { any },
     },
+    arg: {
+      doc: "A definition's hole: a parameter by name.",
+      parents: [],
+      data: { args: [{ name: 'name', type: 'string', required: true, doc: 'The parameter.' }] },
+    },
   },
 });
 
@@ -265,6 +270,46 @@ export function conformanceTrees(): readonly { readonly name: string; readonly n
             params: { rows: { start: [0, 1], extra: [sym('a'), bytes(new Uint8Array([1]))] } },
           },
         ],
+      },
+    },
+    {
+      name: 'definitions: a def with a hole, a use with arguments and overrides, exposed steps',
+      node: {
+        kind: 'doc',
+        params: {
+          any: {
+            def: {
+              kind: 'def',
+              id: 'g',
+              params: { params: { s: { type: 'number', min: 0 } } },
+              children: [
+                {
+                  kind: 'item',
+                  id: 'b',
+                  params: { any: { kind: 'arg', args: ['s'] }, exposes: { tip: address('./c/d') } },
+                },
+              ],
+            },
+            use: {
+              kind: 'use',
+              id: 'u',
+              params: {
+                def: address('/defs/g'),
+                with: { s: 1, t: '/a', h: { kind: 'arg', args: ['s'] } },
+                set: {
+                  kind: 'patch',
+                  children: [
+                    { kind: 'set', params: { at: './x/(exposed tip)', key: 'any', value: 2 } },
+                    { kind: 'insert', params: { parent: '.', last: true, node: { kind: 'item', id: 'z' } } },
+                  ],
+                },
+              },
+            },
+            exposed: address('/u/(exposed tip)'),
+            exposedRelative: address('./x/(exposed tip)'),
+          },
+          slot: { kind: 'arg', args: ['s'] },
+        },
       },
     },
     { name: 'a deep tree', node: deep(64) },

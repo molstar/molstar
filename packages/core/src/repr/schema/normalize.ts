@@ -34,6 +34,7 @@ import { isRelativeWord, quantityText, readQuantity } from '../tree/atoms.js';
 import { isAddressAtom, isAtomObject, isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
 import { categoryNames, type ValidateOptions } from './checker.js';
+import { slotLanguage } from './ops.js';
 import { unionMember, validate, validateValue } from './validate.js';
 
 export interface NormalizeOptions {
@@ -110,7 +111,7 @@ const bareDot = (v: Value): string | undefined =>
  * left as it is (validation says why). Kinds the language lacks are left as they are.
  */
 export function normalize(language: Language, root: Node, options: NormalizeOptions = {}): Node {
-  const resolve = (id: string) => (id === language.id ? language : options.languages?.(id));
+  const resolve = (id: string) => slotLanguage(id, language, options.languages);
   return normalizer(resolve).node(language, root);
 }
 
@@ -119,8 +120,11 @@ export function normalize(language: Language, root: Node, options: NormalizeOpti
  * slots resolve through `options.languages`. Best effort: a value that does not fit is left as it is.
  */
 export function normalizeValue(type: ParamType, value: Value, options: NormalizeOptions = {}): Value {
-  return normalizer((id) => options.languages?.(id)).value(type, value);
+  return normalizer((id) => slotLanguage(id, undefined, options.languages)).value(type, value);
 }
+
+/** A body root's exposed names, read as refs. */
+const ExposesType: ParamType = { type: 'map', of: { type: 'ref' } };
 
 function normalizer(resolve: (id: string) => Language | undefined) {
   function node(lang: Language, n: Node): Node {
@@ -135,7 +139,9 @@ function normalizer(resolve: (id: string) => Language | undefined) {
     }
     let children = n.children;
     if (n.children) {
-      const out = n.children.map((c) => node(lang, c));
+      // a def's body root carries its exposed names by their role: relative addresses, refs (definitions.md)
+      const body = lang.definitions && n.kind === lang.definitions.def ? lang.definitions.keys.exposes : undefined;
+      const out = n.children.map((c) => (body ? exposes(node(lang, c), body) : node(lang, c)));
       if (out.some((c, i) => c !== n.children![i])) children = out;
     }
     if (params === n.params && args === n.args && children === n.children) return n;
@@ -144,6 +150,14 @@ function normalizer(resolve: (id: string) => Language | undefined) {
     if (args) next.args = args;
     if (children) next.children = children;
     return next;
+  }
+
+  /** A body root's exposed names: each an address string its atom. */
+  function exposes(n: Node, key: string): Node {
+    const r = n.params ? own(n.params, key) : undefined;
+    if (!isRecord(r)) return n;
+    const out = value(ExposesType, r);
+    return out === r ? n : { ...n, params: { ...n.params, [key]: out } };
   }
 
   function record(specs: Fields, values: Readonly<Record<string, Value>>): Readonly<Record<string, Value>> {

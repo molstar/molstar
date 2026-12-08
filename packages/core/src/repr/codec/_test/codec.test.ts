@@ -13,7 +13,7 @@ import { fromJson, JsonCodec, parseJson, printJson } from '../../codecs/json/ind
 import { MsgPackIssues } from '../../codecs/msgpack/index.js';
 import { parseSexpr, printSexpr } from '../../codecs/sexpr/index.js';
 import { PatchIssues } from '../../patch.js';
-import { LanguageIssues, normalize, SchemaIssues } from '../../schema/index.js';
+import { dataFormsOf, LanguageIssues, normalize, SchemaIssues } from '../../schema/index.js';
 import { hashNode, type Node, TreeIssues } from '../../tree/index.js';
 import { type Codec, CodecIssues, ConformanceLanguage, checkCodec, conformanceTrees } from '../index.js';
 
@@ -53,7 +53,8 @@ describe('repr/codec: the conformance suite', () => {
   it('JSON and the printing carry the same tree', () => {
     for (const { node } of conformanceTrees()) {
       const json = parseJson(printJson(node)).node!;
-      const sexpr = parseSexpr(printSexpr(node), { dataForms: new Set(['expr']) }).node!;
+      // the language's data forms (a definition's hole among them) tell the printing's reader its forms
+      const sexpr = parseSexpr(printSexpr(node), { dataForms: dataFormsOf([ConformanceLanguage]) }).node!;
       expect(hashNode(normalize(ConformanceLanguage, json))).toBe(hashNode(normalize(ConformanceLanguage, sexpr)));
     }
   });

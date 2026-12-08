@@ -11,93 +11,44 @@
 import type {
   Changes,
   ColumnRows,
+  InsertOp,
   Language,
+  MoveOp,
+  Op,
+  Place,
   RemarkChange,
+  RemarkOp,
+  RemoveOp,
   Reordered,
+  ReplaceOp,
   RowSet,
+  SetOp,
+  SetRowsOp,
+  UnsetOp,
   ValidateOptions,
   Where,
 } from '../schema/index.js';
-import {
-  type Address,
-  type Column,
-  defineIssues,
-  type Issue,
-  type Node,
-  type Remark,
-  type TreePath,
-  type Value,
-} from '../tree/index.js';
+import { defineIssues, type Issue, type Node } from '../tree/index.js';
 
-export type { Changes, ColumnRows, RemarkChange, Reordered, RowSet, Where };
-
-/** Where a node goes among its new siblings: after one (by id), first (`after: null`), or last. */
-export type Place = { readonly after: string | null } | { readonly last: true };
-
-export interface SetOp {
-  readonly op: 'set';
-  readonly at: Address;
-  readonly key: string;
-  readonly value: Value;
-  readonly where?: Where;
-}
-export interface UnsetOp {
-  readonly op: 'unset';
-  readonly at: Address;
-  readonly key: string;
-  readonly where?: Where;
-}
-export interface InsertOp {
-  readonly op: 'insert';
-  readonly parent: Address;
-  readonly place: Place;
-  readonly node: Node;
-}
-export interface RemoveOp {
-  readonly op: 'remove';
-  readonly at: Address;
-}
-export interface MoveOp {
-  readonly op: 'move';
-  readonly at: Address;
-  readonly parent: Address;
-  readonly place: Place;
-  readonly rename?: string;
-}
-export interface ReplaceOp {
-  readonly op: 'replace';
-  readonly at: Address;
-  readonly node: Node;
-}
-/**
- * Sets the remark list of the node at `at` whole, or with `path` of a node inside one of its values (`['params', 'q']`,
- * `['args', 0]`, deeper through lists, records and a node's `params`, `custom`, `args` and `children`). An empty list
- * takes them all. Changes nothing a holder computes from (the meaning hash).
- */
-export interface RemarkOp {
-  readonly op: 'remark';
-  readonly at: Address;
-  readonly path?: TreePath;
-  readonly remarks: readonly Remark[];
-}
-/**
- * Writes `values` at `rows` of the column at `key` (with `path`, of a column inside the key's value: a table's or a
- * record's), one value a row in the rows' order, of the column's element type; its length never changes (a length
- * change is a `set` of the whole column). With a language, a plain list of values is typed by the column's declaration.
- */
-export interface SetRowsOp {
-  readonly op: 'set-rows';
-  readonly at: Address;
-  readonly key: string;
-  readonly where?: Where;
-  /** Inside the key's value, to a column of a table or a record: `['x']`; absent, the value is the column. */
-  readonly path?: readonly (string | number)[];
-  /** Dense or sparse, all within the column. */
-  readonly rows: RowSet;
-  /** One value a row, in the rows' order: a column of the column's element type (or, with a language, a plain list). */
-  readonly values: Column | readonly (number | string | null)[];
-}
-export type Op = SetOp | UnsetOp | InsertOp | RemoveOp | MoveOp | ReplaceOp | RemarkOp | SetRowsOp;
+// the ops' shapes are declared in `schema` (the instance skeleton reads them) and re-exported here
+export type {
+  Changes,
+  ColumnRows,
+  InsertOp,
+  MoveOp,
+  Op,
+  Place,
+  RemarkChange,
+  RemarkOp,
+  RemoveOp,
+  Reordered,
+  ReplaceOp,
+  RowSet,
+  SetOp,
+  SetRowsOp,
+  UnsetOp,
+  Where,
+};
 
 export interface Patch {
   readonly ops: readonly Op[];

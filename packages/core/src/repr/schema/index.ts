@@ -15,6 +15,7 @@ export {
   LanguageIssues,
 } from './check.js';
 export type { Changes, ColumnRows, ParamChange, RemarkChange, Reordered, RowSet, Where } from './changes.js';
+export type { DefinitionKeys, DefinitionsSpec, DefResolver, ResolvedDef } from './definitions.js';
 export { languageToMarkdown, signature, withDefaults } from './docs.js';
 export {
   type ArgSpec,
@@ -43,7 +44,20 @@ export {
   validateAndNormalize,
 } from './normalize.js';
 export { unionNodeMember, type ValidateOptions } from './checker.js';
+export type {
+  InsertOp,
+  MoveOp,
+  Op,
+  Place,
+  RemarkOp,
+  RemoveOp,
+  ReplaceOp,
+  SetOp,
+  SetRowsOp,
+  UnsetOp,
+} from './ops.js';
 export { SchemaIssues } from './issues.js';
 export { refHint, typeName } from './type-names.js';
+export { exposedResolver, type ExposedTarget } from './uses.js';
 export { validate, validateValue } from './validate.js';
 export { validateChanges } from './validate-changes.js';
