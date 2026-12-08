@@ -145,6 +145,10 @@ describe('repr/tree: the remark hash and revisions', () => {
     ];
     const hashes = new Set(lists.map((remarks) => hashRemarks({ kind: 'a', remarks })));
     expect(hashes.size).toBe(lists.length);
+    // the order across anchors is not data: a text spelling prints them by anchor
+    expect(hashRemarks({ kind: 'a', remarks: [note('a', 'tail'), note('b')] })).toBe(
+      hashRemarks({ kind: 'a', remarks: [note('b'), note('a', 'tail')] }),
+    );
     // where: params is the default
     expect(hashRemarks({ kind: 'a', remarks: [note('a', { key: 'k', where: 'params' })] })).toBe(
       hashRemarks({ kind: 'a', remarks: [note('a', { key: 'k' })] }),

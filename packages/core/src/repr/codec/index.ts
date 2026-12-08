@@ -7,4 +7,4 @@
 // @molstar/core/repr/codec: the codec interface and its conformance suite; no codec (_spec/README.md "Codecs").
 
 export { type Codec, CodecIssues, type DecodeOptions, type Decoded } from './codec.js';
-export { ConformanceLanguage, checkCodec, conformanceTrees } from './conformance.js';
+export { type CheckCodecOptions, ConformanceLanguage, checkCodec, conformanceTrees } from './conformance.js';

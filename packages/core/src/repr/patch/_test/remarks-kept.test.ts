@@ -5,17 +5,20 @@
  */
 
 // Remarks kept (_spec/README.md "The tree", "Patches"): every path that rebuilds a node keeps them. A seeded tree with
-// remarks at every anchor on every node, on a slot's node and on a data form, goes through `normalize`, `applyPatch`
+// remarks at every anchor on every node, on a slot's node and on a data form, goes through each codec, `normalize`, `applyPatch`
 // of each op kind (with and without a language), `diff` and apply, and `merge3`; each result is compared by both
 // hashes with the same edit made by hand (object spreads, which keep every field).
 
 import { describe, expect, it } from 'vitest';
 import { createBuilder } from '../../builder/index.js';
-import { applyPatch, diff, merge3, type Op } from '../../patch.js';
+import { JsonCodec } from '../../codecs/json/index.js';
+import { MsgPackCodec } from '../../codecs/msgpack/index.js';
+import { parseSexpr, printSexpr } from '../../codecs/sexpr/index.js';
+import { applyPatch, diff, merge3, type Op, patchLanguage } from '../../patch.js';
 import { Mini } from '../../schema/_test/fixtures.js';
 import { normalize } from '../../schema/index.js';
 import { type Address, hashRemarks, type Node, type Remark, resolveAddress, revisionOf } from '../../tree/index.js';
-import { PatchConformanceLanguage as PC, patchLanguage } from '../conformance.js';
+import { PatchConformanceLanguage as PC } from '../conformance.js';
 
 const languages = (id: string) => (id === 'pc.patch' ? patchLanguage(PC) : undefined);
 const lang = { language: PC, validate: { languages } };
@@ -82,6 +85,22 @@ function update(root: Node, at: Address, f: (n: Node) => Node | undefined): Node
 }
 
 describe('repr/patch: remarks kept by every path that rebuilds a node (seeded)', () => {
+  it('each codec keeps them: JSON, MessagePack, and the S-expression read with remarks, in both dialects', () => {
+    const dataForms = new Set(['q', 'near']);
+    const r = rng(7);
+    for (let i = 0; i < 20; i++) {
+      const t = remarked(r);
+      const json = JsonCodec.decode(JsonCodec.encode(t));
+      const msgpack = MsgPackCodec.decode(MsgPackCodec.encode(t));
+      const strings = parseSexpr(printSexpr(t), { dataForms, remarks: true });
+      const typed = parseSexpr(printSexpr(t, { atoms: 'typed' }), { dataForms, remarks: true, atoms: 'typed' });
+      for (const d of [json, msgpack, strings, typed]) {
+        expect(d.issues).toEqual([]);
+        expect(revisionOf(normalize(PC, d.node!, { languages }))).toBe(revisionOf(t));
+      }
+    }
+  });
+
   it('normalize keeps them', () => {
     const r = rng(5);
     for (let i = 0; i < 20; i++) {

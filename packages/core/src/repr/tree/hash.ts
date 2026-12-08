@@ -141,21 +141,29 @@ function canonicalAnchor(at: RemarkAnchor): string {
   return `${at.where === 'custom' ? 'c' : 'k'}${JSON.stringify(at.key)}`;
 }
 
-/** A remark list's text: each remark's type, text (`_` absent), data (`_` absent) and anchor, in order. */
+/**
+ * A remark list's text: each remark's type, text (`_` absent), data (`_` absent) and anchor, grouped by anchor (in
+ * the anchors' text order), each group in its order: the order among remarks with one anchor is kept, and the order
+ * across anchors is where the spellings place them, not data (a text spelling prints them by anchor).
+ */
 function canonicalRemarks(remarks: readonly Remark[]): string {
   // a node in a remark's data is data: its meaning hash only (its own remarks are gathered, then dropped)
   const n = walkN;
   const sub = walkSub;
-  let s = '[';
+  const items: [string, string][] = [];
   try {
     for (const r of remarks) {
-      s += `(${JSON.stringify(r.type)}${r.text === undefined ? '_' : JSON.stringify(r.text)}`;
-      s += `${r.data === undefined ? '_' : canonicalRecord(r.data)}${canonicalAnchor(r.at)})`;
+      const text = `${JSON.stringify(r.type)}${r.text === undefined ? '_' : JSON.stringify(r.text)}`;
+      items.push([canonicalAnchor(r.at), `${text}${r.data === undefined ? '_' : canonicalRecord(r.data)}`]);
     }
   } finally {
     walkN = n;
     walkSub = sub;
   }
+  // a stable sort: one anchor's remarks stay in order
+  items.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+  let s = '[';
+  for (const [at, text] of items) s += `(${text}${at})`;
   return `${s}]`;
 }
 

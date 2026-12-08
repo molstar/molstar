@@ -8,7 +8,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { JsonCodec, parseJson, printJson } from '../../codecs/json/index.js';
+import { fromJson, JsonCodec, parseJson, printJson } from '../../codecs/json/index.js';
 import { MsgPackIssues } from '../../codecs/msgpack/index.js';
 import { parseSexpr, printSexpr } from '../../codecs/sexpr/index.js';
 import { PatchIssues } from '../../patch.js';
@@ -26,7 +26,18 @@ describe('repr/codec: the conformance suite', () => {
       'ids, custom data and extension kinds: the decoded tree is not the tree',
       'columns outside declared params: custom data, an any param, a NaN with a payload and a sign bit: the decoded tree is not the tree',
       'the atom objects at every value position: the decoded tree is not the tree',
+      'remarks at every anchor and place: the decoded tree is not the tree',
     ]);
+    // one that drops remarks: held to them by default, not when said to skip them
+    const dropsRemarks: Codec<string> = {
+      ...JsonCodec,
+      decode: (text) => fromJson(JSON.parse(text, (k, v) => (k === 'remarks' ? undefined : v))),
+    };
+    expect(checkCodec(dropsRemarks)).toEqual([
+      'remarks at every anchor and place: the decoded tree is not the tree',
+      'remarks at every anchor and place: encoding is not deterministic',
+    ]);
+    expect(checkCodec(dropsRemarks, { remarks: false })).toEqual([]);
     const refuses: Codec<string> = { ...JsonCodec, decode: () => parseJson('{') };
     expect(checkCodec(refuses)).toHaveLength(conformanceTrees().length);
     const throws: Codec<string> = {

@@ -6,7 +6,7 @@
 
 // The MessagePack codec of the tree (`_spec/README.md` "Codecs", MessagePack), on `data/msgpack`'s encoder and
 // decoder and their extension hooks, which it does not change. The shape is the JSON codec's (a node is a map
-// `{ kind, id?, params?, custom?, children?, args? }`, a list an array, a record a map without `kind`); what
+// `{ kind, id?, params?, custom?, children?, args?, remarks? }`, a list an array, a record a map without `kind`); what
 // MessagePack lacks is extensions: NaN, the infinities and -0 (`0x10`), a typed column (`0x11`-`0x18`: its elements'
 // bytes, little-endian), a category column (`0x19`), a bigint (`0x1a`), a symbol (`0x1b`), a quantity (`0x1c`) and an
 // address (`0x1d`); bytes are MessagePack's own `bin`. A column is always typed, whatever the
@@ -14,6 +14,7 @@
 // gives a view into its input where the payload is aligned for the element type, else one copy (the same section, Zero copy).
 
 import type { Codec, DecodeOptions, Decoded } from '../../codec/index.js';
+import { readRemarks, remarkToPlain } from '../../codec/remarks.js';
 import {
   assertKeys,
   assertPrintable,
@@ -36,6 +37,7 @@ import {
   MaxDepth,
   type Node,
   type NumericColumnType,
+  type Remark,
   TreeIssues,
   type TreePath,
   type Value,
@@ -122,7 +124,7 @@ const ColumnExt: Readonly<Record<NumericColumnType, number>> = {
 const ColumnOfExt = new Map<number, NumericColumnType>(
   (Object.keys(ColumnExt) as NumericColumnType[]).map((t) => [ColumnExt[t], t]),
 );
-const NodeKeys = new Set(['kind', 'id', 'params', 'custom', 'children', 'args']);
+const NodeKeys = new Set(['kind', 'id', 'params', 'custom', 'children', 'args', 'remarks']);
 const Specials = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -0];
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -150,6 +152,7 @@ function toPlainNode(node: Node): unknown {
   if (node.custom !== undefined) out.custom = toPlainRecord(node.custom);
   if (node.children !== undefined) out.children = node.children.map(toPlainNode);
   if (node.args?.length) out.args = node.args.map(toPlainValue);
+  if (node.remarks?.length) out.remarks = node.remarks.map((r) => remarkToPlain(r, toPlainRecord));
   return out;
 }
 
@@ -493,7 +496,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
     report(issues, 'repr.tree.node.shape', path, 'A node must be a map with a string `kind`');
     return { kind: '' };
   }
-  const { kind, id, params, custom, children, args } = value;
+  const { kind, id, params, custom, children, args, remarks } = value;
   for (const key of Object.keys(value)) {
     if (!NodeKeys.has(key))
       report(
@@ -501,7 +504,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
         'repr.tree.node.shape',
         [...path, key],
         'Not a node key',
-        'kind, id, params, custom, children, args',
+        'kind, id, params, custom, children, args, remarks',
       );
   }
   if (!KindPattern.test(kind)) report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
@@ -512,6 +515,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
     custom?: ValueRecord;
     children?: Node[];
     args?: Value[];
+    remarks?: Remark[];
   } = { kind };
   if (id !== undefined) {
     if (typeof id !== 'string' || !IdPattern.test(id))
@@ -563,6 +567,12 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
       path.length -= 2;
       node.args = out;
     }
+  }
+  if (remarks !== undefined) {
+    const read = readRemarks(remarks, [...path, 'remarks'], issues, (d, at) =>
+      decodeRecord(d, [...at], issues, depth + 1, made),
+    );
+    if (read?.length) node.remarks = read;
   }
   return node;
 }
