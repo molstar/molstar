@@ -8,7 +8,10 @@
 // its layers (pairs, a segments map as pairs, another type drawn as its chain's `pairs`), its params' defaults, and a
 // lock a follow makes redundant.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+// render's default composition, registered as in a worker whose earlier file drew with it: a model of a spec with a
+// bridge here loads render's bridge chunk, which sets the view's bridge pass (below, the last describe)
+import '@molstar/seq-core/render/built-ins';
 import { createSeqSpec } from '../../lang/builder.js';
 import { resolveSpec } from '../../resolve/model.js';
 import { unreadParams } from '../../resolve/unread.js';
@@ -55,35 +58,35 @@ function spec(
   return b.build();
 }
 
-const view = (s = spec()) => resolveView(resolveSpec(s), '/views/v')!;
+/**
+ * The view resolved with the bridge pass given (`null`: none; render's pairs type sets it where a composition draws bridges): set and
+ * put back around the resolve, synchronously. Why: a model of a spec with a bridge starts render's bridge chunk where
+ * a composition registered it (an earlier file of the worker, or this one), and the chunk sets the pass when it lands;
+ * a pass kept across an `await` (a `beforeAll` to an `afterAll`) would put back the one from before the landing, the
+ * worker's later files then drawing no bridge.
+ */
+function view(s = spec(), pass: typeof BridgePass.resolve | null = resolveBridges) {
+  const kept = BridgePass.resolve;
+  BridgePass.resolve = pass ?? undefined;
+  try {
+    return resolveView(resolveSpec(s), '/views/v')!;
+  } finally {
+    BridgePass.resolve = kept;
+  }
+}
 
 describe('a bridge in a composition that registers none', () => {
   it('is said (`seq.view.bridge.unregistered`), never stacked silently', () => {
-    const kept = BridgePass.resolve;
-    BridgePass.resolve = undefined;
-    try {
-      const v = view();
-      expect(v.bridges).toBeUndefined();
-      expect(v.issues.filter((i) => i.code === 'seq.view.bridge.unregistered').map((i) => i.address)).toEqual([
-        '/views/v/br',
-      ]);
-    } finally {
-      BridgePass.resolve = kept;
-    }
+    const v = view(spec(), null);
+    expect(v.bridges).toBeUndefined();
+    expect(v.issues.filter((i) => i.code === 'seq.view.bridge.unregistered').map((i) => i.address)).toEqual([
+      '/views/v/br',
+    ]);
   });
 });
 const codes = (v: ReturnType<typeof view>) => v.issues.map((i) => i.code);
 
 describe('bridges in the resolved view', () => {
-  // the view's bridge pass is set where a composition draws bridges (render's pairs type): set here, restored after
-  const kept = BridgePass.resolve;
-  beforeAll(() => {
-    BridgePass.resolve = resolveBridges;
-  });
-  afterAll(() => {
-    BridgePass.resolve = kept;
-  });
-
   it('a view without a bridge has neither list', () => {
     const b = createSeqSpec();
     const x = b.data.sequence('x', { alphabet: 'dna', letters: 'ACGT' });
@@ -204,5 +207,19 @@ describe('bridges in the resolved view', () => {
       'seq.view.bridge.lock',
     ])
       expect(BridgeIssues.codes).toHaveProperty([c]);
+  });
+
+  it('a model of a spec with a bridge waits for render’s bridge chunk, which lands during this file', async () => {
+    await resolveSpec(spec()).loading;
+  });
+});
+
+describe('the bridge pass, once render’s bridge chunk has landed during this file', () => {
+  it('is the chunk’s: a bridge is resolved, never said unregistered', () => {
+    const model = resolveSpec(spec());
+    expect(model.loading).toBeUndefined();
+    const v = resolveView(model, '/views/v')!;
+    expect(codes(v)).not.toContain('seq.view.bridge.unregistered');
+    expect(v.bridges?.length).toBe(1);
   });
 });
