@@ -14,3 +14,7 @@
   stays an id string); an address atom anywhere (params, custom data, `any`, lists, data forms) is followed by moves
   and judged by link integrity, with or without a language. A printer or JSON encoder given the language writes
   declared refs plain, as before.
+- `@molstar/core/repr`: remarks: comments and a tool's data on any node (`Node.remarks`, anchored at its head, tail, a
+  key or an argument), kept by every codec and patch, never validated; outside the meaning hash (`hashNode` unchanged)
+  and inside a second one (`hashRemarks`); a revision is named by both (`revisionOf`), equal to `hashNode` for a tree
+  with none; the `remark` op. The S-expression reads comments as remarks when asked (`ReadOptions.remarks`).

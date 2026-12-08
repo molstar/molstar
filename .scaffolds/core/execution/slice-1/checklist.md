@@ -8,8 +8,8 @@
 <!-- Stage 1: values and identity -->
 - [x] **ATOMS** (`briefs/atoms.md`, strong) the four atoms, their hashes, dialects, spellings, param types; the composers' type sites; `packages/core/AGENTS.md` (b2204e5b7)
 - [x] **REFS** (`briefs/refs.md`, strong) refs as address atoms: normalization, the ref index, rewriting, link integrity, merge; Seq\*'s sites moved (a9a7791e0)
-- [ ] **REMARKS** (`briefs/remarks.md`, strong) remarks and anchors, `hashRemarks`, `revisionOf`, the `remark` op, `Changes.remarks`, diff and merge over remarks, remarks in the codecs
-- [ ] GATE 1
+- [x] **REMARKS** (`briefs/remarks.md`, strong) remarks and anchors, `hashRemarks`, `revisionOf`, the `remark` op, `Changes.remarks`, diff and merge over remarks, remarks in the codecs (e33de4637)
+- [x] GATE 1 (e33de4637)
 
 <!-- Stage 2: spellings and patches -->
 - [ ] **CBOR** (`briefs/cbor.md`, strong) `data/cbor` and `repr/codecs/cbor`, the tag block, the conformance suite, the fuzz, the throughput test
