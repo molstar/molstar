@@ -13,41 +13,34 @@
 import type { Address } from '../tree/address.js';
 import type { Issue, Node, TreePath } from '../tree/index.js';
 import { own } from '../tree/index.js';
-import { childIndex } from '../tree/select.js';
 import { checker, type ValidateOptions } from './checker.js';
 import type { Language } from './language.js';
-import { heldUses } from './trace.js';
+import { heldUses } from './definitions.js';
+import { locate } from './validate-changes.js';
 import { bodyAt } from './validate-defs.js';
 
-/** A node by address: its step path and its parent. */
-function locate(root: Node, address: Address): { node: Node; parent?: Node; path: TreePath } | undefined {
-  let node = root;
-  let parent: Node | undefined;
-  const path: (string | number)[] = [];
-  for (const id of address) {
-    const i = childIndex(node.children, id);
-    if (i < 0) return undefined;
-    parent = node;
-    node = node.children![i];
-    path.push('children', i);
-  }
-  return { node, parent, path };
+type Check = ReturnType<typeof checker>;
+
+/** A root's checker, shared by every node checked in it: the defs' skeletons are built once a root (D1, once a def). */
+function checkerOf(language: Language, root: Node, options: ValidateOptions): Check {
+  const c = checker(language, options);
+  c.setTree(root);
+  return c;
 }
 
 /** A node at `address` checked as a host of uses (a use whole, or the slots holding them), or a def whole. */
 function check(
+  c: Check,
   language: Language,
   root: Node,
   address: Address,
   what: 'uses' | 'def',
-  options: ValidateOptions,
 ): { issues: Issue[]; path: TreePath } | undefined {
   const d = language.definitions!;
   const at = locate(root, address);
   if (!at) return undefined;
-  const c = checker(language, options);
   const defs = c.defs(language)!;
-  c.setTree(root);
+  const start = c.issues.length;
   const parent =
     at.parent && at.parent.kind !== d.def && own(language.kinds, at.parent.kind) ? at.parent.kind : undefined;
   c.run(() =>
@@ -70,7 +63,8 @@ function check(
       }),
     ),
   );
-  return { issues: c.issues, path: at.path };
+  // each node's issues its own: the checker's count (its bound) starts again
+  return { issues: c.issues.splice(start), path: at.path };
 }
 
 /** An issue's place below the node checked, and what it says: how one is found again in the other root. */
@@ -92,11 +86,15 @@ export function revalidateUses(
 ): Issue[] {
   if (!language.definitions) return [];
   const out: Issue[] = [];
+  let cNow: Check | undefined;
+  let cThen: Check | undefined;
   const each = (items: typeof uses, what: 'uses' | 'def') => {
     for (const u of items) {
-      const now = check(language, after, u.now, what, options);
+      const now = check((cNow ??= checkerOf(language, after, options)), language, after, u.now, what);
       if (!now?.issues.length) continue;
-      const then = u.was ? check(language, before, u.was, what, options) : undefined;
+      const then = u.was
+        ? check((cThen ??= checkerOf(language, before, options)), language, before, u.was, what)
+        : undefined;
       const had = new Set(then?.issues.map((i) => keyOf(i, then.path)));
       for (const i of now.issues) if (!had.has(keyOf(i, now.path))) out.push(i);
     }

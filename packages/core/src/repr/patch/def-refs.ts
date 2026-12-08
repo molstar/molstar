@@ -16,10 +16,12 @@
 //   dangling; one an op wrote must name one. A def resolver's addresses count as naming (ref-pass.ts).
 // - The uses an edit of a def reaches, transitively, are the ones re-validated (schema/revalidate.ts).
 
+import { arrayEqual } from '../../util/array.js';
 import type { Changes, DefinitionsSpec, Language } from '../schema/index.js';
 import { readIdOps, type IdOp } from '../schema/ops.js';
 import { type OverrideTarget, Skeletons, type SkeletonNode } from '../schema/skeleton.js';
-import { exposedNames, firstUse, followIn, heldUses, inBody, traceIds, traceIn, type Traced } from '../schema/trace.js';
+import { defAbove, heldUses } from '../schema/definitions.js';
+import { exposedNames, firstUse, followIn, inBody, traceIds, traceIn, type Traced } from '../schema/trace.js';
 import { transitiveUses } from '../schema/uses.js';
 import {
   type Address,
@@ -107,6 +109,7 @@ export class DefRefs {
   /** The uses that name `def` (the ref index's referrers): a use by its address, a use in a slot by its holder's. */
   referrers = (def: Address): Address[] => {
     const out: Address[] = [];
+    const seen = new Set<string>();
     for (const s of this.live.under(def)) {
       const r = s.rel;
       if (s.run.length !== def.length || r[r.length - 2] !== 'params' || r[r.length - 1] !== this.d.keys.def) continue;
@@ -114,29 +117,19 @@ export class DefRefs {
       const kind = r.length === 2 ? s.holder.kind : isNode(holder as Value) ? (holder as Node).kind : undefined;
       if (kind !== this.d.use) continue;
       const at = this.work.addressOf(s.holder);
-      if (at && !out.some((x) => sameAddress(x, at))) out.push(at);
+      if (!at) continue;
+      const k = at.join('/');
+      if (!seen.has(k)) seen.add(k), out.push(at);
     }
     return out;
   };
-
-  /** The nearest def above `a` (`a` strictly inside it), or undefined. */
-  private defAbove(root: Node, a: Address, self = false): Address | undefined {
-    let n: Node | undefined = root;
-    let found: Address | undefined;
-    const end = self ? a.length : a.length - 1;
-    for (let i = 0; i < end && n; i++) {
-      n = n.children?.find((c) => c.id === a[i]);
-      if (n?.kind === this.d.def) found = a.slice(0, i + 1);
-    }
-    return found;
-  }
 
   /**
    * After a move inside a body (`from` to `to`, `before` and `after` the tree around it): every override address and
    * ref through a use that named what moved, through the def's uses transitively, rewritten to name it where it is.
    */
   rewrite(before: Node, after: Node, from: Address, to: Address) {
-    const D = this.defAbove(before, from);
+    const D = defAbove(this.d, before, from)?.at;
     if (!D || from.length < D.length + 2) return;
     const back = (a: Address) => moved(a, to, from);
     const uses = transitiveUses(this.language, before, D, (def) => this.referrers(moved(def, from, to)).map(back));
@@ -153,7 +146,7 @@ export class DefRefs {
       const heldB = heldUses(this.d, hostB);
       let inst: SkeletonNode | undefined;
       for (const h of heldUses(this.d, hostA)) {
-        const b = heldB.find((x) => sameRel(x.rel, h.rel));
+        const b = heldB.find((x) => arrayEqual(x.rel, h.rel));
         const i = b && this.rewriteSet(skB, skA, { host: ub, rel: b.rel, use: b.use }, { host: ua, ...h }, draft, map);
         if (!h.rel.length) inst = i;
       }
@@ -257,7 +250,7 @@ export class DefRefs {
     if (this.affectedUses) return this.affectedUses;
     const defs = new Map<string, Address>();
     const add = (root: Node, a: Address, old: boolean) => {
-      const D = this.defAbove(root, a, true);
+      const D = defAbove(this.d, root, a, true)?.at;
       if (!D) return;
       const now = old ? this.forward(D) : D;
       if (now && resolveAddress(after, now)?.kind === this.d.def) defs.set(now.join('/'), now);
@@ -432,7 +425,7 @@ export class DefRefs {
         !!draft.written?.has(siteKeyOf('params', key)) ||
         (!h.rel.length && !!draft.written?.has(siteKeyOf('params', this.d.keys.def)));
       const now = this.statuses(skN, h.use, h.rel.length ? undefined : u.now, inBody(this.d, after, u.now));
-      const o = written ? undefined : oldHeld.find((x) => sameRel(x.rel, h.rel));
+      const o = written ? undefined : oldHeld.find((x) => arrayEqual(x.rel, h.rel));
       const then =
         o && u.was
           ? this.statuses(skO, o.use, o.rel.length ? undefined : u.was, inBody(this.d, this.work.old, u.was))
@@ -470,8 +463,6 @@ export class DefRefs {
     return out;
   }
 }
-
-const sameRel = (a: TreePath, b: TreePath) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /**
  * A ref with its id run replaced by `ids` (an absolute one's; a relative one's printed from `holder`, its holder now),

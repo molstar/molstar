@@ -8,19 +8,10 @@
 // def): the exposed step's resolver for selection, a ref's id path past a use resolved by its def's skeleton (on the
 // surface only), and the uses a def's edit reaches, transitively, from the direct referrers a caller gives.
 
-import {
-  type Address,
-  type FormResolver,
-  type Issue,
-  isNode,
-  issueOf,
-  type Node,
-  TreeIssues,
-  type Value,
-} from '../tree/index.js';
+import { type Address, type FormResolver, type Issue, issueOf, type Node, TreeIssues } from '../tree/index.js';
 import { childById } from '../tree/select.js';
 import type { DefResolver } from './definitions.js';
-import { maxNestingOf, nameOf } from './definitions.js';
+import { defAbove, heldUses, maxNestingOf, nameOf } from './definitions.js';
 import { SchemaIssues } from './issues.js';
 import type { Language } from './language.js';
 import { findPath, idsOf, onSurface, type SkeletonNode, Skeletons } from './skeleton.js';
@@ -32,21 +23,6 @@ export interface ExposedTarget {
   readonly name: string;
   /** The exposed node's ids from the instance's root: what `Expansion.exposed` maps the ref to below the use. */
   readonly path: Address;
-}
-
-/** The uses a node holds in its slots: a node of the use kind in a param, or in a list there. */
-function slotUses(n: Node, use: string): Node[] {
-  const out: Node[] = [];
-  const look = (v: Value) => {
-    if (isNode(v) && v.kind === use) out.push(v);
-  };
-  if (n.params)
-    for (const k of Object.keys(n.params)) {
-      const v = n.params[k];
-      if (Array.isArray(v)) v.forEach(look);
-      else look(v);
-    }
-  return out;
 }
 
 /**
@@ -77,7 +53,7 @@ export function exposedResolver(language: Language, resolve?: DefResolver): Form
     let uses = 0;
     for (const m of input.prefix.matches) {
       const at = idsOf(m.address);
-      const holds = m.node.kind === d.use ? [m.node] : slotUses(m.node, d.use);
+      const holds = heldUses(d, m.node).map((h) => h.use);
       if (holds.length !== 1 || !at) continue;
       uses++;
       const use = holds[0];
@@ -154,19 +130,6 @@ export function throughUses(
   return { kind: 'written', node: n };
 }
 
-/** The address of the def whose body holds a node at `address` (the nearest), or undefined. */
-export function enclosingDef(language: Language, root: Node, address: Address): Address | undefined {
-  const d = language.definitions;
-  if (!d) return undefined;
-  let n: Node | undefined = root;
-  let found: Address | undefined;
-  for (let i = 0; i < address.length - 1 && n; i++) {
-    n = childById(n, address[i]);
-    if (n?.kind === d.def) found = address.slice(0, i + 1);
-  }
-  return found;
-}
-
 /**
  * The uses a def's edit reaches (_spec/schema.md "Definitions", The uses of a def): its direct referrers (`referrers`,
  * the ref index's or a walk's: a use in a slot by its holder's address), then, for each that sits in another def's
@@ -194,7 +157,7 @@ export function transitiveUses(
         if (seen.has(key)) continue;
         seen.add(key);
         out.push(u);
-        const outer = enclosingDef(language, root, u);
+        const outer = defAbove(d, root, u)?.at;
         if (outer && !defs.has(outer.join('/'))) {
           defs.add(outer.join('/'));
           next.push(outer);

@@ -11,9 +11,9 @@
 // through a use is the same ref while each level's anchor is the same written node, and it follows a rename or a move
 // inside a body as the anchor does: found again in the new instance by where it is written.
 
-import { type Address, isNode, type Node, type TreePath, type Value } from '../tree/index.js';
+import { type Address, type Node, resolveAddress } from '../tree/index.js';
 import { childById } from '../tree/select.js';
-import type { DefinitionsSpec } from './definitions.js';
+import { type DefinitionsSpec, defAbove, heldUses } from './definitions.js';
 import { chainOf, findPath, onSurface, type SkeletonNode, type Skeletons } from './skeleton.js';
 
 /** One level of a traced id path: `ids[from, to)`, its anchor's index (-1: none) and where that node is written. */
@@ -31,29 +31,6 @@ export interface Traced {
   readonly levels: readonly TraceLevel[];
 }
 
-/** A use a node holds: itself, or one in a slot of its params (`rel` from the node to it). */
-export interface HeldUse {
-  readonly use: Node;
-  readonly rel: TreePath;
-}
-
-/** The uses a node holds: itself when it is one, else the uses in its params' slots (a node, or one in a list). */
-export function heldUses(d: DefinitionsSpec, n: Node | undefined): HeldUse[] {
-  if (!n) return [];
-  if (n.kind === d.use) return [{ use: n, rel: [] }];
-  const out: HeldUse[] = [];
-  if (n.params)
-    for (const k of Object.keys(n.params)) {
-      const v: Value = n.params[k];
-      if (isNode(v) && v.kind === d.use) out.push({ use: v, rel: ['params', k] });
-      else if (Array.isArray(v))
-        v.forEach((x, i) => {
-          if (isNode(x) && x.kind === d.use) out.push({ use: x, rel: ['params', k, i] });
-        });
-    }
-  return out;
-}
-
 /** The index of the first use an id path passes (a use with ids after it), or -1. */
 export function firstUse(d: DefinitionsSpec, root: Node, ids: Address): number {
   let n: Node | undefined = root;
@@ -65,15 +42,8 @@ export function firstUse(d: DefinitionsSpec, root: Node, ids: Address): number {
   return -1;
 }
 
-/** Whether a def's body holds the node at `address` (its def found nearest above, the body root above it too). */
-export function inBody(d: DefinitionsSpec, root: Node, address: Address): boolean {
-  let n: Node | undefined = root;
-  for (let i = 0; i < address.length - 1 && n; i++) {
-    n = childById(n, address[i]);
-    if (n?.kind === d.def) return true;
-  }
-  return false;
-}
+/** Whether a def's body holds the node at `address`. */
+export const inBody = (d: DefinitionsSpec, root: Node, address: Address): boolean => !!defAbove(d, root, address);
 
 /**
  * The levels of an id path in an instance (`ids` from `start`, the instance's root): a new level past each nested
@@ -116,24 +86,16 @@ export function traceIn(sk: Skeletons, start: SkeletonNode, ids: Address, offset
 export function traceIds(sk: Skeletons, root: Node, ids: Address): Traced {
   const i = firstUse(sk.d, root, ids);
   if (i < 0) {
-    let n: Node | undefined = root;
-    for (const id of ids) n = n && childById(n, id);
-    return n
+    return resolveAddress(root, ids)
       ? { kind: 'written', levels: [{ from: 0, to: ids.length, anchor: ids.length - 1, key: `T${ids.join('/')}` }] }
       : { kind: 'none', levels: [] };
   }
   const at = ids.slice(0, i + 1);
-  const use = resolveIds(root, at)!;
+  const use = resolveAddress(root, at)!;
   const inst = sk.place(use, at, inBody(sk.d, root, at));
   if (typeof inst === 'string' || inst.unresolved) return { kind: 'none', levels: [] };
   const t = traceIn(sk, inst, ids.slice(i + 1), i + 1);
   return { kind: t.kind, levels: [{ from: 0, to: i + 1, anchor: i, key: `T${at.join('/')}` }, ...t.levels] };
-}
-
-function resolveIds(root: Node, ids: Address): Node | undefined {
-  let n: Node | undefined = root;
-  for (const id of ids) n = n && childById(n, id);
-  return n;
 }
 
 /**
@@ -216,14 +178,14 @@ export function exposedNames(sk: Skeletons, root: Node, ids: Address, name: stri
 function traceNode(sk: Skeletons, root: Node, ids: Address): (SkeletonNode & { written?: Node }) | undefined {
   const i = firstUse(sk.d, root, ids);
   if (i < 0) {
-    const n = resolveIds(root, ids);
+    const n = resolveAddress(root, ids);
     if (!n) return undefined;
     if (n.kind !== sk.d.use) return { id: n.id, kind: n.kind, children: [], written: n };
     const p = sk.place(n, ids, inBody(sk.d, root, ids));
     return typeof p === 'string' || p.unresolved ? undefined : p;
   }
   const at = ids.slice(0, i + 1);
-  const p = sk.place(resolveIds(root, at)!, at, inBody(sk.d, root, at));
+  const p = sk.place(resolveAddress(root, at)!, at, inBody(sk.d, root, at));
   if (typeof p === 'string' || p.unresolved) return undefined;
   return findPath(p, ids.slice(i + 1));
 }

@@ -8,6 +8,7 @@
 // one key to `diff` and `merge3` (written whole, two different edits a conflict: no mechanism of its own); the uses an
 // edit of a def reaches are re-validated with what the edit made wrong only, and the rest of the tree is never read.
 
+import { itWithin, ratioWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import { applyPatch, diff, merge3 } from '../../patch.js';
 import { normalize } from '../../schema/index.js';
@@ -115,5 +116,118 @@ describe('repr/patch: the uses an edit of a def reaches are re-validated', () =>
     const r = applyPatch(root, { ops: [...ops] }, { language: L });
     expect(r.ok).toBe(true);
     expect(reads).toBe(0);
+  });
+
+  it('reads no relative ref of the rest of the tree: the refs under a use are found by their first id', () => {
+    // the groups of a subtree no edit reaches, each with a relative ref to the next: a read is any of their keys read
+    let reads = 0;
+    const counted = (n: Node): Node =>
+      new Proxy(n, {
+        get(target, key, receiver) {
+          reads++;
+          return Reflect.get(target, key, receiver);
+        },
+      });
+    const n = 2000;
+    const big = nd(
+      'group',
+      'big',
+      undefined,
+      ...Array.from({ length: n }, (_, i) => counted(nd('group', `g${i}`, { target: address(`../g${(i + 1) % n}`) }))),
+    );
+    const root = tree(set(label('./a', 'x')), big);
+    hashNode(root);
+    refIndexOf(root, L);
+    reads = 0;
+    const r = applyPatch(
+      root,
+      { ops: [{ op: 'set', at: ['defs', 'd', 'r', 'a'], key: 'label', value: 'z' }] },
+      { language: L },
+    );
+    expect(r.ok).toBe(true);
+    expect(reads).toBe(0);
+  });
+
+  it("reads a def's body once a root, however many uses re-validation checks", () => {
+    let reads = 0;
+    const counted = (x: Node): Node =>
+      new Proxy(x, {
+        get(target, key, receiver) {
+          reads++;
+          return Reflect.get(target, key, receiver);
+        },
+      });
+    const readsWith = (uses: number) => {
+      const body = nd(
+        'group',
+        'r',
+        undefined,
+        nd('leaf', 'a'),
+        ...Array.from({ length: 50 }, (_, i) => counted(nd('leaf', `l${i}`))),
+      );
+      const root = normalize(
+        L,
+        nd(
+          'doc',
+          undefined,
+          undefined,
+          nd('defs', 'defs', undefined, nd('def', 'd', undefined, body)),
+          nd('group', 'h', undefined, ...Array.from({ length: uses }, (_, i) => use(`u${i}`, '/defs/d'))),
+        ),
+      );
+      hashNode(root);
+      refIndexOf(root, L);
+      reads = 0;
+      const r = applyPatch(
+        root,
+        { ops: [{ op: 'set', at: ['defs', 'd', 'r', 'a'], key: 'label', value: 'z' }] },
+        { language: L },
+      );
+      expect(r.ok).toBe(true);
+      return reads;
+    };
+    expect(readsWith(40)).toBe(readsWith(4));
+  });
+});
+
+describe('repr/patch: an edit of a def costs its uses', () => {
+  /** A def, `uses` uses of it in one wide parent, and `refs` groups elsewhere, each with a ref to the next. */
+  const wide = (uses: number, refs: number, relative: boolean) => {
+    const root = normalize(
+      L,
+      nd(
+        'doc',
+        undefined,
+        undefined,
+        nd('defs', 'defs', undefined, d()),
+        nd('group', 'h', undefined, ...Array.from({ length: uses }, (_, i) => use(`u${i}`, '/defs/d'))),
+        nd(
+          'group',
+          'f',
+          undefined,
+          ...Array.from({ length: refs }, (_, i) =>
+            nd('group', `g${i}`, { target: address(relative ? `../g${(i + 1) % refs}` : `/f/g${(i + 1) % refs}`) }),
+          ),
+        ),
+      ),
+    );
+    hashNode(root);
+    refIndexOf(root, L);
+    return root;
+  };
+  const edit = (root: Node) => () =>
+    expect(
+      applyPatch(root, { ops: [{ op: 'set', at: ['defs', 'd', 'r', 'a'], key: 'label', value: 'z' }] }, { language: L })
+        .ok,
+    ).toBe(true);
+
+  // linear: 8x the uses about 8x the time (a quadratic one was 50x); the bound leaves room for a busy machine
+  itWithin('linear in the uses, in one wide parent', (within) => {
+    ratioWithin(within, 20, edit(wide(500, 10, false)), edit(wide(4000, 10, false)));
+  });
+
+  // the relative refs elsewhere are found by their first ids, as the absolute ones are (a walk of them all was 500x)
+  itWithin('the same with relative refs elsewhere as with absolute ones', (within) => {
+    ratioWithin(within, 4, edit(wide(100, 5000, false)), edit(wide(100, 5000, true)));
   });
 });

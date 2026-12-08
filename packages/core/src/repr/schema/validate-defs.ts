@@ -20,11 +20,13 @@ import {
   own,
   type Value,
 } from '../tree/index.js';
+import { childById } from '../tree/select.js';
 import { checkLanguage } from './check.js';
 import { type Checker, extensionNode } from './checker.js';
 import {
   addressValue,
   bodyOf,
+  defAbove,
   type DefinitionsSpec,
   maxNestingOf,
   maxNodesOf,
@@ -520,14 +522,9 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
  */
 export function bodyAt(language: Language, root: Node, address: Address): Body | undefined {
   const d = language.definitions;
-  if (!d) return undefined;
-  let n: Node | undefined = root;
-  let out: Body | undefined;
-  for (let i = 0; i < address.length && n; i++) {
-    const parent: Node = n;
-    n = n.children?.find((c) => c.id === address[i]);
-    if (n && parent.kind === d.def)
-      out = { def: parent, root: n, params: parametersOf(d, parent), rootAddress: address.slice(0, i + 1) };
-  }
-  return out;
+  const found = d && defAbove(d, root, address);
+  const body = found && childById(found.def, address[found.at.length]);
+  return (
+    body && { def: found.def, root: body, params: parametersOf(d, found.def), rootAddress: [...found.at, body.id!] }
+  );
 }
