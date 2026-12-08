@@ -89,6 +89,16 @@ export function decodeCbor(buffer: Uint8Array, options?: CborDecodeOptions): unk
 /** Decode the item at the current offset and advance past it. */
 export { parse as parseCborValue };
 
+/**
+ * A copy of `bytes` whose buffer is exactly them. `set`, never `slice`: a Node `Buffer`'s `slice` is a view into the
+ * input, and `subarray` and `slice` of a `Buffer` make `Buffer`s.
+ */
+export function copyBytes(bytes: Uint8Array): Uint8Array {
+  const out = new Uint8Array(bytes.length);
+  out.set(bytes);
+  return out;
+}
+
 const Break = 0xff;
 const Indefinite = -2;
 const MaxSafeHi = 0x200000; // 2^53 / 2^32
@@ -186,11 +196,8 @@ function byteString(s: CborState, at: number, n: number, view: boolean): Uint8Ar
     length(s, at, n, 1);
     const o = s.offset;
     s.offset = o + n;
-    if (view) return s.buffer.subarray(o, o + n);
-    // a copy whose buffer is exactly the bytes (`set`, not `slice`: a `Buffer` input would make a view)
-    const out = new Uint8Array(n);
-    out.set(s.buffer.subarray(o, o + n));
-    return out;
+    const bytes = s.buffer.subarray(o, o + n);
+    return view ? bytes : copyBytes(bytes);
   }
   const parts: Uint8Array[] = [];
   let total = 0;

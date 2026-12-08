@@ -12,7 +12,7 @@
 // element type and in the host's order, else one copy.
 
 import { CborTag, type CborTagEncoder } from './encode.js';
-import type { CborTagDecoder } from './decode.js';
+import { type CborTagDecoder, copyBytes } from './decode.js';
 
 type TypedArrayCtor =
   | Uint8ArrayConstructor
@@ -95,7 +95,7 @@ export const cborColumnDecoder: CborTagDecoder = (tag, content) => {
   const swap = size > 1 && little !== HostLittleEndian;
   if (!swap && content.byteOffset % size === 0)
     return new Ctor(content.buffer as ArrayBuffer, content.byteOffset, content.length / size);
-  const copy = swap ? swapBytes(content, size) : content.slice();
+  const copy = swap ? swapBytes(content, size) : copyBytes(content);
   return new Ctor(copy.buffer as ArrayBuffer, 0, content.length / size);
 };
 

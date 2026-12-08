@@ -110,18 +110,19 @@ describe('the typed-array tags', () => {
       // past the tag's head and the byte string's
       const payloadAt = encoded.length - column.byteLength;
       const size = column.BYTES_PER_ELEMENT;
-      for (let shift = 0; shift < 8; shift++) {
-        const host = new Uint8Array(encoded.length + 8);
-        host.set(encoded, shift);
-        const input = host.subarray(shift, shift + encoded.length);
+      // a Node Buffer host too, whose `slice` is a view, not a copy
+      for (let shift = 0; shift < 16; shift++) {
+        const host = shift < 8 ? new Uint8Array(encoded.length + 8) : Buffer.alloc(encoded.length + 8);
+        host.set(encoded, shift % 8);
+        const input = host.subarray(shift % 8, (shift % 8) + encoded.length);
         const before = input.slice();
         const back = decodeCbor(input, { tags: cborColumnDecoder }) as typeof column;
-        const name = `${column.constructor.name} at ${shift}`;
+        const name = `${column.constructor.name} at ${shift % 8}${shift < 8 ? '' : ' in a Buffer'}`;
         expect(back.constructor, name).toBe(column.constructor);
         expect(Array.from(back), name).toEqual(Array.from(column));
-        const aligned = (shift + payloadAt) % size === 0;
+        const aligned = (host.byteOffset + (shift % 8) + payloadAt) % size === 0;
         expect(back.buffer === host.buffer, name).toBe(aligned);
-        if (aligned) expect(back.byteOffset, name).toBe(shift + payloadAt);
+        if (aligned) expect(back.byteOffset, name).toBe(host.byteOffset + (shift % 8) + payloadAt);
         expect(input, name).toEqual(before);
       }
     }
