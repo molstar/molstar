@@ -35,3 +35,5 @@
   (structural, value, relink, rename, reparent, order, remark) for a holder of derived state; `Changes.reordered` and
   `ParamChange.rewritten` and `relinked` record reorders and ref-only rewrites, a removed node's entry is marked
   (`ClassedChange.removed`); `KindSpec.ordered` marks kinds whose children's order is meaning.
+- `@molstar/core/util/number`: `float32Text(v)`, a float32 value's shortest decimal text that reads back to the same
+  bits (`0.6` for `Math.fround(0.6)`, not `0.6000000238418579`).

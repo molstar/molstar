@@ -351,8 +351,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     (one that keeps bulk outside writes references), not the codec's.
   - **Floats**, in both printings: a float64 by JavaScript's shortest text, a float32 (a column's element) by the
     shortest decimal that reads back to the same float32 bits (at most 9 digits; at a power of two the nearest decimal
-    or one unit beside it), not its float64's; NaN `nan` (canonical: a column's payload is not kept), `+inf`, `-inf`,
-    `-0`. Why: a float32 printed through its float64 takes up to 17 digits.
+    or one unit beside it: `float32Text` in `util/number`), not its float64's; NaN `nan` (canonical: a column's payload
+    is not kept), `+inf`, `-inf`, `-0`. Why: a float32 printed through its float64 takes up to 17 digits.
   - **Canonical order** (`PrintOptions.order`: `held`, the default, as each record holds its keys; or `declared`,
     `order.ts`): a node's params in its kind's declared order (by `PrintOptions.language` and the languages its slots
     name), a declared record's fields and a table's columns likewise, every key nothing declares after them (custom

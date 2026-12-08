@@ -98,3 +98,30 @@ export function formatGenomic(n: number, step: number): string {
     (unit === 1 ? '' : unit === 1e3 ? ' kb' : ' Mb')
   );
 }
+
+/**
+ * A float32's text: the shortest decimal that reads back to the same float32 bits (`Math.fround(Number(text)) === v`,
+ * at most 9 significant digits), as JavaScript spells that decimal: `float32Text(Math.fround(0.6))` is `0.6`, not
+ * `0.6000000238418579`. NaN, the infinities and 0 as `String` spells them, -0 as `-0`.
+ *
+ * At `p` digits the decimal that reads back, if any, is the nearest (`toExponential`) or one unit beside it in its last
+ * digit: at a power of two the float32's rounding interval is twice as wide above as below, so the nearest may fall
+ * outside it while its neighbour above is inside. Of those that read back, the nearest to `v`. An integer up to 2^24 is
+ * exact and its own shortest text.
+ */
+export function float32Text(v: number): string {
+  if (Object.is(v, -0)) return '-0';
+  if (!Number.isFinite(v) || v === 0 || (Number.isInteger(v) && Math.abs(v) <= 0x1000000)) return String(v);
+  for (let p = 1; p <= 9; p++) {
+    const [digits, exponent] = v.toExponential(p - 1).split('e');
+    const m = Number(digits.replace('.', ''));
+    const e = Number(exponent) - (p - 1);
+    let best: number | undefined;
+    for (const d of [m, m - 1, m + 1]) {
+      const x = Number(`${d}e${e}`);
+      if (Math.fround(x) === v && (best === undefined || Math.abs(x - v) < Math.abs(best - v))) best = x;
+    }
+    if (best !== undefined) return String(best);
+  }
+  return String(v);
+}

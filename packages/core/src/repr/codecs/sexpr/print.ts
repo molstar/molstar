@@ -14,6 +14,7 @@ import {
   type Language,
   type ParamType,
 } from '../../schema/index.js';
+import { float32Text } from '../../../util/number.js';
 import { unionMember } from '../../schema/validate.js';
 import { isAddressAtom, isAtomObject } from '../../tree/values.js';
 import { type KeyOrder, orderedKeys } from './order.js';
@@ -78,29 +79,8 @@ const close = (o: '(' | '[') => (o === '(' ? ')' : ']');
 /** `3000000` as `3,000,000`. */
 const grouped = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-/**
- * A float32's text: the shortest decimal that reads back to the same float32 bits (at most 9 significant digits), as
- * JavaScript spells that decimal; NaN (any payload: a column's is canonical), the infinities and -0 as every number.
- * At `p` digits the decimal that reads back, if any, is the nearest (`toPrecision`) or one unit beside it in its last
- * digit: at a power of two the float32's rounding interval is twice as wide above as below, so the nearest may fall
- * outside it while its neighbour above is inside. Of those that read back, the nearest to `v`. An integer below 2^24
- * is exact and its own shortest text.
- */
-function float32Text(v: number): string {
-  if (!Number.isFinite(v) || v === 0 || (Number.isInteger(v) && Math.abs(v) <= 0x1000000)) return printAddressAtom(v);
-  for (let p = 1; p <= 9; p++) {
-    const [digits, exponent] = v.toExponential(p - 1).split('e');
-    const m = Number(digits.replace('.', ''));
-    const e = Number(exponent) - (p - 1);
-    let best: number | undefined;
-    for (const d of [m, m - 1, m + 1]) {
-      const x = Number(`${d}e${e}`);
-      if (Math.fround(x) === v && (best === undefined || Math.abs(x - v) < Math.abs(best - v))) best = x;
-    }
-    if (best !== undefined) return String(best);
-  }
-  return String(v);
-}
+/** A float32 column's word: NaN, the infinities and 0 as every number's, else its shortest text (`float32Text`). */
+const float32Word = (v: number) => (!Number.isFinite(v) || v === 0 ? printAddressAtom(v) : float32Text(v));
 
 /** How the printer prints: its options resolved. */
 interface Printing {
@@ -197,7 +177,7 @@ function printer({ head, atoms, which, oneLine, order, resolve, places }: Printi
     const items: string[] = new Array(n);
     // a float32 element by its own shortest text (a float64's is JavaScript's): the float64 that holds it would print
     // up to 17 digits
-    if (column instanceof Float32Array) for (let i = 0; i < n; i++) items[i] = float32Text(column[i]);
+    if (column instanceof Float32Array) for (let i = 0; i < n; i++) items[i] = float32Word(column[i]);
     else for (let i = 0; i < n; i++) items[i] = atom(column instanceof CategoryColumn ? column.get(i) : column[i]);
     if (column.length > head) return `{${type} × ${grouped(column.length)}:${items.map((x) => ` ${x}`).join('')} …}`;
     if (plain) return list(items);
