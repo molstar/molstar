@@ -40,7 +40,7 @@ import { childIndex } from '../tree/select.js';
 import { isAtomObject } from '../tree/values.js';
 import { type Op, type PatchCode, PatchIssues, type Place, type RemarkOp, type Where } from './patch.js';
 import { nodeRemarkOps, remark, remarkChanges } from './remark-ops.js';
-import { columnRowsOf, type KeyRows, seal, setRows, wholeKey } from './rows.js';
+import { columnRowsOf, type Held, type KeyRows, seal, setRows, wholeKey } from './rows.js';
 
 /** A node of the draft. Its unchanged parts are read from `base`; `kids` is materialized on first use. */
 export interface Draft {
@@ -78,8 +78,8 @@ export interface Draft {
   parent: Draft | undefined;
   /** Taken out by a remove or a replace. */
   detached: boolean;
-  /** The columns a `set-rows` copied into its values, which later ones write in place (rows.ts). */
-  columns: Set<Column> | undefined;
+  /** The columns a `set-rows` copied into its values, which later ones write in place, and where (rows.ts). */
+  columns: Map<Column, Held> | undefined;
   /** The rows `set-rows` wrote, by site key (rows.ts `KeyRows`): what `Changes` says of a key they alone changed. */
   columnRows: Map<string, KeyRows> | undefined;
 }
@@ -415,9 +415,9 @@ export class Work {
     if (at.length + 2 + valueHeight(value, MaxDepth) > MaxDepth)
       this.refuse('repr.patch.depth', `The value nests past ${MaxDepth} levels`, 'value');
     const v = where === 'params' && this.normalizer ? this.normalizer.value(d.kind, key, value) : value;
+    seal(d, where, key); // compared and kept whole: a set-rows copy is the tree's from here
     const record = d[where];
     const old = record ? own(record, key) : undefined;
-    seal(d, old); // compared and kept whole: a set-rows copy is the tree's from here
     if (old !== undefined && sameRevision(old, v)) return; // a no-op keeps the node (equal remarks too)
     this.push(old === undefined ? { op: 'unset', at, key, where } : { op: 'set', at, key, value: old, where }, {
       kind: 'key',
@@ -431,10 +431,10 @@ export class Work {
   private unset(at: Address, key: string, where: Where = 'params') {
     this.keyOf(key, where);
     const d = this.target(at);
+    seal(d, where, key);
     const record = d[where];
     const old = record ? own(record, key) : undefined;
     if (old === undefined) return;
-    seal(d, old);
     this.push({ op: 'set', at, key, value: old, where }, { kind: 'key', draft: d, key: siteKeyOf(where, key) });
     const next = { ...record };
     delete next[key];
@@ -622,13 +622,13 @@ export class Work {
     return true;
   }
 
-  /** The node a draft stands for now; with `seal`, its `set-rows` copies (and those below) are its own (rows.ts `seal`). */
-  finalize(d: Draft = this.root.draft, seal = true): Node {
-    if (seal) d.columns = undefined;
+  /** The node a draft stands for now; with `sealing`, its `set-rows` copies (and those below) are its own (rows.ts `seal`). */
+  finalize(d: Draft = this.root.draft, sealing = true): Node {
+    if (sealing) seal(d);
     const base = d.base;
     let children = base.children;
     if (d.kids) {
-      const out = d.kids.map((k) => this.finalize(k, seal));
+      const out = d.kids.map((k) => this.finalize(k, sealing));
       const same =
         !!base.children && out.length === base.children.length && out.every((c, i) => c === base.children![i]);
       children = same ? base.children : out;

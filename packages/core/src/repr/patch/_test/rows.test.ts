@@ -204,4 +204,37 @@ describe('repr/patch: set-rows', () => {
       copies(() => run([w(['a'], 0), { op: 'set', at: ['a'], key: 'c', value: new Int32Array(n) }, w(['a'], 1)])),
     ).toBe(2);
   });
+
+  it('makes a category copy canonical once a patch, however many writes it takes', () => {
+    // a canonical pass starts its remap of the dictionary (`fill(-1)`): counted while the patch applies
+    let passes = 0;
+    const fill = Int32Array.prototype.fill;
+    const spy = vi.spyOn(Int32Array.prototype, 'fill').mockImplementation(function (this: Int32Array, ...a) {
+      if (a[0] === -1) passes++;
+      return fill.apply(this, a);
+    });
+    const root: Node = { kind: 'doc', params: { n: categoryColumn(['a', 'b', 'c', 'a']) } };
+    const w = (from: number, v: string): SetRowsOp => ({
+      op: 'set-rows',
+      at: [],
+      key: 'n',
+      rows: { from, count: 1 },
+      values: categoryColumn([v]),
+    });
+    let r: ReturnType<typeof applyPatch>;
+    try {
+      r = applyPatch(root, { ops: [w(0, 'x'), w(1, 'y'), w(2, 'x'), w(3, 'z')] });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(passes).toBe(1);
+    const n = r.ok ? (r.root.params!.n as CategoryColumn) : undefined;
+    expect([n?.dict, Array.from(n?.codes ?? [])]).toEqual([
+      ['x', 'y', 'z'],
+      [0, 1, 0, 2],
+    ]);
+    expect(r.ok && r.revision).toBe(revisionOf({ kind: 'doc', params: { n: categoryColumn(['x', 'y', 'x', 'z']) } }));
+    const back = r.ok ? applyPatch(r.root, r.inverse!) : undefined;
+    expect(back?.ok && back.revision).toBe(revisionOf(root));
+  });
 });

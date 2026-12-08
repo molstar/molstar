@@ -41,16 +41,31 @@ function sameRows(c: Column, rows: Rows, values: Column): boolean {
   return true;
 }
 
+/** Where a draft holds a `set-rows` copy, and a category copy's dictionary index (its dictionary grows in place). */
+export interface Held {
+  readonly where: Where;
+  readonly key: string;
+  readonly path: readonly (string | number)[];
+  index?: Map<string, number>;
+}
+
 /**
- * The columns inside a value a draft holds (records and lists walked) taken out of its writable copies: an op is about
- * to read the value whole (compare, hash, or keep it in its inverse), so a later `set-rows` copies again. Why: hashes
- * are cached per column object, and one taken before a write would stay wrong for good.
+ * The copies a draft holds in a key (or all of them) made the tree's: an op is about to read the value whole (compare,
+ * hash, or keep it in an inverse), or the node is finalized, so a later `set-rows` copies again. A category copy is
+ * made canonical here, once, however many writes it took. Why: hashes are cached per column object, and one taken
+ * before a write would stay wrong for good.
  */
-export function seal(d: Draft, value: Value | undefined) {
-  if (!d.columns || typeof value !== 'object' || value === null || isAtomObject(value) || isNode(value)) return;
-  if (isColumn(value)) d.columns.delete(value);
-  else if (Array.isArray(value)) for (const x of value) seal(d, x);
-  else for (const k of Object.keys(value)) seal(d, (value as Record<string, Value>)[k]);
+export function seal(d: Draft, where?: Where, key?: string) {
+  if (!d.columns) return;
+  for (const [column, held] of d.columns) {
+    if (where !== undefined && (held.where !== where || held.key !== key)) continue;
+    d.columns.delete(column);
+    if (!(column instanceof CategoryColumn)) continue;
+    const record = d[held.where]!;
+    const canonical = canonicalCategory(column.dict, column.codes);
+    d[held.where] = { ...record, [held.key]: setIn(own(record, held.key)!, held.path, canonical) };
+  }
+  if (!d.columns.size) d.columns = undefined;
 }
 
 /** The rows of an op, checked for their shape: a range, or sorted rows (checked against the column later). */
@@ -117,7 +132,7 @@ function valuesAt(c: Column, rows: Rows): Column {
 
 /**
  * The dictionary and codes made canonical again, the codes in place: the dictionary in the order of first use, no
- * unused entry. O(rows of the column).
+ * unused entry. O(rows of the column), once a copy (`seal`).
  */
 function canonicalCategory(dict: readonly string[], codes: Int32Array): CategoryColumn {
   const remap = new Int32Array(dict.length).fill(-1);
@@ -135,14 +150,16 @@ function canonicalCategory(dict: readonly string[], codes: Int32Array): Category
   return new CategoryColumn(next, codes);
 }
 
-/** Writes `values` at the rows of a column the draft holds: a category's object is new (its dictionary canonical). */
-function write(target: Column, rows: Rows, values: Column): Column {
+/**
+ * Writes `values` at the rows of a column the draft holds, in place; a category's new strings go at the end of its
+ * dictionary (made canonical when sealed).
+ */
+function write(target: Column, rows: Rows, values: Column, held: Held) {
   const n = sizeOf(rows);
   if (target instanceof CategoryColumn) {
     const src = values as CategoryColumn;
-    const dict = target.dict.slice();
-    const index = new Map<string, number>();
-    dict.forEach((s, i) => index.set(s, i));
+    const dict = target.dict as string[];
+    const index = (held.index ??= new Map(dict.map((s, i) => [s, i])));
     // the source's codes as the target's, new strings added
     const codeOf = new Int32Array(src.dict.length);
     src.dict.forEach((s, i) => {
@@ -158,7 +175,7 @@ function write(target: Column, rows: Rows, values: Column): Column {
       const c = src.codes[i];
       target.codes[rows.rows ? rows.rows[i] : rows.from + i] = c < 0 ? -1 : codeOf[c];
     }
-    return canonicalCategory(dict, target.codes);
+    return;
   }
   const src = values as NumericColumn;
   const float = target instanceof Float32Array || target instanceof Float64Array;
@@ -167,7 +184,6 @@ function write(target: Column, rows: Rows, values: Column): Column {
     // one NaN: the canonical one, whatever the written payload
     target[rows.rows ? rows.rows[i] : rows.from + i] = float && Number.isNaN(v) ? Number.NaN : v;
   }
-  return target;
 }
 
 /** Applies a `set-rows` to the work's draft (all checks first: a refusal leaves the draft as it was). */
@@ -203,15 +219,15 @@ export function setRows(work: Work, op: SetRowsOp) {
   if (sameRows(column, rows, values)) return;
 
   // the first write of the patch copies the column into the draft; later ones write that copy
-  const held = d.columns?.has(column);
+  let held = d.columns?.get(column);
   const target = held ? column : copyOf(column);
   const old = valuesAt(target, rows);
-  const written = write(target, rows, values);
-  if (!held || written !== column) {
-    if (held) d.columns!.delete(column);
-    (d.columns ??= new Set()).add(written);
-    d[where] = { ...record, [op.key]: setIn(value!, path, written) };
+  if (!held) {
+    held = { where, key: op.key, path: [...path] };
+    (d.columns ??= new Map()).set(target, held);
+    d[where] = { ...record, [op.key]: setIn(value!, path, target) };
   }
+  write(target, rows, values, held);
   work.push(
     {
       op: 'set-rows',
