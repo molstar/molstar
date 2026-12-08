@@ -62,8 +62,11 @@ export const CborTreeTag = {
 } as const;
 
 /**
- * The default base of the block: eight tags in IANA's first-come first-served range (from 32768), below 65536 so a
- * node's tag costs three bytes. A candidate, not yet registered: a holder that writes documents names its base.
+ * The default base of the block: 45504-45511 (`0xb1c0`-`0xb1c7`, "bio"), eight tags in IANA's first-come first-served
+ * range (32768 and up, RFC 8949 §9.2: no specification needed, so it can be registered once the shapes hold), below
+ * 65536 so a node's tag costs three bytes (`d9 b1 c0`), aligned to eight so the block is one hex run. Clear of CBOR's
+ * own tags the codec reads (2, 3, 64-87, 55799). A candidate, checked free in the registry before it ships and
+ * registered later: a holder that writes documents names the base it used.
  */
 export const DefaultCborTagBase = 0xb1c0;
 

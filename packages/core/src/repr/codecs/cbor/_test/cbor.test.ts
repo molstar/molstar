@@ -231,6 +231,14 @@ describe('repr/codecs/cbor', () => {
     }
   });
 
+  it("takes its default block from IANA's first-come first-served range, three-byte heads, aligned", () => {
+    expect(B).toBe(45504);
+    expect(B).toBeGreaterThanOrEqual(32768);
+    expect(B + 7).toBeLessThan(65536);
+    expect(B % 8).toBe(0);
+    expect(hex(cborCodec({ selfDescribe: false }).encode({ kind: 'x' })).slice(0, 6)).toBe('d9b1c0');
+  });
+
   it('refuses to encode a lone surrogate and refuses a tag block over the tags CBOR defines', () => {
     expect(() => CborCodec.encode({ kind: 'x', params: { a: 'a\ud800' } })).toThrow(/surrogate/);
     expect(() => CborCodec.encode({ kind: 'x', params: { c: categoryColumn(['\udc00']) } })).toThrow(/surrogate/);
