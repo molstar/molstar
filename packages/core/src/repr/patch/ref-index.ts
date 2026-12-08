@@ -19,6 +19,7 @@ import {
   holderOf,
   keyOfSite,
   moved,
+  movedBack,
   parsedRuns,
   type RefValue,
   relativeOf,
@@ -405,10 +406,8 @@ export class LiveRefs implements WorkListener {
     if (s.was) return s.was;
     if (s.step) {
       // the op's holder in a stored patch follows the moves as its `at` does: back through them, the old one
-      let h = s.step.holder;
-      const moves = this.work.moves;
-      for (let i = moves.length - 1; i >= 0 && h; i--) h = moved(h, moves[i].to, moves[i].from);
-      return runsAt(s.value, h)![0];
+      const h = s.step.holder;
+      return runsAt(s.value, h && movedBack(h, this.work.moves))![0];
     }
     return this.runOf(s.value, s.holder.origin, s.holder.made ? undefined : s.holder.oldAddress, s.rel)!;
   }

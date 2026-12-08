@@ -140,6 +140,12 @@ function idRun(segments: readonly Segment[]): Address {
 export const moved = (a: Address, from: Address, to: Address): Address =>
   isUnder(a, from) ? [...to, ...a.slice(from.length)] : a;
 
+/** Where an address now was before `moves` (in order), each undone from the last. */
+export function movedBack(a: Address, moves: readonly { readonly from: Address; readonly to: Address }[]): Address {
+  for (let i = moves.length - 1; i >= 0; i--) a = moved(a, moves[i].to, moves[i].from);
+  return a;
+}
+
 /**
  * A ref as `rewriteRef` gives it, and a relative one from its holder's address before the move to after it: unchanged
  * while it names the same node from where its holder is now (the two moved together), else the relative address from

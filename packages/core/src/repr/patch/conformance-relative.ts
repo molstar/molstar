@@ -268,6 +268,57 @@ export function relativeCases({ lang, leaf, box, doc, step, no }: CaseKit): Patc
       codes: [],
     },
   });
+  // an outer move takes the op's target to another depth: the op's relative values are rewritten from there, and judged
+  // in the old root from where the target was
+  const inserted = (see: string) => ({ ...box('n', undefined), custom: { see: at(see) as Value } });
+  cases.push(
+    {
+      name: "a stored insert's relative ref, its parent moved deeper: rewritten from the new place, never rebound",
+      root: doc(
+        undefined,
+        box('t', undefined),
+        box('d', undefined),
+        box('e', undefined),
+        box('s', { step: step([{ op: 'insert', parent: ['t'], place: { last: true }, node: inserted('../../d') }]) }),
+      ),
+      patch: { ops: [move(['t'], ['e'])] },
+      options: lang,
+      expect: {
+        ok: true,
+        root: doc(
+          undefined,
+          box('d', undefined),
+          box('e', undefined, box('t', undefined)),
+          box('s', {
+            step: step([{ op: 'insert', parent: ['e', 't'], place: { last: true }, node: inserted('../../../d') }]),
+          }),
+        ),
+        codes: [],
+      },
+    },
+    {
+      name: "a stored set's relative ref, its target moved deeper: rewritten from the new place, never rebound",
+      root: doc(
+        undefined,
+        box('t', undefined),
+        box('d', undefined),
+        box('e', undefined),
+        box('s', { step: step([{ op: 'set', at: ['t'], key: 'see', value: at('../d'), where: 'custom' }]) }),
+      ),
+      patch: { ops: [move(['t'], ['e'])] },
+      options: lang,
+      expect: {
+        ok: true,
+        root: doc(
+          undefined,
+          box('d', undefined),
+          box('e', undefined, box('t', undefined)),
+          box('s', { step: step([{ op: 'set', at: ['e', 't'], key: 'see', value: at('../../d'), where: 'custom' }]) }),
+        ),
+        codes: [],
+      },
+    },
+  );
   cases.push(
     no(
       "a relative ref a stored patch's set writes that names nothing from its target is refused dangling",

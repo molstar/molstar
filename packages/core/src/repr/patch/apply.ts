@@ -54,6 +54,7 @@ import {
   holderOf,
   keyOfSite,
   moved,
+  movedBack,
   type RefValue,
   refText,
   relativeOf,
@@ -186,12 +187,16 @@ const isRefValue = (v: unknown): v is RefValue => typeof v === 'string' || isAdd
 /** Whether two values are the same ref: equal texts, a string and an atom alike (normalization makes one the other). */
 const sameRef = (a: unknown, b: RefValue): boolean => isRefValue(a) && refText(a) === refText(b);
 
-/** A stored patch's step as the old root had it: its node there (a rewrite made the patch's node anew). */
-function oldStep(h: Draft, step: Step | undefined): Step | undefined {
+/**
+ * A stored patch's step as the old root had it: its node there (a rewrite made the patch's node anew), and the holder
+ * of its op's relative refs back where it was (it follows the moves as the op's `at` does).
+ */
+function oldStep(work: Work, h: Draft, step: Step | undefined): Step | undefined {
   if (!step) return undefined;
   const slot = valueAtPath(h.origin, step.rel);
-  const outer = oldStep(h, step.outer);
-  return { ...step, ...(isNode(slot) ? { slot } : {}), ...(outer ? { outer } : {}) };
+  const outer = oldStep(work, h, step.outer);
+  const holder = step.holder && movedBack(step.holder, work.moves);
+  return { ...step, ...(isNode(slot) ? { slot } : {}), ...(outer ? { outer } : {}), ...(holder ? { holder } : {}) };
 }
 
 /**
@@ -286,11 +291,13 @@ function linkIntegrity(
     } else {
       // a key a move rewrote: its refs the move left alone are untouched
       const old = valueAtPath(h.origin, s.rel);
-      if (old === s.value) untouched(s, names(oldPass, live.runBefore(s), oldStep(h, s.step)));
+      if (old === s.value) untouched(s, names(oldPass, live.runBefore(s), oldStep(work, h, s.step)));
       else {
         // a ref a move took along: judged by what it named before and names now, as one left alone
-        const was = isRefValue(old) ? live.runOf(old, h.origin, h.oldAddress, s.rel, oldStep(h, s.step)) : undefined;
-        const before = !!was && names(oldPass, was, oldStep(h, s.step));
+        const was = isRefValue(old)
+          ? live.runOf(old, h.origin, h.oldAddress, s.rel, oldStep(work, h, s.step))
+          : undefined;
+        const before = !!was && names(oldPass, was, oldStep(work, h, s.step));
         const now = names(newPass, s.run, s.step);
         if (!now) unnamed.push(s);
         if (!now && (before || !was)) report('repr.patch.dangling', 'The ref names no node', s);
