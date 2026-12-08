@@ -15,6 +15,7 @@ import { JsonCodec } from '../../codecs/json/index.js';
 import { MsgPackCodec } from '../../codecs/msgpack/index.js';
 import { sexprCodec } from '../../codecs/sexpr/index.js';
 import { applyPatch } from '../../patch.js';
+import { setIn } from '../../patch/work.js';
 import { defineLanguage, normalize, validate } from '../../schema/index.js';
 import {
   type Atom,
@@ -134,12 +135,11 @@ describe('repr: the atom objects at every value position', () => {
       expect(set.ok && set.root.params?.any).toBe(atom);
       const again = applyPatch(set.ok ? set.root : tree, { ops: [{ op: 'set', at: [], key: 'any', value: twin }] });
       expect(again.ok && again.changed).toBe(false);
-      // a patch's set inside it (its fields read as a record's) changes nothing
-      const inside = applyPatch(
-        { kind: 'doc', params: { rec: { x: atom } } },
-        { ops: [{ op: 'set', at: [], key: 'rec', value: { x: atom } }] },
-      );
-      expect(inside.ok && inside.changed).toBe(false);
+      // a write through it (a path into its fields, as a ref rewrite writes) changes nothing: no record to write into
+      const field = Object.keys(atom as object)[0];
+      const holder: Value = { x: atom };
+      expect(setIn(holder, ['x', field], 'forged')).toBe(holder);
+      expect(setIn(atom, [field], 'forged')).toBe(atom);
       // the hash: a twin's tree hashes alike, the record of its fields does not
       expect(hashNode(normalize(Positions, place.tree(twin)))).toBe(hashNode(tree));
       expect(hashNode(place.tree(asRecord(atom)))).not.toBe(hashNode(tree));
