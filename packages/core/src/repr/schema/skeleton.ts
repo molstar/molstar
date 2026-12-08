@@ -26,6 +26,7 @@ import {
   KindPattern,
   type Node,
   own,
+  resolveAddress,
   resolveRelative,
   type Segment,
   type Value,
@@ -59,6 +60,11 @@ export interface SkeletonNode {
   readonly insertedBy?: object;
   /** The nodes placed in its params (a use's: its arguments), each counted as `placed` counts. */
   readonly slots?: number;
+  /**
+   * The written node it was built from: a body's node, a node an override embeds, or at an instance's root its use;
+   * what link integrity follows a node of an instance by (`Skeletons.originAddress`).
+   */
+  readonly origin?: Node;
 }
 
 export interface Instance {
@@ -100,6 +106,12 @@ export type OverrideTarget =
 /** What a use's `set` does wrong, by op: off the surface, or an inserted use with no instance. */
 export type OverrideIssue = 'surface' | 'op' | Exclude<SkeletonProblem, 'body'>;
 
+/**
+ * An override's address read at an op of a use's `set`, in the instance the earlier ops left (`state`): by default
+ * `Skeletons.target`; link integrity reads it to follow a rename (patch/def-refs.ts).
+ */
+export type OverrideAddress = (o: IdOp, key: 'at' | 'parent', state: SkeletonNode) => OverrideTarget;
+
 /** Reports an op of a use's `set` (validation's), by its index and key (`at`, `parent`; `node` for an insert). */
 export type OverrideReport = (
   index: number,
@@ -124,6 +136,10 @@ export class Skeletons {
   readonly maxNodes: number;
   /** A skeleton's placed nodes, up to one past the bound (shared nodes counted once a place, never materialized). */
   private readonly sizes = new WeakMap<SkeletonNode, number>();
+  /** The defs found, each at the address a use named it by; their nodes' addresses read once a def. */
+  private readonly defAt = new Map<Node, { readonly address: Address; readonly resolved: boolean }>();
+  private readonly addressed = new Set<Node>();
+  private readonly addresses = new WeakMap<Node, string>();
 
   constructor(
     readonly language: Language,
@@ -159,7 +175,35 @@ export class Skeletons {
     }
     if (pattern.segments.some((s) => typeof s !== 'string')) return { problem: 'spelling' };
     const def = findDef(this.d, this.root, pattern, this.lookup);
-    return def ? { def, address: pattern.segments as Address } : { problem: 'unresolved' };
+    if (!def) return { problem: 'unresolved' };
+    const address = pattern.segments as Address;
+    if (!this.defAt.has(def))
+      this.defAt.set(def, { address, resolved: !this.root || def !== resolveAddress(this.root, address) });
+    return { def, address };
+  }
+
+  /**
+   * Where a skeleton's origin is written (_spec/patches.md "Patches", Link integrity): `T` and its address in the tree
+   * for a node of a def the tree holds, `R` and the resolver's address and the path below it for a resolver's; undefined
+   * for a node an override embeds (no address: it is named through its op). Each def found is read once, on demand.
+   */
+  originAddress(origin: Node | undefined): string | undefined {
+    if (!origin) return undefined;
+    const known = this.addresses.get(origin);
+    if (known !== undefined || this.addressed.size === this.defAt.size) return known;
+    for (const [def, at] of this.defAt) {
+      if (this.addressed.has(def)) continue;
+      this.addressed.add(def);
+      const tag = at.resolved ? 'R' : 'T';
+      const walk = (n: Node, a: Address) => {
+        if (!this.addresses.has(n)) this.addresses.set(n, `${tag}${a.join('/')}`);
+        for (const c of n.children ?? []) if (c.id !== undefined) walk(c, [...a, c.id]);
+      };
+      walk(def, at.address);
+      const found = this.addresses.get(origin);
+      if (found !== undefined) return found;
+    }
+    return undefined;
   }
 
   /** A def's skeleton, built once; a problem when it has none. */
@@ -247,7 +291,14 @@ export class Skeletons {
         if (typeof k === 'string') return k;
         children.push(k);
       }
-    return { id: n.id, kind: n.kind, children, ...(token ? { insertedBy: token } : {}), ...(slots ? { slots } : {}) };
+    return {
+      id: n.id,
+      kind: n.kind,
+      children,
+      origin: n,
+      ...(token ? { insertedBy: token } : {}),
+      ...(slots ? { slots } : {}),
+    };
   }
 
   /**
@@ -311,9 +362,28 @@ export class Skeletons {
     inBody: boolean,
     depth: { value: number } = { value: 0 },
     report?: OverrideReport,
+    address?: OverrideAddress,
+  ): SkeletonNode | SkeletonProblem {
+    const bare = this.bare(use, holder, inBody, depth);
+    if (typeof bare === 'string' || bare.unresolved) return bare;
+    const set = use.params ? own(use.params, this.d.keys.set) : undefined;
+    let inst: SkeletonNode | SkeletonProblem = bare;
+    if (isNode(set)) inst = this.override(inst, set, depth, report, address);
+    return typeof inst !== 'string' && this.placed(inst) > this.maxNodes ? 'nodes' : inst;
+  }
+
+  /**
+   * A use's instance before its `set`: its def's skeleton under the use's id, its arguments' nodes in its slots, its
+   * origin the use; a leaf when its def is found nowhere, or the problem of a def with no skeleton.
+   */
+  bare(
+    use: Node,
+    holder: Address | undefined,
+    inBody: boolean,
+    depth: { value: number } = { value: 0 },
   ): SkeletonNode | SkeletonProblem {
     const found = this.defOf(use, holder, inBody);
-    if (!('def' in found)) return { id: use.id, kind: use.kind, children: [], unresolved: true };
+    if (!('def' in found)) return { id: use.id, kind: use.kind, children: [], unresolved: true, origin: use };
     const ds = this.def(found.def);
     if (typeof ds === 'string') return ds;
     depth.value = Math.max(depth.value, ds.depth);
@@ -322,11 +392,9 @@ export class Skeletons {
     if (typeof args === 'string') return args;
     const slots = args ? { slots: (ds.root.slots ?? 0) + args } : {};
     const set = use.params ? own(use.params, this.d.keys.set) : undefined;
-    let inst: SkeletonNode | SkeletonProblem = isNode(set)
-      ? { ...ds.root, id: use.id, instance: { ...ds.root.instance!, owner: {} }, ...slots }
-      : { ...ds.root, id: use.id, ...slots };
-    if (isNode(set)) inst = this.override(inst, set, depth, report);
-    return typeof inst !== 'string' && this.placed(inst) > this.maxNodes ? 'nodes' : inst;
+    return isNode(set)
+      ? { ...ds.root, id: use.id, origin: use, instance: { ...ds.root.instance!, owner: {} }, ...slots }
+      : { ...ds.root, id: use.id, origin: use, ...slots };
   }
 
   /**
@@ -372,13 +440,35 @@ export class Skeletons {
     set: Node,
     depth: { value: number },
     report?: OverrideReport,
+    address?: OverrideAddress,
   ): SkeletonNode | SkeletonProblem {
-    const owner = inst.instance!.owner;
     let problem: SkeletonProblem | undefined;
+    for (const o of readIdOps(set)) {
+      const r = this.overrideOp(inst, o, depth, report, address);
+      if (r === undefined) continue;
+      if (typeof r === 'string') problem ??= r;
+      else inst = r;
+    }
+    return problem ?? inst;
+  }
+
+  /**
+   * One op of a use's `set` dry-run on the instance the earlier ops left: the next instance, undefined when the op is
+   * skipped (its address wrong, off the surface, naming no node, or refused as the patch work refuses it), or the
+   * problem of an inserted use with no instance (reported). `address` reads its addresses (by default `target`).
+   */
+  overrideOp(
+    inst: SkeletonNode,
+    o: IdOp,
+    depth: { value: number },
+    report?: OverrideReport,
+    address?: OverrideAddress,
+  ): SkeletonNode | SkeletonProblem | undefined {
+    const owner = inst.instance!.owner;
     const at = (o: IdOp, key: 'at' | 'parent', root: SkeletonNode): Address | undefined => {
       const p = o[key];
       if (!p) return undefined;
-      const t = this.target(root, p);
+      const t = address ? address(o, key, root) : this.target(root, p);
       if ('wrong' in t) report?.(o.index, key, t.malformed ? 'op' : 'surface', t.wrong);
       if (!('path' in t)) return undefined;
       if (!t.path.length) {
@@ -394,20 +484,18 @@ export class Skeletons {
       }
       return t.path;
     };
-    for (const o of readIdOps(set)) {
-      const a = o.at ? at(o, 'at', inst) : undefined;
-      const p = o.parent ? at(o, 'parent', inst) : undefined;
-      if ((o.at && !a) || (o.parent && !p)) continue;
-      const op = plainOp(o, a, p);
-      if (!op) continue;
-      const r = applyIdOp(inst, op, (n) => this.build(n, depth, owner));
-      if (typeof r === 'string') {
-        if (r === 'body') continue;
-        report?.(o.index, 'node', r, problemMessage(r));
-        problem ??= r;
-      } else if (r) inst = r;
+    const a = o.at ? at(o, 'at', inst) : undefined;
+    const p = o.parent ? at(o, 'parent', inst) : undefined;
+    if ((o.at && !a) || (o.parent && !p)) return undefined;
+    const op = plainOp(o, a, p);
+    if (!op) return undefined;
+    const r = applyIdOp(inst, op, (n) => this.build(n, depth, owner));
+    if (typeof r === 'string') {
+      if (r === 'body') return undefined;
+      report?.(o.index, 'node', r, problemMessage(r));
+      return r;
     }
-    return problem ?? inst;
+    return r || undefined;
   }
 }
 

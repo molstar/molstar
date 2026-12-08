@@ -12,7 +12,7 @@
 
 import { nameOf } from '../schema/definitions.js';
 import { defineLanguage, type Language, type ParamType } from '../schema/index.js';
-import { overrideLanguage, patchKinds } from '../schema/ops.js';
+import { overrideLanguage, overrideTarget, patchKinds } from '../schema/ops.js';
 import {
   type Address,
   type AddressPattern,
@@ -38,8 +38,6 @@ import { type Op, type Patch, PatchIssues, type Place, type RowSet, type SetRows
 /** Each patch language's target (undefined for `AnyPatchLanguage`): what the stored-patch rule types refs by. */
 const Targets = new WeakMap<Language, Language | undefined>();
 const ByLanguage = new WeakMap<Language, Language>();
-/** The override patch languages registered as targets of their language (`patchLanguage(l, { override: true })`). */
-const Overrides = new WeakSet<Language>();
 
 function describe(id: string, version: string, node: ParamType, target: Language | undefined): Language {
   const language = defineLanguage({
@@ -67,14 +65,7 @@ export interface PatchLanguageOptions {
  * it with no registration).
  */
 export function patchLanguage(language: Language, options?: PatchLanguageOptions): Language {
-  if (options?.override) {
-    const o = overrideLanguage(language);
-    if (!Overrides.has(o)) {
-      Overrides.add(o);
-      Targets.set(o, language);
-    }
-    return o;
-  }
+  if (options?.override) return overrideLanguage(language);
   let p = ByLanguage.get(language);
   if (!p) {
     p = describe(`${language.id}.patch`, language.version, { type: 'node', language: language.id }, language);
@@ -93,10 +84,9 @@ export const AnyPatchLanguage: Language = describe('patch', '1.0.0', { type: 'an
 export function patchTarget(
   language: Language,
 ): { readonly target: Language | undefined; readonly override?: true } | undefined {
-  if (!Targets.has(language)) return undefined;
-  return Overrides.has(language)
-    ? { target: Targets.get(language), override: true }
-    : { target: Targets.get(language) };
+  const o = overrideTarget(language);
+  if (o) return { target: o, override: true };
+  return Targets.has(language) ? { target: Targets.get(language) } : undefined;
 }
 
 /** A patch as a tree: `(patch :base … (set :at /a :key k :value 1) …)`. */

@@ -22,6 +22,7 @@ import { patchLanguage, patchToNode } from './language.js';
 import { atomCases } from './conformance-atoms.js';
 import { relativeCases } from './conformance-relative.js';
 import { classCases } from './conformance-classes.js';
+import { defsCases } from './conformance-defs.js';
 import { remarkCases } from './conformance-remarks.js';
 import { rowCases } from './conformance-rows.js';
 import { type ClassedChange, classifyChanges } from './classes.js';
@@ -477,6 +478,7 @@ function patchCases(): PatchCase[] {
     ...remarkCases({ lang, leaf, box, doc, step, no }),
     ...rowCases({ lang, leaf, box, doc, step, no }),
     ...classCases({ lang, leaf, box, doc, step, no }),
+    ...defsCases(),
     {
       name: 'refs inside the moved subtree to itself move with it',
       root: doc(undefined, box('a', { link: '/a/x' }, leaf('x', { link: '/a' })), box('b', undefined)),

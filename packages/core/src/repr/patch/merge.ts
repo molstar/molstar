@@ -381,9 +381,13 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
     if (op.op === 'insert' || op.op === 'replace') {
       // a relative ref from its holder: the embedded node at its place, its descendants by their ids
       const at = op.op === 'replace' ? op.at : op.node.id !== undefined ? [...op.parent, op.node.id] : undefined;
-      pass.walkSubtree(op.node, (tail, rel, value, step) => {
-        if (!step) for (const run of runsAt(value, holderBelow(op.node, at, tail, rel)) ?? []) named(run, op);
-      });
+      pass.walkSubtree(
+        op.node,
+        (tail, rel, value, step) => {
+          if (!step) for (const run of runsAt(value, holderBelow(op.node, at, tail, rel)) ?? []) named(run, op);
+        },
+        at,
+      );
     } else if (op.op === 'set') {
       const node = resolveAddress(theirs, op.at);
       if (node)
@@ -396,6 +400,7 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
             if (!step) for (const run of runsAt(value, holderOf(holding, op.at, rel)) ?? []) named(run, op);
           },
           op.where ?? 'params',
+          op.at,
         );
     }
   }

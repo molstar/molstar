@@ -125,31 +125,35 @@ function buildChunks(pass: RefPass, family: Family, prev?: Chunk): Chunk | undef
     if (family.empty.has(n)) return undefined;
     const own: Site[] = [];
     let relatives = 0;
-    pass.walkNode(n, (rel, value, step) => {
-      const r = runsOrPattern(value);
-      if (!r) return;
-      const relative = !Array.isArray(r);
-      const runs = relative
-        ? relativeRuns(value, r as AddressPattern, step ? step.holder : holderOf(n, at, rel))
-        : (r as readonly Address[]);
-      const site: { -readonly [K in keyof Site]: Site[K] } = {
-        path: [...path, ...rel],
-        value,
-        run: runs[0],
-        runs,
-        node: n,
-        anchor,
-        tail,
-        rel,
-      };
-      if (at) site.at = at;
-      if (step) site.step = step;
-      if (relative) {
-        site.relative = true;
-        relatives++;
-      }
-      own.push(site);
-    });
+    pass.walkNode(
+      n,
+      (rel, value, step) => {
+        const r = runsOrPattern(value);
+        if (!r) return;
+        const relative = !Array.isArray(r);
+        const runs = relative
+          ? relativeRuns(value, r as AddressPattern, step ? step.holder : holderOf(n, at, rel))
+          : (r as readonly Address[]);
+        const site: { -readonly [K in keyof Site]: Site[K] } = {
+          path: [...path, ...rel],
+          value,
+          run: runs[0],
+          runs,
+          node: n,
+          anchor,
+          tail,
+          rel,
+        };
+        if (at) site.at = at;
+        if (step) site.step = step;
+        if (relative) {
+          site.relative = true;
+          relatives++;
+        }
+        own.push(site);
+      },
+      at,
+    );
     const children = n.children;
     let kids: (Chunk | undefined)[] | undefined;
     let any = false;
@@ -481,14 +485,18 @@ export class LiveRefs implements WorkListener {
     }
     const record = d[k.where];
     const v = record ? own(record, k.key) : undefined;
-    if (v !== undefined) this.pass.walkKey(d.kind, k.key, v, emit, k.where);
+    if (v !== undefined) this.pass.walkKey(d.kind, k.key, v, emit, k.where, this.work.addressOf(d));
   }
 
   made(d: Draft) {
-    this.pass.walkSubtree(d.base, (tail, rel, value, step) => {
-      const holder = this.work.below(d, tail);
-      if (holder) this.add(holder, rel, value, step);
-    });
+    this.pass.walkSubtree(
+      d.base,
+      (tail, rel, value, step) => {
+        const holder = this.work.below(d, tail);
+        if (holder) this.add(holder, rel, value, step);
+      },
+      this.work.addressOf(d),
+    );
   }
 
   private add(holder: Draft, rel: TreePath, value: RefValue, step?: Step) {
@@ -591,6 +599,16 @@ export class LiveRefs implements WorkListener {
     for (const [holder, byKey] of this.overlay)
       if (this.work.attached(holder)) for (const list of byKey.values()) out.push(...list);
     return out;
+  }
+
+  /**
+   * A ref rewritten where no move's prefix reaches it (def-refs.ts: a ref through a use, an override's address, after a
+   * rename inside a body): written into its draft, counted, and its key's sites derived again.
+   */
+  rewriteSite(holder: Draft, rel: TreePath, value: RefValue | string) {
+    if (!this.work.rewrite(holder, rel, value)) return;
+    this.rewritten++;
+    this.key(holder, siteKey(rel));
   }
 
   /**

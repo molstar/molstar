@@ -189,6 +189,11 @@ export function patchKinds(node: ParamType, override = false): Record<string, Ki
 export const OverrideSuffix = '.override';
 
 const Overrides = new WeakMap<Language, Language>();
+/** Each override patch language's own language. */
+const OverrideOf = new WeakMap<Language, Language>();
+
+/** The language an override patch language overrides (`<language id>.override`), or undefined for any other. */
+export const overrideTarget = (o: Language): Language | undefined => OverrideOf.get(o);
 
 /**
  * The override patch language of a language with definitions: memoized, its id `<language id>.override`, its
@@ -207,6 +212,7 @@ export function overrideLanguage(language: Language): Language {
       kinds: patchKinds({ type: 'node', language: language.id }, true),
     });
     Overrides.set(language, o);
+    OverrideOf.set(o, language);
   }
   return o;
 }

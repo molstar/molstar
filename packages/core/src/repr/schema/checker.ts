@@ -119,6 +119,8 @@ export function checker(language: Language | undefined, options: ValidateOptions
   let tree: Node | undefined;
   let current: Language | undefined;
   let body: Body | undefined;
+  /** In a use's overrides' values: the instance's root (the use's address; undefined for a use with none). */
+  let instance: { readonly root: readonly string[] | undefined } | undefined;
   const defsOf = new Map<Language, DefsChecker>();
   const defs = (lang: Language | undefined): DefsChecker | undefined => {
     if (!lang?.definitions) return undefined;
@@ -539,7 +541,7 @@ export function checker(language: Language | undefined, options: ValidateOptions
   }
 
   /** A ref's place: inside a body, a relative one stays in it (validate-defs.ts). */
-  const refPlace = (v: Value) => !body || (defs(current)?.relativeRef(v) ?? true);
+  const refPlace = (v: Value) => (!body && !instance) || (defs(current)?.relativeRef(v) ?? true);
 
   /** A node's kind as a slot or a union reads it: a use's, its def root's (when found). */
   const kindOf = (v: Node, lang = current): string | undefined =>
@@ -581,6 +583,17 @@ export function checker(language: Language | undefined, options: ValidateOptions
       }
     },
     current: () => current,
+    /** The instance a use's overrides' values are in (a relative ref there stays inside it), or undefined. */
+    instance: () => instance,
+    inInstance: (root: readonly string[] | undefined, f: () => void) => {
+      const outer = instance;
+      instance = { root };
+      try {
+        f();
+      } finally {
+        instance = outer;
+      }
+    },
     defs,
   };
   return ctx;

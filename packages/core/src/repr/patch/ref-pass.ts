@@ -11,7 +11,11 @@
 // patch's slot is walked by its own rule: its `at` and `parent`, the refs in the nodes it embeds by the target
 // language, and a `set` value whose key the target language types as a ref in any kind that has it (by the language
 // alone, never by reading the spec), each resolved over a dry run of the step's earlier ops; a relative ref in an op's
-// value from the node the op writes (its target, or the embedded node and its descendants by their ids).
+// value from the node the op writes (its target, or the embedded node and its descendants by their ids). A use's
+// overrides (`<language id>.override`) are walked as a stored patch's values and nodes, a relative ref there from the
+// node the op writes inside the instance (the use's address, then the op's ids: an address through the use); their
+// `at` and `parent` are no refs here (def-refs.ts reads them). With definitions, a ref past a use names through its
+// def's skeleton, and an address a def resolver answers names a node (_spec/patches.md "Patches", Link integrity).
 
 import { type Fields, type KindSpec, type Language, type ParamType, type ValidateOptions } from '../schema/index.js';
 import {
@@ -27,6 +31,9 @@ import {
   type TreePath,
   type Value,
 } from '../tree/index.js';
+import { slotLanguage } from '../schema/ops.js';
+import { Skeletons } from '../schema/skeleton.js';
+import { firstUse, traceIds } from '../schema/trace.js';
 import { unionMember } from '../schema/validate.js';
 import { isAtomObject } from '../tree/values.js';
 import { patchFromNode, patchTarget } from './language.js';
@@ -49,6 +56,8 @@ export interface Step {
    * target of a `set`, an embedded node or its descendant); absent where none has one.
    */
   readonly holder?: Address;
+  /** A use's override: no dry run, its refs name in the tree, through the use. */
+  readonly override?: true;
 }
 
 /** Whether values of a type may hold a ref or a slot (memoized per type object). */
@@ -158,6 +167,10 @@ export class RefPass {
   private rootNode?: Node;
   /** While walking an op's embedded node or `set` value: that op's step, the outer step of a stored patch inside. */
   private outer?: Step;
+  /** The address of the node being walked (when the walk was given one): a use's overrides' holders start there. */
+  private at?: Address;
+  /** The skeletons a root's refs through uses are read by. */
+  private readonly skeletons = new WeakMap<Node, Skeletons>();
 
   constructor(
     root: Node | (() => Node),
@@ -166,7 +179,7 @@ export class RefPass {
   ) {
     if (typeof root === 'function') this.rootOf = root;
     else this.rootNode = root;
-    this.resolve = (id) => (id === language?.id ? language : options.languages?.(id));
+    this.resolve = (id) => slotLanguage(id, language, options.languages);
   }
 
   private rootOf?: () => Node;
@@ -174,18 +187,33 @@ export class RefPass {
     return (this.rootNode ??= this.rootOf!());
   }
 
-  /** The refs of a node of the tree: its params by its kind, its custom data, its data form's args (`rel` from it). */
-  walkNode(n: Node, emit: Emit) {
-    this.node(this.language, n, [], emit);
+  /**
+   * The refs of a node of the tree: its params by its kind, its custom data, its data form's args (`rel` from it); `at`
+   * its address, where it has one.
+   */
+  walkNode(n: Node, emit: Emit, at?: Address) {
+    this.within(at, () => this.node(this.language, n, [], emit));
   }
 
   /** The refs of one key of a node of kind `kind`: a param by its type, custom data and an untyped param by atoms. */
-  walkKey(kind: string, key: string, v: Value, emit: Emit, where: Where = 'params') {
+  walkKey(kind: string, key: string, v: Value, emit: Emit, where: Where = 'params', at?: Address) {
     const path = [where, key];
     const spec: KindSpec | undefined = where === 'params' && this.language ? own(this.language.kinds, kind) : undefined;
     const t = spec?.params ? own(spec.params, key) : undefined;
-    if (t) this.value(t, v, path, emit);
-    else this.untyped(v, path, emit);
+    this.within(at, () => {
+      if (t) this.value(t, v, path, emit);
+      else this.untyped(v, path, emit);
+    });
+  }
+
+  private within(at: Address | undefined, f: () => void) {
+    const outer = this.at;
+    this.at = at;
+    try {
+      f();
+    } finally {
+      this.at = outer;
+    }
   }
 
   /** The refs of one positional value of a data form of kind `kind`. */
@@ -196,18 +224,37 @@ export class RefPass {
   }
 
   /** The refs of a subtree of the tree's nodes, each with its node's child positions below the subtree's root. */
-  walkSubtree(n: Node, emit: (tail: readonly number[], rel: TreePath, value: RefValue, step?: Step) => void) {
-    const go = (x: Node, tail: number[]) => {
-      this.walkNode(x, (rel, v, step) => emit(tail, rel, v, step));
-      x.children?.forEach((c, i) => go(c, [...tail, i]));
+  walkSubtree(
+    n: Node,
+    emit: (tail: readonly number[], rel: TreePath, value: RefValue, step?: Step) => void,
+    at?: Address,
+  ) {
+    const go = (x: Node, tail: number[], a: Address | undefined) => {
+      this.walkNode(x, (rel, v, step) => emit(tail, rel, v, step), a);
+      x.children?.forEach((c, i) => go(c, [...tail, i], a && c.id !== undefined ? [...a, c.id] : undefined));
     };
-    go(n, []);
+    go(n, [], at);
   }
 
-  /** Whether a ref's run names a node: in the root, or over its stored patch's dry run. */
+  /**
+   * Whether a ref's run names a node: in the root, or over its stored patch's dry run; with definitions, past a use
+   * on its instance's surface; or an address the def resolver answers.
+   */
   names(run: Address, step?: Step): boolean {
-    const root = step ? this.stateOf(step) : this.root;
-    return !!root && resolveAddress(root, run) !== undefined;
+    const root = step && !step.override ? this.stateOf(step) : this.root;
+    if (!root) return false;
+    return resolveAddress(root, run) !== undefined || this.beyond(root, run);
+  }
+
+  /** A run no written node is at: a node of a use's instance on its surface, or an address the resolver answers. */
+  private beyond(root: Node, run: Address): boolean {
+    const d = this.language?.definitions;
+    if (d && firstUse(d, root, run) >= 0) {
+      let sk = this.skeletons.get(root);
+      if (!sk) this.skeletons.set(root, (sk = new Skeletons(this.language!, d, root, this.options.resolve)));
+      return traceIds(sk, root, run).kind === 'instance';
+    }
+    return !!this.options.resolve?.(run);
   }
 
   /** The spec a stored patch's ref resolves over: its dry run at the op, started from its outer step's state. */
@@ -305,7 +352,8 @@ export class RefPass {
         const lang = isNode(v) ? this.resolve(t.language) : undefined;
         if (!lang || !isNode(v)) return this.untyped(v, path, emit);
         const patch = patchTarget(lang);
-        if (patch) this.storedPatch(patch.target, v, path, emit);
+        if (patch?.override && patch.target) this.overrides(patch.target, v, path, emit);
+        else if (patch) this.storedPatch(patch.target, v, path, emit);
         else this.slot(lang, v, path, emit);
         return;
       }
@@ -350,6 +398,74 @@ export class RefPass {
   private slot(lang: Language, n: Node, path: TreePath, emit: Emit) {
     this.node(lang, n, path, emit);
     n.children?.forEach((c, i) => this.slot(lang, c, [...path, 'children', i], emit));
+  }
+
+  /**
+   * A use's overrides (a slot of `<language id>.override`): each op's value and embedded node walked as a stored
+   * patch's are, by the target language; a relative ref there from the node the op writes, inside the instance: the
+   * use's address (the walked node's, when the slot is its own param), then the op's ids from the instance's root (an
+   * exposed step names no holder here). Its `at` and `parent` are read by def-refs.ts, never here.
+   */
+  private overrides(target: Language, n: Node, path: TreePath, emit: Emit) {
+    const use = path.length === 2 && path[0] === 'params' ? this.at : undefined;
+    (n.children ?? []).forEach((op, i) => {
+      const params = op.params ?? {};
+      const at = [...path, 'children', i, 'params'];
+      const ids = (key: string): Address | undefined => {
+        const v = own(params, key);
+        const p = typeof v === 'string' || isAddressAtom(v) ? relativeOf(v as RefValue) : undefined;
+        return p && p.up === 0 && p.segments.every((x) => typeof x === 'string') ? (p.segments as Address) : undefined;
+      };
+      const written = op.kind === 'insert' ? ids('parent') : ids('at');
+      const step: Step = { slot: n, rel: path, op: i, after: true, override: true };
+      const holder = (base: readonly string[], p: TreePath): Address | undefined => {
+        if (!use || !written) return undefined;
+        let a: Address | undefined = [...use, ...written, ...base];
+        let x: Value | undefined = own(params, 'node');
+        let k = 0;
+        while (p[k] === 'children' && typeof p[k + 1] === 'number') {
+          x = isNode(x) ? x.children?.[p[k + 1] as number] : undefined;
+          a = a && isNode(x) && x.id !== undefined ? [...a, x.id] : undefined;
+          k += 2;
+        }
+        return holderOf(isNode(x) ? x : undefined, a, p.slice(k));
+      };
+      const inner =
+        (base: readonly string[], from: TreePath): Emit =>
+        (p, v, s) => {
+          if (s || !relativeOf(v)) return emit(p, v, s);
+          const h = holder(base, p.slice(from.length));
+          emit(p, v, h ? { ...step, holder: h } : step);
+        };
+      const value = own(params, 'value');
+      if (op.kind === 'set' && value !== undefined) {
+        const key = own(params, 'key');
+        const types = typeof key === 'string' && own(params, 'where') !== 'custom' ? keyTypes(target, key) : [];
+        const base = [...at, 'value'];
+        const emitValue: Emit = (p, v, s) => {
+          if (s || !relativeOf(v)) return emit(p, v, s);
+          const h = use && written ? [...use, ...written] : undefined;
+          emit(p, v, h ? { ...step, holder: h } : step);
+        };
+        if (!types.length) this.untyped(value, base, emitValue);
+        else {
+          const seen = new Set<string>();
+          for (const t of types)
+            this.value(t, value, base, (p, v, s) => {
+              const k = p.join('\u0000');
+              if (seen.has(k)) return;
+              seen.add(k);
+              emitValue(p, v, s);
+            });
+        }
+      }
+      const node = own(params, 'node');
+      if ((op.kind === 'insert' || op.kind === 'replace') && isNode(node)) {
+        const base = op.kind === 'insert' && node.id !== undefined ? [node.id] : [];
+        if (op.kind === 'insert' && node.id === undefined) return;
+        this.slot(target, node, [...at, 'node'], inner(base, [...at, 'node']));
+      }
+    });
   }
 
   /**
