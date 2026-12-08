@@ -183,6 +183,16 @@ describe('repr/codecs/sexpr: the text dialects', () => {
     expect(parseSexpr('(n :$custom (:a (:$sym a)))').node!.custom).toEqual({ a: sym('a') });
   });
 
+  it('refuses an address atom inside an address: a nested address is part of it', () => {
+    for (const atoms of ['strings', 'typed'] as const)
+      expect(parseAddress('/a/(r :in (:$addr "/b"))', { atoms }).issues.map((i) => i.code)).toEqual([
+        'repr.tree.address.form',
+      ]);
+    expect(parseAddress('/a/(r :in /b)').pattern).toBeDefined();
+    const form: Node = { kind: 'r', params: { in: address('/b') } };
+    expect(() => printAddress(['a', form])).toThrow(/nested address/);
+  });
+
   it('refuses a malformed tagged form in both dialects: repr.tree.value.tag', () => {
     for (const atoms of ['strings', 'typed'] as const)
       for (const word of [

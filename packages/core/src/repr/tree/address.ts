@@ -182,6 +182,8 @@ function formValueIssue(v: Value): string | undefined {
     }
     return undefined;
   }
+  // a nested address is part of the outer one (a string), never an atom of its own
+  if (isAddressAtom(v)) return 'A query form holds a nested address as part of it, never as an address atom';
   return isAtom(v) || v === undefined ? undefined : 'A query form compares atoms, lists and nested forms only';
 }
 
@@ -479,6 +481,15 @@ function readTaggedForm(text: string, i: number, end: number, atoms: AtomsDialec
   const tagEnd = wordEnd(text, j + 1, end);
   const tag = text.slice(j + 1, tagEnd);
   if (!TaggedAtomKeys.has(tag)) return malformed();
+  if (tag === '$addr')
+    return {
+      issue: issue(
+        'repr.tree.address.form',
+        'A nested address is part of this one, never an address atom',
+        i,
+        FormHint,
+      ),
+    };
   const items: TaggedItem[] = [];
   for (j = skipSpace(text, tagEnd, end); j < end && text[j] !== ')'; j = skipSpace(text, j, end)) {
     if (text[j] === '"') {
