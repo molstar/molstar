@@ -19,6 +19,7 @@ overrides by relative address and a bounded expansion, from the Provisional desi
 | Design | Lanes |
 |---|---|
 | [definitions](../../design/definitions.md) | RELATIVE (D2), DEFS (D1, D3, D5), EXPAND (D4) |
+| (none: a split) | SPLIT |
 
 ## How this work runs
 
@@ -27,7 +28,9 @@ overrides by relative address and a bounded expansion, from the Provisional desi
   the spec read at every gate; the spec's Tests section the orchestrator's; lanes' own logs.
 - The design is Provisional: Gate 0 settles D3's parameter form, D4's bounds and cache key, D5's exposure rule, each
   against a language's written cases, and moves the design out of Provisional.
-- Lanes in order: RELATIVE first (the address grammar and atoms every later lane reads), then DEFS, then EXPAND. DEFS
+- SPLIT first (the authors, 2026-12-08: "split refs.ts under 800 lines during slice-2"): `patch/refs.ts` (983
+  lines) split along its seams with no behaviour change, the tests unchanged the proof, before RELATIVE reads it.
+- Then RELATIVE (the address grammar and atoms every later lane reads), then DEFS, then EXPAND. DEFS
   and EXPAND share `schema/` and cannot run at once.
 
 ## Done when
@@ -39,6 +42,7 @@ overrides by relative address and a bounded expansion, from the Provisional desi
 - `expand` gives the derived tree with overrides applied inner to outer, bounded by depth and nodes, cycles refused,
   instances shared by their inputs' hashes (a seeded property test against an oracle that expands by substitution).
 - Change classes map an edit inside a def to its uses (`classifyChanges` with the ref index).
+- `patch/refs.ts` split, every file of `repr` under 800 lines (`file-size` with no note).
 - The Measurements below within budget.
 
 ## Gate 0

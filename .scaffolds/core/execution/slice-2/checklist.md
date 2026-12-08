@@ -5,6 +5,7 @@
 - [ ] the design's independent review against `repr`'s spec and code, its findings fixed in the design
 
 <!-- Stage 1: addresses -->
+- [ ] **SPLIT** (strong) `patch/refs.ts` under 800 lines along its seams, no behaviour change: the tests unchanged pass; `file-size` with no note
 - [ ] **RELATIVE** (strong) relative addresses: grammar, atoms, canonical printing, resolution, moves, link integrity
 - [ ] GATE 1
 
