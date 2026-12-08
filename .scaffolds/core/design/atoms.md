@@ -108,6 +108,10 @@ the reader and the printer (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAdd
   ids keeps `strings` or quotes).
 - **The default stays `strings`**, so a text written before `typed` existed reads as it was written. A language that
   wants `typed` says so to its reader; a document's spelling header (the language's) names it.
+- **With a language, declared refs are written plain**: an address atom in a declared plain `ref` slot is written bare
+  in text and as a plain string in JSON and MessagePack when the printer or encoder is given the language, as declared
+  columns are written as plain lists; normalization types it back. Without a language it is tagged. So a language's
+  texts print as they did before refs were atoms (REFS, 2026-12-08).
 - **The tagged JSON and the binary spellings carry no dialect**: their atoms are tagged.
 
 ### A6 What changes in `repr`
