@@ -212,6 +212,13 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
   const issues: Issue[] = [];
   const bad = (message: string, ...path: (string | number)[]) =>
     issues.push(issueOf(PatchIssues, 'repr.patch.op', message, { path }));
+  const relative = (...path: (string | number)[]) =>
+    issues.push(
+      issueOf(PatchIssues, 'repr.patch.op', 'A stored patch names its nodes from the root', {
+        path,
+        hint: 'write `at` and `parent` from the root (/a/b): a relative address has no holder in a stored patch',
+      }),
+    );
   if (!isNode(node) || node.kind !== 'patch') {
     bad('A patch is a node of kind patch', 'kind');
     return { issues };
@@ -225,7 +232,13 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
     const get = (k: string) => own(params, k);
     const address = (k: string): Address | undefined => {
       const text = get(k);
-      const parsed = typeof text === 'string' ? parseAddress(text).pattern : undefined;
+      // read relative too, to say why it is refused: a stored patch's addresses are from the root (_spec/README.md
+      // "Patches", Refs follow a move or a rename)
+      const parsed = typeof text === 'string' ? parseAddress(text, { relative: true }).pattern : undefined;
+      if (parsed?.up !== undefined) {
+        relative('children', i, 'params', k);
+        return undefined;
+      }
       if (!parsed || parsed.subtree || !isExactAddress(parsed)) {
         bad('An address of ids', 'children', i, 'params', k);
         return undefined;

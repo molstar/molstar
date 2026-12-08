@@ -8,7 +8,7 @@
 // from the root. Expectations name the target by hand, from the tree as written.
 
 import { describe, expect, it } from 'vitest';
-import { applyPatch, merge3 } from '../../patch.js';
+import { applyPatch, merge3, patchFromNode } from '../../patch.js';
 import { address, type Node, type Value } from '../../tree/index.js';
 
 const leaf = (id: string, params?: Node['params']): Node => ({ kind: 'leaf', id, ...(params ? { params } : {}) });
@@ -51,6 +51,26 @@ describe('merge3 reads a relative ref from its holder', () => {
     if (r.ok) return;
     expect(r.conflicts.map((c) => [c.kind, c.at, c.theirs.map((o) => o.op)])).toEqual([
       ['insert', ['c', 'n'], ['set', 'insert']],
+    ]);
+  });
+});
+
+describe("a stored patch's at and parent are from the root", () => {
+  it('a relative one is repr.patch.op, with the reason', () => {
+    const node: Node = {
+      kind: 'patch',
+      children: [
+        { kind: 'set', params: { at: './a', key: 'k', value: 1 } },
+        { kind: 'move', params: { at: '/a', parent: '..', last: true } },
+        { kind: 'insert', params: { parent: '../b', last: true, node: { kind: 'x', id: 'n' } } },
+      ],
+    };
+    const { patch, issues } = patchFromNode(node);
+    expect(patch).toBeUndefined();
+    expect(issues.map((i) => [i.code, i.path, !!i.hint])).toEqual([
+      ['repr.patch.op', ['children', 0, 'params', 'at'], true],
+      ['repr.patch.op', ['children', 1, 'params', 'parent'], true],
+      ['repr.patch.op', ['children', 2, 'params', 'parent'], true],
     ]);
   });
 });
