@@ -97,6 +97,7 @@ the reader and the printer (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAdd
 | `0.51/s`, `94/A` (what follows the number is no unit) | a string | a symbol |
 | `"text"` | a string | a string |
 | `/a/b` (outside an address) | a string (an address atom once a `ref` slot normalizes it) | an address atom |
+| `.`, `..`, `./a`, `../c` (relative, [definitions](definitions.md) D7) | a string (an address atom once a `ref` slot normalizes it) | an address atom (a `string` or `symbol` slot reads `.` and `..` as text) |
 | `94A` (a residue label) | a string | a quantity (`94` `A`): write `"94A"` |
 | `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`, `(:$bytes "…")` | the atom | the atom |
 
