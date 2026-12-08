@@ -78,6 +78,12 @@ export function remarkChanges(d: Draft, now: Node, at: Address, out: RemarkChang
     const k = JSON.stringify(path);
     if (seen.has(k)) continue;
     seen.add(k);
+    const [where, key] = path;
+    if (
+      (where === 'params' || where === 'custom') &&
+      d.byOp?.has(where === 'params' ? String(key) : `custom\u0000${key}`)
+    )
+      continue;
     const was = getIn(d.origin! as unknown as Value, path);
     const is = getIn(now as unknown as Value, path);
     const r = (v: Value | undefined) => (isNode(v) ? v.remarks : undefined);

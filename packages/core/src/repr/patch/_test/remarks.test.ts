@@ -417,3 +417,22 @@ describe('repr/patch: remarks on children without ids', () => {
     }
   });
 });
+
+describe('repr/patch: Changes.remarks and a key set after', () => {
+  it('a remark op into a key, then a set of that key: the key in params, no remark change', () => {
+    const root = doc();
+    const r = applyPatch(root, {
+      ops: [
+        { op: 'remark', at: [], path: ['params', 'slot'], remarks: [comment('s')] },
+        { op: 'set', at: [], key: 'slot', value: { kind: 'track', params: { n: 2 }, remarks: [comment('s')] } },
+      ],
+    });
+    expect(r.ok && r.changes).toEqual({
+      made: [],
+      params: [{ at: [], keys: ['slot'], where: 'params' }],
+      children: [],
+      removed: [],
+      moved: [],
+    });
+  });
+});
