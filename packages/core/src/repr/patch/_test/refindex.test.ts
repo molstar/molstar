@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPatch, type Op, patchLanguage, patchToNode } from '../../patch.js';
 import { defineLanguage } from '../../schema/check.js';
 import type { Language } from '../../schema/language.js';
-import { hashNode, type Node } from '../../tree/index.js';
+import { address, hashNode, type Node, quantity, sym } from '../../tree/index.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
 import { freshRefIndex, peekIndex, refIndexOf, type Site } from '../refs.js';
 
@@ -336,5 +336,137 @@ describe('repr/patch: the ref index across revisions', () => {
     const fresh = freshRefIndex(r.root, PC, validate);
     expect(derived.under([]).length).toBe(fresh.under([]).length);
     expect(derived.under([]).length).toBe(before);
+  });
+
+  describe('address atoms anywhere, with or without a language', () => {
+    const doc = '';
+    /** Typed tables, a slot of data forms with typed and untyped args, and `any`. */
+    const L = defineLanguage({
+      id: 'atoms',
+      version: '1.0.0',
+      root: 'doc',
+      doc,
+      kinds: {
+        doc: { doc, parents: [] },
+        box: {
+          doc,
+          parents: ['doc', 'box'],
+          ids: 'optional',
+          params: {
+            link: { type: 'ref', doc },
+            label: { type: 'string', doc },
+            rows: { type: 'table', columns: { at: { type: 'list', of: { type: 'ref', doc }, doc } }, doc },
+            notes: { type: 'list', of: { type: 'string', doc }, doc },
+            form: { type: 'node', language: 'atoms', kinds: ['f'], doc },
+            extra: { type: 'any', doc },
+          },
+        },
+        f: {
+          doc,
+          parents: [],
+          data: {
+            args: [
+              { name: 'x', type: 'ref', doc },
+              { name: 'y', type: 'any', doc },
+            ],
+          },
+        },
+        g: { doc, parents: ['box'], data: { args: [{ name: 'x', type: 'any', doc }] } },
+      },
+    });
+    const A = address('/b');
+    const root = (): Node => ({
+      kind: 'doc',
+      children: [
+        {
+          kind: 'box',
+          id: 'a',
+          params: {
+            link: '/b', // a string ref: a language's
+            label: '/b', // a string: never a ref
+            rows: { at: [A, '/b/c'], other: [address('/b/d')] },
+            notes: [A], // an atom where strings are typed: a ref still
+            form: { kind: 'f', args: ['/b', A, { deep: [A] }] },
+            extra: { k: [1, { at: address('/b/(near :of /c/d)') }], s: '/b', q: quantity(2, 'nm'), y: sym('b') },
+          },
+          custom: { see: A, text: '/b' },
+          children: [{ kind: 'g', args: [A, '/b'] }],
+        },
+        { kind: 'box', id: 'b', children: [{ kind: 'box', id: 'c' }] },
+      ],
+    });
+    const sites = (language: Language | undefined) =>
+      freshRefIndex(root(), language)
+        .under([])
+        .map((s) => [s.path.join('/'), typeof s.value === 'string' ? s.value : `@${s.value.text}`]);
+    const atoms = [
+      ['children/0/params/rows/at/0', '@/b'],
+      ['children/0/params/rows/other/0', '@/b/d'],
+      ['children/0/params/notes/0', '@/b'],
+      ['children/0/params/form/args/1', '@/b'],
+      ['children/0/params/form/args/2/deep/0', '@/b'],
+      ['children/0/params/extra/k/1/at', '@/b/(near :of /c/d)'],
+      ['children/0/custom/see', '@/b'],
+      ['children/0/children/0/args/0', '@/b'],
+    ];
+
+    it('with a language: the atoms everywhere, and the strings in typed ref slots', () => {
+      const out = sites(L);
+      expect(out).toEqual(
+        expect.arrayContaining([
+          ...atoms,
+          ['children/0/params/link', '/b'],
+          ['children/0/params/rows/at/1', '/b/c'],
+          ['children/0/params/form/args/0', '/b'],
+        ]),
+      );
+      expect(out).toHaveLength(atoms.length + 3);
+    });
+
+    it('without a language: the atoms alone, no string is a ref', () => {
+      expect(sites(undefined).sort()).toEqual([...atoms].sort());
+    });
+
+    it('an atom names by its id run and by the addresses nested in it', () => {
+      const index = freshRefIndex(root(), undefined);
+      expect(index.under(['c', 'd']).map((s) => s.path.join('/'))).toEqual(['children/0/params/extra/k/1/at']);
+      expect(index.under(['b', 'd'])).toHaveLength(1);
+      // nothing at /b/d: dangling is by the ref's own id run (/b of the nested form names a node)
+      expect(index.dangling().map((s) => s.path.join('/'))).toEqual(['children/0/params/rows/other/0']);
+    });
+
+    it("a stored patch's atoms: typed through the op with a language, its own dry run naming them", () => {
+      const step = patchToNode({
+        ops: [
+          { op: 'insert', parent: [], place: { last: true }, node: { kind: 'box', id: 'n' } },
+          { op: 'set', at: ['n'], key: 'note', value: address('/n'), where: 'custom' },
+        ],
+      });
+      const r: Node = { kind: 'doc', children: [{ kind: 'box', id: 'a', params: { step } }] };
+      const index = freshRefIndex(r, PC, validate);
+      expect(index.under(['n']).map((s) => [s.path.join('/'), s.value])).toEqual([
+        ['children/0/params/step/children/1/params/at', '/n'],
+        ['children/0/params/step/children/1/params/value', address('/n')],
+      ]);
+      // the step inserts /n before it sets: not dangling over its dry run
+      expect(index.dangling().map((s) => s.path.join('/'))).toEqual([]);
+    });
+
+    it('a derived index equals a fresh one, atoms in custom data and any, without a language too', () => {
+      for (const language of [L, undefined]) {
+        const r = root();
+        hashNode(r);
+        refIndexOf(r, language);
+        const moved = applyPatch(
+          r,
+          { ops: [{ op: 'set', at: ['a'], key: 'see', value: address('/a'), where: 'custom' }] },
+          { ...(language ? { language } : {}), allowDangling: true, allowRebind: true },
+        );
+        expect(moved.ok).toBe(true);
+        if (!moved.ok) return;
+        const derived = refIndexOf(moved.root, language);
+        same(derived.under([]) as Site[], freshRefIndex(moved.root, language).under([]) as Site[]);
+      }
+    });
   });
 });

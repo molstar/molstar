@@ -546,7 +546,7 @@ export class Work {
   }
 
   /** Sets a value at `rel` (`['params', key, …]`) in a draft (a ref rewritten): not written by an op. */
-  rewrite(d: Draft, rel: TreePath, value: string) {
+  rewrite(d: Draft, rel: TreePath, value: Value) {
     if (rel[0] !== 'params' || typeof rel[1] !== 'string') return;
     const key = rel[1];
     const old = d.params ? own(d.params, key) : undefined;

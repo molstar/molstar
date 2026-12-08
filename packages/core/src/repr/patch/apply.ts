@@ -42,7 +42,7 @@ import {
   type PatchResult,
 } from './patch.js';
 import { isAtomObject } from '../tree/values.js';
-import { deferDerive, LiveRefs, type LiveSite, RefPass, rewriteRef, type Step } from './refs.js';
+import { deferDerive, LiveRefs, type LiveSite, RefPass, type RefValue, rewriteRef, type Step } from './refs.js';
 import { type Draft, type Normalizer, sameAddress, Work } from './work.js';
 
 const refuse = (...issues: Issue[]): PatchResult => ({ ok: false, issues });
@@ -307,7 +307,7 @@ function restoringSets(
   });
   moves.sort((a, b) => a.pos - b.pos);
   const oldPass = live.oldPass;
-  type Entry = { pos: number; sites: { value: string; run: Address; step?: Step; expected: Value | undefined }[] };
+  type Entry = { pos: number; sites: { value: RefValue; run: Address; step?: Step; expected: Value | undefined }[] };
   /** By the old address of a node and a key: where the inverse last gives that key its value. */
   const entries = new Map<string, { at: Address; key: string; entry: Entry }>();
   const put = (at: Address, key: string, entry: Entry) => {
