@@ -48,8 +48,10 @@ at their old paths: a reader of JSON's binary twin needs no io dependency.
 - **Atoms** are lossless: float64 numbers with -0, NaN and the infinities, bigints, strings, booleans, `null`; and four
   atom objects (`tree/values.ts`), so a reader with no language keeps names, measured values, links and payloads apart
   from text:
-  - a **symbol** `Sym { name }`, made by `sym(name)` and interned (one object a name, a realm): equality is identity, a
-    column of symbols costs nothing a repeat, and `sym('a')` is never the string `'a'`;
+  - a **symbol** `Sym { name }`, made by `sym(name)` and interned (one live object a name, a realm, the table holding it
+    weakly so untrusted names do not grow it for ever; a number slot's strings are read by the unit grammar and never
+    interned): equality is identity, a column of symbols costs nothing a repeat, and `sym('a')` is never the string
+    `'a'`;
   - a **quantity** `Quantity { value, unit }` (`quantity(value, unit)`): a float64 and its unit as written, a unit a
     letter then letters, digits and `^ * . / -` (`UnitPattern`: `uM`, `eV`, `kT/nm2`, `Å`); `7.1uM` and `0.0071mM` are
     two quantities, converting is an edit, never a normalization;

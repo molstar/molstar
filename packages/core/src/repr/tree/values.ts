@@ -86,15 +86,31 @@ class BytesClass extends AtomObject {
  */
 export const UnitPattern = /^\p{L}[\p{L}\p{N}^*./-]*$/u;
 
-/** Interned symbols, one a name in this realm; the table only grows (a `WeakRef` table if a process reads many). */
-const Symbols = new Map<string, SymClass>();
+/**
+ * Interned symbols, one live object a name in this realm, held weakly: a name no tree holds any more leaves the table
+ * when its symbol is collected, so reading untrusted names does not grow it for ever.
+ */
+const Symbols = new Map<string, WeakRef<SymClass>>();
+const Collected = new FinalizationRegistry<string>((name) => {
+  // a symbol made again under the name since is live: only a dead entry leaves
+  if (!Symbols.get(name)?.deref()) Symbols.delete(name);
+});
 
 /** The symbol of a name: interned, so equality is identity. */
 export function sym(name: string): Sym {
   if (typeof name !== 'string') throw new Error('A symbol is named by a string');
-  let s = Symbols.get(name);
-  if (!s) Symbols.set(name, (s = new SymClass(name)));
+  let s = Symbols.get(name)?.deref();
+  if (!s) {
+    s = new SymClass(name);
+    Symbols.set(name, new WeakRef(s));
+    Collected.register(s, name);
+  }
   return s as unknown as Sym;
+}
+
+/** How many names the symbol table holds (live or not yet collected): for tests of what interns. */
+export function internedSymbolCount(): number {
+  return Symbols.size;
 }
 
 /** A quantity: a float64 and a unit as written (`UnitPattern`); a unit that is not one is a programmer error. */

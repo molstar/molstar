@@ -10,6 +10,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { parseSexpr } from '../../codecs/sexpr/index.js';
+import { internedSymbolCount } from '../../tree/values.js';
 import {
   address,
   type Bytes,
@@ -229,6 +230,16 @@ describe('repr/schema: the atom objects', () => {
     expect(validate(Track, { kind: 'view', params: { target: sym('a b') } }).map((i) => i.code)).toEqual([
       'repr.schema.ref.address',
     ]);
+  });
+
+  it('reads a string in a number slot without interning it: the symbol table grows only by symbols made', () => {
+    const before = internedSymbolCount();
+    const p = { size: 'not-a-quantity-7f3a', sizes: ['nor-this-9c1e'] };
+    validate(Cell, cell(p));
+    normalize(Cell, cell(p));
+    expect(internedSymbolCount()).toBe(before);
+    expect(sym('made-here-2b7d')).toBe(sym('made-here-2b7d'));
+    expect(internedSymbolCount()).toBe(before + 1);
   });
 
   it('normalizes an atom by its slot: string to symbol, symbol to name, quantity to its printing, a quantity string to a quantity', () => {
