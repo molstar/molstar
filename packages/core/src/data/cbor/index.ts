@@ -14,3 +14,14 @@ export {
   type CborTagEncoder,
   encodeCbor,
 } from './encode.js';
+export {
+  CborError,
+  type CborErrorKind,
+  CborMaxDepth,
+  type CborDecodeOptions,
+  type CborState,
+  type CborTagDecoder,
+  createCborState,
+  decodeCbor,
+  parseCborValue,
+} from './decode.js';
