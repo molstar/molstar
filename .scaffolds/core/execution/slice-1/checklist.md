@@ -21,6 +21,6 @@
 <!-- Last stage: measure, finalize -->
 - [x] **the measurements** the plan's rows at full size against their budgets (886deaaa5)
 - [x] the spec read whole against the five designs; `designs-in-specs` with none pending (9a14752b3)
-- [ ] GATE: last
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the gate;
-      the record; `state.md`'s closing line; slice-2's plan
+- [x] GATE: last (2026-12-08: every check exit 0)
+- [x] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the gate;
+      the record; `state.md`'s closing line; slice-2's plan (2026-12-08)

@@ -129,7 +129,7 @@ This instance has no earlier fold-back. The method's rules this slice ran:
 
 ## Decided by the authors
 
-Decided by the authors, 2026-12-08: merged: "ok, do it and accept others too." (B1 reworded first, after the authors
+Decided by the author, 2026-12-08: merged: "ok, do it and accept others too." (B1 reworded first, after the authors
 asked "i think this is quite strong, no?": from "the whole workspace's quick lane at every merge" to the quick lane of
 the changed packages and their dependents, the whole workspace at gates.)
 

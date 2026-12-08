@@ -4,8 +4,8 @@ Branch: `claude/core-repr-needs-323828` (from `master` at `edf9a5668`)
 
 ## Where it stands
 
-Stages 1 and 2 merged and GATE 2 passed (2026-12-08, 385513210): ATOMS, REFS, REMARKS, CBOR, ROWS, STORED, CLASSES,
-each reviewed by a fresh strong agent, fixed and merged; the workspace's quick and medium lanes and the heavy tests green.
+Every stage built, reviewed and merged; the last stage measured, the spec read against the designs, the fold-back
+merged (B1–B8, B1 reworded) and applied in slice-2's loop; the gate run once more, every check exit 0.
 
 ## In progress
 
@@ -13,10 +13,7 @@ each reviewed by a fresh strong agent, fixed and merged; the workspace's quick a
 
 ## Next
 
-1. The last stage: the measurements at full size against the slice's start (`6613d36e2`, worktree
-   `.claude/worktrees/core-start`); the spec read whole against the five designs; GATE: last.
-2. FINALIZE: `foldback.md` with the authors' decision, the record, slice-2's plan.
-3. The lanes' worktrees and branches removed once the authors have the record.
+slice-2's Gate 0 ([its plan](../slice-2/plan.md)).
 
 ## Blockers and open questions
 
@@ -25,3 +22,5 @@ each reviewed by a fresh strong agent, fixed and merged; the workspace's quick a
 ## Verify
 
 The instance's checks in `../../AGENTS.md` (Checks).
+
+Closed 2026-12-08: records/slice-1/2026-12-08-slice-1.md

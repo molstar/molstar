@@ -15,4 +15,4 @@ Written at the end of a session (and at a compaction or handoff) from the work f
 
 | Work | Record |
 |---|---|
-| none closed yet | |
+| slice-1 | [2026-12-08-slice-1.md](slice-1/2026-12-08-slice-1.md) |
