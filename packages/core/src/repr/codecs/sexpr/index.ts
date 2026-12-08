@@ -6,16 +6,6 @@
 
 // @molstar/core/repr/codecs/sexpr: the S-expression printing and its reader (_spec/README.md "Codecs").
 
-export {
-  type Form,
-  formToValue,
-  type PrintOptions,
-  parseSexpr,
-  printForm,
-  printSexpr,
-  printSexprLine,
-  type ReadOptions,
-  readForms,
-  SexprCodec,
-  sexprCodec,
-} from './sexpr.js';
+export { type PrintOptions, printForm, printSexpr, printSexprLine } from './print.js';
+export { type Form, formToValue, parseSexpr, type ReadOptions, readForms } from './read.js';
+export { SexprCodec, sexprCodec } from './sexpr.js';
