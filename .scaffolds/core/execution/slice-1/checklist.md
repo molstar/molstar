@@ -19,7 +19,7 @@
 - [x] GATE 2 (385513210)
 
 <!-- Last stage: measure, finalize -->
-- [ ] **the measurements** the plan's rows at full size against their budgets
+- [x] **the measurements** the plan's rows at full size against their budgets (886deaaa5)
 - [ ] the spec read whole against the five designs; `designs-in-specs` with none pending
 - [ ] GATE: last
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the gate;
