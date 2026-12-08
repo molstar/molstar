@@ -297,6 +297,11 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
   const map = value.map;
   const { kind, id, params, custom, children, args, remarks } = map;
   for (const key of Object.keys(map)) {
+    // CBOR's undefined (f7) is no value: a node key holding it is not left out silently
+    if (NodeKeys.has(key) && map[key] === undefined) {
+      report(issues, 'repr.tree.value.shape', [...path, key], 'Not a value (undefined)');
+      continue;
+    }
     if (!NodeKeys.has(key))
       report(
         issues,

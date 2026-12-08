@@ -188,15 +188,35 @@ describe('repr/codecs/cbor', () => {
     const good = CborCodec.encode({ kind: 'x' });
     expect(codes(good.subarray(0, good.length - 1))[0][0]).toBe('repr.codec.cbor.syntax');
     expect(codes(Uint8Array.of(...good, 0))).toEqual([['repr.codec.cbor.syntax', good.length]]);
-    // a node with no tag, a record with `kind`, undefined, a simple value
+    // a node with no tag, a record with `kind`, a simple value
     expect(seen({ kind: 'x' })).toEqual([['repr.tree.node.shape', '']]);
     expect(seen(node({ kind: 'x', params: { r: { kind: 'y' } } }))).toEqual([
       ['repr.tree.value.reserved_key', '/params/r/kind'],
     ]);
-    expect(seen(node({ kind: 'x', params: { u: undefined, s: new CborSimple(99) } }))).toEqual([
+    expect(seen(node({ kind: 'x', params: { s: new CborSimple(99) } }))).toEqual([
       ['repr.tree.value.shape', '/params/s'],
     ]);
     expect(seen(node({ kind: 'x', params: [undefined] }))).toEqual([['repr.tree.node.shape', '/params']]);
+  });
+
+  it('refuses undefined (f7) as a value and under every node key, written as raw bytes', () => {
+    // the plain encoder leaves out a key whose value is undefined: these bytes are written by hand
+    const str = (t: string) => [0x60 | t.length, ...Buffer.from(t)];
+    const raw = (...entries: number[][]) =>
+      Uint8Array.from([
+        0xd9,
+        B >> 8,
+        B & 255,
+        0xa0 | (entries.length + 1),
+        ...str('kind'),
+        ...str('x'),
+        ...entries.flat(),
+      ]);
+    const issues = (b: Uint8Array) => CborCodec.decode(b).issues.map((i) => [i.code, pathToPointer(i.path ?? [])]);
+    expect(issues(raw([...str('params'), 0xa1, ...str('u'), 0xf7]))).toEqual([['repr.tree.value.shape', '/params/u']]);
+    expect(issues(raw([...str('args'), 0x81, 0xf7]))).toEqual([['repr.tree.value.shape', '/args/0']]);
+    for (const key of ['id', 'params', 'custom', 'children', 'args', 'remarks'])
+      expect(issues(raw([...str(key), 0xf7])), key).toEqual([['repr.tree.value.shape', `/${key}`]]);
   });
 
   it('reports a key given twice and a key not a text string with its offset', () => {
