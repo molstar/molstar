@@ -19,5 +19,5 @@ written on. Each folder is an entry of the package (`@molstar/core/<folder>`, `.
   sections. Where code and spec disagree, fix whichever is wrong in the same commit. Open items are [TODO.md](TODO.md).
 - **Reuse here first**: a generic routine another package needs (hashing, sorting, sets, vector math) belongs here, with
   a test.
-- **The development scaffold** is `.scaffolds/core` (its designs, plans and records): agent context, never cited by
-  code.
+- **The development scaffold** is [.scaffolds/core](../../.scaffolds/core/AGENTS.md) (its designs, plans and records):
+  agent context, never cited by code, tests or specs, which cite the `_spec/` section that holds a decision.
