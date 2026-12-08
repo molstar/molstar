@@ -308,6 +308,18 @@ describe('decodeCbor', () => {
       expect(errorOf('dbffffffffffffffff01')).toEqual({ kind: 'tag', offset: 0 });
     });
 
+    it('refuses a key by its head, before any tag hook runs on it', () => {
+      let asked = 0;
+      const tags: CborTagDecoder = () => {
+        asked++;
+        return 'k';
+      };
+      expect(errorOf('a1d903e8616101', { tags })).toEqual({ kind: 'key_type', offset: 1 });
+      expect(asked).toBe(0);
+      // nor is a key's array read
+      expect(errorOf('a182010201')).toEqual({ kind: 'key_type', offset: 1 });
+    });
+
     it('refuses a key given twice and a key that is not a string or an integer', () => {
       expect(errorOf('a2616101616102')).toEqual({ kind: 'duplicate_key', offset: 4 });
       expect(errorOf('a201020103')).toEqual({ kind: 'duplicate_key', offset: 3 });

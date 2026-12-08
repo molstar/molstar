@@ -275,11 +275,13 @@ function array(s: CborState, at: number, n: number): unknown[] {
 
 function key(s: CborState): string {
   const at = s.offset;
-  const k = parse(s);
-  if (typeof k === 'string') return k;
-  // an integer key (major type 0 or 1), not a float or a bignum that happens to be one
+  need(s, at, 1);
+  // by its head, before it is read: a key of another type never reaches a tag hook or allocates
   const major = s.buffer[at] >> 5;
-  if (s.integerKeys && (major === 0 || major === 1)) return String(k);
+  if (major === 3) return parse(s) as string;
+  if (s.integerKeys && (major === 0 || major === 1)) return String(parse(s));
+  // a simple value or float is read first, so a break or a reserved head there stays a syntax error
+  if (major === 7) parse(s);
   return fail('key_type', at, 'A map key that is not a text string');
 }
 
