@@ -54,8 +54,8 @@ layer**: not core's) and the draft that answers it.
 
 | # | Need | Stands | Draft |
 |---|---|---|---|
-| R10 | **Relative addresses**: `./a/b`, `../c`, resolved against the node that holds them, followed by moves | missing ("not read: they belong to definitions") | definitions D2 (grammar, atoms, resolution, moves, refs inside a body) |
-| R11 | **Definitions**: a named subtree with typed parameters and exposed names; a use with arguments and overrides by relative address; one override rule; expansion bounded; integrity by refs | missing ("definitions wait") | definitions D1 (a def and a use), D3 (parameters), D4 (expansion, the def resolver), D5 (the surface, exposed names, integrity); D6 (plainness by place) follows from D4's sharing |
+| R10 | **Relative addresses**: `./a/b`, `../c`, resolved against the node that holds them, followed by moves | missing ("not read: they belong to definitions") | definitions D2 (grammar, one base, atoms, resolution, moves, refs inside a body), D7 (relative text in the spellings) |
+| R11 | **Definitions**: a named subtree with typed parameters and exposed names; a use with arguments and overrides by relative address; one override rule; expansion bounded; integrity by refs | missing ("definitions wait") | definitions D1 (a def and a use), D3 (parameters), D4 (expansion, the def resolver), D5 (the surface, exposed names, integrity), D7 (holes and exposed steps as data forms); D6 (plainness by place) follows from D4's sharing |
 
 ### The cases
 
@@ -65,15 +65,15 @@ with the design's section that answers it or why it stays the language's.
 | # | Case | Answered by |
 |---|---|---|
 | C1 | a node def of 4 nodes, used twice, one use overriding a root param | D1, D3, D5 (the root's params are the surface) |
-| C2 | a two-def chain: 2 hosts name the outer def as their base, adding params and children, one overriding the inner def's param | D1 (a body root that is a use), D4 (inner first, the expanded hash), D5 (a `set` of any op) |
-| C3 | a def of a root and 3 children, each child with a ref outside the def; 2 children exposed; 2 uses; 1 override on an exposed child; 1 ref from outside into an exposed child through its host | D2 (refs inside a body), D5 (`exposes`, `(exposed …)` through a slot, integrity) |
+| C2 | a two-def chain: 2 hosts name the outer def as their base, adding params and children, one overriding the inner def's param | D1 (a body root that is a use), D4 (inner first, the expanded hash, the override patch language), D5 (a `set` of any op) |
+| C3 | a def of a root and 3 children, each child with a ref outside the def; 2 children exposed; 2 uses; 1 override on an exposed child; 1 ref from outside into an exposed child through its host | D2 (outside refs absolute; relative ones stay inside a body), D5 (`exposes` on the body root, the exposed step through a slot, name sites) |
 | C4 | an 8-node def with no params, used once as a positional child | D1, D4 |
-| C5 | a library template with 1 ref parameter, used once | D3 (a ref parameter), D4 (the def resolver) |
+| C5 | a library template with 1 ref parameter, used once | D3 (a ref parameter, keyed by its absolute address), D1 and D4 (the def resolver in validation, patching and expansion) |
 | C6 | 4 kinds with a fallback body: 1 node with 1 to 3 holes naming the host's params | a followup (Consequences), the def resolver its hook |
 | C7 | 6 expression templates, 2 to 4 deep, with 1 or 2 params, 1 with a default written at a hole | D3 (a default in the declaration, lowered by the language) |
 | C8 | 4 named expressions with no parameters | D1, D4 (a def with no params) |
 | C9 | 2 recursive named expressions, evaluated | the language's (Rejected alternatives: evaluation) |
-| C10 | an override list with no def: a choice of 2 cases, each of 3 `set`s by absolute address with form steps | the language's (Rejected alternatives: an op never targets a form) |
+| C10 | an override list with no def: a choice of 2 cases, each of 3 `set`s by absolute address with form steps | the language's (Rejected alternatives: an applied op never targets a form) |
 
 None writes `../`, a def passed as an argument, or a ref from a body to its own nodes.
 

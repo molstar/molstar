@@ -18,8 +18,8 @@ overrides by relative address and a bounded expansion, from the Provisional desi
 
 | Design | Lanes |
 |---|---|
-| [definitions](../../design/definitions.md) | RELATIVE (D2), DEFS (D1, D3, D5), EXPAND (D4, D6) |
-| (none: a split) | SPLIT |
+| [definitions](../../design/definitions.md) | RELATIVE (D2, D7's relative text), DEFS (D1, D3, D5, D7's data forms), EXPAND (D4, D6) |
+| (none: a split) | SPLIT, SPLIT-V |
 
 ## How this work runs
 
@@ -41,7 +41,8 @@ overrides by relative address and a bounded expansion, from the Provisional desi
   rewrites its uses (patch conformance cases).
 - `expand` gives the derived tree with overrides applied inner to outer, bounded by depth and nodes, cycles refused,
   instances shared by their inputs' hashes (a seeded property test against an oracle that expands by substitution).
-- Change classes map an edit inside a def to its uses (`classifyChanges` with the ref index).
+- Change classes stay read from `Changes` alone; `usesOf` gives a def's uses transitively, to which a holder maps an
+  edit inside the def.
 - `patch/refs.ts` split, every file of `repr` under 800 lines (`file-size` with no note).
 - The Measurements below within budget.
 
@@ -99,7 +100,7 @@ language's stored patches). None writes `../`, a `def` passed as an argument, or
 | `expand` of 1,000 uses of 10 defs, 100 nodes each (a ceiling: realistic is tens of uses) | `expand.heavy.test.ts` (EXPAND) | linear in distinct instances; measured at EXPAND's start |
 | `expand` of 50 uses of 5 defs of 8 nodes, nesting 3, a chain and a root-param override | `expand.test.ts` (quick) | the representative |
 | an edit of an inner def of a chain | `expand.heavy.test.ts` | re-expands only the uses that reach it |
-| a one-key override edit re-expanding one instance | `expand.heavy.test.ts` | the instance's size, not the tree's |
+| a one-key override edit re-expanding one instance | `expand.heavy.test.ts` | the changed instance rebuilt, the written tree walked once |
 
 ## Testing strategy
 

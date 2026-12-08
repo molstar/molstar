@@ -17,16 +17,16 @@ spec is what is built: rules and their reasons.
 | `codecs/cbor`    | the CBOR codec, on `data/cbor` (its typed-array tags are `data/cbor`'s hooks)        |
 | `patch/`         | revisions, patches, diff and merge; the patch language; the conformance suite        |
 
-**Imports go one way**: `tree` ← `schema` ← `builder`; `tree` ← `schema` ← `patch`; `codec` imports `tree` and `schema`
-(the conformance trees are normalized); `codecs/*` import `tree`, `schema` (where a language's declared columns sit) and
-`codec`; `codecs/msgpack` also `data/msgpack` (MessagePack's encoder and decoder), `codecs/cbor` also `data/cbor`
-(CBOR's). Nothing here imports outside `@molstar/core` (`data/util/hash-functions`, `data/int`, `util/array`,
-`util/number`, `util/utf8`, `util/base64`, `data/msgpack` and `data/cbor` are its dependencies). Each folder is an entry
-of the package (`@molstar/core/repr/tree`, …, `@molstar/core/repr/codecs/sexpr`), exported as `./state` is; `patch/`'s
-entry is `repr/patch.ts` (as `data/int.ts` is `data/int/`'s), reached through the wildcard export, its suite
-`@molstar/core/repr/patch/conformance`. Why: a codec needs no language and the tree needs no codec. `@molstar/io`
-re-exports MessagePack's encoder and decoder (`@molstar/core/data/msgpack`) and this codec: a reader of JSON's binary
-twin needs no io dependency.
+**Imports go one way**: `tree` ← `schema` ← `builder`; `tree` ← `schema` ← `patch` ← `def`; `codec` imports `tree` and
+`schema` (the conformance trees are normalized); `codecs/*` import `tree`, `schema` (where a language's declared columns
+sit) and `codec`; `codecs/msgpack` also `data/msgpack` (MessagePack's encoder and decoder), `codecs/cbor` also
+`data/cbor` (CBOR's). Nothing here imports outside `@molstar/core` (`data/util/hash-functions`, `data/int`,
+`util/array`, `util/number`, `util/utf8`, `util/base64`, `data/msgpack` and `data/cbor` are its dependencies). Each
+folder is an entry of the package (`@molstar/core/repr/tree`, …, `@molstar/core/repr/codecs/sexpr`), exported as
+`./state` is; `patch/`'s entry is `repr/patch.ts` (as `data/int.ts` is `data/int/`'s), reached through the wildcard
+export, its suite `@molstar/core/repr/patch/conformance`. Why: a codec needs no language and the tree needs no codec.
+`@molstar/io` re-exports MessagePack's encoder and decoder (`@molstar/core/data/msgpack`) and this codec: a reader of
+JSON's binary twin needs no io dependency.
 
 ## The tree
 
@@ -470,14 +470,14 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   root's revision is `repr.patch.stale` (never rebased automatically); else, with `requireBase`, no `base` is
   `repr.patch.base`. `changed` and the result's `revision` are by `revisionOf`: a remark-only patch is a change, not
   already applied.
-- **Eight ops** by address of ids (`[]` the root; a form or `/*` is never a target): `set` and `unset` one key (`where`
-  params by default, or custom; a record param set whole; an equal value, by `sameRevision`, or an absent key is a no-op
-  keeping the node; a reserved key `repr.patch.key`); `insert` a node with an id unique among its new siblings at a
-  `place` (after a sibling, first with `after: null`, or last); `remove` a subtree; `move` to a parent and place,
-  `rename` giving a new id (never under itself: `repr.patch.cycle`); `replace` a whole node keeping its id, its kind
-  free (equal by both hashes: a no-op keeping the old object; equal by meaning only: the `remark` ops between the two,
-  the node kept, reported in `Changes.remarks` alone); `remark` (`{ at, path?, remarks }`) sets the remark list of the
-  node at `at` whole, or with `path` of a node inside its values (`['params', 'q']`, `['args', 0]`, deeper through
+- **Eight ops** by address of ids (`[]` the root; an applied op never targets a form or `/*`): `set` and `unset` one key
+  (`where` params by default, or custom; a record param set whole; an equal value, by `sameRevision`, or an absent key
+  is a no-op keeping the node; a reserved key `repr.patch.key`); `insert` a node with an id unique among its new
+  siblings at a `place` (after a sibling, first with `after: null`, or last); `remove` a subtree; `move` to a parent and
+  place, `rename` giving a new id (never under itself: `repr.patch.cycle`); `replace` a whole node keeping its id, its
+  kind free (equal by both hashes: a no-op keeping the old object; equal by meaning only: the `remark` ops between the
+  two, the node kept, reported in `Changes.remarks` alone); `remark` (`{ at, path?, remarks }`) sets the remark list of
+  the node at `at` whole, or with `path` of a node inside its values (`['params', 'q']`, `['args', 0]`, deeper through
   lists, records and a node's `params`, `custom` and `args`, and `['children', i]` to a child without an id (one with an
   id is reached by its address: `repr.patch.op`); never through `remarks`); an empty list takes them all, an equal one
   is a no-op, its inverse sets the old list; a malformed list or path `repr.patch.op`, a path to no node
