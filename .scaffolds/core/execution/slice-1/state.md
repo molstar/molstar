@@ -10,6 +10,8 @@ Gate 0 and the review's refinements agreed; building now (the authors, 2026-12-0
 ## In progress
 
 - 2026-12-08: ATOMS, strong (Opus), `briefs/atoms.md`, worktree `.claude/worktrees/core-atoms`, branch `core/atoms`.
+- 2026-12-08: CBOR part 1 (`data/cbor` only), strong (Opus), `briefs/cbor.md`, worktree `.claude/worktrees/core-cbor`,
+  branch `core/cbor`.
 
 ## Next
 
