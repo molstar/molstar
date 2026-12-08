@@ -13,6 +13,7 @@ import type { Changes } from './changes.js';
 import { checker, extensionNode, foreignKey, type ValidateOptions } from './checker.js';
 import type { Language } from './language.js';
 import { writtenRows } from './rows.js';
+import { bodyAt } from './validate-defs.js';
 
 /** A node found by address: its step path from the root, and its parent (none for the root). */
 interface Located {
@@ -57,47 +58,77 @@ export function validateChanges(
   const kindOf = (n: Node | undefined) => (n && own(language.kinds, n.kind) ? n.kind : undefined);
   const made = changes.made;
   const inMade = (a: readonly string[]) => made.some((m) => isUnder(a, m));
+  const d = language.definitions;
+  const defs = c.defs(language);
+  c.setTree(root);
+  // a check inside a body runs in it (holes, relative refs); a body root has no parent rule (read at each use)
+  const within = (a: readonly string[], f: () => void) => c.inBody(bodyAt(language, root, a), f);
+  const parentOf = (at: Located) => (d && at.parent?.kind === d.def ? undefined : kindOf(at.parent));
   c.run(() => {
     for (const a of made) {
       const at = locate(root, a);
       if (!at) continue;
-      c.at(at.path, a, () => {
-        if (!at.parent && at.node.kind !== language.root)
-          c.report('repr.schema.root.kind', `The root must be a ${language.root}`, undefined, 'kind');
-        c.node(language, at.node, kindOf(at.parent), [...a]);
-      });
+      c.at(at.path, a, () =>
+        within(a, () => {
+          if (!at.parent && at.node.kind !== language.root)
+            c.report('repr.schema.root.kind', `The root must be a ${language.root}`, undefined, 'kind');
+          c.node(language, at.node, parentOf(at), [...a]);
+        }),
+      );
     }
     for (const change of changes.params) {
       if (change.where !== 'params' || inMade(change.at)) continue;
       const at = locate(root, change.at);
       const spec = at && own(language.kinds, at.node.kind);
       if (!at || !spec) continue; // an extension's kind: its params are not checked
-      c.at([...at.path, 'params'], change.at, () => {
-        for (const k of change.keys) {
-          const v = at.node.params ? own(at.node.params, k) : undefined;
-          const p = spec.params ? own(spec.params, k) : undefined;
-          if (v === undefined) {
-            if (p?.required) c.report('repr.schema.param.missing', `The param "${k}" is required`, p.doc, k);
-          } else if (!p) {
-            if (foreignKey(language.id, k) || extensionNode(language.id, spec, at.node)) continue;
-            const names = Object.keys(spec.params ?? {});
-            c.report('repr.schema.param.unknown', 'Not a param it has', names.slice(0, 20).join(', ') || 'none', k);
-          } else {
-            c.path.push(k);
-            const rows = change.rows?.filter((r) => r.key === k);
-            if (rows?.length) writtenRows(c, p, v, rows);
-            else c.value(p, v);
-            c.path.pop();
+      // a use is checked whole (its keys are read by its def); a def's parameters and a body root's names by role
+      if (defs && at.node.kind === d!.use) {
+        c.at(at.path, change.at, () => within(change.at, () => defs.use(at.node, parentOf(at), spec)));
+        continue;
+      }
+      const body = defs ? bodyAt(language, root, change.at) : undefined;
+      const role = (k: string) =>
+        (at.node.kind === d?.def && k === d.keys.parameters) || (body?.root === at.node && k === d?.keys.exposes);
+      if (change.keys.some(role))
+        c.at(at.path, change.at, () =>
+          within(change.at, () => (at.node.kind === d!.def ? defs!.parameters(at.node) : defs!.exposes(at.node))),
+        );
+      c.at([...at.path, 'params'], change.at, () =>
+        within(change.at, () => {
+          for (const k of change.keys) {
+            if (role(k)) continue;
+            const v = at.node.params ? own(at.node.params, k) : undefined;
+            const p = spec.params ? own(spec.params, k) : undefined;
+            if (v === undefined) {
+              if (p?.required) c.report('repr.schema.param.missing', `The param "${k}" is required`, p.doc, k);
+            } else if (!p) {
+              if (foreignKey(language.id, k) || extensionNode(language.id, spec, at.node)) continue;
+              const names = Object.keys(spec.params ?? {});
+              c.report('repr.schema.param.unknown', 'Not a param it has', names.slice(0, 20).join(', ') || 'none', k);
+            } else {
+              c.path.push(k);
+              const rows = change.rows?.filter((r) => r.key === k);
+              if (rows?.length) writtenRows(c, p, v, rows);
+              else c.value(p, v);
+              c.path.pop();
+            }
           }
-        }
-      });
+        }),
+      );
     }
     for (const { to } of changes.moved) {
       if (inMade(to)) continue;
       const at = locate(root, to);
       const spec = at && own(language.kinds, at.node.kind);
       if (!at || !spec) continue;
-      c.at(at.path, to, () => c.parentRule(at.node.kind, spec, kindOf(at.parent)));
+      // a use is read as its def root's kind
+      c.at(at.path, to, () =>
+        within(to, () => {
+          const kind = defs?.kindOf(at.node) ?? at.node.kind;
+          const s = own(language.kinds, kind);
+          if (s) c.parentRule(kind, s, parentOf(at));
+        }),
+      );
     }
     // the ids the change brought into a child list are unique among their siblings
     const fresh = new Set<string>([...made.map(addressKey), ...changes.moved.map((m) => addressKey(m.to))]);

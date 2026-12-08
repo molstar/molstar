@@ -17,6 +17,7 @@ import type { Language, ParamType } from './language.js';
 /** Every issue of a spec against its language. */
 export function validate(language: Language, root: Node, options: ValidateOptions = {}): Issue[] {
   const c = checker(language, options);
+  c.setTree(root);
   c.run(() => {
     if (root.kind !== language.root)
       c.report('repr.schema.root.kind', `The root must be a ${language.root}`, undefined, 'kind');

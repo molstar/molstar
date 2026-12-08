@@ -7,7 +7,8 @@
 // The checker validation runs on (_spec/schema.md "Validation"): a node against its kind (its parent rule, its id, its
 // params, its args, its children), a value against its param type, each issue reported at its path and address. Ids
 // are local: unique among siblings. A slot's node is checked against the language the slot names, looked up when it is
-// met, so languages that embed each other validate each other with no import between them.
+// met, so languages that embed each other validate each other with no import between them. Definitions, uses and holes
+// are validate-defs.ts's, called where a node or a value is one.
 
 import {
   type CategoryColumn,
@@ -17,6 +18,7 @@ import {
   columnValues,
   IdPattern,
   type Issue,
+  issueOf,
   isColumn,
   isNode,
   isRecord,
@@ -25,13 +27,17 @@ import {
   own,
   parseAddress,
   printAddress,
+  TreeIssues,
   type Value,
 } from '../tree/index.js';
 import { isRelativeWord, quantityText, readQuantity } from '../tree/atoms.js';
 import { isAddressAtom, isBytes, isQuantity, isSym, type Quantity } from '../tree/values.js';
+import type { DefResolver } from './definitions.js';
 import { type Code, SchemaIssues } from './issues.js';
 import type { ColumnSpec, DataSpec, Fields, KindSpec, Language, ParamType, TableSpec, UnitsHook } from './language.js';
+import { slotLanguage } from './ops.js';
 import { columnHint, refHint, typeName } from './type-names.js';
+import { type Body, type DefsChecker, defsChecker } from './validate-defs.js';
 
 export interface ValidateOptions {
   /** The languages slots may name, resolved late; the validated language itself is always known. */
@@ -40,6 +46,11 @@ export interface ValidateOptions {
   readonly maxIssues?: number;
   /** The tie to a units table; without it a number slot takes no quantity string. */
   readonly units?: UnitsHook;
+  /**
+   * Finds definitions outside the tree by address (a library's), for a use the tree holds no def for; absent: the
+   * tree's defs only (_spec/schema.md "Definitions").
+   */
+  readonly resolve?: DefResolver;
 }
 
 class Limit extends Error {}
@@ -71,14 +82,22 @@ export function checker(language: Language | undefined, options: ValidateOptions
   /** The address of the node being checked, or undefined where it has none (a node without an id, a slot). */
   let address: string[] | undefined;
 
-  const report = (code: Code, message: string, hint?: string, ...at: (string | number)[]) => {
+  const report = (
+    code: Code | 'repr.tree.address.relative',
+    message: string,
+    hint?: string,
+    ...at: (string | number)[]
+  ) => {
     if (issues.length === max) {
       issues.push({ code: 'repr.schema.limit_exceeded', severity: 'warning', message: `Stopped after ${max} issues` });
       throw new Limit();
     }
     const issue: { -readonly [K in keyof Issue]: Issue[K] } = {
       code,
-      severity: SchemaIssues.codes[code].severity,
+      severity:
+        code === 'repr.tree.address.relative'
+          ? issueOf(TreeIssues, code, message).severity
+          : SchemaIssues.codes[code].severity,
       message,
       path: [...path, ...at],
     };
@@ -86,26 +105,43 @@ export function checker(language: Language | undefined, options: ValidateOptions
     if (address) issue.address = printAddress(address);
     issues.push(issue);
   };
-  const resolve = (id: string) => (id === language?.id ? language : options.languages?.(id));
+  const resolve = (id: string) => slotLanguage(id, language, options.languages);
   const list = (names: readonly string[]) => names.slice(0, 20).join(', ') + (names.length > 20 ? ', …' : '');
   /**
    * The value being read is a list's item (a union's members read it as one): its numbers are finite unless their type
    * says `infinite`. Set by a list per item, taken and cleared by `value` on entry.
    */
   let listItem = false;
+  /** The tree validated (a use's def is found in it), the language of the node being checked, the body it is in. */
+  let tree: Node | undefined;
+  let current: Language | undefined;
+  let body: Body | undefined;
+  const defsOf = new Map<Language, DefsChecker>();
+  const defs = (lang: Language | undefined): DefsChecker | undefined => {
+    if (!lang?.definitions) return undefined;
+    let d = defsOf.get(lang);
+    if (!d) defsOf.set(lang, (d = defsChecker(ctx, lang, lang.definitions)));
+    return d;
+  };
 
   function node(lang: Language, n: Node, parent: string | undefined, at: string[] | undefined) {
     const outer = address;
+    const outerLang = current;
     address = at;
+    current = lang;
     try {
       nodeIn(lang, n, parent);
     } finally {
       address = outer;
+      current = outerLang;
     }
   }
 
   function nodeIn(lang: Language, n: Node, parent: string | undefined) {
     const spec = own(lang.kinds, n.kind);
+    const d = defs(lang);
+    // a use is read as its def root's kind (_spec/schema.md "Definitions"): its checks are its own
+    if (d && spec && n.kind === lang.definitions!.use) return d.use(n, parent, spec);
     if (!spec) {
       // an extension's kind (_spec/schema.md "Validation"): kept, reported, its params skipped; its children are the
       // language's, checked with no parent rule (what may sit under it is the extension's)
@@ -124,10 +160,14 @@ export function checker(language: Language | undefined, options: ValidateOptions
     } else if (spec.ids === 'required') report('repr.schema.id.missing', `${n.kind} needs an id`);
     if (n.args && !spec.data)
       report('repr.schema.args.shape', `${n.kind} takes no positional values`, undefined, 'args');
+    // a def's body root carries `exposes` whatever its kind declares, read by its role
+    const bodyRoot = !!d && body?.root === n;
     path.push('params');
-    fields(spec.params ?? {}, n.params ?? {}, 'param', lang.id, extensionNode(lang.id, spec, n));
+    fields(spec.params ?? {}, n.params ?? {}, 'param', lang.id, extensionNode(lang.id, spec, n), bodyRoot);
     path.pop();
+    if (bodyRoot) d!.exposes(n);
     if (spec.data) args(spec.data, n.args ?? []);
+    if (d && n.kind === lang.definitions!.def) return d.def(n);
     children(lang, n, n.kind);
   }
 
@@ -199,9 +239,11 @@ export function checker(language: Language | undefined, options: ValidateOptions
     what: 'param' | 'field' | 'column',
     lang?: string,
     open = false,
+    bodyRoot = false,
   ) {
+    const exposes = bodyRoot ? current?.definitions?.keys.exposes : undefined;
     for (const key of Object.keys(values)) {
-      if (values[key] === undefined) continue;
+      if (values[key] === undefined || key === exposes) continue;
       if (!own(specs, key)) {
         if (lang !== undefined && (open || foreignKey(lang, key))) continue;
         // a table's extra columns are its custom fields, checked by `table`
@@ -226,8 +268,12 @@ export function checker(language: Language | undefined, options: ValidateOptions
     const item = listItem;
     listItem = false;
     const wrong = () => (report('repr.schema.param.type', `Expected ${typeName(t)}`, undefined), false);
+    // a hole, `(<param> <name>)`, where a value goes (_spec/schema.md "Parameters inside a body")
+    const d = defs(current);
+    if (d && isNode(v) && v.kind === current!.definitions!.param) return d.hole(t, v);
     switch (t.type) {
       case 'any':
+        if (d) d.scan(v);
         return true;
       case 'string':
       case 'symbol': {
@@ -306,7 +352,7 @@ export function checker(language: Language | undefined, options: ValidateOptions
         const member = (m: ParamType) => ((listItem = item), value(m, v));
         // a node is read by the member that takes its kind, its issues its own
         if (isNode(v) && t.of.some((m) => m.type === 'node')) {
-          const m = unionNodeMember(t.of, v.kind, resolve);
+          const m = unionNodeMember(t.of, kindOf(v) ?? v.kind, resolve);
           if (m) return member(m);
           const kinds = t.of.flatMap((x) => (x.type === 'node' ? (x.kinds ?? []) : []));
           if (kinds.length && !t.of.some((x) => x.type === 'node' && !x.kinds))
@@ -322,14 +368,16 @@ export function checker(language: Language | undefined, options: ValidateOptions
       case 'ref': {
         // an address atom is an address by construction; never a bare id
         if (isAddressAtom(v))
-          return t.in === undefined || (report('repr.schema.ref.address', 'Expected an id', refHint(t)), false);
+          return t.in === undefined
+            ? refPlace(v)
+            : (report('repr.schema.ref.address', 'Expected an id', refHint(t)), false);
         // a bare id may be read as a symbol (the `typed` dialect): its name, as normalization writes it
         const r = t.in !== undefined && isSym(v) ? v.name : v;
         if (typeof r !== 'string') return wrong();
         // the spelling only: what it names is a resolve pass's
         const isAddress = (x: string) =>
           (x.startsWith('/') || isRelativeWord(x)) && parseAddress(x, { relative: true }).pattern !== undefined;
-        if (t.in !== undefined ? IdPattern.test(r) : isAddress(r)) return true;
+        if (t.in !== undefined ? IdPattern.test(r) : isAddress(r)) return t.in !== undefined || refPlace(v);
         return (
           report('repr.schema.ref.address', t.in !== undefined ? 'Expected an id' : 'Expected an address', refHint(t)),
           false
@@ -339,7 +387,9 @@ export function checker(language: Language | undefined, options: ValidateOptions
         if (!isNode(v)) return wrong();
         const lang = resolve(t.language);
         if (!lang) return report('repr.schema.slot.language', `No language "${t.language}" is registered`), false;
-        if (t.kinds && !t.kinds.includes(v.kind))
+        // a use whose def is found nowhere is not read as a kind (its own check says why)
+        const kind = kindOf(v, lang);
+        if (t.kinds && kind !== undefined && !t.kinds.includes(kind))
           return report('repr.schema.slot.kind', 'Not a kind this slot takes', list(t.kinds)), false;
         node(lang, v, undefined, undefined);
         return true;
@@ -480,6 +530,13 @@ export function checker(language: Language | undefined, options: ValidateOptions
     return ok;
   }
 
+  /** A ref's place: inside a body, a relative one stays in it (validate-defs.ts). */
+  const refPlace = (v: Value) => !body || defs(current)!.relativeRef(v);
+
+  /** A node's kind as a slot or a union reads it: a use's, its def root's (when found). */
+  const kindOf = (v: Node, lang = current): string | undefined =>
+    lang?.definitions && v.kind === lang.definitions.use ? defs(lang)!.kindOf(v) : v.kind;
+
   const run = (f: () => void) => {
     try {
       f();
@@ -487,8 +544,41 @@ export function checker(language: Language | undefined, options: ValidateOptions
       if (!(e instanceof Limit)) throw e;
     }
   };
-  return { issues, report, node, value, run, at, parentRule, path };
+  const ctx = {
+    issues,
+    report,
+    node,
+    value,
+    fields,
+    children,
+    run,
+    at,
+    parentRule,
+    path,
+    options,
+    address: () => address,
+    tree: () => tree,
+    setTree: (root: Node | undefined) => {
+      tree = root;
+    },
+    body: () => body,
+    /** Runs `f` with the body a node is in (undefined: outside every body). */
+    inBody: (b: Body | undefined, f: () => void) => {
+      const outer = body;
+      body = b;
+      try {
+        f();
+      } finally {
+        body = outer;
+      }
+    },
+    current: () => current,
+    defs,
+  };
+  return ctx;
 }
+
+export type Checker = ReturnType<typeof checker>;
 
 /** The member of a union that holds a node of `kind`: the node member whose `kinds` name it, else whose language has it. */
 export function unionNodeMember(

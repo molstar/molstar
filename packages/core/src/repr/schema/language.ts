@@ -7,10 +7,11 @@
 // A language described as data (_spec/schema.md "Schema"): its node kinds, which kinds each
 // may sit under, typed params with defaults and docs. A description is plain data (no functions, no classes, a pattern
 // is a string), so it can be printed, hashed, sent to an agent and turned into docs without a second description.
-// Slots (`type: 'node'`) name the language they embed by id, resolved late at validation. Definitions
-// (`def`, uses) wait.
+// Slots (`type: 'node'`) name the language they embed by id, resolved late at validation. Definitions are a
+// language's opt-in (`definitions`): the kinds, forms and keys it names for them (definitions.ts).
 
 import type { AddressAtom, Bytes, CategoryColumn, ColumnType, Node, Quantity, Sym, Value } from '../tree/index.js';
+import type { DefinitionsSpec } from './definitions.js';
 
 export type ParamType =
   | { readonly type: 'string'; readonly enum?: readonly string[]; readonly pattern?: string }
@@ -143,6 +144,11 @@ export interface Language {
   /** The kind of a spec's root. */
   readonly root: string;
   readonly kinds: Readonly<Record<string, KindSpec>>;
+  /**
+   * Definitions and uses (_spec/schema.md "Definitions"): the kinds, the forms and the keys the language names for
+   * them. Absent: the language has no definitions.
+   */
+  readonly definitions?: DefinitionsSpec;
 }
 
 /**

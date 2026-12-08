@@ -10,7 +10,8 @@
 // object per language, its id the language's with `.patch` after it, so a slot names it; `AnyPatchLanguage` is the
 // same over no particular language (embedded nodes `any`). Both print, encode and decode through the existing codecs.
 
-import { defineLanguage, type Fields, type Language, type ParamType } from '../schema/index.js';
+import { defineLanguage, type Language, type ParamType } from '../schema/index.js';
+import { patchKinds } from '../schema/ops.js';
 import {
   type Address,
   anchorOf,
@@ -31,82 +32,17 @@ import {
 } from '../tree/index.js';
 import { type Op, type Patch, PatchIssues, type Place, type RowSet, type SetRowsOp } from './patch.js';
 
-const Revision = { type: 'string', pattern: '^[0-9a-f]{32}$' } as const;
-const At = { type: 'string', required: true, doc: 'The address of the node the op changes (ids only).' } as const;
-const Key = { type: 'string', required: true, doc: 'The key it sets or unsets.' } as const;
-const Where = {
-  type: 'string',
-  enum: ['params', 'custom'],
-  doc: 'Whether the key is a param (the default) or custom data.',
-} as const;
-const Parent = { type: 'string', required: true, doc: 'The address of the new parent (ids only).' } as const;
-const PlaceFields = {
-  after: { type: 'string', doc: 'The id of the sibling it goes after.' },
-  first: { type: 'boolean', doc: 'It goes first among its siblings.' },
-  last: { type: 'boolean', doc: 'It goes last among its siblings.' },
-} as const;
-
 /** Each patch language's target (undefined for `AnyPatchLanguage`): what the stored-patch rule types refs by. */
 const Targets = new WeakMap<Language, Language | undefined>();
 const ByLanguage = new WeakMap<Language, Language>();
 
 function describe(id: string, version: string, node: ParamType, target: Language | undefined): Language {
-  const embedded = { ...node, required: true, doc: 'The node it inserts or replaces with.' } as Fields[string];
-  const op = (doc: string, params: Fields) => ({ doc, parents: ['patch'], ids: 'forbidden' as const, params });
   const language = defineLanguage({
     id,
     version,
     root: 'patch',
     doc: `Patches${target ? ` of ${target.id}` : ''}: ops by address of ids, applied in order, all or nothing.`,
-    kinds: {
-      patch: {
-        doc: 'A patch: its ops in order.',
-        parents: [],
-        ids: 'forbidden',
-        params: {
-          base: { ...Revision, doc: 'The revision it was made against.' },
-          result: { ...Revision, doc: 'The revision it gives.' },
-        },
-      },
-      set: op('Sets one key.', {
-        at: At,
-        key: Key,
-        value: { type: 'any', required: true, doc: 'The value.' },
-        where: Where,
-      }),
-      unset: op('Unsets one key.', { at: At, key: Key, where: Where }),
-      insert: op('Inserts a node under a parent, at a place.', { parent: Parent, ...PlaceFields, node: embedded }),
-      remove: op('Removes a node and its subtree.', { at: At }),
-      move: op('Moves a node to a parent and a place, optionally under a new id.', {
-        at: At,
-        parent: Parent,
-        ...PlaceFields,
-        rename: { type: 'string', doc: 'Its id at the new place.' },
-      }),
-      replace: op('Replaces a whole node, its id kept.', { at: At, node: embedded }),
-      remark: op('Sets the remarks of a node, or of a node in one of its values, whole.', {
-        at: At,
-        path: {
-          type: 'any',
-          doc: 'Where the node is in its values: params, custom or args, a key or index, then keys and indices.',
-        },
-        remarks: {
-          type: 'any',
-          required: true,
-          doc: 'The remarks, in order: records of type, text, data and at (head, tail, a key or an arg).',
-        },
-      }),
-      'set-rows': op('Sets some rows of a column, its length kept: a range (from, count) or sorted rows.', {
-        at: At,
-        key: { ...Key, doc: 'The key whose value is, or holds, the column.' },
-        where: Where,
-        path: { type: 'any', doc: 'Where the column is inside the value: keys and indices.' },
-        from: { type: 'integer', min: 0, doc: 'The first row of a range.' },
-        count: { type: 'integer', min: 0, doc: 'How many rows the range has.' },
-        rows: { type: 'any', doc: 'The rows, sorted and unique: an int32 column.' },
-        values: { type: 'any', required: true, doc: "One value a row, in the rows' order: a column of its type." },
-      }),
-    },
+    kinds: patchKinds(node),
   });
   Targets.set(language, target);
   return language;
