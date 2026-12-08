@@ -42,7 +42,7 @@ import { childIndex } from '../tree/select.js';
 import { isAtomObject } from '../tree/values.js';
 import { type Op, type PatchCode, PatchIssues, type Place, type RemarkOp, type Where } from './patch.js';
 import { getIn, nodeRemarkOps, remarkChanges } from './remark-ops.js';
-import { setRows } from './rows.js';
+import { seal, setRows } from './rows.js';
 
 /** A node of the draft. Its unchanged parts are read from `base`; `kids` is materialized on first use. */
 export interface Draft {
@@ -413,6 +413,7 @@ export class Work {
     const v = where === 'params' && this.normalizer ? this.normalizer.value(d.kind, key, value) : value;
     const record = d[where];
     const old = record ? own(record, key) : undefined;
+    seal(d, old); // compared and kept whole: a set-rows copy is the tree's from here
     if (old !== undefined && sameRevision(old, v)) return; // a no-op keeps the node (equal remarks too)
     this.push(old === undefined ? { op: 'unset', at, key, where } : { op: 'set', at, key, value: old, where }, {
       kind: 'key',
@@ -429,6 +430,7 @@ export class Work {
     const record = d[where];
     const old = record ? own(record, key) : undefined;
     if (old === undefined) return;
+    seal(d, old);
     this.push({ op: 'set', at, key, value: old, where }, { kind: 'key', draft: d, key: siteKeyOf(where, key) });
     const next = { ...record };
     delete next[key];
@@ -688,8 +690,12 @@ export class Work {
     return true;
   }
 
-  /** The node a draft stands for now. */
+  /**
+   * The node a draft stands for now. Its `set-rows` copies, and those below it, are the node's from here: a later
+   * `set-rows` copies again, so no column is written once it may be hashed or held (rows.ts `seal`).
+   */
   finalize(d: Draft = this.root.draft): Node {
+    d.columns = undefined;
     const base = d.base;
     let children = base.children;
     if (d.kids) {

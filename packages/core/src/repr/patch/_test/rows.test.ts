@@ -75,4 +75,48 @@ describe('repr/patch: set-rows', () => {
       ['children', 1, 'params', 'path'],
     ]);
   });
+
+  it('copies once a patch, and never writes a column once an op has hashed or compared it', () => {
+    const fresh = (...v: number[]) => revisionOf(tree(Float32Array.from(v)));
+    // a set of the same key compares the copy whole: a later write copies again
+    const viaSet = applyPatch(tree(Float32Array.of(1, 2, 3)), {
+      ops: [
+        op({ from: 0, count: 1 }, Float32Array.of(9)),
+        { op: 'set', at: ['a'], key: 'c', value: Float32Array.of(9, 2, 3) },
+        op({ from: 1, count: 1 }, Float32Array.of(8)),
+      ],
+    });
+    expect(viaSet.ok && viaSet.revision).toBe(fresh(9, 8, 3));
+    expect(viaSet.ok && revisionOf(structuredClone(viaSet.root))).toBe(fresh(9, 8, 3));
+    // a replace above it hashes the node it replaces, the copy in it
+    const same: Node = { kind: 'box', id: 'a', params: { c: Float32Array.of(9, 2, 3) } };
+    const viaReplace = applyPatch(tree(Float32Array.of(1, 2, 3)), {
+      ops: [
+        op({ from: 0, count: 1 }, Float32Array.of(9)),
+        { op: 'replace', at: ['a'], node: same },
+        op({ from: 2, count: 1 }, Float32Array.of(7)),
+      ],
+    });
+    expect(viaReplace.ok && viaReplace.revision).toBe(fresh(9, 2, 7));
+    expect(Array.from(same.params!.c as Float32Array)).toEqual([9, 2, 3]);
+    // the inverses give the roots back
+    for (const r of [viaSet, viaReplace]) {
+      const back = r.ok ? applyPatch(r.root, r.inverse!) : undefined;
+      expect(back?.ok && back.revision).toBe(fresh(1, 2, 3));
+    }
+  });
+
+  it('is a no-op by the written rows alone: no copy, no inverse', () => {
+    const root = tree(Float32Array.of(1, Number.NaN, 3));
+    const r = applyPatch(root, { ops: [op({ rows: Int32Array.of(1, 2) }, Float32Array.of(Number.NaN, 3))] });
+    expect(r.ok && [r.changed, r.root === root, r.inverse]).toEqual([false, true, undefined]);
+    const other = applyPatch(root, {
+      ops: [op({ from: 0, count: 1 }, Float32Array.of(1)), { op: 'set', at: ['a'], key: 'k', value: 1 }],
+    });
+    expect(other.ok && other.inverse!.ops.map((o) => o.op)).toEqual(['unset']);
+    expect(other.ok && column(other.root)).toBe(column(root));
+    // -0 is not 0
+    const zero = applyPatch(tree(Float32Array.of(0)), { ops: [op({ from: 0, count: 1 }, Float32Array.of(-0))] });
+    expect(zero.ok && zero.changed).toBe(true);
+  });
 });

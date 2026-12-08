@@ -21,7 +21,35 @@ import {
 } from '../tree/index.js';
 import { isAtomObject } from '../tree/values.js';
 import type { SetRowsOp, Where } from './patch.js';
-import { setIn, type Work } from './work.js';
+import { type Draft, setIn, type Work } from './work.js';
+
+/**
+ * Whether the column already holds `values` at the rows: by bytes, NaN canonical (so NaN is NaN, -0 is not 0); a
+ * category by its strings.
+ */
+function sameRows(c: Column, rows: Rows, values: Column): boolean {
+  const n = sizeOf(rows);
+  if (c instanceof CategoryColumn) {
+    const v = values as CategoryColumn;
+    for (let i = 0; i < n; i++) if (c.get(rows.rows ? rows.rows[i] : rows.from + i) !== v.get(i)) return false;
+    return true;
+  }
+  const v = values as NumericColumn;
+  for (let i = 0; i < n; i++) if (!Object.is(c[rows.rows ? rows.rows[i] : rows.from + i], v[i])) return false;
+  return true;
+}
+
+/**
+ * The columns inside a value a draft holds (records and lists walked) taken out of its writable copies: an op is about
+ * to read the value whole (compare, hash, or keep it in its inverse), so a later `set-rows` copies again. Why: hashes
+ * are cached per column object, and one taken before a write would stay wrong for good.
+ */
+export function seal(d: Draft, value: Value | undefined) {
+  if (!d.columns || typeof value !== 'object' || value === null || isAtomObject(value) || isNode(value)) return;
+  if (isColumn(value)) d.columns.delete(value);
+  else if (Array.isArray(value)) for (const x of value) seal(d, x);
+  else for (const k of Object.keys(value)) seal(d, (value as Record<string, Value>)[k]);
+}
 
 /** The rows of an op, checked for their shape: a range, or sorted rows (checked against the column later). */
 type Rows =
@@ -154,7 +182,8 @@ export function setRows(work: Work, op: SetRowsOp) {
     work.refuse('repr.patch.rows', `Values of another element type than the column's (${type})`, 'values');
   if (values.length !== sizeOf(rows)) work.refuse('repr.patch.rows', 'One value a row', 'values');
   checkRows(work, rows, column.length);
-  if (!sizeOf(rows)) return;
+  // a no-op by the written rows' bytes alone: no copy, no inverse
+  if (sameRows(column, rows, values)) return;
 
   // the first write of the patch copies the column into the draft; later ones write that copy
   const held = d.columns?.has(column);
