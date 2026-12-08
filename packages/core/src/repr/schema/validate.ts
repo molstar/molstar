@@ -30,7 +30,7 @@ import {
   type TreePath,
   type Value,
 } from '../tree/index.js';
-import { quantityText } from '../tree/atoms.js';
+import { quantityText, readQuantity } from '../tree/atoms.js';
 import { childIndex } from '../tree/select.js';
 import { isBytes, isQuantity, isSym, type Quantity } from '../tree/values.js';
 import type { Changes } from './changes.js';
@@ -447,11 +447,11 @@ function checker(language: Language | undefined, options: ValidateOptions) {
       case 'number':
       case 'integer': {
         const finite = item && !t.infinite;
-        if (typeof v === 'string') return quantity(t, v, finite);
-        if (isQuantity(v)) {
-          if (t.unit === undefined)
-            return report('repr.schema.param.unit', 'A quantity where a pure number is', 'a number'), false;
-          return accepts(v, t.unit);
+        if (isQuantity(v)) return quantityIn(t, v, finite);
+        if (typeof v === 'string') {
+          // a quantity string in a slot with a unit is the quantity normalization makes of it (the unit grammar)
+          const q = t.unit !== undefined ? readQuantity(v) : undefined;
+          return q ? quantityIn(t, q, finite) : quantity(t, v, finite);
         }
         if (typeof v !== 'number' || (t.type === 'integer' && !Number.isInteger(v))) return wrong();
         // a list's item is finite unless its type takes the infinities (NaN is the range's)
@@ -613,6 +613,25 @@ function checker(language: Language | undefined, options: ValidateOptions) {
     if (!options.units || options.units.accepts(q, unit)) return true;
     report('repr.schema.param.unit', `Not a quantity in ${unit}`, `a quantity in ${unit}`);
     return false;
+  }
+
+  /**
+   * A quantity in a number slot: none where a pure number is; with a unit, one the hook accepts (any, without a hook),
+   * its value range-checked (and finite as a list's item) when it is in the slot's unit or the hook converts it, else
+   * not range-checked.
+   */
+  function quantityIn(t: Extract<ParamType, { type: 'number' | 'integer' }>, q: Quantity, finite: boolean): boolean {
+    if (t.unit === undefined)
+      return report('repr.schema.param.unit', 'A quantity where a pure number is', 'a number'), false;
+    if (!accepts(q, t.unit)) return false;
+    let value: number | undefined = q.unit === t.unit ? q.value : undefined;
+    if (value === undefined && options.units) {
+      const c = options.units.quantity(quantityText(q.value, q.unit), t.unit);
+      if (c && 'value' in c) value = c.value;
+    }
+    if (value === undefined) return true;
+    if (finite && infinite(value)) return notFinite();
+    return Number.isNaN(value) || inRange(value, t.min, t.max, 'value');
   }
 
   function notFinite(): false {

@@ -54,6 +54,7 @@ const Cell = defineLanguage({
         count: { type: 'number', doc: 'A pure number.' },
         blob: { type: 'bytes', 'max-length': 2, doc: 'A payload.' },
         names: { type: 'list', of: { type: 'symbol', doc: 'A name.' }, doc: 'Names.' },
+        sizes: { type: 'list', of: { type: 'number', unit: 'nm', min: 0, doc: 'A size.' }, doc: 'Sizes.' },
       },
     },
   },
@@ -63,7 +64,7 @@ const Cell = defineLanguage({
 const units: UnitsHook = {
   isUnit: (u) => ['uM', 'mM', 'nm', 'A'].includes(u),
   quantity: (text, unit) => {
-    const m = /^([0-9.]+)(nm|A)$/.exec(text);
+    const m = /^(-?[0-9.]+)(nm|A)$/.exec(text);
     if (!m) return undefined;
     return unit === 'nm' ? { value: Number(m[1]) * (m[2] === 'A' ? 0.1 : 1) } : { message: 'Not a length' };
   },
@@ -151,9 +152,28 @@ describe('repr/schema: the atom objects', () => {
       error('unit', '/params/conc'),
       error('unit', '/params/size'),
     ]);
-    // a quantity string in a number slot is the hook's, as before
+    // a quantity string in a number slot with a unit is read by the unit grammar, hook or not
     expect(seen({ size: '4.2nm' }, units)).toEqual([]);
-    expect(seen({ size: '4.2nm' })).toEqual([error('type', '/params/size')]);
+    expect(seen({ size: '4.2nm' })).toEqual([]);
+    expect(seen({ size: '4.2uM' }, units)).toEqual([error('unit', '/params/size')]);
+  });
+
+  it('range-checks a quantity in its slot unit or by the hook, else not; validation and normalization agree', () => {
+    const error = (code: string, path: string) => [`repr.schema.param.${code}`, 'error', path];
+    const range = [error('range', '/params/size')];
+    expect(seen({ size: quantity(-5, 'nm') })).toEqual(range);
+    expect(seen({ size: quantity(-5, 'nm') }, units)).toEqual(range);
+    expect(seen({ size: '-5nm' })).toEqual(range);
+    expect(seen({ size: quantity(-5, 'A') })).toEqual([]); // no hook to convert it: not range-checked
+    expect(seen({ size: quantity(-5, 'A') }, units)).toEqual(range); // the hook's -0.5 nm
+    expect(seen({ sizes: [quantity(Number.POSITIVE_INFINITY, 'nm')] })).toEqual([error('range', '/params/sizes/0')]);
+    expect(seen({ sizes: ['+infnm', '1nm'] })).toEqual([error('type', '/params/sizes/0')]);
+    const samples: Value[] = ['-5nm', '4.2nm', '4.2A', '4.2uM', '2parsec', '4 nm', 'x', quantity(-1, 'nm'), 3, -3];
+    for (const hook of [undefined, units])
+      for (const x of samples) {
+        const p = { size: x, sizes: [x] };
+        expect(seen(normalize(Cell, cell(p)).params as Record<string, Value>, hook), String(x)).toEqual(seen(p, hook));
+      }
   });
 
   it('normalizes an atom by its slot: string to symbol, symbol to name, quantity to its printing, a quantity string to a quantity', () => {

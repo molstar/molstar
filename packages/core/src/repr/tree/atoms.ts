@@ -30,6 +30,7 @@ import {
   isBytes,
   isQuantity,
   isSym,
+  type Quantity,
   quantity,
   sym,
   toBase64,
@@ -72,11 +73,14 @@ export function readWord(word: string, atoms: AtomsDialect = 'strings'): Atom | 
   if (NumberWord.test(word)) return Number(word);
   if (BigIntWord.test(word)) return BigInt(word.slice(0, -1));
   if (!WordPattern.test(word)) return undefined;
-  return atoms === 'typed' ? (quantityWord(word) ?? sym(word)) : word;
+  return atoms === 'typed' ? (readQuantity(word) ?? sym(word)) : word;
 }
 
-/** A quantity word, the longest decimal number then a unit (`7.1uM`, `2eV`, `94A`), or undefined. */
-function quantityWord(word: string) {
+/**
+ * A quantity word, the longest decimal number then a unit (`7.1uM`, `2eV`, `94A`), or undefined: the unit grammar
+ * alone, interning nothing (a number slot reads untrusted strings through it).
+ */
+export function readQuantity(word: string): Quantity | undefined {
   const m = QuantityWord.exec(word);
   if (!m || !UnitPattern.test(m[2]) || RadixWord.test(word)) return undefined;
   return quantity(Number(m[1]), m[2]);

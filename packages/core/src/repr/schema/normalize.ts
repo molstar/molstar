@@ -26,7 +26,7 @@ import {
   toColumn,
   type Value,
 } from '../tree/index.js';
-import { quantityText, readWord } from '../tree/atoms.js';
+import { quantityText, readQuantity } from '../tree/atoms.js';
 import { isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
 import { unionMember, type ValidateOptions, validate, validateValue } from './validate.js';
@@ -134,8 +134,8 @@ function normalizer(resolve: (id: string) => Language | undefined) {
         return typeof v === 'string' ? sym(v) : v;
       case 'number': {
         // a quantity string (`4.2nm`) in a slot with a unit: the quantity, as written
-        const q = typeof v === 'string' ? readWord(v, 'typed') : undefined;
-        return isQuantity(q) ? q : v;
+        // by the unit grammar alone, hook or not (validation reads it the same way)
+        return (typeof v === 'string' && readQuantity(v)) || v;
       }
       case 'column':
         return toColumn(t.of, v, t.missing) ?? v;

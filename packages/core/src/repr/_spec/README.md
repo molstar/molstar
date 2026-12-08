@@ -198,10 +198,14 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `7.1uM`); a `symbol` slot a symbol or a string; a `number` slot with a `unit` a number or a quantity; a quantity where
   a pure number is, `repr.schema.param.unit`. Outside typed slots (`any`, `custom`, a record of `any`) a value is what
   the text wrote.
-- **Units are a hook** (`UnitsHook`): with it, `checkLanguage` checks a param's `unit`, validation reads a quantity
-  string in a number slot (`quantity`) and asks whether a quantity fits a slot's unit (`accepts`: its dimension, the
-  table's; never converting); without it, `unit` is documentation, a quantity string there is a type issue and any
-  quantity fits. Why: units stay outside the core for now.
+- **Units are a hook** (`UnitsHook`): with it, `checkLanguage` checks a param's `unit` and validation asks whether a
+  quantity fits a slot's unit (`accepts`: its dimension, the table's; never converting). A quantity string in a `number`
+  slot with a `unit` (`4.2nm`) is read by the unit grammar alone (`readQuantity`, interning nothing), hook or not, as
+  the quantity normalization makes of it; any other string there is the hook's (`quantity`), a type issue without one.
+  Without a hook any quantity fits whatever its unit. `min`, `max` and a list item's finiteness apply to a quantity's
+  value when its unit is the slot's, or through the hook's conversion (`quantity` of its printing); when neither can
+  compare it, it is not range-checked. So `validate(x)` and `validate(normalize(x))` report the same. Why: units stay
+  outside the core for now.
 - **Definitions wait**: no `def` type, no uses, no `(arg …)`, no containers of definitions.
 
 ## Validation
