@@ -18,7 +18,7 @@ overrides by relative address and a bounded expansion, from the Provisional desi
 
 | Design | Lanes |
 |---|---|
-| [definitions](../../design/definitions.md) | RELATIVE (D2, D7's relative text), DEFS (D1, D3, D5, D7's data forms), EXPAND (D4, D6) |
+| [definitions](../../design/definitions.md) | RELATIVE (D2, D7), DEFS-SCHEMA (D1, D3, D5's surface and exposed names), DEFS-INTEGRITY (D5's override language, integrity and re-validation), EXPAND (D4, D6) |
 | (none: a split) | SPLIT, SPLIT-V |
 
 ## How this work runs

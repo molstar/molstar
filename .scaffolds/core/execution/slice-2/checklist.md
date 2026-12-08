@@ -11,8 +11,9 @@
 
 <!-- Stage 2: definitions -->
 - [x] **SPLIT-V** (strong) `schema/validate.ts` (784) split along its seams, no behaviour change, before DEFS (merge of 20a46033e)
-- [ ] **DEFS** (strong) defs and uses: parameters, `(arg …)`, validation, exposed names, integrity and edits
-- [ ] **EXPAND** (strong, after DEFS) `expand`: substitution, overrides inner to outer, bounds, cycles, shared instances, change classes mapped to uses
+- [ ] **DEFS-SCHEMA** (strong) the hole and exposed forms, `DefinitionsSpec`, validation of defs and uses, the instance skeleton, the transitive uses, the ops' shapes in `schema`
+- [ ] **DEFS-INTEGRITY** (strong, after DEFS-SCHEMA) the override patch language, the ref index's name and use sites, link integrity through uses, re-validation of uses (transitive), merge and diff over a `set`
+- [ ] **EXPAND** (strong, after DEFS-INTEGRITY) `expand`: substitution, overrides inner to outer, bounds, cycles, shared instances, change classes mapped to uses
 - [ ] GATE 2
 
 <!-- Last stage: measure, finalize -->

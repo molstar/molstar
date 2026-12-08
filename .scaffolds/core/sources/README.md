@@ -55,7 +55,7 @@ layer**: not core's) and the draft that answers it.
 | # | Need | Stands | Draft |
 |---|---|---|---|
 | R10 | **Relative addresses**: `./a/b`, `../c`, resolved against the node that holds them, followed by moves | missing ("not read: they belong to definitions") | definitions D2 (grammar, one base, atoms, resolution, moves, refs inside a body), D7 (relative text in the spellings) |
-| R11 | **Definitions**: a named subtree with typed parameters and exposed names; a use with arguments and overrides by relative address; one override rule; expansion bounded; integrity by refs | missing ("definitions wait") | definitions D1 (a def and a use), D3 (parameters), D4 (expansion, the def resolver), D5 (the surface, exposed names, integrity), D7 (holes and exposed steps as data forms); D6 (plainness by place) follows from D4's sharing |
+| R11 | **Definitions**: a named subtree with typed parameters and exposed names; a use with arguments and overrides by relative address; one override rule; expansion bounded; integrity by refs | missing ("definitions wait") | definitions D1 (a def and a use), D3 (parameters), D4 (expansion, the def resolver), D5 (overrides, the surface, exposed names, integrity), D7 (the hole as a data form); D6 (plainness by place) follows from D4's sharing |
 
 ### The cases
 
@@ -66,7 +66,7 @@ with the design's section that answers it or why it stays the language's.
 |---|---|---|
 | C1 | a node def of 4 nodes, used twice, one use overriding a root param | D1, D3, D5 (the root's params are the surface) |
 | C2 | a two-def chain: 2 hosts name the outer def as their base, adding params and children, one overriding the inner def's param | D1 (a body root that is a use), D4 (inner first, the expanded hash, the override patch language), D5 (a `set` of any op) |
-| C3 | a def of a root and 3 children, each child with a ref outside the def; 2 children exposed; 2 uses; 1 override on an exposed child; 1 ref from outside into an exposed child through its host | D2 (outside refs absolute; relative ones stay inside a body), D5 (`exposes` on the body root, the exposed step through a slot, name sites) |
+| C3 | a def of a root and 3 children, each child with a ref outside the def; 2 children exposed; 2 uses; 1 override on an exposed child; 1 ref from outside into an exposed child through its host | D2 (outside refs absolute; relative ones stay inside a body), D4 and D5 (`exposes` on the body root, the exposed step through a slot, name sites, the derived tree's exposed table) |
 | C4 | an 8-node def with no params, used once as a positional child | D1, D4 |
 | C5 | a library template with 1 ref parameter, used once | D3 (a ref parameter, keyed by its absolute address), D1 and D4 (the def resolver in validation, patching and expansion) |
 | C6 | 4 kinds with a fallback body: 1 node with 1 to 3 holes naming the host's params | a followup (Consequences), the def resolver its hook |
