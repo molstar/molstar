@@ -6,12 +6,20 @@
 
 // A patch and its operations (_spec/README.md "Patches"): revisions (immutable roots, named by their hash) are the
 // truth, and a patch is the form a change travels in, derived by `diff` or written by an agent, the wire or a stored
-// story step. Six operations by addresses of ids; applied all or nothing, with the inverse of what was applied.
+// story step. Seven operations by addresses of ids; applied all or nothing, with the inverse of what was applied.
 
-import type { Changes, Language, ValidateOptions, Where } from '../schema/index.js';
-import { type Address, defineIssues, type Issue, type Node, type Value } from '../tree/index.js';
+import type { Changes, Language, RemarkChange, ValidateOptions, Where } from '../schema/index.js';
+import {
+  type Address,
+  defineIssues,
+  type Issue,
+  type Node,
+  type Remark,
+  type TreePath,
+  type Value,
+} from '../tree/index.js';
 
-export type { Changes, Where };
+export type { Changes, RemarkChange, Where };
 
 /** Where a node goes among its new siblings: after one (by id), first (`after: null`), or last. */
 export type Place = { readonly after: string | null } | { readonly last: true };
@@ -51,7 +59,18 @@ export interface ReplaceOp {
   readonly at: Address;
   readonly node: Node;
 }
-export type Op = SetOp | UnsetOp | InsertOp | RemoveOp | MoveOp | ReplaceOp;
+/**
+ * Sets the remark list of the node at `at` whole, or with `path` of a node inside one of its values (`['params', 'q']`,
+ * `['args', 0]`, deeper through lists, records and a node's `params`, `custom`, `args` and `children`). An empty list
+ * takes them all. Changes nothing a holder computes from (the meaning hash).
+ */
+export interface RemarkOp {
+  readonly op: 'remark';
+  readonly at: Address;
+  readonly path?: TreePath;
+  readonly remarks: readonly Remark[];
+}
+export type Op = SetOp | UnsetOp | InsertOp | RemoveOp | MoveOp | ReplaceOp | RemarkOp;
 
 export interface Patch {
   readonly ops: readonly Op[];

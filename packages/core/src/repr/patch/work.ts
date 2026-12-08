@@ -10,7 +10,7 @@
 // root by structural sharing: an untouched subtree is the old object. The draft also gives the net `Changes` and
 // records each op's inverse against the state just before it.
 
-import type { Changes, ParamChange } from '../schema/index.js';
+import type { Changes, ParamChange, RemarkChange } from '../schema/index.js';
 import {
   type Address,
   IdHint,
@@ -27,6 +27,9 @@ import {
   own,
   type Params,
   printAddress,
+  type Remark,
+  remarkMisfit,
+  remarksEqual,
   resolveAddress,
   sameRevision,
   type TreePath,
@@ -53,8 +56,12 @@ export interface Draft {
   id: string | undefined;
   params: Params | undefined;
   custom: Params | undefined;
-  /** A data form's positional values (a ref rewrite may change them; no op does). */
+  /** A data form's positional values (a ref rewrite or a remark op's path may change them; no other op does). */
   args: readonly Value[] | undefined;
+  /** Its remarks (a `remark` op sets them; every other op keeps them). */
+  remarks: readonly Remark[] | undefined;
+  /** The paths into its values a `remark` op set the remarks at. */
+  remarkPaths: TreePath[] | undefined;
   /** Keys changed by ops or ref rewrites, by where. */
   touched: { params?: Set<string>; custom?: Set<string> } | undefined;
   /** Keys an op set (not a ref rewrite, not an unset): what the patch wrote, as site keys (refs.ts `siteKey`). */
@@ -89,6 +96,8 @@ function draftOf(
     params: node.params,
     custom: node.custom,
     args: node.args,
+    remarks: node.remarks,
+    remarkPaths: undefined,
     touched: undefined,
     written: undefined,
     byOp: undefined,
@@ -350,8 +359,10 @@ export class Work {
         return this.move(op.at, op.parent, op.place, op.rename);
       case 'replace':
         return this.replace(op.at, op.node);
+      case 'remark':
+        return this.remark(op.at, op.path, op.remarks);
       default:
-        this.refuse('repr.patch.op', 'Not an op: set, unset, insert, remove, move or replace', 'kind');
+        this.refuse('repr.patch.op', 'Not an op: set, unset, insert, remove, move, replace or remark', 'kind');
     }
   }
 
@@ -558,6 +569,51 @@ export class Work {
   }
 
   /**
+   * Sets the remarks of a draft, or of the node at `path` in its values (a slot's node, a data form in args, deeper),
+   * whole. A remark op is checked whole first: a well-formed list, a path that names a node.
+   */
+  private remark(at: Address, path: TreePath | undefined, remarks: readonly Remark[]) {
+    const d = this.target(at);
+    if (!Array.isArray(remarks)) this.refuse('repr.patch.op', 'Remarks are a list', 'remarks');
+    for (const r of remarks) {
+      const why = remarkMisfit(r);
+      if (why) this.refuse('repr.patch.op', `A malformed remark: ${why}`, 'remarks');
+    }
+    let height = 0;
+    for (const r of remarks) if (r.data) height = Math.max(height, valueHeight(r.data, MaxDepth));
+    if (at.length + (path?.length ?? 0) + 2 + height > MaxDepth)
+      this.refuse('repr.patch.depth', `The remarks nest past ${MaxDepth} levels`, 'remarks');
+    const next = remarks.length ? remarks : undefined;
+    if (path === undefined || (Array.isArray(path) && !path.length)) {
+      if (remarksEqual(d.remarks, next)) return;
+      this.push({ op: 'remark', at, remarks: d.remarks ?? [] }, undefined);
+      d.remarks = next;
+      return;
+    }
+    const [where, key, ...rest] = Array.isArray(path) ? path : [];
+    const valid =
+      Array.isArray(path) &&
+      path.every((s) => (typeof s === 'string' && s !== 'remarks') || (Number.isInteger(s) && (s as number) >= 0)) &&
+      ((where === 'args' && typeof key === 'number') ||
+        ((where === 'params' || where === 'custom') && typeof key === 'string'));
+    if (!valid) this.refuse('repr.patch.op', 'A path is params, custom or args, a key, then keys and indices', 'path');
+    const record = where === 'args' ? undefined : d[where as Where];
+    const value = where === 'args' ? d.args?.[key as number] : record ? own(record, key as string) : undefined;
+    const node = value === undefined ? undefined : getIn(value, rest);
+    if (!isNode(node)) this.refuse('repr.patch.target', 'No node at this path', 'path');
+    if (remarksEqual(node.remarks, next)) return;
+    this.push({ op: 'remark', at, path, remarks: node.remarks ?? [] }, undefined);
+    const { remarks: _, ...bare } = node;
+    const v = setIn(value!, rest, next ? { ...bare, remarks: next } : bare);
+    if (where === 'args') {
+      const args = [...d.args!];
+      args[key as number] = v;
+      d.args = args;
+    } else d[where as Where] = { ...record, [key as string]: v };
+    (d.remarkPaths ??= []).push(path);
+  }
+
+  /**
    * Sets a value at `rel` in a draft (a ref rewritten): `['params', key, …]`, `['custom', key, …]` or `['args', i,
    * …]`, at any depth. Not written by an op; true when it changed the draft.
    */
@@ -600,7 +656,8 @@ export class Work {
       d.id === base.id &&
       d.params === base.params &&
       d.custom === base.custom &&
-      d.args === base.args
+      d.args === base.args &&
+      d.remarks === base.remarks
     )
       return base;
     const n: { -readonly [K in keyof Node]: Node[K] } = { kind: d.kind };
@@ -609,6 +666,7 @@ export class Work {
     if (d.custom !== undefined) n.custom = d.custom;
     if (children !== undefined && (children.length || base.children)) n.children = children;
     if (d.args !== undefined) n.args = d.args;
+    if (d.remarks !== undefined) n.remarks = d.remarks;
     return n;
   }
 
@@ -618,6 +676,7 @@ export class Work {
     const params: ParamChange[] = [];
     const children: Address[] = [];
     const moved: { from: Address; to: Address }[] = [];
+    const remarks: RemarkChange[] = [];
     // a ref rewrite no key names (in a node's args, or in a node without an address): its nearest addressed ancestor,
     // with no keys, unless that node has an entry already
     const below = new Map<string, Address>();
@@ -626,15 +685,21 @@ export class Work {
       if (d.relocated && d.oldAddress && address && !sameAddress(d.oldAddress, address))
         moved.push({ from: d.oldAddress, to: address });
       if (!d.made && d.origin) {
-        let unnamed = d.args !== d.origin.args;
+        // a remark op's path into args changes them in remarks only
+        let unnamed = d.args !== d.origin.args && !valuesEqual(d.args ?? [], d.origin.args ?? []);
+        if (address) remarkChanges(d, address, remarks);
         for (const where of ['params', 'custom'] as const) {
           const keys = d.touched?.[where];
           if (!keys) continue;
           const before = d.origin[where];
           const now = d[where];
-          const changed = [...keys].filter(
-            (k) => !valuesEqual(before ? own(before, k) : undefined, now ? own(now, k) : undefined),
-          );
+          const changed: string[] = [];
+          for (const k of keys) {
+            const [x, y] = [before ? own(before, k) : undefined, now ? own(now, k) : undefined];
+            if (!valuesEqual(x, y)) changed.push(k);
+            // a set that changed only the remarks inside a value
+            else if (address && !sameRevision(x, y)) remarks.push({ at: address, path: [where, k] });
+          }
           if (!changed.length) continue;
           if (address) params.push({ at: address, keys: changed.sort(), where });
           else unnamed = true;
@@ -663,8 +728,38 @@ export class Work {
       if (d.kids) for (const k of d.kids) collect(k, c);
     };
     for (const g of this.gone) collect(g.draft, g.cover);
-    return { made, params, children, removed, moved };
+    return { made, params, children, removed, moved, ...(remarks.length ? { remarks } : {}) };
   }
+}
+
+/** A draft's remark changes against its origin: its own list, and the lists at the paths a remark op set. */
+function remarkChanges(d: Draft, at: Address, out: RemarkChange[]) {
+  if (d.remarks !== d.origin!.remarks && !remarksEqual(d.remarks, d.origin!.remarks)) out.push({ at });
+  if (!d.remarkPaths) return;
+  const seen = new Set<string>();
+  for (const path of d.remarkPaths) {
+    const k = JSON.stringify(path);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const was = getIn(d.origin! as unknown as Value, path);
+    const now = getIn({ params: d.params, custom: d.custom, args: d.args } as unknown as Value, path);
+    const r = (v: Value | undefined) => (isNode(v) ? v.remarks : undefined);
+    if (!remarksEqual(r(was), r(now))) out.push({ at, path });
+  }
+}
+
+/** The value at `path` (keys and list indices; a node read as the record it is), or undefined. */
+export function getIn(value: Value, path: TreePath): Value | undefined {
+  let v: Value | undefined = value;
+  for (const k of path) {
+    if (typeof v !== 'object' || v === null || isAtomObject(v) || isColumn(v)) return undefined;
+    if (Array.isArray(v)) v = typeof k === 'number' ? v[k] : undefined;
+    else {
+      const r = v as unknown as Record<string, Value>;
+      v = typeof k === 'string' && Object.hasOwn(r, k) ? r[k] : undefined;
+    }
+  }
+  return v;
 }
 
 function kidsChanged(d: Draft): boolean {

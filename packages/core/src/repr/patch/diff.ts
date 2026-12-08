@@ -8,9 +8,22 @@
 // Children are matched by id within a parent; moves within a parent are the fewest that keep the longest run in order
 // (a longest increasing subsequence). Emission, so every place is valid when applied in order: removes, then `b`'s
 // children left to right, each not in the kept run placed after its predecessor in `b`, then the descents into the
-// kept children. Changes of parent and renames come out as a remove and an insert.
+// kept children. Changes of parent and renames come out as a remove and an insert. Equal is equal by both hashes
+// (`sameRevision`); where only the remarks differ (a node's own, or a node's inside a value) it emits `remark` ops.
 
-import { type Address, type Node, own, type Params, revisionOf, sameRevision, valuesEqual } from '../tree/index.js';
+import {
+  type Address,
+  isNode,
+  type Node,
+  own,
+  type Params,
+  remarksEqual,
+  revisionOf,
+  sameRevision,
+  type TreePath,
+  type Value,
+  valuesEqual,
+} from '../tree/index.js';
 import type { Op, Patch, Where } from './patch.js';
 
 /** A patch taking `a` to `b`: `base` is `a`'s revision, `result` `b`'s. */
@@ -53,8 +66,29 @@ function keys(a: Params | undefined, b: Params | undefined, at: Address, where: 
     const vb = b ? own(b, key) : undefined;
     if (vb === undefined) {
       if (va !== undefined) ops.push(where === 'params' ? { op: 'unset', at, key } : { op: 'unset', at, key, where });
-    } else if (!sameRevision(va, vb))
+    } else if (va !== undefined && valuesEqual(va, vb)) remarkOps(va, vb, at, [where, key], ops);
+    else if (!sameRevision(va, vb))
       ops.push(where === 'params' ? { op: 'set', at, key, value: vb } : { op: 'set', at, key, value: vb, where });
+  }
+}
+
+/**
+ * The `remark` ops taking a value's nodes' remarks to another's, the two equal by meaning (so alike in shape): each
+ * node whose own list differs, at its path from the op's node; a node's params, custom data, args and children walked.
+ */
+function remarkOps(x: Value, y: Value, at: Address, path: TreePath, ops: Op[]) {
+  if (sameRevision(x, y) || typeof x !== 'object' || x === null || typeof y !== 'object' || y === null) return;
+  if (isNode(x) && isNode(y)) {
+    if (!remarksEqual(x.remarks, y.remarks)) ops.push({ op: 'remark', at, path, remarks: y.remarks ?? [] });
+    for (const f of ['params', 'custom', 'args', 'children'] as const)
+      if (x[f] !== undefined && y[f] !== undefined) remarkOps(x[f] as Value, y[f] as Value, at, [...path, f], ops);
+  } else if (Array.isArray(x) && Array.isArray(y))
+    for (let i = 0; i < x.length; i++) remarkOps(x[i], y[i], at, [...path, i], ops);
+  else if (!Array.isArray(x) && !Array.isArray(y)) {
+    const rx = x as Params;
+    const ry = y as Params;
+    for (const k of Object.keys(rx).sort())
+      if (rx[k] !== undefined && Object.hasOwn(ry, k)) remarkOps(rx[k], ry[k], at, [...path, k], ops);
   }
 }
 
@@ -64,6 +98,9 @@ function descend(a: Node, b: Node, at: Address, ops: Op[]) {
     ops.push({ op: 'replace', at, node: b });
     return;
   }
+  if (!remarksEqual(a.remarks, b.remarks)) ops.push({ op: 'remark', at, remarks: b.remarks ?? [] });
+  // args equal by meaning (else a replace): their nodes' remarks
+  if (a.args && b.args) for (let i = 0; i < a.args.length; i++) remarkOps(a.args[i], b.args[i], at, ['args', i], ops);
   keys(a.params, b.params, at, 'params', ops);
   keys(a.custom, b.custom, at, 'custom', ops);
   if (sameChildren) return;

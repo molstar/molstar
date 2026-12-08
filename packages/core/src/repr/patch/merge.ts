@@ -7,7 +7,7 @@
 // The three-way merge (_spec/README.md "Merge"). Both sides are diffed from the base and each change is keyed
 // by the node it touches, an address in the base (diff infers no move across parents and no rename, so every address it
 // writes is one). Changes to different nodes, to different keys of one node, or equal on both sides apply; the rest
-// conflict by the table of six ops. Theirs is then applied on ours as one patch under the options, so link integrity
+// conflict by the table of seven ops (a node's remark list is one key). Theirs is then applied on ours as one patch under the options, so link integrity
 // and the validators judge the merged root against ours. Orders are compared as orders over the children on both
 // sides (kept, or inserted alike on both), and a child only one side inserted goes after its nearest predecessor on
 // that side that still stands.
@@ -20,12 +20,13 @@ import {
   issueOf,
   type Node,
   parseAddress,
+  remarksEqual,
   resolveAddress,
   sameRevision,
 } from '../tree/index.js';
 import { applyPatch } from './apply.js';
 import { diff, longestIncreasing } from './diff.js';
-import { type InsertOp, type MoveOp, type Op, PatchIssues, type PatchValidator } from './patch.js';
+import { type InsertOp, type MoveOp, type Op, PatchIssues, type PatchValidator, type RemarkOp } from './patch.js';
 import { parsedRuns, RefPass } from './refs.js';
 
 export interface MergeOptions {
@@ -58,7 +59,7 @@ export type MergeResult =
  * What two changes conflict on. `move` is reserved for a merge of written patches: `merge3` works from `diff`, which
  * infers no move across parents and no rename, so it never gives one.
  */
-export type ConflictKind = 'set' | 'remove' | 'insert' | 'move' | 'replace' | 'order' | 'invalid';
+export type ConflictKind = 'set' | 'remove' | 'insert' | 'move' | 'replace' | 'order' | 'remark' | 'invalid';
 
 export interface Conflict {
   readonly kind: ConflictKind;
@@ -97,6 +98,10 @@ class Side {
   readonly moves = new Map<string, MoveOp[]>();
   /** Parents of the inserts, by parent. */
   readonly insertsUnder = new Map<string, InsertOp[]>();
+  /** Remark lists set, by node and path. */
+  readonly remarks = new Map<string, RemarkOp>();
+  /** Remark lists set inside a param's or custom key's value, by that key (as `sets`). */
+  readonly remarksIn = new Map<string, RemarkOp[]>();
 
   constructor(
     readonly root: Node,
@@ -122,12 +127,20 @@ class Side {
         case 'move':
           push(this.moves, key(op.parent), op);
           break;
+        case 'remark': {
+          this.remarks.set(remarkKey(op), op);
+          const [where, k] = op.path ?? [];
+          if ((where === 'params' || where === 'custom') && typeof k === 'string')
+            push(this.remarksIn, setKey({ op: 'unset', at: op.at, key: k, where }), op);
+          break;
+        }
       }
     });
   }
 }
 
 const setKey = (op: Op & { op: 'set' | 'unset' }) => `${key(op.at)}\u0000${op.where ?? 'params'}\u0000${op.key}`;
+const remarkKey = (op: RemarkOp) => `${key(op.at)}\u0000${JSON.stringify(op.path ?? [])}`;
 
 function push<K, V>(map: Map<K, V[]>, k: K, v: V) {
   const list = map.get(k);
@@ -204,10 +217,29 @@ export function merge3(base: Node, ours: Node, theirs: Node, options: MergeOptio
     if (!open(op)) continue;
     if (op.op === 'set' || op.op === 'unset') {
       const mine = o.sets.get(setKey(op));
-      if (!mine) continue;
+      if (!mine) {
+        // a value whose inner remarks ours set
+        for (const m of o.remarksIn.get(setKey(op)) ?? []) conflict('remark', op.at, m, op, JSON.stringify(m.path));
+        continue;
+      }
       const same = mine.op === op.op && (op.op === 'unset' || sameRevision((mine as typeof op).value, op.value));
       if (same) dropped.add(op);
       else conflict('set', op.at, mine, op, `${op.where ?? 'params'}\u0000${op.key}`);
+    } else if (op.op === 'remark') {
+      // a node's remark list is one key: equal lists once, two different ones conflict
+      const mine = o.remarks.get(remarkKey(op));
+      if (mine) {
+        if (remarksEqual(mine.remarks, op.remarks)) dropped.add(op);
+        else conflict('remark', op.at, mine, op, JSON.stringify(op.path ?? []));
+        continue;
+      }
+      // remarks inside a value the other side set or unset
+      const [where, k] = op.path ?? [];
+      const set =
+        (where === 'params' || where === 'custom') && typeof k === 'string'
+          ? o.sets.get(setKey({ op: 'unset', at: op.at, key: k, where }))
+          : undefined;
+      if (set) conflict('remark', op.at, set, op, JSON.stringify(op.path));
     } else if (op.op === 'insert') {
       const mine = o.inserts.get(key(touched(op)));
       if (!mine) continue;

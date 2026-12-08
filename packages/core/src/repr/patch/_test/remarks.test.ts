@@ -9,8 +9,9 @@
 // checks, `set`'s and `replace`'s no-op tests, `diff`'s skips, `merge3`'s equal-change collapse.
 
 import { describe, expect, it } from 'vitest';
-import { applyPatch, diff, merge3 } from '../../patch.js';
-import { hashNode, type Node, type Remark, revisionOf, sameRevision } from '../../tree/index.js';
+import { JsonCodec } from '../../codecs/json/index.js';
+import { applyPatch, diff, merge3, patchFromNode, patchToNode } from '../../patch.js';
+import { hashNode, hashRemarks, type Node, type Remark, revisionOf, sameRevision } from '../../tree/index.js';
 
 const note = (text: string): Remark => ({ type: 'comment', text, at: 'head' });
 const slot = (remarks?: Remark[]): Node => ({ kind: 'track', params: { n: 1 }, ...(remarks ? { remarks } : {}) });
@@ -89,7 +90,7 @@ describe('repr/patch: no change is decided by revision', () => {
     expect(same.ok && sameRevision(same.root, ours)).toBe(true);
     const other = merge3(base, ours, doc([note('b')]));
     expect(other.ok).toBe(false);
-    if (!other.ok) expect(other.conflicts.map((c) => c.kind)).toEqual(['set']);
+    if (!other.ok) expect(other.conflicts.map((c) => c.kind)).toEqual(['remark']);
     // a replace both sides made, and an insert both made, other in remarks
     const withItem = (n: Node): Node => ({ ...base, children: [n, base.children![1]] });
     const item = (r?: Remark[]): Node => ({ kind: 'other', id: 'a', ...(r ? { remarks: r } : {}) });
@@ -105,5 +106,205 @@ describe('repr/patch: no change is decided by revision', () => {
     if (!inserted.ok) expect(inserted.conflicts.map((c) => c.kind)).toEqual(['insert']);
     const insertedAlike = merge3(base, added([note('a')]), added([note('a')]));
     expect(insertedAlike.ok).toBe(true);
+  });
+});
+
+// the remark op: diff emits it, merge keys it, the patch tree carries it; the laws over trees with remarks
+
+/** A seeded generator (mulberry32). */
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const Anchors: Remark['at'][] = ['head', 'tail', { key: 'label' }, { key: 'c', where: 'custom' }, { arg: 0 }];
+
+function randomRemarks(r: () => number): Remark[] | undefined {
+  if (r() < 0.5) return undefined;
+  const pick = <T>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)];
+  return Array.from({ length: 1 + Math.floor(r() * 2) }, () =>
+    r() < 0.7
+      ? { type: 'comment', text: pick(['a', 'b', 'two\nlines']), at: pick(Anchors) }
+      : { type: 'editor', data: { fold: r() < 0.5 }, at: pick(Anchors) },
+  );
+}
+
+/** A random tree with remarks anywhere: on nodes, on a slot's node and on a data form in a param. */
+function randomTree(r: () => number): Node {
+  const rem = (n: Node): Node => {
+    const remarks = randomRemarks(r);
+    return remarks ? { ...n, remarks } : n;
+  };
+  const kids = (depth: number): Node[] =>
+    ['a', 'b', 'c', 'd']
+      .filter(() => r() < 0.5)
+      .map((id) =>
+        rem({
+          kind: depth < 2 && r() < 0.5 ? 'box' : 'leaf',
+          id,
+          params: {
+            label: r() < 0.5 ? 'x' : 'y',
+            ...(r() < 0.4 ? { slot: rem({ kind: 'track', params: { n: 1 } }) } : {}),
+            ...(r() < 0.4 ? { sel: { kind: 'and', args: [rem({ kind: 'q', args: [1] }), 2] } } : {}),
+          },
+          ...(depth < 2 && r() < 0.5 ? { children: kids(depth + 1) } : {}),
+        }),
+      );
+  return rem({ kind: 'doc', children: kids(0) });
+}
+
+/** The same tree with some remark lists changed, and now and then a param. */
+function mutate(r: () => number, n: Node, depth = 0): Node {
+  const remarks = r() < 0.3 ? randomRemarks(r) : n.remarks;
+  const { remarks: _, ...bare } = n;
+  const params = bare.params && r() < 0.3 ? { ...bare.params, label: 'z' } : bare.params;
+  const slot = params?.slot as Node | undefined;
+  const p2 =
+    params && slot && r() < 0.3
+      ? { ...params, slot: { ...slot, remarks: randomRemarks(r) ?? [comment('s')] } }
+      : params;
+  const out: Node = {
+    ...bare,
+    ...(p2 ? { params: p2 } : {}),
+    ...(bare.children ? { children: bare.children.map((c) => mutate(r, c, depth + 1)) } : {}),
+  };
+  return remarks ? { ...out, remarks } : out;
+}
+const comment = (text: string): Remark => ({ type: 'comment', text, at: 'head' });
+
+describe('repr/patch: the remark op through diff and merge', () => {
+  it('diff emits remark ops for a node, a slot and a data form in args; the patch tree carries them', () => {
+    const a: Node = {
+      kind: 'doc',
+      params: { s: slot() },
+      children: [{ kind: 'and', id: 'f', params: { q: { kind: 'q', args: [{ kind: 'r' }] } } }],
+    };
+    const b: Node = {
+      kind: 'doc',
+      params: { s: slot([comment('s')]) },
+      remarks: [comment('root')],
+      children: [
+        { kind: 'and', id: 'f', params: { q: { kind: 'q', args: [{ kind: 'r', remarks: [comment('arg')] }] } } },
+      ],
+    };
+    const p = diff(a, b);
+    expect(p.ops).toEqual([
+      { op: 'remark', at: [], remarks: [comment('root')] },
+      { op: 'remark', at: [], path: ['params', 's'], remarks: [comment('s')] },
+      { op: 'remark', at: ['f'], path: ['params', 'q', 'args', 0], remarks: [comment('arg')] },
+    ]);
+    const r = applyPatch(a, p);
+    expect(r.ok && r.revision).toBe(revisionOf(b));
+    if (r.ok)
+      expect(r.changes.remarks).toEqual([
+        { at: [] },
+        { at: [], path: ['params', 's'] },
+        { at: ['f'], path: ['params', 'q', 'args', 0] },
+      ]);
+    // through the patch tree and back
+    const read = patchFromNode(patchToNode(p));
+    expect(read.issues).toEqual([]);
+    expect(read.patch).toEqual(p);
+    const json = JsonCodec.decode(JsonCodec.encode(patchToNode(p)));
+    expect(patchFromNode(json.node!).patch).toEqual(p);
+    // a malformed one, refused at its path
+    const bad = patchFromNode({
+      kind: 'patch',
+      children: [{ kind: 'remark', params: { at: '/a', remarks: [{ type: 1 }] } }],
+    });
+    expect(bad.issues.map((i) => [i.code, i.path])).toEqual([
+      ['repr.patch.op', ['children', 0, 'params', 'remarks', 0]],
+    ]);
+  });
+
+  it('merge3: a remark list is one key: equal lists once, two different ones conflict, both ways round', () => {
+    const base: Node = { kind: 'doc', params: { s: slot() }, children: [{ kind: 'item', id: 'a' }] };
+    const on = (r: Remark[], where: 'node' | 'slot'): Node =>
+      where === 'node'
+        ? { ...base, children: [{ kind: 'item', id: 'a', remarks: r }] }
+        : { ...base, params: { s: slot(r) } };
+    for (const where of ['node', 'slot'] as const) {
+      const x = on([comment('x')], where);
+      const y = on([comment('y')], where);
+      for (const [o, t] of [
+        [x, y],
+        [y, x],
+      ]) {
+        const m = merge3(base, o, t);
+        expect(m.ok).toBe(false);
+        if (m.ok) continue;
+        expect(m.conflicts.map((c) => [c.kind, c.at, c.ours.length, c.theirs.length])).toEqual([
+          ['remark', where === 'node' ? ['a'] : [], 1, 1],
+        ]);
+        expect(sameRevision(m.partial, o)).toBe(true);
+      }
+      const same = merge3(base, x, on([comment('x')], where));
+      expect(same.ok && sameRevision(same.root, x)).toBe(true);
+    }
+    // a remark inside a value and a set of that value: a remark conflict, both ways round
+    const remarked = on([comment('x')], 'slot');
+    const set: Node = { ...base, params: { s: { kind: 'track', params: { n: 2 } } } };
+    for (const [o, t] of [
+      [remarked, set],
+      [set, remarked],
+    ]) {
+      const m = merge3(base, o, t);
+      expect(m.ok ? [] : m.conflicts.map((c) => c.kind)).toEqual(['remark']);
+    }
+    // a remark on a node the other side removed: a remove conflict
+    const removed: Node = { ...base, children: [] };
+    const m = merge3(base, on([comment('x')], 'node'), removed);
+    expect(m.ok ? [] : m.conflicts.map((c) => c.kind)).toEqual(['remove']);
+    // remarks on different nodes both apply
+    const both = merge3(base, on([comment('n')], 'node'), on([comment('s')], 'slot'));
+    expect(both.ok && hashRemarks(both.root)).toBe(
+      hashRemarks({
+        ...base,
+        params: { s: slot([comment('s')]) },
+        children: [{ kind: 'item', id: 'a', remarks: [comment('n')] }],
+      }),
+    );
+  });
+
+  it('the laws of diff over trees with remarks (seeded)', () => {
+    const r = rng(17);
+    for (let i = 0; i < 150; i++) {
+      const a = randomTree(r);
+      const b = r() < 0.5 ? mutate(r, a) : randomTree(r);
+      expect(diff(a, a).ops).toEqual([]);
+      const p = diff(a, b);
+      const res = applyPatch(a, p, { maxOps: Number.POSITIVE_INFINITY });
+      expect(res.ok && res.revision, `case ${i}`).toBe(revisionOf(b));
+      if (!res.ok || !res.inverse) continue;
+      const back = applyPatch(res.root, res.inverse, { ...res.inverseNeeds, maxOps: Number.POSITIVE_INFINITY });
+      expect(back.ok && back.revision, `case ${i}`).toBe(revisionOf(a));
+    }
+  });
+
+  it('the laws of merge over trees with remarks (seeded): (b, x, b) and (b, x, x) are x, (b, b, y) is y', () => {
+    const r = rng(23);
+    let conflicts = 0;
+    for (let i = 0; i < 150; i++) {
+      const b = randomTree(r);
+      const x = mutate(r, b);
+      const y = mutate(r, b);
+      for (const m of [merge3(b, x, b), merge3(b, x, x)])
+        expect(m.ok && revisionOf(m.root), `case ${i}`).toBe(revisionOf(x));
+      const m = merge3(b, b, y);
+      expect(m.ok && revisionOf(m.root), `case ${i}`).toBe(revisionOf(y));
+      // symmetry: conflicts both ways or neither, and the same root when clean
+      const xy = merge3(b, x, y);
+      const yx = merge3(b, y, x);
+      expect(xy.ok, `case ${i}`).toBe(yx.ok);
+      if (xy.ok && yx.ok) expect(revisionOf(xy.root), `case ${i}`).toBe(revisionOf(yx.root));
+      else conflicts++;
+    }
+    expect(conflicts).toBeGreaterThan(0);
   });
 });

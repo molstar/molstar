@@ -21,7 +21,11 @@ import {
   own,
   parseAddress,
   printAddress,
+  type Remark,
+  remarkMisfit,
+  type TreePath,
   type Value,
+  type ValueRecord,
 } from '../tree/index.js';
 import { type Op, type Patch, PatchIssues, type Place } from './patch.js';
 
@@ -78,6 +82,18 @@ function describe(id: string, version: string, node: ParamType, target: Language
         rename: { type: 'string', doc: 'Its id at the new place.' },
       }),
       replace: op('Replaces a whole node, its id kept.', { at: At, node: embedded }),
+      remark: op('Sets the remarks of a node, or of a node in one of its values, whole.', {
+        at: At,
+        path: {
+          type: 'any',
+          doc: 'Where the node is in its values: params, custom or args, a key or index, then keys and indices.',
+        },
+        remarks: {
+          type: 'any',
+          required: true,
+          doc: 'The remarks, in order: records of type, text, data and at (head, tail, a key or an arg).',
+        },
+      }),
     },
   });
   Targets.set(language, target);
@@ -140,7 +156,18 @@ function opToNode(op: Op): Node {
       return p({ at: a(op.at), parent: a(op.parent), ...placeParams(op.place), rename: op.rename });
     case 'replace':
       return p({ at: a(op.at), node: op.node });
+    case 'remark':
+      return p({ at: a(op.at), path: op.path ? [...op.path] : undefined, remarks: op.remarks.map(remarkToValue) });
   }
+}
+
+/** A remark as a record value (its anchor a word or a record); `remarkFromValue` reads it back. */
+function remarkToValue(r: Remark): ValueRecord {
+  const out: Record<string, Value> = { type: r.type };
+  if (r.text !== undefined) out.text = r.text;
+  if (r.data !== undefined) out.data = r.data;
+  out.at = typeof r.at === 'string' ? r.at : { ...r.at };
+  return out;
 }
 
 /** A patch read from its tree, or the issues of why not (`repr.patch.op`, with the patch tree's path). */
@@ -243,8 +270,26 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
         if (at && n) op = { op: 'replace', at, node: n };
         break;
       }
+      case 'remark': {
+        const at = address('at');
+        const path = get('path');
+        const steps = (s: Value) => typeof s === 'string' || (Number.isInteger(s) && (s as number) >= 0);
+        if (path !== undefined && (!Array.isArray(path) || !path.every(steps)))
+          bad('A path of keys and indices', 'children', i, 'params', 'path');
+        const list = get('remarks');
+        const remarks: Remark[] = [];
+        if (!Array.isArray(list)) bad('A list of remarks', 'children', i, 'params', 'remarks');
+        else
+          list.forEach((r, j) => {
+            if (remarkMisfit(r)) bad('A remark', 'children', i, 'params', 'remarks', j);
+            else remarks.push(r as unknown as Remark);
+          });
+        if (at && Array.isArray(list))
+          op = { op: 'remark', at, ...(Array.isArray(path) ? { path: path as TreePath } : {}), remarks };
+        break;
+      }
       default:
-        bad('Not an op: set, unset, insert, remove, move or replace', 'children', i, 'kind');
+        bad('Not an op: set, unset, insert, remove, move, replace or remark', 'children', i, 'kind');
     }
     if (op && issues.length === before) ops.push(op);
   });

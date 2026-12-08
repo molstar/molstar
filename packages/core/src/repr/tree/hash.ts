@@ -48,7 +48,7 @@ export function hashNode(node: Node): string {
     let found: string[] | undefined;
     try {
       hash = murmurHash3_128(canonicalNode(node), Seed);
-      found = walkSub;
+      found = walkSub as string[] | undefined; // set by the walk (nodeRef)
     } finally {
       walkN = n;
       walkSub = sub;
@@ -89,6 +89,13 @@ export function sameRevision(a: Value | undefined, b: Value | undefined): boolea
   if (a === b) return true;
   if (isNode(a) && isNode(b)) return hashNode(a) === hashNode(b) && RemarkCache.get(a) === RemarkCache.get(b);
   return valuesEqual(a, b) && valueRemarks(a) === valueRemarks(b);
+}
+
+/** Whether two remark lists are equal (type, text, data and anchor, in order); absent is empty. */
+export function remarksEqual(a: readonly Remark[] | undefined, b: readonly Remark[] | undefined): boolean {
+  if (a === b) return true;
+  if (!a?.length || !b?.length) return !a?.length && !b?.length;
+  return canonicalRemarks(a) === canonicalRemarks(b);
 }
 
 /** The remark hashes of the nodes in a value, by their place in a walk (records by sorted keys); `''` for none. */

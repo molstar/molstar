@@ -460,7 +460,7 @@ export class RefPass {
 
   /**
    * A value no type reads: its address atoms, at any depth (a node in it is read as the record it is: its params,
-   * custom data, args and children). A string here is never a ref.
+   * custom data, args and children; never its remarks, which hold data). A string here is never a ref.
    */
   private untyped(v: Value, path: TreePath, emit: Emit) {
     if (typeof v !== 'object' || v === null || isColumn(v)) return;
@@ -478,6 +478,7 @@ export class RefPass {
     const r = v as Readonly<Record<string, Value>>;
     for (const k in r) {
       const x = r[k];
+      if (k === 'remarks' && 'kind' in r) continue;
       if (typeof x === 'object' && x !== null) this.untyped(x, [...path, k], emit);
     }
   }
