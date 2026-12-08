@@ -38,7 +38,10 @@ The decisions still open. One entry each, with a pointer; an entry leaves when i
 - **`missing` on integer columns**: a validity list, then `checkLanguage` accepts it.
 - **Selection over data read by region**: act on a resolver's `complete: false` and `pending`.
 - **A ref resolve pass**: what a ref names, beside its spelling.
-- **Definitions and relative addresses** (`./part`): `def`, uses, `(arg …)`, expansion.
+- **A kind with a fallback body**: a kind's declaration naming a def as its body, expanded by a reader without the
+  kind's implementation; `expand`'s def resolver is its hook.
+- **A written-to-derived memo for `expand`**: an override edit rebuilding its instance only, not walking the written
+  tree; valid while the expanded hashes of the defs it reaches hold.
 - **Register the CBOR tag block with IANA** once the shapes hold through a language's corpus.
 - **Unknown CBOR tags passed through as values**, not `repr.codec.cbor.tag`.
 - **A chunked (Merkle) column hash**, by hash version, so a streamed `set-rows` rehashes only its chunks.

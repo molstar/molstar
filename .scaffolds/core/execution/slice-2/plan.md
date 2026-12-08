@@ -120,3 +120,9 @@ one key to merge and diff; the incremental budget relaxed (changed instances reb
 def resolver in validation and patching; the language names `(exposed …)`; no list shorthand for `exposes`; a
 caller-held cache checked against the call's bounds, keyed by language, two generations. `schema/validate.ts` split
 before DEFS.
+
+Re-planned 2026-12-08: the revision's five open points settled by the orchestrator as recommended (implementation
+detail inside the agreed design): `exposes` read by its role on a body root, never declared by every kind; the
+instance skeleton in `schema` while its dry run is over ids; an exposed step ends an override's address; an unresolved
+use a warning; `atoms.md`'s stored-patch line names the override language. The fallback body and the memo in
+`packages/core/TODO.md`.
