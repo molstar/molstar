@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type ApplyOptions,
   applyPatch,
+  classifyChanges,
   type Conflict,
   diff,
   type MergeOptions,
@@ -460,6 +461,43 @@ describe('repr/patch merge3: rebase', () => {
 });
 
 describe('repr/patch merge3: its result consumed', () => {
+  it("gives changes that carry theirs' reorders, and class as diff's patches do: a move across parents structural", () => {
+    const b = normalize(PC, base());
+    const x = setP(b, ['a'], { label: 'X' });
+    const y = kids(
+      kids(b, [], (c) => [c[2], c[0], c[1]]),
+      ['a'],
+      (c) => [c[1], c[0]],
+    );
+    const r = merge3(b, x, y, lang);
+    expect(r.ok && r.changes.reordered).toEqual([
+      { at: [], kind: 'doc' },
+      { at: ['a'], kind: 'box' },
+    ]);
+    expect(r.ok && classifyChanges(r.changes, { language: PC })).toEqual([
+      { class: 'order', at: [] },
+      { class: 'order', at: ['a'] },
+    ]);
+    // theirs moved a node to another parent and renamed it: merged from its diff, a remove, an insert and a set of the
+    // ref (no rewrite: diff infers no move across parents)
+    const moved = applyPatch(
+      normalize(PC, doc(box('a', undefined, leaf('x')), box('b', undefined), box('c', { link: '/a/x' }))),
+      { ops: [{ op: 'move', at: ['a', 'x'], parent: ['b'], place: { last: true }, rename: 'w' }] },
+      lang,
+    );
+    expect(moved.ok && moved.changes.params).toEqual([
+      { at: ['c'], keys: ['link'], where: 'params', rewritten: ['link'] },
+    ]);
+    if (!moved.ok) return;
+    const before = normalize(PC, doc(box('a', undefined, leaf('x')), box('b', undefined), box('c', { link: '/a/x' })));
+    const m = merge3(before, setP(before, ['a'], { label: 'A' }), moved.root, lang);
+    expect(m.ok && classifyChanges(m.changes, { language: PC })).toEqual([
+      { class: 'structural', at: ['b', 'w'] },
+      { class: 'structural', at: ['a', 'x'] },
+      { class: 'value', at: ['c'], keys: ['link'], where: 'params' },
+    ]);
+  });
+
   it('by applyPatch (its changes and root) and by diff (the rebased patch read back)', () => {
     const b = base();
     const x = setP(
