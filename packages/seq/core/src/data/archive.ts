@@ -20,6 +20,8 @@ import {
 import type { AssetReader } from '@molstar/core/util/assets-policy';
 import { unzip, zip } from '@molstar/core/util/zip/zip';
 import { checkSpecBounds, DefaultSpecBounds, type SpecBounds } from '@molstar/seq-core/lang';
+import { normalize } from '@molstar/core/repr/schema';
+import { SeqLanguage, SeqValidateOptions } from '../lang/language.js';
 import { ArchiveIssues } from './issues.js';
 
 // Archives over the assets port (_spec/README.md "Data", Archives): a spec with its data files and an index as one zip,
@@ -119,7 +121,9 @@ export async function readArchive(
     if (bounded.length) return { issues: [bad('seq.archive.spec', 'The spec is past the spec bounds'), ...bounded] };
     const files = new Map<string, Uint8Array>();
     for (const f of index.files) files.set(f, entries[f]);
-    return { archive: { spec: decoded.node, files }, issues: decoded.issues };
+    // written with the language: its refs and declared columns plain, typed here
+    const node = normalize(SeqLanguage, decoded.node, SeqValidateOptions);
+    return { archive: { spec: node, files }, issues: decoded.issues };
   } catch (e) {
     if (typeof e === 'object' && e !== null && 'severity' in e && 'code' in e) return fail(e as Issue);
     return fail(
@@ -281,7 +285,8 @@ export async function writeArchive(
     files[name] = data.slice() as Uint8Array<ArrayBuffer>;
   }
   if (issues.length) return { issues };
-  const text = printJson(rewrite(spec, names));
+  // written with the language (a ref and a declared column plain), read back normalized by it
+  const text = printJson(rewrite(spec, names), { language: SeqLanguage, languages: SeqValidateOptions.languages });
   const encoder = new TextEncoder();
   const index = JSON.stringify({
     archive: ArchiveKind,

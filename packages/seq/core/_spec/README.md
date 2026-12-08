@@ -1924,9 +1924,10 @@ over the assets port, with `@molstar/core/util/zip` (never a private zip). Not a
 `AssetReader`.
 
 - **Layout**: `index.json` (`{ archive: 'seqx', version: 1, spec, files }`), the spec's entry (`spec.json`, the JSON
-  codec's text) and the files the index lists, by the path the spec's sources name them under. An entry the index does
-  not list is never inflated. Why: the index is what the writer meant, so a reader never trusts the archive's own
-  listing for what is data.
+  codec's text written with `SeqLanguage`: refs and declared columns plain; the reader normalizes it, so they come back
+  typed) and the files the index lists, by the path the spec's sources name them under. An entry the index does not list
+  is never inflated. Why: the index is what the writer meant, so a reader never trusts the archive's own listing for
+  what is data.
 - **Written**: each `uri` and `index` of a `source` is read through the given reader (its policy decides what may be
   read), once a location, and saved under its own path when that is a path under the root, else `data/<n>-<name>`; the
   written spec names the entries. `keep(uri)` leaves a location its host's runtime serves (`generated:`) as written and
