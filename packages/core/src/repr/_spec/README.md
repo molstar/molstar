@@ -613,36 +613,45 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `params` (or custom keys). `reordered` (absent when none): the parents whose kept children (under them in both roots,
   renamed or not) changed their relative order, `{ at, kind }` in the new root, each in `children` too; membership alone
   (an insert, a remove, a move in or out) is no reorder. `ParamChange.rewritten` (absent when none): the keys of `keys`
-  only a ref rewrite changed, no `set`, `unset` or `set-rows` (a key set before or after its rewrite is not one). Both
-  are recorded by the draft from the nodes it touched (a parent's kept kids against its origin's child ids), never a
-  walk of the tree. A key `set-rows` alone changed has `rows` in its entry (`ParamChange.rows`, `ColumnRows` a column:
-  its key, path, and the union of the rows written, by `OrderedSet` inside the apply, as a range or sorted rows); a key
-  an op set, unset or rewrote whole, before or after, is in `keys` alone. A rewrite no key names (in a node's args, or
-  in a node without an address) is an entry at the nearest addressed node with no keys, unless that node has one
-  already. `remarks` (absent when none): the nodes not made whose remark list changed, in the new root, `{ at }` or
-  `{ at, path }` for a node in its values (a `set` that changed only the remarks inside a value: `[where, key]`; a
-  remark op's path into a key a later `set` or `unset` wrote is not one). Nothing else moves for a remark-only patch:
-  validation, link integrity and the validators see no change.
+  only a ref rewrite changed, no `set`, `unset` or `set-rows` (a key set before or after its rewrite is not one), and
+  whose refs a rewrite changed all name a node at the end (one whose node a later op removed is a value change: link
+  integrity reads it). Both are recorded by the draft from the nodes it touched (a parent's kept kids against its
+  origin's child ids), never a walk of the tree. A key `set-rows` alone changed has `rows` in its entry
+  (`ParamChange.rows`, `ColumnRows` a column: its key, path, and the union of the rows written, by `OrderedSet` inside
+  the apply, as a range or sorted rows); a key an op set, unset or rewrote whole, before or after, is in `keys` alone. A
+  rewrite no key names (in a node's args, or in a node without an address) is an entry at the nearest addressed node
+  with no keys, or, when that node has an entry already, `relinked: true` on it. `moved` is net: a node back under its
+  old parent (by lineage) with its old id is no move, whatever address its parent's move gave it. `remarks` (absent when
+  none): the nodes not made whose remark list changed, in the new root, `{ at }` or `{ at, path }` for a node in its
+  values (a `set` that changed only the remarks inside a value: `[where, key]`; a remark op's path into a key a later
+  `set` or `unset` wrote is not one). Nothing else moves for a remark-only patch: validation, link integrity and the
+  validators see no change.
 - **Change classes** (`classifyChanges(changes, { language? })`, `patch/classes.ts`): what kind of change, read from
   `Changes` alone in time proportional to them, so every holder that redoes the least after a patch reads the same
-  classes. `ClassedChange`: `{ class, at, was?, keys?, where?, rows? }`, in this order of `Changes`:
-  - `structural`: each node made (`made`) and each removed (`removed`, at its old address): rebuild there. A node
-    removed and another made at its address are two entries.
+  classes. `ClassedChange`: `{ class, at, was?, keys?, where?, rows?, removed? }`, in this order of `Changes`:
+  - `structural`: each node made (`made`) and each removed (`removed`, at its old address, `removed: true`): rebuild
+    there. A node removed and another made at its address are two entries, told apart by `removed`. A node replaced and
+    moved is one entry with `was`, its old address, and no move of its own: a holder drops the old state and rebuilds
+    once.
   - `value`: a `params` entry's keys an op changed (`keys` but `rewritten`), with `where` and its `rows`.
   - `relink`: its `rewritten` keys (what they name is the same node at another address: re-key, recompute nothing); an
-    entry of no keys (a rewrite in args or below a node without an address) is a relink of none. Never one key in both.
+    entry of no keys or `relinked` (a rewrite in args or below a node without an address) is a keyless relink, no `keys`
+    named and no `where`. Never one key in both. A keyless relink stays one when its ref names nothing at the end
+    (`Changes` cannot say which ref).
   - `rename` and `reparent`, each `moved` entry at its new address, `was` its old: a rename when the old parent,
     followed through the nearest of its own or its ancestors' moves (none when one nearer was removed), is the new
-    parent and nothing above that was made (a replaced parent is itself, by lineage; a parent inside a replaced node's
-    new content is another); else a reparent (what it inherits is the holder's to read). A node replaced and moved is
-    `structural` and its move.
+    parent and nothing between that move's new address and the parent was made (a replaced parent is itself, by lineage;
+    a parent inside a replaced node's new content is another; what sits above the move's new address says nothing of
+    it); else a reparent (what it inherits is the holder's to read).
   - `order`: each `reordered` parent; `structural` instead when the language given declares its kind `ordered` (Schema).
   - `remark`: each node in `remarks`, once (its own list and its values' at once).
 
   One entry a node, class and `where`; a parent in `children` only for its children's sake has none. `diff` infers no
   move across parents and no rename, so its patches (and `merge3`'s changes) class such a change `structural`, with a
   `value` for a ref it sets, where the written patch would class `reparent` and `relink`. Measured: on `scale.test.ts`'s
-  spec, 10 renames and 10 reorders, 30 classes, about 0.005 ms (bound 0.1 ms, `classes.test.ts`).
+  spec, 10 renames and 10 reorders, 30 classes, about 0.005 ms (bound 0.1 ms, `classes.test.ts`). A node moved away from
+  an address and another put back at it (its old parent removed, a new one inserted) is no move in `Changes`: the same
+  address.
 
 - **The inverse's restoring sets**: every ref the inverse's moves would take along without the forward patch having
   rewritten it gets a `set` of its key's old value at the end of the inverse. Each ref is followed from where the
@@ -762,13 +771,16 @@ valid trees with dangling and rebinding allowed, and over trees with remarks); t
 revision at each site. Refs as atoms, with and without a language: normalization and the codecs' plain refs, the index,
 rewrites (custom data, `any`, data forms' args) and their inverses, link integrity and merge. Change classes: the
 conformance cases that state their changes and their own, `classifyChanges` on hand-made `Changes`, `reordered` and
-`rewritten` per op sequence, and a seeded property test against an oracle that walks both roots by a lineage id in
-custom data (with and without a language; a patch never sets a ref, so a changed one is a rewrite). `set-rows`: its
-conformance cases, copy once (hashed and compared between ops), the no-op, normalization, validation of the written
-rows, `ColumnRows`, its patch tree through every codec (CBOR included), and 1,000 rows into a 10^7-row column (heavy: a
-copy and a hash with a margin, copies and hashes counted, a category's ten writes within 1.5 times one; 10^4 rows quick,
-copies counted across writes, a set of another key and a move); its cases with a remove, a move, a rename a ref in the
-key follows, a remark into the key, and one column object at two places. Merge: its laws as seeded property tests
-(`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without conflicts up to one-side
-siblings' order, every `partial` valid; by revision over trees with remarks), every conflict kind both ways round,
-dependents, placement, orders, `invalid`, a rebase, and its result consumed by `applyPatch` and `diff`.
+`rewritten` per op sequence, the sequences that once misclassed, and a seeded property test against an oracle that walks
+both roots by a lineage id in custom data and reads the op log for the keys an op wrote and the rows `set-rows` wrote
+(refs in params, anonymous children and args, a custom key, a column; a container inserted and a node moved in and
+renamed, a move out and back, a replace then a move, an insert then a remove; with and without a language; a few seeds
+quick, 600 medium). `set-rows`: its conformance cases, copy once (hashed and compared between ops), the no-op,
+normalization, validation of the written rows, `ColumnRows`, its patch tree through every codec (CBOR included), and
+1,000 rows into a 10^7-row column (heavy: a copy and a hash with a margin, copies and hashes counted, a category's ten
+writes within 1.5 times one; 10^4 rows quick, copies counted across writes, a set of another key and a move); its cases
+with a remove, a move, a rename a ref in the key follows, a remark into the key, and one column object at two places.
+Merge: its laws as seeded property tests (`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`,
+symmetry without conflicts up to one-side siblings' order, every `partial` valid; by revision over trees with remarks),
+every conflict kind both ways round, dependents, placement, orders, `invalid`, a rebase, and its result consumed by
+`applyPatch` and `diff`.
