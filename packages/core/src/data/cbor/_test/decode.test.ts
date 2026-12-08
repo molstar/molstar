@@ -185,6 +185,10 @@ describe('decodeCbor', () => {
       const tag = decodeCbor(input) as CborTag;
       expect(tag).toEqual(new CborTag(1000, Uint8Array.of(1, 2)));
       expect((tag.value as Uint8Array).buffer).not.toBe(input.buffer);
+      // also from a Node Buffer, whose `slice` would be a view
+      const fromBuffer = decodeCbor(Buffer.from(input)) as CborTag;
+      expect(fromBuffer).toEqual(new CborTag(1000, Uint8Array.of(1, 2)));
+      expect((fromBuffer.value as Uint8Array).byteLength).toBe((fromBuffer.value as Uint8Array).buffer.byteLength);
     });
 
     it('takes what the hook returns; undefined gives a CborTag; a throw is a tag error at the tag', () => {

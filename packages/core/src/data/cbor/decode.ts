@@ -330,7 +330,7 @@ function tag(s: CborState, at: number, t: number): unknown {
         fail('tag', at, `Tag ${t} refused: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    if (value === undefined) value = new CborTag(t, isView ? (content as Uint8Array).slice() : content);
+    if (value === undefined) value = new CborTag(t, isView ? copyBytes(content as Uint8Array) : content);
   }
   s.depth--;
   return value;
