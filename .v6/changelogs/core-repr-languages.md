@@ -26,3 +26,8 @@
 - `@molstar/core/repr`: `set-rows`, a patch op writing some rows of a typed column (a range or sorted rows, dense or
   sparse, through a path into a table or record), with its inverse; a column is copied once a patch and its hash
   computed once; `Changes` gives the rows written (`ParamChange.rows`); refusals `repr.patch.rows`.
+- `@molstar/core/repr/codecs/sexpr`: the stored printing, `sexprCodec({ stored: true })` (`SexprCodecOptions`): every
+  column whole and comments and `(@…)` forms read back as remarks, so a stored text round-trips by both hashes;
+  `PrintOptions.order: 'held' | 'declared'` (params and declared records in their kind's declared order, undeclared
+  keys sorted). Both printings write a float32 value by its shortest text that reads back to the same bits (`0.6`, not
+  `0.6000000238418579`).

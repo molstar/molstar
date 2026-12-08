@@ -12,7 +12,7 @@ spec is what is built: rules and their reasons.
 | `builder/`       | the typed builder's engine                                                           |
 | `codec/`         | the codec interface and its conformance suite; no codec                              |
 | `codecs/json`    | the JSON codec, the default interchange                                              |
-| `codecs/sexpr`   | the S-expression printing and its reader                                             |
+| `codecs/sexpr`   | the S-expression's reader and its two printings: for people and stored               |
 | `codecs/msgpack` | the MessagePack codec, on `data/msgpack`; its column extensions as a decoder hook    |
 | `codecs/cbor`    | the CBOR codec, on `data/cbor` (its typed-array tags are `data/cbor`'s hooks)        |
 | `patch/`         | revisions, patches, diff and merge; the patch language; the conformance suite        |
@@ -294,8 +294,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 
 - **The interface** (`codec/codec.ts`): `encode`, `decode` (never throws: issues), `typedColumns`, `elides`. The
   guarantees: `decode(encode(x))` normalized is `x` (by revision: remarks too) unless the codec elides; `encode` is
-  deterministic. `checkCodec(codec, { remarks: false })` holds a reader that skips remarks (the S-expression's for
-  people) to the meaning hash only.
+  deterministic. `checkCodec(codec, { remarks: false })` holds a reader that skips remarks (the S-expression's people's
+  printing) to the meaning hash only.
 - **The conformance suite** (`codec/conformance.ts`) is data and a function (`checkCodec`), no test framework, so a
   codec elsewhere runs the same suite from its own test. Its trees cover every atom, odd keys, slots, data forms, custom
   data, extension kinds, columns of every element type with their edge values, NaNs with a payload and a sign bit,
@@ -332,15 +332,34 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   object with `kind`, a type not a word, a text not a string, data not a record, an anchor of another shape, another
   key) is `repr.tree.node.shape` at its path. A record is a plain map, so data that is an atom, a column or a node is no
   record; a malformed extension or tag as data is `repr.tree.value.tag` at its path.
-- **S-expressions** (`codecs/sexpr`): a printing for people, never stored.
+- **S-expressions** (`codecs/sexpr`: `read.ts` the reader, `print.ts` the printer, `sexpr.ts` the grammar and the
+  codec): one grammar, one reader, two printings of `sexprCodec`. Why: two readers of one grammar would drift.
   `(kind id :param value … :$custom (…) child …)`; one line when it fits in 80 columns, else one argument a line; a word
   opening with `/` is an address, read through its forms (a string, an address atom under `typed`). Words read and print
   in the codec's dialect (Atoms' spelling); the tagged atom forms `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`,
   `(:$bytes "AQI=")` read the same in both, as `(:$column …)` does (malformed: `repr.tree.value.tag`). A plain column
   prints as a list, a tagged one as `(:$column int32 :values [1 2])` or
-  `(:$column category :dict [a b] :codes [0 1 -1])`, both up to the head (8 by default); past it a column is elided in a
-  brace form, `{float32 × 3,000,000: 0.5 0.5 … …}`, which no value reads as (braces are reserved) and the reader refuses
-  (`repr.codec.sexpr.elided`). Data forms are read as such when the reader is told their kinds (`dataForms`).
+  `(:$column category :dict [a b] :codes [0 1 -1])`, in the people's printing up to the head (8 by default); past it a
+  column is elided in a brace form, `{float32 × 3,000,000: 0.5 0.5 … …}`, which no value reads as (braces are reserved)
+  and the reader refuses (`repr.codec.sexpr.elided`). Data forms are read as such when the reader is told their kinds
+  (`dataForms`).
+  - **The people's** (the default; docs, tests, agents): columns elided past their head, remarks skipped on reading
+    (`elides: true`, conformance by meaning). Never stored: its reader refuses the brace form.
+  - **The stored** (`sexprCodec({ stored: true })`, `elides: false`): every column whole (`head` ignored), every remark
+    printed (`remarks` ignored) and read back (`ReadOptions.remarks`), so `decode(encode(x))` is `x` by both hashes and
+    the conformance suite holds whole by revision. A stored text is a document; a bound on inline size is the language's
+    (one that keeps bulk outside writes references), not the codec's.
+  - **Floats**, in both printings: a float64 by JavaScript's shortest text, a float32 (a column's element) by the
+    shortest decimal that reads back to the same float32 bits (at most 9 digits; at a power of two the nearest decimal
+    or one unit beside it), not its float64's; NaN `nan` (canonical: a column's payload is not kept), `+inf`, `-inf`,
+    `-0`. Why: a float32 printed through its float64 takes up to 17 digits.
+  - **Canonical order** (`PrintOptions.order`: `held`, the default, as each record holds its keys; or `declared`,
+    `order.ts`): a node's params in its kind's declared order (by `PrintOptions.language` and the languages its slots
+    name), a declared record's fields and a table's columns likewise, every key nothing declares after them (custom
+    data, an `any`, an extension's params, all without a language) sorted as the hash sorts. The printer passes each
+    place's declaration down as it walks, so a record shared by two places prints as two equal copies would. Why: equal
+    trees of one language print alike, so line diffs of stored texts stay small. Key order is not part of a tree's
+    identity (the hash sorts keys): a language that needs an order of columns states it as data (a list).
   - **Remarks** (`codecs/sexpr/remarks.ts`) print unless `PrintOptions.remarks` is `false` (`comments`: comments only, a
     people's view): `head` before the node's form (by whoever prints it), a key's before its keyword (a custom key's
     inside `:$custom`), an arg's before that value, `tail` before the closing bracket. One comment with text (no `\r`)
@@ -353,10 +372,11 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   - **Read only when asked** (`ReadOptions.remarks`; the stored codec's): a run of `;` lines on adjacent lines is one
     comment remark (a blank `;` line an empty line of its text), a `(@type …)` form a remark as written, each at the
     anchor its place gives (before a child or a node's form its head; before a keyword that key's; inside a non-node
-    value the key's or arg's holding it; before a data form's positional value that arg's; at the end the tail; before
-    the root its head) unless its `:$at` says; a malformed form is `repr.codec.sexpr.shape`. The default reader skips
-    `;` comments as it always did and `(@…)` forms likewise (at the reader, wherever they stand), so a text read by a
-    composer today keeps its revision.
+    value (a tagged column or atom included) the key's or arg's holding it; inside a remark form, that remark's anchor,
+    after it (remarks do not nest); before a data form's positional value that arg's; at the end the tail; before the
+    root its head) unless its `:$at` says; a malformed form (a second `:$at` too) is `repr.codec.sexpr.shape`. The
+    default reader skips `;` comments as it always did and `(@…)` forms likewise (at the reader, wherever they stand),
+    so a text read by a composer today keeps its revision.
 - **MessagePack** (`codecs/msgpack`, `MsgPackCodec`, a `Codec<Uint8Array>`), on `data/msgpack`'s `encodeMsgPack` and
   `decodeMsgPack`/`parseMsgPackValue` and their extension hooks. A node is a map
   `{ kind, id?, params?, custom?, children?, args?, remarks? }` (keys in that order), a list an array, a record a map
@@ -729,25 +749,26 @@ conformance suite and their own cases, the builder (normalized output, handles, 
 `@ts-expect-error` misuse), MessagePack (conformance, every column type, the atom objects, alignment, malformed input,
 keys, BOM, surrogates, the plain-value hook; decode throughput in the heavy lane: columns at least 200 MB/s, a
 node-heavy document guarded at 20 MB/s), the S-expression's two dialects (the table of words both ways, round trips by
-hash in both), `hashNode` of a 10^5-node tree without atom objects (heavy), the issue catalog against the sources, and a
-short seeded fuzz of the three readers (never a throw, always a tree or issues). Remarks: the shape, both hashes at
-every place and anchor, the codecs' keys and their refusals, the S-expression's printing and reading (and its default
-reader skipping them), and a seeded tree with remarks at every anchor kept by each codec, `normalize`, each op kind,
-`diff` and `merge3` (both hashes); `diff` of two 10^5-node revisions without remarks (heavy, its bound absolute; it
-reports the time against hashing both trees and a pair with remarks, unasserted). Patches: the conformance suite, net
-`Changes`, structural sharing, issue paths, the patch tree's round trip, and diff's three laws as seeded property tests
-(without a language, and with one on valid trees with dangling and rebinding allowed, and over trees with remarks); the
-child index; no change decided by revision at each site. Refs as atoms, with and without a language: normalization and
-the codecs' plain refs, the index, rewrites (custom data, `any`, data forms' args) and their inverses, link integrity
-and merge. Change classes: the conformance cases that state their changes and their own, `classifyChanges` on hand-made
-`Changes`, `reordered` and `rewritten` per op sequence, and a seeded property test against an oracle that walks both
-roots by a lineage id in custom data (with and without a language; a patch never sets a ref, so a changed one is a
-rewrite). `set-rows`: its conformance cases, copy once (hashed and compared between ops), the no-op, normalization,
-validation of the written rows, `ColumnRows`, its patch tree through every codec (CBOR included), and 1,000 rows into a
-10^7-row column (heavy: a copy and a hash with a margin, copies and hashes counted, a category's ten writes within 1.5
-times one; 10^4 rows quick, copies counted across writes, a set of another key and a move); its cases with a remove, a
-move, a rename a ref in the key follows, a remark into the key, and one column object at two places. Merge: its laws as
-seeded property tests (`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without
-conflicts up to one-side siblings' order, every `partial` valid; by revision over trees with remarks), every conflict
-kind both ways round, dependents, placement, orders, `invalid`, a rebase, and its result consumed by `applyPatch` and
-`diff`.
+hash in both), its stored printing (the conformance suite whole by revision, long columns, remarks at every anchor), its
+floats (a seeded sweep of float32 and float64 bit patterns, exact and shortest) and its canonical order, `hashNode` of a
+10^5-node tree without atom objects (heavy), the issue catalog against the sources, and a short seeded fuzz of the three
+readers (never a throw, always a tree or issues). Remarks: the shape, both hashes at every place and anchor, the codecs'
+keys and their refusals, the S-expression's printing and reading (and its default reader skipping them), and a seeded
+tree with remarks at every anchor kept by each codec, `normalize`, each op kind, `diff` and `merge3` (both hashes);
+`diff` of two 10^5-node revisions without remarks (heavy, its bound absolute; it reports the time against hashing both
+trees and a pair with remarks, unasserted). Patches: the conformance suite, net `Changes`, structural sharing, issue
+paths, the patch tree's round trip, and diff's three laws as seeded property tests (without a language, and with one on
+valid trees with dangling and rebinding allowed, and over trees with remarks); the child index; no change decided by
+revision at each site. Refs as atoms, with and without a language: normalization and the codecs' plain refs, the index,
+rewrites (custom data, `any`, data forms' args) and their inverses, link integrity and merge. Change classes: the
+conformance cases that state their changes and their own, `classifyChanges` on hand-made `Changes`, `reordered` and
+`rewritten` per op sequence, and a seeded property test against an oracle that walks both roots by a lineage id in
+custom data (with and without a language; a patch never sets a ref, so a changed one is a rewrite). `set-rows`: its
+conformance cases, copy once (hashed and compared between ops), the no-op, normalization, validation of the written
+rows, `ColumnRows`, its patch tree through every codec (CBOR included), and 1,000 rows into a 10^7-row column (heavy: a
+copy and a hash with a margin, copies and hashes counted, a category's ten writes within 1.5 times one; 10^4 rows quick,
+copies counted across writes, a set of another key and a move); its cases with a remove, a move, a rename a ref in the
+key follows, a remark into the key, and one column object at two places. Merge: its laws as seeded property tests
+(`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without conflicts up to one-side
+siblings' order, every `partial` valid; by revision over trees with remarks), every conflict kind both ways round,
+dependents, placement, orders, `invalid`, a rebase, and its result consumed by `applyPatch` and `diff`.
