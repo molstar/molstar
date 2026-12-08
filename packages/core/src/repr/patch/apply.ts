@@ -10,6 +10,7 @@
 // validators; the result check. The caller's root is never touched.
 
 import { NoChanges } from '../schema/changes.js';
+import { columnSpecAt } from '../schema/rows.js';
 import {
   type Changes,
   type Language,
@@ -43,7 +44,8 @@ import {
   type PatchResult,
   type Where,
 } from './patch.js';
-import { isAddressAtom, isAtomObject } from '../tree/values.js';
+import { valueAtPath } from '../tree/path.js';
+import { isAddressAtom } from '../tree/values.js';
 import {
   deferDerive,
   keyOfSite,
@@ -70,6 +72,13 @@ function normalizerOf(language: Language, options: ValidateOptions): Normalizer 
       const spec = own(language.kinds, kind);
       const t = spec?.params ? own(spec.params, key) : undefined;
       return t ? normalizeValue(t, v, { languages }) : v;
+    },
+    column: (kind, key, path, v) => {
+      const spec = own(language.kinds, kind);
+      const p = spec?.params ? own(spec.params, key) : undefined;
+      const t = p && columnSpecAt(p, path);
+      // a category's missing values typed too: validation says where none is allowed, by row
+      return t ? normalizeValue({ ...t, missing: true }, v, { languages }) : undefined;
     },
   };
 }
@@ -173,20 +182,10 @@ const isRefValue = (v: unknown): v is RefValue => typeof v === 'string' || isAdd
 /** Whether two values are the same ref: equal texts, a string and an atom alike (normalization makes one the other). */
 const sameRef = (a: unknown, b: RefValue): boolean => isRefValue(a) && refText(a) === refText(b);
 
-/** The value at `rel` (`['params', key, …]`) in a node, or undefined. */
-function valueAt(n: Node | undefined, rel: TreePath): Value | undefined {
-  let v: unknown = n;
-  for (const k of rel) {
-    if (v === null || typeof v !== 'object' || isAtomObject(v)) return undefined;
-    v = Array.isArray(v) ? v[k as number] : Object.hasOwn(v, k) ? (v as Record<string, unknown>)[k] : undefined;
-  }
-  return v as Value | undefined;
-}
-
 /** A stored patch's step as the old root had it: its node there (a rewrite made the patch's node anew). */
 function oldStep(h: Draft, step: Step | undefined): Step | undefined {
   if (!step) return undefined;
-  const slot = valueAt(h.origin, step.rel);
+  const slot = valueAtPath(h.origin, step.rel);
   const outer = oldStep(h, step.outer);
   return { ...step, ...(isNode(slot) ? { slot } : {}), ...(outer ? { outer } : {}) };
 }
@@ -271,7 +270,7 @@ function linkIntegrity(
     const key = siteKey(s.rel);
     if (h.made) {
       // by place: an anonymous node's old self is under its nearest addressed ancestor
-      const old = valueAt(oldByPlace(work, h), s.rel);
+      const old = valueAtPath(oldByPlace(work, h), s.rel);
       // the same ref at the same place, dangling before: not introduced
       if (sameRef(old, s.value) && !names(oldPass, s.run, s.step)) untouched(s, false);
       else if (!names(newPass, s.run, s.step)) report('repr.patch.dangling', 'The ref names no node', s);
@@ -279,7 +278,7 @@ function linkIntegrity(
       if (!names(newPass, s.run, s.step)) report('repr.patch.dangling', 'The ref names no node', s);
     } else {
       // a key a move rewrote: its refs the move left alone are untouched
-      const old = valueAt(h.origin, s.rel);
+      const old = valueAtPath(h.origin, s.rel);
       if (old === s.value) untouched(s, names(oldPass, s.run, oldStep(h, s.step)));
       else {
         // a ref a move took along: judged by what it named before and names now, as one left alone
@@ -398,7 +397,7 @@ function restoringSets(
         op.value,
         (rel, value, step) => {
           const run = live.runOf(value);
-          if (run) sites.push({ value, run, step, expected: valueAt(d.origin, rel) });
+          if (run) sites.push({ value, run, step, expected: valueAtPath(d.origin, rel) });
         },
         where as Where,
       );
@@ -409,7 +408,7 @@ function restoringSets(
       restored(work, m.draft, (node, origin, at) => {
         oldPass.walkNode(node, (rel, value, step) => {
           const run = live.runOf(value);
-          if (run) put(at, siteKey(rel), { pos, sites: [{ value, run, step, expected: valueAt(origin, rel) }] });
+          if (run) put(at, siteKey(rel), { pos, sites: [{ value, run, step, expected: valueAtPath(origin, rel) }] });
         });
         // its anonymous children's subtrees: no address, so set back by a replace of this node; a ref there that
         // dangled in the old root is written by the inverse (made content), and needs `allowDangling`
@@ -422,7 +421,7 @@ function restoringSets(
             if (!oldPass.names(run, step)) dangling = true;
             let o: Node | undefined = was;
             for (const j of tail) o = o?.children?.[j];
-            put(at, ReplaceKey, { pos, sites: [{ value, run, step, expected: valueAt(o, rel) }] });
+            put(at, ReplaceKey, { pos, sites: [{ value, run, step, expected: valueAtPath(o, rel) }] });
           });
         });
       });
@@ -448,7 +447,7 @@ function restoringSets(
         set.add(k);
         put(owner.oldAddress, owner === h ? key : ReplaceKey, {
           pos: -1,
-          sites: [{ value: s.value, run: s.run, step: s.step, expected: valueAt(h.origin, s.rel) }],
+          sites: [{ value: s.value, run: s.run, step: s.step, expected: valueAtPath(h.origin, s.rel) }],
         });
       }
     }

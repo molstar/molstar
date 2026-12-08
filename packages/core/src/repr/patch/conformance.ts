@@ -16,11 +16,12 @@
 import { defineLanguage } from '../schema/check.js';
 import type { Language } from '../schema/language.js';
 import { normalize } from '../schema/normalize.js';
-import { isColumn, type Node, revisionOf, type Value } from '../tree/index.js';
+import { CategoryColumn, isColumn, type Node, revisionOf, type Value } from '../tree/index.js';
 import { isAtomObject } from '../tree/values.js';
 import { patchLanguage, patchToNode } from './language.js';
 import { atomCases } from './conformance-atoms.js';
 import { remarkCases } from './conformance-remarks.js';
+import { rowCases } from './conformance-rows.js';
 import type { ApplyOptions, Changes, Patch, PatchResult } from './patch.js';
 
 export interface PatchCase {
@@ -458,6 +459,7 @@ function patchCases(): PatchCase[] {
     },
     ...atomCases({ lang, leaf, box, doc, step, no }),
     ...remarkCases({ lang, leaf, box, doc, step, no }),
+    ...rowCases({ lang, leaf, box, doc, step, no }),
     {
       name: 'refs inside the moved subtree to itself move with it',
       root: doc(undefined, box('a', { link: '/a/x' }, leaf('x', { link: '/a' })), box('b', undefined)),
@@ -674,6 +676,7 @@ export function checkPatches(
 /** A deep copy that keeps the atom objects (immutable): `structuredClone` would drop their classes. */
 function copy<T extends Value>(v: T): T {
   if (typeof v !== 'object' || v === null || isAtomObject(v)) return v;
+  if (v instanceof CategoryColumn) return new CategoryColumn(v.dict.slice(), v.codes.slice()) as unknown as T;
   if (isColumn(v)) return (v as unknown as { slice(): T }).slice();
   if (Array.isArray(v)) return v.map(copy) as unknown as T;
   const out: Record<string, Value> = {};

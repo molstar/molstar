@@ -21,6 +21,22 @@ export interface ParamChange {
    */
   readonly keys: readonly string[];
   readonly where: Where;
+  /**
+   * The columns of these keys a `set-rows` wrote, each with the union of its rows: a key here changed by `set-rows`
+   * alone (one set, unset or rewritten whole is in `keys` only). Absent when none.
+   */
+  readonly rows?: readonly ColumnRows[];
+}
+
+/** Rows of a column as a value: a range, or sorted unique rows. */
+export type RowSet = { readonly from: number; readonly count: number } | { readonly rows: Int32Array };
+
+/** What a `set-rows` wrote: a column by its key and its path inside the key's value, and the union of its rows. */
+export interface ColumnRows {
+  readonly key: string;
+  /** Inside the key's value, to a column of a table or a record (`['x']`); absent, the value is the column. */
+  readonly path?: readonly (string | number)[];
+  readonly rows: RowSet;
 }
 
 export interface Changes {

@@ -15,6 +15,7 @@ import {
   type Address,
   anchorOf,
   type Issue,
+  isColumn,
   isExactAddress,
   isNode,
   issueOf,
@@ -28,7 +29,7 @@ import {
   type Value,
   type ValueRecord,
 } from '../tree/index.js';
-import { type Op, type Patch, PatchIssues, type Place } from './patch.js';
+import { type Op, type Patch, PatchIssues, type Place, type RowSet, type SetRowsOp } from './patch.js';
 
 const Revision = { type: 'string', pattern: '^[0-9a-f]{32}$' } as const;
 const At = { type: 'string', required: true, doc: 'The address of the node the op changes (ids only).' } as const;
@@ -95,6 +96,16 @@ function describe(id: string, version: string, node: ParamType, target: Language
           doc: 'The remarks, in order: records of type, text, data and at (head, tail, a key or an arg).',
         },
       }),
+      'set-rows': op('Sets some rows of a column, its length kept: a range (from, count) or sorted rows.', {
+        at: At,
+        key: { ...Key, doc: 'The key whose value is, or holds, the column.' },
+        where: Where,
+        path: { type: 'any', doc: 'Where the column is inside the value: keys and indices.' },
+        from: { type: 'integer', min: 0, doc: 'The first row of a range.' },
+        count: { type: 'integer', min: 0, doc: 'How many rows the range has.' },
+        rows: { type: 'any', doc: 'The rows, sorted and unique: an int32 column.' },
+        values: { type: 'any', required: true, doc: "One value a row, in the rows' order: a column of its type." },
+      }),
     },
   });
   Targets.set(language, target);
@@ -159,7 +170,32 @@ function opToNode(op: Op): Node {
       return p({ at: a(op.at), node: op.node });
     case 'remark':
       return p({ at: a(op.at), path: op.path ? [...op.path] : undefined, remarks: op.remarks.map(remarkToValue) });
+    case 'set-rows':
+      return p({
+        at: a(op.at),
+        key: op.key,
+        where: op.where,
+        path: op.path ? [...op.path] : undefined,
+        ...('rows' in op.rows ? { rows: op.rows.rows } : { from: op.rows.from, count: op.rows.count }),
+        values: op.values as Value,
+      });
   }
+}
+
+/** A value a column holds: a number, a string or null. */
+const isItem = (v: Value) => v === null || typeof v === 'number' || typeof v === 'string';
+
+/** A `set-rows`'s rows read back: a range of integers, or rows as an int32 column (a list of integers too). */
+function rowSet(from: Value | undefined, count: Value | undefined, rows: Value | undefined): RowSet | undefined {
+  if (rows !== undefined) {
+    if (from !== undefined || count !== undefined) return undefined;
+    if (rows instanceof Int32Array) return { rows };
+    const fits = Array.isArray(rows) && rows.every((r) => Number.isInteger(r) && Math.abs(r as number) < 2 ** 31);
+    return fits ? { rows: Int32Array.from(rows as number[]) } : undefined;
+  }
+  return Number.isInteger(from) && Number.isInteger(count)
+    ? { from: from as number, count: count as number }
+    : undefined;
 }
 
 /** A remark as a record value (its anchor a word or a record); `remarkFromValue` reads it back. */
@@ -223,6 +259,7 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
       if (!isNode(n)) bad('A node', 'children', i, 'params', 'node');
       return isNode(n) ? n : undefined;
     };
+    const steps = (s: Value) => typeof s === 'string' || (Number.isInteger(s) && (s as number) >= 0);
     const before = issues.length;
     let op: Op | undefined;
     switch (c.kind) {
@@ -274,7 +311,6 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
       case 'remark': {
         const at = address('at');
         const path = get('path');
-        const steps = (s: Value) => typeof s === 'string' || (Number.isInteger(s) && (s as number) >= 0);
         if (path !== undefined && (!Array.isArray(path) || !path.every(steps)))
           bad('A path of keys and indices', 'children', i, 'params', 'path');
         const list = get('remarks');
@@ -289,8 +325,32 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
           op = { op: 'remark', at, ...(Array.isArray(path) ? { path: path as TreePath } : {}), remarks };
         break;
       }
+      case 'set-rows': {
+        const at = address('at');
+        const k = key();
+        const w = where();
+        const path = get('path');
+        if (path !== undefined && (!Array.isArray(path) || !path.every(steps)))
+          bad('A path of keys and indices', 'children', i, 'params', 'path');
+        const rows = rowSet(get('from'), get('count'), get('rows'));
+        if (!rows) bad('Rows: from and count, or sorted rows (an int32 column)', 'children', i, 'params');
+        const values = get('values');
+        if (!isColumn(values) && !(Array.isArray(values) && values.every(isItem)))
+          bad('Values: a column, or a list of numbers, strings and null', 'children', i, 'params', 'values');
+        if (at && k !== undefined && rows && values !== undefined)
+          op = {
+            op: 'set-rows',
+            at,
+            key: k,
+            ...(w ? { where: w } : {}),
+            ...(Array.isArray(path) ? { path: path as (string | number)[] } : {}),
+            rows,
+            values: values as SetRowsOp['values'],
+          };
+        break;
+      }
       default:
-        bad('Not an op: set, unset, insert, remove, move, replace or remark', 'children', i, 'kind');
+        bad('Not an op: set, unset, insert, remove, move, replace, remark or set-rows', 'children', i, 'kind');
     }
     if (op && issues.length === before) ops.push(op);
   });
