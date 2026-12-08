@@ -5,7 +5,7 @@
  */
 
 // The spelling of atoms and keywords, one for addresses (address.ts) and the S-expression codec (codecs/sexpr), so an
-// address reads the same inside a spec and alone (_spec/README.md "Atoms' spelling"). Words read by one rule in two
+// address reads the same inside a spec and alone (_spec/codecs.md "Atoms' spelling"). Words read by one rule in two
 // dialects, chosen by the reader and the printer (`atoms`), never by the text:
 //
 //   true false nil            the booleans and null (JSON's `null`)                     both

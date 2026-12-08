@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ref index (_spec/README.md "Patches", Refs): it answers by address prefix behind `RefIndex`; this one is built
+// The ref index (_spec/patches.md "Patches", Refs): it answers by address prefix behind `RefIndex`; this one is built
 // on plain maps, kept in chunks by node, and `derive` walks only what changed. A revision's index is cached per root,
 // language and options, or left pending; an apply's (`LiveRefs`) is derived across its ops. A relative ref's runs are
-// resolved against its holder (_spec/README.md "Patches", Refs follow a move or a rename): in a revision's index at the
-// holder's address there; in an apply's, at the holder's address now, so they are kept apart from the index by first
-// id and read by a walk of the relative refs alone (none in a tree without one).
+// resolved against its holder (_spec/patches.md "Patches", Refs follow a move or a rename): in a revision's index at
+// the holder's address there; in an apply's, at the holder's address now, so they are kept apart from the index by
+// first id and read by a walk of the relative refs alone (none in a tree without one).
 
 import { type Language, type ValidateOptions } from '../schema/index.js';
 import { type Address, type AddressPattern, type Node, own, type TreePath } from '../tree/index.js';
@@ -377,7 +377,7 @@ export interface LiveSite {
 }
 
 /**
- * The ref index of an apply, derived across its ops (_spec/README.md "Patches", Refs): the old root's index (built
+ * The ref index of an apply, derived across its ops (_spec/patches.md "Patches", Refs): the old root's index (built
  * once, cached per revision) for what the ops left alone, and an overlay for each key an op wrote or a rewrite changed
  * and each node an op made, kept by the draft that holds it. A base site counts while its node is where the moves so
  * far put it, still the old root's, and its key untouched.

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A patch is also a tree (_spec/README.md "Patches", A patch as a tree): kind `patch`, one child per op, laid out by
+// A patch is also a tree (_spec/patches.md "Patches", A patch as a tree): kind `patch`, one child per op, laid out by
 // `patchToNode` the same way for every language. `at` and `parent` are plain address strings (not `ref`: the stored-
 // patch rule walks them, ref-pass.ts), embedded nodes slots of the target language. `patchLanguage(language)` is one
 // object per language, its id the language's with `.patch` after it, so a slot names it; `AnyPatchLanguage` is the
@@ -232,7 +232,7 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
     const get = (k: string) => own(params, k);
     const address = (k: string): Address | undefined => {
       const text = get(k);
-      // read relative too, to say why it is refused: a stored patch's addresses are from the root (_spec/README.md
+      // read relative too, to say why it is refused: a stored patch's addresses are from the root (_spec/patches.md
       // "Patches", Refs follow a move or a rename)
       const parsed = typeof text === 'string' ? parseAddress(text, { relative: true }).pattern : undefined;
       if (parsed?.up !== undefined) {

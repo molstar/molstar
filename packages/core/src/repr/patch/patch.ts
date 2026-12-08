@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A patch and its operations (_spec/README.md "Patches"): revisions (immutable roots, named by their hash) are the
+// A patch and its operations (_spec/patches.md "Patches"): revisions (immutable roots, named by their hash) are the
 // truth, and a patch is the form a change travels in, derived by `diff` or written by an agent, the wire or a stored
 // story step. Eight operations by addresses of ids; applied all or nothing, with the inverse of what was applied.
 

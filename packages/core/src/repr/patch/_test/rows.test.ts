@@ -9,7 +9,7 @@ import { applyPatch, type Op, type SetRowsOp } from '../../patch.js';
 import { CategoryColumn, categoryColumn, type Node, revisionOf } from '../../tree/index.js';
 import { checkPatches, PatchCases } from '../conformance.js';
 
-// `set-rows` (_spec/README.md "Patches", set-rows): its conformance cases, the caller's column untouched, the inverse
+// `set-rows` (_spec/patches.md "Patches", set-rows): its conformance cases, the caller's column untouched, the inverse
 // at the same rows, the canonical NaN, and the issue paths of its refusals.
 
 const tree = (c: Float32Array): Node => ({ kind: 'doc', children: [{ kind: 'box', id: 'a', params: { c } }] });

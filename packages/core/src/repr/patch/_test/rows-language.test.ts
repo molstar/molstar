@@ -9,7 +9,7 @@ import { applyPatch, type Op, type SetRowsOp } from '../../patch.js';
 import { defineLanguage } from '../../schema/index.js';
 import { CategoryColumn, categoryColumn, type Node } from '../../tree/index.js';
 
-// `set-rows` with a language and in `Changes` (_spec/README.md "Patches", set-rows): its values typed by the column's
+// `set-rows` with a language and in `Changes` (_spec/patches.md "Patches", set-rows): its values typed by the column's
 // declaration, the written rows validated (never the whole column), and the rows a key's `params` entry says.
 
 const L = defineLanguage({

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The two text dialects (_spec/README.md "Atoms' spelling"): the table of words both ways (read, and printed back), the
+// The two text dialects (_spec/codecs.md "Atoms' spelling"): the table of words both ways (read, and printed back), the
 // tagged forms read the same in both, ids, kinds and keys always strings, and round trips by hash in both.
 
 import { describe, expect, it } from 'vitest';

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Refs as address atoms (_spec/README.md "Schema", "Normalization"): an address string in a plain `ref` slot normalizes
+// Refs as address atoms (_spec/schema.md "Schema", "Normalization"): an address string in a plain `ref` slot normalizes
 // to its atom (inside lists, records, maps, unions, tables and slots); a `ref` with `in` takes a bare id and stays a
 // string; validation takes the atom in a plain ref and refuses it where an id is taken; a string outside a `ref` slot
 // is never made a ref.

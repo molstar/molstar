@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The word rule (_spec/README.md "Atoms' spelling"): a word `.`, `..`, `./…` or `../…` reads as `/a/b` does: a string
+// The word rule (_spec/codecs.md "Atoms' spelling"): a word `.`, `..`, `./…` or `../…` reads as `/a/b` does: a string
 // under `strings`, an address atom under `typed` and in a plain `ref` slot. Under `typed`, `.` and `..` were symbols.
 
 import { describe, expect, it } from 'vitest';

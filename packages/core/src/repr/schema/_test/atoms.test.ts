@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The atom objects in a language (_spec/README.md "Schema"): the `symbol`, `quantity` and `bytes` param types, a
+// The atom objects in a language (_spec/schema.md "Schema"): the `symbol`, `quantity` and `bytes` param types, a
 // number with a unit taking a quantity, the units hook's `accepts`; their misuse by code, severity and path; and
 // normalization reading an atom by its slot, so a spec read in either text dialect is one tree in its typed slots.
 

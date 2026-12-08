@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Relative refs in patches (_spec/README.md "Patches", Refs follow a move or a rename): a relative ref is never read
+// Relative refs in patches (_spec/patches.md "Patches", Refs follow a move or a rename): a relative ref is never read
 // from the root. Expectations name the target by hand, from the tree as written.
 
 import { describe, expect, it } from 'vitest';

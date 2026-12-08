@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Remarks through patches (_spec/README.md "Patches", "Merge"): what decides "no change" compares revisions (both
-// hashes), so a remark-only difference is a change at each place: `applyPatch`'s `changed` and its `base`/`result`
-// checks, `set`'s and `replace`'s no-op tests, `diff`'s skips, `merge3`'s equal-change collapse.
+// Remarks through patches (_spec/patches.md "Patches", merge.md "Merge"): what decides "no change" compares revisions
+// (both hashes), so a remark-only difference is a change at each place: `applyPatch`'s `changed` and its
+// `base`/`result` checks, `set`'s and `replace`'s no-op tests, `diff`'s skips, `merge3`'s equal-change collapse.
 
 import { describe, expect, it } from 'vitest';
 import { JsonCodec } from '../../codecs/json/index.js';

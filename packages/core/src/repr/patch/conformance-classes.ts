@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The patches' conformance cases of change classes (_spec/README.md "Patches", Change classes), part of `PatchCases`:
+// The patches' conformance cases of change classes (_spec/patches.md "Patches", Change classes), part of `PatchCases`:
 // each class, a reorder under a kind its language declares ordered, and the op sequences whose net change must land
 // in one class: a move out and back, a reorder then a remove, a rename then a rewrite of a ref to it, a set then a
 // rewrite, a parent moved and its child renamed in it, a remark beside a set.

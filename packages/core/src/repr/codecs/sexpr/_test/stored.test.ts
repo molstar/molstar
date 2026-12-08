@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The stored S-expression (_spec/README.md "Codecs"): every column whole and every remark, read back as printed.
+// The stored S-expression (_spec/codecs.md "Codecs"): every column whole and every remark, read back as printed.
 
 import { describe, expect, it } from 'vitest';
 import { ConformanceLanguage, checkCodec } from '../../../codec/index.js';

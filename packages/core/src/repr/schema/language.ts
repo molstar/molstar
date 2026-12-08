@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A language described as data (_spec/README.md "Schema"): its node kinds, which kinds each
+// A language described as data (_spec/schema.md "Schema"): its node kinds, which kinds each
 // may sit under, typed params with defaults and docs. A description is plain data (no functions, no classes, a pattern
 // is a string), so it can be printed, hashed, sent to an agent and turned into docs without a second description.
 // Slots (`type: 'node'`) name the language they embed by id, resolved late at validation. Definitions
@@ -119,7 +119,7 @@ export interface KindSpec {
   /**
    * The param whose value, when it is in a foreign namespace (`ext:ribbons`), makes the node an extension's: params
    * the kind does not declare are then kept and not reported (the extension's own, checked by it). Why: an extension's
-   * layer type reads plain params beside the built-in ones (_spec/README.md "Validation", Extension params).
+   * layer type reads plain params beside the built-in ones (_spec/schema.md "Validation", Extension params).
    */
   readonly extensionParam?: string;
   /**

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The checker validation runs on (_spec/README.md "Validation"): a node against its kind (its parent rule, its id, its
+// The checker validation runs on (_spec/schema.md "Validation"): a node against its kind (its parent rule, its id, its
 // params, its args, its children), a value against its param type, each issue reported at its path and address. Ids
 // are local: unique among siblings. A slot's node is checked against the language the slot names, looked up when it is
 // met, so languages that embed each other validate each other with no import between them.
@@ -107,7 +107,7 @@ export function checker(language: Language | undefined, options: ValidateOptions
   function nodeIn(lang: Language, n: Node, parent: string | undefined) {
     const spec = own(lang.kinds, n.kind);
     if (!spec) {
-      // an extension's kind (_spec/README.md "Validation"): kept, reported, its params skipped; its children are the
+      // an extension's kind (_spec/schema.md "Validation"): kept, reported, its params skipped; its children are the
       // language's, checked with no parent rule (what may sit under it is the extension's)
       if (kindNamespace(n.kind) !== undefined && kindNamespace(n.kind) !== lang.id)
         report('repr.schema.kind.extension', 'A kind of an extension this reader lacks', undefined, 'kind');

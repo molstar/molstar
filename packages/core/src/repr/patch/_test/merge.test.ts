@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The three-way merge (_spec/README.md "Merge"): the laws as seeded property tests, every conflict kind both
+// The three-way merge (_spec/merge.md "Merge"): the laws as seeded property tests, every conflict kind both
 // ways round, dependents left out with their conflict, placement, orders, `invalid` with `partial` ours, a rebase of a
 // stale patch whose move rewrites refs, and the merge's result consumed by `applyPatch` and `diff`.
 

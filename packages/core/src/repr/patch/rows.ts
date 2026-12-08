@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `set-rows` op at work (_spec/README.md "Patches", set-rows): some rows of a column written, its length kept. The
+// The `set-rows` op at work (_spec/patches.md "Patches", set-rows): some rows of a column written, its length kept. The
 // first write of a patch to a column copies it into the draft (the tree never mutates a column it owns); later writes
 // of the patch go into that copy. Every check is made before anything changes. The inverse is a `set-rows` at the same
 // rows with the values overwritten.

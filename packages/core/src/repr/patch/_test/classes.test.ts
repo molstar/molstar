@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Change classes (_spec/README.md "Patches", Change classes): `classifyChanges` on hand-made `Changes` and on the op
+// Change classes (_spec/patches.md "Patches", Change classes): `classifyChanges` on hand-made `Changes` and on the op
 // sequences that once misclassed, and its cost on scale.test.ts's spec (quick without the clock, heavy with it:
 // itWithin); the seeded property test against an oracle that walks both roots is classes-oracle.test.ts.
 

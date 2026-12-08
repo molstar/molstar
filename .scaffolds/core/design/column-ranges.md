@@ -124,6 +124,6 @@ no more than one copy, one hash and one compare of the column; 1,000 sparse rows
 
 | Decision | Where |
 |---|---|
-| The `set-rows` op, its refusals and its inverse | repr › Patches |
-| Copy once a patch; normalization and validation of the written values; `ParamChange.rows` | repr › Patches |
-| `diff` and `merge3` unchanged for columns | repr › Merge |
+| The `set-rows` op, its refusals and its inverse | repr-patches › Patches |
+| Copy once a patch; normalization and validation of the written values; `ParamChange.rows` | repr-patches › Patches |
+| `diff` and `merge3` unchanged for columns | repr-merge › Merge |

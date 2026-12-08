@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The issues validation reports (_spec/README.md "Validation"): every code, with its severity and what it means.
+// The issues validation reports (_spec/schema.md "Validation"): every code, with its severity and what it means.
 
 import { defineIssues } from '../tree/index.js';
 

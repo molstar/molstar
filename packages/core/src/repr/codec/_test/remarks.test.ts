@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A node's `remarks` key in JSON and MessagePack (_spec/README.md "Codecs"): after `args`, its entries remarks by
+// A node's `remarks` key in JSON and MessagePack (_spec/codecs.md "Codecs"): after `args`, its entries remarks by
 // position (`type`, never `kind`), a malformed one `repr.tree.node.shape` at its path.
 
 import { describe, expect, it } from 'vitest';

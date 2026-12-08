@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Relative text in every codec (_spec/README.md "Codecs"): JSON's `$addr`, the S-expression's tagged form, MessagePack's
-// `0x1d` and CBOR's address tag read relative text, from bytes and texts written here by hand (no encoder under test
-// wrote them), and keep it through a round trip by both hashes.
+// Relative text in every codec (_spec/codecs.md "Codecs"): JSON's `$addr`, the S-expression's tagged form,
+// MessagePack's `0x1d` and CBOR's address tag read relative text, from bytes and texts written here by hand (no encoder
+// under test wrote them), and keep it through a round trip by both hashes.
 
 import { describe, expect, it } from 'vitest';
 import { CborCodec } from '../../codecs/cbor/index.js';

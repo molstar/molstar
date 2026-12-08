@@ -128,6 +128,6 @@ classes for a range are tested in the range lane.
 
 | Decision | Where |
 |---|---|
-| The seven classes, `classifyChanges`, one entry a node and class | repr › Patches |
-| `Changes.reordered`, `rewritten`, `rows`, `remarks` | repr › Patches |
-| `KindSpec.ordered` | repr › Schema |
+| The seven classes, `classifyChanges`, one entry a node and class | repr-patches › Patches |
+| `Changes.reordered`, `rewritten`, `rows`, `remarks` | repr-patches › Patches |
+| `KindSpec.ordered` | repr-schema › Schema |

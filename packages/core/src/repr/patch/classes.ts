@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Change classes (_spec/README.md "Patches", Change classes): what kind of change a patch made, read from its net
+// Change classes (_spec/patches.md "Patches", Change classes): what kind of change a patch made, read from its net
 // `Changes` alone, in time proportional to them, so every holder reads the same classes (the draft records what they
 // read: `Changes.reordered`, `ParamChange.rewritten`, work.ts).
 

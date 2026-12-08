@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The codecs' conformance suite (_spec/README.md "Codecs"): trees covering the value model, and `checkCodec`, which
+// The codecs' conformance suite (_spec/codecs.md "Codecs"): trees covering the value model, and `checkCodec`, which
 // says how a codec breaks the interface's guarantees (codec.ts). Data and a function, no test framework: a codec's
 // own test runs it and expects no failure, so a codec outside this package is held to the same suite. The trees are
 // normalized by `ConformanceLanguage`, which declares their columns; their columns are short (8 values at most), so a
