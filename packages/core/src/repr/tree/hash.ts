@@ -9,12 +9,23 @@
 // stable across key order and across encodings: hashes are over the tree, never over an encoding. A typed column
 // enters as its own hash (its element type and bytes, column.ts), computed once per column. Cached per immutable node,
 // so an unchanged subtree costs nothing to hash again (Merkle). The hash is @molstar/core's MurmurHash3 x86 128-bit
-// over the text's UTF-8 bytes. Absent `params`, `custom` and `children` hash as empty ones (absent or empty `args` as
+// over the text's UTF-8 bytes. The four atom objects (values.ts) have a prefix each. Absent `params`, `custom` and `children` hash as empty ones (absent or empty `args` as
 // nothing): `{ kind }` and `{ kind, params: {} }` are the same node.
 
 import { murmurHash3_128, murmurHash3_128_fromBytes } from '../../data/util/hash-functions.js';
 import { type Column, columnsEqual, columnType, hashColumn, isColumn } from './column.js';
 import { isNode, type Node, type Value, type ValueRecord } from './node.js';
+import {
+  type AddressAtom,
+  type Bytes,
+  isAddressAtom,
+  isAtomObject,
+  isBytes,
+  isQuantity,
+  isSym,
+  type Quantity,
+  type Sym,
+} from './values.js';
 
 const Seed = 0x6d65736f; // pinned: a stored hash depends on it (the pinned test)
 const Cache = new WeakMap<Node, string>();
@@ -40,12 +51,14 @@ export function nodesEqual(a: Node, b: Node): boolean {
 }
 
 /**
- * Whether two values are equal: atoms by `Object.is` (`0` is not `-0`, NaN is NaN, `1` is not `1n`), columns by
- * element type and bytes, lists item by item, records key by key (order aside, `undefined` absent), nodes by hash.
+ * Whether two values are equal: atoms by `Object.is` (`0` is not `-0`, NaN is NaN, `1` is not `1n`), the atom objects
+ * by their content (a symbol by identity, being interned; never equal to a string), columns by element type and bytes,
+ * lists item by item, records key by key (order aside, `undefined` absent), nodes by hash.
  */
 export function valuesEqual(a: Value | undefined, b: Value | undefined): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (isAtomObject(a) || isAtomObject(b)) return atomObjectsEqual(a, b);
   if (isColumn(a) || isColumn(b)) return isColumn(a) && isColumn(b) && columnsEqual(a, b);
   if (Array.isArray(a) || Array.isArray(b)) {
     if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
@@ -58,6 +71,20 @@ export function valuesEqual(a: Value | undefined, b: Value | undefined): boolean
   const ka = Object.keys(ra).filter((k) => ra[k] !== undefined);
   if (ka.length !== Object.keys(rb).filter((k) => rb[k] !== undefined).length) return false;
   for (const k of ka) if (!Object.hasOwn(rb, k) || !valuesEqual(ra[k], rb[k])) return false;
+  return true;
+}
+
+/** Two values one of which is an atom object: the same class and content (a symbol is interned: identity). */
+function atomObjectsEqual(a: object, b: object): boolean {
+  if (isQuantity(a)) return isQuantity(b) && Object.is(a.value, b.value) && a.unit === b.unit;
+  if (isAddressAtom(a)) return isAddressAtom(b) && a.text === b.text;
+  if (isBytes(a)) return isBytes(b) && bytesEqual(a.data, b.data);
+  return false; // two symbols equal are the same object
+}
+
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 }
 
@@ -86,19 +113,42 @@ function canonicalRecord(record: ValueRecord): string {
   return `${s}}`;
 }
 
+/**
+ * A bytes atom's hash, once per object: the tree owns a `Bytes`' data as it owns a column (`bytes()` takes it, no copy)
+ * and never mutates it after, so the cached hash stays the data's. A caller that changes the array it gave breaks that.
+ */
+const BytesHashes = new WeakMap<Bytes, string>();
+
+/**
+ * An atom object's text, a prefix each that no other value's text opens with (`"`, a digit, `-`, `N`, `I`, `t`, `f`,
+ * `n`, `%`, `[`, `#`, `{`): `y"name"`, `q<number>"<unit>"` (the number as a bare number's), `@"<text>"`,
+ * `b<hash of the bytes>`. A tree without them keeps its hash.
+ */
+function canonicalAtom(value: Sym | Quantity | AddressAtom | Bytes): string {
+  if (isSym(value)) return `y${JSON.stringify(value.name)}`;
+  if (isQuantity(value)) return `q${canonicalNumber(value.value)}${JSON.stringify(value.unit)}`;
+  if (isAddressAtom(value)) return `@${JSON.stringify(value.text)}`;
+  let hash = BytesHashes.get(value);
+  if (hash === undefined) BytesHashes.set(value, (hash = hashBytes(value.data)));
+  return `b${hash}`;
+}
+
+/** A number's text: bare, String() spelling NaN and the infinities, -0 its own. */
+const canonicalNumber = (value: number) => (Object.is(value, -0) ? '-0' : String(value));
+
 function canonicalValue(value: Value): string {
   switch (typeof value) {
     case 'string':
       return JSON.stringify(value);
     case 'number':
-      // bare numbers; String() spells NaN and the infinities, -0 needs its own
-      return Object.is(value, -0) ? '-0' : String(value);
+      return canonicalNumber(value);
     case 'bigint':
       return `${value}n`;
     case 'boolean':
       return value ? 't' : 'f';
   }
   if (value === null) return 'n';
+  if (isAtomObject(value)) return canonicalAtom(value);
   if (isColumn(value)) return `%${columnType(value)}:${hashColumn(value as Column)}`;
   if (Array.isArray(value)) return `[${value.map(canonicalValue).join(',')}]`;
   if (isNode(value)) return `#${hashNode(value)}`;

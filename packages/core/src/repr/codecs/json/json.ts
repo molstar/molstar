@@ -7,15 +7,30 @@
 // The JSON encoding of the tree (_spec/README.md "Codecs"; format.md): the default interchange, readable by any tool.
 // A node is `{ kind, id?, params?, custom?, children?, args? }`, a list an array, a record an object without `kind`
 // (the keys `kind`, `__proto__` and `$…` are reserved); the atoms JSON lacks are tagged objects,
-// `{ "$number": "NaN" }` (also `Infinity`, `-Infinity`, `-0`) and `{ "$bigint": "123" }`. A typed column in a declared
+// `{ "$number": "NaN" }` (also `Infinity`, `-Infinity`, `-0`) and `{ "$bigint": "123" }`, and the atom objects
+// `{ "$sym": "a" }`, `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }` and
+// `{ "$bytes": "<base-64>" }`; a malformed one is `repr.tree.value.tag` (an address that does not parse, its
+// `repr.tree.address.*` issue with the offset into it). A typed column in a declared
 // column param (the encoder is given the language) is a plain array: a float column's NaN is `null`, its infinities
 // and -0 tagged as above; a category's values are strings and `null` (missing); decoding gives it back plain, and
 // normalization types it. Any other column is tagged, `{ "$column": "int32", "values": […] }` (a category:
 // `{ "$column": "category", "dict": […], "codes": […] }`), and decodes typed with no language. Parsing is strict
 // (a duplicate key is an issue, not last-wins) and reports every issue it finds, each with its path.
 
+import { fromBase64, toBase64 } from '../../../util/base64.js';
 import { type Codec, CodecIssues, type DecodeOptions, type Decoded } from '../../codec/codec.js';
 import { type ColumnPlaces, declaredColumnPlaces, type Language } from '../../schema/index.js';
+import { addressAtomOf } from '../../tree/address.js';
+import {
+  bytes,
+  isAddressAtom,
+  isAtomObject,
+  isBytes,
+  isQuantity,
+  quantity,
+  sym,
+  UnitPattern,
+} from '../../tree/values.js';
 import {
   assertKeys,
   assertPrintable,
@@ -37,6 +52,7 @@ import {
   KindPattern,
   MaxDepth,
   type Node,
+  parseAddress,
   TreeIssues,
   type TreePath,
   toColumn,
@@ -133,6 +149,12 @@ function valueToJson(value: Value, places: ColumnPlaces | undefined, declared: b
   if (typeof value === 'number') return numberToJson(value);
   if (typeof value === 'bigint') return { $bigint: value.toString() };
   if (value === null || typeof value !== 'object') return value;
+  if (isAtomObject(value)) {
+    if (isQuantity(value)) return { $q: [numberToJson(value.value), value.unit] };
+    if (isAddressAtom(value)) return { $addr: value.text };
+    if (isBytes(value)) return { $bytes: toBase64(value.data) };
+    return { $sym: value.name };
+  }
   if (isColumn(value)) return declared ? columnValuesToJson(value) : taggedColumn(value);
   if (Array.isArray(value)) return listToJson(value, places);
   if (isNode(value)) return nodeToJson(value, places);
@@ -317,6 +339,7 @@ function decodeValue(value: unknown, path: TreePath, issues: Issue[], depth: num
     const keys = Object.keys(value);
     if (keys.length === 1 && (keys[0] === '$number' || keys[0] === '$bigint'))
       return decodeTag(keys[0], value, path, issues);
+    if (keys.length === 1 && Object.hasOwn(AtomTags, keys[0])) return decodeAtom(keys[0], value[keys[0]], path, issues);
     if (Object.hasOwn(value, '$column')) return decodeColumn(value, path, issues);
     return decodeRecord(value, path, issues, depth + 1);
   }
@@ -331,6 +354,40 @@ function decodeTag(tag: '$number' | '$bigint', value: Record<string, unknown>, p
   if (tag === '$bigint' && typeof payload === 'string' && /^-?(0|[1-9][0-9]*)$/.test(payload)) return BigInt(payload);
   const hint = tag === '$number' ? 'NaN, Infinity, -Infinity or -0' : 'an integer in decimal, as a string';
   report(issues, 'repr.tree.value.tag', path, 'A malformed tagged atom', hint);
+  return null;
+}
+
+const AtomTags: Readonly<Record<string, string>> = {
+  $sym: 'a name, as a string',
+  $q: '[number, unit]',
+  $addr: 'an address, as a string',
+  $bytes: 'base-64, as a string',
+};
+
+/** An atom object, `{ "$sym": "a" }`, `{ "$q": [7.1, "uM"] }`, `{ "$addr": "/a/b" }`, `{ "$bytes": "AQI=" }`. */
+function decodeAtom(tag: string, payload: unknown, path: TreePath, issues: Issue[]): Value {
+  if (tag === '$sym' && typeof payload === 'string') return sym(payload);
+  if (tag === '$q' && Array.isArray(payload) && payload.length === 2) {
+    const [v, unit] = payload;
+    const value =
+      typeof v === 'number'
+        ? v
+        : isObject(v) && Object.keys(v).length === 1
+          ? SpecialNumbers[v.$number as string]
+          : undefined;
+    if (typeof value === 'number' && typeof unit === 'string' && UnitPattern.test(unit)) return quantity(value, unit);
+  }
+  if (tag === '$addr' && typeof payload === 'string') {
+    const { pattern, issues: why } = parseAddress(payload);
+    if (pattern) return addressAtomOf(pattern);
+    for (const i of why) issues.push({ ...i, path: [...path, tag] });
+    return null;
+  }
+  if (tag === '$bytes' && typeof payload === 'string') {
+    const data = fromBase64(payload);
+    if (data) return bytes(data);
+  }
+  report(issues, 'repr.tree.value.tag', path, 'A malformed tagged atom', AtomTags[tag]);
   return null;
 }
 

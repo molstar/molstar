@@ -30,7 +30,9 @@ import {
   type TreePath,
   type Value,
 } from '../tree/index.js';
-import { childIndex } from '../tree/address.js';
+import { quantityText, readQuantity } from '../tree/atoms.js';
+import { childIndex } from '../tree/select.js';
+import { isBytes, isQuantity, isSym, type Quantity } from '../tree/values.js';
 import type { Changes } from './changes.js';
 import type {
   ColumnSpec,
@@ -418,16 +420,39 @@ function checker(language: Language | undefined, options: ValidateOptions) {
       case 'any':
         return true;
       case 'string':
-        if (typeof v !== 'string') return wrong();
-        if (t.enum && !t.enum.includes(v))
+      case 'symbol': {
+        // a symbol in a string slot is its name, a quantity its printing; a string in a symbol slot is a symbol: the
+        // value normalization writes is checked
+        const text =
+          typeof v === 'string'
+            ? v
+            : isSym(v)
+              ? v.name
+              : isQuantity(v) && t.type === 'string'
+                ? quantityText(v.value, v.unit)
+                : undefined;
+        if (text === undefined) return wrong();
+        if (t.enum && !t.enum.includes(text))
           return report('repr.schema.param.enum', 'Not an allowed value', list(t.enum)), false;
-        if (t.pattern !== undefined && !pattern(t.pattern).test(v))
+        if (t.pattern !== undefined && !pattern(t.pattern).test(text))
           return report('repr.schema.param.pattern', `Does not match ${t.pattern}`), false;
         return true;
+      }
+      case 'quantity':
+        if (!isQuantity(v)) return wrong();
+        return t.unit === undefined || accepts(v, t.unit);
+      case 'bytes':
+        if (!isBytes(v)) return wrong();
+        return inRange(v.data.length, 0, t['max-length'], 'length');
       case 'number':
       case 'integer': {
         const finite = item && !t.infinite;
-        if (typeof v === 'string') return quantity(t, v, finite);
+        if (isQuantity(v)) return quantityIn(t, v, finite);
+        if (typeof v === 'string') {
+          // a quantity string in a slot with a unit is the quantity normalization makes of it (the unit grammar)
+          const q = t.unit !== undefined ? readQuantity(v) : undefined;
+          return q ? quantityIn(t, q, finite) : quantity(t, v, finite);
+        }
         if (typeof v !== 'number' || (t.type === 'integer' && !Number.isInteger(v))) return wrong();
         // a list's item is finite unless its type takes the infinities (NaN is the range's)
         if (finite && infinite(v)) return notFinite();
@@ -481,15 +506,18 @@ function checker(language: Language | undefined, options: ValidateOptions) {
         if (ref) return member(ref);
         return wrong();
       }
-      case 'ref':
-        if (typeof v !== 'string') return wrong();
+      case 'ref': {
+        // a bare id may be read as a symbol (the `typed` dialect): its name, as normalization writes it
+        const r = t.in !== undefined && isSym(v) ? v.name : v;
+        if (typeof r !== 'string') return wrong();
         // the spelling only: what it names is a resolve pass's
-        if (t.in !== undefined ? IdPattern.test(v) : v.startsWith('/') && parseAddress(v).pattern !== undefined)
+        if (t.in !== undefined ? IdPattern.test(r) : r.startsWith('/') && parseAddress(r).pattern !== undefined)
           return true;
         return (
           report('repr.schema.ref.address', t.in !== undefined ? 'Expected an id' : 'Expected an address', refHint(t)),
           false
         );
+      }
       case 'node': {
         if (!isNode(v)) return wrong();
         const lang = resolve(t.language);
@@ -526,7 +554,7 @@ function checker(language: Language | undefined, options: ValidateOptions) {
       ok = false;
     }
     if (have === undefined) {
-      const i = columnMisfit(t.of, v as readonly unknown[], t.missing);
+      const i = columnMisfit(t.of, categoryNames(t, v as readonly Value[]), t.missing);
       if (i >= 0) {
         report(
           'repr.schema.column.type',
@@ -583,6 +611,32 @@ function checker(language: Language | undefined, options: ValidateOptions) {
     return Number.isNaN(q.value) || inRange(q.value, t.min, t.max, 'value');
   }
 
+  /** A quantity object in a slot of `unit`: what the units hook accepts; any, without a hook. */
+  function accepts(q: Quantity, unit: string): boolean {
+    if (!options.units || options.units.accepts(q, unit)) return true;
+    report('repr.schema.param.unit', `Not a quantity in ${unit}`, `a quantity in ${unit}`);
+    return false;
+  }
+
+  /**
+   * A quantity in a number slot: none where a pure number is; with a unit, one the hook accepts (any, without a hook),
+   * its value range-checked (and finite as a list's item) when it is in the slot's unit or the hook converts it, else
+   * not range-checked.
+   */
+  function quantityIn(t: Extract<ParamType, { type: 'number' | 'integer' }>, q: Quantity, finite: boolean): boolean {
+    if (t.unit === undefined)
+      return report('repr.schema.param.unit', 'A quantity where a pure number is', 'a number'), false;
+    if (!accepts(q, t.unit)) return false;
+    let value: number | undefined = q.unit === t.unit ? q.value : undefined;
+    if (value === undefined && options.units) {
+      const c = options.units.quantity(quantityText(q.value, q.unit), t.unit);
+      if (c && 'value' in c) value = c.value;
+    }
+    if (value === undefined) return true;
+    if (finite && infinite(value)) return notFinite();
+    return Number.isNaN(value) || inRange(value, t.min, t.max, 'value');
+  }
+
   function notFinite(): false {
     report('repr.schema.param.range', 'The value is not finite', 'a finite number');
     return false;
@@ -621,7 +675,7 @@ function checker(language: Language | undefined, options: ValidateOptions) {
 
 /**
  * The member of a union validation reads a value by: a node by the member that takes its kind; else the first member
- * it fits quietly; else, for a string, the union's ref (its spelling is then what is wrong). Normalization and the
+ * of its own type it fits quietly (`exactMember`), then the first member it fits quietly; else, for a string, the union's ref (its spelling is then what is wrong). Normalization and the
  * passes over refs read a union the same way, so they never disagree with validation on which member a value is.
  */
 export function unionMember(of: readonly ParamType[], v: Value, options: ValidateOptions = {}): ParamType | undefined {
@@ -630,9 +684,20 @@ export function unionMember(of: readonly ParamType[], v: Value, options: Validat
     if (m) return m;
   }
   const quiet = { ...options, maxIssues: 1 };
-  const fit = of.find((m) => validateValue(m, v, quiet).length === 0);
+  const fits = (m: ParamType) => validateValue(m, v, quiet).length === 0;
+  // a member of the value's own type first (a symbol a symbol, a quantity a quantity or a number with a unit, a string
+  // a string): a slot's lenient readings (a symbol as its name, a string as a symbol) only when none takes it as it is
+  const fit = of.find((m) => exactMember(m, v) && fits(m)) ?? of.find(fits);
   if (fit) return fit;
   return typeof v === 'string' ? of.find((m) => m.type === 'ref') : undefined;
+}
+
+/** Whether a union's member takes a value as it is, with no conversion. */
+function exactMember(m: ParamType, v: Value): boolean {
+  if (typeof v === 'string') return m.type === 'string';
+  if (isSym(v)) return m.type === 'symbol';
+  if (isQuantity(v)) return m.type === 'quantity' || (m.type === 'number' && m.unit !== undefined);
+  return false;
 }
 
 /** The member of a union that holds a node of `kind`: the node member whose `kinds` name it, else whose language has it. */
@@ -646,6 +711,11 @@ export function unionNodeMember(
     slots.find((m) => m.kinds?.includes(kind)) ??
     slots.find((m) => !m.kinds && Object.hasOwn(resolve(m.language)?.kinds ?? {}, kind))
   );
+}
+
+/** A category column's plain list with its symbols as their names (the `typed` dialect's words), as normalized. */
+export function categoryNames(t: ColumnSpec, v: readonly Value[]): readonly Value[] {
+  return t.of === 'category' && v.some(isSym) ? v.map((x) => (isSym(x) ? x.name : x)) : v;
 }
 
 function columnHint(t: ColumnSpec): string {
@@ -678,6 +748,11 @@ export function typeName(t: ParamType): string {
       const r = [t.min !== undefined ? `≥ ${t.min}` : '', t.max !== undefined ? `≤ ${t.max}` : ''].filter(Boolean);
       return [t.type, ...r].join(' ') + (t.unit !== undefined ? ` in ${t.unit}` : '');
     }
+    case 'symbol':
+      if (t.enum) return t.enum.join(' | ');
+      return t.pattern !== undefined ? `symbol matching ${t.pattern}` : 'symbol';
+    case 'quantity':
+      return t.unit !== undefined ? `quantity in ${t.unit}` : 'quantity';
     case 'list':
       return `list of ${typeName(t.of)}`;
     case 'record':

@@ -13,7 +13,17 @@
 import { normalize } from '../schema/normalize.js';
 import { defineLanguage } from '../schema/check.js';
 import { dataFormsOf } from '../schema/language.js';
-import { categoryColumn, hashNode, type Node, pathToPointer, type Value } from '../tree/index.js';
+import {
+  address,
+  bytes,
+  categoryColumn,
+  hashNode,
+  type Node,
+  pathToPointer,
+  quantity,
+  sym,
+  type Value,
+} from '../tree/index.js';
 import type { Codec } from './codec.js';
 
 const any = { type: 'any', doc: 'Anything.' } as const;
@@ -93,6 +103,34 @@ const atoms: Record<string, Value> = {
   yes: true,
   no: false,
   nil: null,
+};
+
+/** The atom objects, with the names, numbers, units and addresses a spelling might get wrong. */
+const atomObjects: Record<string, Value> = {
+  sym: sym('cytoplasm'),
+  symCurie: sym('GO:0005737'),
+  symHex: sym('0x10'),
+  symWordLike: sym('true'),
+  symNumberLike: sym('1'),
+  symSpace: sym('a b'),
+  symSlash: sym('94/A'),
+  symAddressLike: sym('/a/b'),
+  symEmpty: sym(''),
+  q: quantity(7.1, 'uM'),
+  qExponent: quantity(1e21, 'eV'),
+  qSlash: quantity(2, 'kT/nm2'),
+  qNaN: quantity(Number.NaN, 'uM'),
+  qInf: quantity(Number.POSITIVE_INFINITY, 'nm'),
+  qNegInf: quantity(Number.NEGATIVE_INFINITY, 'nm'),
+  qNegZero: quantity(-0, 'A'),
+  qUnitE: quantity(2, 'e5'),
+  root: address('/'),
+  addr: address('/data/p53'),
+  subtree: address('/data/*'),
+  form: address('/data/p53/(range :from 94 :to 292)'),
+  formAtoms: address('/cell/(chain :id A :q (:$q 2 "kT/nm2") :s (:$sym a))'),
+  bytes: bytes(new Uint8Array([0, 1, 254, 255])),
+  bytesEmpty: bytes(new Uint8Array(0)),
 };
 
 /** The conformance trees, normalized. */
@@ -198,6 +236,24 @@ export function conformanceTrees(): readonly { readonly name: string; readonly n
             kind: 'item',
             id: 't',
             params: { rows: { start: [0, 10], score: [0.5, null], label: ['x', 'y'], extra: [true, false] } },
+          },
+        ],
+      },
+    },
+    {
+      name: 'the atom objects at every value position',
+      node: {
+        kind: 'doc',
+        params: {
+          any: { ...atomObjects, list: Object.values(atomObjects), record: { nested: atomObjects } },
+          slot: { kind: 'expr', args: Object.values(atomObjects) },
+        },
+        custom: atomObjects,
+        children: [
+          {
+            kind: 'item',
+            id: 't',
+            params: { rows: { start: [0, 1], extra: [sym('a'), bytes(new Uint8Array([1]))] } },
           },
         ],
       },

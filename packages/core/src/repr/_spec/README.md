@@ -19,12 +19,12 @@ spec is what is built: rules and their reasons.
 **Imports go one way**: `tree` ← `schema` ← `builder`; `tree` ← `schema` ← `patch`; `codec` imports `tree` and `schema`
 (the conformance trees are normalized); `codecs/*` import `tree`, `schema` (where a language's declared columns sit) and
 `codec`; `codecs/msgpack` also `data/msgpack` (MessagePack's encoder and decoder). Nothing here imports outside
-`@molstar/core` (`hash-functions`, `util/array`, `util/utf8` and `data/msgpack` are its dependencies). Each folder is an
-entry of the package (`@molstar/core/repr/tree`, …, `@molstar/core/repr/codecs/sexpr`), exported as `./state` is;
-`patch/`'s entry is `repr/patch.ts` (as `data/int.ts` is `data/int/`'s), reached through the wildcard export, its suite
-`@molstar/core/repr/patch/conformance`. Why: a codec needs no language and the tree needs no codec. MessagePack's
-encoder and decoder (`@molstar/core/data/msgpack`) and this codec moved down from `@molstar/io`, which re-exports both
-at their old paths: a reader of JSON's binary twin needs no io dependency.
+`@molstar/core` (`hash-functions`, `util/array`, `util/utf8`, `util/base64` and `data/msgpack` are its dependencies).
+Each folder is an entry of the package (`@molstar/core/repr/tree`, …, `@molstar/core/repr/codecs/sexpr`), exported as
+`./state` is; `patch/`'s entry is `repr/patch.ts` (as `data/int.ts` is `data/int/`'s), reached through the wildcard
+export, its suite `@molstar/core/repr/patch/conformance`. Why: a codec needs no language and the tree needs no codec.
+MessagePack's encoder and decoder (`@molstar/core/data/msgpack`) and this codec moved down from `@molstar/io`, which
+re-exports both at their old paths: a reader of JSON's binary twin needs no io dependency.
 
 ## The tree
 
@@ -45,7 +45,28 @@ at their old paths: a reader of JSON's binary twin needs no io dependency.
 
 ## Values
 
-- **Atoms** are lossless: float64 numbers with -0, NaN and the infinities, bigints, strings, booleans, `null`.
+- **Atoms** are lossless: float64 numbers with -0, NaN and the infinities, bigints, strings, booleans, `null`; and four
+  atom objects (`tree/values.ts`), so a reader with no language keeps names, measured values, links and payloads apart
+  from text:
+  - a **symbol** `Sym { name }`, made by `sym(name)` and interned (one live object a name, a realm, the table holding it
+    weakly so untrusted names do not grow it for ever; a number slot's strings are read by the unit grammar and never
+    interned): equality is identity, a column of symbols costs nothing a repeat, and `sym('a')` is never the string
+    `'a'`;
+  - a **quantity** `Quantity { value, unit }` (`quantity(value, unit)`): a float64 and its unit as written, a unit a
+    letter then letters, digits and `^ * . / -` (`UnitPattern`: `uM`, `eV`, `kT/nm2`, `Å`); `7.1uM` and `0.0071mM` are
+    two quantities, converting is an edit, never a normalization;
+  - an **address** `AddressAtom { text, pattern }` (`address(text)`, which throws on a malformed one): a parsed address
+    carried as a value, `text` its canonical printing; the addresses nested in its forms are part of it;
+  - **bytes** `Bytes { data }` (`bytes(data)`): a byte string the tree owns as it owns a column, apart from a `uint8`
+    column (a value a row).
+- **Each atom object is a frozen object of a private class** (`isSym`, `isQuantity`, `isAddressAtom`, `isBytes`), one
+  base class for the four, so every generic object walker checks them first with one `instanceof` (`isNode` and
+  `isRecord`, the hash, `valuesEqual`, `setIn`, a value's height, normalization, validation, the encoders): a record can
+  never be mistaken for one, nor forge one, and no `$` key enters the tree in memory. Why: tagged records in memory
+  would enter every walker's record branch. Trees cross a realm only through a codec: `structuredClone` and
+  `postMessage` drop the classes (a clone is plain records, which no check can tell), and interning is per realm. The
+  classes carry a registered brand (`Symbol.for('molstar.repr.atom')`): an object with it that is not of this copy's
+  classes (a second copy of the module, another bundle) makes the walkers throw, never read as a record.
 - **Typed columns** (`tree/column.ts`): `Int8Array` … `Float64Array` (not `Uint8ClampedArray`, whose writes clamp), and
   `CategoryColumn` (`{ dict, codes: Int32Array }`, `-1` missing). Why: real data without a per-value cost.
 - **A category is canonical**: made by `categoryColumn` / `categoryFromCodes` only, its dictionary in the order of first
@@ -67,15 +88,47 @@ at their old paths: a reader of JSON's binary twin needs no io dependency.
 - **Columns by element type and bytes** (`hashColumn`, `columnsEqual`): NaN equals NaN, -0 is not 0, an `Int8Array` is
   not a `Uint8Array` of the same bytes, a typed column is not the plain array of its values. Bytes are the platform's
   (little-endian on every engine that runs this). Two columns whose cached hashes differ are unequal without a scan.
-- **`valuesEqual`** compares atoms by `Object.is`, columns by bytes, lists and records structurally, nodes by hash.
+- **The atom objects' prefixes** in the canonical text, none that another value's text opens with: `y"<name>"`,
+  `q<number>"<unit>"` (the number as a bare number's: NaN one, -0 apart), `@"<canonical text>"`, `b<hash of the bytes>`
+  (cached per object). A tree without them keeps its hash; each has a pinned hash.
+- **`valuesEqual`** compares atoms by `Object.is`, the atom objects by content (a symbol by identity, a quantity by
+  `Object.is` of its number and its unit, an address by its text, bytes by their bytes; never equal to a string, a
+  record or a column), columns by bytes, lists and records structurally, nodes by hash. A query form matches an atom
+  object by content too.
 
 ## Atoms' spelling
 
 One spelling for addresses and the S-expression printing (`tree/atoms.ts`), so an address reads the same alone and in a
-spec: `true false nil nan +inf -inf`, bigints `123n`, a word that parses as a JavaScript decimal number is a number
-(`-1`, `1e5`, `.5`), any other word is a symbol, a string (`94A`, `0x10`, `2nm`). A string prints bare when it reads
-back as itself and holds no `/` (else quoted: `"HBA_HUMAN/1-141"`), except a canonical address. Why: residue labels and
-quantities need no quotes, and no units table is needed to read them.
+spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.atoms`, `PrintOptions.atoms`,
+`parseAddress`'s `atoms`), never by the text:
+
+| Word                                                               | `strings` (the default) | `typed`                        |
+| ------------------------------------------------------------------ | ----------------------- | ------------------------------ |
+| `true false nil nan +inf -inf`, `123n`, a decimal number           | its atom                | its atom                       |
+| `cytoplasm`, `GO:0005737`, `0x10`                                  | a string                | a symbol                       |
+| `7.1uM`, `2eV`, `0.05um3` (the longest decimal, then a unit)       | a string                | a quantity                     |
+| `0.51/s`, `94/A` (what follows the number is no unit)              | a string                | a symbol                       |
+| `"text"`                                                           | a string                | a string                       |
+| `/a/b` (outside an address)                                        | a string                | an address atom                |
+| `94A`                                                              | a string                | a quantity (`94` `A`): `"94A"` |
+| `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`, `(:$bytes "AQI=")` | the atom                | the atom                       |
+
+- **A decimal number** is a word JavaScript reads as one (`-1`, `1e5`, `.5`); a zero then a radix letter (`0x10`, `0b1`,
+  `0o7`) is never a quantity. Why: residue labels and quantities need no quotes under `strings`, and no units table is
+  needed to read them under either.
+- **The printer writes a bare word only where its dialect reads the atom back**, else a quoted string or the tagged
+  form: a string prints bare under `strings` when it reads back as itself and holds no `/` (else quoted:
+  `"HBA_HUMAN/1-141"`), except a canonical address; under `typed` every string is quoted. A symbol is tagged under
+  `strings`, and under `typed` where its name is no plain word (`(:$sym true)`, `(:$sym "0.51/s")`); a quantity whose
+  number is NaN, infinite or -0, or whose unit holds `/` inside an address, is tagged (`(:$q nan uM)`,
+  `(:$q 2 "kT/nm2")`); bytes always.
+- **Ids, kinds, keys and an address's id steps are strings in both dialects**: a word where the grammar places an id, a
+  kind or a key is read as `strings` reads it. A form's keyword values follow the dialect (`(chain :id A)` holds a
+  symbol under `typed`); an address nested in a form is a string (part of the outer one). An address atom's text is
+  printed under `strings` (its atom objects tagged), so it reads back the same in both; under `typed` the printer
+  re-prints it in the dialect.
+- **The default stays `strings`**, so a text written before `typed` existed reads as it was written. A language that
+  wants `typed` says so to its reader. Why: every Seq\* text, fixture and stored patch would read differently at once.
 
 ## Addresses
 
@@ -93,10 +146,11 @@ quantities need no quotes, and no units table is needed to read them.
   quote it to match one, `(chain :id "1")`. The atoms' rule decides, not the param's type (a form is read without a
   language).
 - **The child index**: a lookup by id (`resolveAddress`, and inside `repr` `childIndex` and `childById` of
-  `tree/address.ts`, not exported by `repr/tree`) scans up to `ChildIndexThreshold` (8) children; past it, a native
-  `Map` from id to position, built on the first lookup and cached per children array in a `WeakMap`. The first of two
-  siblings with one id wins, as a scan. Why: an edit's path copy makes a new array, indexed again on its first lookup,
-  O(fan-out) as the copy was; no persistent collection is needed, since an insert shifts every later position.
+  `tree/select.ts`, not exported by `repr/tree`; the grammar, its reader and its printing are `tree/address.ts`'s) scans
+  up to `ChildIndexThreshold` (8) children; past it, a native `Map` from id to position, built on the first lookup and
+  cached per children array in a `WeakMap`. The first of two siblings with one id wins, as a scan. Why: an edit's path
+  copy makes a new array, indexed again on its first lookup, O(fan-out) as the copy was; no persistent collection is
+  needed, since an insert shifts every later position.
 - **Selection** (`selectAddress`) is bounded: a required `limit`, `maxDepth`, a `signal` and a `deadline`; more is an
   issue, never a truncation. Kinds and params of forms are checked against the caller's when given.
 - **The form-resolver table** (`SelectOptions.resolvers`, by form kind): a resolver receives what the prefix names
@@ -134,14 +188,29 @@ quantities need no quotes, and no units table is needed to read them.
 - **Kinds**: `doc`, `parents`, `ids`, `params`, `data` (a data form's positionals), `fallback` (what a reader without
   the kind uses; documented, not acted on yet).
 - **Param types**: `string`, `number`, `integer`, `boolean`, `list`, `record`, `map`, `union`, `node` (a slot, its
-  language by id, resolved late), `ref` (an address word, or a bare id with `in`), `any`, and the delta:
+  language by id, resolved late), `ref` (an address word, or a bare id with `in`), `any`, the atom objects' and the
+  delta:
+  - `symbol`: `{ enum?, pattern? }`, both on its name; `quantity`: `{ unit? }`, only quantities, with `unit` one the
+    units hook accepts; `bytes`: `{ max-length? }`. `ParamValue` types them `Sym`, `Quantity`, `Bytes`, and a number
+    with a unit `number | Quantity` (its `Q`; the builder's adds a quantity string).
   - `column`: `{ of, missing?, min-length?, max-length? }`. A float column's missing value is NaN; a category's is
     `null` where `missing` says so; `missing` on an integer column is refused by `checkLanguage` until its validity list
     is built.
   - `table`: `{ columns, key? }`, columns `column` or `list`, each required by its own `required` (as a record's field);
     equal lengths checked; extra columns kept, each a column or a list; `key` values unique.
-- **Units are a hook** (`UnitsHook`): with it, `checkLanguage` checks a param's `unit` and validation reads a quantity
-  string in a number slot; without it, `unit` is documentation and a string there is a type issue. Why: units stay
+- **Slots read atoms by type**: a `string` slot takes a string, a symbol (its name) or a quantity (its printing,
+  `7.1uM`); a `symbol` slot a symbol or a string; a `number` slot with a `unit` a number or a quantity; a quantity where
+  a pure number is, `repr.schema.param.unit`. Outside typed slots (`any`, `custom`, a record of `any`) a value is what
+  the text wrote. A symbol where a `ref` with `in` takes a bare id, or in a category column's plain list, is its name
+  (the `typed` dialect reads `p53` and `[a b]` as symbols). Not yet: an address atom in a plain `ref` (validation takes
+  a string there; refs as atoms are the next work).
+- **Units are a hook** (`UnitsHook`): with it, `checkLanguage` checks a param's `unit` and validation asks whether a
+  quantity fits a slot's unit (`accepts`: its dimension, the table's; never converting). A quantity string in a `number`
+  slot with a `unit` (`4.2nm`) is read by the unit grammar alone (`readQuantity`, interning nothing), hook or not, as
+  the quantity normalization makes of it; any other string there is the hook's (`quantity`), a type issue without one.
+  Without a hook any quantity fits whatever its unit. `min`, `max` and a list item's finiteness apply to a quantity's
+  value when its unit is the slot's, or through the hook's conversion (`quantity` of its printing); when neither can
+  compare it, it is not range-checked. So `validate(x)` and `validate(normalize(x))` report the same. Why: units stay
   outside the core for now.
 - **Definitions wait**: no `def` type, no uses, no `(arg …)`, no containers of definitions.
 
@@ -161,7 +230,10 @@ quantities need no quotes, and no units table is needed to read them.
   an older reader, which warns elsewhere). Why: an extension's params ride on the language's nodes, checked by the
   extension that owns the namespace; a reader without it keeps them, so a spec prints and patches the same with and
   without it.
-- **A union** reads a node by the member that takes its kind, anything else by the first member it fits quietly.
+- **A union** reads a node by the member that takes its kind, anything else by the first member of its own type it fits
+  quietly (a symbol a `symbol`, a quantity a `quantity` or a number with a unit, a string a `string`), then by the first
+  member it fits quietly: a lenient reading (a symbol as its name, a string as a symbol) only when no member takes the
+  value as it is. Normalization reads it by the same member.
 - **Refs**: their spelling only (an address that parses, or an id). What they name is a resolve pass's, not built.
 
 ## Normalization
@@ -171,7 +243,11 @@ quantities need no quotes, and no units table is needed to read them.
   array; best effort, a value that does not fit is left for validation to report. `validateAndNormalize` is the read
   pipeline's last step (decode → migrate → validate and normalize). Why: every tree the passes see has typed columns,
   and equality, hashing and printing are defined on normalized trees.
-- **Structural sharing**: an unchanged subtree is the same object; a normalized tree normalizes to itself.
+- **Atoms by their slot**: a string in a `symbol` slot becomes the symbol, a symbol in a `string` slot its name, a
+  quantity there its printing, a quantity string in a `number` slot with a `unit` the quantity as written. So a spec
+  read in either text dialect normalizes to one tree, one hash, in its typed slots.
+- **Structural sharing**: an unchanged subtree is the same object; a normalized tree normalizes to itself (a list is
+  copied from its first changed item only).
 - **`normalizeValue(type, value)`** normalizes one value as `normalize` reads a param of that type: what a patch's `set`
   writes. `validateChanges(language, root, changes)` is validation of what a change introduced (Patches).
 
@@ -182,25 +258,32 @@ quantities need no quotes, and no units table is needed to read them.
 - **The conformance suite** (`codec/conformance.ts`) is data and a function (`checkCodec`), no test framework, so a
   codec elsewhere runs the same suite from its own test. Its trees cover every atom, odd keys, slots, data forms, custom
   data, extension kinds, columns of every element type with their edge values, NaNs with a payload and a sign bit,
-  columns in custom data and in an `any` param, a table and a deep tree; its columns are short (at most 8 values).
+  columns in custom data and in an `any` param, a table, the atom objects at every value position (a param, a list, a
+  record, custom data, a data form's args, a table's extra column) with the names, numbers and units a spelling might
+  get wrong, and a deep tree; its columns are short (at most 8 values).
 - **Where a column is plain and where tagged**: given the language (`language`, `languages` options), an encoder writes
   a column in a declared column param (a table's declared columns included; `declaredColumnPlaces`) as a plain list,
   which normalization types on read. Every other column (in `custom`, an `any` param, an undeclared table column, or all
   of them without a language) is tagged, and decodes typed with no language. Why: JSON stays plain where a reader knows
   the language, and no column is ever lost to a plain array nothing types.
 - **JSON** (`codecs/json`): `{ kind, id?, params?, custom?, children?, args? }`; atoms JSON lacks as
-  `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`; a plain column a plain array, a
-  float column's NaN `null` (its infinities and -0 tagged), a category's values strings and `null`; a tagged column
-  `{ "$column": "int32", "values": […] }` or `{ "$column": "category", "dict": […], "codes": […] }` (malformed:
-  `repr.tree.value.tag`). Strict: a key given twice in an object is `repr.codec.json.duplicate_key` (JSON.parse would
-  keep the last silently), every issue with its path; a byte order mark skipped.
+  `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`; the atom objects `{ "$sym": "a" }`,
+  `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }`, `{ "$bytes": "<base-64>" }`
+  (malformed: `repr.tree.value.tag`; an address that does not parse, its own `repr.tree.address.*` issue with the offset
+  into it); a plain column a plain array, a float column's NaN `null` (its infinities and -0 tagged), a category's
+  values strings and `null`; a tagged column `{ "$column": "int32", "values": […] }` or
+  `{ "$column": "category", "dict": […], "codes": […] }` (malformed: `repr.tree.value.tag`). Strict: a key given twice
+  in an object is `repr.codec.json.duplicate_key` (JSON.parse would keep the last silently), every issue with its path;
+  a byte order mark skipped.
 - **S-expressions** (`codecs/sexpr`): a printing for people, never stored.
   `(kind id :param value … :$custom (…) child …)`; one line when it fits in 80 columns, else one argument a line; a word
-  opening with `/` is an address, read through its forms. A plain column prints as a list, a tagged one as
-  `(:$column int32 :values [1 2])` or `(:$column category :dict [a b] :codes [0 1 -1])`, both up to the head (8 by
-  default); past it a column is elided in a brace form, `{float32 × 3,000,000: 0.5 0.5 … …}`, which no value reads as
-  (braces are reserved) and the reader refuses (`repr.codec.sexpr.elided`). Data forms are read as such when the reader
-  is told their kinds (`dataForms`).
+  opening with `/` is an address, read through its forms (a string, an address atom under `typed`). Words read and print
+  in the codec's dialect (Atoms' spelling); the tagged atom forms `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`,
+  `(:$bytes "AQI=")` read the same in both, as `(:$column …)` does (malformed: `repr.tree.value.tag`). A plain column
+  prints as a list, a tagged one as `(:$column int32 :values [1 2])` or
+  `(:$column category :dict [a b] :codes [0 1 -1])`, both up to the head (8 by default); past it a column is elided in a
+  brace form, `{float32 × 3,000,000: 0.5 0.5 … …}`, which no value reads as (braces are reserved) and the reader refuses
+  (`repr.codec.sexpr.elided`). Data forms are read as such when the reader is told their kinds (`dataForms`).
 - **MessagePack** (`codecs/msgpack`, `MsgPackCodec`, a `Codec<Uint8Array>`), on `data/msgpack`'s `encodeMsgPack` and
   `decodeMsgPack`/`parseMsgPackValue` and their extension hooks. A node is a map
   `{ kind, id?, params?, custom?, children?, args? }` (keys in that order), a list an array, a record a map without
@@ -208,9 +291,10 @@ quantities need no quotes, and no units table is needed to read them.
   never `{`). What MessagePack lacks is an extension (type, payload): `0x10` NaN, ±Infinity, -0 (one byte: 0 NaN, 1
   +Infinity, 2 -Infinity, 3 -0); `0x11`–`0x18` a typed column (the elements' bytes, little-endian: int8, uint8, int16,
   uint16, int32, uint32, float32, float64); `0x19` a category column (u32 dictionary size; each entry a u32 byte length
-  and its UTF-8; the int32 codes); `0x1a` a bigint (its decimal digits). Why: `encodeMsgPack` writes a non-finite number
-  as nil and -0 as 0, and has no bigint; the specials are one byte, being rare. A column is always tagged
-  (`typedColumns: true`).
+  and its UTF-8; the int32 codes); `0x1a` a bigint (its decimal digits); `0x1b` a symbol (its name, UTF-8), `0x1c` a
+  quantity (its float64, little-endian, then its unit, UTF-8), `0x1d` an address (its canonical text, UTF-8); bytes are
+  MessagePack's `bin`. Why: `encodeMsgPack` writes a non-finite number as nil and -0 as 0, and has no bigint; the
+  specials are one byte, being rare. A column is always tagged (`typedColumns: true`).
   - **Zero copy**: the encoder writes a column's bytes where they are; the wire is little-endian, a big-endian host
     byte-swaps a copy on both sides (`swapBytes`). The decoder gives a column as a view into its input where the
     payload's offset is a multiple of the element size, else one copy; never writing into its input, so a float column
@@ -220,13 +304,13 @@ quantities need no quotes, and no units table is needed to read them.
     `repr.codec.msgpack.syntax` with the offset reached; only the parser's stack overflow is `repr.tree.depth_exceeded`;
     a key given twice is `repr.codec.msgpack.duplicate_key`, a key not a string `repr.codec.msgpack.key_type` (a second
     pass finds them, the decoder keeping the last and stringifying), each with offset and path. A decoded value that is
-    no tree has the JSON codec's issues (a `bin` is no column: only an extension the decoder made is; a malformed
-    extension is `repr.tree.value.tag`). Strings are read as values (a leading U+FEFF kept), the extensions' UTF-8
-    strict; encoding refuses a lone surrogate (it throws): UTF-8 cannot hold it.
+    no tree has the JSON codec's issues (a `bin` is bytes, never a column: only an extension the decoder made is; a
+    malformed extension is `repr.tree.value.tag`). Strings are read as values (a leading U+FEFF kept), the extensions'
+    UTF-8 strict; encoding refuses a lone surrogate (it throws): UTF-8 cannot hold it.
   - **The column extensions for a plain value** (`msgPackColumnDecoder`, a `MsgPackExtDecoder`): `0x10` and
-    `0x11`–`0x19` read as above, a payload that does not read throws, any other type is the decoder's `{ type, data }`;
-    maps stay maps, never nodes. Why: a reader of records (a table as MessagePack) keeps typed columns without the
-    tree's meaning of `kind`.
+    `0x11`–`0x19` read as above, a payload that does not read throws, any other type (the bigint and the atom objects'
+    `0x1a`–`0x1d` among them) is the decoder's `{ type, data }`; maps stay maps, never nodes. Why: a reader of records
+    (a table as MessagePack) keeps typed columns without the tree's meaning of `kind`.
 
 ## Builder
 
@@ -408,15 +492,17 @@ quantities need no quotes, and no units table is needed to read them.
 
 ## Tests
 
-`_test/` per folder, quick lane: the tree (the pinned hash, columns, atoms), addresses (grammar round trip, issues,
-selection, resolvers), the schema (every misuse by code, severity and address; columns and tables; normalization; units
-hook; docs), both codecs through the conformance suite and their own cases, the builder (normalized output, handles,
-ownership, runtime errors, `@ts-expect-error` misuse), MessagePack (conformance, every column type, alignment, malformed
-input, keys, BOM, surrogates, the plain-value hook; decode throughput in the heavy lane: columns at least 200 MB/s, a
-node-heavy document guarded at 20 MB/s), the issue catalog against the sources, and a short seeded fuzz of the three
-readers (never a throw, always a tree or issues). Patches: the conformance suite, net `Changes`, structural sharing,
-issue paths, the patch tree's round trip, and diff's three laws as seeded property tests (without a language, and with
-one on valid trees with dangling and rebinding allowed); the child index. Merge: its laws as seeded property tests
-(`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without conflicts up to one-side
-siblings' order, every `partial` valid), every conflict kind both ways round, dependents, placement, orders, `invalid`,
-a rebase, and its result consumed by `applyPatch` and `diff`.
+`_test/` per folder, quick lane: the tree (the pinned hashes, columns, atoms, the atom objects at every value position
+through every walker and codec, seeded), addresses (grammar round trip, issues, selection, resolvers), the schema (every
+misuse by code, severity and address; columns and tables; normalization; units hook; docs), both codecs through the
+conformance suite and their own cases, the builder (normalized output, handles, ownership, runtime errors,
+`@ts-expect-error` misuse), MessagePack (conformance, every column type, the atom objects, alignment, malformed input,
+keys, BOM, surrogates, the plain-value hook; decode throughput in the heavy lane: columns at least 200 MB/s, a
+node-heavy document guarded at 20 MB/s), the S-expression's two dialects (the table of words both ways, round trips by
+hash in both), `hashNode` of a 10^5-node tree without atom objects (heavy), the issue catalog against the sources, and a
+short seeded fuzz of the three readers (never a throw, always a tree or issues). Patches: the conformance suite, net
+`Changes`, structural sharing, issue paths, the patch tree's round trip, and diff's three laws as seeded property tests
+(without a language, and with one on valid trees with dangling and rebinding allowed); the child index. Merge: its laws
+as seeded property tests (`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without
+conflicts up to one-side siblings' order, every `partial` valid), every conflict kind both ways round, dependents,
+placement, orders, `invalid`, a rebase, and its result consumed by `applyPatch` and `diff`.

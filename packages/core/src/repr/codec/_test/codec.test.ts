@@ -25,6 +25,7 @@ describe('repr/codec: the conformance suite', () => {
     expect(checkCodec(dropsCustom)).toEqual([
       'ids, custom data and extension kinds: the decoded tree is not the tree',
       'columns outside declared params: custom data, an any param, a NaN with a payload and a sign bit: the decoded tree is not the tree',
+      'the atom objects at every value position: the decoded tree is not the tree',
     ]);
     const refuses: Codec<string> = { ...JsonCodec, decode: () => parseJson('{') };
     expect(checkCodec(refuses)).toHaveLength(conformanceTrees().length);

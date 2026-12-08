@@ -32,7 +32,8 @@ import {
   type Value,
   valuesEqual,
 } from '../tree/index.js';
-import { childIndex } from '../tree/address.js';
+import { childIndex } from '../tree/select.js';
+import { isAtomObject } from '../tree/values.js';
 import { type Op, type PatchCode, PatchIssues, type Place, type Where } from './patch.js';
 
 /** A node of the draft. Its unchanged parts are read from `base`; `kids` is materialized on first use. */
@@ -132,7 +133,7 @@ export const sameAddress = (a: Address, b: Address) => a.length === b.length && 
 
 /** How many levels a value nests (lists, records and nodes count one each), or more than `budget` past it. */
 function valueHeight(v: Value, budget: number): number {
-  if (typeof v !== 'object' || v === null || isColumn(v)) return 0;
+  if (typeof v !== 'object' || v === null || isAtomObject(v) || isColumn(v)) return 0;
   if (isNode(v)) return nodeHeight(v, budget);
   if (budget <= 0) return 1;
   let h = 0;
@@ -643,7 +644,13 @@ export function setIn(value: Value, path: TreePath, leaf: Value): Value {
     out[head] = next;
     return out;
   }
-  if (typeof value === 'object' && value !== null && !isColumn(value) && typeof head === 'string') {
+  if (
+    typeof value === 'object' &&
+    value !== null &&
+    !isAtomObject(value) &&
+    !isColumn(value) &&
+    typeof head === 'string'
+  ) {
     // a record, or a node in a slot (its params, args and children are read the same way)
     const rec = value as unknown as Record<string, Value>;
     const inner = Object.hasOwn(rec, head) ? rec[head] : undefined;

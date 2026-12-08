@@ -8,7 +8,10 @@
 // decodes a column as a plain array, and normalizing turns every value of a `column` param (a table's declared columns
 // among them) into its declared typed array. Equality, hashing and printing are defined on normalized trees. The read
 // pipeline is decode, migrate, then validate and normalize (`validateAndNormalize`). Unchanged subtrees are shared:
-// a tree that is already normalized comes back as the same object.
+// a tree that is already normalized comes back as the same object. Atoms are read by their slot's type: a string in a
+// `symbol` slot is a symbol, a symbol in a `string` slot its name and a quantity its printing (`7.1uM`), a quantity
+// string in a `number` slot with a unit a quantity (kept as written, never converted). Elsewhere (`any`, `custom`, a
+// data form's untyped args) a value is what the text wrote.
 
 import {
   type Column,
@@ -23,15 +26,20 @@ import {
   toColumn,
   type Value,
 } from '../tree/index.js';
+import { quantityText, readQuantity } from '../tree/atoms.js';
+import { isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
-import { unionMember, type ValidateOptions, validate, validateValue } from './validate.js';
+import { categoryNames, unionMember, type ValidateOptions, validate, validateValue } from './validate.js';
 
 export interface NormalizeOptions {
   /** The languages slots may name, resolved late, as validation's. */
   readonly languages?: (id: string) => Language | undefined;
 }
 
-/** Whether values of a type may hold something to normalize: a column, a table, a slot's node, a union's member. */
+/**
+ * Whether values of a type may hold something to normalize: a column, a table, a slot's node, an atom its slot reads
+ * by type (a string, a symbol, a number with a unit), a union's member.
+ */
 const Needs = new WeakMap<object, boolean>();
 function needs(t: ParamType): boolean {
   let n = Needs.get(t);
@@ -40,7 +48,15 @@ function needs(t: ParamType): boolean {
     case 'column':
     case 'table':
     case 'node':
+    case 'string':
+    case 'symbol':
       n = true;
+      break;
+    case 'number':
+      n = t.unit !== undefined;
+      break;
+    case 'ref':
+      n = t.in !== undefined;
       break;
     case 'list':
     case 'map':
@@ -115,16 +131,33 @@ function normalizer(resolve: (id: string) => Language | undefined) {
   function value(t: ParamType, v: Value): Value {
     if (!needs(t)) return v;
     switch (t.type) {
+      case 'string':
+        return isSym(v) ? v.name : isQuantity(v) ? quantityText(v.value, v.unit) : v;
+      case 'symbol':
+        return typeof v === 'string' ? sym(v) : v;
+      case 'number': {
+        // a quantity string (`4.2nm`) in a slot with a unit: the quantity, as written
+        // by the unit grammar alone, hook or not (validation reads it the same way)
+        return (typeof v === 'string' && readQuantity(v)) || v;
+      }
+      case 'ref':
+        // a bare id read as a symbol (`typed`) is its name; an address atom in a plain ref is REFS's (not yet)
+        return isSym(v) ? v.name : v;
       case 'column':
-        return toColumn(t.of, v, t.missing) ?? v;
+        return toColumn(t.of, Array.isArray(v) ? categoryNames(t, v) : v, t.missing) ?? v;
       case 'table':
         return isRecord(v) ? record(t.columns, v) : v;
       case 'record':
         return isRecord(v) ? record(t.fields, v) : v;
       case 'list': {
         if (!Array.isArray(v)) return v;
-        const out = v.map((x) => value(t.of, x));
-        return out.some((x, i) => x !== v[i]) ? out : v;
+        // copied only from the first item that changes: a normalized list costs no allocation
+        let out: Value[] | undefined;
+        for (let i = 0; i < v.length; i++) {
+          const x = value(t.of, v[i]);
+          if (x !== v[i]) (out ??= v.slice())[i] = x;
+        }
+        return out ?? v;
       }
       case 'map': {
         if (!isRecord(v)) return v;
@@ -136,6 +169,8 @@ function normalizer(resolve: (id: string) => Language | undefined) {
         return out ?? v;
       }
       case 'union': {
+        // a number, a boolean, null or a bigint is never changed: no member is looked up for it
+        if (v === null || (typeof v !== 'object' && typeof v !== 'string')) return v;
         // the member validation reads it by
         const m = unionMember(t.of, v, { languages: resolve });
         return m ? value(m, v) : v;

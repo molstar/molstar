@@ -14,22 +14,28 @@
 //                                                 data under the reserved keyword `:$custom`; children are forms
 //   value   atom | [value …] | (:key value …) | node      a list, a record (a form opening with a keyword or empty), a node
 //   atoms   tree/atoms.ts: "string" or a bare word (94A, #ff0000), numbers as JavaScript reads them, nan, +inf, -inf,
-//           123n, true, false, nil
+//           123n, true, false, nil; the tagged forms (:$sym a) (:$q nan uM) (:$addr "/a/b") (:$bytes "AQI=")
 //   address /data/p53/(range :from 94 :to 292)   a word opening with `/` is an address, read through its query forms
-//                                                 (tree/address.ts): a string value, in its canonical spelling
+//                                                 (tree/address.ts): a string value in its canonical spelling, an
+//                                                 address atom under `typed`
 //   ;       a comment, to the end of the line
 //
-// A printing, not the canonical text (that is the hash's). Atoms are tree/atoms.ts's (a word that is no JavaScript
-// number is a symbol, so no number issue and no units table in the reader), every word opening with `/` is read as an
-// address, `:$custom` holds custom data, columns are elided, and definitions' declared params wait for definitions.
+// A printing, not the canonical text (that is the hash's). Atoms are tree/atoms.ts's, in the reader's and the printer's
+// dialect (`atoms`: `strings` by default, a word that is no number a string; `typed`, a symbol or a quantity); a node's
+// kind and id and a keyword are words read as strings in both. `:$custom` holds custom data, columns are elided, and
+// definitions' declared params wait for definitions.
 
 import { CodecIssues, type Codec, type DecodeOptions, type Decoded } from '../../codec/codec.js';
 import { type ColumnPlaces, declaredColumnPlaces, type Language } from '../../schema/index.js';
+import { addressAtomOf, readTaggedAtom, type TaggedItem } from '../../tree/address.js';
+import { TaggedAtomKeys } from '../../tree/atoms.js';
+import { isAtomObject, isSym } from '../../tree/values.js';
 import {
   addressWordEnd,
   assertKeys,
   assertPrintable,
   type Atom,
+  type AtomsDialect,
   CategoryColumn,
   type Column,
   type ColumnType,
@@ -42,6 +48,7 @@ import {
   type Issue,
   isColumn,
   isNode,
+  isRecord,
   isReservedKey,
   issueOf,
   KeywordPattern,
@@ -73,9 +80,13 @@ const ELIDED = new RegExp(`^\\{(${ColumnTypes.join('|')}) ×`);
 
 // ---- reading ----
 
+/**
+ * An atom's `word`: it was written bare and reads as a string under `strings` (a kind, an id); `text` is then what was
+ * written (under `typed` its `value` is a symbol or a quantity, but a kind and an id are its text).
+ */
 type SNode =
   | { readonly t: 'list' | 'vector'; readonly items: SNode[]; readonly start: number }
-  | { readonly t: 'atom'; readonly value: Atom; readonly word: boolean; readonly start: number }
+  | { readonly t: 'atom'; readonly value: Atom; readonly word: boolean; readonly text?: string; readonly start: number }
   | { readonly t: 'keyword'; readonly name: string; readonly start: number };
 
 type Code = keyof typeof CodecIssues.codes | keyof typeof TreeIssues.codes;
@@ -88,7 +99,12 @@ const issue = (code: Code, message: string, offset: number, path?: TreePath, hin
  * The forms of `text` between `start` and `end`, or its first syntax issue. Messages never quote the text: the offset
  * says where. A leading byte order mark is skipped; offsets count it.
  */
-function read(text: string, start = 0, end = text.length): { forms: SNode[]; error?: Issue } {
+function read(
+  text: string,
+  atoms: AtomsDialect = 'strings',
+  start = 0,
+  end = text.length,
+): { forms: SNode[]; error?: Issue } {
   const stack: { t: 'list' | 'vector'; items: SNode[]; start: number }[] = [];
   const top: SNode[] = [];
   const push = (s: SNode) => (stack.length ? stack[stack.length - 1].items : top).push(s);
@@ -128,9 +144,12 @@ function read(text: string, start = 0, end = text.length): { forms: SNode[]; err
       // an address (tree/address.ts): a word through balanced query forms, `/data/p53/(range :from 94 :to 292)`
       const close = addressWordEnd(text, i, end);
       if (close < 0) return fail('An unclosed or malformed query form in an address', i);
-      const { pattern, issues } = parseAddressIn(text, i, close);
+      const { pattern, issues } = parseAddressIn(text, i, close, 0, atoms);
       if (!pattern) return { forms: top, error: issues[0] };
-      push({ t: 'atom', value: printAddress(pattern.segments, pattern.subtree), word: true, start: i });
+      const canonical = printAddress(pattern.segments, pattern.subtree);
+      // under `typed` an address atom; the forms' words read in the dialect either way
+      const value = atoms === 'typed' ? addressAtomOf(pattern) : canonical;
+      push({ t: 'atom', value, word: true, text: canonical, start: i });
       i = close;
     } else {
       const from = i;
@@ -138,14 +157,15 @@ function read(text: string, start = 0, end = text.length): { forms: SNode[]; err
       const raw = text.slice(from, i);
       if (c === ':') {
         const name = raw.slice(1);
-        if (name !== CustomKey && name !== ColumnKey && !KeywordPattern.test(name))
+        if (name !== CustomKey && name !== ColumnKey && !TaggedAtomKeys.has(name) && !KeywordPattern.test(name))
           return fail('Not a keyword', from, 'a letter or _, then letters, digits, _ or -; or quote it, :"…"');
         push({ t: 'keyword', name, start: from });
         continue;
       }
-      const atom = readWord(raw);
+      const atom = readWord(raw, atoms);
       if (atom === undefined) return fail('Not a word', from, 'quote it for a string');
-      push({ t: 'atom', value: atom, word: typeof atom === 'string', start: from });
+      const word = atoms === 'strings' ? typeof atom === 'string' : typeof readWord(raw) === 'string';
+      push({ t: 'atom', value: atom, word, text: raw, start: from });
     }
   }
   if (stack.length) return fail(`An unclosed ${stack[stack.length - 1].t}`, stack[stack.length - 1].start);
@@ -159,17 +179,25 @@ function read(text: string, start = 0, end = text.length): { forms: SNode[]; err
  */
 export type Form = SNode;
 
-/** How a reader reads forms: which kinds are data forms. */
+/** How a reader reads forms: which kinds are data forms, and the dialect of its words. */
 export interface ReadOptions {
   /** Kinds whose positional items are values (`args`), not an id and children; none by default. */
   readonly dataForms?: ReadonlySet<string>;
+  /**
+   * How a bare word reads (tree/atoms.ts): `strings` (the default) a string, `typed` a symbol or a quantity, an address
+   * an address atom. A kind, an id and a keyword are strings in both; the tagged forms read the same in both.
+   */
+  readonly atoms?: AtomsDialect;
 }
 
 const NoDataForms: ReadonlySet<string> = new Set();
 
 /** Every top-level form of `text`, or its first syntax issue (an offset into the text). */
-export function readForms(text: string): { readonly forms: readonly Form[]; readonly issues: readonly Issue[] } {
-  const { forms, error } = read(text);
+export function readForms(
+  text: string,
+  options: ReadOptions = {},
+): { readonly forms: readonly Form[]; readonly issues: readonly Issue[] } {
+  const { forms, error } = read(text, options.atoms);
   return error ? { forms: [], issues: [error] } : { forms, issues: [] };
 }
 
@@ -186,7 +214,7 @@ export function formToValue(
 
 /** The tree of a text holding exactly one node, strictly; every shape issue with its offset and path. */
 export function parseSexpr(text: string, options: ReadOptions = {}): Decoded {
-  const { forms, error } = read(text);
+  const { forms, error } = read(text, options.atoms);
   if (error) return { issues: [error] };
   const issues: Issue[] = [];
   if (forms.length !== 1 || forms[0].t !== 'list') {
@@ -205,7 +233,8 @@ function toNode(s: Extract<SNode, { items: SNode[] }>, path: TreePath, issues: I
     issues.push(issue('repr.codec.sexpr.shape', 'A node opens with its kind, a word', head?.start ?? s.start, path));
     return { kind: '' };
   }
-  if (!KindPattern.test(head.value as string))
+  const kind = head.text ?? (head.value as string);
+  if (!KindPattern.test(kind))
     issues.push(issue('repr.tree.node.kind', 'Not a kind', head.start, [...path, 'kind'], KindHint));
   const node: {
     kind: string;
@@ -214,11 +243,11 @@ function toNode(s: Extract<SNode, { items: SNode[] }>, path: TreePath, issues: I
     custom?: Record<string, Value>;
     children?: Node[];
     args?: Value[];
-  } = { kind: head.value as string };
+  } = { kind };
   const custom = (value: SNode, at: number) => {
     const v = toValue(value, [...path, 'custom'], issues, data);
-    if (typeof v === 'object' && v !== null && !Array.isArray(v) && !isNode(v) && !isColumn(v))
-      node.custom = v as Record<string, Value>;
+    // a record only: never a list, a node, a column or an atom object (a tagged form)
+    if (isRecord(v)) node.custom = v as Record<string, Value>;
     else
       issues.push(issue('repr.codec.sexpr.shape', 'Custom data is a record, (:key value …)', at, [...path, 'custom']));
   };
@@ -239,10 +268,12 @@ function toNode(s: Extract<SNode, { items: SNode[] }>, path: TreePath, issues: I
   }
   let k = 0;
   if (rest[0]?.t === 'atom') {
-    const id = rest[0];
-    if (typeof id.value !== 'string' || !IdPattern.test(id.value))
-      issues.push(issue('repr.tree.node.id', 'Not an id', id.start, [...path, 'id'], IdHint));
-    else node.id = id.value;
+    const at = rest[0];
+    // an id is a string in both dialects: a word's text
+    const id = at.word ? at.text : at.value;
+    if (typeof id !== 'string' || !IdPattern.test(id))
+      issues.push(issue('repr.tree.node.id', 'Not an id', at.start, [...path, 'id'], IdHint));
+    else node.id = id;
     k = 1;
   }
   const params = pairs(
@@ -313,6 +344,7 @@ function toValue(s: SNode, path: TreePath, issues: Issue[], data: DataForms): Va
     const head = s.items[0];
     if (head?.t === 'atom' && head.word) return toNode(s, path, issues, data);
     if (head?.t === 'keyword' && head.name === ColumnKey) return taggedColumn(s.items, s.start, path, issues, data);
+    if (head?.t === 'keyword' && TaggedAtomKeys.has(head.name)) return taggedAtom(head.name, s, path, issues);
     if (!head || head.t === 'keyword')
       return (
         pairs(s.items, path, issues, data, (_, at) =>
@@ -331,6 +363,24 @@ function toValue(s: SNode, path: TreePath, issues: Issue[], data: DataForms): Va
   return null;
 }
 
+/** A tagged atom, `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`, `(:$bytes "AQI=")`: the same in both dialects. */
+function taggedAtom(tag: string, s: Extract<SNode, { items: SNode[] }>, path: TreePath, issues: Issue[]): Value {
+  const items: TaggedItem[] = [];
+  for (const x of s.items.slice(1)) {
+    if (x.t !== 'atom') break;
+    items.push(
+      x.text !== undefined ? { t: 'word', text: x.text, value: x.value } : { t: 'string', value: x.value as string },
+    );
+  }
+  const atom = items.length === s.items.length - 1 ? readTaggedAtom(tag, items) : undefined;
+  if (atom !== undefined) return atom;
+  issues.push(issue('repr.tree.value.tag', 'A malformed tagged atom', s.start, path, '(:$sym a), (:$q 2 uM)'));
+  return null;
+}
+
+/** A word's name under either dialect: a symbol read where a string is meant (a column's type, a category's entry). */
+const named = (v: Value) => (isSym(v) ? v.name : v);
+
 /**
  * A tagged column, `(:$column int32 :values [1 2])` or `(:$column category :dict [a b] :codes [0 1 -1])`, typed here;
  * one that does not read is `repr.tree.value.tag`.
@@ -342,6 +392,9 @@ function taggedColumn(items: readonly SNode[], at: number, path: TreePath, issue
     if (k.t !== 'keyword') break;
     fields[k.name] = toValue(items[i + 1], path, issues, data);
   }
+  // the same in both dialects: a type word, or a category's entries, read as symbols under `typed`
+  if (fields[ColumnKey] !== undefined) fields[ColumnKey] = named(fields[ColumnKey]);
+  if (Array.isArray(fields.dict)) fields.dict = fields.dict.map(named);
   const type = fields[ColumnKey];
   const keys = Object.keys(fields).sort().join(',');
   let column: Column | undefined;
@@ -380,6 +433,11 @@ export interface PrintOptions {
   readonly language?: Language;
   /** The languages its slots name. */
   readonly languages?: (id: string) => Language | undefined;
+  /**
+   * The dialect it prints for (tree/atoms.ts, `ReadOptions.atoms`): a bare word only where that reader gives the atom
+   * back, else a quoted string or the tagged form; `strings` by default.
+   */
+  readonly atoms?: AtomsDialect;
 }
 
 const close = (o: '(' | '[') => (o === '(' ? ')' : ']');
@@ -390,11 +448,13 @@ const entries = (r: ValueRecord) => Object.keys(r).filter((k) => r[k] !== undefi
 /** `3000000` as `3,000,000`. */
 const grouped = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-function printer(head: number, places?: ColumnPlaces) {
+function printer(head: number, places?: ColumnPlaces, atoms: AtomsDialect = 'strings') {
   const declared = (container: object, key: string | number) => places?.get(container)?.has(key) ?? false;
+  const atom = (v: Atom) => printAddressAtom(v, atoms);
   function nodeDoc(node: Node): Doc {
     assertPrintable(node);
     const parts: [string | null, Doc][] = [];
+    // an id is read as a string in both dialects
     if (node.id !== undefined) parts.push([null, printAddressAtom(node.id)]);
     // a data form's leading values that are not forms go first, as an id does; its forms after the params, as children
     // do; the args keep their order either way
@@ -416,8 +476,7 @@ function printer(head: number, places?: ColumnPlaces) {
     const type = columnType(column)!;
     const n = Math.min(column.length, head);
     const items: string[] = new Array(n);
-    for (let i = 0; i < n; i++)
-      items[i] = printAddressAtom(column instanceof CategoryColumn ? column.get(i) : column[i]);
+    for (let i = 0; i < n; i++) items[i] = atom(column instanceof CategoryColumn ? column.get(i) : column[i]);
     if (column.length > head) return `{${type} × ${grouped(column.length)}:${items.map((x) => ` ${x}`).join('')} …}`;
     if (plain) return list(items);
     if (column instanceof CategoryColumn)
@@ -425,7 +484,7 @@ function printer(head: number, places?: ColumnPlaces) {
         open: '(',
         parts: [
           [ColumnKey, 'category'],
-          ['dict', list(column.dict.map(printAddressAtom))],
+          ['dict', list(column.dict.map(atom))],
           ['codes', list(Array.from(column.codes, String))],
         ],
       };
@@ -439,7 +498,7 @@ function printer(head: number, places?: ColumnPlaces) {
   }
 
   function valueDoc(v: Value, plain = false): Doc {
-    if (v === null || typeof v !== 'object') return printAddressAtom(v);
+    if (v === null || typeof v !== 'object' || isAtomObject(v)) return atom(v as Atom);
     if (isColumn(v)) return columnDoc(v, plain);
     if (Array.isArray(v))
       return { open: '[', parts: v.map((x, i) => [null, valueDoc(x, declared(v, i))] as [null, Doc]) };
@@ -514,7 +573,7 @@ function printerFor(node: Node, options: PrintOptions) {
   const places = options.language
     ? declaredColumnPlaces(options.language, node, { languages: options.languages })
     : undefined;
-  return printer(options.head ?? 8, places);
+  return printer(options.head ?? 8, places, options.atoms);
 }
 
 /** The tree's printing: `parseSexpr(printSexpr(x))` is `x` once normalized, unless a column was elided. */
@@ -532,7 +591,7 @@ export function printForm(
   column = 0,
   options: PrintOptions = {},
 ): string {
-  const { valueDoc } = printer(options.head ?? 8);
+  const { valueDoc } = printer(options.head ?? 8, undefined, options.atoms);
   return layout({ open: '(', head, parts: args.map(([k, v]) => [k, valueDoc(v)] as [string | null, Doc]) }, column);
 }
 
@@ -541,7 +600,10 @@ export function printSexprLine(node: Node, options: PrintOptions = {}): string {
   return flat(printerFor(node, options).nodeDoc(node));
 }
 
-/** The S-expression codec: a printing for people that elides long columns (`head`), whose reader refuses them. */
+/**
+ * The S-expression codec: a printing for people that elides long columns (`head`), whose reader refuses them; it prints
+ * and reads in one dialect (`atoms`, `strings` by default).
+ */
 export function sexprCodec(options: PrintOptions = {}): Codec<string> {
   return {
     id: 'sexpr',
@@ -549,7 +611,7 @@ export function sexprCodec(options: PrintOptions = {}): Codec<string> {
     typedColumns: false,
     elides: true,
     encode: (node) => printSexpr(node, options),
-    decode: (text: string, o: DecodeOptions = {}) => parseSexpr(text, o),
+    decode: (text: string, o: DecodeOptions = {}) => parseSexpr(text, { ...o, atoms: options.atoms }),
   };
 }
 
