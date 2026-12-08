@@ -10,7 +10,7 @@
 - [ ] GATE 1
 
 <!-- Stage 2: definitions -->
-- [ ] **SPLIT-V** (strong) `schema/validate.ts` (784) split along its seams, no behaviour change, before DEFS
+- [x] **SPLIT-V** (strong) `schema/validate.ts` (784) split along its seams, no behaviour change, before DEFS (merge of 20a46033e)
 - [ ] **DEFS** (strong) defs and uses: parameters, `(arg …)`, validation, exposed names, integrity and edits
 - [ ] **EXPAND** (strong, after DEFS) `expand`: substitution, overrides inner to outer, bounds, cycles, shared instances, change classes mapped to uses
 - [ ] GATE 2
