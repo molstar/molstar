@@ -10,6 +10,7 @@
 
 import {
   anchorMisfit,
+  anchorOf,
   type Issue,
   issueOf,
   KindPattern,
@@ -68,13 +69,6 @@ export function readRemarks(
     out.push(remark);
   });
   return out;
-}
-
-/** An anchor rebuilt with its own fields only (a decoded map may carry another prototype's). */
-function anchorOf(at: RemarkAnchor): RemarkAnchor {
-  if (typeof at === 'string') return at;
-  if ('arg' in at) return { arg: at.arg };
-  return at.where === undefined ? { key: at.key } : { key: at.key, where: at.where };
 }
 
 const RemarkHint = '{ type, text?, data?, at }, at "head", "tail", { key, where? } or { arg }';

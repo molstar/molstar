@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest';
 import { encodeMsgPack } from '../../../data/msgpack/encode.js';
 import { fromJson, JsonCodec, printJson } from '../../codecs/json/index.js';
 import { MsgPackCodec } from '../../codecs/msgpack/index.js';
+import { parseSexpr } from '../../codecs/sexpr/index.js';
+import { patchFromNode } from '../../patch.js';
 import { type Node, quantity, revisionOf } from '../../tree/index.js';
 
 const n: Node = {
@@ -60,5 +62,19 @@ describe('repr/codec: remarks in JSON and MessagePack', () => {
     expect(fromJson({ kind: 'doc', remarks: [{ type: 'x', data: { $k: 1 }, at: 'head' }] }).issues[0].code).toBe(
       'repr.tree.value.reserved_key',
     );
+  });
+
+  it('reads an anchor in its one spelling: `where: params` is the default, dropped', () => {
+    const json = '{"kind":"doc","params":{"k":1},"remarks":[{"type":"comment","at":{"key":"k","where":"params"}}]}';
+    const read = JsonCodec.decode(json).node!;
+    expect(read.remarks![0].at).toEqual({ key: 'k' });
+    expect(printJson(read)).toBe(json.replace(',"where":"params"', ''));
+    const sexpr = parseSexpr('(doc (@x :$at (:key "k" :where "params")))', { remarks: true }).node!;
+    expect(sexpr.remarks![0].at).toEqual({ key: 'k' });
+    const stored = patchFromNode({
+      kind: 'patch',
+      children: [{ kind: 'remark', params: { at: '/', remarks: [{ type: 'x', at: { key: 'k', where: 'params' } }] } }],
+    });
+    expect(stored.patch!.ops[0]).toEqual({ op: 'remark', at: [], remarks: [{ type: 'x', at: { key: 'k' } }] });
   });
 });

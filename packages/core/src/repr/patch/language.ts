@@ -13,6 +13,7 @@
 import { defineLanguage, type Fields, type Language, type ParamType } from '../schema/index.js';
 import {
   type Address,
+  anchorOf,
   type Issue,
   isExactAddress,
   isNode,
@@ -282,7 +283,7 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
         else
           list.forEach((r, j) => {
             if (remarkMisfit(r)) bad('A remark', 'children', i, 'params', 'remarks', j);
-            else remarks.push(r as unknown as Remark);
+            else remarks.push({ ...(r as unknown as Remark), at: anchorOf((r as unknown as Remark).at) });
           });
         if (at && Array.isArray(list))
           op = { op: 'remark', at, ...(Array.isArray(path) ? { path: path as TreePath } : {}), remarks };

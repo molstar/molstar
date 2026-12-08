@@ -60,6 +60,7 @@ import {
   KindPattern,
   MaxDepth,
   anchorMisfit,
+  anchorOf,
   type Node,
   parseAddressIn,
   printAddress,
@@ -313,7 +314,7 @@ function remarkOf(s: SNode, path: TreePath, issues: Issue[], data: DataForms): P
       rest.push(item);
       continue;
     }
-    at = s.items[i + 1] && anchorOf(s.items[++i], data);
+    at = s.items[i + 1] && readAnchor(s.items[++i], data);
     if (!at) return bad('`:$at` is head, tail, (:key "k" :where "custom") or (:arg 0)', item.start);
   }
   const fields = pairs(rest, [...path, 'data'], issues, data, (_, offset) => {
@@ -327,13 +328,13 @@ function remarkOf(s: SNode, path: TreePath, issues: Issue[], data: DataForms): P
 }
 
 /** An anchor as `:$at` spells it: `"head"`, `"tail"`, `(:key "k")`, `(:key "k" :where "custom")`, `(:arg 0)`. */
-function anchorOf(s: SNode, data: DataForms): RemarkAnchor | undefined {
+function readAnchor(s: SNode, data: DataForms): RemarkAnchor | undefined {
   const v = named(toValue(s, [], [], data));
   if (v === 'head' || v === 'tail') return v;
   if (!isRecord(v)) return undefined;
   const at: Record<string, unknown> = {};
   for (const k of Object.keys(v)) at[k] = named(v[k]);
-  return anchorMisfit(at) ? undefined : (at as RemarkAnchor);
+  return anchorMisfit(at) ? undefined : anchorOf(at as RemarkAnchor);
 }
 
 /**

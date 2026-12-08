@@ -84,6 +84,7 @@ export {
   type Atom,
   assertKeys,
   anchorMisfit,
+  anchorOf,
   assertPrintable,
   CommentRemark,
   IdHint,

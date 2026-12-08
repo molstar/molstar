@@ -140,6 +140,13 @@ export function remarkMisfit(r: unknown): string | undefined {
 
 const RemarkKeys = new Set(['type', 'text', 'data', 'at']);
 
+/** An anchor in its one spelling: its own fields only, `where` only when `custom` (`params` is the default). */
+export function anchorOf(at: RemarkAnchor): RemarkAnchor {
+  if (typeof at === 'string') return at;
+  if ('arg' in at) return { arg: at.arg };
+  return at.where === 'custom' ? { key: at.key, where: 'custom' } : { key: at.key };
+}
+
 /** Why a value is not a remark's anchor, or undefined. */
 export function anchorMisfit(at: unknown): string | undefined {
   if (at === 'head' || at === 'tail') return undefined;
