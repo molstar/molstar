@@ -37,3 +37,8 @@
   (`ClassedChange.removed`); `KindSpec.ordered` marks kinds whose children's order is meaning.
 - `@molstar/core/util/number`: `float32Text(v)`, a float32 value's shortest decimal text that reads back to the same
   bits (`0.6` for `Math.fround(0.6)`, not `0.6000000238418579`).
+- `@molstar/core/repr`: relative addresses (`.`, `./a`, `../c`), resolved against the node that holds them and followed
+  by moves and renames, kept relative (`AddressPattern.up`, `resolveRelative`, `printPattern`); `parseAddress` reads
+  relative text only when asked (`relative`), so a reader of absolute patterns never sees one; relative address atoms
+  in every codec, under `typed` and in `ref` slots; a stored patch's `at` and `parent` stay absolute. Under `typed`,
+  the words `.` and `..` read as address atoms (a `string` slot still takes them as strings).
