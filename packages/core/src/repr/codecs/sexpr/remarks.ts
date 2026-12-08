@@ -47,7 +47,12 @@ export function placeRemarks(node: Node, which: PrintRemarks): Placed | undefine
   }
   for (const [group, remark, explicit] of groups) {
     // the first plain comment at an anchor shown by place is a `;` run
-    const plain = remark.type === 'comment' && remark.text !== undefined && remark.data === undefined;
+    // a text a `;` line cannot carry (a carriage return) prints as a form
+    const plain =
+      remark.type === 'comment' &&
+      remark.text !== undefined &&
+      remark.data === undefined &&
+      !remark.text.includes('\r');
     const line = plain && !explicit && !group.some((p) => p.line);
     group.push({ remark, line, explicit });
   }

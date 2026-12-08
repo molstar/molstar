@@ -132,4 +132,11 @@ describe('repr/codecs/sexpr: remarks', () => {
       expect(parseSexpr(bad).issues, bad).toEqual([]);
     }
   });
+
+  it('prints a comment a `;` line cannot carry as a form', () => {
+    const node: Node = { kind: 'doc', remarks: [{ type: 'comment', text: 'a\r\nb\rc', at: 'head' }] };
+    const text = printSexpr(node);
+    expect(text).toBe('(@comment "a\\r\\nb\\rc") (doc)');
+    expect(revisionOf(parseSexpr(text, { remarks: true }).node!)).toBe(revisionOf(node));
+  });
 });
