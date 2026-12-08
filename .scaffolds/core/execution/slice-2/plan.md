@@ -109,3 +109,13 @@ merge.
 
 Re-planned 2026-12-08: Gate 0 agreed: the ten questions as recommended, `maxNodes` 10^7 (the authors: "Agree, maxNodes
 10^7"); the design revised by them and moved out of Provisional before its independent review.
+
+Re-planned 2026-12-08: the design's independent review (8 must-fix, 14 should-fix); the authors' eleven calls agreed as
+recommended ("Agree all eleven"): an override patch language relative to the instance (an applied op never targets a
+form); relative addresses based on their holder, `exposes` on the body root, the body root's id required; no ref
+leaving a body and no relative `def` in this slice; `maxNodes` counts placed nodes (10^7, computed without building)
+and a derived depth past `MaxDepth` refused; the expanded hash a cache key only, never stored or pinned; a use's `set`
+one key to merge and diff; the incremental budget relaxed (changed instances rebuilt, the written tree walked once); the
+def resolver in validation and patching; the language names `(exposed …)`; no list shorthand for `exposes`; a
+caller-held cache checked against the call's bounds, keyed by language, two generations. `schema/validate.ts` split
+before DEFS.
