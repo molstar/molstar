@@ -85,8 +85,8 @@ re-exports both at their old paths: a reader of JSON's binary twin needs no io d
   (JSON's plain array) gives the same bytes back.
 - **The tree owns a column it is given** (`toColumn`, `normalize`, the builder, and `applyPatch` for the values and
   nodes a patch carries, hashed as the tree's): no copy is made, its NaNs are made the canonical NaN in place, its hash
-  is cached per column object as a node's is per node, so it is never mutated after. Why: a large column costs no copy,
-  and its hash is computed once.
+  is cached per column object as a node's is per node, so it is never mutated after (a `set-rows` writes a copy,
+  Patches). Why: a large column costs no copy, and its hash is computed once.
 - **One NaN**: every NaN of a float column is the canonical NaN (any payload or sign bit rewritten, `canonicalColumn`,
   once per column, also before hashing and comparing). Why: identity is by bytes, and NaN means missing, one value.
 
@@ -408,7 +408,7 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   root's revision is `repr.patch.stale` (never rebased automatically); else, with `requireBase`, no `base` is
   `repr.patch.base`. `changed` and the result's `revision` are by `revisionOf`: a remark-only patch is a change, not
   already applied.
-- **Seven ops** by address of ids (`[]` the root; a form or `/*` is never a target): `set` and `unset` one key (`where`
+- **Eight ops** by address of ids (`[]` the root; a form or `/*` is never a target): `set` and `unset` one key (`where`
   params by default, or custom; a record param set whole; an equal value, by `sameRevision`, or an absent key is a no-op
   keeping the node; a reserved key `repr.patch.key`); `insert` a node with an id unique among its new siblings at a
   `place` (after a sibling, first with `after: null`, or last); `remove` a subtree; `move` to a parent and place,
@@ -421,10 +421,28 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   is a no-op; a malformed list or path `repr.patch.op`, a path to no node `repr.patch.target`. Every other op keeps a
   node's remarks with their anchors (`set`, `unset`, `move` and its rename); `replace` writes the new node's (a writer
   that keeps them copies them), `remove` takes them with the subtree, a `set` writes those inside its value. No op moves
-  a remark, so every inverse restores them with the rest. On the root: `set`, `unset`, `replace` and `remark` only
-  (`repr.patch.op`). Under a parent with any child without an id, `insert`, `remove` and `move` are
+  a remark, so every inverse restores them with the rest. On the root: `set`, `unset`, `set-rows`, `replace` and
+  `remark` only (`repr.patch.op`). Under a parent with any child without an id, `insert`, `remove` and `move` are
   `repr.patch.unaddressable`: a position after a sibling cannot be restored among siblings with no names, so that parent
   changes by `replace`.
+- **`set-rows`** (`{ at, key, where?, path?, rows, values }`, `patch/rows.ts`) writes some rows of a column, its length
+  kept: the column at `key`, or with `path` one inside its value (a table's or record's, through records and lists,
+  never a node); `rows` a range `{ from, count }` or sorted unique `{ rows: Int32Array }`; `values` one a row in their
+  order, a column of the column's element type. A category takes a category's values and its dictionary is made
+  canonical again (O(rows of the column)); written floats' NaN is the canonical NaN. `repr.patch.rows`: no column there,
+  another element type, a row out of the column, rows not sorted and unique, values of another length; malformed rows, a
+  path or values not a column (without a language) `repr.patch.op`. A length change, or another element type, is a `set`
+  of the whole column. Why: a few rows of a large column travel as those rows, and their inverse as the rows
+  overwritten. Its inverse is a `set-rows` at the same rows with the values it overwrote. A `set-rows` whose rows
+  already hold its values (by bytes, NaN canonical: -0 is not 0) is a no-op: no copy, no inverse.
+  - **Copy once a patch**: the first `set-rows` of a patch on a column copies it into the draft (the tree never mutates
+    a column it owns); its later ones write that copy. The copy stays out of the caches until it is the tree's: a
+    `finalize` of its node or above (a `replace` or `remove` above it, a move's height check, the end), or a `set` or
+    `unset` of its key, seals it (the op reads it whole, hashes or keeps it), and a later `set-rows` copies again. Why:
+    hashes are cached per column object, and one taken before a write would stay wrong for good.
+  - **Cost**: an apply pays a copy, the new column's hash, and a compare only when the hashes agree (`changes()`): 1,000
+    rows into a 10^7-row float32 column, dense or sparse, about 23 ms (a copy 1 ms, a hash 22 ms, a compare 39 ms),
+    against 22–36 ms for a whole `set` of the same rows plus the writer's copy (`rows.heavy.test.ts`).
 - **All or nothing** (`patch/work.ts`): a draft over the root holds the nodes along the touched paths, each knowing its
   origin (the old root's node and address, or made). Every op is checked whole before it changes anything, and the first
   refused op refuses the patch: the caller's root is never touched. `finalize` shares every untouched subtree. Bounds:
@@ -437,7 +455,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **With a language** (`ApplyOptions.language`, slots through `validate.languages`), in order after the ops (refs
   following, the index and link integrity run without one too, on address atoms):
   - **Normalization** of what the patch made: an inserted or replaced node by `normalize`, a `set` value against its
-    kind's param by `normalizeValue`. It costs what the patch made. Without a language nothing is normalized.
+    kind's param by `normalizeValue`, a `set-rows`'s values by the column declared at its key and path (a plain list to
+    its typed array; a category's missing values typed, for validation to say). It costs what the patch made. Without a
+    language nothing is normalized.
   - **Refs follow a move or a rename**, op by op, so a ref an earlier op wrote follows a later move. A ref is an address
     atom anywhere (params, custom data, `any`, lists, records, maps, tables, data forms' args and slots), with or
     without a language; and, with one, an address string in a value typed `ref` (not with `in`) in params, inside lists,
@@ -491,9 +511,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     `scale.test.ts`'s spec (0.25 against 0.24 ms).
   - **Validation** (`validateChanges` in `repr/schema`, on the net `Changes`): a made node whole (its subtree, kept
     children under a changed kind included, its parent rule, a root's kind); a node whose params changed, for the
-    changed keys and that no unset key is required; a moved node, for its parent rule; a changed child list, for the
-    uniqueness of the ids the change brought. A path copy is checked for nothing, so an error present before is never
-    reported again and only what the patch introduced refuses it.
+    changed keys and that no unset key is required (a key `set-rows` alone changed: its written rows only, never the
+    whole column, a category's missing values by row; a table's key column, the whole table); a moved node, for its
+    parent rule; a changed child list, for the uniqueness of the ids the change brought. A path copy is checked for
+    nothing, so an error present before is never reported again and only what the patch introduced refuses it.
   - **Link integrity**, the old root against the new, never op by op, with or without a language (without one, of atoms
     only: setting a dangling atom is refused unless `allowDangling`). Read through the apply's index: the refs the ops
     wrote, made or rewrote, and the old root's under an address the patch changed (removed, made, moved from or to). A
@@ -515,11 +536,14 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   and `children` in the new root, `removed` in the old (the top of each removed subtree, and a node moved into it from
   elsewhere at its own old address), `moved` from old to new; a made node is not also in `params` or `children`; a node
   removed after other ops changed it is only in `removed`; a reorder is in `children` only; ref rewrites are `params`
-  (or custom keys). A rewrite no key names (in a node's args, or in a node without an address) is an entry at the
-  nearest addressed node with no keys, unless that node has one already. `remarks` (absent when none): the nodes not
-  made whose remark list changed, in the new root, `{ at }` or `{ at, path }` for a node in its values (a `set` that
-  changed only the remarks inside a value: `[where, key]`; a remark op's path into a key a later `set` or `unset` wrote
-  is not one). Nothing else moves for a remark-only patch: validation, link integrity and the validators see no change.
+  (or custom keys). A key `set-rows` alone changed has `rows` in its entry (`ParamChange.rows`, `ColumnRows` a column:
+  its key, path, and the union of the rows written, by `OrderedSet` inside the apply, as a range or sorted rows); a key
+  an op set, unset or rewrote whole, before or after, is in `keys` alone. A rewrite no key names (in a node's args, or
+  in a node without an address) is an entry at the nearest addressed node with no keys, unless that node has one
+  already. `remarks` (absent when none): the nodes not made whose remark list changed, in the new root, `{ at }` or
+  `{ at, path }` for a node in its values (a `set` that changed only the remarks inside a value: `[where, key]`; a
+  remark op's path into a key a later `set` or `unset` wrote is not one). Nothing else moves for a remark-only patch:
+  validation, link integrity and the validators see no change.
 - **The inverse's restoring sets**: every ref the inverse's moves would take along without the forward patch having
   rewritten it gets a `set` of its key's old value at the end of the inverse. Each ref is followed from where the
   inverse has it (the new root, the op restoring its key, or the content a remove or replace restores, by lineage)
@@ -552,16 +576,18 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **The patch as a tree** (`patch/language.ts`): `patchToNode` lays a patch out as `(patch :base … op …)`, one child per
   op, `at` and `parent` plain address strings, a place as `:after id`, `:first true` or `:last true`, an embedded node a
   slot; `(remark :at … :path [...] :remarks [...])`, each remark a record (`type`, `text`, `data`, `at`), both `any` (a
-  stored remark op's `at` follows renames as any op's; its remarks are no refs, with a language).
-  `patchLanguage(language)` describes it for a language (memoized; id `<id>.patch`, embedded nodes slots of the
-  language); `AnyPatchLanguage` over none (embedded nodes `any`). `patchFromNode` reads it back, a malformed op
-  `repr.patch.op` at its path.
+  stored remark op's `at` follows renames as any op's; its remarks are no refs, with a language);
+  `(set-rows :at … :key … :from … :count … :values …)` or `:rows (:$column int32 …)` (a list of integers read as one),
+  `:where`, `:path` and `:values` (a column or a plain list) `any`. `patchLanguage(language)` describes it for a
+  language (memoized; id `<id>.patch`, embedded nodes slots of the language); `AnyPatchLanguage` over none (embedded
+  nodes `any`). `patchFromNode` reads it back, a malformed op `repr.patch.op` at its path.
 - **The conformance suite** (`patch/conformance.ts`, `@molstar/core/repr/patch/conformance`; the atom cases in
-  `conformance-atoms.ts`): `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with a
-  language is written as text reads and checked on its roots normalized (a ref slot's address string its atom). It
-  checks the result and its codes as expected, the root by hash, the `changes`, `inverseNeeds` and `refs` where a case
-  gives them, the caller's root unchanged, and every inverse giving the root back applied with its `inverseNeeds` only
-  (the case's allowances stripped). A language runs it with its own cases.
+  `conformance-atoms.ts`, `set-rows`'s in `conformance-rows.ts`: every element type dense and sparse, paths, refusals):
+  `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with a language is written as text
+  reads and checked on its roots normalized (a ref slot's address string its atom). It checks the result and its codes
+  as expected, the root by hash, the `changes`, `inverseNeeds` and `refs` where a case gives them, the caller's root
+  unchanged, and every inverse giving the root back applied with its `inverseNeeds` only (the case's allowances
+  stripped). A language runs it with its own cases.
 
 ## Merge
 
@@ -607,6 +633,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `[]`), `ours` empty, `theirs` every change left out, `issues` the refusal's; `partial` ours.
 - **Issues**: the apply's warnings (dangling refs kept under `allowDangling`), and without a language
   `repr.patch.unvalidated` (an info): nothing was normalized or validated, and only atoms were rewritten.
+- **Columns as keys**: `diff` writes a changed column as a whole `set` (never a `set-rows`), so `merge3` sees one key:
+  two different writes of a column conflict as any `set`, even on disjoint rows. Why: a row-wise merge waits for
+  collaboration on columns to need it.
 - **Rebase**: a stale patch `p` made on `base` is `merge3(base, current, applyPatch(base, p, options).root, options)`,
   the same options on both, so `p`'s moves rewrite refs as they would have. The host's opt-in; `repr` has no helper.
 
@@ -629,7 +658,9 @@ reports the time against hashing both trees and a pair with remarks, unasserted)
 (without a language, and with one on valid trees with dangling and rebinding allowed, and over trees with remarks); the
 child index; no change decided by revision at each site. Refs as atoms, with and without a language: normalization and
 the codecs' plain refs, the index, rewrites (custom data, `any`, data forms' args) and their inverses, link integrity
-and merge. Merge: its laws as seeded property tests (`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)`
-is `y`, symmetry without conflicts up to one-side siblings' order, every `partial` valid; by revision over trees with
-remarks), every conflict kind both ways round, dependents, placement, orders, `invalid`, a rebase, and its result
-consumed by `applyPatch` and `diff`.
+and merge. `set-rows`: its conformance cases, copy once (hashed and compared between ops), the no-op, normalization,
+validation of the written rows, `ColumnRows`, its patch tree through every codec, and 1,000 rows into a 10^7-row column
+(heavy, against a copy, a hash and a compare of the column; 10^4 rows quick). Merge: its laws as seeded property tests
+(`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without conflicts up to one-side
+siblings' order, every `partial` valid; by revision over trees with remarks), every conflict kind both ways round,
+dependents, placement, orders, `invalid`, a rebase, and its result consumed by `applyPatch` and `diff`.
