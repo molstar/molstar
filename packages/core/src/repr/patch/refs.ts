@@ -147,10 +147,11 @@ export function movedBack(a: Address, moves: readonly { readonly from: Address; 
 }
 
 /**
- * A ref as `rewriteRef` gives it, and a relative one from its holder's address before the move to after it: unchanged
- * while it names the same node from where its holder is now (the two moved together), else the relative address from
- * the holder to where its target is now (kept relative), the addresses nested in its forms rewritten as a ref's. A
- * relative ref with no holder before or after is unchanged: it names nothing.
+ * A ref as `rewriteRef` gives it, and a relative one from its holder's address before the move to after it. When
+ * exactly one of its holder and its target is under `from` (they move apart), it is the minimal relative address from
+ * the holder to where its target is now; when both or neither is, it is unchanged while it names the same node from
+ * where its holder is now, else that minimal address. The addresses nested in its forms are rewritten as a ref's. So a
+ * move and its reverse give a minimal ref back as it was. A relative ref with no holder before or after is unchanged.
  */
 export function rewriteRefAt(
   value: RefValue,
@@ -163,12 +164,16 @@ export function rewriteRefAt(
   if (!p) return rewriteRef(value, from, to);
   const was = before && resolveRelative(p, before).pattern;
   if (!was || !after) return value;
-  const target = moved(idRun(was.segments), from, to);
+  const run = idRun(was.segments);
+  const apart = isUnder(before, from) !== isUnder(run, from);
+  const target = moved(run, from, to);
   const own = idRun(p.segments).length;
   const nested = nestedRewriter(from, to);
   const rest = p.segments.slice(own).map((s) => (typeof s === 'string' ? s : nested.form(s)));
-  const now = resolveRelative(p, after).pattern;
-  if (now && sameAddress(idRun(now.segments), target) && !nested.changed) return value;
+  if (!apart && !nested.changed) {
+    const now = resolveRelative(p, after).pattern;
+    if (now && sameAddress(idRun(now.segments), target)) return value;
+  }
   let common = 0;
   while (common < after.length && common < target.length && after[common] === target[common]) common++;
   const pattern: AddressPattern = {
@@ -176,7 +181,9 @@ export function rewriteRefAt(
     subtree: p.subtree,
     up: after.length - common,
   };
-  return typeof value === 'string' ? printPattern(pattern) : addressAtomOf(pattern);
+  const text = printPattern(pattern);
+  if (text === (typeof value === 'string' ? value : value.text)) return value;
+  return typeof value === 'string' ? text : addressAtomOf(pattern);
 }
 
 /** A ref's pattern when it is relative (an atom's, or a string's read as one), else undefined. */

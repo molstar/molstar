@@ -421,7 +421,8 @@ function restoringSets(
         op.value,
         (rel, value, step) => {
           const run = live.runOf(value, holding, d.oldAddress, rel, step);
-          const holder = holderOf(holding, d.oldAddress, rel);
+          // a stored op's value: its op's holder (the old root's walk: where the inverse leaves it)
+          const holder = step ? step.holder : holderOf(holding, d.oldAddress, rel);
           if (run)
             sites.push({ value, run, step, expected: valueAtPath(d.origin, rel), ...(holder ? { holder } : {}) });
         },
@@ -434,7 +435,7 @@ function restoringSets(
       restored(work, m.draft, (node, origin, at) => {
         oldPass.walkNode(node, (rel, value, step) => {
           const run = live.runOf(value, node, at, rel, step);
-          const holder = holderOf(node, at, rel);
+          const holder = step ? step.holder : holderOf(node, at, rel);
           const site = { value, run: run!, step, expected: valueAtPath(origin, rel), ...(holder ? { holder } : {}) };
           if (run) put(at, siteKey(rel), { pos, sites: [site] });
         });
@@ -474,7 +475,12 @@ function restoringSets(
         const k = s.rel.join('\u0000');
         if (set.has(k)) continue;
         set.add(k);
-        const holder = owner === h ? holderOf(h.origin, h.oldAddress, s.rel) : undefined;
+        // where the inverse leaves the holder: a stored op's, back through the moves
+        const holder = s.step
+          ? s.step.holder && movedBack(s.step.holder, work.moves)
+          : owner === h
+            ? holderOf(h.origin, h.oldAddress, s.rel)
+            : undefined;
         put(owner.oldAddress, owner === h ? key : ReplaceKey, {
           pos: -1,
           sites: [
