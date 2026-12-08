@@ -90,10 +90,13 @@ export interface DefSkeleton {
   readonly exposeIssues: ReadonlyMap<string, string>;
 }
 
-/** What a use's `def` names, read at its place: a def, or why not. */
+/**
+ * What a use's `def` names, read at its place: a def, or why not (`spelling`: no address, said by its type; `form`: a
+ * subtree or a form, not a plain address of one node).
+ */
 export type DefLookup =
   | { readonly def: Node; readonly address: Address }
-  | { readonly problem: 'outward' | 'relative' | 'spelling' | 'unresolved' };
+  | { readonly problem: 'outward' | 'relative' | 'spelling' | 'form' | 'unresolved' };
 
 /** What an override's address names in an instance: an id path, nothing, or why it names no node it may. */
 export type OverrideTarget =
@@ -165,14 +168,15 @@ export class Skeletons {
    */
   defOf(use: Node, holder: Address | undefined, inBody: boolean): DefLookup {
     const p = addressValue(use.params ? own(use.params, this.d.keys.def) : undefined);
-    if (!p || p.subtree) return { problem: 'spelling' };
+    if (!p) return { problem: 'spelling' };
+    if (p.subtree) return { problem: 'form' };
     let pattern: AddressPattern | undefined = p;
     if (p.up !== undefined) {
       if (inBody) return { problem: 'outward' };
       pattern = resolveRelative(p, holder).pattern;
       if (!pattern) return { problem: 'relative' };
     }
-    if (pattern.segments.some((s) => typeof s !== 'string')) return { problem: 'spelling' };
+    if (pattern.segments.some((s) => typeof s !== 'string')) return { problem: 'form' };
     const def = findDef(this.d, this.root, pattern, this.lookup);
     if (!def) return { problem: 'unresolved' };
     const address = pattern.segments as Address;
@@ -332,7 +336,7 @@ export class Skeletons {
   }
 
   /**
-   * The nodes placed at a skeleton (_spec/definitions.md "Bounded"): itself, its slots and its children's, a shared
+   * The nodes placed at a skeleton (_spec/schema.md "Definitions", The instance skeleton): itself, its slots and its children's, a shared
    * instance once at every place; computed by sums over the distinct nodes, never by materializing, and counting
    * stops one past `maxNodes`.
    */

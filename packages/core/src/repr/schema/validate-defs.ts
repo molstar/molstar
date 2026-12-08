@@ -36,7 +36,7 @@ import {
   typeFits,
 } from './definitions.js';
 import type { Fields, KindSpec, Language, ParamSpec, ParamType } from './language.js';
-import { OpKinds, overrideLanguage } from './ops.js';
+import { OpKinds, overrideForm, overrideLanguage, readIdOps } from './ops.js';
 import { type SkeletonNode, Skeletons } from './skeleton.js';
 import { typeName } from './type-names.js';
 
@@ -220,7 +220,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
    * Link integrity).
    */
   function relativeRef(v: Value): boolean {
-    // a use's overrides stay inside its instance, inside a body or not (_spec/definitions.md "Relative addresses")
+    // a use's overrides stay inside its instance, inside a body or not (_spec/README.md "Addresses")
     const inst = c.instance();
     const b = inst ? undefined : c.body();
     const p = b || inst ? addressValue(v) : undefined;
@@ -383,6 +383,8 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
           undefined,
           ...where,
         );
+      else if (found.problem === 'form')
+        c.report('repr.schema.ref.address', 'A def is named by a plain address of one node', '/defs/g', ...where);
       else if (found.problem === 'unresolved')
         c.report('repr.schema.def.unresolved', 'Its definition is found nowhere', undefined, ...where);
       return;
@@ -432,6 +434,8 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     args(n, found.def, holder, inBody);
     let atOp = false;
     const placed = sk().place(n, holder, inBody, undefined, (index, key, issue, message) => {
+      // a malformed address is said by its form, with or without an instance (overrides)
+      if (issue === 'op') return;
       if (issue === 'nodes') atOp = true;
       c.report(
         IssueCodes[issue],
@@ -463,7 +467,8 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
   /**
    * A use's overrides (_spec/schema.md "Parameters inside a body"): the patch and its ops by the override language,
    * their values and embedded nodes by this one, each at the node it writes (holes in a body's parameters, relative
-   * refs kept inside the body).
+   * refs kept inside the body), their addresses by their form (_spec/definitions.md "The surface", a malformed one
+   * `repr.patch.op`), an instance or none.
    */
   function overrides(
     spec: ParamSpec | undefined,
@@ -481,6 +486,8 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
       if (set.kind !== 'patch') return c.report('repr.schema.slot.kind', 'Not a kind this slot takes', 'patch', 'kind');
       if (set.id !== undefined) c.report('repr.schema.id.forbidden', 'patch takes no id', undefined, 'id');
       at(['params'], () => c.fields({}, set.params ?? {}, 'param', o.id));
+      // the ops' addresses by their form: it needs no instance, so an unresolved use's are read too
+      const read = new Map(readIdOps(set).map((o) => [o.index, o]));
       (set.children ?? []).forEach((op, i) =>
         at(['children', i], () => {
           const kind = own(o.kinds, op.kind);
@@ -509,6 +516,12 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
               c.at(['params', 'node'], undefined, () => c.node(lang, node, undefined, a || undefined));
             }
           });
+          const ids = read.get(i);
+          for (const key of ['at', 'parent'] as const) {
+            const p = ids?.[key];
+            const f = p && overrideForm(d.exposed, p);
+            if (f && 'malformed' in f) c.report('repr.patch.op', f.malformed, undefined, 'params', key);
+          }
         }),
       );
     });

@@ -21,7 +21,7 @@ import { bodyAt } from './validate-defs.js';
 
 type Check = ReturnType<typeof checker>;
 
-/** A root's checker, shared by every node checked in it: the defs' skeletons are built once a root (D1, once a def). */
+/** A root's checker, shared by every node checked in it: the defs' skeletons are built once a root, once a def. */
 function checkerOf(language: Language, root: Node, options: ValidateOptions): Check {
   const c = checker(language, options);
   c.setTree(root);
