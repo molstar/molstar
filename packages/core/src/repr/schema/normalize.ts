@@ -31,7 +31,7 @@ import {
 } from '../tree/index.js';
 import { addressAtomOf } from '../tree/address.js';
 import { quantityText, readQuantity } from '../tree/atoms.js';
-import { isAddressAtom, isQuantity, isSym, sym } from '../tree/values.js';
+import { isAddressAtom, isAtomObject, isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
 import { categoryNames, unionMember, type ValidateOptions, validate, validateValue } from './validate.js';
 
@@ -227,7 +227,8 @@ export function validateAndNormalize(
  * declared plain `ref` params: each container (a params record, a table, a list, a data form's args) with the keys or
  * indices that hold one. A codec writes a column there as a plain array and an address atom as its text (normalization
  * types both on read), and tags every other one (`$column`, `$addr`), so one in `custom`, an `any` param or an
- * undeclared table column comes back typed (_spec/README.md "Codecs").
+ * undeclared table column comes back typed (_spec/README.md "Codecs"). An atom in a union is plain only where the union
+ * reads its text back as a plain ref; a container an untyped place reaches too (one object shared) has no plain place.
  */
 export type ColumnPlaces = WeakMap<object, Set<string | number>>;
 
@@ -239,13 +240,26 @@ export function declaredColumnPlaces(language: Language, root: Node, options: No
     if (!keys) places.set(container, (keys = new Set()));
     keys.add(key);
   };
+  // the containers an untyped position reaches (custom data, `any`, an undeclared param or arg): one also held by a
+  // declared place is shared, and a codec writes it once for both, so it is tagged (its marks dropped at the end)
+  const untyped: object[] = [];
+  const seen = new WeakSet<object>();
+  function loose(v: Value | undefined) {
+    if (v === null || typeof v !== 'object' || isAtomObject(v) || isColumn(v) || seen.has(v)) return;
+    seen.add(v);
+    untyped.push(v);
+    if (Array.isArray(v)) for (const x of v) loose(x);
+    else for (const k of Object.keys(v)) loose((v as Record<string, Value>)[k]);
+  }
 
   function node(lang: Language, n: Node) {
     const spec: KindSpec | undefined = own(lang.kinds, n.kind);
-    if (spec?.params && n.params) record(spec.params, n.params);
-    if (spec?.data && n.args) {
-      const specs = spec.data.args;
+    if (n.params) record(spec?.params ?? {}, n.params);
+    if (n.custom) loose(n.custom);
+    if (n.args) {
+      const specs = spec?.data?.args ?? [];
       if (specs.length) n.args.forEach((v, i) => value(specs[Math.min(i, specs.length - 1)], v, n.args!, i));
+      else n.args.forEach(loose);
     }
     for (const c of n.children ?? []) node(lang, c);
   }
@@ -253,7 +267,11 @@ export function declaredColumnPlaces(language: Language, root: Node, options: No
   function record(specs: Fields, values: Readonly<Record<string, Value>>) {
     for (const key of Object.keys(values)) {
       const spec = own(specs, key);
-      if (spec && values[key] !== undefined && needs(spec)) value(spec, values[key], values, key);
+      const v = values[key];
+      if (v === undefined) continue;
+      if (!spec) loose(v);
+      else if (needs(spec)) value(spec, v, values, key);
+      else if (holdsAny(spec)) loose(v);
     }
   }
 
@@ -265,15 +283,24 @@ export function declaredColumnPlaces(language: Language, root: Node, options: No
       case 'ref':
         if (t.in === undefined && isAddressAtom(v)) mark(container, key);
         return;
+      case 'any':
+        loose(v);
+        return;
       case 'table':
       case 'record':
         if (isRecord(v)) record(t.type === 'table' ? t.columns : t.fields, v);
         return;
       case 'list':
-        if (Array.isArray(v) && needs(t.of)) v.forEach((x, i) => value(t.of, x, v, i));
+        if (Array.isArray(v)) {
+          if (needs(t.of)) v.forEach((x, i) => value(t.of, x, v, i));
+          else if (holdsAny(t.of)) loose(v);
+        }
         return;
       case 'map':
-        if (isRecord(v) && needs(t.of)) for (const k of Object.keys(v)) value(t.of, v[k], v, k);
+        if (isRecord(v)) {
+          if (needs(t.of)) for (const k of Object.keys(v)) value(t.of, v[k], v, k);
+          else if (holdsAny(t.of)) loose(v);
+        }
         return;
       case 'union': {
         if (isAddressAtom(v)) {
@@ -286,6 +313,7 @@ export function declaredColumnPlaces(language: Language, root: Node, options: No
           ? t.of.find((x) => x.type === 'column' && x.of === columnType(v as Column))
           : t.of.find((x) => needs(x) && validateValue(x, v, { languages: resolve, maxIssues: 1 }).length === 0);
         if (m) value(m, v, container, key);
+        else if (t.of.some(holdsAny)) loose(v);
         return;
       }
       case 'node': {
@@ -297,5 +325,36 @@ export function declaredColumnPlaces(language: Language, root: Node, options: No
   }
 
   node(language, root);
+  for (const c of untyped) places.delete(c);
   return places;
+}
+
+/** Whether values of a type may hold an `any` (a value no type reads): containers of one. */
+const HoldsAny = new WeakMap<object, boolean>();
+function holdsAny(t: ParamType): boolean {
+  let h = HoldsAny.get(t);
+  if (h !== undefined) return h;
+  HoldsAny.set(t, false); // a recursive type is cut here
+  switch (t.type) {
+    case 'any':
+      h = true;
+      break;
+    case 'list':
+    case 'map':
+      h = holdsAny(t.of);
+      break;
+    case 'record':
+      h = Object.values(t.fields).some(holdsAny);
+      break;
+    case 'table':
+      h = true; // its undeclared columns are untyped
+      break;
+    case 'union':
+      h = t.of.some(holdsAny);
+      break;
+    default:
+      h = false;
+  }
+  HoldsAny.set(t, h);
+  return h;
 }

@@ -281,8 +281,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **Where an atom is plain**: the same places mark an address atom in a declared plain `ref` slot
   (`declaredColumnPlaces`, a list's, record's, union's or table's included): JSON writes its text as a plain string, the
   S-expression printer a word (Atoms' spelling), and normalization makes it the atom again. Everywhere else, and without
-  a language, it is tagged. MessagePack takes no language and always tags it (`0x1d`); so do archives (read back with no
-  language).
+  a language, it is tagged: in a union whose member for its text is not a plain ref (a `string` first), and in a
+  container an untyped place (custom, `any`, an undeclared param or arg) holds too, the same object (a codec writes it
+  once; a column there is tagged too). MessagePack takes no language and always tags it (`0x1d`); so do archives (read
+  back with no language).
 - **JSON** (`codecs/json`): `{ kind, id?, params?, custom?, children?, args? }`; atoms JSON lacks as
   `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`; the atom objects `{ "$sym": "a" }`,
   `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }`, `{ "$bytes": "<base-64>" }`
