@@ -106,3 +106,6 @@ language's stored patches). None writes `../`, a `def` passed as an argument, or
 As slice-1's, with its fold-back: each lane's conformance cases, a seeded property test per mechanism with its medium
 sweep and an independent oracle, the heavy rows above, and the whole workspace's quick and medium lanes at each
 merge.
+
+Re-planned 2026-12-08: Gate 0 agreed: the ten questions as recommended, `maxNodes` 10^7 (the authors: "Agree, maxNodes
+10^7"); the design revised by them and moved out of Provisional before its independent review.

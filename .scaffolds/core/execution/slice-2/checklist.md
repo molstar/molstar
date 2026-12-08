@@ -1,7 +1,7 @@
 # Checklist: slice-2
 
 <!-- Stage 0: the design settled -->
-- [ ] GATE 0: the plan's questions answered against a language's cases; [definitions](../../design/definitions.md) out of Provisional (the authors' words in the tick's commit)
+- [x] GATE 0: the plan's questions answered against a language's cases; [definitions](../../design/definitions.md) out of Provisional (the authors' words in the tick's commit) ("Agree, maxNodes 10^7", 2026-12-08)
 - [ ] the design's independent review against `repr`'s spec and code, its findings fixed in the design
 
 <!-- Stage 1: addresses -->

@@ -4,8 +4,8 @@ Branch: `core/scaffold` (slice-1's integration branch, at its close)
 
 ## Where it stands
 
-Drafted at slice-1's close (2026-12-08): the plan, its loop with slice-1's fold-back applied, this checklist. Gate 0
-waits for a language on the tree that writes definitions.
+Gate 0 agreed (2026-12-08, "Agree, maxNodes 10^7"): the definitions design revised by its ten answers, then its
+independent review; SPLIT running on `core/split`.
 
 ## In progress
 
@@ -13,11 +13,11 @@ waits for a language on the tree that writes definitions.
 
 ## Next
 
-1. Gate 0: the plan's six questions, read against that language's cases.
+1. The design revised and reviewed; then RELATIVE, DEFS, EXPAND.
 
 ## Blockers and open questions
 
-- Which language's cases Gate 0 reads (the plan's question 6).
+- None.
 
 ## Verify
 
