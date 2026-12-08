@@ -10,15 +10,15 @@ Stage 1 merged (ATOMS, REFS, REMARKS) and GATE 1 passed, `hashNode` at +2.4 % ac
 
 ## In progress
 
-- 2026-12-08: CBOR part 2 (items 4–7), strong (Opus), `briefs/cbor.md`, worktree `.claude/worktrees/core-cbor`,
-  branch `core/cbor`, `core/scaffold` merged into it.
-- 2026-12-08: ROWS, strong (Opus), `briefs/rows.md`, worktree `.claude/worktrees/core-rows`, branch `core/rows`.
+- 2026-12-08: ROWS built (8 commits on `core/rows`), its review by a fresh strong agent running.
+- 2026-12-08: STORED, strong (Opus), `briefs/stored.md`, worktree `.claude/worktrees/core-stored`, branch `core/stored`,
+  `sexpr.ts` split first.
+- CBOR merged (cc27c5be3).
 
 ## Next
 
-1. Each lane's review (a fresh strong agent), its fixes, the merge, the changelog entry; CBOR's tag block checked free
-   in the IANA registry and the package's exports.
-2. STORED when the first lane merges; CLASSES after ROWS; GATE 2.
+1. ROWS's fixes and merge (CBOR added to `rows-tree.test.ts`'s codecs); then CLASSES.
+2. STORED's review, fixes, merge; GATE 2 with the workspace's quick and medium lanes.
 
 ## Blockers and open questions
 

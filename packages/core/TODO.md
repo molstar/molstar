@@ -26,3 +26,10 @@ The decisions still open. One entry each, with a pointer; an entry leaves when i
 - **Other aligners.** `algorithms/sequence/needleman-wunsch.ts` (`globalAlign`) is used by `@molstar/model` (`align`:
   SEQRES mapping, superposition) and Seq\*'s examples. A multiple-sequence aligner (the removed Seq\*'s biomsa, Myers)
   comes here when a Mol\* package needs one, with its test and `VENDORED.md` notes.
+
+## Repr (`src/repr`, [\_spec](src/repr/_spec/README.md))
+
+- **A plain-value hook for CBOR's category column.** A reader of plain values gets the typed-array tags from
+  `data/cbor`'s `cborColumnDecoder`, but the category column is the tree codec's tag (its block's `+4`), so it reads as
+  a `CborTag`. MessagePack's `msgPackColumnDecoder` reads its category extension; a CBOR counterpart needs the block's
+  base as an argument. Added when a reader of records in CBOR needs it.
