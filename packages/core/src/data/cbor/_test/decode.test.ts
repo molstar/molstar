@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { itWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import { CborError, type CborErrorKind, type CborTagDecoder, decodeCbor } from '../decode.js';
 import { CborSimple, CborTag, encodeCbor } from '../encode.js';
@@ -131,6 +132,25 @@ describe('decodeCbor', () => {
     expect(decode('3b001fffffffffffff')).toBe(-(2n ** 53n));
     expect(decode('c240')).toBe(0n);
     expect(decode('c35f4101ff')).toBe(-2n);
+  });
+
+  // linear in the bignum's bytes: built bytewise with shifts it was quadratic (400 KB: 15 s)
+  itWithin('reads a 100 KB bignum, both signs', (within) => {
+    const n = 100_000;
+    const magnitude = Uint8Array.from({ length: n }, (_, i) => (i * 131 + 7) & 255);
+    const digits = Buffer.from(magnitude).toString('hex');
+    const head = Uint8Array.of(0x5a, 0, 0, 0, 0);
+    new DataView(head.buffer).setUint32(1, n);
+    for (const [tag, expected] of [
+      [0xc2, BigInt(`0x${digits}`)],
+      [0xc3, -1n - BigInt(`0x${digits}`)],
+    ] as const) {
+      const input = new Uint8Array(1 + head.length + n);
+      input[0] = tag;
+      input.set(head, 1);
+      input.set(magnitude, 1 + head.length);
+      expect(within(100, () => decodeCbor(input))).toBe(expected);
+    }
   });
 
   it('skips the self-describe tag, at the top and inside', () => {

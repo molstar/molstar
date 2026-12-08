@@ -295,13 +295,17 @@ function map(s: CborState, at: number, n: number): Record<string, unknown> {
   return out;
 }
 
+const HexByte = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+
 function bignum(s: CborState, at: number, negative: boolean): bigint {
   need(s, s.offset, 1);
   const b = s.buffer[s.offset];
   if (b >> 5 !== 2) fail('tag', at, `A bignum (tag ${negative ? 3 : 2}) over no byte string`);
   const bytes = byteString(s, s.offset, argument(s, b & 31), true);
-  let n = 0n;
-  for (let i = 0; i < bytes.length; i++) n = (n << 8n) | BigInt(bytes[i]);
+  // by its hex digits, in linear time (bytewise shifts are quadratic)
+  const digits: string[] = new Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) digits[i] = HexByte[bytes[i]];
+  const n = bytes.length ? BigInt(`0x${digits.join('')}`) : 0n;
   return negative ? -1n - n : n;
 }
 
