@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
-import { applyPatch, type SetRowsOp } from '../../patch.js';
+import { describe, expect, it, vi } from 'vitest';
+import { applyPatch, type Op, type SetRowsOp } from '../../patch.js';
 import { CategoryColumn, categoryColumn, type Node, revisionOf } from '../../tree/index.js';
 import { checkPatches, PatchCases } from '../conformance.js';
 
@@ -155,5 +155,53 @@ describe('repr/patch: set-rows', () => {
         ['repr.patch.rows', ['children', 0, 'params', 'values']],
       ]);
     }
+  });
+
+  it('copies a column once a patch: two writes, a set of another key or a move between them', () => {
+    const n = 50;
+    /** Whole-column copies of an n-row int32 column while `f` runs. */
+    const copies = (f: () => void) => {
+      let k = 0;
+      const slice = Int32Array.prototype.slice;
+      const spy = vi.spyOn(Int32Array.prototype, 'slice').mockImplementation(function (this: Int32Array, ...a) {
+        if (!a.length && this.length === n) k++;
+        return slice.apply(this, a);
+      });
+      try {
+        f();
+      } finally {
+        spy.mockRestore();
+      }
+      return k;
+    };
+    const w = (at: string[], from: number): SetRowsOp => ({
+      op: 'set-rows',
+      at,
+      key: 'c',
+      rows: { from, count: 1 },
+      values: Int32Array.of(-1),
+    });
+    const root = (): Node => ({
+      kind: 'doc',
+      children: [
+        { kind: 'box', id: 'a', params: { c: new Int32Array(n) } },
+        { kind: 'box', id: 'b' },
+      ],
+    });
+    const run = (ops: Op[]) => {
+      const r = applyPatch(root(), { ops });
+      expect(r.ok && r.changed).toBe(true);
+    };
+    expect(copies(() => run([w(['a'], 0), w(['a'], 1)]))).toBe(1);
+    expect(copies(() => run([w(['a'], 0), { op: 'set', at: ['a'], key: 'k', value: 1 }, w(['a'], 1)]))).toBe(1);
+    expect(
+      copies(() =>
+        run([w(['a'], 0), { op: 'move', at: ['a'], parent: ['b'], place: { last: true } }, w(['b', 'a'], 1)]),
+      ),
+    ).toBe(1);
+    // a set of the key reads it whole: the next write copies again
+    expect(
+      copies(() => run([w(['a'], 0), { op: 'set', at: ['a'], key: 'c', value: new Int32Array(n) }, w(['a'], 1)])),
+    ).toBe(2);
   });
 });

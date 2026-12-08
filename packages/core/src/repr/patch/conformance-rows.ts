@@ -9,6 +9,7 @@
 // column in a patch, a whole `set` before and after, and every refusal; each case's inverse is checked by the suite.
 
 import {
+  address,
   type Column,
   categoryColumn,
   columnConstructor,
@@ -174,6 +175,108 @@ export function rowCases({ lang, box, doc, no }: CaseKit): PatchCase[] {
       options: lang,
       expect: { ok: true, root: doc(undefined, box('a', { cols: col('float32', [1, 2, 4]) })) },
     },
+  );
+
+  // with other ops: a remove, a move between writes, a rename a ref in the key follows, a remark into the key, and one
+  // column object at two places
+  const i32 = (...x: number[]) => col('int32', x);
+  const at = (path: string[], from: number, v: number, inner?: (string | number)[]): SetRowsOp => ({
+    op: 'set-rows',
+    at: path,
+    key: 'c',
+    ...(inner ? { path: inner } : {}),
+    rows: { from, count: 1 },
+    values: i32(v),
+  });
+  const shared = i32(1, 2, 3);
+  cases.push(
+    ok(
+      'then a remove of its node',
+      doc(undefined, box('a', { c: i32(1, 2, 3) }), box('b', undefined)),
+      [at(['a'], 0, 9), { op: 'remove', at: ['a'] }],
+      doc(undefined, box('b', undefined)),
+    ),
+    ok(
+      'a move deeper between two writes',
+      doc(undefined, box('a', { c: i32(1, 2, 3) }), box('b', undefined)),
+      [at(['a'], 0, 9), { op: 'move', at: ['a'], parent: ['b'], place: { last: true } }, at(['b', 'a'], 2, 7)],
+      doc(undefined, box('b', undefined, box('a', { c: i32(9, 2, 7) }))),
+      {
+        changes: {
+          made: [],
+          params: [
+            { at: ['b', 'a'], keys: ['c'], where: 'params', rows: [{ key: 'c', rows: { rows: Int32Array.of(0, 2) } }] },
+          ],
+          children: [[], ['b']],
+          removed: [],
+          moved: [{ from: ['a'], to: ['b', 'a'] }],
+        },
+      },
+    ),
+    ok(
+      'a rename a ref in the same key follows: the key changed whole',
+      doc(undefined, box('a', { c: { x: i32(1, 2, 3), r: address('/b') } }), box('b', undefined)),
+      [at(['a'], 0, 9, ['x']), { op: 'move', at: ['b'], parent: [], place: { last: true }, rename: 'z' }],
+      doc(undefined, box('a', { c: { x: i32(9, 2, 3), r: address('/z') } }), box('z', undefined)),
+      {
+        changes: {
+          made: [],
+          params: [{ at: ['a'], keys: ['c'], where: 'params' }],
+          children: [[]],
+          removed: [],
+          moved: [{ from: ['b'], to: ['z'] }],
+        },
+        inverseNeeds: undefined,
+        refs: 'rewritten',
+      },
+    ),
+    ok(
+      'a remark into the same key between two writes',
+      doc(undefined, box('a', { c: { x: i32(1, 2, 3), n: { kind: 'item' } } })),
+      [
+        at(['a'], 0, 9, ['x']),
+        { op: 'remark', at: ['a'], path: ['params', 'c', 'n'], remarks: [{ type: 'comment', text: 'hi', at: 'head' }] },
+        at(['a'], 2, 7, ['x']),
+      ],
+      doc(
+        undefined,
+        box('a', {
+          c: { x: i32(9, 2, 7), n: { kind: 'item', remarks: [{ type: 'comment', text: 'hi', at: 'head' }] } },
+        }),
+      ),
+      {
+        changes: {
+          made: [],
+          params: [
+            {
+              at: ['a'],
+              keys: ['c'],
+              where: 'params',
+              rows: [{ key: 'c', path: ['x'], rows: { rows: Int32Array.of(0, 2) } }],
+            },
+          ],
+          children: [],
+          removed: [],
+          moved: [],
+          remarks: [{ at: ['a'], path: ['params', 'c', 'n'] }],
+        },
+      },
+    ),
+    ok(
+      'one column object at two keys, each written',
+      tree({ c: shared, d: shared }),
+      [
+        rows({ rows: { from: 0, count: 1 }, values: i32(9) }),
+        rows({ key: 'd', rows: { from: 1, count: 1 }, values: i32(8) }),
+      ],
+      tree({ c: i32(9, 2, 3), d: i32(1, 8, 3) }),
+    ),
+    ok(
+      'one column object at two fields of a record, one written',
+      tree({ c: { x: shared, y: shared } }),
+      [rows({ path: ['x'], rows: { from: 2, count: 1 }, values: i32(7) })],
+      tree({ c: { x: i32(1, 2, 7), y: i32(1, 2, 3) } }),
+    ),
   );
 
   // refusals: all or nothing

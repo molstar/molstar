@@ -532,7 +532,7 @@ export class Work {
     if (
       !sameParent &&
       parent.length > from.length &&
-      parent.length + 1 + nodeHeight(this.finalize(d), MaxDepth) > MaxDepth
+      parent.length + 1 + nodeHeight(this.finalize(d, false), MaxDepth) > MaxDepth
     )
       this.refuse('repr.patch.depth', `The node would sit past ${MaxDepth} levels`, 'parent');
     const srcKids = src.kids!;
@@ -622,13 +622,13 @@ export class Work {
     return true;
   }
 
-  /** The node a draft stands for now; its `set-rows` copies (and those below) are its own from here (rows.ts `seal`). */
-  finalize(d: Draft = this.root.draft): Node {
-    d.columns = undefined;
+  /** The node a draft stands for now; with `seal`, its `set-rows` copies (and those below) are its own (rows.ts `seal`). */
+  finalize(d: Draft = this.root.draft, seal = true): Node {
+    if (seal) d.columns = undefined;
     const base = d.base;
     let children = base.children;
     if (d.kids) {
-      const out = d.kids.map((k) => this.finalize(k));
+      const out = d.kids.map((k) => this.finalize(k, seal));
       const same =
         !!base.children && out.length === base.children.length && out.every((c, i) => c === base.children![i]);
       children = same ? base.children : out;
