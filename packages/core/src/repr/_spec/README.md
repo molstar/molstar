@@ -588,8 +588,13 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **`Changes`** (declared in `repr/schema`, re-exported here) is net: one entry a node whatever ops reached it; `made`
   and `children` in the new root, `removed` in the old (the top of each removed subtree, and a node moved into it from
   elsewhere at its own old address), `moved` from old to new; a made node is not also in `params` or `children`; a node
-  removed after other ops changed it is only in `removed`; a reorder is in `children` only; ref rewrites are `params`
-  (or custom keys). A key `set-rows` alone changed has `rows` in its entry (`ParamChange.rows`, `ColumnRows` a column:
+  removed after other ops changed it is only in `removed`; a reorder is in `children`, never `moved`; ref rewrites are
+  `params` (or custom keys). `reordered` (absent when none): the parents whose kept children (under them in both roots,
+  renamed or not) changed their relative order, `{ at, kind }` in the new root, each in `children` too; membership alone
+  (an insert, a remove, a move in or out) is no reorder. `ParamChange.rewritten` (absent when none): the keys of `keys`
+  only a ref rewrite changed, no `set`, `unset` or `set-rows` (a key set before or after its rewrite is not one). Both
+  are recorded by the draft from the nodes it touched (a parent's kept kids against its origin's child ids), never a
+  walk of the tree. A key `set-rows` alone changed has `rows` in its entry (`ParamChange.rows`, `ColumnRows` a column:
   its key, path, and the union of the rows written, by `OrderedSet` inside the apply, as a range or sorted rows); a key
   an op set, unset or rewrote whole, before or after, is in `keys` alone. A rewrite no key names (in a node's args, or
   in a node without an address) is an entry at the nearest addressed node with no keys, unless that node has one

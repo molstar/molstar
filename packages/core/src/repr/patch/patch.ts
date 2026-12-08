@@ -8,7 +8,16 @@
 // truth, and a patch is the form a change travels in, derived by `diff` or written by an agent, the wire or a stored
 // story step. Eight operations by addresses of ids; applied all or nothing, with the inverse of what was applied.
 
-import type { Changes, ColumnRows, Language, RemarkChange, RowSet, ValidateOptions, Where } from '../schema/index.js';
+import type {
+  Changes,
+  ColumnRows,
+  Language,
+  RemarkChange,
+  Reordered,
+  RowSet,
+  ValidateOptions,
+  Where,
+} from '../schema/index.js';
 import {
   type Address,
   type Column,
@@ -20,7 +29,7 @@ import {
   type Value,
 } from '../tree/index.js';
 
-export type { Changes, ColumnRows, RemarkChange, RowSet, Where };
+export type { Changes, ColumnRows, RemarkChange, Reordered, RowSet, Where };
 
 /** Where a node goes among its new siblings: after one (by id), first (`after: null`), or last. */
 export type Place = { readonly after: string | null } | { readonly last: true };

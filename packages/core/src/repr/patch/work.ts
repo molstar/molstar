@@ -10,7 +10,7 @@
 // root by structural sharing: an untouched subtree is the old object. The draft also gives the net `Changes` and
 // records each op's inverse against the state just before it.
 
-import type { Changes, ParamChange, RemarkChange } from '../schema/index.js';
+import type { Changes, ParamChange, RemarkChange, Reordered } from '../schema/index.js';
 import {
   type Address,
   type Column,
@@ -40,6 +40,7 @@ import { childIndex } from '../tree/select.js';
 import { isAtomObject } from '../tree/values.js';
 import { type Op, type PatchCode, PatchIssues, type Place, type RemarkOp, type Where } from './patch.js';
 import { nodeRemarkOps, remark, remarkChanges } from './remark-ops.js';
+import { keptReordered, rewrittenOnly } from './classes.js';
 import { columnRowsOf, type Held, type KeyRows, seal, setRows, wholeKey } from './rows.js';
 
 /** A node of the draft. Its unchanged parts are read from `base`; `kids` is materialized on first use. */
@@ -659,6 +660,7 @@ export class Work {
     const params: ParamChange[] = [];
     const children: Address[] = [];
     const moved: { from: Address; to: Address }[] = [];
+    const reordered: Reordered[] = [];
     const remarks: RemarkChange[] = [];
     // a ref rewrite no key names (in a node's args, or in a node without an address): its nearest addressed ancestor,
     // with no keys, unless that node has an entry already
@@ -685,11 +687,22 @@ export class Work {
           }
           if (!changed.length) continue;
           const rows = columnRowsOf(d, where, changed.sort());
-          if (address) params.push({ at: address, keys: changed, where, ...(rows ? { rows } : {}) });
+          const rewritten = rewrittenOnly(d, where, changed);
+          if (address)
+            params.push({
+              at: address,
+              keys: changed,
+              where,
+              ...(rewritten.length ? { rewritten } : {}),
+              ...(rows ? { rows } : {}),
+            });
           else unnamed = true;
         }
         if (unnamed) below.set(printAddress(anchor), anchor);
-        if (address && d.kids && kidsChanged(d)) children.push(address);
+        if (address && d.kids && kidsChanged(d)) {
+          children.push(address);
+          if (keptReordered(d)) reordered.push({ at: address, kind: d.kind });
+        }
       }
       if (d.kids)
         for (const k of d.kids) {
@@ -712,7 +725,15 @@ export class Work {
       if (d.kids) for (const k of d.kids) collect(k, c);
     };
     for (const g of this.gone) collect(g.draft, g.cover);
-    return { made, params, children, removed, moved, ...(remarks.length ? { remarks } : {}) };
+    return {
+      made,
+      params,
+      children,
+      removed,
+      moved,
+      ...(reordered.length ? { reordered } : {}),
+      ...(remarks.length ? { remarks } : {}),
+    };
   }
 }
 

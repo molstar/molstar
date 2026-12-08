@@ -433,10 +433,11 @@ function patchCases(): PatchCase[] {
         ),
         changes: {
           made: [],
-          params: [{ at: ['ab'], keys: ['links'], where: 'params' }],
+          params: [{ at: ['ab'], keys: ['links'], where: 'params', rewritten: ['links'] }],
           children: [[]],
           removed: [],
           moved: [{ from: ['a'], to: ['c'] }],
+          reordered: [{ at: [], kind: 'doc' }],
         },
       },
     },
@@ -471,8 +472,8 @@ function patchCases(): PatchCase[] {
         changes: {
           made: [],
           params: [
-            { at: ['b', 'a'], keys: ['link'], where: 'params' },
-            { at: ['b', 'a', 'x'], keys: ['link'], where: 'params' },
+            { at: ['b', 'a'], keys: ['link'], where: 'params', rewritten: ['link'] },
+            { at: ['b', 'a', 'x'], keys: ['link'], where: 'params', rewritten: ['link'] },
           ],
           children: [[], ['b']],
           removed: [],

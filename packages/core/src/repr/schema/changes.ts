@@ -22,6 +22,11 @@ export interface ParamChange {
   readonly keys: readonly string[];
   readonly where: Where;
   /**
+   * The keys among `keys` changed only by ref rewriting (a move or a rename of what they name), never by an op: what a
+   * holder re-keys and need not recompute. Absent when none.
+   */
+  readonly rewritten?: readonly string[];
+  /**
    * The columns of these keys a `set-rows` wrote, each with the union of its rows: a key here changed by `set-rows`
    * alone (one set, unset or rewritten whole is in `keys` only). Absent when none.
    */
@@ -51,11 +56,22 @@ export interface Changes {
   /** Nodes moved or renamed: `from` in the old root, `to` in the new; a reorder within a parent is not a move. */
   readonly moved: readonly { readonly from: Address; readonly to: Address }[];
   /**
+   * Parents whose kept children's relative order changed (a child kept: under the same parent in both roots, renamed
+   * or not), in the new root, with their kind (what a language's `ordered` reads); each is in `children` too. Absent
+   * when none.
+   */
+  readonly reordered?: readonly Reordered[];
+  /**
    * Nodes whose remark list changed (not made), in the new root: `at`, or a node inside one of its values at `path`
    * (`['params', 'q']`; for a `set` that changed only the remarks inside a value, that value's key). Absent when none:
    * nothing else in `Changes` moves for a remark-only patch.
    */
   readonly remarks?: readonly RemarkChange[];
+}
+
+export interface Reordered {
+  readonly at: Address;
+  readonly kind: string;
 }
 
 export interface RemarkChange {

@@ -27,6 +27,7 @@ export {
   type Place,
   type RemarkChange,
   type RemarkOp,
+  type Reordered,
   type RemoveOp,
   type ReplaceOp,
   type RowSet,

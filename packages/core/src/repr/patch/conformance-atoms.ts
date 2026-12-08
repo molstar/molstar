@@ -56,8 +56,13 @@ export function atomCases({ lang, leaf, box, doc, step, no }: CaseKit): PatchCas
           changes: {
             made: [],
             params: [
-              { at: ['r'], keys: options ? ['extra', 'link'] : ['extra'], where: 'params' },
-              { at: ['r'], keys: ['see'], where: 'custom' },
+              {
+                at: ['r'],
+                keys: options ? ['extra', 'link'] : ['extra'],
+                where: 'params',
+                rewritten: options ? ['extra', 'link'] : ['extra'],
+              },
+              { at: ['r'], keys: ['see'], where: 'custom', rewritten: ['see'] },
             ],
             children: [[]],
             removed: [],
