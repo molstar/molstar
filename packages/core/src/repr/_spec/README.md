@@ -352,11 +352,13 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     shortest decimal that reads back to the same float32 bits (at most 9 digits; at a power of two the nearest decimal
     or one unit beside it), not its float64's; NaN `nan` (canonical: a column's payload is not kept), `+inf`, `-inf`,
     `-0`. Why: a float32 printed through its float64 takes up to 17 digits.
-  - **Canonical order** (`PrintOptions.order: 'declared'`, `order.ts`): a node's params in its kind's declared order (by
-    `PrintOptions.language` and the languages its slots name), a declared record's fields and a table's columns
-    likewise, every key nothing declares after them (custom data, an `any`, an extension's params, all without a
-    language) sorted as the hash sorts. Else keys print as the record holds them. Why: equal trees of one language print
-    alike, so line diffs of stored texts stay small.
+  - **Canonical order** (`PrintOptions.order`: `held`, the default, as each record holds its keys; or `declared`,
+    `order.ts`): a node's params in its kind's declared order (by `PrintOptions.language` and the languages its slots
+    name), a declared record's fields and a table's columns likewise, every key nothing declares after them (custom
+    data, an `any`, an extension's params, all without a language) sorted as the hash sorts. The printer passes each
+    place's declaration down as it walks, so a record shared by two places prints as two equal copies would. Why: equal
+    trees of one language print alike, so line diffs of stored texts stay small. Key order is not part of a tree's
+    identity (the hash sorts keys): a language that needs an order of columns states it as data (a list).
   - **Remarks** (`codecs/sexpr/remarks.ts`) print unless `PrintOptions.remarks` is `false` (`comments`: comments only, a
     people's view): `head` before the node's form (by whoever prints it), a key's before its keyword (a custom key's
     inside `:$custom`), an arg's before that value, `tail` before the closing bracket. One comment with text (no `\r`)

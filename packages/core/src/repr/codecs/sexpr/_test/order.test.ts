@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ConformanceLanguage } from '../../../codec/index.js';
-import { normalize } from '../../../schema/index.js';
+import { defineLanguage, normalize } from '../../../schema/index.js';
 import { hashNode, type Node, type Remark, revisionOf } from '../../../tree/index.js';
 import { parseSexpr, printSexpr, sexprCodec } from '../index.js';
 
@@ -87,5 +87,36 @@ describe('repr/codecs/sexpr: the canonical order', () => {
     const read = normalize(ConformanceLanguage, back.node!);
     expect(hashNode(read)).toBe(hashNode(a));
     expect(revisionOf(read)).toBe(revisionOf(a));
+  });
+
+  it('orders by the place, not the object: a record shared by a declared and an untyped place prints as copies', () => {
+    const Shared = defineLanguage({
+      id: 'shared',
+      version: '1.0.0',
+      root: 'doc',
+      doc: 'A record param beside an `any`.',
+      kinds: {
+        doc: {
+          doc: 'The root.',
+          parents: [],
+          params: {
+            rec: {
+              type: 'record',
+              fields: { z: { type: 'integer', doc: 'Z.' }, a: { type: 'integer', doc: 'A.' } },
+              doc: 'A record.',
+            },
+            any: { type: 'any', doc: 'Anything.' },
+          },
+        },
+      },
+    });
+    const record = { a: 1, z: 2 };
+    const shared: Node = { kind: 'doc', params: { rec: record, any: record } };
+    const copies: Node = { kind: 'doc', params: { rec: { a: 1, z: 2 }, any: { a: 1, z: 2 } } };
+    const options = { language: Shared, order: 'declared' } as const;
+    expect(printSexpr(shared, options)).toBe('(doc :rec (:z 2 :a 1) :any (:a 1 :z 2))');
+    expect(printSexpr(copies, options)).toBe(printSexpr(shared, options));
+    // `held`, the default, as each record holds its keys
+    expect(printSexpr(shared, { language: Shared, order: 'held' })).toBe('(doc :rec (:a 1 :z 2) :any (:a 1 :z 2))');
   });
 });
