@@ -33,6 +33,16 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   `unset`, `set-rows`, `replace` and `remark` only (`repr.patch.op`). Under a parent with any child without an id,
   `insert`, `remove` and `move` are `repr.patch.unaddressable`: a position after a sibling cannot be restored among
   siblings with no names, so that parent changes by `replace`.
+- **The override patch language** (`patchLanguage(language, { override: true })`, the object `schema` memoizes, id
+  `<language id>.override`): a use's `set`, a stored patch with no `base` or `result` whose `at` and `parent` are
+  relative to the instance's root (`.`, `./a/b`) and may end in one exposed step (`./x/(<exposed> n)`).
+  `overrideFromNode` reads it, an exposed step resolved to its ids by a lookup before the op applies, so an applied op
+  never targets a form; `applyOverride` applies it to an instance, normalized and validated, with no link integrity (the
+  instance is part of no tree). A malformed address (from the root, `..`, `/*`, a form other than one exposed step last)
+  is `repr.patch.op` at its path, as validation says it; an op whose exposed step names nothing is left out
+  (`repr.patch.target` at `applyOverride`). Normalization, validation, the ref pass and the codecs resolve
+  `<id>.override` with no registration. Why: an override list is a list of ops, with the patch work's refusals and
+  inverses; addresses from the instance let one `set` mean the same at every use.
 - **`set-rows`** (`{ at, key, where?, path?, rows, values }`, `patch/rows.ts`) writes some rows of a column, its length
   kept: the column at `key`, or with `path` one inside its value (a table's or record's, through records and lists,
   never a node; `valueAtPath`, the one path walker of `repr`); `rows` a range `{ from, count }` or sorted unique
@@ -154,6 +164,33 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
       old root's node a draft descends from; a replacement is an edit in place (its node, and below it a node at an id
       the old node had, keep the old identity), an inserted node has none. So a remove then an insert at the address a
       ref names rebinds it, and one below what a ref names passes.
+  - **Through uses** (`patch/def-refs.ts`, with definitions): a ref whose id run passes a use names by the use's def's
+    skeleton, its `set` applied, on the surface only (schema.md); an exposed step after a use names by the name; a use's
+    override addresses (`at`, `parent`) name in its instance. They are held with the def's referrers (the uses in the
+    ref index, then the uses of the defs whose bodies hold those, to `maxNesting` levels), so an edit of a def reaches
+    them through its uses, never by a walk of the tree. Why: a ref from outside names what the use's def promises, and
+    an edit of a def must not break a use no op touched.
+    - Judged, the old root against the new, for the uses an edit of a def reaches and the uses whose keys changed, and
+      for each ref through a use the patch wrote or that sits under an address it changed: one that named a node and
+      names none is dangling, one written must name one; one off the surface is `repr.schema.def.surface`, an error
+      `allowDangling` never relaxes; one naming another node is rebound. A ref is read level by level, a level an
+      instance: its anchor the written node (a body's, or a nested use) its ids end at, then an override's own ids; the
+      same ref names the same anchors by lineage.
+    - Removing or renaming an exposed name a ref or an override reaches, or removing its node, is refused as dangling
+      (the map's own ref dangles too); a name nothing reaches goes freely.
+    - Removing a def in use dangles its uses' `def`; renaming it rewrites them (refs follow moves).
+    - A rename or a move inside a body rewrites, in the same patch and op by op, each override address and each ref
+      through a use that named what moved, transitively: read in the instance before the move, found again after it by
+      where each level's anchor is written; a name follows by its map. One whose node is removed or leaves the body is
+      not rewritten: it dangles. Why: uses keep naming what a def's author renames.
+    - An address a def resolver answers names its def: a tree node appearing there is rebound unless `allowRebind`.
+    - A relative ref in an override's value or embedded node names from the node the op writes, inside the instance (the
+      use's address, then the op's ids): through the use. In a use outside every body one leaving the instance is
+      `repr.schema.def.outward` (validation); inside a body, the body's root bounds it.
+    - **Re-validation**: the uses an edit of a def reaches, transitively, are checked whole as validation checks a use
+      (its arguments, its `set`'s surface, its parent rule by its def root's kind), and a def whose `parameters` changed
+      has its body checked again (its holes); each in both roots, only what the edit made wrong refusing it. Why: an
+      issue a use had before is not the edit's; the cost is the uses and those bodies.
   - **The language's validators** (`validators`), last: `(before, after, changes) => issues`, an error refusing.
 - **The result check**: a `result` other than the new revision is `repr.patch.result`.
 - **`Changes`** (declared in `repr/schema`, re-exported here) is net: one entry a node whatever ops reached it; `made`
@@ -243,8 +280,10 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
 - **The conformance suite** (`patch/conformance.ts`, `@molstar/core/repr/patch/conformance`; the atom cases in
   `conformance-atoms.ts`, `set-rows`'s in `conformance-rows.ts`: every element type dense and sparse, paths, refusals;
   the change classes' in `conformance-classes.ts`: each class, an ordered kind, and the sequences that must land in one
-  class): `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with a language is written as
-  text reads and checked on its roots normalized (a ref slot's address string its atom). It checks the result and its
-  codes as expected, the root by hash, the `changes`, their `classes` (with the case's language), `inverseNeeds` and
-  `refs` where a case gives them, the caller's root unchanged, and every inverse giving the root back applied with its
-  `inverseNeeds` only (the case's allowances stripped). A language runs it with its own cases.
+  class; definitions' in `conformance-defs.ts`, in a language of their own: overrides, refs through uses, exposed names,
+  a resolver, re-validation): `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with a
+  language is written as text reads and checked on its roots normalized (a ref slot's address string its atom). It
+  checks the result and its codes as expected, the root by hash, the `changes`, their `classes` (with the case's
+  language), `inverseNeeds` and `refs` where a case gives them, the caller's root unchanged, and every inverse giving
+  the root back applied with its `inverseNeeds` only (the case's allowances stripped). A language runs it with its own
+  cases.
