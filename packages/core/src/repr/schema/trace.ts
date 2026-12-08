@@ -193,27 +193,6 @@ export function followIn(
   return out;
 }
 
-/** Whether two traces' levels name the same nodes: each level's anchor by key (the new ones `map`ped) and the ids after it. */
-export function sameTrace(
-  a: Traced,
-  aIds: Address,
-  b: Traced,
-  bIds: Address,
-  map: (key: string) => string | undefined,
-): boolean {
-  if (a.levels.length !== b.levels.length) return false;
-  for (let l = 0; l < a.levels.length; l++) {
-    const x = a.levels[l];
-    const y = b.levels[l];
-    if ((x.key === undefined) !== (y.key === undefined)) return false;
-    if (x.key !== undefined && x.key !== map(y.key!)) return false;
-    const xs = aIds.slice(x.anchor + 1, x.to);
-    const ys = bIds.slice(y.anchor + 1, y.to);
-    if (xs.length !== ys.length || xs.some((s, i) => s !== ys[i])) return false;
-  }
-  return true;
-}
-
 /**
  * What an exposed step after `ids` names (_spec/definitions.md "The surface", the exposed step): on a use, or on a node
  * holding one use in a slot, the node its def exposes under `name`, after the use's `set`; whether it names one.

@@ -400,8 +400,9 @@ export class DefRefs {
       const y = b.levels[l];
       if ((x.key === undefined) !== (y.key === undefined)) return false;
       if (x.key !== undefined && x.key !== this.toOld(y.key!)) return false;
-      const xs = aIds.slice(x.anchor + 1, x.to);
-      const ys = bIds.slice(y.anchor + 1, y.to);
+      // the ids after its anchor (its whole run when it has none): what an override inserted
+      const xs = aIds.slice(Math.max(x.anchor + 1, x.from), x.to);
+      const ys = bIds.slice(Math.max(y.anchor + 1, y.from), y.to);
       if (xs.length !== ys.length || xs.some((v, i) => v !== ys[i])) return false;
     }
     return true;

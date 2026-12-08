@@ -242,6 +242,23 @@ export function defsCases(): PatchCase[] {
       ),
     ),
     ok(
+      'renaming a nested use in a body rewrites a ref to a node an override inserted into its instance',
+      tree({
+        v: { set: set(op('insert', { parent: './x', last: true, node: leaf('i0') })) },
+        extra: [at('/h/v/x/i0')],
+      }),
+      [rename(['defs', 'e', 's', 'x'], 'x2')],
+      doc(
+        [D(), def('e', group('s', undefined, use('x2', '/defs/d')))],
+        group(
+          'h',
+          { extra: [at('/h/v/x2/i0')] },
+          use('u', '/defs/d'),
+          use('v', '/defs/e', { set: set(op('insert', { parent: './x2', last: true, node: leaf('i0') })) }),
+        ),
+      ),
+    ),
+    ok(
       'a rename in a body no use names changes no use',
       tree({ uSet: set(op('set', { at: './a', key: 'label', value: 'x' })) }),
       [rename(['defs', 'd', 'r', 'g', 'c'], 'c2')],
