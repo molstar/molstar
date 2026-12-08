@@ -33,3 +33,14 @@ The decisions still open. One entry each, with a pointer; an entry leaves when i
   `data/cbor`'s `cborColumnDecoder`, but the category column is the tree codec's tag (its block's `+4`), so it reads as
   a `CborTag`. MessagePack's `msgPackColumnDecoder` reads its category extension; a CBOR counterpart needs the block's
   base as an argument. Added when a reader of records in CBOR needs it.
+- **Issue dedupe**: fill `count` and `places` (the first ten) for repeated issues.
+- **`KindSpec.fallback` acted on**: a reader without the kind uses its fallback.
+- **`missing` on integer columns**: a validity list, then `checkLanguage` accepts it.
+- **Selection over data read by region**: act on a resolver's `complete: false` and `pending`.
+- **A ref resolve pass**: what a ref names, beside its spelling.
+- **Definitions and relative addresses** (`./part`): `def`, uses, `(arg …)`, expansion.
+- **Register the CBOR tag block with IANA** once the shapes hold through a language's corpus.
+- **Unknown CBOR tags passed through as values**, not `repr.codec.cbor.tag`.
+- **A chunked (Merkle) column hash**, by hash version, so a streamed `set-rows` rehashes only its chunks.
+- **Row-wise merge of columns**: `merge3` of disjoint `set-rows` on one column.
+- **Move and rename inference in `diff`**, so its patches class `reparent`, `rename` and `relink`.

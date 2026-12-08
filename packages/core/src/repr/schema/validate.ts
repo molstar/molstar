@@ -237,7 +237,7 @@ export function validateChanges(
   return c.issues;
 }
 
-/** A param key in a namespace other than the language's (`rondo:bundle`): an extension's, carried unchecked. */
+/** A param key in a namespace other than the language's (`ext:bundle`): an extension's, carried unchecked. */
 const foreignKey = (lang: string, key: unknown): boolean =>
   typeof key === 'string' && !!kindNamespace(key) && kindNamespace(key) !== lang;
 
@@ -300,7 +300,7 @@ function checker(language: Language | undefined, options: ValidateOptions) {
   function nodeIn(lang: Language, n: Node, parent: string | undefined) {
     const spec = own(lang.kinds, n.kind);
     if (!spec) {
-      // an extension's kind (format.md "Unknown kinds"): kept, reported, its params skipped; its children are the
+      // an extension's kind (_spec/README.md "Validation"): kept, reported, its params skipped; its children are the
       // language's, checked with no parent rule (what may sit under it is the extension's)
       if (kindNamespace(n.kind) !== undefined && kindNamespace(n.kind) !== lang.id)
         report('repr.schema.kind.extension', 'A kind of an extension this reader lacks', undefined, 'kind');

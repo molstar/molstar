@@ -20,13 +20,13 @@ spec is what is built: rules and their reasons.
 **Imports go one way**: `tree` ← `schema` ← `builder`; `tree` ← `schema` ← `patch`; `codec` imports `tree` and `schema`
 (the conformance trees are normalized); `codecs/*` import `tree`, `schema` (where a language's declared columns sit) and
 `codec`; `codecs/msgpack` also `data/msgpack` (MessagePack's encoder and decoder), `codecs/cbor` also `data/cbor`
-(CBOR's). Nothing here imports outside `@molstar/core` (`hash-functions`, `util/array`, `util/utf8`, `util/base64`,
-`data/msgpack` and `data/cbor` are its dependencies). Each folder is an entry of the package (`@molstar/core/repr/tree`,
-…, `@molstar/core/repr/codecs/sexpr`), exported as `./state` is; `patch/`'s entry is `repr/patch.ts` (as `data/int.ts`
-is `data/int/`'s), reached through the wildcard export, its suite `@molstar/core/repr/patch/conformance`. Why: a codec
-needs no language and the tree needs no codec. MessagePack's encoder and decoder (`@molstar/core/data/msgpack`) and this
-codec moved down from `@molstar/io`, which re-exports both at their old paths: a reader of JSON's binary twin needs no
-io dependency.
+(CBOR's). Nothing here imports outside `@molstar/core` (`data/util/hash-functions`, `data/int`, `util/array`,
+`util/number`, `util/utf8`, `util/base64`, `data/msgpack` and `data/cbor` are its dependencies). Each folder is an entry
+of the package (`@molstar/core/repr/tree`, …, `@molstar/core/repr/codecs/sexpr`), exported as `./state` is; `patch/`'s
+entry is `repr/patch.ts` (as `data/int.ts` is `data/int/`'s), reached through the wildcard export, its suite
+`@molstar/core/repr/patch/conformance`. Why: a codec needs no language and the tree needs no codec. `@molstar/io`
+re-exports MessagePack's encoder and decoder (`@molstar/core/data/msgpack`) and this codec: a reader of JSON's binary
+twin needs no io dependency.
 
 ## The tree
 
@@ -34,15 +34,15 @@ io dependency.
   siblings), so an address is the path of ids. `args` holds a data form's positional values (a query, a theme
   expression); a node with `args` has no id and no children. Why: one recursive form every language is spelled in.
 - **Remarks** (`Remark { type, text?, data?, at }`): comments and a tool's data on any node (an addressed node, a slot's
-  node, a data form in a list or in args), outside its meaning. `type` a word as a kind is (`comment` is the text
-  spellings' `;`; any other a tool's, `editor`, `ext:layout`), never `kind`: the JSON and MessagePack readers take an
-  object with `kind` for a node. `at` (`RemarkAnchor`): `head` (before the node's own form: a comment above a child
-  travels with it on a move), `tail` (after its last item), `{ key, where? }` (before a param, or a custom key),
-  `{ arg }` (before a data form's positional value). An anchor stays as written: one whose key is unset or whose arg is
-  gone is kept, and printed at the tail; set the key again and it is back in place. Never validated, never normalized,
-  never a ref (an address atom in `data` is data). `assertPrintable` checks their shape (`remarkMisfit`). Why: a
-  hand-written spec keeps its comments and an editor its data through any save and edit, and neither re-runs what a
-  holder computed from the tree.
+  node, a data form in a list or in args), outside its meaning; `text`'s lines joined by `\n`. `type` a word as a kind
+  is (`comment` is the text spellings' `;`; any other a tool's, `editor`, `ext:layout`), never `kind`: the JSON and
+  MessagePack readers take an object with `kind` for a node. `at` (`RemarkAnchor`): `head` (before the node's own form:
+  a comment above a child travels with it on a move), `tail` (after its last item), `{ key, where? }` (before a param,
+  or a custom key), `{ arg }` (before a data form's positional value). An anchor stays as written: one whose key is
+  unset or whose arg is gone is kept, and printed at the tail; set the key again and it is back in place. Never
+  validated, never normalized, never a ref (an address atom in `data` is data). `assertPrintable` checks their shape
+  (`remarkMisfit`). Why: a hand-written spec keeps its comments and an editor its data through any save and edit, and
+  neither re-runs what a holder computed from the tree.
 - **Ids** (`IdPattern`): a letter, digit or `_`, then letters, digits, `_`, `.`, `+` or `-` (Unicode letters and
   digits). A name outside it (one with a space, a `:` or a `/`) is reached by a form, never by loosening the pattern.
   Why: an address of ids is a bare word with nothing to quote.
@@ -96,14 +96,14 @@ io dependency.
 
 - **`hashNode`**: MurmurHash3 x86 128-bit (core's) over a canonical text: record keys sorted, every atom kind told
   apart, children by their hashes (Merkle), cached per node. Absent `params`, `custom`, `children` hash as empty ones.
-  The seed and the text are pinned, so a tree without custom data keeps its hash (a pinned test). Why: equal across key
-  order and encodings; an unchanged subtree costs nothing.
+  The seed and the text are pinned (a pinned test). Why: equal across key order and encodings; an unchanged subtree
+  costs nothing.
 - **Columns by element type and bytes** (`hashColumn`, `columnsEqual`): NaN equals NaN, -0 is not 0, an `Int8Array` is
   not a `Uint8Array` of the same bytes, a typed column is not the plain array of its values. Bytes are the platform's
   (little-endian on every engine that runs this). Two columns whose cached hashes differ are unequal without a scan.
 - **The atom objects' prefixes** in the canonical text, none that another value's text opens with: `y"<name>"`,
   `q<number>"<unit>"` (the number as a bare number's: NaN one, -0 apart), `@"<canonical text>"`, `b<hash of the bytes>`
-  (cached per object). A tree without them keeps its hash; each has a pinned hash.
+  (cached per object). Each has a pinned hash.
 - **`valuesEqual`** compares atoms by `Object.is`, the atom objects by content (a symbol by identity, a quantity by
   `Object.is` of its number and its unit, an address by its text, bytes by their bytes; never equal to a string, a
   record or a column), columns by bytes, lists and records structurally, nodes by hash. A query form matches an atom
@@ -119,9 +119,9 @@ io dependency.
   anchor). Why: a holder that computes reads the meaning hash, so a comment edited re-runs nothing; a holder that saves
   or diffs reads both.
 - **A revision is named by both**: `revisionOf(root)` is the meaning hash when the remark hash is empty, else
-  `<meaning>+<remarks>`; a tree without remarks keeps today's names. `sameRevision(a, b)` (two nodes, or two values:
-  their nodes' remarks by place) is equal meaning and equal remarks; `remarksEqual` compares two lists. What decides "no
-  change" compares so (Patches, Merge): otherwise a change only in remarks would be dropped as a no-op.
+  `<meaning>+<remarks>`; a tree without remarks is named by its meaning hash alone. `sameRevision(a, b)` (two nodes, or
+  two values: their nodes' remarks by place) is equal meaning and equal remarks; `remarksEqual` compares two lists. What
+  decides "no change" compares so (Patches, Merge): otherwise a change only in remarks would be dropped as a no-op.
 
 ## Atoms' spelling
 
@@ -141,8 +141,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 | `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`, `(:$bytes "AQI=")` | the atom                | the atom                       |
 
 - **A decimal number** is a word JavaScript reads as one (`-1`, `1e5`, `.5`); a zero then a radix letter (`0x10`, `0b1`,
-  `0o7`) is never a quantity. Why: residue labels and quantities need no quotes under `strings`, and no units table is
-  needed to read them under either.
+  `0o7`, the prefix in either case) is never a quantity. Why: residue labels and quantities need no quotes under
+  `strings`, and no units table is needed to read them under either.
 - **The printer writes a bare word only where its dialect reads the atom back**, else a quoted string or the tagged
   form: a string prints bare under `strings` when it reads back as itself and holds no `/` (else quoted:
   `"HBA_HUMAN/1-141"`), except a canonical address; under `typed` every string is quoted. A symbol is tagged under
@@ -156,10 +156,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   re-prints it in the dialect.
 - **A ref in a declared plain `ref` slot prints as a word** when the printer has the language (Codecs, Where an atom is
   plain): its canonical address, bare under `strings` (a string, which normalization makes its atom again) and the atom
-  under `typed`. Without the language it is tagged (`(:$addr "/a/b")`). Why: a Seq\* spec printed with its language
-  reads as it was written.
-- **The default stays `strings`**, so a text written before `typed` existed reads as it was written. A language that
-  wants `typed` says so to its reader. Why: every Seq\* text, fixture and stored patch would read differently at once.
+  under `typed`. Without the language it is tagged (`(:$addr "/a/b")`). Why: a spec printed with its language reads as
+  it was written.
+- **The default is `strings`**, so a text reads as written with no option. A language that wants `typed` says so to its
+  reader. Why: every existing text, fixture and stored patch would read differently at once.
 
 ## Addresses
 
@@ -169,10 +169,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   equal addresses print alike. `parse(print(a)) = a` up to key order. Messages never quote the address: an offset says
   where.
 - **Positional values** (a form's `args`) come before its keyword params, in order: an expression's operands,
-  `(filter :test (> (prop b-factor) 60))` (decided by Seq\*'s author, 2026-11-20, "Accept the core change"). Which forms
-  take them is the language's that reads the form; the tree reads and prints them. A positional value after a keyword is
-  `repr.tree.address.form`. **Operator heads**: `OperatorKinds` (`=`, `!=`, `<`, `<=`, `>`, `>=`) head a form beside a
-  kind; never a node's kind in a tree (`KindPattern` is unchanged). Why: a predicate nests deep and reads as MolQL's.
+  `(filter :test (> (prop b-factor) 60))`. Which forms take them is the language's that reads the form; the tree reads
+  and prints them. A positional value after a keyword is `repr.tree.address.form`. **Operator heads**: `OperatorKinds`
+  (`=`, `!=`, `<`, `<=`, `>`, `>=`) head a form beside a kind; never a node's kind in a tree (`KindPattern` is
+  unchanged). Why: a predicate nests deep and reads as MolQL's.
 - **A numeric-looking key is a number**: `(chain :id 1)` compares the number 1 and never matches a string id `"1"`;
   quote it to match one, `(chain :id "1")`. The atoms' rule decides, not the param's type (a form is read without a
   language).
@@ -194,23 +194,22 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **A selected node's address is segments**: ids, or a form where a resolver names a node no id path does
   (`/data/genes/(node :key T1)`, a dynamic node).
 - **A resolver's errors fail the selection; its warnings and infos are carried** into the selection's issues. Its
-  `complete: false` and `pending` are carried too, reserved for evaluation over data read by region (not acted on).
+  `complete: false` and `pending` are carried too, reserved for evaluation over data read by region.
 - **Staged selection** (a pattern with a resolved form) goes segment by segment: the `limit` bounds the final matches,
   not a step's; the signal and the deadline are read between steps and every `CancelEvery` nodes inside them and the
   `/*` walk, which keeps one path stack per root. Without resolvers in the pattern, the walk is the plain one (one path
   stack, an address copied per match).
 - **Matching** (`matchesForm`): the same atom (`Object.is`), an atom held by a list param, an equal list, or a node
   fitting a nested form. Defaults are not applied.
-- **Relative addresses** (`./part`) are not read: they belong to definitions, which wait.
+- **Relative addresses** (`./part`) are not read: they belong to definitions.
 
 ## Issues
 
 - **One shape**: `{ code, severity, message, hint?, offset?, path?, address?, count?, places? }`; `count` and `places`
-  (the first ten) are for deduplicated issues, whose dedupe is not built yet. `code` is stable and namespaced
-  (`repr.tree.*`, `repr.schema.*`, `repr.schema.language.*`, `repr.codec.*`); `severity` is the code's, from its
-  catalog: `error` the input is invalid, `warning` something is lost (kept, skipped, not reported), `info` never changes
-  what is drawn. `path` is the step path (`['children', 3, 'params', 'x']`); `address` is beside it where the place has
-  one.
+  (the first ten) are for deduplicated issues. `code` is stable and namespaced (`repr.tree.*`, `repr.schema.*`,
+  `repr.schema.language.*`, `repr.codec.*`); `severity` is the code's, from its catalog: `error` the input is invalid,
+  `warning` something is lost (kept, skipped, not reported), `info` never changes what is drawn. `path` is the step path
+  (`['children', 3, 'params', 'x']`); `address` is beside it where the place has one.
 - **Catalogs** (`defineIssues`): each code with its severity, description and hint; a test fails on a code used in a
   source and not cataloged. Messages name only the language's vocabulary, never what the input wrote.
 
@@ -219,7 +218,7 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **A language is plain data** (`Language`: `id`, `version`, `doc`, `root`, `kinds`); `defineLanguage<const L>` checks
   it (`checkLanguage`) and throws on a broken one: a programmer error. Its type gives the builder's types.
 - **Kinds**: `doc`, `parents`, `ids`, `params`, `data` (a data form's positionals), `fallback` (what a reader without
-  the kind uses; documented, not acted on yet), `ordered` (its children's order is meaning: a reorder under it is a
+  the kind uses; documented, not acted on), `ordered` (its children's order is meaning: a reorder under it is a
   structural change class, Patches; default false, children a set by id, so a reorder is `order` and rebuilds nothing).
 - **Param types**: `string`, `number`, `integer`, `boolean`, `list`, `record`, `map`, `union`, `node` (a slot, its
   language by id, resolved late), `ref` (an address word, or a bare id with `in`), `any`, the atom objects' and the
@@ -228,8 +227,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     units hook accepts; `bytes`: `{ max-length? }`. `ParamValue` types them `Sym`, `Quantity`, `Bytes`, and a number
     with a unit `number | Quantity` (its `Q`; the builder's adds a quantity string).
   - `column`: `{ of, missing?, min-length?, max-length? }`. A float column's missing value is NaN; a category's is
-    `null` where `missing` says so; `missing` on an integer column is refused by `checkLanguage` until its validity list
-    is built.
+    `null` where `missing` says so; `missing` on an integer column is refused by `checkLanguage`: an integer has no
+    missing value without a validity list.
   - `table`: `{ columns, key? }`, columns `column` or `list`, each required by its own `required` (as a record's field);
     equal lengths checked; extra columns kept, each a column or a list; `key` values unique.
 - **Slots read atoms by type**: a `string` slot takes a string, a symbol (its name) or a quantity (its printing,
@@ -248,22 +247,22 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   the quantity normalization makes of it; any other string there is the hook's (`quantity`), a type issue without one.
   Without a hook any quantity fits whatever its unit. `min`, `max` and a list item's finiteness apply to a quantity's
   value when its unit is the slot's, or through the hook's conversion (`quantity` of its printing); when neither can
-  compare it, it is not range-checked. So `validate(x)` and `validate(normalize(x))` report the same. Why: units stay
-  outside the core for now.
-- **Definitions wait**: no `def` type, no uses, no `(arg …)`, no containers of definitions.
+  compare it, it is not range-checked. So `validate(x)` and `validate(normalize(x))` report the same. Why: units are a
+  language's table, not the core's.
+- **No definitions**: no `def` type, no uses, no `(arg …)`, no containers of definitions.
 
 ## Validation
 
 - **Every issue**, capped by `maxIssues` (default 100, then a `repr.schema.limit_exceeded` warning). Unknown params,
   missing required ones, types, enums, patterns, ranges, ids (missing, forbidden, duplicate among siblings), parents,
   slots (language, kind), refs' spelling, data forms' arity, columns' element types, tables.
-- **An unknown kind in a foreign namespace** is `repr.schema.kind.extension`, a warning: kept, reported, skipped
-  (format.md "Unknown kinds"). An unknown kind without one is an error. Either way its children are checked with the
-  language's kinds, with no parent rule for them (what sits under it is the extension's); normalization goes on below it
-  too. Why: a spec with one extension node keeps every check of what the language does know.
-- **Extension params**: a param key in a namespace other than the language's (`rondo:bundle`) is an extension's: kept,
+- **An unknown kind in a foreign namespace** is `repr.schema.kind.extension`, a warning: kept, reported, skipped An
+  unknown kind without one is an error. Either way its children are checked with the language's kinds, with no parent
+  rule for them (what sits under it is the extension's); normalization goes on below it too. Why: a spec with one
+  extension node keeps every check of what the language does know.
+- **Extension params**: a param key in a namespace other than the language's (`ext:bundle`) is an extension's: kept,
   carried and not checked, on any kind. A kind's `extensionParam` names the param whose value, when namespaced
-  (`type: 'rondo:ribbons'`), makes the node an extension's: its undeclared params are then kept unchecked too (the
+  (`type: 'ext:ribbons'`), makes the node an extension's: its undeclared params are then kept unchecked too (the
   declared ones are checked as ever); so does its `fallbackParam` when given (`fallback`: a newer type's params kept by
   an older reader, which warns elsewhere). Why: an extension's params ride on the language's nodes, checked by the
   extension that owns the namespace; a reader without it keeps them, so a spec prints and patches the same with and
@@ -273,7 +272,7 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   member it fits quietly: a lenient reading (a symbol as its name, a string as a symbol) only when no member takes the
   value as it is. Normalization reads it by the same member.
 - **Refs**: their spelling only: an address atom (an address by construction) or a string that parses in a plain `ref`,
-  an id with `in`. What they name is a resolve pass's, not built; link integrity judges it under a patch.
+  an id with `in`. What they name is a resolve pass's; link integrity judges it under a patch.
 
 ## Normalization
 
@@ -315,7 +314,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   a language, it is tagged: in a union whose member for its text is not a plain ref (a `string` first), and in a
   container an untyped place (custom, `any`, an undeclared param or arg) holds too, the same object (a codec writes it
   once; a column there is tagged too). MessagePack and CBOR take no language and always tag it (`0x1d`, the block's
-  address tag); so do archives (read back with no language).
+  address tag); so do archives (read back with no language). The tagged JSON and the binary spellings carry no dialect:
+  the dialects are the text's.
 - **JSON** (`codecs/json`): `{ kind, id?, params?, custom?, children?, args?, remarks? }`; atoms JSON lacks as
   `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`; the atom objects `{ "$sym": "a" }`,
   `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }`, `{ "$bytes": "<base-64>" }`
@@ -375,8 +375,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     value (a tagged column or atom included) the key's or arg's holding it; inside a remark form, that remark's anchor,
     after it (remarks do not nest); before a data form's positional value that arg's; at the end the tail; before the
     root its head) unless its `:$at` says; a malformed form (a second `:$at` too) is `repr.codec.sexpr.shape`. The
-    default reader skips `;` comments as it always did and `(@…)` forms likewise (at the reader, wherever they stand),
-    so a text read by a composer today keeps its revision.
+    default reader skips `;` comments and `(@…)` forms (at the reader, wherever they stand), so reading a text without
+    remarks gives its meaning alone.
 - **MessagePack** (`codecs/msgpack`, `MsgPackCodec`, a `Codec<Uint8Array>`), on `data/msgpack`'s `encodeMsgPack` and
   `decodeMsgPack`/`parseMsgPackValue` and their extension hooks. A node is a map
   `{ kind, id?, params?, custom?, children?, args?, remarks? }` (keys in that order), a list an array, a record a map
@@ -414,16 +414,15 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   - **Atoms are CBOR's where it has them**: a number an integer when a safe integer and not -0, else a float64; NaN
     (one: `f97e00`), ±Infinity and -0 half floats; a bigint a bignum (tags 2, 3) always, and an integer a foreign
     encoder wrote past ±2^53 a bigint (a re-encoder that writes `5n` as the integer 5 makes it a number: the codec's
-    limit); half and single floats read as numbers; a string a text string; bytes a byte string. Why: CBOR has them, and
-    a reader with no tag table reads them.
+    limit); half and single floats read as numbers; a string a text string (UTF-8; a lone surrogate throws on write);
+    bytes a byte string. Why: CBOR has them, and a reader with no tag table reads them.
   - **The tag block**: what CBOR lacks is eight tags from `CborOptions.tagBase`: `+0` the node, `+1` a symbol (its
     name), `+2` a quantity (`[value, unit]`), `+3` an address (its canonical text), `+4` a category column
     (`[dict, codes]`, codes an int32 typed array); `+5`–`+7` spare (`CborTreeTag`). The default base
-    (`DefaultCborTagBase`, 45504–45511, `0xb1c0`) is in IANA's first-come first-served range below 65536 (a node's tag
-    three bytes), a candidate checked free in the registry and registered once the shapes have held through a language's
-    corpus; a holder that writes documents names the base it used beside them. A block over a tag CBOR defines (2, 3,
-    64–87, 55799) throws. Why: CBOR's tag space is open and registered, so an extension's values stay apart from
-    another's.
+    (`DefaultCborTagBase`, 45504–45511, `0xb1c0`) is in IANA's first-come first-served range (32768 and up), below 65536
+    so a node's tag is three bytes; checked free in the registry, not registered; a holder that writes documents names
+    the base it used beside them. A block over a tag CBOR defines (2, 3, 64–87, 55799) throws. Why: CBOR's tag space is
+    open and registered, so an extension's values stay apart from another's.
   - **Columns**: RFC 8746's little-endian typed-array tags over a byte string (uint8 64, int8 72, uint16 69, int16 77,
     uint32 70, int32 78, float32 85, float64 86), written where the bytes lie and read as MessagePack's are (a view
     where aligned, else one copy; a float column with a NaN copied; never writing the input). From a foreign encoder:
@@ -440,8 +439,7 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     has no value for (an unknown one, a spare of the block, a refused typed array, a document of another base)
     `repr.codec.cbor.tag`, each with its offset (the decoder stops at the first: no path); nesting past the decoder's
     bound `repr.tree.depth_exceeded`. A known tag over content that does not read is `repr.tree.value.tag` at its path;
-    `undefined` and the other simple values `repr.tree.value.shape`. Indefinite lengths are read, never written. Passing
-    an unknown tag through as a value is its own need, designed when a language needs it.
+    `undefined` and the other simple values `repr.tree.value.shape`. Indefinite lengths are read, never written.
   - **For a plain value**: `data/cbor`'s `cborColumnDecoder` and `cborColumnEncoder` read and write the typed-array
     tags; the block's tags are the codec's.
 
@@ -482,13 +480,13 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   node at `at` whole, or with `path` of a node inside its values (`['params', 'q']`, `['args', 0]`, deeper through
   lists, records and a node's `params`, `custom` and `args`, and `['children', i]` to a child without an id (one with an
   id is reached by its address: `repr.patch.op`); never through `remarks`); an empty list takes them all, an equal one
-  is a no-op; a malformed list or path `repr.patch.op`, a path to no node `repr.patch.target`. Every other op keeps a
-  node's remarks with their anchors (`set`, `unset`, `move` and its rename); `replace` writes the new node's (a writer
-  that keeps them copies them), `remove` takes them with the subtree, a `set` writes those inside its value. No op moves
-  a remark, so every inverse restores them with the rest. On the root: `set`, `unset`, `set-rows`, `replace` and
-  `remark` only (`repr.patch.op`). Under a parent with any child without an id, `insert`, `remove` and `move` are
-  `repr.patch.unaddressable`: a position after a sibling cannot be restored among siblings with no names, so that parent
-  changes by `replace`.
+  is a no-op, its inverse sets the old list; a malformed list or path `repr.patch.op`, a path to no node
+  `repr.patch.target`. Every other op keeps a node's remarks with their anchors (`set`, `unset`, `move` and its rename);
+  `replace` writes the new node's (a writer that keeps them copies them), `remove` takes them with the subtree, a `set`
+  writes those inside its value. No op moves a remark, so every inverse restores them with the rest. On the root: `set`,
+  `unset`, `set-rows`, `replace` and `remark` only (`repr.patch.op`). Under a parent with any child without an id,
+  `insert`, `remove` and `move` are `repr.patch.unaddressable`: a position after a sibling cannot be restored among
+  siblings with no names, so that parent changes by `replace`.
 - **`set-rows`** (`{ at, key, where?, path?, rows, values }`, `patch/rows.ts`) writes some rows of a column, its length
   kept: the column at `key`, or with `path` one inside its value (a table's or record's, through records and lists,
   never a node; `valueAtPath`, the one path walker of `repr`); `rows` a range `{ from, count }` or sorted unique
@@ -538,14 +536,13 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     else is never a ref, and nothing in remarks is (a node's remarks are never walked, nor a stored `remark` op's
     `remarks` in an untyped place). With a language, a value whose type cannot hold an atom in a valid tree
     (`list<number>`, a record of strings: not a plain ref, `any`, a slot, a table or a container of one) is not walked,
-    so an atom there (refused by validation) is no ref; a large typed number list costs nothing (on 20 lists of 10,000
-    numbers the build went from 0.06 to 0.009 ms). A ref matches by its leading id run, forms after it kept; addresses
-    nested in its forms follow too. A rewritten atom stays an atom, a rewritten string a string, printed canonically; an
-    untouched one keeps its spelling. Without a language only atoms are rewritten, and the result says so:
-    `refs: 'rewritten'` when a move rewrote one, else `refs: 'not-rewritten'`; with one, no `refs`. It speaks of atoms
-    only: in a tree not normalized (refs as strings in typed slots) a move without a language leaves the string refs
-    naming the old addresses under either value, so a caller holding such a tree normalizes it first or applies with the
-    language.
+    so an atom there (refused by validation) is no ref; a large typed number list costs nothing (20 lists of 10,000
+    numbers: 0.009 ms). A ref matches by its leading id run, forms after it kept; addresses nested in its forms follow
+    too. A rewritten atom stays an atom, a rewritten string a string, printed canonically; an untouched one keeps its
+    spelling. Without a language only atoms are rewritten, and the result says so: `refs: 'rewritten'` when a move
+    rewrote one, else `refs: 'not-rewritten'`; with one, no `refs`. It speaks of atoms only: in a tree not normalized
+    (refs as strings in typed slots) a move without a language leaves the string refs naming the old addresses under
+    either value, so a caller holding such a tree normalizes it first or applies with the language.
   - **A stored patch** (a slot of a patch language) is walked by its own rule, not by its params' types: `at` and
     `parent`; the refs of an embedded node, by the target language; a `set` value when the target language types its key
     as a ref in any kind that has it. Typing reads the language alone, never the spec: whether a value is a ref never
@@ -554,34 +551,34 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     op, an embedded node's and a `set` value's refs through it. A stored patch inside an op's node or value has its own
     dry run, started from that op's state. So a step that inserts a node and sets a key on it is not dangling, and a
     stored patch follows renames and counts in link integrity as any ref: left dangling or rebound, it refuses. An op of
-    a step that no longer applies (its target gone, its sibling renamed, its own move refused) is the step's to report,
-    never a refusal of the edit that caused it. `place.after` (a bare sibling id) is not rewritten. Without a language a
-    stored patch's atoms are refs too (its strings are not), and with no target language to run its steps they resolve
-    against the spec's root: an atom naming a node its own earlier op inserts dangles without a language (refused unless
-    `allowDangling`) and is accepted with one, and merge's dependencies read it the same way.
-  - **The ref index** (`patch/refs.ts`, internal): `RefIndex` answers `under(prefix)` and `dangling()`; this one is on
-    plain `Map`s, cached per root, language (or none: atoms only) and options. A site is keyed in its node by where it
-    is: a param's key, custom data's and a data form's args' marked apart (`siteKey`), so a set, an unset and a rewrite
-    of custom data or args are tracked as a param's are. Its sites are kept in chunks by node object (a node's own
-    sites, a chunk per child that has any): `derive` walks only the paths the ops changed and shares every chunk of a
-    node that is the same object at the same position (a subtree without sites is skipped at any position; no site reads
-    the root, a stored patch's included; `derive` is by identity and position and reads no `Changes`). `applyPatch`
-    leaves the new root's index pending when the old root has one: the nearest index that exists, never another pending
-    one, derived when the next apply (or a read) needs it, so a chain of applies builds once and a run of sets that read
-    no index walks nothing (always walking a typed-set step cost a one-key set 3 to 30 ms on a 10,000-ref spec with 30
-    steps). A pending entry keeps that index alive (its root, chunks and caches): one revision, however long the run.
-    `under` groups the sites by first id on the first query with a prefix. The caches hit only for the same `validate`
-    object a caller passes (held weakly). Measured on 10,000 refs: building the old root's index was 4.5 ms of an 8.4 ms
-    apply, deriving it is about 0.3 ms; the persistent `HashMap` of `data/immutable` is not needed at that size. On a
-    p53-size spec with 30 stored patches of 4 ops: a rename about 0.6 ms, 10 reorders 0.08 ms, 10 renames 0.6 ms
-    (`scale.test.ts`). A site's `path` holds child indices, so an insert or remove in a wide parent rebuilds the sites
-    of its later siblings (nothing reads `path`). An apply has one, derived across its ops (`LiveRefs`): the old root's
-    index for what the ops left alone (a site counts while its node is where the moves so far put it, still the old
-    root's, and its key untouched), and an overlay, by the draft that holds it, for each key an op set or a rewrite
-    changed and each node an op made. The old root's index is built only when an op changes an address (a move to
-    another parent, a rename, an insert, a remove, a replace); a patch of sets and reorders builds none. It is built
-    with or without a language (without one it reads atoms only). Normalized refs cost the build about 5% on
-    `scale.test.ts`'s spec (0.25 against 0.24 ms).
+    a step that does not apply after the edit (its target gone, its sibling renamed, its own move refused) is the step's
+    to report, never a refusal of the edit that caused it. `place.after` (a bare sibling id) is not rewritten. Without a
+    language a stored patch's atoms are refs too (its strings are not), and with no target language to run its steps
+    they resolve against the spec's root: an atom naming a node its own earlier op inserts dangles without a language
+    (refused unless `allowDangling`) and is accepted with one, and merge's dependencies read it the same way.
+  - **The ref index** (`patch/refs.ts`, internal): `RefIndex` answers `under(prefix)` and `dangling()`, on plain `Map`s,
+    cached per root, language (or none: atoms only) and options. Why plain maps: at 10,000 refs a persistent `HashMap`
+    (`data/immutable`) buys nothing. A site is keyed in its node by where it is: a param's key, custom data's and a data
+    form's args' marked apart (`siteKey`), so a set, an unset and a rewrite of custom data or args are tracked as a
+    param's are. Its sites are kept in chunks by node object (a node's own sites, a chunk per child that has any):
+    `derive` walks only the paths the ops changed and shares every chunk of a node that is the same object at the same
+    position (a subtree without sites is skipped at any position; no site reads the root, a stored patch's included;
+    `derive` is by identity and position and reads no `Changes`). Cost: on 10,000 refs, deriving about 0.3 ms against
+    4.5 ms to build.
+    - **Pending**: `applyPatch` leaves the new root's index pending when the old root has one: the nearest index that
+      exists, never another pending one, derived when the next apply (or a read) needs it, so a chain of applies builds
+      once and a run of sets that read no index walks nothing. Why: walking every step on each set costs 3–30 ms on a
+      10,000-ref spec. A pending entry keeps that index alive (its root, chunks and caches): one revision, however long
+      the run.
+    - **Lookups**: `under` groups the sites by first id on the first query with a prefix. The caches hit only for the
+      same `validate` object a caller passes (held weakly). A site's `path` holds child indices, so an insert or remove
+      in a wide parent rebuilds the sites of its later siblings (nothing reads `path`).
+    - **An apply's refs** (`LiveRefs`), derived across its ops: the old root's index for what the ops left alone (a site
+      counts while its node is where the moves so far put it, still the old root's, and its key untouched), and an
+      overlay, by the draft that holds it, for each key an op set or a rewrite changed and each node an op made. The old
+      root's index is built only when an op changes an address (a move to another parent, a rename, an insert, a remove,
+      a replace); a patch of sets and reorders builds none. It is built with or without a language (without one it reads
+      atoms only). Cost: normalized refs add about 5% to the build.
   - **Validation** (`validateChanges` in `repr/schema`, on the net `Changes`): a made node whole (its subtree, kept
     children under a changed kind included, its parent rule, a root's kind); a node whose params changed, for the
     changed keys and that no unset key is required (a key `set-rows` alone changed: its written rows only, never the
@@ -593,7 +590,7 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     only: setting a dangling atom is refused unless `allowDangling`). Read through the apply's index: the refs the ops
     wrote, made or rewrote, and the old root's under an address the patch changed (removed, made, moved from or to). A
     stored patch's ref under none of them is not judged, though an edit may change its dry run: that is an op of the
-    step no longer applying, the step's to report.
+    step not applying after the edit, the step's to report.
     - Dangling: a ref naming no node that named one in the old root or was written by the patch (made, or a key an op
       set), `repr.patch.dangling`, a warning with `allowDangling`. A ref in made content that was in the old root with
       the same value at the same place and dangled there is not written: a replace that keeps it is not refused. A node
@@ -648,10 +645,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 
   One entry a node, class and `where`; a parent in `children` only for its children's sake has none. `diff` infers no
   move across parents and no rename, so its patches (and `merge3`'s changes) class such a change `structural`, with a
-  `value` for a ref it sets, where the written patch would class `reparent` and `relink`. Measured: on `scale.test.ts`'s
-  spec, 10 renames and 10 reorders, 30 classes, about 0.005 ms (bound 0.1 ms, `classes.test.ts`). A node moved away from
-  an address and another put back at it (its old parent removed, a new one inserted) is no move in `Changes`: the same
-  address.
+  `value` for a ref it sets, where the written patch would class `reparent` and `relink`. A node moved away from an
+  address and another put back at it (its old parent removed, a new one inserted) is no move in `Changes`: the same
+  address. A resource that resolves to other bytes, or a declaration of another version, is no change here: it is the
+  holder's.
 
 - **The inverse's restoring sets**: every ref the inverse's moves would take along without the forward patch having
   rewritten it gets a `set` of its key's old value at the end of the inverse. Each ref is followed from where the
@@ -744,43 +741,39 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **Issues**: the apply's warnings (dangling refs kept under `allowDangling`), and without a language
   `repr.patch.unvalidated` (an info): nothing was normalized or validated, and only atoms were rewritten.
 - **Columns as keys**: `diff` writes a changed column as a whole `set` (never a `set-rows`), so `merge3` sees one key:
-  two different writes of a column conflict as any `set`, even on disjoint rows. Why: a row-wise merge waits for
-  collaboration on columns to need it.
+  two different writes of a column conflict as any `set`, even on disjoint rows. Why: a column is one value to `diff`,
+  so one key to merge.
 - **Rebase**: a stale patch `p` made on `base` is `merge3(base, current, applyPatch(base, p, options).root, options)`,
   the same options on both, so `p`'s moves rewrite refs as they would have. The host's opt-in; `repr` has no helper.
 
+## Configuration
+
+| Item                                                                                                | Default                                                | Why                                                                                                             |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| The atoms' dialect (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAddress`'s `atoms`)            | `strings`                                              | every existing text, fixture and stored patch would read differently at once                                    |
+| A quantity's unit, checked by the language's units hook (`units` of `checkLanguage` and validation) | no hook: a param's `unit` unchecked, any quantity fits | units are a language's table, not the core's                                                                    |
+| `PrintOptions.remarks`                                                                              | `true`: all                                            | a hand-written spec keeps its comments through any save                                                         |
+| `CborOptions.tagBase`                                                                               | 45504 (`DefaultCborTagBase`, `0xb1c0`)                 | IANA's first-come first-served block, unregistered until the shapes hold; below 65536, a node's tag three bytes |
+| `CborOptions.selfDescribe`                                                                          | `true`                                                 | a reader tells CBOR, MessagePack and JSON apart by their first bytes                                            |
+| `sexprCodec({ stored })`                                                                            | `false`: the people's printing                         | docs, tests and agents read it; a stored text asks for the stored printing                                      |
+| The printing's width                                                                                | 80 columns, fixed, no option                           | equal trees print alike, so line diffs of stored texts stay small                                               |
+| `KindSpec.ordered`                                                                                  | `false`                                                | children are a set by id, so a reorder is `order` and rebuilds nothing                                          |
+
 ## Tests
 
-`_test/` per folder, quick lane: the tree (the pinned hashes, columns, atoms, the atom objects at every value position
-through every walker and codec, seeded), addresses (grammar round trip, issues, selection, resolvers), the schema (every
-misuse by code, severity and address; columns and tables; normalization; units hook; docs), both codecs through the
-conformance suite and their own cases, the builder (normalized output, handles, ownership, runtime errors,
-`@ts-expect-error` misuse), MessagePack (conformance, every column type, the atom objects, alignment, malformed input,
-keys, BOM, surrogates, the plain-value hook; decode throughput in the heavy lane: columns at least 200 MB/s, a
-node-heavy document guarded at 20 MB/s), the S-expression's two dialects (the table of words both ways, round trips by
-hash in both), its stored printing (the conformance suite whole by revision, long columns, remarks at every anchor), its
-floats (a seeded sweep of float32 and float64 bit patterns, exact and shortest) and its canonical order, `hashNode` of a
-10^5-node tree without atom objects (heavy), the issue catalog against the sources, and a short seeded fuzz of the three
-readers (never a throw, always a tree or issues). Remarks: the shape, both hashes at every place and anchor, the codecs'
-keys and their refusals, the S-expression's printing and reading (and its default reader skipping them), and a seeded
-tree with remarks at every anchor kept by each codec, `normalize`, each op kind, `diff` and `merge3` (both hashes);
-`diff` of two 10^5-node revisions without remarks (heavy, its bound absolute; it reports the time against hashing both
-trees and a pair with remarks, unasserted). Patches: the conformance suite, net `Changes`, structural sharing, issue
-paths, the patch tree's round trip, and diff's three laws as seeded property tests (without a language, and with one on
-valid trees with dangling and rebinding allowed, and over trees with remarks); the child index; no change decided by
-revision at each site. Refs as atoms, with and without a language: normalization and the codecs' plain refs, the index,
-rewrites (custom data, `any`, data forms' args) and their inverses, link integrity and merge. Change classes: the
-conformance cases that state their changes and their own, `classifyChanges` on hand-made `Changes`, `reordered` and
-`rewritten` per op sequence, the sequences that once misclassed, and a seeded property test against an oracle that walks
-both roots by a lineage id in custom data and reads the op log for the keys an op wrote and the rows `set-rows` wrote
-(refs in params, anonymous children and args, a custom key, a column; a container inserted and a node moved in and
-renamed, a move out and back, a replace then a move, an insert then a remove; with and without a language; a few seeds
-quick, 600 medium). `set-rows`: its conformance cases, copy once (hashed and compared between ops), the no-op,
-normalization, validation of the written rows, `ColumnRows`, its patch tree through every codec (CBOR included), and
-1,000 rows into a 10^7-row column (heavy: a copy and a hash with a margin, copies and hashes counted, a category's ten
-writes within 1.5 times one; 10^4 rows quick, copies counted across writes, a set of another key and a move); its cases
-with a remove, a move, a rename a ref in the key follows, a remark into the key, and one column object at two places.
-Merge: its laws as seeded property tests (`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`,
-symmetry without conflicts up to one-side siblings' order, every `partial` valid; by revision over trees with remarks),
-every conflict kind both ways round, dependents, placement, orders, `invalid`, a rebase, and its result consumed by
-`applyPatch` and `diff`.
+`_test/` per folder.
+
+- **Quick**: the tree (pinned hashes, columns, the atom objects at every value position through every walker and codec),
+  addresses and selection, the schema (every misuse by code, severity and address; normalization; the units hook), the
+  builder (`@ts-expect-error` misuse included), every codec through the conformance suite and its own cases (malformed
+  input, both dialects, the stored printing whole by revision, floats exact and shortest, canonical order), remarks at
+  every place and anchor through both hashes, each codec, each op, `diff` and `merge3`, the issue catalog against the
+  sources, and a short seeded fuzz of the readers. Patches: the conformance suite, net `Changes`, sharing, the patch
+  tree's round trip, diff's three laws and merge's laws as seeded property tests, refs as atoms with and without a
+  language, `set-rows` (copy once, the no-op, 10^4 rows), and change classes (the sequences that must land in one class;
+  a few oracle seeds).
+- **Medium**: the float sweeps whole and the change classes' oracle over 600 seeds. Why: coverage a PR checks, past a
+  second.
+- **Heavy**: wall-clock bounds and scale: MessagePack and CBOR decode throughput, `hashNode` and `diff` of 10^5-node
+  trees, `set-rows` into a 10^7-row column (one copy and one hash counted), the ref index's and classes' bounds, the
+  long fuzz.

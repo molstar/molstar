@@ -63,7 +63,7 @@ export interface RefType {
 /**
  * A typed column (format.md): one element type, read into its typed array on normalization. A float column's missing
  * value is NaN (`null` in JSON); a category's is `null` when `missing` says so; an integer column has none (`missing`
- * on one waits for its validity list).
+ * on one needs a validity list).
  */
 export interface ColumnSpec {
   readonly type: 'column';
@@ -117,7 +117,7 @@ export interface KindSpec {
   /** A built-in kind (or the language's own word for one, a layer type) a reader without this kind uses instead. */
   readonly fallback?: string;
   /**
-   * The param whose value, when it is in a foreign namespace (`rondo:ribbons`), makes the node an extension's: params
+   * The param whose value, when it is in a foreign namespace (`ext:ribbons`), makes the node an extension's: params
    * the kind does not declare are then kept and not reported (the extension's own, checked by it). Why: an extension's
    * layer type reads plain params beside the built-in ones (_spec/README.md "Validation", Extension params).
    */
@@ -146,7 +146,7 @@ export interface Language {
 }
 
 /**
- * The tie to a units table, a hook (units stay outside the core for now). Without it, a param's `unit` is
+ * The tie to a units table, a hook (units are a language's table, not the core's). Without it, a param's `unit` is
  * documentation, a quantity string in a number slot is a type issue and any `Quantity` fits a slot with a unit.
  */
 export interface UnitsHook {
