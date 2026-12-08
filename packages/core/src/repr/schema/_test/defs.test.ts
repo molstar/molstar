@@ -10,7 +10,7 @@
 // relative refs inside a body, the change validation of defs and uses.
 
 import { describe, expect, it } from 'vitest';
-import { address, type Issue, type Node } from '../../tree/index.js';
+import { address, type Issue, type Node, type Value } from '../../tree/index.js';
 import { typeFits } from '../definitions.js';
 import { checkLanguage, type Language, normalize, type ParamType, validate, validateChanges } from '../index.js';
 import { overrideLanguage } from '../ops.js';
@@ -197,6 +197,16 @@ describe('repr/schema: a use', () => {
     const many = codes(validate(Tight, doc(deeper, use('u', 'e0'), use('v', 'e4'), use('w', 'e3'))));
     // the uses of e1 (depth 4) and e2 (depth 3) in bodies, and u: never v or w
     expect(many.filter((c) => c === 'repr.schema.def.nesting').length).toBe(3);
+  });
+
+  it('names its def by a plain address of one node: a subtree or a form is a wrong address', () => {
+    const v = (def: Value) => at(validate(Lab, doc([groupDef], n('use', 'u', { def }))));
+    const wrong = ['repr.schema.ref.address children.1.params.def'];
+    expect(v(address('/defs/*'))).toEqual(wrong);
+    expect(v('/defs/*')).toEqual(wrong);
+    expect(v(address('/defs/(def :id g)'))).toEqual(wrong);
+    expect(v('/defs/(def :id g)')).toEqual(wrong);
+    expect(v(address('/defs/g'))).toEqual([]);
   });
 
   it('names its def by a relative address against itself; inside a body or without an address it cannot', () => {

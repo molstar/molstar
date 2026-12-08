@@ -44,8 +44,13 @@ export function exposedResolver(language: Language, resolve?: DefResolver): Form
     if (!d) return { issues: [fail('repr.schema.def.surface', 'The language has no definitions')] };
     const name = nameOf(input.form);
     if (name === undefined) return { issues: [fail('repr.schema.def.surface', 'An exposed step names one name')] };
+    // after an exposed step: the step ends an address (_spec/definitions.md "The surface")
     if (input.prefix.kind !== 'nodes')
-      return { issues: [fail('repr.schema.def.surface', 'An exposed step follows a use')] };
+      return {
+        issues: [
+          issueOf(TreeIssues, 'repr.tree.address.resolver', 'An exposed step ends an address: nothing follows it'),
+        ],
+      };
     let skeletons = shared.get(input.root);
     if (!skeletons) shared.set(input.root, (skeletons = new Skeletons(language, d, input.root, resolve)));
     const value: ExposedTarget[] = [];

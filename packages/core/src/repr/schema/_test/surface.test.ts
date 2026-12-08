@@ -67,6 +67,16 @@ describe('repr/schema: a use’s set on the surface', () => {
     expect(setOn('g', op('set', { at: './c/(exposed tip)', key: 'radius', value: 2 }))).toEqual([S(0)]);
     expect(setOn('g', op('set', { at: './(group :id c)', key: 'radius', value: 2 }))).toEqual([O(0)]);
     expect(setOn('g', op('insert', { parent: '..', last: true, node: n('group', 'z') }))).toEqual([O(0, 'parent')]);
+    // the form needs no instance: an unresolved use's malformed addresses are said too
+    const unresolved = (o: Node) => at(validate(Lab, doc(defs, use('u', 'nope', { set: set(o) }))));
+    const W = 'repr.schema.def.unresolved children.1.params.def';
+    expect(unresolved(op('set', { at: '/x', key: 'color', value: 'red' }))).toEqual([O(0), W]);
+    expect(unresolved(op('set', { at: './a/(exposed tip)/b', key: 'color', value: 'red' }))).toEqual([O(0), W]);
+    expect(unresolved(op('insert', { parent: '../x', last: true, node: n('group', 'z') }))).toEqual([
+      O(0, 'parent'),
+      W,
+    ]);
+    expect(unresolved(op('set', { at: './a/(exposed tip)', key: 'color', value: 'red' }))).toEqual([W]);
     // well formed, off the surface: an unknown exposed name, an exposed step after a node that is no use
     // a node that is not there is no surface issue: expansion skips the op
     expect(setOn('g', op('set', { at: './zz', key: 'color', value: 'red' }))).toEqual([]);
@@ -169,6 +179,9 @@ describe('repr/schema: the exposed step', () => {
   it('ends an address; a name not exposed, or a node with no use, is refused; an unresolved use warns', () => {
     const tree = doc(defs, use('u', 'g'), n('group', 'h'), use('w', 'nope'));
     expect(sel(tree, '/u/(exposed tip)/x').issues.map((i) => i.code)).toEqual(['repr.tree.address.resolver']);
+    expect(sel(tree, '/u/(exposed tip)/(exposed tip)').issues.map((i) => i.code)).toEqual([
+      'repr.tree.address.resolver',
+    ]);
     expect(sel(tree, '/u/(exposed nope)').issues.map((i) => i.code)).toEqual(['repr.schema.def.surface']);
     expect(sel(tree, '/h/(exposed tip)').issues.map((i) => i.code)).toEqual(['repr.schema.def.surface']);
     const w = sel(tree, '/w/(exposed tip)');
