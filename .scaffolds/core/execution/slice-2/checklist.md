@@ -1,0 +1,21 @@
+# Checklist: slice-2
+
+<!-- Stage 0: the design settled -->
+- [ ] GATE 0: the plan's questions answered against a language's cases; [definitions](../../design/definitions.md) out of Provisional (the authors' words in the tick's commit)
+- [ ] the design's independent review against `repr`'s spec and code, its findings fixed in the design
+
+<!-- Stage 1: addresses -->
+- [ ] **RELATIVE** (strong) relative addresses: grammar, atoms, canonical printing, resolution, moves, link integrity
+- [ ] GATE 1
+
+<!-- Stage 2: definitions -->
+- [ ] **DEFS** (strong) defs and uses: parameters, `(arg …)`, validation, exposed names, integrity and edits
+- [ ] **EXPAND** (strong, after DEFS) `expand`: substitution, overrides inner to outer, bounds, cycles, shared instances, change classes mapped to uses
+- [ ] GATE 2
+
+<!-- Last stage: measure, finalize -->
+- [ ] **the measurements** the plan's rows at full size against their budgets
+- [ ] the spec read whole against the design; `designs-in-specs` with none pending
+- [ ] GATE: last
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the gate;
+      the record; `state.md`'s closing line; the next plan

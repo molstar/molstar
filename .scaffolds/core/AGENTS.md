@@ -47,8 +47,9 @@ same thing (package rules, tests, headers, changelog) the root wins.
 3. Code, spec and design disagree: write a drift note, don't bend either side. Changes to `principles/`, `sources/` or
    an agreed design, and the shape of `repr`'s public API, are the authors' call: bring the evidence and a
    recommendation.
-4. Every change keeps `repr`'s composers working: Seq\* (`packages/seq/*`), Struct\*'s plugin, `@molstar/io` and
-   `cli/seq-render`; their tests and builds stay green after each step.
+4. Every change keeps `repr`'s composers working: every package and app that depends on `@molstar/core`, which is
+   the whole workspace. A merge and a gate run the whole workspace's quick lane (`pnpm test:unit`); a lane's edit loop
+   runs `packages/core`. The dependents are never listed by hand: a hand-made list left an app out in slice-1.
 5. Before calling work done, run the checks yourself, the repository's and these; a report is not proof.
 
 Everything in `.scaffolds/core/` is agent context: never auto-formatted, and machine-invariant (no local paths).

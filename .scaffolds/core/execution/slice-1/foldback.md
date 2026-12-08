@@ -42,12 +42,16 @@ Read:
 
 ## B. What this slice taught
 
-1. **A merge runs the whole workspace's quick lane.** (L, C)
-   - Proposed: every lane merge and every gate runs `pnpm test:unit` for the whole workspace, not the package's
-     folder. A lane's own checks run it once at the end.
-   - Why: REFS (fd83f0ce7) broke `apps/struct-viewer/src/_test/compose.test.ts`. The break passed REFS's checks, its
-     review, REMARKS and GATE 1, because each ran `packages/core` only. It was found at CBOR's merge and bisected.
-   - Where: the loop's Merge step and the instance's AGENTS.md Checks.
+1. **A merge runs the quick lane of what a change can reach.** (L, C)
+   - Proposed: a merge runs the quick lane of the changed packages and of every package that depends on them, taken
+     from the workspace graph, never listed by hand. For `@molstar/core` that is the whole workspace. A gate runs the
+     whole workspace. A lane's edit loop stays on its package. `vitest related <files>` is a cheaper option, not the
+     rule: a break through a re-export or a runtime registry escapes it.
+   - Why: REFS (fd83f0ce7) broke `apps/struct-viewer/src/_test/compose.test.ts`. The loop's Checks listed core's
+     dependents by hand and left that app out, and the gates ran `packages/core` only, so the break passed REFS's
+     checks, its review, REMARKS and GATE 1. It was found at CBOR's merge and bisected. The whole workspace's quick
+     lane took 68–118 s against 9 s for `packages/core`; for a leaf package the rule costs nothing more.
+   - Where: the loop's Checks and Merge step; the instance's AGENTS.md.
 2. **A proof test is checked against a mutation of what it guards, not only against its parent.** (L)
    - Proposed: a bound or a property test is shown to fail when the regression it guards is put in on purpose. A
      second copy for a copy count, a reverted fix for a sweep, a known-bad input for an oracle. The brief asks for it,
@@ -124,3 +128,15 @@ This instance has no earlier fold-back. The method's rules this slice ran:
 - Which of B1–B8 to apply? Each is one decision.
 
 ## Decided by the authors
+
+Decided by the authors, 2026-12-08: merged: "ok, do it and accept others too." (B1 reworded first, after the authors
+asked "i think this is quite strong, no?": from "the whole workspace's quick lane at every merge" to the quick lane of
+the changed packages and their dependents, the whole workspace at gates.)
+
+Applied:
+- B1–B8 in slice-2's [loop.md](../slice-2/loop.md) (Rules, Checks, Hot files);
+- B1 in the instance's [AGENTS.md](../../AGENTS.md) Checks;
+- B5 beside `{#core-own-terms}` in the instance's [principles](../../principles/README.md).
+
+The method's shared templates (`_method/brief.md`, `_method/loop.md`) are not edited here: other instances read them.
+B2–B4 and B7–B8 are offered to them through this record.

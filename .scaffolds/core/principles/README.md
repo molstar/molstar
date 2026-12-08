@@ -59,7 +59,9 @@ them.
   one language's word in it is a word every other must work around.
 - **On its own terms** {#core-own-terms}: the designs, specs and tests say what `repr` is and does; an idea's origin
   is said in words in the sources table only, never as another project's path, file, design name or quote. Why: the
-  work is independent of the projects it reads.
+  work is independent of the projects it reads. The spec holds a rule and its reason: no composer's or language's name, no history
+  ("now", "was", "before"), no figure a test holds; those go in the commit message and the test. Why: slice-1's spec
+  read found all three, and a spec read as history is read as a plan.
 - **Identity is pinned** {#identity-pinned}: the pinned hash test stands; a tree that uses none of a change's values
   keeps its hash, and a change that moves any stored hash is a hash version, asked of the authors with its
   migration. Why: revisions, caches and stored patches are named by `hashNode`.
