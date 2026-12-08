@@ -23,3 +23,6 @@
   column under the same block, columns as RFC 8746 typed arrays read in place where aligned, remarks kept; untrusted
   input reported as issues (`repr.codec.cbor.*`). A remark's `data` must be a plain record in every codec: a tag or
   extension there is an issue, not a record.
+- `@molstar/core/repr`: `set-rows`, a patch op writing some rows of a typed column (a range or sorted rows, dense or
+  sparse, through a path into a table or record), with its inverse; a column is copied once a patch and its hash
+  computed once; `Changes` gives the rows written (`ParamChange.rows`); refusals `repr.patch.rows`.
