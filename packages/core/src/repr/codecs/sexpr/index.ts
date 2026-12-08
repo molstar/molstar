@@ -8,4 +8,4 @@
 
 export { type PrintOptions, printForm, printSexpr, printSexprLine } from './print.js';
 export { type Form, formToValue, parseSexpr, type ReadOptions, readForms } from './read.js';
-export { SexprCodec, sexprCodec } from './sexpr.js';
+export { SexprCodec, type SexprCodecOptions, sexprCodec } from './sexpr.js';

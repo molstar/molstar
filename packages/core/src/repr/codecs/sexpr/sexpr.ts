@@ -4,8 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The S-expression printing of the tree and its reader (_spec/README.md "Codecs"; format.md): for people, docs, tests
-// and agents; never a file type, never stored. The reader lowers the same spelling to the same tree: a column in a
+// The S-expression printing of the tree and its reader (_spec/README.md "Codecs"; format.md), in two printings of one
+// grammar: the people's (docs, tests, agents), which elides long columns, and the stored one (`stored`), a document
+// holding every column whole. The reader lowers the same spelling to the same tree: a column in a
 // declared column param (the printer is given the language) prints as a list, any other tagged,
 // `(:$column int32 :values [1 2])`, and an address atom in a declared plain ref param bare (normalization reads it
 // back), any other tagged under `strings`, `(:$addr "/a")`; past its head a column is elided in a brace form the reader refuses,
@@ -24,7 +25,7 @@
 //
 // A printing, not the canonical text (that is the hash's). Atoms are tree/atoms.ts's, in the reader's and the printer's
 // dialect (`atoms`: `strings` by default, a word that is no number a string; `typed`, a symbol or a quantity); a node's
-// kind and id and a keyword are words read as strings in both. `:$custom` holds custom data, columns are elided, and
+// kind and id and a keyword are words read as strings in both. `:$custom` holds custom data, the people's printing elides columns, and
 // definitions' declared params wait for definitions. Remarks (remarks.ts) print unless `remarks: false`; they are read
 // only when asked (`ReadOptions.remarks`), else skipped, the `;` comments and the `(@…)` forms alike.
 
@@ -32,17 +33,28 @@ import type { Codec, DecodeOptions } from '../../codec/codec.js';
 import { type PrintOptions, printSexpr } from './print.js';
 import { parseSexpr } from './read.js';
 
+/** The S-expression codec's options: a printing's, and which printing it is. */
+export interface SexprCodecOptions extends PrintOptions {
+  /**
+   * The stored printing (default false: the people's): every column whole as its literal, so nothing is elided
+   * (`elides: false`) and `head` is ignored. A stored text is a document: `decode(encode(x))` is `x`.
+   */
+  readonly stored?: boolean;
+}
+
 /**
- * The S-expression codec: a printing for people that elides long columns (`head`), whose reader refuses them; it prints
- * and reads in one dialect (`atoms`, `strings` by default).
+ * The S-expression codec, in one dialect (`atoms`, `strings` by default): the people's printing elides long columns
+ * (`head`), whose reader refuses them; the stored printing (`stored`) prints every column whole.
  */
-export function sexprCodec(options: PrintOptions = {}): Codec<string> {
+export function sexprCodec(options: SexprCodecOptions = {}): Codec<string> {
+  const { stored = false, ...print } = options;
+  const printing: PrintOptions = stored ? { ...print, head: Number.POSITIVE_INFINITY } : print;
   return {
     id: 'sexpr',
     output: 'text',
     typedColumns: false,
-    elides: true,
-    encode: (node) => printSexpr(node, options),
+    elides: !stored,
+    encode: (node) => printSexpr(node, printing),
     decode: (text: string, o: DecodeOptions = {}) => parseSexpr(text, { ...o, atoms: options.atoms }),
   };
 }
