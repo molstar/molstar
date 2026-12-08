@@ -166,6 +166,23 @@ describe('decodeCbor', () => {
     subarray.mockRestore();
   });
 
+  it("turns the engine's own RangeError (a bignum or a string past its limit) into a syntax error at the item", () => {
+    // a 2^30-bit bignum or a 2^29-char indefinite text would take the input that size: the engine's limit is stood in
+    const real = BigInt;
+    vi.stubGlobal(
+      'BigInt',
+      Object.assign((v: string) => {
+        if (v.length > 4) throw new RangeError('Maximum BigInt size exceeded');
+        return real(v);
+      }, real),
+    );
+    try {
+      expect(errorOf('8201c2430102ff')).toEqual({ kind: 'syntax', offset: 2 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('skips the self-describe tag, at the top and inside', () => {
     expect(decode('d9d9f7a0')).toEqual({});
     expect(decode('82d9d9f701d9d9f7d9d9f702')).toEqual([1, 2]);
@@ -289,6 +306,18 @@ describe('decodeCbor', () => {
     it('refuses a bignum over no byte string, a tag number past 2^53', () => {
       expect(errorOf('c201')).toEqual({ kind: 'tag', offset: 0 });
       expect(errorOf('dbffffffffffffffff01')).toEqual({ kind: 'tag', offset: 0 });
+    });
+
+    it('refuses a key by its head, before any tag hook runs on it', () => {
+      let asked = 0;
+      const tags: CborTagDecoder = () => {
+        asked++;
+        return 'k';
+      };
+      expect(errorOf('a1d903e8616101', { tags })).toEqual({ kind: 'key_type', offset: 1 });
+      expect(asked).toBe(0);
+      // nor is a key's array read
+      expect(errorOf('a182010201')).toEqual({ kind: 'key_type', offset: 1 });
     });
 
     it('refuses a key given twice and a key that is not a string or an integer', () => {

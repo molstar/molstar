@@ -22,4 +22,9 @@ export {
   type CborTagDecoder,
   decodeCbor,
 } from './decode.js';
-export { CborTypedArrayTag, cborColumnDecoder, cborColumnEncoder } from './typed-arrays.js';
+export {
+  CborRefusedTypedArrayTags,
+  CborTypedArrayTag,
+  cborColumnDecoder,
+  cborColumnEncoder,
+} from './typed-arrays.js';

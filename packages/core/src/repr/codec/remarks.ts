@@ -24,8 +24,15 @@ import { isAtomObject } from '../tree/values.js';
 
 const RemarkKeys = new Set(['type', 'text', 'data', 'at']);
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v) && !ArrayBuffer.isView(v) && !isAtomObject(v);
+/**
+ * A plain object (as JSON.parse and the binary decoders make a map): never a class instance, so a codec's own values
+ * (an atom object, a column, a decoder's marker for a tagged item) are no record.
+ */
+const isObject = (v: unknown): v is Record<string, unknown> => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v) || isAtomObject(v)) return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+};
 
 /** A remark as the plain value an encoder writes: its data by `data` (the encoder's record writer). */
 export function remarkToPlain(r: Remark, data: (record: ValueRecord) => unknown): Record<string, unknown> {
@@ -38,13 +45,16 @@ export function remarkToPlain(r: Remark, data: (record: ValueRecord) => unknown)
 
 /**
  * A node's remarks from the decoded `remarks` key, or undefined (none, or issues pushed). `data` decodes a remark's
- * data record as the codec decodes a record (its tagged atoms and columns).
+ * data record as the codec decodes a record (its tagged atoms and columns). `misfit`, when given, reports a data that
+ * is no record in the codec's own terms (a malformed tag: `repr.tree.value.tag`) and says whether it did; else it is
+ * `repr.tree.node.shape`.
  */
 export function readRemarks(
   value: unknown,
   path: TreePath,
   issues: Issue[],
   data: (record: Record<string, unknown>, path: TreePath) => ValueRecord,
+  misfit?: (value: unknown, path: TreePath) => boolean,
 ): Remark[] | undefined {
   const bad = (at: TreePath, message: string) =>
     issues.push(issueOf(TreeIssues, 'repr.tree.node.shape', message, { path: [...at], hint: RemarkHint }));
@@ -60,8 +70,10 @@ export function readRemarks(
     const { type, text, data: d, at: anchor } = r;
     if (typeof type !== 'string' || !KindPattern.test(type)) return bad([...at, 'type'], 'A remark type is a word');
     if (text !== undefined && typeof text !== 'string') return bad([...at, 'text'], 'A remark text is a string');
-    if (d !== undefined && (!isObject(d) || Object.hasOwn(d, 'kind')))
+    if (d !== undefined && (!isObject(d) || Object.hasOwn(d, 'kind'))) {
+      if (misfit?.(d, [...at, 'data'])) return;
       return bad([...at, 'data'], 'A remark data is a record (an object without `kind`)');
+    }
     if (anchorMisfit(anchor)) return bad([...at, 'at'], 'A remark anchor is head, tail, {key, where?} or {arg}');
     const remark: { -readonly [K in keyof Remark]: Remark[K] } = { type, at: anchorOf(anchor as RemarkAnchor) };
     if (text !== undefined) remark.text = text;

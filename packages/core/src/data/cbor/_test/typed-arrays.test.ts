@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { CborError, decodeCbor } from '../decode.js';
 import { CborTag, encodeCbor } from '../encode.js';
-import { cborColumnDecoder, cborColumnEncoder } from '../typed-arrays.js';
+import { CborRefusedTypedArrayTags, cborColumnDecoder, cborColumnEncoder } from '../typed-arrays.js';
 
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex');
 const bytes = (h: string) => Uint8Array.from(Buffer.from(h, 'hex'));
@@ -70,7 +70,8 @@ describe('the typed-array tags', () => {
   });
 
   it('refuses the 64-bit, float16 and float128 tags, each a tag error at the tag', () => {
-    for (const tag of [67, 71, 75, 79, 80, 83, 84, 87]) {
+    expect([...CborRefusedTypedArrayTags.keys()].sort()).toEqual([67, 71, 75, 79, 80, 83, 84, 87]);
+    for (const tag of CborRefusedTypedArrayTags.keys()) {
       const h = `81d8${tag.toString(16)}5000000000000000000000000000000000`;
       expect(tagError(h), String(tag)).toEqual({ kind: 'tag', offset: 1 });
     }

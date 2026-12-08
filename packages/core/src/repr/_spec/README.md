@@ -14,17 +14,19 @@ spec is what is built: rules and their reasons.
 | `codecs/json`    | the JSON codec, the default interchange                                              |
 | `codecs/sexpr`   | the S-expression printing and its reader                                             |
 | `codecs/msgpack` | the MessagePack codec, on `data/msgpack`; its column extensions as a decoder hook    |
+| `codecs/cbor`    | the CBOR codec, on `data/cbor` (its typed-array tags are `data/cbor`'s hooks)        |
 | `patch/`         | revisions, patches, diff and merge; the patch language; the conformance suite        |
 
 **Imports go one way**: `tree` ← `schema` ← `builder`; `tree` ← `schema` ← `patch`; `codec` imports `tree` and `schema`
 (the conformance trees are normalized); `codecs/*` import `tree`, `schema` (where a language's declared columns sit) and
-`codec`; `codecs/msgpack` also `data/msgpack` (MessagePack's encoder and decoder). Nothing here imports outside
-`@molstar/core` (`hash-functions`, `util/array`, `util/utf8`, `util/base64` and `data/msgpack` are its dependencies).
-Each folder is an entry of the package (`@molstar/core/repr/tree`, …, `@molstar/core/repr/codecs/sexpr`), exported as
-`./state` is; `patch/`'s entry is `repr/patch.ts` (as `data/int.ts` is `data/int/`'s), reached through the wildcard
-export, its suite `@molstar/core/repr/patch/conformance`. Why: a codec needs no language and the tree needs no codec.
-MessagePack's encoder and decoder (`@molstar/core/data/msgpack`) and this codec moved down from `@molstar/io`, which
-re-exports both at their old paths: a reader of JSON's binary twin needs no io dependency.
+`codec`; `codecs/msgpack` also `data/msgpack` (MessagePack's encoder and decoder), `codecs/cbor` also `data/cbor`
+(CBOR's). Nothing here imports outside `@molstar/core` (`hash-functions`, `util/array`, `util/utf8`, `util/base64`,
+`data/msgpack` and `data/cbor` are its dependencies). Each folder is an entry of the package (`@molstar/core/repr/tree`,
+…, `@molstar/core/repr/codecs/sexpr`), exported as `./state` is; `patch/`'s entry is `repr/patch.ts` (as `data/int.ts`
+is `data/int/`'s), reached through the wildcard export, its suite `@molstar/core/repr/patch/conformance`. Why: a codec
+needs no language and the tree needs no codec. MessagePack's encoder and decoder (`@molstar/core/data/msgpack`) and this
+codec moved down from `@molstar/io`, which re-exports both at their old paths: a reader of JSON's binary twin needs no
+io dependency.
 
 ## The tree
 
@@ -311,8 +313,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   S-expression printer a word (Atoms' spelling), and normalization makes it the atom again. Everywhere else, and without
   a language, it is tagged: in a union whose member for its text is not a plain ref (a `string` first), and in a
   container an untyped place (custom, `any`, an undeclared param or arg) holds too, the same object (a codec writes it
-  once; a column there is tagged too). MessagePack takes no language and always tags it (`0x1d`); so do archives (read
-  back with no language).
+  once; a column there is tagged too). MessagePack and CBOR take no language and always tag it (`0x1d`, the block's
+  address tag); so do archives (read back with no language).
 - **JSON** (`codecs/json`): `{ kind, id?, params?, custom?, children?, args?, remarks? }`; atoms JSON lacks as
   `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`; the atom objects `{ "$sym": "a" }`,
   `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }`, `{ "$bytes": "<base-64>" }`
@@ -322,12 +324,13 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `{ "$column": "category", "dict": […], "codes": […] }` (malformed: `repr.tree.value.tag`). Strict: a key given twice
   in an object is `repr.codec.json.duplicate_key` (JSON.parse would keep the last silently), every issue with its path;
   a byte order mark skipped.
-- **Remarks in JSON and MessagePack** (`codec/remarks.ts`): a node's `remarks` key, after `args`, a list of
+- **Remarks in JSON, MessagePack and CBOR** (`codec/remarks.ts`): a node's `remarks` key, after `args`, a list of
   `{ type, text?, data?, at }`, `at` as `"head"`, `"tail"`, `{ "key": …, "where"?: "custom" }` (a params key without
   `where`: an anchor has one spelling, `anchorOf`) or `{ "arg": … }`; `data` a record encoded with no language (its
   columns and atoms tagged). The readers take the entries as remarks by position, never as nodes; a malformed one (an
   object with `kind`, a type not a word, a text not a string, data not a record, an anchor of another shape, another
-  key) is `repr.tree.node.shape` at its path.
+  key) is `repr.tree.node.shape` at its path. A record is a plain map, so data that is an atom, a column or a node is no
+  record; a malformed extension or tag as data is `repr.tree.value.tag` at its path.
 - **S-expressions** (`codecs/sexpr`): a printing for people, never stored.
   `(kind id :param value … :$custom (…) child …)`; one line when it fits in 80 columns, else one argument a line; a word
   opening with `/` is an address, read through its forms (a string, an address atom under `typed`). Words read and print
@@ -380,6 +383,46 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     `0x11`–`0x19` read as above, a payload that does not read throws, any other type (the bigint and the atom objects'
     `0x1a`–`0x1d` among them) is the decoder's `{ type, data }`; maps stay maps, never nodes. Why: a reader of records
     (a table as MessagePack) keeps typed columns without the tree's meaning of `kind`.
+- **CBOR** (`codecs/cbor`, `cborCodec(options)`, `CborCodec` its defaults, a `Codec<Uint8Array>`), on `data/cbor`'s
+  `encodeCbor` and `decodeCbor` and their tag hooks. The shape is MessagePack's: a node is a map
+  `{ kind, id?, params?, custom?, children?, args?, remarks? }` (keys in that order) under the **node tag**, a record a
+  map with no tag, a list an array; so a reader with no tag table sees maps, and `json(cbor(x))` is `json(x)`. A node
+  tag over anything but a map is `repr.tree.value.tag`; a map with no tag where a node stands is `repr.tree.node.shape`
+  (its hint names the node tag expected: the base), and one holding `kind` where a record stands
+  `repr.tree.value.reserved_key`.
+  - **Atoms are CBOR's where it has them**: a number an integer when a safe integer and not -0, else a float64; NaN
+    (one: `f97e00`), ±Infinity and -0 half floats; a bigint a bignum (tags 2, 3) always, and an integer a foreign
+    encoder wrote past ±2^53 a bigint (a re-encoder that writes `5n` as the integer 5 makes it a number: the codec's
+    limit); half and single floats read as numbers; a string a text string; bytes a byte string. Why: CBOR has them, and
+    a reader with no tag table reads them.
+  - **The tag block**: what CBOR lacks is eight tags from `CborOptions.tagBase`: `+0` the node, `+1` a symbol (its
+    name), `+2` a quantity (`[value, unit]`), `+3` an address (its canonical text), `+4` a category column
+    (`[dict, codes]`, codes an int32 typed array); `+5`–`+7` spare (`CborTreeTag`). The default base
+    (`DefaultCborTagBase`, 45504–45511, `0xb1c0`) is in IANA's first-come first-served range below 65536 (a node's tag
+    three bytes), a candidate checked free in the registry and registered once the shapes have held through a language's
+    corpus; a holder that writes documents names the base it used beside them. A block over a tag CBOR defines (2, 3,
+    64–87, 55799) throws. Why: CBOR's tag space is open and registered, so an extension's values stay apart from
+    another's.
+  - **Columns**: RFC 8746's little-endian typed-array tags over a byte string (uint8 64, int8 72, uint16 69, int16 77,
+    uint32 70, int32 78, float32 85, float64 86), written where the bytes lie and read as MessagePack's are (a view
+    where aligned, else one copy; a float column with a NaN copied; never writing the input). From a foreign encoder:
+    the big-endian tags (65, 66, 73, 74, 81, 82) with a swap, uint8-clamped (68) as uint8; the 64-bit integer, float16
+    and float128 tags are `repr.codec.cbor.tag` (no column holds them). A byte string under no tag is bytes, never a
+    column. A column is always tagged (`typedColumns: true`).
+  - **The self-describe prefix** (tag 55799, `d9d9f7`) is written by default (`selfDescribe: true`) and skipped on read
+    wherever it stands (RFC 8949 §3.4.6 allows it on any item, not only the first), so a reader tells CBOR, MessagePack
+    and JSON apart by their first bytes. Without it a tag's head (`0xd8`–`0xdb`) is also a MessagePack head (fixext 16,
+    str 8/16/32): sniffing then holds only for a tree, whose MessagePack starts with a map.
+  - **Reading what is not a tree**: `decode` never throws. Bytes that are not one CBOR item (truncated, bad UTF-8,
+    reserved additional information, a break outside an indefinite item, bytes after it) are `repr.codec.cbor.syntax`; a
+    key given twice `repr.codec.cbor.duplicate_key`; a key not a text string `repr.codec.cbor.key_type`; a tag the tree
+    has no value for (an unknown one, a spare of the block, a refused typed array, a document of another base)
+    `repr.codec.cbor.tag`, each with its offset (the decoder stops at the first: no path); nesting past the decoder's
+    bound `repr.tree.depth_exceeded`. A known tag over content that does not read is `repr.tree.value.tag` at its path;
+    `undefined` and the other simple values `repr.tree.value.shape`. Indefinite lengths are read, never written. Passing
+    an unknown tag through as a value is its own need, designed when a language needs it.
+  - **For a plain value**: `data/cbor`'s `cborColumnDecoder` and `cborColumnEncoder` read and write the typed-array
+    tags; the block's tags are the codec's.
 
 ## Builder
 

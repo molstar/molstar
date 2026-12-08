@@ -57,8 +57,8 @@ const Readable = new Map<number, { ctor: TypedArrayCtor; little: boolean }>([
   [82, { ctor: Float64Array, little: false }],
 ]);
 
-/** The typed-array tags with no column: 64-bit integers, float16, float128. */
-const Refused = new Map<number, string>([
+/** The typed-array tags with no column, each with what it holds: 64-bit integers, float16, float128. */
+export const CborRefusedTypedArrayTags: ReadonlyMap<number, string> = new Map<number, string>([
   [67, 'uint64, big-endian'],
   [71, 'uint64, little-endian'],
   [75, 'int64, big-endian'],
@@ -83,7 +83,7 @@ function swapBytes(bytes: Uint8Array, size: number): Uint8Array {
  * into elements throws (the decoder makes it a `tag` error); any other tag is the decoder's `CborTag`.
  */
 export const cborColumnDecoder: CborTagDecoder = (tag, content) => {
-  const refused = Refused.get(tag);
+  const refused = CborRefusedTypedArrayTags.get(tag);
   if (refused) throw new Error(`A typed array of ${refused} (tag ${tag}): no column holds it`);
   const read = Readable.get(tag);
   if (!read) return undefined;
