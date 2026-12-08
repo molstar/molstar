@@ -85,7 +85,7 @@ describe('repr/schema: a language described as data', () => {
   });
 
   it('asks a units hook whether a unit is one', () => {
-    const units: UnitsHook = { isUnit: (u) => u === 'nm', quantity: () => undefined };
+    const units: UnitsHook = { isUnit: (u) => u === 'nm', quantity: () => undefined, accepts: () => true };
     expect(checkLanguage(Mini, { units }).map((i) => [i.code, i.address])).toEqual([
       ['repr.schema.language.unit', '/values/scale'],
     ]);
@@ -224,6 +224,7 @@ describe('repr/schema: validation', () => {
   it('reads quantities through the units hook only', () => {
     const units: UnitsHook = {
       isUnit: () => true,
+      accepts: () => true,
       quantity: (text, unit) => {
         const m = /^([0-9.]+)nm$/.exec(text);
         if (!m) return undefined;

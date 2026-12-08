@@ -10,7 +10,7 @@
 // Slots (`type: 'node'`) name the language they embed by id, resolved late at validation. Definitions
 // (`def`, uses) wait.
 
-import type { CategoryColumn, ColumnType, Node, Value } from '../tree/index.js';
+import type { Bytes, CategoryColumn, ColumnType, Node, Quantity, Sym, Value } from '../tree/index.js';
 
 export type ParamType =
   | { readonly type: 'string'; readonly enum?: readonly string[]; readonly pattern?: string }
@@ -19,14 +19,21 @@ export type ParamType =
       readonly min?: number;
       readonly max?: number;
       /**
-       * A number's unit: its bare numbers are in it, `min` and `max` too. What a quantity written in another unit
-       * (`4.2nm`) means is the units hook's (`UnitsHook`): without one, a number takes no quantity.
+       * A number's unit: its bare numbers are in it, `min` and `max` too. It also takes a quantity (a `Quantity`, kept
+       * as written: never converted) the units hook accepts (`UnitsHook.accepts`; any, without a hook), and a quantity
+       * string (`4.2nm`) the hook reads, which normalization makes a quantity.
        */
       readonly unit?: string;
       /** Whether `+inf` and `-inf` pass where it is a list's item; a single number is read by its range alone. */
       readonly infinite?: boolean;
     }
   | { readonly type: 'boolean' }
+  /** A symbol (a name, not text); a string here normalizes to one. `enum` and `pattern` read its name. */
+  | { readonly type: 'symbol'; readonly enum?: readonly string[]; readonly pattern?: string }
+  /** A quantity only (`7.1uM`); with `unit`, one the units hook accepts in it. */
+  | { readonly type: 'quantity'; readonly unit?: string }
+  /** Bytes (an opaque payload, apart from a `uint8` column). */
+  | { readonly type: 'bytes'; readonly 'max-length'?: number }
   | { readonly type: 'list'; readonly of: ParamType; readonly 'min-length'?: number; readonly 'max-length'?: number }
   | { readonly type: 'record'; readonly fields: Fields }
   /** A record whose keys are free and whose values are all of `of`; `max-keys` bounds how many. */
@@ -133,8 +140,8 @@ export interface Language {
 }
 
 /**
- * The tie to a units table, a hook (units stay outside the core for now). Without it, a param's `unit`
- * is documentation and a quantity string in a number slot is a type issue.
+ * The tie to a units table, a hook (units stay outside the core for now). Without it, a param's `unit` is
+ * documentation, a quantity string in a number slot is a type issue and any `Quantity` fits a slot with a unit.
  */
 export interface UnitsHook {
   /** Whether a unit id is the table's (checked by `checkLanguage`). */
@@ -147,6 +154,8 @@ export interface UnitsHook {
     text: string,
     unit: string | undefined,
   ): { readonly value: number } | { readonly message: string; readonly hint?: string } | undefined;
+  /** Whether a quantity fits a slot declared in `unit` (its dimension: the table's); never converts it. */
+  accepts(quantity: Quantity, unit: string): boolean;
 }
 
 /** The kinds a language declares as data forms (`KindSpec.data`): what a reader of its specs is told. */
@@ -191,43 +200,49 @@ export type ColumnValue<T> = T extends { of: 'category'; missing: true }
         : never;
 
 /**
- * A param's value as TypeScript writes it. `Q` is what a number with a `unit` may be: `number` for the values code
- * computes with, `number | string` where a quantity is authored (the builder). Lists are read-only: a spec's values
- * are never changed in place.
+ * A param's value as TypeScript writes it. `Q` is what a number with a `unit` may be: a number or a quantity (kept as
+ * written), a quantity string too where one is authored (the builder). Lists are read-only: a spec's values are never
+ * changed in place.
  */
-export type ParamValue<T, Q = number> = T extends { type: 'string'; enum: readonly (infer E)[] }
+export type ParamValue<T, Q = number | Quantity> = T extends { type: 'string'; enum: readonly (infer E)[] }
   ? E
   : T extends { type: 'string' }
     ? string
-    : T extends { type: 'number' | 'integer'; unit: string }
-      ? Q
-      : T extends { type: 'number' | 'integer' }
-        ? number
-        : T extends { type: 'boolean' }
-          ? boolean
-          : T extends { type: 'list'; of: infer O }
-            ? readonly ParamValue<O, Q>[]
-            : T extends { type: 'record'; fields: infer F }
-              ? ParamValues<F, Q>
-              : T extends { type: 'map'; of: infer O }
-                ? Readonly<Record<string, ParamValue<O, Q>>>
-                : T extends { type: 'union'; of: readonly (infer O)[] }
-                  ? ParamValue<O, Q>
-                  : T extends { type: 'node' }
-                    ? Node
-                    : T extends { type: 'ref' }
-                      ? string
-                      : T extends { type: 'column' }
-                        ? ColumnValue<T>
-                        : T extends { type: 'table'; columns: infer C }
-                          ? ParamValues<C, Q> & { readonly [extra: string]: Value }
-                          : Value;
+    : T extends { type: 'symbol' }
+      ? Sym
+      : T extends { type: 'quantity' }
+        ? Quantity
+        : T extends { type: 'bytes' }
+          ? Bytes
+          : T extends { type: 'number' | 'integer'; unit: string }
+            ? Q
+            : T extends { type: 'number' | 'integer' }
+              ? number
+              : T extends { type: 'boolean' }
+                ? boolean
+                : T extends { type: 'list'; of: infer O }
+                  ? readonly ParamValue<O, Q>[]
+                  : T extends { type: 'record'; fields: infer F }
+                    ? ParamValues<F, Q>
+                    : T extends { type: 'map'; of: infer O }
+                      ? Readonly<Record<string, ParamValue<O, Q>>>
+                      : T extends { type: 'union'; of: readonly (infer O)[] }
+                        ? ParamValue<O, Q>
+                        : T extends { type: 'node' }
+                          ? Node
+                          : T extends { type: 'ref' }
+                            ? string
+                            : T extends { type: 'column' }
+                              ? ColumnValue<T>
+                              : T extends { type: 'table'; columns: infer C }
+                                ? ParamValues<C, Q> & { readonly [extra: string]: Value }
+                                : Value;
 
 /**
  * A kind's params as one object type: its required ones required, the rest optional. The two mapped types are
  * flattened into one.
  */
-export type ParamValues<F, Q = number> = Flat<
+export type ParamValues<F, Q = number | Quantity> = Flat<
   { [K in keyof F as F[K] extends { required: true } ? K : never]: ParamValue<F[K], Q> } & {
     [K in keyof F as F[K] extends { required: true } ? never : K]?: ParamValue<F[K], Q>;
   }

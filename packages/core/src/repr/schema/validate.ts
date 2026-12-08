@@ -30,7 +30,9 @@ import {
   type TreePath,
   type Value,
 } from '../tree/index.js';
+import { quantityText } from '../tree/atoms.js';
 import { childIndex } from '../tree/select.js';
+import { isBytes, isQuantity, isSym, type Quantity } from '../tree/values.js';
 import type { Changes } from './changes.js';
 import type {
   ColumnSpec,
@@ -418,16 +420,39 @@ function checker(language: Language | undefined, options: ValidateOptions) {
       case 'any':
         return true;
       case 'string':
-        if (typeof v !== 'string') return wrong();
-        if (t.enum && !t.enum.includes(v))
+      case 'symbol': {
+        // a symbol in a string slot is its name, a quantity its printing; a string in a symbol slot is a symbol: the
+        // value normalization writes is checked
+        const text =
+          typeof v === 'string'
+            ? v
+            : isSym(v)
+              ? v.name
+              : isQuantity(v) && t.type === 'string'
+                ? quantityText(v.value, v.unit)
+                : undefined;
+        if (text === undefined) return wrong();
+        if (t.enum && !t.enum.includes(text))
           return report('repr.schema.param.enum', 'Not an allowed value', list(t.enum)), false;
-        if (t.pattern !== undefined && !pattern(t.pattern).test(v))
+        if (t.pattern !== undefined && !pattern(t.pattern).test(text))
           return report('repr.schema.param.pattern', `Does not match ${t.pattern}`), false;
         return true;
+      }
+      case 'quantity':
+        if (!isQuantity(v)) return wrong();
+        return t.unit === undefined || accepts(v, t.unit);
+      case 'bytes':
+        if (!isBytes(v)) return wrong();
+        return inRange(v.data.length, 0, t['max-length'], 'length');
       case 'number':
       case 'integer': {
         const finite = item && !t.infinite;
         if (typeof v === 'string') return quantity(t, v, finite);
+        if (isQuantity(v)) {
+          if (t.unit === undefined)
+            return report('repr.schema.param.unit', 'A quantity where a pure number is', 'a number'), false;
+          return accepts(v, t.unit);
+        }
         if (typeof v !== 'number' || (t.type === 'integer' && !Number.isInteger(v))) return wrong();
         // a list's item is finite unless its type takes the infinities (NaN is the range's)
         if (finite && infinite(v)) return notFinite();
@@ -583,6 +608,13 @@ function checker(language: Language | undefined, options: ValidateOptions) {
     return Number.isNaN(q.value) || inRange(q.value, t.min, t.max, 'value');
   }
 
+  /** A quantity object in a slot of `unit`: what the units hook accepts; any, without a hook. */
+  function accepts(q: Quantity, unit: string): boolean {
+    if (!options.units || options.units.accepts(q, unit)) return true;
+    report('repr.schema.param.unit', `Not a quantity in ${unit}`, `a quantity in ${unit}`);
+    return false;
+  }
+
   function notFinite(): false {
     report('repr.schema.param.range', 'The value is not finite', 'a finite number');
     return false;
@@ -678,6 +710,11 @@ export function typeName(t: ParamType): string {
       const r = [t.min !== undefined ? `≥ ${t.min}` : '', t.max !== undefined ? `≤ ${t.max}` : ''].filter(Boolean);
       return [t.type, ...r].join(' ') + (t.unit !== undefined ? ` in ${t.unit}` : '');
     }
+    case 'symbol':
+      if (t.enum) return t.enum.join(' | ');
+      return t.pattern !== undefined ? `symbol matching ${t.pattern}` : 'symbol';
+    case 'quantity':
+      return t.unit !== undefined ? `quantity in ${t.unit}` : 'quantity';
     case 'list':
       return `list of ${typeName(t.of)}`;
     case 'record':

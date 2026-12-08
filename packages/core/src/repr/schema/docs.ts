@@ -8,7 +8,8 @@
 // the S-expression spelling, which is what an agent's skill lists (`(sequence :alphabet "protein" | "dna" | "rna"
 // [:letters string])`). The docs and the skill are one source with the validator, never a second description.
 
-import { isRecord, type Node, own, printKey, type Value, type ValueRecord } from '../tree/index.js';
+import { isRecord, type Node, own, printAtom, printKey, type Value, type ValueRecord } from '../tree/index.js';
+import { isAtomObject } from '../tree/values.js';
 import type { Fields, Language, ParamSpec, ParamType } from './language.js';
 import { typeName } from './validate.js';
 
@@ -59,7 +60,9 @@ function deep(t: ParamType, v: Value): Value {
   return v;
 }
 
-const json = (v: Value) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? `${x}n` : x));
+/** A default as JSON, a bigint and an atom object (`(:$sym a)`, `(:$q 7.1 uM)`) as the printing spells them. */
+const json = (v: Value) =>
+  JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? `${x}n` : isAtomObject(x) ? printAtom(x) : x));
 
 /** The kind's form, `(kind :required type [:optional type])`. */
 export function signature(language: Language, kind: string): string {

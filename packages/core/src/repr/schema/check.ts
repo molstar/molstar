@@ -128,6 +128,7 @@ export function checkLanguage(language: Language, options: CheckLanguageOptions 
   function type(t: ParamType, at: readonly string[]) {
     switch (t.type) {
       case 'string':
+      case 'symbol':
         if (t.enum && !t.enum.length) report('repr.schema.language.empty', 'An enum with no value', at);
         if (t.pattern !== undefined) {
           try {
@@ -143,6 +144,14 @@ export function checkLanguage(language: Language, options: CheckLanguageOptions 
           report('repr.schema.language.range', 'min > max', at);
         if (t.unit !== undefined && (t.type === 'integer' || (options.units && !options.units.isUnit(t.unit))))
           report('repr.schema.language.unit', 'Not a unit of the table, or a unit on an integer', at);
+        return;
+      case 'quantity':
+        if (t.unit !== undefined && options.units && !options.units.isUnit(t.unit))
+          report('repr.schema.language.unit', 'Not a unit of the table', at);
+        return;
+      case 'bytes':
+        if (t['max-length'] !== undefined && !(t['max-length'] >= 0))
+          report('repr.schema.language.range', 'A max-length below 0', at);
         return;
       case 'list':
         if (t['min-length'] !== undefined && t['max-length'] !== undefined && t['min-length'] > t['max-length'])

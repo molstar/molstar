@@ -1,0 +1,224 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The atom objects in a language (_spec/README.md "Schema"): the `symbol`, `quantity` and `bytes` param types, a
+// number with a unit taking a quantity, the units hook's `accepts`; their misuse by code, severity and path; and
+// normalization reading an atom by its slot, so a spec read in either text dialect is one tree in its typed slots.
+
+import { describe, expect, it } from 'vitest';
+import { parseSexpr } from '../../codecs/sexpr/index.js';
+import {
+  address,
+  type Bytes,
+  bytes,
+  hashNode,
+  type Node,
+  pathToPointer,
+  type Quantity,
+  quantity,
+  type Sym,
+  sym,
+  type Value,
+} from '../../tree/index.js';
+import {
+  checkLanguage,
+  defineLanguage,
+  type Language,
+  normalize,
+  normalizeValue,
+  type ParamsOf,
+  type UnitsHook,
+  validate,
+} from '../index.js';
+
+const Cell = defineLanguage({
+  id: 'cell',
+  version: '0.0.0',
+  root: 'cell',
+  doc: 'A language of named, measured things.',
+  kinds: {
+    cell: {
+      doc: 'The root.',
+      parents: [],
+      params: {
+        compartment: { type: 'symbol', enum: ['cytoplasm', 'nucleus'], doc: 'Where.' },
+        term: { type: 'symbol', pattern: '^GO:[0-9]+$', doc: 'A term.' },
+        label: { type: 'string', enum: ['a', '7.1uM', 'cytoplasm'], doc: 'A label.' },
+        name: { type: 'string', doc: 'A name.' },
+        conc: { type: 'quantity', unit: 'uM', doc: 'A concentration.' },
+        any: { type: 'quantity', doc: 'Any quantity.' },
+        size: { type: 'number', unit: 'nm', min: 0, doc: 'A size.' },
+        count: { type: 'number', doc: 'A pure number.' },
+        blob: { type: 'bytes', 'max-length': 2, doc: 'A payload.' },
+        names: { type: 'list', of: { type: 'symbol', doc: 'A name.' }, doc: 'Names.' },
+      },
+    },
+  },
+});
+
+/** Molar concentrations are one dimension, lengths another. */
+const units: UnitsHook = {
+  isUnit: (u) => ['uM', 'mM', 'nm', 'A'].includes(u),
+  quantity: (text, unit) => {
+    const m = /^([0-9.]+)(nm|A)$/.exec(text);
+    if (!m) return undefined;
+    return unit === 'nm' ? { value: Number(m[1]) * (m[2] === 'A' ? 0.1 : 1) } : { message: 'Not a length' };
+  },
+  accepts: (q, unit) => (unit === 'uM' || unit === 'mM' ? /M$/.test(q.unit) : ['nm', 'A'].includes(q.unit)),
+};
+
+const cell = (params: Record<string, Value>): Node => ({ kind: 'cell', params });
+const seen = (params: Record<string, Value>, hook?: UnitsHook) =>
+  validate(Cell, cell(params), { units: hook }).map((i) => [i.code, i.severity, pathToPointer(i.path ?? [])]);
+
+describe('repr/schema: the atom objects', () => {
+  it('checks the new param types in a language, by code and address', () => {
+    const broken: Language = {
+      id: 'broken',
+      version: '0',
+      root: 'r',
+      doc: '',
+      kinds: {
+        r: {
+          doc: '',
+          parents: [],
+          params: {
+            e: { type: 'symbol', enum: [], doc: '' },
+            p: { type: 'symbol', pattern: '(', doc: '' },
+            u: { type: 'quantity', unit: 'parsec', doc: '' },
+            b: { type: 'bytes', 'max-length': -1, doc: '' },
+            d: { type: 'symbol', default: 'a', doc: '' },
+            q: { type: 'quantity', default: 1, doc: '' },
+          },
+        },
+      },
+    };
+    expect(checkLanguage(broken, { units }).map((i) => [i.code, i.address])).toEqual([
+      ['repr.schema.language.empty', '/r/e'],
+      ['repr.schema.language.pattern', '/r/p'],
+      ['repr.schema.language.unit', '/r/u'],
+      ['repr.schema.language.range', '/r/b'],
+      ['repr.schema.language.default', '/r/q'],
+    ]);
+    expect(checkLanguage(Cell, { units })).toEqual([]);
+  });
+
+  it('takes each atom in its slot, and reports a misfit by code, severity and path', () => {
+    const ok = {
+      compartment: sym('cytoplasm'),
+      term: sym('GO:0005737'),
+      label: sym('a'),
+      name: quantity(7.1, 'uM'),
+      conc: quantity(7.1, 'mM'),
+      any: quantity(2, 'eV'),
+      size: quantity(4.2, 'A'),
+      count: 3,
+      blob: bytes(new Uint8Array([1, 2])),
+      names: [sym('a'), 'b'],
+    };
+    expect(seen(ok, units)).toEqual([]);
+    expect(seen(ok)).toEqual([]);
+    const error = (code: string, path: string) => [`repr.schema.param.${code}`, 'error', path];
+    expect(seen({ compartment: sym('vacuole'), term: sym('p53'), label: sym('b') })).toEqual([
+      error('enum', '/params/compartment'),
+      error('pattern', '/params/term'),
+      error('enum', '/params/label'),
+    ]);
+    expect(
+      seen({
+        compartment: 3,
+        name: bytes(new Uint8Array(0)),
+        conc: 7.1,
+        any: '2eV',
+        blob: new Uint8Array([1]),
+        names: [address('/a')],
+      }),
+    ).toEqual([
+      error('type', '/params/compartment'),
+      error('type', '/params/name'),
+      error('type', '/params/conc'),
+      error('type', '/params/any'),
+      error('type', '/params/blob'),
+      error('type', '/params/names/0'),
+    ]);
+    expect(seen({ blob: bytes(new Uint8Array(3)) })).toEqual([error('range', '/params/blob')]);
+    // a quantity where a pure number is; with the hook, one of another dimension
+    expect(seen({ count: quantity(1, 'nm') })).toEqual([error('unit', '/params/count')]);
+    expect(seen({ conc: quantity(1, 'nm'), size: quantity(1, 'uM') }, units)).toEqual([
+      error('unit', '/params/conc'),
+      error('unit', '/params/size'),
+    ]);
+    // a quantity string in a number slot is the hook's, as before
+    expect(seen({ size: '4.2nm' }, units)).toEqual([]);
+    expect(seen({ size: '4.2nm' })).toEqual([error('type', '/params/size')]);
+  });
+
+  it('normalizes an atom by its slot: string to symbol, symbol to name, quantity to its printing, a quantity string to a quantity', () => {
+    const n = normalize(
+      Cell,
+      cell({
+        compartment: 'cytoplasm',
+        label: sym('a'),
+        name: quantity(7.1, 'uM'),
+        size: '4.2nm',
+        count: 3,
+        names: ['a', sym('b')],
+        conc: quantity(7.1, 'uM'),
+      }),
+    );
+    expect(n.params).toEqual({
+      compartment: sym('cytoplasm'),
+      label: 'a',
+      name: '7.1uM',
+      size: quantity(4.2, 'nm'),
+      count: 3,
+      names: [sym('a'), sym('b')],
+      conc: quantity(7.1, 'uM'),
+    });
+    expect(n.params!.compartment).toBe(sym('cytoplasm'));
+    // a normalized tree normalizes to itself; a quantity is never converted
+    expect(normalize(Cell, n)).toBe(n);
+    expect(normalizeValue({ type: 'number', unit: 'nm' }, '4.2A')).toEqual(quantity(4.2, 'A'));
+    expect(normalizeValue({ type: 'number', unit: 'nm' }, '4.2 nm')).toBe('4.2 nm');
+    expect(normalizeValue({ type: 'any' }, 'cytoplasm')).toBe('cytoplasm');
+  });
+
+  it('reads a spec in either text dialect as one tree in its typed slots', () => {
+    const text = '(cell :compartment cytoplasm :label a :name 7.1uM :size 4.2nm :names [a b])';
+    const strings = normalize(Cell, parseSexpr(text).node!);
+    const typed = normalize(Cell, parseSexpr(text, { atoms: 'typed' }).node!);
+    expect(hashNode(strings)).toBe(hashNode(typed));
+    expect(validate(Cell, typed)).toEqual([]);
+  });
+
+  it('types a param by its type: a symbol, a quantity, bytes, a number with a unit a number or a quantity', () => {
+    type P = ParamsOf<typeof Cell, 'cell'>;
+    const p: P = {
+      compartment: sym('cytoplasm'),
+      conc: quantity(1, 'uM'),
+      blob: bytes(new Uint8Array(0)),
+      size: quantity(1, 'nm'),
+      count: 1,
+    };
+    const typed: [Sym | undefined, Quantity | undefined, Bytes | undefined, number | Quantity | undefined] = [
+      p.compartment,
+      p.conc,
+      p.blob,
+      p.size,
+    ];
+    const misuse = (): P[] => [
+      // @ts-expect-error: a symbol slot holds a symbol
+      { compartment: 'cytoplasm' },
+      // @ts-expect-error: a quantity slot holds a quantity
+      { conc: 1 },
+      // @ts-expect-error: a pure number takes no quantity
+      { count: quantity(1, 'nm') },
+      // @ts-expect-error: bytes are no column
+      { blob: new Uint8Array(0) },
+    ];
+    expect([typed.length, misuse.length]).toEqual([4, 0]);
+  });
+});

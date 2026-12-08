@@ -26,6 +26,7 @@ import {
   sym,
   toColumn,
   TreeIssues,
+  type Value,
   valuesEqual,
 } from '../index.js';
 
@@ -53,7 +54,7 @@ describe('repr/tree: hashNode', () => {
   });
 
   it('tells each atom object apart from the string, record, list or column that looks like it', () => {
-    const values = [
+    const values: Value[] = [
       sym('a'),
       'a',
       { name: 'a' },

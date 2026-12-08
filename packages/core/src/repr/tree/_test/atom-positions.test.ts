@@ -120,7 +120,7 @@ describe('repr: the atom objects at every value position', () => {
   for (let round = 0; round < 40; round++) {
     const [atom, twin] = atomPair(next);
     const place = Places[round % Places.length];
-    it(`${round}: ${atom.constructor.name} in ${place.name}`, () => {
+    it(`${round}: ${(atom as object).constructor.name} in ${place.name}`, () => {
       const tree = normalize(Positions, place.tree(atom));
       // equality: by content, never as a record of its fields
       expect(valuesEqual(atom, twin)).toBe(true);
