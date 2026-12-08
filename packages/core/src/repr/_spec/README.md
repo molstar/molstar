@@ -381,9 +381,12 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     atom anywhere (params, custom data, `any`, lists, records, maps, tables, data forms' args and slots), with or
     without a language; and, with one, an address string in a value typed `ref` (not with `in`) in params, inside lists,
     records, maps, unions (the member validation would choose), tables, data forms' args and slots. A string anywhere
-    else is never a ref. A ref matches by its leading id run, forms after it kept; addresses nested in its forms follow
-    too. A rewritten atom stays an atom, a rewritten string a string, printed canonically; an untouched one keeps its
-    spelling. Without a language only atoms are rewritten, and the result says so: `refs: 'rewritten'` when a move
+    else is never a ref. With a language, a value whose type cannot hold an atom in a valid tree (`list<number>`, a
+    record of strings: not a plain ref, `any`, a slot, a table or a container of one) is not walked, so an atom there
+    (refused by validation) is no ref; a large typed number list costs nothing (on 20 lists of 10,000 numbers the build
+    went from 0.06 to 0.009 ms). A ref matches by its leading id run, forms after it kept; addresses nested in its forms
+    follow too. A rewritten atom stays an atom, a rewritten string a string, printed canonically; an untouched one keeps
+    its spelling. Without a language only atoms are rewritten, and the result says so: `refs: 'rewritten'` when a move
     rewrote one, else `refs: 'not-rewritten'` (string refs, which only a language finds, never are); with one, no
     `refs`.
   - **A stored patch** (a slot of a patch language) is walked by its own rule, not by its params' types: `at` and

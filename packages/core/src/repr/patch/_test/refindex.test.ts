@@ -385,7 +385,7 @@ describe('repr/patch: the ref index across revisions', () => {
             link: '/b', // a string ref: a language's
             label: '/b', // a string: never a ref
             rows: { at: [A, '/b/c'], other: [address('/b/d')] },
-            notes: [A], // an atom where strings are typed: a ref still
+            notes: [A], // an atom where strings are typed: invalid, a ref only without a language
             form: { kind: 'f', args: ['/b', A, { deep: [A] }] },
             extra: { k: [1, { at: address('/b/(near :of /c/d)') }], s: '/b', q: quantity(2, 'nm'), y: sym('b') },
           },
@@ -410,17 +410,19 @@ describe('repr/patch: the ref index across revisions', () => {
       ['children/0/children/0/args/0', '@/b'],
     ];
 
-    it('with a language: the atoms everywhere, and the strings in typed ref slots', () => {
+    it('with a language: the atoms where a type may hold one, and the strings in typed ref slots', () => {
       const out = sites(L);
+      // a list of strings is not walked: an atom there is refused by validation, never a ref
+      const typed = atoms.filter(([p]) => p !== 'children/0/params/notes/0');
       expect(out).toEqual(
         expect.arrayContaining([
-          ...atoms,
+          ...typed,
           ['children/0/params/link', '/b'],
           ['children/0/params/rows/at/1', '/b/c'],
           ['children/0/params/form/args/0', '/b'],
         ]),
       );
-      expect(out).toHaveLength(atoms.length + 3);
+      expect(out).toHaveLength(typed.length + 3);
     });
 
     it('without a language: the atoms alone, no string is a ref', () => {

@@ -208,6 +208,42 @@ function holds(t: ParamType): boolean {
   return h;
 }
 
+/**
+ * Whether a value of a type may hold an address atom in a valid tree (memoized per type object): a plain ref, `any`, a
+ * slot, a table (its undeclared columns), and lists, maps, records and unions of them. A value of another type
+ * (`list<number>`, a record of strings) is not walked: an atom there is refused by validation, never a ref.
+ */
+const MayHoldAtom = new WeakMap<object, boolean>();
+function mayHoldAtom(t: ParamType): boolean {
+  let h = MayHoldAtom.get(t);
+  if (h !== undefined) return h;
+  MayHoldAtom.set(t, true); // a recursive type: assumed to, while its parts are read
+  switch (t.type) {
+    case 'ref':
+      h = t.in === undefined;
+      break;
+    case 'any':
+    case 'node':
+    case 'table':
+      h = true;
+      break;
+    case 'list':
+    case 'map':
+      h = mayHoldAtom(t.of);
+      break;
+    case 'record':
+      h = Object.values(t.fields).some(mayHoldAtom);
+      break;
+    case 'union':
+      h = t.of.some(mayHoldAtom);
+      break;
+    default:
+      h = false;
+  }
+  MayHoldAtom.set(t, h);
+  return h;
+}
+
 type Emit = (rel: TreePath, value: RefValue, step?: Step) => void;
 
 /**
@@ -378,7 +414,10 @@ export class RefPass {
 
   /** A typed value: a string ref where the type says so, an address atom anywhere, a slot by its language. */
   private value(t: ParamType, v: Value, path: TreePath, emit: Emit) {
-    if (typeof v === 'object' && v !== null && (isAtomObject(v) || !holds(t))) return this.untyped(v, path, emit);
+    if (typeof v === 'object' && v !== null) {
+      if (!mayHoldAtom(t)) return;
+      if (isAtomObject(v) || !holds(t)) return this.untyped(v, path, emit);
+    }
     if (!holds(t)) return;
     switch (t.type) {
       case 'ref':
