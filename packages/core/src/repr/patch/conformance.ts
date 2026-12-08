@@ -693,6 +693,61 @@ function atomCases(): PatchCase[] {
       },
     );
   }
+  // link integrity judges atoms anywhere, with and without a language
+  for (const options of [undefined, lang]) {
+    const w = options ? 'with a language' : 'without a language';
+    const held = (see: Value, ...kids: Node[]) =>
+      doc(undefined, { ...box('a', undefined), custom: { see } }, box('b', undefined, leaf('x')), ...kids);
+    cases.push(
+      no(
+        `an atom in custom data left dangling refused, ${w}`,
+        { ops: [{ op: 'remove', at: ['b', 'x'] }] },
+        ['repr.patch.dangling'],
+        options,
+        held([at('/b/x')]),
+      ),
+      {
+        name: `an atom in custom data left dangling allowed: its inverse needs a rebinding, ${w}`,
+        root: held({ deep: at('/b/x') }),
+        patch: { ops: [{ op: 'remove', at: ['b', 'x'] }] },
+        options: { ...options, allowDangling: true },
+        expect: {
+          ok: true,
+          root: doc(undefined, { ...box('a', undefined), custom: { see: { deep: at('/b/x') } } }, box('b', undefined)),
+          codes: ['repr.patch.dangling'],
+          inverseNeeds: { allowRebind: true },
+        },
+      },
+      no(
+        `an atom written dangling in custom data refused, ${w}`,
+        { ops: [{ op: 'set', at: ['b'], key: 'see', value: at('/nowhere'), where: 'custom' }] },
+        ['repr.patch.dangling'],
+        options,
+        held(at('/b')),
+      ),
+      no(
+        `an atom in an any param rebound by an insert refused, ${w}`,
+        { ops: [{ op: 'insert', parent: [], place: { last: true }, node: box('z', undefined) }] },
+        ['repr.patch.rebound'],
+        options,
+        doc(undefined, box('a', { extra: [at('/z')] })),
+      ),
+      {
+        name: `an atom in custom data rebound by an insert allowed: its inverse needs both, ${w}`,
+        root: held(at('/z')),
+        patch: { ops: [{ op: 'insert', parent: [], place: { last: true }, node: box('z', undefined) }] },
+        options: { ...options, allowRebind: true },
+        expect: { ok: true, inverseNeeds: { allowRebind: true, allowDangling: true } },
+      },
+      {
+        name: `a remove of content holding an atom that already dangled: its inverse needs nothing more, ${w}`,
+        root: doc(undefined, { ...box('a', undefined), custom: { see: at('/zz') } }),
+        patch: { ops: [{ op: 'remove', at: ['a'] }] },
+        ...(options ? { options } : {}),
+        expect: { ok: true, root: doc(undefined), codes: [] },
+      },
+    );
+  }
   // a stored patch's `at` and `parent` stay strings, its set value an atom, by their own rules
   cases.push({
     name: "a stored patch's at and parent stay strings; an atom it sets in custom data follows as an atom",

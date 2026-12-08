@@ -130,10 +130,15 @@ describe('repr: the atom objects at every value position', () => {
       // normalization keeps it, the same object; validation reads it as a value
       expect(normalize(Positions, tree)).toBe(tree);
       expect(validate(Positions, tree)).toEqual([]);
-      // a patch's set writes it, and an equal one is a no-op
-      const set = applyPatch({ kind: 'doc' }, { ops: [{ op: 'set', at: [], key: 'any', value: atom }] });
+      // a patch's set writes it, and an equal one is a no-op (an address atom is a ref, dangling here: allowed)
+      const loose = { allowDangling: true };
+      const set = applyPatch({ kind: 'doc' }, { ops: [{ op: 'set', at: [], key: 'any', value: atom }] }, loose);
       expect(set.ok && set.root.params?.any).toBe(atom);
-      const again = applyPatch(set.ok ? set.root : tree, { ops: [{ op: 'set', at: [], key: 'any', value: twin }] });
+      const again = applyPatch(
+        set.ok ? set.root : tree,
+        { ops: [{ op: 'set', at: [], key: 'any', value: twin }] },
+        loose,
+      );
       expect(again.ok && again.changed).toBe(false);
       // a write through it (a path into its fields, as a ref rewrite writes) changes nothing: no record to write into
       const field = Object.keys(atom as object)[0];

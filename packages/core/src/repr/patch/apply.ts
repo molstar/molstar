@@ -114,10 +114,13 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
   const issues: Issue[] = [];
   const needs: { allowDangling?: true; allowRebind?: true } = {};
   let fixups: Op[] = [];
-  if (language && changed) {
-    const found = validateChanges(language, after, changes, validate);
-    if (hasErrors(found)) return refuse(...found);
-    issues.push(...found);
+  if (changed) {
+    if (language) {
+      const found = validateChanges(language, after, changes, validate);
+      if (hasErrors(found)) return refuse(...found);
+      issues.push(...found);
+    }
+    // without a language, the address atoms alone are judged
     const links = linkIntegrity(after, work, live, changes, options);
     if (hasErrors(links.issues)) return refuse(...links.issues);
     issues.push(...links.issues);

@@ -320,6 +320,49 @@ describe('repr/patch merge3: dependents and the merged root', () => {
     expect(r.partial).toBe(x);
   });
 
+  it('leaves out an atom theirs wrote in custom data to what only theirs inserted, with or without a language', () => {
+    const b = base();
+    const x = kids(b, ['c'], () => [leaf('n', { label: 'ours' })]);
+    const y = update(
+      kids(b, ['c'], () => [leaf('n', { label: 'theirs' })]),
+      ['a'],
+      (n) => ({
+        ...n,
+        custom: { see: [address('/c/n')] },
+      }),
+    );
+    for (const options of [{}, lang]) {
+      const r = failed(merge3(b, x, y, options));
+      expect(r.conflicts.map(shape)).toEqual([
+        { kind: 'insert', at: ['c', 'n'], ours: ['insert'], theirs: ['set', 'insert'] },
+      ]);
+      expect(r.partial).toBe(x);
+    }
+    // a string there is text: no dependency, and the merge refuses nothing for it
+    const z = update(
+      kids(b, ['c'], () => [leaf('n', { label: 'theirs' })]),
+      ['a'],
+      (n) => ({
+        ...n,
+        custom: { see: ['/c/n'] },
+      }),
+    );
+    expect(failed(merge3(b, x, z, lang)).conflicts.map(shape)).toEqual([
+      { kind: 'insert', at: ['c', 'n'], ours: ['insert'], theirs: ['insert'] },
+    ]);
+  });
+
+  it('refuses an atom of ours left dangling by theirs without a language, unless allowed', () => {
+    const b = base();
+    const x = update(b, ['c'], (n) => ({ ...n, custom: { see: address('/b/x') } }));
+    const y = remove(b, ['b', 'x']);
+    const r = failed(merge3(b, x, y));
+    expect(r.conflicts.map((c) => [c.kind, c.at])).toEqual([['invalid', ['c']]]);
+    expect(r.conflicts[0].issues!.map((i) => i.code)).toEqual(['repr.patch.dangling']);
+    const allowed = merge3(b, x, y, { allowDangling: true });
+    expect(allowed.ok && allowed.issues.map((i) => i.code)).toEqual(['repr.patch.dangling', 'repr.patch.unvalidated']);
+  });
+
   it("makes no dependency of a stored patch's refs: they name nodes of its own dry run", () => {
     const b = base();
     const x = kids(b, ['c'], () => [leaf('n', { label: 'ours' })]);
