@@ -11,7 +11,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { address, type Issue, type Node } from '../../tree/index.js';
-import { checkLanguage, type Language, normalize, validate, validateChanges } from '../index.js';
+import { typeFits } from '../definitions.js';
+import { checkLanguage, type Language, normalize, type ParamType, validate, validateChanges } from '../index.js';
 import { overrideLanguage } from '../ops.js';
 import { doc, hole, Lab, n, set, use } from './defs-fixtures.js';
 
@@ -298,5 +299,79 @@ describe('repr/schema: the change validation of definitions', () => {
     const moved = doc([d], n('group', 'h', undefined, use('u', 'g', { with: { a: 1 } })));
     expect(codes(validateChanges(Lab, moved, { ...none, moved: [{ from: ['u'], to: ['h', 'u'] }] }))).toEqual([]);
     expect(codes(validateChanges(Lab, root, { ...none, moved: [{ from: ['h', 'u'], to: ['u'] }] }))).toEqual([]);
+  });
+});
+
+describe('repr/schema: whether a parameter’s type fits a slot', () => {
+  const t = (x: object) => x as ParamType;
+  it('holds where every value of the parameter fits, and no more', () => {
+    const fits: [object, object][] = [
+      [
+        { type: 'number', min: 1, max: 2 },
+        { type: 'number', min: 0 },
+      ],
+      [{ type: 'integer' }, { type: 'number' }],
+      [
+        { type: 'string', enum: ['a'] },
+        { type: 'symbol', enum: ['a', 'b'] },
+      ],
+      [
+        { type: 'string', enum: ['ab'] },
+        { type: 'string', pattern: '^a' },
+      ],
+      [
+        { type: 'quantity', unit: 'nm' },
+        { type: 'number', unit: 'nm' },
+      ],
+      [
+        { type: 'list', of: { type: 'integer' }, 'max-length': 3 },
+        { type: 'list', of: { type: 'number' } },
+      ],
+      [
+        { type: 'union', of: [{ type: 'integer' }, { type: 'string' }] },
+        { type: 'union', of: [{ type: 'string' }, { type: 'number' }] },
+      ],
+      [
+        { type: 'ref', kinds: ['a'] },
+        { type: 'ref', kinds: ['a', 'b'] },
+      ],
+      [
+        { type: 'record', fields: { a: { type: 'integer', required: true } } },
+        { type: 'record', fields: { a: { type: 'number', required: true }, b: { type: 'string' } } },
+      ],
+      [
+        { type: 'column', of: 'float32' },
+        { type: 'column', of: 'float32', missing: true },
+      ],
+      [{ type: 'boolean' }, { type: 'any' }],
+    ];
+    const misfits: [object, object][] = [
+      [{ type: 'number' }, { type: 'number', min: 0 }],
+      [{ type: 'number' }, { type: 'integer' }],
+      [{ type: 'string' }, { type: 'string', enum: ['a'] }],
+      [{ type: 'string' }, { type: 'string', pattern: '^a' }],
+      [
+        { type: 'number', unit: 'nm' },
+        { type: 'number', unit: 'A' },
+      ],
+      [
+        { type: 'list', of: { type: 'number' } },
+        { type: 'list', of: { type: 'integer' } },
+      ],
+      [{ type: 'union', of: [{ type: 'integer' }, { type: 'boolean' }] }, { type: 'number' }],
+      [{ type: 'ref' }, { type: 'ref', kinds: ['a'] }],
+      [{ type: 'ref', in: 'x' }, { type: 'ref' }],
+      [
+        { type: 'record', fields: { a: { type: 'integer' } } },
+        { type: 'record', fields: { a: { type: 'integer', required: true } } },
+      ],
+      [
+        { type: 'column', of: 'float32', missing: true },
+        { type: 'column', of: 'float32' },
+      ],
+      [{ type: 'any' }, { type: 'number' }],
+    ];
+    for (const [p, s] of fits) expect(typeFits(t(p), t(s)), JSON.stringify([p, s])).toBe(true);
+    for (const [p, s] of misfits) expect(typeFits(t(p), t(s)), JSON.stringify([p, s])).toBe(false);
   });
 });
