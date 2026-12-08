@@ -4,8 +4,8 @@ Branch: `core/scaffold` (slice-1's integration branch, at its close)
 
 ## Where it stands
 
-Gate 0 agreed (2026-12-08, "Agree, maxNodes 10^7"): the definitions design revised by its ten answers, then its
-independent review; SPLIT running on `core/split`.
+Gate 0 agreed (2026-12-08, "Agree, maxNodes 10^7"); the definitions design reviewed (910b16f80); SPLIT, SPLIT-V,
+RELATIVE and SPLIT-SPEC merged.
 
 ## In progress
 
@@ -13,7 +13,7 @@ independent review; SPLIT running on `core/split`.
 
 ## Next
 
-1. The design revised and reviewed; then RELATIVE, DEFS, EXPAND.
+1. DEFS-SCHEMA, then DEFS-INTEGRITY, then EXPAND; GATE 2; the measurements; FINALIZE.
 
 ## Blockers and open questions
 
