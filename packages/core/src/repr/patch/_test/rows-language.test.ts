@@ -25,6 +25,11 @@ const L = defineLanguage({
         pos: { type: 'column', of: 'float32', doc: 'Positions.' },
         names: { type: 'column', of: 'category', doc: 'Names, none missing.' },
         notes: { type: 'column', of: 'category', missing: true, doc: 'Notes.' },
+        either: {
+          type: 'union',
+          of: [{ type: 'column', of: 'category' }, { type: 'string' }],
+          doc: 'A column of names, none missing, or a string.',
+        },
         atoms: {
           type: 'table',
           key: 'id',
@@ -45,6 +50,7 @@ const root = (names: (string | null)[] = ['a', 'b', 'c']): Node => ({
     pos: Float32Array.of(1, 2, 3),
     names: categoryColumn(names),
     notes: categoryColumn([null, 'x', null]),
+    either: categoryColumn(['a', 'b']),
     atoms: { id: Int32Array.of(1, 2, 3), b: Float64Array.of(0, 0, 0) },
   },
 });
@@ -94,6 +100,14 @@ describe('repr/patch: set-rows with a language', () => {
     expect(codes(apply([rows('atoms', { from: 0, count: 1 }, Int32Array.of(2), ['id'])]))).toEqual([
       ['repr.schema.table.key', ['params', 'atoms', 'id', 1]],
     ]);
+  });
+
+  it('validates the whole value where no column is declared at the path (a union), as a set of it would', () => {
+    const r = apply([rows('either', { from: 0, count: 1 }, categoryColumn([null]))]);
+    const set = apply([{ op: 'set', at: [], key: 'either', value: categoryColumn([null, 'b']) }]);
+    expect(codes(set).map((c) => c[0])).toEqual(['repr.schema.param.type']);
+    expect(codes(r)).toEqual(codes(set));
+    expect(apply([rows('either', { from: 0, count: 1 }, categoryColumn(['c']))]).ok).toBe(true);
   });
 
   it("says in Changes the rows a key's columns were written at, unless the key changed whole", () => {

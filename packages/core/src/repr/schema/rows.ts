@@ -74,15 +74,17 @@ export interface RowsChecker {
 
 /**
  * A key a `set-rows` alone changed: its written rows against the column's declaration, never the whole column (a
- * category's missing values); a table's key column, unique across its rows, the whole table.
+ * category's missing values); a table's key column (unique across its rows), or a column no declaration types (a
+ * union, `any`), the whole value.
  */
 export function writtenRows(c: RowsChecker, p: ParamType, v: Value, rows: readonly ColumnRows[]) {
   for (const r of rows) {
     const path = r.path ?? [];
     const at = typeAt(p, path);
-    if (at?.keyed) return void c.value(p, v);
     const column = valueAt(v, path);
-    if (at?.type.type !== 'column' || at.type.missing || !isColumn(column)) continue;
+    // a key column, or no column declared at the path (a union, `any`, undeclared): the whole value, as a set's
+    if (at?.keyed || at?.type.type !== 'column' || !isColumn(column)) return void c.value(p, v);
+    if (at.type.missing) continue;
     const row = missingAt(column, r.rows);
     if (row >= 0)
       c.report(
