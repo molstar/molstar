@@ -137,9 +137,15 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 | `0.51/s`, `94/A` (what follows the number is no unit)              | a string                | a symbol                       |
 | `"text"`                                                           | a string                | a string                       |
 | `/a/b` (outside an address)                                        | a string                | an address atom                |
+| `.`, `..`, `./a`, `../c` (a relative address)                      | a string                | an address atom                |
 | `94A`                                                              | a string                | a quantity (`94` `A`): `"94A"` |
 | `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`, `(:$bytes "AQI=")` | the atom                | the atom                       |
 
+- **The word rule**: a word `.`, `..`, `./…` or `../…` reads as `/a/b` does: a string under `strings`, an address atom
+  under `typed` and in a plain `ref` slot (normalization makes the string its atom). Under `typed`, `.` and `..` read as
+  address atoms, no longer symbols; a symbol named so prints tagged (`(:$sym .)`). `.5` stays a number and `.x` a word.
+  Inside a form of an address, `./b` and `../c` are refused (Addresses, Relative addresses) and a bare `.` or `..` stays
+  a word. Why: a relative ref is written as an absolute one is, and a blank insertion code is `.`.
 - **A decimal number** is a word JavaScript reads as one (`-1`, `1e5`, `.5`); a zero then a radix letter (`0x10`, `0b1`,
   `0o7`, the prefix in either case) is never a quantity. Why: residue labels and quantities need no quotes under
   `strings`, and no units table is needed to read them under either.
@@ -201,7 +207,20 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   stack, an address copied per match).
 - **Matching** (`matchesForm`): the same atom (`Object.is`), an atom held by a list param, an equal list, or a node
   fitting a nested form. Defaults are not applied.
-- **Relative addresses** (`./part`) are not read: they belong to definitions.
+- **Relative addresses**: `relative = ("." ("/" step)* | ".." ("/" "..")* ("/" step)*) ["/*"]`: `.`, `./a/b`, `../c`,
+  `../../c/*`. Its pattern has `up` (`AddressPattern.up`: absent for an address from the root, else the count of `..`,
+  `.` 0); printed canonically (`printPattern`), its atom equal and hashed by that text, never equal to an absolute one.
+  - **One base**: a relative address names a node from its holder, the node whose value holds it;
+    `resolveRelative(pattern, holder)` gives the absolute pattern. In a patch op's value, the holder is the node the op
+    writes, at its place in the dry run: a `set`'s target, an inserted or replacing node and its descendants by their
+    ids. Content with no address (a node in a slot, a data form child) has no base, and a step above the root names
+    nothing: both `repr.tree.address.relative`.
+  - **Read only where asked** (`parseAddress`'s `relative`; `address()`, the codecs and normalization ask): every other
+    reader gets `repr.tree.address.relative`. Why: a reader that rebuilds an address from `segments` would read a
+    relative one as from the root; one rule keeps every such reader safe without a change.
+  - **Unresolved, it names nothing**: `isExactAddress` false, `exactAddress` undefined, `matchesAddress` false,
+    `selectAddress` `repr.tree.address.relative`. A relative address inside a form of another (`/a/(f :x ./b)`) is
+    `repr.tree.address.relative` too: a nested address is part of the outer one, which has no holder of its own.
 
 ## Issues
 
@@ -318,13 +337,13 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   the dialects are the text's.
 - **JSON** (`codecs/json`): `{ kind, id?, params?, custom?, children?, args?, remarks? }`; atoms JSON lacks as
   `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`; the atom objects `{ "$sym": "a" }`,
-  `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }`, `{ "$bytes": "<base-64>" }`
-  (malformed: `repr.tree.value.tag`; an address that does not parse, its own `repr.tree.address.*` issue with the offset
-  into it); a plain column a plain array, a float column's NaN `null` (its infinities and -0 tagged), a category's
-  values strings and `null`; a tagged column `{ "$column": "int32", "values": […] }` or
-  `{ "$column": "category", "dict": […], "codes": […] }` (malformed: `repr.tree.value.tag`). Strict: a key given twice
-  in an object is `repr.codec.json.duplicate_key` (JSON.parse would keep the last silently), every issue with its path;
-  a byte order mark skipped.
+  `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }` (relative text too: `"../a"`),
+  `{ "$bytes": "<base-64>" }` (malformed: `repr.tree.value.tag`; an address that does not parse, its own
+  `repr.tree.address.*` issue with the offset into it); a plain column a plain array, a float column's NaN `null` (its
+  infinities and -0 tagged), a category's values strings and `null`; a tagged column
+  `{ "$column": "int32", "values": […] }` or `{ "$column": "category", "dict": […], "codes": […] }` (malformed:
+  `repr.tree.value.tag`). Strict: a key given twice in an object is `repr.codec.json.duplicate_key` (JSON.parse would
+  keep the last silently), every issue with its path; a byte order mark skipped.
 - **Remarks in JSON, MessagePack and CBOR** (`codec/remarks.ts`): a node's `remarks` key, after `args`, a list of
   `{ type, text?, data?, at }`, `at` as `"head"`, `"tail"`, `{ "key": …, "where"?: "custom" }` (a params key without
   `where`: an anchor has one spelling, `anchorOf`) or `{ "arg": … }`; `data` a record encoded with no language (its
@@ -385,9 +404,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   NaN, 1 +Infinity, 2 -Infinity, 3 -0); `0x11`–`0x18` a typed column (the elements' bytes, little-endian: int8, uint8,
   int16, uint16, int32, uint32, float32, float64); `0x19` a category column (u32 dictionary size; each entry a u32 byte
   length and its UTF-8; the int32 codes); `0x1a` a bigint (its decimal digits); `0x1b` a symbol (its name, UTF-8),
-  `0x1c` a quantity (its float64, little-endian, then its unit, UTF-8), `0x1d` an address (its canonical text, UTF-8);
-  bytes are MessagePack's `bin`. Why: `encodeMsgPack` writes a non-finite number as nil and -0 as 0, and has no bigint;
-  the specials are one byte, being rare. A column is always tagged (`typedColumns: true`).
+  `0x1c` a quantity (its float64, little-endian, then its unit, UTF-8), `0x1d` an address (its canonical text, UTF-8,
+  relative or not); bytes are MessagePack's `bin`. Why: `encodeMsgPack` writes a non-finite number as nil and -0 as 0,
+  and has no bigint; the specials are one byte, being rare. A column is always tagged (`typedColumns: true`).
   - **Zero copy**: the encoder writes a column's bytes where they are; the wire is little-endian, a big-endian host
     byte-swaps a copy on both sides (`swapBytes`). The decoder gives a column as a view into its input where the
     payload's offset is a multiple of the element size, else one copy; never writing into its input, so a float column
@@ -417,8 +436,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     limit); half and single floats read as numbers; a string a text string (UTF-8; a lone surrogate throws on write);
     bytes a byte string. Why: CBOR has them, and a reader with no tag table reads them.
   - **The tag block**: what CBOR lacks is eight tags from `CborOptions.tagBase`: `+0` the node, `+1` a symbol (its
-    name), `+2` a quantity (`[value, unit]`), `+3` an address (its canonical text), `+4` a category column
-    (`[dict, codes]`, codes an int32 typed array); `+5`–`+7` spare (`CborTreeTag`). The default base
+    name), `+2` a quantity (`[value, unit]`), `+3` an address (its canonical text, relative or not), `+4` a category
+    column (`[dict, codes]`, codes an int32 typed array); `+5`–`+7` spare (`CborTreeTag`). The default base
     (`DefaultCborTagBase`, 45504–45511, `0xb1c0`) is in IANA's first-come first-served range (32768 and up), below 65536
     so a node's tag is three bytes; checked free in the registry, not registered; a holder that writes documents names
     the base it used beside them. A block over a tag CBOR defines (2, 3, 64–87, 55799) throws. Why: CBOR's tag space is
@@ -543,6 +562,17 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     rewrote one, else `refs: 'not-rewritten'`; with one, no `refs`. It speaks of atoms only: in a tree not normalized
     (refs as strings in typed slots) a move without a language leaves the string refs naming the old addresses under
     either value, so a caller holding such a tree normalizes it first or applies with the language.
+  - **Relative refs** resolve against their holder (Addresses, Relative addresses), in the ref index and in link
+    integrity: a site's runs are its holder's address resolved. One whose holder and target move together is unchanged
+    (it names the same node from where its holder is now); one whose holder or target moves apart is rewritten as the
+    relative address from its holder's place to its target's, kept relative, the addresses nested in its forms rewritten
+    as a ref's. Why: the ref follows what it named, as an absolute one does, and stays readable where its holder is.
+    Unresolved (no base, above the root), it names nothing: written by a patch, it dangles. An apply keeps a revision's
+    relative sites apart from its index by first id and reads them from where their holders are now, so a tree without
+    one costs nothing more. The inverse's restoring sets follow a relative ref's holder through the inverse's moves;
+    merge's dependencies read it from its holder.
+  - **A stored patch's `at` and `parent` are from the root**: a relative one is `repr.patch.op`. Why: no holder stands
+    for them in a stored patch; only an override patch language reads them relative to an instance.
   - **A stored patch** (a slot of a patch language) is walked by its own rule, not by its params' types: `at` and
     `parent`; the refs of an embedded node, by the target language; a `set` value when the target language types its key
     as a ref in any kind that has it. Typing reads the language alone, never the spec: whether a value is a ref never
