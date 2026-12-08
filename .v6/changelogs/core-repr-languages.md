@@ -42,3 +42,9 @@
   relative text only when asked (`relative`), so a reader of absolute patterns never sees one; relative address atoms
   in every codec, under `typed` and in `ref` slots; a stored patch's `at` and `parent` stay absolute. Under `typed`,
   the words `.` and `..` read as address atoms (a `string` slot still takes them as strings).
+- `@molstar/core/repr/schema`: definitions in a language (`Language.definitions`, `DefinitionsSpec`): a def holding one
+  body root with typed parameters, a use naming it by address with arguments by name and overrides (`set`), holes
+  `(<param> <name>)` inside a body; validation reads a use as its def root's kind, checks arguments, holes, cycles, the
+  nesting and placed-node bounds, and an override's reach (the instance root's params and children, and the names its
+  def `exposes`); defs outside the tree through a resolver (`ValidateOptions.resolve`); `exposedResolver` for the
+  `(<exposed> <name>)` address step.
