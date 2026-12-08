@@ -17,7 +17,7 @@ import {
   type Want,
 } from '@molstar/seq-core/data';
 import { channelSource } from '@molstar/seq-core/data/channels';
-import { checkSeqSpec, type SpecBounds } from '@molstar/seq-core/lang';
+import { checkSeqSpec, refsAsText, type SpecBounds } from '@molstar/seq-core/lang';
 import {
   isEmptyLocation,
   type Location,
@@ -711,7 +711,7 @@ export async function exportSvg(spec: Node, given: RenderSvgOptions): Promise<Re
     for (const s of frame.layout.sections)
       for (const t of s.tracks)
         for (const l of t.layers) {
-          const sc = l.layer.params.scale;
+          const sc = refsAsText(l.layer.params.scale);
           const d = l.type.domain?.(l.lay);
           if (typeof sc === 'string' && d) scales[`seq-scale-${sc.slice(sc.lastIndexOf('/') + 1)}`] = d.join(',');
         }

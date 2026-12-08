@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refText } from '@molstar/seq-core/lang';
 import type { Patch } from '@molstar/core/repr/patch';
 import { type Node, resolveAddress } from '@molstar/core/repr/tree';
 import { Data, entryLigands, ligand } from '@molstar/seq-examples/complex/data';
@@ -78,7 +79,10 @@ export function hideLigandsPast(s: EditingSession, resolution: number): Promise<
 export function shownLigands(s: EditingSession): string[] {
   const track = nodeAt(s.viewer.spec.shown.value, ['views', 'main', 'ligands', 'contacts']);
   return (track?.children ?? [])
-    .filter((l) => typeof l.params?.data === 'string' && !(l.params.data as string).includes('(except'))
+    .filter((l) => {
+      const data = refText(l.params?.data);
+      return data !== undefined && !data.includes('(except');
+    })
     .map((l) => l.id as string);
 }
 

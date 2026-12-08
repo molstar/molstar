@@ -7,12 +7,12 @@
 import { applyPatch } from '@molstar/core/repr/patch';
 import { parseSexpr, printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import { normalize } from '@molstar/core/repr/schema';
-import { hashNode, type Node } from '@molstar/core/repr/tree';
+import { address, hashNode, isAddressAtom, type Node, resolveAddress, sym } from '@molstar/core/repr/tree';
 import { describe, expect, it } from 'vitest';
 import { createSeqSpec } from '../builder.js';
 import { checkSeqSpec } from '../check.js';
 import { SeqLanguage } from '../language.js';
-import { addRefPatch, followRef, refAddresses } from '../refs.js';
+import { addRefPatch, followRef, refAddresses, refsAsText, refText } from '../refs.js';
 import { P53_LETTERS } from './p53.js';
 
 // User-defined refs: the `refs` container and the `ref` kind (one address or a set), checked by the language (a ref
@@ -151,7 +151,8 @@ describe('refs under patches', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const refs = r.root.children!.find((c) => c.id === 'refs')!;
-    expect(refs.children!.map((c) => c.params?.to)).toEqual([
+    // the spec is normalized: its refs are address atoms, rewritten as atoms; read as text
+    expect(refs.children!.map((c) => refsAsText(c.params?.to))).toEqual([
       '/data/tp53',
       '/data/domains/(item :id TAD1)',
       '/refs/protein/(range :from 1 :to 10)',
@@ -168,6 +169,31 @@ describe('refs under patches', () => {
     const refused = applyPatch(s, remove, { language: SeqLanguage });
     expect(refused.ok).toBe(false);
     expect(refused.issues.map((i) => i.code)).toContain('repr.patch.dangling');
+  });
+});
+
+describe('a ref read as text', () => {
+  it('reads a string as written and an address atom by its text; a list of them each so', () => {
+    const atom = address('/data/p53/(range :from 1 :to 9)');
+    expect(refText('/data/p53')).toBe('/data/p53');
+    expect(refText(atom)).toBe('/data/p53/(range :from 1 :to 9)');
+    expect(refText(sym('p53'))).toBeUndefined();
+    expect(refsAsText([atom, '/a'])).toEqual(['/data/p53/(range :from 1 :to 9)', '/a']);
+    const plain = ['/a', 3];
+    expect(refsAsText(plain)).toBe(plain);
+  });
+
+  it('follows a normalized ref node (its to an atom) as one written by hand', () => {
+    const hand: Node = { kind: 'ref', id: 'both', params: { to: ['/refs/tad', '/data/p53/(at :label 20)'] } };
+    const read: Node = { ...hand, params: { to: [address('/refs/tad'), address('/data/p53/(at :label 20)')] } };
+    expect(refAddresses(read)).toEqual(refAddresses(hand));
+    // a built spec is normalized: its refs are atoms, followed as text
+    const s = spec();
+    const both = resolveAddress(s, ['refs', 'both'])!;
+    expect(Array.isArray(both.params!.to) && isAddressAtom(both.params!.to[0])).toBe(true);
+    const f = followRef(s, '/refs/both');
+    expect('addresses' in f && f.addresses.every((a) => typeof a === 'string')).toBe(true);
+    expect('addresses' in f && f.addresses).toContain('/data/p53/(at :label 20)');
   });
 });
 

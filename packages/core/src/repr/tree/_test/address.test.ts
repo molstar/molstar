@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type AddressPattern,
+  address,
   exactAddress,
   type FormResolver,
   type FormResolverInput,
@@ -19,6 +20,7 @@ import {
   printAddress,
   resolveAddress,
   selectAddress,
+  sym,
 } from '../index.js';
 import { ChildIndexThreshold, childIndex } from '../select.js';
 
@@ -127,6 +129,10 @@ describe('repr/tree: address grammar', () => {
     expect(exactAddress('/data/*')).toBeUndefined();
     expect(exactAddress('/data/(sequence)')).toBeUndefined();
     expect(exactAddress('/')).toBeUndefined();
+    // an address atom (a ref as normalized) is read by its text
+    expect(exactAddress(address('/data/p53'))).toBe('/data/p53');
+    expect(exactAddress(address('/data/(sequence)'))).toBeUndefined();
+    expect(exactAddress(sym('/data/p53'))).toBeUndefined();
   });
 });
 

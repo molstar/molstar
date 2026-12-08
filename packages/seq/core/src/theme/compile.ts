@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { isAddressAtom } from '@molstar/core/repr/tree';
 import { Oklab } from '@molstar/core/util/color/spaces/oklab';
 import { contrastRgba, fromRgb, resolveColor, type TokenTable, toRgb } from './colors.js';
 import {
@@ -332,7 +333,9 @@ export function compileChannel(
     if (!isThemeNode(c)) return () => false;
     const args = c.args ?? [];
     if (c.kind === 'in' || c.kind === 'within') {
-      const ranges = typeof args[0] === 'string' ? env.locate?.(args[0]) : undefined;
+      // the location is a ref: an address atom once normalized, read as its text
+      const at = isAddressAtom(args[0]) ? args[0].text : args[0];
+      const ranges = typeof at === 'string' ? env.locate?.(at) : undefined;
       if (!ranges) {
         report('seq.render.theme.measure', `The location of an ${c.kind} clause is not known here`);
         return () => false;

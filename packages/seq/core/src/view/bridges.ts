@@ -9,6 +9,7 @@
 // first `pairs`, said), each pair's ends placed at layout by the systems its sides show (no path: a pair is never
 // projected). The stack is the view's sections and bridges in order.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { defineIssues, exactAddress, type Issue, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import { ViewIssues } from './issues.js';
@@ -99,7 +100,8 @@ export interface BridgeInput<K = unknown> {
 
 type BridgeCode = keyof typeof BridgeIssues.codes;
 
-const param = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const param = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 const idOf = (address: string) => address.slice(address.lastIndexOf('/') + 1);
 
@@ -176,7 +178,7 @@ export function resolveBridges<K>(
       if (l.kind !== 'layer') return;
       // on its data's own system (a segments map's `from`): placed with no path, each end placed by the sides at layout
       const model = input.model;
-      const v = layerData(model.spec, l.params?.data);
+      const v = layerData(model.spec, refsAsText(l.params?.data));
       const system = dataOf(model, v, 'pairs', '')?.system ?? '';
       const report: ViewReport = (code, message, where) =>
         collect(issueOf(ViewIssues, code, message, { address: where, hint: ViewIssues.codes[code].hint }));

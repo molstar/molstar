@@ -6,6 +6,7 @@
 
 import { exactAddress, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
 import { DefaultMaxBlockValues } from '@molstar/seq-core/data';
+import { refsAsText } from '@molstar/seq-core/lang';
 import { readNewick } from '@molstar/seq-core/data/alignment-readers';
 import { rowsSystemOf, type StaticModel } from '@molstar/seq-core/resolve';
 import type { ResolvedLayer } from '@molstar/seq-core/view';
@@ -50,7 +51,7 @@ export { readHeld, rowsSource } from './rows-read.js';
 // header), hits, draws and emphasizes are the `rows-*.ts` modules beside it (`rows-model.ts`: what it computes without
 // drawing).
 
-const p = (layer: ResolvedLayer, key: string): Value | undefined => layer.params[key];
+const p = (layer: ResolvedLayer, key: string): Value | undefined => refsAsText(layer.params[key]);
 const strings = (v: Value | undefined): string[] =>
   Array.isArray(v) ? (v.filter((x) => typeof x === 'string') as string[]) : [];
 

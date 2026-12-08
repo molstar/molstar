@@ -8,7 +8,7 @@
 // annotation split into its base and the user's filter, and over an assembly the plan on its section's sequence.
 
 import { exactAddress, type Node, parseAddress, printAddress, type Value } from '@molstar/core/repr/tree';
-import { followRef } from '@molstar/seq-core/lang';
+import { followRef, refsAsText } from '@molstar/seq-core/lang';
 import { type StaticModel, withGenome } from '@molstar/seq-core/resolve';
 import type { LayerData } from './view.js';
 
@@ -66,7 +66,9 @@ export function splitDataForms(rest: readonly (string | Node)[]): DataForms {
  * A layer's data with a user-defined ref followed: a ref (a chain of them) naming one address stands for it
  * (_spec/README.md, Language, Refs); a set, or a ref that cannot be followed, is left as written (and names nothing).
  */
-export function layerData(spec: Node, value: Value | undefined): Value | undefined {
+export function layerData(spec: Node, written: Value | undefined): Value | undefined {
+  // a normalized spec's data ref is an address atom: read as its text
+  const value = refsAsText(written);
   if (typeof value !== 'string') return value;
   const f = followRef(spec, value);
   return 'addresses' in f && f.addresses.length === 1 ? f.addresses[0] : value;
@@ -89,6 +91,7 @@ export function dataOf(
     return type === 'letters' || type === 'ruler'
       ? { kind: 'address', address: section, system: section, shape: 'letters' }
       : undefined;
+  value = refsAsText(value);
   if (typeof value !== 'string') return undefined;
   const parsed = parseAddress(value).pattern;
   if (!parsed) return undefined;

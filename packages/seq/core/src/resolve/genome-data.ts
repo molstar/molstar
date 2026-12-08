@@ -12,6 +12,7 @@
 // by region on each sequence under the name it lists it by (its coverage's names mapped by the names rule both ways,
 // `17` is `chr17`; before it opens, the sequence's printed name). A sequence `include` leaves out reads nothing.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { exactAddress, type Issue, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
 import {
   inlineSeq,
@@ -33,7 +34,8 @@ import type { Placed } from './model-molecules.js';
 import { statesSystemOf, StatesSystemName } from './model-region.js';
 import type { AccessPlan, AnnotationEntry, SystemEntry } from './model.js';
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /** What reading data over an assembly reads of the build. */
 export interface AssemblyDataInput {

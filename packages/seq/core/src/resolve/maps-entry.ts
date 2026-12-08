@@ -8,6 +8,7 @@
 // its encoding, its priority and a structure map's facts; a numbering's labels, offset or runs, or a source's plan.
 // Apart from model.ts, which places them and keeps them by hash, so neither file grows past its size bound.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { CategoryColumn, type Issue, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
 import { labelsNumbering } from '@molstar/seq-core/query';
 import {
@@ -34,7 +35,8 @@ import type { Placed } from './model-molecules.js';
 import type { UnitEntry } from './molecules.js';
 import type { Step } from './paths.js';
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /**
  * A declared numbering: inline labels, an offset or runs as a numbering of the system (`length` its positions, the

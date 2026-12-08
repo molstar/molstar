@@ -40,7 +40,7 @@ import { checkMapSegments, checkNumberingSegments, mapParamsFit, numberingParams
 import { FlattenedKinds, FlattenedValues } from './group-language.js';
 import { LangIssues } from './issues.js';
 import { isExtensionName, SectionOfKinds, SeqLanguage, SeqLanguageVersion, SeqValidateOptions } from './language.js';
-import { followRef, refAddresses } from './refs.js';
+import { followRef, refAddresses, refsAsText } from './refs.js';
 import { checkLayerThemes, rowTypes } from './theme-check.js';
 
 export type Code = keyof typeof LangIssues.codes;
@@ -230,7 +230,8 @@ export function reporter(issues: Issue[], caps?: IssueCaps): Report {
   };
 }
 
-const param = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const param = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /**
  * What an exact address in a param names. A layer's data may name a user-defined ref: a ref naming one exact address

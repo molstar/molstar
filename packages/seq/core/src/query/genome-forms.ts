@@ -10,6 +10,7 @@
 // block of a section of assemblies by its sequence's name (`(block :name chrM)`). Names go through the assembly's
 // names rule; one it lacks is `seq.query.locus.name`.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { type Node, printAddress, type Selected, type Value } from '@molstar/core/repr/tree';
 import { checkParams, type Ctx, fail, prefixNodes, type Resolve, required, tick } from './form-kit.js';
 import { type Location, location } from './location.js';
@@ -29,7 +30,7 @@ function nameOf(form: Node, key: string): string {
 /** The assemblies a prefix node stands for: itself (an assembly), or a section's `of` (one or a list). */
 function assembliesOf(m: Selected): string[] {
   if (m.node.kind !== 'section') return [printAddress(m.address)];
-  const of = m.node.params?.of as Value | undefined;
+  const of = refsAsText(m.node.params?.of) as Value | undefined;
   return (Array.isArray(of) ? of : [of]).filter((x): x is string => typeof x === 'string');
 }
 

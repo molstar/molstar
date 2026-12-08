@@ -8,6 +8,7 @@
 // `from`) with its patch applied; computed on demand, cached by the spec's revision and the step. A patch that no
 // longer applies whole gives the ops that still apply, flagged.
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { applyPatch, type ApplyOptions, type Patch, patchFromNode } from '@molstar/core/repr/patch';
 import { hashNode, type Issue, issueOf, type Node, printAddress, resolveAddress } from '@molstar/core/repr/tree';
 import { LRUCache } from '@molstar/core/util/lru-cache';
@@ -186,7 +187,7 @@ function compute(spec: Node, id: string, options: StateOfOptions, visiting: Set<
   const address = printAddress(['snapshots', id]);
   const config = options.config ?? DefaultStoryConfig;
   const label = typeof node.params?.label === 'string' ? node.params.label : id;
-  const view = readStepView(node.params?.view);
+  const view = readStepView(refsAsText(node.params?.view));
   const base = { id, address, label, timing: timingOf(node, config), ...(view ? { view } : {}) };
   const issues: Issue[] = [];
   const issue = (code: keyof typeof StoryIssues.codes, message: string) =>
@@ -201,7 +202,7 @@ function compute(spec: Node, id: string, options: StateOfOptions, visiting: Set<
     let start = spec;
     let chain = 0;
     let applies = true;
-    const fromAddress = node.params?.from;
+    const fromAddress = refsAsText(node.params?.from);
     const fromId = idOfAddress(fromAddress);
     if (fromAddress !== undefined) {
       let prior: StepState | undefined;
