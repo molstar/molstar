@@ -626,7 +626,7 @@ export class Work {
     const below = new Map<string, Address>();
     const walk = (d: Draft, address: Address | undefined, parentMade: boolean, anchor: Address) => {
       if (d.made && !parentMade && address) made.push(address);
-      if (d.relocated && d.oldAddress && address && !sameAddress(d.oldAddress, address))
+      if (d.relocated && d.oldAddress && address && !sameAddress(d.oldAddress, address) && !backHome(d))
         moved.push({ from: d.oldAddress, to: address });
       if (!d.made && d.origin) {
         // a remark op's path into args changes them in remarks only
@@ -710,6 +710,16 @@ function kidsChanged(d: Draft): boolean {
 }
 
 // What change classes read (_spec/README.md "Patches", Change classes)
+
+/**
+ * Whether a relocated draft is back under its own old parent (by lineage: the draft of its old address) with its old
+ * id: its address moved with its parent's, so it is no move of its own (`Changes.moved` is net).
+ */
+function backHome(d: Draft): boolean {
+  const old = d.oldAddress!;
+  const p = d.parent?.oldAddress;
+  return !!p && d.id === old[old.length - 1] && p.length === old.length - 1 && isUnder(old, p);
+}
 
 /** The keys among a draft's changed ones no op changed: neither set nor unset (`byOp`) nor written by `set-rows`. */
 function rewrittenOnly(d: Draft, where: Where, changed: readonly string[]): string[] {

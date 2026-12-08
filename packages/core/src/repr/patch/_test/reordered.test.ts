@@ -101,6 +101,21 @@ describe('repr/patch: Changes.reordered', () => {
   });
 });
 
+describe('repr/patch: Changes.moved is net', () => {
+  it('a node moved out and back under its parent renamed is no move: only the parent moved', () => {
+    const root = doc(box('c', undefined, leaf('c')));
+    const r = applied(root, {
+      ops: [
+        { op: 'move', at: ['c'], parent: [], place: { last: true }, rename: 'e' },
+        { op: 'move', at: ['e', 'c'], parent: [], place: { last: true }, rename: 'c' },
+        { op: 'move', at: ['c'], parent: ['e'], place: { last: true } },
+      ],
+    });
+    expect(r.changes.moved).toEqual([{ from: ['c'], to: ['e'] }]);
+    expect(r.changes.reordered).toBeUndefined();
+  });
+});
+
 describe('repr/patch: ParamChange.rewritten', () => {
   const root = () => norm(doc(box('a', undefined, leaf('x')), box('r', { link: '/a/x', label: 'R' })));
 
