@@ -31,6 +31,7 @@ export {
   type AtomsDialect,
   Delimiter,
   isBareString,
+  isRelativeWord,
   KeywordPattern,
   printAtom,
   printKey,

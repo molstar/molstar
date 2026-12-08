@@ -38,6 +38,7 @@ import { fromBase64 } from '../../util/base64.js';
 import {
   type AtomsDialect,
   Delimiter,
+  isRelativeWord,
   KeywordPattern,
   printAtom,
   printKey,
@@ -171,6 +172,11 @@ function printFormValue(v: Value, atoms: AtomsDialect): string {
  */
 export function printAddressAtom(v: Atom, atoms: AtomsDialect = 'strings', inAddress = false): string {
   if (typeof v === 'string' && atoms === 'strings' && v.startsWith('/') && isCanonicalAddress(v)) return v;
+  // a canonical relative address reads back as the same string under `strings` (the word rule)
+  if (typeof v === 'string' && atoms === 'strings' && isRelativeWord(v) && v.includes('/')) {
+    const p = parseAddress(v, { relative: true }).pattern;
+    if (p && printPattern(p) === v) return v;
+  }
   if (isAddressAtom(v) && atoms === 'typed' && !inAddress) return printPattern(v.pattern, atoms);
   return printAtom(v, atoms, inAddress);
 }

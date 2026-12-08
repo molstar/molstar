@@ -30,7 +30,7 @@ import {
   type Value,
 } from '../tree/index.js';
 import { addressAtomOf } from '../tree/address.js';
-import { quantityText, readQuantity } from '../tree/atoms.js';
+import { isRelativeWord, quantityText, readQuantity } from '../tree/atoms.js';
 import { isAddressAtom, isAtomObject, isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
 import { categoryNames, type ValidateOptions } from './checker.js';
@@ -88,7 +88,9 @@ const RefAtoms = new Map<string, AddressAtom | null>();
 function refAtom(text: string): AddressAtom | undefined {
   let a = RefAtoms.get(text);
   if (a === undefined) {
-    const pattern = text.startsWith('/') ? parseAddress(text).pattern : undefined;
+    // an address from the root, or a relative one (the word rule): its holder resolves it
+    const pattern =
+      text.startsWith('/') || isRelativeWord(text) ? parseAddress(text, { relative: true }).pattern : undefined;
     a = pattern ? addressAtomOf(pattern) : null;
     if (RefAtoms.size > 50_000) RefAtoms.clear();
     RefAtoms.set(text, a);

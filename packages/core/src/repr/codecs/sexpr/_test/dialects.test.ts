@@ -46,6 +46,13 @@ const Table: readonly [string, Atom, Atom][] = [
   ['94/A', '94/A', sym('94/A')],
   ['"text"', 'text', 'text'],
   ['/a/b', '/a/b', address('/a/b')],
+  // the word rule: a relative address reads as /a/b does
+  ['.', '.', address('.')],
+  ['..', '..', address('..')],
+  ['./a', './a', address('./a')],
+  ['../../c/(r :from 1)', '../../c/(r :from 1)', address('../../c/(r :from 1)')],
+  ['.5', 0.5, 0.5],
+  ['.x', '.x', sym('.x')],
   ['94A', '94A', quantity(94, 'A')],
   ['(:$sym a)', sym('a'), sym('a')],
   ['(:$sym "a b")', sym('a b'), sym('a b')],
@@ -92,6 +99,10 @@ describe('repr/codecs/sexpr: the text dialects', () => {
       ['cytoplasm', 'cytoplasm', '"cytoplasm"'],
       ['94A', '94A', '"94A"'],
       ['/a/b', '/a/b', '"/a/b"'],
+      ['./a', './a', '"./a"'],
+      ['.', '.', '"."'],
+      [sym('.'), '(:$sym .)', '(:$sym .)'],
+      [sym('..'), '(:$sym ..)', '(:$sym ..)'],
       [quantity(7.1, 'uM'), '(:$q 7.1 uM)', '7.1uM'],
       [quantity(2, 'kT/nm2'), '(:$q 2 "kT/nm2")', '2kT/nm2'],
       [quantity(94, 'A'), '(:$q 94 A)', '94A'],
@@ -100,6 +111,7 @@ describe('repr/codecs/sexpr: the text dialects', () => {
       [quantity(-0, 'uM'), '(:$q -0 uM)', '(:$q -0 uM)'],
       [quantity(2, 'e5'), '(:$q 2 e5)', '(:$q 2 e5)'],
       [address('/a/b'), '(:$addr "/a/b")', '/a/b'],
+      [address('../c'), '(:$addr "../c")', '../c'],
       [bytes(new Uint8Array([1, 2])), '(:$bytes "AQI=")', '(:$bytes "AQI=")'],
     ];
     for (const [v, strings, typed] of cases) {
