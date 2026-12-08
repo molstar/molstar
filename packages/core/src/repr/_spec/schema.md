@@ -107,7 +107,7 @@ it by address, with arguments by name and overrides. The surface and the exposed
 - **A use's overrides** are a patch of the override language, its ops checked by that language; an op's value and an
   embedded node are read in the use's body, at the node the op writes (the use's address, then the op's ids): holes by
   the enclosing def's parameters (`repr.schema.def.hole_outside` outside every body), relative refs kept inside the
-  body.
+  use's instance (`repr.schema.def.outward`), inside a body or not. Why: the instance is what the op writes into.
 - **Changes**: `validateChanges` checks a use whose keys changed whole, a def's changed `parameters` and a body root's
   changed `exposes` by their role, and a node made inside a body with that body's parameters.
 

@@ -10,6 +10,7 @@
 // validators; the result check. The caller's root is never touched.
 
 import { NoChanges } from '../schema/changes.js';
+import { revalidateUses } from '../schema/revalidate.js';
 import { columnSpecAt } from '../schema/rows.js';
 import {
   type Changes,
@@ -47,6 +48,7 @@ import {
 } from './patch.js';
 import { valueAtPath } from '../tree/path.js';
 import { isAddressAtom } from '../tree/values.js';
+import { DefRefs } from './def-refs.js';
 import { deferDerive, LiveRefs, type LiveSite } from './ref-index.js';
 import { RefPass, type Step } from './ref-pass.js';
 import {
@@ -109,12 +111,20 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
   // one ref index for the apply, derived across the ops (without a language, of the address atoms alone)
   const live = new LiveRefs(work, language, options.validate);
   work.listener = live;
+  // with definitions, the refs through uses (def-refs.ts): followed by a move inside a body, judged at the end
+  const defs = language?.definitions ? new DefRefs(work, live, language, options) : undefined;
   let moves = 0;
   for (let i = 0; i < patch.ops.length; i++) {
-    const failed = work.apply(patch.ops[i], i);
+    const op = patch.ops[i];
+    const before = defs?.bodyMove(op) ? work.finalize() : undefined;
+    const failed = work.apply(op, i);
     if (failed) return refuse(failed);
     // refs follow a move or a rename, op by op: a ref an earlier op wrote follows a later move
-    for (; moves < work.moves.length; moves++) live.move(work.moves[moves].from, work.moves[moves].to);
+    for (; moves < work.moves.length; moves++) {
+      const m = work.moves[moves];
+      live.move(m.from, m.to);
+      if (before) defs!.rewrite(before, work.finalize(), m.from, m.to);
+    }
   }
   if (!language && live.rewritten) refs = { refs: 'rewritten' };
 
@@ -132,11 +142,32 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
   if (changed) {
     if (language) {
       const found = validateChanges(language, after, changes, validate);
+      // the uses an edit of a def reaches, transitively, re-validated: what the edit made wrong in them
+      if (defs) {
+        const again = revalidateUses(
+          language,
+          root,
+          after,
+          defs.affected(after, changes),
+          defs.reparameterized(after, changes),
+          validate,
+        );
+        const said = new Set(found.map((i) => `${i.code}\u0000${(i.path ?? []).join('/')}`));
+        // an override address whose exposed name is gone is integrity's to judge: dangling, as D5 names it
+        const dangling = again.some((i) => i.code === 'repr.schema.def.surface')
+          ? defs.danglingOverrides(after, changes, stepPath)
+          : undefined;
+        for (const i of again) {
+          const at = (i.path ?? []).join('/');
+          if (i.code === 'repr.schema.def.surface' && dangling?.has(at)) continue;
+          if (!said.has(`${i.code}\u0000${at}`)) found.push(i);
+        }
+      }
       if (hasErrors(found)) return refuse(...found);
       issues.push(...found);
     }
     // without a language, the address atoms alone are judged
-    const links = linkIntegrity(after, work, live, changes, options);
+    const links = linkIntegrity(after, work, live, changes, options, defs);
     if (hasErrors(links.issues)) return refuse(...links.issues);
     issues.push(...links.issues);
     if (links.unnamed.length) changes = namingNothing(changes, work, links.unnamed);
@@ -246,6 +277,7 @@ function linkIntegrity(
   live: LiveRefs,
   changes: Changes,
   options: ApplyOptions,
+  defs?: DefRefs,
 ): { issues: Issue[]; dangled: boolean; rebound: boolean; unnamed: LiveSite[] } {
   const oldPass = live.oldPass;
   const newPass = new RefPass(after, live.language, options.validate);
@@ -276,15 +308,20 @@ function linkIntegrity(
     const now = names(newPass, s.run, s.step);
     if (!now && before) report('repr.patch.dangling', danglingWhy(s), s);
     else if (now && !before) report('repr.patch.rebound', 'A ref that named no node names one now', s);
-    else if (now && before && !s.step) {
-      // a relative ref moved with its target names it at another address than its run in the old root
+    else if (now && before && !s.step && resolveAddress(after, s.run)) {
+      // a relative ref moved with its target names it at another address than its run in the old root (an address
+      // a def resolver answers has no lineage: it names the resolver's def before and after)
       const origin = work.originAt(s.run);
       if (!origin || !sameAddress(origin, live.runBefore(s)))
         report('repr.patch.rebound', 'The node the ref named is gone, and its address names another', s);
     }
   };
 
+  // a ref through a use, or an exposed step, is judged through its instance (def-refs.ts)
+  const claimed: LiveSite[] = [];
+  const claims = (s: LiveSite) => !!defs?.claims(s, after) && (claimed.push(s), true);
   for (const s of live.written()) {
+    if (claims(s)) continue;
     const h = s.holder;
     const key = siteKey(s.rel);
     if (h.made) {
@@ -309,7 +346,7 @@ function linkIntegrity(
         if (!now) unnamed.push(s);
         if (!now && (before || !was)) report('repr.patch.dangling', danglingWhy(s), s);
         else if (now && !before) report('repr.patch.rebound', 'A ref that named no node names one now', s);
-        else if (now && was && !s.step) {
+        else if (now && was && !s.step && resolveAddress(after, s.run)) {
           const origin = work.originAt(s.run);
           if (!origin || !sameAddress(origin, was))
             report('repr.patch.rebound', 'The node the ref named is gone, and its address names another', s);
@@ -327,10 +364,12 @@ function linkIntegrity(
         const k = s.rel.join('\u0000');
         if (set.has(k)) continue;
         set.add(k);
+        if (claims(s)) continue;
         untouched(s, names(oldPass, live.runBefore(s), s.step));
       }
     }
   }
+  defs?.judge(after, changes, claimed, { report, issues, stepPath });
   return { issues, dangled, rebound, unnamed };
 }
 
@@ -434,18 +473,23 @@ function restoringSets(
             sites.push({ value, run, step, expected: valueAtPath(d.origin, rel), ...(holder ? { holder } : {}) });
         },
         where as Where,
+        d.oldAddress,
       );
       put(d.oldAddress, m.key, { pos, sites });
     } else if (m?.kind === 'node') {
       if (op.op !== 'insert' && op.op !== 'replace') return;
       // the content the inverse restores, by lineage: each node of it the old root had, at its old address
       restored(work, m.draft, (node, origin, at) => {
-        oldPass.walkNode(node, (rel, value, step) => {
-          const run = live.runOf(value, node, at, rel, step);
-          const holder = step ? step.holder : holderOf(node, at, rel);
-          const site = { value, run: run!, step, expected: valueAtPath(origin, rel), ...(holder ? { holder } : {}) };
-          if (run) put(at, siteKey(rel), { pos, sites: [site] });
-        });
+        oldPass.walkNode(
+          node,
+          (rel, value, step) => {
+            const run = live.runOf(value, node, at, rel, step);
+            const holder = step ? step.holder : holderOf(node, at, rel);
+            const site = { value, run: run!, step, expected: valueAtPath(origin, rel), ...(holder ? { holder } : {}) };
+            if (run) put(at, siteKey(rel), { pos, sites: [site] });
+          },
+          at,
+        );
         // its anonymous children's subtrees: no address, so set back by a replace of this node; a ref there that
         // dangled in the old root is written by the inverse (made content), and needs `allowDangling`
         node.children?.forEach((c, i) => {
@@ -527,10 +571,14 @@ function restoringSets(
       const node = resolveAddress(before, at);
       if (!off || !node) continue;
       fixups.push({ op: 'replace', at, node });
-      oldPass.walkSubtree(node, (tail, rel, v, step) => {
-        const run = live.runOf(v, {}, holderBelow(node, at, tail, rel), [], step);
-        if (run && !oldPass.names(run, step)) dangling = true;
-      });
+      oldPass.walkSubtree(
+        node,
+        (tail, rel, v, step) => {
+          const run = live.runOf(v, {}, holderBelow(node, at, tail, rel), [], step);
+          if (run && !oldPass.names(run, step)) dangling = true;
+        },
+        at,
+      );
       continue;
     }
     const { where, key } = keyOfSite(site) as { where: Where; key: string };
@@ -550,6 +598,7 @@ function restoringSets(
         if (run && !oldPass.names(run, step)) dangling = true;
       },
       where,
+      at,
     );
   }
   // content the inverse makes again that a ref of the old root named: the ref names a node the inverse made (its

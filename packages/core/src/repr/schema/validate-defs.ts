@@ -20,11 +20,13 @@ import {
   own,
   type Value,
 } from '../tree/index.js';
+import { childById } from '../tree/select.js';
 import { checkLanguage } from './check.js';
 import { type Checker, extensionNode } from './checker.js';
 import {
   addressValue,
   bodyOf,
+  defAbove,
   type DefinitionsSpec,
   maxNestingOf,
   maxNodesOf,
@@ -212,17 +214,30 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     if (isRecord(v)) for (const k of Object.keys(v)) at([k], () => scan(v[k]));
   }
 
+  /**
+   * A relative ref inside a body stays inside it; one in a use's overrides' values stays inside its instance, from the
+   * node the op writes, inside a body or not (_spec/schema.md "Parameters inside a body"; _spec/patches.md "Patches",
+   * Link integrity).
+   */
   function relativeRef(v: Value): boolean {
-    const b = c.body();
-    const p = b ? addressValue(v) : undefined;
-    if (!b || !p || p.up === undefined) return true;
+    // a use's overrides stay inside its instance, inside a body or not (_spec/definitions.md "Relative addresses")
+    const inst = c.instance();
+    const b = inst ? undefined : c.body();
+    const p = b || inst ? addressValue(v) : undefined;
+    if (!p || p.up === undefined) return true;
     const holder = c.address();
-    if (!holder || !b.rootAddress) {
+    const root = inst ? inst.root : b!.rootAddress;
+    if (!holder || !root) {
       c.report('repr.tree.address.relative', 'A relative address in content with no address has no holder');
       return false;
     }
-    if (holder.length - p.up < b.rootAddress.length) {
-      c.report('repr.schema.def.outward', 'A relative address inside a body stays inside it');
+    if (holder.length - p.up < root.length) {
+      c.report(
+        'repr.schema.def.outward',
+        inst
+          ? "A relative address in a use's overrides stays inside its instance"
+          : 'A relative address inside a body stays inside it',
+      );
       return false;
     }
     return true;
@@ -483,14 +498,17 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
           if (value !== undefined) delete specs.value, delete rest.value;
           if (isNode(node)) delete specs.node, delete rest.node;
           at(['params'], () => c.fields(specs, rest, 'param', o.id));
-          if (value !== undefined) c.at(['params', 'value'], opHolder(op, 'at', holder, inst), () => scan(value));
-          if (isNode(node)) {
-            const base = opHolder(op, op.kind === 'insert' ? 'parent' : 'at', holder, inst);
-            const a =
-              base &&
-              (op.kind === 'insert' ? node.id !== undefined && IdPattern.test(node.id) && [...base, node.id] : base);
-            c.at(['params', 'node'], undefined, () => c.node(lang, node, undefined, a || undefined));
-          }
+          // the values and nodes are inside the instance: a relative ref there stays in it
+          c.inInstance(holder, () => {
+            if (value !== undefined) c.at(['params', 'value'], opHolder(op, 'at', holder, inst), () => scan(value));
+            if (isNode(node)) {
+              const base = opHolder(op, op.kind === 'insert' ? 'parent' : 'at', holder, inst);
+              const a =
+                base &&
+                (op.kind === 'insert' ? node.id !== undefined && IdPattern.test(node.id) && [...base, node.id] : base);
+              c.at(['params', 'node'], undefined, () => c.node(lang, node, undefined, a || undefined));
+            }
+          });
         }),
       );
     });
@@ -505,14 +523,9 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
  */
 export function bodyAt(language: Language, root: Node, address: Address): Body | undefined {
   const d = language.definitions;
-  if (!d) return undefined;
-  let n: Node | undefined = root;
-  let out: Body | undefined;
-  for (let i = 0; i < address.length && n; i++) {
-    const parent: Node = n;
-    n = n.children?.find((c) => c.id === address[i]);
-    if (n && parent.kind === d.def)
-      out = { def: parent, root: n, params: parametersOf(d, parent), rootAddress: address.slice(0, i + 1) };
-  }
-  return out;
+  const found = d && defAbove(d, root, address);
+  const body = found && childById(found.def, address[found.at.length]);
+  return (
+    body && { def: found.def, root: body, params: parametersOf(d, found.def), rootAddress: [...found.at, body.id!] }
+  );
 }

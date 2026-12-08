@@ -24,11 +24,15 @@ import {
   own,
   parseAddress,
   resolveAddress,
+  type TreePath,
   type Value,
 } from '../tree/index.js';
 import { isRelativeWord } from '../tree/atoms.js';
+import { childById } from '../tree/select.js';
 import type { Fields, Language, ParamSpec, ParamType } from './language.js';
-import { OverrideSuffix } from './ops.js';
+import { nameOf, OverrideSuffix } from './ops.js';
+
+export { nameOf };
 
 /** The kinds, forms and keys a language names for definitions (`Language.definitions`). */
 export interface DefinitionsSpec {
@@ -79,14 +83,6 @@ export const DefaultMaxNodes = 10_000_000;
 export const maxNestingOf = (d: DefinitionsSpec) => d.maxNesting ?? DefaultMaxNesting;
 /** A language's bound on nodes. */
 export const maxNodesOf = (d: DefinitionsSpec) => d.maxNodes ?? DefaultMaxNodes;
-
-/** The name a hole or an exposed step holds: its one positional value, a string (or a symbol's name). */
-export function nameOf(form: Node): string | undefined {
-  const a = form.args;
-  if (!a || a.length !== 1) return undefined;
-  const v = a[0];
-  return typeof v === 'string' ? v : isSym(v) ? v.name : undefined;
-}
 
 /** Whether a param type holds an untyped record: `any`, or a `map` of `any`. */
 const untypedRecord = (t: ParamType | undefined) =>
@@ -169,6 +165,49 @@ export function findDef(
   if (!resolve || address.up !== undefined || address.segments.some((s) => typeof s !== 'string')) return undefined;
   const r = resolve(address.segments as Address);
   return r && isNode(r.def) && r.def.kind === d.def ? r.def : undefined;
+}
+
+/**
+ * The nearest def above the node at `address` (strictly; with `self`, the node itself too): its address and node, or
+ * undefined. A node inside a body has one; the body root is the def's child on the way.
+ */
+export function defAbove(
+  d: DefinitionsSpec,
+  root: Node,
+  address: Address,
+  self = false,
+): { readonly at: Address; readonly def: Node } | undefined {
+  let n: Node | undefined = root;
+  let out: { at: Address; def: Node } | undefined;
+  const end = self ? address.length : address.length - 1;
+  for (let i = 0; i < end && n; i++) {
+    n = childById(n, address[i]);
+    if (n?.kind === d.def) out = { at: address.slice(0, i + 1), def: n };
+  }
+  return out;
+}
+
+/** A use a node holds: itself, or one in a slot of its params (`rel` from the node to it). */
+export interface HeldUse {
+  readonly use: Node;
+  readonly rel: TreePath;
+}
+
+/** The uses a node holds: itself when it is one, else the uses in its params' slots (a node, or one in a list). */
+export function heldUses(d: DefinitionsSpec, n: Node | undefined): HeldUse[] {
+  if (!n) return [];
+  if (n.kind === d.use) return [{ use: n, rel: [] }];
+  const out: HeldUse[] = [];
+  if (n.params)
+    for (const k of Object.keys(n.params)) {
+      const v: Value = n.params[k];
+      if (isNode(v) && v.kind === d.use) out.push({ use: v, rel: ['params', k] });
+      else if (Array.isArray(v))
+        v.forEach((x, i) => {
+          if (isNode(x) && x.kind === d.use) out.push({ use: x, rel: ['params', k, i] });
+        });
+    }
+  return out;
 }
 
 /** A def's body root: its one child, with an id; undefined when it has none, more than one, or an id-less one. */

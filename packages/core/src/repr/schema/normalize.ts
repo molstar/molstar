@@ -258,7 +258,8 @@ export type ColumnPlaces = WeakMap<object, Set<string | number>>;
 
 export function declaredColumnPlaces(language: Language, root: Node, options: NormalizeOptions = {}): ColumnPlaces {
   const places: ColumnPlaces = new WeakMap();
-  const resolve = (id: string) => (id === language.id ? language : options.languages?.(id));
+  // a use's override patch language (`<id>.override`) with no registration, as normalization resolves it
+  const resolve = (id: string) => slotLanguage(id, language, options.languages);
   const mark = (container: object, key: string | number) => {
     let keys = places.get(container);
     if (!keys) places.set(container, (keys = new Set()));

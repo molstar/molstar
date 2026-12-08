@@ -17,13 +17,14 @@ import { writtenRows } from './rows.js';
 import { bodyAt } from './validate-defs.js';
 
 /** A node found by address: its step path from the root, and its parent (none for the root). */
-interface Located {
+export interface Located {
   readonly node: Node;
   readonly parent: Node | undefined;
   readonly path: TreePath;
 }
 
-function locate(root: Node, address: readonly string[]): Located | undefined {
+/** A node by address: its step path from the root and its parent. */
+export function locate(root: Node, address: readonly string[]): Located | undefined {
   let node = root;
   let parent: Node | undefined;
   const path: (string | number)[] = [];

@@ -16,6 +16,7 @@ import {
   type AddressPattern,
   type Column,
   isNode,
+  isSym,
   type Node,
   own,
   parseAddress,
@@ -189,6 +190,11 @@ export function patchKinds(node: ParamType, override = false): Record<string, Ki
 export const OverrideSuffix = '.override';
 
 const Overrides = new WeakMap<Language, Language>();
+/** Each override patch language's own language. */
+const OverrideOf = new WeakMap<Language, Language>();
+
+/** The language an override patch language overrides (`<language id>.override`), or undefined for any other. */
+export const overrideTarget = (o: Language): Language | undefined => OverrideOf.get(o);
 
 /**
  * The override patch language of a language with definitions: memoized, its id `<language id>.override`, its
@@ -207,6 +213,7 @@ export function overrideLanguage(language: Language): Language {
       kinds: patchKinds({ type: 'node', language: language.id }, true),
     });
     Overrides.set(language, o);
+    OverrideOf.set(o, language);
   }
   return o;
 }
@@ -225,6 +232,39 @@ export function slotLanguage(
   const baseId = id.slice(0, -OverrideSuffix.length);
   const base = baseId === language?.id ? language : languages?.(baseId);
   return base?.definitions ? overrideLanguage(base) : undefined;
+}
+
+/** The name a form takes (`(<exposed> tip)`): its one positional, a string or a symbol, or undefined. */
+export function nameOf(form: Node): string | undefined {
+  const a = form.args;
+  if (!a || a.length !== 1) return undefined;
+  const v = a[0];
+  return typeof v === 'string' ? v : isSym(v) ? v.name : undefined;
+}
+
+/**
+ * An override's address read for its form (_spec/definitions.md "The surface"): from the instance's root (`.`,
+ * `./a/b`), its ids then at most one exposed step, last; or why it names no node an override may (`repr.patch.op` at
+ * apply, as validation says it). The one reader: the skeleton's dry run and the override patch work read it so.
+ */
+export function overrideForm(
+  exposedKind: string,
+  p: AddressPattern,
+): { readonly ids: Address; readonly exposed?: string } | { readonly malformed: string } {
+  if (p.up === undefined) return { malformed: "An override names its nodes from the instance's root (./a)" };
+  if (p.up > 0) return { malformed: 'An override stays inside its instance' };
+  if (p.subtree) return { malformed: 'An override names one node' };
+  const segs = p.segments;
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    if (typeof s === 'string') continue;
+    if (s.kind !== exposedKind) return { malformed: 'An override never targets a form' };
+    if (i !== segs.length - 1) return { malformed: 'An exposed step ends an address' };
+    const name = nameOf(s);
+    if (name === undefined) return { malformed: 'An exposed step names one exposed node' };
+    return { ids: segs.slice(0, i) as Address, exposed: name };
+  }
+  return { ids: segs as Address };
 }
 
 /**

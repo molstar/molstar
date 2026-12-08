@@ -8,8 +8,9 @@
 // on plain maps, kept in chunks by node, and `derive` walks only what changed. A revision's index is cached per root,
 // language and options, or left pending; an apply's (`LiveRefs`) is derived across its ops. A relative ref's runs are
 // resolved against its holder (_spec/patches.md "Patches", Refs follow a move or a rename): in a revision's index at
-// the holder's address there; in an apply's, at the holder's address now, so they are kept apart from the index by
-// first id and read by a walk of the relative refs alone (none in a tree without one).
+// the holder's address there; in an apply's, at the holder's address now, so they are kept apart, by the first ids of
+// their runs now: the revision's index's own until a move, then indexed again after each move (one walk of them, as a
+// move's rewrite is), so a query by prefix reads the refs under it, never all of them.
 
 import { type Language, type ValidateOptions } from '../schema/index.js';
 import { type Address, type AddressPattern, type Node, own, type TreePath } from '../tree/index.js';
@@ -125,31 +126,35 @@ function buildChunks(pass: RefPass, family: Family, prev?: Chunk): Chunk | undef
     if (family.empty.has(n)) return undefined;
     const own: Site[] = [];
     let relatives = 0;
-    pass.walkNode(n, (rel, value, step) => {
-      const r = runsOrPattern(value);
-      if (!r) return;
-      const relative = !Array.isArray(r);
-      const runs = relative
-        ? relativeRuns(value, r as AddressPattern, step ? step.holder : holderOf(n, at, rel))
-        : (r as readonly Address[]);
-      const site: { -readonly [K in keyof Site]: Site[K] } = {
-        path: [...path, ...rel],
-        value,
-        run: runs[0],
-        runs,
-        node: n,
-        anchor,
-        tail,
-        rel,
-      };
-      if (at) site.at = at;
-      if (step) site.step = step;
-      if (relative) {
-        site.relative = true;
-        relatives++;
-      }
-      own.push(site);
-    });
+    pass.walkNode(
+      n,
+      (rel, value, step) => {
+        const r = runsOrPattern(value);
+        if (!r) return;
+        const relative = !Array.isArray(r);
+        const runs = relative
+          ? relativeRuns(value, r as AddressPattern, step ? step.holder : holderOf(n, at, rel))
+          : (r as readonly Address[]);
+        const site: { -readonly [K in keyof Site]: Site[K] } = {
+          path: [...path, ...rel],
+          value,
+          run: runs[0],
+          runs,
+          node: n,
+          anchor,
+          tail,
+          rel,
+        };
+        if (at) site.at = at;
+        if (step) site.step = step;
+        if (relative) {
+          site.relative = true;
+          relatives++;
+        }
+        own.push(site);
+      },
+      at,
+    );
     const children = n.children;
     let kids: (Chunk | undefined)[] | undefined;
     let any = false;
@@ -279,6 +284,12 @@ class Pending {
 
 type Entry = MapRefIndex | Pending;
 
+function addTo<T>(by: Map<string, Set<T>>, key: string, value: T) {
+  let set = by.get(key);
+  if (!set) by.set(key, (set = new Set()));
+  set.add(value);
+}
+
 /** The first ids of a ref's runs: what the overlay keys it by (`''` for a run naming the root). */
 function firsts(runs: readonly Address[]): Set<string> {
   const out = new Set<string>();
@@ -389,6 +400,16 @@ export class LiveRefs implements WorkListener {
   private readonly byFirst = new Map<string, Set<LiveSite>>();
   /** The overlay's relative refs, apart: their runs move with their holders. */
   private readonly relatives = new Set<LiveSite>();
+  /**
+   * The relative refs by the first ids of their runs now, the old root's and the overlay's: built on the first query
+   * after a move (a move puts their holders elsewhere, and so their runs), kept by the overlay's changes until the next.
+   * Before any move the old root's are its index's own (their runs there are their runs now).
+   */
+  private relativesNow?: {
+    readonly moves: number;
+    readonly base?: Map<string, { readonly site: Site; readonly live: LiveSite }[]>;
+    readonly overlay: Map<string, Set<LiveSite>>;
+  };
   private overlayPass?: RefPass;
   /** How many refs the moves rewrote. */
   rewritten = 0;
@@ -481,14 +502,18 @@ export class LiveRefs implements WorkListener {
     }
     const record = d[k.where];
     const v = record ? own(record, k.key) : undefined;
-    if (v !== undefined) this.pass.walkKey(d.kind, k.key, v, emit, k.where);
+    if (v !== undefined) this.pass.walkKey(d.kind, k.key, v, emit, k.where, this.work.addressOf(d));
   }
 
   made(d: Draft) {
-    this.pass.walkSubtree(d.base, (tail, rel, value, step) => {
-      const holder = this.work.below(d, tail);
-      if (holder) this.add(holder, rel, value, step);
-    });
+    this.pass.walkSubtree(
+      d.base,
+      (tail, rel, value, step) => {
+        const holder = this.work.below(d, tail);
+        if (holder) this.add(holder, rel, value, step);
+      },
+      this.work.addressOf(d),
+    );
   }
 
   private add(holder: Draft, rel: TreePath, value: RefValue, step?: Step) {
@@ -502,6 +527,8 @@ export class LiveRefs implements WorkListener {
     list.push(site);
     if (site.relative) {
       this.relatives.add(site);
+      const now = this.current();
+      if (now) for (const f of firsts(site.runs)) addTo(now.overlay, f, site);
       return;
     }
     for (const f of firsts(site.runs)) {
@@ -514,9 +541,12 @@ export class LiveRefs implements WorkListener {
   private drop(holder: Draft, key: string) {
     const list = this.overlay.get(holder)?.get(key);
     if (!list) return;
+    const now = this.current();
     for (const s of list) {
-      if (s.relative) this.relatives.delete(s);
-      else for (const f of firsts(s.runs)) this.byFirst.get(f)?.delete(s);
+      if (s.relative) {
+        this.relatives.delete(s);
+        if (now) for (const f of firsts(s.runs)) now.overlay.get(f)?.delete(s);
+      } else for (const f of firsts(s.runs)) this.byFirst.get(f)?.delete(s);
     }
     this.overlay.get(holder)!.delete(key);
   }
@@ -549,7 +579,8 @@ export class LiveRefs implements WorkListener {
             ...(s.step ? { step: s.step } : {}),
           });
       }
-      for (const s of this.baseRelatives()) if (named(s)) out.push(s);
+      if (!prefix.length) for (const s of this.baseRelatives()) out.push(s);
+      else this.baseRelativesUnder(prefix, named, out);
     }
     if (!withOverlay) return out;
     const candidates = prefix.length
@@ -558,8 +589,55 @@ export class LiveRefs implements WorkListener {
     for (const s of candidates ?? []) {
       if (named(s) && this.work.attached(s.holder)) out.push(s);
     }
-    for (const s of this.relatives) if (this.work.attached(s.holder) && named(s)) out.push(s);
+    const relatives = prefix.length ? this.relativesByFirst().overlay.get(prefix[0]) : this.relatives;
+    for (const s of relatives ?? []) if (this.work.attached(s.holder) && named(s)) out.push(s);
     return out;
+  }
+
+  /** The relative refs' index now, if built since the last move. */
+  private current() {
+    const now = this.relativesNow;
+    return now && now.moves === this.work.moves.length ? now : undefined;
+  }
+
+  /** The relative refs' index now: built again after a move, one walk of them. */
+  private relativesByFirst() {
+    const had = this.current();
+    if (had) return had;
+    const overlay = new Map<string, Set<LiveSite>>();
+    for (const s of this.relatives) for (const f of firsts(s.runs)) addTo(overlay, f, s);
+    let base: Map<string, { site: Site; live: LiveSite }[]> | undefined;
+    if (this.work.moves.length) {
+      base = new Map();
+      for (const site of this.base.relatives) {
+        const holder = this.locate(site);
+        const live = holder && this.site(holder, site.rel, site.value, site.step, site.run);
+        if (!live) continue;
+        for (const f of firsts(live.runs)) {
+          let list = base.get(f);
+          if (!list) base.set(f, (list = []));
+          list.push({ site, live });
+        }
+      }
+    }
+    return (this.relativesNow = { moves: this.work.moves.length, ...(base ? { base } : {}), overlay });
+  }
+
+  /** The old root's relative refs that name `prefix` or below now: by the first id of their runs. */
+  private baseRelativesUnder(prefix: Address, named: (s: LiveSite) => boolean, out: LiveSite[]) {
+    const { base } = this.relativesByFirst();
+    if (!base) {
+      // no move yet: their runs are the old root's, in its index
+      for (const s of this.base.under(prefix)) {
+        if (!s.relative) continue;
+        const holder = this.locate(s);
+        const live = holder && this.site(holder, s.rel, s.value, s.step, s.run);
+        if (live) out.push(live);
+      }
+      return;
+    }
+    for (const { site, live } of base.get(prefix[0]) ?? [])
+      if (this.locate(site) === live.holder && named(live)) out.push(live);
   }
 
   /** The old root's relative refs that stand where the moves put their holders, read from there. */
@@ -585,12 +663,27 @@ export class LiveRefs implements WorkListener {
     return this.base.under(prefix).some((s) => isUnder(s.run, prefix));
   }
 
+  /** The overlay's sites of one key of a draft (a site key, refs.ts `siteKey`): what an op wrote or a rewrite changed. */
+  overlayOf(holder: Draft, key: string): readonly LiveSite[] {
+    return this.overlay.get(holder)?.get(key) ?? [];
+  }
+
   /** Every live site of the overlay: what the ops wrote, made or rewrote. */
   written(): LiveSite[] {
     const out: LiveSite[] = [];
     for (const [holder, byKey] of this.overlay)
       if (this.work.attached(holder)) for (const list of byKey.values()) out.push(...list);
     return out;
+  }
+
+  /**
+   * A ref rewritten where no move's prefix reaches it (def-refs.ts: a ref through a use, an override's address, after a
+   * rename inside a body): written into its draft, counted, and its key's sites derived again.
+   */
+  rewriteSite(holder: Draft, rel: TreePath, value: RefValue | string) {
+    if (!this.work.rewrite(holder, rel, value)) return;
+    this.rewritten++;
+    this.key(holder, siteKey(rel));
   }
 
   /**
