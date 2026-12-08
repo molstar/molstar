@@ -47,22 +47,48 @@ overrides by relative address and a bounded expansion, from the Provisional desi
 
 ## Gate 0
 
-1. **D3, a parameter inside a body**: `(arg <name>)` as a data form of the kind the language names, accepted in any
-   typed slot. Recommended: as the design says. Alternative: a typed `$param` atom (a fifth atom: every walker and
-   codec again).
-2. **D4, the cache key of an instance**: the def's meaning hash, the arguments' hashes, the overrides' hash and the
-   resolved targets of the body's outward relative refs. Recommended: as the design says, measured on a language's
-   largest corpus before EXPAND merges.
-3. **D4, the bounds**: `maxDepth` 32 and a `maxNodes` default. Recommended: `maxNodes` 10^6, issues past it, never a
-   truncation.
-4. **D5, refs into an instance**: through exposed names only, a language exposing a whole body with `exposes: ['.']`.
-   Recommended: as the design says.
-5. **Plainness by place** (carried from slice-1): a shared column or ref prints tagged where a typed place alone would
-   print it plain (`declaredColumnPlaces`, by object identity, in JSON and the S-expression). Recommended: decide it
-   here, since EXPAND's shared instances make sharing common: plainness by place in every codec, one schema change, the
-   codecs' conformance cases pinned.
-6. **The language's cases**: which language's written definitions Gate 0 reads. Recommended: the first language that
-   asks for definitions, its cases in the sources table in words.
+Read against the first language that writes definitions (the modelling language on the tree; its cases in the
+[sources](../../sources/README.md) in words). Ten cases, by shape: node defs of 1 to 8 nodes used once or twice, one
+two-def chain, one def exposing two of three children, one library template with a ref parameter, kinds with a
+fallback body, expression templates and named expressions (the language's, evaluated), override lists with no def (the
+language's stored patches). None writes `../`, a `def` passed as an argument, or a ref from a body to its own nodes.
+
+1. **D3, a parameter inside a body**: `(<arg> <name>)`, a data form of the kind the language names, in typed slots.
+   Recommended: keep it; a default lives only in the parameter's declaration (a language lowers a default written at a
+   hole into it); a use's arguments a record by name (a language maps positional spellings). Cut the `def` parameter
+   type to a later slice: no case writes one.
+2. **D4, the cache key**: the design keys an instance by the def's meaning hash, which does not move when an inner def
+   of a chain changes. Recommended: the def's expanded hash (bottom-up, itself cached), the arguments' hashes (a ref
+   argument by its address, as every ref), the overrides' hash; drop the resolved targets of outward relative refs (no
+   case; an instance keeping refs as written is independent of where it sits).
+3. **D4, the bounds**: `maxDepth` 32 (realistic nesting 3 to 4) and `maxNodes`, counted as the distinct nodes expansion
+   makes (an instance shared by N uses counts once), options of each `expand` call and a default a language sets
+   (`Language.definitions`), never a codec's. Past either, issues, never a truncation. Recommended default `maxNodes`:
+   10^6, ten times a realistic document (10^5 nodes; per-copy data is columns, never uses). Alternative: 10^7.
+4. **D5, the exposure rule**: requiring an exposed name for every override would force the plainest defs to expose
+   their whole body. Recommended: the instance root's own params and children are always its surface (overridable, as
+   a kind's params); a descendant only through `exposes`, a record from a name to a relative address (a list of ids as
+   shorthand), so a rename inside the body rewrites the map and uses keep the name; `(exposed <name>)` resolves on a
+   use or on a node holding one use in a slot; removing an exposed name a use or a ref reaches is refused as a dangling
+   ref; a use's `set` is a stored patch of any op (a host adds children to its instance).
+5. **D1, the body**: every written def is one node with its own kind and params; the design makes the body the def's
+   children under the use's kind. Recommended: a def holds one body root; the instance is that root (its kind, params,
+   children) with the use's id at the use's place; validation reads a use as its def root's kind, so a use fits a
+   kind-typed slot or a parent rule.
+6. **Defs outside the tree**: a library's template, found by address outside the document. Recommended: `expand` takes
+   a def resolver (an address to a def and its hash); the hash enters the cache key.
+7. **A kind with a fallback body**: a kind's declaration naming a def as its body, expanded only when a reader without
+   the kind's implementation asks. Recommended: a followup (`packages/core/TODO.md`), built when a language asks;
+   question 6's resolver is the hook it would use.
+8. **D2, relative addresses**: overrides and exposed names need `.` and `./a/b`; no case writes `../` or `/*`.
+   Recommended: build the whole grammar (R10 asks for it; its cost is small), the unwritten parts proved by core's own
+   conformance cases.
+9. **Plainness by place** (carried from slice-1): with `expand` sharing one instance among N uses, printing by object
+   identity would depend on how a tree was built. Recommended: decide plainness by place in JSON and the S-expression
+   (the codecs that take a language; MessagePack and CBOR always tag), on the walk the declared-order printer already
+   makes; pin the codecs' conformance cases.
+10. **Out of `repr`**: a block repeated per child of an argument (computation), recursive named expressions
+    (evaluated), override lists over a subtree with form steps: the language's. Recommended: recorded, no mechanism.
 
 ## Measurements
 
@@ -70,7 +96,9 @@ overrides by relative address and a bounded expansion, from the Provisional desi
 |---|---|---|
 | `hashNode` of a 10^5-node tree with no definitions | `hash.heavy.test.ts` | within 2 % of the parent |
 | the ref index build with relative refs, `scale.test.ts`'s spec | `scale.test.ts` | within 10 % of the parent with none |
-| `expand` of 1,000 uses of 10 defs, 100 nodes each | `expand.heavy.test.ts` (EXPAND) | measured at EXPAND's start, budgeted at Gate 0 |
+| `expand` of 1,000 uses of 10 defs, 100 nodes each (a ceiling: realistic is tens of uses) | `expand.heavy.test.ts` (EXPAND) | linear in distinct instances; measured at EXPAND's start |
+| `expand` of 50 uses of 5 defs of 8 nodes, nesting 3, a chain and a root-param override | `expand.test.ts` (quick) | the representative |
+| an edit of an inner def of a chain | `expand.heavy.test.ts` | re-expands only the uses that reach it |
 | a one-key override edit re-expanding one instance | `expand.heavy.test.ts` | the instance's size, not the tree's |
 
 ## Testing strategy
