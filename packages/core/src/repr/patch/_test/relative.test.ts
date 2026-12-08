@@ -8,7 +8,7 @@
 // from the root. Expectations name the target by hand, from the tree as written.
 
 import { describe, expect, it } from 'vitest';
-import { applyPatch } from '../../patch.js';
+import { applyPatch, merge3 } from '../../patch.js';
 import { address, type Node, type Value } from '../../tree/index.js';
 
 const leaf = (id: string, params?: Node['params']): Node => ({ kind: 'leaf', id, ...(params ? { params } : {}) });
@@ -35,5 +35,22 @@ describe('a relative ref is never read from the root', () => {
     });
     const link = r.ok ? r.root.children!.find((c) => c.id === 'r')!.params!.link : undefined;
     expect(String(link)).toBe('./a');
+  });
+});
+
+describe('merge3 reads a relative ref from its holder', () => {
+  it('leaves out a relative ref theirs wrote to what only theirs inserted, when ours inserted another there', () => {
+    const b = doc(box('a', undefined), box('c', undefined));
+    const withN = (label: string) => doc(box('a', undefined), box('c', undefined, leaf('n', { label })));
+    const x = withN('ours');
+    const y0 = withN('theirs');
+    // ../c/n from /a names /c/n: the set depends on theirs' insert
+    const y = { ...y0, children: [{ ...y0.children![0], custom: { see: address('../c/n') } }, y0.children![1]] };
+    const r = merge3(b, x, y);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.conflicts.map((c) => [c.kind, c.at, c.theirs.map((o) => o.op)])).toEqual([
+      ['insert', ['c', 'n'], ['set', 'insert']],
+    ]);
   });
 });

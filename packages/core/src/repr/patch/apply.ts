@@ -49,7 +49,17 @@ import { valueAtPath } from '../tree/path.js';
 import { isAddressAtom } from '../tree/values.js';
 import { deferDerive, LiveRefs, type LiveSite } from './ref-index.js';
 import { RefPass, type Step } from './ref-pass.js';
-import { keyOfSite, type RefValue, refText, rewriteRef, siteKey } from './refs.js';
+import {
+  holderBelow,
+  holderOf,
+  keyOfSite,
+  moved,
+  type RefValue,
+  refText,
+  relativeOf,
+  rewriteRefAt,
+  siteKey,
+} from './refs.js';
 import { sameAddress } from './paths.js';
 import { type Draft, type Normalizer, Work } from './work.js';
 
@@ -255,8 +265,9 @@ function linkIntegrity(
     if (!now && before) report('repr.patch.dangling', 'The ref names no node', s);
     else if (now && !before) report('repr.patch.rebound', 'A ref that named no node names one now', s);
     else if (now && before && !s.step) {
+      // a relative ref moved with its target names it at another address than its run in the old root
       const origin = work.originAt(s.run);
-      if (!origin || !sameAddress(origin, s.run))
+      if (!origin || !sameAddress(origin, live.runBefore(s)))
         report('repr.patch.rebound', 'The node the ref named is gone, and its address names another', s);
     }
   };
@@ -275,10 +286,10 @@ function linkIntegrity(
     } else {
       // a key a move rewrote: its refs the move left alone are untouched
       const old = valueAtPath(h.origin, s.rel);
-      if (old === s.value) untouched(s, names(oldPass, s.run, oldStep(h, s.step)));
+      if (old === s.value) untouched(s, names(oldPass, live.runBefore(s), oldStep(h, s.step)));
       else {
         // a ref a move took along: judged by what it named before and names now, as one left alone
-        const was = isRefValue(old) ? live.runOf(old) : undefined;
+        const was = isRefValue(old) ? live.runOf(old, h.origin, h.oldAddress, s.rel, oldStep(h, s.step)) : undefined;
         const before = !!was && names(oldPass, was, oldStep(h, s.step));
         const now = names(newPass, s.run, s.step);
         if (!now) unnamed.push(s);
@@ -302,7 +313,7 @@ function linkIntegrity(
         const k = s.rel.join('\u0000');
         if (set.has(k)) continue;
         set.add(k);
-        untouched(s, names(oldPass, s.run, s.step));
+        untouched(s, names(oldPass, live.runBefore(s), s.step));
       }
     }
   }
@@ -353,7 +364,15 @@ function restoringSets(
   const oldPass = live.oldPass;
   type Entry = {
     pos: number;
-    sites: { value: RefValue; run: Address; step?: Step; expected: Value | undefined; pos?: number }[];
+    /** `holder`: the address of the node holding the ref when the inverse ends (its old one), for a relative ref. */
+    sites: {
+      value: RefValue;
+      run: Address;
+      step?: Step;
+      expected: Value | undefined;
+      pos?: number;
+      holder?: Address;
+    }[];
   };
   /** By the old address of a node and a key: where the inverse last gives that key its value. */
   const entries = new Map<string, { at: Address; key: string; entry: Entry }>();
@@ -388,13 +407,16 @@ function restoringSets(
       if (op.op !== 'set') return;
       const sites: Entry['sites'] = [];
       const { where, key } = keyOfSite(m.key);
+      const holding = { [where]: { [key]: op.value } };
       oldPass.walkKey(
         d.origin.kind,
         key,
         op.value,
         (rel, value, step) => {
-          const run = live.runOf(value);
-          if (run) sites.push({ value, run, step, expected: valueAtPath(d.origin, rel) });
+          const run = live.runOf(value, holding, d.oldAddress, rel, step);
+          const holder = holderOf(holding, d.oldAddress, rel);
+          if (run)
+            sites.push({ value, run, step, expected: valueAtPath(d.origin, rel), ...(holder ? { holder } : {}) });
         },
         where as Where,
       );
@@ -404,8 +426,10 @@ function restoringSets(
       // the content the inverse restores, by lineage: each node of it the old root had, at its old address
       restored(work, m.draft, (node, origin, at) => {
         oldPass.walkNode(node, (rel, value, step) => {
-          const run = live.runOf(value);
-          if (run) put(at, siteKey(rel), { pos, sites: [{ value, run, step, expected: valueAtPath(origin, rel) }] });
+          const run = live.runOf(value, node, at, rel, step);
+          const holder = holderOf(node, at, rel);
+          const site = { value, run: run!, step, expected: valueAtPath(origin, rel), ...(holder ? { holder } : {}) };
+          if (run) put(at, siteKey(rel), { pos, sites: [site] });
         });
         // its anonymous children's subtrees: no address, so set back by a replace of this node; a ref there that
         // dangled in the old root is written by the inverse (made content), and needs `allowDangling`
@@ -413,7 +437,7 @@ function restoringSets(
           if (c.id !== undefined) return;
           const was = origin.children?.[i];
           oldPass.walkSubtree(c, (tail, rel, value, step) => {
-            const run = live.runOf(value);
+            const run = live.runOf(value, undefined, undefined, rel, step);
             if (!run) return;
             if (!oldPass.names(run, step)) dangling = true;
             let o: Node | undefined = was;
@@ -424,11 +448,12 @@ function restoringSets(
       });
     }
   });
-  // the refs of the new root the inverse's moves may take along, from its first op
+  // the refs of the new root the inverse's moves may take along, from its first op: a relative one whose holder
+  // moves apart from its target too, so every relative ref is followed
   if (moves.length) {
     const seen = new Map<Draft, Set<string>>();
-    for (const m of work.moves) {
-      for (const s of live.under(m.to)) {
+    for (const m of [...work.moves, undefined]) {
+      for (const s of m ? live.under(m.to) : live.under([]).filter((x) => x.relative)) {
         const h = s.holder;
         const key = siteKey(s.rel);
         if (h.made || !h.origin || h.byOp?.has(key)) continue;
@@ -442,9 +467,18 @@ function restoringSets(
         const k = s.rel.join('\u0000');
         if (set.has(k)) continue;
         set.add(k);
+        const holder = owner === h ? holderOf(h.origin, h.oldAddress, s.rel) : undefined;
         put(owner.oldAddress, owner === h ? key : ReplaceKey, {
           pos: -1,
-          sites: [{ value: s.value, run: s.run, step: s.step, expected: valueAtPath(h.origin, s.rel) }],
+          sites: [
+            {
+              value: s.value,
+              run: s.run,
+              step: s.step,
+              expected: valueAtPath(h.origin, s.rel),
+              ...(holder ? { holder } : {}),
+            },
+          ],
         });
       }
     }
@@ -456,7 +490,11 @@ function restoringSets(
     for (const s of entry.sites) {
       let v = s.value;
       const from = s.pos ?? entry.pos;
-      for (const m of moves) if (m.pos > from) v = rewriteRef(v, m.from, m.to);
+      v = followInverse(
+        v,
+        s.holder,
+        moves.filter((m) => m.pos > from),
+      );
       if (s.expected === undefined || !valuesEqual(v, s.expected)) off = true;
     }
     // the inverse writes the key when an op of it restores the key or its node, or a set at its end does
@@ -466,8 +504,8 @@ function restoringSets(
       const node = resolveAddress(before, at);
       if (!off || !node) continue;
       fixups.push({ op: 'replace', at, node });
-      oldPass.walkSubtree(node, (_tail, _rel, v, step) => {
-        const run = live.runOf(v);
+      oldPass.walkSubtree(node, (tail, rel, v, step) => {
+        const run = live.runOf(v, {}, holderBelow(node, at, tail, rel), [], step);
         if (run && !oldPass.names(run, step)) dangling = true;
       });
       continue;
@@ -484,8 +522,8 @@ function restoringSets(
       node.kind,
       key,
       value,
-      (_rel, v, step) => {
-        const run = live.runOf(v);
+      (rel, v, step) => {
+        const run = live.runOf(v, node, at, rel, step);
         if (run && !oldPass.names(run, step)) dangling = true;
       },
       where,
@@ -502,6 +540,30 @@ function restoringSets(
     });
   }
   return { fixups, dangling, rebinds };
+}
+
+/**
+ * A ref the inverse's moves after it take along: a relative one from where its holder is at each move, the holder
+ * followed back from `holder` (where the inverse leaves it) through the moves.
+ */
+function followInverse(
+  value: RefValue,
+  holder: Address | undefined,
+  moves: readonly { from: Address; to: Address }[],
+): RefValue {
+  let v = value;
+  if (!relativeOf(v) || !holder) {
+    for (const m of moves) v = rewriteRefAt(v, undefined, undefined, m.from, m.to);
+    return v;
+  }
+  let h = holder;
+  for (let i = moves.length - 1; i >= 0; i--) h = moved(h, moves[i].to, moves[i].from);
+  for (const m of moves) {
+    const next = moved(h, m.from, m.to);
+    v = rewriteRefAt(v, h, next, m.from, m.to);
+    h = next;
+  }
+  return v;
 }
 
 /**

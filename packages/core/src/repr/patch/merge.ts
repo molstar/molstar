@@ -28,7 +28,7 @@ import { applyPatch } from './apply.js';
 import { diff, longestIncreasing } from './diff.js';
 import { type InsertOp, type MoveOp, type Op, PatchIssues, type PatchValidator, type RemarkOp } from './patch.js';
 import { RefPass } from './ref-pass.js';
-import { parsedRuns } from './refs.js';
+import { holderBelow, holderOf, runsAt } from './refs.js';
 
 export interface MergeOptions {
   /** With a language, the merge is normalized, its refs checked for links and validated; without one, it says so. */
@@ -378,19 +378,22 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
         if (!resolveAddress(base, sib)) depend(op, makers.get(key(sib)));
       }
     }
-    if (op.op === 'insert' || op.op === 'replace')
-      pass.walkSubtree(op.node, (_tail, _rel, value, step) => {
-        if (!step) for (const run of parsedRuns(value) ?? []) named(run, op);
+    if (op.op === 'insert' || op.op === 'replace') {
+      // a relative ref from its holder: the embedded node at its place, its descendants by their ids
+      const at = op.op === 'replace' ? op.at : op.node.id !== undefined ? [...op.parent, op.node.id] : undefined;
+      pass.walkSubtree(op.node, (tail, rel, value, step) => {
+        if (!step) for (const run of runsAt(value, holderBelow(op.node, at, tail, rel)) ?? []) named(run, op);
       });
-    else if (op.op === 'set') {
+    } else if (op.op === 'set') {
       const node = resolveAddress(theirs, op.at);
       if (node)
         pass.walkKey(
           node.kind,
           op.key,
           op.value,
-          (_rel, value, step) => {
-            if (!step) for (const run of parsedRuns(value) ?? []) named(run, op);
+          (rel, value, step) => {
+            const holding = { [op.where ?? 'params']: { [op.key]: op.value } };
+            if (!step) for (const run of runsAt(value, holderOf(holding, op.at, rel)) ?? []) named(run, op);
           },
           op.where ?? 'params',
         );
