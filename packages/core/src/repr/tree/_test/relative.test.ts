@@ -13,11 +13,16 @@ import {
   type AddressPattern,
   address,
   hashNode,
+  exactAddress,
   isAddressAtom,
+  isExactAddress,
+  matchesAddress,
   type Node,
   parseAddress,
+  printAddressAtom,
   printPattern,
   resolveRelative,
+  selectAddress,
   valuesEqual,
 } from '../index.js';
 import { patternIssue } from '../address.js';
@@ -61,11 +66,14 @@ describe('the relative grammar', () => {
     expect(parseAddress('/a/b').pattern).toEqual({ segments: ['a', 'b'], subtree: false });
   });
 
-  it('is repr.tree.address.relative inside a form of another address, absolute or relative', () => {
-    for (const t of ['/a/(f :x ./b)', '/a/(f :x ..)', '/a/(f :x .)', '/a/(f [../c])', './a/(f :x ./b)'])
+  it('is repr.tree.address.relative inside a form of another address (./b, ../c), absolute or relative', () => {
+    for (const t of ['/a/(f :x ./b)', '/a/(f :x ../c)', '/a/(f [../../c])', './a/(f :x ./b)'])
       expect(codes(rel(t)), t).toEqual(['repr.tree.address.relative']);
-    // `.5` stays a number, `.x` a word
-    expect(rel('/a/(f :x .5 :y .x)').pattern?.segments[1]).toEqual({ kind: 'f', params: { x: 0.5, y: '.x' } });
+    // `.5` stays a number, `.x` a word, and a bare `.` or `..` a word (a blank insertion code is `.`)
+    expect(rel('/a/(f :x .5 :y .x :z . :w ..)').pattern?.segments[1]).toEqual({
+      kind: 'f',
+      params: { x: 0.5, y: '.x', z: '.', w: '..' },
+    });
   });
 
   it('checks a relative pattern built in code: up a count of levels', () => {
@@ -129,5 +137,33 @@ describe('resolveRelative', () => {
     expect(codes(resolve('../..', ['a']))).toEqual(['repr.tree.address.relative']);
     expect(codes(resolve('..', []))).toEqual(['repr.tree.address.relative']);
     expect(codes(resolve('./a', undefined))).toEqual(['repr.tree.address.relative']);
+  });
+});
+
+describe('an unresolved relative pattern is never read from the root', () => {
+  const root: Node = { kind: 'doc', children: [{ kind: 'x', id: 'a', children: [{ kind: 'x', id: 'b' }] }] };
+
+  it('is no exact address', () => {
+    expect(isExactAddress(address('./a').pattern)).toBe(false);
+    expect(isExactAddress(address('.').pattern)).toBe(false);
+    expect(exactAddress(address('./a'))).toBeUndefined();
+    expect(exactAddress('./a')).toBeUndefined();
+    expect(exactAddress('../a/b')).toBeUndefined();
+  });
+
+  it('selects nothing: repr.tree.address.relative, as a pattern and as text', () => {
+    for (const a of [address('./a').pattern, address('../a/*').pattern, './a', '.'])
+      expect(codes(selectAddress(root, a, { limit: 10 })), String(a)).toEqual(['repr.tree.address.relative']);
+    expect(selectAddress(root, address('./a').pattern, { limit: 10 }).matches).toEqual([]);
+  });
+
+  it('matches no address', () => {
+    expect(matchesAddress(address('./a').pattern, ['a'])).toBe(false);
+    expect(matchesAddress(address('./a/*').pattern, ['a', 'b'])).toBe(false);
+  });
+
+  it('prints as itself under typed, never as an address from the root', () => {
+    expect(printAddressAtom(address('../a/(r :from 1)'), 'typed')).toBe('../a/(r :from 1)');
+    expect(printAddressAtom(address('.'), 'typed')).toBe('.');
   });
 });

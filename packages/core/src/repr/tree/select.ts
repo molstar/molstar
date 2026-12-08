@@ -128,7 +128,8 @@ const sameAtom = (want: Value, have: Value | undefined) =>
  * pattern given as an object is checked as `parseAddress` checks text; one that is not a pattern matches nothing.
  */
 export function matchesAddress(pattern: AddressPattern, address: Address, root?: Node): boolean {
-  if (patternIssue(pattern)) return false;
+  // an unresolved relative pattern names nothing: it is resolved against its holder first (resolveRelative)
+  if (patternIssue(pattern) || pattern.up !== undefined) return false;
   if (!root && !isExactAddress(pattern)) throw new Error('matchesAddress: a pattern with query forms needs the tree');
   const p = pattern.segments;
   if (address.length < p.length || (!pattern.subtree && address.length !== p.length)) return false;
@@ -281,7 +282,8 @@ export interface Selection {
 }
 
 /**
- * What a pattern names, with the addresses of the nodes: an id segment steps to the child with that id, a form to
+ * What a pattern names, with the addresses of the nodes (a relative one, as text or a pattern, is
+ * `repr.tree.address.relative`: resolve it against its holder first): an id segment steps to the child with that id, a form to
  * every addressable child fitting it (or to its resolver's result), and `subtree` adds every addressable node below
  * each. All ids is a walk of O(depth × fan-out). The walk keeps one path stack; an address is copied per match only.
  */
@@ -295,6 +297,12 @@ export function selectAddress(root: Node, address: AddressPattern | string, opti
     pattern = address;
     const wrong = patternIssue(pattern);
     if (wrong) return { matches: [], issues: [wrong] };
+    if (pattern.up !== undefined)
+      return refuse(
+        'repr.tree.address.relative',
+        'An unresolved relative address names nothing',
+        'resolve it against its holder (resolveRelative)',
+      );
   }
   const { limit, kinds, resolvers } = options;
   if (!isCount(limit)) return refuse('repr.tree.address.option', 'The limit is not a non-negative integer or Infinity');

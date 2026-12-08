@@ -102,9 +102,12 @@ export const OperatorKinds: ReadonlySet<string> = new Set(['=', '!=', '<', '<=',
 /** Whether a form's head is a kind or an operator symbol. */
 const isHead = (head: string) => KindPattern.test(head) || OperatorKinds.has(head);
 
-/** Whether a pattern is only ids: it then names at most one node (or one subtree), found in O(depth × fan-out). */
+/**
+ * Whether a pattern is only ids from the root: it then names at most one node (or one subtree), found in O(depth ×
+ * fan-out). An unresolved relative pattern is not: it names nothing until resolved against its holder.
+ */
 export function isExactAddress(pattern: AddressPattern): boolean {
-  return pattern.segments.every((s) => typeof s === 'string');
+  return pattern.up === undefined && pattern.segments.every((s) => typeof s === 'string');
 }
 
 // ---- printing ----
@@ -168,8 +171,7 @@ function printFormValue(v: Value, atoms: AtomsDialect): string {
  */
 export function printAddressAtom(v: Atom, atoms: AtomsDialect = 'strings', inAddress = false): string {
   if (typeof v === 'string' && atoms === 'strings' && v.startsWith('/') && isCanonicalAddress(v)) return v;
-  if (isAddressAtom(v) && atoms === 'typed' && !inAddress)
-    return printAddress(v.pattern.segments, v.pattern.subtree, atoms);
+  if (isAddressAtom(v) && atoms === 'typed' && !inAddress) return printPattern(v.pattern, atoms);
   return printAtom(v, atoms, inAddress);
 }
 
@@ -532,7 +534,8 @@ function readValue(text: string, i: number, end: number, depth: number, atoms: A
     return { value: printAddress(r.pattern.segments, r.pattern.subtree), next: e };
   }
   if (c === ':') return { issue: issue('repr.tree.address.form', 'A keyword has no value', i, FormHint) };
-  if (opensRelative(text, i, end))
+  // `./b` and `../c` would be a nested relative address; a bare `.` or `..` stays a word (a blank insertion code)
+  if (opensRelative(text, i, end) && (text[i + 1] === '/' || (text[i + 1] === '.' && text[i + 2] === '/')))
     return {
       issue: issue('repr.tree.address.relative', 'A relative address inside a form of another', i, RelativeHint),
     };
@@ -658,8 +661,8 @@ export function isCanonicalAddress(text: string): boolean {
 
 /**
  * The address an exact one-node address names, printed canonically; undefined when it is not one (not a string or an
- * address atom, not an address, a query form, `/*`, or the root). An address atom is read by its text: a ref as
- * normalized and as written read alike.
+ * address atom, not an address, a relative one, a query form, `/*`, or the root). An address atom is read by its text:
+ * a ref as normalized and as written read alike.
  */
 export function exactAddress(text: unknown): string | undefined {
   if (isAddressAtom(text)) text = text.text;

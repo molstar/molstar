@@ -122,6 +122,8 @@ const Parsed = new Map<string, readonly Address[] | null>();
 /** An atom's runs, read once per atom from its pattern (an atom is always an address). */
 const AtomRuns = new WeakMap<AddressAtom, readonly Address[]>();
 export function parsedRuns(value: RefValue): readonly Address[] | undefined {
+  // a relative ref's runs are its holder's to give: never read from the root
+  if (typeof value !== 'string' && value.pattern.up !== undefined) return undefined;
   if (typeof value !== 'string') {
     let r = AtomRuns.get(value);
     if (!r) AtomRuns.set(value, (r = runsOf(value.pattern)));
