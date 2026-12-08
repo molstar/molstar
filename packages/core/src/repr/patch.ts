@@ -16,6 +16,7 @@ export { AnyPatchLanguage, patchFromNode, patchLanguage, patchToNode } from './p
 export {
   type ApplyOptions,
   type Changes,
+  type ColumnRows,
   type InsertOp,
   type MoveOp,
   type Op,
@@ -28,7 +29,9 @@ export {
   type RemarkOp,
   type RemoveOp,
   type ReplaceOp,
+  type RowSet,
   type SetOp,
+  type SetRowsOp,
   type UnsetOp,
   type Where,
 } from './patch/patch.js';

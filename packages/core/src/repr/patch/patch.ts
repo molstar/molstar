@@ -6,11 +6,12 @@
 
 // A patch and its operations (_spec/README.md "Patches"): revisions (immutable roots, named by their hash) are the
 // truth, and a patch is the form a change travels in, derived by `diff` or written by an agent, the wire or a stored
-// story step. Seven operations by addresses of ids; applied all or nothing, with the inverse of what was applied.
+// story step. Eight operations by addresses of ids; applied all or nothing, with the inverse of what was applied.
 
-import type { Changes, Language, RemarkChange, ValidateOptions, Where } from '../schema/index.js';
+import type { Changes, ColumnRows, Language, RemarkChange, RowSet, ValidateOptions, Where } from '../schema/index.js';
 import {
   type Address,
+  type Column,
   defineIssues,
   type Issue,
   type Node,
@@ -19,7 +20,7 @@ import {
   type Value,
 } from '../tree/index.js';
 
-export type { Changes, RemarkChange, Where };
+export type { Changes, ColumnRows, RemarkChange, RowSet, Where };
 
 /** Where a node goes among its new siblings: after one (by id), first (`after: null`), or last. */
 export type Place = { readonly after: string | null } | { readonly last: true };
@@ -70,7 +71,24 @@ export interface RemarkOp {
   readonly path?: TreePath;
   readonly remarks: readonly Remark[];
 }
-export type Op = SetOp | UnsetOp | InsertOp | RemoveOp | MoveOp | ReplaceOp | RemarkOp;
+/**
+ * Writes `values` at `rows` of the column at `key` (with `path`, of a column inside the key's value: a table's or a
+ * record's), one value a row in the rows' order, of the column's element type; its length never changes (a length
+ * change is a `set` of the whole column). With a language, a plain list of values is typed by the column's declaration.
+ */
+export interface SetRowsOp {
+  readonly op: 'set-rows';
+  readonly at: Address;
+  readonly key: string;
+  readonly where?: Where;
+  /** Inside the key's value, to a column of a table or a record: `['x']`; absent, the value is the column. */
+  readonly path?: readonly (string | number)[];
+  /** Dense or sparse, all within the column. */
+  readonly rows: RowSet;
+  /** One value a row, in the rows' order: a column of the column's element type (or, with a language, a plain list). */
+  readonly values: Column | readonly (number | string | null)[];
+}
+export type Op = SetOp | UnsetOp | InsertOp | RemoveOp | MoveOp | ReplaceOp | RemarkOp | SetRowsOp;
 
 export interface Patch {
   readonly ops: readonly Op[];

@@ -159,6 +159,15 @@ function opToNode(op: Op): Node {
       return p({ at: a(op.at), node: op.node });
     case 'remark':
       return p({ at: a(op.at), path: op.path ? [...op.path] : undefined, remarks: op.remarks.map(remarkToValue) });
+    case 'set-rows':
+      return p({
+        at: a(op.at),
+        key: op.key,
+        where: op.where,
+        path: op.path ? [...op.path] : undefined,
+        ...('rows' in op.rows ? { rows: op.rows.rows } : { from: op.rows.from, count: op.rows.count }),
+        values: op.values as Value,
+      });
   }
 }
 
