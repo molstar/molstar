@@ -20,7 +20,7 @@ each reviewed by a fresh strong agent, fixed and merged; the workspace's quick a
 
 ## Blockers and open questions
 
-- `float32Text` public in `util/number.ts` or private: asked of the authors.
+- None.
 
 ## Verify
 
