@@ -71,11 +71,11 @@ by type (R1–R4).
   outside a `ref` slot is never a ref, whatever it looks like.
 - **Two address texts stay strings, by their own rule**: a stored patch's `at` and `parent` (the patch language reads
   them, and its dry run decides what they name; an override patch language reads them relative to an instance, an
-  exposed step included: [definitions](definitions.md), D4) and a `place.after` sibling id.
+  exposed step included: [definitions](definitions.md), D5) and a `place.after` sibling id.
 - **The patch's ref machinery reads atoms**: the ref index's sites are the atoms in every value (`patch/ref-index.ts`, found by `patch/ref-pass.ts`); a
   rewrite writes an atom at any path, `custom` included.
-- **Relative addresses** are not in this design: their grammar and resolution are [definitions](definitions.md)'
-  (D2), built with it; `.` and `..` steps are refused.
+- **Relative addresses** are not in this design: their grammar (`.`, `./…`, `..`, `../…`) and resolution are
+  [definitions](definitions.md)' (D2), built with it.
 
 ### A4 Bytes
 
