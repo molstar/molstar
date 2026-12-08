@@ -56,7 +56,7 @@ export {
   type NumericColumnType,
   toColumn,
 } from './column.js';
-export { hashBytes, hashNode, nodesEqual, valuesEqual } from './hash.js';
+export { hashBytes, hashNode, hashRemarks, nodesEqual, revisionOf, sameRevision, valuesEqual } from './hash.js';
 export {
   defineIssues,
   hasErrors,

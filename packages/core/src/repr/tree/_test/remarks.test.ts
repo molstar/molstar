@@ -8,7 +8,20 @@
 // (`@ts-expect-error`, checked when the tests are type-checked).
 
 import { describe, expect, it } from 'vitest';
-import { address, assertPrintable, type Node, type Remark, type RemarkAnchor, remarkMisfit } from '../index.js';
+import {
+  address,
+  assertPrintable,
+  hashNode,
+  hashRemarks,
+  type Node,
+  nodesEqual,
+  type Remark,
+  type RemarkAnchor,
+  remarkMisfit,
+  revisionOf,
+  sameRevision,
+  valuesEqual,
+} from '../index.js';
 
 describe('repr/tree: remarks, the shape', () => {
   it('takes a remark at every anchor, on any node', () => {
@@ -53,5 +66,118 @@ describe('repr/tree: remarks, the shape', () => {
     // @ts-expect-error: a remark's data is a record
     const d: Remark = { type: 'editor', data: [1], at: 'tail' };
     expect([a, b, c, d]).toHaveLength(4);
+  });
+});
+
+const note = (text: string, at: RemarkAnchor = 'head'): Remark => ({ type: 'comment', text, at });
+
+/** A tree with a place for remarks at every depth: the root, a child, a slot's node, a data form in args and in a list. */
+function tree(r: { root?: Remark[]; child?: Remark[]; slot?: Remark[]; arg?: Remark[]; listed?: Remark[] } = {}): Node {
+  const withR = (n: Node, rs: Remark[] | undefined): Node => (rs ? { ...n, remarks: rs } : n);
+  const inner = withR({ kind: 'q', args: [1, 'x'] }, r.arg);
+  const form = { kind: 'and', args: [inner, 2] };
+  return withR(
+    {
+      kind: 'spec',
+      params: {
+        title: 't',
+        slot: withR({ kind: 'track', params: { n: 1 } }, r.slot),
+        list: [withR({ kind: 'q', args: [3] }, r.listed)],
+      },
+      children: [withR({ kind: 'item', id: 'a', params: { select: form } }, r.child), { kind: 'item', id: 'b' }],
+    },
+    r.root,
+  );
+}
+
+describe('repr/tree: the remark hash and revisions', () => {
+  it('leaves the meaning hash alone: the pinned hash with remarks, a tree equal with and without them', () => {
+    const pinned: Node = { kind: 'population', id: 'p1', params: { name: 'ä', count: 3 }, remarks: [note('x')] };
+    expect(hashNode(pinned)).toBe('066e920268ab0cde469132d9e0a89ea2');
+    const all = [note('r')];
+    const plain = tree();
+    const remarked = tree({ root: all, child: all, slot: all, arg: all, listed: all });
+    expect(hashNode(remarked)).toBe(hashNode(plain));
+    expect(nodesEqual(remarked, plain)).toBe(true);
+    expect(valuesEqual({ s: remarked }, { s: plain })).toBe(true);
+  });
+
+  it('is empty for a tree with none, and a remark-free revision is its meaning hash', () => {
+    const plain = tree();
+    expect(hashRemarks(plain)).toBe('');
+    expect(revisionOf(plain)).toBe(hashNode(plain));
+    expect(hashRemarks({ kind: 'a', remarks: [] })).toBe('');
+    expect(revisionOf({ kind: 'a', remarks: [] })).toBe(hashNode({ kind: 'a' }));
+  });
+
+  it('tells a remark apart at every place: the root, a child, a slot, a data form in args and in a list', () => {
+    const one = [note('r')];
+    const places = ['root', 'child', 'slot', 'arg', 'listed'] as const;
+    const revisions = new Set<string>([revisionOf(tree())]);
+    for (const p of places) {
+      const t = tree({ [p]: one });
+      expect(hashRemarks(t)).toMatch(/^[0-9a-f]{32}$/);
+      expect(revisionOf(t)).toBe(`${hashNode(t)}+${hashRemarks(t)}`);
+      expect(sameRevision(t, tree())).toBe(false);
+      expect(sameRevision(t, tree({ [p]: one }))).toBe(true);
+      revisions.add(revisionOf(t));
+    }
+    expect(revisions.size).toBe(places.length + 1);
+  });
+
+  it('covers each remark field and anchor, and their order', () => {
+    const lists: Remark[][] = [
+      [note('a')],
+      [note('b')],
+      [{ type: 'comment', at: 'head' }],
+      [{ type: 'editor', text: 'a', at: 'head' }],
+      [{ type: 'comment', text: 'a', data: { fold: true }, at: 'head' }],
+      [{ type: 'comment', text: 'a', data: { fold: false }, at: 'head' }],
+      [{ type: 'comment', text: 'a', data: { ref: address('/a') }, at: 'head' }],
+      [note('a', 'tail')],
+      [note('a', { key: 'k' })],
+      [note('a', { key: 'k', where: 'custom' })],
+      [note('a', { key: 'l' })],
+      [note('a', { arg: 0 })],
+      [note('a', { arg: 1 })],
+      [note('a'), note('b')],
+      [note('b'), note('a')],
+    ];
+    const hashes = new Set(lists.map((remarks) => hashRemarks({ kind: 'a', remarks })));
+    expect(hashes.size).toBe(lists.length);
+    // where: params is the default
+    expect(hashRemarks({ kind: 'a', remarks: [note('a', { key: 'k', where: 'params' })] })).toBe(
+      hashRemarks({ kind: 'a', remarks: [note('a', { key: 'k' })] }),
+    );
+  });
+
+  it('places a sub-node remark: the same remark on another child is another revision', () => {
+    const x: Node = {
+      kind: 'p',
+      children: [
+        { kind: 'c', id: 'a', remarks: [note('r')] },
+        { kind: 'c', id: 'b' },
+      ],
+    };
+    const y: Node = {
+      kind: 'p',
+      children: [
+        { kind: 'c', id: 'a' },
+        { kind: 'c', id: 'b', remarks: [note('r')] },
+      ],
+    };
+    expect(hashNode(x)).toBe(hashNode(y));
+    expect(revisionOf(x)).not.toBe(revisionOf(y));
+  });
+
+  it('compares values by revision: a slot or a list holding a remarked node', () => {
+    const a = tree({ slot: [note('r')] }).params!;
+    const b = tree().params!;
+    expect(valuesEqual(a, b)).toBe(true);
+    expect(sameRevision(a, b)).toBe(false);
+    expect(sameRevision(a, tree({ slot: [note('r')] }).params!)).toBe(true);
+    expect(sameRevision([1, 'x'], [1, 'x'])).toBe(true);
+    expect(sameRevision(1, 2)).toBe(false);
+    expect(sameRevision(undefined, undefined)).toBe(true);
   });
 });

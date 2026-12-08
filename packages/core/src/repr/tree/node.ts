@@ -116,7 +116,7 @@ export function assertPrintable(node: Node): void {
   if (node.args !== undefined && (node.id !== undefined || node.children !== undefined))
     throw new Error('A data form (a node with args) has no id and no children');
   if (node.remarks !== undefined) {
-    if (!Array.isArray(node.remarks)) throw new Error('A node\'s remarks are a list');
+    if (!Array.isArray(node.remarks)) throw new Error("A node's remarks are a list");
     for (const r of node.remarks) {
       const why = remarkMisfit(r);
       if (why) throw new Error(`A remark is malformed: ${why}`);
