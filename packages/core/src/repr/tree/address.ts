@@ -172,8 +172,9 @@ function printFormValue(v: Value, atoms: AtomsDialect): string {
  */
 export function printAddressAtom(v: Atom, atoms: AtomsDialect = 'strings', inAddress = false): string {
   if (typeof v === 'string' && atoms === 'strings' && v.startsWith('/') && isCanonicalAddress(v)) return v;
-  // a canonical relative address reads back as the same string under `strings` (the word rule)
-  if (typeof v === 'string' && atoms === 'strings' && isRelativeWord(v) && v.includes('/')) {
+  // a canonical relative address reads back as the same string under `strings` (the word rule); never inside an
+  // address, where a nested relative address is refused: there it stays quoted
+  if (typeof v === 'string' && atoms === 'strings' && !inAddress && isRelativeWord(v) && v.includes('/')) {
     const p = parseAddress(v, { relative: true }).pattern;
     if (p && printPattern(p) === v) return v;
   }

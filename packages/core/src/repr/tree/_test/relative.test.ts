@@ -167,3 +167,14 @@ describe('an unresolved relative pattern is never read from the root', () => {
     expect(printAddressAtom(address('.'), 'typed')).toBe('.');
   });
 });
+
+describe('a tree with no relative ref keeps its text and hash', () => {
+  it('a relative-looking string in a form stays quoted: the text and hash as before relative addresses', () => {
+    const a = address('/x/(r :p "./a")');
+    expect(a.text).toBe('/x/(r :p "./a")');
+    // pinned from the revision before relative addresses
+    expect(hashNode({ kind: 'n', params: { a } })).toBe('6cae59a9eee12209257a0690d4d1808d');
+    expect(address('/x/(r :q "../b" :s .)').text).toBe('/x/(r :q "../b" :s .)');
+    expect(printAddressAtom(address('/x/(r :s (:$sym .))'), 'typed')).toBe('/x/(r :s .)');
+  });
+});

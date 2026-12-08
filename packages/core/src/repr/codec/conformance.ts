@@ -132,6 +132,7 @@ const atomObjects: Record<string, Value> = {
   subtree: address('/data/*'),
   form: address('/data/p53/(range :from 94 :to 292)'),
   formAtoms: address('/cell/(chain :id A :q (:$q 2 "kT/nm2") :s (:$sym a))'),
+  formRelativeLike: address('/x/(r :p "./a" :q "../b" :s . :t .. :u (:$sym .))'),
   here: address('.'),
   up: address('..'),
   relative: address('../../c/x'),

@@ -131,8 +131,12 @@ export function printAtom(v: Atom, atoms: AtomsDialect = 'strings', inAddress = 
   if (v === null) return 'nil';
   if (!isAtomObject(v)) return String(v);
   if (isSym(v)) {
-    // `.` and `..` read as relative addresses: such a symbol is tagged
-    const bare = atoms === 'typed' && !v.name.includes('/') && !isRelativeWord(v.name) && readWord(v.name, atoms) === v;
+    // `.` and `..` read as relative addresses outside an address (inside one, a bare `.` stays a word): tagged there
+    const bare =
+      atoms === 'typed' &&
+      !v.name.includes('/') &&
+      !(isRelativeWord(v.name) && !inAddress) &&
+      readWord(v.name, atoms) === v;
     return bare ? v.name : `(:$sym ${tagItem(v.name)})`;
   }
   if (isQuantity(v)) {
