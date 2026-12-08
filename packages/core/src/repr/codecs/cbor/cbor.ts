@@ -49,7 +49,7 @@ import { bytes, isAddressAtom, isAtomObject, isBytes, isSym, quantity, sym, Unit
 import { addressAtomOf, parseAddress } from '../../tree/address.js';
 import { CborError, type CborTagDecoder, decodeCbor } from '../../../data/cbor/decode.js';
 import { CborSelfDescribeTag, CborTag, encodeCbor } from '../../../data/cbor/encode.js';
-import { cborColumnDecoder, cborColumnEncoder } from '../../../data/cbor/typed-arrays.js';
+import { CborRefusedTypedArrayTags, cborColumnDecoder, cborColumnEncoder } from '../../../data/cbor/typed-arrays.js';
 
 /** The tags of the block, as offsets from `tagBase`. */
 export const CborTreeTag = {
@@ -99,8 +99,6 @@ export const CborIssues = defineIssues('repr.codec.cbor', {
 });
 
 const NodeKeys = new Set(['kind', 'id', 'params', 'custom', 'children', 'args', 'remarks']);
-/** RFC 8746's tags this codec refuses: no column holds 64-bit integers, float16 or float128. */
-const RefusedTypedArrays = new Set([67, 71, 75, 79, 80, 83, 84, 87]);
 /** The block may not cover the tags the codec reads itself. */
 const Reserved = (t: number) => t === 2 || t === 3 || (t >= 64 && t <= 87) || t === CborSelfDescribeTag;
 
@@ -194,7 +192,8 @@ function hasNaN(view: Float32Array | Float64Array): boolean {
 function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): CborTagDecoder {
   return (tag, content) => {
     if (tag >= 64 && tag <= 87) {
-      if (RefusedTypedArrays.has(tag)) return cborColumnDecoder(tag, content);
+      const refused = CborRefusedTypedArrayTags.get(tag);
+      if (refused) throw new Error(`A typed array of ${refused} (tag ${tag}): no column holds it`);
       let column: unknown;
       try {
         column = cborColumnDecoder(tag, content);
