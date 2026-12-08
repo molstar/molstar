@@ -4,13 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Floats in the S-expression (_spec/README.md "Codecs"): each float32 and float64 of a column printed by the shortest
-// text that reads back to the same bits; NaN canonical, as `nan`.
+// Floats in the stored S-expression (_spec/README.md "Codecs"): each float32 and float64 of a column printed by the
+// shortest text that reads back to the same bits; NaN canonical, as `nan`. The people's printing keeps a float32's
+// float64 text.
 
 import { describe, expect, it } from 'vitest';
 import { PCG } from '../../../../data/util/hash-functions.js';
 import type { Node } from '../../../tree/index.js';
-import { sexprCodec } from '../index.js';
+import { SexprCodec, sexprCodec } from '../index.js';
 
 const stored = sexprCodec({ stored: true });
 
@@ -80,6 +81,9 @@ describe('repr/codecs/sexpr: floats', () => {
   it('a float32 prints by its shortest text, read back to the same bits (a seeded sweep)', () => {
     const column = new Float32Array(patterns(7, 4096, 1).buffer);
     roundTrip(column, Math.fround);
+    expect(SexprCodec.encode({ kind: 'x', params: { c: new Float32Array([0.1]) } })).toBe(
+      '(x :c (:$column float32 :values [0.10000000149011612]))',
+    );
     expect(printed(new Float32Array([0.1, 1 / 3, 16777216, -1.5e-30]))).toEqual([
       '0.1',
       '0.33333334',

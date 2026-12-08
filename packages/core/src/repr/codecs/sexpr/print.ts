@@ -91,6 +91,7 @@ function printer(
   which: PrintRemarks = true,
   oneLine = false,
   entries: KeyOrder = heldKeys,
+  stored = false,
 ) {
   const declared = (container: object, key: string | number) => places?.get(container)?.has(key) ?? false;
   const atom = (v: Atom) => printAddressAtom(v, atoms);
@@ -155,9 +156,9 @@ function printer(
     const type = columnType(column)!;
     const n = Math.min(column.length, head);
     const items: string[] = new Array(n);
-    // a float32 element by its own shortest text (a float64's is JavaScript's): the float64 that holds it would print
-    // up to 17 digits
-    if (column instanceof Float32Array) for (let i = 0; i < n; i++) items[i] = float32Text(column[i]);
+    // stored, a float32 element by its own shortest text (a float64's is JavaScript's): the float64 that holds it
+    // prints up to 17 digits, as the people's printing keeps doing (a composer's printed texts stand)
+    if (stored && column instanceof Float32Array) for (let i = 0; i < n; i++) items[i] = float32Text(column[i]);
     else for (let i = 0; i < n; i++) items[i] = atom(column instanceof CategoryColumn ? column.get(i) : column[i]);
     if (column.length > head) return `{${type} × ${grouped(column.length)}:${items.map((x) => ` ${x}`).join('')} …}`;
     if (plain) return list(items);
@@ -282,17 +283,25 @@ function fill(parts: readonly [string | null, Doc][], column: number): string {
   return [...lines, `${cur}]`].join('\n');
 }
 
-function printerFor(node: Node, options: PrintOptions, oneLine = false) {
+function printerFor(node: Node, options: PrintOptions, oneLine = false, stored = false) {
   const places = options.language
     ? declaredColumnPlaces(options.language, node, { languages: options.languages })
     : undefined;
   const keys = options.order === 'declared' ? declaredKeys(node, options.language, options.languages) : heldKeys;
-  return printer(options.head ?? 8, places, options.atoms, options.remarks ?? true, oneLine, keys);
+  return printer(options.head ?? 8, places, options.atoms, options.remarks ?? true, oneLine, keys, stored);
 }
 
 /** The tree's printing: `parseSexpr(printSexpr(x))` is `x` once normalized, unless a column was elided. */
 export function printSexpr(node: Node, options: PrintOptions = {}): string {
   return layout(printerFor(node, options).nodeDoc(node), 0);
+}
+
+/**
+ * The stored printing (sexpr.ts, `sexprCodec({ stored: true })`): as `printSexpr`, a float32 by its shortest text; the
+ * caller gives every column whole and every remark (`head`, `remarks`).
+ */
+export function printStored(node: Node, options: PrintOptions): string {
+  return layout(printerFor(node, options, false, true).nodeDoc(node), 0);
 }
 
 /**

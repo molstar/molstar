@@ -30,14 +30,14 @@
 // only when asked (`ReadOptions.remarks`), else skipped, the `;` comments and the `(@…)` forms alike.
 
 import type { Codec, DecodeOptions } from '../../codec/codec.js';
-import { type PrintOptions, printSexpr } from './print.js';
+import { type PrintOptions, printSexpr, printStored } from './print.js';
 import { parseSexpr } from './read.js';
 
 /** The S-expression codec's options: a printing's, and which printing it is. */
 export interface SexprCodecOptions extends PrintOptions {
   /**
    * The stored printing (default false: the people's): every column whole as its literal, so nothing is elided
-   * (`elides: false`, `head` ignored), and every remark printed (`remarks` ignored) and read back, the `;` runs and the
+   * (`elides: false`, `head` ignored), a float32 by its shortest text, and every remark printed (`remarks` ignored) and read back, the `;` runs and the
    * `(@…)` forms (`ReadOptions.remarks`). A stored text is a document: `decode(encode(x))` is `x` by both hashes.
    */
   readonly stored?: boolean;
@@ -56,7 +56,7 @@ export function sexprCodec(options: SexprCodecOptions = {}): Codec<string> {
     output: 'text',
     typedColumns: false,
     elides: !stored,
-    encode: (node) => printSexpr(node, printing),
+    encode: (node) => (stored ? printStored(node, printing) : printSexpr(node, printing)),
     decode: (text: string, o: DecodeOptions = {}) => parseSexpr(text, { ...o, atoms: options.atoms, remarks: stored }),
   };
 }
