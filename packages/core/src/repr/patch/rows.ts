@@ -1,0 +1,208 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// The `set-rows` op at work (_spec/README.md "Patches", set-rows): some rows of a column written, its length kept. The
+// first write of a patch to a column copies it into the draft (the tree never mutates a column it owns); later writes
+// of the patch go into that copy. Every check is made before anything changes. The inverse is a `set-rows` at the same
+// rows with the values overwritten.
+
+import {
+  CategoryColumn,
+  type Column,
+  columnType,
+  isColumn,
+  isNode,
+  type NumericColumn,
+  own,
+  type Value,
+} from '../tree/index.js';
+import { isAtomObject } from '../tree/values.js';
+import type { SetRowsOp, Where } from './patch.js';
+import { setIn, type Work } from './work.js';
+
+/** The rows of an op, checked for their shape: a range, or sorted rows (checked against the column later). */
+type Rows =
+  | { readonly from: number; readonly count: number; readonly rows?: undefined }
+  | { readonly rows: Int32Array };
+
+const sizeOf = (r: Rows) => (r.rows ? r.rows.length : r.count);
+
+/** The value at `path` inside a key's value, through records and lists only; undefined past them. */
+function columnAt(value: Value, path: readonly (string | number)[]): Value | undefined {
+  let v: Value | undefined = value;
+  for (const k of path) {
+    if (typeof v !== 'object' || v === null || isAtomObject(v) || isColumn(v) || isNode(v)) return undefined;
+    if (Array.isArray(v)) v = typeof k === 'number' ? v[k] : undefined;
+    else {
+      const r = v as unknown as Record<string, Value>;
+      v = typeof k === 'string' ? own(r, k) : undefined;
+    }
+  }
+  return v;
+}
+
+/** A copy of a column the draft may write. */
+function copyOf(c: Column): Column {
+  return c instanceof CategoryColumn ? new CategoryColumn(c.dict.slice(), c.codes.slice()) : c.slice();
+}
+
+/** The values of a column at the rows, as a column of its type. */
+function valuesAt(c: Column, rows: Rows): Column {
+  const n = sizeOf(rows);
+  if (c instanceof CategoryColumn) {
+    const codes = new Int32Array(n);
+    const dict: string[] = [];
+    const index = new Map<number, number>();
+    for (let i = 0; i < n; i++) {
+      const code = c.codes[rows.rows ? rows.rows[i] : rows.from + i];
+      if (code < 0) {
+        codes[i] = -1;
+        continue;
+      }
+      let k = index.get(code);
+      if (k === undefined) {
+        k = dict.length;
+        dict.push(c.dict[code]);
+        index.set(code, k);
+      }
+      codes[i] = k;
+    }
+    return new CategoryColumn(dict, codes);
+  }
+  if (!rows.rows) return c.slice(rows.from, rows.from + rows.count);
+  const out = new (c.constructor as { new (n: number): NumericColumn })(n);
+  for (let i = 0; i < n; i++) out[i] = c[rows.rows[i]];
+  return out;
+}
+
+/**
+ * The dictionary and codes made canonical again, the codes in place: the dictionary in the order of first use, no
+ * unused entry. O(rows of the column).
+ */
+function canonicalCategory(dict: readonly string[], codes: Int32Array): CategoryColumn {
+  const remap = new Int32Array(dict.length).fill(-1);
+  const next: string[] = [];
+  for (let i = 0; i < codes.length; i++) {
+    const c = codes[i];
+    if (c < 0) continue;
+    let m = remap[c];
+    if (m < 0) {
+      m = remap[c] = next.length;
+      next.push(dict[c]);
+    }
+    codes[i] = m;
+  }
+  return new CategoryColumn(next, codes);
+}
+
+/** Writes `values` at the rows of a column the draft holds: a category's object is new (its dictionary canonical). */
+function write(target: Column, rows: Rows, values: Column): Column {
+  const n = sizeOf(rows);
+  if (target instanceof CategoryColumn) {
+    const src = values as CategoryColumn;
+    const dict = target.dict.slice();
+    const index = new Map<string, number>();
+    dict.forEach((s, i) => index.set(s, i));
+    // the source's codes as the target's, new strings added
+    const codeOf = new Int32Array(src.dict.length);
+    src.dict.forEach((s, i) => {
+      let c = index.get(s);
+      if (c === undefined) {
+        c = dict.length;
+        dict.push(s);
+        index.set(s, c);
+      }
+      codeOf[i] = c;
+    });
+    for (let i = 0; i < n; i++) {
+      const c = src.codes[i];
+      target.codes[rows.rows ? rows.rows[i] : rows.from + i] = c < 0 ? -1 : codeOf[c];
+    }
+    return canonicalCategory(dict, target.codes);
+  }
+  const src = values as NumericColumn;
+  const float = target instanceof Float32Array || target instanceof Float64Array;
+  for (let i = 0; i < n; i++) {
+    const v = src[i];
+    // one NaN: the canonical one, whatever the written payload
+    target[rows.rows ? rows.rows[i] : rows.from + i] = float && Number.isNaN(v) ? Number.NaN : v;
+  }
+  return target;
+}
+
+/** Applies a `set-rows` to the work's draft (all checks first: a refusal leaves the draft as it was). */
+export function setRows(work: Work, op: SetRowsOp) {
+  const where: Where = op.where ?? 'params';
+  work.keyOf(op.key, where);
+  const d = work.target(op.at);
+  const path = op.path ?? [];
+  if (!Array.isArray(path) || !path.every((s) => typeof s === 'string' || (Number.isInteger(s) && (s as number) >= 0)))
+    work.refuse('repr.patch.op', 'A path is keys and indices', 'path');
+  const rows = rowsOf(work, op.rows);
+  const values = op.values;
+  if (!isColumn(values)) work.refuse('repr.patch.op', 'Values are a column', 'values');
+
+  const record = d[where];
+  const value = record ? own(record, op.key) : undefined;
+  const column = value === undefined ? undefined : columnAt(value, path);
+  if (!isColumn(column)) work.refuse('repr.patch.rows', 'No column there', path.length ? 'path' : 'key');
+  const type = columnType(column);
+  if (columnType(values) !== type)
+    work.refuse('repr.patch.rows', `Values of another element type than the column's (${type})`, 'values');
+  if (values.length !== sizeOf(rows)) work.refuse('repr.patch.rows', 'One value a row', 'values');
+  checkRows(work, rows, column.length);
+  if (!sizeOf(rows)) return;
+
+  // the first write of the patch copies the column into the draft; later ones write that copy
+  const held = d.columns?.has(column);
+  const target = held ? column : copyOf(column);
+  const old = valuesAt(target, rows);
+  const written = write(target, rows, values);
+  if (!held || written !== column) {
+    if (held) d.columns!.delete(column);
+    (d.columns ??= new Set()).add(written);
+    d[where] = { ...record, [op.key]: setIn(value!, path, written) };
+  }
+  work.push(
+    {
+      op: 'set-rows',
+      at: op.at,
+      key: op.key,
+      ...(op.where ? { where: op.where } : {}),
+      ...(op.path ? { path: [...path] } : {}),
+      rows: rows.rows ? { rows: rows.rows.slice() } : { from: rows.from, count: rows.count },
+      values: old,
+    },
+    undefined,
+  );
+  work.touch(d, where, op.key, 'rows');
+}
+
+/** The op's rows by their shape (a range of integers, or an Int32Array). */
+function rowsOf(work: Work, r: SetRowsOp['rows']): Rows {
+  if (r && typeof r === 'object' && 'rows' in r) {
+    if (!(r.rows instanceof Int32Array)) work.refuse('repr.patch.op', 'Sparse rows are an Int32Array', 'rows');
+    return { rows: r.rows };
+  }
+  const { from, count } = (r ?? {}) as { from?: unknown; count?: unknown };
+  if (!Number.isInteger(from) || !Number.isInteger(count) || (count as number) < 0)
+    work.refuse('repr.patch.op', 'Rows are a range (from, count) or sorted rows', 'from');
+  return { from: from as number, count: count as number };
+}
+
+/** The rows within a column of `length`, sorted and unique. */
+function checkRows(work: Work, rows: Rows, length: number) {
+  if (!rows.rows) {
+    if (rows.from < 0 || rows.from + rows.count > length)
+      work.refuse('repr.patch.rows', `Rows out of the column (${length} rows)`, 'from');
+    return;
+  }
+  const r = rows.rows;
+  for (let i = 0; i < r.length; i++) {
+    if (r[i] < 0 || r[i] >= length) work.refuse('repr.patch.rows', `A row out of the column (${length} rows)`, 'rows');
+    if (i > 0 && r[i] <= r[i - 1]) work.refuse('repr.patch.rows', 'Rows sorted and unique', 'rows');
+  }
+}

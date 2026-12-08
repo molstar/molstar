@@ -212,6 +212,12 @@ export const PatchIssues = defineIssues('repr.patch', {
     description: 'A ref the patch did not change named no node before it and names one after it',
     hint: 'Give the ref another target, or allow the rebinding',
   },
+  'repr.patch.rows': {
+    severity: 'error',
+    description:
+      'A `set-rows` names no column, gives values of another element type or of another length than its rows, or rows out of the column or not sorted and unique',
+    hint: 'A length change, or another element type, is a `set` of the whole column',
+  },
   'repr.patch.unvalidated': {
     severity: 'info',
     description: 'A merge was not validated: no language was given',

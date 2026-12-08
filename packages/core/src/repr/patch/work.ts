@@ -13,6 +13,7 @@
 import type { Changes, ParamChange, RemarkChange } from '../schema/index.js';
 import {
   type Address,
+  type Column,
   IdHint,
   IdPattern,
   type Issue,
@@ -41,6 +42,7 @@ import { childIndex } from '../tree/select.js';
 import { isAtomObject } from '../tree/values.js';
 import { type Op, type PatchCode, PatchIssues, type Place, type RemarkOp, type Where } from './patch.js';
 import { getIn, nodeRemarkOps, remarkChanges } from './remark-ops.js';
+import { setRows } from './rows.js';
 
 /** A node of the draft. Its unchanged parts are read from `base`; `kids` is materialized on first use. */
 export interface Draft {
@@ -78,6 +80,8 @@ export interface Draft {
   parent: Draft | undefined;
   /** Taken out by a remove or a replace. */
   detached: boolean;
+  /** The columns a `set-rows` copied into its values, which later ones write in place (rows.ts). */
+  columns: Set<Column> | undefined;
 }
 
 function draftOf(
@@ -108,6 +112,7 @@ function draftOf(
     anonymous: 0,
     parent,
     detached: false,
+    columns: undefined,
   };
 }
 
@@ -237,7 +242,7 @@ export class Work {
     this.root = { draft: draftOf(old, old, [], false, undefined) };
   }
 
-  private refuse(code: PatchCode, message: string, ...at: (string | number)[]): never {
+  refuse(code: PatchCode, message: string, ...at: (string | number)[]): never {
     throw new Refused(
       issueOf(PatchIssues, code, message, {
         // the patch tree's path, as patchToNode lays the op out: its kind, or its params by name
@@ -363,28 +368,35 @@ export class Work {
         return this.replace(op.at, op.node);
       case 'remark':
         return this.remark(op.at, op.path, op.remarks);
+      case 'set-rows':
+        return setRows(this, op);
       default:
-        this.refuse('repr.patch.op', 'Not an op: set, unset, insert, remove, move, replace or remark', 'kind');
+        this.refuse(
+          'repr.patch.op',
+          'Not an op: set, unset, insert, remove, move, replace, remark or set-rows',
+          'kind',
+        );
     }
   }
 
-  private target(at: unknown, key = 'at'): Draft {
+  target(at: unknown, key = 'at'): Draft {
     if (!isAddress(at)) this.refuse('repr.patch.op', 'An address is a list of ids', key);
     const d = this.find(at);
     if (!d) this.refuse('repr.patch.target', 'No node at this address', key);
     return d;
   }
 
-  private keyOf(key: unknown, where: unknown) {
+  keyOf(key: unknown, where: unknown) {
     if (typeof key !== 'string') this.refuse('repr.patch.op', 'A key is a string', 'key');
     if (!isWhere(where)) this.refuse('repr.patch.op', '`where` is params or custom', 'where');
     if (isReservedKey(key)) this.refuse('repr.patch.key', 'A reserved key', 'key');
   }
 
-  private touch(d: Draft, where: Where, key: string, op: 'set' | 'unset' | 'rewrite') {
+  /** A key changed: by an op (`set`, `unset`), a ref rewrite, or a `set-rows` (some rows of a column in it). */
+  touch(d: Draft, where: Where, key: string, op: 'set' | 'unset' | 'rewrite' | 'rows') {
     d.touched ??= {};
     (d.touched[where] ??= new Set()).add(key);
-    if (op === 'rewrite') return;
+    if (op === 'rewrite' || op === 'rows') return;
     const site = siteKeyOf(where, key);
     (d.byOp ??= new Set()).add(site);
     if (op === 'set') (d.written ??= new Set()).add(site);
@@ -424,7 +436,7 @@ export class Work {
     this.touch(d, where, key, 'unset');
   }
 
-  private push(op: Op, meta: InverseMeta) {
+  push(op: Op, meta: InverseMeta) {
     this.inverse.push(op);
     this.inverseMeta.push(meta);
   }
