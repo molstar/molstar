@@ -84,6 +84,8 @@ export type SurfaceReport = (index: number, key: 'at' | 'parent', message: strin
 export class Skeletons {
   private readonly defs = new Map<Node, DefSkeleton | SkeletonProblem>();
   private readonly building = new Set<Node>();
+  /** A build was cut at the nesting bound: what it found below the bound is not kept. */
+  private cut = false;
   readonly maxNesting: number;
 
   constructor(
@@ -118,7 +120,12 @@ export class Skeletons {
     const known = this.defs.get(def);
     if (known !== undefined) return known;
     if (this.building.has(def)) return 'cycle';
-    if (this.building.size >= this.maxNesting) return 'nesting';
+    // a stack of defs past the bound: the outermost nests past it, whatever this one's own depth; nothing on the
+    // stack is kept, so a def's answer never depends on where its build started
+    if (this.building.size >= this.maxNesting) {
+      this.cut = true;
+      return 'nesting';
+    }
     const body = bodyOf(def);
     if (!body) {
       this.defs.set(def, 'body');
@@ -149,7 +156,8 @@ export class Skeletons {
     } finally {
       this.building.delete(def);
     }
-    this.defs.set(def, out);
+    if (!this.cut) this.defs.set(def, out);
+    else if (this.building.size === 0) this.cut = false;
     return out;
   }
 

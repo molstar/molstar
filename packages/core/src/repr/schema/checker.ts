@@ -531,7 +531,7 @@ export function checker(language: Language | undefined, options: ValidateOptions
   }
 
   /** A ref's place: inside a body, a relative one stays in it (validate-defs.ts). */
-  const refPlace = (v: Value) => !body || defs(current)!.relativeRef(v);
+  const refPlace = (v: Value) => !body || (defs(current)?.relativeRef(v) ?? true);
 
   /** A node's kind as a slot or a union reads it: a use's, its def root's (when found). */
   const kindOf = (v: Node, lang = current): string | undefined =>

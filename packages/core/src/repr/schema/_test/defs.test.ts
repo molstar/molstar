@@ -177,6 +177,26 @@ describe('repr/schema: a use', () => {
     chain[2] = n('def', 'd3', undefined, n('group', 'b'));
     expect(codes(validate(Tight, doc(chain.slice(1), use('u', 'd2'))))).toEqual([]);
     expect(codes(validate(Tight, doc(chain, use('u', 'd1'))))).toContain('repr.schema.def.nesting');
+    // a def's answer never depends on which use was read first: d2, below the chain cut at d1's use, read before the
+    // defs' bodies, is still within the bound
+    const first = n(
+      'doc',
+      undefined,
+      undefined,
+      use('u', 'd1'),
+      use('w', 'd2'),
+      use('v', 'd3'),
+      n('defs', 'defs', undefined, ...chain),
+    );
+    expect(at(validate(Tight, first)).filter((c) => c.startsWith('repr.schema.def.nesting'))).toEqual([
+      'repr.schema.def.nesting children.0.params.def',
+    ]);
+    const deeper = [0, 1, 2, 3, 4].map((i) =>
+      n('def', `e${i}`, undefined, i < 4 ? use('r', `e${i + 1}`) : n('group', 'b')),
+    );
+    const many = codes(validate(Tight, doc(deeper, use('u', 'e0'), use('v', 'e4'), use('w', 'e3'))));
+    // the uses of e1 (depth 4) and e2 (depth 3) in bodies, and u: never v or w
+    expect(many.filter((c) => c === 'repr.schema.def.nesting').length).toBe(3);
   });
 
   it('names its def by a relative address against itself; inside a body or without an address it cannot', () => {
