@@ -148,14 +148,23 @@ function canonicalAnchor(at: RemarkAnchor): string {
  * across anchors is where the spellings place them, not data (a text spelling prints them by anchor).
  */
 function canonicalRemarks(remarks: readonly Remark[]): string {
-  // a node in a remark's data is data: its meaning hash only (its own remarks are gathered, then dropped)
+  // a remark's data is walked apart (its own walk, the node's restored after): a node in it counts by both its hashes,
+  // never into the node's walk, whatever was hashed before
   const n = walkN;
   const sub = walkSub;
   const items: [string, string][] = [];
   try {
     for (const r of remarks) {
-      const text = `${JSON.stringify(r.type)}${r.text === undefined ? '_' : JSON.stringify(r.text)}`;
-      items.push([canonicalAnchor(r.at), `${text}${r.data === undefined ? '_' : canonicalRecord(r.data)}`]);
+      let text = `${JSON.stringify(r.type)}${r.text === undefined ? '_' : JSON.stringify(r.text)}`;
+      if (r.data === undefined) text += '_';
+      else {
+        walkN = 0;
+        walkSub = undefined;
+        text += canonicalRecord(r.data);
+        const inner = walkSub as string[] | undefined; // set by the walk (nodeRef)
+        if (inner) text += `|${inner.join(',')}|`;
+      }
+      items.push([canonicalAnchor(r.at), text]);
     }
   } finally {
     walkN = n;

@@ -187,3 +187,73 @@ describe('repr/tree: the remark hash and revisions', () => {
     expect(sameRevision(undefined, undefined)).toBe(true);
   });
 });
+
+describe('repr/tree: remark data walked apart', () => {
+  /** A seeded generator (mulberry32). */
+  function rng(seed: number) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s + 0x6d2b79f5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  /** A tree whose remarks' data hold nodes with remarks (and data of their own), at every depth. */
+  function shaped(r: () => number, depth: number, inData = 0): Node {
+    const remarks: Remark[] = [];
+    if (r() < 0.6) remarks.push(note(`t${Math.floor(r() * 3)}`));
+    if (inData < 2 && r() < 0.6)
+      remarks.push({
+        type: 'editor',
+        data: { n: shaped(r, 1, inData + 1), k: [shaped(r, 0, inData + 1)] },
+        at: 'tail',
+      });
+    const children = depth > 0 ? Array.from({ length: Math.floor(r() * 3) }, () => shaped(r, depth - 1, inData)) : [];
+    return {
+      kind: 'n',
+      ...(r() < 0.3 ? { params: { s: shaped(r, 0, inData + 1) } } : {}),
+      ...(children.length ? { children } : {}),
+      ...(remarks.length ? { remarks } : {}),
+    };
+  }
+  /** Every node object of a tree, remarks' data and values included. */
+  function nodesOf(n: Node, out: Node[] = []): Node[] {
+    out.push(n);
+    const values = (v: unknown) => {
+      if (typeof v !== 'object' || v === null) return;
+      if (Array.isArray(v)) v.forEach(values);
+      else if ('kind' in v) nodesOf(v as Node, out);
+      else Object.values(v).forEach(values);
+    };
+    values(n.params);
+    for (const c of n.children ?? []) nodesOf(c, out);
+    for (const r of n.remarks ?? []) values(r.data);
+    return out;
+  }
+
+  it('gives equal trees one revision, whatever was hashed before (seeded)', () => {
+    const r = rng(31);
+    for (let i = 0; i < 200; i++) {
+      const t = shaped(r, 3);
+      const fresh = structuredClone(t);
+      // hash a seeded subset of the inner nodes first, in a seeded order
+      const inner = nodesOf(t).slice(1);
+      for (const n of inner) if (r() < 0.5) hashNode(n);
+      for (const n of inner.reverse()) if (r() < 0.3) hashNode(n);
+      expect(revisionOf(t), `case ${i}`).toBe(revisionOf(fresh));
+      expect(hashNode(t)).toBe(hashNode(fresh));
+    }
+  });
+
+  it('counts a node in a remark’s data by both its hashes', () => {
+    const inData = (text: string): Node => ({
+      kind: 'a',
+      remarks: [{ type: 'editor', data: { n: { kind: 'q', remarks: [note(text)] } }, at: 'head' }],
+    });
+    expect(hashNode(inData('i'))).toBe(hashNode(inData('j')));
+    expect(revisionOf(inData('i'))).not.toBe(revisionOf(inData('j')));
+    expect(sameRevision(inData('i'), inData('j'))).toBe(false);
+  });
+});
