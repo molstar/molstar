@@ -15,7 +15,7 @@
 - [x] **CBOR** (`briefs/cbor.md`, strong) `data/cbor` and `repr/codecs/cbor`, the tag block, the conformance suite, the fuzz, the throughput test (cc27c5be3)
 - [x] **STORED** (`briefs/stored.md`, strong) the stored S-expression: whole columns, canonical printing, comments as remarks (66388b2d5)
 - [x] **ROWS** (`briefs/rows.md`, strong) `set-rows`, its inverse and patch tree, `ParamChange.rows`, the heavy row (53b92ffef)
-- [ ] **CLASSES** (`briefs/classes.md`, strong) `Changes.reordered` and `rewritten`, `classifyChanges`, `KindSpec.ordered`, the oracle test
+- [x] **CLASSES** (`briefs/classes.md`, strong) `Changes.reordered` and `rewritten`, `classifyChanges`, `KindSpec.ordered`, the oracle test (1e0b49d62)
 - [ ] GATE 2
 
 <!-- Last stage: measure, finalize -->
