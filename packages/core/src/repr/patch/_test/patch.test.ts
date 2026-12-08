@@ -174,6 +174,26 @@ describe('repr/patch: an atom in a data form’s args, followed and undone', () 
   }
 });
 
+describe('repr/patch: an anonymous node holding an atom that already dangled', () => {
+  const kids: [string, Node][] = [
+    ['in its args', { kind: 'data', args: [address('/nowhere')] }],
+    ['in custom data', { kind: 'item', custom: { see: address('/nowhere') } }],
+  ];
+  for (const [w, child] of kids) {
+    const root = doc(box('x', undefined, child));
+    it(`a remove of its parent: the inverse, with what it needs, gives the root back (${w})`, () => {
+      const r = applied(root, { ops: [{ op: 'remove', at: ['x'] }] });
+      expect(r.inverseNeeds).toEqual({ allowDangling: true });
+      expect(hashNode(applied(r.root, r.inverse!, { ...r.inverseNeeds }).root)).toBe(hashNode(root));
+    });
+    it(`a replace of its parent keeping it: the ref is not written (${w})`, () => {
+      const node = box('x', { label: 'L' }, child);
+      const r = applied(root, { ops: [{ op: 'replace', at: ['x'], node }] });
+      expect(r.issues).toEqual([]);
+    });
+  }
+});
+
 describe('repr/patch: the inverse, with what it needs only', () => {
   const back = (written: Node, patch: Patch, options: ApplyOptions) => {
     const root = norm(written);

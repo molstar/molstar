@@ -279,3 +279,92 @@ describe('repr/patch: law 3 over seeded multi-op patches with refs and a languag
     for (const seed of [4, 7, 44]) expect(fuzz(3000, seed, true)).toBeGreaterThan(1000);
   });
 });
+
+/**
+ * Law 3 without a language over trees with anonymous nodes (data form children with atoms in their args, an atom in
+ * custom data of nodes with and without ids): removes, replaces, moves and renames that drag or leave dangling the
+ * atoms of nodes no address names. Returns how many patches applied.
+ */
+function anonymousFuzz(n: number, seed: number): number {
+  const Ids = ['a', 'b', 'c', 'd', 'e'];
+  let applied = 0;
+  for (let c = 0; c < n; c++) {
+    const r = rng(seed * 1_000_003 + c);
+    const pick = <T>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)];
+    const addrs: string[][] = [];
+    const make = (depth: number, at: string[]): Node[] => {
+      const out: Node[] = [];
+      const used = new Set<string>();
+      for (let i = 0, k = depth === 0 ? 0 : 1 + Math.floor(r() * 3); i < k; i++) {
+        const id = pick(Ids);
+        if (used.has(id)) continue;
+        used.add(id);
+        addrs.push([...at, id]);
+        out.push({ kind: 'box', id, children: make(depth - 1, [...at, id]) });
+      }
+      return out;
+    };
+    const kids = make(3, []);
+    const ref = () => address(r() < 0.8 ? `/${pick(addrs).join('/')}` : `/${pick(Ids)}/z`);
+    const decorate = (x: Node): Node => {
+      const out: { -readonly [K in keyof Node]: Node[K] } = { ...x };
+      if (r() < 0.4) out.custom = { see: ref(), deep: [1, { x: ref() }] };
+      if (r() < 0.3) out.params = { extra: { k: ref() }, held: { kind: 'held', params: { l: ref() } } };
+      const ch = (x.children ?? []).map(decorate);
+      if (r() < 0.3) ch.push({ kind: 'data', args: [ref(), [ref()]] });
+      if (r() < 0.2) ch.push({ kind: 'item', custom: { see: ref() } });
+      if (ch.length) out.children = ch;
+      else delete out.children;
+      return out;
+    };
+    const root = decorate({ kind: 'doc', children: kids });
+    const ops: Op[] = [];
+    for (let i = 0, k = 1 + Math.floor(r() * 4); i < k; i++) {
+      const roll = r();
+      const at = pick(addrs);
+      const parent = () => (r() < 0.5 ? [] : pick(addrs));
+      if (roll < 0.2) ops.push({ op: 'set', at, key: 'see', value: ref(), where: 'custom' });
+      else if (roll < 0.3) ops.push({ op: 'unset', at, key: 'see', where: 'custom' });
+      else if (roll < 0.55)
+        ops.push({
+          op: 'move',
+          at,
+          parent: parent(),
+          place: { last: true },
+          ...(r() < 0.6 ? { rename: `${pick(Ids)}q` } : {}),
+        });
+      else if (roll < 0.7) ops.push({ op: 'remove', at });
+      else if (roll < 0.85)
+        ops.push({
+          op: 'insert',
+          parent: parent(),
+          place: { last: true },
+          node: {
+            kind: 'box',
+            id: `${pick(Ids)}n`,
+            custom: { see: ref() },
+            children: [{ kind: 'data', args: [ref()] }],
+          },
+        });
+      else ops.push({ op: 'replace', at, node: { kind: 'box', id: at[at.length - 1], custom: { see: ref() } } });
+    }
+    const allow: ApplyOptions = { allowDangling: r() < 0.5 || undefined, allowRebind: r() < 0.5 || undefined };
+    const res = applyPatch(root, { ops }, allow);
+    if (!res.ok || !res.inverse) continue;
+    applied++;
+    const back = applyPatch(res.root, res.inverse, { ...res.inverseNeeds });
+    if (!back.ok || hashNode(back.root) !== hashNode(root))
+      throw new Error(`case ${c}: ${back.ok ? 'not the root' : back.issues.map((i) => i.code).join()}`);
+  }
+  return applied;
+}
+
+describe('repr/patch: law 3 without a language over anonymous nodes holding atoms', () => {
+  it('the inverse with what it needs gives the root back (short)', () => {
+    expect(anonymousFuzz(400, 1)).toBeGreaterThan(60);
+  });
+
+  it('the inverse with what it needs gives the root back (long)', { tags: ['heavy'] }, () => {
+    expect(anonymousFuzz(10000, 2)).toBeGreaterThan(2500);
+  });
+});

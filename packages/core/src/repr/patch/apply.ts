@@ -190,6 +190,25 @@ function oldStep(h: Draft, step: Step | undefined): Step | undefined {
   return { ...step, ...(isNode(slot) ? { slot } : {}), ...(outer ? { outer } : {}) };
 }
 
+/**
+ * A draft's node in the old root by place: its nearest addressed ancestor's node there, then the same child positions
+ * (a node without an address, a data form child, has no other name).
+ */
+function oldByPlace(work: Work, h: Draft): Node | undefined {
+  const tail: number[] = [];
+  let d = h;
+  let at = work.addressOf(d);
+  while (!at) {
+    if (!d.parent) return undefined;
+    tail.unshift(d.parent.kids!.indexOf(d));
+    d = d.parent;
+    at = work.addressOf(d);
+  }
+  let n = resolveAddress(work.old, at);
+  for (const i of tail) n = n?.children?.[i];
+  return n;
+}
+
 /** A draft's step path in the new root. */
 function stepPath(d: Draft): TreePath {
   const out: (string | number)[] = [];
@@ -250,8 +269,8 @@ function linkIntegrity(
     const h = s.holder;
     const key = siteKey(s.rel);
     if (h.made) {
-      const at = work.addressOf(h);
-      const old = at && valueAt(resolveAddress(work.old, at), s.rel);
+      // by place: an anonymous node's old self is under its nearest addressed ancestor
+      const old = valueAt(oldByPlace(work, h), s.rel);
       // the same ref at the same place, dangling before: not introduced
       if (sameRef(old, s.value) && !names(oldPass, s.run, s.step)) untouched(s, false);
       else if (!names(newPass, s.run, s.step)) report('repr.patch.dangling', 'The ref names no node', s);
@@ -390,6 +409,20 @@ function restoringSets(
         oldPass.walkNode(node, (rel, value, step) => {
           const run = live.runOf(value);
           if (run) put(at, siteKey(rel), { pos, sites: [{ value, run, step, expected: valueAt(origin, rel) }] });
+        });
+        // its anonymous children's subtrees: no address, so set back by a replace of this node; a ref there that
+        // dangled in the old root is written by the inverse (made content), and needs `allowDangling`
+        node.children?.forEach((c, i) => {
+          if (c.id !== undefined) return;
+          const was = origin.children?.[i];
+          oldPass.walkSubtree(c, (tail, rel, value, step) => {
+            const run = live.runOf(value);
+            if (!run) return;
+            if (!oldPass.names(run, step)) dangling = true;
+            let o: Node | undefined = was;
+            for (const j of tail) o = o?.children?.[j];
+            put(at, ReplaceKey, { pos, sites: [{ value, run, step, expected: valueAt(o, rel) }] });
+          });
         });
       });
     }
