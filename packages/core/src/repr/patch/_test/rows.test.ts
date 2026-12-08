@@ -37,7 +37,9 @@ describe('repr/patch: set-rows', () => {
     expect(r.ok && Array.from(column(r.root))).toEqual([1, 20, 3, 40]);
     const inverse = r.ok ? r.inverse!.ops : [];
     expect(inverse).toEqual([op({ rows: Int32Array.of(1, 3) }, Float32Array.of(2, 4))]);
-    expect(r.ok && r.changes.params).toEqual([{ at: ['a'], keys: ['c'], where: 'params' }]);
+    expect(r.ok && r.changes.params).toEqual([
+      { at: ['a'], keys: ['c'], where: 'params', rows: [{ key: 'c', rows: { rows: Int32Array.of(1, 3) } }] },
+    ]);
   });
 
   it('writes the canonical NaN, whatever the payload', () => {

@@ -42,7 +42,7 @@ import { childIndex } from '../tree/select.js';
 import { isAtomObject } from '../tree/values.js';
 import { type Op, type PatchCode, PatchIssues, type Place, type RemarkOp, type Where } from './patch.js';
 import { getIn, nodeRemarkOps, remarkChanges } from './remark-ops.js';
-import { seal, setRows } from './rows.js';
+import { columnRowsOf, type KeyRows, seal, setRows, wholeKey } from './rows.js';
 
 /** A node of the draft. Its unchanged parts are read from `base`; `kids` is materialized on first use. */
 export interface Draft {
@@ -82,6 +82,8 @@ export interface Draft {
   detached: boolean;
   /** The columns a `set-rows` copied into its values, which later ones write in place (rows.ts). */
   columns: Set<Column> | undefined;
+  /** The rows `set-rows` wrote, by site key (rows.ts `KeyRows`): what `Changes` says of a key they alone changed. */
+  columnRows: Map<string, KeyRows> | undefined;
 }
 
 function draftOf(
@@ -113,6 +115,7 @@ function draftOf(
     parent,
     detached: false,
     columns: undefined,
+    columnRows: undefined,
   };
 }
 
@@ -145,6 +148,8 @@ const Twins = new WeakSet<Draft>();
 export interface Normalizer {
   node(node: Node): Node;
   value(kind: string, key: string, value: Value): Value;
+  /** A `set-rows`'s values, typed by the column declared at `path` inside the param's value. */
+  column(kind: string, key: string, path: readonly (string | number)[], value: Value): Value;
 }
 
 export const isUnder = (a: Address, prefix: Address) => a.length >= prefix.length && prefix.every((s, i) => a[i] === s);
@@ -237,7 +242,7 @@ export class Work {
 
   constructor(
     readonly old: Node,
-    private readonly normalizer?: Normalizer,
+    readonly normalizer?: Normalizer,
   ) {
     this.root = { draft: draftOf(old, old, [], false, undefined) };
   }
@@ -392,12 +397,13 @@ export class Work {
     if (isReservedKey(key)) this.refuse('repr.patch.key', 'A reserved key', 'key');
   }
 
-  /** A key changed: by an op (`set`, `unset`), a ref rewrite, or a `set-rows` (some rows of a column in it). */
   touch(d: Draft, where: Where, key: string, op: 'set' | 'unset' | 'rewrite' | 'rows') {
     d.touched ??= {};
     (d.touched[where] ??= new Set()).add(key);
-    if (op === 'rewrite' || op === 'rows') return;
+    if (op === 'rows') return;
     const site = siteKeyOf(where, key);
+    wholeKey(d, site);
+    if (op === 'rewrite') return;
     (d.byOp ??= new Set()).add(site);
     if (op === 'set') (d.written ??= new Set()).add(site);
     else d.written?.delete(site);
@@ -690,10 +696,7 @@ export class Work {
     return true;
   }
 
-  /**
-   * The node a draft stands for now. Its `set-rows` copies, and those below it, are the node's from here: a later
-   * `set-rows` copies again, so no column is written once it may be hashed or held (rows.ts `seal`).
-   */
+  /** The node a draft stands for now; its `set-rows` copies (and those below) are its own from here (rows.ts `seal`). */
   finalize(d: Draft = this.root.draft): Node {
     d.columns = undefined;
     const base = d.base;
@@ -755,7 +758,8 @@ export class Work {
             else if (address && !sameRevision(x, y)) remarks.push({ at: address, path: [where, k] });
           }
           if (!changed.length) continue;
-          if (address) params.push({ at: address, keys: changed.sort(), where });
+          const rows = columnRowsOf(d, where, changed.sort());
+          if (address) params.push({ at: address, keys: changed, where, ...(rows ? { rows } : {}) });
           else unnamed = true;
         }
         if (unnamed) below.set(printAddress(anchor), anchor);

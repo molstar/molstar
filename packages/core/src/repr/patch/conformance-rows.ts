@@ -63,7 +63,7 @@ export function rowCases({ lang, box, doc, no }: CaseKit): PatchCase[] {
         {
           changes: {
             made: [],
-            params: [{ at: ['a'], keys: ['c'], where: 'params' }],
+            params: [{ at: ['a'], keys: ['c'], where: 'params', rows: [{ key: 'c', rows: { from: 1, count: 2 } }] }],
             children: [],
             removed: [],
             moved: [],

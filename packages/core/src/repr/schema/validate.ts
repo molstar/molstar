@@ -45,6 +45,7 @@ import type {
   TableSpec,
   UnitsHook,
 } from './language.js';
+import { writtenRows } from './rows.js';
 
 export const SchemaIssues = defineIssues('repr.schema', {
   'repr.schema.root.kind': { severity: 'error', description: "The root is not the language's root kind" },
@@ -202,7 +203,9 @@ export function validateChanges(
             c.report('repr.schema.param.unknown', 'Not a param it has', names.slice(0, 20).join(', ') || 'none', k);
           } else {
             c.path.push(k);
-            c.value(p, v);
+            const rows = change.rows?.filter((r) => r.key === k);
+            if (rows?.length) writtenRows(c, p, v, rows);
+            else c.value(p, v);
             c.path.pop();
           }
         }

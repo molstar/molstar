@@ -10,6 +10,7 @@
 // validators; the result check. The caller's root is never touched.
 
 import { NoChanges } from '../schema/changes.js';
+import { columnSpecAt } from '../schema/rows.js';
 import {
   type Changes,
   type Language,
@@ -70,6 +71,13 @@ function normalizerOf(language: Language, options: ValidateOptions): Normalizer 
       const spec = own(language.kinds, kind);
       const t = spec?.params ? own(spec.params, key) : undefined;
       return t ? normalizeValue(t, v, { languages }) : v;
+    },
+    column: (kind, key, path, v) => {
+      const spec = own(language.kinds, kind);
+      const p = spec?.params ? own(spec.params, key) : undefined;
+      const t = p && columnSpecAt(p, path);
+      // a category's missing values typed too: validation says where none is allowed, by row
+      return t ? normalizeValue({ ...t, missing: true }, v, { languages }) : v;
     },
   };
 }

@@ -9,6 +9,8 @@
 // of the patch go into that copy. Every check is made before anything changes. The inverse is a `set-rows` at the same
 // rows with the values overwritten.
 
+import { OrderedSet } from '../../data/int/ordered-set.js';
+import type { ColumnRows, RowSet } from '../schema/index.js';
 import {
   CategoryColumn,
   type Column,
@@ -21,7 +23,7 @@ import {
 } from '../tree/index.js';
 import { isAtomObject } from '../tree/values.js';
 import type { SetRowsOp, Where } from './patch.js';
-import { type Draft, setIn, type Work } from './work.js';
+import { type Draft, setIn, siteKeyOf, type Work } from './work.js';
 
 /**
  * Whether the column already holds `values` at the rows: by bytes, NaN canonical (so NaN is NaN, -0 is not 0); a
@@ -170,13 +172,19 @@ export function setRows(work: Work, op: SetRowsOp) {
   if (!Array.isArray(path) || !path.every((s) => typeof s === 'string' || (Number.isInteger(s) && (s as number) >= 0)))
     work.refuse('repr.patch.op', 'A path is keys and indices', 'path');
   const rows = rowsOf(work, op.rows);
-  const values = op.values;
-  if (!isColumn(values)) work.refuse('repr.patch.op', 'Values are a column', 'values');
-
   const record = d[where];
   const value = record ? own(record, op.key) : undefined;
   const column = value === undefined ? undefined : columnAt(value, path);
   if (!isColumn(column)) work.refuse('repr.patch.rows', 'No column there', path.length ? 'path' : 'key');
+  // with a language, the values typed by the column's declaration (a plain list to its typed array)
+  const normalizer = where === 'params' ? work.normalizer : undefined;
+  const values = normalizer ? normalizer.column(d.kind, op.key, path, op.values as Value) : op.values;
+  if (!isColumn(values))
+    work.refuse(
+      normalizer ? 'repr.patch.rows' : 'repr.patch.op',
+      normalizer ? "Values that do not fit the column's element type" : 'Values are a column',
+      'values',
+    );
   const type = columnType(column);
   if (columnType(values) !== type)
     work.refuse('repr.patch.rows', `Values of another element type than the column's (${type})`, 'values');
@@ -207,7 +215,57 @@ export function setRows(work: Work, op: SetRowsOp) {
     },
     undefined,
   );
+  recordRows(d, where, op.key, path, rows);
   work.touch(d, where, op.key, 'rows');
+}
+
+/**
+ * What `set-rows` wrote in a key of a draft: per column (by its path), the union of its rows; `whole` once an op set,
+ * unset or rewrote the key (before or after), when `Changes` says the key alone.
+ */
+export interface KeyRows {
+  whole: boolean;
+  readonly columns: Map<string, { readonly path: readonly (string | number)[]; set: OrderedSet }>;
+}
+
+function recordRows(d: Draft, where: Where, key: string, path: readonly (string | number)[], rows: Rows) {
+  const site = siteKeyOf(where, key);
+  let k = d.columnRows?.get(site);
+  if (!k) {
+    // a key an op set or rewrote earlier changed whole
+    k = { whole: !!d.touched?.[where]?.has(key), columns: new Map() };
+    (d.columnRows ??= new Map()).set(site, k);
+  }
+  const set = rows.rows ? OrderedSet.ofSortedArray(rows.rows) : OrderedSet.ofBounds(rows.from, rows.from + rows.count);
+  const at = JSON.stringify(path);
+  const had = k.columns.get(at);
+  if (had) had.set = OrderedSet.union(had.set, set);
+  else k.columns.set(at, { path: [...path], set });
+}
+
+/** A key of a draft set, unset or rewritten whole (a site key): `Changes` no longer says its rows. */
+export function wholeKey(d: Draft, site: string) {
+  const k = d.columnRows?.get(site);
+  if (k) k.whole = true;
+}
+
+/** The columns `set-rows` alone changed among a draft's changed keys, with their rows; undefined when none. */
+export function columnRowsOf(d: Draft, where: Where, keys: readonly string[]): ColumnRows[] | undefined {
+  if (!d.columnRows) return undefined;
+  const out: ColumnRows[] = [];
+  for (const key of keys) {
+    const k = d.columnRows.get(siteKeyOf(where, key));
+    if (!k || k.whole) continue;
+    for (const { path, set } of k.columns.values())
+      out.push({ key, ...(path.length ? { path } : {}), rows: rowSetOf(set) });
+  }
+  return out.length ? out : undefined;
+}
+
+/** An ordered set as a value: a range, or its rows in a new Int32Array. */
+function rowSetOf(set: OrderedSet): RowSet {
+  if (OrderedSet.isInterval(set)) return { from: OrderedSet.start(set), count: OrderedSet.size(set) };
+  return { rows: Int32Array.from(OrderedSet.toArray(set)) };
 }
 
 /** The op's rows by their shape (a range of integers, or an Int32Array). */
