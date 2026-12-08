@@ -206,16 +206,15 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   stack, an address copied per match).
 - **Matching** (`matchesForm`): the same atom (`Object.is`), an atom held by a list param, an equal list, or a node
   fitting a nested form. Defaults are not applied.
-- **Relative addresses**: `relative = ("." ("/" step)* | ".." ("/" "..")* ("/" step)*) ["/*"]` (`.`, `./a`,
-  `../../c/*`), its pattern with `up` (the count of `..`; absent from the root), printed canonically (`printPattern`),
-  its atom equal and hashed by that text. It names a node from its holder, the node whose value holds it
-  (`resolveRelative`); in a patch op's value, the node the op writes in the dry run (a `set`'s target, an inserted or
-  replacing node, its descendants by id). Content with no address (a slot's node, a data form child), a step above the
-  root and a relative address inside a form are `repr.tree.address.relative`. Unresolved it names nothing: no exact
-  address, no match, `selectAddress` refuses it.
-  - **Read only where asked** (`parseAddress`'s `relative`: `address()`, the codecs, normalization): every other reader
-    gets `repr.tree.address.relative`. Why: a reader that rebuilds an address from `segments` would read it from the
-    root; one rule keeps every such reader safe.
+- **Relative addresses**: `relative = ("." ("/" step)* | ".." ("/" "..")* ("/" step)*) ["/*"]`, its pattern with `up`
+  (the count of `..`), printed canonically (`printPattern`), its atom equal and hashed by that text. It names a node
+  from its holder, the node whose value holds it (`resolveRelative`); in a patch op's value, the node the op writes in
+  the dry run (a `set`'s target, an inserted node and its descendants). Why: a part names its neighbours by where it
+  sits, so a subtree placed elsewhere keeps its links; `..` only at the head, so resolving is one cut of the holder's
+  address. No holder (a slot's node, a data form child), a step above the root or a form holding one is
+  `repr.tree.address.relative` (validation does not report it; Patches, Relative refs). Unresolved, it names nothing: no
+  exact address, no match, no selection. It is read only where asked (`parseAddress`'s `relative`: `address()`, the
+  codecs, normalization): a reader rebuilding an address from `segments` would read it from the root.
 
 ## Issues
 
@@ -557,12 +556,13 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     rewrote one, else `refs: 'not-rewritten'`; with one, no `refs`. It speaks of atoms only: in a tree not normalized
     (refs as strings in typed slots) a move without a language leaves the string refs naming the old addresses under
     either value, so a caller holding such a tree normalizes it first or applies with the language.
-  - **Relative refs** resolve against their holder (Addresses) in the ref index and link integrity. One whose holder and
-    target move together is unchanged; one whose holder or target moves apart is rewritten from the holder's place to
-    the target's, kept relative. Why: it follows what it named, as an absolute ref does, and reads from where its holder
-    is. Unresolved, it dangles. An apply reads a revision's relative sites apart, from where their holders are now: a
-    tree without one costs nothing more. A stored patch's `at` and `parent` are from the root: a relative one is
-    `repr.patch.op` (no holder stands for them; an override patch language reads them relative).
+  - **Relative refs** resolve against their holder (Addresses) in the ref index and link integrity. A move taking
+    exactly one of a ref's holder and target makes it the minimal relative address from holder to target, even where its
+    old text still resolves; one taking both or neither keeps it while it names the same node, else makes it minimal.
+    Why: it follows what it named, and a move and its reverse give a minimal ref back (the inverse sets nothing back).
+    With no holder or above the root it names nothing: written, `repr.patch.dangling`, its message naming the cause. A
+    stored patch's `at` and `parent` are from the root: a relative one is `repr.patch.op` (only an override patch
+    language reads them relative).
   - **A stored patch** (a slot of a patch language) is walked by its own rule, not by its params' types: `at` and
     `parent`; the refs of an embedded node, by the target language; a `set` value when the target language types its key
     as a ref in any kind that has it. Typing reads the language alone, never the spec: whether a value is a ref never

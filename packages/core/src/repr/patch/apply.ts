@@ -60,6 +60,7 @@ import {
   relativeOf,
   rewriteRefAt,
   siteKey,
+  Unresolved,
 } from './refs.js';
 import { sameAddress } from './paths.js';
 import { type Draft, type Normalizer, Work } from './work.js';
@@ -178,6 +179,12 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
   };
 }
 
+/** Why a ref names no node: a relative one with no holder to start from (or above the root) says so. */
+const danglingWhy = (s: LiveSite) =>
+  s.relative && s.runs === Unresolved
+    ? 'The relative ref has no holder to start from: content with no address, or a step above the root'
+    : 'The ref names no node';
+
 /** The restoring entry of an anonymous node's refs: a replace of its addressed ancestor (no key is one). */
 const ReplaceKey = '\u0000replace';
 
@@ -267,7 +274,7 @@ function linkIntegrity(
   /** A ref the patch did not change: dangling if it named a node, rebound if its target changed identity. */
   const untouched = (s: LiveSite, before: boolean) => {
     const now = names(newPass, s.run, s.step);
-    if (!now && before) report('repr.patch.dangling', 'The ref names no node', s);
+    if (!now && before) report('repr.patch.dangling', danglingWhy(s), s);
     else if (now && !before) report('repr.patch.rebound', 'A ref that named no node names one now', s);
     else if (now && before && !s.step) {
       // a relative ref moved with its target names it at another address than its run in the old root
@@ -285,9 +292,9 @@ function linkIntegrity(
       const old = valueAtPath(oldByPlace(work, h), s.rel);
       // the same ref at the same place, dangling before: not introduced
       if (sameRef(old, s.value) && !names(oldPass, s.run, s.step)) untouched(s, false);
-      else if (!names(newPass, s.run, s.step)) report('repr.patch.dangling', 'The ref names no node', s);
+      else if (!names(newPass, s.run, s.step)) report('repr.patch.dangling', danglingWhy(s), s);
     } else if (h.written?.has(key)) {
-      if (!names(newPass, s.run, s.step)) report('repr.patch.dangling', 'The ref names no node', s);
+      if (!names(newPass, s.run, s.step)) report('repr.patch.dangling', danglingWhy(s), s);
     } else {
       // a key a move rewrote: its refs the move left alone are untouched
       const old = valueAtPath(h.origin, s.rel);
@@ -300,7 +307,7 @@ function linkIntegrity(
         const before = !!was && names(oldPass, was, oldStep(work, h, s.step));
         const now = names(newPass, s.run, s.step);
         if (!now) unnamed.push(s);
-        if (!now && (before || !was)) report('repr.patch.dangling', 'The ref names no node', s);
+        if (!now && (before || !was)) report('repr.patch.dangling', danglingWhy(s), s);
         else if (now && !before) report('repr.patch.rebound', 'A ref that named no node names one now', s);
         else if (now && was && !s.step) {
           const origin = work.originAt(s.run);

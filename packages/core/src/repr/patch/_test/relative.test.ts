@@ -52,7 +52,10 @@ describe("a relative ref in a data form's args has no holder", () => {
           },
         ],
       });
-    expect(insert(address('./x') as Value).issues.map((i) => i.code)).toEqual(['repr.patch.dangling']);
+    const dangling = insert(address('./x') as Value).issues;
+    expect(dangling.map((i) => i.code)).toEqual(['repr.patch.dangling']);
+    // the message names the cause
+    expect(dangling[0].message).toMatch(/no holder/);
     const r = insert(address('/a/x') as Value);
     expect(r.ok).toBe(true);
     const rename = { op: 'move', at: ['a'], parent: [], place: { last: true }, rename: 'b' } as const;
