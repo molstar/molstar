@@ -121,4 +121,25 @@ describe('repr/patch: set-rows', () => {
     const zero = applyPatch(tree(Float32Array.of(0)), { ops: [op({ from: 0, count: 1 }, Float32Array.of(-0))] });
     expect(zero.ok && zero.changed).toBe(true);
   });
+
+  it('writes 1,000 rows of a 10^4-row column, dense and sparse (the heavy test at a quick size)', () => {
+    const n = 10_000;
+    const c = Float32Array.from({ length: n }, (_, i) => i);
+    const root = tree(c);
+    const sets: SetRowsOp['rows'][] = [
+      { from: 4_000, count: 1_000 },
+      { rows: Int32Array.from({ length: 1_000 }, (_, i) => i * 10) },
+    ];
+    for (const rows of sets) {
+      const at = 'rows' in rows ? Array.from(rows.rows) : Array.from({ length: 1_000 }, (_, i) => 4_000 + i);
+      const values = Float32Array.from(at, (r) => -r);
+      const r = applyPatch(root, { ops: [op(rows, values)] });
+      const expected = c.slice();
+      for (const x of at) expected[x] = -x;
+      expect(r.ok && r.revision).toBe(revisionOf(tree(expected)));
+      expect(r.ok && r.changes.params[0].rows).toEqual([{ key: 'c', rows }]);
+      const back = r.ok ? applyPatch(r.root, r.inverse!) : undefined;
+      expect(back?.ok && back.revision).toBe(revisionOf(root));
+    }
+  });
 });
