@@ -18,7 +18,7 @@ overrides by relative address and a bounded expansion, from the Provisional desi
 
 | Design | Lanes |
 |---|---|
-| [definitions](../../design/definitions.md) | RELATIVE (D2), DEFS (D1, D3, D5), EXPAND (D4) |
+| [definitions](../../design/definitions.md) | RELATIVE (D2), DEFS (D1, D3, D5), EXPAND (D4, D6) |
 | (none: a split) | SPLIT |
 
 ## How this work runs

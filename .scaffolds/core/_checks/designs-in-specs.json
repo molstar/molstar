@@ -3,5 +3,5 @@
   "specs": {
     "repr": "packages/core/src/repr/_spec/README.md"
   },
-  "pending": []
+  "pending": ["definitions"]
 }

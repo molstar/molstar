@@ -16,4 +16,4 @@ different domain reads right; a language's use of a mechanism stays in the langu
 | [spellings](spellings.md) | the CBOR codec and its tag block; the stored S-expression with its comments (R6, R7) |
 | [change-classes](change-classes.md) | six classes read from a patch's net changes (R8) |
 | [column-ranges](column-ranges.md) | `set-rows` on a column, dense or sparse, with its inverse (R9) |
-| [definitions](definitions.md) | relative addresses; definitions, uses, expansion, exposed names; **Provisional** (R10, R11) |
+| [definitions](definitions.md) | relative addresses; definitions, uses, expansion, the surface and exposed names; plainness by place (R10, R11) |
