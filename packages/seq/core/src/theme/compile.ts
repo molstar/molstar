@@ -551,10 +551,16 @@ function ruleLabel(r: ThemeNode): string {
   for (const c of (param(r, 'when') as unknown[] | undefined) ?? []) {
     if (!isThemeNode(c)) continue;
     const [m, ...rest] = c.args ?? [];
-    const what = isThemeNode(m) ? (m.kind === 'field' ? String(param(m, 'name')) : m.kind) : String(m);
-    parts.push(
-      `${what} ${ClauseWords[c.kind] ?? c.kind} ${rest.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(', ')}`,
-    );
+    // a location ref is an address atom once normalized: read as its text
+    const text = (x: unknown) => (typeof x === 'string' ? x : isAddressAtom(x) ? x.text : JSON.stringify(x));
+    const what = isThemeNode(m)
+      ? m.kind === 'field'
+        ? String(param(m, 'name'))
+        : m.kind
+      : isAddressAtom(m)
+        ? m.text
+        : String(m);
+    parts.push(`${what} ${ClauseWords[c.kind] ?? c.kind} ${rest.map(text).join(', ')}`);
   }
   return parts.join(' and ');
 }

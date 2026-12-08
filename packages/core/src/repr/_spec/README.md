@@ -56,7 +56,8 @@ re-exports both at their old paths: a reader of JSON's binary twin needs no io d
     letter then letters, digits and `^ * . / -` (`UnitPattern`: `uM`, `eV`, `kT/nm2`, `Å`); `7.1uM` and `0.0071mM` are
     two quantities, converting is an edit, never a normalization;
   - an **address** `AddressAtom { text, pattern }` (`address(text)`, which throws on a malformed one): a parsed address
-    carried as a value, `text` its canonical printing; the addresses nested in its forms are part of it;
+    carried as a value, `text` its canonical printing (also its `toString`, so a ref read by `String` or a template
+    literal is its address); the addresses nested in its forms are part of it;
   - **bytes** `Bytes { data }` (`bytes(data)`): a byte string the tree owns as it owns a column, apart from a `uint8`
     column (a value a row).
 - **Each atom object is a frozen object of a private class** (`isSym`, `isQuantity`, `isAddressAtom`, `isBytes`), one

@@ -81,6 +81,11 @@ class AddressClass extends AtomObject {
     super();
     Object.freeze(this);
   }
+
+  /** Its canonical text: a ref printed by `String` or a template literal reads as the address (a safety net). */
+  toString(): string {
+    return this.text;
+  }
 }
 
 class BytesClass extends AtomObject {
