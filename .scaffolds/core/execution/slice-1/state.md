@@ -9,9 +9,9 @@ Gate 0 and the review's refinements agreed; building now (the authors, 2026-12-0
 
 ## In progress
 
-- 2026-12-08: ATOMS done (items 1–8); its review, strong (Opus), read-only, running. Worktree
-  `.claude/worktrees/core-atoms` inside this scaffold branch's worktree (gitignored), branch `core/atoms`.
-- CBOR part 1 merged 2026-12-08 (`data/cbor`, reviewed, 7 findings fixed); part 2 waits for ATOMS, REFS and REMARKS.
+- 2026-12-08: REFS, strong (Opus), `briefs/refs.md`, worktree `.claude/worktrees/core-refs` (inside this branch's
+  worktree, gitignored), branch `core/refs`.
+- CBOR part 1 merged; part 2 waits for REMARKS.
 
 ## Next
 

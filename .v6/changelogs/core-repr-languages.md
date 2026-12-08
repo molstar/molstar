@@ -3,3 +3,10 @@
 - `@molstar/core/data/cbor`: a CBOR encoder and decoder (RFC 8949) with no dependency: definite lengths written,
   indefinite read, bignums as bigints, strict UTF-8, bounded depth, errors with offsets; RFC 8746 typed arrays as
   columns, zero-copy where aligned (`cborColumnEncoder`, `cborColumnDecoder`).
+- `@molstar/core/repr`: four atoms a reader keeps apart from strings with no language: a symbol (`sym`, interned), a
+  quantity as written (`quantity(7.1, 'uM')`), an address (`address('/a/b')`) and bytes (`bytes(data)`); hashed apart
+  (trees without them keep their hashes), spelled in JSON (`$sym`, `$q`, `$addr`, `$bytes`), MessagePack (`0x1b`–`0x1d`,
+  bytes as `bin`) and the S-expression (tagged forms `(:$sym …)`, …); `symbol`, `quantity` and `bytes` param types.
+- The S-expression and address readers take a dialect: `strings` (the default, as before) or `typed` (bare words are
+  symbols, `7.1uM` a quantity).
+- `@molstar/core/util/base64`: strict base-64.
