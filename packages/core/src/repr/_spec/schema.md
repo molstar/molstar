@@ -70,15 +70,17 @@ it by address, with arguments by name and overrides. The surface and the exposed
   `repr.schema.def.unresolved`, a warning, and its parent rule, params and arguments are not checked. Why a warning: a
   library may come later, and what is unknown is not wrong.
 - **A use is read as its def root's kind**: its parent rule, a kind-typed slot and a union's node member read that kind;
-  its params other than the definition keys are the root kind's, a param the chain's roots write no longer required of
-  it; its id is its own kind's rule. It has no children (`repr.schema.parent.invalid`): its content is its overrides. A
-  chain (a body root that is a use) is followed: a def reached again is `repr.schema.def.cycle` at the uses of the
-  cycle's defs; a def that only reaches a cycle is said once, at a use outside every body, never at each use on the way;
-  nesting past `maxNesting` is `repr.schema.def.nesting`. Why: a use fits wherever its instance would, and one cycle is
-  one mistake.
+  its params other than the definition keys are typed by the root kind's (validation), a param the chain's roots write
+  no longer required of it, and stay as written (normalization does not read them by the root kind). Why: as for `with`,
+  a tree's hash must not depend on resolving its defs; its id is its own kind's rule. It has no children
+  (`repr.schema.parent.invalid`): its content is its overrides. A chain (a body root that is a use) is followed: a def
+  reached again is `repr.schema.def.cycle` at the uses of the cycle's defs; a def that only reaches a cycle is said
+  once, at a use outside every body, never at each use on the way; nesting past `maxNesting` is
+  `repr.schema.def.nesting`. Why: a use fits wherever its instance would, and one cycle is one mistake.
 - **The instance skeleton** (internal): a def's body as ids and kinds, its chain followed, the uses inside it placed as
-  their instances, each use's `set` dry-run over ids, holes left unfilled; built once a def a validation (or a
-  selection), the resolver asked once an address. It is immutable and shared: a use with no `set` places its def's
+  their instances, each use's `set` dry-run over ids, holes left unfilled; built once a def a validation or a lookup (a
+  selection, a ref through a use), the resolver asked once an address; never cached across calls. Why: a cache across
+  calls is expansion's, keyed by the expanded hash. It is immutable and shared: a use with no `set` places its def's
   skeleton by reference, a `set` copies only the paths its ops change, an exposed name is an id path from its instance's
   root, rewritten by a move as a ref is. Its **placed** nodes are counted against `maxNodes`, as expansion counts them
   (definitions.md "Bounded"): a shared instance at every place, a node in a slot, an id-less node, a use's arguments'
@@ -115,14 +117,16 @@ it by address, with arguments by name and overrides. The surface and the exposed
   name a string. A body writes it where a value goes. In a typed slot it fits where every value of its parameter's type
   fits the slot (else `repr.schema.def.hole_type`): a constraint the parameter does not carry (a range, an enum, a
   pattern, a unit, kinds) does not fit, and a string goes where a symbol does and back, as validation reads them; in
-  `any` it always fits. A name its def lacks is `repr.schema.def.hole_unknown`; a hole outside every body
+  `any` it always fits. A hole of an optional parameter with no default in a required slot is
+  `repr.schema.def.hole_type` too: the def gives it a default or makes it required. Why: an absent argument would leave
+  the slot empty. A name its def lacks is `repr.schema.def.hole_unknown`; a hole outside every body
   `repr.schema.def.hole_outside`. Why: an instance's values are then of their slots' types whatever its arguments.
 - **A default lives only in the parameter's declaration**; a hole carries none. Why: one place for a default, and the
   holes of one parameter never disagree.
 - **Arguments are a record by name** (`with`): a name the def lacks is `repr.schema.def.arg_unknown`, a required one
   absent `repr.schema.def.arg_missing`, a value checked by its parameter's type (validation's codes); an argument may be
-  a hole of an enclosing def, checked by that parameter's type. `with` is untyped for the codecs and normalization:
-  always tagged, lossless.
+  a hole of an enclosing def, checked by that parameter's type and, in a required parameter, its presence as a hole is.
+  `with` is untyped for the codecs and normalization: always tagged, lossless.
 - **A ref argument** that is relative resolves against its use, so it names the same node wherever the body places it;
   inside a body it is `repr.schema.def.outward`.
 - **Relative refs inside a body stay inside it**: one whose resolution leaves the body root is

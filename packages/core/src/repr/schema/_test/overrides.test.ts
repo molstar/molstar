@@ -195,21 +195,34 @@ describe('repr/schema: what a set inserts and replaces', () => {
     const gone = doc([g], use('u', 'g', { set: set(lose) }));
     const none = selectAddress(gone, '/u/(exposed tip)', { limit: 10, resolvers: { exposed: exposedResolver(Lab) } });
     expect(none.result?.value).toEqual([]);
-    // a chain's own set inserts are the def's body: off its surface but as a root child
+  });
+
+  it('a chain’s inserts are on the surface, as a nested use’s are: the content of the instance root', () => {
+    // k3's body root is a use of g whose set inserts z (holding w) under c, off g's surface but its own insert
     const k3 = n(
       'def',
       'k3',
       undefined,
-      use('r', 'g', { set: set(op('insert', { parent: './c', last: true, node: n('group', 'z') })) }),
+      use('r', 'g', {
+        set: set(op('insert', { parent: './c', last: true, node: n('group', 'z', undefined, n('group', 'w')) })),
+      }),
     );
-    expect(
-      at(
-        validate(
-          Lab,
-          doc([g, k3], use('u', 'k3', { set: set(op('set', { at: './c/z', key: 'color', value: 'red' })) })),
-        ),
+    const on = (at: string) =>
+      codes(validate(Lab, doc([g, k3], use('u', 'k3', { set: set(op('set', { at, key: 'color', value: 'red' })) }))));
+    expect(on('./c/z')).toEqual([]);
+    expect(on('./c/z/w')).toEqual([]);
+    // what g's body holds below c stays off it
+    expect(on('./c/f')).toEqual(['repr.schema.def.surface']);
+    // a chain of a chain: the inner chain's inserts too
+    const k4 = n('def', 'k4', undefined, use('r', 'k3'));
+    const on4 = codes(
+      validate(
+        Lab,
+        doc([g, k3, k4], use('u', 'k4', { set: set(op('set', { at: './c/z/w', key: 'color', value: 'red' })) })),
       ),
-    ).toEqual(['repr.schema.def.surface children.1.params.set.children.0.params.at']);
+    );
+    expect(on4).toEqual([]);
+    expect(throughUses(Lab, doc([g, k3], use('u', 'k3')), ['u', 'c', 'z'])).toMatchObject({ kind: 'instance' });
   });
 });
 

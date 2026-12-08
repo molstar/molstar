@@ -66,6 +66,8 @@ export interface Instance {
   readonly exposes: ReadonlyMap<string, Address | undefined>;
   /** The token its `set`'s inserts carry (`SkeletonNode.insertedBy`). */
   readonly owner: object;
+  /** The tokens of its def's chain's sets: their inserts are on its surface as its own are. */
+  readonly chained?: readonly object[];
 }
 
 /**
@@ -89,10 +91,14 @@ export type DefLookup =
   | { readonly problem: 'outward' | 'relative' | 'spelling' | 'unresolved' };
 
 /** What an override's address names in an instance: an id path, nothing, or why it names no node it may. */
-export type OverrideTarget = { readonly path: Address } | { readonly missing: true } | { readonly wrong: string };
+export type OverrideTarget =
+  | { readonly path: Address }
+  | { readonly missing: true }
+  /** Malformed: the address names no node an override may (`repr.patch.op`); else well formed, off the surface. */
+  | { readonly wrong: string; readonly malformed?: true };
 
 /** What a use's `set` does wrong, by op: off the surface, or an inserted use with no instance. */
-export type OverrideIssue = 'surface' | Exclude<SkeletonProblem, 'body'>;
+export type OverrideIssue = 'surface' | 'op' | Exclude<SkeletonProblem, 'body'>;
 
 /** Reports an op of a use's `set` (validation's), by its index and key (`at`, `parent`; `node` for an insert). */
 export type OverrideReport = (
@@ -199,7 +205,7 @@ export class Skeletons {
   /**
    * A body root's instance: the chain's names, then the body root's own (the outer's winning on a name both hold),
    * each resolved through the skeleton and judged on the surface of a use it passes (_spec/definitions.md "The
-   * surface"). What a chain's own `set` inserted is the def's body: on its surface only as a root child or by a name.
+   * surface"). What a chain's `set` inserted is on its surface, as what a use's own `set` inserts is.
    */
   private exposing(root: SkeletonNode, body: Node, depth: number): DefSkeleton {
     const exposes = new Map(root.instance?.exposes);
@@ -216,7 +222,13 @@ export class Skeletons {
         else exposes.set(name, t.path);
       }
     for (const name of issues.keys()) exposes.delete(name);
-    return { root: { ...root, instance: { exposes, owner: {} } }, depth, exposeIssues: issues };
+    // a chain's inserts are children of this instance's root's content: on its surface, as a nested use's are
+    const chained = root.instance ? [...(root.instance.chained ?? []), root.instance.owner] : undefined;
+    return {
+      root: { ...root, instance: { exposes, owner: {}, ...(chained ? { chained } : {}) } },
+      depth,
+      exposeIssues: issues,
+    };
   }
 
   /** A written node's skeleton, uses placed as instances; `token` marks it inserted by that override. */
@@ -323,9 +335,10 @@ export class Skeletons {
    * root, one stepping above the instance, or one with any other form names no node an override may.
    */
   target(inst: SkeletonNode, p: AddressPattern): OverrideTarget {
-    if (p.up === undefined) return { wrong: "An override names its nodes from the instance's root (./a)" };
-    if (p.up > 0) return { wrong: 'An override stays inside its instance' };
-    if (p.subtree) return { wrong: 'An override names one node' };
+    if (p.up === undefined)
+      return { wrong: "An override names its nodes from the instance's root (./a)", malformed: true };
+    if (p.up > 0) return { wrong: 'An override stays inside its instance', malformed: true };
+    if (p.subtree) return { wrong: 'An override names one node', malformed: true };
     let n: SkeletonNode | undefined = inst;
     const segs = p.segments;
     for (let i = 0; i < segs.length; i++) {
@@ -335,10 +348,10 @@ export class Skeletons {
         if (!n) return { missing: true };
         continue;
       }
-      if (s.kind !== this.d.exposed) return { wrong: 'An override never targets a form' };
-      if (i !== segs.length - 1) return { wrong: 'An exposed step ends an address' };
+      if (s.kind !== this.d.exposed) return { wrong: 'An override never targets a form', malformed: true };
+      if (i !== segs.length - 1) return { wrong: 'An exposed step ends an address', malformed: true };
       const name = nameOf(s);
-      if (name === undefined) return { wrong: 'An exposed step names one exposed node' };
+      if (name === undefined) return { wrong: 'An exposed step names one exposed node', malformed: true };
       if (!n.instance) return { wrong: 'An exposed step follows a use' };
       if (!n.instance.exposes.has(name)) return { wrong: 'Not a name the definition exposes' };
       const e = n.instance.exposes.get(name);
@@ -366,7 +379,7 @@ export class Skeletons {
       const p = o[key];
       if (!p) return undefined;
       const t = this.target(root, p);
-      if ('wrong' in t) report?.(o.index, key, 'surface', t.wrong);
+      if ('wrong' in t) report?.(o.index, key, t.malformed ? 'op' : 'surface', t.wrong);
       if (!('path' in t)) return undefined;
       if (!t.path.length) {
         if (key === 'at' && o.op !== 'set' && o.op !== 'unset' && o.op !== 'remark') {
@@ -451,6 +464,10 @@ function exposedSet(i: Instance): ReadonlySet<string> {
   return s;
 }
 
+/** Whether a node's insert token is an instance's own `set`'s or its def's chain's. */
+const inserted = (i: Instance, by: object | undefined) =>
+  by !== undefined && (by === i.owner || (i.chained?.includes(by) ?? false));
+
 /**
  * Whether the last node of a chain is on the surface of the instance at `chain[s]` (`ids` the chain's path from
  * `chain[0]`): a root child, a node its def exposes, a node its `set` inserted, or a node on the surface of a use
@@ -461,7 +478,7 @@ function judge(chain: readonly SkeletonNode[], ids: Address, s: number): boolean
   if (last - s <= 1) return true;
   const inst = chain[s].instance;
   const reached = (j: number) =>
-    !!inst && (chain[j].insertedBy === inst.owner || exposedSet(inst).has(ids.slice(s, j).join('/')));
+    !!inst && (inserted(inst, chain[j].insertedBy) || exposedSet(inst).has(ids.slice(s, j).join('/')));
   if (reached(last)) return true;
   for (let k = s + 1; k < last; k++) if (chain[k].instance && (k === s + 1 || reached(k))) return judge(chain, ids, k);
   return false;
@@ -551,7 +568,7 @@ function rewrite(
       if (rel?.join('/') !== e?.join('/')) changed = true;
       exposes.set(name, rel);
     }
-    if (changed) instance = { exposes, owner: instance.owner };
+    if (changed) instance = { ...instance, exposes };
   }
   let children = n.children;
   if (i < path.length) {

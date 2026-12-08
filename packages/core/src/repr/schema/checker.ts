@@ -83,7 +83,7 @@ export function checker(language: Language | undefined, options: ValidateOptions
   let address: string[] | undefined;
 
   const report = (
-    code: Code | 'repr.tree.address.relative',
+    code: Code | 'repr.tree.address.relative' | 'repr.patch.op',
     message: string,
     hint?: string,
     ...at: (string | number)[]
@@ -94,10 +94,13 @@ export function checker(language: Language | undefined, options: ValidateOptions
     }
     const issue: { -readonly [K in keyof Issue]: Issue[K] } = {
       code,
+      // a malformed override address is the patch work's code, an error there (_spec/definitions.md "The surface")
       severity:
-        code === 'repr.tree.address.relative'
-          ? issueOf(TreeIssues, code, message).severity
-          : SchemaIssues.codes[code].severity,
+        code === 'repr.patch.op'
+          ? 'error'
+          : code === 'repr.tree.address.relative'
+            ? issueOf(TreeIssues, code, message).severity
+            : SchemaIssues.codes[code].severity,
       message,
       path: [...path, ...at],
     };

@@ -245,6 +245,16 @@ describe('repr/schema: holes', () => {
     ]);
   });
 
+  it('of an optional parameter with no default, refused in a required slot: give a default or make it required', () => {
+    const leaf = (s: object) => v({ s }, n('group', 'b', undefined, n('leaf', 'l', { radius: hole('s') })));
+    const L = 'children.0.children.0.children.0.children.0.params';
+    expect(leaf({ type: 'number', min: 0 })).toEqual([`repr.schema.def.hole_type ${L}.radius`]);
+    expect(leaf({ type: 'number', min: 0, required: true })).toEqual([]);
+    expect(leaf({ type: 'number', min: 0, default: 1 })).toEqual([]);
+    // an optional slot takes it: absent, the slot is absent
+    expect(v({ s: { type: 'number', min: 0 } }, n('group', 'b', { size: hole('s') }))).toEqual([]);
+  });
+
   it("pass an enclosing def's parameter to a nested use, by type", () => {
     const inner = n('def', 'i', { params: { r: { type: 'number', min: 0, required: true } } }, n('group', 'b'));
     const outer = (t: object) =>
@@ -254,7 +264,12 @@ describe('repr/schema: holes', () => {
         { params: { s: t as never } },
         n('group', 'b', undefined, use('x', 'i', { with: { r: hole('s') } })),
       );
-    expect(codes(validate(Lab, doc([inner, outer({ type: 'number', min: 1 })])))).toEqual([]);
+    expect(codes(validate(Lab, doc([inner, outer({ type: 'number', min: 1, required: true })])))).toEqual([]);
+    expect(codes(validate(Lab, doc([inner, outer({ type: 'number', min: 1, default: 2 })])))).toEqual([]);
+    // optional, no default, where a value is required: an absent argument would leave the slot empty
+    expect(codes(validate(Lab, doc([inner, outer({ type: 'number', min: 1 })])))).toEqual([
+      'repr.schema.def.hole_type',
+    ]);
     expect(codes(validate(Lab, doc([inner, outer({ type: 'number' })])))).toEqual(['repr.schema.def.hole_type']);
     expect(codes(validate(Lab, doc([inner], use('u', 'i', { with: { r: hole('s') } }))))).toEqual([
       'repr.schema.def.hole_outside',

@@ -40,6 +40,8 @@ const defs = [g, h, k, k2];
 const op = (kind: string, params: Record<string, unknown>) => n(kind, undefined, params as never);
 const setOn = (def: string, ...ops: Node[]) => at(validate(Lab, doc(defs, use('u', def, { set: set(...ops) }))));
 const S = (i: number, key = 'at') => `repr.schema.def.surface children.1.params.set.children.${i}.params.${key}`;
+/** A malformed override address: the patch work's code, at validation as at apply. */
+const O = (i: number, key = 'at') => `repr.patch.op children.1.params.set.children.${i}.params.${key}`;
 
 describe('repr/schema: a use’s set on the surface', () => {
   it("takes the root, its children and the def's exposed names", () => {
@@ -59,11 +61,13 @@ describe('repr/schema: a use’s set on the surface', () => {
     ]);
     expect(setOn('g', op('remove', { at: '.' }))).toEqual([S(0)]);
     expect(setOn('g', op('replace', { at: '.', node: n('group', 'u') }))).toEqual([S(0)]);
-    expect(setOn('g', op('set', { at: '/defs/g/b/c', key: 'color', value: 'red' }))).toEqual([S(0)]);
-    expect(setOn('g', op('set', { at: '../x', key: 'color', value: 'red' }))).toEqual([S(0)]);
+    expect(setOn('g', op('set', { at: '/defs/g/b/c', key: 'color', value: 'red' }))).toEqual([O(0)]);
+    expect(setOn('g', op('set', { at: '../x', key: 'color', value: 'red' }))).toEqual([O(0)]);
     expect(setOn('g', op('set', { at: './(exposed nope)', key: 'radius', value: 2 }))).toEqual([S(0)]);
     expect(setOn('g', op('set', { at: './c/(exposed tip)', key: 'radius', value: 2 }))).toEqual([S(0)]);
-    expect(setOn('g', op('set', { at: './(group :id c)', key: 'radius', value: 2 }))).toEqual([S(0)]);
+    expect(setOn('g', op('set', { at: './(group :id c)', key: 'radius', value: 2 }))).toEqual([O(0)]);
+    expect(setOn('g', op('insert', { parent: '..', last: true, node: n('group', 'z') }))).toEqual([O(0, 'parent')]);
+    // well formed, off the surface: an unknown exposed name, an exposed step after a node that is no use
     // a node that is not there is no surface issue: expansion skips the op
     expect(setOn('g', op('set', { at: './zz', key: 'color', value: 'red' }))).toEqual([]);
   });

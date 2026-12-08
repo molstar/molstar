@@ -70,6 +70,7 @@ const AnyType: ParamType = { type: 'any' };
 /** The code of an issue of a use's override. */
 const IssueCodes = {
   surface: 'repr.schema.def.surface',
+  op: 'repr.patch.op',
   cycle: 'repr.schema.def.cycle',
   reach: 'repr.schema.def.cycle',
   nesting: 'repr.schema.def.nesting',
@@ -176,8 +177,25 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     if (!b.params.has(name))
       return c.report('repr.schema.def.hole_unknown', 'Not a parameter of its definition', undefined, 'args', 0), false;
     const spec = b.params.get(name);
-    if (!spec || typeFits(spec, t)) return true;
-    c.report('repr.schema.def.hole_type', `A parameter of type ${typeName(spec)} where ${typeName(t)} goes`);
+    if (!spec) return true;
+    if (!typeFits(spec, t)) {
+      c.report('repr.schema.def.hole_type', `A parameter of type ${typeName(spec)} where ${typeName(t)} goes`);
+      return false;
+    }
+    return mayBeAbsent(spec, t);
+  }
+
+  /**
+   * A hole of an optional parameter with no default in a required slot (_spec/schema.md "Parameters inside a body"):
+   * an absent argument would leave the slot empty, so the def gives a default or makes it required.
+   */
+  function mayBeAbsent(spec: ParamSpec, slot: ParamType): boolean {
+    if (!(slot as Partial<ParamSpec>).required || spec.required || spec.default !== undefined) return true;
+    c.report(
+      'repr.schema.def.hole_type',
+      'An optional parameter with no default where a value is required',
+      'give the parameter a default, or make it required',
+    );
     return false;
   }
 
@@ -269,6 +287,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
       const outer = b.params.get(name);
       if (outer && !typeFits(outer, spec))
         c.report('repr.schema.def.hole_type', `A parameter of type ${typeName(outer)} where ${typeName(spec)} goes`);
+      else if (outer) mayBeAbsent(outer, spec);
       return;
     }
     const p = spec.type === 'ref' || spec.type === 'union' ? addressValue(v) : undefined;
