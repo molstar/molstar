@@ -11,6 +11,7 @@
 export {
   type Address,
   type AddressPattern,
+  address,
   addressWordEnd,
   exactAddress,
   formEnd,
@@ -104,3 +105,16 @@ export {
   selectAddress,
   unknownFormKey,
 } from './select.js';
+export {
+  type AddressAtom,
+  type Bytes,
+  bytes,
+  isAddressAtom,
+  isBytes,
+  isQuantity,
+  isSym,
+  type Quantity,
+  quantity,
+  type Sym,
+  sym,
+} from './values.js';

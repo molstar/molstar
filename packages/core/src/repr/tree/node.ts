@@ -11,9 +11,13 @@
 // the language's declaration (schema `KindSpec.data`), passed to the readers that need it.
 
 import { type Column, isColumn } from './column.js';
+import type { AddressAtom, Bytes, Quantity, Sym } from './values.js';
 
-/** Lossless atoms: float64 numbers including -0, NaN and the infinities, and bigints. */
-export type Atom = string | number | bigint | boolean | null;
+/**
+ * Lossless atoms: float64 numbers including -0, NaN and the infinities, and bigints; and the four atom objects
+ * (values.ts): a symbol, a quantity, an address and bytes. A `Uint8Array` is a column, never bytes.
+ */
+export type Atom = string | number | bigint | boolean | null | Sym | Quantity | AddressAtom | Bytes;
 
 export type Value = Atom | Column | readonly Value[] | ValueRecord | Node;
 

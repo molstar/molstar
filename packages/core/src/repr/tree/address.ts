@@ -31,6 +31,7 @@
 
 import { Delimiter, KeywordPattern, printAtom, printKey, readQuoted, readWord } from './atoms.js';
 import { type Issue, issueOf, TreeIssues } from './issues.js';
+import { type AddressAtom, addressAtomOf } from './values.js';
 import {
   type Atom,
   IdHint,
@@ -390,6 +391,16 @@ function readValue(text: string, i: number, end: number, depth: number): Read<{ 
   const atom = e > i ? readWord(text.slice(i, e)) : undefined;
   if (atom === undefined) return { issue: issue('repr.tree.address.syntax', 'Not a word', i, 'quote it for a string') };
   return { value: atom, next: e };
+}
+
+/**
+ * The address atom of `text`, its `text` the canonical printing (_spec/README.md "Values"); a malformed address is a
+ * programmer error: this throws (a codec reports one as issues).
+ */
+export function address(text: string): AddressAtom {
+  const { pattern } = parseAddress(text);
+  if (!pattern) throw new Error('Not an address');
+  return addressAtomOf(printAddress(pattern.segments, pattern.subtree), pattern);
 }
 
 /** Whether `text` is an address in its canonical spelling (the printers write such a string as a bare word). */
