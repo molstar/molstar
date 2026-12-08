@@ -200,12 +200,14 @@ export function setRows(work: Work, op: SetRowsOp) {
   const column = value === undefined ? undefined : columnAt(value, path);
   if (!isColumn(column)) work.refuse('repr.patch.rows', 'No column there', path.length ? 'path' : 'key');
   // with a language, the values typed by the column's declaration (a plain list to its typed array)
-  const normalizer = where === 'params' ? work.normalizer : undefined;
-  const values = normalizer ? normalizer.column(d.kind, op.key, path, op.values as Value) : op.values;
+  const typed = where === 'params' ? work.normalizer?.column(d.kind, op.key, path, op.values as Value) : undefined;
+  const values = typed ?? op.values;
   if (!isColumn(values))
     work.refuse(
-      normalizer ? 'repr.patch.rows' : 'repr.patch.op',
-      normalizer ? "Values that do not fit the column's element type" : 'Values are a column',
+      typed === undefined ? 'repr.patch.op' : 'repr.patch.rows',
+      typed === undefined
+        ? 'Values are a column: no declared column types a plain list here'
+        : "Values that do not fit the column's element type",
       'values',
     );
   const type = columnType(column);

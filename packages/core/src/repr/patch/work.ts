@@ -146,8 +146,8 @@ const Twins = new WeakSet<Draft>();
 export interface Normalizer {
   node(node: Node): Node;
   value(kind: string, key: string, value: Value): Value;
-  /** A `set-rows`'s values, typed by the column declared at `path` inside the param's value. */
-  column(kind: string, key: string, path: readonly (string | number)[], value: Value): Value;
+  /** A `set-rows`'s values, typed by the column declared at `path` inside the param's value; undefined: none is. */
+  column(kind: string, key: string, path: readonly (string | number)[], value: Value): Value | undefined;
 }
 
 export const isUnder = (a: Address, prefix: Address) => a.length >= prefix.length && prefix.every((s, i) => a[i] === s);

@@ -77,7 +77,7 @@ function normalizerOf(language: Language, options: ValidateOptions): Normalizer 
       const p = spec?.params ? own(spec.params, key) : undefined;
       const t = p && columnSpecAt(p, path);
       // a category's missing values typed too: validation says where none is allowed, by row
-      return t ? normalizeValue({ ...t, missing: true }, v, { languages }) : v;
+      return t ? normalizeValue({ ...t, missing: true }, v, { languages }) : undefined;
     },
   };
 }

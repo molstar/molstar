@@ -108,6 +108,11 @@ describe('repr/patch: set-rows with a language', () => {
     expect(codes(set).map((c) => c[0])).toEqual(['repr.schema.param.type']);
     expect(codes(r)).toEqual(codes(set));
     expect(apply([rows('either', { from: 0, count: 1 }, categoryColumn(['c']))]).ok).toBe(true);
+    // a plain list where no column is declared: nothing types it
+    const listed = apply([rows('either', { from: 0, count: 1 }, ['c'])]);
+    expect(listed.ok ? [] : listed.issues.map((i) => [i.code, i.message])).toEqual([
+      ['repr.patch.op', 'Values are a column: no declared column types a plain list here'],
+    ]);
   });
 
   it("says in Changes the rows a key's columns were written at, unless the key changed whole", () => {
