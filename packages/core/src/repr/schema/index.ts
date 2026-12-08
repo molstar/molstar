@@ -42,13 +42,8 @@ export {
   normalizeValue,
   validateAndNormalize,
 } from './normalize.js';
-export {
-  refHint,
-  SchemaIssues,
-  typeName,
-  unionNodeMember,
-  type ValidateOptions,
-  validate,
-  validateChanges,
-  validateValue,
-} from './validate.js';
+export { unionNodeMember, type ValidateOptions } from './checker.js';
+export { SchemaIssues } from './issues.js';
+export { refHint, typeName } from './type-names.js';
+export { validate, validateValue } from './validate.js';
+export { validateChanges } from './validate-changes.js';
