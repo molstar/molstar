@@ -259,6 +259,21 @@ export function defsCases(): PatchCase[] {
       ),
     ),
     ok(
+      'an override an earlier op wrote follows a later rename in the same patch',
+      tree(),
+      [
+        { op: 'set', at: ['h', 'u'], key: 'set', value: set(op('set', { at: './a', key: 'label', value: 'x' })) },
+        rename(['defs', 'd', 'r', 'a'], 'a2'),
+      ],
+      tree({
+        d: def(
+          'd',
+          group('r', { exposes: { tip: at('./g/b') } }, group('g', undefined, leaf('b'), leaf('c')), leaf('a2')),
+        ),
+        uSet: set(op('set', { at: './a2', key: 'label', value: 'x' })),
+      }),
+    ),
+    ok(
       'a rename in a body no use names changes no use',
       tree({ uSet: set(op('set', { at: './a', key: 'label', value: 'x' })) }),
       [rename(['defs', 'd', 'r', 'g', 'c'], 'c2')],
