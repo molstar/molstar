@@ -137,6 +137,43 @@ describe('repr/patch: refs rewritten as they are spelled', () => {
   });
 });
 
+describe('repr/patch: an atom in a data form’s args, followed and undone', () => {
+  const ref = { name: 'r', type: 'ref', doc: 'A ref.' } as const;
+  const rename = (from: string, to: string): Patch => ({
+    ops: [{ op: 'move', at: [from], parent: [], place: { last: true }, rename: to }],
+  });
+  /** A form in a param (`extra`) and an anonymous data form child of a bag, each holding atoms in its args. */
+  const tree = (to: string, dangling: string) =>
+    doc(
+      box('a', undefined, leaf('x')),
+      box('m', undefined, leaf('x')),
+      box('r', { extra: { kind: 'f', args: [address(`/${to}/x`), address(dangling)] } }),
+      { kind: 'bag', id: 'g', children: [{ kind: 'item', args: [address(`/${to}/x`), address(dangling)] }] },
+    );
+  // the conformance language with `item` a data form whose args are refs (plain ref slots)
+  const PCD = { ...PC, kinds: { ...PC.kinds, item: { ...PC.kinds.item, data: { args: [ref], rest: true, max: 4 } } } };
+  const withData: ApplyOptions = { language: PCD, validate: { languages } };
+  for (const options of [{}, withData]) {
+    const w = 'language' in options ? 'with a language' : 'without a language';
+    it(`a move rewrites them, and its inverse gives the root back, ${w}`, () => {
+      const root = tree('a', '/zz');
+      const r = applied(root, rename('a', 'c'), options);
+      const at = (id: string) => r.root.children!.find((c) => c.id === id)!;
+      expect((at('r').params!.extra as Node).args).toEqual([address('/c/x'), address('/zz')]);
+      expect(at('g').children![0].args).toEqual([address('/c/x'), address('/zz')]);
+      const back = applied(r.root, r.inverse!, { ...options, ...r.inverseNeeds });
+      expect(hashNode(back.root)).toBe(hashNode(root));
+    });
+    it(`the inverse's move never drags an atom in args the move did not rewrite, ${w}`, () => {
+      // /c/x dangles; the move of /m to /c makes it name a node, and the move back would take it along
+      const root = tree('a', '/c/x');
+      const r = applied(root, rename('m', 'c'), { ...options, allowRebind: true });
+      const back = applied(r.root, r.inverse!, { ...options, ...r.inverseNeeds });
+      expect(hashNode(back.root)).toBe(hashNode(root));
+    });
+  }
+});
+
 describe('repr/patch: the inverse, with what it needs only', () => {
   const back = (written: Node, patch: Patch, options: ApplyOptions) => {
     const root = norm(written);

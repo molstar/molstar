@@ -163,6 +163,9 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
   };
 }
 
+/** The restoring entry of an anonymous node's refs: a replace of its addressed ancestor (no key is one). */
+const ReplaceKey = '\u0000replace';
+
 /** Whether a value may be a ref: a string (in a typed slot) or an address atom. */
 const isRefValue = (v: unknown): v is RefValue => typeof v === 'string' || isAddressAtom(v);
 
@@ -386,13 +389,18 @@ function restoringSets(
       for (const s of live.under(m.to)) {
         const h = s.holder;
         const key = siteKey(s.rel);
-        if (h.made || !h.origin || !h.oldAddress || h.byOp?.has(key)) continue;
+        if (h.made || !h.origin || h.byOp?.has(key)) continue;
+        // a node without an address (an anonymous child: a data form's args) is set back by a replace of its nearest
+        // ancestor that has one, with that ancestor as the old root has it
+        let owner: Draft | undefined = h;
+        while (owner && !owner.oldAddress) owner = owner.parent;
+        if (!owner?.oldAddress || owner.made) continue;
         let set = seen.get(h);
         if (!set) seen.set(h, (set = new Set()));
         const k = s.rel.join('\u0000');
         if (set.has(k)) continue;
         set.add(k);
-        put(h.oldAddress, key, {
+        put(owner.oldAddress, owner === h ? key : ReplaceKey, {
           pos: -1,
           sites: [{ value: s.value, run: s.run, step: s.step, expected: valueAt(h.origin, s.rel) }],
         });
@@ -410,6 +418,17 @@ function restoringSets(
     }
     // the inverse writes the key when an op of it restores the key or its node, or a set at its end does
     if (!off && entry.pos < 0) continue;
+    if (site === ReplaceKey) {
+      // an anonymous node's ref: its addressed ancestor made over as the old root has it, its refs judged there
+      const node = resolveAddress(before, at);
+      if (!off || !node) continue;
+      fixups.push({ op: 'replace', at, node });
+      oldPass.walkSubtree(node, (_tail, _rel, v, step) => {
+        const run = live.runOf(v);
+        if (run && !oldPass.names(run, step)) dangling = true;
+      });
+      continue;
+    }
     // no op sets a data form's args: the node is restored whole or not at all
     const { where, key } = keyOfSite(site);
     if (where === 'args') continue;
