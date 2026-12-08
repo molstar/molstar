@@ -352,7 +352,12 @@ export function checker(language: Language | undefined, options: ValidateOptions
         const member = (m: ParamType) => ((listItem = item), value(m, v));
         // a node is read by the member that takes its kind, its issues its own
         if (isNode(v) && t.of.some((m) => m.type === 'node')) {
-          const m = unionNodeMember(t.of, kindOf(v) ?? v.kind, resolve);
+          const kind = kindOf(v);
+          // a use whose def is found nowhere has no kind to read: its first slot checks it (and says why)
+          const m =
+            kind === undefined
+              ? t.of.find((x): x is Extract<ParamType, { type: 'node' }> => x.type === 'node')
+              : unionNodeMember(t.of, kind, resolve);
           if (m) return member(m);
           const kinds = t.of.flatMap((x) => (x.type === 'node' ? (x.kinds ?? []) : []));
           if (kinds.length && !t.of.some((x) => x.type === 'node' && !x.kinds))

@@ -75,6 +75,10 @@ export const SchemaIssues = defineIssues('repr.schema', {
     severity: 'error',
     description: "Uses nest past the language's bound (maxNesting)",
   },
+  'repr.schema.def.nodes': {
+    severity: 'error',
+    description: "A use's instances make more skeleton nodes than the language's bound (maxNodes): never a truncation",
+  },
   'repr.schema.def.unresolved': {
     severity: 'warning',
     description:

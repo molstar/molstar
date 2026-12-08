@@ -77,13 +77,20 @@ export const DefaultMaxNodes = 10_000_000;
 
 /** A language's bound on nested uses. */
 export const maxNestingOf = (d: DefinitionsSpec) => d.maxNesting ?? DefaultMaxNesting;
+/** A language's bound on nodes. */
+export const maxNodesOf = (d: DefinitionsSpec) => d.maxNodes ?? DefaultMaxNodes;
 
-/** Whether a param type holds an untyped record: `any`, a `map` of `any`, or a `record` with no fields. */
+/** The name a hole or an exposed step holds: its one positional value, a string (or a symbol's name). */
+export function nameOf(form: Node): string | undefined {
+  const a = form.args;
+  if (!a || a.length !== 1) return undefined;
+  const v = a[0];
+  return typeof v === 'string' ? v : isSym(v) ? v.name : undefined;
+}
+
+/** Whether a param type holds an untyped record: `any`, or a `map` of `any`. */
 const untypedRecord = (t: ParamType | undefined) =>
-  !!t &&
-  (t.type === 'any' ||
-    (t.type === 'map' && t.of.type === 'any') ||
-    (t.type === 'record' && Object.keys(t.fields).length === 0));
+  !!t && (t.type === 'any' || (t.type === 'map' && t.of.type === 'any'));
 
 /**
  * What is wrong with a language's definitions (`checkLanguage` reports each as `repr.schema.language.definitions`):
@@ -112,14 +119,15 @@ export function definitionsMisfits(language: Language): { readonly message: stri
   ] as const)
     if (v !== undefined && !(Number.isInteger(v) && v > 0)) bad(`${name} is a positive integer`);
   const field = (kind: string, key: string) => own(language.kinds, kind)?.params?.[key];
+  if (own(language.kinds, d.def)?.ids === 'forbidden') bad('A def is named by its id: its kind takes one', d.def);
   if (own(language.kinds, d.def) && !untypedRecord(field(d.def, d.keys.parameters)))
-    bad('A def declares its parameters: any, a map of any or a record with no fields', d.def, d.keys.parameters);
+    bad('A def declares its parameters: any or a map of any', d.def, d.keys.parameters);
   if (own(language.kinds, d.use)) {
     const def = field(d.use, d.keys.def);
     if (!def || def.type !== 'ref' || def.in !== undefined)
       bad('A use declares its def: a plain ref', d.use, d.keys.def);
     if (!untypedRecord(field(d.use, d.keys.with)))
-      bad('A use declares its arguments: any, a map of any or a record with no fields', d.use, d.keys.with);
+      bad('A use declares its arguments: any or a map of any', d.use, d.keys.with);
     const set = field(d.use, d.keys.set);
     if (!set || set.type !== 'node' || set.language !== `${language.id}${OverrideSuffix}`)
       bad(`A use declares its overrides: a node slot of ${language.id}${OverrideSuffix}`, d.use, d.keys.set);

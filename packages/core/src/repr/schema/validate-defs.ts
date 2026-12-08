@@ -16,7 +16,6 @@ import {
   isNode,
   isRecord,
   isReservedKey,
-  isSym,
   type Node,
   own,
   type Value,
@@ -28,12 +27,15 @@ import {
   bodyOf,
   type DefinitionsSpec,
   maxNestingOf,
+  maxNodesOf,
+  nameOf,
   parametersOf,
   paramSpecOf,
   typeFits,
 } from './definitions.js';
 import type { Fields, KindSpec, Language, ParamSpec, ParamType } from './language.js';
-import { Skeletons } from './skeleton.js';
+import { OpKinds, overrideLanguage } from './ops.js';
+import { type SkeletonNode, Skeletons } from './skeleton.js';
 import { typeName } from './type-names.js';
 
 /** The body a node is in: its def, its root, its parameters (undefined where one's shape is none), the root's address. */
@@ -65,6 +67,15 @@ export interface DefsChecker {
 
 const AnyType: ParamType = { type: 'any' };
 
+/** The code of an issue of a use's override. */
+const IssueCodes = {
+  surface: 'repr.schema.def.surface',
+  cycle: 'repr.schema.def.cycle',
+  reach: 'repr.schema.def.cycle',
+  nesting: 'repr.schema.def.nesting',
+  nodes: 'repr.schema.def.nodes',
+} as const;
+
 export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): DefsChecker {
   let skeletons: Skeletons | undefined;
   const sk = () => (skeletons ??= new Skeletons(lang, d, c.tree(), c.options.resolve));
@@ -77,10 +88,6 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     } finally {
       c.path.length = saved;
     }
-  };
-  const holeName = (v: Node): string | undefined => {
-    const a = v.args?.[0];
-    return typeof a === 'string' ? a : isSym(a) ? a.name : undefined;
   };
 
   function parameters(n: Node) {
@@ -151,13 +158,18 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
         else if (p.up > 0)
           c.report('repr.schema.def.outward', 'An exposed name stays inside the body', undefined, name);
       }
+      // read in the skeleton: an address it cannot read, or a node off a nested use's surface
+      const b = c.body();
+      const ds = b?.root === n ? sk().def(b.def) : undefined;
+      if (ds && typeof ds !== 'string')
+        for (const [name, message] of ds.exposeIssues) c.report('repr.schema.def.surface', message, undefined, name);
     });
   }
 
   function hole(t: ParamType, v: Node): boolean {
     // its own shape: a data form of one positional, the name
     c.node(lang, v, undefined, undefined);
-    const name = holeName(v);
+    const name = nameOf(v);
     if (name === undefined) return false;
     const b = c.body();
     if (!b) return c.report('repr.schema.def.hole_outside', "A hole outside a definition's body"), false;
@@ -251,7 +263,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
   /** An argument against its parameter: a hole of an enclosing def by its type, a ref by its place, else its value. */
   function arg(spec: ParamSpec, v: Value, holder: Address | undefined, inBody: boolean) {
     if (isNode(v) && v.kind === d.param) {
-      const name = holeName(v);
+      const name = nameOf(v);
       const b = c.body();
       if (!b || name === undefined || !b.params.has(name)) return void hole(AnyType, v);
       const outer = b.params.get(name);
@@ -289,6 +301,10 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     }
     const roleSpecs: Record<string, ParamSpec> = { ...declared };
     delete roleSpecs[d.keys.with];
+    const setSpec = roleSpecs[d.keys.set];
+    const setValue = role[d.keys.set];
+    delete roleSpecs[d.keys.set];
+    delete role[d.keys.set];
     // its `def` by its spelling here, by its place below (a relative one inside a body is refused whatever it names)
     const { [d.keys.def]: defSpec, ...restSpecs } = roleSpecs;
     const { [d.keys.def]: defValue, ...restValues } = role;
@@ -315,6 +331,8 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
       ),
     );
     const found = sk().defOf(n, holder, inBody);
+    const ds = 'def' in found ? sk().def(found.def) : undefined;
+    overrides(setSpec, setValue, holder, ds && typeof ds !== 'string' ? { ...ds.root, id: n.id } : undefined);
     if (!('def' in found)) {
       const where = ['params', d.keys.def];
       if (found.problem === 'outward')
@@ -335,9 +353,27 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
         c.report('repr.schema.def.unresolved', 'Its definition is found nowhere', undefined, ...where);
       return;
     }
-    const ds = sk().def(found.def);
     if (ds === 'cycle')
       return c.report('repr.schema.def.cycle', 'Its definition uses itself', undefined, 'params', d.keys.def);
+    // a def that only reaches a cycle: said once, at a use outside every body, never at each use on the way
+    if (ds === 'reach')
+      return inBody
+        ? undefined
+        : c.report(
+            'repr.schema.def.cycle',
+            'Its definition reaches a cycle of definitions',
+            undefined,
+            'params',
+            d.keys.def,
+          );
+    if (ds === 'nodes')
+      return c.report(
+        'repr.schema.def.nodes',
+        'Its instances make more nodes than the bound',
+        `at most ${maxNodesOf(d)}`,
+        'params',
+        d.keys.def,
+      );
     if (ds === 'nesting')
       return c.report(
         'repr.schema.def.nesting',
@@ -346,7 +382,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
         'params',
         d.keys.def,
       );
-    if (ds === 'body') return; // said at the def
+    if (ds === 'body' || ds === undefined) return; // said at the def
     const kind = ds.root.kind;
     const rootSpec = own(lang.kinds, kind);
     if (rootSpec) {
@@ -360,11 +396,81 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
       at(['params'], () => c.fields(specs, other, 'param', lang.id, open));
     }
     args(n, found.def, holder, inBody);
-    const set = n.params ? own(n.params, d.keys.set) : undefined;
-    if (isNode(set))
-      sk().place(n, holder, inBody, undefined, undefined, (index, key, message) =>
-        c.report('repr.schema.def.surface', message, undefined, 'params', d.keys.set, 'children', index, 'params', key),
+    if (isNode(setValue))
+      sk().place(n, holder, inBody, undefined, (index, key, issue, message) =>
+        c.report(
+          IssueCodes[issue],
+          message,
+          issue === 'nodes' ? `at most ${maxNodesOf(d)}` : undefined,
+          'params',
+          d.keys.set,
+          'children',
+          index,
+          'params',
+          key,
+        ),
       );
+  }
+
+  /** A use's address of a node its op writes (`at` or `parent`), from the instance before the `set`; or none. */
+  function opHolder(op: Node, key: string, holder: Address | undefined, inst: SkeletonNode | undefined) {
+    const text = op.params ? own(op.params, key) : undefined;
+    const p = typeof text === 'string' || isAddressAtom(text) ? addressValue(String(text)) : undefined;
+    if (!holder || !p || p.up !== 0) return undefined;
+    if (p.segments.every((x) => typeof x === 'string')) return [...holder, ...(p.segments as string[])];
+    const t = inst && sk().target(inst, p);
+    return t && 'path' in t ? [...holder, ...t.path] : undefined;
+  }
+
+  /**
+   * A use's overrides (_spec/schema.md "Parameters inside a body"): the patch and its ops by the override language,
+   * their values and embedded nodes by this one, each at the node it writes (holes in a body's parameters, relative
+   * refs kept inside the body).
+   */
+  function overrides(
+    spec: ParamSpec | undefined,
+    set: Value | undefined,
+    holder: Address | undefined,
+    inst?: SkeletonNode,
+  ) {
+    if (set === undefined) return;
+    at(['params', d.keys.set], () => {
+      if (!isNode(set) || !spec) {
+        if (spec) c.value(spec, set);
+        return;
+      }
+      const o = overrideLanguage(lang);
+      if (set.kind !== 'patch') return c.report('repr.schema.slot.kind', 'Not a kind this slot takes', 'patch', 'kind');
+      if (set.id !== undefined) c.report('repr.schema.id.forbidden', 'patch takes no id', undefined, 'id');
+      at(['params'], () => c.fields({}, set.params ?? {}, 'param', o.id));
+      (set.children ?? []).forEach((op, i) =>
+        at(['children', i], () => {
+          const kind = own(o.kinds, op.kind);
+          if (!kind || op.kind === 'patch')
+            return c.report('repr.schema.kind.unknown', `Not a kind of ${o.id}`, OpKinds.join(', '), 'kind');
+          if (op.id !== undefined) c.report('repr.schema.id.forbidden', `${op.kind} takes no id`, undefined, 'id');
+          op.children?.forEach((_, j) =>
+            c.report('repr.schema.parent.invalid', 'An op holds no children', undefined, 'children', j, 'kind'),
+          );
+          const params = op.params ?? {};
+          const specs: Record<string, ParamSpec> = { ...kind.params };
+          const rest: Record<string, Value> = { ...params };
+          const value = own(params, 'value');
+          const node = own(params, 'node');
+          if (value !== undefined) delete specs.value, delete rest.value;
+          if (isNode(node)) delete specs.node, delete rest.node;
+          at(['params'], () => c.fields(specs, rest, 'param', o.id));
+          if (value !== undefined) c.at(['params', 'value'], opHolder(op, 'at', holder, inst), () => scan(value));
+          if (isNode(node)) {
+            const base = opHolder(op, op.kind === 'insert' ? 'parent' : 'at', holder, inst);
+            const a =
+              base &&
+              (op.kind === 'insert' ? node.id !== undefined && IdPattern.test(node.id) && [...base, node.id] : base);
+            c.at(['params', 'node'], undefined, () => c.node(lang, node, undefined, a || undefined));
+          }
+        }),
+      );
+    });
   }
 
   return { def, parameters, use, exposes, hole, scan, relativeRef, kindOf };

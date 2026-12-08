@@ -8,6 +8,7 @@
 // and the child lists a change touched, never the rest of the tree.
 
 import { type Issue, type Node, own, type TreePath } from '../tree/index.js';
+import { isUnder } from '../tree/address.js';
 import { childIndex } from '../tree/select.js';
 import type { Changes } from './changes.js';
 import { checker, extensionNode, foreignKey, type ValidateOptions } from './checker.js';
@@ -37,8 +38,6 @@ function locate(root: Node, address: readonly string[]): Located | undefined {
 }
 
 const addressKey = (a: readonly string[]) => a.join('/');
-const isUnder = (a: readonly string[], prefix: readonly string[]) =>
-  a.length >= prefix.length && prefix.every((s, i) => a[i] === s);
 
 /**
  * The issues a change introduced, and only those (_spec/patches.md "Patches", Validation). `root` is the new root,

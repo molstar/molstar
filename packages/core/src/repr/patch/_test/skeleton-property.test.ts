@@ -130,14 +130,13 @@ function check(seed: number) {
     if (r.ok) state = r.root;
   }
   const whole = applyPatch(root, { ops });
-  const s = plainSkeleton(root);
-  const failed = dryRunIds(s, ops);
+  const dry = dryRunIds(plainSkeleton(root), ops);
   if (whole.ok) {
-    expect(failed, `seed ${seed}: the dry run refused an op applyPatch applied`).toBeUndefined();
-    expect(skeletonShape(s), `seed ${seed}`).toBe(shape(whole.root));
+    expect(typeof dry, `seed ${seed}: the dry run refused an op applyPatch applied`).toBe('object');
+    expect(skeletonShape(dry as SkeletonNode), `seed ${seed}`).toBe(shape(whole.root));
   } else {
     const index = whole.issues.find((i) => i.severity === 'error')?.path?.[1];
-    expect(failed, `seed ${seed}: ${whole.issues.map((i) => i.code).join()}`).toBe(index);
+    expect(dry, `seed ${seed}: ${whole.issues.map((i) => i.code).join()}`).toBe(index);
   }
   return whole.ok;
 }

@@ -53,10 +53,11 @@ it by address, with arguments by name and overrides. The surface and the exposed
   `maxNodes` (10^7). Absent: no definitions. Why: no word of `repr`'s sits in a language's tree.
 - **`checkLanguage` checks them** (`repr.schema.language.definitions`): the three kinds are the language's, the exposed
   step a word that is no kind of it, no kind, form or key named twice, the keys ids, the bounds positive integers; the
-  def kind declares `parameters` and the use kind `with` as untyped records (`any`, a `map` of `any`, a `record` with no
-  fields), the use kind `def` as a plain `ref` and `set` as a `node` slot of `<language id>.override`; the hole is a
-  data form of one positional value, its name, a `string`. Why untyped: parameters and arguments are read as data and
-  typed by validation, so a text reads alike with and without its library.
+  def kind takes an id and declares `parameters`, and the use kind `with`, as untyped records (`any` or a `map` of
+  `any`: a `record` would make every name it lacks an unknown param), the use kind `def` as a plain `ref` and `set` as a
+  `node` slot of `<language id>.override`; the hole is a data form of one positional value, its name, a `string`. Why
+  untyped: parameters and arguments are read as data and typed by validation, so a text reads alike with and without its
+  library.
 - **A def**: its id its name. Its `parameters` a record from a name (an id) to a param type as data (a symbol is its
   name, a `doc` optional), each checked as a language's param is (`repr.schema.def.parameter`; a default not of its type
   `repr.schema.def.default`; required or defaulted, never both). It holds one child, the **body root**, with an id (else
@@ -71,15 +72,24 @@ it by address, with arguments by name and overrides. The surface and the exposed
 - **A use is read as its def root's kind**: its parent rule, a kind-typed slot and a union's node member read that kind;
   its params other than the definition keys are the root kind's, a param the chain's roots write no longer required of
   it; its id is its own kind's rule. It has no children (`repr.schema.parent.invalid`): its content is its overrides. A
-  chain (a body root that is a use) is followed: a def reached again is `repr.schema.def.cycle`, nesting past
-  `maxNesting` `repr.schema.def.nesting`. Why: a use fits wherever its instance would.
+  chain (a body root that is a use) is followed: a def reached again is `repr.schema.def.cycle` at the uses of the
+  cycle's defs; a def that only reaches a cycle is said once, at a use outside every body, never at each use on the way;
+  nesting past `maxNesting` is `repr.schema.def.nesting`. Why: a use fits wherever its instance would, and one cycle is
+  one mistake.
 - **The instance skeleton** (internal): a def's body as ids and kinds, its chain followed, the uses inside it placed as
-  their instances, each use's `set` dry-run over ids, holes left unfilled; built once a def a validation. Its dry run is
-  the patch work's on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent missing, the root
-  removed or moved, an id missing, malformed or taken, a place naming no sibling, a move under itself, a parent with an
-  id-less child), and under an override an op that names no node is skipped. Why: validation, refs through uses and
-  expansion read one structure, and a dry run that disagreed with the apply would judge an override against ids it never
-  has.
+  their instances, each use's `set` dry-run over ids, holes left unfilled; built once a def a validation (or a
+  selection), the resolver asked once an address. It is immutable and shared: a use with no `set` places its def's
+  skeleton by reference, a `set` copies only the paths its ops change, an exposed name is an id path from its instance's
+  root, rewritten by a move as a ref is. The nodes made are counted against `maxNodes`: past it the use is
+  `repr.schema.def.nodes`, an error, never a truncation. Why: a doubling of uses would otherwise cost its placed nodes
+  (2^n), and a holder of a large document cannot be made to build them to read it.
+- **The dry run** is the patch work's on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent
+  missing, the root removed or moved, an id missing, malformed or taken, a place naming no sibling, a move under itself,
+  a parent with an id-less child), on trees whose siblings' ids are unique (validation holds them so; a resolver's defs
+  are never validated), and under an override an op that names no node is skipped. A use a `set` inserts is placed as
+  any use: a cycle, nesting or node bound it meets is said at the op and is its instance's. Why: validation, refs
+  through uses and expansion read one structure, and a dry run that disagreed with the apply would judge an override
+  against ids it never has.
 - **The ops' shapes** (`Op` and its eight, the patch language's kinds as data) are declared in `schema` with an ids-only
   reader of a patch tree, and re-exported by `repr/patch`, which applies them; the **override patch language**
   (`<language id>.override`: the patch language's kinds, `at` and `parent` relative to an instance's root, no `base` or
@@ -90,6 +100,10 @@ it by address, with arguments by name and overrides. The surface and the exposed
   the ref index's, or a walk's; a use in a slot by its holder's address), then, for each use inside another def's body,
   that def's, each use once, to `maxNesting` levels. Why: what re-checks or recomputes after an edit of a def costs its
   uses, never the tree.
+- **A use's overrides** are a patch of the override language, its ops checked by that language; an op's value and an
+  embedded node are read in the use's body, at the node the op writes (the use's address, then the op's ids): holes by
+  the enclosing def's parameters (`repr.schema.def.hole_outside` outside every body), relative refs kept inside the
+  body.
 - **Changes**: `validateChanges` checks a use whose keys changed whole, a def's changed `parameters` and a body root's
   changed `exposes` by their role, and a node made inside a body with that body's parameters.
 

@@ -8,13 +8,22 @@
 // def): the exposed step's resolver for selection, a ref's id path past a use resolved by its def's skeleton (on the
 // surface only), and the uses a def's edit reaches, transitively, from the direct referrers a caller gives.
 
-import { type Address, type FormResolver, type Issue, isNode, issueOf, type Node, type Value } from '../tree/index.js';
+import {
+  type Address,
+  type FormResolver,
+  type Issue,
+  isNode,
+  issueOf,
+  type Node,
+  TreeIssues,
+  type Value,
+} from '../tree/index.js';
 import { childById } from '../tree/select.js';
 import type { DefResolver } from './definitions.js';
-import { maxNestingOf } from './definitions.js';
+import { maxNestingOf, nameOf } from './definitions.js';
 import { SchemaIssues } from './issues.js';
 import type { Language } from './language.js';
-import { childOf, exposedName, idsOf, onSurface, pathTo, type SkeletonNode, Skeletons, under } from './skeleton.js';
+import { findPath, idsOf, onSurface, type SkeletonNode, Skeletons } from './skeleton.js';
 
 /** What one exposed step names, a use at a time: the use's address, the name, and the node's ids below the use. */
 export interface ExposedTarget {
@@ -44,42 +53,61 @@ function slotUses(n: Node, use: string): Node[] {
  * The resolver of a language's exposed step (`(<exposed> <name>)`, `SelectOptions.resolvers`, by the language's
  * `definitions.exposed`): on a use, or on a node holding one use in a slot (`/host/(exposed tip)`), the node its def
  * exposes under the name. Its result is `{ kind: 'other', type: 'exposed', value }`, `value` one `ExposedTarget` a
- * matched use: the step ends an address (a step after it is `repr.tree.address.resolver`). A name the def does not
- * expose, or a node that is no use and holds none, is `repr.schema.def.surface`; a use whose def is found nowhere
- * `repr.schema.def.unresolved`, a warning, and no target.
+ * matched use: the step ends an address (a step after it is `repr.tree.address.resolver`). A matched node that is no
+ * use and holds none is passed over (`repr.schema.def.surface` when every one is); a name the def does not expose is
+ * `repr.schema.def.surface`; a slot's use naming its def by a relative address `repr.tree.address.relative`; a use
+ * whose def is found nowhere `repr.schema.def.unresolved`, a warning, and no target. One selection's steps share the
+ * defs' skeletons (by the tree's root).
  */
 export function exposedResolver(language: Language, resolve?: DefResolver): FormResolver {
+  const shared = new WeakMap<Node, Skeletons>();
   return (input) => {
     const d = language.definitions;
     const fail = (code: 'repr.schema.def.surface' | 'repr.schema.def.unresolved', message: string): Issue =>
       issueOf(SchemaIssues, code, message);
     if (!d) return { issues: [fail('repr.schema.def.surface', 'The language has no definitions')] };
-    const name = exposedName(input.form);
+    const name = nameOf(input.form);
     if (name === undefined) return { issues: [fail('repr.schema.def.surface', 'An exposed step names one name')] };
     if (input.prefix.kind !== 'nodes')
       return { issues: [fail('repr.schema.def.surface', 'An exposed step follows a use')] };
-    const skeletons = new Skeletons(language, d, input.root, resolve);
+    let skeletons = shared.get(input.root);
+    if (!skeletons) shared.set(input.root, (skeletons = new Skeletons(language, d, input.root, resolve)));
     const value: ExposedTarget[] = [];
     const issues: Issue[] = [];
+    let uses = 0;
     for (const m of input.prefix.matches) {
       const at = idsOf(m.address);
       const holds = m.node.kind === d.use ? [m.node] : slotUses(m.node, d.use);
-      if (holds.length !== 1 || !at)
-        return { issues: [fail('repr.schema.def.surface', 'An exposed step follows a use, or a node holding one')] };
+      if (holds.length !== 1 || !at) continue;
+      uses++;
       const use = holds[0];
-      // a use in a slot has no address: its def is read from the root only
-      const inst = skeletons.place(use, use === m.node ? at : undefined, false, undefined);
+      // a use in a slot has no address: a relative def there has no holder
+      const holder = use === m.node ? at : undefined;
+      const found = skeletons.defOf(use, holder, false);
+      if ('problem' in found && found.problem === 'relative')
+        return {
+          issues: [
+            issueOf(
+              TreeIssues,
+              'repr.tree.address.relative',
+              'A relative address in content with no address has no holder',
+            ),
+          ],
+        };
+      const inst = skeletons.place(use, holder, false);
       if (typeof inst === 'string')
         return { issues: [fail('repr.schema.def.surface', `The use's definition has no instance (${inst})`)] };
       if (inst.unresolved) {
         issues.push(fail('repr.schema.def.unresolved', "The use's definition is found nowhere"));
         continue;
       }
-      const e = inst.instance!.exposes.get(name);
-      const path = e && under(inst, e) ? pathTo(inst, e) : undefined;
-      if (!path) return { issues: [fail('repr.schema.def.surface', 'Not a name the definition exposes')] };
-      value.push({ at, name, path });
+      if (!inst.instance?.exposes.has(name))
+        return { issues: [fail('repr.schema.def.surface', 'Not a name the definition exposes')] };
+      const path = inst.instance.exposes.get(name);
+      if (path && findPath(inst, path)) value.push({ at, name, path });
     }
+    if (!uses)
+      return { issues: [fail('repr.schema.def.surface', 'An exposed step follows a use, or a node holding one')] };
     return { result: { kind: 'other', type: 'exposed', value }, ...(issues.length ? { issues } : {}) };
   };
 }
@@ -113,12 +141,12 @@ export function throughUses(
     if (d && n.kind === d.use && i > 0) {
       const use = address.slice(0, i);
       const s = skeletons ?? new Skeletons(language, d, root, resolve);
-      const inst = s.place(n, use, false, undefined);
+      const inst = s.place(n, use, false);
       if (typeof inst === 'string' || inst.unresolved) return { kind: 'none' };
-      let x: SkeletonNode | undefined = inst;
-      for (let j = i; j < address.length && x; j++) x = childOf(x, address[j]);
+      const path = address.slice(i);
+      const x = findPath(inst, path);
       if (!x) return { kind: 'none' };
-      return onSurface(inst, x) ? { kind: 'instance', use, path: address.slice(i), node: x } : { kind: 'surface', use };
+      return onSurface(inst, path) ? { kind: 'instance', use, path, node: x } : { kind: 'surface', use };
     }
     n = childById(n, address[i]);
     if (!n) return { kind: 'none' };

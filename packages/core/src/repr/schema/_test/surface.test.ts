@@ -32,8 +32,8 @@ const g = n(
 );
 /** h: r → x, a use of g. */
 const h = n('def', 'h', undefined, n('group', 'r', undefined, use('x', 'g')));
-/** k: a chain on g, exposing deep → ./c/f and tip again → ./e (the outer's wins). */
-const k = n('def', 'k', undefined, use('r', 'g', { exposes: { deep: address('./c/f') } }));
+/** k: a chain on g, exposing deep → ./e; k2 exposing tip again → ./e (the outer's wins). */
+const k = n('def', 'k', undefined, use('r', 'g', { exposes: { deep: address('./e') } }));
 const k2 = n('def', 'k2', undefined, use('r', 'g', { exposes: { tip: address('./e') } }));
 const defs = [g, h, k, k2];
 
@@ -101,7 +101,7 @@ describe('repr/schema: a use’s set on the surface', () => {
   it("of a chain: the inner def's names inherited, the outer's own added and winning", () => {
     expect(setOn('k', op('set', { at: './(exposed tip)', key: 'radius', value: 2 }))).toEqual([]);
     expect(setOn('k', op('set', { at: './(exposed deep)', key: 'radius', value: 2 }))).toEqual([]);
-    expect(setOn('k', op('set', { at: './c/f', key: 'radius', value: 2 }))).toEqual([]);
+    expect(setOn('k', op('set', { at: './c/f', key: 'radius', value: 2 }))).toEqual([S(0)]);
     const tree = doc(defs, use('u', 'k2'));
     const sel = selectAddress(tree, '/u/(exposed tip)', { limit: 10, resolvers: { exposed: exposedResolver(Lab) } });
     expect(sel.result?.value).toEqual([{ at: ['u'], name: 'tip', path: ['e'] }]);

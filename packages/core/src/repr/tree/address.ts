@@ -103,6 +103,10 @@ export const OperatorKinds: ReadonlySet<string> = new Set(['=', '!=', '<', '<=',
 /** Whether a form's head is a kind or an operator symbol. */
 const isHead = (head: string) => KindPattern.test(head) || OperatorKinds.has(head);
 
+/** Whether an address is `prefix` or below it, by ids. */
+export const isUnder = (a: Address, prefix: Address): boolean =>
+  a.length >= prefix.length && prefix.every((s, i) => a[i] === s);
+
 /**
  * Whether a pattern is only ids from the root: it then names at most one node (or one subtree), found in O(depth ×
  * fan-out). An unresolved relative pattern is not: it names nothing until resolved against its holder.
