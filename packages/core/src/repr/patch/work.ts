@@ -24,6 +24,7 @@ import {
   KindPattern,
   MaxDepth,
   type Node,
+  nodesEqual,
   own,
   type Params,
   printAddress,
@@ -38,8 +39,8 @@ import {
 } from '../tree/index.js';
 import { childIndex } from '../tree/select.js';
 import { isAtomObject } from '../tree/values.js';
-import { type Op, type PatchCode, PatchIssues, type Place, type Where } from './patch.js';
-import { getIn, remarkChanges } from './remark-ops.js';
+import { type Op, type PatchCode, PatchIssues, type Place, type RemarkOp, type Where } from './patch.js';
+import { getIn, nodeRemarkOps, remarkChanges } from './remark-ops.js';
 
 /** A node of the draft. Its unchanged parts are read from `base`; `kids` is materialized on first use. */
 export interface Draft {
@@ -553,6 +554,13 @@ export class Work {
     const n = this.normalizer ? this.normalizer.node(node) : node;
     const old = this.finalize(d);
     if (sameRevision(n, old)) return; // equal by both hashes: keeps the old object
+    if (nodesEqual(n, old)) {
+      // other in remarks only: the node stays itself, its remarks (and those below it) set by remark ops
+      const ops: RemarkOp[] = [];
+      nodeRemarkOps(old, n, at, [], ops);
+      for (const op of ops) this.remark(op.at, op.path, op.remarks);
+      return;
+    }
     this.push({ op: 'replace', at, node: old }, { kind: 'node', draft: d });
     const next = draftOf(n, d.origin, d.oldAddress, true, d.parent);
     next.relocated = d.relocated;

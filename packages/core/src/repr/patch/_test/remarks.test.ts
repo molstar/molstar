@@ -65,7 +65,38 @@ describe('repr/patch: no change is decided by revision', () => {
     const next: Node = { kind: 'item', id: 'a', params: { v: 1 }, remarks: [note('r')] };
     const r = applyPatch(root, { ops: [{ op: 'replace', at: ['a'], node: next }] });
     expect(r.ok && r.changed).toBe(true);
-    if (r.ok) expect(r.root.children![0]).toBe(next);
+    if (r.ok) expect(revisionOf(r.root.children![0])).toBe(revisionOf(next));
+    // the node stays itself: its remarks set, nothing made (Changes.remarks only)
+    if (r.ok)
+      expect(r.changes).toEqual({
+        made: [],
+        params: [],
+        children: [],
+        removed: [],
+        moved: [],
+        remarks: [{ at: ['a'] }],
+      });
+    // with remarks below it too: a slot's node and an anonymous child
+    const deep: Node = { kind: 'item', id: 'a', params: { v: slot() }, children: [{ kind: 'x' }] };
+    const deeper: Node = { ...deep, params: { v: slot([note('s')]) }, children: [{ kind: 'x', remarks: [note('c')] }] };
+    const r2 = applyPatch({ kind: 'doc', children: [deep] }, { ops: [{ op: 'replace', at: ['a'], node: deeper }] });
+    expect(r2.ok && r2.changes).toEqual({
+      made: [],
+      params: [],
+      children: [],
+      removed: [],
+      moved: [],
+      remarks: [
+        { at: ['a'], path: ['params', 'v'] },
+        { at: ['a'], path: ['children', 0] },
+      ],
+    });
+    if (r2.ok) {
+      expect(r2.revision).toBe(revisionOf({ kind: 'doc', children: [deeper] }));
+      expect(applyPatch(r2.root, r2.inverse!).ok && revisionOf(applyPatch(r2.root, r2.inverse!).root as Node)).toBe(
+        revisionOf({ kind: 'doc', children: [deep] }),
+      );
+    }
     const same = applyPatch(r.ok ? r.root : root, { ops: [{ op: 'replace', at: ['a'], node: { ...next } }] });
     expect(same.ok && !same.changed).toBe(true);
   });
