@@ -38,7 +38,37 @@ export interface Node {
   readonly children?: readonly Node[];
   /** A data form's positional values, in order; a node with `args` has no id and no children. */
   readonly args?: readonly Value[];
+  /**
+   * Comments and a tool's data (_spec/README.md "The tree", Remarks): kept by every spelling and op, outside the
+   * meaning hash (`hashNode`) and inside the remark hash (`hashRemarks`); never validated, never normalized.
+   */
+  readonly remarks?: readonly Remark[];
 }
+
+/** A comment or a tool's data on a node, at an anchor. */
+export interface Remark {
+  /** A word, as a kind is: `comment` is the text spellings' `;`; any other is a tool's (`editor`, `ext:layout`). */
+  readonly type: string;
+  /** A comment's text, lines joined by `\n`. */
+  readonly text?: string;
+  /** A tool's data: any value, kept, never validated (an address atom here is data, never a ref). */
+  readonly data?: ValueRecord;
+  readonly at: RemarkAnchor;
+}
+
+/**
+ * Where a remark sits: before the node's own form (`head`), after its last item (`tail`), before a param or a custom
+ * key (`{ key, where? }`, params by default) or before a data form's positional value (`{ arg }`). An anchor stays as
+ * written: one whose key is unset or whose arg is gone is printed at the tail.
+ */
+export type RemarkAnchor =
+  | 'head'
+  | 'tail'
+  | { readonly key: string; readonly where?: 'params' | 'custom' }
+  | { readonly arg: number };
+
+/** The remark type `comment`: the text spellings' `;` lines. */
+export const CommentRemark = 'comment';
 
 /**
  * A kind is a word, optionally in a namespace (`ext:track`), so it is a symbol in the S-expression spelling. The
@@ -85,6 +115,47 @@ export function assertPrintable(node: Node): void {
   if (node.custom) assertKeys(node.custom);
   if (node.args !== undefined && (node.id !== undefined || node.children !== undefined))
     throw new Error('A data form (a node with args) has no id and no children');
+  if (node.remarks !== undefined) {
+    if (!Array.isArray(node.remarks)) throw new Error('A node\'s remarks are a list');
+    for (const r of node.remarks) {
+      const why = remarkMisfit(r);
+      if (why) throw new Error(`A remark is malformed: ${why}`);
+    }
+  }
+}
+
+/** Why a value is not a remark (its shape: a type word, a string text, a record of data, an anchor), or undefined. */
+export function remarkMisfit(r: unknown): string | undefined {
+  if (!isPlainObject(r) || 'kind' in r) return 'not an object';
+  const { type, text, data, at } = r as Partial<Remark>;
+  for (const key of Object.keys(r)) if (!RemarkKeys.has(key)) return `${key} is no remark key`;
+  if (typeof type !== 'string' || !KindPattern.test(type)) return 'its type is not a word';
+  if (text !== undefined && typeof text !== 'string') return 'its text is not a string';
+  if (data !== undefined) {
+    if (!isRecord(data)) return 'its data is not a record';
+    if (Object.keys(data).some(isReservedKey)) return 'its data has a reserved key';
+  }
+  return anchorMisfit(at);
+}
+
+const RemarkKeys = new Set(['type', 'text', 'data', 'at']);
+
+/** Why a value is not a remark's anchor, or undefined. */
+export function anchorMisfit(at: unknown): string | undefined {
+  if (at === 'head' || at === 'tail') return undefined;
+  if (typeof at !== 'object' || at === null || Array.isArray(at)) return 'its anchor is head, tail, {key} or {arg}';
+  const keys = Object.keys(at);
+  const a = at as { key?: unknown; where?: unknown; arg?: unknown };
+  if (keys.length === 1 && keys[0] === 'arg')
+    return Number.isInteger(a.arg) && (a.arg as number) >= 0 ? undefined : 'an {arg} anchor is an index';
+  const where = a.where;
+  if (
+    typeof a.key === 'string' &&
+    keys.every((k) => k === 'key' || k === 'where') &&
+    (where === undefined || where === 'params' || where === 'custom')
+  )
+    return undefined;
+  return 'its anchor is head, tail, {key, where?} or {arg}';
 }
 
 export function assertKeys(record: ValueRecord): void {
