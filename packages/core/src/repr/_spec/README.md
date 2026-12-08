@@ -400,7 +400,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     a step that no longer applies (its target gone, its sibling renamed, its own move refused) is the step's to report,
     never a refusal of the edit that caused it. `place.after` (a bare sibling id) is not rewritten. Without a language a
     stored patch's atoms are refs too (its strings are not), and with no target language to run its steps they resolve
-    against the spec's root.
+    against the spec's root: an atom naming a node its own earlier op inserts dangles without a language (refused unless
+    `allowDangling`) and is accepted with one, and merge's dependencies read it the same way.
   - **The ref index** (`patch/refs.ts`, internal): `RefIndex` answers `under(prefix)` and `dangling()`; this one is on
     plain `Map`s, cached per root, language (or none: atoms only) and options. A site is keyed in its node by where it
     is: a param's key, custom data's and a data form's args' marked apart (`siteKey`), so a set, an unset and a rewrite

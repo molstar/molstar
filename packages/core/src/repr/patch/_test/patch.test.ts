@@ -209,6 +209,26 @@ describe('repr/patch: a rewrite no key names, in Changes', () => {
   });
 });
 
+describe('repr/patch: a stored patch’s atoms with and without a language', () => {
+  // a step that inserts /n and sets an atom naming it: over its own dry run with a language, over the root without
+  const step = patchToNode({
+    ops: [
+      { op: 'insert', parent: [], place: { last: true }, node: { kind: 'box', id: 'n' } },
+      { op: 'set', at: ['n'], key: 'note', value: address('/n'), where: 'custom' },
+    ],
+  });
+  const root = doc(box('a'));
+  const write: Patch = { ops: [{ op: 'set', at: ['a'], key: 'step', value: step }] };
+  it('with a language its atom names the node its own earlier op inserts: accepted', () => {
+    expect(applyPatch(root, write, lang).ok).toBe(true);
+  });
+  it('without one it resolves against the root: dangling, refused unless allowed', () => {
+    const r = applyPatch(root, write);
+    expect(!r.ok && r.issues.map((i) => i.code)).toEqual(['repr.patch.dangling']);
+    expect(applyPatch(root, write, { allowDangling: true }).ok).toBe(true);
+  });
+});
+
 describe('repr/patch: the inverse, with what it needs only', () => {
   const back = (written: Node, patch: Patch, options: ApplyOptions) => {
     const root = norm(written);
