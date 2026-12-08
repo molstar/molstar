@@ -26,12 +26,14 @@ import {
 import { defineLanguage } from '../../schema/check.js';
 import {
   type Address,
+  type AddressAtom,
   address,
   hashNode,
   type Node,
   printAddress,
   type Remark,
   remarksEqual,
+  resolveAddress,
   type Value,
   valuesEqual,
 } from '../../tree/index.js';
@@ -412,10 +414,16 @@ function oracle(before: Node, after: Node, language: boolean): { must: Set<strin
       else if (was.node.id !== x.node.id) must.add(`rename ${printAddress(x.at)} ${printAddress(was.at)}  `);
     }
     if (!kept(uid)) continue;
-    const value = (['label', 'cols'] as const).filter((k) => !valuesEqual(was!.node.params?.[k], x.node.params?.[k]));
+    const value: string[] = (['label', 'cols'] as const).filter(
+      (k) => !valuesEqual(was!.node.params?.[k], x.node.params?.[k]),
+    );
+    const link = x.node.params?.link as AddressAtom | undefined;
+    if (!valuesEqual(was!.node.params?.link, link)) {
+      // a rewritten ref that names no node now (its target removed after the move) is a value change
+      if (link && !resolveAddress(after, link.pattern.segments as Address)) value.push('link');
+      else must.add(`relink ${printAddress(x.at)}  params link`);
+    }
     if (value.length) must.add(`value ${printAddress(x.at)}  params ${value.sort().join(',')}`);
-    if (!valuesEqual(was!.node.params?.link, x.node.params?.link))
-      must.add(`relink ${printAddress(x.at)}  params link`);
     if (!remarksEqual(was!.node.remarks, x.node.remarks)) must.add(`remark ${printAddress(x.at)}   `);
     // the kept children's relative order
     const keptKids = (s: Seen) =>

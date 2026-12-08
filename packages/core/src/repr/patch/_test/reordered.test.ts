@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { type ApplyOptions, applyPatch, type Patch, patchLanguage } from '../../patch.js';
 import { normalize } from '../../schema/index.js';
-import type { Node } from '../../tree/index.js';
+import { address, type Node } from '../../tree/index.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
 
 const leaf = (id: string, params?: Node['params']): Node => ({ kind: 'leaf', id, ...(params ? { params } : {}) });
@@ -137,6 +137,19 @@ describe('repr/patch: ParamChange.rewritten', () => {
     expect(after.changes.params).toEqual([{ at: ['r'], keys: ['link'], where: 'params' }]);
     const both = applied(root(), { ops: [label, move] }, lang);
     expect(both.changes.params).toEqual([{ at: ['r'], keys: ['label', 'link'], where: 'params', rewritten: ['link'] }]);
+  });
+
+  it('a ref rewritten to a node then removed is no rewrite: it names nothing now', () => {
+    const tree = doc(box('a', undefined, leaf('x')), box('q', undefined), box('b', { link: address('/a/x') }));
+    const ops = [
+      { op: 'move', at: ['a', 'x'], parent: ['q'], place: { last: true } },
+      { op: 'remove', at: ['q', 'x'] },
+    ] as const;
+    const r = applied(tree, { ops: [...ops] }, { allowDangling: true });
+    expect(r.changes.params).toEqual([{ at: ['b'], keys: ['link'], where: 'params' }]);
+    // with a language too
+    const typed = applied(norm(tree), { ops: [...ops] }, { ...lang, allowDangling: true });
+    expect(typed.changes.params).toEqual([{ at: ['b'], keys: ['link'], where: 'params' }]);
   });
 
   it('a move out and back rewrites a ref to what it was: no change at all', () => {
