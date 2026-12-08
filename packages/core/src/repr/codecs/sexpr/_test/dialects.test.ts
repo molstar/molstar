@@ -165,6 +165,24 @@ describe('repr/codecs/sexpr: the text dialects', () => {
     );
   });
 
+  it('refuses a tagged form, a list, a node or a column as custom data: a record only', () => {
+    for (const custom of [
+      '(:$sym a)',
+      '(:$q 1 uM)',
+      '(:$addr "/a")',
+      '(:$bytes "AQI=")',
+      '(:$column int32 :values [1])',
+      '[1]',
+      '(x)',
+    ])
+      for (const atoms of ['strings', 'typed'] as const)
+        expect(
+          parseSexpr(`(n :$custom ${custom})`, { atoms }).issues.map((i) => i.code),
+          custom,
+        ).toEqual(['repr.codec.sexpr.shape']);
+    expect(parseSexpr('(n :$custom (:a (:$sym a)))').node!.custom).toEqual({ a: sym('a') });
+  });
+
   it('refuses a malformed tagged form in both dialects: repr.tree.value.tag', () => {
     for (const atoms of ['strings', 'typed'] as const)
       for (const word of [

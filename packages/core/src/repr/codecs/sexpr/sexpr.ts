@@ -48,6 +48,7 @@ import {
   type Issue,
   isColumn,
   isNode,
+  isRecord,
   isReservedKey,
   issueOf,
   KeywordPattern,
@@ -245,8 +246,8 @@ function toNode(s: Extract<SNode, { items: SNode[] }>, path: TreePath, issues: I
   } = { kind };
   const custom = (value: SNode, at: number) => {
     const v = toValue(value, [...path, 'custom'], issues, data);
-    if (typeof v === 'object' && v !== null && !Array.isArray(v) && !isNode(v) && !isColumn(v))
-      node.custom = v as Record<string, Value>;
+    // a record only: never a list, a node, a column or an atom object (a tagged form)
+    if (isRecord(v)) node.custom = v as Record<string, Value>;
     else
       issues.push(issue('repr.codec.sexpr.shape', 'Custom data is a record, (:key value …)', at, [...path, 'custom']));
   };
