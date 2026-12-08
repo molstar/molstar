@@ -672,7 +672,7 @@ function checker(language: Language | undefined, options: ValidateOptions) {
 
 /**
  * The member of a union validation reads a value by: a node by the member that takes its kind; else the first member
- * it fits quietly; else, for a string, the union's ref (its spelling is then what is wrong). Normalization and the
+ * of its own type it fits quietly (`exactMember`), then the first member it fits quietly; else, for a string, the union's ref (its spelling is then what is wrong). Normalization and the
  * passes over refs read a union the same way, so they never disagree with validation on which member a value is.
  */
 export function unionMember(of: readonly ParamType[], v: Value, options: ValidateOptions = {}): ParamType | undefined {
@@ -681,9 +681,20 @@ export function unionMember(of: readonly ParamType[], v: Value, options: Validat
     if (m) return m;
   }
   const quiet = { ...options, maxIssues: 1 };
-  const fit = of.find((m) => validateValue(m, v, quiet).length === 0);
+  const fits = (m: ParamType) => validateValue(m, v, quiet).length === 0;
+  // a member of the value's own type first (a symbol a symbol, a quantity a quantity or a number with a unit, a string
+  // a string): a slot's lenient readings (a symbol as its name, a string as a symbol) only when none takes it as it is
+  const fit = of.find((m) => exactMember(m, v) && fits(m)) ?? of.find(fits);
   if (fit) return fit;
   return typeof v === 'string' ? of.find((m) => m.type === 'ref') : undefined;
+}
+
+/** Whether a union's member takes a value as it is, with no conversion. */
+function exactMember(m: ParamType, v: Value): boolean {
+  if (typeof v === 'string') return m.type === 'string';
+  if (isSym(v)) return m.type === 'symbol';
+  if (isQuantity(v)) return m.type === 'quantity' || (m.type === 'number' && m.unit !== undefined);
+  return false;
 }
 
 /** The member of a union that holds a node of `kind`: the node member whose `kinds` name it, else whose language has it. */

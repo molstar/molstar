@@ -30,6 +30,7 @@ import {
   normalize,
   normalizeValue,
   type ParamsOf,
+  type ParamType,
   type UnitsHook,
   validate,
 } from '../index.js';
@@ -174,6 +175,31 @@ describe('repr/schema: the atom objects', () => {
         const p = { size: x, sizes: [x] };
         expect(seen(normalize(Cell, cell(p)).params as Record<string, Value>, hook), String(x)).toEqual(seen(p, hook));
       }
+  });
+
+  it('reads a union by the member of the value’s own type first, whatever the order of its members', () => {
+    const doc = '';
+    const str = { type: 'string', doc } as const;
+    const symb = { type: 'symbol', doc } as const;
+    const qty = { type: 'quantity', doc } as const;
+    const num = { type: 'number', unit: 'nm', doc } as const;
+    const union = (...of: ParamType[]): ParamType => ({ type: 'union', of });
+    const q = quantity(7.1, 'uM');
+    for (const t of [union(str, symb), union(symb, str)]) {
+      expect(normalizeValue(t, sym('a'))).toBe(sym('a'));
+      expect(normalizeValue(t, 'a')).toBe('a');
+    }
+    for (const t of [union(str, qty), union(qty, str)]) {
+      expect(normalizeValue(t, q)).toBe(q);
+      expect(normalizeValue(t, '7.1uM')).toBe('7.1uM');
+    }
+    for (const t of [union(str, num), union(num, str)]) {
+      expect(normalizeValue(t, quantity(4, 'nm'))).toEqual(quantity(4, 'nm'));
+      expect(normalizeValue(t, '4nm')).toBe('4nm');
+    }
+    // no member of its own type: the lenient reading
+    expect(normalizeValue(union(symb, { type: 'number', doc }), 'a')).toBe(sym('a'));
+    expect(normalizeValue(union(str, { type: 'number', doc }), sym('a'))).toBe('a');
   });
 
   it('normalizes an atom by its slot: string to symbol, symbol to name, quantity to its printing, a quantity string to a quantity', () => {

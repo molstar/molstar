@@ -224,7 +224,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   an older reader, which warns elsewhere). Why: an extension's params ride on the language's nodes, checked by the
   extension that owns the namespace; a reader without it keeps them, so a spec prints and patches the same with and
   without it.
-- **A union** reads a node by the member that takes its kind, anything else by the first member it fits quietly.
+- **A union** reads a node by the member that takes its kind, anything else by the first member of its own type it fits
+  quietly (a symbol a `symbol`, a quantity a `quantity` or a number with a unit, a string a `string`), then by the first
+  member it fits quietly: a lenient reading (a symbol as its name, a string as a symbol) only when no member takes the
+  value as it is. Normalization reads it by the same member.
 - **Refs**: their spelling only (an address that parses, or an id). What they name is a resolve pass's, not built.
 
 ## Normalization
