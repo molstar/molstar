@@ -13,7 +13,7 @@
 - [x] **SPLIT-V** (strong) `schema/validate.ts` (784) split along its seams, no behaviour change, before DEFS (merge of 20a46033e)
 - [x] **SPLIT-SPEC** (strong) `repr`'s spec (799 lines) split by area into files under 800 lines, no rule changed; the designs' `In the specs` pointers and `designs-in-specs.json` follow (merge of ce4623011)
 - [x] **DEFS-SCHEMA** (strong) the hole and exposed forms, `DefinitionsSpec`, validation of defs and uses, the instance skeleton, the transitive uses, the ops' shapes in `schema` (merge of 9ebe65e7b)
-- [ ] **DEFS-INTEGRITY** (strong, after DEFS-SCHEMA) the override patch language, the ref index's name and use sites, link integrity through uses, re-validation of uses (transitive), merge and diff over a `set`
+- [x] **DEFS-INTEGRITY** (strong, after DEFS-SCHEMA) the override patch language, the ref index's name and use sites, link integrity through uses, re-validation of uses (transitive), merge and diff over a `set` (merge of d4ce4a44a)
 - [ ] **EXPAND** (strong, after DEFS-INTEGRITY) `expand`: substitution, overrides inner to outer, bounds, cycles, shared instances, change classes mapped to uses
 - [ ] GATE 2
 

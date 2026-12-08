@@ -48,3 +48,8 @@
   nesting and placed-node bounds, and an override's reach (the instance root's params and children, and the names its
   def `exposes`); defs outside the tree through a resolver (`ValidateOptions.resolve`); `exposedResolver` for the
   `(<exposed> <name>)` address step.
+- `@molstar/core/repr/patch`: definitions in patches: `patchLanguage(language, { override: true })` (a use's overrides
+  as a patch language, its addresses relative to the instance); link integrity through uses (removing a def in use, an
+  exposed name an override or a ref reaches, or a body node one names is refused as dangling; renaming or moving one
+  rewrites every use's `def`, override and ref through a use in the same patch); an edit of a def re-validates its
+  uses, transitively.
