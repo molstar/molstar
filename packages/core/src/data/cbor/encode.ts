@@ -13,9 +13,9 @@
 //   a string                     a text string (UTF-8; a lone surrogate throws)
 //   a Uint8Array                 a byte string (unless the hook claims it)
 //   an array                     an array
-//   a plain object               a map of its own string keys in insertion order (a key whose value is undefined is
-//                                left out, as JSON.stringify does); any other object (a class instance, a Date) the
-//                                hook's
+//   a plain object               a map of its own string keys in `Object.keys` order (integer-like keys first, as JS
+//                                orders them, then insertion order; a key whose value is undefined is left out, as
+//                                JSON.stringify does); any other object (a class instance, a Date) the hook's
 //   CborTag, CborSimple          the tag over its content, the simple value
 
 import { utf8ByteCount, utf8Write } from '../../util/utf8.js';

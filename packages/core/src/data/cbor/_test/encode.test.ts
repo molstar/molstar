@@ -108,6 +108,8 @@ describe('encodeCbor', () => {
   it('writes a map of the defined keys in insertion order', () => {
     expect(hex(encodeCbor({ b: 1, a: 2, gone: undefined }))).toBe('a2616201616102');
     expect(hex(encodeCbor([undefined]))).toBe('81f7');
+    // in JS's own key order: integer-like keys first, ascending, then insertion order
+    expect(hex(encodeCbor({ b: 1, 2: 2, 1: 3 }))).toBe('a3613103613202616201');
   });
 
   it('writes the lengths of long strings, arrays and maps', () => {
