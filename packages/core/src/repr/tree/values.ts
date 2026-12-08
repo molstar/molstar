@@ -126,9 +126,16 @@ export function bytes(data: Uint8Array): Bytes {
   return new BytesClass(data) as unknown as Bytes;
 }
 
-/** An address atom of a parsed pattern and its canonical text (address.ts's `address` and the codecs make them). */
-export function addressAtomOf(text: string, pattern: AddressPattern): AddressAtom {
-  return new AddressClass(text, pattern) as unknown as AddressAtom;
+let addressMinted = false;
+
+/**
+ * The address atom's constructor, handed out once, to address.ts at its load: it alone makes address atoms, from a
+ * checked pattern and its canonical text, so none can be forged with a text and a pattern that disagree.
+ */
+export function addressAtomMint(): (text: string, pattern: AddressPattern) => AddressAtom {
+  if (addressMinted) throw new Error('The address atom constructor is address.ts’s');
+  addressMinted = true;
+  return (text, pattern) => new AddressClass(text, pattern) as unknown as AddressAtom;
 }
 
 /** The base-64 text of bytes (RFC 4648, padded): JSON's and the S-expression's spelling of a bytes atom. */

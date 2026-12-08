@@ -23,7 +23,10 @@ import {
   type Sym,
   sym,
   type Value,
+  type Node,
 } from '../index.js';
+import { addressAtomOf } from '../address.js';
+import { addressAtomMint } from '../values.js';
 
 describe('repr/tree: the atom objects', () => {
   it('interns a symbol: one object a name', () => {
@@ -67,6 +70,18 @@ describe('repr/tree: the atom objects', () => {
     expect(address('/').text).toBe('/');
     expect(address('/a/*').pattern.subtree).toBe(true);
     for (const t of ['', 'a/b', '/a/', '/a b']) expect(() => address(t)).toThrow();
+  });
+
+  it('makes an address atom only from a checked pattern, frozen to its leaves: none forged', () => {
+    expect(() => addressAtomMint()).toThrow();
+    const a = address('/a/(r :x [1 [2]] :f (g :y 1))');
+    const form = a.pattern.segments[1] as Node;
+    const frozen = [a.pattern, a.pattern.segments, form, form.params, form.params!.x, (form.params!.x as Value[])[1]];
+    frozen.push((form.params!.f as Node).params!);
+    for (const o of frozen) expect(Object.isFrozen(o)).toBe(true);
+    const b = addressAtomOf({ segments: ['a', { kind: 'r', params: { to: 2, from: 1 } }], subtree: false });
+    expect(b.text).toBe('/a/(r :from 1 :to 2)');
+    expect(() => addressAtomOf({ segments: ['a b'], subtree: false })).toThrow();
   });
 
   it('owns the bytes it is given: no copy', () => {

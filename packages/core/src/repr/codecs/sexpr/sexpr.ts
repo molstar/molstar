@@ -27,9 +27,9 @@
 
 import { CodecIssues, type Codec, type DecodeOptions, type Decoded } from '../../codec/codec.js';
 import { type ColumnPlaces, declaredColumnPlaces, type Language } from '../../schema/index.js';
-import { readTaggedAtom, type TaggedItem } from '../../tree/address.js';
+import { addressAtomOf, readTaggedAtom, type TaggedItem } from '../../tree/address.js';
 import { TaggedAtomKeys } from '../../tree/atoms.js';
-import { addressAtomOf, isAtomObject, isSym } from '../../tree/values.js';
+import { isAtomObject, isSym } from '../../tree/values.js';
 import {
   addressWordEnd,
   assertKeys,
@@ -148,7 +148,7 @@ function read(
       if (!pattern) return { forms: top, error: issues[0] };
       const canonical = printAddress(pattern.segments, pattern.subtree);
       // under `typed` an address atom; the forms' words read in the dialect either way
-      const value = atoms === 'typed' ? addressAtomOf(canonical, pattern) : canonical;
+      const value = atoms === 'typed' ? addressAtomOf(pattern) : canonical;
       push({ t: 'atom', value, word: true, text: canonical, start: i });
       i = close;
     } else {

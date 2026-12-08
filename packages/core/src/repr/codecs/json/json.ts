@@ -19,8 +19,8 @@
 
 import { type Codec, CodecIssues, type DecodeOptions, type Decoded } from '../../codec/codec.js';
 import { type ColumnPlaces, declaredColumnPlaces, type Language } from '../../schema/index.js';
+import { addressAtomOf } from '../../tree/address.js';
 import {
-  addressAtomOf,
   bytes,
   fromBase64,
   isAddressAtom,
@@ -54,7 +54,6 @@ import {
   MaxDepth,
   type Node,
   parseAddress,
-  printAddress,
   TreeIssues,
   type TreePath,
   toColumn,
@@ -381,7 +380,7 @@ function decodeAtom(tag: string, payload: unknown, path: TreePath, issues: Issue
   }
   if (tag === '$addr' && typeof payload === 'string') {
     const { pattern, issues: why } = parseAddress(payload);
-    if (pattern) return addressAtomOf(printAddress(pattern.segments, pattern.subtree), pattern);
+    if (pattern) return addressAtomOf(pattern);
     for (const i of why) issues.push({ ...i, path: [...path, tag] });
     return null;
   }

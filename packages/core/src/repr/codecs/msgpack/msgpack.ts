@@ -45,18 +45,8 @@ import {
   type AddressAtom,
   type Bytes,
 } from '../../tree/index.js';
-import {
-  addressAtomOf,
-  bytes,
-  isAddressAtom,
-  isAtomObject,
-  isBytes,
-  isSym,
-  quantity,
-  sym,
-  UnitPattern,
-} from '../../tree/values.js';
-import { parseAddress, printAddress } from '../../tree/address.js';
+import { bytes, isAddressAtom, isAtomObject, isBytes, isSym, quantity, sym, UnitPattern } from '../../tree/values.js';
+import { addressAtomOf, parseAddress } from '../../tree/address.js';
 import { utf8ByteCount, utf8Write } from '../../../util/utf8.js';
 import {
   createMsgPackState,
@@ -312,9 +302,7 @@ function atomExtension(type: number, data: Uint8Array): unknown {
   if (type === MsgPackExt.address) {
     const text = utf8Strict(data, 0, data.length);
     const pattern = text !== undefined ? parseAddress(text).pattern : undefined;
-    return pattern
-      ? addressAtomOf(printAddress(pattern.segments, pattern.subtree), pattern)
-      : new Malformed('an address');
+    return pattern ? addressAtomOf(pattern) : new Malformed('an address');
   }
   return undefined;
 }

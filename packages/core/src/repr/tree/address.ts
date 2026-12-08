@@ -42,7 +42,7 @@ import {
 import { type Issue, issueOf, TreeIssues } from './issues.js';
 import {
   type AddressAtom,
-  addressAtomOf,
+  addressAtomMint,
   bytes,
   fromBase64,
   isAddressAtom,
@@ -463,7 +463,7 @@ export function readTaggedAtom(tag: string, items: readonly TaggedItem[]): Atom 
   if (tag === '$addr') {
     if (isAddressAtom(v)) return v;
     const p = typeof v === 'string' ? parseAddress(v).pattern : undefined;
-    return p && addressAtomOf(printAddress(p.segments, p.subtree), p);
+    return p && addressAtomOf(p);
   }
   if (tag === '$bytes') {
     const data = fromBase64(text(items[0])!);
@@ -510,6 +510,29 @@ function readTaggedForm(text: string, i: number, end: number, atoms: AtomsDialec
   return atom === undefined ? malformed() : { value: atom, next: j + 1 };
 }
 
+/** The one maker of address atoms (values.ts hands it out once). */
+const mintAddress = addressAtomMint();
+
+/**
+ * The address atom of a pattern (a codec's, read from text): its text the canonical printing, the pattern checked as
+ * `parseAddress` checks text and frozen to its leaves, so the text and the pattern never disagree. A pattern that is not
+ * one is a programmer error: this throws.
+ */
+export function addressAtomOf(pattern: AddressPattern): AddressAtom {
+  const why = patternIssue(pattern);
+  if (why) throw new Error(`Not an address pattern: ${why.message}`);
+  return mintAddress(printAddress(pattern.segments, pattern.subtree), deepFreeze(pattern));
+}
+
+/** A value frozen to its leaves (an address's forms, their args and params, nested lists and forms). */
+function deepFreeze<T>(v: T): T {
+  if (typeof v === 'object' && v !== null && !Object.isFrozen(v) && !isAtomObject(v)) {
+    for (const x of Object.values(v)) deepFreeze(x);
+    Object.freeze(v);
+  }
+  return v;
+}
+
 /**
  * The address atom of `text`, its `text` the canonical printing (_spec/README.md "Values"); a malformed address is a
  * programmer error: this throws (a codec reports one as issues).
@@ -517,7 +540,7 @@ function readTaggedForm(text: string, i: number, end: number, atoms: AtomsDialec
 export function address(text: string): AddressAtom {
   const { pattern } = parseAddress(text);
   if (!pattern) throw new Error('Not an address');
-  return addressAtomOf(printAddress(pattern.segments, pattern.subtree), pattern);
+  return addressAtomOf(pattern);
 }
 
 /** Whether `text` is an address in its canonical spelling (the printers write such a string as a bare word). */
