@@ -252,8 +252,13 @@ export class DefRefs {
     own?: Rewritten,
   ) {
     let instA = own?.inst;
-    for (const s of this.live.under(ua)) {
-      if (s.run.length <= ua.length) continue;
+    // the relative refs in its overrides whose op's address a move rewrote may name outside it from there: read too
+    const draft = own?.written.size ? this.work.find(ua) : undefined;
+    const sites = new Set(this.live.under(ua));
+    if (draft)
+      for (const s of this.live.overlayOf(draft, siteKeyOf('params', this.d.keys.set))) if (s.step) sites.add(s);
+    for (const s of sites) {
+      if (s.run.length <= ua.length && !s.step) continue;
       let runB: Address | undefined;
       let holder: Address | undefined;
       if (s.step) {

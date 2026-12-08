@@ -5,21 +5,24 @@
  */
 
 // Link integrity through uses (_spec/patches.md "Patches", Link integrity), a seeded property: random defs (groups and
-// leaves, nested uses of earlier defs, exposed names), hosts holding uses with overrides (`set` and `insert` ops by id
-// path or exposed name), refs through the uses (to root children, exposed descendants, inserted nodes, nodes of nested
-// instances) and by exposed name; then one edit of a def: a rename, a move inside the body, a remove, or its exposed
-// names unset.
+// leaves, nested uses of earlier defs and of a resolver's def, chains: a body root that is a use, exposed names, nested
+// exposures `./x/(exposed y)`), hosts holding uses and a use in a slot, with overrides (`set` and `insert` ops by id
+// path or exposed name, a `set` value a relative ref to another node of the instance), refs through the uses (to root
+// children, exposed descendants, inserted nodes, nodes of nested instances) and by exposed name; then an edit of one or
+// two ops on the defs: a rename, a move inside the body, a remove, its exposed names unset, and after a remove or a move
+// another node put at the old id (an insert, a move renamed to it: a rebind).
 //
 // The oracle shares no code with the ref index, the skeleton or the patch work: every written node carries a uid, its
-// own expansion places each use's def body under the use (nested uses by their own), applies each override at the node
-// it named in the tree before the edit (by uid), and reads the surface by the design's rule (the root's children, the
-// exposed nodes, what an override inserted, a nested use's surface through a use on it). A ref is the node it names, by
-// the uids of the uses it passes and its own. The edit applies when every ref, every override's target and every
-// exposed name's target still exists, on the surface; then each ref, as rewritten, names the same node. Otherwise it is
-// refused. A quick representative and a medium sweep of 100× its seeds.
+// own expansion places each use's def body under the use (nested uses by their own, a chain by its inner def), applies
+// each override at the node it named in the tree before the edit (by uid), and reads the surface by the design's rule
+// (the root's children, the exposed nodes, what an override inserted, a nested use's surface through a use on it). A
+// ref is the node it names, by the uids of the uses it passes and its own. The edit applies when every ref, every
+// override's target and value and every exposed name's target still exists, on the surface; then each ref, as
+// rewritten, names the same node. Otherwise it is refused. A quick representative and a medium sweep of 100× its seeds.
 
 import { describe, expect, it } from 'vitest';
 import { applyPatch, type Op } from '../../patch.js';
+import type { DefResolver } from '../../schema/index.js';
 import { normalize, validate } from '../../schema/index.js';
 import { address, type Node, parseAddress, type Value } from '../../tree/index.js';
 import { PatchDefsLanguage as L } from '../conformance-defs.js';
@@ -37,19 +40,95 @@ const pick = <T>(next: Rng, xs: readonly T[]): T => xs[Math.floor(next() * xs.le
 const Ids = ['a', 'b', 'c', 'g', 'k'];
 
 const uidOf = (n: Node) => (n.custom as { uid: string }).uid;
+const mark = (n: Omit<Node, 'custom'>, uid: string): Node => ({ ...n, custom: { uid } }) as Node;
 
-/** A generated case: the tree, its refs by where they are, and the edit. */
+/** The resolver's def, `/lib/t`: r → a, g → b; it exposes `p` → ./g/b. Never edited. */
+const Lib: Node = mark(
+  {
+    kind: 'def',
+    id: 't',
+    children: [
+      mark(
+        {
+          kind: 'group',
+          id: 'r',
+          params: { exposes: { p: address('./g/b') } },
+          children: [
+            mark({ kind: 'leaf', id: 'a' }, 'L2'),
+            mark({ kind: 'group', id: 'g', children: [mark({ kind: 'leaf', id: 'b' }, 'L4')] }, 'L3'),
+          ],
+        },
+        'L1',
+      ),
+    ],
+  },
+  'L0',
+);
+const LibKey = 'lib/t';
+const resolve: DefResolver = (a) => (a.join('/') === LibKey ? { def: Lib, hash: 'lib-t' } : undefined);
+const options = { language: L, validate: { resolve } };
+
+/** A generated case: the tree and the edit's ops. */
 interface Gen {
   readonly root: Node;
-  readonly edit: Op;
+  readonly ops: readonly Op[];
+}
+
+/** The uses of the hosts: each host's own (`h0/u`) and the one in h2's slot (`h2/~`), by the key the oracle reads. */
+function usesOf(root: Node): { readonly key: string; readonly use: Node }[] {
+  const out: { key: string; use: Node }[] = [];
+  for (const h of root.children!.slice(1)) {
+    for (const u of h.children ?? []) if (u.kind === 'use') out.push({ key: `${h.id}/${u.id}`, use: u });
+    const s = h.params?.slot;
+    if (s && (s as Node).kind === 'use') out.push({ key: `${h.id}/~`, use: s as Node });
+  }
+  return out;
+}
+
+function mapUses(root: Node, f: (use: Node, slot: boolean) => Node): Node {
+  return {
+    ...root,
+    children: root.children!.map((h) => {
+      if (h.kind !== 'group') return h;
+      const s = h.params?.slot;
+      const slot = s && (s as Node).kind === 'use' ? f(s as Node, true) : undefined;
+      return {
+        ...h,
+        ...(slot ? { params: { ...h.params, slot } } : {}),
+        ...(h.children ? { children: h.children.map((u) => (u.kind === 'use' ? f(u, false) : u)) } : {}),
+      };
+    }),
+  };
+}
+
+/** The relative address from the node at `from` to the node at `to` (ids from one instance's root). */
+function relative(from: readonly string[], to: readonly string[]): string {
+  let c = 0;
+  while (c < from.length && c < to.length && from[c] === to[c]) c++;
+  const up = from.length - c;
+  const rest = to.slice(c);
+  if (!up) return rest.length ? `./${rest.join('/')}` : '.';
+  return [...Array(up).fill('..'), ...rest].join('/');
 }
 
 function generate(next: Rng): Gen | undefined {
   let uid = 0;
-  const mark = (n: Omit<Node, 'custom'>): Node => ({ ...n, custom: { uid: `n${uid++}` } }) as Node;
+  const marked = (n: Omit<Node, 'custom'>): Node => mark(n, `n${uid++}`);
   const defs: Node[] = [];
+  /** The names each def exposes, as generated (a chain's its inner def's). */
+  const names = new Map<string, string[]>([[LibKey, ['p']]]);
   const count = 1 + Math.floor(next() * 4);
   for (let i = 0; i < count; i++) {
+    const target = () => (next() < 0.1 ? `/${LibKey}` : `/defs/d${Math.floor(next() * i)}`);
+    if (i > 0 && next() < 0.15) {
+      // a chain: the body root is a use of an earlier def
+      const t = target();
+      defs.push(
+        marked({ kind: 'def', id: `d${i}`, children: [marked({ kind: 'use', id: 'r', params: { def: address(t) } })] }),
+      );
+      names.set(`d${i}`, names.get(t === `/${LibKey}` ? LibKey : t.split('/')[2]) ?? []);
+      continue;
+    }
     const body = (depth: number, id: string): Node => {
       const kids: Node[] = [];
       if (depth > 0)
@@ -58,120 +137,189 @@ function generate(next: Rng): Gen | undefined {
           if (!free.length) break;
           const cid = pick(next, free);
           const r = next();
-          if (r < 0.35 && i > 0)
-            kids.push(mark({ kind: 'use', id: cid, params: { def: address(`/defs/d${Math.floor(next() * i)}`) } }));
-          else if (r < 0.5) kids.push(mark({ kind: 'leaf', id: cid }));
+          if (r < 0.35 && i > 0) kids.push(marked({ kind: 'use', id: cid, params: { def: address(target()) } }));
+          else if (r < 0.5) kids.push(marked({ kind: 'leaf', id: cid }));
           else kids.push(body(depth - 1, cid));
         }
-      return mark({ kind: 'group', id, ...(kids.length ? { children: kids } : {}) });
+      return marked({ kind: 'group', id, ...(kids.length ? { children: kids } : {}) });
     };
     let root = body(3, 'r');
-    // exposed names: own body nodes below the root
-    const paths: string[][] = [];
+    // exposed names: own body nodes below the root, or a name a nested use exposes
+    const paths: { path: string[]; node: Node }[] = [];
     const walk = (n: Node, at: string[]) => {
       for (const c of n.children ?? []) {
-        paths.push([...at, c.id!]);
+        paths.push({ path: [...at, c.id!], node: c });
         if (c.kind === 'group') walk(c, [...at, c.id!]);
       }
     };
     walk(root, []);
+    const own: string[] = [];
     if (paths.length && next() < 0.7) {
       const exposes: Record<string, Value> = {};
-      for (const name of ['p', 'q']) if (next() < 0.6) exposes[name] = address(`./${pick(next, paths).join('/')}`);
+      for (const name of ['p', 'q'])
+        if (next() < 0.6) {
+          const t = pick(next, paths);
+          const inner =
+            t.node.kind === 'use'
+              ? names.get(
+                  (t.node.params!.def as { text: string }).text === `/${LibKey}`
+                    ? LibKey
+                    : (t.node.params!.def as { text: string }).text.split('/')[2],
+                )
+              : undefined;
+          const nested = inner?.length && next() < 0.5 ? pick(next, inner) : undefined;
+          exposes[name] = address(`./${t.path.join('/')}${nested ? `/(exposed ${nested})` : ''}`);
+          own.push(name);
+        }
       if (Object.keys(exposes).length) root = { ...root, params: { exposes } };
     }
-    defs.push(mark({ kind: 'def', id: `d${i}`, children: [root] }));
+    names.set(`d${i}`, own);
+    defs.push(marked({ kind: 'def', id: `d${i}`, children: [root] }));
   }
   const hosts: Node[] = [];
+  const anyDef = () => (next() < 0.1 ? `/${LibKey}` : `/defs/d${Math.floor(next() * count)}`);
   for (const h of ['h0', 'h1']) {
     const uses: Node[] = [];
     for (const u of ['u', 'v'])
-      if (!uses.length || next() < 0.5)
-        uses.push(mark({ kind: 'use', id: u, params: { def: address(`/defs/d${Math.floor(next() * count)}`) } }));
-    hosts.push(mark({ kind: 'group', id: h, children: uses }));
+      if (!uses.length || next() < 0.5) uses.push(marked({ kind: 'use', id: u, params: { def: address(anyDef()) } }));
+    hosts.push(marked({ kind: 'group', id: h, children: uses }));
   }
+  // a use held in a slot: named by its host and an exposed step only
+  if (next() < 0.4)
+    hosts.push(
+      marked({
+        kind: 'group',
+        id: 'h2',
+        params: { slot: marked({ kind: 'use', id: 's', params: { def: address(anyDef()) } }) },
+      }),
+    );
   let root: Node = { kind: 'doc', children: [{ kind: 'defs', id: 'defs', children: defs }, ...hosts] };
-  // overrides: set and insert ops, at nodes of the bare instance on its surface
+  // overrides: set and insert ops, at nodes of the bare instance on its surface; a set value a relative ref
   let ins = 0;
-  root = mapUses(root, (use) => {
-    const inst = expand(root, use, new Map(), new Map(), '');
+  const empty = oracleMeta(root);
+  root = mapUses(root, (use, slot) => {
+    const inst = expand(root, use, empty.exposes, new Map(), '');
     if (!inst) return use;
-    const surf = surfaceOf(inst, new Map());
-    const targets = [...surf.values()].filter((t) => t.node.kind !== 'leaf' || next() < 0.5);
+    const surf = [...surfaceOf(inst, empty.exposes).values()];
+    const targets = surf.filter((t) => t.node.kind !== 'leaf' || next() < 0.5);
     const ops: Node[] = [];
     for (let k = Math.floor(next() * 3); k > 0 && targets.length; k--) {
       const t = pick(next, targets);
-      const text = t.name && next() < 0.5 ? `./(exposed ${t.name})` : `./${t.path.join('/')}`;
-      if (t.node.kind === 'leaf' || next() < 0.4)
+      const byName = t.name && next() < 0.5;
+      const text = byName ? `./(exposed ${t.name})` : `./${t.path.join('/')}`;
+      const r = next();
+      if (!byName && !slot && t.node.kind === 'group' && r < 0.4) {
+        // a relative ref from the node the op writes: through the use, rewritten as the node it names moves
+        const v = pick(next, surf);
+        ops.push({ kind: 'set', params: { at: text, key: 'target', value: address(relative(t.path, v.path)) } });
+      } else if (t.node.kind === 'leaf' || r < 0.6)
         ops.push({ kind: 'set', params: { at: text, key: 'label', value: 'x' } });
       else {
         const id = `i${ins++}`;
-        ops.push({ kind: 'insert', params: { parent: text, last: true, node: mark({ kind: 'leaf', id }) } });
+        ops.push({ kind: 'insert', params: { parent: text, last: true, node: marked({ kind: 'leaf', id }) } });
       }
     }
     return ops.length ? { ...use, params: { ...use.params, set: { kind: 'patch', children: ops } } } : use;
   });
   // refs through the uses and by exposed name
+  const meta = oracleMeta(root);
+  const all = usesOf(root);
   root = {
     ...root,
     children: root.children!.map((h) => {
-      if (h.kind !== 'group') return h;
+      if (h.kind !== 'group' || h.id === 'h2') return h;
       const refs: Value[] = [];
-      for (const use of h.children ?? []) {
-        const meta = oracleMeta(root);
+      for (const { key, use } of all) {
+        if (!key.startsWith(`${h.id}/`) && !(key === 'h2/~' && next() < 0.5)) continue;
         const inst = expand(root, use, meta.exposes, meta.ops, '');
         if (!inst) continue;
+        const slot = key.endsWith('/~');
+        const at = slot ? '/h2' : `/${h.id}/${use.id}`;
         const surf = [...surfaceOf(inst, meta.exposes).values()];
-        for (let k = Math.floor(next() * 3); k > 0 && surf.length; k--)
-          refs.push(address(`/${h.id}/${use.id}/${pick(next, surf).path.join('/')}`));
-        const names = [...(meta.exposes.get(defOf(root, use)?.id ?? '') ?? new Map()).keys()];
-        if (names.length && next() < 0.5) refs.push(address(`/${h.id}/${use.id}/(exposed ${pick(next, names)})`));
+        if (!slot)
+          for (let k = Math.floor(next() * 3); k > 0 && surf.length; k--)
+            refs.push(address(`${at}/${pick(next, surf).path.join('/')}`));
+        const ns = [...(meta.exposes.get(inst.inst!.def) ?? new Map()).keys()];
+        if (ns.length && next() < 0.5) refs.push(address(`${at}/(exposed ${pick(next, ns)})`));
       }
       return refs.length ? { ...h, params: { extra: refs } } : h;
     }),
   };
-  // one edit of a def's body
-  const bodies: { def: string; path: string[]; node: Node }[] = [];
-  for (const d of defs) {
+  const named = namedUids(root);
+  const first = chooseEdit(root, next, named);
+  if (!first) return undefined;
+  if (next() >= 0.5) return { root, ops: [first] };
+  // a second op on the tree the first left: another node at the old id (a rebind), or another edit
+  const mid = naive(root, first, oracleMeta(root));
+  const second = rebind(mid, first, next, () => marked({ kind: 'leaf', id: '' })) ?? chooseEdit(mid, next, named);
+  return { root, ops: second ? [first, second] : [first] };
+}
+
+/** The body nodes of the tree's defs (a chain's body root has none below it). */
+function bodiesOf(root: Node) {
+  const out: { def: string; path: string[]; node: Node }[] = [];
+  for (const d of resolveIds(root, ['defs'])!.children ?? []) {
     const go = (n: Node, at: string[]) => {
       for (const c of n.children ?? []) {
-        bodies.push({ def: d.id!, path: [...at, c.id!], node: c });
+        out.push({ def: d.id!, path: [...at, c.id!], node: c });
         if (c.kind === 'group') go(c, [...at, c.id!]);
       }
     };
-    go(resolveIds(root, ['defs', d.id!, 'r'])!, ['defs', d.id!, 'r']);
+    go(d.children![0], ['defs', d.id!, 'r']);
   }
-  if (!bodies.length) return undefined;
-  // mostly a node a ref or an override names, or one above it
+  return out;
+}
+
+/** The uids the refs and the overrides name (their targets, their values), and the nodes on the way. */
+function namedUids(root: Node): Set<string> {
   const named = new Set<string>();
   const meta = oracleMeta(root);
-  for (const list of meta.ops.values()) for (const o of list) named.add(o.target.split('|').pop()!);
-  for (const h of root.children!.slice(1))
-    for (const a of (h.params?.extra ?? []) as { pattern: { segments: (string | Node)[] } }[]) {
-      const use = h.children!.find((u) => u.id === a.pattern.segments[1])!;
-      const inst = expand(root, use, meta.exposes, meta.ops, '');
-      const ids = a.pattern.segments.slice(2);
-      if (inst && ids.every((x) => typeof x === 'string')) {
-        let e: E | undefined = inst;
-        for (const id of ids as string[]) {
-          e = e?.children.find((c) => c.id === id);
-          if (e) named.add(e.uid);
-        }
+  for (const list of meta.ops.values())
+    for (const o of list) {
+      named.add(o.target.split('|').pop()!);
+      if (o.value) named.add(o.value.split('|').pop()!);
+    }
+  const uses = new Map(usesOf(root).map((x) => [x.key, x.use]));
+  for (const h of root.children!.slice(1)) {
+    const extra = h.params?.extra;
+    if (!Array.isArray(extra)) continue;
+    for (const a of extra as { pattern: { segments: (string | Node)[] } }[]) {
+      const segs = a.pattern.segments;
+      const use = uses.get(`${segs[0]}/${typeof segs[1] === 'string' ? segs[1] : '~'}`);
+      const inst = use && expand(root, use, meta.exposes, meta.ops, '');
+      let e: E | undefined = inst;
+      for (const id of segs.slice(2)) {
+        if (typeof id !== 'string') break;
+        e = e?.children.find((c) => c.id === id);
+        if (e) named.add(e.uid);
       }
     }
+  }
+  return named;
+}
+
+/** One edit of a def: mostly at a node a ref or an override names, or one above it. */
+function chooseEdit(root: Node, next: Rng, named: Set<string>): Op | undefined {
+  const bodies = bodiesOf(root);
+  if (!bodies.length) return undefined;
   const near = bodies.filter((x) => named.has(uidOf(x.node)));
   const b = near.length && next() < 0.75 ? pick(next, near) : pick(next, bodies);
   const kind = pick(next, ['rename', 'rename', 'move', 'move', 'remove', 'unset'] as const);
-  let edit: Op;
-  if (kind === 'rename')
-    edit = {
-      op: 'move',
-      at: b.path,
-      parent: b.path.slice(0, -1),
-      place: { last: true },
-      rename: `z${Math.floor(next() * 9)}`,
-    };
-  else if (kind === 'move') {
+  // a new id no sibling has
+  const fresh = (k: number) => {
+    const taken = new Set((resolveIds(root, b.path.slice(0, -1))?.children ?? []).map((c) => c.id));
+    for (let i = 0; i < 10; i++) if (!taken.has(`z${(k + i) % 10}`)) return `z${(k + i) % 10}`;
+    return 'zz';
+  };
+  const renamed = (k: number): Op => ({
+    op: 'move',
+    at: b.path,
+    parent: b.path.slice(0, -1),
+    place: { last: true },
+    rename: fresh(k),
+  });
+  if (kind === 'rename') return renamed(Math.floor(next() * 9));
+  if (kind === 'move') {
     const groups = bodies.filter(
       (x) =>
         x.def === b.def &&
@@ -185,12 +333,27 @@ function generate(next: Rng): Gen | undefined {
     ];
     const p = parents.length ? pick(next, parents) : undefined;
     // no other parent for it, or one holding its id: renamed instead
-    if (!p || resolveIds(root, p)?.children?.some((c) => c.id === b.node.id && c !== b.node))
-      edit = { op: 'move', at: b.path, parent: b.path.slice(0, -1), place: { last: true }, rename: 'z9' };
-    else edit = { op: 'move', at: b.path, parent: p, place: { last: true } };
-  } else if (kind === 'remove') edit = { op: 'remove', at: b.path };
-  else edit = { op: 'unset', at: ['defs', b.def, 'r'], key: 'exposes' };
-  return { root, edit };
+    if (!p || resolveIds(root, p)?.children?.some((c) => c.id === b.node.id && c !== b.node)) return renamed(9);
+    return { op: 'move', at: b.path, parent: p, place: { last: true } };
+  }
+  if (kind === 'remove') return { op: 'remove', at: b.path };
+  return { op: 'unset', at: ['defs', b.def, 'r'], key: 'exposes' };
+}
+
+/** After a remove or a move, another node at the old address: a new leaf inserted, or a sibling's node moved in. */
+function rebind(mid: Node, first: Op, next: Rng, leaf: () => Node): Op | undefined {
+  if ((first.op !== 'remove' && first.op !== 'move') || next() < 0.4) return undefined;
+  const at = first.at;
+  const parent = at.slice(0, -1);
+  const id = at[at.length - 1];
+  const p = resolveIds(mid, parent);
+  if (!p || p.children?.some((c) => c.id === id)) return undefined;
+  if (next() < 0.5) return { op: 'insert', parent, place: { last: true }, node: { ...leaf(), id } };
+  const others = bodiesOf(mid).filter(
+    (x) => x.def === at[1] && !isUnder(parent, x.path) && x.path.join() !== parent.join(),
+  );
+  if (!others.length) return undefined;
+  return { op: 'move', at: pick(next, others).path, parent, place: { last: true }, rename: id };
 }
 
 const isUnder = (a: readonly string[], p: readonly string[]) => p.length <= a.length && p.every((x, i) => a[i] === x);
@@ -201,19 +364,12 @@ function resolveIds(root: Node, ids: readonly string[]): Node | undefined {
   return n;
 }
 
-function mapUses(root: Node, f: (use: Node) => Node): Node {
-  return {
-    ...root,
-    children: root.children!.map((h) =>
-      h.kind === 'group' ? { ...h, children: (h.children ?? []).map((u) => (u.kind === 'use' ? f(u) : u)) } : h,
-    ),
-  };
-}
-
-const defOf = (root: Node, use: Node): Node | undefined => {
+/** A use's def, the tree's or the resolver's: its key (`d0`, `lib/t`) and node. */
+const defOf = (root: Node, use: Node): { readonly key: string; readonly node: Node } | undefined => {
   const p = (use.params!.def as { pattern: { segments: string[] } }).pattern.segments;
+  if (p.join('/') === LibKey) return resolveIds(root, p) ? undefined : { key: LibKey, node: Lib };
   const d = resolveIds(root, p);
-  return d?.kind === 'def' ? d : undefined;
+  return d?.kind === 'def' ? { key: d.id!, node: d } : undefined;
 };
 
 // ---- the oracle: an expansion by uids ----
@@ -225,54 +381,86 @@ interface E {
   readonly uid: string;
   readonly kind: string;
   readonly children: E[];
-  /** At a use's place: its def's id and the key prefix of its own nodes. */
+  /** At a use's place: its def's key and the key prefix of its own nodes (a chain's inner nodes one use below). */
   readonly inst?: { readonly def: string; readonly ctx: string };
   /** Inserted by the override of the instance whose ctx this is. */
   readonly insertedBy?: string;
 }
 
-/** Each def's exposed names (by id) to the uid of their node; each use's override ops (by uid), at their target's key. */
-type Exposes = Map<string, Map<string, string>>;
-type Ops = Map<string, { kind: 'set' | 'insert'; target: string; leaf?: Node; name?: string }[]>;
+/**
+ * An exposed name: its node's key below the instance's ctx (`|uid`), or another def's name read through a nested use
+ * (`prefix` the use's ctx step, `nested`: the map holds a ref) or a chain's inner def (inherited, no ref of its own).
+ */
+type Exposure =
+  | { readonly rel: string }
+  | { readonly prefix: string; readonly dep: readonly [string, string]; readonly nested: boolean };
+/** Each def's exposed names; each use's override ops (by uid), at their target's key, a value's named key. */
+type Exposes = Map<string, Map<string, Exposure>>;
+type OracleOp = { kind: 'set' | 'insert'; target: string; leaf?: Node; name?: string; value?: string };
+type Ops = Map<string, OracleOp[]>;
+
+/** Where a def's exposed name leads below an instance's ctx, or undefined when it names nothing now. */
+function resolveRel(exposes: Exposes, def: string, name: string, depth = 0): string | undefined {
+  const e = exposes.get(def)?.get(name);
+  if (!e || depth > 16) return undefined;
+  if ('rel' in e) return e.rel;
+  const inner = resolveRel(exposes, e.dep[0], e.dep[1], depth + 1);
+  return inner === undefined ? undefined : e.prefix + inner;
+}
 
 /** A use's instance: its def's body root under its id, nested uses expanded, its override ops applied by key. */
-function expand(root: Node, use: Node, exposes: Exposes, ops: Ops, outer: string): E | undefined {
+function expand(root: Node, use: Node, exposes: Exposes, ops: Ops, outer: string, depth = 0): E | undefined {
   const def = defOf(root, use);
-  if (!def) return undefined;
-  const body = def.children![0];
+  if (!def || depth > 16) return undefined;
+  const body = def.node.children![0];
   const ctx = `${outer}/${uidOf(use)}`;
-  const build = (n: Node, c: string): E | undefined => {
-    if (n.kind === 'use') return expand(root, n, exposes, ops, c);
+  let inst: E;
+  if (body.kind === 'use') {
+    // a chain: the inner def's instance under this use's id, its nodes the inner instance's
+    const inner = expand(root, body, exposes, ops, ctx, depth + 1);
+    if (!inner) return undefined;
+    inst = {
+      ...inner,
+      id: use.id!,
+      key: `${outer}|${uidOf(use)}`,
+      uid: uidOf(use),
+      inst: { def: def.key, ctx },
+    };
+  } else {
+    const build = (n: Node, c: string): E | undefined => {
+      if (n.kind === 'use') return expand(root, n, exposes, ops, c, depth + 1);
+      const kids: E[] = [];
+      for (const k of n.children ?? []) {
+        const e = build(k, c);
+        if (e) kids.push(e);
+      }
+      return { id: n.id!, key: `${c}|${uidOf(n)}`, uid: uidOf(n), kind: n.kind, children: kids };
+    };
     const kids: E[] = [];
-    for (const k of n.children ?? []) {
-      const e = build(k, c);
+    for (const k of body.children ?? []) {
+      const e = build(k, ctx);
       if (e) kids.push(e);
     }
-    return { id: n.id!, key: `${c}|${uidOf(n)}`, uid: uidOf(n), kind: n.kind, children: kids };
-  };
-  const kids: E[] = [];
-  for (const k of body.children ?? []) {
-    const e = build(k, ctx);
-    if (e) kids.push(e);
+    inst = {
+      id: use.id!,
+      key: `${outer}|${uidOf(use)}`,
+      uid: uidOf(use),
+      kind: body.kind,
+      children: kids,
+      inst: { def: def.key, ctx },
+    };
   }
-  const inst: E = {
-    id: use.id!,
-    key: `${outer}|${uidOf(use)}`,
-    uid: uidOf(use),
-    kind: body.kind,
-    children: kids,
-    inst: { def: def.id!, ctx },
-  };
+  const own = inst.inst!.ctx;
   for (const o of ops.get(uidOf(use)) ?? []) {
     const t = findKey(inst, o.target);
     if (!t || o.kind !== 'insert' || t.children.some((c) => c.id === o.leaf!.id)) continue;
     t.children.push({
       id: o.leaf!.id!,
-      key: `${ctx}|${uidOf(o.leaf!)}`,
+      key: `${own}|${uidOf(o.leaf!)}`,
       uid: uidOf(o.leaf!),
       kind: 'leaf',
       children: [],
-      insertedBy: ctx,
+      insertedBy: own,
     });
   }
   return inst;
@@ -306,16 +494,18 @@ function surfaceOf(inst: E, exposes: Exposes) {
     if (!out.has(e.key)) out.set(e.key, { node: e, path: paths.get(e)!, ...(name ? { name } : {}) });
     else if (name && !out.get(e.key)!.name) out.set(e.key, { ...out.get(e.key)!, name });
   };
-  const visit = (i: E, top: boolean) => {
+  const visit = (i: E, top: boolean, depth: number) => {
+    if (depth > 16) return;
     for (const c of i.children) {
       add(c);
-      if (c.inst) visit(c, false);
+      if (c.inst) visit(c, false, depth + 1);
     }
-    for (const [name, uid] of exposes.get(i.inst!.def) ?? new Map<string, string>()) {
-      const e = findKey(i, `${i.inst!.ctx}|${uid}`);
+    for (const name of exposes.get(i.inst!.def)?.keys() ?? []) {
+      const rel = resolveRel(exposes, i.inst!.def, name);
+      const e = rel === undefined ? undefined : findKey(i, `${i.inst!.ctx}${rel}`);
       if (!e) continue;
       add(e, top ? name : undefined);
-      if (e.inst) visit(e, false);
+      if (e.inst) visit(e, false, depth + 1);
     }
     const inserted = (e: E) => {
       for (const c of e.children) {
@@ -326,43 +516,64 @@ function surfaceOf(inst: E, exposes: Exposes) {
     };
     inserted(i);
   };
-  visit(inst, true);
+  visit(inst, true, 0);
   return out;
 }
 
 /** The oracle's reading of a tree: each def's exposed names and each use's override ops, by uid and key. */
 function oracleMeta(root: Node) {
   const exposes: Exposes = new Map();
-  for (const d of resolveIds(root, ['defs'])!.children ?? []) {
+  const read = (key: string, d: Node) => {
     const body = d.children![0];
-    const names = new Map<string, string>();
-    const r = body.params?.exposes as Record<string, { pattern: { segments: string[] } }> | undefined;
-    for (const [name, a] of Object.entries(r ?? {})) {
-      const n = resolveIds(body, a.pattern.segments);
-      if (n) names.set(name, uidOf(n));
-    }
-    exposes.set(d.id!, names);
-  }
-  const ops: Ops = new Map();
-  for (const h of root.children!.slice(1))
-    for (const use of h.children ?? []) {
-      const set = use.params?.set as Node | undefined;
-      if (!set) continue;
-      const list: { kind: 'set' | 'insert'; target: string; leaf?: Node; name?: string }[] = [];
-      const bare = expand(root, use, exposes, new Map(), '')!;
-      for (const o of set.children ?? []) {
-        const text = (o.params!.at ?? o.params!.parent) as string;
-        const t = targetOf(bare, text, exposes);
-        const name = /^\.\/\(exposed (\w+)\)$/.exec(text)?.[1];
-        list.push({
-          kind: o.kind as 'set',
-          target: t?.key ?? '?',
-          ...(o.kind === 'insert' ? { leaf: o.params!.node as Node } : {}),
-          ...(name ? { name } : {}),
-        });
+    const names = new Map<string, Exposure>();
+    if (body.kind === 'use') {
+      const inner = defOf(root, body);
+      if (inner) {
+        if (!exposes.has(inner.key)) read(inner.key, inner.node);
+        for (const name of exposes.get(inner.key)!.keys())
+          names.set(name, { prefix: `/${uidOf(body)}`, dep: [inner.key, name], nested: false });
       }
-      ops.set(uidOf(use), list);
     }
+    const r = body.params?.exposes as Record<string, { pattern: { segments: (string | Node)[] } }> | undefined;
+    for (const [name, a] of Object.entries(r ?? {})) {
+      const segs = a.pattern.segments;
+      const ids = segs.filter((s): s is string => typeof s === 'string');
+      const n = resolveIds(body, ids);
+      if (!n) continue;
+      const form = segs.find((s) => typeof s !== 'string') as Node | undefined;
+      const inner = form && n.kind === 'use' ? defOf(root, n) : undefined;
+      if (form && inner) {
+        if (!exposes.has(inner.key)) read(inner.key, inner.node);
+        names.set(name, { prefix: `/${uidOf(n)}`, dep: [inner.key, String(form.args![0])], nested: true });
+      } else if (!form) names.set(name, { rel: `|${uidOf(n)}` });
+    }
+    exposes.set(key, names);
+  };
+  read(LibKey, Lib);
+  for (const d of resolveIds(root, ['defs'])!.children ?? []) if (!exposes.has(d.id!)) read(d.id!, d);
+  const ops: Ops = new Map();
+  for (const { use } of usesOf(root)) {
+    const set = use.params?.set as Node | undefined;
+    if (!set) continue;
+    const list: OracleOp[] = [];
+    const bare = expand(root, use, exposes, new Map(), '');
+    if (!bare) continue;
+    for (const o of set.children ?? []) {
+      const text = (o.params!.at ?? o.params!.parent) as string;
+      const t = targetOf(bare, text, exposes);
+      const name = /^\.\/\(exposed (\w+)\)$/.exec(text)?.[1];
+      const v = o.params!.value as { text?: string } | undefined;
+      const value = v?.text !== undefined ? valueOf(bare, text, v.text) : undefined;
+      list.push({
+        kind: o.kind as 'set',
+        target: t?.key ?? '?',
+        ...(o.kind === 'insert' ? { leaf: o.params!.node as Node } : {}),
+        ...(name ? { name } : {}),
+        ...(v?.text !== undefined ? { value: value?.key ?? '?' } : {}),
+      });
+    }
+    ops.set(uidOf(use), list);
+  }
   return { exposes, ops };
 }
 
@@ -370,40 +581,62 @@ function oracleMeta(root: Node) {
 function targetOf(inst: E, text: string, exposes: Exposes): E | undefined {
   const m = /^\.\/\(exposed (\w+)\)$/.exec(text);
   if (m) {
-    const uid = exposes.get(inst.inst!.def)?.get(m[1]);
-    return uid ? findKey(inst, `${inst.inst!.ctx}|${uid}`) : undefined;
+    const rel = resolveRel(exposes, inst.inst!.def, m[1]);
+    return rel === undefined ? undefined : findKey(inst, `${inst.inst!.ctx}${rel}`);
   }
-  const p = parseAddress(text, { relative: true }).pattern!;
-  return findPath(inst, p.segments as string[]);
+  return findPath(inst, parseAddress(text, { relative: true }).pattern!.segments as string[]);
 }
 
-/** The edit applied by the oracle: to the tree by ids, and to its reading (exposed names cleared by an unset). */
+/** A relative ref in a set value, read from the node its op writes (`at`, ids from the instance's root). */
+function valueOf(inst: E, at: string, text: string): E | undefined {
+  const holder = parseAddress(at, { relative: true }).pattern!.segments as string[];
+  const p = parseAddress(text, { relative: true }).pattern!;
+  if (p.up === undefined || p.up > holder.length) return undefined;
+  return findPath(inst, [...holder.slice(0, holder.length - p.up), ...(p.segments as string[])]);
+}
+
+/** One op applied by the oracle: to the tree by ids, and to its reading (exposed names cleared by an unset). */
 function naive(root: Node, edit: Op, meta: ReturnType<typeof oracleMeta>): Node {
-  const exposes: Exposes = new Map([...meta.exposes].map(([k, v]) => [k, new Map(v)]));
-  const at = (edit as { at: string[] }).at;
   const take = (n: Node, ids: readonly string[], f: (parent: Node, i: number) => Node): Node => {
-    if (ids.length === 1) {
-      const i = n.children!.findIndex((c) => c.id === ids[0]);
-      return f(n, i);
-    }
+    if (ids.length === 1)
+      return f(
+        n,
+        n.children!.findIndex((c) => c.id === ids[0]),
+      );
     return { ...n, children: n.children!.map((c) => (c.id === ids[0] ? take(c, ids.slice(1), f) : c)) };
   };
-  let out = root;
-  if (edit.op === 'unset') exposes.get(at[1])!.clear();
-  else if (edit.op === 'remove')
-    out = take(root, at, (p, i) => ({ ...p, children: p.children!.filter((_, j) => j !== i) }));
-  else if (edit.op === 'move') {
-    const node = resolveIds(root, at)!;
-    const moved = { ...node, id: edit.rename ?? node.id };
-    out = take(root, at, (p, i) => ({ ...p, children: p.children!.filter((_, j) => j !== i) }));
-    const put = (n: Node, ids: readonly string[]): Node =>
-      ids.length === 0
-        ? { ...n, children: [...(n.children ?? []), moved] }
-        : { ...n, children: n.children!.map((c) => (c.id === ids[0] ? put(c, ids.slice(1)) : c)) };
-    out = put(out, edit.parent);
+  const put = (n: Node, ids: readonly string[], node: Node): Node =>
+    ids.length === 0
+      ? { ...n, children: [...(n.children ?? []), node] }
+      : { ...n, children: n.children!.map((c) => (c.id === ids[0] ? put(c, ids.slice(1), node) : c)) };
+  if (edit.op === 'unset') {
+    meta.exposes.set(edit.at[1], new Map());
+    return root;
   }
-  meta.exposes = exposes;
-  return out;
+  if (edit.op === 'remove')
+    return take(root, edit.at, (p, i) => ({ ...p, children: p.children!.filter((_, j) => j !== i) }));
+  if (edit.op === 'insert') return put(root, edit.parent, edit.node);
+  if (edit.op === 'move') {
+    const node = resolveIds(root, edit.at)!;
+    const out = take(root, edit.at, (p, i) => ({ ...p, children: p.children!.filter((_, j) => j !== i) }));
+    return put(out, edit.parent, { ...node, id: edit.rename ?? node.id });
+  }
+  return root;
+}
+
+/** Whether a def's exposed name still names its node after the edit (a name inherited by a chain holds no ref). */
+function nameHolds(root: Node, exposes: Exposes, def: string, name: string, depth = 0): boolean {
+  const e = exposes.get(def)?.get(name);
+  if (!e || depth > 16) return false;
+  if ('rel' in e) return def === LibKey || inDef(root, def, e.rel.slice(1));
+  if (e.nested && def !== LibKey && !inDef(root, def, e.prefix.slice(1))) return false;
+  return nameHolds(root, exposes, e.dep[0], e.dep[1], depth + 1);
+}
+
+function inDef(root: Node, def: string, uid: string): boolean {
+  const go = (n: Node): boolean => uidOf(n) === uid || (n.children ?? []).some(go);
+  const d = resolveIds(root, ['defs', def]);
+  return !!d && go(d);
 }
 
 // ---- the property ----
@@ -411,7 +644,8 @@ function naive(root: Node, edit: Op, meta: ReturnType<typeof oracleMeta>): Node 
 type Ref = {
   readonly host: string;
   readonly index: number;
-  readonly use: string;
+  /** The instance it reads: `h0/u`, `h2/~`. */
+  readonly inst: string;
   readonly key?: string;
   readonly name?: string;
 };
@@ -421,67 +655,72 @@ function check(seed: number): 'applied' | 'refused' | 'skipped' {
   const g = generate(next);
   if (!g) return 'skipped';
   const root = normalize(L, g.root);
-  if (validate(L, root).some((i) => i.severity === 'error')) return 'skipped';
+  if (validate(L, root, { resolve }).some((i) => i.severity === 'error')) return 'skipped';
   const meta = oracleMeta(root);
-  // the refs and override targets before, by key
+  // the refs before, by key
   const refs: Ref[] = [];
   const instances = new Map<string, E>();
+  for (const { key, use } of usesOf(root)) instances.set(key, expand(root, use, meta.exposes, meta.ops, '')!);
   for (const h of root.children!.slice(1)) {
-    for (const use of h.children ?? [])
-      instances.set(`${h.id}/${use.id}`, expand(root, use, meta.exposes, meta.ops, '')!);
-    ((h.params?.extra ?? []) as { pattern: { segments: (string | Node)[] } }[]).forEach((a, index) => {
+    const extra = h.params?.extra;
+    if (!Array.isArray(extra)) continue;
+    (extra as { pattern: { segments: (string | Node)[] } }[]).forEach((a, index) => {
       const segs = a.pattern.segments;
-      const use = segs[1] as string;
-      const inst = instances.get(`${h.id}/${use}`)!;
-      if (typeof segs[2] !== 'string') refs.push({ host: h.id!, index, use, name: String((segs[2] as Node).args![0]) });
-      else refs.push({ host: h.id!, index, use, key: findPath(inst, segs.slice(2) as string[])!.key });
+      const slot = typeof segs[1] !== 'string';
+      const inst = `${segs[0]}/${slot ? '~' : segs[1]}`;
+      const step = slot ? segs[1] : segs[2];
+      if (typeof step !== 'string') refs.push({ host: h.id!, index, inst, name: String((step as Node).args![0]) });
+      else refs.push({ host: h.id!, index, inst, key: findPath(instances.get(inst)!, segs.slice(2) as string[])!.key });
     });
   }
-  const before = new Map(meta.exposes);
-  const edited = naive(root, g.edit, meta);
+  const before = new Map([...meta.exposes].map(([k, v]) => [k, new Map(v)]));
+  let edited = root;
+  for (const op of g.ops) edited = naive(edited, op, meta);
   const after = new Map<string, E | undefined>();
-  for (const h of edited.children!.slice(1))
-    for (const use of h.children ?? []) after.set(`${h.id}/${use.id}`, expand(edited, use, meta.exposes, meta.ops, ''));
-  // what must hold for the edit to apply: every ref, override target and exposed node still there, on the surface
+  for (const { key, use } of usesOf(edited)) after.set(key, expand(edited, use, meta.exposes, meta.ops, ''));
+  const surfaceAt = (k: string) => {
+    const inst = after.get(k);
+    return inst ? surfaceOf(inst, meta.exposes) : new Map();
+  };
+  // what must hold for the edit to apply: every ref, override target and value, and exposed node still there, on
+  // the surface
   let expectOk = true;
   for (const r of refs) {
-    const inst = after.get(`${r.host}/${r.use}`);
-    const surf = inst ? surfaceOf(inst, meta.exposes) : new Map();
-    if (r.key !== undefined && !surf.has(r.key)) expectOk = false;
+    const inst = after.get(r.inst);
+    if (r.key !== undefined && !surfaceAt(r.inst).has(r.key)) expectOk = false;
     if (r.name !== undefined) {
-      const uid = meta.exposes.get(inst?.inst?.def ?? '')?.get(r.name);
-      if (!uid || !inst || !findKey(inst, `${inst.inst!.ctx}|${uid}`)) expectOk = false;
+      const rel = inst ? resolveRel(meta.exposes, inst.inst!.def, r.name) : undefined;
+      if (rel === undefined || !inst || !findKey(inst, `${inst.inst!.ctx}${rel}`)) expectOk = false;
     }
   }
-  for (const h of edited.children!.slice(1))
-    for (const use of h.children ?? []) {
-      const inst = after.get(`${h.id}/${use.id}`);
-      const surf = inst ? surfaceOf(inst, meta.exposes) : new Map();
-      for (const o of meta.ops.get(uidOf(use)) ?? []) {
-        if (!surf.has(o.target)) expectOk = false;
-        // an op by exposed name needs the name still to name its node
-        if (o.name !== undefined && meta.exposes.get(inst?.inst?.def ?? '')?.get(o.name) === undefined)
-          expectOk = false;
-      }
+  for (const { key, use } of usesOf(edited)) {
+    const inst = after.get(key);
+    const surf = surfaceAt(key);
+    for (const o of meta.ops.get(uidOf(use)) ?? []) {
+      if (!surf.has(o.target)) expectOk = false;
+      if (o.value !== undefined && !surf.has(o.value)) expectOk = false;
+      // an op by exposed name needs the name still to name its node
+      if (o.name !== undefined && (!inst || resolveRel(meta.exposes, inst.inst!.def, o.name) === undefined))
+        expectOk = false;
     }
-  // an exposed name's node removed: the map's ref dangles
+  }
+  // an exposed name's node removed, or a nested exposure's name gone: the map's ref dangles
+  const unset = new Set(g.ops.filter((o) => o.op === 'unset').map((o) => o.at[1]));
   for (const [def, names] of before) {
-    const d = resolveIds(edited, ['defs', def])!;
-    const uids = new Set<string>();
-    const go = (n: Node) => {
-      uids.add(uidOf(n));
-      for (const c of n.children ?? []) go(c);
-    };
-    go(d);
-    for (const uid of names.values())
-      if (g.edit.op !== 'unset' || g.edit.at[1] !== def) if (!uids.has(uid)) expectOk = false;
+    if (def === LibKey || unset.has(def)) continue;
+    for (const [name, e] of names)
+      if (!('dep' in e && !e.nested) && !nameHolds(edited, meta.exposes, def, name)) expectOk = false;
   }
-  const r = applyPatch(root, { ops: [g.edit] }, { language: L });
-  const why = `seed ${seed}: ${JSON.stringify(g.edit)} ${r.issues.map((i) => `${i.code} ${(i.path ?? []).join('.')}`).join('; ')}`;
+  const r = applyPatch(root, { ops: [...g.ops] }, options);
+  const why = `seed ${seed}: ${JSON.stringify(g.ops)} ${r.issues.map((i) => `${i.code} ${(i.path ?? []).join('.')}`).join('; ')}`;
   if (!expectOk) {
     expect(r.ok, why).toBe(false);
+    // a relative value whose node is gone and whose op's node moved may leave the instance from there: outward
     for (const i of r.issues.filter((x) => x.severity === 'error'))
-      expect(['repr.patch.dangling', 'repr.patch.rebound', 'repr.schema.def.surface'], why).toContain(i.code);
+      expect(
+        ['repr.patch.dangling', 'repr.patch.rebound', 'repr.schema.def.surface', 'repr.schema.def.outward'],
+        why,
+      ).toContain(i.code);
     return 'refused';
   }
   expect(r.ok, why).toBe(true);
@@ -490,25 +729,30 @@ function check(seed: number): 'applied' | 'refused' | 'skipped' {
   for (const ref of refs) {
     const h = resolveIds(r.root, [ref.host])!;
     const a = (h.params!.extra as { text: string; pattern: { segments: (string | Node)[] } }[])[ref.index];
+    const [host, use] = ref.inst.split('/');
     if (ref.name !== undefined) {
-      expect(a.text, why).toBe(`/${ref.host}/${ref.use}/(exposed ${ref.name})`);
+      expect(a.text, why).toBe(`/${host}${use === '~' ? '' : `/${use}`}/(exposed ${ref.name})`);
       continue;
     }
-    const inst = after.get(`${ref.host}/${ref.use}`)!;
-    expect(a.pattern.segments.slice(0, 2), why).toEqual([ref.host, ref.use]);
-    expect(findPath(inst, a.pattern.segments.slice(2) as string[])?.key, `${why} ${a.text}`).toBe(ref.key);
+    expect(a.pattern.segments.slice(0, 2), why).toEqual([host, use]);
+    expect(findPath(after.get(ref.inst)!, a.pattern.segments.slice(2) as string[])?.key, `${why} ${a.text}`).toBe(
+      ref.key,
+    );
   }
-  // each override, as rewritten, names the node it named
-  for (const h of r.root.children!.slice(1))
-    for (const use of h.children ?? []) {
-      const set = use.params?.set as Node | undefined;
-      if (!set) continue;
-      const bare = expand(edited, use, meta.exposes, new Map(), '')!;
-      (set.children ?? []).forEach((o, i) => {
-        const text = String(o.params!.at ?? o.params!.parent);
-        expect(targetOf(bare, text, meta.exposes)?.key, `${why} ${text}`).toBe(meta.ops.get(uidOf(use))![i].target);
-      });
-    }
+  // each override, as rewritten, names the node it named, and its value the node it named
+  for (const { use } of usesOf(r.root)) {
+    const set = use.params?.set as Node | undefined;
+    if (!set) continue;
+    const bare = expand(edited, use, meta.exposes, new Map(), '')!;
+    (set.children ?? []).forEach((o, i) => {
+      const text = String(o.params!.at ?? o.params!.parent);
+      const was = meta.ops.get(uidOf(use))![i];
+      expect(targetOf(bare, text, meta.exposes)?.key, `${why} ${text}`).toBe(was.target);
+      const v = o.params!.value as { text?: string } | undefined;
+      if (was.value !== undefined)
+        expect(valueOf(bare, text, v!.text!)?.key, `${why} ${text} ${v!.text}`).toBe(was.value);
+    });
+  }
   return 'applied';
 }
 

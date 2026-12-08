@@ -50,6 +50,7 @@ export const PatchDefsLanguage: Language = defineLanguage({
         label: { type: 'string', doc: 'A label.' },
         target: { type: 'ref', doc: 'A ref.' },
         extra: any,
+        slot: { type: 'node', language: 'pcd', doc: 'A node held in a slot: a use.' },
       },
     },
     leaf: {
@@ -325,6 +326,18 @@ export function defsCases(): PatchCase[] {
           group('r', { exposes: { tip: at('./b') } }, leaf('a'), group('g', undefined, leaf('c')), leaf('b')),
         ),
         uSet: set(op('set', { at: './a', key: 'target', value: at('../b') })),
+      }),
+    ),
+    ok(
+      'moving the body node an op writes at reprints a relative ref in its value that would leave the instance from there',
+      tree({ uSet: set(op('set', { at: './g/b', key: 'target', value: at('../../a') })) }),
+      [move(['defs', 'd', 'r', 'g', 'b'], ['defs', 'd', 'r'])],
+      tree({
+        d: def(
+          'd',
+          group('r', { exposes: { tip: at('./b') } }, leaf('a'), group('g', undefined, leaf('c')), leaf('b')),
+        ),
+        uSet: set(op('set', { at: './b', key: 'target', value: at('../a') })),
       }),
     ),
     ok(

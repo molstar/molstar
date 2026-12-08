@@ -663,6 +663,11 @@ export class LiveRefs implements WorkListener {
     return this.base.under(prefix).some((s) => isUnder(s.run, prefix));
   }
 
+  /** The overlay's sites of one key of a draft (a site key, refs.ts `siteKey`): what an op wrote or a rewrite changed. */
+  overlayOf(holder: Draft, key: string): readonly LiveSite[] {
+    return this.overlay.get(holder)?.get(key) ?? [];
+  }
+
   /** Every live site of the overlay: what the ops wrote, made or rewrote. */
   written(): LiveSite[] {
     const out: LiveSite[] = [];
