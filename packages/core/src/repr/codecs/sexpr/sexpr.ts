@@ -37,25 +37,27 @@ import { parseSexpr } from './read.js';
 export interface SexprCodecOptions extends PrintOptions {
   /**
    * The stored printing (default false: the people's): every column whole as its literal, so nothing is elided
-   * (`elides: false`) and `head` is ignored. A stored text is a document: `decode(encode(x))` is `x`.
+   * (`elides: false`, `head` ignored), and every remark printed (`remarks` ignored) and read back, the `;` runs and the
+   * `(@…)` forms (`ReadOptions.remarks`). A stored text is a document: `decode(encode(x))` is `x` by both hashes.
    */
   readonly stored?: boolean;
 }
 
 /**
  * The S-expression codec, in one dialect (`atoms`, `strings` by default): the people's printing elides long columns
- * (`head`), whose reader refuses them; the stored printing (`stored`) prints every column whole.
+ * (`head`), whose reader refuses them, and skips remarks on reading, so a text read today keeps its revision; the
+ * stored printing (`stored`) prints every column whole and reads remarks back.
  */
 export function sexprCodec(options: SexprCodecOptions = {}): Codec<string> {
   const { stored = false, ...print } = options;
-  const printing: PrintOptions = stored ? { ...print, head: Number.POSITIVE_INFINITY } : print;
+  const printing: PrintOptions = stored ? { ...print, head: Number.POSITIVE_INFINITY, remarks: true } : print;
   return {
     id: 'sexpr',
     output: 'text',
     typedColumns: false,
     elides: !stored,
     encode: (node) => printSexpr(node, printing),
-    decode: (text: string, o: DecodeOptions = {}) => parseSexpr(text, { ...o, atoms: options.atoms }),
+    decode: (text: string, o: DecodeOptions = {}) => parseSexpr(text, { ...o, atoms: options.atoms, remarks: stored }),
   };
 }
 

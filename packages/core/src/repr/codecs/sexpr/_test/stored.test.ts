@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The stored S-expression (_spec/README.md "Codecs"): every column whole, read back as it was printed.
+// The stored S-expression (_spec/README.md "Codecs"): every column whole and every remark, read back as printed.
 
 import { describe, expect, it } from 'vitest';
 import { ConformanceLanguage, checkCodec } from '../../../codec/index.js';
 import { normalize } from '../../../schema/index.js';
-import { type AtomsDialect, categoryColumn, hashNode, type Node } from '../../../tree/index.js';
+import { type AtomsDialect, categoryColumn, hashNode, type Node, revisionOf } from '../../../tree/index.js';
 import { parseSexpr, SexprCodec, sexprCodec } from '../index.js';
 
 /** A tree whose columns are far past the people's head, declared and not. */
@@ -66,5 +66,81 @@ describe('repr/codecs/sexpr: the stored printing', () => {
     const text = SexprCodec.encode(long());
     expect(text).toContain('{float32 × 1,000:');
     expect(parseSexpr(text).issues.map((i) => i.code)).toEqual(['repr.codec.sexpr.elided']);
+  });
+});
+
+describe('repr/codecs/sexpr: the stored printing reads remarks', () => {
+  const dataForms = new Set(['expr']);
+
+  it('gives the conformance trees back by both hashes, in both dialects and with a language', () => {
+    for (const atoms of ['strings', 'typed'] as AtomsDialect[]) {
+      expect(checkCodec(sexprCodec({ stored: true, atoms }))).toEqual([]);
+      expect(checkCodec(sexprCodec({ stored: true, atoms, language: ConformanceLanguage }))).toEqual([]);
+      // every remark prints, whatever `remarks` says
+      expect(checkCodec(sexprCodec({ stored: true, atoms, remarks: false }))).toEqual([]);
+    }
+  });
+
+  it('reads comments at every anchor, two at one anchor and a comment with data, and prints them back', () => {
+    const text = [
+      '; the root',
+      ';',
+      '; two lines',
+      '(@comment "a second at the head")',
+      '(doc',
+      '  ; on any',
+      '  :any 1',
+      '  (@comment "with data" :k 1 :$at (:key "any"))',
+      '  :slot',
+      '    ; the slot',
+      '    (expr',
+      '      ; first arg',
+      '      /data/p53',
+      '      ; the slot tail',
+      '    )',
+      '  :$custom (',
+      '    ; on c',
+      '    :c 1)',
+      '  ; a child',
+      '  (item a :any x',
+      '    ; the child tail',
+      '  )',
+      '  (@ext:tool "with data" :fold true :n [1 2])',
+      '  ; the end',
+      ')',
+    ].join('\n');
+    const stored = sexprCodec({ stored: true });
+    const read = stored.decode(text, { dataForms });
+    expect(read.issues).toEqual([]);
+    const node = read.node!;
+    const by = (n: Node) => (n.remarks ?? []).map((r) => [r.type, r.text, r.at, r.data]);
+    expect(by(node)).toEqual([
+      ['comment', 'the root\n\ntwo lines', 'head', undefined],
+      ['comment', 'a second at the head', 'head', undefined],
+      ['comment', 'on any', { key: 'any' }, undefined],
+      ['comment', 'with data', { key: 'any' }, { k: 1 }],
+      ['comment', 'on c', { key: 'c', where: 'custom' }, undefined],
+      ['ext:tool', 'with data', 'tail', { fold: true, n: [1, 2] }],
+      ['comment', 'the end', 'tail', undefined],
+    ]);
+    expect(by(node.params!.slot as Node)).toEqual([
+      ['comment', 'the slot', 'head', undefined],
+      ['comment', 'first arg', { arg: 0 }, undefined],
+      ['comment', 'the slot tail', 'tail', undefined],
+    ]);
+    expect(by(node.children![0])).toEqual([
+      ['comment', 'a child', 'head', undefined],
+      ['comment', 'the child tail', 'tail', undefined],
+    ]);
+    // printed and read again: the same tree by both hashes, and the same text
+    const printed = stored.encode(node);
+    const back = stored.decode(printed, { dataForms }).node!;
+    expect(hashNode(back)).toBe(hashNode(node));
+    expect(revisionOf(back)).toBe(revisionOf(node));
+    expect(stored.encode(back)).toBe(printed);
+    // the people's reader skips them: the meaning, no remarks
+    const people = SexprCodec.decode(text, { dataForms }).node!;
+    expect(hashNode(people)).toBe(hashNode(node));
+    expect(revisionOf(people)).toBe(hashNode(node));
   });
 });
