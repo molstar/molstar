@@ -194,3 +194,5 @@ alternatives, a document's header).
 `atoms`, `remarks` after Gate 0; `cbor`, `stored`, `rows`, `classes` after Gate 1.
 
 Re-planned 2026-12-08: Gate 0 agreed: questions 1–13 as recommended (the authors: "agree the rest as recommended"); the six drafts moved to `design/` (definitions Provisional, built in slice-2) their spec rows naming sections that exist, so none is pending; `repr`'s API changes are no break (Q3); the drafts' independent review runs before ATOMS, against the agreed designs.
+
+Re-planned 2026-12-08: the designs' review (25 findings, fixed in the designs): the `set-rows` row of Measurements is budgeted with its hash and compare ("no more than one copy, one hash and one compare of the column", measured at ROWS's start), not "under 20 ms without hashing", which `applyPatch` cannot do; change classes are seven (`relink` added), pending the authors' word with three other refinements (remarks on any node, comments read by the stored codec only, the `set-rows` budget).

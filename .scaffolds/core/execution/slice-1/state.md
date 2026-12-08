@@ -14,15 +14,18 @@ designs are in `design/` (definitions Provisional, for slice-2), their `## In th
 
 ## Next
 
-1. When a language on the tree starts building on it: the designs' independent review (a fresh strong agent: the five
-   slice-1 designs against `packages/core/src/repr/_spec/README.md` and the code), its findings fixed in the designs
-   and agreed by the authors where they change a decision.
-2. The integration branch `core/scaffold` from `master`, this branch merged into it; the ATOMS brief from the plan's
-   stage 1 (it adds `packages/core/AGENTS.md`, Q12, and its pointer to `no-design-citations.json`).
+1. The authors' word on the four refinements the review's fixes make to agreed decisions (Blockers).
+2. When a language on the tree starts building on it: the integration branch `core/scaffold` from `master`, this
+   branch merged into it; the ATOMS brief from the plan's stage 1 (it adds `packages/core/AGENTS.md`, Q12, and its
+   pointer to `no-design-citations.json`).
 
 ## Blockers and open questions
 
-- None: Gate 0 answered. The build waits for the language's need, as planned.
+- Four refinements to agreed decisions, from the designs' review (findings.md): a seventh change class `relink` (a
+  referrer whose ref a move rewrote; Q10 said six); remarks on any node, the `remark` op reaching a slot's node or a
+  data form by a `path`; `;` comments read as remarks by the stored S-expression codec only (the people's reader skips
+  them, so composers' texts keep their revisions); `set-rows` budgeted with the whole column's hash and compare that
+  every apply pays (the chunked column hash decided on ROWS's measurement).
 
 ## Verify
 

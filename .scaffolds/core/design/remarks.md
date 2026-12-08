@@ -26,55 +26,73 @@ the remarks. A holder that computes reads the first; a holder that saves or diff
 export interface Node { /* kind, id, params, custom, children, args */ readonly remarks?: readonly Remark[] }
 export interface Remark {
   /** A word: `comment` is the text spellings' `;`; any other is a tool's (`editor`, `ext:layout`). */
-  readonly kind: string;
+  readonly type: string;
   readonly text?: string;          // a comment's text, lines joined by `\n`
   readonly data?: ValueRecord;     // a tool's data: any value, kept, never validated
   readonly at: RemarkAnchor;
 }
-export type RemarkAnchor = 'head' | 'tail' | { readonly key: string } | { readonly arg: number };
+export type RemarkAnchor =
+  | 'head' | 'tail'
+  | { readonly key: string; readonly where?: Where }   // before a param (default) or a custom key
+  | { readonly arg: number };                          // before a data form's positional value
 ```
 
 - **`head`**: before the node's own form (a comment line above a child is the child's head remark, so it travels with
-  the child on a move); **`{ key }`**: before a param; **`{ arg }`**: before a data form's positional value; **`tail`**:
-  after the node's last item. Order among remarks with one anchor is kept.
+  the child on a move); **`{ key, where? }`**: before a param or a custom key; **`{ arg }`**: before a data form's
+  positional value; **`tail`**: after the node's last item. Order among remarks with one anchor is kept.
+- **Any node carries remarks**: an addressed node, a node in a slot, a data form in a list or in args.
+- **An anchor stays as written**: a remark whose `{ key }` is unset or whose `{ arg }` is gone keeps its anchor, and
+  the printers place it at the tail; set the key again and it is back in place. No op moves a remark, so every
+  inverse restores the remarks with the rest.
 - **Never validated, never normalized, never a ref**: an address atom in a remark's data is data (a remark holds no
-  meaning, so nothing follows it). A remark whose `{ key }` is unset or whose `{ arg }` is gone moves to `tail`: no
-  remark is lost by an edit.
-- **Not reserved words of a language**: remark kinds are their own namespace; a node kind never begins with `@`, and
-  the text spellings write a remark as `(@kind …)`.
+  meaning, so nothing follows it).
+- **`type`, not `kind`**: a remark is no node, and the JSON and MessagePack readers take any object with `kind` for
+  one.
 
-### M2 Two hashes
+### M2 Two hashes, and equality by revision
 
 - **The meaning hash is `hashNode`, unchanged**: it skips `remarks` everywhere (a slot's node included), so every
   hash stored without remarks stands and a tree's meaning hash is the same with or without its remarks.
-- **The remark hash** (`hashRemarks(node)`, cached per node, the same function and seed): over the node's remarks
-  (kind, text, data, anchor, in order) and its children's and slots' remark hashes in order. A tree with no remark
-  anywhere has the empty remark hash (`''`).
+  `nodesEqual` and `valuesEqual` stay meaning equality.
+- **The remark hash** (`hashRemarks(node)`, the same function and seed): over the node's remarks (type, text, data,
+  anchor, in order) and its children's and its values' nodes' remark hashes in order; `''` for a subtree with none.
+  It is computed in `hashNode`'s walk and cached beside it, so whether a subtree has remarks is known at no cost past
+  its meaning hash.
 - **A revision is named by both**: `revisionOf(root)` is the meaning hash when the remark hash is empty, else
   `<meaning>+<remarks>`. A patch's `base` and `result` are revisions in that sense, so a remark-only patch is not
   "already applied", and a revision with no remarks is named by its meaning hash alone.
+- **What decides "no change" compares revisions**: `applyPatch`'s `changed`, an op's no-op test (a `set` of an equal
+  value, a `replace` "equal by hash"), `diff`'s skip of an equal subtree or param and `merge3`'s equal-change
+  collapse compare by meaning and remark hash (`sameRevision(a, b)`), never by `nodesEqual` alone. Otherwise a change
+  only in remarks would be dropped as a no-op.
 
 ### M3 Patches
 
-- **One op**: `{ op: 'remark', at, remarks }` sets a node's remark list whole (a list is short; anchors make a keyed
-  op pointless). Its inverse sets the old list. On the root too.
-- **Every other op keeps remarks**: `set`, `unset`, `move` and `rename` keep a node's remarks (an anchor moved to
-  `tail` as M1 says); `replace` writes the new node's (`replace` that keeps them is the writer's: it copies them);
-  `remove` takes them with the subtree.
-- **`Changes.remarks`**: the nodes whose remark list changed, in the new root; nothing else in `Changes` moves for a
-  remark-only patch (validation, link integrity and the validators see no change).
+- **One op**: `{ op: 'remark', at, path?, remarks }` sets the remark list of the node at `at` whole, or, with `path`,
+  of a node inside one of its values (`['params', 'q']`, `['args', 0]`: a slot's node, a data form). Its inverse sets
+  the old list. On the root too.
+- **Every other op keeps remarks**: `set`, `unset` and `move` (its rename included) keep a node's remarks with their
+  anchors; `replace` writes the new node's (a writer that keeps them copies them); `remove` takes them with the
+  subtree; a `set` writes the remarks inside the value it sets.
+- **`Changes.remarks`**: the nodes (with their `path`) whose remark list changed, in the new root; nothing else in
+  `Changes` moves for a remark-only patch (validation, link integrity and the validators see no change).
 - **`diff`** descends where either hash differs and emits `remark` ops; `merge3` treats a node's remark list as one
   key (two different lists conflict, kind `remark`; equal ones once).
 
 ### M4 Spellings
 
 - **JSON and MessagePack**: a node's `remarks` key, after `args` (`{ kind, …, args?, remarks? }`), a list of
-  `{ kind, text?, data?, at }`, `at` as `"head"`, `"tail"`, `{ "key": … }`, `{ "arg": … }`.
+  `{ type, text?, data?, at }`, `at` as `"head"`, `"tail"`, `{ "key": …, "where"?: … }`, `{ "arg": … }`; the
+  readers take the key's entries as remarks by position, never as nodes. A reader without remarks refuses the key
+  (`repr.tree.node.shape`): no reader of the tree is released, so none is kept.
 - **CBOR**: the node's map gains the same key ([spellings](spellings.md), S1).
-- **S-expression**: a `comment` remark prints as `;` lines at its anchor and a run of `;` lines reads back as one
-  comment remark (blank `;` lines kept as empty lines in its text); any other remark prints as `(@kind :key value …)`
-  or `(@kind "text")` at its anchor and reads back. Both printings print remarks unless `remarks: false`; the people's
-  printing may drop tool remarks (`remarks: 'comments'`).
+- **S-expression**: one `comment` remark at an anchor prints as `;` lines there, and a run of `;` lines reads back as
+  one comment remark (blank `;` lines kept as empty lines in its text); a second comment at the same anchor, a comment
+  with `data`, and any other remark print as `(@type "text" :key value …)` at the anchor and read back as written.
+- **Reading comments is the stored codec's**: `sexprCodec({ stored: true })` reads `;` runs and `(@…)` forms as
+  remarks; the people's reader skips `;` comments, as it does, so a text read by a composer today keeps its
+  revision. Both printers print remarks unless `remarks: false`; the people's printing may drop tool remarks
+  (`remarks: 'comments'`).
 
 ## Configuration
 
@@ -97,8 +115,8 @@ export type RemarkAnchor = 'head' | 'tail' | { readonly key: string } | { readon
 **Fits**: the node shape (one optional field, as `custom` and `args` were added), the cached Merkle hash, net
 `Changes`, the patch tree (`patchToNode` gains `(remark :at … …)`), the conformance suites.
 
-**Changes a public API**: `Node.remarks`, `Remark`, `RemarkAnchor`, `hashRemarks`, `revisionOf` (`repr/tree`); the
-`remark` op, `Changes.remarks`, the `remark` conflict kind (`repr/patch`, `repr/schema`); `PrintOptions.remarks`
+**Changes a public API**: `Node.remarks`, `Remark`, `RemarkAnchor`, `hashRemarks`, `revisionOf`, `sameRevision`
+(`repr/tree`); the `remark` op, `Changes.remarks`, the `remark` conflict kind (`repr/patch`, `repr/schema`); `PrintOptions.remarks`
 (`codecs/sexpr`). The spec's "A revision is an immutable root named by its `hashNode`" becomes "named by
 `revisionOf`". No composer's behaviour changes until it writes a remark.
 
@@ -110,10 +128,14 @@ S-expression reads comments) and [change classes](change-classes.md) (the `remar
 - *Identity*: a code path that rebuilds a node field by field (normalize, the draft's finalize, the decoders, the
   builder) drops `remarks` silently. Guarded by a property test: a seeded tree with remarks at every anchor survives
   each codec, `normalize`, `applyPatch` of each op kind, `diff`+apply and `merge3`, with both hashes equal.
-- *Revision names*: a holder comparing `base` to `hashNode` directly breaks for a tree with remarks; the composers'
-  uses are listed in the lane (a search for `hashNode(` beside `base`/`result`).
-- *Diff cost*: two hash comparisons a node; the remark hash computed only when the meaning hashes are equal or a node
-  has remarks, so a tree with none costs one comparison more a node (measured).
+- *Revision names*: a holder comparing `base` to `hashNode` directly breaks for a tree with remarks. The sites:
+  Seq\*'s viewer spec model (`packages/seq/viewer/src/models/spec.ts`, four comparisons) and Seq\*'s ref patches
+  (`packages/seq/core/src/lang/refs.ts`, `base: hashNode(root)`); each moves to `revisionOf` in the lane, with a test
+  of a remark-only edit through it.
+- *No-op tests*: every "equal by hash" in `patch/work.ts` (`set`, `replace`), `patch/diff.ts` and `patch/merge.ts`
+  moves to `sameRevision`; the property test below plants a remark-only difference at each.
+- *Diff cost*: the remark hash is computed in `hashNode`'s walk and cached with it, so a subtree's "no remarks" costs
+  nothing past its meaning hash; a tree with none costs one string comparison more a node (measured).
 
 **Performance representatives**: `diff` of two 10^5-node revisions with no remarks within 5 % of today (heavy);
 `hashRemarks` of a tree with none: one walk, no allocation past the cache entries.
@@ -138,7 +160,7 @@ S-expression reads comments) and [change classes](change-classes.md) (the `remar
 
 | Decision | Where |
 |---|---|
-| A remark, its anchors, never validated, moved to tail when its anchor goes | repr › The tree |
-| The meaning hash skips remarks; the remark hash; `revisionOf` | repr › Identity |
+| A remark, its anchors (kept as written, printed at the tail when gone), on any node, never validated | repr › The tree |
+| The meaning hash skips remarks; the remark hash; `revisionOf`; no-change tests by `sameRevision` | repr › Identity |
 | The `remark` op, `Changes.remarks`, diff and merge of remarks | repr › Patches |
-| Remarks in JSON, MessagePack and the S-expression | repr › Codecs |
+| Remarks in JSON, MessagePack and the S-expression; comments read by the stored codec only | repr › Codecs |

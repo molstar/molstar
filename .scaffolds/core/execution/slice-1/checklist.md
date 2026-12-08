@@ -2,7 +2,7 @@
 
 <!-- Stage 0: designs -->
 - [x] the scaffold, the sources and six drafts (atoms, remarks, spellings, change-classes, column-ranges, definitions) (a4e7c93ab)
-- [ ] the drafts' independent review against `repr`'s spec and code, its findings fixed in the drafts
+- [x] the drafts' independent review against `repr`'s spec and code, its findings fixed in the drafts (REVIEW_COMMIT)
 - [x] GATE 0: the drafts agreed into `design/`, the plan's questions answered (the authors' words in the tick's commit)
 
 <!-- Stage 1: values and identity -->

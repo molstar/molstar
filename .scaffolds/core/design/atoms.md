@@ -23,43 +23,59 @@ by type (R1–R4).
 
 ### A1 The symbol
 
-- **A name, not text**: `Sym { name }`, frozen, made by `sym(name)` and interned (one object a name), so equality is
-  identity and a column of symbols costs nothing per repeat. Its name is a word (`atoms.ts`'s `WordPattern`) or any
-  string the codecs quote.
+- **A name, not text**: `Sym { name }`, frozen, made by `sym(name)` and interned (one object a name, a realm), so
+  equality is identity and a column of symbols costs nothing per repeat. Its name is a word (`atoms.ts`'s
+  `WordPattern`) or any string the codecs quote.
 - **Apart from a string everywhere**: `valuesEqual(sym('a'), 'a')` is false; the hash tells them apart; JSON writes
-  `{ "$sym": "a" }`.
+  `{ "$sym": "a" }`; the text spellings write `(:$sym a)` where a bare word would read back as a string (A5).
 - **A slot reads it by type**: a `symbol` param type (`{ type: 'symbol', enum?, pattern? }`) takes a symbol; a
-  `string` slot takes a string. Normalization with a language turns a string in a `symbol` slot into a symbol, and a
-  symbol in a `string` slot into its name, so a spec read in either text dialect (A5) normalizes to one tree with one
-  hash.
+  `string` slot takes a string. Normalization with a language turns a string in a `symbol` slot into a symbol, a
+  symbol in a `string` slot into its name, and a quantity in a `string` slot into its printing (`7.1uM`). So a spec
+  read in either text dialect (A5) normalizes to one tree with one hash **in its typed slots**; outside them (`any`,
+  `custom`, a data form's args, a record) a value is what the text wrote, and the printer writes it so that it reads
+  back as itself in the reader's dialect.
 
 ### A2 The quantity
 
-- **A number and a unit as written**: `Quantity { value: number, unit: string }`, frozen. `7.1uM` and `0.0071mM` are
-  two quantities: converting is an edit, never a normalization. The unit is a word (`um3`, `kT/nm2`, `1/s`), checked by
-  the units hook when one is given (`UnitsHook.isUnit`), else kept as written.
-- **Hashed as written**: value by its float64 (one NaN, -0 apart), unit by its text.
-- **Slots**: a `number` slot with a `unit` takes a quantity whose unit's dimension the hook accepts, and normalization
-  keeps the quantity (the hook converts only when a caller asks, `UnitsHook.read`). A string that reads as a quantity
-  in such a slot (the `strings` dialect's input) normalizes to the quantity. A `quantity` param type
-  (`{ type: 'quantity', dimension? }`) takes only quantities.
+- **A number and a unit**: `Quantity { value: number, unit: string }`, frozen. The number is a float64, as any
+  number (`1.50uM` reads as `1.5uM`); the unit is its text as written. `7.1uM` and `0.0071mM` are two quantities:
+  converting is an edit, never a normalization.
+- **A unit is a word that starts with a letter** (`um3`, `uM`, `eV`, `kT/nm2`, `A`), letters, digits and `^ * . / -`
+  after it. A `/` in a unit is written only outside an address; inside one the quantity is the tagged form.
+- **Hashed as it is**: value by its float64 bits (one NaN, -0 apart), unit by its text.
+- **The units hook** (`UnitsHook`: `isUnit(unit)`, `quantity(text, unit)`) gains `accepts(quantity, unit)`: whether
+  a quantity fits a slot declared in `unit` (its dimension; the table's). Without a hook a `unit` stays
+  documentation, as it is, and any quantity fits.
+- **Slots**: a `number` slot with a `unit` takes a quantity the hook accepts, and normalization keeps the quantity
+  (never converts); a quantity string there (`"4.2nm"`, the `strings` dialect's input) normalizes to the quantity.
+  A `quantity` param type (`{ type: 'quantity', unit? }`) takes only quantities. `ParamValue`'s typing of a number
+  with a unit becomes `number | Quantity` (its `Q` parameter today defaults to `number`).
 
 ### A3 The address
 
 - **A parsed address carried as a value**: `AddressAtom { text, pattern }`, frozen, `text` its canonical printing
   (`printAddress`), made by `address(text)` (throws on a malformed one: a programmer's error) or read by a codec
   (malformed: `repr.tree.address.*` with the offset). Equal when their canonical texts are equal; hashed by it.
-- **`ref` slots hold address atoms**: normalization turns an address string in a `ref` slot into an atom; the patch's
-  ref rewriting and link integrity read atoms. **An address atom anywhere is a ref**: in `any`, in `custom`, in a
-  list, in a data form's args, with no language. A string is never a ref, whatever it looks like.
-- **Relative addresses** are atoms too, resolved against their holder ([definitions](definitions.md), D2).
+  The addresses nested in its forms are part of it: rewritten with it, never atoms of their own.
+- **`ref` slots hold address atoms**: normalization turns an address string in a `ref` slot into an atom. A `ref`
+  with `in` (a bare id) stays a string: it is an id, not an address.
+- **An address atom anywhere is a ref**: in `any`, in `custom`, in a list, in a data form's args; followed by moves
+  and judged by link integrity with or without a language (with none, a patch's result says `refs: 'rewritten'` when
+  it rewrote atoms; `'not-rewritten'` stays for string refs in typed slots, which only a language finds). A string
+  outside a `ref` slot is never a ref, whatever it looks like.
+- **Two address texts stay strings, by their own rule**: a stored patch's `at` and `parent` (the patch language reads
+  them, and its dry run decides what they name) and a `place.after` sibling id.
+- **The patch's ref machinery reads atoms**: the ref index's sites (string refs only, `patch/refs.ts`) gain atom sites
+  in every value; `Work.rewrite` (a string, in `params` only) writes an atom at any path, `custom` included.
+- **Relative addresses** are not in this design: their grammar and resolution are [definitions](definitions.md)'
+  (D2), built with it; until then `.` and `..` steps are refused as they are.
 
 ### A4 Bytes
 
 - **A byte string**: `Bytes { data: Uint8Array }`, frozen, the tree owning `data` as it owns a column. Apart from a
   `uint8` column: a column is a typed array, bytes are a wrapper; `valuesEqual` and the hash keep them apart.
-- **Spelled**: JSON `{ "$bytes": "<base-64>" }`; S-expression `#b64"…"`; MessagePack `bin` (otherwise
-  "no column", an issue); CBOR a byte string. A `bytes` param type (`{ type: 'bytes', 'max-length'? }`).
+- **Spelled**: JSON `{ "$bytes": "<base-64>" }`; S-expression `(:$bytes "<base-64>")`; MessagePack `bin` (read as no
+  column, an issue, until it is bytes); CBOR a byte string. A `bytes` param type (`{ type: 'bytes', 'max-length'? }`).
 
 ### A5 The text dialects
 
@@ -69,15 +85,23 @@ the reader and the printer (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAdd
 | Word | `strings` (the default) | `typed` |
 |---|---|---|
 | `true false nil nan +inf -inf`, `123n`, a decimal word | as their atoms | as their atoms |
-| `cytoplasm`, `GO:0005737` | a string | a symbol |
-| `7.1uM`, `0.05um3` (a decimal number, then a unit word) | a string | a quantity |
+| `cytoplasm`, `GO:0005737`, `0x10` | a string | a symbol |
+| `7.1uM`, `2eV`, `0.05um3` (the longest decimal number, then a unit) | a string | a quantity |
+| `0.51/s`, `94/A` (what follows the number is no unit) | a string | a symbol |
 | `"text"` | a string | a string |
-| `/a/b`, `./a` (outside an address) | an address string in a `ref`, else a string | an address atom |
-| `#b64"…"` | bytes | bytes |
+| `/a/b` (outside an address) | an address string in a `ref`, else a string | an address atom |
 | `94A` (a residue label) | a string | a quantity (`94` `A`): write `"94A"` |
+| `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`, `(:$bytes "…")` | the atom | the atom |
 
-- **The default stays `strings`**, so a text written before `typed` existed reads as it was written. A language that wants `typed` says
-  so to its reader; a document's spelling header (the language's) names it.
+- **The tagged forms read the same in both dialects**, as `(:$column …)` does: the printer writes a bare word only
+  where the reader's dialect gives the atom back, else the tagged form (a symbol under `strings`, a quantity whose
+  number is NaN or infinite, a quantity whose unit holds `/` inside an address).
+- **Ids, kinds, keys and an address's id steps are always strings**, in both dialects: under `typed`, `p53` as an id
+  and `(chain :id A)`'s key are words, read as strings where the grammar places an id, a kind or a key; a form's
+  keyword values follow the dialect (so `(chain :id A)` under `typed` holds a symbol, and a language matching string
+  ids keeps `strings` or quotes).
+- **The default stays `strings`**, so a text written before `typed` existed reads as it was written. A language that
+  wants `typed` says so to its reader; a document's spelling header (the language's) names it.
 - **The tagged JSON and the binary spellings carry no dialect**: their atoms are tagged.
 
 ### A6 What changes in `repr`
@@ -87,7 +111,7 @@ the reader and the printer (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAdd
 export type Atom = string | number | bigint | boolean | null | Sym | Quantity | AddressAtom | Bytes;
 export interface Sym { readonly name: string }                          // interned: sym('a') === sym('a')
 export interface Quantity { readonly value: number; readonly unit: string }
-export interface AddressAtom { readonly text: string; readonly pattern: AddressPattern; readonly relative?: boolean }
+export interface AddressAtom { readonly text: string; readonly pattern: AddressPattern }
 export interface Bytes { readonly data: Uint8Array }
 export function sym(name: string): Sym;
 export function quantity(value: number, unit: string): Quantity;
@@ -98,7 +122,12 @@ export function isSym(v: unknown): v is Sym; // and isQuantity, isAddressAtom, i
 
 - Each is a frozen object of a private class (`instanceof`, one branch per value in the walkers), so a record can
   never be mistaken for one and no `$` key enters the in-memory tree.
-- `isNode`, `isColumn` and the record walk check the four classes first.
+- **Every generic object walker checks the four classes first**, or it reads an atom as a record: `isPlainObject`
+  and `isNode` (`tree/node.ts`), `canonicalValue`'s fall-through (`tree/hash.ts`), `valuesEqual`, `setIn`'s record
+  branch and `valueHeight` (`patch/work.ts`), the normalizer's and validator's record walks, the codecs' encoders.
+  The lane lists each site in its report; a seeded test puts each atom at every value position and runs every walker.
+- **Trees cross a realm only through a codec**: `structuredClone` and `postMessage` drop the classes (and interning is
+  per realm). A composer that clones or posts a tree encodes it (the lane searches for both).
 
 ## Configuration
 
@@ -120,15 +149,19 @@ export function isSym(v: unknown): v is Sym; // and isQuantity, isAddressAtom, i
 ## Consequences
 
 **Fits**: the closed atom list, lossless values, identity by canonical text (one prefix a kind), the codecs' tag style
-(`$number`, `$bigint`), MessagePack's extension types (`0x1b`–`0x1e` for symbol, quantity, address, bytes would follow
-`0x1a`), the units hook, `ref` slots and their rewriting.
+(`$number`, `$bigint`, `(:$column …)`), MessagePack's extension types (`0x1b`–`0x1d` for symbol, quantity, address
+after `0x1a`; bytes as `bin`), the units hook, `ref` slots and their rewriting.
 
 **Changes a public API** (`@molstar/core/repr/tree`, `schema`, `codecs/*`, `patch`):
 
 - `Atom` and `Value` widen: every exhaustive `switch` on a value's `typeof` in a composer gains branches (Seq\*'s
   core reads values in its resolve passes; Struct\*'s plugin reads its params).
-- `ParamType` gains `symbol`, `quantity`, `bytes`; `ParamValue`'s typing gains them; a `ref` value is an
-  `AddressAtom` after normalization (a composer reading a ref as a string reads `.text`).
+- `ParamType` gains `symbol`, `quantity`, `bytes`; `ParamValue`'s typing gains them (a number with a unit
+  `number | Quantity`); `UnitsHook` gains `accepts`; a `ref` value is an `AddressAtom` after normalization.
+- **Composer sites that compile and silently change**: Seq\*'s `refAddresses` (`packages/seq/core/src/lang/refs.ts`,
+  `typeof to === 'string'`, would return `[]`), about 60 `type: 'ref'` params in Seq\*'s languages, and Seq\*'s
+  `parseAddress` of ref strings (its overlay and query modules). The lane moves each and adds a test that reads a
+  normalized ref through each site; a ref read as a string reads `.text`.
 - `ReadOptions`, `PrintOptions` and `parseAddress` gain `atoms`.
 - The spec's "a word … is a symbol, a string" (Atoms' spelling) and "Refs: their spelling only" are rewritten; "not
   `any`, `custom`, or addresses in strings" (Patches, refs follow) becomes "address atoms anywhere, never strings".
@@ -141,8 +174,9 @@ export function isSym(v: unknown): v is Sym; // and isQuantity, isAddressAtom, i
   for them: `y"a"`, `q<float>"<unit>"`, `@"<text>"`, `b<hash>`); the pinned test stands, plus one pinned hash a new
   atom. Normalizing a `ref` string to an atom changes the hash of every normalized tree that holds a ref: Seq\*'s
   stored hashes, if any are kept, move once; agreed (the authors, 2026-12-08: "agree the rest as recommended").
-- *Codec round trips*: four atoms in the conformance suite, every codec; the S-expression in both dialects; a quantity
-  whose number is NaN or -0 (`nanuM` is not a word: the printing is `(quantity nan uM)`'s tagged form in text).
+- *Codec round trips*: four atoms in the conformance suite at every value position, every codec; the S-expression in
+  both dialects; a quantity whose number is NaN, ±Infinity or -0 (no word: `(:$q nan uM)`); a symbol under `strings`
+  (`(:$sym a)`); a unit with `/` inside an address.
 - *Refs everywhere*: the ref index walks `custom` and `any` for address atoms: its build cost on a spec with large
   `custom` records grows; measured on `scale.test.ts`'s spec with refs moved into `custom`.
 - *Interning*: a symbol table that only grows; a `WeakRef` table if a long-lived process reads many names.
@@ -176,4 +210,4 @@ export function isSym(v: unknown): v is Sym; // and isQuantity, isAddressAtom, i
 | The two text dialects and their words | repr › Atoms' spelling |
 | `symbol`, `quantity`, `bytes` param types; a `ref` normalized to an address atom | repr › Schema |
 | Address atoms anywhere are refs; strings never | repr › Patches |
-| JSON's `$sym`, `$q`, `$addr`, `$bytes`; MessagePack's `0x1b`–`0x1e` | repr › Codecs |
+| JSON's `$sym`, `$q`, `$addr`, `$bytes`; the text's tagged forms; MessagePack's `0x1b`–`0x1d` and `bin` | repr › Codecs |

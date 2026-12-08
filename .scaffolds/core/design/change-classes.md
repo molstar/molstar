@@ -24,27 +24,30 @@ the same classes (R8).
 | Class | From | At | With |
 |---|---|---|---|
 | `structural` | `made` (insert, replace), `removed`; a reorder under a kind its language declares ordered | the node (removed: its old address) | |
-| `value` | `params` keys set or unset (`where` params or custom), not only by a ref rewrite | the node | `keys`, `where`; `rows` for a column range ([column ranges](column-ranges.md)) |
-| `rename` | `moved` within one parent with another id; a key changed only by a ref rewrite (what it names is the same node) | the node's new address | `was`; the rewritten `keys` |
+| `value` | `params` keys set or unset by an op (`where` params or custom) | the node | `keys`, `where`; `rows` for a column range ([column ranges](column-ranges.md)) |
+| `relink` | keys changed only by a ref rewrite: what they name is the same node at another address | the referrer | `keys`, `where` |
+| `rename` | `moved` within one parent with another id | the node's new address | `was` |
 | `reparent` | `moved` to another parent (renamed or not) | the new address | `was` |
 | `order` | `reordered`: a parent whose kept children's relative order changed | the parent | |
 | `remark` | `remarks` ([remarks](remarks.md)) | the node | |
 
 ```ts
 // @molstar/core/repr/patch
-export type ChangeClass = 'structural' | 'value' | 'rename' | 'reparent' | 'order' | 'remark';
+export type ChangeClass = 'structural' | 'value' | 'relink' | 'rename' | 'reparent' | 'order' | 'remark';
 export interface ClassedChange {
   readonly class: ChangeClass;
   readonly at: Address;
   readonly was?: Address;
   readonly keys?: readonly string[];
   readonly where?: Where;
-  readonly rows?: RowSet;
+  readonly rows?: readonly ColumnRows[];   // a value change's rows, by key ([column ranges](column-ranges.md), K1)
 }
 export function classifyChanges(changes: Changes, options?: { readonly language?: Language }): readonly ClassedChange[];
 ```
 
-- **Net and total**: one entry a node and class; every entry of `Changes` lands in exactly one class (a parent in
+- **Net and total**: one entry a node and class; a node whose keys were both set by an op and rewritten has a `value`
+  entry for the first and a `relink` entry for the second, never one key in both; every entry of `Changes` lands in a
+  class (a parent in
   `children` only because its children were made, removed or moved has no entry of its own). A node made is never
   also `value`; a reparent's inherited inputs are the holder's to read (`was` and `at` say where it came from).
 - **Ordered children are the language's**: `KindSpec.ordered: true` (a kind whose children's order is meaning)
@@ -58,7 +61,8 @@ export function classifyChanges(changes: Changes, options?: { readonly language?
   also holds membership changes).
 - **`ParamChange.rewritten`**: the keys of a `params` entry changed only by ref rewriting (otherwise folded into
   `params`).
-- **`ParamChange.rows`**: per key, the rows a column-range op set ([column ranges](column-ranges.md), K2).
+- **`ParamChange.rows`**: `readonly ColumnRows[]`, one entry a column a `set-rows` wrote: its key, its `path` inside
+  the key's value and its `RowSet` ([column ranges](column-ranges.md), K1, K2).
 - **`remarks`** ([remarks](remarks.md), M3).
 
 All computed by the apply's draft as it records the rest of `Changes`: no walk of the tree.
@@ -82,7 +86,7 @@ All computed by the apply's draft as it records the rest of `Changes`: no walk o
 **Fits**: net `Changes` (made, params, children, removed, moved) is most of it; the apply's draft already knows each
 node's origin, its moves and its rewrites.
 
-**Changes a public API**: `ChangeClass`, `ClassedChange`, `classifyChanges` (`repr/patch`); `Changes.reordered`,
+**Changes a public API**: `ChangeClass`, `ClassedChange`, `classifyChanges` (`repr/patch`); `RowSet`, `ColumnRows`; `Changes.reordered`,
 `Changes.remarks`, `ParamChange.rewritten`, `ParamChange.rows` (`repr/schema`); `KindSpec.ordered`. Additive: no
 composer reads them until it wants to; `merge3`'s `changes` (ours to the merged root) gains them too.
 
@@ -118,6 +122,6 @@ classes for a range are tested in the range lane.
 
 | Decision | Where |
 |---|---|
-| The classes, `classifyChanges`, one entry a node and class | repr › Patches |
+| The seven classes, `classifyChanges`, one entry a node and class | repr › Patches |
 | `Changes.reordered`, `rewritten`, `rows`, `remarks` | repr › Patches |
 | `KindSpec.ordered` | repr › Schema |

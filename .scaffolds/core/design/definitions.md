@@ -26,16 +26,18 @@ exposure rule) are settled by slice-2's plan against a language's cases, written
 
 ### D1 A definition and a use
 
-- **Kinds the language names**: `Language.definitions?: { def: string; use: string }`; a language without it has no
+- **Kinds the language names**: `Language.definitions?: { def: string; use: string; arg: string }`; a language without it has no
   definitions. A **def** node: its id the definition's name, `params.parameters` a record of parameter types (each a
   `ParamType` as data, with an optional default), `params.exposes` a list of relative addresses into its body, its
   children the body. A **use** node (a child, or a node in a slot): `params.def` an address atom naming a def, `with`
-  a record of arguments, `set` a stored patch whose ops address the instance relatively.
+  a record of arguments, `set` a stored patch whose ops address the instance by ids from its root.
+- **The instance is the use**: expanded, the use node keeps its kind, id and place, and the def's body (its children)
+  becomes its children; an override's `at` is an id path from the use.
 - **Where definitions live** is the language's (a container kind, a library slot); `repr` finds a def by its address.
 
 ### D2 Relative addresses
 
-- **Grammar**: `relative = ("." | "..") ("/" ("..")*)? ("/" step)* ["/*"]`: `./a/b`, `../c`, `.`; resolved against the
+- **Grammar**: `relative = ("." | "..") ("/" "..")* ("/" step)* ["/*"]`: `./a/b`, `../c`, `../../../c`, `.`; resolved against the
   address of the node that holds the value (a param's node; inside a use's `set`, the instance's root). Above the root
   is `repr.tree.address.relative`.
 - **Atoms**: an address atom with `relative: true` ([atoms](atoms.md), A3); printed canonically (`./a`, never
@@ -45,7 +47,7 @@ exposure rule) are settled by slice-2's plan against a language's cases, written
 
 ### D3 Parameters inside a body
 
-- **`(arg <name>)`**: a data form a body writes where a value goes; any typed slot inside a def's body takes it in
+- **`(<arg> <name>)`**: a data form of the kind the language names (`definitions.arg`) a body writes where a value goes; any typed slot inside a def's body takes it in
   place of a value, checked against the parameter's type (a slot of another type is `repr.schema.def.arg_type`). A
   parameter's type may be `ref` (an address) or `def` (another definition, so a use's `def` may be an `(arg …)`).
 - **Validation of a def** checks its body as written (its `(arg …)` forms by their parameters' types); a **use**
@@ -60,11 +62,14 @@ exposure rule) are settled by slice-2's plan against a language's cases, written
   use's id and kind's place. The derived tree is never stored and never patched; holders compute from it.
 - **Bounded**: nested uses to `maxDepth` (default 32), the expanded nodes to `maxNodes`, a cycle of definitions
   `repr.def.cycle`; past a bound, issues, never a truncation (§bounded-work).
-- **Shared**: an instance is cached by (the def's meaning hash, the arguments' hashes, the overrides' hash), so two
-  uses with equal inputs share one subtree, and an edit elsewhere re-expands nothing (Merkle).
+- **Shared**: an instance is cached by (the def's meaning hash, the arguments' hashes, the overrides' hash, and the
+  targets of the body's relative refs that leave the body, resolved from the use), so two uses with equal inputs
+  share one subtree, and an edit elsewhere re-expands nothing (Merkle).
 - **Exposed names**: an address step `(exposed <name>)` (a form resolver `repr` provides for the use kind) names a
-  node of an instance by a name its def exposes; refs from outside an instance and a use's `set` go through them
-  only, so a def's unexposed body can change without breaking a use.
+  node of an instance by a name its def exposes, for refs from outside an instance (a ref may hold forms). A use's
+  `set` addresses ids only, as every patch does: an exposed name is an id path from the instance's root the def
+  declares, and the check refuses an override whose `at` starts outside one. So a def's unexposed body can change
+  without breaking a use.
 
 ### D5 Integrity and edits
 
