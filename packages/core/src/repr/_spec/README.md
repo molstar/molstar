@@ -19,12 +19,12 @@ spec is what is built: rules and their reasons.
 **Imports go one way**: `tree` ← `schema` ← `builder`; `tree` ← `schema` ← `patch`; `codec` imports `tree` and `schema`
 (the conformance trees are normalized); `codecs/*` import `tree`, `schema` (where a language's declared columns sit) and
 `codec`; `codecs/msgpack` also `data/msgpack` (MessagePack's encoder and decoder). Nothing here imports outside
-`@molstar/core` (`hash-functions`, `util/array`, `util/utf8` and `data/msgpack` are its dependencies). Each folder is an
-entry of the package (`@molstar/core/repr/tree`, …, `@molstar/core/repr/codecs/sexpr`), exported as `./state` is;
-`patch/`'s entry is `repr/patch.ts` (as `data/int.ts` is `data/int/`'s), reached through the wildcard export, its suite
-`@molstar/core/repr/patch/conformance`. Why: a codec needs no language and the tree needs no codec. MessagePack's
-encoder and decoder (`@molstar/core/data/msgpack`) and this codec moved down from `@molstar/io`, which re-exports both
-at their old paths: a reader of JSON's binary twin needs no io dependency.
+`@molstar/core` (`hash-functions`, `util/array`, `util/utf8`, `util/base64` and `data/msgpack` are its dependencies).
+Each folder is an entry of the package (`@molstar/core/repr/tree`, …, `@molstar/core/repr/codecs/sexpr`), exported as
+`./state` is; `patch/`'s entry is `repr/patch.ts` (as `data/int.ts` is `data/int/`'s), reached through the wildcard
+export, its suite `@molstar/core/repr/patch/conformance`. Why: a codec needs no language and the tree needs no codec.
+MessagePack's encoder and decoder (`@molstar/core/data/msgpack`) and this codec moved down from `@molstar/io`, which
+re-exports both at their old paths: a reader of JSON's binary twin needs no io dependency.
 
 ## The tree
 

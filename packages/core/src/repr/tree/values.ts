@@ -148,26 +148,6 @@ export function addressAtomMint(): (text: string, pattern: AddressPattern) => Ad
   return (text, pattern) => new AddressClass(text, pattern) as unknown as AddressAtom;
 }
 
-/** The base-64 text of bytes (RFC 4648, padded): JSON's and the S-expression's spelling of a bytes atom. */
-export function toBase64(data: Uint8Array): string {
-  let binary = '';
-  // in chunks: `fromCharCode` takes its arguments on the stack
-  for (let i = 0; i < data.length; i += 0x8000)
-    binary += String.fromCharCode.apply(null, data.subarray(i, i + 0x8000) as unknown as number[]);
-  return btoa(binary);
-}
-
-const Base64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
-
-/** The bytes of base-64 text, strictly (padded, no space); undefined when it is not. */
-export function fromBase64(text: string): Uint8Array | undefined {
-  if (!Base64.test(text)) return undefined;
-  const binary = atob(text);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-  return out;
-}
-
 export const isSym = (v: unknown): v is Sym => v instanceof SymClass;
 export const isQuantity = (v: unknown): v is Quantity => v instanceof QuantityClass;
 export const isAddressAtom = (v: unknown): v is AddressAtom => v instanceof AddressClass;

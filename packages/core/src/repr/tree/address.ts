@@ -29,6 +29,7 @@
 // word through this one); values may be lists, strings and addresses; atoms are atoms.ts's (a word that parses as a JavaScript number is a number), relative addresses wait for definitions, and
 // selection takes a form-resolver table.
 
+import { fromBase64 } from '../../util/base64.js';
 import {
   type AtomsDialect,
   Delimiter,
@@ -44,7 +45,6 @@ import {
   type AddressAtom,
   addressAtomMint,
   bytes,
-  fromBase64,
   isAddressAtom,
   isAtomObject,
   quantity,

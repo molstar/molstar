@@ -17,19 +17,18 @@
 // `{ "$column": "category", "dict": […], "codes": […] }`), and decodes typed with no language. Parsing is strict
 // (a duplicate key is an issue, not last-wins) and reports every issue it finds, each with its path.
 
+import { fromBase64, toBase64 } from '../../../util/base64.js';
 import { type Codec, CodecIssues, type DecodeOptions, type Decoded } from '../../codec/codec.js';
 import { type ColumnPlaces, declaredColumnPlaces, type Language } from '../../schema/index.js';
 import { addressAtomOf } from '../../tree/address.js';
 import {
   bytes,
-  fromBase64,
   isAddressAtom,
   isAtomObject,
   isBytes,
   isQuantity,
   quantity,
   sym,
-  toBase64,
   UnitPattern,
 } from '../../tree/values.js';
 import {

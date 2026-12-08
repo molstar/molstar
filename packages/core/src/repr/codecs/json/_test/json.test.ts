@@ -86,6 +86,7 @@ describe('repr/codecs/json', () => {
       { $q: [{ $number: 'x' }, 'uM'] },
       { $addr: 1 },
       { $bytes: 'AQ' },
+      { $bytes: 'AR==' },
       { $bytes: 'A Q==' },
     ])
       expect(seen(v)).toEqual(tag);

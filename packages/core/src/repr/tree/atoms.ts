@@ -23,6 +23,7 @@
 // insertion code needs no quotes and a quantity (`2nm`) is a string with no units table. The printer writes a bare word
 // only where the reader's dialect gives the atom back, else the tagged form or a quoted string.
 
+import { toBase64 } from '../../util/base64.js';
 import type { Atom } from './node.js';
 import {
   isAddressAtom,
@@ -33,7 +34,6 @@ import {
   type Quantity,
   quantity,
   sym,
-  toBase64,
   UnitPattern,
 } from './values.js';
 
