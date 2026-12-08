@@ -348,10 +348,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     printed (`remarks` ignored) and read back (`ReadOptions.remarks`), so `decode(encode(x))` is `x` by both hashes and
     the conformance suite holds whole by revision. A stored text is a document; a bound on inline size is the language's
     (one that keeps bulk outside writes references), not the codec's.
-  - **Floats**: a float64 by JavaScript's shortest text; stored, a float32 (a column's element) by the shortest decimal
-    that reads back to the same float32 bits (at most 9 digits), the people's printing its float64's; NaN `nan`
-    (canonical: a column's payload is not kept), `+inf`, `-inf`, `-0`. Why: a float32 printed through its float64 takes
-    up to 17 digits; the people's printing keeps it so that a composer's printed texts stand.
+  - **Floats**, in both printings: a float64 by JavaScript's shortest text, a float32 (a column's element) by the
+    shortest decimal that reads back to the same float32 bits (at most 9 digits; at a power of two the nearest decimal
+    or one unit beside it), not its float64's; NaN `nan` (canonical: a column's payload is not kept), `+inf`, `-inf`,
+    `-0`. Why: a float32 printed through its float64 takes up to 17 digits.
   - **Canonical order** (`PrintOptions.order: 'declared'`, `order.ts`): a node's params in its kind's declared order (by
     `PrintOptions.language` and the languages its slots name), a declared record's fields and a table's columns
     likewise, every key nothing declares after them (custom data, an `any`, an extension's params, all without a

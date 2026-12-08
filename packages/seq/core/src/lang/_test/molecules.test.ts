@@ -45,7 +45,7 @@ describe('molecules, complexes, units and links', () => {
     expect(text).toContain(':atoms (:residue [0 0 0] :name [PG O1G N1] :element [P O N])');
     expect(text).toContain('(compound 2MG :name');
     expect(text).toContain('(unit L :of /data/atp :chain D :group PRD_000001)');
-    expect(text).toContain(':occupancy [0.6000000238418579 1]');
+    expect(text).toContain(':occupancy [0.6 1]');
     expect(text).toContain(':ref model:7');
     expect(text).toContain(':field plddt');
     expect(text).toContain(':form atoms');

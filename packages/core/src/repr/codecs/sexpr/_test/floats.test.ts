@@ -5,8 +5,7 @@
  */
 
 // Floats in the stored S-expression (_spec/README.md "Codecs"): each float32 and float64 of a column printed by the
-// shortest text that reads back to the same bits; NaN canonical, as `nan`. The people's printing keeps a float32's
-// float64 text.
+// shortest text that reads back to the same bits; NaN canonical, as `nan`. The people's printing prints them alike.
 
 import { describe, expect, it } from 'vitest';
 import { PCG } from '../../../../data/util/hash-functions.js';
@@ -138,7 +137,7 @@ describe('repr/codecs/sexpr: floats', () => {
       '1.2379401e+27',
     ]);
     expect(SexprCodec.encode({ kind: 'x', params: { c: new Float32Array([0.1]) } })).toBe(
-      '(x :c (:$column float32 :values [0.10000000149011612]))',
+      '(x :c (:$column float32 :values [0.1]))',
     );
     expect(printed(new Float32Array([0.1, 1 / 3, 16777216, -1.5e-30]))).toEqual([
       '0.1',
