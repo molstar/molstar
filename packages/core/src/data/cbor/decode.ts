@@ -10,6 +10,7 @@
 // writes its input, bounds its depth, and fails only with a `CborError`, which carries the offset and a kind the
 // caller turns into its issues.
 
+import { MAX_STRING_LENGTH } from '../../util/string-like.js';
 import { utf8ReadValue } from '../../util/utf8.js';
 import { CborSelfDescribeTag, CborSimple, CborTag } from './encode.js';
 
@@ -80,6 +81,8 @@ export function decodeCbor(buffer: Uint8Array, options?: CborDecodeOptions): unk
   } catch (e) {
     // a `maxDepth` past what the stack holds: the overflow is the depth error it stands for
     if (isStackOverflow(e)) throw new CborError('depth', state.offset, 'Nested deeper than the stack holds');
+    // another engine limit (a bignum, a string, an array too large) the item's own guard did not place
+    if (e instanceof RangeError) throw new CborError('syntax', state.offset, `Past an engine limit: ${e.message}`);
     throw e;
   }
   if (state.offset !== buffer.length) fail('syntax', state.offset, 'Bytes after the item');
@@ -237,7 +240,11 @@ function textString(s: CborState, at: number, n: number): string {
     const head = s.offset;
     const m = chunk(s, 3);
     // each chunk is UTF-8 on its own (RFC 8949 §3.2.3): a code point never spans two
-    out += text(s, head, s.offset, m);
+    const part = text(s, head, s.offset, m);
+    // a longer one would throw a RangeError while joined
+    if (out.length + part.length > MAX_STRING_LENGTH)
+      fail('syntax', at, "A text string past the engine's length limit");
+    out += part;
     s.offset += m;
   }
   s.offset++;
@@ -309,7 +316,14 @@ function bignum(s: CborState, at: number, negative: boolean): bigint {
   // by its hex digits, in linear time (bytewise shifts are quadratic)
   const digits: string[] = new Array(bytes.length);
   for (let i = 0; i < bytes.length; i++) digits[i] = HexByte[bytes[i]];
-  const n = bytes.length ? BigInt(`0x${digits.join('')}`) : 0n;
+  let n = 0n;
+  try {
+    if (bytes.length) n = BigInt(`0x${digits.join('')}`);
+  } catch (e) {
+    // past the engine's bigint size
+    if (e instanceof RangeError) fail('syntax', at, `A bignum past the engine's limit: ${e.message}`);
+    throw e;
+  }
   return negative ? -1n - n : n;
 }
 
