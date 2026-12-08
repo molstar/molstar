@@ -329,7 +329,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `where`: an anchor has one spelling, `anchorOf`) or `{ "arg": … }`; `data` a record encoded with no language (its
   columns and atoms tagged). The readers take the entries as remarks by position, never as nodes; a malformed one (an
   object with `kind`, a type not a word, a text not a string, data not a record, an anchor of another shape, another
-  key) is `repr.tree.node.shape` at its path.
+  key) is `repr.tree.node.shape` at its path. A record is a plain map, so data that is an atom, a column or a node is no
+  record; a malformed extension or tag as data is `repr.tree.value.tag` at its path.
 - **S-expressions** (`codecs/sexpr`): a printing for people, never stored.
   `(kind id :param value … :$custom (…) child …)`; one line when it fits in 80 columns, else one argument a line; a word
   opening with `/` is an address, read through its forms (a string, an address atom under `typed`). Words read and print

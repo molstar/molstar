@@ -170,6 +170,17 @@ describe('repr/codecs/cbor', () => {
     expect(at(new CborTag(B + CborTreeTag.quantity, [1, 'uM']))).toEqual([]);
   });
 
+  it("refuses a remark's data that is a tag, not a record, at the data's path", () => {
+    const remark = (data: unknown) => seen(node({ kind: 'x', remarks: [{ type: 'c', at: 'head', data }] }));
+    const at = '/remarks/0/data';
+    expect(remark(new CborTag(B, {}))).toEqual([['repr.tree.node.shape', at]]);
+    expect(remark(new CborTag(B + CborTreeTag.symbol, 1))).toEqual([['repr.tree.value.tag', at]]);
+    expect(remark(new CborTag(B + CborTreeTag.symbol, 'a'))).toEqual([['repr.tree.node.shape', at]]);
+    const category = new CborTag(B + CborTreeTag.category, [['a'], cborColumnEncoder(Int32Array.of(0))]);
+    expect(remark(category)).toEqual([['repr.tree.node.shape', at]]);
+    expect(remark({ k: 1 })).toEqual([]);
+  });
+
   it('refuses what is not a tree, with issues and never a throw', () => {
     const codes = (b: Uint8Array) => CborCodec.decode(b).issues.map((i) => [i.code, i.offset]);
     expect(codes(new Uint8Array(0))).toEqual([['repr.codec.cbor.syntax', 0]]);

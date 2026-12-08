@@ -363,6 +363,35 @@ describe('repr/codecs/msgpack: the atom objects', () => {
   });
 });
 
+describe('repr/codecs/msgpack: remarks', () => {
+  it("refuses a remark's data that is an extension, not a record, at the data's path", () => {
+    // {kind:'x', remarks:[{type:'c', at:'head', data:<ext>}]}
+    const str = (t: string) => [0xa0 | t.length, ...Buffer.from(t)];
+    const doc = (...data: number[]) =>
+      Uint8Array.from([
+        0x82,
+        ...str('kind'),
+        ...str('x'),
+        ...str('remarks'),
+        0x91,
+        0x83,
+        ...str('type'),
+        ...str('c'),
+        ...str('at'),
+        ...str('head'),
+        ...str('data'),
+        ...data,
+      ]);
+    const seen = (bytes: Uint8Array) =>
+      MsgPackCodec.decode(bytes).issues.map((i) => [i.code, pathToPointer(i.path ?? [])]);
+    const at = '/remarks/0/data';
+    expect(seen(doc(0xd4, MsgPackExt.symbol, 0xff))).toEqual([['repr.tree.value.tag', at]]);
+    expect(seen(doc(0xd4, MsgPackExt.symbol, 0x61))).toEqual([['repr.tree.node.shape', at]]);
+    expect(seen(doc(0xd6, MsgPackExt.int32, 1, 0, 0, 0))).toEqual([['repr.tree.node.shape', at]]);
+    expect(seen(doc(0x80))).toEqual([]);
+  });
+});
+
 describe('msgPackColumnDecoder', () => {
   it('reads the column extensions into a plain value: maps stay maps, `kind` too', () => {
     const bytes = MsgPackCodec.encode({

@@ -368,8 +368,16 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
     }
   }
   if (remarks !== undefined) {
-    const read = readRemarks(remarks, [...path, 'remarks'], issues, (d, at) =>
-      decodeRecord(d, [...at], issues, depth + 1, made),
+    const read = readRemarks(
+      remarks,
+      [...path, 'remarks'],
+      issues,
+      (d, at) => decodeRecord(d, [...at], issues, depth + 1, made),
+      (d, at) => {
+        if (!(d instanceof Malformed)) return false;
+        report(issues, 'repr.tree.value.tag', at, `A malformed tag: not ${d.why}`);
+        return true;
+      },
     );
     if (read?.length) node.remarks = read;
   }
