@@ -63,10 +63,11 @@ export function classifyChanges(changes: Changes, options: ClassifyOptions = {})
     const removed = changes.removed.length ? new Set(changes.removed.map(keyOf)) : undefined;
     const made = changes.made.length ? new Set(changes.made.map(keyOf)) : undefined;
     for (const m of changes.moved) {
-      const was = followed(m.from.slice(0, -1), moved, removed);
-      // the same parent: its old address followed is the new one, and nothing above it was made over (a parent
-      // replaced is itself, by lineage; one inside a replaced node's new content is another)
-      const same = !!was && sameAddress(was, m.to.slice(0, -1)) && !(made && madeAbove(was, made));
+      const f = followed(m.from.slice(0, -1), moved, removed);
+      // the same parent: its old address followed is the new one, and nothing between it and the move that took it
+      // there was made over (a parent replaced is itself, by lineage; one inside a replaced node's new content is
+      // another; what sits above the move's new address says nothing of the parent)
+      const same = !!f && sameAddress(f.address, m.to.slice(0, -1)) && !(made && madeAbove(f.address, f.depth, made));
       out.push({ class: same ? 'rename' : 'reparent', at: m.to, was: m.from });
     }
   }
@@ -90,22 +91,26 @@ export function classifyChanges(changes: Changes, options: ClassifyOptions = {})
 /** An address as one string (ids never hold NUL). */
 const keyOf = (a: Address) => a.join('\u0000');
 
-/** Whether a node strictly above `a` was made (inserted or replaced). */
-function madeAbove(a: Address, made: Set<string>): boolean {
-  for (let n = 0; n < a.length; n++) if (made.has(keyOf(a.slice(0, n)))) return true;
+/** Whether a node strictly above `a` and below its first `depth` ids was made (inserted or replaced). */
+function madeAbove(a: Address, depth: number, made: Set<string>): boolean {
+  for (let n = depth + 1; n < a.length; n++) if (made.has(keyOf(a.slice(0, n)))) return true;
   return false;
 }
 
 /**
- * An old root's address in the new root, through the moves of its nearest moved ancestor (or itself); undefined when
- * it, or an ancestor nearer than any move, was removed.
+ * An old root's address in the new root, through the moves of its nearest moved ancestor (or itself), with the length
+ * of that move's new address (0 when none moved); undefined when it, or an ancestor nearer than any move, was removed.
  */
-function followed(a: Address, moved: Map<string, Address>, removed: Set<string> | undefined): Address | undefined {
+function followed(
+  a: Address,
+  moved: Map<string, Address>,
+  removed: Set<string> | undefined,
+): { readonly address: Address; readonly depth: number } | undefined {
   for (let n = a.length; n > 0; n--) {
     const k = keyOf(n === a.length ? a : a.slice(0, n));
     const to = moved.get(k);
-    if (to) return n === a.length ? to : [...to, ...a.slice(n)];
+    if (to) return { address: n === a.length ? to : [...to, ...a.slice(n)], depth: to.length };
     if (removed?.has(k)) return undefined;
   }
-  return a;
+  return { address: a, depth: 0 };
 }

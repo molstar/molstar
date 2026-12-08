@@ -110,6 +110,23 @@ describe('repr/patch: classifyChanges', () => {
     expect(classifyChanges({ ...none, made: [['r', 's']], moved: [moved[3]] })[1].class).toBe('rename');
   });
 
+  it('a rename inside a parent moved into a made node is a rename, and its inverse the same', () => {
+    const root: Node = { kind: 'doc', children: [{ kind: 'box', id: 'a', children: [{ kind: 'leaf', id: 'x' }] }] };
+    const r = applyPatch(root, {
+      ops: [
+        { op: 'insert', parent: [], place: { last: true }, node: { kind: 'box', id: 'q' } },
+        { op: 'move', at: ['a'], parent: ['q'], place: { last: true } },
+        { op: 'move', at: ['q', 'a', 'x'], parent: ['q', 'a'], place: { last: true }, rename: 'w' },
+      ],
+    });
+    if (!r.ok || !r.inverse) throw new Error('refused');
+    const moves = (c: readonly ClassedChange[]) =>
+      c.filter((x) => x.was).map((x) => `${x.class} ${printAddress(x.at)} ${printAddress(x.was!)}`);
+    expect(moves(classifyChanges(r.changes))).toEqual(['reparent /q/a /a', 'rename /q/a/w /a/x']);
+    const back = applyPatch(r.root, r.inverse);
+    expect(back.ok && moves(classifyChanges(back.changes))).toEqual(['reparent /a /q/a', 'rename /a/x /q/a/w']);
+  });
+
   it('a reorder is order, structural under a kind the language declares ordered; remarks once a node', () => {
     const changes: Changes = {
       ...none,
