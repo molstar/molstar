@@ -13,7 +13,6 @@
 import {
   type Address,
   hashRemarks,
-  isColumn,
   isNode,
   MaxDepth,
   type Node,
@@ -27,7 +26,7 @@ import {
   valueRemarks,
 } from '../tree/index.js';
 import type { RemarkChange } from '../schema/index.js';
-import { isAtomObject } from '../tree/values.js';
+import { valueAtPath } from '../tree/path.js';
 import type { RemarkOp, Where } from './patch.js';
 import { type Draft, setIn, valueHeight, type Work } from './work.js';
 
@@ -89,25 +88,11 @@ export function remarkChanges(d: Draft, now: Node, at: Address, out: RemarkChang
       d.byOp?.has(where === 'params' ? String(key) : `custom\u0000${key}`)
     )
       continue;
-    const was = getIn(d.origin! as unknown as Value, path);
-    const is = getIn(now as unknown as Value, path);
+    const was = valueAtPath(d.origin, path);
+    const is = valueAtPath(now, path);
     const r = (v: Value | undefined) => (isNode(v) ? v.remarks : undefined);
     if (!remarksEqual(r(was), r(is))) out.push({ at, path });
   }
-}
-
-/** The value at `path` (keys and list indices; a node read as the record it is), or undefined. */
-export function getIn(value: Value, path: TreePath): Value | undefined {
-  let v: Value | undefined = value;
-  for (const k of path) {
-    if (typeof v !== 'object' || v === null || isAtomObject(v) || isColumn(v)) return undefined;
-    if (Array.isArray(v)) v = typeof k === 'number' ? v[k] : undefined;
-    else {
-      const r = v as unknown as Record<string, Value>;
-      v = typeof k === 'string' && Object.hasOwn(r, k) ? r[k] : undefined;
-    }
-  }
-  return v;
 }
 
 /**
@@ -171,7 +156,7 @@ function setRemarks(
     work.refuse('repr.patch.op', 'A path is params, custom, args or children, a key, then keys and indices', 'path');
   const record = where === 'args' ? undefined : d[where as Where];
   const value = where === 'args' ? d.args?.[key as number] : record ? own(record, key as string) : undefined;
-  const node = value === undefined ? undefined : getIn(value, rest);
+  const node = value === undefined ? undefined : valueAtPath(value, rest);
   if (!isNode(node)) work.refuse('repr.patch.target', 'No node at this path', 'path');
   if (remarksEqual(node.remarks, next)) return undefined;
   const { remarks: was, ...bare } = node;

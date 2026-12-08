@@ -8,6 +8,7 @@
 // inside a param's value, and what validating the written rows reads of it, never the whole column.
 
 import { CategoryColumn, type Column, isColumn, own, type Value } from '../tree/index.js';
+import { valueAtPath } from '../tree/path.js';
 import type { ColumnRows, RowSet } from './changes.js';
 import type { ColumnSpec, ParamType } from './language.js';
 
@@ -42,18 +43,6 @@ export function columnSpecAt(type: ParamType, path: readonly (string | number)[]
   return t?.type === 'column' ? t : undefined;
 }
 
-/** The value at `path` inside a value, through records and lists; undefined past them. */
-export function valueAt(value: Value, path: readonly (string | number)[]): Value | undefined {
-  let v: Value | undefined = value;
-  for (const k of path) {
-    if (Array.isArray(v)) v = typeof k === 'number' ? v[k] : undefined;
-    else if (typeof v === 'object' && v !== null && typeof k === 'string')
-      v = own(v as unknown as Record<string, Value>, k);
-    else return undefined;
-  }
-  return v;
-}
-
 /** The first of the rows where a category column is missing a value, or -1. */
 export function missingAt(column: Column, rows: RowSet): number {
   if (!(column instanceof CategoryColumn)) return -1;
@@ -81,7 +70,7 @@ export function writtenRows(c: RowsChecker, p: ParamType, v: Value, rows: readon
   for (const r of rows) {
     const path = r.path ?? [];
     const at = typeAt(p, path);
-    const column = valueAt(v, path);
+    const column = valueAtPath(v, path, false);
     // a key column, or no column declared at the path (a union, `any`, undeclared): the whole value, as a set's
     if (at?.keyed || at?.type.type !== 'column' || !isColumn(column)) return void c.value(p, v);
     if (at.type.missing) continue;

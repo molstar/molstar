@@ -16,12 +16,11 @@ import {
   type Column,
   columnType,
   isColumn,
-  isNode,
   type NumericColumn,
   own,
   type Value,
 } from '../tree/index.js';
-import { isAtomObject } from '../tree/values.js';
+import { valueAtPath } from '../tree/path.js';
 import type { SetRowsOp, Where } from './patch.js';
 import { type Draft, setIn, siteKeyOf, type Work } from './work.js';
 
@@ -74,20 +73,6 @@ type Rows =
   | { readonly rows: Int32Array };
 
 const sizeOf = (r: Rows) => (r.rows ? r.rows.length : r.count);
-
-/** The value at `path` inside a key's value, through records and lists only; undefined past them. */
-function columnAt(value: Value, path: readonly (string | number)[]): Value | undefined {
-  let v: Value | undefined = value;
-  for (const k of path) {
-    if (typeof v !== 'object' || v === null || isAtomObject(v) || isColumn(v) || isNode(v)) return undefined;
-    if (Array.isArray(v)) v = typeof k === 'number' ? v[k] : undefined;
-    else {
-      const r = v as unknown as Record<string, Value>;
-      v = typeof k === 'string' ? own(r, k) : undefined;
-    }
-  }
-  return v;
-}
 
 /** Whether every code of a category is in its dictionary or missing (-1): one built by hand may not be. */
 function codesFit(c: CategoryColumn): boolean {
@@ -197,7 +182,7 @@ export function setRows(work: Work, op: SetRowsOp) {
   const rows = rowsOf(work, op.rows);
   const record = d[where];
   const value = record ? own(record, op.key) : undefined;
-  const column = value === undefined ? undefined : columnAt(value, path);
+  const column = value === undefined ? undefined : valueAtPath(value, path, false);
   if (!isColumn(column)) work.refuse('repr.patch.rows', 'No column there', path.length ? 'path' : 'key');
   // with a language, the values typed by the column's declaration (a plain list to its typed array)
   const typed = where === 'params' ? work.normalizer?.column(d.kind, op.key, path, op.values as Value) : undefined;
