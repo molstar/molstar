@@ -16,7 +16,7 @@
 - [x] **STORED** (`briefs/stored.md`, strong) the stored S-expression: whole columns, canonical printing, comments as remarks (66388b2d5)
 - [x] **ROWS** (`briefs/rows.md`, strong) `set-rows`, its inverse and patch tree, `ParamChange.rows`, the heavy row (53b92ffef)
 - [x] **CLASSES** (`briefs/classes.md`, strong) `Changes.reordered` and `rewritten`, `classifyChanges`, `KindSpec.ordered`, the oracle test (1e0b49d62)
-- [ ] GATE 2
+- [x] GATE 2 (385513210)
 
 <!-- Last stage: measure, finalize -->
 - [ ] **the measurements** the plan's rows at full size against their budgets
