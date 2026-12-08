@@ -63,7 +63,7 @@ export interface ColumnRows { readonly key: string; readonly path?: readonly (st
 - **`Changes`**: a `params` entry for the key with `rows` (a `ColumnRows` a column: its key, path and the union of the
   rows the patch wrote);
   classed `value` with those rows ([change classes](change-classes.md)).
-- **`diff` and `merge3`**: unchanged in this slice: `diff` writes a changed column as a whole `set`, so `merge3` sees
+- **`diff` and `merge3`**: `diff` writes a changed column as a whole `set`, so `merge3` sees
   one key (two different writes conflict, as any `set`).
 
 ## Configuration

@@ -41,6 +41,7 @@ export interface ClassedChange {
   readonly keys?: readonly string[];
   readonly where?: Where;
   readonly rows?: readonly ColumnRows[];   // a value change's rows, by key ([column ranges](column-ranges.md), K1)
+  readonly removed?: true;                  // a structural entry for a node removed: `at` is its old address
 }
 export function classifyChanges(changes: Changes, options?: { readonly language?: Language }): readonly ClassedChange[];
 ```
@@ -55,12 +56,12 @@ export function classifyChanges(changes: Changes, options?: { readonly language?
 - **What the tree cannot see is the holder's**: a resource that resolves to other bytes, a declaration or an
   implementation of another version: no patch, no class here.
 
-### C2 What `Changes` gains
+### C2 What `Changes` records
 
 - **`reordered`**: the parents whose kept children's relative order changed, in the new root (apart from `children`, which
   also holds membership changes), each `{ at, kind }`: the kind travels with the address, so `classifyChanges` decides
   `ordered` from the language alone, with no root to resolve addresses in.
-- **A removed node's entry is marked** (`removed: true`): its old address and a made node's new one at the same path
+- **A removed node's class is marked** (`ClassedChange.removed`): its old address and a made node's new one at the same path
   are told apart. A node replaced and then moved is one `structural` entry carrying `was`.
 - **`ParamChange.relinked`**: a ref rewrite no key names (an argument, an anonymous child) on a node whose entry
   exists for other keys, so its `relink` is never folded away.

@@ -85,7 +85,7 @@ export type RemarkAnchor =
 - **JSON and MessagePack**: a node's `remarks` key, after `args` (`{ kind, …, args?, remarks? }`), a list of
   `{ type, text?, data?, at }`, `at` as `"head"`, `"tail"`, `{ "key": …, "where"?: … }`, `{ "arg": … }`; the
   readers take the key's entries as remarks by position, never as nodes. A reader without remarks refuses the key
-  (`repr.tree.node.shape`): no reader of the tree is released, so none is kept.
+  (`repr.tree.node.shape`).
 - **CBOR**: the node's map gains the same key ([spellings](spellings.md), S1).
 - **S-expression**: one `comment` remark at an anchor prints as `;` lines there, and a run of `;` lines reads back as
   one comment remark (blank `;` lines kept as empty lines in its text); a second comment at the same anchor, a comment

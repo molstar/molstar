@@ -24,7 +24,7 @@ standard, and a **stored S-expression** (R7).
 
 - **Where**: CBOR's encoder and decoder in `@molstar/core/data/cbor` (no dependency, as `data/msgpack`), the codec in
   `@molstar/core/repr/codecs/cbor` (`CborCodec`, a `Codec<Uint8Array>`), its column tags as a decoder hook for plain
-  values (`cborColumnDecoder`), as MessagePack's.
+  values (`cborColumnDecoder`, `cborColumnEncoder`), as MessagePack's.
 - **The shape**: a node is a map with text keys in the fixed order `kind, id?, params?, custom?, children?, args?,
   remarks?` wrapped in the node tag; a record a map without the tag; a list an array. So a reader with no tag table
   still sees a map, and `json(cbor(x))` is `json(x)`.
@@ -72,7 +72,7 @@ export const CborCodec: Codec<Uint8Array>;   // typedColumns: true, elides: fals
   that reads back to the same float32 or float64 bits (the canonical NaN as `nan`), in both printings. A bound on inline size is the
   language's (a language that keeps bulk outside writes references), not the codec's.
 - **Comments are remarks**: a `;` run reads as a `comment` remark at the anchor the next item gives, and prints back
-  there ([remarks](remarks.md), M4); a `(@kind …)` form reads as a tool's remark.
+  there ([remarks](remarks.md), M4); a `(@type …)` form reads as a tool's remark.
 - **Atoms**: by the reader's dialect ([atoms](atoms.md), A5), the tagged forms where a bare word would not read back;
   bytes `(:$bytes "…")`.
 

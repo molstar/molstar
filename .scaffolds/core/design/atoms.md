@@ -43,10 +43,10 @@ by type (R1–R4).
 - **A unit is a word that starts with a letter** (`um3`, `uM`, `eV`, `kT/nm2`, `A`), letters, digits and `^ * . / -`
   after it. A word opening with `0x`, `0b` or `0o` (either case) is never a quantity, so a hexadecimal-looking
   label stays a name. A `/` in a unit is written only outside an address; inside one the quantity is the tagged form.
-- **Hashed as it is**: value by its float64 bits (one NaN, -0 apart), unit by its text.
-- **The units hook** (`UnitsHook`: `isUnit(unit)`, `quantity(text, unit)`) gains `accepts(quantity, unit)`: whether
+- **Hashed as it is**: value by its canonical number text (one NaN, -0 apart), unit by its text.
+- **The units hook** (`UnitsHook`: `isUnit(unit)`, `quantity(text, unit)`, `accepts(quantity, unit)`); `accepts` says: whether
   a quantity fits a slot declared in `unit` (its dimension; the table's). Without a hook a `unit` stays
-  documentation, as it is, and any quantity fits.
+  documentation and any quantity fits.
 - **Unions** read a value by the member of its exact type first (a symbol by `symbol`, a quantity by `quantity` or
   `number` with a `unit`, a string by `string`), the lenient conversions only when none matches.
 - **Slots**: a `number` slot with a `unit` takes a quantity the hook accepts, and normalization keeps the quantity
@@ -55,7 +55,7 @@ by type (R1–R4).
   and finite rule apply to a quantity's value when its unit is the slot's or the hook converts it; a quantity neither
   can compare is not range-checked, and the spec says so.
   A `quantity` param type (`{ type: 'quantity', unit? }`) takes only quantities. `ParamValue`'s typing of a number
-  with a unit becomes `number | Quantity` (its `Q` parameter today defaults to `number`).
+  with a unit is `number | Quantity`.
 
 ### A3 The address
 
@@ -67,21 +67,21 @@ by type (R1–R4).
   with `in` (a bare id) stays a string: it is an id, not an address.
 - **An address atom anywhere is a ref**: in `any`, in `custom`, in a list, in a data form's args; followed by moves
   and judged by link integrity with or without a language (with none, a patch's result says `refs: 'rewritten'` when
-  it rewrote atoms; `'not-rewritten'` stays for string refs in typed slots, which only a language finds). A string
+  it rewrote atoms, `'not-rewritten'` when it rewrote none, never a word on string refs: only a language finds those). A string
   outside a `ref` slot is never a ref, whatever it looks like.
 - **Two address texts stay strings, by their own rule**: a stored patch's `at` and `parent` (the patch language reads
   them, and its dry run decides what they name) and a `place.after` sibling id.
-- **The patch's ref machinery reads atoms**: the ref index's sites (string refs only, `patch/refs.ts`) gain atom sites
-  in every value; `Work.rewrite` (a string, in `params` only) writes an atom at any path, `custom` included.
+- **The patch's ref machinery reads atoms**: the ref index's sites are the atoms in every value (`patch/refs.ts`); a
+  rewrite writes an atom at any path, `custom` included.
 - **Relative addresses** are not in this design: their grammar and resolution are [definitions](definitions.md)'
-  (D2), built with it; until then `.` and `..` steps are refused as they are.
+  (D2), built with it; `.` and `..` steps are refused.
 
 ### A4 Bytes
 
 - **A byte string**: `Bytes { data: Uint8Array }`, frozen, the tree owning `data` as it owns a column. Apart from a
   `uint8` column: a column is a typed array, bytes are a wrapper; `valuesEqual` and the hash keep them apart.
-- **Spelled**: JSON `{ "$bytes": "<base-64>" }`; S-expression `(:$bytes "<base-64>")`; MessagePack `bin` (read as no
-  column, an issue, until it is bytes); CBOR a byte string. A `bytes` param type (`{ type: 'bytes', 'max-length'? }`).
+- **Spelled**: JSON `{ "$bytes": "<base-64>" }`; S-expression `(:$bytes "<base-64>")`; MessagePack `bin`; CBOR a byte
+  string. A `bytes` param type (`{ type: 'bytes', 'max-length'? }`).
 
 ### A5 The text dialects
 
@@ -95,30 +95,30 @@ the reader and the printer (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAdd
 | `7.1uM`, `2eV`, `0.05um3` (the longest decimal number, then a unit) | a string | a quantity |
 | `0.51/s`, `94/A` (what follows the number is no unit) | a string | a symbol |
 | `"text"` | a string | a string |
-| `/a/b` (outside an address) | an address string in a `ref`, else a string | an address atom |
+| `/a/b` (outside an address) | a string (an address atom once a `ref` slot normalizes it) | an address atom |
 | `94A` (a residue label) | a string | a quantity (`94` `A`): write `"94A"` |
 | `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`, `(:$bytes "…")` | the atom | the atom |
 
 - **The tagged forms read the same in both dialects**, as `(:$column …)` does: the printer writes a bare word only
   where the reader's dialect gives the atom back, else the tagged form (a symbol under `strings`, a quantity whose
-  number is NaN or infinite, a quantity whose unit holds `/` inside an address).
+  number is NaN, infinite or -0, a quantity whose unit holds `/` inside an address).
 - **Ids, kinds, keys and an address's id steps are always strings**, in both dialects: under `typed`, `p53` as an id
   and `(chain :id A)`'s key are words, read as strings where the grammar places an id, a kind or a key; a form's
   keyword values follow the dialect (so `(chain :id A)` under `typed` holds a symbol, and a language matching string
   ids keeps `strings` or quotes).
-- **The default stays `strings`**, so a text written before `typed` existed reads as it was written. A language that
+- **The default is `strings`**, so a text reads as written with no option. A language that
   wants `typed` says so to its reader; a document's spelling header (the language's) names it.
 - **With a language, declared refs are written plain**: an address atom in a declared plain `ref` slot is written bare
   in text and as a plain string in JSON when the printer or encoder is given the language (MessagePack takes no
   language and always tags it; so do archives read back without one), as declared
   columns are written as plain lists; normalization types it back. Without a language it is tagged. So a language's
-  texts print as they did before refs were atoms (REFS, 2026-12-08).
+  texts print its refs as plain addresses.
 - **The tagged JSON and the binary spellings carry no dialect**: their atoms are tagged.
 
 ### A6 What changes in `repr`
 
 ```ts
-// tree/node.ts: the closed list grows by four; Uint8Array stays a column.
+// tree/node.ts: the JSON atoms and four more; Uint8Array is a column.
 export type Atom = string | number | bigint | boolean | null | Sym | Quantity | AddressAtom | Bytes;
 export interface Sym { readonly name: string }                          // interned: sym('a') === sym('a')
 export interface Quantity { readonly value: number; readonly unit: string }
