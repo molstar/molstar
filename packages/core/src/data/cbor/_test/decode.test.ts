@@ -5,7 +5,7 @@
  */
 
 import { itWithin } from '@molstar/test-harness/timing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CborError, type CborErrorKind, type CborTagDecoder, decodeCbor } from '../decode.js';
 import { CborSimple, CborTag, encodeCbor } from '../encode.js';
 import { cborColumnDecoder, cborColumnEncoder } from '../typed-arrays.js';
@@ -156,6 +156,14 @@ describe('decodeCbor', () => {
       input.set(magnitude, 1 + head.length);
       expect(within(100, () => decodeCbor(input))).toBe(expected);
     }
+  });
+
+  it('passes over the empty chunks of an indefinite byte string without a view each', () => {
+    const input = bytes(`5f${'40'.repeat(10_000)}420102${'40'.repeat(10_000)}ff`);
+    const subarray = vi.spyOn(Uint8Array.prototype, 'subarray');
+    expect(decodeCbor(input)).toEqual(Uint8Array.of(1, 2));
+    expect(subarray.mock.calls.length).toBeLessThan(10);
+    subarray.mockRestore();
   });
 
   it('skips the self-describe tag, at the top and inside', () => {

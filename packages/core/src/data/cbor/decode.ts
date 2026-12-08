@@ -207,6 +207,8 @@ function byteString(s: CborState, at: number, n: number, view: boolean): Uint8Ar
     need(s, s.offset, 1);
     if (s.buffer[s.offset] === Break) break;
     const m = chunk(s, 2);
+    // an empty chunk adds nothing: no view for it (a run of them would allocate one each)
+    if (m === 0) continue;
     parts.push(s.buffer.subarray(s.offset, s.offset + m));
     s.offset += m;
     total += m;
