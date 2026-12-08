@@ -66,6 +66,20 @@ const entries = (r: ValueRecord) => Object.keys(r).filter((k) => r[k] !== undefi
 /** `3000000` as `3,000,000`. */
 const grouped = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
+/**
+ * A float32's text: the shortest decimal that reads back to the same float32 bits (at most 9 significant digits), as
+ * JavaScript spells that decimal; NaN (any payload: a column's is canonical), the infinities and -0 as every number.
+ * The nearest decimal of `p` digits (`toPrecision`) is the one that reads back if any of `p` digits does.
+ */
+function float32Text(v: number): string {
+  if (!Number.isFinite(v) || v === 0 || (Number.isInteger(v) && Math.abs(v) <= 0x1000000)) return printAddressAtom(v);
+  for (let p = 1; p < 9; p++) {
+    const x = Number(v.toPrecision(p));
+    if (Math.fround(x) === v) return String(x);
+  }
+  return String(Number(v.toPrecision(9)));
+}
+
 function printer(
   head: number,
   places?: ColumnPlaces,
@@ -136,7 +150,10 @@ function printer(
     const type = columnType(column)!;
     const n = Math.min(column.length, head);
     const items: string[] = new Array(n);
-    for (let i = 0; i < n; i++) items[i] = atom(column instanceof CategoryColumn ? column.get(i) : column[i]);
+    // a float32 element by its own shortest text (a float64's is JavaScript's): the float64 that holds it would print
+    // up to 17 digits
+    if (column instanceof Float32Array) for (let i = 0; i < n; i++) items[i] = float32Text(column[i]);
+    else for (let i = 0; i < n; i++) items[i] = atom(column instanceof CategoryColumn ? column.get(i) : column[i]);
     if (column.length > head) return `{${type} × ${grouped(column.length)}:${items.map((x) => ` ${x}`).join('')} …}`;
     if (plain) return list(items);
     if (column instanceof CategoryColumn)
