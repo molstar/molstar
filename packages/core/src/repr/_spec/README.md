@@ -142,10 +142,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 | `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`, `(:$bytes "AQI=")` | the atom                | the atom                       |
 
 - **The word rule**: a word `.`, `..`, `./…` or `../…` reads as `/a/b` does: a string under `strings`, an address atom
-  under `typed` and in a plain `ref` slot (normalization makes the string its atom). Under `typed`, `.` and `..` read as
-  address atoms, no longer symbols; a symbol named so prints tagged (`(:$sym .)`). `.5` stays a number and `.x` a word.
-  Inside a form of an address, `./b` and `../c` are refused (Addresses, Relative addresses) and a bare `.` or `..` stays
-  a word. Why: a relative ref is written as an absolute one is, and a blank insertion code is `.`.
+  under `typed` (where `.` and `..` were symbols; a symbol so named prints tagged) and in a plain `ref` slot. `.5` stays
+  a number, `.x` a word, and a bare `.` or `..` in a form a word. Why: a relative ref is written as an absolute one is;
+  a blank insertion code is `.`.
 - **A decimal number** is a word JavaScript reads as one (`-1`, `1e5`, `.5`); a zero then a radix letter (`0x10`, `0b1`,
   `0o7`, the prefix in either case) is never a quantity. Why: residue labels and quantities need no quotes under
   `strings`, and no units table is needed to read them under either.
@@ -207,20 +206,16 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   stack, an address copied per match).
 - **Matching** (`matchesForm`): the same atom (`Object.is`), an atom held by a list param, an equal list, or a node
   fitting a nested form. Defaults are not applied.
-- **Relative addresses**: `relative = ("." ("/" step)* | ".." ("/" "..")* ("/" step)*) ["/*"]`: `.`, `./a/b`, `../c`,
-  `../../c/*`. Its pattern has `up` (`AddressPattern.up`: absent for an address from the root, else the count of `..`,
-  `.` 0); printed canonically (`printPattern`), its atom equal and hashed by that text, never equal to an absolute one.
-  - **One base**: a relative address names a node from its holder, the node whose value holds it;
-    `resolveRelative(pattern, holder)` gives the absolute pattern. In a patch op's value, the holder is the node the op
-    writes, at its place in the dry run: a `set`'s target, an inserted or replacing node and its descendants by their
-    ids. Content with no address (a node in a slot, a data form child) has no base, and a step above the root names
-    nothing: both `repr.tree.address.relative`.
-  - **Read only where asked** (`parseAddress`'s `relative`; `address()`, the codecs and normalization ask): every other
-    reader gets `repr.tree.address.relative`. Why: a reader that rebuilds an address from `segments` would read a
-    relative one as from the root; one rule keeps every such reader safe without a change.
-  - **Unresolved, it names nothing**: `isExactAddress` false, `exactAddress` undefined, `matchesAddress` false,
-    `selectAddress` `repr.tree.address.relative`. A relative address inside a form of another (`/a/(f :x ./b)`) is
-    `repr.tree.address.relative` too: a nested address is part of the outer one, which has no holder of its own.
+- **Relative addresses**: `relative = ("." ("/" step)* | ".." ("/" "..")* ("/" step)*) ["/*"]` (`.`, `./a`,
+  `../../c/*`), its pattern with `up` (the count of `..`; absent from the root), printed canonically (`printPattern`),
+  its atom equal and hashed by that text. It names a node from its holder, the node whose value holds it
+  (`resolveRelative`); in a patch op's value, the node the op writes in the dry run (a `set`'s target, an inserted or
+  replacing node, its descendants by id). Content with no address (a slot's node, a data form child), a step above the
+  root and a relative address inside a form are `repr.tree.address.relative`. Unresolved it names nothing: no exact
+  address, no match, `selectAddress` refuses it.
+  - **Read only where asked** (`parseAddress`'s `relative`: `address()`, the codecs, normalization): every other reader
+    gets `repr.tree.address.relative`. Why: a reader that rebuilds an address from `segments` would read it from the
+    root; one rule keeps every such reader safe.
 
 ## Issues
 
@@ -562,17 +557,12 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     rewrote one, else `refs: 'not-rewritten'`; with one, no `refs`. It speaks of atoms only: in a tree not normalized
     (refs as strings in typed slots) a move without a language leaves the string refs naming the old addresses under
     either value, so a caller holding such a tree normalizes it first or applies with the language.
-  - **Relative refs** resolve against their holder (Addresses, Relative addresses), in the ref index and in link
-    integrity: a site's runs are its holder's address resolved. One whose holder and target move together is unchanged
-    (it names the same node from where its holder is now); one whose holder or target moves apart is rewritten as the
-    relative address from its holder's place to its target's, kept relative, the addresses nested in its forms rewritten
-    as a ref's. Why: the ref follows what it named, as an absolute one does, and stays readable where its holder is.
-    Unresolved (no base, above the root), it names nothing: written by a patch, it dangles. An apply keeps a revision's
-    relative sites apart from its index by first id and reads them from where their holders are now, so a tree without
-    one costs nothing more. The inverse's restoring sets follow a relative ref's holder through the inverse's moves;
-    merge's dependencies read it from its holder.
-  - **A stored patch's `at` and `parent` are from the root**: a relative one is `repr.patch.op`. Why: no holder stands
-    for them in a stored patch; only an override patch language reads them relative to an instance.
+  - **Relative refs** resolve against their holder (Addresses) in the ref index and link integrity. One whose holder and
+    target move together is unchanged; one whose holder or target moves apart is rewritten from the holder's place to
+    the target's, kept relative. Why: it follows what it named, as an absolute ref does, and reads from where its holder
+    is. Unresolved, it dangles. An apply reads a revision's relative sites apart, from where their holders are now: a
+    tree without one costs nothing more. A stored patch's `at` and `parent` are from the root: a relative one is
+    `repr.patch.op` (no holder stands for them; an override patch language reads them relative).
   - **A stored patch** (a slot of a patch language) is walked by its own rule, not by its params' types: `at` and
     `parent`; the refs of an embedded node, by the target language; a `set` value when the target language types its key
     as a ref in any kind that has it. Typing reads the language alone, never the spec: whether a value is a ref never
