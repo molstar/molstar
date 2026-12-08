@@ -622,7 +622,7 @@ export class Work {
     const reordered: Reordered[] = [];
     const remarks: RemarkChange[] = [];
     // a ref rewrite no key names (in a node's args, or in a node without an address): its nearest addressed ancestor,
-    // with no keys, unless that node has an entry already
+    // with no keys, or `relinked` on that node's entry when it has one
     const below = new Map<string, Address>();
     const walk = (d: Draft, address: Address | undefined, parentMade: boolean, anchor: Address) => {
       if (d.made && !parentMade && address) made.push(address);
@@ -671,8 +671,13 @@ export class Work {
     };
     walk(this.root.draft, [], false, []);
     if (below.size) {
-      const has = new Set(params.map((p) => printAddress(p.at)));
-      for (const [k, at] of below) if (!has.has(k)) params.push({ at, keys: [], where: 'params' });
+      const has = new Map<string, number>();
+      for (let i = params.length - 1; i >= 0; i--) has.set(printAddress(params[i].at), i);
+      for (const [k, at] of below) {
+        const i = has.get(k);
+        if (i === undefined) params.push({ at, keys: [], where: 'params' });
+        else params[i] = { ...params[i], relinked: true };
+      }
     }
     const removed: Address[] = [];
     const collect = (d: Draft, cover: Address | undefined) => {

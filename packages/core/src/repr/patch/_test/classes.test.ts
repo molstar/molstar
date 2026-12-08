@@ -84,7 +84,7 @@ describe('repr/patch: classifyChanges', () => {
       },
       { class: 'relink', at: ['a'], keys: ['link'], where: 'params' },
       { class: 'relink', at: ['a'], keys: ['see'], where: 'custom' },
-      { class: 'relink', at: ['f'], keys: [], where: 'params' },
+      { class: 'relink', at: ['f'], keys: [] },
     ]);
   });
 
@@ -108,6 +108,38 @@ describe('repr/patch: classifyChanges', () => {
     expect(classifyChanges({ ...none, made: [['r']], moved: [moved[3]] })[1].class).toBe('reparent');
     // the parent itself replaced: itself by lineage
     expect(classifyChanges({ ...none, made: [['r', 's']], moved: [moved[3]] })[1].class).toBe('rename');
+  });
+
+  it('a rewrite no key names is a keyless relink, also when its anchor has an entry of its own', () => {
+    const root: Node = {
+      kind: 'doc',
+      children: [
+        { kind: 'box', id: 'a', children: [{ kind: 'leaf', id: 'x' }] },
+        {
+          kind: 'box',
+          id: 'c',
+          params: { label: 'C' },
+          children: [{ kind: 'item', params: { link: address('/a/x') } }],
+        },
+      ],
+    };
+    const rename = { op: 'move', at: ['a', 'x'], parent: ['a'], place: { last: true }, rename: 'w' } as const;
+    const set = { op: 'set', at: ['c'], key: 'label', value: 'D' } as const;
+    const relinks = (c: readonly ClassedChange[]) => c.filter((x) => x.class !== 'rename');
+    const alone = applyPatch(root, { ops: [rename] });
+    expect(alone.ok && relinks(classifyChanges(alone.changes))).toEqual([{ class: 'relink', at: ['c'], keys: [] }]);
+    const r = applyPatch(root, { ops: [set, rename] });
+    if (!r.ok || !r.inverse) throw new Error('refused');
+    expect(r.changes.params).toEqual([{ at: ['c'], keys: ['label'], where: 'params', relinked: true }]);
+    expect(relinks(classifyChanges(r.changes))).toEqual([
+      { class: 'value', at: ['c'], keys: ['label'], where: 'params' },
+      { class: 'relink', at: ['c'], keys: [] },
+    ]);
+    const back = applyPatch(r.root, r.inverse);
+    expect(back.ok && relinks(classifyChanges(back.changes))).toEqual([
+      { class: 'value', at: ['c'], keys: ['label'], where: 'params' },
+      { class: 'relink', at: ['c'], keys: [] },
+    ]);
   });
 
   it('a rename inside a parent moved into a made node is a rename, and its inverse the same', () => {

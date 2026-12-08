@@ -31,6 +31,11 @@ export interface ParamChange {
    * alone (one set, unset or rewritten whole is in `keys` only). Absent when none.
    */
   readonly rows?: readonly ColumnRows[];
+  /**
+   * A ref rewrite no key names (in the node's args, or in a node below it with no address) changed too: what an entry
+   * of no keys says when the node has no entry of its own. Absent when none.
+   */
+  readonly relinked?: true;
 }
 
 /** Rows of a column as a value: a range, or sorted unique rows. */

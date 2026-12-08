@@ -22,7 +22,10 @@ export interface ClassedChange {
   readonly at: Address;
   /** A rename's or a reparent's old address. */
   readonly was?: Address;
-  /** A value's or a relink's keys (a relink of a ref no key names, in args or a node without an address: none). */
+  /**
+   * A value's or a relink's keys; a relink of refs no key names (in args or a node without an address): none, and no
+   * `where`.
+   */
   readonly keys?: readonly string[];
   readonly where?: Where;
   /** A value change's columns a `set-rows` alone wrote, with their rows (`ParamChange.rows`). */
@@ -47,15 +50,12 @@ export function classifyChanges(changes: Changes, options: ClassifyOptions = {})
   for (const at of changes.removed) out.push({ class: 'structural', at });
   for (const p of changes.params) {
     const { at, where } = p;
-    // a rewrite no key names: its anchor, no keys (ParamChange)
-    if (!p.keys.length) {
-      out.push({ class: 'relink', at, keys: p.keys, where });
-      continue;
-    }
     const rewritten = p.rewritten?.length ? new Set(p.rewritten) : undefined;
     const keys = rewritten ? p.keys.filter((k) => !rewritten.has(k)) : p.keys;
     if (keys.length) out.push({ class: 'value', at, keys, where, ...(p.rows ? { rows: p.rows } : {}) });
     if (rewritten) out.push({ class: 'relink', at, keys: p.rewritten!, where });
+    // a rewrite no key names (ParamChange): its anchor, no keys and no `where`
+    if (!p.keys.length || p.relinked) out.push({ class: 'relink', at, keys: [] });
   }
   if (changes.moved.length) {
     const moved = new Map<string, Address>();
