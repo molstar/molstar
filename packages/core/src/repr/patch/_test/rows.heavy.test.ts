@@ -66,8 +66,11 @@ function counted<T>(f: () => T): { result: T; copies: number; hashes: number } {
       if (!a.length && this.length === Rows) copies++;
       return slice.apply(this, a);
     };
+  // biome-ignore lint/nursery/noExtendNative: counts copies and hashes; restored in the finally below
   Float32Array.prototype.slice = copying(f32) as typeof f32;
+  // biome-ignore lint/nursery/noExtendNative: counts copies and hashes; restored in the finally below
   Int32Array.prototype.slice = copying(i32) as typeof i32;
+  // biome-ignore lint/nursery/noExtendNative: counts copies and hashes; restored in the finally below
   WeakMap.prototype.set = function (this: WeakMap<WeakKey, unknown>, k: WeakKey, v: unknown) {
     if (typeof v === 'string' && (k as { length?: number }).length === Rows) hashes++;
     return set.call(this, k, v);
@@ -75,8 +78,11 @@ function counted<T>(f: () => T): { result: T; copies: number; hashes: number } {
   try {
     return { result: f(), copies, hashes };
   } finally {
+    // biome-ignore lint/nursery/noExtendNative: counts copies and hashes; restored in the finally below
     Float32Array.prototype.slice = f32;
+    // biome-ignore lint/nursery/noExtendNative: counts copies and hashes; restored in the finally below
     Int32Array.prototype.slice = i32;
+    // biome-ignore lint/nursery/noExtendNative: counts copies and hashes; restored in the finally below
     WeakMap.prototype.set = set;
   }
 }
