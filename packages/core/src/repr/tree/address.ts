@@ -578,7 +578,7 @@ export function readTaggedAtom(tag: string, items: readonly TaggedItem[]): Atom 
   const v = items[0].value;
   if (tag === '$addr') {
     if (isAddressAtom(v)) return v;
-    const p = typeof v === 'string' ? parseAddress(v).pattern : undefined;
+    const p = typeof v === 'string' ? parseAddress(v, { relative: true }).pattern : undefined;
     return p && addressAtomOf(p);
   }
   if (tag === '$bytes') {

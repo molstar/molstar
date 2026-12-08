@@ -73,7 +73,16 @@ function random(seed: number) {
 const Names = ['cytoplasm', 'GO:0005737', 'a', '0x10', 'true', 'p53', 'ä', 'a b', ''];
 const Units = ['uM', 'nm', 'eV', 'kT/nm2', 'A', 'um3'];
 const Numbers = [7.1, 0, -0, Number.NaN, Number.POSITIVE_INFINITY, -2.5e-9, 94, 1e21];
-const Addresses = ['/', '/data/p53', '/a/*', '/data/p53/(range :from 94 :to 292)', '/cell/(chain :id A)'];
+const Addresses = [
+  '/',
+  '/data/p53',
+  '/a/*',
+  '/data/p53/(range :from 94 :to 292)',
+  '/cell/(chain :id A)',
+  '.',
+  '../../c',
+  './a/(range :from 1)',
+];
 
 /** An atom object and a twin made apart (equal, not the same object unless interned). */
 function atomPair(next: () => number): [Atom, Atom] {
