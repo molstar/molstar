@@ -8,7 +8,7 @@
 // `from`) with its patch applied; computed on demand, cached by the spec's revision and the step. A patch that no
 // longer applies whole gives the ops that still apply, flagged.
 
-import { refsAsText } from '@molstar/seq-core/lang';
+import { refsAsText, refText } from '@molstar/seq-core/lang';
 import { applyPatch, type ApplyOptions, type Patch, patchFromNode } from '@molstar/core/repr/patch';
 import { hashNode, type Issue, issueOf, type Node, printAddress, resolveAddress } from '@molstar/core/repr/tree';
 import { LRUCache } from '@molstar/core/util/lru-cache';
@@ -132,7 +132,9 @@ export function readStepView(x: unknown): StepView | undefined {
         ...(y ? { y: { start: y.start, end: y.end } } : {}),
       };
     }
-  return { ...(typeof v.view === 'string' ? { view: v.view } : {}), sections };
+  // a normalized spec's view ref is an address atom: read as its text
+  const view = refText(v.view);
+  return { ...(view !== undefined ? { view } : {}), sections };
 }
 
 /** A step's timing: its own, else the configuration's. */
@@ -187,7 +189,7 @@ function compute(spec: Node, id: string, options: StateOfOptions, visiting: Set<
   const address = printAddress(['snapshots', id]);
   const config = options.config ?? DefaultStoryConfig;
   const label = typeof node.params?.label === 'string' ? node.params.label : id;
-  const view = readStepView(refsAsText(node.params?.view));
+  const view = readStepView(node.params?.view);
   const base = { id, address, label, timing: timingOf(node, config), ...(view ? { view } : {}) };
   const issues: Issue[] = [];
   const issue = (code: keyof typeof StoryIssues.codes, message: string) =>
