@@ -12,7 +12,7 @@
 // id and read by a walk of the relative refs alone (none in a tree without one).
 
 import { type Language, type ValidateOptions } from '../schema/index.js';
-import { type Address, type Node, own, type TreePath } from '../tree/index.js';
+import { type Address, type AddressPattern, type Node, own, type TreePath } from '../tree/index.js';
 import { isUnder } from './paths.js';
 import { type Emit, RefPass, type Step } from './ref-pass.js';
 import {
@@ -23,6 +23,9 @@ import {
   parsedRuns,
   type RefValue,
   relativeOf,
+  relativeRuns,
+  rewriteRef,
+  runsOrPattern,
   rewriteRefAt,
   runsAt,
   siteKey,
@@ -78,6 +81,8 @@ interface Chunk {
   readonly tail: readonly number[];
   readonly own: readonly Site[];
   readonly kids: readonly (Chunk | undefined)[] | undefined;
+  /** How many relative refs the subtree holds: a walk for them skips the chunks with none. */
+  readonly relatives: number;
 }
 
 /** The chunks a language and options have built, by node object, across revisions. */
@@ -119,10 +124,14 @@ function buildChunks(pass: RefPass, family: Family, prev?: Chunk): Chunk | undef
     if (known && samePos(known, path, at, anchor, tail)) return known;
     if (family.empty.has(n)) return undefined;
     const own: Site[] = [];
+    let relatives = 0;
     pass.walkNode(n, (rel, value, step) => {
-      const relative = !!relativeOf(value);
-      const runs = relative ? runsAt(value, step ? step.holder : holderOf(n, at, rel)) : parsedRuns(value);
-      if (!runs) return;
+      const r = runsOrPattern(value);
+      if (!r) return;
+      const relative = !Array.isArray(r);
+      const runs = relative
+        ? relativeRuns(value, r as AddressPattern, step ? step.holder : holderOf(n, at, rel))
+        : (r as readonly Address[]);
       const site: { -readonly [K in keyof Site]: Site[K] } = {
         path: [...path, ...rel],
         value,
@@ -135,7 +144,10 @@ function buildChunks(pass: RefPass, family: Family, prev?: Chunk): Chunk | undef
       };
       if (at) site.at = at;
       if (step) site.step = step;
-      if (relative) site.relative = true;
+      if (relative) {
+        site.relative = true;
+        relatives++;
+      }
       own.push(site);
     });
     const children = n.children;
@@ -163,7 +175,8 @@ function buildChunks(pass: RefPass, family: Family, prev?: Chunk): Chunk | undef
       family.empty.add(n);
       return undefined;
     }
-    const chunk: Chunk = { node: n, path, at, anchor, tail, own, kids: any ? kids : undefined };
+    if (kids) for (const k of kids) if (k) relatives += k.relatives;
+    const chunk: Chunk = { node: n, path, at, anchor, tail, own, kids: any ? kids : undefined, relatives };
     family.chunks.set(n, chunk);
     return chunk;
   };
@@ -198,7 +211,16 @@ class MapRefIndex implements RefIndex {
   private relativeSites?: Site[];
   /** The relative refs: an apply reads them from where their holders are now. */
   get relatives(): readonly Site[] {
-    return (this.relativeSites ??= this.all.filter((s) => s.relative));
+    if (!this.relativeSites) {
+      const out: Site[] = (this.relativeSites = []);
+      const go = (c: Chunk | undefined) => {
+        if (!c?.relatives) return;
+        for (const s of c.own) if (s.relative) out.push(s);
+        if (c.kids) for (const k of c.kids) go(k);
+      };
+      go(this.chunk);
+    }
+    return this.relativeSites;
   }
 
   /** The sites by the first id of each of their runs, built on the first query with a prefix. */
@@ -586,8 +608,7 @@ export class LiveRefs implements WorkListener {
       set.add(siteKey(s.rel));
     };
     const relatives = this.allRelatives();
-    for (const s of this.under(from))
-      if (!s.relative) rewrite(s, rewriteRefAt(s.value, undefined, undefined, from, to));
+    for (const s of this.under(from)) if (!s.relative) rewrite(s, rewriteRef(s.value, from, to));
     for (const s of relatives) {
       // the work has moved: a holder under `to` was under `from`; a stored patch's op holder moves as its `at` does
       const after = s.step

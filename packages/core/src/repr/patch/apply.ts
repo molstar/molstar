@@ -497,17 +497,20 @@ function restoringSets(
     }
   }
 
+  // the inverse's moves after a position, indexed once a position
+  const after = new Map<number, typeof moves>();
+  const movesAfter = (pos: number) => {
+    let ms = after.get(pos);
+    if (!ms) after.set(pos, (ms = moves.filter((m) => m.pos > pos)));
+    return ms;
+  };
   const fixups: Op[] = [];
   for (const { at, key: site, entry } of entries.values()) {
     let off = false;
     for (const s of entry.sites) {
       let v = s.value;
       const from = s.pos ?? entry.pos;
-      v = followInverse(
-        v,
-        s.holder,
-        moves.filter((m) => m.pos > from),
-      );
+      v = followInverse(v, s.holder, movesAfter(from));
       if (s.expected === undefined || !valuesEqual(v, s.expected)) off = true;
     }
     // the inverse writes the key when an op of it restores the key or its node, or a set at its end does

@@ -88,7 +88,6 @@ function rewriteText(value: string, from: Address, to: Address): string {
   if (from.length && !value.includes(from[0])) return value;
   const pattern = parseAddress(value).pattern;
   if (!pattern) return value;
-  const nested = nestedRewriter(from, to);
   let segments: Segment[] = [...pattern.segments];
   let changed = false;
   let run = 0;
@@ -97,8 +96,13 @@ function rewriteText(value: string, from: Address, to: Address): string {
     segments = [...to, ...segments.slice(from.length)];
     changed = true;
   }
-  segments = segments.map((s) => (typeof s === 'string' ? s : nested.form(s)));
-  return changed || nested.changed ? printAddress(segments, pattern.subtree) : value;
+  // the nested addresses' rewriter only where there are forms (most refs are ids only)
+  if (run < segments.length) {
+    const nested = nestedRewriter(from, to);
+    segments = segments.map((s) => (typeof s === 'string' ? s : nested.form(s)));
+    changed ||= nested.changed;
+  }
+  return changed ? printAddress(segments, pattern.subtree) : value;
 }
 
 /** The addresses nested in forms' values, each rewritten as a ref is (they are part of the outer one). */
@@ -186,10 +190,11 @@ export function rewriteRefAt(
   return typeof value === 'string' ? text : addressAtomOf(pattern);
 }
 
-/** A ref's pattern when it is relative (an atom's, or a string's read as one), else undefined. */
+/** A ref's pattern when it is relative (an atom's, or a string's read as one, parsed once a text), else undefined. */
 export function relativeOf(value: RefValue): AddressPattern | undefined {
   if (typeof value !== 'string') return value.pattern.up !== undefined ? value.pattern : undefined;
-  return textRuns(value) === 'relative' ? parseAddress(value, { relative: true }).pattern : undefined;
+  const r = textRuns(value);
+  return r && !Array.isArray(r) ? (r as AddressPattern) : undefined;
 }
 
 /** The runs of a ref no holder resolves (content without an address, a step above the root): they name no node. */
@@ -201,10 +206,31 @@ export const Unresolved: readonly Address[] = [['\u0000']];
  */
 export function runsAt(value: RefValue, holder: Address | undefined): readonly Address[] | undefined {
   const p = relativeOf(value);
-  if (!p) return parsedRuns(value);
-  const resolved = holder && resolveRelative(p, holder).pattern;
-  return resolved ? runsOf(resolved) : Unresolved;
+  return p ? relativeRuns(value, p, holder) : parsedRuns(value);
 }
+
+/**
+ * A relative ref's runs from its holder, resolved once per text and the holder's ancestor it starts from (most relative
+ * refs of a spec repeat a few texts from a few places).
+ */
+export function relativeRuns(value: RefValue, p: AddressPattern, holder: Address | undefined): readonly Address[] {
+  const up = p.up!;
+  if (!holder || up > holder.length) return Unresolved;
+  const text = typeof value === 'string' ? value : value.text;
+  const base = holder.length - up;
+  let key = text;
+  for (let i = 0; i < base; i++) key += `\u0000${holder[i]}`;
+  let runs = Resolved.get(key);
+  if (!runs) {
+    const resolved = resolveRelative(p, holder).pattern;
+    runs = resolved ? runsOf(resolved) : Unresolved;
+    if (Resolved.size > 50_000) Resolved.clear();
+    Resolved.set(key, runs);
+  }
+  return runs;
+}
+
+const Resolved = new Map<string, readonly Address[]>();
 
 /** Something with a node's values: a node, or a draft of one. */
 export interface Holding {
@@ -219,6 +245,7 @@ export interface Holding {
  */
 export function holderOf(node: Holding | undefined, at: Address | undefined, rel: TreePath): Address | undefined {
   if (!at || !node) return undefined;
+  if (rel.length <= 2) return at;
   let v: unknown = (node as Record<string, unknown>)[rel[0]];
   for (let i = 1; i < rel.length; i++) {
     if (i > 1 && isNode(v)) return undefined;
@@ -238,17 +265,29 @@ export function holderBelow(node: Node, at: Address | undefined, tail: readonly 
   return holderOf(n, a, rel);
 }
 
-/** A ref text's runs, parsed once per text (most refs of a spec repeat a few texts): `relative` for a relative one. */
-const Parsed = new Map<string, readonly Address[] | 'relative' | null>();
-function textRuns(value: string): readonly Address[] | 'relative' | null {
+/**
+ * A ref text's runs, parsed once per text (most refs of a spec repeat a few texts); a relative one's pattern, frozen
+ * (its runs are its holder's to give).
+ */
+const Parsed = new Map<string, readonly Address[] | AddressPattern | null>();
+function textRuns(value: string): readonly Address[] | AddressPattern | null {
   let runs = Parsed.get(value);
   if (runs === undefined) {
     const pattern = parseAddress(value, { relative: true }).pattern;
-    runs = !pattern ? null : pattern.up !== undefined ? 'relative' : runsOf(pattern);
+    runs = !pattern ? null : pattern.up !== undefined ? Object.freeze(pattern) : runsOf(pattern);
     if (Parsed.size > 50_000) Parsed.clear();
     Parsed.set(value, runs);
   }
   return runs;
+}
+
+/**
+ * A ref's runs when it is absolute, its pattern when relative, null when it is no address: one lookup a site (the
+ * ref index's build reads every site so).
+ */
+export function runsOrPattern(value: RefValue): readonly Address[] | AddressPattern | null {
+  if (typeof value === 'string') return textRuns(value);
+  return value.pattern.up !== undefined ? value.pattern : (parsedRuns(value) ?? null);
 }
 
 /** An atom's runs, read once per atom from its pattern (an atom is always an address). */
@@ -263,5 +302,5 @@ export function parsedRuns(value: RefValue): readonly Address[] | undefined {
     return r;
   }
   const runs = textRuns(value);
-  return runs === null || runs === 'relative' ? undefined : runs;
+  return runs && Array.isArray(runs) ? runs : undefined;
 }
