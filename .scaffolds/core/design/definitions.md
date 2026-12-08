@@ -241,8 +241,9 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
   to the use's `def` or `set` (a `set` removing a root child a ref names) re-judges it. These refs are held with the
   def's referrers, as a `set`'s ids are: renaming a surface node in the body rewrites them and removing one dangles
   them, transitively (D1). `allowDangling` relaxes a dangling one, never one past the surface (an error).
-- **Name sites**: the ref index holds a site for each exposed name a `set` or a ref reaches, keyed by (the def's
-  address, the name). A `set` or `unset` of `exposes` runs the integrity check: removing a name (or renaming its key)
+- **Name sites**: each exposed name a `set` or a ref reaches is a site, found through the def's uses (its transitive
+  uses, then the refs under each; a ref by a name runs through its use), so the cost is the uses and what is under
+  them. A `set` or `unset` of `exposes` runs the integrity check: removing a name (or renaming its key)
   that a site reaches is refused, as a dangling ref is (`repr.patch.dangling`); removing an exposed node dangles the
   map's ref.
 - **Ids a `set` names**: a use's `set` addresses resolve through its def's skeleton, so the ref index holds them with
