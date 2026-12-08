@@ -46,7 +46,7 @@ export interface CborDecodeOptions {
   readonly integerKeys?: boolean;
 }
 
-export interface CborState {
+interface CborState {
   readonly buffer: Uint8Array;
   readonly view: DataView;
   offset: number;
@@ -58,7 +58,7 @@ export interface CborState {
   big: bigint;
 }
 
-export function createCborState(buffer: Uint8Array, options?: CborDecodeOptions): CborState {
+function createCborState(buffer: Uint8Array, options?: CborDecodeOptions): CborState {
   return {
     buffer,
     view: new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength),
@@ -79,15 +79,12 @@ export function decodeCbor(buffer: Uint8Array, options?: CborDecodeOptions): unk
     value = parse(state);
   } catch (e) {
     // a `maxDepth` past what the stack holds: the overflow is the depth error it stands for
-    if (e instanceof RangeError) throw new CborError('depth', state.offset, 'Nested deeper than the stack holds');
+    if (isStackOverflow(e)) throw new CborError('depth', state.offset, 'Nested deeper than the stack holds');
     throw e;
   }
   if (state.offset !== buffer.length) fail('syntax', state.offset, 'Bytes after the item');
   return value;
 }
-
-/** Decode the item at the current offset and advance past it. */
-export { parse as parseCborValue };
 
 /**
  * A copy of `bytes` whose buffer is exactly them. `set`, never `slice`: a Node `Buffer`'s `slice` is a view into the
@@ -97,6 +94,11 @@ export function copyBytes(bytes: Uint8Array): Uint8Array {
   const out = new Uint8Array(bytes.length);
   out.set(bytes);
   return out;
+}
+
+/** The engine's stack overflow (V8, JavaScriptCore: "call stack"; SpiderMonkey: "too much recursion"). */
+function isStackOverflow(e: unknown): boolean {
+  return e instanceof RangeError && /call stack|too much recursion/i.test(e.message);
 }
 
 const Break = 0xff;
@@ -327,6 +329,7 @@ function tag(s: CborState, at: number, t: number): unknown {
         value = s.tags(t, content);
       } catch (e) {
         if (e instanceof CborError) throw e;
+        if (isStackOverflow(e)) fail('depth', at, `Tag ${t}'s hook overflowed the stack`);
         fail('tag', at, `Tag ${t} refused: ${e instanceof Error ? e.message : String(e)}`);
       }
     }

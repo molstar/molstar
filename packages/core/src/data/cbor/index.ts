@@ -19,10 +19,7 @@ export {
   type CborErrorKind,
   CborMaxDepth,
   type CborDecodeOptions,
-  type CborState,
   type CborTagDecoder,
-  createCborState,
   decodeCbor,
-  parseCborValue,
 } from './decode.js';
 export { CborTypedArrayTag, cborColumnDecoder, cborColumnEncoder } from './typed-arrays.js';

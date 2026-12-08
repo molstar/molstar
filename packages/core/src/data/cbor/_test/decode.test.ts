@@ -110,6 +110,11 @@ const AppendixA: [string, unknown][] = [
 ];
 
 describe('decodeCbor', () => {
+  it('is the one entry: no parser state is exported, which an error would leave mid-item', async () => {
+    const entry = await import('../index.js');
+    expect(Object.keys(entry).filter((k) => /State|parseCbor/.test(k))).toEqual([]);
+  });
+
   it("reads RFC 8949 Appendix A's examples", () => {
     for (const [hex, expected] of AppendixA) {
       const value = decode(hex);
@@ -200,6 +205,13 @@ describe('decodeCbor', () => {
       expect(errorOf('8201d903e801', { tags: refuse })).toEqual({ kind: 'tag', offset: 2 });
       // nor asked for the tags it reads itself
       expect(decode('c24101', refuse)).toBe(1n);
+    });
+
+    it('reports a stack overflow in the hook as depth, any other throw of it as tag', () => {
+      const overflow = (n: number): number => overflow(n + 1) + 1;
+      expect(errorOf('d903e801', { tags: () => overflow(0) })).toEqual({ kind: 'depth', offset: 0 });
+      const range: CborTagDecoder = () => new Uint8Array(-1);
+      expect(errorOf('d903e801', { tags: range })).toEqual({ kind: 'tag', offset: 0 });
     });
 
     it('never writes the input and copies a plain byte string', () => {
