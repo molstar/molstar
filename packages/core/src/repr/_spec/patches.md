@@ -36,15 +36,16 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
 - **The override patch language** (`patchLanguage(language, { override: true })`, the object `schema` memoizes, id
   `<language id>.override`): a use's `set`, a stored patch with no `base` or `result` whose `at` and `parent` are
   relative to the instance's root (`.`, `./a/b`) and may end in one exposed step (`./x/(<exposed> n)`).
-  `overrideFromNode` reads it, an exposed step resolved to its ids by a lookup before the op applies, so an applied op
-  never targets a form; `applyOverride` applies it to an instance, normalized and validated, all or nothing, with link
-  integrity relaxed: `allowDangling` and `allowRebind` set and their issues dropped (the instance is part of no tree, so
-  its refs name nodes of the tree it is placed in, judged by that tree's apply through the use). A malformed address
-  (from the root, `..`, `/*`, a form other than one exposed step last) is `repr.patch.op` at its path, as validation
-  says it; an op whose exposed step names nothing is left out (`repr.patch.target` at `applyOverride`). Normalization,
-  validation, the ref pass and the codecs resolve `<id>.override` with no registration. Why: an override list is a list
-  of ops, with the patch work's refusals and inverses; addresses from the instance let one `set` mean the same at every
-  use.
+  `overrideFromNode` reads it (inside core, as `applyOverride`: `repr/patch` exports `patchLanguage` only), an exposed
+  step resolved to its ids by a lookup before the op applies, so an applied op never targets a form; one reader of an
+  address's form (`overrideForm`, `schema/ops.ts`) serves it and the skeleton's dry run. `applyOverride` applies it to
+  an instance, normalized and validated, all or nothing, with link integrity relaxed: `allowDangling` and `allowRebind`
+  set and their issues dropped (the instance is part of no tree, so its refs name nodes of the tree it is placed in,
+  judged by that tree's apply through the use). A malformed address (from the root, `..`, `/*`, a form other than one
+  exposed step last) is `repr.patch.op` at its path, as validation says it; an op whose exposed step names nothing is
+  left out (`repr.patch.target` at `applyOverride`). Normalization, validation, the ref pass and the codecs resolve
+  `<id>.override` with no registration. Why: an override list is a list of ops, with the patch work's refusals and
+  inverses; addresses from the instance let one `set` mean the same at every use.
 - **`set-rows`** (`{ at, key, where?, path?, rows, values }`, `patch/rows.ts`) writes some rows of a column, its length
   kept: the column at `key`, or with `path` one inside its value (a table's or record's, through records and lists,
   never a node; `valueAtPath`, the one path walker of `repr`); `rows` a range `{ from, count }` or sorted unique

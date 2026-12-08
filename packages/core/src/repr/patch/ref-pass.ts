@@ -256,7 +256,8 @@ export class RefPass {
   /** A run no written node is at: a node of a use's instance on its surface, or an address the resolver answers. */
   private beyond(root: Node, run: Address): boolean {
     const d = this.language?.definitions;
-    if (d && firstUse(d, root, run) >= 0) {
+    if (!d) return false; // a def resolver answers for definitions only
+    if (firstUse(d, root, run) >= 0) {
       let sk = this.skeletons.get(root);
       if (!sk) this.skeletons.set(root, (sk = new Skeletons(this.language!, d, root, this.options.resolve)));
       return traceIds(sk, root, run).kind === 'instance';

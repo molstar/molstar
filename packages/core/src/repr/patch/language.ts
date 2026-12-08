@@ -10,9 +10,8 @@
 // object per language, its id the language's with `.patch` after it, so a slot names it; `AnyPatchLanguage` is the
 // same over no particular language (embedded nodes `any`). Both print, encode and decode through the existing codecs.
 
-import { nameOf } from '../schema/definitions.js';
 import { defineLanguage, type Language, type ParamType } from '../schema/index.js';
-import { overrideLanguage, overrideTarget, patchKinds } from '../schema/ops.js';
+import { overrideForm, overrideLanguage, overrideTarget, patchKinds } from '../schema/ops.js';
 import {
   type Address,
   type AddressPattern,
@@ -353,22 +352,11 @@ export function overrideAddress(
   const p: AddressPattern | undefined =
     typeof value === 'string' ? parseAddress(value, { relative: true }).pattern : undefined;
   if (!p) return { malformed: 'An address' };
-  if (p.up === undefined) return { malformed: "An override names its nodes from the instance's root (./a)" };
-  if (p.up > 0) return { malformed: 'An override stays inside its instance' };
-  if (p.subtree) return { malformed: 'An override names one node' };
-  const segs = p.segments;
-  for (let i = 0; i < segs.length; i++) {
-    const s = segs[i];
-    if (typeof s === 'string') continue;
-    if (s.kind !== exposedKind) return { malformed: 'An override never targets a form' };
-    if (i !== segs.length - 1) return { malformed: 'An exposed step ends an address' };
-    const name = nameOf(s);
-    if (name === undefined) return { malformed: 'An exposed step names one exposed node' };
-    const prefix = segs.slice(0, i) as Address;
-    const e = exposed?.(prefix, name);
-    return e ? { path: e } : { gone: true };
-  }
-  return { path: segs as Address };
+  const f = overrideForm(exposedKind, p);
+  if ('malformed' in f) return f;
+  if (f.exposed === undefined) return { path: f.ids };
+  const e = exposed?.(f.ids, f.exposed);
+  return e ? { path: e } : { gone: true };
 }
 
 /**

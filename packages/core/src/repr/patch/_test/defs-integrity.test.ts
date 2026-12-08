@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { applyPatch, diff, merge3 } from '../../patch.js';
 import { normalize } from '../../schema/index.js';
 import { address, hashNode, type Node, revisionOf, type Value } from '../../tree/index.js';
+import { PatchConformanceLanguage as PC } from '../conformance.js';
 import { PatchDefsLanguage as L } from '../conformance-defs.js';
 import { refIndexOf } from '../ref-index.js';
 
@@ -108,6 +109,20 @@ describe('repr/patch: a ref through a use off its surface', () => {
 
   it('whose node is removed dangles', () => {
     const r = applyPatch(off(), { ops: [{ op: 'remove', at: ['defs', 'd', 'r', 'g', 'k'] }] }, { language: L });
+    expect(r.issues.map((i) => i.code)).toEqual(['repr.patch.dangling']);
+  });
+});
+
+describe('repr/patch: a def resolver', () => {
+  it('names nothing for a language without definitions', () => {
+    const root: Node = { kind: 'doc', children: [{ kind: 'box', id: 'b' }] };
+    const resolve = (a: readonly string[]) =>
+      a.join('/') === 'lib/t' ? { def: nd('def', 't', undefined, nd('group', 'r')), hash: 'lib-t' } : undefined;
+    const r = applyPatch(
+      root,
+      { ops: [{ op: 'set', at: ['b'], key: 'link', value: address('/lib/t') }] },
+      { language: PC, validate: { resolve } },
+    );
     expect(r.issues.map((i) => i.code)).toEqual(['repr.patch.dangling']);
   });
 });

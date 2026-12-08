@@ -12,12 +12,13 @@
 import { describe, expect, it } from 'vitest';
 import { toJson } from '../../codecs/json/json.js';
 import { parseSexpr, printSexpr } from '../../codecs/sexpr/index.js';
-import { applyOverride, overrideFromNode, patchLanguage } from '../../patch.js';
+import { patchLanguage } from '../../patch.js';
 import { normalize, validate } from '../../schema/index.js';
 import { overrideLanguage } from '../../schema/ops.js';
 import { doc, Lab, n, set, use } from '../../schema/_test/defs-fixtures.js';
 import { address, hashNode, type Node, revisionOf } from '../../tree/index.js';
-import { patchTarget } from '../language.js';
+import { overrideFromNode, patchTarget } from '../language.js';
+import { applyOverride } from '../override.js';
 
 const op = (kind: string, params: Record<string, unknown>) => n(kind, undefined, params as never);
 /** An instance: a group with children a (a leaf), c (a group of d and f). */
@@ -102,6 +103,12 @@ describe('repr/patch: the override patch language', () => {
     expect(codes(no)).toEqual(['repr.patch.target children.1.params.at']);
   });
 
+  it('is read and applied inside core: repr/patch exports patchLanguage, not the reader or applyOverride', async () => {
+    const api = await import('../../patch.js');
+    expect(Object.keys(api)).toContain('patchLanguage');
+    for (const name of ['applyOverride', 'overrideFromNode']) expect(Object.keys(api)).not.toContain(name);
+  });
+
   it('refuses a malformed address as validation does: repr.patch.op at its path', () => {
     const wrong = [
       op('set', { at: '/a', key: 'radius', value: 2 }),
@@ -111,6 +118,9 @@ describe('repr/patch: the override patch language', () => {
       op('set', { at: './(exposed tip)/x', key: 'radius', value: 2 }),
       op('set', { at: './(exposed)', key: 'radius', value: 2 }),
       op('insert', { parent: '..', last: true, node: n('group', 'z') }),
+      // malformed past an id the instance lacks: one reader of the form, so validation says it too
+      op('set', { at: './zz/(group :id c)', key: 'radius', value: 2 }),
+      op('set', { at: './zz/(exposed tip)/x', key: 'radius', value: 2 }),
     ];
     wrong.forEach((o, i) => {
       const key = o.kind === 'insert' ? 'parent' : 'at';

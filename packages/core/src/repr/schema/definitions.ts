@@ -30,7 +30,9 @@ import {
 import { isRelativeWord } from '../tree/atoms.js';
 import { childById } from '../tree/select.js';
 import type { Fields, Language, ParamSpec, ParamType } from './language.js';
-import { OverrideSuffix } from './ops.js';
+import { nameOf, OverrideSuffix } from './ops.js';
+
+export { nameOf };
 
 /** The kinds, forms and keys a language names for definitions (`Language.definitions`). */
 export interface DefinitionsSpec {
@@ -81,14 +83,6 @@ export const DefaultMaxNodes = 10_000_000;
 export const maxNestingOf = (d: DefinitionsSpec) => d.maxNesting ?? DefaultMaxNesting;
 /** A language's bound on nodes. */
 export const maxNodesOf = (d: DefinitionsSpec) => d.maxNodes ?? DefaultMaxNodes;
-
-/** The name a hole or an exposed step holds: its one positional value, a string (or a symbol's name). */
-export function nameOf(form: Node): string | undefined {
-  const a = form.args;
-  if (!a || a.length !== 1) return undefined;
-  const v = a[0];
-  return typeof v === 'string' ? v : isSym(v) ? v.name : undefined;
-}
 
 /** Whether a param type holds an untyped record: `any`, or a `map` of `any`. */
 const untypedRecord = (t: ParamType | undefined) =>
