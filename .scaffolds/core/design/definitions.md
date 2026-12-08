@@ -67,7 +67,8 @@ patches edit only what is written (R10, R11).
   root's overlaid by the use's own params other than the definition keys, the use's winning; its remarks are the body
   root's, then the use's (after them, at their anchors); the derived hash follows both. Its holes filled and the
   use's `set` applied (D4). A chain is a body root that is itself a use: its instance is the inner def's root, so the
-  outer instance's surface holds the inner root's params.
+  outer instance's surface holds the inner root's params. The use's own params stay as written, never normalized by
+  the root's kind (validation types them by it): as `with`, a tree's hash never depends on resolving its defs.
 - **Validation reads a use as its def root's kind**: a use fits where a node of that kind fits (a parent rule, a
   kind-typed slot), and it has no children (its content is its `set`). Following a chain of uses through their roots
   is bounded: a cycle is `repr.schema.def.cycle`, a chain past `maxNesting` `repr.schema.def.nesting`. A use whose
@@ -78,7 +79,8 @@ patches edit only what is written (R10, R11).
   (the patch language's kinds as data) and an ids-only reader of the patch tree; `patch` re-exports them and builds on
   them, as `Changes` is. Validation
   (the surface and parent rules), the ref index (the names and ids a `set` or a ref reaches) and `expand` read the same
-  skeleton, built once a def revision. A test checks that its id dry run matches `applyPatch` on ids.
+  skeleton, built once a def a validation or lookup call (it depends on the defs its uses name; across calls it is
+  `expand`'s cache, D4). A test checks that its id dry run matches `applyPatch` on ids.
 - **The uses of a def, transitively** (internal, `repr/schema`): the def's referrers among uses, and theirs through
   chains and nested exposed paths, bounded by `maxNesting`. It takes the direct referrers as a function,
   `(def: Address) => readonly Address[]`: patching passes the ref index's, `usesOf` (D4) builds one by a walk or
@@ -130,7 +132,8 @@ patches edit only what is written (R10, R11).
 - **`(<param> <name>)`**: the hole, a data form of the kind the language declares (`definitions.param`), its one
   positional value the parameter's name (normalized to a string). A body writes it where a value goes: a typed slot
   inside the body takes it where every value of its parameter's type fits the slot (otherwise
-  `repr.schema.def.hole_type`); a name the def does not declare is `repr.schema.def.hole_unknown`. A hole outside a
+  `repr.schema.def.hole_type`; an optional parameter with no default fits no required slot: the def gives a default
+  or makes it required); a name the def does not declare is `repr.schema.def.hole_unknown`. A hole outside a
   body is `repr.schema.def.hole_outside`.
 - **A default lives only in the parameter's declaration** (`ParamSpec.default`); a hole carries no default. A
   language that spells a default at the hole lowers it into the declaration.
@@ -217,7 +220,9 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
   params and children, always (overridable as a kind's params are), and the descendants its def exposes. At the root
   itself (`.`) only `set`, `unset` and `remark` apply; an insert under it is on the surface. A `set` op whose `at` (or
   an insert's or move's `parent`) names a node that exists off the surface, or any other op at `.`, is
-  `repr.schema.def.surface`, an error; a node an earlier op of the same `set` inserts is on it. A use's `set` is
+  `repr.schema.def.surface`, an error (an unknown exposed name too); a malformed one (absolute, `..`, a form) is
+  `repr.patch.op` at validation as at apply. A node an earlier op of the same `set` inserts is on it, as is one a
+  chain's `set` inserts: a child of the instance root. A use's `set` is
   otherwise an override patch of any op (a host adds children to its instance, removes or replaces a root child).
 - **`exposes`**: on the body root, a record from a name to a relative address from it; absent, the surface is the
   root's. A nested exposure is written `./x/(<exposed> y)`: the node `y` the use `x`'s def exposes. A chain inherits
@@ -227,7 +232,8 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
 - **`(<exposed> <name>)`**: an address step, its kind the language's (`definitions.exposed`); `repr` provides its
   resolver (`exposedResolver(language, resolve?)`, `repr/schema`, for `SelectOptions.resolvers`) for selection over
   the written tree. It resolves on a use, or on a node holding one use in a slot (`/host/(<exposed> tip)`); a use
-  holding another use in a `with` slot is itself the one. It returns `{ kind: 'other', type: 'exposed' }`, so a step
+  holding another use in a `with` slot is itself the one. It returns `{ kind: 'other', type: 'exposed', value }`, the value the targets it reaches
+  (`ExposedTarget`: the use and the path inside its instance, read by name sites), so a step
   after it is `repr.tree.address.resolver`: the step ends an address, and a ref through it is judged by its use and its
   name. A holder reading the derived tree maps it by `Expansion.exposed` (D4).
 - **Refs through a use, in the written tree**: an id path past a use resolves by its def's skeleton, on the surface
