@@ -13,7 +13,7 @@ import { JsonCodec } from '../../codecs/json/index.js';
 import { applyPatch, diff, merge3, patchFromNode, patchLanguage, patchToNode } from '../../patch.js';
 import { address, hashNode, hashRemarks, type Node, type Remark, revisionOf, sameRevision } from '../../tree/index.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
-import { refIndexOf } from '../refs.js';
+import { refIndexOf } from '../ref-index.js';
 
 const pcLanguages = (id: string) => (id === 'pc.patch' ? patchLanguage(PC) : undefined);
 

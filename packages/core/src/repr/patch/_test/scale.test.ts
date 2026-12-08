@@ -15,7 +15,7 @@ import { describe, expect } from 'vitest';
 import { applyPatch, diff, type Op, patchLanguage, patchToNode } from '../../patch.js';
 import { hashNode, type Node } from '../../tree/index.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
-import { refIndexOf } from '../refs.js';
+import { refIndexOf } from '../ref-index.js';
 
 /** A doc of `boxes` boxes of `leaves` leaves each, every leaf with a ref to its box's first leaf. */
 function wide(boxes: number, leaves: number): Node {

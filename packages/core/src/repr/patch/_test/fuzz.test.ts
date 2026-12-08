@@ -15,7 +15,7 @@ import { normalize } from '../../schema/index.js';
 import { type Address, address, hashNode, isColumn, type Node, resolveAddress, type Value } from '../../tree/index.js';
 import { isAtomObject } from '../../tree/values.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
-import { freshRefIndex, peekIndex, type RefIndex, refIndexOf, type Site } from '../refs.js';
+import { freshRefIndex, peekIndex, type RefIndex, refIndexOf, type Site } from '../ref-index.js';
 
 const languages = (id: string) => (id === 'pc.patch' ? patchLanguage(PC) : undefined);
 const lang: ApplyOptions = { language: PC, validate: { languages } };

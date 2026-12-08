@@ -168,7 +168,7 @@ class Refused {
 export const siteKeyOf = (where: Where | 'args', key: string | number): string =>
   where === 'params' ? String(key) : `${where}\u0000${key}`;
 
-/** What the ref index hears of the ops, so it is derived across them (refs.ts, `LiveRefs`). */
+/** What the ref index hears of the ops, so it is derived across them (ref-index.ts, `LiveRefs`). */
 export interface WorkListener {
   /** An op set or unset a key of a draft (a site key: params, or custom marked apart). */
   key(d: Draft, key: string): void;

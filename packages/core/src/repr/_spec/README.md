@@ -556,15 +556,15 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     language a stored patch's atoms are refs too (its strings are not), and with no target language to run its steps
     they resolve against the spec's root: an atom naming a node its own earlier op inserts dangles without a language
     (refused unless `allowDangling`) and is accepted with one, and merge's dependencies read it the same way.
-  - **The ref index** (`patch/refs.ts`, internal): `RefIndex` answers `under(prefix)` and `dangling()`, on plain `Map`s,
-    cached per root, language (or none: atoms only) and options. Why plain maps: at 10,000 refs a persistent `HashMap`
-    (`data/immutable`) buys nothing. A site is keyed in its node by where it is: a param's key, custom data's and a data
-    form's args' marked apart (`siteKey`), so a set, an unset and a rewrite of custom data or args are tracked as a
-    param's are. Its sites are kept in chunks by node object (a node's own sites, a chunk per child that has any):
-    `derive` walks only the paths the ops changed and shares every chunk of a node that is the same object at the same
-    position (a subtree without sites is skipped at any position; no site reads the root, a stored patch's included;
-    `derive` is by identity and position and reads no `Changes`). Cost: on 10,000 refs, deriving about 0.3 ms against
-    4.5 ms to build.
+  - **The ref index** (`patch/ref-index.ts`, internal): `RefIndex` answers `under(prefix)` and `dangling()`, on plain
+    `Map`s, cached per root, language (or none: atoms only) and options. Why plain maps: at 10,000 refs a persistent
+    `HashMap` (`data/immutable`) buys nothing. A site is keyed in its node by where it is: a param's key, custom data's
+    and a data form's args' marked apart (`siteKey`), so a set, an unset and a rewrite of custom data or args are
+    tracked as a param's are. Its sites are kept in chunks by node object (a node's own sites, a chunk per child that
+    has any): `derive` walks only the paths the ops changed and shares every chunk of a node that is the same object at
+    the same position (a subtree without sites is skipped at any position; no site reads the root, a stored patch's
+    included; `derive` is by identity and position and reads no `Changes`). Cost: on 10,000 refs, deriving about 0.3 ms
+    against 4.5 ms to build.
     - **Pending**: `applyPatch` leaves the new root's index pending when the old root has one: the nearest index that
       exists, never another pending one, derived when the next apply (or a read) needs it, so a chain of applies builds
       once and a run of sets that read no index walks nothing. Why: walking every step on each set costs 3–30 ms on a

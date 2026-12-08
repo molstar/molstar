@@ -27,7 +27,8 @@ import {
 import { applyPatch } from './apply.js';
 import { diff, longestIncreasing } from './diff.js';
 import { type InsertOp, type MoveOp, type Op, PatchIssues, type PatchValidator, type RemarkOp } from './patch.js';
-import { parsedRuns, RefPass } from './refs.js';
+import { RefPass } from './ref-pass.js';
+import { parsedRuns } from './refs.js';
 
 export interface MergeOptions {
   /** With a language, the merge is normalized, its refs checked for links and validated; without one, it says so. */
