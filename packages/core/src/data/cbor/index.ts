@@ -25,3 +25,4 @@ export {
   decodeCbor,
   parseCborValue,
 } from './decode.js';
+export { CborTypedArrayTag, cborColumnDecoder, cborColumnEncoder } from './typed-arrays.js';

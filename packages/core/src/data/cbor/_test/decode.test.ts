@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { CborError, type CborErrorKind, type CborTagDecoder, decodeCbor } from '../decode.js';
 import { CborSimple, CborTag, encodeCbor } from '../encode.js';
+import { cborColumnDecoder, cborColumnEncoder } from '../typed-arrays.js';
 
 const bytes = (hex: string) => Uint8Array.from(hex.match(/../g) ?? [], (h) => parseInt(h, 16));
 const decode = (hex: string, tags?: CborTagDecoder) => decodeCbor(bytes(hex), { tags });
@@ -290,6 +291,7 @@ describe('decodeCbor', () => {
         selfDescribe: true,
       }),
       bytes('9f018202039f0405ffffbf6346756ef563416d7421ff7f657374726561646d696e67ff5f42010243030405ff'),
+      encodeCbor([Float64Array.of(1, 2), Int16Array.of(-1), Uint8Array.of(3)], { tags: cborColumnEncoder }),
     ];
     // keeps a third of the tags, leaves a third as CborTag, refuses a third
     const hook: CborTagDecoder = (t, c) => {
@@ -302,13 +304,13 @@ describe('decodeCbor', () => {
       if (i % 4 === 3) {
         input = Uint8Array.from({ length: Math.floor(rand() * 32) }, () => Math.floor(rand() * 256));
       } else {
-        input = seeds[i % seeds.length].slice();
+        input = seeds[Math.floor(rand() * seeds.length)].slice();
         const edits = 1 + Math.floor(rand() * 4);
         for (let e = 0; e < edits; e++) input[Math.floor(rand() * input.length)] = Math.floor(rand() * 256);
         if (rand() < 0.2) input = input.subarray(0, Math.floor(rand() * input.length));
       }
       try {
-        decodeCbor(input, { tags: i % 2 ? hook : undefined, maxDepth: 64 });
+        decodeCbor(input, { tags: [undefined, hook, cborColumnDecoder][i % 3], maxDepth: 64 });
         decoded++;
       } catch (e) {
         if (!(e instanceof CborError)) throw new Error(`input ${Buffer.from(input).toString('hex')}: ${e}`);
