@@ -64,11 +64,12 @@ export const CborCodec: Codec<Uint8Array>;   // typedColumns: true, elides: fals
   **stored** one (`sexprCodec({ stored: true })`, `elides: false`): every column whole, so `decode(encode(x))` is `x` by
   both hashes. A stored text is a document; the people's printing is never stored (the reader refuses its brace form).
 - **Canonical printing**: one node a line past the width, its params in the order of its kind's declaration when
-  asked (`PrintOptions.order: 'declared'`, with the language `PrintOptions.language` already names for plain columns),
-  else as the record holds them; one argument a line past the width. Equal
-  trees from one language print alike, so line diffs stay small.
+  asked (`PrintOptions.order: 'declared'`, with the language `PrintOptions.language` already names for plain columns;
+  undeclared keys sorted), else as the record holds them (`'held'`, the default); one argument a line past the width.
+  Equal trees from one language print alike, so line diffs stay small. Key order is not a tree's identity (the hash
+  sorts keys): a language that needs an order of columns states it as data, a list.
 - **Columns in text**: the tagged literal `(:$column float32 :values [...])`, each float printed by the shortest text
-  that reads back to the same float32 or float64 bits (the canonical NaN as `nan`). A bound on inline size is the
+  that reads back to the same float32 or float64 bits (the canonical NaN as `nan`), in both printings. A bound on inline size is the
   language's (a language that keeps bulk outside writes references), not the codec's.
 - **Comments are remarks**: a `;` run reads as a `comment` remark at the anchor the next item gives, and prints back
   there ([remarks](remarks.md), M4); a `(@kind …)` form reads as a tool's remark.
@@ -82,7 +83,7 @@ export const CborCodec: Codec<Uint8Array>;   // typedColumns: true, elides: fals
 | `CborOptions.tagBase` | a first-come first-served block, unregistered until the shapes hold | a document reads before the tags are registered | registered now; a private-use convention |
 | `CborOptions.selfDescribe` | `true` | three bytes buy sniffing | `false` for embedded payloads |
 | `sexprCodec({ stored })` | `false` (the people's printing) | a caller who prints for people asks nothing | stored by default |
-| `PrintOptions.width` | 80 | a terminal's line | a language's own |
+| the printing's width | 80, fixed (no option) | a terminal's line; no language has asked for another | `PrintOptions.width` when one does |
 
 ## Rejected alternatives
 
