@@ -30,8 +30,6 @@ import {
   type Params,
   printAddress,
   type Remark,
-  remarkMisfit,
-  remarksEqual,
   resolveAddress,
   sameRevision,
   type TreePath,
@@ -41,7 +39,7 @@ import {
 import { childIndex } from '../tree/select.js';
 import { isAtomObject } from '../tree/values.js';
 import { type Op, type PatchCode, PatchIssues, type Place, type RemarkOp, type Where } from './patch.js';
-import { getIn, nodeRemarkOps, remarkChanges } from './remark-ops.js';
+import { nodeRemarkOps, remark, remarkChanges } from './remark-ops.js';
 import { columnRowsOf, type KeyRows, seal, setRows, wholeKey } from './rows.js';
 
 /** A node of the draft. Its unchanged parts are read from `base`; `kids` is materialized on first use. */
@@ -157,7 +155,7 @@ export const isUnder = (a: Address, prefix: Address) => a.length >= prefix.lengt
 export const sameAddress = (a: Address, b: Address) => a.length === b.length && isUnder(a, b);
 
 /** How many levels a value nests (lists, records and nodes count one each), or more than `budget` past it. */
-function valueHeight(v: Value, budget: number): number {
+export function valueHeight(v: Value, budget: number): number {
   if (typeof v !== 'object' || v === null || isAtomObject(v) || isColumn(v)) return 0;
   if (isNode(v)) return nodeHeight(v, budget);
   if (budget <= 0) return 1;
@@ -372,7 +370,7 @@ export class Work {
       case 'replace':
         return this.replace(op.at, op.node);
       case 'remark':
-        return this.remark(op.at, op.path, op.remarks);
+        return remark(this, op);
       case 'set-rows':
         return setRows(this, op);
       default:
@@ -578,7 +576,7 @@ export class Work {
       // other in remarks only: the node stays itself, its remarks (and those below it) set by remark ops
       const ops: RemarkOp[] = [];
       nodeRemarkOps(old, n, at, [], ops);
-      for (const op of ops) this.remark(op.at, op.path, op.remarks);
+      for (const op of ops) remark(this, op);
       return;
     }
     this.push({ op: 'replace', at, node: old }, { kind: 'node', draft: d });
@@ -595,78 +593,6 @@ export class Work {
     }
     this.structural = true;
     this.listener?.made(next, d);
-  }
-
-  /**
-   * Sets the remarks of a draft, or of the node at `path` below it (in its values: a slot's node, a data form in args,
-   * deeper; or an anonymous child, `['children', i]`), whole. Checked whole first: a well-formed list, a path that names
-   * a node (a child with an id is reached by `at`).
-   */
-  private remark(at: Address, path: TreePath | undefined, remarks: readonly Remark[]) {
-    const d = this.target(at);
-    if (!Array.isArray(remarks)) this.refuse('repr.patch.op', 'Remarks are a list', 'remarks');
-    for (const r of remarks) {
-      const why = remarkMisfit(r);
-      if (why) this.refuse('repr.patch.op', `A malformed remark: ${why}`, 'remarks');
-    }
-    let height = 0;
-    for (const r of remarks) if (r.data) height = Math.max(height, valueHeight(r.data, MaxDepth));
-    if (at.length + (path?.length ?? 0) + 2 + height > MaxDepth)
-      this.refuse('repr.patch.depth', `The remarks nest past ${MaxDepth} levels`, 'remarks');
-    const steps = path ?? [];
-    if (
-      !Array.isArray(steps) ||
-      !steps.every((s) => (typeof s === 'string' && s !== 'remarks') || (Number.isInteger(s) && (s as number) >= 0))
-    )
-      this.refuse('repr.patch.op', 'A path is params, custom, args or children, a key, then keys and indices', 'path');
-    const old = this.setRemarks(d, steps, remarks.length ? remarks : undefined);
-    if (!old) return;
-    this.push(
-      steps.length ? { op: 'remark', at, path, remarks: old.was ?? [] } : { op: 'remark', at, remarks: old.was ?? [] },
-      undefined,
-    );
-    if (steps.length) (d.remarkPaths ??= []).push(steps);
-  }
-
-  /** Sets the remarks at `path` below a draft: the list it had, or undefined when equal (a no-op). */
-  private setRemarks(
-    d: Draft,
-    path: TreePath,
-    next: readonly Remark[] | undefined,
-  ): { was: readonly Remark[] | undefined } | undefined {
-    if (!path.length) {
-      if (remarksEqual(d.remarks, next)) return undefined;
-      const was = d.remarks;
-      d.remarks = next;
-      return { was };
-    }
-    const [where, key, ...rest] = path;
-    if (where === 'children' && typeof key === 'number') {
-      const kid = this.kids(d)[key];
-      if (!kid) this.refuse('repr.patch.target', 'No node at this path', 'path');
-      if (kid.id !== undefined) this.refuse('repr.patch.op', 'A child with an id is reached by its address', 'path');
-      return this.setRemarks(kid, rest, next);
-    }
-    if (
-      !(
-        (where === 'args' && typeof key === 'number') ||
-        ((where === 'params' || where === 'custom') && typeof key === 'string')
-      )
-    )
-      this.refuse('repr.patch.op', 'A path is params, custom, args or children, a key, then keys and indices', 'path');
-    const record = where === 'args' ? undefined : d[where as Where];
-    const value = where === 'args' ? d.args?.[key as number] : record ? own(record, key as string) : undefined;
-    const node = value === undefined ? undefined : getIn(value, rest);
-    if (!isNode(node)) this.refuse('repr.patch.target', 'No node at this path', 'path');
-    if (remarksEqual(node.remarks, next)) return undefined;
-    const { remarks: was, ...bare } = node;
-    const v = setIn(value!, rest, next ? { ...bare, remarks: next } : bare);
-    if (where === 'args') {
-      const args = [...d.args!];
-      args[key as number] = v;
-      d.args = args;
-    } else d[where as Where] = { ...record, [key as string]: v };
-    return { was };
   }
 
   /**
