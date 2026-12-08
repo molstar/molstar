@@ -16,6 +16,8 @@
 //   cytoplasm 0x10 94/A       any other word: a string (`strings`), a symbol (`typed`)
 //   7.1uM 2eV 94A             the longest decimal number, then a unit: a string (`strings`), a quantity (`typed`)
 //   (:$sym a) (:$q nan uM)    the tagged forms, the same in both (with `(:$addr "/a")` and `(:$bytes "…")`)
+//   /a/b . .. ./a ../c        an address, absolute or relative: the caller's to read first (`isRelativeWord`); a
+//                             string (`strings`), an address atom (`typed`)
 //
 // A word is printable, non-space code points, no delimiter (`()[]";{},`) and not opening with `:` (a keyword) or `$`
 // (reserved). A word that looks like a number but is not JSON's (`+1`, `.5`) is the number JavaScript reads. The
@@ -55,6 +57,12 @@ export const KeywordPattern = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 /** What ends a word. */
 export const Delimiter = /[ \t\r\n()";[\]{},]/;
 
+/** A word read as a relative address: `.`, `..`, `./…` or `../…` (never `.5`, a number, or `.x`, a word). */
+const RelativeWord = /^\.\.?(?:\/|$)/;
+
+/** Whether a word is a relative address, read as `/a/b` is: a string under `strings`, an address atom under `typed`. */
+export const isRelativeWord = (word: string): boolean => RelativeWord.test(word);
+
 const Words: ReadonlyMap<string, Atom> = new Map<string, Atom>([
   ['true', true],
   ['false', false],
@@ -65,8 +73,8 @@ const Words: ReadonlyMap<string, Atom> = new Map<string, Atom>([
 ]);
 
 /**
- * The atom a bare word reads as in a dialect, or undefined when it is no word. A word opening with `/` is an address,
- * the caller's to read first.
+ * The atom a bare word reads as in a dialect, or undefined when it is no word. A word opening with `/`, or a relative
+ * one (`isRelativeWord`), is an address, the caller's to read first.
  */
 export function readWord(word: string, atoms: AtomsDialect = 'strings'): Atom | undefined {
   if (Words.has(word)) return Words.get(word);
@@ -123,7 +131,12 @@ export function printAtom(v: Atom, atoms: AtomsDialect = 'strings', inAddress = 
   if (v === null) return 'nil';
   if (!isAtomObject(v)) return String(v);
   if (isSym(v)) {
-    const bare = atoms === 'typed' && !v.name.includes('/') && readWord(v.name, atoms) === v;
+    // `.` and `..` read as relative addresses outside an address (inside one, a bare `.` stays a word): tagged there
+    const bare =
+      atoms === 'typed' &&
+      !v.name.includes('/') &&
+      !(isRelativeWord(v.name) && !inAddress) &&
+      readWord(v.name, atoms) === v;
     return bare ? v.name : `(:$sym ${tagItem(v.name)})`;
   }
   if (isQuantity(v)) {

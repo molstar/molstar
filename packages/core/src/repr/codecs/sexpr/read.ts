@@ -35,8 +35,9 @@ import {
   anchorMisfit,
   anchorOf,
   type Node,
+  isRelativeWord,
   parseAddressIn,
-  printAddress,
+  printPattern,
   readQuoted,
   readWord,
   type Remark,
@@ -136,13 +137,23 @@ function read(
       if (!s) return fail('An unterminated or malformed keyword', i);
       push({ t: 'keyword', name: s[0], start: i });
       i = s[1];
+    } else if (c === '.' && isRelativeWord(text.slice(i, addressWordEnd(text, i, end)))) {
+      // a relative address (the word rule): read as `/a/b` is, a string under `strings`, an atom under `typed`
+      const close = addressWordEnd(text, i, end);
+      if (close < 0) return fail('An unclosed or malformed query form in an address', i);
+      const { pattern, issues } = parseAddressIn(text, i, close, 0, atoms, true);
+      if (!pattern) return { forms: top, error: issues[0] };
+      const canonical = printPattern(pattern);
+      const value = atoms === 'typed' ? addressAtomOf(pattern) : canonical;
+      push({ t: 'atom', value, word: true, text: canonical, start: i });
+      i = close;
     } else if (c === '/') {
       // an address (tree/address.ts): a word through balanced query forms, `/data/p53/(range :from 94 :to 292)`
       const close = addressWordEnd(text, i, end);
       if (close < 0) return fail('An unclosed or malformed query form in an address', i);
       const { pattern, issues } = parseAddressIn(text, i, close, 0, atoms);
       if (!pattern) return { forms: top, error: issues[0] };
-      const canonical = printAddress(pattern.segments, pattern.subtree);
+      const canonical = printPattern(pattern);
       // under `typed` an address atom; the forms' words read in the dialect either way
       const value = atoms === 'typed' ? addressAtomOf(pattern) : canonical;
       push({ t: 'atom', value, word: true, text: canonical, start: i });

@@ -221,7 +221,8 @@ function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): Cbo
         return quantity(value, unit);
       }
       case CborTreeTag.address: {
-        const pattern = typeof content === 'string' ? parseAddress(content).pattern : undefined;
+        // relative text too: its holder resolves it
+        const pattern = typeof content === 'string' ? parseAddress(content, { relative: true }).pattern : undefined;
         return pattern ? addressAtomOf(pattern) : new Malformed('an address');
       }
       case CborTreeTag.category: {

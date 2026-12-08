@@ -389,7 +389,8 @@ function decodeAtom(tag: string, payload: unknown, path: TreePath, issues: Issue
     if (typeof value === 'number' && typeof unit === 'string' && UnitPattern.test(unit)) return quantity(value, unit);
   }
   if (tag === '$addr' && typeof payload === 'string') {
-    const { pattern, issues: why } = parseAddress(payload);
+    // relative text too: its holder resolves it
+    const { pattern, issues: why } = parseAddress(payload, { relative: true });
     if (pattern) return addressAtomOf(pattern);
     for (const i of why) issues.push({ ...i, path: [...path, tag] });
     return null;

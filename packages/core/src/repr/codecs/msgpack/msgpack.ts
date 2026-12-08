@@ -304,7 +304,8 @@ function atomExtension(type: number, data: Uint8Array): unknown {
   }
   if (type === MsgPackExt.address) {
     const text = utf8Strict(data, 0, data.length);
-    const pattern = text !== undefined ? parseAddress(text).pattern : undefined;
+    // relative text too: its holder resolves it
+    const pattern = text !== undefined ? parseAddress(text, { relative: true }).pattern : undefined;
     return pattern ? addressAtomOf(pattern) : new Malformed('an address');
   }
   return undefined;

@@ -20,6 +20,7 @@ import { CategoryColumn, isColumn, type Node, revisionOf, type Value } from '../
 import { isAtomObject } from '../tree/values.js';
 import { patchLanguage, patchToNode } from './language.js';
 import { atomCases } from './conformance-atoms.js';
+import { relativeCases } from './conformance-relative.js';
 import { classCases } from './conformance-classes.js';
 import { remarkCases } from './conformance-remarks.js';
 import { rowCases } from './conformance-rows.js';
@@ -472,6 +473,7 @@ function patchCases(): PatchCase[] {
       },
     },
     ...atomCases({ lang, leaf, box, doc, step, no }),
+    ...relativeCases({ lang, leaf, box, doc, step, no }),
     ...remarkCases({ lang, leaf, box, doc, step, no }),
     ...rowCases({ lang, leaf, box, doc, step, no }),
     ...classCases({ lang, leaf, box, doc, step, no }),

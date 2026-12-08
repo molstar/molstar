@@ -27,7 +27,7 @@ import {
   printAddress,
   type Value,
 } from '../tree/index.js';
-import { quantityText, readQuantity } from '../tree/atoms.js';
+import { isRelativeWord, quantityText, readQuantity } from '../tree/atoms.js';
 import { isAddressAtom, isBytes, isQuantity, isSym, type Quantity } from '../tree/values.js';
 import { type Code, SchemaIssues } from './issues.js';
 import type { ColumnSpec, DataSpec, Fields, KindSpec, Language, ParamType, TableSpec, UnitsHook } from './language.js';
@@ -240,7 +240,10 @@ export function checker(language: Language | undefined, options: ValidateOptions
               ? v.name
               : isQuantity(v) && t.type === 'string'
                 ? quantityText(v.value, v.unit)
-                : undefined;
+                : // `.` and `..` read as address atoms under `typed`: their text, as normalization writes it
+                  isAddressAtom(v) && (v.text === '.' || v.text === '..')
+                  ? v.text
+                  : undefined;
         if (text === undefined) return wrong();
         if (t.enum && !t.enum.includes(text))
           return report('repr.schema.param.enum', 'Not an allowed value', list(t.enum)), false;
@@ -324,8 +327,9 @@ export function checker(language: Language | undefined, options: ValidateOptions
         const r = t.in !== undefined && isSym(v) ? v.name : v;
         if (typeof r !== 'string') return wrong();
         // the spelling only: what it names is a resolve pass's
-        if (t.in !== undefined ? IdPattern.test(r) : r.startsWith('/') && parseAddress(r).pattern !== undefined)
-          return true;
+        const isAddress = (x: string) =>
+          (x.startsWith('/') || isRelativeWord(x)) && parseAddress(x, { relative: true }).pattern !== undefined;
+        if (t.in !== undefined ? IdPattern.test(r) : isAddress(r)) return true;
         return (
           report('repr.schema.ref.address', t.in !== undefined ? 'Expected an id' : 'Expected an address', refHint(t)),
           false

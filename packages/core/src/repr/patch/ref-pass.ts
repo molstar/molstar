@@ -10,7 +10,8 @@
 // member validation would choose), tables, data forms' args and slots. A string anywhere else is never a ref. A stored
 // patch's slot is walked by its own rule: its `at` and `parent`, the refs in the nodes it embeds by the target
 // language, and a `set` value whose key the target language types as a ref in any kind that has it (by the language
-// alone, never by reading the spec), each resolved over a dry run of the step's earlier ops.
+// alone, never by reading the spec), each resolved over a dry run of the step's earlier ops; a relative ref in an op's
+// value from the node the op writes (its target, or the embedded node and its descendants by their ids).
 
 import { type Fields, type KindSpec, type Language, type ParamType, type ValidateOptions } from '../schema/index.js';
 import {
@@ -29,8 +30,8 @@ import {
 import { unionMember } from '../schema/validate.js';
 import { isAtomObject } from '../tree/values.js';
 import { patchFromNode, patchTarget } from './language.js';
-import type { Where } from './patch.js';
-import type { RefValue } from './refs.js';
+import type { Op, Where } from './patch.js';
+import { holderOf, type RefValue, relativeOf } from './refs.js';
 import { Work } from './work.js';
 
 /** Where a stored patch's ref resolves: the spec with the step's ops before `op` applied (or through it, `after`). */
@@ -43,6 +44,11 @@ export interface Step {
   readonly after: boolean;
   /** A stored patch inside another's embedded node or `set` value: that op's step, its dry run's starting state. */
   readonly outer?: Step;
+  /**
+   * For a relative ref in the op's own content: the address of the node the op writes, its holder in the dry run (the
+   * target of a `set`, an embedded node or its descendant); absent where none has one.
+   */
+  readonly holder?: Address;
 }
 
 /** Whether values of a type may hold a ref or a slot (memoized per type object). */
@@ -367,8 +373,14 @@ export class RefPass {
       if ('at' in op) emit([...at, 'at'], printAddress(op.at), stepOf(i, false));
       if ('parent' in op) emit([...at, 'parent'], printAddress(op.parent), stepOf(i, false));
       const through = stepOf(i, true);
-      // a ref of the op's own content resolves through the op; a stored patch inside carries its own step
-      const inner: Emit = (p, v, step) => emit(p, v, step ?? through);
+      // a ref of the op's own content resolves through the op; a stored patch inside carries its own step; a relative
+      // one from the node the op writes
+      const base = [...at, op.op === 'set' ? 'value' : 'node'];
+      const inner: Emit = (p, v, step) => {
+        if (step || !relativeOf(v)) return emit(p, v, step ?? through);
+        const holder = writtenHolder(op, p.slice(base.length));
+        emit(p, v, holder ? { ...through, holder } : through);
+      };
       this.outer = through;
       try {
         if (op.op === 'insert' || op.op === 'replace') {
@@ -394,4 +406,24 @@ export class RefPass {
       }
     });
   }
+}
+
+/**
+ * The address of the node a stored patch's op writes that holds a ref at `rel` in its content (from the embedded node,
+ * or from a `set`'s value): the target of a `set`; an inserted node at its parent and id, a replacement at its
+ * address, and their descendants by their ids. Undefined where a node on the way has no id or sits in a value.
+ */
+function writtenHolder(op: Op, rel: TreePath): Address | undefined {
+  if (op.op === 'set')
+    return holderOf({ [op.where ?? 'params']: { [op.key]: op.value } }, op.at, [op.where ?? 'params', op.key, ...rel]);
+  if (op.op !== 'insert' && op.op !== 'replace') return undefined;
+  let n: Node | undefined = op.node;
+  let at: Address | undefined = op.op === 'replace' ? op.at : n.id !== undefined ? [...op.parent, n.id] : undefined;
+  let i = 0;
+  while (rel[i] === 'children' && typeof rel[i + 1] === 'number') {
+    n = n?.children?.[rel[i + 1] as number];
+    at = at && n?.id !== undefined ? [...at, n.id] : undefined;
+    i += 2;
+  }
+  return holderOf(n, at, rel.slice(i));
 }

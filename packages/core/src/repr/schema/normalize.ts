@@ -30,7 +30,7 @@ import {
   type Value,
 } from '../tree/index.js';
 import { addressAtomOf } from '../tree/address.js';
-import { quantityText, readQuantity } from '../tree/atoms.js';
+import { isRelativeWord, quantityText, readQuantity } from '../tree/atoms.js';
 import { isAddressAtom, isAtomObject, isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
 import { categoryNames, type ValidateOptions } from './checker.js';
@@ -88,13 +88,22 @@ const RefAtoms = new Map<string, AddressAtom | null>();
 function refAtom(text: string): AddressAtom | undefined {
   let a = RefAtoms.get(text);
   if (a === undefined) {
-    const pattern = text.startsWith('/') ? parseAddress(text).pattern : undefined;
+    // an address from the root, or a relative one (the word rule): its holder resolves it
+    const pattern =
+      text.startsWith('/') || isRelativeWord(text) ? parseAddress(text, { relative: true }).pattern : undefined;
     a = pattern ? addressAtomOf(pattern) : null;
     if (RefAtoms.size > 50_000) RefAtoms.clear();
     RefAtoms.set(text, a);
   }
   return a ?? undefined;
 }
+
+/**
+ * The text of an address atom `.` or `..`, else undefined: under `typed` the words read as address atoms (the word
+ * rule), and in a string or symbol slot they are the text they were (a blank insertion code is `.`).
+ */
+const bareDot = (v: Value): string | undefined =>
+  isAddressAtom(v) && (v.text === '.' || v.text === '..') ? v.text : undefined;
 
 /**
  * The tree with every column param as its declared typed array; best effort: a value that does not fit its type is
@@ -153,9 +162,9 @@ function normalizer(resolve: (id: string) => Language | undefined) {
     if (!needs(t)) return v;
     switch (t.type) {
       case 'string':
-        return isSym(v) ? v.name : isQuantity(v) ? quantityText(v.value, v.unit) : v;
+        return isSym(v) ? v.name : isQuantity(v) ? quantityText(v.value, v.unit) : (bareDot(v) ?? v);
       case 'symbol':
-        return typeof v === 'string' ? sym(v) : v;
+        return typeof v === 'string' ? sym(v) : bareDot(v) !== undefined ? sym(bareDot(v)!) : v;
       case 'number': {
         // a quantity string (`4.2nm`) in a slot with a unit: the quantity, as written
         // by the unit grammar alone, hook or not (validation reads it the same way)

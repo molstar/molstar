@@ -128,6 +128,11 @@ export const TreeIssues = defineIssues('repr.tree', {
     severity: 'error',
     description: 'Not an address: /, then ids or query forms separated by /, optionally ending in /*',
   },
+  'repr.tree.address.relative': {
+    severity: 'error',
+    description:
+      'A relative address (., ./a, ../c) with no holder to start from: read where an address from the root is, inside a form of another address, stepping above the root, in content with no address, or unresolved where a node is named',
+  },
   'repr.tree.address.form': {
     severity: 'error',
     description: 'A query segment is not (kind :key value …): it has an id or children, or a record value',
