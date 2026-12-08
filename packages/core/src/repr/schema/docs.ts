@@ -11,7 +11,7 @@
 import { isRecord, type Node, own, printAtom, printKey, type Value, type ValueRecord } from '../tree/index.js';
 import { isAtomObject } from '../tree/values.js';
 import type { Fields, Language, ParamSpec, ParamType } from './language.js';
-import { typeName } from './validate.js';
+import { typeName } from './type-names.js';
 
 /**
  * The tree with every absent param that has a default set to it, in records too (and records in lists); kinds the

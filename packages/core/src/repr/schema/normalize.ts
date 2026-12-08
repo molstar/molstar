@@ -33,7 +33,8 @@ import { addressAtomOf } from '../tree/address.js';
 import { quantityText, readQuantity } from '../tree/atoms.js';
 import { isAddressAtom, isAtomObject, isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
-import { categoryNames, unionMember, type ValidateOptions, validate, validateValue } from './validate.js';
+import { categoryNames, type ValidateOptions } from './checker.js';
+import { unionMember, validate, validateValue } from './validate.js';
 
 export interface NormalizeOptions {
   /** The languages slots may name, resolved late, as validation's. */
