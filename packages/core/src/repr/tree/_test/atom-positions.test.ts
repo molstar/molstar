@@ -15,7 +15,7 @@ import { JsonCodec } from '../../codecs/json/index.js';
 import { MsgPackCodec } from '../../codecs/msgpack/index.js';
 import { sexprCodec } from '../../codecs/sexpr/index.js';
 import { applyPatch } from '../../patch.js';
-import { setIn } from '../../patch/work.js';
+import { setIn } from '../../patch/paths.js';
 import { defineLanguage, normalize, validate } from '../../schema/index.js';
 import {
   type Atom,

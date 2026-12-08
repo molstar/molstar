@@ -28,7 +28,8 @@ import {
 import type { RemarkChange } from '../schema/index.js';
 import { valueAtPath } from '../tree/path.js';
 import type { RemarkOp, Where } from './patch.js';
-import { type Draft, setIn, valueHeight, type Work } from './work.js';
+import { setIn, valueHeight } from './paths.js';
+import type { Draft, Work } from './work.js';
 
 /**
  * The ops taking a node's remarks (its own, its values' nodes', its children's) to another's, the two equal by meaning.

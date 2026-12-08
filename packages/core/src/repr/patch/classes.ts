@@ -5,13 +5,13 @@
  */
 
 // Change classes (_spec/README.md "Patches", Change classes): what kind of change a patch made, read from its net
-// `Changes` alone, in time proportional to them, so every holder reads the same classes; and what the draft records
-// for them (`Changes.reordered`, `ParamChange.rewritten`), from the drafts the ops touched, never a walk of the tree.
+// `Changes` alone, in time proportional to them, so every holder reads the same classes (the draft records what they
+// read: `Changes.reordered`, `ParamChange.rewritten`, work.ts).
 
 import type { Changes, ColumnRows, Language } from '../schema/index.js';
 import type { Address } from '../tree/index.js';
 import type { Where } from './patch.js';
-import { type Draft, isUnder, sameAddress, siteKeyOf } from './work.js';
+import { sameAddress } from './paths.js';
 
 /** What kind of change: what a holder redoes for it. */
 export type ChangeClass = 'structural' | 'value' | 'relink' | 'rename' | 'reparent' | 'order' | 'remark';
@@ -108,40 +108,4 @@ function followed(a: Address, moved: Map<string, Address>, removed: Set<string> 
     if (removed?.has(k)) return undefined;
   }
   return a;
-}
-
-/** The keys among a draft's changed ones no op changed: neither set nor unset (`byOp`) nor written by `set-rows`. */
-export function rewrittenOnly(d: Draft, where: Where, changed: readonly string[]): string[] {
-  return changed.filter((k) => {
-    const site = siteKeyOf(where, k);
-    return !d.byOp?.has(site) && !d.columnRows?.has(site);
-  });
-}
-
-/**
- * Whether a draft's kept kids (its origin's children, under it still, renamed or not: their old address one level
- * below its own) are in another relative order than in its origin: read from its kids alone, nothing below them.
- */
-export function keptReordered(d: Draft): boolean {
-  const old = d.oldAddress;
-  if (!old) return false;
-  let position: Map<string, number> | undefined;
-  let last = -1;
-  for (const k of d.kids!) {
-    const o = k.oldAddress;
-    if (!o || o.length !== old.length + 1 || !isUnder(o, old)) continue;
-    if (!position) {
-      position = new Map();
-      const before = d.origin!.children ?? [];
-      for (let i = 0; i < before.length; i++) {
-        const id = before[i].id;
-        if (id !== undefined && !position.has(id)) position.set(id, i);
-      }
-    }
-    const i = position.get(o[o.length - 1]);
-    if (i === undefined) continue;
-    if (i < last) return true;
-    last = i;
-  }
-  return false;
 }

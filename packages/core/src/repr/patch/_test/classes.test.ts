@@ -10,6 +10,7 @@
 // in custom data (`uid`, and `gen` bumped by a replace), so the oracle knows what was made, removed, moved and kept
 // without the draft. Its patches never set a ref (`link`), so a changed `link` is a rewrite.
 
+import { readFileSync } from 'node:fs';
 import { bestOf, itWithin } from '@molstar/test-harness/timing';
 import { describe, expect, it } from 'vitest';
 import {
@@ -38,7 +39,26 @@ import { PatchConformanceLanguage as PC } from '../conformance.js';
 
 const none: Changes = { made: [], params: [], children: [], removed: [], moved: [] };
 
+/** Whether `file` (in patch/) imports a value, not only types, from `from`. */
+function importsValue(file: string, from: string): boolean {
+  const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  for (const m of text.matchAll(/import\s+(type\s+)?\{([^}]*)\}\s+from\s+'([^']+)'/g)) {
+    if (m[3] !== from || m[1]) continue;
+    const names = m[2]
+      .split(',')
+      .map((n) => n.trim())
+      .filter(Boolean);
+    if (names.some((n) => !n.startsWith('type '))) return true;
+  }
+  return false;
+}
+
 describe('repr/patch: classifyChanges', () => {
+  it('patch/classes.ts and patch/work.ts form no import cycle at run time', () => {
+    expect(importsValue('classes.ts', './work.js') && importsValue('work.ts', './classes.js')).toBe(false);
+    expect(importsValue('work.ts', './rows.js')).toBe(true); // the check reads a value import
+  });
+
   it('a key only rewritten is a relink, the rest of its entry a value; a rewrite no key names a relink of none', () => {
     const classes = classifyChanges({
       ...none,

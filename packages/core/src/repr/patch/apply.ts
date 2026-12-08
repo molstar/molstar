@@ -58,7 +58,8 @@ import {
   type Step,
   siteKey,
 } from './refs.js';
-import { type Draft, type Normalizer, sameAddress, Work } from './work.js';
+import { sameAddress } from './paths.js';
+import { type Draft, type Normalizer, Work } from './work.js';
 
 const refuse = (...issues: Issue[]): PatchResult => ({ ok: false, issues });
 const issue = (code: PatchCode, message: string, path: TreePath) =>

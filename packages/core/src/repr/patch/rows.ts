@@ -22,7 +22,8 @@ import {
 } from '../tree/index.js';
 import { valueAtPath } from '../tree/path.js';
 import type { SetRowsOp, Where } from './patch.js';
-import { type Draft, setIn, siteKeyOf, type Work } from './work.js';
+import { setIn } from './paths.js';
+import { type Draft, siteKeyOf, type Work } from './work.js';
 
 /**
  * Whether the column already holds `values` at the rows: by bytes, NaN canonical (so NaN is NaN, -0 is not 0); a
