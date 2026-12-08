@@ -532,7 +532,7 @@ function patchCases(): PatchCase[] {
         codes: ['repr.patch.dangling'],
         inverseNeeds: { allowRebind: true },
         changes: { made: [], params: [], children: [[]], removed: [['b']], moved: [] },
-        classes: [{ class: 'structural', at: ['b'] }],
+        classes: [{ class: 'structural', at: ['b'], removed: true }],
       },
     },
     {

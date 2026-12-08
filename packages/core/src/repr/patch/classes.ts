@@ -20,8 +20,10 @@ export interface ClassedChange {
   readonly class: ChangeClass;
   /** The node: in the new root, but a removed one's at its old address. */
   readonly at: Address;
-  /** A rename's or a reparent's old address. */
+  /** A rename's or a reparent's old address; a structural entry's of a node replaced and moved. */
   readonly was?: Address;
+  /** A structural entry of a node removed: `at` its old root's address (another node may be at that path now). */
+  readonly removed?: true;
   /**
    * A value's or a relink's keys; a relink of refs no key names (in args or a node without an address): none, and no
    * `where`.
@@ -38,16 +40,25 @@ export interface ClassifyOptions {
 }
 
 /**
- * The classes of a patch's net changes: `structural` for each node made and each removed (its old address) and a
- * reorder under an ordered kind; `value` for the keys an op changed, `relink` for those only a ref rewrite changed
- * (never one key in both); `rename` and `reparent` for each move, by whether the old parent (followed through its own
- * moves) is the new one; `order` for each reorder; `remark` once a node whose remarks changed. One entry a node, class
- * and `where`, in that order; a parent in `children` only for its children's sake has none.
+ * The classes of a patch's net changes: `structural` for each node made (one replaced and moved with `was`, no move of
+ * its own), each removed (`removed`, at its old address) and a reorder under an ordered kind; `value` for the keys an
+ * op changed, `relink` for those only a ref rewrite changed (never one key in both) and a keyless one for refs no key
+ * names; `rename` and `reparent` for each move, by whether the old parent (followed through its own moves) is the new
+ * one; `order` for each reorder; `remark` once a node whose remarks changed. One entry a node, class and `where`, in
+ * that order; a parent in `children` only for its children's sake has none.
  */
 export function classifyChanges(changes: Changes, options: ClassifyOptions = {}): readonly ClassedChange[] {
   const out: ClassedChange[] = [];
-  for (const at of changes.made) out.push({ class: 'structural', at });
-  for (const at of changes.removed) out.push({ class: 'structural', at });
+  // a node replaced and moved: one structural entry with where it was (a holder drops the old and rebuilds once)
+  const movedTo = changes.made.length && changes.moved.length ? new Map<string, Address>() : undefined;
+  if (movedTo) for (const m of changes.moved) movedTo.set(keyOf(m.to), m.from);
+  const folded = new Set<string>();
+  for (const at of changes.made) {
+    const was = movedTo?.get(keyOf(at));
+    if (was) folded.add(keyOf(at));
+    out.push({ class: 'structural', at, ...(was ? { was } : {}) });
+  }
+  for (const at of changes.removed) out.push({ class: 'structural', at, removed: true });
   for (const p of changes.params) {
     const { at, where } = p;
     const rewritten = p.rewritten?.length ? new Set(p.rewritten) : undefined;
@@ -63,6 +74,7 @@ export function classifyChanges(changes: Changes, options: ClassifyOptions = {})
     const removed = changes.removed.length ? new Set(changes.removed.map(keyOf)) : undefined;
     const made = changes.made.length ? new Set(changes.made.map(keyOf)) : undefined;
     for (const m of changes.moved) {
+      if (folded.has(keyOf(m.to))) continue;
       const f = followed(m.from.slice(0, -1), moved, removed);
       // the same parent: its old address followed is the new one, and nothing between it and the move that took it
       // there was made over (a parent replaced is itself, by lineage; one inside a replaced node's new content is
@@ -89,7 +101,9 @@ export function classifyChanges(changes: Changes, options: ClassifyOptions = {})
 }
 
 /** An address as one string (ids never hold NUL). */
-const keyOf = (a: Address) => a.join('\u0000');
+function keyOf(a: Address) {
+  return a.join('\u0000');
+}
 
 /** Whether a node strictly above `a` and below its first `depth` ids was made (inserted or replaced). */
 function madeAbove(a: Address, depth: number, made: Set<string>): boolean {

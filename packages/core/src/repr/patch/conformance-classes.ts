@@ -52,7 +52,7 @@ export function classCases({ lang, leaf, box, doc }: CaseKit): PatchCase[] {
       ],
       [
         { class: 'structural', at: ['a', 'n'] },
-        { class: 'structural', at: ['a', 'y'] },
+        { class: 'structural', at: ['a', 'y'], removed: true },
       ],
     ),
     classed(
@@ -117,7 +117,7 @@ export function classCases({ lang, leaf, box, doc }: CaseKit): PatchCase[] {
     classed(
       'a reorder then a remove of the node moved: the remove alone',
       [toFront, { op: 'remove', at: ['a', 'y'] }],
-      [{ class: 'structural', at: ['a', 'y'] }],
+      [{ class: 'structural', at: ['a', 'y'], removed: true }],
     ),
     classed(
       "a remark beside a set: a value and a remark; a node's own list and a value's inside it, one remark",

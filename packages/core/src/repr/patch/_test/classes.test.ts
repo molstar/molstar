@@ -144,6 +144,35 @@ describe('repr/patch: classifyChanges', () => {
     ]);
   });
 
+  it("a removed node's structural entry says so; a node replaced and moved is one structural entry with `was`", () => {
+    const root: Node = {
+      kind: 'doc',
+      children: [
+        { kind: 'box', id: 'a', children: [{ kind: 'leaf', id: 'x' }] },
+        { kind: 'box', id: 'b' },
+      ],
+    };
+    const again = applyPatch(root, {
+      ops: [
+        { op: 'remove', at: ['a', 'x'] },
+        { op: 'insert', parent: ['a'], place: { last: true }, node: { kind: 'leaf', id: 'x', params: { label: 'n' } } },
+      ],
+    });
+    expect(again.ok && classifyChanges(again.changes)).toEqual([
+      { class: 'structural', at: ['a', 'x'] },
+      { class: 'structural', at: ['a', 'x'], removed: true },
+    ]);
+    const moved = applyPatch(root, {
+      ops: [
+        { op: 'replace', at: ['a', 'x'], node: { kind: 'leaf', id: 'x', params: { label: 'r' } } },
+        { op: 'move', at: ['a', 'x'], parent: ['b'], place: { last: true }, rename: 'y' },
+      ],
+    });
+    expect(moved.ok && classifyChanges(moved.changes)).toEqual([
+      { class: 'structural', at: ['b', 'y'], was: ['a', 'x'] },
+    ]);
+  });
+
   it('a rename inside a parent moved into a made node is a rename, and its inverse the same', () => {
     const root: Node = { kind: 'doc', children: [{ kind: 'box', id: 'a', children: [{ kind: 'leaf', id: 'x' }] }] };
     const r = applyPatch(root, {
@@ -397,7 +426,8 @@ function lineage(root: Node): Map<string, Seen> {
 }
 
 const str = (c: ClassedChange) =>
-  [c.class, printAddress(c.at), c.was ? printAddress(c.was) : '', c.where ?? '', (c.keys ?? []).join(',')].join(' ');
+  [c.class, printAddress(c.at), c.was ? printAddress(c.was) : '', c.where ?? '', (c.keys ?? []).join(',')].join(' ') +
+  (c.removed ? ' removed' : '');
 
 /** The classes from both roots: what must be there, and the removed entries that may be (a node moved into a removed one). */
 function oracle(before: Node, after: Node, language: boolean): { must: Set<string>; removed: Set<string> } {
@@ -408,10 +438,15 @@ function oracle(before: Node, after: Node, language: boolean): { must: Set<strin
   const kept = (uid: string) => o.has(uid) && n.has(uid) && o.get(uid)!.gen === n.get(uid)!.gen;
   for (const [uid, x] of n) {
     const was = o.get(uid);
-    if (!kept(uid) && x.parent && kept(x.parent)) must.add(`structural ${printAddress(x.at)}   `);
-    if (was && was.parent && x.parent) {
-      if (was.parent !== x.parent) must.add(`reparent ${printAddress(x.at)} ${printAddress(was.at)}  `);
-      else if (was.node.id !== x.node.id) must.add(`rename ${printAddress(x.at)} ${printAddress(was.at)}  `);
+    const moves = !!was && !!was.parent && !!x.parent && (was.parent !== x.parent || was.node.id !== x.node.id);
+    if (!kept(uid) && x.parent && kept(x.parent)) {
+      // replaced and moved: one structural entry with where it was
+      must.add(`structural ${printAddress(x.at)} ${moves ? printAddress(was!.at) : ''}  `);
+      continue;
+    }
+    if (moves) {
+      const k = was!.parent !== x.parent ? 'reparent' : 'rename';
+      must.add(`${k} ${printAddress(x.at)} ${printAddress(was!.at)}  `);
     }
     if (!kept(uid)) continue;
     const value: string[] = (['label', 'cols'] as const).filter(
@@ -437,8 +472,8 @@ function oracle(before: Node, after: Node, language: boolean): { must: Set<strin
   }
   for (const [uid, x] of o) {
     if (n.has(uid)) continue;
-    removed.add(`structural ${printAddress(x.at)}   `);
-    if (x.parent && kept(x.parent)) must.add(`structural ${printAddress(x.at)}   `);
+    removed.add(`structural ${printAddress(x.at)}    removed`);
+    if (x.parent && kept(x.parent)) must.add(`structural ${printAddress(x.at)}    removed`);
   }
   return { must, removed };
 }

@@ -493,7 +493,7 @@ describe('repr/patch merge3: its result consumed', () => {
     const m = merge3(before, setP(before, ['a'], { label: 'A' }), moved.root, lang);
     expect(m.ok && classifyChanges(m.changes, { language: PC })).toEqual([
       { class: 'structural', at: ['b', 'w'] },
-      { class: 'structural', at: ['a', 'x'] },
+      { class: 'structural', at: ['a', 'x'], removed: true },
       { class: 'value', at: ['c'], keys: ['link'], where: 'params' },
     ]);
   });
