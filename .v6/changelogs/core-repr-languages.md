@@ -18,3 +18,8 @@
   key or an argument), kept by every codec and patch, never validated; outside the meaning hash (`hashNode` unchanged)
   and inside a second one (`hashRemarks`); a revision is named by both (`revisionOf`), equal to `hashNode` for a tree
   with none; the `remark` op. The S-expression reads comments as remarks when asked (`ReadOptions.remarks`).
+- `@molstar/core/repr/codecs/cbor`: a CBOR codec for repr trees (`cborCodec`): a node is a map under a tag of a block
+  of eight (default 45504–45511, IANA's first-come-first-served range; `tagBase` moves it), the atoms and the category
+  column under the same block, columns as RFC 8746 typed arrays read in place where aligned, remarks kept; untrusted
+  input reported as issues (`repr.codec.cbor.*`). A remark's `data` must be a plain record in every codec: a tag or
+  extension there is an issue, not a record.
