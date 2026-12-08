@@ -1,0 +1,7 @@
+{
+  "why": "core's code, specs and tests are held to their own documents. packages/core has no AGENTS.md yet, so no pointer file: the root AGENTS.md's table is the one pointer (a pointer file there is asked at slice-1's Gate 0).",
+  "code": "^packages/core/",
+  "own": "^packages/core/",
+  "pointers": [],
+  "pending": []
+}

@@ -1,0 +1,25 @@
+# Checklist: slice-1
+
+<!-- Stage 0: designs -->
+- [ ] the scaffold, the sources and six drafts (atoms, remarks, spellings, change-classes, column-ranges, definitions)
+- [ ] the drafts' independent review against `repr`'s spec and code, its findings fixed in the drafts
+- [ ] GATE 0: the drafts agreed into `design/`, the plan's questions answered (the authors' words in the tick's commit)
+
+<!-- Stage 1: values and identity -->
+- [ ] **ATOMS** (`briefs/atoms.md`, strong) the four atoms, their hashes, dialects, spellings, param types, refs as address atoms; the composers moved; `packages/core/AGENTS.md`
+- [ ] **REMARKS** (`briefs/remarks.md`, strong) remarks and anchors, `hashRemarks`, `revisionOf`, the `remark` op, `Changes.remarks`, diff and merge over remarks, remarks in the codecs
+- [ ] GATE 1
+
+<!-- Stage 2: spellings and patches -->
+- [ ] **CBOR** (`briefs/cbor.md`, strong) `data/cbor` and `repr/codecs/cbor`, the tag block, the conformance suite, the fuzz, the throughput test
+- [ ] **STORED** (`briefs/stored.md`, strong) the stored S-expression: whole columns, canonical printing, comments as remarks
+- [ ] **ROWS** (`briefs/rows.md`, strong) `set-rows`, its inverse and patch tree, `ParamChange.rows`, the heavy row
+- [ ] **CLASSES** (`briefs/classes.md`, strong) `Changes.reordered` and `rewritten`, `classifyChanges`, `KindSpec.ordered`, the oracle test
+- [ ] GATE 2
+
+<!-- Last stage: measure, finalize -->
+- [ ] **the measurements** the plan's rows at full size against their budgets
+- [ ] the spec read whole against the five designs; `designs-in-specs` with none pending
+- [ ] GATE: last
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the gate;
+      the record; `state.md`'s closing line; slice-2's plan
