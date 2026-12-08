@@ -10,15 +10,15 @@ Stage 1 merged (ATOMS, REFS, REMARKS) and GATE 1 passed, `hashNode` at +2.4 % ac
 
 ## In progress
 
-- 2026-12-08: ROWS built (8 commits on `core/rows`), its review by a fresh strong agent running.
-- 2026-12-08: STORED, strong (Opus), `briefs/stored.md`, worktree `.claude/worktrees/core-stored`, branch `core/stored`,
-  `sexpr.ts` split first.
-- CBOR merged (cc27c5be3).
+- 2026-12-08: STORED's review fixes (`core/stored`), the review found no must-fix.
+- 2026-12-08: CLASSES, strong (Opus), `briefs/classes.md`, worktree `.claude/worktrees/core-classes`, branch
+  `core/classes`.
+- CBOR (cc27c5be3) and ROWS (53b92ffef) merged.
 
 ## Next
 
-1. ROWS's fixes and merge (CBOR added to `rows-tree.test.ts`'s codecs); then CLASSES.
-2. STORED's review, fixes, merge; GATE 2 with the workspace's quick and medium lanes.
+1. STORED's merge; CLASSES's review, fixes, merge.
+2. GATE 2 with the workspace's quick and medium lanes and the stage-2 measurements.
 
 ## Blockers and open questions
 
