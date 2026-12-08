@@ -240,8 +240,8 @@ JSON's binary twin needs no io dependency.
   a few oracle seeds). Definitions: every misuse of a def, a use, a hole and an override by code and address; the
   surface, exposed names and refs through uses; the placed-node bound at its exact edge; the instance skeleton's id dry
   run against `applyPatch` as a seeded property.
-- **Medium**: the float sweeps whole, the change classes' oracle over 600 seeds and the skeleton's dry run over 30000. Why: coverage a PR checks, past a
-  second.
+- **Medium**: the float sweeps whole, the change classes' oracle over 600 seeds and the skeleton's dry run over 30000.
+  Why: coverage a PR checks, past a second.
 - **Heavy**: wall-clock bounds and scale: MessagePack and CBOR decode throughput, `hashNode` and `diff` of 10^5-node
   trees, `set-rows` into a 10^7-row column (one copy and one hash counted), the ref index's and classes' bounds, the
   long fuzz.
