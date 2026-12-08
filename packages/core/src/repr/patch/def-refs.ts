@@ -5,16 +5,20 @@
  */
 
 // Link integrity through uses (_spec/patches.md "Patches", Link integrity): the refs that name a node of an instance
-// (an id path past a use, an exposed step, a use's override address) are held with the def's referrers, the uses in
-// the ref index, so an edit of a def reaches them through its uses, transitively, never by a walk of the tree.
+// (an id path past a use, an exposed step, a use's override address, a relative ref in its overrides) are held with the
+// def's referrers, the uses in the ref index, so an edit of a def reaches them through its uses, transitively, never by
+// a walk of the tree.
 //
 // - A rename or a move inside a body rewrites them in the same patch, op by op: each is read level by level in the
-//   instance before the move (schema/trace.ts) and found again after it by where its anchors are written.
+//   instance before the move (schema/trace.ts) and found again after it by where its anchors are written; a relative
+//   one in a use's overrides read from the node its op wrote before, printed from the one it writes after.
 // - At the end they are judged, the old root against the new: a ref through a use, or an exposed step, that named a
-//   node and names none is dangling; one off the surface now `repr.schema.def.surface`; one that names another node
-//   rebound. An override address that named a node and names none (its node removed, its exposed name gone) is
-//   dangling; one an op wrote must name one. A def resolver's addresses count as naming (ref-pass.ts).
-// - The uses an edit of a def reaches, transitively, are the ones re-validated (schema/revalidate.ts).
+//   node (on the surface or off it) and names none is dangling; one off the surface now `repr.schema.def.surface`; one
+//   that names another node, by lineage, rebound. An override address that named a node and names none (its node
+//   removed, its exposed name gone) is dangling, one naming another node rebound; one an op wrote must name one. A def
+//   resolver's addresses count as naming (ref-pass.ts).
+// - The uses an edit of a def reaches, transitively, are the ones re-validated (schema/revalidate.ts); an override
+//   address whose exposed name is gone is left to integrity's dangling.
 
 import { arrayEqual } from '../../util/array.js';
 import type { Changes, DefinitionsSpec, Language } from '../schema/index.js';
@@ -44,7 +48,7 @@ import { valueAtPath } from '../tree/path.js';
 import type { ApplyOptions, Op } from './patch.js';
 import { sameAddress } from './paths.js';
 import type { LiveRefs, LiveSite } from './ref-index.js';
-import { moved, type RefValue, refText } from './refs.js';
+import { moved, type RefValue, refText, runsAt } from './refs.js';
 import { type Draft, siteKeyOf, type Work } from './work.js';
 
 /** How a judged ref is reported: link integrity's report (dangling, rebound) and its issues (an off-surface ref). */
@@ -77,9 +81,22 @@ function exposedAfter(d: DefinitionsSpec, p: AddressPattern | undefined): string
 
 const keyIds = (k: string): Address => (k.length > 1 ? k.slice(1).split('/') : []);
 
+/** An override address's ids from the instance's root (`./a/b`), or undefined (an exposed step, any other form). */
+function idsOf(p: AddressPattern | undefined): Address | undefined {
+  return p && p.up === 0 && p.segments.every((x) => typeof x === 'string') ? (p.segments as Address) : undefined;
+}
+
+/** A use's overrides after a move rewrote them: its instance, and the ids each op writes at, before and after. */
+interface Rewritten {
+  readonly inst?: SkeletonNode;
+  readonly written: ReadonlyMap<number, { readonly before: Address; readonly after: Address }>;
+}
+
 export class DefRefs {
   readonly d: DefinitionsSpec;
   private affectedUses?: { readonly now: Address; readonly was?: Address }[];
+  private findings?: SetFinding[];
+  private readonly sks = new WeakMap<Node, Skeletons>();
 
   constructor(
     readonly work: Work,
@@ -90,8 +107,11 @@ export class DefRefs {
     this.d = language.definitions!;
   }
 
+  /** A root's skeletons, one a root an apply (the judge and the filter of re-validation share them). */
   private skeletons(root: Node): Skeletons {
-    return new Skeletons(this.language, this.d, root, this.options.validate?.resolve);
+    let sk = this.sks.get(root);
+    if (!sk) this.sks.set(root, (sk = new Skeletons(this.language, this.d, root, this.options.validate?.resolve)));
+    return sk;
   }
 
   /** Whether a move op takes a node inside a def's body (below its body root): what refs through uses may name. */
@@ -144,20 +164,21 @@ export class DefRefs {
       const draft = this.work.find(ua);
       if (!hostB || !hostA || !draft) continue;
       const heldB = heldUses(this.d, hostB);
-      let inst: SkeletonNode | undefined;
+      let own: Rewritten | undefined;
       for (const h of heldUses(this.d, hostA)) {
         const b = heldB.find((x) => arrayEqual(x.rel, h.rel));
-        const i = b && this.rewriteSet(skB, skA, { host: ub, rel: b.rel, use: b.use }, { host: ua, ...h }, draft, map);
-        if (!h.rel.length) inst = i;
+        const r = b && this.rewriteSet(skB, skA, { host: ub, rel: b.rel, use: b.use }, { host: ua, ...h }, draft, map);
+        if (!h.rel.length) own = r;
       }
-      // the refs through the use read in its instance with its overrides as rewritten
-      if (hostA.kind === this.d.use) this.rewriteThrough(skB, skA, before, after, ua, map, from, to, inst);
+      // the refs through the use read in its instance with its overrides as rewritten, and the relative refs in them
+      if (hostA.kind === this.d.use) this.rewriteThrough(skB, skA, before, after, ub, ua, map, from, to, own);
     }
   }
 
   /**
    * A use's override addresses, op by op over both instances: each read before and found again after. Its instance
-   * after the move, its overrides as rewritten (undefined when it has none).
+   * after the move, its overrides as rewritten (undefined when it has none), and the ids each op writes at, before and
+   * after (the holder of a relative ref in its value or node).
    */
   private rewriteSet(
     skB: Skeletons,
@@ -166,14 +187,15 @@ export class DefRefs {
     a: Held,
     draft: Draft,
     map: (k: string) => string | undefined,
-  ): SkeletonNode | undefined {
+  ): Rewritten | undefined {
     const k = this.d.keys.set;
     const setB = b.use.params ? own(b.use.params, k) : undefined;
     const setA = a.use.params ? own(a.use.params, k) : undefined;
     let stB = skB.bare(b.use, b.rel.length ? undefined : b.host, inBody(this.d, skB.root!, b.host));
     let stA = skA.bare(a.use, a.rel.length ? undefined : a.host, inBody(this.d, skA.root!, a.host));
     if (typeof stB === 'string' || typeof stA === 'string' || stB.unresolved || stA.unresolved) return undefined;
-    if (!isNode(setB) || !isNode(setA)) return stA;
+    const written = new Map<number, { readonly before: Address; readonly after: Address }>();
+    if (!isNode(setB) || !isNode(setA)) return { inst: stA, written };
     const opsB = readIdOps(setB);
     const opsA = readIdOps(setA);
     const depth = { value: 0 };
@@ -181,6 +203,9 @@ export class DefRefs {
       const oB = opsB.find((x) => x.index === oA.index);
       if (!oB) continue;
       const fresh: Partial<Record<'at' | 'parent', OverrideTarget>> = {};
+      const writes = oB.op === 'insert' ? 'parent' : 'at';
+      const idsB = idsOf(oB[writes]);
+      if (idsB) written.set(oA.index, { before: idsB, after: idsB });
       for (const key of ['at', 'parent'] as const) {
         const p = oB[key];
         if (!p || p.up !== 0) continue;
@@ -192,6 +217,7 @@ export class DefRefs {
         if (tr.kind === 'none') continue;
         const next = followIn(skA, stA, ids as Address, tr.levels, map);
         if (!next || sameAddress(next, ids as Address)) continue;
+        if (key === writes && idsB && !step.length) written.set(oA.index, { before: idsB, after: next });
         const pattern: AddressPattern = { up: 0, segments: [...next, ...step], subtree: false };
         fresh[key] = step.length ? skA.target(stA, pattern) : { path: next };
         const old = own(setA.children![oA.index].params ?? {}, key);
@@ -200,33 +226,51 @@ export class DefRefs {
         this.live.rewriteSite(draft, [...a.rel, 'params', k, 'children', oA.index, 'params', key], value);
       }
       const nb = skB.overrideOp(stB, oB, depth);
-      if (typeof nb === 'string') return undefined;
+      if (typeof nb === 'string') return { written };
       if (nb) stB = nb;
       const na = skA.overrideOp(stA, oA, depth, undefined, (o, key, state) => fresh[key] ?? skA.target(state, o[key]!));
-      if (typeof na === 'string') return undefined;
+      if (typeof na === 'string') return { written };
       if (na) stA = na;
     }
-    return stA;
+    return { inst: stA, written };
   }
 
-  /** The refs through a use (ids past it): each read before the move and found again after it. */
+  /**
+   * The refs through a use (ids past it), and the relative refs in its overrides (from the node their op writes): each
+   * read before the move and found again after it.
+   */
   private rewriteThrough(
     skB: Skeletons,
     skA: Skeletons,
     before: Node,
     after: Node,
+    ub: Address,
     ua: Address,
     map: (k: string) => string | undefined,
     from: Address,
     to: Address,
-    inst?: SkeletonNode,
+    own?: Rewritten,
   ) {
-    let instA = inst;
+    let instA = own?.inst;
     for (const s of this.live.under(ua)) {
-      if (s.run.length <= ua.length || s.step) continue;
-      const runB = moved(s.run, to, from);
+      if (s.run.length <= ua.length) continue;
+      let runB: Address | undefined;
+      let holder: Address | undefined;
+      if (s.step) {
+        // a relative ref in the use's own overrides: its holder before is the node its op wrote then
+        const h = s.step.override ? s.step.holder : undefined;
+        const w = h && own?.written.get(s.step.op);
+        if (!h || !w) continue;
+        holder = h;
+        const base = h.slice(ua.length + w.after.length);
+        runB = runsAt(s.value, [...ub, ...w.before, ...base])?.[0];
+        if (!runB) continue;
+      } else {
+        runB = moved(s.run, to, from);
+        holder = this.work.addressOf(s.holder);
+      }
       const tB = traceIds(skB, before, runB);
-      if (tB.kind !== 'instance' || tB.levels.length < 2) continue;
+      if ((tB.kind !== 'instance' && tB.kind !== 'surface') || tB.levels.length < 2) continue;
       if (!instA) {
         const p = skA.place(resolveAddress(after, ua)!, ua, inBody(this.d, after, ua));
         if (typeof p === 'string' || p.unresolved) return;
@@ -236,7 +280,7 @@ export class DefRefs {
       if (!rest) continue;
       const ids = [...ua, ...rest];
       if (sameAddress(ids, s.run)) continue;
-      const v = withRun(s.value, ids, this.work.addressOf(s.holder));
+      const v = withRun(s.value, ids, holder);
       if (v !== undefined) this.live.rewriteSite(s.holder, s.rel, v);
     }
   }
@@ -334,8 +378,8 @@ export class DefRefs {
         const exposed = sameAddress(s.run, u.now) && exposedAfter(this.d, patternOf(s.value)) !== undefined;
         if ((through || exposed) && once(s)) this.judgeSite(s, skO, skN, after, out);
       }
-      this.judgeSets(u, skO, skN, after, out);
     }
+    for (const f of this.setFindings(after, changes, skO, skN)) out.report(f.code, f.message, f.site);
   }
 
   /** What a ref names now or then: a node (written, or on an instance's surface), one off the surface, or none. */
@@ -364,19 +408,21 @@ export class DefRefs {
       return;
     }
     const old = valueAtPath(h.origin, s.rel);
-    const runO =
-      old === s.value
+    const runO = s.step?.override
+      ? this.overrideRunBefore(s, old)
+      : old === s.value
         ? this.live.runBefore(s)
         : typeof old === 'string' || isAddressAtom(old)
           ? this.live.runOf(old, h.origin, h.oldAddress, s.rel)
           : undefined;
     const nameO = old === s.value ? name : exposedAfter(this.d, patternOf(old as RefValue));
     const was = runO ? this.status(skO, this.work.old, runO, nameO) : 'none';
-    if (was === 'named' && now === 'none') out.report('repr.patch.dangling', 'The ref names no node', s);
+    // one off the surface was a node too: gone, it dangles; named now (a new exposure), it is the same node or rebound
+    if (was !== 'none' && now === 'none') out.report('repr.patch.dangling', 'The ref names no node', s);
     else if (was === 'named' && now === 'surface') surface();
-    else if (was !== 'named' && now === 'named')
+    else if (was === 'none' && now === 'named')
       out.report('repr.patch.rebound', 'A ref that named no node names one now', s);
-    else if (was === 'named' && now === 'named' && runO) {
+    else if (was !== 'none' && now === 'named' && runO) {
       const tO = traceIds(skO, this.work.old, runO);
       const tN = traceIds(skN, after, s.run);
       if (!this.same(tO, runO, tN, s.run))
@@ -401,6 +447,29 @@ export class DefRefs {
     return true;
   }
 
+  /**
+   * A relative ref in a use's own overrides, in the old root: its run from the node its op wrote there (the use's old
+   * address, the op's ids then, the embedded node's ids below), or undefined (a use the patch made, an op with none).
+   */
+  private overrideRunBefore(s: LiveSite, old: Value | undefined): Address | undefined {
+    const h = s.holder;
+    const st = s.step!;
+    const at = this.work.addressOf(h);
+    if (h.made || !h.oldAddress || !at || !st.holder || !(typeof old === 'string' || isAddressAtom(old)))
+      return undefined;
+    const ids = (container: Value) => {
+      const op = valueAtPath(container, [...st.rel, 'children', st.op]);
+      if (!isNode(op)) return undefined;
+      return idsOf(
+        patternOf((op.params ? own(op.params, op.kind === 'insert' ? 'parent' : 'at') : undefined) as RefValue),
+      );
+    };
+    const now = ids({ params: h.params ?? {} } as Node);
+    const then = ids(h.origin as Node);
+    if (!now || !then) return undefined;
+    return runsAt(old, [...h.oldAddress, ...then, ...st.holder.slice(at.length + now.length)])?.[0];
+  }
+
   /** A new root's origin key as the old root's: its node's old address by lineage (none for a node the patch made). */
   private toOld(k: string): string | undefined {
     if (k[0] !== 'T') return k;
@@ -409,59 +478,86 @@ export class DefRefs {
   }
 
   /**
-   * An affected use's override addresses: one that named a node and names none now is dangling; in a `set` an op
-   * wrote (or a use the patch made, or whose def an op set), one must name a node.
+   * An affected use's override addresses, judged the old root against the new (memoized): one that named a node and
+   * names none now is dangling (its node removed, its exposed name gone), one that names another node now rebound; in
+   * a `set` an op wrote (or a use the patch made, or whose def an op set), one must name a node.
    */
-  private judgeSets(u: { now: Address; was?: Address }, skO: Skeletons, skN: Skeletons, after: Node, out: DefReport) {
-    const host = resolveAddress(after, u.now);
-    const draft = this.work.find(u.now);
-    if (!host || !draft) return;
-    const oldHost = u.was ? resolveAddress(this.work.old, u.was) : undefined;
-    const oldHeld = heldUses(this.d, oldHost);
-    for (const h of heldUses(this.d, host)) {
-      const key = h.rel.length ? (h.rel[1] as string) : this.d.keys.set;
-      const written =
-        draft.made ||
-        !!draft.written?.has(siteKeyOf('params', key)) ||
-        (!h.rel.length && !!draft.written?.has(siteKeyOf('params', this.d.keys.def)));
-      const now = this.statuses(skN, h.use, h.rel.length ? undefined : u.now, inBody(this.d, after, u.now));
-      const o = written ? undefined : oldHeld.find((x) => arrayEqual(x.rel, h.rel));
-      const then =
-        o && u.was
-          ? this.statuses(skO, o.use, o.rel.length ? undefined : u.was, inBody(this.d, this.work.old, u.was))
-          : undefined;
-      for (const [k, t] of now) {
-        if ('path' in t || ('wrong' in t && t.malformed)) continue;
-        const was = then?.get(k);
-        const named = !!was && 'path' in was;
-        if (!(written ? 'missing' in t : named)) continue;
-        const [index, at] = k.split('\u0000');
-        const site: LiveSite = {
-          holder: draft,
-          rel: [...h.rel, 'params', this.d.keys.set, 'children', Number(index), 'params', at],
-          value: '',
-          run: [],
-          runs: [],
-        };
-        out.report(
-          'repr.patch.dangling',
-          'missing' in t ? "The override's address names no node of the instance" : 'The exposed name is gone',
-          site,
-        );
+  private setFindings(after: Node, changes: Changes, skO: Skeletons, skN: Skeletons): readonly SetFinding[] {
+    if (this.findings) return this.findings;
+    const out: SetFinding[] = (this.findings = []);
+    for (const u of this.affected(after, changes)) {
+      const host = resolveAddress(after, u.now);
+      const draft = this.work.find(u.now);
+      if (!host || !draft) continue;
+      const oldHost = u.was ? resolveAddress(this.work.old, u.was) : undefined;
+      const oldHeld = heldUses(this.d, oldHost);
+      for (const h of heldUses(this.d, host)) {
+        const key = h.rel.length ? (h.rel[1] as string) : this.d.keys.set;
+        const written =
+          draft.made ||
+          !!draft.written?.has(siteKeyOf('params', key)) ||
+          (!h.rel.length && !!draft.written?.has(siteKeyOf('params', this.d.keys.def)));
+        const now = this.statuses(skN, h.use, h.rel.length ? undefined : u.now, inBody(this.d, after, u.now));
+        const o = written ? undefined : oldHeld.find((x) => arrayEqual(x.rel, h.rel));
+        const then =
+          o && u.was
+            ? this.statuses(skO, o.use, o.rel.length ? undefined : u.was, inBody(this.d, this.work.old, u.was))
+            : undefined;
+        for (const [k, { target: t, traced }] of now) {
+          if ('wrong' in t && t.malformed) continue;
+          const was = then?.get(k);
+          const named = !!was && 'path' in was.target;
+          let code: SetFinding['code'];
+          let message: string;
+          if ('path' in t) {
+            // the same node by lineage, its anchors where they were written (S1: a node removed and another made)
+            if (!named || !traced || !was.traced) continue;
+            if (this.same(was.traced, (was.target as { path: Address }).path, traced, t.path)) continue;
+            code = 'repr.patch.rebound';
+            message = 'The node the override named is gone, and its address names another';
+          } else {
+            if (!(written ? 'missing' in t : named)) continue;
+            code = 'repr.patch.dangling';
+            message =
+              'missing' in t ? "The override's address names no node of the instance" : 'The exposed name is gone';
+          }
+          const [index, at] = k.split('\u0000');
+          const rel = [...h.rel, 'params', this.d.keys.set, 'children', Number(index), 'params', at];
+          out.push({ code, message, site: { holder: draft, rel, value: '', run: [], runs: [] } });
+        }
       }
     }
+    return out;
   }
 
-  /** What each override address of a use's `set` names in its instance, op by op: by `index\0key`. */
+  /**
+   * The override addresses link integrity judges dangling, which re-validation would call off the surface (an exposed
+   * name gone): by their step paths, for apply to leave them to integrity's code.
+   */
+  danglingOverrides(after: Node, changes: Changes, stepPath: (d: Draft) => TreePath): Set<string> {
+    const out = new Set<string>();
+    for (const f of this.setFindings(after, changes, this.skeletons(this.work.old), this.skeletons(after)))
+      if (f.code === 'repr.patch.dangling') out.add([...stepPath(f.site.holder), ...f.site.rel].join('/'));
+    return out;
+  }
+
+  /** What each override address of a use's `set` names in its instance, op by op (`index\0key`), and its trace. */
   private statuses(sk: Skeletons, use: Node, holder: Address | undefined, body: boolean) {
-    const out = new Map<string, OverrideTarget>();
+    const out = new Map<string, { readonly target: OverrideTarget; readonly traced?: Traced }>();
     sk.place(use, holder, body, undefined, undefined, (o: IdOp, key, state) => {
       const t = sk.target(state, o[key]!);
-      out.set(`${o.index}\u0000${key}`, t);
+      out.set(`${o.index}\u0000${key}`, { target: t, ...('path' in t ? { traced: traceIn(sk, state, t.path) } : {}) });
       return t;
     });
     return out;
   }
+}
+
+/** An override address judged: its code and the site reported. */
+interface SetFinding {
+  readonly code: 'repr.patch.dangling' | 'repr.patch.rebound';
+  readonly message: string;
+  readonly site: LiveSite;
 }
 
 /**

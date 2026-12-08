@@ -215,13 +215,14 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
   }
 
   /**
-   * A relative ref inside a body stays inside it; one in the overrides' values of a use outside every body stays inside
-   * its instance, from the node the op writes (_spec/schema.md "Parameters inside a body"; _spec/patches.md "Patches",
-   * Link integrity). Inside a body the body's root bounds both.
+   * A relative ref inside a body stays inside it; one in a use's overrides' values stays inside its instance, from the
+   * node the op writes, inside a body or not (_spec/schema.md "Parameters inside a body"; _spec/patches.md "Patches",
+   * Link integrity).
    */
   function relativeRef(v: Value): boolean {
-    const b = c.body();
-    const inst = b ? undefined : c.instance();
+    // a use's overrides stay inside its instance, inside a body or not (_spec/definitions.md "Relative addresses")
+    const inst = c.instance();
+    const b = inst ? undefined : c.body();
     const p = b || inst ? addressValue(v) : undefined;
     if (!p || p.up === undefined) return true;
     const holder = c.address();

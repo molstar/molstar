@@ -65,6 +65,53 @@ describe('repr/patch: a use’s set is one key to diff and merge', () => {
   });
 });
 
+describe('repr/patch: a ref through a use off its surface', () => {
+  // d: r → a, g → k → q; a ref from h to /h/u/g/k is off the surface until r exposes ./g/k
+  const d3 = (exposes?: P) =>
+    nd(
+      'def',
+      'd',
+      undefined,
+      nd(
+        'group',
+        'r',
+        exposes,
+        nd('leaf', 'a'),
+        nd('group', 'g', undefined, nd('group', 'k', undefined, nd('leaf', 'q'))),
+      ),
+    );
+  const off = (exposes?: P) =>
+    normalize(
+      L,
+      nd(
+        'doc',
+        undefined,
+        undefined,
+        nd('defs', 'defs', undefined, d3(exposes)),
+        nd('group', 'h', { target: address('/h/u/g/k') }, use('u', '/defs/d')),
+      ),
+    );
+
+  it('a new exposure puts on the surface names the same node: no rebind', () => {
+    const r = applyPatch(
+      off(),
+      { ops: [{ op: 'set', at: ['defs', 'd', 'r'], key: 'exposes', value: { kk: address('./g/k') } }] },
+      { language: L },
+    );
+    expect(r.ok && revisionOf(r.root)).toBe(revisionOf(off({ exposes: { kk: address('./g/k') } })));
+    // its inverse takes it off the surface again: an error, as a ref written off it is
+    if (r.ok)
+      expect(applyPatch(r.root, r.inverse, { language: L }).issues.map((i) => i.code)).toEqual([
+        'repr.schema.def.surface',
+      ]);
+  });
+
+  it('whose node is removed dangles', () => {
+    const r = applyPatch(off(), { ops: [{ op: 'remove', at: ['defs', 'd', 'r', 'g', 'k'] }] }, { language: L });
+    expect(r.issues.map((i) => i.code)).toEqual(['repr.patch.dangling']);
+  });
+});
+
 describe('repr/patch: the uses an edit of a def reaches are re-validated', () => {
   it('says what the edit made wrong, never an issue the use had before', () => {
     // u lacks a required argument already; the edit makes b's set off nothing new

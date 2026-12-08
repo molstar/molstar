@@ -284,6 +284,113 @@ export function defsCases(): PatchCase[] {
     ),
   );
 
+  // relative refs in a use's overrides follow a rename or a move inside the body, from the node their op writes
+  const relSet = (g: string, a: string) =>
+    set(
+      op('set', { at: `./${g}/b`, key: 'target', value: at(`../../${a}`) }),
+      op('insert', { parent: '.', last: true, node: group('z', { target: at(`../${a}`) }) }),
+    );
+  cases.push(
+    ok(
+      'renaming a body node rewrites the relative refs in an override’s value and embedded node that name it',
+      tree({ uSet: relSet('g', 'a') }),
+      [rename(['defs', 'd', 'r', 'a'], 'a2')],
+      tree({
+        d: def(
+          'd',
+          group('r', { exposes: { tip: at('./g/b') } }, group('g', undefined, leaf('b'), leaf('c')), leaf('a2')),
+        ),
+        uSet: relSet('g', 'a2'),
+      }),
+    ),
+    ok(
+      'renaming the body node an op writes at reprints a relative ref in its value from where it writes now',
+      tree({ uSet: relSet('g', 'a') }),
+      [rename(['defs', 'd', 'r', 'g'], 'g2'), rename(['defs', 'd', 'r', 'a'], 'a2')],
+      tree({
+        d: def(
+          'd',
+          group('r', { exposes: { tip: at('./g2/b') } }, group('g2', undefined, leaf('b'), leaf('c')), leaf('a2')),
+        ),
+        uSet: relSet('g2', 'a2'),
+      }),
+    ),
+    ok(
+      'moving a body node rewrites a relative ref in an override’s value that names it through its exposure',
+      tree({ uSet: set(op('set', { at: './a', key: 'target', value: at('../g/b') })) }),
+      [move(['defs', 'd', 'r', 'g', 'b'], ['defs', 'd', 'r'])],
+      tree({
+        d: def(
+          'd',
+          group('r', { exposes: { tip: at('./b') } }, leaf('a'), group('g', undefined, leaf('c')), leaf('b')),
+        ),
+        uSet: set(op('set', { at: './a', key: 'target', value: at('../b') })),
+      }),
+    ),
+    ok(
+      'renaming a body node off the surface rewrites a relative ref in an override’s value that names it',
+      tree({ uSet: set(op('set', { at: './g/b', key: 'target', value: at('../c') })) }),
+      [rename(['defs', 'd', 'r', 'g', 'c'], 'c2')],
+      tree({
+        d: D('a', './g/b', [leaf('b'), leaf('c2')]),
+        uSet: set(op('set', { at: './g/b', key: 'target', value: at('../c2') })),
+      }),
+    ),
+    no(
+      'removing a body node a relative ref in an override’s value names is refused',
+      tree({ uSet: relSet('g', 'a') }),
+      [{ op: 'remove', at: ['defs', 'd', 'r', 'a'] }],
+      ['repr.patch.dangling'],
+    ),
+    no(
+      'removing the body node a relative ref off the surface in an override’s value names is refused',
+      tree({ uSet: set(op('set', { at: './g/b', key: 'target', value: at('../c') })) }),
+      [{ op: 'remove', at: ['defs', 'd', 'r', 'g', 'c'] }],
+      ['repr.patch.dangling'],
+    ),
+  );
+
+  // another node at the address a ref through a use or an override names: a rebind
+  const insertA: Op = { op: 'insert', parent: ['defs', 'd', 'r'], place: { last: true }, node: leaf('a') };
+  cases.push(
+    no(
+      'removing a body node a ref through a use names and inserting another at its id is a rebind',
+      tree({ target: '/h/u/a' }),
+      [{ op: 'remove', at: ['defs', 'd', 'r', 'a'] }, insertA],
+      ['repr.patch.rebound'],
+    ),
+    no(
+      'removing a body node a ref through a use names and moving another to its id is a rebind',
+      tree({ target: '/h/u/a' }),
+      [{ op: 'remove', at: ['defs', 'd', 'r', 'a'] }, move(['defs', 'd', 'r', 'g', 'c'], ['defs', 'd', 'r'], 'a')],
+      ['repr.patch.rebound'],
+    ),
+    no(
+      'removing a body node an override names and inserting another at its id is a rebind',
+      tree({ uSet: set(op('set', { at: './a', key: 'label', value: 'x' })) }),
+      [{ op: 'remove', at: ['defs', 'd', 'r', 'a'] }, insertA],
+      ['repr.patch.rebound'],
+    ),
+    {
+      name: 'an override rebound with allowRebind is accepted, its inverse allowed to dangle and rebind',
+      root: tree({ uSet: set(op('set', { at: './a', key: 'label', value: 'x' })) }),
+      patch: { ops: [{ op: 'remove', at: ['defs', 'd', 'r', 'a'] }, insertA] },
+      options: { ...lang, allowRebind: true },
+      expect: {
+        ok: true,
+        root: tree({
+          d: def(
+            'd',
+            group('r', { exposes: { tip: at('./g/b') } }, group('g', undefined, leaf('b'), leaf('c')), leaf('a')),
+          ),
+          uSet: set(op('set', { at: './a', key: 'label', value: 'x' })),
+        }),
+        codes: [],
+        inverseNeeds: { allowRebind: true, allowDangling: true },
+      },
+    },
+  );
+
   // a body node removed: the overrides and refs through uses that name it dangle
   cases.push(
     no(
@@ -388,6 +495,18 @@ export function defsCases(): PatchCase[] {
     no(
       'renaming an exposed name’s key a ref reaches is refused',
       tree({ extra: [at('/h/u/(exposed tip)')] }),
+      [{ op: 'set', at: ['defs', 'd', 'r'], key: 'exposes', value: { top: at('./g/b') } }],
+      ['repr.patch.dangling'],
+    ),
+    no(
+      'removing an exposed name an override reaches is refused as dangling',
+      tree({ uSet: set(op('set', { at: './(exposed tip)', key: 'label', value: 'x' })) }),
+      [{ op: 'unset', at: ['defs', 'd', 'r'], key: 'exposes' }],
+      ['repr.patch.dangling'],
+    ),
+    no(
+      'renaming an exposed name’s key an override reaches is refused as dangling',
+      tree({ uSet: set(op('set', { at: './(exposed tip)', key: 'label', value: 'x' })) }),
       [{ op: 'set', at: ['defs', 'd', 'r'], key: 'exposes', value: { top: at('./g/b') } }],
       ['repr.patch.dangling'],
     ),
@@ -499,6 +618,19 @@ export function defsCases(): PatchCase[] {
           at: ['h', 'u'],
           key: 'set',
           value: set(op('insert', { parent: '.', last: true, node: group('z', { target: at('../../u') }) })),
+        },
+      ],
+      ['repr.schema.def.outward'],
+    ),
+    no(
+      'a relative ref in a nested use’s override value leaving its instance is outward, inside a body too',
+      tree(),
+      [
+        {
+          op: 'set',
+          at: ['defs', 'e', 's', 'x'],
+          key: 'set',
+          value: set(op('set', { at: './g', key: 'target', value: at('../..') })),
         },
       ],
       ['repr.schema.def.outward'],

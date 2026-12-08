@@ -153,7 +153,15 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
           validate,
         );
         const said = new Set(found.map((i) => `${i.code}\u0000${(i.path ?? []).join('/')}`));
-        for (const i of again) if (!said.has(`${i.code}\u0000${(i.path ?? []).join('/')}`)) found.push(i);
+        // an override address whose exposed name is gone is integrity's to judge: dangling, as D5 names it
+        const dangling = again.some((i) => i.code === 'repr.schema.def.surface')
+          ? defs.danglingOverrides(after, changes, stepPath)
+          : undefined;
+        for (const i of again) {
+          const at = (i.path ?? []).join('/');
+          if (i.code === 'repr.schema.def.surface' && dangling?.has(at)) continue;
+          if (!said.has(`${i.code}\u0000${at}`)) found.push(i);
+        }
       }
       if (hasErrors(found)) return refuse(...found);
       issues.push(...found);

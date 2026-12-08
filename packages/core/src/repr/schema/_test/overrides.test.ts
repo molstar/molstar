@@ -227,7 +227,7 @@ describe('repr/schema: what a set inserts and replaces', () => {
 });
 
 describe('repr/schema: a set’s values read in its body', () => {
-  it('holes by the enclosing def, relative refs kept inside the body, none outside a body', () => {
+  it('holes by the enclosing def, none outside a body; relative refs kept inside the instance, inside a body too', () => {
     const v = (value: unknown, params: Record<string, unknown> = {}) =>
       at(
         validate(
@@ -246,7 +246,9 @@ describe('repr/schema: a set’s values read in its body', () => {
     const P = 'children.0.children.1.children.0.children.0.params.set.children.0.params.value';
     expect(v(hole('s'), { s: { type: 'number' } })).toEqual([]);
     expect(v(hole('nope'))).toEqual([`repr.schema.def.hole_unknown ${P}.args.0`]);
-    expect(v(address('../..'))).toEqual([]);
+    // a relative ref in a set value stays inside the instance, inside a body too: `..` is the instance's root
+    expect(v(address('..'))).toEqual([]);
+    expect(v(address('../..'))).toEqual([`repr.schema.def.outward ${P}`]);
     expect(v(address('../../..'))).toEqual([`repr.schema.def.outward ${P}`]);
     expect(
       at(validate(Lab, doc([g], use('u', 'g', { set: set(op('set', { at: './c', key: 'any', value: hole('s') })) })))),

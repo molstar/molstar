@@ -37,12 +37,14 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   `<language id>.override`): a use's `set`, a stored patch with no `base` or `result` whose `at` and `parent` are
   relative to the instance's root (`.`, `./a/b`) and may end in one exposed step (`./x/(<exposed> n)`).
   `overrideFromNode` reads it, an exposed step resolved to its ids by a lookup before the op applies, so an applied op
-  never targets a form; `applyOverride` applies it to an instance, normalized and validated, with no link integrity (the
-  instance is part of no tree). A malformed address (from the root, `..`, `/*`, a form other than one exposed step last)
-  is `repr.patch.op` at its path, as validation says it; an op whose exposed step names nothing is left out
-  (`repr.patch.target` at `applyOverride`). Normalization, validation, the ref pass and the codecs resolve
-  `<id>.override` with no registration. Why: an override list is a list of ops, with the patch work's refusals and
-  inverses; addresses from the instance let one `set` mean the same at every use.
+  never targets a form; `applyOverride` applies it to an instance, normalized and validated, all or nothing, with link
+  integrity relaxed: `allowDangling` and `allowRebind` set and their issues dropped (the instance is part of no tree, so
+  its refs name nodes of the tree it is placed in, judged by that tree's apply through the use). A malformed address
+  (from the root, `..`, `/*`, a form other than one exposed step last) is `repr.patch.op` at its path, as validation
+  says it; an op whose exposed step names nothing is left out (`repr.patch.target` at `applyOverride`). Normalization,
+  validation, the ref pass and the codecs resolve `<id>.override` with no registration. Why: an override list is a list
+  of ops, with the patch work's refusals and inverses; addresses from the instance let one `set` mean the same at every
+  use.
 - **`set-rows`** (`{ at, key, where?, path?, rows, values }`, `patch/rows.ts`) writes some rows of a column, its length
   kept: the column at `key`, or with `path` one inside its value (a table's or record's, through records and lists,
   never a node; `valueAtPath`, the one path walker of `repr`); `rows` a range `{ from, count }` or sorted unique
@@ -168,25 +170,28 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     skeleton, its `set` applied, on the surface only (schema.md); an exposed step after a use names by the name; a use's
     override addresses (`at`, `parent`) name in its instance. They are held with the def's referrers (the uses in the
     ref index, then the uses of the defs whose bodies hold those, to `maxNesting` levels), so an edit of a def reaches
-    them through its uses, never by a walk of the tree. Why: a ref from outside names what the use's def promises, and
-    an edit of a def must not break a use no op touched.
+    them through its uses, never by a walk of the tree (the revision's ref index, built once when absent, is the one
+    read of it). Why: a ref from outside names what the use's def promises, and an edit of a def must not break a use no
+    op touched.
     - Judged, the old root against the new, for the uses an edit of a def reaches and the uses whose keys changed, and
       for each ref through a use the patch wrote or that sits under an address it changed: one that named a node and
-      names none is dangling, one written must name one; one off the surface is `repr.schema.def.surface`, an error
-      `allowDangling` never relaxes; one naming another node is rebound. A ref is read level by level, a level an
-      instance: its anchor the written node (a body's, or a nested use) its ids end at, then an override's own ids; the
-      same ref names the same anchors by lineage.
-    - Removing or renaming an exposed name a ref or an override reaches, or removing its node, is refused as dangling
-      (the map's own ref dangles too); a name nothing reaches goes freely.
+      names none is dangling (one that was off the surface too), one written must name one; one now off the surface is
+      `repr.schema.def.surface`, an error `allowDangling` never relaxes; one naming another node is rebound, an override
+      address too (`repr.patch.rebound` unless `allowRebind`); one off the surface that a new exposure puts on it names
+      the same node, not another. Identity is lineage, as above, read through the instances (`schema/trace.ts`).
+    - Removing or renaming an exposed name a ref or an override reaches, or removing its node, is refused as dangling,
+      `repr.patch.dangling` (the map's own ref dangles too; re-validation leaves an override's to it, never
+      `repr.schema.def.surface`); a name nothing reaches goes freely.
     - Removing a def in use dangles its uses' `def`; renaming it rewrites them (refs follow moves).
-    - A rename or a move inside a body rewrites, in the same patch and op by op, each override address and each ref
-      through a use that named what moved, transitively: read in the instance before the move, found again after it by
-      where each level's anchor is written; a name follows by its map. One whose node is removed or leaves the body is
-      not rewritten: it dangles. Why: uses keep naming what a def's author renames.
+    - A rename or a move inside a body rewrites, in the same patch and op by op, each override address, each ref through
+      a use and each relative ref in a use's overrides that named what moved, transitively: read in the instance before
+      the move, found again after it; a relative one printed again from the node its op writes now. A name follows by
+      its map. One whose node is removed or leaves the body is not rewritten: it dangles. Why: uses keep naming what a
+      def's author renames.
     - An address a def resolver answers names its def: a tree node appearing there is rebound unless `allowRebind`.
     - A relative ref in an override's value or embedded node names from the node the op writes, inside the instance (the
-      use's address, then the op's ids): through the use. In a use outside every body one leaving the instance is
-      `repr.schema.def.outward` (validation); inside a body, the body's root bounds it.
+      use's address, then the op's ids): through the use. One leaving the instance is `repr.schema.def.outward`
+      (validation), inside a body or not. Why: the instance is what the op writes into.
     - **Re-validation**: the uses an edit of a def reaches, transitively, are checked whole as validation checks a use
       (its arguments, its `set`'s surface, its parent rule by its def root's kind), and a def whose `parameters` changed
       has its body checked again (its holes); each in both roots, only what the edit made wrong refusing it. Why: an
