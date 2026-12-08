@@ -308,3 +308,28 @@ describe('repr/patch: the remark op through diff and merge', () => {
     expect(conflicts).toBeGreaterThan(0);
   });
 });
+
+describe('repr/patch: remarks inside a remark’s data', () => {
+  it('a remark op changing them is a change, diff finds it, the inverse undoes it', () => {
+    const withData = (text: string): Node => ({
+      kind: 'doc',
+      children: [
+        {
+          kind: 'item',
+          id: 'b',
+          remarks: [{ type: 'ed', at: 'head', data: { n: { kind: 'q', remarks: [comment(text)] } } }],
+        },
+      ],
+    });
+    const a = withData('i');
+    const b = withData('j');
+    const r = applyPatch(a, { ops: [{ op: 'remark', at: ['b'], remarks: b.children![0].remarks! }] });
+    expect(r.ok && r.changed).toBe(true);
+    if (!r.ok) return;
+    expect(r.revision).toBe(revisionOf(b));
+    expect(r.changes.remarks).toEqual([{ at: ['b'] }]);
+    const back = applyPatch(r.root, r.inverse!);
+    expect(back.ok && back.revision).toBe(revisionOf(a));
+    expect(diff(a, b).ops).toEqual([{ op: 'remark', at: ['b'], remarks: b.children![0].remarks }]);
+  });
+});
