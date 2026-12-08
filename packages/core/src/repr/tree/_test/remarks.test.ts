@@ -182,6 +182,8 @@ describe('repr/tree: the remark hash and revisions', () => {
     expect(sameRevision(a, tree({ slot: [note('r')] }).params!)).toBe(true);
     expect(sameRevision([1, 'x'], [1, 'x'])).toBe(true);
     expect(sameRevision(1, 2)).toBe(false);
+    expect(sameRevision(0, -0)).toBe(false);
+    expect(sameRevision(Number.NaN, Number.NaN)).toBe(true);
     expect(sameRevision(undefined, undefined)).toBe(true);
   });
 });

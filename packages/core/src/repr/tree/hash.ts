@@ -86,7 +86,8 @@ export function revisionOf(root: Node): string {
  * a change).
  */
 export function sameRevision(a: Value | undefined, b: Value | undefined): boolean {
-  if (a === b) return true;
+  // `Object.is`, as `valuesEqual`: `0` is not `-0`
+  if (Object.is(a, b)) return true;
   if (isNode(a) && isNode(b)) return hashNode(a) === hashNode(b) && RemarkCache.get(a) === RemarkCache.get(b);
   return valuesEqual(a, b) && valueRemarks(a) === valueRemarks(b);
 }
