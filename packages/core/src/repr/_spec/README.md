@@ -470,22 +470,31 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   changes by `replace`.
 - **`set-rows`** (`{ at, key, where?, path?, rows, values }`, `patch/rows.ts`) writes some rows of a column, its length
   kept: the column at `key`, or with `path` one inside its value (a table's or record's, through records and lists,
-  never a node); `rows` a range `{ from, count }` or sorted unique `{ rows: Int32Array }`; `values` one a row in their
-  order, a column of the column's element type. A category takes a category's values and its dictionary is made
-  canonical again (O(rows of the column)); written floats' NaN is the canonical NaN. `repr.patch.rows`: no column there,
-  another element type, a row out of the column, rows not sorted and unique, values of another length; malformed rows, a
-  path or values not a column (without a language) `repr.patch.op`. A length change, or another element type, is a `set`
-  of the whole column. Why: a few rows of a large column travel as those rows, and their inverse as the rows
+  never a node; `valueAtPath`, the one path walker of `repr`); `rows` a range `{ from, count }` or sorted unique
+  `{ rows: Int32Array }`; `values` one a row in their order, a column of the column's element type (with a language, a
+  plain list the column declared at the path types). A category takes a category's values (every code in its dictionary
+  or -1); written floats' NaN is the canonical NaN. `repr.patch.rows`: no column there, another element type, a row out
+  of the column, rows not sorted and unique, values of another length, a category code out of its dictionary, a list
+  that does not fit the declared column; malformed rows, a path, or values not a column where no declared column types a
+  list (without a language, or under a union or `any`) `repr.patch.op`. A length change, or another element type, is a
+  `set` of the whole column. Why: a few rows of a large column travel as those rows, and their inverse as the rows
   overwritten. Its inverse is a `set-rows` at the same rows with the values it overwrote. A `set-rows` whose rows
-  already hold its values (by bytes, NaN canonical: -0 is not 0) is a no-op: no copy, no inverse.
+  already hold its values is a no-op (no copy, no inverse): a numeric column by bytes (NaN canonical: -0 is not 0), a
+  category by its strings.
+  - **Categories are canonical** (Values): `set-rows` assumes it. A column built with `new CategoryColumn` with unused
+    or repeated dictionary entries is misuse: its no-op test and its inverse read strings, so the inverse gives the
+    values back but not the hash.
   - **Copy once a patch**: the first `set-rows` of a patch on a column copies it into the draft (the tree never mutates
-    a column it owns); its later ones write that copy. The copy stays out of the caches until it is the tree's: a
-    `finalize` of its node or above (a `replace` or `remove` above it, a move's height check, the end), or a `set` or
-    `unset` of its key, seals it (the op reads it whole, hashes or keeps it), and a later `set-rows` copies again. Why:
-    hashes are cached per column object, and one taken before a write would stay wrong for good.
-  - **Cost**: an apply pays a copy, the new column's hash, and a compare only when the hashes agree (`changes()`): 1,000
-    rows into a 10^7-row float32 column, dense or sparse, about 23 ms (a copy 1 ms, a hash 22 ms, a compare 39 ms),
-    against 22–36 ms for a whole `set` of the same rows plus the writer's copy (`rows.heavy.test.ts`).
+    a column it owns), held with where it is; its later ones write that copy in place (a category's new strings at the
+    end of its dictionary). The copy stays out of the caches until it is the tree's: a `finalize` of its node or above
+    (a `replace` or `remove` above it, the end), or a `set` or `unset` of its key, seals it (the op reads it whole,
+    hashes or keeps it), a category made canonical then, once (O(rows of the column)), and a later `set-rows` copies
+    again. A move's height check reads the draft without sealing. Why: hashes are cached per column object, and one
+    taken before a write would stay wrong for good.
+  - **Cost**: an apply pays one copy and the new column's hash; the compare only when the hashes agree (`changes()`).
+    1,000 rows into a 10^7-row float32 column, dense or sparse, about 23.5 ms (a copy 1–3 ms, a hash 22 ms), against
+    22–36 ms for a whole `set` of the same rows plus the writer's copy; a 10^7-row category about 30 ms for one write or
+    ten in a patch (`rows.heavy.test.ts`, which counts one whole-column copy and one hash).
 - **All or nothing** (`patch/work.ts`): a draft over the root holds the nodes along the touched paths, each knowing its
   origin (the old root's node and address, or made). Every op is checked whole before it changes anything, and the first
   refused op refuses the patch: the caller's root is never touched. `finalize` shares every untouched subtree. Bounds:
@@ -555,9 +564,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   - **Validation** (`validateChanges` in `repr/schema`, on the net `Changes`): a made node whole (its subtree, kept
     children under a changed kind included, its parent rule, a root's kind); a node whose params changed, for the
     changed keys and that no unset key is required (a key `set-rows` alone changed: its written rows only, never the
-    whole column, a category's missing values by row; a table's key column, the whole table); a moved node, for its
-    parent rule; a changed child list, for the uniqueness of the ids the change brought. A path copy is checked for
-    nothing, so an error present before is never reported again and only what the patch introduced refuses it.
+    whole column, a category's missing values by row; a table's key column, or a column no declaration types at its path
+    (a union, `any`), the whole value, as a `set` of it); a moved node, for its parent rule; a changed child list, for
+    the uniqueness of the ids the change brought. A path copy is checked for nothing, so an error present before is
+    never reported again and only what the patch introduced refuses it.
   - **Link integrity**, the old root against the new, never op by op, with or without a language (without one, of atoms
     only: setting a dangling atom is refused unless `allowDangling`). Read through the apply's index: the refs the ops
     wrote, made or rewrote, and the old root's under an address the patch changed (removed, made, moved from or to). A
@@ -702,8 +712,11 @@ reports the time against hashing both trees and a pair with remarks, unasserted)
 child index; no change decided by revision at each site. Refs as atoms, with and without a language: normalization and
 the codecs' plain refs, the index, rewrites (custom data, `any`, data forms' args) and their inverses, link integrity
 and merge. `set-rows`: its conformance cases, copy once (hashed and compared between ops), the no-op, normalization,
-validation of the written rows, `ColumnRows`, its patch tree through every codec, and 1,000 rows into a 10^7-row column
-(heavy, against a copy, a hash and a compare of the column; 10^4 rows quick). Merge: its laws as seeded property tests
-(`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without conflicts up to one-side
-siblings' order, every `partial` valid; by revision over trees with remarks), every conflict kind both ways round,
-dependents, placement, orders, `invalid`, a rebase, and its result consumed by `applyPatch` and `diff`.
+validation of the written rows, `ColumnRows`, its patch tree through every codec (CBOR included), and 1,000 rows into a
+10^7-row column (heavy: a copy and a hash with a margin, copies and hashes counted, a category's ten writes within 1.5
+times one; 10^4 rows quick, copies counted across writes, a set of another key and a move); its cases with a remove, a
+move, a rename a ref in the key follows, a remark into the key, and one column object at two places. Merge: its laws as
+seeded property tests (`merge3(b, x, b)` and `merge3(b, x, x)` are `x`, `merge3(b, b, y)` is `y`, symmetry without
+conflicts up to one-side siblings' order, every `partial` valid; by revision over trees with remarks), every conflict
+kind both ways round, dependents, placement, orders, `invalid`, a rebase, and its result consumed by `applyPatch` and
+`diff`.
