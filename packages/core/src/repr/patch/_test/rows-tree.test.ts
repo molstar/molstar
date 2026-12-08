@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { Codec } from '../../codec/index.js';
+import { cborCodec } from '../../codecs/cbor/index.js';
 import { JsonCodec } from '../../codecs/json/index.js';
 import { MsgPackCodec } from '../../codecs/msgpack/index.js';
 import { SexprCodec } from '../../codecs/sexpr/index.js';
@@ -46,7 +47,7 @@ const ops: SetRowsOp[] = [
   { op: 'set-rows', at: ['a'], key: 'pos', rows: { from: 0, count: 2 }, values: [1, null] },
 ];
 const patch: Patch = { ops, base: '0'.repeat(32), result: 'f'.repeat(32) };
-const codecs: Codec[] = [JsonCodec, SexprCodec, MsgPackCodec];
+const codecs: Codec[] = [JsonCodec, SexprCodec, MsgPackCodec, cborCodec()];
 
 describe('repr/patch: set-rows as a tree', () => {
   it('lays a set-rows out by its rows, valid in the patch languages', () => {
