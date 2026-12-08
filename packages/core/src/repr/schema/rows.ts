@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The declarations a `set-rows` writes against (_spec/README.md "Patches", set-rows): the column's type at a path
+// The declarations a `set-rows` writes against (_spec/patches.md "Patches", set-rows): the column's type at a path
 // inside a param's value, and what validating the written rows reads of it, never the whole column.
 
 import { CategoryColumn, type Column, isColumn, own, type Value } from '../tree/index.js';

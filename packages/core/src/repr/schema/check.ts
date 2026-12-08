@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A language's own consistency (_spec/README.md "Schema"): `defineLanguage` throws on its issues, a broken description
+// A language's own consistency (_spec/schema.md "Schema"): `defineLanguage` throws on its issues, a broken description
 // written in code being a programmer error. Each issue carries the address of what it is about in the description
 // (`/sequence/alphabet`: a kind, then its params by name).
 

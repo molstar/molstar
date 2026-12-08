@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Floats in the S-expression (_spec/README.md "Codecs"): each float32 and float64 of a column printed by the
+// Floats in the S-expression (_spec/codecs.md "Codecs"): each float32 and float64 of a column printed by the
 // shortest text that reads back to the same bits; NaN canonical, as `nan`. The people's printing prints them alike.
 
 import { describe, expect, it } from 'vitest';

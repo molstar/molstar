@@ -12,11 +12,12 @@ import { hashNode, revisionOf } from '../../tree/index.js';
 import type { Node } from '../../tree/index.js';
 import { diff } from '../diff.js';
 
-// The remarks' cost to a diff of trees that hold none (_spec/README.md "Identity", "Patches"): `diff` of two 10^5-node
-// revisions, every hash computed (fresh objects), a key set in one leaf of 97 and a tenth of the groups reversed.
-// Measured at the remarks' introduction, the best of 15 runs, three times: 393-397 ms before, 399-410 ms after (within
-// 5 %); again after the review's fixes (see the report). The bound guards a regression with room for a slower machine;
-// the run also reports the diff against hashing both trees and against a pair with a few remarks, not asserted.
+// The remarks' cost to a diff of trees that hold none (_spec/README.md "Identity", patches.md "Patches"): `diff` of two
+// 10^5-node revisions, every hash computed (fresh objects), a key set in one leaf of 97 and a tenth of the groups
+// reversed. Measured at the remarks' introduction, the best of 15 runs, three times: 393-397 ms before, 399-410 ms
+// after (within 5 %); again after the review's fixes (see the report). The bound guards a regression with room for a
+// slower machine; the run also reports the diff against hashing both trees and against a pair with a few remarks, not
+// asserted.
 
 const BoundMs = 1000;
 

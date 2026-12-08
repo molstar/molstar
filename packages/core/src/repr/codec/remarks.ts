@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A node's `remarks` key as JSON and MessagePack spell it (_spec/README.md "Codecs"): a list of
+// A node's `remarks` key as JSON and MessagePack spell it (_spec/codecs.md "Codecs"): a list of
 // `{ type, text?, data?, at }`, `at` as `"head"`, `"tail"`, `{ "key": …, "where"?: … }` or `{ "arg": … }`. The entries
 // are remarks by position, never nodes (`type`, not `kind`); a malformed one is `repr.tree.node.shape` at its path.
 

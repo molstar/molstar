@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The CBOR codec of the tree (`_spec/README.md` "Codecs", CBOR), on `data/cbor`'s encoder and decoder and their tag
+// The CBOR codec of the tree (`_spec/codecs.md` "Codecs", CBOR), on `data/cbor`'s encoder and decoder and their tag
 // hooks. The shape is JSON's and MessagePack's: a node is a map `{ kind, id?, params?, custom?, children?, args?,
 // remarks? }` (keys in that order) under the node tag, a record a map with no tag, a list an array; so a reader with no
 // tag table still sees maps, and `json(cbor(x))` is `json(x)`. CBOR has the atoms MessagePack lacks: NaN, ±Infinity

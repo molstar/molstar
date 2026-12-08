@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The patch between two revisions (_spec/README.md "Patches", Diff). Merkle descent: equal hashes are skipped.
+// The patch between two revisions (_spec/patches.md "Patches", Diff). Merkle descent: equal hashes are skipped.
 // Children are matched by id within a parent; moves within a parent are the fewest that keep the longest run in order
 // (a longest increasing subsequence). Emission, so every place is valid when applied in order: removes, then `b`'s
 // children left to right, each not in the kept run placed after its predecessor in `b`, then the descents into the

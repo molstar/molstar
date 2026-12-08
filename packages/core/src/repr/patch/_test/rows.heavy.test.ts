@@ -12,7 +12,7 @@ import { CategoryColumn, categoryColumn, columnsEqual, hashColumn, type Node, re
 import type { SetRowsOp } from '../patch.js';
 import { applyPatch } from '../apply.js';
 
-// The cost of writing a few rows of a large column (_spec/README.md "Patches", set-rows): `applyPatch` of a `set-rows`
+// The cost of writing a few rows of a large column (_spec/patches.md "Patches", set-rows): `applyPatch` of a `set-rows`
 // of 1,000 rows, dense and sparse, into a 10^7-row float32 column, hashing and comparing included, the old root's
 // revision hashed already (a holder's is). Its budget, the design's: no more than one copy, one hash and one compare of
 // the column. The compare is paid only when the hashes agree (`changes()`), so the bound is a copy and a hash with a

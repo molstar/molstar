@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The S-expression reader (_spec/README.md "Codecs"; the grammar is sexpr.ts's): text to forms, forms to the
+// The S-expression reader (_spec/codecs.md "Codecs"; the grammar is sexpr.ts's): text to forms, forms to the
 // tree. Remarks are read only when asked (`ReadOptions.remarks`), else skipped, the `;` comments and the `(@…)`
 // forms alike.
 

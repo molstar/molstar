@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Validation of what a change introduced (_spec/README.md "Patches", Validation): the made, changed and moved nodes and
-// the child lists a change touched, never the rest of the tree.
+// Validation of what a change introduced (_spec/patches.md "Patches", Validation): the made, changed and moved nodes
+// and the child lists a change touched, never the rest of the tree.
 
 import { type Issue, type Node, own, type TreePath } from '../tree/index.js';
 import { childIndex } from '../tree/select.js';
@@ -40,7 +40,7 @@ const isUnder = (a: readonly string[], prefix: readonly string[]) =>
   a.length >= prefix.length && prefix.every((s, i) => a[i] === s);
 
 /**
- * The issues a change introduced, and only those (_spec/README.md "Patches", Validation). `root` is the new root,
+ * The issues a change introduced, and only those (_spec/patches.md "Patches", Validation). `root` is the new root,
  * `changes` the net difference that made it. A made node is checked whole (its subtree, its parent rule, a root's
  * kind); a node whose params changed, for the changed keys and that no unset key is required; a moved node, for its
  * parent rule; a parent whose child list changed, for the uniqueness of the ids the change brought into it. Nothing

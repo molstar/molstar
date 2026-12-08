@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Relative refs follow moves (_spec/README.md "Patches", Relative refs), a seeded property: random trees holding
+// Relative refs follow moves (_spec/patches.md "Patches", Relative refs), a seeded property: random trees holding
 // relative and absolute refs (in custom data, an `any` param, a list of refs, a data form's args, and the values of
 // stored patches' ops), a random patch of moves, renames and removes. The oracle walks both trees itself (ids, `..`
 // and `.` read from the ref's text here, no ref index, no resolveRelative): every ref whose holder stays names the

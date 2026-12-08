@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The S-expression printer (_spec/README.md "Codecs"; the grammar is sexpr.ts's): a tree to a layout spec (`Doc`), laid
+// The S-expression printer (_spec/codecs.md "Codecs"; the grammar is sexpr.ts's): a tree to a layout spec (`Doc`), laid
 // out one line when it fits in the width, else one argument a line. Remarks (remarks.ts) print unless `remarks: false`.
 
 import {

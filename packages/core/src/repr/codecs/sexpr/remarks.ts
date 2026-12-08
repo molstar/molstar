@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Where the S-expression printing puts a node's remarks (_spec/README.md "Codecs", Remarks): `head` before the node's
+// Where the S-expression printing puts a node's remarks (_spec/codecs.md "Codecs", Remarks): `head` before the node's
 // form (printed by whoever prints the node), a key's before its keyword (a custom key's inside `:$custom`), an arg's
 // before that positional value, `tail` before the closing bracket. One comment at an anchor prints as `;` lines; a
 // second, a comment with data or without text, and any other remark print as `(@type "text" :key value …)`. An anchor

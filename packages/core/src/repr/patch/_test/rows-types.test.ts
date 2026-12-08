@@ -9,7 +9,7 @@ import type { ColumnRows, Op, RowSet, SetRowsOp } from '../../patch.js';
 import type { ParamChange } from '../../schema/index.js';
 import { categoryColumn } from '../../tree/index.js';
 
-// The types of `set-rows` (_spec/README.md "Patches"): the op, its rows as a value, and what it wrote in `Changes`.
+// The types of `set-rows` (_spec/patches.md "Patches"): the op, its rows as a value, and what it wrote in `Changes`.
 
 describe('repr/patch: the set-rows types', () => {
   it('an op of the patch, dense or sparse, its values a column or a plain list', () => {

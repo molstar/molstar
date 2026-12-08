@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The patch's plain helpers on addresses and values (_spec/README.md "Patches"): prefixes of addresses, a value's
+// The patch's plain helpers on addresses and values (_spec/patches.md "Patches"): prefixes of addresses, a value's
 // nesting (the depth bound), and a value with one leaf set (a ref rewritten). No draft, so every patch file imports
 // them without a cycle.
 

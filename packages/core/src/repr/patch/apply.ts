@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Applying a patch (_spec/README.md "Patches", Applying), in order: the checks (result, then base); the ops, all or
+// Applying a patch (_spec/patches.md "Patches", Applying), in order: the checks (result, then base); the ops, all or
 // nothing, by structural sharing; normalization of what they made; refs following a move or a rename; validation of
 // what changed, by how each object came to be; link integrity, the old root against the new; the language's
 // validators; the result check. The caller's root is never touched.

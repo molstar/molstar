@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A param type as people read it (_spec/README.md "Validation"): the names and hints an issue's message gives.
+// A param type as people read it (_spec/schema.md "Validation"): the names and hints an issue's message gives.
 
 import type { ColumnSpec, ParamType, RefType } from './language.js';
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The three-way merge (_spec/README.md "Merge"). Both sides are diffed from the base and each change is keyed
+// The three-way merge (_spec/merge.md "Merge"). Both sides are diffed from the base and each change is keyed
 // by the node it touches, an address in the base (diff infers no move across parents and no rename, so every address it
 // writes is one). Changes to different nodes, to different keys of one node, or equal on both sides apply; the rest
 // conflict by the table of seven ops (a node's remark list is one key). Theirs is then applied on ours as one patch under the options, so link integrity

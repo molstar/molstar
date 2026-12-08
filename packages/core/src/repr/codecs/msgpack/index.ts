@@ -5,7 +5,7 @@
  */
 
 // @molstar/core/repr/codecs/msgpack: the MessagePack codec of the tree, and its column extensions as a decoder hook for
-// a plain value (_spec/README.md "Codecs").
+// a plain value (_spec/codecs.md "Codecs").
 
 export {
   decodeMsgPackTree,

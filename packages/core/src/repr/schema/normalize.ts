@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Normalization on read (_spec/README.md "Normalization"): a codec
+// Normalization on read (_spec/schema.md "Normalization"): a codec
 // decodes a column as a plain array, and normalizing turns every value of a `column` param (a table's declared columns
 // among them) into its declared typed array. Equality, hashing and printing are defined on normalized trees. The read
 // pipeline is decode, migrate, then validate and normalize (`validateAndNormalize`). Unchanged subtrees are shared:
@@ -237,7 +237,7 @@ export function validateAndNormalize(
  * declared plain `ref` params: each container (a params record, a table, a list, a data form's args) with the keys or
  * indices that hold one. A codec writes a column there as a plain array and an address atom as its text (normalization
  * types both on read), and tags every other one (`$column`, `$addr`), so one in `custom`, an `any` param or an
- * undeclared table column comes back typed (_spec/README.md "Codecs"). An atom in a union is plain only where the union
+ * undeclared table column comes back typed (_spec/codecs.md "Codecs"). An atom in a union is plain only where the union
  * reads its text back as a plain ref; a container an untyped place reaches too (one object shared) has no plain place.
  */
 export type ColumnPlaces = WeakMap<object, Set<string | number>>;

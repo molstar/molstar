@@ -23,7 +23,7 @@ import { validate } from '../../schema/index.js';
 import { categoryColumn, type Node, revisionOf } from '../../tree/index.js';
 import { PatchConformanceLanguage } from '../conformance.js';
 
-// The patch tree of `set-rows` (_spec/README.md "Patches", The patch as a tree): `(set-rows :at … :key … :from …
+// The patch tree of `set-rows` (_spec/patches.md "Patches", The patch as a tree): `(set-rows :at … :key … :from …
 // :count … :values …)` or `:rows (:$column int32 …)`, read back by `patchFromNode` through every codec.
 
 const ops: SetRowsOp[] = [

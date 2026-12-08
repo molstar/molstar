@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The patches' conformance cases of relative refs (_spec/README.md "Patches", Refs follow a move or a rename), part of
+// The patches' conformance cases of relative refs (_spec/patches.md "Patches", Refs follow a move or a rename), part of
 // `PatchCases`: a relative ref names a node from its holder; one whose holder and target move together is unchanged,
 // one whose holder or target moves apart is rewritten from the holder's place to the target's, kept relative; link
 // integrity reads it through its resolution. Each with and without a language; the expected refs are written by hand.

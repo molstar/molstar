@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Remarks kept (_spec/README.md "The tree", "Patches"): every path that rebuilds a node keeps them. A seeded tree with
-// remarks at every anchor on every node, on a slot's node and on a data form, goes through each codec, `normalize`, `applyPatch`
-// of each op kind (with and without a language), `diff` and apply, and `merge3`; each result is compared by both
-// hashes with the same edit made by hand (object spreads, which keep every field).
+// Remarks kept (_spec/README.md "The tree", patches.md "Patches"): every path that rebuilds a node keeps them. A seeded
+// tree with remarks at every anchor on every node, on a slot's node and on a data form, goes through each codec,
+// `normalize`, `applyPatch` of each op kind (with and without a language), `diff` and apply, and `merge3`; each result
+// is compared by both hashes with the same edit made by hand (object spreads, which keep every field).
 
 import { describe, expect, it } from 'vitest';
 import { createBuilder } from '../../builder/index.js';

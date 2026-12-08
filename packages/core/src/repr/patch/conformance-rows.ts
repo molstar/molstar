@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The patches' conformance cases of `set-rows` (_spec/README.md "Patches", set-rows), part of `PatchCases`: every
+// The patches' conformance cases of `set-rows` (_spec/patches.md "Patches", set-rows), part of `PatchCases`: every
 // element type, dense and sparse rows, a column in a table, in a record and in custom data, several writes of one
 // column in a patch, a whole `set` before and after, and every refusal; each case's inverse is checked by the suite.
 

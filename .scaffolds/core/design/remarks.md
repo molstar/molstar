@@ -166,5 +166,5 @@ S-expression reads comments) and [change classes](change-classes.md) (the `remar
 |---|---|
 | A remark, its anchors (kept as written, printed at the tail when gone), on any node, never validated | repr › The tree |
 | The meaning hash skips remarks; the remark hash; `revisionOf`; no-change tests by `sameRevision` | repr › Identity |
-| The `remark` op, `Changes.remarks`, diff and merge of remarks | repr › Patches |
-| Remarks in JSON, MessagePack and the S-expression; comments read by the stored codec only | repr › Codecs |
+| The `remark` op, `Changes.remarks`, diff and merge of remarks | repr-patches › Patches |
+| Remarks in JSON, MessagePack and the S-expression; comments read by the stored codec only | repr-codecs › Codecs |

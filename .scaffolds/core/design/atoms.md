@@ -219,7 +219,7 @@ after `0x1a`; bytes as `bin`), the units hook, `ref` slots and their rewriting.
 |---|---|
 | The four atoms, their classes and constructors | repr › Values |
 | Their hash prefixes; a tree without them keeps its hash | repr › Identity |
-| The two text dialects and their words | repr › Atoms' spelling |
-| `symbol`, `quantity`, `bytes` param types; a `ref` normalized to an address atom | repr › Schema |
-| Address atoms anywhere are refs; strings never | repr › Patches |
-| JSON's `$sym`, `$q`, `$addr`, `$bytes`; the text's tagged forms; MessagePack's `0x1b`–`0x1d` and `bin` | repr › Codecs |
+| The two text dialects and their words | repr-codecs › Atoms' spelling |
+| `symbol`, `quantity`, `bytes` param types; a `ref` normalized to an address atom | repr-schema › Schema |
+| Address atoms anywhere are refs; strings never | repr-patches › Patches |
+| JSON's `$sym`, `$q`, `$addr`, `$bytes`; the text's tagged forms; MessagePack's `0x1b`–`0x1d` and `bin` | repr-codecs › Codecs |

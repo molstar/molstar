@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The JSON encoding of the tree (_spec/README.md "Codecs"; format.md): the default interchange, readable by any tool.
+// The JSON encoding of the tree (_spec/codecs.md "Codecs"; format.md): the default interchange, readable by any tool.
 // A node is `{ kind, id?, params?, custom?, children?, args?, remarks? }` (remarks by position, `type` not `kind`), a list an array, a record an object without `kind`
 // (the keys `kind`, `__proto__` and `$…` are reserved); the atoms JSON lacks are tagged objects,
 // `{ "$number": "NaN" }` (also `Infinity`, `-Infinity`, `-0`) and `{ "$bigint": "123" }`, and the atom objects

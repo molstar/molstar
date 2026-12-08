@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What the draft records for change classes (_spec/README.md "Patches", `Changes`): `reordered`, the parents whose
+// What the draft records for change classes (_spec/patches.md "Patches", `Changes`): `reordered`, the parents whose
 // kept children's relative order changed, and `ParamChange.rewritten`, the keys only a ref rewrite changed, per op
 // sequence.
 

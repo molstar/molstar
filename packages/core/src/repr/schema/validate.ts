@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Validation against a language's description (_spec/README.md "Validation"): every issue, each with a stable code,
+// Validation against a language's description (_spec/schema.md "Validation"): every issue, each with a stable code,
 // its severity, a path, the address where the place has one, and an actionable hint. Messages name only the language's
 // own vocabulary (its kinds, its params, their types); what the spec wrote is said by the place, never in the text.
 // The entry points: a tree, a value, and the member of a union a value is read by; the checks are the checker's.

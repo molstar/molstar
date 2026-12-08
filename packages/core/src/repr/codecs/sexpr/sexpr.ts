@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The S-expression printing of the tree and its reader (_spec/README.md "Codecs"; format.md), in two printings of one
+// The S-expression printing of the tree and its reader (_spec/codecs.md "Codecs"; format.md), in two printings of one
 // grammar: the people's (docs, tests, agents), which elides long columns, and the stored one (`stored`), a document
 // holding every column whole. The reader lowers the same spelling to the same tree: a column in a declared column param
 // (the printer is given the language) prints as a list, any other tagged, `(:$column int32 :values [1 2])`, and an

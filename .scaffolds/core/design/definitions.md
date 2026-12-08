@@ -395,19 +395,19 @@ plainness by place. Needs [atoms](atoms.md) (address atoms, relative ones) and s
 | Decision | Where | Lane |
 |---|---|---|
 | Relative addresses: grammar, one base, atoms, resolution, unresolved patterns, no base without an address; the "not read" line removed | repr › Addresses › Relative addresses | RELATIVE |
-| Relative refs in moves and link integrity; a stored patch's `at` absolute | repr › Patches › Refs follow a move or a rename | RELATIVE |
-| The word rule | repr › Atoms' spelling | RELATIVE |
-| Relative text in `$addr`, `0x1d` and CBOR's address tag | repr › Codecs | RELATIVE |
+| Relative refs in moves and link integrity; a stored patch's `at` absolute | repr-patches › Patches › Refs follow a move or a rename | RELATIVE |
+| The word rule | repr-codecs › Atoms' spelling | RELATIVE |
+| Relative text in `$addr`, `0x1d` and CBOR's address tag | repr-codecs › Codecs | RELATIVE |
 | `schema/validate.ts` along its seams, no behaviour change | design-only: a split with no decision of its own | SPLIT-V |
-| Definitions and uses, their kinds, forms and keys named by the language; the body root; a use read as its root's kind; the skeleton and the ops' shapes; the transitive uses; the def resolver in validation; the "No definitions" line removed | repr › Schema › Definitions | DEFS-SCHEMA |
-| Holes, defaults in the declaration, arguments by name, `with` untyped | repr › Schema › Parameters inside a body | DEFS-SCHEMA |
-| The surface, `exposes`, the exposed step and its resolver; refs inside a body | repr › Definitions › The surface | DEFS-SCHEMA |
-| The override patch language; an applied op never targets a form | repr › Patches › Eight ops | DEFS-INTEGRITY |
-| Integrity: refs through a use, name sites, ids a `set` names, removing and renaming a def, re-validation of uses, the resolver's addresses | repr › Patches › Link integrity | DEFS-INTEGRITY |
+| Definitions and uses, their kinds, forms and keys named by the language; the body root; a use read as its root's kind; the skeleton and the ops' shapes; the transitive uses; the def resolver in validation; the "No definitions" line removed | repr-schema › Schema › Definitions | DEFS-SCHEMA |
+| Holes, defaults in the declaration, arguments by name, `with` untyped | repr-schema › Schema › Parameters inside a body | DEFS-SCHEMA |
+| The surface, `exposes`, the exposed step and its resolver; refs inside a body | repr-definitions › Definitions › The surface | DEFS-SCHEMA |
+| The override patch language; an applied op never targets a form | repr-patches › Patches › Eight ops | DEFS-INTEGRITY |
+| Integrity: refs through a use, name sites, ids a `set` names, removing and renaming a def, re-validation of uses, the resolver's addresses | repr-patches › Patches › Link integrity | DEFS-INTEGRITY |
 | A use's `set` one key to merge and diff | design-only: a test DEFS-INTEGRITY writes, no mechanism | DEFS-INTEGRITY |
-| Expansion: the override rule, refs into instances and the exposed table, applying a `set`, bounds, the expanded hash, sharing, the cache, severities | repr › Definitions › Expansion | EXPAND |
-| Change classes from `Changes` alone; `usesOf` | repr › Patches › Change classes | EXPAND |
-| Plainness by place in JSON and the S-expression | repr › Codecs › Where a column is plain and where tagged | EXPAND |
+| Expansion: the override rule, refs into instances and the exposed table, applying a `set`, bounds, the expanded hash, sharing, the cache, severities | repr-definitions › Definitions › Expansion | EXPAND |
+| Change classes from `Changes` alone; `usesOf` | repr-patches › Patches › Change classes | EXPAND |
+| Plainness by place in JSON and the S-expression | repr-codecs › Codecs › Where a column is plain and where tagged | EXPAND |
 | The `repr.def.*` and `repr.schema.def.*` namespaces | repr › repr: the tree core › Issues | DEFS-SCHEMA, EXPAND |
 | The folder table's `def/` row; `patch` ← `def` | repr › repr: the tree core | EXPAND |
 | The `./repr/def` export | design-only: `packages/core/package.json`, the orchestrator's at EXPAND's merge | orchestrator |

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Remarks in the S-expression (_spec/README.md "Codecs", Remarks): printed as `;` runs and `(@type …)` forms, read
+// Remarks in the S-expression (_spec/codecs.md "Codecs", Remarks): printed as `;` runs and `(@type …)` forms, read
 // back as written by a reader asked to (`ReadOptions.remarks`), skipped by the default reader.
 
 import { describe, expect, it } from 'vitest';

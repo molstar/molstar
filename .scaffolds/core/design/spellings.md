@@ -145,6 +145,6 @@ printing are independent lanes.
 
 | Decision | Where |
 |---|---|
-| The CBOR codec: shape, atoms, columns, the tag block, unknown tags, reading | repr › Codecs |
-| `data/cbor`'s encoder and decoder | repr › Codecs |
-| Two printings of the S-expression; the stored one whole and canonical; comments as remarks | repr › Codecs |
+| The CBOR codec: shape, atoms, columns, the tag block, unknown tags, reading | repr-codecs › Codecs |
+| `data/cbor`'s encoder and decoder | repr-codecs › Codecs |
+| Two printings of the S-expression; the stored one whole and canonical; comments as remarks | repr-codecs › Codecs |

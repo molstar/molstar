@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Change classes (_spec/README.md "Patches", Change classes) against an oracle that walks both roots, seeded, with and
+// Change classes (_spec/patches.md "Patches", Change classes) against an oracle that walks both roots, seeded, with and
 // without a language: every addressed node carries its lineage in custom data (`uid`, and `gen` bumped by a replace),
 // so the oracle knows what was made, removed, moved and kept without the draft; it reads the op log only for what the
 // roots cannot say (which keys an op wrote, which rows a `set-rows` wrote). Its trees hold refs in params, in anonymous

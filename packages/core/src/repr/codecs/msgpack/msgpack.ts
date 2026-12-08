@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The MessagePack codec of the tree (`_spec/README.md` "Codecs", MessagePack), on `data/msgpack`'s encoder and
+// The MessagePack codec of the tree (`_spec/codecs.md` "Codecs", MessagePack), on `data/msgpack`'s encoder and
 // decoder and their extension hooks, which it does not change. The shape is the JSON codec's (a node is a map
 // `{ kind, id?, params?, custom?, children?, args?, remarks? }`, a list an array, a record a map without `kind`); what
 // MessagePack lacks is extensions: NaN, the infinities and -0 (`0x10`), a typed column (`0x11`-`0x18`: its elements'
@@ -283,7 +283,7 @@ function columnExtension(type: number, data: Uint8Array): unknown {
  * The codec's column extensions as a decoder hook for a plain value (`decodeMsgPack(bytes, msgPackColumnDecoder)`):
  * `0x10` a special number, `0x11`-`0x18` a typed column, `0x19` a category column, each read as the codec reads it (a
  * view where aligned, else one copy); a payload that does not read throws; any other type is the decoder's
- * `{ type, data }`. Nothing else of the codec: a map stays a map, never a node (`_spec/README.md` "Codecs").
+ * `{ type, data }`. Nothing else of the codec: a map stays a map, never a node (`_spec/codecs.md` "Codecs").
  */
 export const msgPackColumnDecoder: MsgPackExtDecoder = (type, data) => {
   const value = columnExtension(type, data);

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `remark` ops between two trees equal by meaning (_spec/README.md "Patches"): what `diff` emits where only
+// The `remark` ops between two trees equal by meaning (_spec/patches.md "Patches"): what `diff` emits where only
 // remarks differ, and what a `replace` equal by meaning applies instead of making the node anew. Each node whose own
 // list differs gets one op: at its address when it has one (a child with an id), else at its nearest addressed
 // ancestor with the path to it (through a value, or an anonymous child's `['children', i]`). The `remark` op at work
