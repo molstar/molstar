@@ -228,4 +228,4 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     bound `repr.tree.depth_exceeded`. A known tag over content that does not read is `repr.tree.value.tag` at its path;
     `undefined` and the other simple values `repr.tree.value.shape`. Indefinite lengths are read, never written.
   - **For a plain value**: `data/cbor`'s `cborColumnDecoder` and `cborColumnEncoder` read and write the typed-array
-    tags; the block's tags are the codec's.
+    tags, the encoder aligned as the codec writes them (Aligned columns); the block's tags are the codec's.

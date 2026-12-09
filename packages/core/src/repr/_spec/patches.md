@@ -115,10 +115,11 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   structure too.
 - **All or nothing**: every op is checked whole before it changes anything, and the first refused op refuses the patch:
   the caller's root is never touched, and the new root shares every subtree no op touched. Bounds: `maxOps`
-  ([README.md](README.md) "Configuration"; `Infinity` for a diff, so law 1 holds on any diff, `repr.patch.limit`), and
-  depth(parent) + height(node), a value's nesting counted, at most `MaxDepth` (`repr.patch.depth`). On a parent an
-  earlier op touched, a lookup by id (the first of two with one id), a taken id, a place and the addressable check are
-  O(1), so many ops on one wide parent are not quadratic (a splice stays O(fan-out)).
+  ([README.md](README.md) "Configuration"; `Infinity` for a diff, so law 1 (The laws of `diff`) holds on any diff,
+  `repr.patch.limit`), and depth(parent) + height(node), a value's nesting counted, at most `MaxDepth`
+  (`repr.patch.depth`). On a parent an earlier op touched, a lookup by id (the first of two with one id), a taken id, a
+  place and the addressable check are O(1), so many ops on one wide parent are not quadratic (a splice stays
+  O(fan-out)).
 - **The inverse** is each op's inverse against the state just before it, in reverse order, with `base` the new revision
   and `result` the old.
 - **With a language** (`ApplyOptions.language`, slots through `validate.languages`), in order after the ops (refs
@@ -298,7 +299,7 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   made, and the old root of the inverse does not hold it, so the "same place" exception cannot see it), each key it
   writes judged as the old root holds it (a restored step may hold an `at` a move rewrote, so its own dry run is not the
   old root's), and `allowRebind` when it makes again content an old root's ref named (from the inverse's side, a node it
-  made). Law 3 holds with these only: the patch's own allowances are not the inverse's.
+  made). Law 3 (The laws of `diff`) holds with these only: the patch's own allowances are not the inverse's.
 - **Issue paths**: an issue about the spec has the new root's path and address; one about an op the patch tree's
   (`['children', i, 'params', key]`, as `patchToNode` lays it out). Codes: `repr.patch.*` (`PatchIssues`).
 - **`diff(a, b)`** (`patch/diff.ts`): `base` and `result` the two revisions. Merkle descent (equal revisions skipped,
@@ -323,6 +324,11 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     ([README.md](README.md) "Configuration"), the parent is replaced. Why: a longest common subsequence of duplicable
     keys has no O(n log n) form; the bound keeps `diff` near-linear in practice and correct always (a holder sees a
     coarser class for a very wide, much changed list).
+  - **The laws of `diff`**, three, held for any two trees (children without ids, remarks, refs; with a language or
+    none), each a seeded property test: (1) `applyPatch(a, diff(a, b))` gives `b` by revision; (2) `diff(a, a)` has no
+    ops; (3) the inverse of any applied patch, a diff's or not, applied to its result with its `inverseNeeds` only,
+    gives `a` back by revision. Why: a history records revisions and derives patches, so a diff takes one revision
+    exactly to the other and an inverse undoes exactly.
 - **The patch as a tree** (`patch/language.ts`): `patchToNode` lays a patch out as `(patch :base … op …)`, one child per
   op, `at` and `parent` plain address strings, a place as `:after id`, `:first true`, `:last true` or `:index i`, a
   target's `:child i` (both integers from 0), an embedded node a slot; `(remark :at … :path [...] :remarks [...])`, each

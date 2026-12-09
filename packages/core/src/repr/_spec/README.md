@@ -271,27 +271,27 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   remarks skipped and read, a language's data forms), remarks at every place and anchor through both hashes, each codec,
   each op, `diff` and `merge3`, the issue catalog against the sources, and a short seeded fuzz of the readers. Patches:
   the conformance suite (index places and `child`, their inverses and refusals among its cases), net `Changes`, sharing,
-  the patch tree's round trip, diff's three laws and merge's laws as seeded property tests (children without ids in both
-  generators), index ops against an oracle that edits the lists by hand, refs as atoms with and without a language,
-  `set-rows` (copy once, the no-op, 10^4 rows), no empty list left (`empty-lists.test.ts`), and change classes (the
-  sequences that must land in one class; a few oracle seeds). Definitions: every misuse of a def, a use, a hole and an
-  override by code and address; the surface, exposed names and refs through uses; the placed-value bound at its exact
-  edge; the instance skeleton's id dry run against `applyPatch` as a seeded property; overrides applied with exposed
-  steps; link integrity through uses by the patch conformance suite (every case with its inverse) and a seeded property
-  against an oracle that expands by uid; re-validation reading the uses only; a use's `def` by a plain address only, an
-  unresolved use's override addresses by form, and an exposed step ending an address. Expansion: holes, defaults,
-  chains, overrides inner to outer, a use's params and custom data over the root's, sharing, the cache's hits and
-  rebuilds, the exposed table, every issue by code; each value bound at its exact edge (a wide list or record alone);
-  and `expand` against an oracle that copies every use, as a seeded property; validation's and expansion's counts equal
-  at the bound in every shape; each value read once an object (a call count or object identity per memo, a 40-times
-  doubling refused at once); issues at the nearest addressed node; and the module layers' one-way imports. The last
-  read: every def bounded, used or not, at the def; a def counted before it is keyed, at the same edge as validation; a
-  language with no definitions bounded alike; relative refs with no holder by content kind (a slot's node, an id-less
-  node, a data form's args, a node an override writes), never in a stored patch's ops (a copied patch language too), and
-  a patch writing one, with and without a language; untyped values validated once an object (a read count, a 2^40
-  doubling at once). Record kinds: `checkLanguage`'s refusals; both spellings at every key through validation,
-  expansion, link integrity and the placed bound (`conformance-records.ts`); a record-kind node held at many places read
-  once an object.
+  the patch tree's round trip, diff's three laws ([patches.md](patches.md) "Patches", The laws of `diff`) and merge's
+  laws as seeded property tests (children without ids in both generators), index ops against an oracle that edits the
+  lists by hand, refs as atoms with and without a language, `set-rows` (copy once, the no-op, 10^4 rows), no empty list
+  left (`empty-lists.test.ts`), and change classes (the sequences that must land in one class; a few oracle seeds).
+  Definitions: every misuse of a def, a use, a hole and an override by code and address; the surface, exposed names and
+  refs through uses; the placed-value bound at its exact edge; the instance skeleton's id dry run against `applyPatch`
+  as a seeded property; overrides applied with exposed steps; link integrity through uses by the patch conformance suite
+  (every case with its inverse) and a seeded property against an oracle that expands by uid; re-validation reading the
+  uses only; a use's `def` by a plain address only, an unresolved use's override addresses by form, and an exposed step
+  ending an address. Expansion: holes, defaults, chains, overrides inner to outer, a use's params and custom data over
+  the root's, sharing, the cache's hits and rebuilds, the exposed table, every issue by code; each value bound at its
+  exact edge (a wide list or record alone); and `expand` against an oracle that copies every use, as a seeded property;
+  validation's and expansion's counts equal at the bound in every shape; each value read once an object (a call count or
+  object identity per memo, a 40-times doubling refused at once); issues at the nearest addressed node; and the module
+  layers' one-way imports. The last read: every def bounded, used or not, at the def; a def counted before it is keyed,
+  at the same edge as validation; a language with no definitions bounded alike; relative refs with no holder by content
+  kind (a slot's node, an id-less node, a data form's args, a node an override writes), never in a stored patch's ops (a
+  copied patch language too), and a patch writing one, with and without a language; untyped values validated once an
+  object (a read count, a 2^40 doubling at once). Record kinds: `checkLanguage`'s refusals; both spellings at every key
+  through validation, expansion, link integrity and the placed bound (`conformance-records.ts`); a record-kind node held
+  at many places read once an object.
 - **Medium**: the float sweeps whole, the change classes' oracle over 600 seeds and the skeleton's dry run over 30000,
   integrity through uses over 6000, expansion against its oracle at 100× its quick seeds, and the child places' sweeps
   at 100× their quick seeds (`places-diff`, `places-merge`, `places-property`), relative refs following moves at 100×
