@@ -131,6 +131,32 @@ describe("repr/def: an override's values counted before they are read", () => {
   });
 });
 
+describe('repr/def: a def counted before its revision is read', () => {
+  it('refuses a def whose body doubles past the bound without hashing it (its revision reads every place)', () => {
+    // the doubling's bottom list counts its reads: by object it is read a few times, by place 2^16
+    let reads = 0;
+    const bottom = new Proxy([1], {
+      get: (t, p, r) => {
+        if (p === '0') reads++;
+        return Reflect.get(t, p, r);
+      },
+    });
+    const d = n('def', 'd', undefined, n('group', 'r', { any: doubled(16, bottom as Value) }));
+    const t = doc([d], n('group', 'host', undefined, use('u', 'd')));
+    reads = 0;
+    const e = expand(Lab, t, { maxNodes: 1000 });
+    expect(reads).toBeLessThan(10);
+    expect(codes(e)).toEqual(['repr.def.nodes']);
+    expect(e.issues[0].message).toMatch(/^A definition as written places more than 1000 values/);
+  });
+
+  it('refuses at once a def whose body doubles 40 times', () => {
+    const d = n('def', 'd', undefined, n('group', 'r', { any: doubled(40, 1) }));
+    const e = expand(Lab, doc([d], n('group', 'host', undefined, use('u', 'd'))));
+    expect(codes(e)).toEqual(['repr.def.nodes']);
+  });
+});
+
 describe('repr/def: where an issue is said', () => {
   it('at the nearest addressed node: a use in a slot at its holder, one under an id-less node at its ancestor', () => {
     const t = normalize(

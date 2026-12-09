@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ref index across revisions (_spec/patches.md "Patches", Refs): specs of 10,000 refs edited by moves, renames and
+// The ref index across revisions (_spec/patches.md "Patches", Refs are indexed): specs of 10,000 refs edited by moves, renames and
 // one-key sets, each applied to the previous result: what building the old root's index costs against deriving it,
 // what one edit costs with the index derived, with stored patches whose typed `set` reads the root, and with refs
 // spread over many first ids. A move on the first spec rewrites 100 refs and takes about 5 ms, a set about 2 ms; each

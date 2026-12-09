@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A patch is also a tree (_spec/patches.md "Patches", A patch as a tree): kind `patch`, one child per op, laid out by
+// A patch is also a tree (_spec/patches.md "Patches", The patch as a tree): kind `patch`, one child per op, laid out by
 // `patchToNode` the same way for every language. `at` and `parent` are plain address strings (not `ref`: the stored-
 // patch rule walks them, ref-pass.ts), embedded nodes slots of the target language. `patchLanguage(language)` is one
 // object per language, its id the language's with `.patch` after it, so a slot names it; `AnyPatchLanguage` is the

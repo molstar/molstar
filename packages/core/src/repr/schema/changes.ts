@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What a patch changed (_spec/patches.md "Patches", the result): the net difference from an old root to a new one, one
+// What a patch changed (_spec/patches.md "Patches", `Changes`): the net difference from an old root to a new one, one
 // entry a node whatever sequence of ops reached it. Declared here, beside the validation that reads it
 // (`validateChanges`), and re-exported by `repr/patch`, so imports go `tree` ← `schema` ← `patch`.
 

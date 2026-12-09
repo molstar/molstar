@@ -135,6 +135,14 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     const kids = n.children ?? [];
     if (!bodyOf(n))
       c.report('repr.schema.def.body', 'A definition holds one body root, with an id', undefined, 'children');
+    // every def is bounded, used or not: its instance's placed values (_spec/schema.md "Definitions", Placed values
+    // are bounded)
+    else if (sk().def(n) === 'nodes')
+      c.report(
+        'repr.schema.def.nodes',
+        'Its instance places more values (nodes, list items, record fields) than the bound',
+        `at most ${maxNodesOf(d)}`,
+      );
     const params = parametersOf(d, n);
     const address = c.address();
     kids.forEach((k, i) =>
@@ -204,10 +212,12 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
   function scan(v: Value) {
     if (isNode(v)) {
       if (v.kind === d.param) return void hole(AnyType, v);
-      if (v.params) for (const k of Object.keys(v.params)) at(['params', k], () => scan(v.params![k]));
-      if (v.args) v.args.forEach((x, i) => at(['args', i], () => scan(x)));
-      if (v.children) v.children.forEach((x, i) => at(['children', i], () => scan(x)));
-      return;
+      // a node in a value has no address: a relative ref in it has no holder
+      return c.at([], undefined, () => {
+        if (v.params) for (const k of Object.keys(v.params)) at(['params', k], () => scan(v.params![k]));
+        if (v.args) v.args.forEach((x, i) => at(['args', i], () => scan(x)));
+        if (v.children) v.children.forEach((x, i) => at(['children', i], () => scan(x)));
+      });
     }
     if (Array.isArray(v)) return v.forEach((x, i) => at([i], () => scan(x)));
     if (isAddressAtom(v)) return void relativeRef(v);
@@ -216,14 +226,15 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
 
   /**
    * A relative ref inside a body stays inside it; one in a use's overrides' values stays inside its instance, from the
-   * node the op writes, inside a body or not (_spec/schema.md "Parameters inside a body"; _spec/patches.md "Patches",
-   * Link integrity).
+   * node the op writes, inside a body or not (_spec/schema.md "Parameters inside a body", "Definitions": A use's
+   * overrides); elsewhere, in content with no
+   * address, it has no holder (_spec/README.md "Addresses", Relative addresses).
    */
   function relativeRef(v: Value): boolean {
-    // a use's overrides stay inside its instance, inside a body or not (_spec/README.md "Addresses")
     const inst = c.instance();
     const b = inst ? undefined : c.body();
-    const p = b || inst ? addressValue(v) : undefined;
+    if (!b && !inst) return c.holderPlace(v);
+    const p = addressValue(v);
     if (!p || p.up === undefined) return true;
     const holder = c.address();
     const root = inst ? inst.root : b!.rootAddress;
@@ -339,11 +350,12 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     const setValue = role[d.keys.set];
     delete roleSpecs[d.keys.set];
     delete role[d.keys.set];
-    // its `def` by its spelling here, by its place below (a relative one inside a body is refused whatever it names)
+    // its `def` by its spelling here, by its place below (a relative one inside a body is refused whatever it names,
+    // one with no holder said once, there)
     const { [d.keys.def]: defSpec, ...restSpecs } = roleSpecs;
     const { [d.keys.def]: defValue, ...restValues } = role;
     at(['params'], () => {
-      c.inBody(undefined, () =>
+      c.ownPlace(() =>
         c.fields(
           defSpec ? { [d.keys.def]: defSpec } : {},
           defValue !== undefined ? { [d.keys.def]: defValue } : {},
@@ -469,10 +481,10 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
   }
 
   /**
-   * A use's overrides (_spec/schema.md "Parameters inside a body"): the patch and its ops by the override language,
+   * A use's overrides (_spec/schema.md "Definitions", A use's overrides): the patch and its ops by the override language,
    * their values and embedded nodes by this one, each at the node it writes (holes in a body's parameters, relative
-   * refs kept inside the body), their addresses by their form (_spec/definitions.md "The surface", a malformed one
-   * `repr.patch.op`), an instance or none.
+   * refs kept inside the body), their addresses by their form (a malformed one `repr.patch.op`: _spec/definitions.md
+   * "The surface", A `set` on the surface), an instance or none.
    */
   function overrides(
     spec: ParamSpec | undefined,

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The uses a def's edit reaches (_spec/definitions.md "Expansion", `usesOf`; _spec/patches.md "Patches", Change
+// The uses a def's edit reaches (_spec/definitions.md "Expansion", The uses a def's edit reaches; _spec/patches.md "Patches", Change
 // classes): the def's direct referrers found by one walk of the written tree (kept per root), then the transitive walk
 // validation and patching share. A holder maps an edit inside a def, classed at its address, to the instances by them.
 
@@ -55,7 +55,7 @@ function referrersOf(d: DefinitionsSpec, root: Node): ReadonlyMap<string, readon
 }
 
 /**
- * The uses a def's edit reaches (_spec/definitions.md "Expansion", `usesOf`): its uses, a use in a slot by its
+ * The uses a def's edit reaches (_spec/definitions.md "Expansion", The uses a def's edit reaches): its uses, a use in a slot by its
  * holder's address, one under an id-less node by its nearest addressed ancestor's, then each use inside another def's
  * body that def's, through chains and nested exposed paths, bounded by `maxNesting` levels; each once, in the order
  * found.

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The patches' conformance cases of definitions (_spec/patches.md "Patches", Eight ops and Link integrity), part of
+// The patches' conformance cases of definitions (_spec/patches.md "Patches", The override patch language, Link integrity), part of
 // `PatchCases`, in a language of their own (`pcd`, with definitions): a use's override written with each op; removing
 // and renaming a def in use; renaming and moving a body node a use's override or a ref through the use names, directly
 // and through a nested use; removing one; a ref through a use written on and off the surface, and re-judged when the

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The patches' conformance suite (_spec/patches.md "Patches", Tests): cases as data, each with its options, and
+// The patches' conformance suite (_spec/patches.md "Patches", The conformance suite): cases as data, each with its options, and
 // `checkPatches`, which says how an `apply` breaks them. No test framework, as `repr/codec`'s suite: a language's own
 // test runs it with its own cases (a Seq spec's), and expects no failure. Every op and its inverse at the root, in the
 // middle and at the leaves; every refusal by code; normalization, refs following a move, rebinding and dangling refs

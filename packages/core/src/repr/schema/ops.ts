@@ -131,7 +131,7 @@ export function patchKinds(node: ParamType, override = false): Record<string, Ki
   const Key = { type: 'string', required: true, doc: 'The key it sets or unsets.' } as const;
   const embedded = { ...node, required: true, doc: 'The node it inserts or replaces with.' } as Fields[string];
   const op = (doc: string, params: Fields): KindSpec => ({ doc, parents: ['patch'], ids: 'forbidden', params });
-  return {
+  const kinds: Record<string, KindSpec> = {
     patch: {
       doc: 'A patch: its ops in order.',
       parents: [],
@@ -184,7 +184,19 @@ export function patchKinds(node: ParamType, override = false): Record<string, Ki
       values: { type: 'any', required: true, doc: "One value a row, in the rows' order: a column of its type." },
     }),
   };
+  OpKindSets.add(kinds);
+  return kinds;
 }
+
+/** The kinds `patchKinds` made: a patch language's, whatever object holds them. */
+const OpKindSets = new WeakSet<object>();
+
+/**
+ * Whether a language is a patch language (its kinds `patchKinds`'): a relative ref in its ops' content resolves
+ * against the node the op writes, so it has a holder though the content has no address (_spec/README.md "Addresses",
+ * Relative addresses).
+ */
+export const isPatchLanguage = (language: Language): boolean => OpKindSets.has(language.kinds);
 
 /** The suffix of an override patch language's id. */
 export const OverrideSuffix = '.override';

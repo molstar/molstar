@@ -350,7 +350,7 @@ export class Skeletons {
   }
 
   /**
-   * The values a value places (_spec/schema.md "Definitions", The instance skeleton): a node in it as `placed` counts
+   * The values a value places (_spec/schema.md "Definitions", Placed values are bounded): a node in it as `placed` counts
    * it, a use as its instance, a list item or record field one and what it holds (`slots`: a record of slots, its fields
    * not counted); up to one past the bound, or the problem of a use in it with no instance.
    */
@@ -420,7 +420,7 @@ export class Skeletons {
   }
 
   /**
-   * The values placed at a skeleton (_spec/schema.md "Definitions", The instance skeleton): itself, its slots and its children's, a shared
+   * The values placed at a skeleton (_spec/schema.md "Definitions", Placed values are bounded): itself, its slots and its children's, a shared
    * instance once at every place; computed by sums over the distinct nodes, never by materializing, and counting
    * stops one past `maxNodes`.
    */

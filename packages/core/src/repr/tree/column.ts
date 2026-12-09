@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Typed columns (_spec/README.md "Values"; format.md): real data without a per-value cost. A column is a typed array
+// Typed columns (_spec/README.md "Values", Typed columns): real data without a per-value cost. A column is a typed array
 // of one of eight element types, or a dictionary-coded category. Its identity is its element type and its bytes: two
 // columns are equal when both are, and its hash is over them, computed once per column object (a column is never
 // mutated once it is in a tree). A category is kept canonical (its dictionary in the order of first use, no unused

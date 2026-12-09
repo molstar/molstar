@@ -5,7 +5,7 @@
  */
 
 // @molstar/core/repr/schema: languages as data (kinds, parents, typed params including columns and tables, defaults,
-// docs), validation with every issue, normalization on read, and what is generated from a description (_spec/README.md).
+// docs), validation with every issue, normalization on read, and what is generated from a description (_spec/schema.md).
 
 export {
   type CheckLanguageOptions,

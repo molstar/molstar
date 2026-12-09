@@ -310,6 +310,26 @@ describe('repr/schema: relative refs inside a body', () => {
   });
 });
 
+describe('repr/schema: relative refs in content with no address, outside every body', () => {
+  const { definitions: _, ...plain } = Lab;
+  it('have no holder: a slot’s node, a node in a value, with definitions or without', () => {
+    for (const lang of [Lab, plain]) {
+      const v = (host: Node) => at(validate(lang, n('doc', undefined, undefined, host)));
+      // an addressed holder: what it names is link integrity's, not validation's
+      expect(v(n('group', 'h', { target: address('./x'), any: [address('../x')] }))).toEqual([]);
+      expect(v(n('group', 'h', { look: n('group', 'c', { target: address('../x') }) }))).toEqual([
+        'repr.tree.address.relative children.0.params.look.params.target',
+      ]);
+      expect(v(n('group', 'h', { look: n('group', 'c', { any: [address('./x')] }) }))).toEqual([
+        'repr.tree.address.relative children.0.params.look.params.any.0',
+      ]);
+      expect(v(n('group', 'h', { any: [n('group', 'c', { target: address('./x') })] }))).toEqual([
+        'repr.tree.address.relative children.0.params.any.0.params.target',
+      ]);
+    }
+  });
+});
+
 describe('repr/schema: the change validation of definitions', () => {
   const d = n(
     'def',

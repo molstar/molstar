@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A ref's value (_spec/patches.md "Patches", Refs): what a ref names is the node at its id run, the leading ids of its
+// A ref's value (_spec/patches.md "Patches", Refs follow a move or a rename): what a ref names is the node at its id run, the leading ids of its
 // address. Here are its text, the site key that places it in its node, its runs parsed once, and its rewrite when an
 // address prefix moves. A relative ref's runs are its holder's to give (_spec/README.md "Addresses", Relative
 // addresses): resolved against the address of the node whose value holds it, and rewritten when its holder or its

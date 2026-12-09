@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The core's pass over refs (_spec/patches.md "Patches", Refs): a ref is an address atom anywhere (params, custom data,
+// The core's pass over refs (_spec/patches.md "Patches", Refs follow a move or a rename): a ref is an address atom anywhere (params, custom data,
 // `any`, lists, records, data forms' args, tables), with or without a language; and, with a language, an address
 // string in a value it types `ref` (not those with `in`), in params only, inside lists, records, maps, unions (by the
 // member validation would choose), tables, data forms' args and slots. A string anywhere else is never a ref. A stored

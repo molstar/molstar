@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The key order of the S-expression printing (_spec/codecs.md "Codecs", `PrintOptions.order`): as a record holds its
+// The key order of the S-expression printing (_spec/codecs.md "Codecs", S-expressions: Canonical order): as a record holds its
 // keys (`held`, the default), or canonical (`declared`): the keys its place declares in their declared order (a node's
 // params by its kind, a record's fields, a table's columns), then every key nothing declares (custom data, an `any`, an
 // extension's params, all without a language) sorted as the hash sorts them. The printer passes each place's

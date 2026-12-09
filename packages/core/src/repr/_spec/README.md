@@ -5,18 +5,18 @@ on: one node shape, values with identity, languages as data, validation with eve
 a typed builder. Not `@molstar/graphics/repr` (visual representations): `repr` here is a representation of a spec. This
 spec is what is built: rules and their reasons.
 
-| Folder           | What                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------ |
-| `tree/`          | the node, values and typed columns, identity, the atoms' spelling, addresses, issues |
-| `schema/`        | languages as data, `checkLanguage`, validation, normalization, defaults, docs        |
-| `builder/`       | the typed builder's engine                                                           |
-| `codec/`         | the codec interface and its conformance suite; no codec                              |
-| `codecs/json`    | the JSON codec, the default interchange                                              |
-| `codecs/sexpr`   | the S-expression's reader and its two printings: for people and stored               |
-| `codecs/msgpack` | the MessagePack codec, on `data/msgpack`; its column extensions as a decoder hook    |
-| `codecs/cbor`    | the CBOR codec, on `data/cbor` (its typed-array tags are `data/cbor`'s hooks)        |
-| `patch/`         | revisions, patches, diff and merge; the patch language; the conformance suite        |
-| `def/`           | expansion of definitions: the derived tree, its bounds, shared instances, the cache  |
+| Folder           | What                                                                                                                                                                                                              |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tree/`          | the node, values and typed columns, identity, the atoms' spelling, addresses, issues                                                                                                                              |
+| `schema/`        | languages as data, `checkLanguage`, validation, normalization, defaults, docs; definitions and uses validated (the instance skeleton, `exposedResolver`, the override patch language); the ops' shapes, `Changes` |
+| `builder/`       | the typed builder's engine                                                                                                                                                                                        |
+| `codec/`         | the codec interface and its conformance suite; no codec                                                                                                                                                           |
+| `codecs/json`    | the JSON codec, the default interchange                                                                                                                                                                           |
+| `codecs/sexpr`   | the S-expression's reader and its two printings: for people and stored                                                                                                                                            |
+| `codecs/msgpack` | the MessagePack codec, on `data/msgpack`; its column extensions as a decoder hook                                                                                                                                 |
+| `codecs/cbor`    | the CBOR codec, on `data/cbor` (its typed-array tags are `data/cbor`'s hooks)                                                                                                                                     |
+| `patch/`         | revisions, patches, diff and merge; the patch language; the conformance suite                                                                                                                                     |
+| `def/`           | expansion of definitions: the derived tree, its bounds, shared instances, the cache; `usesOf`                                                                                                                     |
 
 **Imports go one way**: `tree` ← `schema` ← `builder`; `tree` ← `schema` ← `patch` ← `def`; `codec` imports `tree` and
 `schema` (the conformance trees are normalized); `codecs/*` import `tree`, `schema` (where a language's declared columns
@@ -25,18 +25,18 @@ sit) and `codec`; `codecs/msgpack` also `data/msgpack` (MessagePack's encoder an
 `util/array`, `util/number`, `util/utf8`, `util/base64`, `data/msgpack` and `data/cbor` are its dependencies). Each
 folder is an entry of the package (`@molstar/core/repr/tree`, …, `@molstar/core/repr/codecs/sexpr`,
 `@molstar/core/repr/def`), exported as `./state` is; `patch/`'s entry is `repr/patch.ts` (as `data/int.ts` is
-`data/int/`'s), reached through the wildcard export, its suite `@molstar/core/repr/patch/conformance`. Why: a codec
-needs no language and the tree needs no codec. `@molstar/io` re-exports MessagePack's encoder and decoder
+`data/int/`'s), the `./repr/patch` export, its suite `@molstar/core/repr/patch/conformance`. Why: a codec needs no
+language and the tree needs no codec. `@molstar/io` re-exports MessagePack's encoder and decoder
 (`@molstar/core/data/msgpack`) and this codec: a reader of JSON's binary twin needs no io dependency.
 
-| File                             | What                                                                                                                 |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| README.md                        | the ground: the tree, values, identity, addresses, issues, the builder, configuration, tests                         |
-| [codecs.md](codecs.md)           | the atoms' spelling (two dialects) and the codecs: their interface and suite, JSON, S-expressions, MessagePack, CBOR |
-| [schema.md](schema.md)           | languages as data: the schema, definitions and their parameters, validation, normalization                           |
-| [definitions.md](definitions.md) | what a use may name inside its instance (the surface, exposed names, refs through a use), and expansion              |
-| [patches.md](patches.md)         | revisions and patches: the ops, applying, refs, link integrity, `Changes`, change classes, the inverse, `diff`       |
-| [merge.md](merge.md)             | `merge3`: the three-way merge by node identity                                                                       |
+| File                             | What                                                                                                                                    |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| README.md                        | the ground: the tree, values, identity, addresses, issues, the builder, configuration, tests                                            |
+| [codecs.md](codecs.md)           | the atoms' spelling (two dialects) and the codecs: their interface and suite, JSON, S-expressions, MessagePack, CBOR                    |
+| [schema.md](schema.md)           | languages as data: the schema, definitions and their parameters, validation, normalization                                              |
+| [definitions.md](definitions.md) | what a use may name inside its instance (the surface, exposed names, refs through a use), and expansion                                 |
+| [patches.md](patches.md)         | revisions and patches: the ops, applying, refs, link integrity, `Changes`, classes, the inverse, `diff`, the patch as a tree, its suite |
+| [merge.md](merge.md)             | `merge3`: the three-way merge by node identity                                                                                          |
 
 ## The tree
 
@@ -57,7 +57,7 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
   digits). A name outside it (one with a space, a `:` or a `/`) is reached by a form, never by loosening the pattern.
   Why: an address of ids is a bare word with nothing to quote.
 - **`custom`** is extension data on any node: kept, hashed and encoded, never validated against the kind. Its columns
-  are encoded tagged (Codecs), so they come back typed with no language.
+  are encoded tagged ([codecs.md](codecs.md) "Codecs"), so they come back typed with no language.
 - **Kinds** are words, optionally namespaced: `^([a-z][a-z0-9_-]*:)?[a-z][a-z0-9_-]*$` (`ext:track`). Why: extension
   kinds stay apart from the language's and from each other's.
 - **Reserved keys**: `kind`, `__proto__` and `$…` in params, custom data and records. `$` is the encodings' (JSON's
@@ -75,8 +75,8 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
     interned): equality is identity, a column of symbols costs nothing a repeat, and `sym('a')` is never the string
     `'a'`;
   - a **quantity** `Quantity { value, unit }` (`quantity(value, unit)`): a float64 and its unit as written, a unit a
-    letter then letters, digits and `^ * . / -` (`UnitPattern`: `uM`, `eV`, `kT/nm2`, `Å`); `7.1uM` and `0.0071mM` are
-    two quantities, converting is an edit, never a normalization;
+    letter then letters, digits and `^ * . / -` (`uM`, `eV`, `kT/nm2`, `Å`); `7.1uM` and `0.0071mM` are two quantities,
+    converting is an edit, never a normalization;
   - an **address** `AddressAtom { text, pattern }` (`address(text)`, which throws on a malformed one): a parsed address
     carried as a value, `text` its canonical printing (also its `toString`, so a ref read by `String` or a template
     literal is its address); the addresses nested in its forms are part of it;
@@ -84,9 +84,9 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
     column (a value a row).
 - **Each atom object is a frozen object of a private class** (`isSym`, `isQuantity`, `isAddressAtom`, `isBytes`), one
   base class for the four, so every generic object walker checks them first with one `instanceof` (`isNode` and
-  `isRecord`, the hash, `valuesEqual`, `setIn`, a value's height, normalization, validation, the encoders): a record can
-  never be mistaken for one, nor forge one, and no `$` key enters the tree in memory. Why: tagged records in memory
-  would enter every walker's record branch. Trees cross a realm only through a codec: `structuredClone` and
+  `isRecord`, the hash, `valuesEqual`, a patch's path write, a value's height, normalization, validation, the encoders):
+  a record can never be mistaken for one, nor forge one, and no `$` key enters the tree in memory. Why: tagged records
+  in memory would enter every walker's record branch. Trees cross a realm only through a codec: `structuredClone` and
   `postMessage` drop the classes (a clone is plain records, which no check can tell), and interning is per realm. The
   classes carry a registered brand (`Symbol.for('molstar.repr.atom')`): an object with it that is not of this copy's
   classes (a second copy of the module, another bundle) makes the walkers throw, never read as a record.
@@ -98,7 +98,7 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
 - **The tree owns a column it is given** (`toColumn`, `normalize`, the builder, and `applyPatch` for the values and
   nodes a patch carries, hashed as the tree's): no copy is made, its NaNs are made the canonical NaN in place, its hash
   is cached per column object as a node's is per node, so it is never mutated after (a `set-rows` writes a copy,
-  Patches). Why: a large column costs no copy, and its hash is computed once.
+  [patches.md](patches.md) "Patches"). Why: a large column costs no copy, and its hash is computed once.
 - **One NaN**: every NaN of a float column is the canonical NaN (any payload or sign bit rewritten, `canonicalColumn`,
   once per column, also before hashing and comparing). Why: identity is by bytes, and NaN means missing, one value.
 
@@ -121,17 +121,16 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
 - **Two hashes**: `hashNode` is the meaning hash and skips remarks everywhere (a slot's node included), so every hash
   stored without remarks stands and a tree hashes the same with or without them. `hashRemarks(node)` (the same function
   and seed) is over the node's remarks (type, text, data, anchor) and its children's and its values' nodes' remark
-  hashes, each at its place in the walk; `''` for a subtree with none. It is computed in `hashNode`'s walk and cached
-  beside it (a module-level counter saved around each node, no allocation a node), so a subtree's "no remarks" costs
-  nothing past its meaning hash. A node in a remark's data counts by both its hashes, walked apart (the counter reset
-  for it and restored after), so a tree's revision never depends on what was hashed before it. Remarks are grouped by
-  anchor: the order among one anchor's remarks is data, the order across anchors is not (a text spelling prints them by
-  anchor). Why: a holder that computes reads the meaning hash, so a comment edited re-runs nothing; a holder that saves
-  or diffs reads both.
+  hashes, each at its place in the walk; `''` for a subtree with none. It is cached per node as the meaning hash is, so
+  a subtree's "no remarks" costs nothing past its meaning hash. A node in a remark's data counts by both its hashes, so
+  a tree's revision never depends on what was hashed before it. Remarks are grouped by anchor: the order among one
+  anchor's remarks is data, the order across anchors is not (a text spelling prints them by anchor). Why: a holder that
+  computes reads the meaning hash, so a comment edited re-runs nothing; a holder that saves or diffs reads both.
 - **A revision is named by both**: `revisionOf(root)` is the meaning hash when the remark hash is empty, else
   `<meaning>+<remarks>`; a tree without remarks is named by its meaning hash alone. `sameRevision(a, b)` (two nodes, or
   two values: their nodes' remarks by place) is equal meaning and equal remarks; `remarksEqual` compares two lists. What
-  decides "no change" compares so (Patches, Merge): otherwise a change only in remarks would be dropped as a no-op.
+  decides "no change" compares so ([patches.md](patches.md) "Patches", [merge.md](merge.md) "Merge"): otherwise a change
+  only in remarks would be dropped as a no-op.
 
 ## Addresses
 
@@ -148,11 +147,9 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
 - **A numeric-looking key is a number**: `(chain :id 1)` compares the number 1 and never matches a string id `"1"`;
   quote it to match one, `(chain :id "1")`. The atoms' rule decides, not the param's type (a form is read without a
   language).
-- **The child index**: a lookup by id (`resolveAddress`, and inside `repr` `childIndex` and `childById` of
-  `tree/select.ts`, not exported by `repr/tree`; the grammar, its reader and its printing are `tree/address.ts`'s) scans
-  up to `ChildIndexThreshold` (8) children; past it, a native `Map` from id to position, built on the first lookup and
-  cached per children array in a `WeakMap`. The first of two siblings with one id wins, as a scan. Why: an edit's path
-  copy makes a new array, indexed again on its first lookup, O(fan-out) as the copy was; no persistent collection is
+- **A lookup by id** (`resolveAddress`, and every lookup inside `repr`) costs O(1) a step on a wide parent after the
+  first lookup in its children, and O(fan-out) after an edit copies them; the first of two siblings with one id wins.
+  Why: an edit's path copy makes a new array, and a lookup costs no more than that copy; no persistent collection is
   needed, since an insert shifts every later position.
 - **Selection** (`selectAddress`) is bounded: a required `limit`, `maxDepth`, a `signal` and a `deadline`; more is an
   issue, never a truncation. Kinds and params of forms are checked against the caller's when given.
@@ -175,14 +172,17 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
   fitting a nested form. Defaults are not applied.
 - **Relative addresses**: `relative = ("." ("/" step)* | ".." ("/" "..")* ("/" step)*) ["/*"]`, its pattern with `up`
   (the count of `..`), printed canonically (`printPattern`), its atom equal and hashed by that text. It names a node
-  from its holder, the node whose value holds it (`resolveRelative`); in a patch op's value, the node the op writes in
-  the dry run (a `set`'s target, an inserted node and its descendants). Why: a part names its neighbours by where it
-  sits, so a subtree placed elsewhere keeps its links; `..` only at the head, so resolving is one cut of the holder's
-  address. No holder (a slot's node, a data form child), a step above the root or a form holding one is
-  `repr.tree.address.relative` (validation reports it only inside a definition's body and on a use, schema.md
-  "Definitions"; elsewhere Patches, Relative refs). Unresolved, it names nothing: no exact address, no match, no
-  selection. It is read only where asked (`parseAddress`'s `relative`: `address()`, the codecs, normalization): a reader
-  rebuilding an address from `segments` would read it from the root.
+  from its holder, the node whose value holds it (`resolveRelative`); in a patch op's content, the node the op writes in
+  the dry run (a `set`'s target; an inserted or replacing node, and each of its descendants itself; an `unset` carries
+  no value and a remark is never a ref). Why: a part names its neighbours by where it sits, so a subtree placed
+  elsewhere keeps its links; `..` only at the head, so resolving is one cut of the holder's address. No holder (content
+  with no address: a slot's node, a node in a value, a child of a node with no id), a step above the root or a form
+  holding one is `repr.tree.address.relative`. Validation reports one with no holder wherever it is written but in a
+  patch's ops (whose content has the node the op writes); one leaving a body is [schema.md](schema.md) "Parameters
+  inside a body"'s, and what a ref names is link integrity's ([patches.md](patches.md) "Patches", Relative refs). Why:
+  content with no address has no place to name from, the same wherever it sits. Unresolved, it names nothing: no exact
+  address, no match, no selection. It is read only where asked (`parseAddress`'s `relative`: `address()`, the codecs,
+  normalization): a reader rebuilding an address from `segments` would read it from the root.
 
 ## Issues
 
@@ -223,7 +223,7 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
 | `Language.definitions`                                                                                                                              | absent: no definitions                                 | a language opts in, naming its kinds, forms and keys; fixed words in core would be words in its tree            |
 | `DefinitionsSpec.maxNesting` (the bound on nested uses; `ExpandOptions.maxNesting` a call's)                                                        | 32                                                     | nested templates are shallow (3 to 4 deep); `MaxDepth` (512) would find a cycle late                            |
 | `DefinitionsSpec.maxNodes` (the bound on placed values: nodes, list items, record fields; `ExpandOptions.maxNodes` a call's, over the derived tree) | 10^7                                                   | a hundred times a large written document; per-copy data is columns, never uses                                  |
-| The def resolver (`ValidateOptions.resolve`, `ExpandOptions.resolve`)                                                                               | absent: the tree's defs only                           | a library is the host's; a global registry would be state outside the call                                      |
+| The def resolver (`ValidateOptions.resolve`, applying's through `ApplyOptions.validate`, `ExpandOptions.resolve`)                                   | absent: the tree's defs only                           | a library is the host's; a global registry would be state outside the call                                      |
 | `ExpandOptions.cache` (`expandCache()`)                                                                                                             | absent: instances shared within the call               | the caller holds what outlives a call; a module cache would leak                                                |
 | `exposes`                                                                                                                                           | absent: the surface is the instance root's             | a def's inner body can change; exposing the whole body would make every use brittle                             |
 

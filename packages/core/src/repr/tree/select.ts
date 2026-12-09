@@ -31,7 +31,7 @@ export const ChildIndexThreshold = 8;
 const ChildIndices = new WeakMap<readonly Node[], Map<string, number>>();
 
 /**
- * The position of the first child with `id`, or -1 (_spec/README.md "Addresses", the child index). Above
+ * The position of the first child with `id`, or -1 (_spec/README.md "Addresses", A lookup by id). Above
  * `ChildIndexThreshold` children, a native `Map` from id to position, built on the first lookup and cached per children
  * array: a path copy makes a new array, whose index is built again on its first lookup, O(fan-out) as the copy was.
  */

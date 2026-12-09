@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The canonical printing (_spec/codecs.md "Codecs", `PrintOptions.order`): keys in their declared order, the rest
+// The canonical printing (_spec/codecs.md "Codecs", S-expressions: Canonical order): keys in their declared order, the rest
 // sorted, so equal trees built in different key orders print alike.
 
 import { describe, expect, it } from 'vitest';

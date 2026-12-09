@@ -62,7 +62,7 @@ export interface RefType {
 }
 
 /**
- * A typed column (format.md): one element type, read into its typed array on normalization. A float column's missing
+ * A typed column (_spec/schema.md "Schema", Param types): one element type, read into its typed array on normalization. A float column's missing
  * value is NaN (`null` in JSON); a category's is `null` when `missing` says so; an integer column has none (`missing`
  * on one needs a validity list).
  */

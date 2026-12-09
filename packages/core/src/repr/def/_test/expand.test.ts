@@ -671,6 +671,19 @@ describe('repr/def: the bounds, at their exact edges', () => {
     expect(codes(past)).toEqual(['repr.def.depth error']);
     expect(past.root).toBeUndefined();
   });
+
+  it('bounds a tree of a language with no definitions alike: the written tree is the derived one', () => {
+    const { definitions: _, ...plain } = Lab;
+    // doc, g and its list's three items: 5
+    const t = n('doc', undefined, undefined, n('group', 'g', { any: [1, 2, 3] }));
+    const e = expand(plain, t, { maxNodes: 5 });
+    expect(codes(e)).toEqual([]);
+    expect(e.root).toBe(t);
+    expect(e.nodes).toBe(walkCount(t));
+    const past = expand(plain, t, { maxNodes: 4 });
+    expect(codes(past)).toEqual(['repr.def.nodes error']);
+    expect(past.root).toBeUndefined();
+  });
 });
 
 describe('repr/def: instances shared by their inputs', () => {

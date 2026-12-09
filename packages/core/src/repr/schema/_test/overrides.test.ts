@@ -116,6 +116,21 @@ describe('repr/schema: instances shared and bounded', () => {
     expect(nodes(args, 9)).toBe(false);
     expect(nodes(args, 8)).toBe(true);
   });
+
+  it('bound every def, used or not: one placing past maxNodes is refused at the def', () => {
+    const bound = (maxNodes: number) => ({ ...Lab, definitions: { ...Lab.definitions!, maxNodes } }) as Language;
+    // r and its list's ten items: 11 placed
+    const d = n('def', 'd', undefined, n('group', 'r', { any: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }));
+    const unused = doc([d], n('group', 'host'));
+    expect(at(validate(bound(11), unused))).toEqual([]);
+    expect(at(validate(bound(10), unused))).toEqual(['repr.schema.def.nodes children.0.children.0']);
+    // a use of it says so too, at its `def`
+    const used = doc([d], n('group', 'host', undefined, use('u', 'd')));
+    expect(at(validate(bound(10), used))).toEqual([
+      'repr.schema.def.nodes children.0.children.0',
+      'repr.schema.def.nodes children.1.children.0.params.def',
+    ]);
+  });
 });
 
 describe('repr/schema: exposed names on a nested use’s surface', () => {

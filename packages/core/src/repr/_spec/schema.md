@@ -10,7 +10,8 @@ normalization.
   gives the builder's types.
 - **Kinds**: `doc`, `parents`, `ids`, `params`, `data` (a data form's positionals), `fallback` (what a reader without
   the kind uses; documented, not acted on), `ordered` (its children's order is meaning: a reorder under it is a
-  structural change class, Patches; default false, children a set by id, so a reorder is `order` and rebuilds nothing).
+  structural change class, [patches.md](patches.md) "Patches", Change classes; default false, children a set by id, so a
+  reorder is `order` and rebuilds nothing).
 - **Param types**: `string`, `number`, `integer`, `boolean`, `list`, `record`, `map`, `union`, `node` (a slot, its
   language by id, resolved late), `ref` (an address word, or a bare id with `in`), `any`, the atom objects' and the
   delta:
@@ -32,21 +33,21 @@ normalization.
   not parse stays a string, its issue validation's); `ParamValue`'s third parameter `R` (`AddressAtom`) types it, and
   the builder takes a string or an atom and writes the atom. A `ref` with `in` (a bare id) stays a string, and an atom
   there is `repr.schema.ref.address`. A union reads an atom by its plain `ref` member. Why: a ref is then a ref by its
-  value, anywhere, with or without a language (Patches).
+  value, anywhere, with or without a language ([patches.md](patches.md) "Patches", Refs follow a move or a rename).
 - **Units are a hook** (`UnitsHook`): with it, `checkLanguage` checks a param's `unit` and validation asks whether a
   quantity fits a slot's unit (`accepts`: its dimension, the table's; never converting). A quantity string in a `number`
-  slot with a `unit` (`4.2nm`) is read by the unit grammar alone (`readQuantity`, interning nothing), hook or not, as
-  the quantity normalization makes of it; any other string there is the hook's (`quantity`), a type issue without one.
-  Without a hook any quantity fits whatever its unit. `min`, `max` and a list item's finiteness apply to a quantity's
-  value when its unit is the slot's, or through the hook's conversion (`quantity` of its printing); when neither can
-  compare it, it is not range-checked. So `validate(x)` and `validate(normalize(x))` report the same. Why: units are a
-  language's table, not the core's.
+  slot with a `unit` (`4.2nm`) is read by the unit grammar alone (interning nothing), hook or not, as the quantity
+  normalization makes of it; any other string there is the hook's (`quantity`), a type issue without one. Without a hook
+  any quantity fits whatever its unit. `min`, `max` and a list item's finiteness apply to a quantity's value when its
+  unit is the slot's, or through the hook's conversion (`quantity` of its printing); when neither can compare it, it is
+  not range-checked. So `validate(x)` and `validate(normalize(x))` report the same. Why: units are a language's table,
+  not the core's.
 
 ### Definitions
 
 A subtree written once and used by name: a **definition** holding one body root, with typed parameters; a **use** naming
 it by address, with arguments by name and overrides. The surface and the exposed names are
-[definitions](definitions.md)'s.
+[definitions.md](definitions.md) "The surface"'s.
 
 - **A language opts in** (`Language.definitions`, a `DefinitionsSpec`): it names the def kind, the use kind, the hole
   kind (`param`), the exposed step's word (`exposed`) and the keys by their role (`DefinitionKeys`: `parameters` on a
@@ -80,40 +81,35 @@ it by address, with arguments by name and overrides. The surface and the exposed
   reached again is `repr.schema.def.cycle` at the uses of the cycle's defs; a def that only reaches a cycle is said
   once, at a use outside every body, never at each use on the way; nesting past `maxNesting` is
   `repr.schema.def.nesting`. Why: a use fits wherever its instance would, and one cycle is one mistake.
-- **The instance skeleton** (internal): a def's body as ids and kinds, its chain followed, the uses inside it placed as
-  their instances, each use's `set` dry-run over ids, holes left unfilled, a parameter's default holding a use built as
-  the body's uses are (a cycle through a default is one, as expansion places it where its hole is); built once a def a
-  validation or a lookup (a selection, a ref through a use), the resolver asked once an address, and kept no longer than
-  that call; an `exposedResolver` keeps its skeletons and the def resolver's answers per tree root for its own life, so
-  the def resolver it is given must answer alike over that life. Why: a cache across calls is expansion's, keyed by the
-  expanded hash; a resolver object serves the selections of trees whose defs do not change under it. It is immutable and
-  shared: an instance costs only what its use's `set` changes, and an exposed name is an id path from its instance's
-  root that follows a move as a ref does. Its **placed** values are counted against `maxNodes` (definitions.md
-  "Expansion", Bounded): a shared instance at every place, a node in a slot, an id-less node, each list item and record
-  field in a param, in custom data and in args (these two as written: no use in them is placed), a use's arguments'
-  values (once, at the use: where they land is expansion's to count) and a `set`'s inserts, a body root's `exposes` not
-  (the instance drops it); a use whose def has no body is unresolved alone, never the def whose body or override holds
-  it; counted over the distinct objects, never by materializing, and stopping one past the bound. Past it, a def or a
-  use is `repr.schema.def.nodes`, an error, never a truncation. Why: validation refuses a def or a use that alone places
-  past the bound, as expansion would, and a doubling of uses (2^n placed) costs n distinct nodes to read; the whole
-  derived tree's count is expansion's.
-- **The dry run** is the patch work's on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent
+- **The instance skeleton**: a def's body as ids and kinds, its chain followed, the uses inside it placed as their
+  instances, each use's `set` dry-run over ids, holes left unfilled, a parameter's default holding a use built as the
+  body's uses are (a cycle through a default is one, as expansion places it where its hole is). Validation, a selection
+  through an exposed step and a ref through a use read it; one call builds each def's once and asks the def resolver
+  once an address (an `exposedResolver` over its own life: [definitions.md](definitions.md) "The surface",
+  `(<exposed> <name>)`). Why: a cache across calls is expansion's, keyed by the expanded hash. An instance costs only
+  what its use's `set` changes, and an exposed name is an id path from its instance's root that follows a move as a ref
+  does.
+- **Placed values are bounded** by `maxNodes` ([definitions.md](definitions.md) "Expansion", Bounded), for every def,
+  used or not, and every use: a shared instance at every place, a node in a slot, an id-less node, each list item and
+  record field in a param, in custom data and in args (these two as written: no use in them is placed), a use's
+  arguments' values (once, at the use: where they land is expansion's to count) and a `set`'s inserts, a body root's
+  `exposes` not (the instance drops it); a use whose def has no body is unresolved alone, never the def whose body or
+  override holds it. Past it is `repr.schema.def.nodes`, an error at the def and at each use of it, never a truncation;
+  the count costs the distinct objects, so a doubling of uses (2^n placed) costs n. Why: validation refuses a def or a
+  use that alone places past the bound, as expansion would; the whole derived tree's count is expansion's.
+- **The dry run** is `applyPatch`'s on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent
   missing, the root removed or moved, an id missing, malformed or taken, a place naming no sibling, a move under itself,
   a parent with an id-less child), on trees whose siblings' ids are unique (validation holds them so; a resolver's defs
   are never validated), and under an override an op that names no node is skipped. A use a `set` inserts is placed as
   any use: a cycle, nesting or node bound it meets is said at the op and is its instance's. Why: validation, refs
   through uses and expansion read one structure, and a dry run that disagreed with the apply would judge an override
   against ids it never has.
-- **The ops' shapes** (`Op` and its eight, the patch language's kinds as data) are declared in `schema` with an ids-only
-  reader of a patch tree, and re-exported by `repr/patch`, which applies them; the **override patch language**
-  (`<language id>.override`: the patch language's kinds, `at` and `parent` relative to an instance's root, no `base` or
-  `result`) is described here, memoized, and resolved by validation and normalization with no registration
-  (`repr.schema.slot.language` never fires for it). Why: imports go `schema` ← `patch`, and the skeleton reads
-  overrides.
-- **The uses a def's edit reaches** (internal): its direct referrers, from a function the caller gives (`(def) => uses`:
-  the ref index's, or a walk's; a use in a slot by its holder's address), then, for each use inside another def's body,
-  that def's, each use once, to `maxNesting` levels. Why: what re-checks or recomputes after an edit of a def costs its
-  uses, never the tree.
+- **The ops' shapes** (`Op` and its eight, the patch language's kinds as data) are declared in `schema` and re-exported
+  by `repr/patch`, which applies them; the **override patch language** (`<language id>.override`: the patch language's
+  kinds, `at` and `parent` relative to an instance's root, no `base` or `result`; [patches.md](patches.md) "Patches",
+  The override patch language) is described here, one object a language, and resolved by validation and normalization
+  with no registration (`repr.schema.slot.language` never fires for it). Why: imports go `schema` ← `patch`, and the
+  skeleton reads overrides.
 - **A use's overrides** are a patch of the override language, its ops checked by that language; an op's value and an
   embedded node are read in the use's body, at the node the op writes (the use's address, then the op's ids): holes by
   the enclosing def's parameters (`repr.schema.def.hole_outside` outside every body), relative refs kept inside the
@@ -139,10 +135,10 @@ it by address, with arguments by name and overrides. The surface and the exposed
   `with` is untyped for the codecs and normalization: always tagged, lossless.
 - **A ref argument** that is relative resolves against its use, so it names the same node wherever the body places it;
   inside a body it is `repr.schema.def.outward`.
-- **Relative refs inside a body stay inside it**: one whose resolution leaves the body root is
-  `repr.schema.def.outward`; one in a body's content that has no address (a slot's node) has no holder,
-  `repr.tree.address.relative`. An absolute ref names the same node from every instance. Why: an instance is shared by
-  its uses, and a ref leaving it would name a different node at each place.
+- **Relative refs inside a body stay inside it**: one whose resolution leaves the body root is `repr.schema.def.outward`
+  (one with no holder: [README.md](README.md) "Addresses", Relative addresses). An absolute ref names the same node from
+  every instance. Why: an instance is shared by its uses, and a ref leaving it would name a different node at each
+  place.
 
 ## Validation
 
@@ -164,8 +160,9 @@ it by address, with arguments by name and overrides. The surface and the exposed
   quietly (a symbol a `symbol`, a quantity a `quantity` or a number with a unit, a string a `string`), then by the first
   member it fits quietly: a lenient reading (a symbol as its name, a string as a symbol) only when no member takes the
   value as it is. Normalization reads it by the same member.
-- **Refs**: their spelling only: an address atom (an address by construction) or a string that parses in a plain `ref`,
-  an id with `in`. What they name is a resolve pass's; link integrity judges it under a patch.
+- **Refs**: their spelling, and a relative one's holder ([README.md](README.md) "Addresses", Relative addresses): an
+  address atom (an address by construction) or a string that parses in a plain `ref`, an id with `in`. What they name is
+  a resolve pass's; link integrity judges it under a patch.
 
 ## Normalization
 
@@ -180,4 +177,5 @@ it by address, with arguments by name and overrides. The surface and the exposed
 - **Structural sharing**: an unchanged subtree is the same object; a normalized tree normalizes to itself (a list is
   copied from its first changed item only).
 - **`normalizeValue(type, value)`** normalizes one value as `normalize` reads a param of that type: what a patch's `set`
-  writes. `validateChanges(language, root, changes)` is validation of what a change introduced (Patches).
+  writes. `validateChanges(language, root, changes)` is validation of what a change introduced ([patches.md](patches.md)
+  "Patches", Validation).
