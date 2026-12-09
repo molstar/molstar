@@ -9,7 +9,7 @@ import { address, type Node } from '../../tree/index.js';
 import { checkLanguage, defineLanguage, type Language, validate } from '../index.js';
 
 const any = { type: 'any', doc: 'Anything.' } as const;
-const num = { type: 'number', doc: 'A number.' } as const;
+const num = (name: string) => ({ name, type: 'number', doc: 'A number.' }) as const;
 
 /** A language with expressions: two operators declared as data forms, a dotted id, its own dotted kind. */
 const Expr = defineLanguage({
@@ -29,8 +29,8 @@ const Expr = defineLanguage({
     },
     item: { doc: 'An item.', parents: ['doc'] },
     'org.expr:group': { doc: 'Its own kind in its namespace.', parents: ['doc'] },
-    '>': { doc: 'Greater than.', parents: [], data: { args: [num, num] } },
-    '?': { doc: 'Optional.', parents: [], ids: 'forbidden', data: { args: [any], min: 0 } },
+    '>': { doc: 'Greater than.', parents: [], data: { args: [num('a'), num('b')] } },
+    '?': { doc: 'Optional.', parents: [], ids: 'forbidden', data: { args: [{ name: 'x', ...any }], min: 0 } },
     value: {
       doc: 'A value by name.',
       parents: [],
@@ -51,10 +51,10 @@ describe('repr/schema: operator kinds in a language', () => {
       kinds: {
         ...Expr.kinds,
         '<': { doc: 'No data.', parents: [] },
-        '=': { doc: 'Ids.', parents: [], ids: 'optional', data: { args: [num, num] } },
-        '=>': { doc: 'No operator.', parents: [], data: { args: [num] } },
+        '=': { doc: 'Ids.', parents: [], ids: 'optional', data: { args: [num('a'), num('b')] } },
+        '=>': { doc: 'No operator.', parents: [], data: { args: [num('a')] } },
       },
-    } as Language;
+    } as unknown as Language;
     expect(checkLanguage(broken).map((i) => i.code)).toEqual([
       'repr.schema.language.name',
       'repr.schema.language.name',

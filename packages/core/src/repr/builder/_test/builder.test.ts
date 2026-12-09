@@ -42,7 +42,7 @@ describe('repr/builder: the engine', () => {
   });
 
   it('builds operator forms and kinds in a dotted namespace, as any kind of the language', () => {
-    const num = { type: 'number', doc: 'A number.' } as const;
+    const num = (name: string) => ({ name, type: 'number', doc: 'A number.' }) as const;
     const expr = createBuilder(
       defineLanguage({
         id: 'org.expr',
@@ -56,7 +56,7 @@ describe('repr/builder: the engine', () => {
             params: { test: { type: 'node', language: 'org.expr', doc: 'A test.' } },
           },
           'org.expr:group': { doc: 'A group.', parents: ['doc'] },
-          '>': { doc: 'Greater.', parents: [], data: { args: [num, num] } },
+          '>': { doc: 'Greater.', parents: [], data: { args: [num('a'), num('b')] } },
         },
       }),
     );
