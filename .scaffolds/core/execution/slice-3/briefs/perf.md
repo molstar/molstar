@@ -10,8 +10,7 @@ budget; the atom-only tree is −0.1 %, so the cost is per column (alignment pad
 `Canonical` WeakSet add per column, `categoryFromCodes`' canonical scan — a guess, not profiled). MessagePack on the
 same tree is −4 to −6 %.
 
-**Read first**: the measurement scripts `/private/tmp/claude-501/s/700519726221/scratchpad/measure/ab.mjs` and
-`drive.sh` (the node-heavy workload; the parent's built lib in
+**Read first**: the measurement agent's scripts (`ab.mjs`, `drive.sh`, in the orchestrator's scratch space) (the node-heavy workload; the parent's built lib in
 `.claude/worktrees/core-parent`); `repr/codecs/cbor/cbor.ts`, `repr/tree/column.ts` (`canonicalView`,
 `categoryFromCodes`, `Canonical`), `data/cbor/decode.ts`, `data/cbor/typed-arrays.ts`.
 

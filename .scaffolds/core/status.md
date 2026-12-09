@@ -30,7 +30,6 @@ Needs R1–R11 are built.
 
 ## Next
 
-`slice-3` (its plan in `execution/slice-3/`): R12–R15, the needs a language's design pass found against `repr`'s
-code: dotted namespaces and operator data forms, record kinds in definitions, then insert, remove and move by index
-among id-less siblings. Gate 0 agreed (2026-12-09); its designs [heads](design/heads.md), [record-kinds](design/record-kinds.md),
-[child-places](design/child-places.md).
+Slice-3 closed (2026-12-09, [its record](records/slice-3/2026-12-09-slice-3.md)): R12–R19, what a language on `repr`
+needs, built and gated; its PR message drafted for the authors, not opened. No slice-4 planned; the open items are in
+`packages/core/TODO.md`.

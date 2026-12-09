@@ -10,9 +10,9 @@ and a consumer compares them across opens (R19).
 
 ## Precedents
 
-- HTTP's validators (RFC 9110 §8.8): a strong `ETag` names the bytes, a weak one (`W/`) names an equivalent
+- HTTP's validators (RFC 9110, section 8.8): a strong `ETag` names the bytes, a weak one (`W/`) names an equivalent
   representation, `Last-Modified` a time to the second; taken as they stand, each exposed as the server sent it.
-- The reader's own comparison between pages (assets §10): taken, unchanged; a change during one reader's life stays a
+- The reader's own comparison between pages (the assets spec's Range reads): taken, unchanged; a change during one reader's life stays a
   refusal, never a second validator.
 
 ## Decision
@@ -39,7 +39,7 @@ and a consumer compares them across opens (R19).
 - **One `validator` (the compared one, a strong `ETag` else `Last-Modified`)**: loses a weak tag the consumer may
   accept and a `Last-Modified` beside a strong tag. Rejected.
 - **`If-Range` / `If-Match` on later pages**: not CORS-safelisted (a preflight a page), and RFC 9110 forbids `If-Range`
-  with a weak validator (assets §10). Rejected, as there.
+  with a weak validator (the assets spec's Range reads). Rejected, as there.
 
 ## Consequences
 
@@ -49,7 +49,7 @@ and a consumer compares them across opens (R19).
   `util`, unreleased v6 API: no break entry unless the authors say).
 - Tests: a fake fetch giving each header, both, neither, a weak tag, a 200, a cross-origin response hiding them;
   `File`, `Blob`, Node `file://`; two readers of one key; the conformance suite's range reads check the field.
-- The spec: `util/_spec/assets.md` §10, one bullet.
+- The spec: `util/_spec/assets.md`, Range reads, one bullet.
 
 ## Self-check
 
