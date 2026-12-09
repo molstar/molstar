@@ -147,7 +147,7 @@ export function categoryColumn(values: ArrayLike<string | null>): CategoryColumn
 
 /**
  * Whether `dict` and `codes` are a canonical category as they stand (one scan): no entry twice, every code `-1` or the
- * next unused entry or one used before, every entry used. A code out of range is not.
+ * next unused entry or one used before, every entry used. A code out of range or not an integer is not.
  */
 function isCanonicalCategory(dict: readonly string[], codes: ArrayLike<number>): boolean {
   if (new Set(dict).size !== dict.length) return false;
@@ -155,7 +155,7 @@ function isCanonicalCategory(dict: readonly string[], codes: ArrayLike<number>):
   for (let i = 0; i < codes.length; i++) {
     const c = codes[i];
     if (c === next) next++;
-    else if (c !== -1 && !(c >= 0 && c < next)) return false;
+    else if (c !== -1 && !(Number.isInteger(c) && c >= 0 && c < next)) return false;
   }
   return next === dict.length;
 }

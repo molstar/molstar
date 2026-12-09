@@ -211,6 +211,9 @@ describe('repr/tree: columns', () => {
     }
     expect(() => categoryFromCodes(['a'], Int32Array.of(0, 1))).toThrow();
     expect(() => categoryFromCodes(['a'], Int32Array.of(-2))).toThrow();
+    // a fractional code is out of its dictionary, never truncated
+    expect(() => categoryFromCodes(['a'], [0, 0.5])).toThrow(/out of its dictionary/);
+    expect(() => categoryFromCodes(['a', 'b'], [0, 1, 0.5])).toThrow(/out of its dictionary/);
   });
 
   it('every NaN of a float column is the canonical NaN, made so in place (the tree owns the column)', () => {
