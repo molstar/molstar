@@ -9,7 +9,5 @@
     "repr-definitions": "packages/core/src/repr/_spec/definitions.md",
     "util-assets": "packages/core/src/util/_spec/assets.md"
   },
-  "pending": [
-    "range-validators"
-  ]
+  "pending": []
 }
