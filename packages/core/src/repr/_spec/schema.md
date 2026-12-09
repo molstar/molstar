@@ -88,11 +88,12 @@ it by address, with arguments by name and overrides. The surface and the exposed
   the def resolver it is given must answer alike over that life. Why: a cache across calls is expansion's, keyed by the
   expanded hash; a resolver object serves the selections of trees whose defs do not change under it. It is immutable and
   shared: an instance costs only what its use's `set` changes, and an exposed name is an id path from its instance's
-  root that follows a move as a ref does. Its **placed** nodes are counted against `maxNodes` (definitions.md
-  "Expansion", Bounded): a shared instance at every place, a node in a slot, an id-less node, a use's arguments' nodes
-  (once, at the use: where they land is expansion's to count) and a `set`'s inserts; counted over the distinct nodes,
-  never by materializing, and stopping one past the bound. Past it, a def or a use is `repr.schema.def.nodes`, an error,
-  never a truncation. Why: validation refuses a def or a use that alone places past the bound, as expansion would, and a
+  root that follows a move as a ref does. Its **placed** values are counted against `maxNodes` (definitions.md
+  "Expansion", Bounded): a shared instance at every place, a node in a slot, an id-less node, each list item and record
+  field in a param, a use's arguments' values (once, at the use: where they land is expansion's to count) and a `set`'s
+  inserts, a body root's `exposes` not (the instance drops it); counted over the distinct objects, never by
+  materializing, and stopping one past the bound. Past it, a def or a use is `repr.schema.def.nodes`, an error, never a
+  truncation. Why: validation refuses a def or a use that alone places past the bound, as expansion would, and a
   doubling of uses (2^n placed) costs n distinct nodes to read; the whole derived tree's count is expansion's.
 - **The dry run** is the patch work's on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent
   missing, the root removed or moved, an id missing, malformed or taken, a place naming no sibling, a move under itself,

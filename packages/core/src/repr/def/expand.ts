@@ -58,7 +58,7 @@ import {
   placedNodes,
   usesIn,
   valueHash,
-  valueNodes,
+  slotsNodes,
 } from './values.js';
 
 export interface ExpandOptions {
@@ -186,7 +186,12 @@ class Expander {
       const derived = this.place(this.root, [], false, []);
       const nodes = placedNodes(derived);
       if (nodes > this.maxNodes)
-        throw new Stop('repr.def.nodes', `The derived tree places ${nodes} nodes, past ${this.maxNodes}`, [], nodes);
+        throw new Stop(
+          'repr.def.nodes',
+          `The derived tree places ${nodes} values (nodes, list items, record fields), past ${this.maxNodes}`,
+          [],
+          nodes,
+        );
       if (heightOf(derived) > MaxDepth)
         throw new Stop('repr.def.depth', `The derived tree is deeper than ${MaxDepth} levels`, []);
       for (const [, r] of this.refs)
@@ -319,7 +324,7 @@ class Expander {
     }
   }
 
-  /** What an exposed step names in the derived tree: a placed instance at the ids before it, or one held in a slot. */
+  /** What an exposed step names in the derived tree: a placed instance at the ids before it (none for a use in a slot). */
   private exposedTable(derived: Node): Map<string, Address> {
     const out = new Map<string, Address>();
     for (const r of this.exposedRefs) {
@@ -332,24 +337,14 @@ class Expander {
         if (!n) break;
         sk = this.skeletonAt.get(n) ?? sk?.children.find((c) => c.id === id);
       }
-      if (!n) continue;
-      let ex = sk?.instance?.exposes;
-      let slot = false;
-      if (!ex) {
-        const held: ReadonlyMap<string, Address | undefined>[] = [];
-        for (const v of Object.values(n.params ?? {}))
-          for (const x of Array.isArray(v) ? v : [v]) {
-            const e = isNode(x) ? this.skeletonAt.get(x)?.instance?.exposes : undefined;
-            if (e) held.push(e);
-          }
-        if (held.length !== 1) continue;
-        ex = held[0];
-        slot = true;
-      }
+      // a use held in a slot gets no entry: its instance has no address, and its names' paths read from its holder
+      // could name the holder's own nodes
+      const ex = n && sk?.instance?.exposes;
+      if (!ex) continue;
       const path = ex.get(r.name);
       if (!path) continue;
       const full = [...r.prefix, ...path];
-      if (slot || resolveAddress(derived, full)) out.set(r.text, full);
+      if (resolveAddress(derived, full)) out.set(r.text, full);
     }
     return out;
   }
@@ -363,7 +358,11 @@ class Expander {
       case 'nesting':
         throw new Stop('repr.def.nesting', `Uses nest past ${this.maxNesting}`, where);
       case 'nodes':
-        throw new Stop('repr.def.nodes', `An instance places more than ${this.maxNodes} nodes`, where);
+        throw new Stop(
+          'repr.def.nodes',
+          `An instance places more than ${this.maxNodes} values (nodes, list items, record fields)`,
+          where,
+        );
     }
   }
 
@@ -382,9 +381,14 @@ class Expander {
       const s = use.params ? own(use.params, this.d.keys.set) : undefined;
       const set = isNode(s) ? s : undefined;
       // the arguments' nodes before their key is read: a refusal never hashes what it refuses
-      const argNodes = valueNodes(args);
+      const argNodes = slotsNodes(args);
       if (argNodes > this.maxNodes)
-        throw new Stop('repr.def.nodes', `A use's arguments place more than ${this.maxNodes} nodes`, where, argNodes);
+        throw new Stop(
+          'repr.def.nodes',
+          `A use's arguments place more than ${this.maxNodes} values (nodes, list items, record fields)`,
+          where,
+          argNodes,
+        );
       // a map key, never stored: the three parts side by side
       const key = `${this.defHash(found.def, found.address)} ${this.argsKey(args)} ${set ? this.valueKey(set) : ''}`;
       // a hit was built with no cycle and the same defs (its key holds their expanded hashes): only the call's bounds
@@ -393,7 +397,12 @@ class Expander {
         if (this.level - 1 + e.nesting > this.maxNesting)
           throw new Stop('repr.def.nesting', `Uses nest past ${this.maxNesting}`, where);
         if (e.placed > this.maxNodes)
-          throw new Stop('repr.def.nodes', `An instance places more than ${this.maxNodes} nodes`, where, e.placed);
+          throw new Stop(
+            'repr.def.nodes',
+            `An instance places more than ${this.maxNodes} values (nodes, list items, record fields)`,
+            where,
+            e.placed,
+          );
         for (const x of e.said) this.say(x.code, x.message, where);
       } else {
         // the skeleton first: a cycle and the nesting found before anything is built
@@ -441,7 +450,12 @@ class Expander {
       if (set) ({ inst, skeleton } = this.override(inst, set, bare, where, rootOps));
       const placed = placedNodes(inst);
       if (placed > this.maxNodes)
-        throw new Stop('repr.def.nodes', `An instance places more than ${this.maxNodes} nodes`, where, placed);
+        throw new Stop(
+          'repr.def.nodes',
+          `An instance places more than ${this.maxNodes} values (nodes, list items, record fields)`,
+          where,
+          placed,
+        );
       if (heightOf(inst) > MaxDepth)
         throw new Stop('repr.def.depth', `An instance is deeper than ${MaxDepth} levels`, where);
       this.judge(inst, where);
@@ -629,7 +643,8 @@ class Expander {
 
   /**
    * An instance at a use's place: its root carrying the use's id, its params the root's overlaid by the use's own (other
-   * than the definition keys), its remarks the root's then the use's; the ops its overrides applied at the root are
+   * than the definition keys), its custom data the root's overlaid by the use's (the use's winning on a key both hold),
+   * its remarks the root's then the use's; the ops its overrides applied at the root are
    * replayed over them (the use's own params before its overrides). Below the root, shared.
    */
   private rootAt(e: Entry, use: Node): Node {
@@ -640,18 +655,21 @@ class Expander {
       (ownParams ??= {})[key] = use.params![key];
     }
     const remarks = use.remarks?.length ? use.remarks : undefined;
+    const ownCustom = use.custom && Object.keys(use.custom).length ? use.custom : undefined;
     let n = e.node;
-    if (ownParams || remarks) {
+    if (ownParams || remarks || ownCustom) {
       if (!e.rootOps.length) {
         const m: { -readonly [K in keyof Node]: Node[K] } = { ...n };
         if (ownParams) m.params = { ...(n.params ?? {}), ...ownParams };
+        if (ownCustom) m.custom = { ...(n.custom ?? {}), ...ownCustom };
         if (remarks) m.remarks = [...(n.remarks ?? []), ...remarks];
         n = m;
       } else {
         const start: { -readonly [K in keyof Node]: Node[K] } = { kind: n.kind };
         const params = ownParams ? { ...(e.pre.params ?? {}), ...ownParams } : e.pre.params;
         if (params) start.params = params;
-        if (e.pre.custom) start.custom = e.pre.custom;
+        const custom = ownCustom ? { ...(e.pre.custom ?? {}), ...ownCustom } : e.pre.custom;
+        if (custom) start.custom = custom;
         const rs = [...(e.pre.remarks ?? []), ...(remarks ?? [])];
         if (rs.length) start.remarks = rs;
         const work = new OverrideWork(this.language, start, this.options.languages, heightOf);

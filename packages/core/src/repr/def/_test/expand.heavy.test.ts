@@ -105,7 +105,7 @@ describe('repr/def: expand at scale', () => {
   // Each read once an object: about a millisecond, and a node argument past the bound refused before its key is read.
   itWithin('costs the distinct objects of a doubled argument: 2^24 places of a number, of a node refused', (within) => {
     const [ones, groups] = [doubledArgs(24, 1), doubledArgs(24, n('group', 'g'))];
-    const numbers = within(30, () => expand(Lab, ones, { maxNesting: 64 }));
+    const numbers = within(30, () => expand(Lab, ones, { maxNesting: 64, maxNodes: 2 ** 30 }));
     expect(numbers.issues).toEqual([]);
     const nodes = within(30, () => expand(Lab, groups, { maxNesting: 64 }));
     expect(nodes.issues.map((i) => i.code)).toEqual(['repr.def.nodes']);

@@ -17,7 +17,8 @@ export const DefIssues = defineIssues('repr.def', {
   },
   'repr.def.nodes': {
     severity: 'error',
-    description: 'The derived tree places more nodes than the bound (maxNodes): no derived tree',
+    description:
+      'The derived tree places more values (nodes, list items, record fields) than the bound (maxNodes): no derived tree',
     hint: 'Per-copy data belongs in columns, not in uses; or raise maxNodes for this call',
   },
   'repr.def.depth': {

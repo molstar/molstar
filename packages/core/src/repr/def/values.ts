@@ -186,32 +186,44 @@ export function valueHash(v: Value): string {
 
 const combine = (parts: readonly string[]) => hashNode({ kind: 'k', params: { p: parts } });
 
-/** The nodes a value places, by object: a list's or a record's, its nodes' sizes summed. */
+/** The values a list or record places, by object. */
 const Sizes = new WeakMap<object, number>();
 
 /**
- * The nodes placed at a node (_spec/definitions.md "Expansion", Bounded): itself, the nodes in its params (a node in a
- * slot, an id-less node, a data form) and its children's, a shared subtree counted at every place it sits. Summed over
- * the distinct objects, each once, so a doubling of shared instances costs its distinct nodes.
+ * The values placed at a node (_spec/definitions.md "Expansion", Bounded): itself, the values in its params (a node in a
+ * slot, an id-less node, a data form, each list item and record field) and its children's, a shared subtree counted at
+ * every place it sits. Summed over the distinct objects, each once, so a doubling of shared instances costs its
+ * distinct nodes.
  */
 export function placedNodes(n: Node): number {
   const known = Sizes.get(n);
   if (known !== undefined) return known;
-  let s = 1 + (n.params ? valueNodes(n.params) : 0);
+  let s = 1 + (n.params ? slotsNodes(n.params) : 0);
   for (const c of n.children ?? []) s += placedNodes(c);
   Sizes.set(n, s);
   return s;
 }
 
-/** The nodes a value places (a node in it as `placedNodes` counts it), by object. */
+/** The values placed in a record of slots (a node's params, a use's arguments): its fields' values, not the fields. */
+export function slotsNodes(r: ValueRecord): number {
+  let s = 0;
+  for (const k of Object.keys(r)) if (r[k] !== undefined) s += valueNodes(r[k]);
+  return s;
+}
+
+/**
+ * The values a value places, by object: a node as `placedNodes` counts it; a list each item, a record each field (one,
+ * or a node's count), and what they hold; a scalar in a slot is its holder's.
+ */
 export function valueNodes(v: Value): number {
   if (v === null || typeof v !== 'object' || isAtomObject(v) || isColumn(v)) return 0;
   if (isNode(v)) return placedNodes(v);
   const known = Sizes.get(v);
   if (known !== undefined) return known;
   let s = 0;
-  if (Array.isArray(v)) for (const x of v) s += valueNodes(x);
-  else for (const x of Object.values(v as ValueRecord)) if (x !== undefined) s += valueNodes(x);
+  const item = (x: Value) => (isNode(x) ? placedNodes(x) : 1 + valueNodes(x));
+  if (Array.isArray(v)) for (const x of v) s += item(x);
+  else for (const x of Object.values(v as ValueRecord)) if (x !== undefined) s += item(x);
   Sizes.set(v, s);
   return s;
 }

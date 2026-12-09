@@ -23,14 +23,21 @@ const codes = (e: { issues: readonly { code: string; severity: string }[] }) =>
 const tree = (defs: readonly Node[], ...rest: Node[]) => normalize(Lab, doc(defs, ...rest));
 const at = (root: Node | undefined, path: string) => resolveAddress(root!, path.split('/').filter(Boolean));
 
-/** Every node placed, by a walk of the derived tree: its children and the nodes in its params, at every place. */
+/**
+ * Every value placed, by a walk of the derived tree: each node, each list item and record field in its params, and its
+ * children's, at every place.
+ */
 function walkCount(x: Node): number {
   let s = 1;
   const value = (v: Value) => {
     if (isNode(v)) s += walkCount(v);
-    else if (Array.isArray(v)) v.forEach(value);
+    else if (Array.isArray(v)) v.forEach(item);
     else if (v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype)
-      Object.values(v).forEach((y) => value(y as Value));
+      Object.values(v).forEach((y) => y !== undefined && item(y as Value));
+  };
+  const item = (v: Value) => {
+    if (!isNode(v)) s++;
+    value(v);
   };
   for (const v of Object.values(x.params ?? {})) value(v);
   for (const c of x.children ?? []) s += walkCount(c);
@@ -188,6 +195,29 @@ describe('repr/def: the derived tree', () => {
     expect(at(e.root, '/host/u/a')!.params?.radius).toBe(2);
   });
 
+  it("overlays the use's own custom data on the root's, the use's winning on a key both hold, a root override too", () => {
+    const d0 = n(
+      'def',
+      'd',
+      { params: { s: { type: 'number', default: 1 } } },
+      {
+        ...n('group', 'r', { size: hole('s') }, n('leaf', 'a', { radius: 1 })),
+        custom: { b: 9, c: 3 },
+      },
+    );
+    const withCustom = (extra: Record<string, Value>) => ({ ...use('u', 'd', extra), custom: { a: 1, b: 2 } });
+    for (const extra of [{}, { set: set(op('set', { at: '.', key: 'color', value: 'z' })) }]) {
+      const e = expand(Lab, tree([d0], n('group', 'host', undefined, withCustom(extra))));
+      expect(codes(e)).toEqual([]);
+      const u = at(e.root, '/host/u')!;
+      expect(u.custom).toEqual({ a: 1, b: 2, c: 3 });
+      if ('set' in extra) expect(u.params?.color).toBe('z');
+    }
+    // no custom on the use: the root's as built
+    const plain = expand(Lab, tree([d0], n('group', 'host', undefined, use('u', 'd'))));
+    expect(at(plain.root, '/host/u')!.custom).toEqual({ b: 9, c: 3 });
+  });
+
   it("replays a root override over the use's own params: the override wins, the rest of the use's stay", () => {
     const t = tree(
       [n('def', 'd', undefined, n('group', 'r', { color: 'red', size: 1 }, n('leaf', 'a', { radius: 1 })))],
@@ -237,7 +267,7 @@ describe('repr/def: the derived tree', () => {
     expect(e.nodes).toBe(walkCount(e.root!));
   });
 
-  it('keeps refs as written and maps outside refs through an exposed step, relative ones and a slot’s use too', () => {
+  it('keeps refs as written and maps outside refs through an exposed step, relative ones; a slot’s use gets no entry', () => {
     const t = tree(
       [
         n(
@@ -266,10 +296,35 @@ describe('repr/def: the derived tree', () => {
     // the override moved the nested use: the name follows it
     expect(e.exposed.get('/host/u/(exposed deep)')).toEqual(['host', 'u', 'w', 'g', 'x']);
     expect(at(e.root, '/host/u/w/g/x')).toBeDefined();
-    expect(e.exposed.get('/host/s/(exposed tip)')).toEqual(['host', 's', 'g', 'x']);
-    expect([...e.exposed.keys()].sort()).toEqual(['/host/s/(exposed tip)', '/host/u/(exposed deep)']);
+    // a use held in a slot has no address: no entry
+    expect(e.exposed.has('/host/s/(exposed tip)')).toBe(false);
+    expect([...e.exposed.keys()]).toEqual(['/host/u/(exposed deep)']);
     // as written
     expect(at(e.root, '/refs')!.params?.target).toBe(at(t, '/refs')!.params?.target);
+  });
+
+  it('gives a use held in a slot no exposed entry, though its holder has a node at the exposed path', () => {
+    const e0 = n(
+      'def',
+      'e',
+      undefined,
+      n(
+        'group',
+        'r',
+        { exposes: { tip: address('./g/x') } },
+        n('group', 'g', undefined, n('leaf', 'x', { radius: 1 })),
+      ),
+    );
+    const t = tree(
+      [e0],
+      n('group', 's', { look: use(undefined, 'e') }, n('group', 'g', undefined, n('leaf', 'x', { radius: 99 }))),
+      n('group', 'refs', { target: address('/s/(exposed tip)') }),
+    );
+    const e = expand(Lab, t);
+    expect(codes(e)).toEqual([]);
+    // the holder's own /s/g/x is not the instance's: no entry rather than the wrong node
+    expect(at(e.root, '/s/g/x')!.params?.radius).toBe(99);
+    expect([...e.exposed]).toEqual([]);
   });
 
   it('maps a ref through a nested instance an override touches (the clone found by its ids, not its object)', () => {
@@ -515,7 +570,7 @@ describe('repr/def: the bounds, at their exact edges', () => {
     expect(e.nodes).toBeGreaterThan(10_000_000);
   });
 
-  it('reads a doubled argument once an object: 2^24 places of a number expanded, of a node refused before keying', () => {
+  it('reads a doubled argument once an object: 2^24 places of a number counted and expanded, of a node refused before keying', () => {
     const doubledArgs = (k: number, x: Value) => {
       const P = { x: { type: 'any' } };
       const defs: Node[] = [n('def', 'd0', { params: P }, n('group', 'r', { any: hole('x') }))];
@@ -530,12 +585,13 @@ describe('repr/def: the bounds, at their exact edges', () => {
         );
       return tree(defs, n('group', 'host', undefined, use('u', `d${k}`, { with: { x } })));
     };
-    // a list of 2^24 ones, one object per level: the written tree's nodes, the use replaced by 25 groups (list items
-    // are no nodes)
+    // a list of 2^24 ones, one object per level: the written tree's values, the use replaced by 25 groups and the
+    // lists' 2 + 4 + ... + 2^24 items; past the default bound (10^7), refused, and under a wider one expanded
     const written = doubledArgs(24, 1);
-    const numbers = expand(Lab, written, { maxNesting: 64 });
+    expect(codes(expand(Lab, written, { maxNesting: 64 }))).toEqual(['repr.def.nodes error']);
+    const numbers = expand(Lab, written, { maxNesting: 64, maxNodes: 2 ** 30 });
     expect(codes(numbers)).toEqual([]);
-    expect(numbers.nodes).toBe(walkCount(written) - walkCount(at(written, '/host/u')!) + 25);
+    expect(numbers.nodes).toBe(walkCount(written) - walkCount(at(written, '/host/u')!) + 25 + 2 ** 25 - 2);
     let list = at(numbers.root, '/host/u')!;
     for (let i = 0; i < 24; i++) list = list.children![0];
     const held = list.params!.any as Value[];
@@ -543,7 +599,30 @@ describe('repr/def: the bounds, at their exact edges', () => {
     // 2^24 nodes held: refused at the use whose arguments pass the bound, before their key is read
     const nodes = expand(Lab, doubledArgs(24, n('group', 'g')), { maxNesting: 64, maxNodes: 1000 });
     expect(codes(nodes)).toEqual(['repr.def.nodes error']);
-    expect(nodes.nodes).toBe(1024);
+    // at the first level past it: one doubling, its nodes and its lists' items, at most four times the bound
+    expect(nodes.nodes).toBeGreaterThan(1000);
+    expect(nodes.nodes).toBeLessThanOrEqual(4000);
+  });
+
+  it('counts each list item and record field placed: a wide list or record alone trips the bound', () => {
+    const wideList = Array.from({ length: 200 }, (_, i) => i);
+    const wideRecord = Object.fromEntries(wideList.map((i) => [`k${i}`, i]));
+    const d0 = n('def', 'd', { params: { x: { type: 'any' } } }, n('group', 'r', { any: hole('x') }));
+    for (const x of [wideList, wideRecord] as Value[]) {
+      const t = tree([d0], n('group', 'host', undefined, use('u', 'd', { with: { x } })));
+      const e = expand(Lab, t);
+      // a handful of nodes, and 200 values in the one slot
+      expect(e.nodes).toBe(walkCount(e.root!));
+      expect(e.nodes).toBeGreaterThan(200);
+      expect(codes(expand(Lab, t, { maxNodes: e.nodes }))).toEqual([]);
+      expect(codes(expand(Lab, t, { maxNodes: e.nodes - 1 }))).toEqual(['repr.def.nodes error']);
+      expect(codes(expand(Lab, t, { maxNodes: 100 }))).toEqual(['repr.def.nodes error']);
+    }
+    // validation counts as expansion does: a def whose body alone holds the wide value
+    const bound = (maxNodes: number) => defineLanguage({ ...Lab, definitions: { ...Lab.definitions!, maxNodes } });
+    const wide = tree([n('def', 'w', undefined, n('group', 'r', { any: wideList }))], use('u', 'w'));
+    expect(validate(bound(100), wide).map((i) => i.code)).toContain('repr.schema.def.nodes');
+    expect(validate(bound(1000), wide).map((i) => i.code)).not.toContain('repr.schema.def.nodes');
   });
 
   it("counts a hole's argument at each place it lands, nodes in slots and id-less nodes, and an unused one nowhere", () => {
@@ -571,8 +650,9 @@ describe('repr/def: the bounds, at their exact edges', () => {
       ),
     );
     const e = expand(Lab, t);
-    // doc, defs, def and its 7 nodes (3 groups, 3 holes, and r), host, the instance's 3 groups and 3 looks of 3 nodes
-    expect(e.nodes).toBe(1 + 1 + 1 + 6 + 1 + 3 + 9);
+    // doc, defs, def and its 7 nodes (3 groups, 3 holes, and r) and its params' 4 fields (look, unused, their types),
+    // host, the instance's 3 groups and 3 looks of 3 nodes
+    expect(e.nodes).toBe(1 + 1 + 1 + 6 + 4 + 1 + 3 + 9);
     expect(e.nodes).toBe(walkCount(e.root!));
     expect(codes(expand(Lab, t, { maxNodes: e.nodes }))).toEqual([]);
     expect(codes(expand(Lab, t, { maxNodes: e.nodes - 1 }))).toEqual(['repr.def.nodes error']);

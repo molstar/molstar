@@ -463,14 +463,18 @@ class Oracle {
   }
 }
 
-/** Every node placed: the children and the nodes in params, at every place. */
+/** Every value placed: the children, and the nodes, list items and record fields in params, at every place. */
 function placed(x: Node): number {
   let s = 1;
   const value = (v: Value) => {
     if (isNode(v)) s += placed(v);
-    else if (Array.isArray(v)) v.forEach(value);
+    else if (Array.isArray(v)) v.forEach(item);
     else if (v !== null && typeof v === 'object' && !isAddressAtom(v) && Object.getPrototypeOf(v) === Object.prototype)
-      Object.values(v).forEach((y) => value(y as Value));
+      Object.values(v).forEach((y) => y !== undefined && item(y as Value));
+  };
+  const item = (v: Value) => {
+    if (!isNode(v)) s++;
+    value(v);
   };
   for (const v of Object.values(x.params ?? {})) value(v);
   for (const c of x.children ?? []) s += placed(c);

@@ -239,7 +239,8 @@ export class Skeletons {
     let out: DefSkeleton | SkeletonProblem;
     try {
       const depth = { value: 0 };
-      let root = this.build(body, depth);
+      // the body root's `exposes` is no value of the instance (expansion drops it)
+      let root = this.build(body, depth, undefined, this.d.keys.exposes);
       // a default holding a use is placed where its hole is: its def reached as the body's are (a cycle through it)
       if (typeof root !== 'string')
         for (const p of parametersOf(this.d, def).values()) {
@@ -295,13 +296,13 @@ export class Skeletons {
   }
 
   /** A written node's skeleton, uses placed as instances; `token` marks it inserted by that override. */
-  build(n: Node, depth: { value: number }, token?: object): SkeletonNode | SkeletonProblem {
+  build(n: Node, depth: { value: number }, token?: object, skip?: string): SkeletonNode | SkeletonProblem {
     if (n.kind === this.d.use) {
       const p = this.place(n, undefined, true, depth);
       // an inserted use is on its instance's surface, its own instance's nodes on its own surface only
       return typeof p === 'string' || !token ? p : { ...p, insertedBy: token };
     }
-    const slots = n.params ? this.slotSize(n.params, true, depth) : 0;
+    const slots = n.params ? this.slotSize(n.params, true, depth, true, skip) : 0;
     if (typeof slots === 'string') return slots;
     const children: SkeletonNode[] = [];
     if (n.children)
@@ -321,11 +322,24 @@ export class Skeletons {
   }
 
   /**
-   * The nodes a value places (_spec/schema.md "Definitions", The instance skeleton): a node in it as `placed` counts
-   * it, a use as its instance; up to one past the bound, or the problem of a use in it with no instance.
+   * The values a value places (_spec/schema.md "Definitions", The instance skeleton): a node in it as `placed` counts
+   * it, a use as its instance, a list item or record field one and what it holds (`slots`: a record of slots, its fields
+   * not counted); up to one past the bound, or the problem of a use in it with no instance.
    */
-  private slotSize(v: Value, inBody: boolean, depth: { value: number }): number | SkeletonProblem {
+  private slotSize(
+    v: Value,
+    inBody: boolean,
+    depth: { value: number },
+    slots = false,
+    skip?: string,
+  ): number | SkeletonProblem {
     const cap = this.maxNodes + 1;
+    // a list item or record field is one value, or a node's count, and what it holds
+    const item = (x: Value): number | SkeletonProblem => {
+      if (isNode(x)) return size(x);
+      const r = size(x);
+      return typeof r === 'string' ? r : Math.min(1 + r, cap);
+    };
     const size = (x: Value): number | SkeletonProblem => {
       if (isNode(x)) {
         const k = x.kind === this.d.use ? this.place(x, undefined, inBody, depth) : this.build(x, depth);
@@ -340,7 +354,7 @@ export class Skeletons {
       let s = 0;
       for (const y of list ? x : Object.values(x as ValueRecord)) {
         if (y === undefined) continue;
-        const r = size(y);
+        const r = item(y);
         if (typeof r === 'string') return r;
         s = Math.min(s + r, cap);
         if (s >= cap && !plain) break;
@@ -348,7 +362,17 @@ export class Skeletons {
       if (plain) this.valueSizes.set(x, s);
       return s;
     };
-    return size(v);
+    if (!slots || !isRecord(v)) return size(v);
+    // a record of slots (a node's params, a use's arguments): its fields' values, not the fields
+    let s = 0;
+    for (const key of Object.keys(v)) {
+      const y = (v as ValueRecord)[key];
+      if (y === undefined || key === skip) continue;
+      const r = size(y);
+      if (typeof r === 'string') return r;
+      s = Math.min(s + r, cap);
+    }
+    return s;
   }
 
   /**
@@ -407,7 +431,7 @@ export class Skeletons {
     if (typeof ds === 'string') return ds;
     depth.value = Math.max(depth.value, ds.depth);
     const w = use.params ? own(use.params, this.d.keys.with) : undefined;
-    const args = w === undefined ? 0 : this.slotSize(w, inBody, depth);
+    const args = w === undefined ? 0 : this.slotSize(w, inBody, depth, true);
     if (typeof args === 'string') return args;
     const slots = args ? { slots: (ds.root.slots ?? 0) + args } : {};
     const set = use.params ? own(use.params, this.d.keys.set) : undefined;

@@ -405,7 +405,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     if (ds === 'nodes')
       return c.report(
         'repr.schema.def.nodes',
-        'Its instances place more nodes than the bound',
+        'Its instances place more values (nodes, list items, record fields) than the bound',
         `at most ${maxNodesOf(d)}`,
         'params',
         d.keys.def,
