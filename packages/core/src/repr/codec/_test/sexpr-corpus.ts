@@ -5,10 +5,13 @@
  */
 
 // The S-expression reader's differential corpus: hand-written texts (every atom kind, remarks, data forms, operators,
-// an error at every kind of place) and generated ones (the conformance trees in every printing, seeded mutations of
-// them), and what the reader makes of each, serialized whole: per reading the tree as the JSON codec's text and the
-// issues (code, offset, path, hint, message), and a hash of the forms `readForms` gives. `sexpr-fixture.test.ts` compares the
-// reader against the recorded fixture; a change here or there is a change of the reader's rules, reviewed as one.
+// an error at every kind of place) and generated ones (random texts, the conformance trees in every printing, seeded
+// mutations), and what the reader makes of each, serialized whole: per reading the tree as the JSON codec's text and
+// the issues (code, offset, path, hint, message), and a hash of the forms `readForms` gives. The mutations' sources are
+// the hand-written and random texts and the printings of trees named here, never the suite's order or count, so a tree
+// added to the conformance suite moves no existing text: its printings are new texts, which the fixture appends.
+// `sexpr-fixture.test.ts` compares the reader against the recorded fixture by text; a changed record is a change of the
+// reader's rules, reviewed as one.
 
 import { murmurHash3_32, PCG } from '../../../data/util/hash-functions.js';
 import { JsonCodec } from '../../codecs/json/index.js';
@@ -263,27 +266,48 @@ function mutate(rng: PCG, text: string): string {
   return text;
 }
 
-/** The conformance trees printed every way the printer prints: both dialects, the people's and the stored. */
-function printings(): string[] {
+/** A tree printed every way the printer prints: both dialects, the people's and the stored. */
+function printingsOf(node: Node): string[] {
   const out: string[] = [];
-  for (const { node } of conformanceTrees()) {
-    for (const atoms of ['strings', 'typed'] as const) {
-      out.push(printSexpr(node, { atoms }));
-      out.push(printSexpr(node, { atoms, head: Number.POSITIVE_INFINITY, remarks: true }));
-    }
+  for (const atoms of ['strings', 'typed'] as const) {
+    out.push(printSexpr(node, { atoms }));
+    out.push(printSexpr(node, { atoms, head: Number.POSITIVE_INFINITY, remarks: true }));
   }
   return out;
 }
 
-/** The corpus: the hand-written texts, the printings, random texts and mutations of them all; a fixed seed. */
+/** The conformance trees whose printings are mutated, by name: a renamed or changed one is a change of the corpus. */
+const MutatedTrees = [
+  'every atom',
+  'lists, records, slots and odd keys',
+  'ids, custom data and extension kinds',
+  'data forms',
+  'operator forms, read with no language',
+  'typed columns of every element type',
+  'columns outside declared params: custom data, an any param, a NaN with a payload and a sign bit',
+  'the atom objects at every value position',
+  'definitions: a def with a hole, a use with arguments and overrides, exposed steps',
+  'remarks at every anchor and place',
+];
+
+/**
+ * The corpus, a fixed seed: the hand-written texts, random texts, mutations of both, mutations of the named trees'
+ * printings, then every conformance tree's printings.
+ */
 export function corpus(): string[] {
   const rng = new PCG(0x5e1);
-  const printed = printings();
+  const trees = conformanceTrees();
+  const named = MutatedTrees.flatMap((name) => {
+    const tree = trees.find((t) => t.name === name);
+    if (!tree) throw new Error(`No conformance tree is named ${JSON.stringify(name)}`);
+    return printingsOf(tree.node);
+  });
   const random = Array.from({ length: 80 }, () => randomText(rng));
   const valid = [...Hand.filter((t) => t.length < 400), ...random];
   const mutated = Array.from({ length: 160 }, (_, k) => mutate(rng, valid[k % valid.length]));
-  const printedMutated = Array.from({ length: 40 }, (_, k) => mutate(rng, printed[k % printed.length]));
-  return [...Hand, ...printed, ...random, ...mutated, ...printedMutated];
+  const printedMutated = named.map((text) => mutate(rng, text));
+  const printed = trees.flatMap((t) => printingsOf(t.node));
+  return [...Hand, ...random, ...mutated, ...printedMutated, ...printed];
 }
 
 /** The texts of the medium sweep: `count` random texts and mutations of them, from a seed of their own. */
