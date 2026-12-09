@@ -709,7 +709,10 @@ describe('repr/def: the bounds, at their exact edges', () => {
       ...n('def', 'd', { params: { a: { type: 'number' } }, 'ext:big': ten }, n('group', 'r')),
       custom: { note: ten },
     };
-    const t = tree([d], n('group', 'host', undefined, use('u', 'd', { with: { a: 1 } })));
+    const t = tree(
+      [d],
+      n('group', 'host', undefined, use('u', 'd', { with: { a: 1 } }), use('v', 'd', { with: { a: 2 } })),
+    );
     const valuesRefused = (maxNodes: number) =>
       expand(Lab, t, { maxNodes }).issues.some((i) => i.message.startsWith("A definition's parameters place"));
     const nodes = (maxNodes: number) =>
@@ -718,11 +721,19 @@ describe('repr/def: the bounds, at their exact edges', () => {
         .map((i) => (i.path ?? []).join('.'));
     expect(nodes(22)).toEqual([]);
     expect(valuesRefused(22)).toBe(false);
-    // the parameters alone pass the bound, the def's values do not: refused by both, at the def
-    expect(nodes(21)).toEqual(['children.0.children.0']);
+    // the parameters alone pass the bound, the def's values do not: refused by both, at the def and at its uses
+    expect(nodes(21)).toEqual([
+      'children.0.children.0',
+      'children.1.children.0.params.def',
+      'children.1.children.1.params.def',
+    ]);
     expect(valuesRefused(21)).toBe(true);
-    // the parameters alone past it: said at the key, once
-    expect(nodes(1)).toEqual(['children.0.children.0.params.params']);
+    // the parameters alone past it: said at the key, and at each use
+    expect(nodes(1)).toEqual([
+      'children.0.children.0.params.params',
+      'children.1.children.0.params.def',
+      'children.1.children.1.params.def',
+    ]);
   });
 
   it('bounds a tree of a language with no definitions alike: the written tree is the derived one', () => {

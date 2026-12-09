@@ -122,8 +122,9 @@ it by address, with arguments by name and overrides. The surface and the exposed
   `exposes` not (the instance drops it); a record-kind node at a key of definitions as the record it is read as (a def's
   `parameters` at every record position of a type), so the two spellings meet the bound alike; a def's own values (all
   its params, its parameters among them, and its custom data) apart, as expansion counts them before keying it, said at
-  the parameters' key when they alone pass it; a use whose def has no body is unresolved alone, never the def whose body
-  or override holds it. Past it is `repr.schema.def.nodes`, an error at the def and at each use of it, never a
+  the parameters' key when they alone pass it, and at each use of the tree's def at its `def` (counted once a def; the
+  use read no further, as expansion stops there); a use whose def has no body is unresolved alone, never the def whose
+  body or override holds it. Past it is `repr.schema.def.nodes`, an error at the def and at each use of it, never a
   truncation; the count costs the distinct objects, so a doubling of uses (2^n placed) costs n. Why: validation refuses
   a def or a use that alone places past the bound, as expansion would; the whole derived tree's count is expansion's.
 - **The dry run** is `applyPatch`'s on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent

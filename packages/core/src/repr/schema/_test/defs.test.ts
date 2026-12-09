@@ -432,10 +432,15 @@ describe('repr/schema: relative refs in content with no address, outside every b
     expect(at(validate(Lab, n('doc', undefined, { any: x })))).toEqual([]);
     expect(at(validate(plain, n('doc', undefined, { any: x })))).toEqual([]);
     // a default and an argument: read once an object, refused by the bound at once (the def's parameters, as
-    // expansion counts them, and the use's arguments)
+    // expansion counts them, at the def and at the use, whose arguments then are not read)
     const d = n('def', 'd', { params: { p: { type: 'any', default: x } } }, n('group', 'r', { any: hole('p') }));
     expect(at(validate(Lab, doc([d], n('group', 'h', undefined, use('u', 'd', { with: { p: x } })))))).toEqual([
       'repr.schema.def.nodes children.0.children.0.params.params',
+      'repr.schema.def.nodes children.1.children.0.params.def',
+    ]);
+    // the arguments alone past it: said at the use
+    const small = n('def', 'd', { params: { p: { type: 'any' } } }, n('group', 'r', { any: hole('p') }));
+    expect(at(validate(Lab, doc([small], n('group', 'h', undefined, use('u', 'd', { with: { p: x } })))))).toEqual([
       'repr.schema.def.nodes children.1.children.0',
     ]);
   });

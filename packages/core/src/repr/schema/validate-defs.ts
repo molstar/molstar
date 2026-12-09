@@ -19,6 +19,7 @@ import {
   isReservedKey,
   type Node,
   own,
+  resolveAddress,
   type Value,
 } from '../tree/index.js';
 import { childById } from '../tree/select.js';
@@ -532,6 +533,16 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
       return c.report(
         'repr.schema.def.nodes',
         'Its instances place more values (nodes, list items, record fields) than the bound',
+        `at most ${maxNodesOf(d)}`,
+        'params',
+        d.keys.def,
+      );
+    // its def's own values past the bound (said at the def too): expansion refuses the use, as it keys the def
+    const tree = c.tree();
+    if (tree && resolveAddress(tree, found.address) === found.def && ownPast(found.def))
+      return c.report(
+        'repr.schema.def.nodes',
+        "Its definition's parameters and other values place more values (nodes, list items, record fields) than the bound",
         `at most ${maxNodesOf(d)}`,
         'params',
         d.keys.def,
