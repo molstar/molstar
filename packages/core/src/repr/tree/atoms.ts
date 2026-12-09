@@ -40,6 +40,12 @@ import {
   UnitPattern,
 } from './values.js';
 
+// the names of values.ts a word's reading calls, bound here: a plain load wherever the module runs (a loader may reach an
+// imported binding through its namespace object each use)
+const symbolOf = sym;
+const quantityOf = quantity;
+const isUnitText = isUnitWord;
+
 /** How words read and print: `strings` (the default) a word as a string, `typed` as a symbol or a quantity. */
 export type AtomsDialect = 'strings' | 'typed';
 
@@ -94,7 +100,7 @@ export function readWord(word: string, atoms: AtomsDialect = 'strings'): Atom | 
   }
   if (!isWordText(word)) return undefined;
   if (atoms !== 'typed') return word;
-  return (numeric ? readQuantity(word) : undefined) ?? sym(word);
+  return (numeric ? readQuantity(word) : undefined) ?? symbolOf(word);
 }
 
 /**
@@ -107,8 +113,8 @@ export function readQuantity(word: string): Quantity | undefined {
   // the longest number leaves the unit, unless it leaves nothing: the pattern backtracks there (`1e5`: 1 and `e5`)
   if (end === word.length) return readQuantityByPattern(word);
   const unit = word.slice(end);
-  if (!isUnitWord(unit) || isRadixWord(word)) return undefined;
-  return quantity(Number(word.slice(0, end)), unit);
+  if (!isUnitText(unit) || isRadixWord(word)) return undefined;
+  return quantityOf(Number(word.slice(0, end)), unit);
 }
 
 /** `readQuantity` by its patterns: the rule the char codes follow. */

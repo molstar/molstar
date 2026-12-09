@@ -50,9 +50,18 @@ import {
 
 /**
  * The delimiters' table (tree/atoms.ts), held here: the word loop reads it a character, and a module-local binding is a
- * plain load wherever the module runs (a loader may reach an imported binding through its namespace object each time).
+ * plain load wherever the module runs (a loader may reach an imported binding through its namespace object each use).
  */
 const Delimiters = DelimiterCodes;
+// the imported names the reader calls a word or a node, bound here likewise
+const wordAtom = readWord;
+const quoted = readQuoted;
+const isSymbol = isSym;
+const isQuantityAtom = isQuantity;
+const isOperator = isOperatorKind;
+const isReserved = isReservedKey;
+const KindWord = KindPattern;
+const IdWord = IdPattern;
 
 /** The char codes the reader branches on. */
 const TabCode = 9;
@@ -155,12 +164,12 @@ function read(
     else if (c === OpenBraceCode || c === CloseBraceCode || c === CommaCode)
       return fail(`${text[i]} is reserved`, i, 'quote a string that holds it');
     else if (c === QuoteCode) {
-      const s = readQuoted(text, i, end);
+      const s = quoted(text, i, end);
       if (!s) return fail('An unterminated or malformed string', i);
       push({ t: 'atom', value: s[0], word: false, start: i });
       i = s[1];
     } else if (c === ColonCode && text.charCodeAt(i + 1) === QuoteCode) {
-      const s = readQuoted(text, i + 1, end);
+      const s = quoted(text, i + 1, end);
       if (!s) return fail('An unterminated or malformed keyword', i);
       push({ t: 'keyword', name: s[0], start: i });
       i = s[1];
@@ -205,10 +214,10 @@ function read(
         push({ t: 'keyword', name, start: from });
         continue;
       }
-      const atom = readWord(raw, atoms);
+      const atom = wordAtom(raw, atoms);
       if (atom === undefined) return fail('Not a word', from, 'quote it for a string');
       // written bare: a string under `strings`; under `typed` the same words read as a symbol or a quantity
-      const word = atoms === 'strings' ? typeof atom === 'string' : isSym(atom) || isQuantity(atom);
+      const word = atoms === 'strings' ? typeof atom === 'string' : isSymbol(atom) || isQuantityAtom(atom);
       push({ t: 'atom', value: atom, word, text: raw, start: from });
     }
   }
@@ -294,7 +303,7 @@ type DataForms = ReadonlySet<string>;
  * or an operator, which every reader takes with no language. The one predicate of every reader site (_spec/codecs.md
  * "Codecs").
  */
-const isDataForm = (data: DataForms, kind: string): boolean => data.has(kind) || isOperatorKind(kind);
+const isDataForm = (data: DataForms, kind: string): boolean => data.has(kind) || isOperator(kind);
 
 /** A remark read before its anchor is known: `at` only when its form says it (`:$at`). */
 type Pending = Omit<Remark, 'at'> & { readonly at?: RemarkAnchor };
@@ -323,7 +332,7 @@ function remarkOf(s: SNode, path: TreePath, issues: Issue[], data: DataForms): P
     issues.push(issue('repr.codec.sexpr.shape', message, at, path, '(@type "text" :key value …)'));
     return [];
   };
-  if (!KindPattern.test(type)) return bad('A remark form opens with @ and its type, a word', head.start);
+  if (!KindWord.test(type)) return bad('A remark form opens with @ and its type, a word', head.start);
   // the remarks inside the form, at its own level and inside its values
   const inner: Pending[] = [];
   const hoist = (r: Pending) => inner.push(r);
@@ -423,7 +432,7 @@ function toNode(
   // the head token's canonical text is the kind (`/` an address token's, `+` a word's), in both dialects
   const kind = kindForm.text ?? (kindForm.value as string);
   const dataForm = isDataForm(data, kind);
-  if (!KindPattern.test(kind) && !isOperatorKind(kind))
+  if (!KindWord.test(kind) && !isOperator(kind))
     issues.push(issue('repr.tree.node.kind', 'Not a kind', kindForm.start, [...path, 'kind'], KindHint));
   const node: {
     kind: string;
@@ -489,7 +498,7 @@ function toNode(
     const at = rest[0];
     // an id is a string in both dialects: a word's text
     const id = at.word ? at.text : at.value;
-    if (typeof id !== 'string' || !IdPattern.test(id))
+    if (typeof id !== 'string' || !IdWord.test(id))
       issues.push(issue('repr.tree.node.id', 'Not an id', at.start, [...path, 'id'], IdHint));
     else node.id = id;
     k = 1;
@@ -579,7 +588,7 @@ function pairs(
     }
     out ??= {};
     const hoist = (r: Pending) => place?.(r, anchor);
-    if (isReservedKey(s.name))
+    if (isReserved(s.name))
       issues.push(
         issue('repr.tree.value.reserved_key', 'A reserved key', s.start, [...path, s.name], 'kind, __proto__, $…'),
       );
@@ -684,7 +693,7 @@ function taggedAtom(tag: string, forms: readonly SNode[], at: number, path: Tree
 }
 
 /** A word's name under either dialect: a symbol read where a string is meant (a column's type, a category's entry). */
-const named = (v: Value) => (isSym(v) ? v.name : v);
+const named = (v: Value) => (isSymbol(v) ? v.name : v);
 
 /**
  * A tagged column, `(:$column int32 :values [1 2])` or `(:$column category :dict [a b] :codes [0 1 -1])`, typed here;
