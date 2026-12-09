@@ -258,9 +258,9 @@ export function placeCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] {
     { children: [G], remarks: [{ at: G, path: ['children', 2] }], madeChildren: [{ at: G, index: 0 }] },
   );
   put(
-    'a child with no id moved into a parent of children with ids, after one of them',
+    'a child with no id moved into a parent of children with ids, at an index between them',
     tree(),
-    [{ op: 'move', at: G, child: 2, parent: ['a'], place: { after: 'x' } }],
+    [{ op: 'move', at: G, child: 2, parent: ['a'], place: { index: 1 } }],
     doc({ title: 'T' }, A(leaf('x'), item(2), leaf('y')), g(item(0), item(1))),
     {
       children: [['a'], G],
@@ -360,6 +360,20 @@ export function placeCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] {
     no(
       'a rename of a child with no id',
       { ops: [{ op: 'move', at: G, child: 0, parent: G, place: { index: 1 }, rename: 'r' }] },
+      ['repr.patch.id'],
+      undefined,
+      t,
+    ),
+    no(
+      'a move of a child with no id after a sibling, to a parent of children with ids only',
+      { ops: [{ op: 'move', at: G, child: 0, parent: ['a'], place: { after: 'x' } }] },
+      ['repr.patch.id'],
+      undefined,
+      t,
+    ),
+    no(
+      'a move of a child with no id to the last place, to a parent of children with ids only',
+      { ops: [{ op: 'move', at: G, child: 0, parent: ['a'], place: { last: true } }] },
       ['repr.patch.id'],
       undefined,
       t,

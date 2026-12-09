@@ -244,8 +244,9 @@ function rewrite(
 /**
  * Applies one op to a skeleton's ids, as the patch work does (_spec/patches.md "Patches", Eight ops): the new root,
  * or false when the work would refuse it (a node or parent missing, the root removed or moved, an id missing,
- * malformed or taken, a place naming no sibling, a move under itself, a parent with an id-less child), or the problem
- * of a node `make` could not build. Values are not read: `set`, `unset`, `remark` and `set-rows` need their node.
+ * malformed or taken, a place naming no sibling, a move under itself, a parent with an id-less child, an id-less node
+ * placed by id), or the problem of a node `make` could not build. Values are not read: `set`, `unset`, `remark` and
+ * `set-rows` need their node.
  */
 export function applyIdOp<P extends string>(
   root: SkeletonNode,
@@ -294,6 +295,8 @@ export function applyIdOp<P extends string>(
       if (d.id === undefined && op.rename !== undefined) return false;
       const place = op.place;
       if (!('index' in place) && anonymous(dst)) return false;
+      // a node with no id takes an index place wherever it goes
+      if (d.id === undefined && !('index' in place)) return false;
       const id = op.rename ?? d.id;
       const there = id !== undefined ? childOf(dst, id) : undefined;
       if (there && there !== d) return false;

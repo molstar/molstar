@@ -619,6 +619,8 @@ export class Work {
     if (child === undefined) this.addressable(src, 'at');
     if (byIndex) this.kids(dst);
     else this.addressable(dst, 'parent');
+    // a node with no id takes an index place wherever it goes, as its insert does
+    if (d.id === undefined && !byIndex) this.refuse('repr.patch.id', 'A node with no id takes an index place', 'place');
     const id = rename ?? d.id;
     const taken = id !== undefined ? dst.byId!.get(id) : undefined;
     if (taken && taken !== d) this.refuse('repr.patch.id', 'A sibling has this id', 'rename');

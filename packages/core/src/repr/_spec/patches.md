@@ -52,8 +52,10 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   with or without an id (an id still unique among its siblings), an operator form too (a data form child). `child` on
   `remove` and `move`: `at` is the parent and the op takes its child at that index, with or without an id; one with an
   id is that node's op (its address moves as any move's: refs follow it, the cycle check reads its address). A node
-  without an id takes no `rename` (`repr.patch.id`: no op takes an id away, so no inverse could). Why: a child without
-  an id has no address, and an index is exact on the revision it was made for (a stale patch is refused).
+  without an id takes an index place wherever it goes (a `move` of one by `after` or `last` to a parent of children with
+  ids only is `repr.patch.id`, as its insert is) and no `rename` (`repr.patch.id`: no op takes an id away, so no inverse
+  could). Why: a child without an id has no address, and an index is exact on the revision it was made for (a stale
+  patch is refused).
   - **One form per parent**, read before each op, for each parent it reads (its target's and its place's apart) as the
     earlier ops left it: under a parent holding a child without an id, a place by `after`, first or last and a target by
     address are `repr.patch.unaddressable`; under a parent of children with ids only both forms are read. `set`,
