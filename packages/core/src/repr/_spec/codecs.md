@@ -110,11 +110,12 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   in the codec's dialect (Atoms' spelling); the tagged atom forms `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`,
   `(:$bytes "AQI=")` read the same in both, as `(:$column …)` does (malformed: `repr.tree.value.tag`). A plain column
   prints as a list, a tagged one as `(:$column int32 :values [1 2])` or
-  `(:$column category :dict [a b] :codes [0 1 -1])`, in the people's printing up to the head (8 by default); past it a
-  column is elided in a brace form, `{float32 × 3,000,000: 0.5 0.5 … …}`, which no value reads as (braces are reserved)
-  and the reader refuses (`repr.codec.sexpr.elided`). Data forms are read as such when the reader is told their kinds
-  (`dataForms`), and the operator kinds always: one predicate decides a data form at every reader site (an id's and a
-  remark's place, `formToValue`).
+  `(:$column category :dict [a b] :codes [0 1 -1])`, in the people's printing up to the head (`PrintOptions.head`,
+  [README.md](README.md) "Configuration"); past it a column is elided in a brace form,
+  `{float32 × 3,000,000: 0.5 0.5 … …}`, which no value reads as (braces are reserved) and the reader refuses
+  (`repr.codec.sexpr.elided`). Data forms are read as such when the reader is told their kinds (`dataForms`), and the
+  operator kinds always: one predicate decides a data form at every reader site (an id's and a remark's place,
+  `formToValue`).
   - **The people's** (the default; docs, tests, agents): columns elided past their head, remarks skipped on reading
     (`elides: true`, conformance by meaning). Never stored: its reader refuses the brace form.
   - **The stored** (`sexprCodec({ stored: true })`, `elides: false`): every column whole (`head` ignored), every remark

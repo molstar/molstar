@@ -114,11 +114,11 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   Why: the hashes read an empty list as none, so a remove, an insert and a remove again must give the original by
   structure too.
 - **All or nothing**: every op is checked whole before it changes anything, and the first refused op refuses the patch:
-  the caller's root is never touched, and the new root shares every subtree no op touched. Bounds: `maxOps` (10,000;
-  `Infinity` for a diff, so law 1 holds on any diff, `repr.patch.limit`), and depth(parent) + height(node), a value's
-  nesting counted, at most `MaxDepth` (`repr.patch.depth`). On a parent an earlier op touched, a lookup by id (the first
-  of two with one id), a taken id, a place and the addressable check are O(1), so many ops on one wide parent are not
-  quadratic (a splice stays O(fan-out)).
+  the caller's root is never touched, and the new root shares every subtree no op touched. Bounds: `maxOps`
+  ([README.md](README.md) "Configuration"; `Infinity` for a diff, so law 1 holds on any diff, `repr.patch.limit`), and
+  depth(parent) + height(node), a value's nesting counted, at most `MaxDepth` (`repr.patch.depth`). On a parent an
+  earlier op touched, a lookup by id (the first of two with one id), a taken id, a place and the addressable check are
+  O(1), so many ops on one wide parent are not quadratic (a splice stays O(fan-out)).
 - **The inverse** is each op's inverse against the state just before it, in reverse order, with `base` the new revision
   and `result` the old.
 - **With a language** (`ApplyOptions.language`, slots through `validate.languages`), in order after the ops (refs
@@ -340,9 +340,10 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   places' in `conformance-places.ts`: each op by index with its inverse under a parent of children without ids, of mixed
   children and of children with ids only, sequences under one parent, refs and remarks by lineage, no empty list left,
   the refusals; definitions' in `conformance-defs.ts`, in a language of their own: overrides, refs through uses, exposed
-  names, a resolver, re-validation): `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with
-  a language is written as text reads and checked on its roots normalized (a ref slot's address string its atom). It
-  checks the result and its codes as expected, the root by hash, the `changes`, their `classes` (with the case's
-  language), `inverseNeeds`, `refs` and the empty lists the root holds (`emptyLists`) where a case gives them, the
-  caller's root unchanged, and every inverse giving the root back applied with its `inverseNeeds` only (the case's
-  allowances stripped). A language runs it with its own cases.
+  names, a resolver, re-validation; with a record kind, in `conformance-records.ts`, each case in both spellings):
+  `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with a language is written as text
+  reads and checked on its roots normalized (a ref slot's address string its atom). It checks the result and its codes
+  as expected, the root by hash, the `changes`, their `classes` (with the case's language), `inverseNeeds`, `refs` and
+  the empty lists the root holds (`emptyLists`) where a case gives them, the caller's root unchanged, and every inverse
+  giving the root back applied with its `inverseNeeds` only (the case's allowances stripped). A language runs it with
+  its own cases.
