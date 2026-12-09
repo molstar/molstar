@@ -10,7 +10,15 @@
 // same reasons (a test holds them equal). `Skeletons` places instances with it (skeleton.ts).
 
 import { isUnder } from '../tree/address.js';
-import { type Address, type AddressPattern, IdPattern, isNode, KindPattern, type Node } from '../tree/index.js';
+import {
+  type Address,
+  type AddressPattern,
+  IdPattern,
+  isNode,
+  KindPattern,
+  type Node,
+  OperatorKinds,
+} from '../tree/index.js';
 import type { DefinitionsSpec } from './definitions.js';
 import { type IdOp, type Op, overrideForm, type Place, readIdOps } from './ops.js';
 import {
@@ -252,7 +260,8 @@ export function applyIdOp<P extends string>(
       const p = findPath(root, op.parent);
       const n = op.node;
       const byIndex = 'index' in op.place;
-      if (!p || !isNode(n) || !KindPattern.test(n.kind) || (!byIndex && anonymous(p))) return false;
+      const kind = isNode(n) && (KindPattern.test(n.kind) || (byIndex && OperatorKinds.has(n.kind)));
+      if (!p || !kind || (!byIndex && anonymous(p))) return false;
       // by index, a node with no id too
       if (n.id !== undefined || !byIndex)
         if (n.id === undefined || !IdPattern.test(n.id) || childOf(p, n.id)) return false;

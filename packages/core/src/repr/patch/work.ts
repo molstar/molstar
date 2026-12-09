@@ -23,6 +23,7 @@ import {
   KindPattern,
   MaxDepth,
   type Node,
+  OperatorKinds,
   nodesEqual,
   own,
   type Params,
@@ -504,14 +505,16 @@ export class Work {
     return { p, i: child };
   }
 
-  private checkNode(node: unknown, key: string): asserts node is Node {
-    if (!isNode(node) || !KindPattern.test(node.kind)) this.refuse('repr.patch.op', 'Not a node', key);
+  /** A node an op embeds: of a word kind; by index, an operator form too (a child with no id, as any data form). */
+  private checkNode(node: unknown, key: string, byIndex = false): asserts node is Node {
+    if (!isNode(node) || !(KindPattern.test(node.kind) || (byIndex && OperatorKinds.has(node.kind))))
+      this.refuse('repr.patch.op', 'Not a node', key);
   }
 
   private insert(parent: Address, place: Place, node: Node) {
     const p = this.target(parent, 'parent');
     const byIndex = this.placeOf(place);
-    this.checkNode(node, 'node');
+    this.checkNode(node, 'node', byIndex);
     if (byIndex) this.kids(p);
     else this.addressable(p, 'parent');
     // by index, a node with no id too (_spec/patches.md "Patches", The index place)

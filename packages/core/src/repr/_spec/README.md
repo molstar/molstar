@@ -71,10 +71,11 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   namespace), wherever a data form may sit (a param, a list, a record, args, custom data, a slot, a child, the root;
   inside an address too), nested to `MaxDepth`, read and printed by every codec with no language: a caller's data forms
   are joined with them, never replace them. One with an id or children is `repr.tree.node.shape` in JSON, MessagePack
-  and CBOR whether `args` is there or not, and `assertPrintable` throws. An op's own node is never one: inserting or
-  replacing with an operator node is `repr.patch.op` (an inserted node needs an id), while a replacing node may hold one
-  below it, as any data form. What each means is the language's that reads it. Why: an expression is a value, and a
-  closed list keeps every reader's lexical rules fixed; no language adds to it.
+  and CBOR whether `args` is there or not, and `assertPrintable` throws. An op's own node is never one but by index:
+  inserting at an `after`, first or last place or replacing with an operator node is `repr.patch.op` (such a node needs
+  an id), an insert at an index takes one as a child with no id, and a replacing node may hold one below it, as any data
+  form. What each means is the language's that reads it. Why: an expression is a value, and a closed list keeps every
+  reader's lexical rules fixed; no language adds to it.
 - **Reserved keys**: `kind`, `__proto__` and `$…` in params, custom data and records. `$` is the encodings' (JSON's
   tagged atoms and `$column`, the printing's `:$custom` and `:$column`).
 - **Readers are bounded** at `MaxDepth` (512) levels; trees built in code are hashed, printed and validated by
