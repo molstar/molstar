@@ -1,11 +1,11 @@
 # State: slice-2   (updated 2026-12-09, by the orchestrator)
 
-Branch: `core/scaffold` (slice-1's integration branch, at its close)
+Branch: `core/scaffold` (at the close)
 
 ## Where it stands
 
-Gate 0 agreed (2026-12-08, "Agree, maxNodes 10^7"); the definitions design reviewed (910b16f80); SPLIT, SPLIT-V,
-RELATIVE, SPLIT-SPEC, DEFS-SCHEMA, DEFS-INTEGRITY, GATE 1, EXPAND and GATE 2 merged (the authors' four calls on EXPAND, 2026-12-09); the measurements within budget.
+Every item ticked: the lanes merged and reviewed, the three gates and the measurements within budget, the spec read
+whole, the fold-back's eight merged and applied. The PR's message is drafted for the authors, not opened.
 
 ## In progress
 
@@ -13,12 +13,14 @@ RELATIVE, SPLIT-SPEC, DEFS-SCHEMA, DEFS-INTEGRITY, GATE 1, EXPAND and GATE 2 mer
 
 ## Next
 
-1. SPECREAD (the spec read whole: its fixes, under review); then GATE: last; FINALIZE; the PR's message drafted for the authors' review.
+The authors' review of the PR message; no slice-3 planned.
 
 ## Blockers and open questions
 
-- None. (GATE 2's two calls accepted, 2026-12-09: "Accept both calls, go on".)
+- None.
 
 ## Verify
 
-The checks in [loop.md](loop.md).
+The instance's checks in `../../AGENTS.md` (Checks).
+
+Closed 2026-12-09: records/slice-2/2026-12-09-slice-2.md

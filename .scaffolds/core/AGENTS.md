@@ -51,6 +51,11 @@ same thing (package rules, tests, headers, changelog) the root wins.
    the whole workspace. A merge and a gate run the whole workspace's quick lane (`pnpm test:unit`); a lane's edit loop
    runs `packages/core`. The dependents are never listed by hand: a hand-made list left an app out in slice-1.
 5. Before calling work done, run the checks yourself, the repository's and these; a report is not proof.
+6. Lanes and gates (slice-2's fold-back, B1, B3–B5): a lane's review reads the design sections the lane builds rule
+   by rule, naming the test that shows each (a rule with none is a finding); a brief quotes the design's rule it
+   builds, never restates it; the fixes a gate's read asks for are a lane of their own, reviewed as any lane; a gate
+   is ticked before the next stage's first item (`closed-work` fails otherwise). Why: the gate reads found code gaps
+   the lane reviews had passed, a brief's paraphrase misstated a bound, and a gate's own fixes brought must-fix.
 
 Everything in `.scaffolds/core/` is agent context: never auto-formatted, and machine-invariant (no local paths).
 

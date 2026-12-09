@@ -54,8 +54,8 @@ layer**: not core's) and the draft that answers it.
 
 | # | Need | Stands | Draft |
 |---|---|---|---|
-| R10 | **Relative addresses**: `./a/b`, `../c`, resolved against the node that holds them, followed by moves | missing ("not read: they belong to definitions") | definitions D2 (grammar, one base, atoms, resolution, moves, refs inside a body), D7 (relative text in the spellings) |
-| R11 | **Definitions**: a named subtree with typed parameters and exposed names; a use with arguments and overrides by relative address; one override rule; expansion bounded; integrity by refs | missing ("definitions wait") | definitions D1 (a def and a use), D3 (parameters), D4 (expansion, the def resolver), D5 (overrides, the surface, exposed names, integrity), D7 (the hole as a data form); D6 (plainness by place) follows from D4's sharing |
+| R10 | **Relative addresses**: `./a/b`, `../c`, resolved against the node that holds them, followed by moves | built in slice-2 | definitions D2 (grammar, one base, atoms, resolution, moves, refs inside a body), D7 (relative text in the spellings) |
+| R11 | **Definitions**: a named subtree with typed parameters and exposed names; a use with arguments and overrides by relative address; one override rule; expansion bounded; integrity by refs | built in slice-2 | definitions D1 (a def and a use), D3 (parameters), D4 (expansion, the def resolver), D5 (overrides, the surface, exposed names, integrity), D7 (the hole as a data form); D6 (plainness by place) follows from D4's sharing |
 
 ### The cases
 

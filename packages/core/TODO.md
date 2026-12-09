@@ -47,3 +47,7 @@ The decisions still open. One entry each, with a pointer; an entry leaves when i
 - **A chunked (Merkle) column hash**, by hash version, so a streamed `set-rows` rehashes only its chunks.
 - **Row-wise merge of columns**: `merge3` of disjoint `set-rows` on one column.
 - **Move and rename inference in `diff`**, so its patches class `reparent`, `rename` and `relink`.
+- **A use held in an `any` param validated as a use**: today it is a value; its def, arguments and overrides are read
+  only by expansion.
+- **A `set`'s values read once an object by the patch work**: below `maxNodes` an override's value is read by place (its
+  height and normalization; 2^20 places about 150 ms), after it is counted.

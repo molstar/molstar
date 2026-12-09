@@ -20,6 +20,6 @@
 <!-- Last stage: measure, finalize -->
 - [x] **the measurements** the plan's rows at full size against their budgets (every row within budget; findings)
 - [x] the spec read whole against the design; `designs-in-specs` with none pending (SPECREAD, merge of 0a27bee78, reviewed)
-- [ ] GATE: last
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the gate;
-      the record; `state.md`'s closing line; the next plan
+- [x] GATE: last (2026-12-09, 80b5a0b78: the workspace's quick (19,164) and medium (1,098) lanes, core's heavy lane (78), `tsc -b`, lint, format, the workspace check and every instance check, all exit 0)
+- [x] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the gate;
+      the record; `state.md`'s closing line; the next plan (none drafted: the authors' next ask) (2026-12-09)

@@ -31,6 +31,7 @@ From `findings.md`.
 | GATE 2's fresh read | 10 code gaps | 0 | — | 5 untrue spec statements, 4 B5 breaches, 7 stale design lines |
 | The review of GATE 2's own fixes | 3 must-fix (an upward import and a cycle; validation blind to a use's own values; keys by place, a stack overflow from written text) | 0 | — | the stack margin at depth 512 cut and restored |
 | The spec read whole | 2 must-fix (an unused def never bounded; a def hashed by place before counted) | 2 design rules the code did not follow | — | 6 duplicated rules, 13 broken cross-references, 11 code citations to missing sections, B5 breaches |
+| The review of SPECREAD's fixes | 0 must-fix, 8 should-fix (two costs doubled, back to the parent's; a pre-existing validation walk by place, 2^40 never finishing) | 0 | — | 2 nits |
 | The measurements | 0 | 0 | — | every row within budget |
 
 Read:
@@ -41,8 +42,8 @@ Read:
   uses; EXPAND was exponential in a doubled argument; GATE 2 found five more walks by place; its review found a sixth
   (keys), the last read a seventh (the def's hash). Each was found by a reader constructing a doubling, never by a
   lane's own tests.
-- **A gate's fix lane is a lane.** GATE 2's fixes brought three must-fix of their own, found only because they were
-  reviewed.
+- **A gate's fix lane is a lane.** GATE 2's fixes brought three must-fix of their own and SPECREAD's two cost
+  regressions, found only because they were reviewed.
 - **GATE 1 ran late**: it was unticked when DEFS-SCHEMA started, and nothing stopped it.
 
 ## B. What this slice taught
@@ -103,11 +104,10 @@ Slice-1's B1–B8, as applied in slice-2's loop:
 
 ## D. Not proposed
 
-- **Validation's walk of a use's argument by place** (2^20: 185 ms against expansion's 2 ms) and a `set`'s values read
-  by place below the cap (2^20: about 150 ms): both within the cap; a change to validation and the patch work, for
+- **A `set`'s values read by place below the cap** (2^20: about 150 ms): within the cap; the patch work's, in
+  `packages/core/TODO.md`. Validation's walk of an argument by place, found at GATE 2, was fixed by SPECREAD.
+- **A use held in an `any` param never validated as a use** (DEFS-INTEGRITY's review, pre-existing): validation's; in
   `packages/core/TODO.md`.
-- **A use held in an `any` param never validated as a use** (DEFS-INTEGRITY's review, pre-existing): validation's;
-  for `packages/core/TODO.md`.
 
 ## Self-check, on the claim "these proposals make the loop truer to what was built"
 
@@ -127,4 +127,18 @@ Slice-1's B1–B8, as applied in slice-2's loop:
 
 ## Decided by the authors
 
-<!-- The authors' line, then what was applied where. -->
+Decided by the author, 2026-12-09: merged: "Accept the call, apply all eight fold-back proposals".
+
+Applied:
+- B1, B3, B4, B5 in the instance's [AGENTS.md](../../AGENTS.md) (How work happens here, item 6), for the next loop;
+- B2 as `{#core-once-an-object}` and B7 beside `{#core-own-terms}` in the instance's
+  [principles](../../principles/README.md); B2's cost rule in `repr`'s spec (GATE 2, SPECREAD);
+- B4 in the method's `closed-work` check (no item ticked after an unticked gate; self-check cases; no other instance's
+  result moved);
+- B6 as `noRestrictedImports` overrides for `packages/core/src/repr`'s folders in `biome.json` (the layers test
+  stays);
+- B8 in the method's `designs-in-specs` check (a nested bold lead under the leads above it; every instance's output
+  unchanged).
+
+The method's shared templates (`_method/brief.md`, `_method/loop.md`) are not edited: other instances read them; B1,
+B3 and B5 are offered to them through this record.

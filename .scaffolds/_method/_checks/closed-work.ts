@@ -5,6 +5,8 @@
 //   (an exploration's lessons stay in its archive);
 // - has no unticked line (`- [ ]`) in its `checklist.md`: Finalize runs, cuts or carries each item and ticks it so.
 //   A folder closed before checklists existed has none and passes as before.
+// In any folder, open or closed: no item is ticked after an unticked gate (`- [ ] GATE…`): a gate closes its stage
+// before the next stage's first item starts (a stage's later lanes built on what a late gate then found).
 // An open folder's `state.md` past STATE_WORDS words is noted, never failed: it holds the current state only, and
 // history belongs in git, the checklist's ticks, `findings.md` and the record.
 // The method's, not an instance's: every scaffold closes its work the same way. The instance's part is
@@ -22,6 +24,10 @@ const STATE_WORDS = 600;
 
 /** The decision line: who, when, and one of the three outcomes. */
 const DECISION = /^\**Decided by the author\**, \d{4}-\d{2}-\d{2}: (?:merged|merged in part|not merged):/m;
+/** An unticked gate: `- [ ] GATE…`, bold or not (a lane named `GATE1-APPLY` is a lane, not a gate). */
+const OPEN_GATE = /^\s*- \[ \]\s*\**GATE(?:\b(?!-)|:)/;
+/** A ticked checklist line. */
+const TICKED = /^\s*- \[x\]\s*(.*)$/i;
 /** An unticked checklist line. */
 const UNTICKED = /^\s*- \[ \]\s*(.*)$/gm;
 
@@ -36,6 +42,12 @@ interface Folder {
 function judge(id: string, f: Folder): { problems: string[]; notes: string[] } {
   const problems: string[] = [];
   const notes: string[] = [];
+  let gate: string | undefined;
+  for (const line of (f.checklist ?? "").split("\n")) {
+    if (gate === undefined && OPEN_GATE.test(line)) gate = line.trim().slice(6, 60);
+    else if (gate !== undefined && TICKED.test(line))
+      problems.push(`${WORK}/${id}/checklist.md: "${(line.match(TICKED)![1] as string).slice(0, 60)}" ticked after the unticked gate "${gate}": close the gate first`);
+  }
   if (f.state === undefined) return { problems, notes };
   const lines = f.state.split("\n").map((l) => l.trim()).filter(Boolean);
   if (!/^Closed\b/.test(lines[lines.length - 1] ?? "")) {
@@ -66,6 +78,10 @@ if (flags.has("--self-check")) {
     ["open, unticked, short", { state: "# State\n\nNext: A.\n", checklist: "- [ ] A\n" }, 0, 0],
     ["open, long state", { state: long, checklist: "- [ ] A\n" }, 0, 1],
     ["closed, long state", { state: `${long}${closed}`, foldback: decided }, 0, 0],
+    ["open, a lane ticked after an open gate", { state: "# State\n", checklist: "- [x] A\n- [ ] GATE 1\n- [x] B\n" }, 1, 0],
+    ["open, a bold gate open, nothing after ticked", { state: "# State\n", checklist: "- [x] A\n- [ ] **GATE 1**\n- [ ] B\n" }, 0, 0],
+    ["open, a lane named GATE1-APPLY", { state: "# State\n", checklist: "- [ ] **GATE1-APPLY** x\n- [x] B\n" }, 0, 0],
+    ["open, the last gate open, FINALIZE ticked", { state: "# State\n", checklist: "- [ ] GATE: last\n- [x] FINALIZE\n" }, 1, 0],
   ];
   const wrong: string[] = [];
   for (const [name, folder, p, n] of cases) {

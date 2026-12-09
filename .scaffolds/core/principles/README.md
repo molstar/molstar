@@ -62,6 +62,14 @@ them.
   work is independent of the projects it reads. The spec holds a rule and its reason: no composer's or language's name, no history
   ("now", "was", "before"), no figure a test holds; those go in the commit message and the test. Why: slice-1's spec
   read found all three, and a spec read as history is read as a plan.
+  A spec split into files keeps each rule once, in the file of its area; another file points to it by file, section
+  and lead, and every cross-reference names its file. Why: slice-2's split left six rules stated twice or three times
+  (one pair differing) and 13 bare section names into another file.
+- **A walk over shared values costs its objects** {#core-once-an-object}: a walk over a tree or a value (count, hash,
+  key, normalize, fill, judge) reads a value held at many places once an object, and the change that adds it proves it
+  with a doubling (2^n places, in memory and in written text): a call count or object identity in the quick lane, a
+  time bound in the heavy. Why: slice-2 found seven walks by place in four lanes and two reads, each by a reader's
+  doubling, none by the lane's own tests.
 - **Identity is pinned** {#identity-pinned}: the pinned hash test stands; a tree that uses none of a change's values
   keeps its hash, and a change that moves any stored hash is a hash version, asked of the authors with its
   migration. Why: revisions, caches and stored patches are named by `hashNode`.
