@@ -35,26 +35,35 @@ export interface DefinitionsSpec {
 ```
 
 - **One reading.** At `parameters`, `with` and `exposes`, a node of `recordKind` (no id, no children, no args) is read
-  as its `params`; a record as itself. Every pass reads the key through the one reader: validation and the instance
-  skeleton, normalization, expansion (arguments, the exposed table), the cache key, ref following and link integrity
-  through uses, re-validation of uses, and change classes. Why: a second reading in one pass is a place two passes
-  disagree on a use.
-- **Its params are typed by the role**, never by the kind: the record kind declares no params, and a node of it at one
-  of the three keys has its params checked as the key's record is (parameters as param types, arguments against the
-  def's parameters, exposed names as relative addresses). Elsewhere it is a node of its kind like any other. Why: the
-  names are the def's, never the kind's.
-- **`checkLanguage`**: `recordKind` names a kind of the language, with `ids: 'forbidden'`, no `data` and no params, and
-  no other role of definitions; each of the three keys is declared as today (an untyped record) or as a `node` slot of
-  the language whose `kinds` is `[recordKind]`. A record kind given with none of the keys so declared is
-  `repr.schema.language.definitions`.
-- **Malformed**: a node of another kind, or a record-kind node with an id, children or args, at one of the keys is the
-  issue that key's malformed record gives today, at the same path; never a silent empty record.
-- **Paths**: an issue, a stored op's path or a ref site inside such a node is the record's path with the node's
-  `params` step (`['params', 'with', 'params', 'x']`), as any node in a param is walked. A `set` of the whole key is a
-  value change of it, as today.
+  as its `params`; a record as itself. Inside `parameters` the same holds at every record position of a parameter's
+  type as data (the type itself, a list's `of`, a record's `fields`, a map's `of`, a table's `columns`, a union's
+  members), so a language with no bare record declares a parameter of any type. Every pass reads these through the
+  one reader: validation and the instance skeleton, normalization, expansion (arguments, the exposed table), the cache
+  key, ref following and link integrity through uses, re-validation of uses, change validation, the placed-value
+  counts. Why: a second reading in one pass is a place two passes disagree on a use.
+- **Its params are typed by the role**, never by the kind: the record kind declares no params, and a node of it at
+  one of these places has its params checked as the record there is (parameters as param types, arguments against the
+  def's parameters, exposed names as relative addresses); the generic walk of params and slots skips it there (no
+  `param.unknown`), and the definitions' scan for holes and uses reads its params. Elsewhere it is a node of its kind
+  like any other. Why: the names are the def's, never the kind's.
+- **`checkLanguage`**: `recordKind` names a kind of the language, with `ids` absent or `forbidden`, no `data`, no
+  params, and no other role of definitions (`repr.schema.language.definitions` otherwise). `parameters` and `with` are
+  declared `any` (both spellings), a `map` of `any` (records only), or a `node` slot of the language whose `kinds` is
+  `[recordKind]` (the record kind only). `exposes` is declared by no kind (read by its role on a body root) and admits
+  both spellings.
+- **Malformed**: a node of another kind, a record-kind node with an id, children or args, or a record-kind node at a
+  key declared `map` of `any`, is the one issue the key's malformed record gives today (`repr.schema.def.parameter`,
+  the argument's, the exposed name's), at the same path; never a slot issue beside it, never a silent empty record.
+- **Paths**: an issue or a ref site inside such a node is the record's path with the node's `params` step
+  (`['params', 'with', 'params', 'x']`), as the untyped walk of a node in a param gives today. An op's path stops at
+  the key (a `set` of the whole key is a value change of it, as today); a `remark` path reaches inside as into any node.
+- **Counts**: the placed-value bounds count a record-kind node as the record it is read as (its params' values, not
+  the node), so the two spellings meet `maxNodes` alike.
 - **Hash and identity**: the tree holds what was written: a record and a record-kind node with the same params are two
-  values with two hashes, and no stored hash moves (no tree today has a record kind). An instance's cache key reads the
-  arguments by name, so a use writing either spelling shares the instance with the other.
+  values with two hashes, and no stored hash moves (no tree today has a record kind). An instance's cache key hashes
+  the arguments' record as the reader gives it (the node's params; the node's remarks outside it), so uses writing
+  either spelling share an instance; a def written in the two spellings keys apart (its key starts from the def's own
+  revision).
 - **Remarks** on the record-kind node are its own, kept as written; an instance drops `exposes` with its remarks, as
   it drops a record's.
 
@@ -72,13 +81,18 @@ export interface DefinitionsSpec {
 
 ## Consequences
 
-- `schema/definitions.ts` (`definitionsMisfits`, the one reader beside `recordAt`), `schema/validate-defs.ts`,
-  `schema/skeleton.ts`, `schema/normalize.ts`, `schema/validate-changes.ts`, `schema/checker.ts` (`exposes` on a body
-  root), `def/expand.ts`, `def/cache.ts`, `patch/def-refs.ts`: each reads the three keys through the reader; a search
-  for `keys.parameters`, `keys.with` and `keys.exposes` lists them.
+- The sites, each reading through the one reader: `schema/definitions.ts` (`definitionsMisfits`, `paramSpecOf` and
+  its record positions, the reader beside `recordAt`), `schema/validate-defs.ts` (parameters, exposes, arguments, the
+  argument bound), `schema/checker.ts` (the generic walk skipping these places; `exposes` on a body root),
+  `schema/skeleton.ts` (the exposed names, the arguments), `schema/normalize.ts` (a record-kind node's params
+  normalized, the node kept), `schema/validate-changes.ts`, `schema/placed.ts`, `def/expand.ts` (arguments,
+  `countDef`, the argument count, the exposed table, `argsKey`), `def/cache.ts`. `patch/def-refs.ts` reads key-level
+  changes only and `patch/ref-pass.ts`'s untyped walk already gives the paths: both checked by tests, not changed.
+- The spec's Expansion line on the cache key ("its arguments' revision") says the record as read.
 - The definitions conformance cases (`patch/conformance-defs.ts`) gain a language with a record kind: a chain, an
-  exposed child, a ref argument followed through a move and a rename, a def's parameter renamed; expansion's property
-  test runs both spellings and compares the derived trees by meaning.
+  exposed child, a ref argument followed through a move and a rename, a def's parameter renamed, a parameter of a
+  record type and of a list of records; expansion's property test runs both spellings and compares the derived trees
+  by meaning, and validation's counts at the bound in both spellings.
 - The quick representative of expansion runs once with a record kind; no Measurements row moves (the reader is one
   branch).
 

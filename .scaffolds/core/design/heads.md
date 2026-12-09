@@ -43,12 +43,20 @@ export function kindNamespace(kind: string): string | undefined;  // `a.b` of `a
 - **Namespaces compare whole.** A kind is the language's own when its namespace is absent or equals the language's id
   (as today); any other namespace is foreign (an extension's), `a.b` and `a.b.c` alike. Why: a hierarchy's meaning (who
   may extend whom) is the language's; the tree needs only "mine or not".
-- **Everywhere a kind's word is read**: node kinds in every codec, address forms' heads, remark types, a language's
-  kind names, a param key's namespace (`foreignKey`), `extensionParam` values. One pattern, so no reader takes what
-  another refuses.
-- **Keys stay ids.** A namespaced param key is written quoted in the S-expression (`:"a.b:key"`), as a one-word one
-  is; the bare keyword spelling is not widened. Why: the keyword reader's rules are the atoms', and a quoted key reads
-  in every spelling today.
+- **Everywhere a kind's word is read**: node kinds in every codec, address forms' heads, remark types (in the tree and
+  in the codecs' remark readers), a language's kind names, the exposed step's word, `assertPrintable` (and the
+  builder through it). One pattern, so no reader takes what another refuses.
+- **Keys keep their rule.** A param or custom key is any non-reserved string; one in a namespace (`foreignKey`: a
+  prefix before `:` other than the language's id) is an extension's, whatever the prefix's spelling, as today. A key
+  that is not keyword-safe, a dotted namespaced one included, is written quoted in the S-expression (`:"a.b:key"`);
+  the bare keyword spelling is not widened. Why: keys were never kinds, and narrowing them would turn foreign keys
+  into unknown params.
+- **A language id that is no namespace** (an uppercase letter, a digit first, `+`, `a..b`: `IdPattern` takes them)
+  writes its own kinds bare; only an id in the namespace grammar is also writable as its kinds' namespace. Why: the
+  kind grammar is the codecs', the id's the tree's; nothing needs them equal.
+- **Composers' own names stay theirs**: a composer's private naming rule (an extension name of one word, a
+  transformer id mapped from a kind) is not widened by this design; its language decides when it takes dotted
+  namespaces.
 
 ### H2 Operator kinds
 
@@ -64,15 +72,26 @@ export function isOperatorKind(kind: string): boolean;
   printer knows the list with no language, so a text reads alike with and without its language; a word, open-ended,
   is a kind already. A symbol joins only by a design.
 - **A node whose kind is an operator is a data form**: no id, no children; positional values (`args`) and params as
-  any data form's. Every reader reads the positional values after an operator head with no language (as an address's
-  forms are read), every printer prints it as a declared data form's. An operator node with an id or children is
-  `repr.tree.node.shape` in every reader, and `assertPrintable` throws. Why: an operator heads an expression, a value;
+  any data form's. One predicate decides a data form at every reader site (the S-expression reader's id and remark
+  rules, `readForms`, `formToValue`): a kind in the caller's `dataForms` (a language's `dataFormsOf`) or an operator;
+  the caller's set is joined with the operators, never replaces them. Every printer prints an operator node as a
+  declared data form's. An operator node with an id or children is `repr.tree.node.shape` in JSON, MessagePack and
+  CBOR, judged by its kind whether `args` is present or not (in the S-expression and inside an address an id or a
+  child cannot be spelled after an operator head: they read as args); `assertPrintable` throws. Empty `args` are
+  absent in every codec and in the hash, so `(?)` is `{ kind: '?' }`. Why: an operator heads an expression, a value;
   an addressable node has a name and a place, which an expression never needs.
+- **The head token**: at a form's head, the token's canonical text is the kind, and an operator head ends at a
+  delimiter (space, `(`, `)`, `[`, `]`). So `(/ a b)` is division in both atom dialects (the reader's address token
+  `/` at the head is the kind `/`), `(/ /a /b)` divides two addresses, and `(/(x) 1)` is a head that is an address,
+  refused as a kind. Elsewhere `/`, `-1` and `/a` read as today (an address, a number).
+- **Never a child or an inserted node**: the patch work's node check (insert, replace) and the override run's stay
+  `KindPattern` alone, so an operator node inserted or replaced as a child is `repr.patch.op`.
 - **Where it sits**: wherever a data form may (a param, a list item, a record field, another form's args, a slot,
   custom data), in the tree and inside an address, nested to `MaxDepth`.
-- **A language declares the operators it reads** as kinds with a `data` spec (`checkLanguage`: an operator kind
-  without `data`, or with `ids` other than forbidden, is `repr.schema.language.name`); with a language, an undeclared
-  operator is `repr.schema.kind.unknown`, as an undeclared word is. An operator has no namespace.
+- **A language declares the operators it reads in the tree** as kinds with a `data` spec (`checkLanguage`: an
+  operator kind without `data`, or with `ids` set and not `forbidden`, is `repr.schema.language.name`); with a
+  language, an undeclared operator in the tree is `repr.schema.kind.unknown`, as an undeclared word is. Inside an
+  address a form stays its resolver's (the spec's Addresses), declared or not. An operator has no namespace.
 - **Hash and identity**: a kind is hashed as its text, so a tree with no dotted namespace and no operator node keeps
   its hash (the pinned test stands); no hash version.
 
@@ -91,16 +110,21 @@ export function isOperatorKind(kind: string): boolean;
 ## Consequences
 
 - `tree/node.ts` (`KindPattern`, `kindNamespace`, `assertPrintable`), `tree/address.ts` (`OperatorKinds`, the form
-  head), every codec's kind check, the S-expression reader (operator heads as data forms) and printer,
-  `schema/check.ts` (operator kinds need `data`), `schema/checker.ts` (`foreignKey`, extension kinds), the patch
-  work's node check: each reads the one pattern and the one set.
+  head), every codec's kind check and remark-type check (`codec/remarks.ts`, the reader's remark forms), the
+  S-expression reader (the one data-form predicate, the head token) and printer, `schema/check.ts` (operator kinds
+  need `data`), `schema/definitions.ts` (the exposed step), `builder/`: each reads the one pattern and the one set.
+  The patch work's node check and `schema/override-run.ts` stay `KindPattern` alone; `foreignKey` keeps its prefix
+  rule. The spec's Addresses line "never a node's kind in a tree" is rewritten.
 - The codec conformance suite gains a dotted-namespace kind, a dotted extension param key, and operator nodes (each
-  operator, nested, in a param, a list, args, custom data, a slot); the address suite gains every operator inside a
-  form and a dotted head; the patch suite a `set` of a param holding an operator form and its inverse.
-- Composers reading `KindPattern` (Struct\*'s plugin's kind lists) take the wider pattern with no change; a search
-  finds every site.
-- Lexical: `-1`, `-0.5` stay numbers, `/` and `/a` addresses where an atom is read; at a form's head the token is the
-  kind. The S-expression reader already reads `+ - * / -> ?` as words.
+  operator, nested, in a param, a list, args, custom data, a slot; one with params and a node arg; `(/ a b)` in both
+  dialects and `(/ /a /b)`; `{kind:'>', id:'a'}` and `{kind:'?', children:[…]}` refused in JSON, MessagePack and
+  CBOR); the address suite gains every operator inside a form, one with params and a node arg, a dotted head, and
+  `(/(x) 1)` refused; the patch suite a `set` of a param holding an operator form and its inverse, and an operator
+  node inserted as a child refused.
+- Composers reading `KindPattern` (Struct\*'s plugin's kind lists) take the wider pattern with no change; Seq\*'s
+  extension-name pattern and Struct\*'s transformer-id mapping keep their one-word namespaces (their languages').
+- Lexical: `-1`, `-0.5` stay numbers, `/` and `/a` addresses where an atom is read; at a form's head the token's text
+  is the kind. The S-expression reader reads `+ - * -> ?` as words and `/` as an address token.
 
 ## Tensions
 
