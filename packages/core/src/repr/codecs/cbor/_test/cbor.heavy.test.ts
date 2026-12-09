@@ -10,7 +10,7 @@ import { describe, expect } from 'vitest';
 import { CborCodec } from '../cbor.js';
 
 // Decode throughput, as MessagePack's (msgpack.heavy.test.ts): columns at least 200 MB/s over the bytes of the
-// document (the unaligned columns, every byte a copy), a node-heavy document at least 20 MB/s (the parse and the
+// document (columns placed unaligned, every byte a copy), a node-heavy document at least 20 MB/s (the parse and the
 // checks of many small values). The quick lane runs the same bodies with no bound.
 
 const MinMBps = 200;
@@ -56,10 +56,8 @@ describe('repr/codecs/cbor throughput', () => {
     const i32 = new Int32Array(1_000_000).map((_, i) => i * 3);
     const node: Node = { kind: 'doc', params: { f64, i32 } };
     const bytes = CborCodec.encode(node);
-    // the document placed so that the first payload is aligned to 8 plus two bytes; the second follows it by its key
-    // (`i32`, 4 bytes), its tag (2) and its byte-string head (5): 11 bytes, 13 mod 4 is 1, so neither is in place
-    const payload = bytes.length - i32.byteLength - 11 - f64.byteLength;
-    const shift = (8 - (payload % 8) + 2) % 8;
+    // the writer aligns each payload in the document (f64 to 8, i32 to 4): placed two bytes on, neither is in place
+    const shift = 2;
     const host = new Uint8Array(bytes.length + 16);
     host.set(bytes, shift);
     const input = host.subarray(shift, shift + bytes.length);

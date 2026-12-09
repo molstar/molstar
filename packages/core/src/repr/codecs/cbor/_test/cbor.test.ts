@@ -293,6 +293,19 @@ describe('repr/codecs/cbor', () => {
     }
   });
 
+  it('decodes a 10^6-row float32 column as a view after odd-length content, no copy', { tags: ['medium'] }, () => {
+    const column = new Float32Array(1_000_000).map((_, i) => i * 0.25);
+    const tree: Node = { kind: 'x', params: { a: 'odd', c: column } };
+    const encoded = CborCodec.encode(tree);
+    const out = CborCodec.decode(encoded).node!;
+    const c = out.params!.c as Float32Array;
+    // a boolean: a failing `toBe` on a buffer would print its megabytes
+    expect(c.buffer === encoded.buffer).toBe(true);
+    expect(c.byteOffset % 4).toBe(0);
+    expect(c.length).toBe(1_000_000);
+    expect(hashNode(out)).toBe(hashNode(tree));
+  });
+
   it("takes its default block from IANA's first-come first-served range, three-byte heads, aligned", () => {
     expect(B).toBe(45504);
     expect(B).toBeGreaterThanOrEqual(32768);
