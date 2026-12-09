@@ -206,15 +206,15 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     self-describe tags (0–7, three bytes each) over the typed-array tag; an aligned payload gets none (`data/cbor`'s
     `CborAligned`, placed by one function of the running offset in the size and the write pass, so one column at two
     places is padded for each). So a document read from a buffer at an offset aligned to 8 (a file read whole, a fetched
-    `ArrayBuffer`) gives every column as a view, but a float column holding a NaN and on a big-endian host; one at
-    another offset gives views where the residues agree, else copies. Why this padding: 3 and 8 share no factor, so 3k
-    reaches every residue modulo 8; every CBOR reader drops the self-describe tag, so a reader with no tag table still
-    reads the column and no tag of the block is spent. Non-preferred heads (1, 2, 3, 5, 9 bytes) cannot reach every
-    residue; a padding tag of the block would make a reader without it refuse the document; always eight bytes would pad
-    a `uint8` column for nothing. The padding is no value: the same tree gives the same bytes, `json(cbor(x))` is
-    `json(x)`, and the hash, of the tree, never of bytes, does not move. `checkCodec(codec, { views: true })` holds a
-    binary codec to the views, on every case and one of a column of every element type after content of an odd number of
-    bytes; CBOR's runs ask for it.
+    `ArrayBuffer`) gives every column as a view, except a float column holding a NaN (none on a big-endian host, which
+    swaps); one at another offset gives views where the residues agree, else copies. Why this padding: 3 and 8 share no
+    factor, so 3k reaches every residue modulo 8; every CBOR reader drops the self-describe tag, so a reader with no tag
+    table still reads the column and no tag of the block is spent. Non-preferred heads (1, 2, 3, 5, 9 bytes) cannot
+    reach every residue; a padding tag of the block would make a reader without it refuse the document; always eight
+    bytes would pad a `uint8` column for nothing. The padding is no value: the same tree gives the same bytes,
+    `json(cbor(x))` is `json(x)`, and the hash, of the tree, never of bytes, does not move.
+    `checkCodec(codec, { views: true })` holds a binary codec to the views, on every case and one of a column of every
+    element type after content of an odd number of bytes; CBOR's runs ask for it.
   - **The self-describe prefix** (tag 55799, `d9d9f7`) is written by default (`selfDescribe: true`) and dropped on read
     wherever it stands, nested too, taking no level of the depth bound (RFC 8949 §3.4.6 allows it on any item, not only
     the first; a column's padding nests up to seven), so a reader tells CBOR, MessagePack and JSON apart by their first
