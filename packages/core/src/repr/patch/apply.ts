@@ -419,6 +419,8 @@ function restoringSets(
   moves.sort((a, b) => a.pos - b.pos);
   const oldPass = live.oldPass;
   const records = heldRecords(live.language);
+  // the old root's holders, read in it; the anonymous nodes' below, in `before`
+  const old = records && { records, root: work.old };
   type Entry = {
     pos: number;
     /** `holder`: the address of the node holding the ref when the inverse ends (its old one), for a relative ref. */
@@ -472,7 +474,7 @@ function restoringSets(
         (rel, value, step) => {
           const run = live.runOf(value, holding, d.oldAddress, rel, step);
           // a stored op's value: its op's holder (the old root's walk: where the inverse leaves it)
-          const holder = step ? step.holder : holderOf(holding, d.oldAddress, rel, records);
+          const holder = step ? step.holder : holderOf(holding, d.oldAddress, rel, old);
           if (run)
             sites.push({ value, run, step, expected: valueAtPath(d.origin, rel), ...(holder ? { holder } : {}) });
         },
@@ -488,7 +490,7 @@ function restoringSets(
           node,
           (rel, value, step) => {
             const run = live.runOf(value, node, at, rel, step);
-            const holder = step ? step.holder : holderOf(node, at, rel, records);
+            const holder = step ? step.holder : holderOf(node, at, rel, old);
             const site = { value, run: run!, step, expected: valueAtPath(origin, rel), ...(holder ? { holder } : {}) };
             if (run) put(at, siteKey(rel), { pos, sites: [site] });
           },
@@ -534,7 +536,7 @@ function restoringSets(
         const holder = s.step
           ? s.step.holder && movedBack(s.step.holder, work.moves)
           : owner === h
-            ? holderOf(h.origin, h.oldAddress, s.rel, records)
+            ? holderOf(h.origin, h.oldAddress, s.rel, old)
             : undefined;
         put(owner.oldAddress, owner === h ? key : ReplaceKey, {
           pos: -1,
@@ -578,7 +580,13 @@ function restoringSets(
       oldPass.walkSubtree(
         node,
         (tail, rel, v, step) => {
-          const run = live.runOf(v, {}, holderBelow(node, at, tail, rel, records), [], step);
+          const run = live.runOf(
+            v,
+            {},
+            holderBelow(node, at, tail, rel, records && { records, root: before }),
+            [],
+            step,
+          );
           if (run && !oldPass.names(run, step)) dangling = true;
         },
         at,

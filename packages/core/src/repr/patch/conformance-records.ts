@@ -46,6 +46,9 @@ export const PatchRecordsLanguage: Language = defineLanguage({
         label: { type: 'string', doc: 'A label.' },
         target: { type: 'ref', doc: 'A ref.' },
         extra: any,
+        // keys named as definitions' are, on a kind that is no def or use: a record-kind node there is a node
+        with: any,
+        params: any,
       },
     },
     leaf: {
@@ -165,6 +168,21 @@ export function recordKindCases(): PatchCase[] {
       );
 
     cases.push(
+      ok(
+        'a record-kind node at a key named as a use’s arguments, on a kind that is no use, is a node: no holder',
+        doc([], group('g', { with: R({ x: at('./a') }), params: R({ y: at('./a') }) }, group('a'), group('b'))),
+        [move(['g', 'a'], ['g', 'b'])],
+        doc(
+          [],
+          group(
+            'g',
+            spelling === 'records'
+              ? { with: R({ x: at('./b/a') }), params: R({ y: at('./b/a') }) }
+              : { with: R({ x: at('./a') }), params: R({ y: at('./a') }) },
+            group('b', undefined, group('a')),
+          ),
+        ),
+      ),
       ok(
         'a ref argument is followed through a move',
         tree(),

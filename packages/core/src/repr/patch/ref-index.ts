@@ -17,8 +17,8 @@ import { type Address, type AddressPattern, type Node, own, type TreePath } from
 import { isUnder } from './paths.js';
 import { type Emit, RefPass, type Step } from './ref-pass.js';
 import {
-  type HeldRecords,
   heldRecords,
+  type RecordPlace,
   holderOf,
   keyOfSite,
   moved,
@@ -116,6 +116,7 @@ const samePos = (
  */
 function buildChunks(pass: RefPass, family: Family, prev?: Chunk): Chunk | undefined {
   const records = heldRecords(pass.language);
+  const place = records && { records, root: pass.root };
   const go = (
     n: Node,
     path: readonly (string | number)[],
@@ -136,7 +137,7 @@ function buildChunks(pass: RefPass, family: Family, prev?: Chunk): Chunk | undef
         if (!r) return;
         const relative = !Array.isArray(r);
         const runs = relative
-          ? relativeRuns(value, r as AddressPattern, step ? step.holder : holderOf(n, at, rel, records))
+          ? relativeRuns(value, r as AddressPattern, step ? step.holder : holderOf(n, at, rel, place))
           : (r as readonly Address[]);
         const site: { -readonly [K in keyof Site]: Site[K] } = {
           path: [...path, ...rel],
@@ -416,15 +417,19 @@ export class LiveRefs implements WorkListener {
   private overlayPass?: RefPass;
   /** How many refs the moves rewrote. */
   rewritten = 0;
-  /** The language's record kind, where its nodes are read as records (their refs their holder's). */
-  private readonly records: HeldRecords | undefined;
+  /**
+   * The language's record kind, where its nodes are read as records (their refs their holder's): a node's holder read
+   * in the old root, a draft by its own kind and parent.
+   */
+  private readonly records: RecordPlace | undefined;
 
   constructor(
     readonly work: Work,
     readonly language: Language | undefined,
     readonly options: ValidateOptions | undefined,
   ) {
-    this.records = heldRecords(language);
+    const records = heldRecords(language);
+    this.records = records && { records, root: work.old };
   }
 
   /** The old root's pass: names in the old root. */

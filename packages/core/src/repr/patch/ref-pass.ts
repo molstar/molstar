@@ -39,7 +39,7 @@ import { unionMember } from '../schema/validate.js';
 import { isAtomObject } from '../tree/values.js';
 import { patchFromNode, patchTarget } from './language.js';
 import type { Op, Where } from './patch.js';
-import { type HeldRecords, heldRecords, holderOf, type RefValue, relativeOf } from './refs.js';
+import { heldRecords, holderOf, type RecordPlace, type RefValue, relativeOf } from './refs.js';
 import { Work } from './work.js';
 
 /** Where a stored patch's ref resolves: the spec with the step's ops before `op` applied (or through it, `after`). */
@@ -431,13 +431,17 @@ export class RefPass {
         if (!use || !written) return undefined;
         let a: Address | undefined = [...use, ...written, ...base];
         let x: Value | undefined = own(params, 'node');
+        let up: Node | undefined;
         let k = 0;
         while (p[k] === 'children' && typeof p[k + 1] === 'number') {
+          up = isNode(x) ? x : undefined;
           x = isNode(x) ? x.children?.[p[k + 1] as number] : undefined;
           a = a && isNode(x) && x.id !== undefined ? [...a, x.id] : undefined;
           k += 2;
         }
-        return holderOf(isNode(x) ? x : undefined, a, p.slice(k), heldRecords(target));
+        const records = heldRecords(target);
+        const place = records && { records, ...(up ? { parent: up.kind } : {}) };
+        return holderOf(isNode(x) ? x : undefined, a, p.slice(k), place);
       };
       const inner =
         (base: readonly string[], from: TreePath): Emit =>
@@ -504,7 +508,10 @@ export class RefPass {
       const base = [...at, op.op === 'set' ? 'value' : 'node'];
       const inner: Emit = (p, v, step) => {
         if (step || !relativeOf(v)) return emit(p, v, step ?? through);
-        const holder = writtenHolder(op, p.slice(base.length), heldRecords(target));
+        const records = heldRecords(target);
+        // the holder's kind and parent read in the dry run's state before the op
+        const place = records && { records, root: this.stateOf(stepOf(i, false)) };
+        const holder = writtenHolder(op, p.slice(base.length), place);
         emit(p, v, holder ? { ...through, holder } : through);
       };
       this.outer = through;
@@ -539,22 +546,24 @@ export class RefPass {
  * or from a `set`'s value): the target of a `set`; an inserted node at its parent and id, a replacement at its
  * address, and their descendants by their ids. Undefined where a node on the way has no id or sits in a value.
  */
-function writtenHolder(op: Op, rel: TreePath, records: HeldRecords | undefined): Address | undefined {
+function writtenHolder(op: Op, rel: TreePath, place: RecordPlace | undefined): Address | undefined {
   if (op.op === 'set')
     return holderOf(
       { [op.where ?? 'params']: { [op.key]: op.value } },
       op.at,
       [op.where ?? 'params', op.key, ...rel],
-      records,
+      place,
     );
   if (op.op !== 'insert' && op.op !== 'replace') return undefined;
   let n: Node | undefined = op.node;
+  let up: Node | undefined;
   let at: Address | undefined = op.op === 'replace' ? op.at : n.id !== undefined ? [...op.parent, n.id] : undefined;
   let i = 0;
   while (rel[i] === 'children' && typeof rel[i + 1] === 'number') {
+    up = n;
     n = n?.children?.[rel[i + 1] as number];
     at = at && n?.id !== undefined ? [...at, n.id] : undefined;
     i += 2;
   }
-  return holderOf(n, at, rel.slice(i), records);
+  return holderOf(n, at, rel.slice(i), place && up ? { ...place, parent: up.kind } : place);
 }

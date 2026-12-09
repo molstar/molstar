@@ -371,6 +371,7 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
   // without a language, the address atoms alone are refs
   const pass = new RefPass(theirs, options.language, options.validate);
   const records = heldRecords(options.language);
+  const place = records && { records, root: theirs };
   for (const op of t.ops) {
     if (op.op === 'insert') {
       const after = 'after' in op.place ? op.place.after : null;
@@ -385,8 +386,7 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
       pass.walkSubtree(
         op.node,
         (tail, rel, value, step) => {
-          if (!step)
-            for (const run of runsAt(value, holderBelow(op.node, at, tail, rel, records)) ?? []) named(run, op);
+          if (!step) for (const run of runsAt(value, holderBelow(op.node, at, tail, rel, place)) ?? []) named(run, op);
         },
         at,
       );
@@ -399,7 +399,7 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
           op.value,
           (rel, value, step) => {
             const holding = { [op.where ?? 'params']: { [op.key]: op.value } };
-            if (!step) for (const run of runsAt(value, holderOf(holding, op.at, rel, records)) ?? []) named(run, op);
+            if (!step) for (const run of runsAt(value, holderOf(holding, op.at, rel, place)) ?? []) named(run, op);
           },
           op.where ?? 'params',
           op.at,
