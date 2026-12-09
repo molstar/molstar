@@ -11,8 +11,9 @@
 // its use) followed through a move and a rename; an exposed name reached through a name a record-kind node declares,
 // kept by link integrity, its node renamed; a chain's exposed names; a relative ref in a parameter's default, its type
 // written with the record kind, and one in a field and a column named `default`; a def's parameter renamed and its uses
-// re-validated; arguments of a record type and of a list of records re-validated after a `set` of the key; a
-// record-kind node at a same-named key of another kind, a node like any other. The expected trees are written by hand.
+// re-validated, the renamed hole set into a typed slot of the body (one of another type, or naming no parameter,
+// refused); arguments of a record type and of a list of records re-validated after a `set` of the key; a record-kind
+// node at a same-named key of another kind, a node like any other. The expected trees are written by hand.
 
 import { defineLanguage, type Language } from '../schema/index.js';
 import { address, type Node, type Value } from '../tree/index.js';
@@ -134,7 +135,7 @@ export function recordKindCases(): PatchCase[] {
         n: R({ type: 'record', fields: R({ x: R({ type: 'number' }) }) }),
         l: R({ type: 'list', of: R({ type: 'record', fields: R({ y: R({ type: 'string' }) }) }), default: [] }),
       });
-    /** d: r { extra ← [t, n]; exposes tip → ./g/b } → a, g → b, c. */
+    /** d: r { target ← t, extra ← [n]; exposes tip → ./g/b } → a, g → b, c. */
     const D = (o: { g?: string; tip?: string; t?: string } = {}) =>
       nd(
         'def',
@@ -142,7 +143,11 @@ export function recordKindCases(): PatchCase[] {
         { params: params(o.t) },
         group(
           'r',
-          { extra: [hole(o.t ?? 't'), hole('n')], exposes: R({ tip: at(o.tip ?? `./${o.g ?? 'g'}/b`) }) },
+          {
+            target: hole(o.t ?? 't'),
+            extra: [hole('n')],
+            exposes: R({ tip: at(o.tip ?? `./${o.g ?? 'g'}/b`) }),
+          },
           leaf('a'),
           group(o.g ?? 'g', undefined, leaf('b'), leaf('c')),
         ),
@@ -321,7 +326,7 @@ export function recordKindCases(): PatchCase[] {
               { params: params() },
               group(
                 'r',
-                { extra: [hole('t'), hole('n')], exposes: R({ tip: at('./g/b') }) },
+                { target: hole('t'), extra: [hole('n')], exposes: R({ tip: at('./g/b') }) },
                 group('g', undefined, leaf('b'), leaf('c')),
                 leaf('a2'),
               ),
@@ -348,7 +353,7 @@ export function recordKindCases(): PatchCase[] {
         tree(),
         [
           { op: 'set', at: ['defs', 'd'], key: 'params', value: params('t2') },
-          { op: 'set', at: ['defs', 'd', 'r'], key: 'extra', value: [hole('t2'), hole('n')] },
+          { op: 'set', at: ['defs', 'd', 'r'], key: 'target', value: hole('t2') },
           { op: 'set', at: ['h', 'u'], key: 'with', value: R({ t2: at('/k/p'), n: { x: 1 }, l: [{ y: 'a' }] }) },
           {
             op: 'set',
@@ -375,6 +380,18 @@ export function recordKindCases(): PatchCase[] {
           ),
           group('k', undefined, group('p'), group('q')),
         ),
+      ),
+      no(
+        'a hole of another type set into a typed slot inside a body is refused',
+        tree(),
+        [{ op: 'set', at: ['defs', 'd', 'r'], key: 'label', value: hole('n') }],
+        ['repr.schema.def.hole_type'],
+      ),
+      no(
+        'a hole naming no parameter set into a typed slot inside a body is refused',
+        tree(),
+        [{ op: 'set', at: ['defs', 'd', 'r'], key: 'target', value: hole('nope') }],
+        ['repr.schema.def.hole_unknown'],
       ),
       no(
         'an argument of a record type set wrong is refused',

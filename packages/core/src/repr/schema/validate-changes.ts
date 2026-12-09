@@ -64,7 +64,11 @@ export function validateChanges(
   // a check inside a body runs in it (holes, relative refs); a body root has no parent rule (read at each use)
   const within = (a: readonly string[], f: () => void) => c.inBody(bodyAt(language, root, a), f);
   const parentOf = (at: Located) => (d && at.parent?.kind === d.def ? undefined : kindOf(at.parent));
-  c.run(() => {
+  // read in the language, as `validate` reads a node's params: a hole in a body is checked by its parameter
+  c.run(() => c.inLanguage(language, () => changed()));
+  return c.issues;
+
+  function changed() {
     for (const a of made) {
       const at = locate(root, a);
       if (!at) continue;
@@ -145,6 +149,5 @@ export function validateChanges(
           );
       });
     }
-  });
-  return c.issues;
+  }
 }

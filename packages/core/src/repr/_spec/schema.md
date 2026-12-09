@@ -144,7 +144,8 @@ it by address, with arguments by name and overrides. The surface and the exposed
   use's instance (`repr.schema.def.outward`), inside a body or not; a node an op writes in a value has no address there,
   so a relative ref in it has no holder (`repr.tree.address.relative`). Why: the instance is what the op writes into.
 - **Changes**: `validateChanges` checks a use whose keys changed whole, a def's changed `parameters` and a body root's
-  changed `exposes` by their role (either spelling), and a node made inside a body with that body's parameters.
+  changed `exposes` by their role (either spelling), and a node made or a param changed inside a body with that body's
+  parameters, read in the language as validation reads them (a hole in a typed slot by its parameter's type).
 
 ### Parameters inside a body
 
