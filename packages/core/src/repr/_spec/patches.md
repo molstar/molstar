@@ -33,19 +33,19 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   `unset`, `set-rows`, `replace` and `remark` only (`repr.patch.op`). Under a parent with any child without an id,
   `insert`, `remove` and `move` are `repr.patch.unaddressable`: a position after a sibling cannot be restored among
   siblings with no names, so that parent changes by `replace`.
-- **The override patch language** (`patchLanguage(language, { override: true })`, the object `schema` memoizes, id
-  `<language id>.override`): a use's `set`, a stored patch with no `base` or `result` whose `at` and `parent` are
-  relative to the instance's root (`.`, `./a/b`) and may end in one exposed step (`./x/(<exposed> n)`).
-  `overrideFromNode` reads it (inside core, as `applyOverride`: `repr/patch` exports `patchLanguage` only), an exposed
-  step resolved to its ids by a lookup before the op applies, so an applied op never targets a form; one reader of an
-  address's form (`overrideForm`, `schema/ops.ts`) serves it and the skeleton's dry run. `applyOverride` applies it to
-  an instance, normalized and validated, all or nothing, with link integrity relaxed: `allowDangling` and `allowRebind`
-  set and their issues dropped (the instance is part of no tree, so its refs name nodes of the tree it is placed in,
-  judged by that tree's apply through the use). A malformed address (from the root, `..`, `/*`, a form other than one
-  exposed step last) is `repr.patch.op` at its path, as validation says it; an op whose exposed step names nothing is
-  left out (`repr.patch.target` at `applyOverride`). Normalization, validation, the ref pass and the codecs resolve
-  `<id>.override` with no registration. Why: an override list is a list of ops, with the patch work's refusals and
-  inverses; addresses from the instance let one `set` mean the same at every use.
+  - **The override patch language** (`patchLanguage(language, { override: true })`, the object `schema` memoizes, id
+    `<language id>.override`): a use's `set`, a stored patch with no `base` or `result` whose `at` and `parent` are
+    relative to the instance's root (`.`, `./a/b`) and may end in one exposed step (`./x/(<exposed> n)`). Reading an
+    override and the skeleton's dry run read an address's form alike; an exposed step is resolved to its ids before its
+    op applies, so an applied op never targets a form. Applying an override is internal to core (`repr/patch` exports
+    `patchLanguage` only): to an instance, normalized and validated, all or nothing, with link integrity relaxed
+    (`allowDangling` and `allowRebind` set and their issues dropped: the instance is part of no tree, so its refs name
+    nodes of the tree it is placed in, judged by that tree's apply through the use). A malformed address (from the root,
+    `..`, `/*`, a form other than one exposed step last) is `repr.patch.op` at its path, as validation says it. An op
+    whose exposed step names nothing refuses the whole override, `repr.patch.target`; only reading the override leaves
+    that op out. Normalization, validation, the ref pass and the codecs resolve `<id>.override` with no registration.
+    Why: an override list is a list of ops, with the patch work's refusals and inverses; addresses from the instance let
+    one `set` mean the same at every use.
 - **`set-rows`** (`{ at, key, where?, path?, rows, values }`, `patch/rows.ts`) writes some rows of a column, its length
   kept: the column at `key`, or with `path` one inside its value (a table's or record's, through records and lists,
   never a node; `valueAtPath`, the one path walker of `repr`); `rows` a range `{ from, count }` or sorted unique
@@ -70,9 +70,8 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     again. A move's height check reads the draft without sealing. Why: hashes are cached per column object, and one
     taken before a write would stay wrong for good.
   - **Cost**: an apply pays one copy and the new column's hash; the compare only when the hashes agree (`changes()`).
-    1,000 rows into a 10^7-row float32 column, dense or sparse, about 23.5 ms (a copy 1–3 ms, a hash 22 ms), against
-    22–36 ms for a whole `set` of the same rows plus the writer's copy; a 10^7-row category about 30 ms for one write or
-    ten in a patch (`rows.heavy.test.ts`, which counts one whole-column copy and one hash).
+    The hash dominates, so a few rows into a large column cost about what a whole `set` of it costs, and ten writes in a
+    patch cost what one does: one whole-column copy and one hash a patch.
 - **All or nothing** (`patch/work.ts`): a draft over the root holds the nodes along the touched paths, each knowing its
   origin (the old root's node and address, or made). Every op is checked whole before it changes anything, and the first
   refused op refuses the patch: the caller's root is never touched. `finalize` shares every untouched subtree. Bounds:
@@ -95,13 +94,13 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     else is never a ref, and nothing in remarks is (a node's remarks are never walked, nor a stored `remark` op's
     `remarks` in an untyped place). With a language, a value whose type cannot hold an atom in a valid tree
     (`list<number>`, a record of strings: not a plain ref, `any`, a slot, a table or a container of one) is not walked,
-    so an atom there (refused by validation) is no ref; a large typed number list costs nothing (20 lists of 10,000
-    numbers: 0.009 ms). A ref matches by its leading id run, forms after it kept; addresses nested in its forms follow
-    too. A rewritten atom stays an atom, a rewritten string a string, printed canonically; an untouched one keeps its
-    spelling. Without a language only atoms are rewritten, and the result says so: `refs: 'rewritten'` when a move
-    rewrote one, else `refs: 'not-rewritten'`; with one, no `refs`. It speaks of atoms only: in a tree not normalized
-    (refs as strings in typed slots) a move without a language leaves the string refs naming the old addresses under
-    either value, so a caller holding such a tree normalizes it first or applies with the language.
+    so an atom there (refused by validation) is no ref, and a large typed number list costs nothing to walk. A ref
+    matches by its leading id run, forms after it kept; addresses nested in its forms follow too. A rewritten atom stays
+    an atom, a rewritten string a string, printed canonically; an untouched one keeps its spelling. Without a language
+    only atoms are rewritten, and the result says so: `refs: 'rewritten'` when a move rewrote one, else
+    `refs: 'not-rewritten'`; with one, no `refs`. It speaks of atoms only: in a tree not normalized (refs as strings in
+    typed slots) a move without a language leaves the string refs naming the old addresses under either value, so a
+    caller holding such a tree normalizes it first or applies with the language.
   - **Relative refs** resolve against their holder (Addresses) in the ref index and link integrity. A move taking
     exactly one of a ref's holder and target makes it the minimal relative address from holder to target, even where its
     old text still resolves; one taking both or neither keeps it while it names the same node, else makes it minimal.
@@ -123,19 +122,19 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     they resolve against the spec's root: an atom naming a node its own earlier op inserts dangles without a language
     (refused unless `allowDangling`) and is accepted with one, and merge's dependencies read it the same way.
   - **The ref index** (`patch/ref-index.ts`, internal): `RefIndex` answers `under(prefix)` and `dangling()`, on plain
-    `Map`s, cached per root, language (or none: atoms only) and options. Why plain maps: at 10,000 refs a persistent
-    `HashMap` (`data/immutable`) buys nothing. A site is keyed in its node by where it is: a param's key, custom data's
-    and a data form's args' marked apart (`siteKey`), so a set, an unset and a rewrite of custom data or args are
-    tracked as a param's are. Its sites are kept in chunks by node object (a node's own sites, a chunk per child that
-    has any): `derive` walks only the paths the ops changed and shares every chunk of a node that is the same object at
-    the same position (a subtree without sites is skipped at any position; no site reads the root, a stored patch's
-    included; `derive` is by identity and position and reads no `Changes`). Cost: on 10,000 refs, deriving about 0.3 ms
-    against 4.5 ms to build.
+    `Map`s, cached per root, language (or none: atoms only) and options. Why plain maps: at the ref counts a spec holds,
+    a persistent `HashMap` (`data/immutable`) buys nothing. A site is keyed in its node by where it is: a param's key,
+    custom data's and a data form's args' marked apart (`siteKey`), so a set, an unset and a rewrite of custom data or
+    args are tracked as a param's are. Its sites are kept in chunks by node object (a node's own sites, a chunk per
+    child that has any): `derive` walks only the paths the ops changed and shares every chunk of a node that is the same
+    object at the same position (a subtree without sites is skipped at any position; no site reads the root, a stored
+    patch's included; `derive` is by identity and position and reads no `Changes`). Why: deriving costs a small part of
+    a build.
     - **Pending**: `applyPatch` leaves the new root's index pending when the old root has one: the nearest index that
       exists, never another pending one, derived when the next apply (or a read) needs it, so a chain of applies builds
-      once and a run of sets that read no index walks nothing. Why: walking every step on each set costs 3–30 ms on a
-      10,000-ref spec. A pending entry keeps that index alive (its root, chunks and caches): one revision, however long
-      the run.
+      once and a run of sets that read no index walks nothing. Why: walking every step on each set costs more than the
+      set, on a large spec. A pending entry keeps that index alive (its root, chunks and caches): one revision, however
+      long the run.
     - **Lookups**: `under` groups the sites by first id on the first query with a prefix. The caches hit only for the
       same `validate` object a caller passes (held weakly). A site's `path` holds child indices, so an insert or remove
       in a wide parent rebuilds the sites of its later siblings (nothing reads `path`).
@@ -144,7 +143,7 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
       overlay, by the draft that holds it, for each key an op set or a rewrite changed and each node an op made. The old
       root's index is built only when an op changes an address (a move to another parent, a rename, an insert, a remove,
       a replace); a patch of sets and reorders builds none. It is built with or without a language (without one it reads
-      atoms only). Cost: normalized refs add about 5% to the build.
+      atoms only); normalized refs add little to the build.
   - **Validation** (`validateChanges` in `repr/schema`, on the net `Changes`): a made node whole (its subtree, kept
     children under a changed kind included, its parent rule, a root's kind); a node whose params changed, for the
     changed keys and that no unset key is required (a key `set-rows` alone changed: its written rows only, never the
@@ -167,36 +166,35 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
       old root's node a draft descends from; a replacement is an edit in place (its node, and below it a node at an id
       the old node had, keep the old identity), an inserted node has none. So a remove then an insert at the address a
       ref names rebinds it, and one below what a ref names passes.
-  - **Through uses** (`patch/def-refs.ts`, with definitions): a ref whose id run passes a use names by the use's def's
-    skeleton, its `set` applied, on the surface only (schema.md); an exposed step after a use names by the name; a use's
-    override addresses (`at`, `parent`) name in its instance. They are held with the def's referrers (the uses in the
-    ref index, then the uses of the defs whose bodies hold those, to `maxNesting` levels), so an edit of a def reaches
-    them through its uses, never by a walk of the tree (the revision's ref index, built once when absent, is the one
-    read of it). Why: a ref from outside names what the use's def promises, and an edit of a def must not break a use no
-    op touched.
-    - Judged, the old root against the new, for the uses an edit of a def reaches and the uses whose keys changed, and
-      for each ref through a use the patch wrote or that sits under an address it changed: one that named a node and
-      names none is dangling (one that was off the surface too), one written must name one; one now off the surface is
-      `repr.schema.def.surface`, an error `allowDangling` never relaxes; one naming another node is rebound, an override
-      address too (`repr.patch.rebound` unless `allowRebind`); one off the surface that a new exposure puts on it names
-      the same node, not another. Identity is lineage, as above, read through the instances (`schema/trace.ts`).
-    - Removing or renaming an exposed name a ref or an override reaches, or removing its node, is refused as dangling,
-      `repr.patch.dangling` (the map's own ref dangles too; re-validation leaves an override's to it, never
-      `repr.schema.def.surface`); a name nothing reaches goes freely.
-    - Removing a def in use dangles its uses' `def`; renaming it rewrites them (refs follow moves).
-    - A rename or a move inside a body rewrites, in the same patch and op by op, each override address, each ref through
-      a use and each relative ref in a use's overrides that named what moved, transitively: read in the instance before
-      the move, found again after it; a relative one printed again from the node its op writes now. A name follows by
-      its map. One whose node is removed or leaves the body is not rewritten: it dangles. Why: uses keep naming what a
-      def's author renames.
-    - An address a def resolver answers names its def: a tree node appearing there is rebound unless `allowRebind`.
-    - A relative ref in an override's value or embedded node names from the node the op writes, inside the instance (the
-      use's address, then the op's ids): through the use. One leaving the instance is `repr.schema.def.outward`
-      (validation), inside a body or not. Why: the instance is what the op writes into.
-    - **Re-validation**: the uses an edit of a def reaches, transitively, are checked whole as validation checks a use
-      (its arguments, its `set`'s surface, its parent rule by its def root's kind), and a def whose `parameters` changed
-      has its body checked again (its holes); each in both roots, only what the edit made wrong refusing it. Why: an
-      issue a use had before is not the edit's; the cost is the uses and those bodies.
+    - **Through uses** (with definitions): a ref whose id run passes a use names by the use's def's skeleton, its `set`
+      applied, on the surface only (schema.md); an exposed step after a use names by the name; a use's override
+      addresses (`at`, `parent`) name in its instance. An edit of a def reaches them through the def's uses (the uses
+      its refs name, then the uses of the defs whose bodies hold those, to `maxNesting` levels), never by a walk of the
+      tree. Why: a ref from outside names what the use's def promises, and an edit of a def must not break a use no op
+      touched.
+      - Judged, the old root against the new, for the uses an edit of a def reaches and the uses whose keys changed, and
+        for each ref through a use the patch wrote or that sits under an address it changed: one that named a node and
+        names none is dangling (one that was off the surface too), one written must name one; one now off the surface is
+        `repr.schema.def.surface`, an error `allowDangling` never relaxes; one naming another node is rebound, an
+        override address too (`repr.patch.rebound` unless `allowRebind`); one off the surface that a new exposure puts
+        on it names the same node, not another. Identity is lineage, as above, read through the instances.
+      - Removing or renaming an exposed name a ref or an override reaches, or removing its node, is refused as dangling,
+        `repr.patch.dangling` (the map's own ref dangles too; re-validation leaves an override's to it, never
+        `repr.schema.def.surface`); a name nothing reaches goes freely.
+      - Removing a def in use dangles its uses' `def`; renaming it rewrites them (refs follow moves).
+      - A rename or a move inside a body rewrites, in the same patch and op by op, each override address, each ref
+        through a use and each relative ref in a use's overrides that named what moved, transitively: read in the
+        instance before the move, found again after it; a relative one printed again from the node its op writes now. A
+        name follows by its map. One whose node is removed or leaves the body is not rewritten: it dangles. Why: uses
+        keep naming what a def's author renames.
+      - An address a def resolver answers names its def: a tree node appearing there is rebound unless `allowRebind`.
+      - A relative ref in an override's value or embedded node names from the node the op writes, inside the instance
+        (the use's address, then the op's ids): through the use. One leaving the instance is `repr.schema.def.outward`
+        (validation), inside a body or not. Why: the instance is what the op writes into.
+      - **Re-validation**: the uses an edit of a def reaches, transitively, are checked whole as validation checks a use
+        (its arguments, its `set`'s surface, its parent rule by its def root's kind), and a def whose `parameters`
+        changed has its body checked again (its holes); each in both roots, only what the edit made wrong refusing it.
+        Why: an issue a use had before is not the edit's; the cost is the uses and those bodies.
   - **The language's validators** (`validators`), last: `(before, after, changes) => issues`, an error refusing.
 - **The result check**: a `result` other than the new revision is `repr.patch.result`.
 - **`Changes`** (declared in `repr/schema`, re-exported here) is net: one entry a node whatever ops reached it; `made`

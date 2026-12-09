@@ -26,7 +26,8 @@ normalization.
   `7.1uM`); a `symbol` slot a symbol or a string; a `number` slot with a `unit` a number or a quantity; a quantity where
   a pure number is, `repr.schema.param.unit`. Outside typed slots (`any`, `custom`, a record of `any`) a value is what
   the text wrote. A symbol where a `ref` with `in` takes a bare id, or in a category column's plain list, is its name
-  (the `typed` dialect reads `p53` and `[a b]` as symbols).
+  (the `typed` dialect reads `p53` and `[a b]` as symbols). The words `.` and `..`, read as address atoms under `typed`,
+  are their text in a `string` or `symbol` slot. Why: a blank insertion code is `.`.
 - **A plain `ref` (no `in`) holds an address atom**: normalization makes an address string there its atom (one that does
   not parse stays a string, its issue validation's); `ParamValue`'s third parameter `R` (`AddressAtom`) types it, and
   the builder takes a string or an atom and writes the atom. A `ref` with `in` (a bare id) stays a string, and an atom
@@ -65,30 +66,33 @@ it by address, with arguments by name and overrides. The surface and the exposed
   their bodies unexpanded; where they live (a container, a library slot) is the language's.
 - **A def by address**: a use's `def` names the tree's def there, else the **def resolver**'s
   (`ValidateOptions.resolve`, a `DefResolver`: an address to a def and its hash, call-stable); an address the tree holds
-  another kind at is no def. A relative `def` resolves against its use; inside a body, or on a use with no address, it
-  is refused (`repr.schema.def.outward`, `repr.tree.address.relative`). A use whose def is found nowhere is
-  `repr.schema.def.unresolved`, a warning, and its parent rule, params and arguments are not checked. Why a warning: a
-  library may come later, and what is unknown is not wrong.
+  another kind at is no def. A `def` spelled as a subtree or a form (`/defs/*`, `/defs/(def :id g)`) is
+  `repr.schema.ref.address`, an error: a def is named by a plain address of one node. A relative `def` resolves against
+  its use; inside a body, or on a use with no address, it is refused (`repr.schema.def.outward`,
+  `repr.tree.address.relative`). A use whose def is found nowhere is `repr.schema.def.unresolved`, a warning, and its
+  parent rule, params and arguments are not checked; its `set`'s shape, holes, outward refs and addresses' form are, as
+  they need no instance. Why a warning: a library may come later, and what is unknown is not wrong.
 - **A use is read as its def root's kind**: its parent rule, a kind-typed slot and a union's node member read that kind;
   its params other than the definition keys are typed by the root kind's (validation), a param the chain's roots write
-  no longer required of it, and stay as written (normalization does not read them by the root kind). Why: as for `with`,
-  a tree's hash must not depend on resolving its defs; its id is its own kind's rule. It has no children
+  not required of it, and stay as written (normalization does not read them by the root kind). Why: as for `with`, a
+  tree's hash must not depend on resolving its defs; its id is its own kind's rule. It has no children
   (`repr.schema.parent.invalid`): its content is its overrides. A chain (a body root that is a use) is followed: a def
   reached again is `repr.schema.def.cycle` at the uses of the cycle's defs; a def that only reaches a cycle is said
   once, at a use outside every body, never at each use on the way; nesting past `maxNesting` is
   `repr.schema.def.nesting`. Why: a use fits wherever its instance would, and one cycle is one mistake.
 - **The instance skeleton** (internal): a def's body as ids and kinds, its chain followed, the uses inside it placed as
   their instances, each use's `set` dry-run over ids, holes left unfilled; built once a def a validation or a lookup (a
-  selection, a ref through a use), the resolver asked once an address; never cached across calls. Why: a cache across
-  calls is expansion's, keyed by the expanded hash. It is immutable and shared: a use with no `set` places its def's
-  skeleton by reference, a `set` copies only the paths its ops change, an exposed name is an id path from its instance's
-  root, rewritten by a move as a ref is. Its **placed** nodes are counted against `maxNodes` (definitions.md
-  "Expansion", Bounded): a shared instance at every place, a node in a slot, an id-less node, a use's arguments' nodes
-  (once, at the use: where they land is expansion's to count) and a `set`'s inserts; a number summed bottom-up over the
-  distinct nodes, never by materializing, stopping one past the bound. Past it, a def or a use is
-  `repr.schema.def.nodes`, an error, never a truncation. Why: validation refuses a def or a use that alone places past
-  the bound, as expansion would, and a doubling of uses (2^n placed) costs n distinct nodes to read; the whole derived
-  tree's count is expansion's.
+  selection, a ref through a use), the resolver asked once an address, and kept no longer than that call; an
+  `exposedResolver` keeps its skeletons and the def resolver's answers per tree root for its own life, so the def
+  resolver it is given must answer alike over that life. Why: a cache across calls is expansion's, keyed by the expanded
+  hash; a resolver object serves the selections of trees whose defs do not change under it. It is immutable and shared:
+  an instance costs only what its use's `set` changes, and an exposed name is an id path from its instance's root that
+  follows a move as a ref does. Its **placed** nodes are counted against `maxNodes` (definitions.md "Expansion",
+  Bounded): a shared instance at every place, a node in a slot, an id-less node, a use's arguments' nodes (once, at the
+  use: where they land is expansion's to count) and a `set`'s inserts; counted over the distinct nodes, never by
+  materializing, and stopping one past the bound. Past it, a def or a use is `repr.schema.def.nodes`, an error, never a
+  truncation. Why: validation refuses a def or a use that alone places past the bound, as expansion would, and a
+  doubling of uses (2^n placed) costs n distinct nodes to read; the whole derived tree's count is expansion's.
 - **The dry run** is the patch work's on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent
   missing, the root removed or moved, an id missing, malformed or taken, a place naming no sibling, a move under itself,
   a parent with an id-less child), on trees whose siblings' ids are unique (validation holds them so; a resolver's defs

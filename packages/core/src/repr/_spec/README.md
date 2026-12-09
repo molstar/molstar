@@ -144,7 +144,7 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
   `(filter :test (> (prop b-factor) 60))`. Which forms take them is the language's that reads the form; the tree reads
   and prints them. A positional value after a keyword is `repr.tree.address.form`. **Operator heads**: `OperatorKinds`
   (`=`, `!=`, `<`, `<=`, `>`, `>=`) head a form beside a kind; never a node's kind in a tree (`KindPattern` is
-  unchanged). Why: a predicate nests deep and reads as MolQL's.
+  unchanged). Why: a predicate nests deep and reads as a query language's.
 - **A numeric-looking key is a number**: `(chain :id 1)` compares the number 1 and never matches a string id `"1"`;
   quote it to match one, `(chain :id "1")`. The atoms' rule decides, not the param's type (a form is read without a
   language).
@@ -243,7 +243,8 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
   surface, exposed names and refs through uses; the placed-node bound at its exact edge; the instance skeleton's id dry
   run against `applyPatch` as a seeded property; overrides applied with exposed steps; link integrity through uses by
   the patch conformance suite (every case with its inverse) and a seeded property against an oracle that expands by uid;
-  re-validation reading the uses only.
+  re-validation reading the uses only; a use's `def` by a plain address only, an unresolved use's override addresses by
+  form, and an exposed step ending an address.
 - **Medium**: the float sweeps whole, the change classes' oracle over 600 seeds and the skeleton's dry run over 30000,
   integrity through uses over 6000. Why: coverage a PR checks, past a second.
 - **Heavy**: wall-clock bounds and scale: MessagePack and CBOR decode throughput, `hashNode` and `diff` of 10^5-node

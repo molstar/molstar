@@ -32,8 +32,9 @@ export interface ExposedTarget {
  * matched use: the step ends an address (a step after it is `repr.tree.address.resolver`). A matched node that is no
  * use and holds none is passed over (`repr.schema.def.surface` when every one is); a name the def does not expose is
  * `repr.schema.def.surface`; a slot's use naming its def by a relative address `repr.tree.address.relative`; a use
- * whose def is found nowhere `repr.schema.def.unresolved`, a warning, and no target. One selection's steps share the
- * defs' skeletons (by the tree's root).
+ * whose def is found nowhere `repr.schema.def.unresolved`, a warning, and no target; a use whose def has no instance
+ * `repr.schema.def.surface`. The resolver keeps the defs' skeletons and `resolve`'s answers per tree root for its own
+ * life: `resolve` answers alike over it.
  */
 export function exposedResolver(language: Language, resolve?: DefResolver): FormResolver {
   const shared = new WeakMap<Node, Skeletons>();
@@ -44,8 +45,13 @@ export function exposedResolver(language: Language, resolve?: DefResolver): Form
     if (!d) return { issues: [fail('repr.schema.def.surface', 'The language has no definitions')] };
     const name = nameOf(input.form);
     if (name === undefined) return { issues: [fail('repr.schema.def.surface', 'An exposed step names one name')] };
+    // after an exposed step: the step ends an address (_spec/definitions.md "The surface")
     if (input.prefix.kind !== 'nodes')
-      return { issues: [fail('repr.schema.def.surface', 'An exposed step follows a use')] };
+      return {
+        issues: [
+          issueOf(TreeIssues, 'repr.tree.address.resolver', 'An exposed step ends an address: nothing follows it'),
+        ],
+      };
     let skeletons = shared.get(input.root);
     if (!skeletons) shared.set(input.root, (skeletons = new Skeletons(language, d, input.root, resolve)));
     const value: ExposedTarget[] = [];

@@ -21,9 +21,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 | `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`, `(:$bytes "AQI=")` | the atom                | the atom                       |
 
 - **The word rule**: a word `.`, `..`, `./…` or `../…` reads as `/a/b` does: a string under `strings`, an address atom
-  under `typed` (where `.` and `..` were symbols; a symbol so named prints tagged) and in a plain `ref` slot. `.5` stays
-  a number, `.x` a word, and a bare `.` or `..` in a form a word. Why: a relative ref is written as an absolute one is;
-  a blank insertion code is `.`.
+  under `typed` (a symbol named `.` or `..` prints tagged) and in a plain `ref` slot; in a `string` or `symbol` slot `.`
+  and `..` are their text (schema.md). `.5` stays a number, `.x` a word, and a bare `.` or `..` in a form a word. Why: a
+  relative ref is written as an absolute one is; a blank insertion code is `.`.
 - **A decimal number** is a word JavaScript reads as one (`-1`, `1e5`, `.5`); a zero then a radix letter (`0x10`, `0b1`,
   `0o7`, the prefix in either case) is never a quantity. Why: residue labels and quantities need no quotes under
   `strings`, and no units table is needed to read them under either.

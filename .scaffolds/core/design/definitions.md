@@ -50,9 +50,11 @@ patches edit only what is written (R10, R11).
   export type DefResolver = (address: Address) => ResolvedDef | undefined;
   ```
 
-  `checkLanguage` requires the def kind to declare `parameters` (a `record` or `any`), the use kind `def` (a plain
-  `ref`), `with` (a record of `any`) and `set` (a `node` slot of `<language id>.override`, D5), and the `param` kind to be a data form (`KindSpec.data`, one
-  positional: the name); a language naming a kind, form or key twice, or a kind it does not have, is refused.
+  `checkLanguage` requires the def kind to take an id and declare `parameters` (`any` or a `map` of `any`: a record
+  with fields holds no free names), the use kind `def` (a plain `ref`), `with` (`any` or a `map` of `any`) and `set` (a `node` slot of `<language id>.override`, D5), and the `param` kind to be a data form (`KindSpec.data`, one
+  positional, a `string`: the name); the exposed word no kind of the language, the keys ids, the bounds positive
+  integers; a language naming a kind, form or key twice, or a kind it does not have, is refused
+  (`repr.schema.language.definitions`).
 - **A def** node: its id the definition's name; `parameters` a record from a name to a `ParamSpec` as data (its
   type, `required` or a `default`: a parameter is one or the other), validated as data: the shape
   (`repr.schema.def.parameter`) and a default that fits its type (`repr.schema.def.default`). **One child, the body
@@ -73,7 +75,10 @@ patches edit only what is written (R10, R11).
   kind-typed slot), and it has no children (its content is its `set`). Following a chain of uses through their roots
   is bounded: a cycle is `repr.schema.def.cycle`, a chain past `maxNesting` `repr.schema.def.nesting`. A use whose
   def is found nowhere (the tree holds none and no resolver answers) is `repr.schema.def.unresolved`, a warning: its
-  parent rule and arguments are not checked.
+  parent rule, params and arguments are not checked; its `set`'s shape, holes and outward refs are. A param the
+  chain's roots write is not required of the use. A def that only reaches a cycle is said once, at a use outside every
+  body. Validation counts each def's and each use's placed nodes (as `expand` counts them, D4) against `maxNodes`:
+  past it is `repr.schema.def.nodes`, an error; the whole derived tree is `expand`'s to bound.
 - **The instance skeleton** (internal, `repr/schema`): a def's body as written, its chain followed, its inner uses'
   `set`s dry-run over ids (inserts, removes, moves, renames), holes left unfilled. `schema` declares the ops' shapes
   (the patch language's kinds as data) and an ids-only reader of the patch tree; `patch` re-exports them and builds on
@@ -87,7 +92,8 @@ patches edit only what is written (R10, R11).
   reuses a cached one. Re-validation (D5) costs the uses, never the tree.
 - **A def by address**: the tree's def at the address, else the **def resolver**'s (`ValidateOptions.resolve`, carried
   to patching by `ApplyOptions.validate`, and `ExpandOptions.resolve`; call-stable: the same resolver answers the same
-  address alike in one call). An address the resolver answers counts as naming for link integrity, so a tree node
+  address alike in one call). An address where the tree holds a node of another kind is no def, and the resolver is
+  not asked. A `def` spelled as a pattern or a form is `repr.schema.ref.address`. An address the resolver answers counts as naming for link integrity, so a tree node
   appearing at it later is a rebind (`repr.patch.rebound` unless `allowRebind`): a resolver def's uses resolve
   through the resolver only. An address neither answers dangles as any ref.
 - **Where definitions live** is the language's (a container kind, a library slot). Def nodes stay in the derived tree
@@ -96,7 +102,7 @@ patches edit only what is written (R10, R11).
 
 ### D2 Relative addresses
 
-- **Grammar**: `relative = "." ("/" step)* | ".." ("/" "..")* ("/" step)*`: `.`, `./a/b`, `../c`, `../../c`. The whole
+- **Grammar**: `relative = ("." ("/" step)* | ".." ("/" "..")* ("/" step)*) ["/*"]`: `.`, `./a/b`, `../c`, `../../c`. The whole
   grammar is built for refs outside bodies, the forms no written case uses (`..`) proved by core's conformance cases.
   A relative address inside a form of an absolute address, or a resolution above the root, is
   `repr.tree.address.relative`.
@@ -115,15 +121,17 @@ patches edit only what is written (R10, R11).
   other caller gets `repr.tree.address.relative`. The tree's own readers ask (the codecs, normalization, `address()`),
   so a reader of absolute patterns never sees `up`. `printPattern` prints a pattern, relative or not, canonically;
   `isRelativeWord` is the word rule's test (D7).
-- **Cost**: building the ref index with relative refs costs up to about 15 % more than with absolute ones (the holder
-  found and the resolution cached per holder); accepted by the authors (2026-12-08, "Accept them").
+- **Cost**: building the ref index with relative refs costs +16 % (the scale spec) and +13 % (10k refs) against
+  absolute ones, past a 10 % budget (the holder found and the resolution cached per holder); accepted by the authors
+  (2026-12-08, "Accept them").
 - **A stored patch's `at` and `parent` are absolute**: a relative one is refused (`repr.patch.op`); only the override
   patch language reads them relative (D5), and there an absolute one is `repr.patch.op`.
 - **Moves**: a relative ref whose holder and target move together is unchanged; one whose target or holder moves
-  apart is rewritten as the relative address from its holder's place to its target's. Link integrity reads it through
+  apart is rewritten as the minimal relative address from its holder's place to its target's; one whose holder and
+  target both move, or neither, keeps its text while it names the same node, else is made minimal. Link integrity reads it through
   its resolution.
-- **Refs stay inside a body**: a relative ref inside a body, or in a `set` value, that leaves the body root is
-  `repr.schema.def.outward`, and so are a relative `def` and a relative ref argument inside a body. Why: no case writes
+- **Refs stay inside a body**: a relative ref inside a body that leaves the body root, or one in a `set` value that
+  leaves its use's instance (inside a body or not: the authors, 2026-12-09), is `repr.schema.def.outward`, and so are a relative `def` and a relative ref argument inside a body. Why: no case writes
   one, and a shared instance would mean a different thing at each place it sits. An absolute ref inside a body names
   the same node from every instance.
 
@@ -214,33 +222,43 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
   skeleton, D1). `schema` builds and memoizes it, and `patchLanguage(l, { override: true })` returns that same object. `checkLanguage`
   checks the `set` slot by its id; normalization, validation, apply and the codecs' `languages` resolve it with no
   registration, so the nodes an override `insert` embeds are normalized and a read tree and a built tree hash alike
-  (`repr.schema.slot.language` never fires for it). `expand` resolves an exposed step to its id path before the op applies: an applied op never
-  targets a form.
+  (`repr.schema.slot.language` never fires for it). An override's reading resolves an exposed step to its id path before the op applies (an
+  exposed step naming nothing refuses the override): an applied op never targets a form.
 - **The surface** of an instance is what a use's `set` and a ref from outside may address: the instance root's own
   params and children, always (overridable as a kind's params are), and the descendants its def exposes. At the root
   itself (`.`) only `set`, `unset` and `remark` apply; an insert under it is on the surface. A `set` op whose `at` (or
   an insert's or move's `parent`) names a node that exists off the surface, or any other op at `.`, is
-  `repr.schema.def.surface`, an error (an unknown exposed name too); a malformed one (absolute, `..`, a form) is
-  `repr.patch.op` at validation as at apply. A node an earlier op of the same `set` inserts is on it, as is one a
+  `repr.schema.def.surface`, an error (an unknown exposed name too); a malformed one (absolute, `..`, a subtree, a
+  form, an exposed step not last or naming no single name) is `repr.patch.op` at validation as at apply, a use's def
+  unresolved or not. An op whose node is not there is no surface issue (it dangles). What an inserted node holds is on
+  the surface, an inserted use's own instance on its own surface only; through a use on the surface, that use's own
+  surface. A node an earlier op of the same `set` inserts is on it, as is one a
   chain's `set` inserts: a child of the instance root. A use's `set` is
   otherwise an override patch of any op (a host adds children to its instance, removes or replaces a root child).
 - **`exposes`**: on the body root, a record from a name to a relative address from it; absent, the surface is the
   root's. A nested exposure is written `./x/(<exposed> y)`: the node `y` the use `x`'s def exposes. A chain inherits
   the inner def's `exposes`, and the outer body root's own add to them (the outer's wins on a name both hold); an
-  `exposes` on a body root that is a use resolves through the skeleton. A rename inside the body rewrites the map (its
-  values are refs, which follow moves) and uses keep the name.
+  `exposes` on a body root that is a use resolves through the skeleton. Past a nested use a name reaches that use's
+  surface only (`repr.schema.def.surface`); an address from the root is `repr.schema.ref.address`, one with `..`
+  `repr.schema.def.outward`, a value not a record `repr.schema.param.type`. A rename inside the body rewrites the map
+  (its values are refs, which follow moves) and uses keep the name; a name follows the `set`s' moves, and one whose
+  node is removed names nothing.
 - **`(<exposed> <name>)`**: an address step, its kind the language's (`definitions.exposed`); `repr` provides its
   resolver (`exposedResolver(language, resolve?)`, `repr/schema`, for `SelectOptions.resolvers`) for selection over
   the written tree. It resolves on a use, or on a node holding one use in a slot (`/host/(<exposed> tip)`); a use
   holding another use in a `with` slot is itself the one. It returns `{ kind: 'other', type: 'exposed', value }`, the value the targets it reaches
   (`ExposedTarget`: the use and the path inside its instance, read by name sites), so a step
-  after it is `repr.tree.address.resolver`: the step ends an address, and a ref through it is judged by its use and its
+  after it is `repr.tree.address.resolver` (a matched use whose def has no instance, by a cycle or a bound, is
+  `repr.schema.def.surface`); its skeletons and the def resolver's answers are kept per tree root for the resolver
+  object's life: the step ends an address, and a ref through it is judged by its use and its
   name. A holder reading the derived tree maps it by `Expansion.exposed` (D4).
 - **Refs through a use, in the written tree**: an id path past a use resolves by its def's skeleton, on the surface
   only; past the surface it is `repr.schema.def.surface`, as a `set` op is. Its site is keyed by that use, so a change
   to the use's `def` or `set` (a `set` removing a root child a ref names) re-judges it. These refs are held with the
   def's referrers, as a `set`'s ids are: renaming a surface node in the body rewrites them and removing one dangles
-  them, transitively (D1). `allowDangling` relaxes a dangling one, never one past the surface (an error).
+  them, transitively (D1). `allowDangling` relaxes a dangling one, never one past the surface (an error). A ref off the
+  surface that a new exposure puts on it names the same node: no rebind. A use's `set` addresses and the relative
+  refs in its values are judged for a rebind as any ref, and rewritten on a move or rename inside the body.
 - **Name sites**: each exposed name a `set` or a ref reaches is a site, found through the def's uses (its transitive
   uses, then the refs under each; a ref by a name runs through its use), so the cost is the uses and what is under
   them. A `set` or `unset` of `exposes` runs the integrity check: removing a name (or renaming its key)
@@ -252,8 +270,10 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
 - **Removing a def in use** dangles its uses' `def` refs: refused as any dangling ref; the uses are its referrers in
   the ref index. **Renaming** it rewrites every use's ref in the same patch (refs follow moves).
 - **Re-validation of uses**: an apply that changes a def passes its uses, transitively (D1), to validation, which
-  re-checks each use's arguments, its `set`'s surface and its parent rule. The cost is bounded by those uses, never
-  the tree.
+  re-checks each use's arguments, its `set`'s surface and its parent rule, and a def whose `parameters` changed has its
+  body's holes checked again; each is checked in both roots and only what the edit made wrong refuses. The cost is
+  bounded by those uses (one skeleton a def, shared across them), never the tree; the revision's ref index is built
+  once where absent.
 - **Merge and diff**: a use's `set` is one key, as a column is: `diff` writes it whole, and two different edits of it
   conflict. No mechanism of its own: a test proves it.
 - **An edit of an instance** is a holder's command that writes an override at its use (`set` ops), never an op on
@@ -411,15 +431,16 @@ plainness by place. Needs [atoms](atoms.md) (address atoms, relative ones) and s
 | Decision | Where | Lane |
 |---|---|---|
 | Relative addresses: grammar, one base, atoms, resolution, unresolved patterns, no base without an address; the "not read" line removed | repr › Addresses › Relative addresses | RELATIVE |
-| Relative refs in moves and link integrity; a stored patch's `at` absolute | repr-patches › Patches › Refs follow a move or a rename | RELATIVE |
+| Relative refs in moves and link integrity; a stored patch's `at` absolute | repr-patches › Patches › Relative refs | RELATIVE |
 | The word rule | repr-codecs › Atoms' spelling | RELATIVE |
 | Relative text in `$addr`, `0x1d` and CBOR's address tag | repr-codecs › Codecs | RELATIVE |
 | `schema/validate.ts` along its seams, no behaviour change | design-only: a split with no decision of its own | SPLIT-V |
 | Definitions and uses, their kinds, forms and keys named by the language; the body root; a use read as its root's kind; the skeleton and the ops' shapes; the transitive uses; the def resolver in validation; the "No definitions" line removed | repr-schema › Schema › Definitions | DEFS-SCHEMA |
 | Holes, defaults in the declaration, arguments by name, `with` untyped | repr-schema › Schema › Parameters inside a body | DEFS-SCHEMA |
-| The surface, `exposes`, the exposed step and its resolver; refs inside a body | repr-definitions › Definitions › The surface | DEFS-SCHEMA |
-| The override patch language; an applied op never targets a form | repr-patches › Patches › Eight ops | DEFS-INTEGRITY |
-| Integrity: refs through a use, name sites, ids a `set` names, removing and renaming a def, re-validation of uses, the resolver's addresses | repr-patches › Patches › Link integrity | DEFS-INTEGRITY |
+| The surface, `exposes`, the exposed step and its resolver | repr-definitions › Definitions › The surface | DEFS-SCHEMA |
+| Refs inside a body stay inside it | repr-schema › Schema › Parameters inside a body › Relative refs inside a body stay inside it | DEFS-SCHEMA |
+| The override patch language; an applied op never targets a form | repr-patches › Patches › The override patch language | DEFS-INTEGRITY |
+| Integrity: refs through a use, name sites, ids a `set` names, removing and renaming a def, re-validation of uses, the resolver's addresses | repr-patches › Patches › Through uses | DEFS-INTEGRITY |
 | A use's `set` one key to merge and diff | design-only: a test DEFS-INTEGRITY writes, no mechanism | DEFS-INTEGRITY |
 | Expansion: the override rule, refs into instances and the exposed table, applying a `set`, bounds, the expanded hash, sharing, the cache, severities | repr-definitions › Definitions › Expansion | EXPAND |
 | Change classes from `Changes` alone; `usesOf` | repr-patches › Patches › Change classes | EXPAND |
