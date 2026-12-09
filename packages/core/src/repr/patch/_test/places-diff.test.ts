@@ -66,7 +66,12 @@ function pair(seed: number, anonymous = 0.75): [Node, Node] {
       else if (r < 0.65) out.splice(Math.floor(next() * out.length), 0, ...out.splice(i, 1));
       else if (r < 0.8) out[i] = { ...out[i], custom: { n: Math.floor(next() * 4) + 10 } };
       else if (r < 0.9) out[i] = { ...out[i], remarks: [note(`e${e}`)] };
-      else if (out[i].children) out[i] = { ...out[i], children: [...out[i].children!].reverse() };
+      else if (out[i].children && r < 0.95) out[i] = { ...out[i], children: [...out[i].children!].reverse() };
+      else if (out[i].children) {
+        // a grandchild's remarks: with an id under a child without one, it has no address but its path
+        const [first, ...others] = out[i].children!;
+        out[i] = { ...out[i], children: [{ ...first, remarks: [note(`g${e}`)] }, ...others] };
+      }
     }
     return out;
   });
@@ -120,6 +125,17 @@ describe('repr/patch: diff with children without ids', () => {
     ]);
   });
 
+  it('a remark on a child with an id under a child without one: reached by its path, applied', () => {
+    const part = (remarks?: Remark[]): Node => ({ kind: 'part', id: 'p', ...(remarks ? { remarks } : {}) });
+    const a = bag([{ kind: 'item', children: [part()] }]);
+    const b = bag([{ kind: 'item', children: [part([note('g')])] }]);
+    const p = diff(a, b);
+    expect(p.ops).toEqual([{ op: 'remark', at: ['g'], path: ['children', 0, 'children', 0], remarks: [note('g')] }]);
+    const r = applyPatch(a, p);
+    expect(r.ok && revisionOf(r.root)).toBe(revisionOf(b));
+    expect(r.ok && r.changes.remarks).toEqual([{ at: ['g'], path: ['children', 0, 'children', 0] }]);
+  });
+
   it('replaces the parent past the bound of the walk', () => {
     const wide = (from: number) => bag(items(Array.from({ length: 3000 }, (_, i) => from + i)));
     expect(diff(wide(0), wide(5000)).ops).toEqual([{ op: 'replace', at: ['g'], node: wide(5000).children![0] }]);
@@ -139,4 +155,4 @@ describe('repr/patch: diff with children without ids', () => {
   });
 });
 
-const PinnedIdsOnly = '8ac7f5694d94dbeb36d3be6bd29349ad';
+const PinnedIdsOnly = '8597f2cde1ec87b95683377789830256';

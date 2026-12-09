@@ -26,13 +26,14 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   between the two, the node kept, reported in `Changes.remarks` alone); `remark` (`{ at, path?, remarks }`) sets the
   remark list of the node at `at` whole, or with `path` of a node inside its values (`['params', 'q']`, `['args', 0]`,
   deeper through lists, records and a node's `params`, `custom` and `args`, and `['children', i]` to a child without an
-  id (one with an id is reached by its address: `repr.patch.op`); never through `remarks`); an empty list takes them
-  all, an equal one is a no-op, its inverse sets the old list; a malformed list or path `repr.patch.op`, a path to no
-  node `repr.patch.target`. Every other op keeps a node's remarks with their anchors (`set`, `unset`, `move` and its
-  rename); `replace` writes the new node's (a writer that keeps them copies them), `remove` takes them with the subtree,
-  a `set` writes those inside its value. No op moves a remark, so every inverse restores them with the rest. On the
-  root: `set`, `unset`, `set-rows`, `replace` and `remark` only (`repr.patch.op`). Under a parent with a child without
-  an id, `insert`, `remove` and `move` read an index place and `child` only (The index place and `child`).
+  id (one with an id is reached by its address: `repr.patch.op`; below a child without an id nothing has an address, so
+  the path reaches children with ids there too); never through `remarks`); an empty list takes them all, an equal one is
+  a no-op, its inverse sets the old list; a malformed list or path `repr.patch.op`, a path to no node
+  `repr.patch.target`. Every other op keeps a node's remarks with their anchors (`set`, `unset`, `move` and its rename);
+  `replace` writes the new node's (a writer that keeps them copies them), `remove` takes them with the subtree, a `set`
+  writes those inside its value. No op moves a remark, so every inverse restores them with the rest. On the root: `set`,
+  `unset`, `set-rows`, `replace` and `remark` only (`repr.patch.op`). Under a parent with a child without an id,
+  `insert`, `remove` and `move` read an index place and `child` only (The index place and `child`).
   - **The override patch language** (`patchLanguage(language, { override: true })`, the object `schema` memoizes, id
     `<language id>.override`): a use's `set`, a stored patch with no `base` or `result` whose `at` and `parent` are
     relative to the instance's root (`.`, `./a/b`) and may end in one exposed step (`./x/(<exposed> n)`). Reading an

@@ -144,6 +144,8 @@ function setRemarks(
   d: Draft,
   path: TreePath,
   next: readonly Remark[] | undefined,
+  /** Whether `d` has an address: a child with an id below it is reached by its own address, never by a path. */
+  addressed = true,
 ): { was: readonly Remark[] | undefined } | undefined {
   if (!path.length) {
     if (remarksEqual(d.remarks, next)) return undefined;
@@ -155,8 +157,10 @@ function setRemarks(
   if (where === 'children' && typeof key === 'number') {
     const kid = work.kids(d)[key];
     if (!kid) work.refuse('repr.patch.target', 'No node at this path', 'path');
-    if (kid.id !== undefined) work.refuse('repr.patch.op', 'A child with an id is reached by its address', 'path');
-    return setRemarks(work, kid, rest, next);
+    if (addressed && kid.id !== undefined)
+      work.refuse('repr.patch.op', 'A child with an id is reached by its address', 'path');
+    // below a child without an id, nothing has an address: a child with an id there is reached by the path
+    return setRemarks(work, kid, rest, next, false);
   }
   if (
     !(
