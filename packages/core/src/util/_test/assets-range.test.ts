@@ -22,7 +22,7 @@ import {
 } from '../assets.js';
 import * as DataSource from '../data-source.js';
 import * as RangeModule from '../assets-range.js';
-import { getFS } from '../internal/fs.js';
+import { getFS, setFS } from '../internal/fs.js';
 
 // Range reads (`_spec/assets.md` §10) against a fake `fetch` serving one buffer: nothing reaches the network. The
 // server's toggles: an honest 206, one that ignores `Range` (200), a `Content-Range` other than asked, a total or an
@@ -543,7 +543,8 @@ describe('range reads of a file', () => {
       expect(reads).toEqual([[2 * Page, Page]]);
       r.dispose();
     } finally {
-      DataSource.setFSModule(prev as unknown as Parameters<typeof DataSource.setFSModule>[0]);
+      // the module before, or none when none was set
+      setFS(prev);
     }
   });
 });
@@ -685,7 +686,8 @@ describe('the reader’s validators', () => {
       r.dispose();
     } finally {
       nodeFs.rmSync(dir, { recursive: true, force: true });
-      DataSource.setFSModule(prev as unknown as Parameters<typeof DataSource.setFSModule>[0]);
+      // the module before, or none when none was set
+      setFS(prev);
     }
   });
 
