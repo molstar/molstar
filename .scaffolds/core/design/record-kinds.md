@@ -58,7 +58,8 @@ export interface DefinitionsSpec {
   (`['params', 'with', 'params', 'x']`), as the untyped walk of a node in a param gives today. An op's path stops at
   the key (a `set` of the whole key is a value change of it, as today); a `remark` path reaches inside as into any node.
 - **Counts**: the placed-value bounds count a record-kind node as the record it is read as (its params' values, not
-  the node), so the two spellings meet `maxNodes` alike.
+  the node), at every place it is read as one (a parameter's type's record positions included), so the two spellings
+  meet `maxNodes` alike.
 - **Hash and identity**: the tree holds what was written: a record and a record-kind node with the same params are two
   values with two hashes, and no stored hash moves (no tree today has a record kind). An instance's cache key hashes
   the arguments' record as the reader gives it (the node's params; the node's remarks outside it), so uses writing
@@ -86,8 +87,10 @@ export interface DefinitionsSpec {
   argument bound), `schema/checker.ts` (the generic walk skipping these places; `exposes` on a body root),
   `schema/skeleton.ts` (the exposed names, the arguments), `schema/normalize.ts` (a record-kind node's params
   normalized, the node kept), `schema/validate-changes.ts`, `schema/placed.ts`, `def/expand.ts` (arguments,
-  `countDef`, the argument count, the exposed table, `argsKey`), `def/cache.ts`. `patch/def-refs.ts` reads key-level
-  changes only and `patch/ref-pass.ts`'s untyped walk already gives the paths: both checked by tests, not changed.
+  `countDef`, the argument count, the exposed table, `argsKey`), `def/cache.ts`, `def/values.ts`. Link integrity: a relative ref inside a record-kind node at one of these keys belongs
+  to the node holding the key (its holder), as a ref in a record there does: `patch/refs.ts` (`holderOf`,
+  `holderBelow`) and its callers in `patch/apply.ts`, `patch/ref-index.ts`, `patch/ref-pass.ts`, `patch/merge.ts`.
+  `patch/def-refs.ts` reads key-level changes only.
 - The spec's Expansion line on the cache key ("its arguments' revision") says the record as read.
 - The definitions conformance cases (`patch/conformance-defs.ts`) gain a language with a record kind: a chain, an
   exposed child, a ref argument followed through a move and a rename, a def's parameter renamed, a parameter of a
