@@ -184,6 +184,42 @@ export function recordKindCases(): PatchCase[] {
         ),
       ),
       ok(
+        'a relative ref in a parameter’s default, its type written with the record kind, follows a rename',
+        doc(
+          [
+            nd(
+              'def',
+              'm',
+              {
+                params: R({
+                  t: R({ type: 'ref', default: at('./r/a') }),
+                  n: R({ type: 'record', fields: R({ x: R({ type: 'ref', default: at('./r/a') }) }) }),
+                }),
+              },
+              group('r', { target: hole('t') }, leaf('a')),
+            ),
+          ],
+          group('h'),
+        ),
+        [rename(['defs', 'm', 'r', 'a'], 'a2')],
+        doc(
+          [
+            nd(
+              'def',
+              'm',
+              {
+                params: R({
+                  t: R({ type: 'ref', default: at('./r/a2') }),
+                  n: R({ type: 'record', fields: R({ x: R({ type: 'ref', default: at('./r/a2') }) }) }),
+                }),
+              },
+              group('r', { target: hole('t') }, leaf('a2')),
+            ),
+          ],
+          group('h'),
+        ),
+      ),
+      ok(
         'a ref argument is followed through a move',
         tree(),
         [move(['k', 'p'], ['k', 'q'])],

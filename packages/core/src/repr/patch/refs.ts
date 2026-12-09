@@ -336,7 +336,11 @@ export function holderOf(
     if (i === 1) {
       const role = place && rel[0] === 'params' ? roleOf(place, node, at, step) : undefined;
       pos = role === 'names' ? 'names' : role === 'record' ? 'rec' : 'none';
-    } else if (pos === 'rec' || pos === 'names') pos = 'none';
+    } else if (pos === 'rec') pos = 'none';
+    else if (pos === 'names') pos = 'type';
+    else if (pos === 'of' && Array.isArray(v)) pos = 'type';
+    else if (pos === 'type' || pos === 'of')
+      pos = step === 'of' ? 'of' : step === 'fields' || step === 'columns' ? 'names' : 'none';
     v = typeof v === 'object' && v !== null ? (v as Record<string | number, unknown>)[step] : undefined;
   }
   return at;
