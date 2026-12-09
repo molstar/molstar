@@ -342,6 +342,19 @@ describe('decodeCbor', () => {
       expect(errorOf(deep('9f', 200_000), { maxDepth: 1e9 }).kind).toBe('depth');
     });
 
+    it('drops nested self-describe tags without a depth level: a column at the bound under seven reads', () => {
+      // 1023 arrays, seven self-describe tags, a float64 column's tag: the column at depth 1024, the bound
+      const column = 'd856' + '48' + '000000000000f03f';
+      const at = (arrays: number) => '81'.repeat(arrays) + 'd9d9f7'.repeat(7) + column;
+      let value = decodeCbor(bytes(at(1023)), { tags: cborColumnDecoder });
+      for (let i = 0; i < 1023; i++) value = (value as unknown[])[0];
+      expect(Array.from(value as Float64Array)).toEqual([1]);
+      // one array more: refused as before, at the column's tag (its offset past the arrays and the seven tags)
+      expect(errorOf(at(1024), { tags: cborColumnDecoder })).toEqual({ kind: 'depth', offset: 1024 + 21 });
+      // a run of them far past the stack reads: dropped in a loop, never recursed into
+      expect(decodeCbor(bytes('d9d9f7'.repeat(200_000) + '01'))).toBe(1);
+    });
+
     it('does not size arrays by their header (nested headers each claiming every byte left)', () => {
       const b = new Uint8Array(5 * 2000 + 1_000_000);
       for (let k = 0; k < 2000; k++) {

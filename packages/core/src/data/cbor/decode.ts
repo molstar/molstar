@@ -6,7 +6,7 @@
 
 // CBOR's decoder (RFC 8949), a reader of untrusted bytes: every major type, definite and indefinite lengths; half,
 // single and double floats as numbers; an integer past ±2^53 and a bignum (tags 2, 3) as a bigint; the self-describe
-// tag (55799) skipped; any other tag given to a hook (`cborColumnDecoder` for typed arrays), else a `CborTag`. It never
+// tag (55799) dropped wherever it stands, nested too, with no depth level (it pads an aligned column); any other tag given to a hook (`cborColumnDecoder` for typed arrays), else a `CborTag`. It never
 // writes its input, bounds its depth, and fails only with a `CborError`, which carries the offset and a kind the
 // caller turns into its issues.
 
@@ -335,7 +335,6 @@ function tag(s: CborState, at: number, t: number): unknown {
   enter(s, at);
   let value: unknown;
   if (t === 2 || t === 3) value = bignum(s, at, t === 3);
-  else if (t === CborSelfDescribeTag) value = parse(s);
   else {
     // a definite byte string content is a view for the hook, copied if no hook keeps it
     need(s, s.offset, 1);
@@ -410,31 +409,36 @@ function simple(s: CborState, at: number, ai: number): unknown {
 }
 
 function parse(s: CborState): unknown {
-  const at = s.offset;
-  need(s, at, 1);
-  const b = s.buffer[at];
-  const major = b >> 5;
-  const ai = b & 31;
-  if (major === 7) return simple(s, at, ai);
-  const n = argument(s, ai);
-  switch (major) {
-    case 0:
-      if (n === Indefinite) break;
-      return n < 0 ? s.big : n;
-    case 1:
-      if (n === Indefinite) break;
-      // -1 - n is safe while n < 2^53 - 1
-      return n >= 0 && n < Number.MAX_SAFE_INTEGER ? -1 - n : -1n - (n < 0 ? s.big : BigInt(n));
-    case 2:
-      return byteString(s, at, n, false);
-    case 3:
-      return textString(s, at, n);
-    case 4:
-      return array(s, at, n);
-    case 5:
-      return map(s, at, n);
-    case 6:
-      return tag(s, at, n);
+  while (true) {
+    const at = s.offset;
+    need(s, at, 1);
+    const b = s.buffer[at];
+    const major = b >> 5;
+    const ai = b & 31;
+    if (major === 7) return simple(s, at, ai);
+    const n = argument(s, ai);
+    switch (major) {
+      case 0:
+        if (n === Indefinite) break;
+        return n < 0 ? s.big : n;
+      case 1:
+        if (n === Indefinite) break;
+        // -1 - n is safe while n < 2^53 - 1
+        return n >= 0 && n < Number.MAX_SAFE_INTEGER ? -1 - n : -1n - (n < 0 ? s.big : BigInt(n));
+      case 2:
+        return byteString(s, at, n, false);
+      case 3:
+        return textString(s, at, n);
+      case 4:
+        return array(s, at, n);
+      case 5:
+        return map(s, at, n);
+      case 6:
+        // the self-describe tag is no value: dropped in this loop, so nested ones (an aligned column's padding)
+        // take no depth level and no stack
+        if (n === CborSelfDescribeTag) continue;
+        return tag(s, at, n);
+    }
+    return fail('syntax', at, `An integer of indefinite length`);
   }
-  return fail('syntax', at, `An integer of indefinite length`);
 }
