@@ -1,4 +1,4 @@
-# Column alignment: the CBOR writer pads before a typed column so every column decodes as a view
+# Column alignment: the CBOR writer pads a typed column with self-describe tags so every column decodes as a view
 
 ## Intent
 
@@ -18,56 +18,55 @@ document read from an aligned buffer gives every column as a view: no copy, what
 
 ## Decision
 
-### L1 The padding wrapper
+### L1 Padding by self-describe tags
 
-- **A tag of the block, `aligned`** (base + 5, the first spare): its content a two-item array, a byte string of
-  padding (zero bytes, 0 to 7 of them) and the typed-array tag. The writer wraps a typed column only when its payload
-  would otherwise fall unaligned, choosing the padding's length so the payload's offset from the document's start is a
-  multiple of its element size (1, 2, 4 or 8). A category column's codes (`int32`) are padded the same way inside
-  their tag. Why a tag: an array item cannot be added beside a value in a map, and a padding that is its own item,
-  tagged, is read by any CBOR reader as data it can skip.
-- **The reader** reads `aligned` as the column it wraps, the padding dropped. It holds a byte string of at most 7
-  bytes and a typed-array tag (64 to 87), as a column value or as a category's codes; anything else is malformed,
-  `repr.tree.value.tag` at its path, as any known tag over content that does not read. A column decodes as a view when its
-  payload is aligned in the input's buffer (the document's offset in it included), else one copy, as before.
+- **The padding is CBOR's self-describe tag (55799), nested 0 to 7 times over the typed-array tag**: each costs three
+  bytes, and since 3 and 8 share no factor, k from 0 to 7 reaches every residue modulo 8. The writer nests the fewest
+  that place the payload at an offset from the document's start that is a multiple of its element size (1, 2, 4 or
+  8); a column already aligned gets none. A category column's codes (`int32`) are padded the same way inside their
+  tag. The same holds for the plain-value encoder of `data/cbor`, which has no tag block. Why this tag: every CBOR
+  reader drops it wherever it stands (RFC 8949 gives it no meaning but "this is CBOR"; the codec's spec skips it on
+  read anywhere), so a reader built before this, or one with no tag table, still reads the column as it is; no tag of
+  the block is spent.
+- **The reader** drops the nested tags as it drops any self-describe tag, and never counts them against its depth
+  bound. A column decodes as a view when its payload is aligned in the input's buffer (the document's offset in it
+  included), else one copy, as before.
 - **Deterministic**: the same tree written with the same options gives the same bytes; the hash is of the tree, never
-  of bytes, so no hash moves. `json(cbor(x))` stays `json(x)`: the wrapper is no value.
+  of bytes, so no hash moves. `json(cbor(x))` stays `json(x)`: the padding is no value.
 - **Where it holds**: a document whose bytes start at an offset aligned to 8 in their buffer (a file read whole, a
   fetched `ArrayBuffer`) gives every column as a view; one embedded at another offset gives views where the residues
-  happen to agree, else copies, as today.
+  happen to agree, else copies, as before.
 
 ## Rejected alternatives
 
 - **Non-preferred heads**: no new tag, but they cannot reach every residue (Precedents). Rejected.
+- **A padding tag of the block** (`[padding bytes, column]` under a spare tag, at most 12 bytes): fewer bytes than
+  up to 21, but a reader without the tag refuses the document and a reader with no tag table sees an array, not a
+  column. Rejected (the authors, 2026-12-09: "Nested 55799 tags").
 - **Always eight bytes of alignment**: a `uint8` or `int16` column pays for nothing. Rejected: the element size.
 - **Padding every column, aligned or not**: two bytes a column for nothing. Rejected: only where needed.
 
 ## Consequences
 
-- `data/cbor/encode.ts` holds the mechanism: an aligned-content value (the wrapping tag, the typed-array tag, its
-  bytes, the alignment) that the size pass and the write pass both place by one function of a running offset (the
+- `data/cbor/encode.ts` holds the mechanism: an aligned-content value (the typed-array tag, its bytes, the alignment) that the size pass and the write pass both place by one function of a running offset (the
   self-describe prefix included); never a tag hook's answer, which is cached per object and so cannot depend on
-  where it lands. `repr/codecs/cbor/cbor.ts` asks for it and reads the wrapper; `data/cbor/typed-arrays.ts` keeps the
-  view rule.
-- A reader built before this refuses a document holding the wrapper (an unknown tag of the block): no reader of the
-  codec has been released.
-- The wrapper adds two decoding levels a column, inside `MaxCborDepth`'s slack (the spec says so).
+  where it lands. `repr/codecs/cbor/cbor.ts` asks for it for every column; `data/cbor/decode.ts` drops nested self-describe tags
+  without a depth level; `data/cbor/typed-arrays.ts` keeps the view rule.
 - The codec conformance suite: CBOR's runs gain a check that every typed column of every case decodes as a view
   (`buffer === input.buffer`) when the input starts aligned, except a float column holding a NaN (copied to make it
   canonical) and on a big-endian host (swapped); a case of a column after an odd number of bytes for every
-  element type; the wrapper malformed refused.
+  element type.
 - The spec's codecs.md › Codecs: the CBOR bullet's block (a spare given to `aligned`) and the view rule.
 - A medium test: a 10^6-row `float32` column decoded as a view (no copy) after odd-length content.
 
 ## Self-check
 
 - Claim: every typed column a writer writes decodes as a view from an aligned buffer, and no hash moves.
-- Negated: a column the writer could not align. The wrapper adds its fixed heads (the tag's, the array's, the byte
-  string's) and p padding bytes, p from 0 to 7: eight consecutive sizes, so every residue modulo 8 is reached for any
-  tag base, element size and depth; the conformance check runs every element type at every starting residue.
+- Negated: a column the writer could not align. The padding adds 3k bytes, k from 0 to 7: 0, 3, 6, 9, 12, 15, 18, 21, which are 0, 3, 6, 1, 4, 7, 2, 5 modulo 8,
+  so every residue is reached for any element size and depth; the conformance check runs every element type at every starting residue.
 
 ## In the specs
 
 | Decision | Where | Lane |
 |---|---|---|
-| L1 the `aligned` tag, the padding, the view rule | repr-codecs › Codecs | ALIGN |
+| L1 padding by nested self-describe tags, the view rule | repr-codecs › Codecs | ALIGN |
