@@ -156,3 +156,7 @@ each other (CBOR and the S-expression reader apart), after GATE 2.
 Re-planned 2026-12-09: stage 3's designs revised by their independent review (6e6bf1b68); the padding mechanism the
 review proposed agreed (the authors: "Nested 55799 tags"): CBOR's self-describe tag nested 0 to 7 times, no tag of the
 block spent. MessagePack's columns, unaligned the same way, to `packages/core/TODO.md`.
+
+Re-planned 2026-12-09: PLACES's two design amendments agreed (the authors: "Accept both"): child-places P4, remark-only
+edits of an id-less list merge per child when neither side changed the list; heads H2, an insert by index takes an
+operator node with no id and no children.

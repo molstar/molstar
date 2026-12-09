@@ -104,8 +104,9 @@ export interface ClassedChange { /* … as built */ readonly child?: number }
 - **The two sides' lists**: equal when their key sequences (ids, meaning hashes) and the remarks of their id-less
   children are equal: merged once. One side alone changed the list: its list ops applied in diff order, then its
   remarks. Both changed it, unequally: an `order` conflict at the parent, ours kept, `ours` and `theirs` the list ops
-  and those remarks; an id'd child both sides inserted there is in it (never an `insert` conflict). A remark of an
-  id-less child on one side and a list change on the other conflict as `order` too. Changes inside id'd children merge
+  and those remarks; an id'd child both sides inserted there is in it (never an `insert` conflict). A remark of an id-less child on one side and a list change on the other conflict as `order` too.
+  When neither side made, removed or moved a child in the list, remark-only edits merge per child path, as by node:
+  the indices name the same children in all three roots, so a remark per child is exact and symmetric. Changes inside id'd children merge
   by node as today. Why: indices from two sides cannot be placed against each other without a position transform,
   which `repr` does not have; a conflict is exact and no worse than today's two replaces.
 

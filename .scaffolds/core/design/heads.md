@@ -85,10 +85,11 @@ export function isOperatorKind(kind: string): boolean;
   `/` at the head is the kind `/`), `(/ /a /b)` divides two addresses, and `(/(x) 1)` is a head that is an address,
   refused as a kind. Elsewhere `/`, `-1` and `/a` read as atoms (an address, a number).
 - **As a data form, never an op's node**: an operator node sits wherever a declared data form does, a child and a
-  root included (the codecs read both, as they read a data form there). An op's own node is never one: the patch
-  work's node check (insert, replace) and the override run's stay `KindPattern` alone, so inserting or replacing with
-  an operator node is `repr.patch.op` (an inserted node needs an id, which an operator never has); a `replace` whose
-  node holds an operator child is a data form below it, as any.
+  root included (the codecs read both, as they read a data form there). An op's own node is one only as a data form put back among id-less children: an insert by index
+  (child-places P1) takes an operator node with no id and no children, so the inverse of removing an operator child
+  applies; every other insert or replace with an operator node, and one with an id or children, is `repr.patch.op`, in
+  the patch work and in the override run alike; a `replace` whose node holds an operator child is a data form below
+  it, as any.
 - **Where it sits**: wherever a data form may (a param, a list item, a record field, another form's args, a slot,
   custom data, a child, the root), in the tree and inside an address, nested to `MaxDepth`.
 - **A language declares the operators it reads in the tree** as kinds with a `data` spec (`checkLanguage`: an
