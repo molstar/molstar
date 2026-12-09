@@ -9,7 +9,7 @@
 // follow the behavior's switch.
 
 import { readFileSync } from 'node:fs';
-import type { Node } from '@molstar/core/repr/tree';
+import { address, type Node } from '@molstar/core/repr/tree';
 import { location, type SeqViewer, structureFacts } from '@molstar/seq-viewer/headless';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -285,7 +285,12 @@ describe('the band: chains, tracks, colors (the document)', () => {
     const { q } = await make([], [values]);
     await q.settle();
     const layer = nodes(q, 'layer').find((n) => n.id === 'lazy_values.signal');
-    expect(layer?.params).toMatchObject({ type: 'values', color: 'token:value', data: '/data/lazy_values.signal-e0' });
+    // Seq* normalizes its spec: the layer's data ref is its address atom
+    expect(layer?.params).toMatchObject({
+      type: 'values',
+      color: 'token:value',
+      data: address('/data/lazy_values.signal-e0'),
+    });
     expect(layer?.params).not.toHaveProperty('values');
     const data = nodes(q, 'values').find((n) => n.id === 'lazy_values.signal-e0');
     expect([...(data?.params?.values as Float32Array)]).toEqual([1, Number.NaN, 3]);

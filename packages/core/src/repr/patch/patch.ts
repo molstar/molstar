@@ -4,54 +4,51 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A patch and its operations (_spec/README.md "Patches"): revisions (immutable roots, named by their hash) are the
+// A patch and its operations (_spec/patches.md "Patches"): revisions (immutable roots, named by their hash) are the
 // truth, and a patch is the form a change travels in, derived by `diff` or written by an agent, the wire or a stored
-// story step. Six operations by addresses of ids; applied all or nothing, with the inverse of what was applied.
+// story step. Eight operations by addresses of ids; applied all or nothing, with the inverse of what was applied.
 
-import type { Changes, Language, ValidateOptions, Where } from '../schema/index.js';
-import { type Address, defineIssues, type Issue, type Node, type Value } from '../tree/index.js';
+import type {
+  Changes,
+  ColumnRows,
+  InsertOp,
+  Language,
+  MoveOp,
+  Op,
+  Place,
+  RemarkChange,
+  RemarkOp,
+  RemoveOp,
+  Reordered,
+  ReplaceOp,
+  RowSet,
+  SetOp,
+  SetRowsOp,
+  UnsetOp,
+  ValidateOptions,
+  Where,
+} from '../schema/index.js';
+import { defineIssues, type Issue, type Node } from '../tree/index.js';
 
-export type { Changes, Where };
-
-/** Where a node goes among its new siblings: after one (by id), first (`after: null`), or last. */
-export type Place = { readonly after: string | null } | { readonly last: true };
-
-export interface SetOp {
-  readonly op: 'set';
-  readonly at: Address;
-  readonly key: string;
-  readonly value: Value;
-  readonly where?: Where;
-}
-export interface UnsetOp {
-  readonly op: 'unset';
-  readonly at: Address;
-  readonly key: string;
-  readonly where?: Where;
-}
-export interface InsertOp {
-  readonly op: 'insert';
-  readonly parent: Address;
-  readonly place: Place;
-  readonly node: Node;
-}
-export interface RemoveOp {
-  readonly op: 'remove';
-  readonly at: Address;
-}
-export interface MoveOp {
-  readonly op: 'move';
-  readonly at: Address;
-  readonly parent: Address;
-  readonly place: Place;
-  readonly rename?: string;
-}
-export interface ReplaceOp {
-  readonly op: 'replace';
-  readonly at: Address;
-  readonly node: Node;
-}
-export type Op = SetOp | UnsetOp | InsertOp | RemoveOp | MoveOp | ReplaceOp;
+// the ops' shapes are declared in `schema` (the instance skeleton reads them) and re-exported here
+export type {
+  Changes,
+  ColumnRows,
+  InsertOp,
+  MoveOp,
+  Op,
+  Place,
+  RemarkChange,
+  RemarkOp,
+  RemoveOp,
+  Reordered,
+  ReplaceOp,
+  RowSet,
+  SetOp,
+  SetRowsOp,
+  UnsetOp,
+  Where,
+};
 
 export interface Patch {
   readonly ops: readonly Op[];
@@ -65,9 +62,15 @@ export interface Patch {
 export type PatchValidator = (before: Node, after: Node, changes: Changes) => readonly Issue[];
 
 export interface ApplyOptions {
-  /** With a language, a patch is normalized, its refs follow moves, and it is validated and checked for links. */
+  /**
+   * With a language, a patch is normalized, its refs follow moves, and it is validated and checked for links. Without
+   * one, its address atoms still follow moves (a string is a ref only in a slot a language types).
+   */
   readonly language?: Language;
-  /** The slots' languages and the units hook, as validation and normalization take them. */
+  /**
+   * The slots' languages, the units hook and the def resolver, as validation and normalization take them (ref
+   * following, link integrity and re-validation read the resolver too).
+   */
   readonly validate?: ValidateOptions;
   readonly validators?: readonly PatchValidator[];
   /** At most this many ops (default 10,000); a patch from `diff` is applied with `Infinity`. */
@@ -90,10 +93,14 @@ export type PatchResult =
       readonly inverse?: Patch;
       /** What applying the inverse needs: the allowances this patch used, turned around. */
       readonly inverseNeeds?: { readonly allowDangling?: true; readonly allowRebind?: true };
-      /** The net difference, ref rewrites included as `params`. */
+      /** The net difference, ref rewrites included as `params` (or custom keys). */
       readonly changes: Changes;
-      /** Said once when there was no language to rewrite refs with. */
-      readonly refs?: 'not-rewritten';
+      /**
+       * Said when there was no language, of address atoms only: `rewritten` when a move rewrote one, else
+       * `not-rewritten`. Neither says anything of string refs: in a tree not normalized (refs written as strings in
+       * typed slots) a move leaves them as they were either way, naming the old addresses; only a language finds them.
+       */
+      readonly refs?: 'rewritten' | 'not-rewritten';
       /** Warnings and infos. */
       readonly issues: readonly Issue[];
     }
@@ -167,6 +174,12 @@ export const PatchIssues = defineIssues('repr.patch', {
     severity: 'error',
     description: 'A ref the patch did not change named no node before it and names one after it',
     hint: 'Give the ref another target, or allow the rebinding',
+  },
+  'repr.patch.rows': {
+    severity: 'error',
+    description:
+      'A `set-rows` names no column, gives values of another element type or of another length than its rows, or rows out of the column or not sorted and unique',
+    hint: 'A length change, or another element type, is a `set` of the whole column',
   },
   'repr.patch.unvalidated': {
     severity: 'info',

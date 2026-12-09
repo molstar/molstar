@@ -17,7 +17,7 @@ import {
 } from '@molstar/core/repr/tree';
 import type { FormatRuntime, NodeEntry } from '@molstar/seq-core/data';
 import { runtimeFor } from '@molstar/seq-core/data/channels';
-import { checkDataNode, LangIssues, SeqLanguage, SeqLanguageVersion } from '@molstar/seq-core/lang';
+import { checkDataNode, LangIssues, refText, SeqLanguage, SeqLanguageVersion } from '@molstar/seq-core/lang';
 import { ResolveIssues } from './issues.js';
 import {
   type AnnotationEntry,
@@ -157,8 +157,9 @@ export function itemAddress(annotation: string, id: string | number): string {
 
 /** An address as its canonical spelling (forms too), or undefined. */
 function canonical(v: Value | undefined): string | undefined {
-  if (typeof v !== 'string') return undefined;
-  const p = parseAddress(v);
+  const text = refText(v);
+  if (text === undefined) return undefined;
+  const p = parseAddress(text);
   if (p.issues.length || !p.pattern || p.pattern.subtree || !p.pattern.segments.length) return undefined;
   return printAddress(p.pattern.segments);
 }

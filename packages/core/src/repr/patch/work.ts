@@ -4,20 +4,19 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ops at work (_spec/README.md "Patches", Applying): a draft over the root, made of the nodes along the paths the
-// ops touch, each draft knowing where it came from (the old root's node and its address, or made by the patch). Every
-// op is checked whole before it changes anything, so a refused op leaves the draft as it was. `finalize` gives the new
-// root by structural sharing: an untouched subtree is the old object. The draft also gives the net `Changes` and
-// records each op's inverse against the state just before it.
+// The ops at work (_spec/patches.md "Patches", All or nothing): a draft over the root, made of the nodes along the
+// paths the ops touch, each draft knowing where it came from (the old root's node and its address, or made by the
+// patch). Every op is checked whole before it changes anything, so a refused op leaves the draft as it was. `finalize`
+// gives the new root by structural sharing: an untouched subtree is the old object. The draft also gives the net
+// `Changes` and records each op's inverse against the state just before it.
 
-import type { Changes, ParamChange } from '../schema/index.js';
+import type { Changes, ParamChange, RemarkChange, Reordered } from '../schema/index.js';
 import {
   type Address,
-  hashNode,
+  type Column,
   IdHint,
   IdPattern,
   type Issue,
-  isColumn,
   isNode,
   isRecord,
   isReservedKey,
@@ -25,15 +24,22 @@ import {
   KindPattern,
   MaxDepth,
   type Node,
+  nodesEqual,
   own,
   type Params,
+  printAddress,
+  type Remark,
   resolveAddress,
+  sameRevision,
   type TreePath,
   type Value,
   valuesEqual,
 } from '../tree/index.js';
-import { childIndex } from '../tree/address.js';
-import { type Op, type PatchCode, PatchIssues, type Place, type Where } from './patch.js';
+import { childIndex } from '../tree/select.js';
+import { isUnder, nodeHeight, sameAddress, setIn, valueHeight } from './paths.js';
+import { type Op, type PatchCode, PatchIssues, type Place, type RemarkOp, type Where } from './patch.js';
+import { nodeRemarkOps, remark, remarkChanges } from './remark-ops.js';
+import { columnRowsOf, type Held, type KeyRows, seal, setRows, wholeKey } from './rows.js';
 
 /** A node of the draft. Its unchanged parts are read from `base`; `kids` is materialized on first use. */
 export interface Draft {
@@ -51,11 +57,17 @@ export interface Draft {
   id: string | undefined;
   params: Params | undefined;
   custom: Params | undefined;
+  /** A data form's positional values (a ref rewrite or a remark op's path may change them; no other op does). */
+  args: readonly Value[] | undefined;
+  /** Its remarks (a `remark` op sets them; every other op keeps them). */
+  remarks: readonly Remark[] | undefined;
+  /** The paths into its values a `remark` op set the remarks at. */
+  remarkPaths: TreePath[] | undefined;
   /** Keys changed by ops or ref rewrites, by where. */
   touched: { params?: Set<string>; custom?: Set<string> } | undefined;
-  /** Params keys an op set (not a ref rewrite, not an unset): what the patch wrote. */
+  /** Keys an op set (not a ref rewrite, not an unset): what the patch wrote, as site keys (refs.ts `siteKey`). */
   written: Set<string> | undefined;
-  /** Params keys an op set or unset. */
+  /** Keys an op set or unset, as site keys. */
   byOp: Set<string> | undefined;
   kids: Draft[] | undefined;
   /** The kids by id (the first of two with one id), with `kids`. */
@@ -65,6 +77,10 @@ export interface Draft {
   parent: Draft | undefined;
   /** Taken out by a remove or a replace. */
   detached: boolean;
+  /** The columns a `set-rows` copied into its values, which later ones write in place, and where (rows.ts). */
+  columns: Map<Column, Held> | undefined;
+  /** The rows `set-rows` wrote, by site key (rows.ts `KeyRows`): what `Changes` says of a key they alone changed. */
+  columnRows: Map<string, KeyRows> | undefined;
 }
 
 function draftOf(
@@ -84,6 +100,9 @@ function draftOf(
     id: node.id,
     params: node.params,
     custom: node.custom,
+    args: node.args,
+    remarks: node.remarks,
+    remarkPaths: undefined,
     touched: undefined,
     written: undefined,
     byOp: undefined,
@@ -92,6 +111,8 @@ function draftOf(
     anonymous: 0,
     parent,
     detached: false,
+    columns: undefined,
+    columnRows: undefined,
   };
 }
 
@@ -124,45 +145,8 @@ const Twins = new WeakSet<Draft>();
 export interface Normalizer {
   node(node: Node): Node;
   value(kind: string, key: string, value: Value): Value;
-}
-
-export const isUnder = (a: Address, prefix: Address) => a.length >= prefix.length && prefix.every((s, i) => a[i] === s);
-
-export const sameAddress = (a: Address, b: Address) => a.length === b.length && isUnder(a, b);
-
-/** How many levels a value nests (lists, records and nodes count one each), or more than `budget` past it. */
-function valueHeight(v: Value, budget: number): number {
-  if (typeof v !== 'object' || v === null || isColumn(v)) return 0;
-  if (isNode(v)) return nodeHeight(v, budget);
-  if (budget <= 0) return 1;
-  let h = 0;
-  const items = Array.isArray(v) ? v : Object.values(v as Params);
-  for (const x of items) {
-    h = Math.max(h, valueHeight(x, budget - 1));
-    if (h > budget - 1) return budget + 1;
-  }
-  return h + 1;
-}
-
-/**
- * A node's height, 1 for a leaf, its values' nesting counted; exact up to `budget`, and past it some number above it
- * (so a hostile depth costs no more than the bound).
- */
-export function nodeHeight(n: Node, budget: number): number {
-  if (budget <= 0) return 1;
-  let h = 0;
-  const parts: Value[] = [];
-  for (const r of [n.params, n.custom]) if (r) parts.push(...Object.values(r));
-  if (n.args) parts.push(...n.args);
-  for (const x of parts) {
-    h = Math.max(h, valueHeight(x, budget - 1));
-    if (h > budget - 1) return budget + 1;
-  }
-  for (const c of n.children ?? []) {
-    h = Math.max(h, nodeHeight(c, budget - 1));
-    if (h > budget - 1) return budget + 1;
-  }
-  return h + 1;
+  /** A `set-rows`'s values, typed by the column declared at `path` inside the param's value; undefined: none is. */
+  column(kind: string, key: string, path: readonly (string | number)[], value: Value): Value | undefined;
 }
 
 const isAddress = (a: unknown): a is Address => Array.isArray(a) && a.every((s) => typeof s === 'string');
@@ -177,15 +161,22 @@ class Refused {
   constructor(readonly issue: Issue) {}
 }
 
-/** What the ref index hears of the ops, so it is derived across them (refs.ts, `LiveRefs`). */
+/**
+ * A key of a node as one string: a param's own key, a custom key marked apart (`custom` NUL key), an arg's index
+ * (`args` NUL index). What an op writes and a ref rewrite changes; refs.ts reads it back (`keyOfSite`).
+ */
+export const siteKeyOf = (where: Where | 'args', key: string | number): string =>
+  where === 'params' ? String(key) : `${where}\u0000${key}`;
+
+/** What the ref index hears of the ops, so it is derived across them (ref-index.ts, `LiveRefs`). */
 export interface WorkListener {
-  /** An op set or unset a key of a draft's params. */
+  /** An op set or unset a key of a draft (a site key: params, or custom marked apart). */
   key(d: Draft, key: string): void;
   /** A draft was made (inserted, or a replacement of `old`). */
   made(d: Draft, old?: Draft): void;
 }
 
-/** What an inverse op restores, for the inverse's restoring sets (apply.ts). */
+/** What an inverse op restores, for the inverse's restoring sets (apply.ts); `key` a site key. */
 export type InverseMeta =
   | { readonly kind: 'key'; readonly draft: Draft; readonly key: string }
   | { readonly kind: 'node'; readonly draft: Draft }
@@ -209,12 +200,14 @@ export class Work {
 
   constructor(
     readonly old: Node,
-    private readonly normalizer?: Normalizer,
+    readonly normalizer?: Normalizer,
+    /** A node's height, exact up to the budget (`nodeHeight`; a caller holding shared subtrees gives one by object). */
+    readonly height: (node: Node, budget: number) => number = nodeHeight,
   ) {
     this.root = { draft: draftOf(old, old, [], false, undefined) };
   }
 
-  private refuse(code: PatchCode, message: string, ...at: (string | number)[]): never {
+  refuse(code: PatchCode, message: string, ...at: (string | number)[]): never {
     throw new Refused(
       issueOf(PatchIssues, code, message, {
         // the patch tree's path, as patchToNode lays the op out: its kind, or its params by name
@@ -338,32 +331,43 @@ export class Work {
         return this.move(op.at, op.parent, op.place, op.rename);
       case 'replace':
         return this.replace(op.at, op.node);
+      case 'remark':
+        return remark(this, op);
+      case 'set-rows':
+        return setRows(this, op);
       default:
-        this.refuse('repr.patch.op', 'Not an op: set, unset, insert, remove, move or replace', 'kind');
+        this.refuse(
+          'repr.patch.op',
+          'Not an op: set, unset, insert, remove, move, replace, remark or set-rows',
+          'kind',
+        );
     }
   }
 
-  private target(at: unknown, key = 'at'): Draft {
+  target(at: unknown, key = 'at'): Draft {
     if (!isAddress(at)) this.refuse('repr.patch.op', 'An address is a list of ids', key);
     const d = this.find(at);
     if (!d) this.refuse('repr.patch.target', 'No node at this address', key);
     return d;
   }
 
-  private keyOf(key: unknown, where: unknown) {
+  keyOf(key: unknown, where: unknown) {
     if (typeof key !== 'string') this.refuse('repr.patch.op', 'A key is a string', 'key');
     if (!isWhere(where)) this.refuse('repr.patch.op', '`where` is params or custom', 'where');
     if (isReservedKey(key)) this.refuse('repr.patch.key', 'A reserved key', 'key');
   }
 
-  private touch(d: Draft, where: Where, key: string, op: 'set' | 'unset' | 'rewrite') {
+  touch(d: Draft, where: Where, key: string, op: 'set' | 'unset' | 'rewrite' | 'rows') {
     d.touched ??= {};
     (d.touched[where] ??= new Set()).add(key);
-    if (where !== 'params' || op === 'rewrite') return;
-    (d.byOp ??= new Set()).add(key);
-    if (op === 'set') (d.written ??= new Set()).add(key);
-    else d.written?.delete(key);
-    this.listener?.key(d, key);
+    if (op === 'rows') return;
+    const site = siteKeyOf(where, key);
+    wholeKey(d, site);
+    if (op === 'rewrite') return;
+    (d.byOp ??= new Set()).add(site);
+    if (op === 'set') (d.written ??= new Set()).add(site);
+    else d.written?.delete(site);
+    this.listener?.key(d, site);
   }
 
   private set(at: Address, key: string, value: Value, where: Where = 'params') {
@@ -373,13 +377,14 @@ export class Work {
     if (at.length + 2 + valueHeight(value, MaxDepth) > MaxDepth)
       this.refuse('repr.patch.depth', `The value nests past ${MaxDepth} levels`, 'value');
     const v = where === 'params' && this.normalizer ? this.normalizer.value(d.kind, key, value) : value;
+    seal(d, where, key); // compared and kept whole: a set-rows copy is the tree's from here
     const record = d[where];
     const old = record ? own(record, key) : undefined;
-    if (old !== undefined && valuesEqual(old, v)) return; // a no-op keeps the node
+    if (old !== undefined && sameRevision(old, v)) return; // a no-op keeps the node (equal remarks too)
     this.push(old === undefined ? { op: 'unset', at, key, where } : { op: 'set', at, key, value: old, where }, {
       kind: 'key',
       draft: d,
-      key,
+      key: siteKeyOf(where, key),
     });
     d[where] = { ...record, [key]: v };
     this.touch(d, where, key, 'set');
@@ -388,17 +393,18 @@ export class Work {
   private unset(at: Address, key: string, where: Where = 'params') {
     this.keyOf(key, where);
     const d = this.target(at);
+    seal(d, where, key);
     const record = d[where];
     const old = record ? own(record, key) : undefined;
     if (old === undefined) return;
-    this.push({ op: 'set', at, key, value: old, where }, { kind: 'key', draft: d, key });
+    this.push({ op: 'set', at, key, value: old, where }, { kind: 'key', draft: d, key: siteKeyOf(where, key) });
     const next = { ...record };
     delete next[key];
     d[where] = Object.keys(next).length ? next : undefined;
     this.touch(d, where, key, 'unset');
   }
 
-  private push(op: Op, meta: InverseMeta) {
+  push(op: Op, meta: InverseMeta) {
     this.inverse.push(op);
     this.inverseMeta.push(meta);
   }
@@ -434,7 +440,7 @@ export class Work {
       this.refuse('repr.patch.id', `An inserted node has an id: ${IdHint}`, 'node');
     if (p.byId!.has(node.id)) this.refuse('repr.patch.id', 'A sibling has this id', 'node');
     const i = this.position(p, place);
-    if (parent.length + 1 + nodeHeight(node, MaxDepth) > MaxDepth)
+    if (parent.length + 1 + this.height(node, MaxDepth) > MaxDepth)
       this.refuse('repr.patch.depth', `The node would sit past ${MaxDepth} levels`, 'node');
     const n = this.normalizer ? this.normalizer.node(node) : node;
     const d = draftOf(n, undefined, undefined, true, p);
@@ -488,7 +494,7 @@ export class Work {
     if (
       !sameParent &&
       parent.length > from.length &&
-      parent.length + 1 + nodeHeight(this.finalize(d), MaxDepth) > MaxDepth
+      parent.length + 1 + this.height(this.finalize(d, false), MaxDepth) > MaxDepth
     )
       this.refuse('repr.patch.depth', `The node would sit past ${MaxDepth} levels`, 'parent');
     const srcKids = src.kids!;
@@ -523,11 +529,18 @@ export class Work {
     const d = this.target(at);
     this.checkNode(node, 'node');
     if (node.id !== d.id) this.refuse('repr.patch.id', 'A replacement keeps the id of what it replaces', 'node');
-    if (at.length + nodeHeight(node, MaxDepth) > MaxDepth)
+    if (at.length + this.height(node, MaxDepth) > MaxDepth)
       this.refuse('repr.patch.depth', `The node would sit past ${MaxDepth} levels`, 'node');
     const n = this.normalizer ? this.normalizer.node(node) : node;
     const old = this.finalize(d);
-    if (hashNode(n) === hashNode(old)) return; // equal by hash: keeps the old object
+    if (sameRevision(n, old)) return; // equal by both hashes: keeps the old object
+    if (nodesEqual(n, old)) {
+      // other in remarks only: the node stays itself, its remarks (and those below it) set by remark ops
+      const ops: RemarkOp[] = [];
+      nodeRemarkOps(old, n, at, [], ops);
+      for (const op of ops) remark(this, op);
+      return;
+    }
     this.push({ op: 'replace', at, node: old }, { kind: 'node', draft: d });
     const next = draftOf(n, d.origin, d.oldAddress, true, d.parent);
     next.relocated = d.relocated;
@@ -544,24 +557,40 @@ export class Work {
     this.listener?.made(next, d);
   }
 
-  /** Sets a value at `rel` (`['params', key, …]`) in a draft (a ref rewritten): not written by an op. */
-  rewrite(d: Draft, rel: TreePath, value: string) {
-    if (rel[0] !== 'params' || typeof rel[1] !== 'string') return;
-    const key = rel[1];
-    const old = d.params ? own(d.params, key) : undefined;
-    if (old === undefined) return;
+  /**
+   * Sets a value at `rel` in a draft (a ref rewritten): `['params', key, …]`, `['custom', key, …]` or `['args', i,
+   * …]`, at any depth. Not written by an op; true when it changed the draft.
+   */
+  rewrite(d: Draft, rel: TreePath, value: Value): boolean {
+    const [where, key] = rel;
+    if (where === 'args') {
+      const old = typeof key === 'number' ? d.args?.[key] : undefined;
+      if (old === undefined) return false;
+      const next = setIn(old, rel.slice(2), value);
+      if (next === old) return false;
+      const args = [...d.args!];
+      args[key as number] = next;
+      d.args = args;
+      return true;
+    }
+    if ((where !== 'params' && where !== 'custom') || typeof key !== 'string') return false;
+    const record = d[where];
+    const old = record ? own(record, key) : undefined;
+    if (old === undefined) return false;
     const next = setIn(old, rel.slice(2), value);
-    if (next === old) return;
-    d.params = { ...d.params, [key]: next };
-    this.touch(d, 'params', key, 'rewrite');
+    if (next === old) return false;
+    d[where] = { ...record, [key]: next };
+    this.touch(d, where, key, 'rewrite');
+    return true;
   }
 
-  /** The node a draft stands for now. */
-  finalize(d: Draft = this.root.draft): Node {
+  /** The node a draft stands for now; with `sealing`, its `set-rows` copies (and those below) are its own (rows.ts `seal`). */
+  finalize(d: Draft = this.root.draft, sealing = true): Node {
+    if (sealing) seal(d);
     const base = d.base;
     let children = base.children;
     if (d.kids) {
-      const out = d.kids.map((k) => this.finalize(k));
+      const out = d.kids.map((k) => this.finalize(k, sealing));
       const same =
         !!base.children && out.length === base.children.length && out.every((c, i) => c === base.children![i]);
       children = same ? base.children : out;
@@ -571,7 +600,9 @@ export class Work {
       d.kind === base.kind &&
       d.id === base.id &&
       d.params === base.params &&
-      d.custom === base.custom
+      d.custom === base.custom &&
+      d.args === base.args &&
+      d.remarks === base.remarks
     )
       return base;
     const n: { -readonly [K in keyof Node]: Node[K] } = { kind: d.kind };
@@ -579,7 +610,8 @@ export class Work {
     if (d.params !== undefined) n.params = d.params;
     if (d.custom !== undefined) n.custom = d.custom;
     if (children !== undefined && (children.length || base.children)) n.children = children;
-    if (base.args !== undefined) n.args = base.args;
+    if (d.args !== undefined) n.args = d.args;
+    if (d.remarks !== undefined) n.remarks = d.remarks;
     return n;
   }
 
@@ -589,27 +621,66 @@ export class Work {
     const params: ParamChange[] = [];
     const children: Address[] = [];
     const moved: { from: Address; to: Address }[] = [];
-    const walk = (d: Draft, address: Address | undefined, parentMade: boolean) => {
+    const reordered: Reordered[] = [];
+    const remarks: RemarkChange[] = [];
+    // a ref rewrite no key names (in a node's args, or in a node without an address): its nearest addressed ancestor,
+    // with no keys, or `relinked` on that node's entry when it has one
+    const below = new Map<string, Address>();
+    const walk = (d: Draft, address: Address | undefined, parentMade: boolean, anchor: Address) => {
       if (d.made && !parentMade && address) made.push(address);
-      if (d.relocated && d.oldAddress && address && !sameAddress(d.oldAddress, address))
+      if (d.relocated && d.oldAddress && address && !sameAddress(d.oldAddress, address) && !backHome(d))
         moved.push({ from: d.oldAddress, to: address });
-      if (!d.made && d.origin && address) {
+      if (!d.made && d.origin) {
+        // a remark op's path into args changes them in remarks only
+        let unnamed = d.args !== d.origin.args && !valuesEqual(d.args ?? [], d.origin.args ?? []);
+        if (address) remarkChanges(d, this.finalize(d), address, remarks);
         for (const where of ['params', 'custom'] as const) {
           const keys = d.touched?.[where];
           if (!keys) continue;
           const before = d.origin[where];
           const now = d[where];
-          const changed = [...keys].filter(
-            (k) => !valuesEqual(before ? own(before, k) : undefined, now ? own(now, k) : undefined),
-          );
-          if (changed.length) params.push({ at: address, keys: changed.sort(), where });
+          const changed: string[] = [];
+          for (const k of keys) {
+            const [x, y] = [before ? own(before, k) : undefined, now ? own(now, k) : undefined];
+            if (!valuesEqual(x, y)) changed.push(k);
+            // a set that changed only the remarks inside a value
+            else if (address && !sameRevision(x, y)) remarks.push({ at: address, path: [where, k] });
+          }
+          if (!changed.length) continue;
+          const rows = columnRowsOf(d, where, changed.sort());
+          const rewritten = rewrittenOnly(d, where, changed);
+          if (address)
+            params.push({
+              at: address,
+              keys: changed,
+              where,
+              ...(rewritten.length ? { rewritten } : {}),
+              ...(rows ? { rows } : {}),
+            });
+          else unnamed = true;
         }
-        if (d.kids && kidsChanged(d)) children.push(address);
+        if (unnamed) below.set(printAddress(anchor), anchor);
+        if (address && d.kids && kidsChanged(d)) {
+          children.push(address);
+          if (keptReordered(d)) reordered.push({ at: address, kind: d.kind });
+        }
       }
       if (d.kids)
-        for (const k of d.kids) walk(k, address && k.id !== undefined ? [...address, k.id] : undefined, d.made);
+        for (const k of d.kids) {
+          const at = address && k.id !== undefined ? [...address, k.id] : undefined;
+          walk(k, at, d.made, at ?? anchor);
+        }
     };
-    walk(this.root.draft, [], false);
+    walk(this.root.draft, [], false, []);
+    if (below.size) {
+      const has = new Map<string, number>();
+      for (let i = params.length - 1; i >= 0; i--) has.set(printAddress(params[i].at), i);
+      for (const [k, at] of below) {
+        const i = has.get(k);
+        if (i === undefined) params.push({ at, keys: [], where: 'params' });
+        else params[i] = { ...params[i], relinked: true };
+      }
+    }
     const removed: Address[] = [];
     const collect = (d: Draft, cover: Address | undefined) => {
       let c = cover;
@@ -620,7 +691,15 @@ export class Work {
       if (d.kids) for (const k of d.kids) collect(k, c);
     };
     for (const g of this.gone) collect(g.draft, g.cover);
-    return { made, params, children, removed, moved };
+    return {
+      made,
+      params,
+      children,
+      removed,
+      moved,
+      ...(reordered.length ? { reordered } : {}),
+      ...(remarks.length ? { remarks } : {}),
+    };
   }
 }
 
@@ -632,24 +711,50 @@ function kidsChanged(d: Draft): boolean {
   return false;
 }
 
-/** `value` with the leaf at `path` (keys and list indices) set to `leaf`; the same object when nothing changes. */
-export function setIn(value: Value, path: TreePath, leaf: Value): Value {
-  if (!path.length) return Object.is(value, leaf) ? value : leaf;
-  const [head, ...rest] = path;
-  if (Array.isArray(value) && typeof head === 'number') {
-    const next = setIn(value[head], rest, leaf);
-    if (next === value[head]) return value;
-    const out = [...value];
-    out[head] = next;
-    return out;
+// What change classes read (_spec/patches.md "Patches", Change classes)
+
+/**
+ * Whether a relocated draft is back under its own old parent (by lineage: the draft of its old address) with its old
+ * id: its address moved with its parent's, so it is no move of its own (`Changes.moved` is net).
+ */
+function backHome(d: Draft): boolean {
+  const old = d.oldAddress!;
+  const p = d.parent?.oldAddress;
+  return !!p && d.id === old[old.length - 1] && p.length === old.length - 1 && isUnder(old, p);
+}
+
+/** The keys among a draft's changed ones no op changed: neither set nor unset (`byOp`) nor written by `set-rows`. */
+function rewrittenOnly(d: Draft, where: Where, changed: readonly string[]): string[] {
+  return changed.filter((k) => {
+    const site = siteKeyOf(where, k);
+    return !d.byOp?.has(site) && !d.columnRows?.has(site);
+  });
+}
+
+/**
+ * Whether a draft's kept kids (its origin's children, under it still, renamed or not: their old address one level
+ * below its own) are in another relative order than in its origin: read from its kids alone, nothing below them.
+ */
+function keptReordered(d: Draft): boolean {
+  const old = d.oldAddress;
+  if (!old) return false;
+  let position: Map<string, number> | undefined;
+  let last = -1;
+  for (const k of d.kids!) {
+    const o = k.oldAddress;
+    if (!o || o.length !== old.length + 1 || !isUnder(o, old)) continue;
+    if (!position) {
+      position = new Map();
+      const before = d.origin!.children ?? [];
+      for (let i = 0; i < before.length; i++) {
+        const id = before[i].id;
+        if (id !== undefined && !position.has(id)) position.set(id, i);
+      }
+    }
+    const i = position.get(o[o.length - 1]);
+    if (i === undefined) continue;
+    if (i < last) return true;
+    last = i;
   }
-  if (typeof value === 'object' && value !== null && !isColumn(value) && typeof head === 'string') {
-    // a record, or a node in a slot (its params, args and children are read the same way)
-    const rec = value as unknown as Record<string, Value>;
-    const inner = Object.hasOwn(rec, head) ? rec[head] : undefined;
-    if (inner === undefined) return value;
-    const next = setIn(inner, rest, leaf);
-    return next === inner ? value : ({ ...rec, [head]: next } as Value);
-  }
-  return value;
+  return false;
 }

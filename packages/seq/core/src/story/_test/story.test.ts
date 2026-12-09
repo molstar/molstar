@@ -12,9 +12,11 @@ import { PCG } from '@molstar/core/data/util/hash-functions';
 import { Color } from '@molstar/core/util/color/color';
 import { Oklab } from '@molstar/core/util/color/spaces/oklab';
 import { diff, patchToNode } from '@molstar/core/repr/patch';
-import { hashNode, type Node, resolveAddress } from '@molstar/core/repr/tree';
+import { normalize } from '@molstar/core/repr/schema';
+import { hashNode, isAddressAtom, type Node, resolveAddress } from '@molstar/core/repr/tree';
 import { describe, expect, it } from 'vitest';
 import { checkSeqSpec, createSeqSpec } from '../../lang/index.js';
+import { SeqLanguage, SeqValidateOptions } from '../../lang/language.js';
 import {
   ChannelPhase,
   createStoryCache,
@@ -22,6 +24,7 @@ import {
   frameRoot,
   frameView,
   plan,
+  readStepView,
   sample,
   stateOf,
   storeSteps,
@@ -101,6 +104,23 @@ describe('stateOf', () => {
     expect(st.skipped).toBe(1);
     expect(st.issues.map((i) => i.code)).toEqual(['seq.story.step.stale']);
     expect(heightOf(st.root)).toBe(40);
+  });
+});
+
+describe('a step’s view in a normalized spec', () => {
+  it('its view ref is an address atom, read as its text', () => {
+    const spec = storySpec();
+    const s = normalize(
+      SeqLanguage,
+      withStory(spec, [
+        { kind: 'snapshot', id: 'a', params: { view: { view: '/views/main', sections: {} }, state: stripStory(spec) } },
+      ]),
+      SeqValidateOptions,
+    );
+    const v = resolveAddress(s, ['snapshots', 'a'])!.params!.view as { view: unknown };
+    expect(isAddressAtom(v.view)).toBe(true);
+    expect(stateOf(s, 'a')!.view).toEqual({ view: '/views/main', sections: {} });
+    expect(readStepView(v)).toEqual({ view: '/views/main', sections: {} });
   });
 });
 

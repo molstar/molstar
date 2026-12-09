@@ -5,17 +5,30 @@
  */
 
 // Law 3 over seeded multi-op patches with refs and a language: whatever a patch does (sets of refs, inserts, removes,
-// moves and renames that rewrite refs, replaces), its inverse applied with what it needs only gives the root back.
-// Short in the quick lane, long in the heavy one.
+// moves and renames that rewrite refs, replaces), its inverse applied with what it needs only gives the root back. The
+// trees are normalized (typed refs are address atoms); atoms in custom data and an `any` param ride along, drawn from
+// a second generator so the first one's cases stay what they were. Short in the quick lane, long in the heavy one.
 
 import { describe, expect, it } from 'vitest';
 import { type ApplyOptions, applyPatch, type Op, type Patch, patchLanguage, patchToNode } from '../../patch.js';
-import { type Address, hashNode, type Node, resolveAddress, type Value } from '../../tree/index.js';
+import { normalize } from '../../schema/index.js';
+import { type Address, address, hashNode, isColumn, type Node, resolveAddress, type Value } from '../../tree/index.js';
+import { isAtomObject } from '../../tree/values.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
-import { freshRefIndex, peekIndex, type RefIndex, refIndexOf, type Site } from '../refs.js';
+import { freshRefIndex, peekIndex, type RefIndex, refIndexOf, type Site } from '../ref-index.js';
 
 const languages = (id: string) => (id === 'pc.patch' ? patchLanguage(PC) : undefined);
 const lang: ApplyOptions = { language: PC, validate: { languages } };
+
+/** A deep copy that keeps the atom objects (immutable; `structuredClone` would drop their classes). */
+function clone<T extends Value>(v: T): T {
+  if (typeof v !== 'object' || v === null || isAtomObject(v)) return v;
+  if (isColumn(v)) return (v as unknown as { slice(): T }).slice();
+  if (Array.isArray(v)) return v.map(clone) as T;
+  const out: Record<string, Value> = {};
+  for (const k of Object.keys(v)) out[k] = clone((v as Record<string, Value>)[k]);
+  return out as T;
+}
 
 function rng(seed: number) {
   let s = seed >>> 0;
@@ -83,6 +96,8 @@ function expectSameIndex(derived: RefIndex, root: Node) {
  */
 function fuzz(cases: number, seed: number, derived = false) {
   const r = rng(seed);
+  // the atoms outside typed slots: their own generator, so `r` draws what it did before them
+  const r2 = rng(seed + 1000);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
   const refTo = (root: Node) => {
     const all = nodes(root);
@@ -99,7 +114,12 @@ function fuzz(cases: number, seed: number, derived = false) {
     if (r() < 0.3) p.label = pick(['x', 'y']);
     // a stored patch (derived mode): its typed `set` reads the root, so its sites depend on it
     if (derived && kind === 'box' && r() < 0.25) p.step = stepOf(root);
+    if (kind === 'box' && r2() < 0.2) p.extra = { at: [address(refTo2(root))] };
     return Object.keys(p).length ? p : undefined;
+  };
+  const refTo2 = (root: Node) => {
+    const all = nodes(root);
+    return r2() < 0.8 && all.length ? text(all[Math.floor(r2() * all.length)]) : `/${Ids[Math.floor(r2() * 4)]}`;
   };
   // a stored patch; at the top, one whose insert may hold a stored patch of its own (resolved from that op's state)
   const stepOf = (root: Node, nest = true): Node => {
@@ -141,13 +161,22 @@ function fuzz(cases: number, seed: number, derived = false) {
     const withRefs = (n: Node): Node => ({
       ...n,
       ...(n.kind === 'doc' ? {} : { params: params(root, n.kind as 'box' | 'leaf') }),
+      ...(n.kind !== 'doc' && r2() < 0.2 ? { custom: { see: address(refTo2(root)) } } : {}),
       ...(n.children ? { children: n.children.map(withRefs) } : {}),
     });
-    return withRefs(root);
+    return normalize(PC, withRefs(root), { languages });
   };
   const op = (root: Node): Op | undefined => {
     const all = nodes(root);
     const bx = boxes(root);
+    if (all.length && r2() < 0.1)
+      return {
+        op: 'set',
+        at: all[Math.floor(r2() * all.length)],
+        key: 'see',
+        value: address(refTo2(root)),
+        where: 'custom',
+      };
     const roll = r();
     if (roll < 0.25 && all.length) return { op: 'set', at: pick(all), key: 'link', value: refTo(root) };
     if (roll < 0.35 && all.length) return { op: 'unset', at: pick(all), key: 'link' };
@@ -196,10 +225,10 @@ function fuzz(cases: number, seed: number, derived = false) {
     }
     const patch: Patch = { ops };
     const allow = { allowDangling: r() < 0.5 || undefined, allowRebind: r() < 0.5 || undefined };
-    const before = hashNode(structuredClone(root));
+    const before = hashNode(clone(root));
     if (derived) refIndexOf(root, PC, lang.validate);
     const res = applyPatch(root, patch, { ...lang, ...allow });
-    expect(hashNode(structuredClone(root))).toBe(before);
+    expect(hashNode(clone(root))).toBe(before);
     if (!res.ok || !res.inverse) continue;
     applied++;
     const back = applyPatch(res.root, res.inverse, { ...lang, ...res.inverseNeeds });
@@ -213,7 +242,7 @@ function fuzz(cases: number, seed: number, derived = false) {
         expectSameIndex(next!, back.root);
       }
       // link integrity over the derived index and over none
-      const alone = applyPatch(structuredClone(res.root), res.inverse, { ...lang, ...res.inverseNeeds });
+      const alone = applyPatch(clone(res.root), res.inverse, { ...lang, ...res.inverseNeeds });
       expect(alone.ok, `case ${c}`).toBe(back.ok);
       if (alone.ok && back.ok) {
         expect(hashNode(alone.root)).toBe(hashNode(back.root));
@@ -248,5 +277,94 @@ describe('repr/patch: law 3 over seeded multi-op patches with refs and a languag
   it('a derived ref index equals one built on the same root (long)', { tags: ['heavy'] }, () => {
     // seeds 4, 7 and 44 each found a stored patch's case law 3 missed; seeds 1 to 120 pass, nested steps included
     for (const seed of [4, 7, 44]) expect(fuzz(3000, seed, true)).toBeGreaterThan(1000);
+  });
+});
+
+/**
+ * Law 3 without a language over trees with anonymous nodes (data form children with atoms in their args, an atom in
+ * custom data of nodes with and without ids): removes, replaces, moves and renames that drag or leave dangling the
+ * atoms of nodes no address names. Returns how many patches applied.
+ */
+function anonymousFuzz(n: number, seed: number): number {
+  const Ids = ['a', 'b', 'c', 'd', 'e'];
+  let applied = 0;
+  for (let c = 0; c < n; c++) {
+    const r = rng(seed * 1_000_003 + c);
+    const pick = <T>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)];
+    const addrs: string[][] = [];
+    const make = (depth: number, at: string[]): Node[] => {
+      const out: Node[] = [];
+      const used = new Set<string>();
+      for (let i = 0, k = depth === 0 ? 0 : 1 + Math.floor(r() * 3); i < k; i++) {
+        const id = pick(Ids);
+        if (used.has(id)) continue;
+        used.add(id);
+        addrs.push([...at, id]);
+        out.push({ kind: 'box', id, children: make(depth - 1, [...at, id]) });
+      }
+      return out;
+    };
+    const kids = make(3, []);
+    const ref = () => address(r() < 0.8 ? `/${pick(addrs).join('/')}` : `/${pick(Ids)}/z`);
+    const decorate = (x: Node): Node => {
+      const out: { -readonly [K in keyof Node]: Node[K] } = { ...x };
+      if (r() < 0.4) out.custom = { see: ref(), deep: [1, { x: ref() }] };
+      if (r() < 0.3) out.params = { extra: { k: ref() }, held: { kind: 'held', params: { l: ref() } } };
+      const ch = (x.children ?? []).map(decorate);
+      if (r() < 0.3) ch.push({ kind: 'data', args: [ref(), [ref()]] });
+      if (r() < 0.2) ch.push({ kind: 'item', custom: { see: ref() } });
+      if (ch.length) out.children = ch;
+      else delete out.children;
+      return out;
+    };
+    const root = decorate({ kind: 'doc', children: kids });
+    const ops: Op[] = [];
+    for (let i = 0, k = 1 + Math.floor(r() * 4); i < k; i++) {
+      const roll = r();
+      const at = pick(addrs);
+      const parent = () => (r() < 0.5 ? [] : pick(addrs));
+      if (roll < 0.2) ops.push({ op: 'set', at, key: 'see', value: ref(), where: 'custom' });
+      else if (roll < 0.3) ops.push({ op: 'unset', at, key: 'see', where: 'custom' });
+      else if (roll < 0.55)
+        ops.push({
+          op: 'move',
+          at,
+          parent: parent(),
+          place: { last: true },
+          ...(r() < 0.6 ? { rename: `${pick(Ids)}q` } : {}),
+        });
+      else if (roll < 0.7) ops.push({ op: 'remove', at });
+      else if (roll < 0.85)
+        ops.push({
+          op: 'insert',
+          parent: parent(),
+          place: { last: true },
+          node: {
+            kind: 'box',
+            id: `${pick(Ids)}n`,
+            custom: { see: ref() },
+            children: [{ kind: 'data', args: [ref()] }],
+          },
+        });
+      else ops.push({ op: 'replace', at, node: { kind: 'box', id: at[at.length - 1], custom: { see: ref() } } });
+    }
+    const allow: ApplyOptions = { allowDangling: r() < 0.5 || undefined, allowRebind: r() < 0.5 || undefined };
+    const res = applyPatch(root, { ops }, allow);
+    if (!res.ok || !res.inverse) continue;
+    applied++;
+    const back = applyPatch(res.root, res.inverse, { ...res.inverseNeeds });
+    if (!back.ok || hashNode(back.root) !== hashNode(root))
+      throw new Error(`case ${c}: ${back.ok ? 'not the root' : back.issues.map((i) => i.code).join()}`);
+  }
+  return applied;
+}
+
+describe('repr/patch: law 3 without a language over anonymous nodes holding atoms', () => {
+  it('the inverse with what it needs gives the root back (short)', () => {
+    expect(anonymousFuzz(400, 1)).toBeGreaterThan(60);
+  });
+
+  it('the inverse with what it needs gives the root back (long)', { tags: ['heavy'] }, () => {
+    expect(anonymousFuzz(10000, 2)).toBeGreaterThan(2500);
   });
 });

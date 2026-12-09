@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The three-way merge (_spec/README.md "Merge"). Both sides are diffed from the base and each change is keyed
+// The three-way merge (_spec/merge.md "Merge"). Both sides are diffed from the base and each change is keyed
 // by the node it touches, an address in the base (diff infers no move across parents and no rename, so every address it
 // writes is one). Changes to different nodes, to different keys of one node, or equal on both sides apply; the rest
-// conflict by the table of six ops. Theirs is then applied on ours as one patch under the options, so link integrity
+// conflict by the table of seven ops (a node's remark list is one key). Theirs is then applied on ours as one patch under the options, so link integrity
 // and the validators judge the merged root against ours. Orders are compared as orders over the children on both
 // sides (kept, or inserted alike on both), and a child only one side inserted goes after its nearest predecessor on
 // that side that still stands.
@@ -16,18 +16,19 @@ import { NoChanges } from '../schema/changes.js';
 import type { Changes, Language, ValidateOptions } from '../schema/index.js';
 import {
   type Address,
-  hashNode,
   type Issue,
   issueOf,
   type Node,
   parseAddress,
+  remarksEqual,
   resolveAddress,
-  valuesEqual,
+  sameRevision,
 } from '../tree/index.js';
 import { applyPatch } from './apply.js';
 import { diff, longestIncreasing } from './diff.js';
-import { type InsertOp, type MoveOp, type Op, PatchIssues, type PatchValidator } from './patch.js';
-import { parsedRuns, RefPass } from './refs.js';
+import { type InsertOp, type MoveOp, type Op, PatchIssues, type PatchValidator, type RemarkOp } from './patch.js';
+import { RefPass } from './ref-pass.js';
+import { holderBelow, holderOf, runsAt } from './refs.js';
 
 export interface MergeOptions {
   /** With a language, the merge is normalized, its refs checked for links and validated; without one, it says so. */
@@ -59,7 +60,7 @@ export type MergeResult =
  * What two changes conflict on. `move` is reserved for a merge of written patches: `merge3` works from `diff`, which
  * infers no move across parents and no rename, so it never gives one.
  */
-export type ConflictKind = 'set' | 'remove' | 'insert' | 'move' | 'replace' | 'order' | 'invalid';
+export type ConflictKind = 'set' | 'remove' | 'insert' | 'move' | 'replace' | 'order' | 'remark' | 'invalid';
 
 export interface Conflict {
   readonly kind: ConflictKind;
@@ -98,6 +99,10 @@ class Side {
   readonly moves = new Map<string, MoveOp[]>();
   /** Parents of the inserts, by parent. */
   readonly insertsUnder = new Map<string, InsertOp[]>();
+  /** Remark lists set, by node and path. */
+  readonly remarks = new Map<string, RemarkOp>();
+  /** Remark lists set inside a param's or custom key's value, by that key (as `sets`). */
+  readonly remarksIn = new Map<string, RemarkOp[]>();
 
   constructor(
     readonly root: Node,
@@ -123,12 +128,20 @@ class Side {
         case 'move':
           push(this.moves, key(op.parent), op);
           break;
+        case 'remark': {
+          this.remarks.set(remarkKey(op), op);
+          const [where, k] = op.path ?? [];
+          if ((where === 'params' || where === 'custom') && typeof k === 'string')
+            push(this.remarksIn, setKey({ op: 'unset', at: op.at, key: k, where }), op);
+          break;
+        }
       }
     });
   }
 }
 
 const setKey = (op: Op & { op: 'set' | 'unset' }) => `${key(op.at)}\u0000${op.where ?? 'params'}\u0000${op.key}`;
+const remarkKey = (op: RemarkOp) => `${key(op.at)}\u0000${JSON.stringify(op.path ?? [])}`;
 
 function push<K, V>(map: Map<K, V[]>, k: K, v: V) {
   const list = map.get(k);
@@ -189,7 +202,7 @@ export function merge3(base: Node, ours: Node, theirs: Node, options: MergeOptio
           if (mine === 'theirs') dropped.add(op);
         } else pair(self ? 'remove' : 'replace');
       } else if (op.op === 'replace' && self && r.op === 'replace') {
-        if (hashNode(op.node) === hashNode((r as Op & { op: 'replace' }).node)) {
+        if (sameRevision(op.node, (r as Op & { op: 'replace' }).node)) {
           if (mine === 'theirs') dropped.add(op);
         } else pair('replace');
       } else pair(r.op === 'remove' ? 'remove' : 'replace');
@@ -205,14 +218,33 @@ export function merge3(base: Node, ours: Node, theirs: Node, options: MergeOptio
     if (!open(op)) continue;
     if (op.op === 'set' || op.op === 'unset') {
       const mine = o.sets.get(setKey(op));
-      if (!mine) continue;
-      const same = mine.op === op.op && (op.op === 'unset' || valuesEqual((mine as typeof op).value, op.value));
+      if (!mine) {
+        // a value whose inner remarks ours set
+        for (const m of o.remarksIn.get(setKey(op)) ?? []) conflict('remark', op.at, m, op, JSON.stringify(m.path));
+        continue;
+      }
+      const same = mine.op === op.op && (op.op === 'unset' || sameRevision((mine as typeof op).value, op.value));
       if (same) dropped.add(op);
       else conflict('set', op.at, mine, op, `${op.where ?? 'params'}\u0000${op.key}`);
+    } else if (op.op === 'remark') {
+      // a node's remark list is one key: equal lists once, two different ones conflict
+      const mine = o.remarks.get(remarkKey(op));
+      if (mine) {
+        if (remarksEqual(mine.remarks, op.remarks)) dropped.add(op);
+        else conflict('remark', op.at, mine, op, JSON.stringify(op.path ?? []));
+        continue;
+      }
+      // remarks inside a value the other side set or unset
+      const [where, k] = op.path ?? [];
+      const set =
+        (where === 'params' || where === 'custom') && typeof k === 'string'
+          ? o.sets.get(setKey({ op: 'unset', at: op.at, key: k, where }))
+          : undefined;
+      if (set) conflict('remark', op.at, set, op, JSON.stringify(op.path));
     } else if (op.op === 'insert') {
       const mine = o.inserts.get(key(touched(op)));
       if (!mine) continue;
-      if (hashNode(mine.node) === hashNode(op.node)) dropped.add(op);
+      if (sameRevision(mine.node, op.node)) dropped.add(op);
       else conflict('insert', touched(op), mine, op);
     }
   }
@@ -318,8 +350,9 @@ interface Plan {
 
 /**
  * Leaves out with a conflict every change of theirs that depends on one in it, transitively: an insert placed after a
- * sibling theirs inserted, and a change writing a ref to what theirs inserted or replaced (with a language), by every id
- * run of the ref, those of the addresses nested in its forms included. A stored patch's refs name nodes of its own dry
+ * sibling theirs inserted, and a change writing a ref to what theirs inserted or replaced (an address atom anywhere,
+ * custom data included; with a language, a string in a ref slot too), by every id run of the ref, those of the
+ * addresses nested in its forms included. A stored patch's refs name nodes of its own dry
  * run, not of theirs: they make no dependency (link integrity still judges them).
  */
 function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOptions, outOf: Map<Op, Open>) {
@@ -335,7 +368,8 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
     for (let n = 1; n <= run.length; n++) depend(op, makers.get(key(run.slice(0, n))));
     depend(op, makers.get(''));
   };
-  const pass = options.language ? new RefPass(theirs, options.language, options.validate) : undefined;
+  // without a language, the address atoms alone are refs
+  const pass = new RefPass(theirs, options.language, options.validate);
   for (const op of t.ops) {
     if (op.op === 'insert') {
       const after = 'after' in op.place ? op.place.after : null;
@@ -344,17 +378,30 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
         if (!resolveAddress(base, sib)) depend(op, makers.get(key(sib)));
       }
     }
-    if (!pass) continue;
-    if (op.op === 'insert' || op.op === 'replace')
-      pass.walkSubtree(op.node, (_tail, _rel, value, step) => {
-        if (!step) for (const run of parsedRuns(value) ?? []) named(run, op);
-      });
-    else if (op.op === 'set' && (op.where ?? 'params') === 'params') {
+    if (op.op === 'insert' || op.op === 'replace') {
+      // a relative ref from its holder: the embedded node at its place, its descendants by their ids
+      const at = op.op === 'replace' ? op.at : op.node.id !== undefined ? [...op.parent, op.node.id] : undefined;
+      pass.walkSubtree(
+        op.node,
+        (tail, rel, value, step) => {
+          if (!step) for (const run of runsAt(value, holderBelow(op.node, at, tail, rel)) ?? []) named(run, op);
+        },
+        at,
+      );
+    } else if (op.op === 'set') {
       const node = resolveAddress(theirs, op.at);
       if (node)
-        pass.walkKey(node.kind, op.key, op.value, (_rel, value, step) => {
-          if (!step) for (const run of parsedRuns(value) ?? []) named(run, op);
-        });
+        pass.walkKey(
+          node.kind,
+          op.key,
+          op.value,
+          (rel, value, step) => {
+            const holding = { [op.where ?? 'params']: { [op.key]: op.value } };
+            if (!step) for (const run of runsAt(value, holderOf(holding, op.at, rel)) ?? []) named(run, op);
+          },
+          op.where ?? 'params',
+          op.at,
+        );
     }
   }
   const queue = [...outOf.keys()];

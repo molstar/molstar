@@ -13,6 +13,7 @@
 // named, each system named by its address: the same access plan a source gets. Nothing is dropped silently: names the
 // assembly lacks, rows naming none and ends past a sequence's length are counted and said once (EC-189).
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { type Issue, issueOf, isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 import {
   DefaultMaxBlockValues,
@@ -33,7 +34,8 @@ import { ResolveIssues } from './issues.js';
 import type { Placed } from './model-molecules.js';
 import type { AccessPlan, AnnotationEntry, SystemEntry } from './model.js';
 
-const p = (n: Node, key: string): Value | undefined => n.params?.[key];
+/** A param, its refs read as text (`refsAsText`). */
+const p = (n: Node, key: string): Value | undefined => refsAsText(n.params?.[key]);
 
 /** A side of inline data: an assembly (its rows by name) or one system (every row on it). */
 export interface InlineSide {

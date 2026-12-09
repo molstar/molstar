@@ -5,7 +5,8 @@
  */
 
 // @molstar/core/repr/schema: languages as data (kinds, parents, typed params including columns and tables, defaults,
-// docs), validation with every issue, normalization on read, and what is generated from a description (_spec/README.md).
+// docs), validation with every issue, normalization on read, and what is generated from a description
+// (_spec/schema.md).
 
 export {
   type CheckLanguageOptions,
@@ -14,7 +15,8 @@ export {
   type LanguageCode,
   LanguageIssues,
 } from './check.js';
-export type { Changes, ParamChange, Where } from './changes.js';
+export type { Changes, ColumnRows, ParamChange, RemarkChange, Reordered, RowSet, Where } from './changes.js';
+export type { DefinitionKeys, DefinitionsSpec, DefResolver, ResolvedDef } from './definitions.js';
 export { languageToMarkdown, signature, withDefaults } from './docs.js';
 export {
   type ArgSpec,
@@ -35,20 +37,26 @@ export {
   type UnitsHook,
 } from './language.js';
 export {
-  type ColumnPlaces,
-  declaredColumnPlaces,
   type NormalizeOptions,
   normalize,
   normalizeValue,
   validateAndNormalize,
 } from './normalize.js';
-export {
-  refHint,
-  SchemaIssues,
-  typeName,
-  unionNodeMember,
-  type ValidateOptions,
-  validate,
-  validateChanges,
-  validateValue,
-} from './validate.js';
+export { unionNodeMember, type ValidateOptions } from './checker.js';
+export type {
+  InsertOp,
+  MoveOp,
+  Op,
+  Place,
+  RemarkOp,
+  RemoveOp,
+  ReplaceOp,
+  SetOp,
+  SetRowsOp,
+  UnsetOp,
+} from './ops.js';
+export { SchemaIssues } from './issues.js';
+export { refHint, typeName } from './type-names.js';
+export { exposedResolver, type ExposedTarget } from './uses.js';
+export { validate, validateValue } from './validate.js';
+export { validateChanges } from './validate-changes.js';

@@ -13,23 +13,50 @@
 // node(s) before it by kind and params (plain child selection); a caller's form resolver table gives a form kind
 // another meaning (a range, an item, a rect), whose result may be no nodes at all.
 //
-//   address = "/" | ("/" step)+ ["/*"]
-//   step    = id | form
-//   form    = "(" head value* (":" key value)* ")"
-//   head    = kind | operator
-//   value   = atom | list | form | address
-//   list    = "[" value* "]"
+//   address  = "/" | ("/" step)+ ["/*"]
+//   relative = ("." ("/" step)* | ".." ("/" "..")* ("/" step)*) ["/*"]
+//   step     = id | form
+//   form     = "(" head value* (":" key value)* ")"
+//   head     = kind | operator
+//   value    = atom | list | form | address
+//   list     = "[" value* "]"
+//
+// A relative address (`.`, `./a`, `../c`) is read only where a reader asks for it (`relative`): it names a node from its
+// holder, the node whose value holds it, and is resolved against the holder's address (`resolveRelative`). Every other
+// reader refuses it, so a relative pattern never reaches one that reads its segments as from the root.
 //
 // Positional values (a form's `args`) come before its keyword params: an expression's operands (`(> (prop b) 60)`),
 // which the language reading the form accepts or refuses; operator symbols (`OperatorKinds`) are heads too.
 //
+// Resolution, matching and selection are select.ts's.
+//
 // Forms are read here by their own small reader (the tree knows no codec; the S-expression codec reads an address
-// word through this one); values may be lists, strings and addresses; atoms are atoms.ts's (a word that parses as a JavaScript number is a number), relative addresses wait for definitions, and
-// selection takes a form-resolver table.
+// word through this one); values may be lists, strings and addresses; atoms are atoms.ts's (a word that parses as a
+// JavaScript number is a number), and selection takes a form-resolver table.
 
-import { Delimiter, KeywordPattern, printAtom, printKey, readQuoted, readWord } from './atoms.js';
-import { valuesEqual } from './hash.js';
-import { hasErrors, type Issue, issueOf, TreeIssues } from './issues.js';
+import { fromBase64 } from '../../util/base64.js';
+import {
+  type AtomsDialect,
+  Delimiter,
+  isRelativeWord,
+  KeywordPattern,
+  printAtom,
+  printKey,
+  readQuoted,
+  readWord,
+  TaggedAtomKeys,
+} from './atoms.js';
+import { type Issue, issueOf, TreeIssues } from './issues.js';
+import {
+  type AddressAtom,
+  addressAtomMint,
+  bytes,
+  isAddressAtom,
+  isAtomObject,
+  quantity,
+  sym,
+  UnitPattern,
+} from './values.js';
 import {
   type Atom,
   IdHint,
@@ -40,7 +67,6 @@ import {
   KindPattern,
   MaxDepth,
   type Node,
-  own,
   type Value,
 } from './node.js';
 
@@ -50,10 +76,15 @@ export type Address = readonly string[];
 /** One step of an address pattern: an id, or a query form (a node with a kind and params, no id, no children). */
 export type Segment = string | Node;
 
-/** An address, or with `subtree` every address it is a prefix of (`/a/*`); with forms among its segments, a set. */
+/**
+ * An address, or with `subtree` every address it is a prefix of (`/a/*`); with forms among its segments, a set. With
+ * `up` it is relative: `up` steps up from its holder (`..` each, `.` none), then its segments.
+ */
 export interface AddressPattern {
   readonly segments: readonly Segment[];
   readonly subtree: boolean;
+  /** Absent for an address from the root; else how many `..` steps open it (`.` is 0). */
+  readonly up?: number;
 }
 
 type Code = keyof typeof TreeIssues.codes;
@@ -72,15 +103,39 @@ export const OperatorKinds: ReadonlySet<string> = new Set(['=', '!=', '<', '<=',
 /** Whether a form's head is a kind or an operator symbol. */
 const isHead = (head: string) => KindPattern.test(head) || OperatorKinds.has(head);
 
-/** Whether a pattern is only ids: it then names at most one node (or one subtree), found in O(depth × fan-out). */
+/** Whether an address is `prefix` or below it, by ids. */
+export const isUnder = (a: Address, prefix: Address): boolean =>
+  a.length >= prefix.length && prefix.every((s, i) => a[i] === s);
+
+/**
+ * Whether a pattern is only ids from the root: it then names at most one node (or one subtree), found in O(depth ×
+ * fan-out). An unresolved relative pattern is not: it names nothing until resolved against its holder.
+ */
 export function isExactAddress(pattern: AddressPattern): boolean {
-  return pattern.segments.every((s) => typeof s === 'string');
+  return pattern.up === undefined && pattern.segments.every((s) => typeof s === 'string');
 }
 
 // ---- printing ----
 
-/** The canonical text, forms on one line. A segment that is not a query form is a programmer error: this throws. */
-export function printAddress(segments: readonly Segment[], subtree = false): string {
+/**
+ * The canonical text, forms on one line; a form's atoms in a dialect (`strings` by default: the canonical text, which
+ * reads back the same in both, its atom objects tagged). A segment that is not a query form is a programmer error: this
+ * throws.
+ */
+export function printAddress(segments: readonly Segment[], subtree = false, atoms: AtomsDialect = 'strings'): string {
+  const path = printSegments(segments, atoms);
+  return subtree ? `${path}/*` : path || '/';
+}
+
+/** A pattern's canonical text, relative or not: `./a`, `../../c/*`, `.`, `/a/b`. */
+export function printPattern(pattern: AddressPattern, atoms: AtomsDialect = 'strings'): string {
+  const { up } = pattern;
+  if (up === undefined) return printAddress(pattern.segments, pattern.subtree, atoms);
+  const head = up === 0 ? '.' : Array.from({ length: up }, () => '..').join('/');
+  return `${head}${printSegments(pattern.segments, atoms)}${pattern.subtree ? '/*' : ''}`;
+}
+
+function printSegments(segments: readonly Segment[], atoms: AtomsDialect): string {
   let path = '';
   for (const s of segments) {
     if (typeof s === 'string') {
@@ -89,35 +144,46 @@ export function printAddress(segments: readonly Segment[], subtree = false): str
     } else {
       const why = formIssue(s);
       if (why) throw new Error(`An address segment is not a query form: ${why}`);
-      path += `/${printForm(s)}`;
+      path += `/${printForm(s, atoms)}`;
     }
   }
-  return subtree ? `${path}/*` : path || '/';
+  return path;
 }
 
 /** A query form on one line: `(range :from 94 :to 292)`. */
-function printForm(form: Node): string {
+function printForm(form: Node, atoms: AtomsDialect): string {
   let out = `(${form.kind}`;
-  for (const v of form.args ?? []) out += ` ${printFormValue(v)}`;
+  for (const v of form.args ?? []) out += ` ${printFormValue(v, atoms)}`;
   const params = form.params ?? {};
   // keys sorted: a form's canonical spelling does not depend on the order it was written in
   for (const key of Object.keys(params).sort()) {
     if (params[key] === undefined) continue;
-    out += ` ${printKey(key)} ${printFormValue(params[key])}`;
+    out += ` ${printKey(key)} ${printFormValue(params[key], atoms)}`;
   }
   return `${out})`;
 }
 
-function printFormValue(v: Value): string {
-  if (isNode(v)) return printForm(v);
-  if (Array.isArray(v)) return `[${v.map(printFormValue).join(' ')}]`;
-  return printAddressAtom(v as Atom);
+function printFormValue(v: Value, atoms: AtomsDialect): string {
+  if (isNode(v)) return printForm(v, atoms);
+  if (Array.isArray(v)) return `[${v.map((x) => printFormValue(x, atoms)).join(' ')}]`;
+  return printAddressAtom(v as Atom, atoms, true);
 }
 
-/** An atom as an address or the S-expression codec spells it: a canonical address string bare, others by atoms.ts. */
-export function printAddressAtom(v: Atom): string {
-  if (typeof v === 'string' && v.startsWith('/') && isCanonicalAddress(v)) return v;
-  return printAtom(v);
+/**
+ * An atom as an address or the S-expression codec spells it in a dialect: under `strings` a canonical address string
+ * bare; under `typed` an address atom bare outside an address (printed in the dialect, so it reads back as itself);
+ * others by atoms.ts (`inAddress`: a form's value inside an address, where a unit with `/` is tagged).
+ */
+export function printAddressAtom(v: Atom, atoms: AtomsDialect = 'strings', inAddress = false): string {
+  if (typeof v === 'string' && atoms === 'strings' && v.startsWith('/') && isCanonicalAddress(v)) return v;
+  // a canonical relative address reads back as the same string under `strings` (the word rule); never inside an
+  // address, where a nested relative address is refused: there it stays quoted
+  if (typeof v === 'string' && atoms === 'strings' && !inAddress && isRelativeWord(v) && v.includes('/')) {
+    const p = parseAddress(v, { relative: true }).pattern;
+    if (p && printPattern(p) === v) return v;
+  }
+  if (isAddressAtom(v) && atoms === 'typed' && !inAddress) return printPattern(v.pattern, atoms);
+  return printAtom(v, atoms, inAddress);
 }
 
 /**
@@ -152,18 +218,28 @@ function formValueIssue(v: Value): string | undefined {
     }
     return undefined;
   }
+  // a nested address is part of the outer one (a string), never an atom of its own
+  if (isAddressAtom(v)) return 'A query form holds a nested address as part of it, never as an address atom';
   return isAtom(v) || v === undefined ? undefined : 'A query form compares atoms, lists and nested forms only';
 }
 
 const isAtom = (v: unknown) =>
-  v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'bigint' || typeof v === 'boolean';
+  v === null ||
+  typeof v === 'string' ||
+  typeof v === 'number' ||
+  typeof v === 'bigint' ||
+  typeof v === 'boolean' ||
+  isAtomObject(v);
 
 /** The issue of a pattern built in code, checked as `parseAddress` checks text, or undefined. */
-function patternIssue(pattern: AddressPattern): Issue | undefined {
+export function patternIssue(pattern: AddressPattern): Issue | undefined {
   const { segments } = pattern;
   if (!Array.isArray(segments) || typeof pattern.subtree !== 'boolean')
     return issue('repr.tree.address.syntax', 'A pattern is {segments, subtree}');
   if (segments.length > MaxDepth) return issue('repr.tree.address.depth_exceeded', `More than ${MaxDepth} segments`);
+  const { up } = pattern;
+  if (up !== undefined && !(Number.isInteger(up) && up >= 0 && up <= MaxDepth))
+    return issue('repr.tree.address.syntax', 'A relative pattern steps up a count of levels');
   for (let i = 0; i < segments.length; i++) {
     const s: unknown = segments[i];
     if (typeof s === 'string') {
@@ -179,13 +255,38 @@ function patternIssue(pattern: AddressPattern): Issue | undefined {
 
 // ---- reading ----
 
-/**
- * `/`, `/a/b`, `/a/b/*`, `/*`, `/data/p53/(range :from 94 :to 292)`; strictly. Issues carry an offset into the text,
- * never the text.
- */
-export function parseAddress(text: string): { pattern?: AddressPattern; issues: readonly Issue[] } {
-  return parseAddressIn(text, 0, text.length);
+/** How an address text is read. */
+export interface ParseAddressOptions {
+  /** The dialect of a form's words (`strings` by default). */
+  readonly atoms?: AtomsDialect;
+  /**
+   * Read a relative address too (`.`, `./a`, `../c`), its pattern with `up`; by default one is
+   * `repr.tree.address.relative`, so a reader that reads segments from the root never meets one.
+   */
+  readonly relative?: boolean;
 }
+
+/**
+ * `/`, `/a/b`, `/a/b/*`, `/*`, `/data/p53/(range :from 94 :to 292)`; with `relative`, `.`, `./a`, `../../c/*` too;
+ * strictly. Issues carry an offset into the text, never the text. A form's words read in the dialect `atoms`
+ * (`strings` by default); id steps, kinds and keys are always strings, and an address nested in a form is a string
+ * (part of this one, never an atom of its own) and never relative.
+ */
+export function parseAddress(
+  text: string,
+  options: ParseAddressOptions = {},
+): { pattern?: AddressPattern; issues: readonly Issue[] } {
+  return parseAddressIn(text, 0, text.length, 0, options.atoms, options.relative);
+}
+
+/** Whether the text at `i` opens a relative address: `.` or `..`, then `/` or the end of `end`. */
+function opensRelative(text: string, i: number, end: number): boolean {
+  if (text[i] !== '.') return false;
+  const j = text[i + 1] === '.' ? i + 2 : i + 1;
+  return j === end || text[j] === '/' || Delimiter.test(text[j] ?? ' ');
+}
+
+const RelativeHint = 'a relative address (., ./a, ../c) is read where it has a holder: a ref in a tree';
 
 /** `parseAddress` of `text` between `start` and `end`, offsets into the whole text (an address word in a spec). */
 export function parseAddressIn(
@@ -193,19 +294,54 @@ export function parseAddressIn(
   start: number,
   end: number,
   depth = 0,
+  atoms: AtomsDialect = 'strings',
+  relative = false,
 ): { pattern?: AddressPattern; issues: readonly Issue[] } {
   const fail = (code: Code, message: string, offset: number, hint?: string) => ({
     issues: [issue(code, message, offset, hint)],
   });
-  if (start >= end || text[start] !== '/') return fail('repr.tree.address.syntax', 'An address opens with /', start);
-  if (end - start === 1) return { pattern: { segments: [], subtree: false }, issues: [] };
+  let up: number | undefined;
+  let i = start;
+  if (start < end && opensRelative(text, start, end)) {
+    if (!relative)
+      return fail(
+        'repr.tree.address.relative',
+        'A relative address where one from the root is read',
+        start,
+        RelativeHint,
+      );
+    // `.`, or `..` then `/..` each
+    if (text[i + 1] === '.') {
+      up = 1;
+      i += 2;
+      while (
+        i + 2 < end &&
+        text[i] === '/' &&
+        text[i + 1] === '.' &&
+        text[i + 2] === '.' &&
+        (i + 3 === end || text[i + 3] === '/')
+      ) {
+        if (up === MaxDepth) return fail('repr.tree.address.depth_exceeded', `More than ${MaxDepth} segments`, i);
+        up++;
+        i += 3;
+      }
+    } else {
+      up = 0;
+      i += 1;
+    }
+    if (i === end) return { pattern: { segments: [], subtree: false, up }, issues: [] };
+  } else {
+    if (start >= end || text[start] !== '/')
+      return fail('repr.tree.address.syntax', 'An address opens with /, or ., or ..', start);
+    if (end - start === 1) return { pattern: { segments: [], subtree: false }, issues: [] };
+  }
   const segments: Segment[] = [];
   let subtree = false;
-  let i = start;
+  if (text[i] !== '/') return fail('repr.tree.address.syntax', 'A segment ends at / or at the end', i);
   while (i < end) {
     const from = ++i; // past a `/`
     if (text[from] === '(') {
-      const r = readForm(text, from, end, depth + 1);
+      const r = readForm(text, from, end, depth + 1, atoms);
       if ('issue' in r) return { issues: [r.issue] };
       if (segments.length === MaxDepth)
         return fail('repr.tree.address.depth_exceeded', `More than ${MaxDepth} segments`, from);
@@ -227,7 +363,29 @@ export function parseAddressIn(
     if (i < end && text[i] !== '/') return fail('repr.tree.address.syntax', 'A segment ends at / or at the end', i);
     if (i === end - 1) return fail('repr.tree.address.syntax', 'An address does not end with /', i);
   }
-  return { pattern: { segments, subtree }, issues: [] };
+  return { pattern: { segments, subtree, ...(up !== undefined ? { up } : {}) }, issues: [] };
+}
+
+/**
+ * The absolute pattern a relative one names from its holder (the address of the node whose value holds it): `up`
+ * levels above the holder, then its segments. An absolute pattern is itself. No holder (content without an address) or
+ * a step above the root is `repr.tree.address.relative`.
+ */
+export function resolveRelative(
+  pattern: AddressPattern,
+  holder: Address | undefined,
+): { pattern?: AddressPattern; issues: readonly Issue[] } {
+  const { up } = pattern;
+  if (up === undefined) return { pattern, issues: [] };
+  const fail = (message: string) => ({
+    issues: [issue('repr.tree.address.relative', message, undefined, RelativeHint)],
+  });
+  if (!holder) return fail('A relative address in content with no address has no holder to start from');
+  if (up > holder.length) return fail('A relative address steps above the root');
+  const segments = [...holder.slice(0, holder.length - up), ...pattern.segments];
+  if (segments.length > MaxDepth)
+    return { issues: [issue('repr.tree.address.depth_exceeded', `More than ${MaxDepth} segments`)] };
+  return { pattern: { segments, subtree: pattern.subtree }, issues: [] };
 }
 
 type Read<T> = { readonly issue: Issue } | ({ readonly next: number } & T);
@@ -278,7 +436,7 @@ export function formEnd(text: string, start: number, end: number): number {
 }
 
 /** A query form at `i` (at its `(`). */
-function readForm(text: string, i: number, end: number, depth: number): Read<{ form: Node }> {
+function readForm(text: string, i: number, end: number, depth: number, atoms: AtomsDialect): Read<{ form: Node }> {
   const syntax = (message: string, at: number, hint?: string) => ({
     issue: issue('repr.tree.address.syntax', message, at, hint),
   });
@@ -308,7 +466,7 @@ function readForm(text: string, i: number, end: number, depth: number): Read<{ f
       // a positional value: before every keyword param
       if (params)
         return { issue: issue('repr.tree.address.form', 'A positional value after a keyword param', i, FormHint) };
-      const v = readValue(text, i, end, depth);
+      const v = readValue(text, i, end, depth, atoms);
       if ('issue' in v) return v;
       (args ??= []).push(v.value);
       i = v.next;
@@ -338,7 +496,7 @@ function readForm(text: string, i: number, end: number, depth: number): Read<{ f
     if (Object.hasOwn(params, key))
       return { issue: issue('repr.tree.address.form', 'A query form names a key twice', keyAt) };
     i = skipSpace(text, i, end);
-    const v = readValue(text, i, end, depth);
+    const v = readValue(text, i, end, depth, atoms);
     if ('issue' in v) return v;
     params[key] = v.value;
     i = v.next;
@@ -348,12 +506,13 @@ function readForm(text: string, i: number, end: number, depth: number): Read<{ f
 }
 
 /** A form value at `i`: an atom, a string, a list, a nested form or an address. */
-function readValue(text: string, i: number, end: number, depth: number): Read<{ value: Value }> {
+function readValue(text: string, i: number, end: number, depth: number, atoms: AtomsDialect): Read<{ value: Value }> {
   if (i >= end || text[i] === ')' || text[i] === ']')
     return { issue: issue('repr.tree.address.form', 'A keyword has no value', i, FormHint) };
   const c = text[i];
+  if (c === '(' && text.startsWith(':$', skipSpace(text, i + 1, end))) return readTaggedForm(text, i, end, atoms);
   if (c === '(') {
-    const r = readForm(text, i, end, depth + 1);
+    const r = readForm(text, i, end, depth + 1, atoms);
     return 'issue' in r ? r : { value: r.form, next: r.next };
   }
   if (c === '[') {
@@ -367,7 +526,7 @@ function readValue(text: string, i: number, end: number, depth: number): Read<{ 
       j = skipSpace(text, j, end);
       if (j >= end) return { issue: issue('repr.tree.address.syntax', 'An unclosed list', i) };
       if (text[j] === ']') return { value: items, next: j + 1 };
-      const v = readValue(text, j, end, depth + 1);
+      const v = readValue(text, j, end, depth + 1, atoms);
       if ('issue' in v) return v;
       items.push(v.value);
       j = v.next;
@@ -386,10 +545,123 @@ function readValue(text: string, i: number, end: number, depth: number): Read<{ 
     return { value: printAddress(r.pattern.segments, r.pattern.subtree), next: e };
   }
   if (c === ':') return { issue: issue('repr.tree.address.form', 'A keyword has no value', i, FormHint) };
+  // `./b` and `../c` would be a nested relative address; a bare `.` or `..` stays a word (a blank insertion code)
+  if (opensRelative(text, i, end) && (text[i + 1] === '/' || (text[i + 1] === '.' && text[i + 2] === '/')))
+    return {
+      issue: issue('repr.tree.address.relative', 'A relative address inside a form of another', i, RelativeHint),
+    };
   const e = wordEnd(text, i, end);
-  const atom = e > i ? readWord(text.slice(i, e)) : undefined;
+  const atom = e > i ? readWord(text.slice(i, e), atoms) : undefined;
   if (atom === undefined) return { issue: issue('repr.tree.address.syntax', 'Not a word', i, 'quote it for a string') };
   return { value: atom, next: e };
+}
+
+/**
+ * A tagged atom form's item as a reader read it: a quoted string, a word (its text, and its atom in the dialect) or an
+ * address (a string, or an address atom where the dialect reads one).
+ */
+export type TaggedItem =
+  | { readonly t: 'string'; readonly value: string }
+  | { readonly t: 'word'; readonly text: string; readonly value: Atom };
+
+/**
+ * The atom of a tagged form, the same in both dialects: `(:$sym a)` (a word or a string, its text the name),
+ * `(:$q 7.1 uM)` (a number, then a unit word or string), `(:$addr "/a/b")` (an address string, or an address), `(:$bytes
+ * "AQI=")` (base-64); undefined when it does not read (`repr.tree.value.tag`).
+ */
+export function readTaggedAtom(tag: string, items: readonly TaggedItem[]): Atom | undefined {
+  const text = (x: TaggedItem | undefined) => (x?.t === 'string' ? x.value : x?.text);
+  if (tag === '$sym') return items.length === 1 ? sym(text(items[0])!) : undefined;
+  if (tag === '$q') {
+    const unit = text(items[1]);
+    const value = items[0]?.t === 'word' ? items[0].value : undefined;
+    return items.length === 2 && typeof value === 'number' && unit !== undefined && UnitPattern.test(unit)
+      ? quantity(value, unit)
+      : undefined;
+  }
+  if (items.length !== 1) return undefined;
+  const v = items[0].value;
+  if (tag === '$addr') {
+    if (isAddressAtom(v)) return v;
+    const p = typeof v === 'string' ? parseAddress(v, { relative: true }).pattern : undefined;
+    return p && addressAtomOf(p);
+  }
+  if (tag === '$bytes') {
+    const data = fromBase64(text(items[0])!);
+    return data && bytes(data);
+  }
+  return undefined;
+}
+
+/** A tagged atom form inside an address, `(:$q 2 "kT/nm2")`, at its `(`. */
+function readTaggedForm(text: string, i: number, end: number, atoms: AtomsDialect): Read<{ value: Value }> {
+  const malformed = () => ({
+    issue: issueOf(TreeIssues, 'repr.tree.value.tag', 'A malformed tagged atom', { offset: i, hint: '(:$q 2 uM)' }),
+  });
+  let j = skipSpace(text, i + 1, end);
+  const tagEnd = wordEnd(text, j + 1, end);
+  const tag = text.slice(j + 1, tagEnd);
+  if (!TaggedAtomKeys.has(tag)) return malformed();
+  if (tag === '$addr')
+    return {
+      issue: issue(
+        'repr.tree.address.form',
+        'A nested address is part of this one, never an address atom',
+        i,
+        FormHint,
+      ),
+    };
+  const items: TaggedItem[] = [];
+  for (j = skipSpace(text, tagEnd, end); j < end && text[j] !== ')'; j = skipSpace(text, j, end)) {
+    if (text[j] === '"') {
+      const q = readQuoted(text, j, end);
+      if (!q) return malformed();
+      items.push({ t: 'string', value: q[0] });
+      j = q[1];
+    } else {
+      const e = text[j] === '/' ? addressWordEnd(text, j, end) : wordEnd(text, j, end);
+      const word = e > j ? text.slice(j, e) : '';
+      const value = word.startsWith('/') ? word : readWord(word, atoms);
+      if (value === undefined) return malformed();
+      items.push({ t: 'word', text: word, value });
+      j = e;
+    }
+  }
+  const atom = j < end ? readTaggedAtom(tag, items) : undefined;
+  return atom === undefined ? malformed() : { value: atom, next: j + 1 };
+}
+
+/** The one maker of address atoms (values.ts hands it out once). */
+const mintAddress = addressAtomMint();
+
+/**
+ * The address atom of a pattern (a codec's, read from text): its text the canonical printing, the pattern checked as
+ * `parseAddress` checks text and frozen to its leaves, so the text and the pattern never disagree. A pattern that is not
+ * one is a programmer error: this throws.
+ */
+export function addressAtomOf(pattern: AddressPattern): AddressAtom {
+  const why = patternIssue(pattern);
+  if (why) throw new Error(`Not an address pattern: ${why.message}`);
+  return mintAddress(printPattern(pattern), deepFreeze(pattern));
+}
+
+/** A value frozen to its leaves (an address's forms, their args and params, nested lists and forms). */
+function deepFreeze<T>(v: T): T {
+  if (typeof v === 'object' && v !== null && !Object.isFrozen(v) && !isAtomObject(v)) {
+    for (const x of Object.values(v)) deepFreeze(x);
+    Object.freeze(v);
+  }
+  return v;
+}
+
+/**
+ * The address atom of `text`, relative or not, its `text` the canonical printing (_spec/README.md "Values"); a malformed
+ * address is a programmer error: this throws (a codec reports one as issues).
+ */
+export function address(text: string): AddressAtom {
+  const { pattern } = parseAddress(text, { relative: true });
+  if (!pattern) throw new Error('Not an address');
+  return addressAtomOf(pattern);
 }
 
 /** Whether `text` is an address in its canonical spelling (the printers write such a string as a bare word). */
@@ -399,502 +671,15 @@ export function isCanonicalAddress(text: string): boolean {
 }
 
 /**
- * The address an exact one-node address names, printed canonically; undefined when it is not one (not a string, not
- * an address, a query form, `/*`, or the root).
+ * The address an exact one-node address names, printed canonically; undefined when it is not one (not a string or an
+ * address atom, not an address, a relative one, a query form, `/*`, or the root). An address atom is read by its text:
+ * a ref as normalized and as written read alike.
  */
 export function exactAddress(text: unknown): string | undefined {
+  if (isAddressAtom(text)) text = text.text;
   if (typeof text !== 'string') return undefined;
   const p = parseAddress(text);
   if (p.issues.length || !p.pattern || p.pattern.subtree || !isExactAddress(p.pattern) || !p.pattern.segments.length)
     return undefined;
   return printAddress(p.pattern.segments as Address);
-}
-
-/** Up to this many children, a lookup by id scans them; past it, it reads the children array's index. */
-export const ChildIndexThreshold = 8;
-
-const ChildIndices = new WeakMap<readonly Node[], Map<string, number>>();
-
-/**
- * The position of the first child with `id`, or -1 (_spec/README.md "Addresses", the child index). Above
- * `ChildIndexThreshold` children, a native `Map` from id to position, built on the first lookup and cached per children
- * array: a path copy makes a new array, whose index is built again on its first lookup, O(fan-out) as the copy was.
- */
-export function childIndex(children: readonly Node[] | undefined, id: string): number {
-  if (!children) return -1;
-  if (children.length <= ChildIndexThreshold) {
-    for (let i = 0; i < children.length; i++) if (children[i].id === id) return i;
-    return -1;
-  }
-  let index = ChildIndices.get(children);
-  if (!index) {
-    index = new Map();
-    // the first of two siblings with one id, as a scan finds it
-    for (let i = children.length - 1; i >= 0; i--) {
-      const c = children[i].id;
-      if (c !== undefined) index.set(c, i);
-    }
-    ChildIndices.set(children, index);
-  }
-  return index.get(id) ?? -1;
-}
-
-/** The child with `id` (the first, when two siblings share it), or undefined. */
-export function childById(node: Node | undefined, id: string): Node | undefined {
-  const i = childIndex(node?.children, id);
-  return i < 0 ? undefined : node!.children![i];
-}
-
-/** The node at an address, or undefined. */
-export function resolveAddress(root: Node, address: Address): Node | undefined {
-  let node: Node | undefined = root;
-  for (const id of address) {
-    node = childById(node, id);
-    if (!node) return undefined;
-  }
-  return node;
-}
-
-/** The address of `target` (by identity) in the tree at `root`; undefined if it is not there or has no address. */
-export function addressOf(root: Node, target: Node): Address | undefined {
-  if (root === target) return [];
-  const path: string[] = [];
-  const go = (node: Node): boolean => {
-    for (const child of node.children ?? []) {
-      if (child.id === undefined) continue;
-      path.push(child.id);
-      if (child === target || go(child)) return true;
-      path.pop();
-    }
-    return false;
-  };
-  return go(root) ? path : undefined;
-}
-
-// ---- matching and selection ----
-
-/**
- * Whether `node` fits the query form (plain child selection): its kind, and for each of the form's params a value of
- * the node's own that is the same atom (`Object.is`: `0` is not `-0`, `nan` is `nan`, `1` is not `1n`, absent is not
- * `nil`), a list param holding that atom, an equal list, or a node fitting the nested form. Params the form does not
- * name, the node's id and its children are not looked at; defaults are not applied.
- */
-export function matchesForm(form: Node, node: Node): boolean {
-  // positional values are an expression's, never a child's params: such a form selects no child
-  if (node.kind !== form.kind || form.args?.length) return false;
-  const params = form.params;
-  if (!params) return true;
-  for (const key in params) {
-    if (!Object.hasOwn(params, key)) continue;
-    if (!matchesValue(params[key], node.params ? own(node.params, key) : undefined)) return false;
-  }
-  return true;
-}
-
-function matchesValue(want: Value, have: Value | undefined): boolean {
-  if (isNode(want)) return isNode(have) && matchesForm(want, have);
-  if (Array.isArray(want)) return valuesEqual(want, have);
-  // an atom also matches a list param holding it (one scan of the node's own list, which its schema bounds)
-  if (Array.isArray(have)) {
-    for (const h of have) if (Object.is(want, h)) return true;
-    return false;
-  }
-  return Object.is(want, have);
-}
-
-/**
- * Whether `address` is named by `pattern`: equal to it, or below it when the pattern names a subtree. A pattern test,
- * not existence: id segments compare ids, a form is tested (by child selection) on the node the address names at
- * that depth in `root`. A pattern with forms needs `root`; without it, that is a programmer error (it throws). A
- * pattern given as an object is checked as `parseAddress` checks text; one that is not a pattern matches nothing.
- */
-export function matchesAddress(pattern: AddressPattern, address: Address, root?: Node): boolean {
-  if (patternIssue(pattern)) return false;
-  if (!root && !isExactAddress(pattern)) throw new Error('matchesAddress: a pattern with query forms needs the tree');
-  const p = pattern.segments;
-  if (address.length < p.length || (!pattern.subtree && address.length !== p.length)) return false;
-  let node: Node | undefined = root;
-  for (let i = 0; i < p.length; i++) {
-    const s = p[i];
-    if (typeof s === 'string') {
-      if (s !== address[i]) return false;
-      if (node) node = childById(node, s);
-    } else {
-      node = childById(node, address[i]);
-      if (!node || !matchesForm(s, node)) return false;
-    }
-  }
-  return true;
-}
-
-/** A bound: a non-negative integer, or `Infinity` said explicitly (never NaN, a fraction or a negative). */
-const isCount = (n: unknown) => n === Number.POSITIVE_INFINITY || (Number.isInteger(n) && (n as number) >= 0);
-const refuse = (code: Code, message: string, hint?: string): Selection => ({
-  matches: [],
-  issues: [issue(code, message, undefined, hint)],
-});
-
-/**
- * The first key of a query form, or of a form nested in its values, that its kind's params lack; kinds not in `params`
- * pass.
- */
-export function unknownFormKey(form: Node, params: ReadonlyMap<string, ReadonlySet<string>>): string | undefined {
-  const values = form.params;
-  if (!values) return undefined;
-  const known = params.get(form.kind);
-  for (const key of Object.keys(values)) {
-    if (known && !known.has(key)) return key;
-    for (const nested of nestedForms(values[key])) {
-      const k = unknownFormKey(nested, params);
-      if (k !== undefined) return k;
-    }
-  }
-  return undefined;
-}
-
-function nestedForms(v: Value): Node[] {
-  if (isNode(v)) return [v];
-  if (Array.isArray(v)) return v.flatMap(nestedForms);
-  return [];
-}
-
-/** Whether the form's kind and every nested form's kind are among `kinds`. */
-function knownKinds(form: Node, kinds: ReadonlySet<string>): boolean {
-  if (!kinds.has(form.kind)) return false;
-  const params = form.params;
-  if (params)
-    for (const key of Object.keys(params))
-      for (const n of nestedForms(params[key])) if (!knownKinds(n, kinds)) return false;
-  return true;
-}
-
-/**
- * A selected node and its address as segments: ids, or forms where a resolver named the node by one
- * (`/data/genes/(node :key T1)`, a dynamic node that has no id path). Child selection gives ids only.
- */
-export interface Selected {
-  readonly node: Node;
-  readonly address: readonly Segment[];
-}
-
-/**
- * What an address, or its prefix, names: nodes, or what a form resolver made of them (`type` is the resolver's: a
- * location, elements; `value` is opaque to the tree).
- */
-export type Named =
-  | { readonly kind: 'nodes'; readonly matches: readonly Selected[] }
-  | { readonly kind: 'other'; readonly type: string; readonly value: unknown };
-
-export interface FormResolverInput {
-  /** The form, as read. */
-  readonly form: Node;
-  /** What the address before the form names (the root, as nodes, for a first segment). */
-  readonly prefix: Named;
-  readonly root: Node;
-  /** The caller's bounds: a result of more nodes or elements than `limit` is the resolver's issue, never a truncation. */
-  readonly limit: number;
-  readonly maxDepth: number;
-  /** The caller's signal and deadline (a `performance.now()` time), for a resolver that walks. */
-  readonly signal?: AbortSignal;
-  readonly deadline?: number;
-}
-
-export interface FormResolverResult {
-  readonly result?: Named;
-  /** Errors fail the selection; warnings and infos are carried into its issues. */
-  readonly issues?: readonly Issue[];
-  /**
-   * Reserved for evaluation over data read by region: `false` when the result
-   * covers only what is loaded, `pending` what is not. Carried into the selection, not acted on yet.
-   */
-  readonly complete?: boolean;
-  readonly pending?: unknown;
-}
-
-/**
- * What a form of one kind means: it receives what the prefix names and returns one of its
- * result types, or issues. A result of nodes lets ids, child selection and `/*` follow it.
- */
-export type FormResolver = (input: FormResolverInput) => FormResolverResult;
-
-export interface SelectOptions {
-  /**
-   * At most this many matches, a non-negative integer or an explicit `Infinity` (else `repr.tree.address.option`);
-   * more is `repr.tree.address.limit_exceeded` and no matches. It bounds the final matches, not a step's.
-   */
-  readonly limit: number;
-  /**
-   * How many levels below the root the walk may go: a count (else `repr.tree.address.option`), at most and by default
-   * MaxDepth, so the recursive walk never overflows the stack; deeper is `repr.tree.address.depth_exceeded`.
-   */
-  readonly maxDepth?: number;
-  /** The kinds a form, or a form nested in its values, may name; another is `repr.tree.address.unknown_kind`. */
-  readonly kinds?: ReadonlySet<string>;
-  /**
-   * The params each kind has: a form keyed by a param its kind lacks is `repr.tree.address.unknown_param` (it could
-   * match nothing). A kind absent is not checked. Forms with a resolver are the resolver's to check.
-   */
-  readonly params?: ReadonlyMap<string, ReadonlySet<string>>;
-  /**
-   * The form-resolver table, by form kind; a form whose kind has none is plain child selection (`matchesForm`), which
-   * applies to nodes only.
-   */
-  readonly resolvers?: Readonly<Record<string, FormResolver>>;
-  /** Cancels the walk: read before it and every `CancelEvery` nodes it visits. */
-  readonly signal?: AbortSignal;
-  /** A `performance.now()` time the walk stops at, read as the signal is. */
-  readonly deadline?: number;
-}
-
-/** How many nodes a walk visits between two reads of its signal. */
-export const CancelEvery = 1024;
-
-export interface Selection {
-  /** The nodes named, in document order, each once; empty when there is an error or the result is not nodes. */
-  readonly matches: readonly Selected[];
-  /** What a form resolver made, when the address names something other than nodes. */
-  readonly result?: { readonly kind: 'other'; readonly type: string; readonly value: unknown };
-  /** Errors (then no matches and no result), or the resolvers' warnings and infos. */
-  readonly issues: readonly Issue[];
-  /** Reserved: `false` when a resolver said its result covers only what is loaded. */
-  readonly complete?: boolean;
-  readonly pending?: unknown;
-}
-
-/**
- * What a pattern names, with the addresses of the nodes: an id segment steps to the child with that id, a form to
- * every addressable child fitting it (or to its resolver's result), and `subtree` adds every addressable node below
- * each. All ids is a walk of O(depth × fan-out). The walk keeps one path stack; an address is copied per match only.
- */
-export function selectAddress(root: Node, address: AddressPattern | string, options: SelectOptions): Selection {
-  let pattern: AddressPattern;
-  if (typeof address === 'string') {
-    const parsed = parseAddress(address);
-    if (!parsed.pattern) return { matches: [], issues: parsed.issues };
-    pattern = parsed.pattern;
-  } else {
-    pattern = address;
-    const wrong = patternIssue(pattern);
-    if (wrong) return { matches: [], issues: [wrong] };
-  }
-  const { limit, kinds, resolvers } = options;
-  if (!isCount(limit)) return refuse('repr.tree.address.option', 'The limit is not a non-negative integer or Infinity');
-  if (options.maxDepth !== undefined && !isCount(options.maxDepth))
-    return refuse('repr.tree.address.option', 'The maxDepth is not a non-negative integer or Infinity');
-  const maxDepth = Math.min(options.maxDepth ?? MaxDepth, MaxDepth);
-  const segments = pattern.segments;
-  const resolved = (s: Segment) => typeof s !== 'string' && !!resolvers && own(resolvers, s.kind) !== undefined;
-  if (kinds) {
-    for (let i = 0; i < segments.length; i++) {
-      const s = segments[i];
-      if (typeof s === 'string' || resolved(s) || knownKinds(s, kinds)) continue;
-      const known = [...kinds].slice(0, 20).join(', ') + (kinds.size > 20 ? ', …' : '');
-      const message = `A query form (segment ${i + 1}) names a kind the language does not have`;
-      return { matches: [], issues: [issue('repr.tree.address.unknown_kind', message, undefined, `kinds: ${known}`)] };
-    }
-  }
-  if (options.params) {
-    for (let i = 0; i < segments.length; i++) {
-      const s = segments[i];
-      if (typeof s === 'string' || resolved(s)) continue;
-      if (unknownFormKey(s, options.params) === undefined) continue;
-      // the key is the spec's, not quoted: the segment says where
-      const message = `A query form (segment ${i + 1}) names a param its kind does not have`;
-      return { matches: [], issues: [issue('repr.tree.address.unknown_param', message)] };
-    }
-  }
-  const { signal, deadline } = options;
-  const timed = deadline !== undefined;
-  /** The issue when the signal aborted or the deadline passed (each read once), else undefined. */
-  const over = (): Issue | undefined =>
-    signal?.aborted
-      ? issue('repr.tree.address.cancelled', 'The selection was cancelled')
-      : timed && performance.now() > deadline
-        ? issue('repr.tree.address.deadline_exceeded', 'The selection ran past its deadline', undefined, 'narrow it')
-        : undefined;
-  const before = over();
-  if (before) return { matches: [], issues: [before] };
-  let visits = 0;
-  /** Counts a visited node; every CancelEvery reads the signal and the clock (no allocation). */
-  const visit = (): Issue | undefined => {
-    if ((!signal && !timed) || ++visits < CancelEvery) return undefined;
-    visits = 0;
-    return over();
-  };
-  if (segments.some(resolved))
-    return staged(root, pattern, { limit, maxDepth, resolvers: resolvers!, signal, deadline, visit, over });
-
-  const matches: Selected[] = [];
-  const path: string[] = [];
-  let stop: Issue | undefined;
-  const emit = (node: Node) => {
-    if (matches.length >= limit) {
-      stop = limitIssue(limit);
-      return;
-    }
-    matches.push({ node, address: path.slice() });
-  };
-  const deeper = () => {
-    if (path.length < maxDepth) return true;
-    stop = depthIssue(maxDepth);
-    return false;
-  };
-  const below = (node: Node) => {
-    emit(node);
-    const children = node.children;
-    if (stop || !children) return;
-    for (let k = 0; k < children.length; k++) {
-      const id = children[k].id;
-      if (id === undefined) continue;
-      if ((stop = visit()) || !deeper()) return;
-      path.push(id);
-      below(children[k]);
-      path.pop();
-      if (stop) return;
-    }
-  };
-  const step = (node: Node, i: number) => {
-    if (i === segments.length) {
-      if (pattern.subtree) below(node);
-      else emit(node);
-      return;
-    }
-    const children = node.children;
-    if (!children) return;
-    const s = segments[i];
-    for (let k = 0; k < children.length; k++) {
-      const child = children[k];
-      const id = child.id;
-      if (id === undefined) continue;
-      if ((stop = visit())) return;
-      if (typeof s === 'string' ? id !== s : !matchesForm(s, child)) continue;
-      if (!deeper()) return;
-      path.push(id);
-      step(child, i + 1);
-      path.pop();
-      if (stop || typeof s === 'string') return; // ids are unique among siblings
-    }
-  };
-  step(root, 0);
-  return stop ? { matches: [], issues: [stop] } : { matches, issues: [] };
-}
-
-const limitIssue = (limit: number) =>
-  issue(
-    'repr.tree.address.limit_exceeded',
-    `More than ${limit} matches`,
-    undefined,
-    'narrow the address, or raise the limit',
-  );
-const depthIssue = (maxDepth: number) =>
-  issue('repr.tree.address.depth_exceeded', `The walk goes deeper than ${maxDepth} levels`);
-
-/**
- * A pattern with resolved forms, segment by segment: what each prefix names is handed to the next step, nodes or a
- * resolver's result. The limit bounds the final matches; the signal and the deadline are read inside every step.
- */
-function staged(
-  root: Node,
-  pattern: AddressPattern,
-  o: {
-    limit: number;
-    maxDepth: number;
-    resolvers: Readonly<Record<string, FormResolver>>;
-    signal?: AbortSignal;
-    deadline?: number;
-    visit: () => Issue | undefined;
-    over: () => Issue | undefined;
-  },
-): Selection {
-  const failed = (issues: readonly Issue[]): Selection => ({ matches: [], issues });
-  const fail = (message: string) => failed([issue('repr.tree.address.resolver', message)]);
-  const carried: Issue[] = [];
-  let complete: boolean | undefined;
-  let pending: unknown;
-  let named: Named = { kind: 'nodes', matches: [{ node: root, address: [] }] };
-  for (let i = 0; i < pattern.segments.length; i++) {
-    const s = pattern.segments[i];
-    const late = o.over();
-    if (late) return failed([late]);
-    const resolver = typeof s === 'string' ? undefined : own(o.resolvers, s.kind);
-    if (resolver) {
-      const r = resolver({
-        form: s as Node,
-        prefix: named,
-        root,
-        limit: o.limit,
-        maxDepth: o.maxDepth,
-        signal: o.signal,
-        deadline: o.deadline,
-      });
-      // a resolver's warnings never abort the selection: only its errors do
-      if (r.issues && hasErrors(r.issues)) return failed(r.issues);
-      if (r.issues) carried.push(...r.issues);
-      if (r.complete === false) {
-        complete = false;
-        pending = r.pending;
-      }
-      if (!r.result) return fail(`The resolver of segment ${i + 1} gave no result`);
-      named = r.result;
-      continue;
-    }
-    if (named.kind !== 'nodes') return fail(`Segment ${i + 1} applies to nodes, and its prefix names a ${named.type}`);
-    const next: Selected[] = [];
-    for (const m of named.matches) {
-      if (m.address.length >= o.maxDepth) return failed([depthIssue(o.maxDepth)]);
-      for (const child of m.node.children ?? []) {
-        if (child.id === undefined) continue;
-        const stop = o.visit();
-        if (stop) return failed([stop]);
-        if (typeof s === 'string' ? child.id !== s : !matchesForm(s, child)) continue;
-        next.push({ node: child, address: [...m.address, child.id] });
-        if (typeof s === 'string') break;
-      }
-    }
-    named = { kind: 'nodes', matches: next };
-  }
-  const done = (sel: Omit<Selection, 'issues'>): Selection => ({
-    ...sel,
-    issues: carried,
-    ...(complete === false ? { complete, pending } : {}),
-  });
-  if (named.kind !== 'nodes') {
-    if (pattern.subtree) return fail(`/* applies to nodes, and the address names a ${named.type}`);
-    return done({ matches: [], result: named });
-  }
-  if (!pattern.subtree) {
-    if (named.matches.length > o.limit) return failed([limitIssue(o.limit)]);
-    return done({ matches: named.matches });
-  }
-  // every addressable node below each, each once (a resolver's nodes may hold one another); one path stack per root
-  const out: Selected[] = [];
-  const seen = new Set<Node>();
-  let stop: Issue | undefined;
-  for (const m of named.matches) {
-    const path: Segment[] = m.address.slice();
-    const below = (node: Node) => {
-      if (seen.has(node)) return;
-      seen.add(node);
-      if (out.length >= o.limit) {
-        stop = limitIssue(o.limit);
-        return;
-      }
-      out.push({ node, address: path.slice() });
-      for (const child of node.children ?? []) {
-        if (child.id === undefined) continue;
-        if ((stop = o.visit())) return;
-        if (path.length >= o.maxDepth) {
-          stop = depthIssue(o.maxDepth);
-          return;
-        }
-        path.push(child.id);
-        below(child);
-        path.pop();
-        if (stop) return;
-      }
-    };
-    below(m.node);
-    if (stop) return failed([stop]);
-  }
-  return done({ matches: out });
 }

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refsAsText, refText } from '@molstar/seq-core/lang';
 import { isNode, type Node as SpecNode, parseAddress, printAddress, resolveAddress } from '@molstar/core/repr/tree';
 import {
   actionColumns,
@@ -117,7 +118,7 @@ function blockFacts(
   node: SpecNode | undefined,
   index: number | undefined,
 ): Pick<HeaderFacts, 'block' | 'assemblies' | 'included'> {
-  const of = node?.params?.of;
+  const of = refsAsText(node?.params?.of);
   const list = (Array.isArray(of) ? of : [of]).filter((x): x is string => typeof x === 'string');
   const assemblies = list.length > 0 && list.every((a) => model.assemblies.has(a));
   const b = index === undefined ? undefined : section.blocks?.[index];
@@ -183,10 +184,7 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
       // what its user filter leaves out, said by the chip's card
       const written =
         filtered > 0 && l.address ? resolveAddress(root, l.address.split('/').filter(Boolean))?.params : undefined;
-      const words =
-        filtered > 0
-          ? filterWords(typeof written?.data === 'string' ? written.data : undefined, written?.columns)
-          : undefined;
+      const words = filtered > 0 ? filterWords(refText(written?.data), written?.columns) : undefined;
       layers.push({
         address,
         type: l.type,

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import { findNames, type SourceNameHit } from '@molstar/seq-core/data';
 import { rangesLocation } from '@molstar/seq-core/query';
 import type { SeqViewer } from './viewer.js';
@@ -37,7 +38,7 @@ function assemblySection(viewer: SeqViewer): string | undefined {
   for (const s of viewer.view.resolved.value?.sections ?? []) {
     let n = root;
     for (const id of s.address.split('/').filter(Boolean)) n = n.children?.find((c) => c.id === id) ?? n;
-    const of = n.params?.of;
+    const of = refsAsText(n.params?.of);
     const list = (Array.isArray(of) ? of : [of]).filter((x): x is string => typeof x === 'string');
     if (list.length && list.every((a) => model.assemblies.has(a))) return s.address;
   }

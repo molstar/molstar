@@ -4,18 +4,36 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The JSON encoding of the tree (_spec/README.md "Codecs"; format.md): the default interchange, readable by any tool.
-// A node is `{ kind, id?, params?, custom?, children?, args? }`, a list an array, a record an object without `kind`
-// (the keys `kind`, `__proto__` and `$…` are reserved); the atoms JSON lacks are tagged objects,
-// `{ "$number": "NaN" }` (also `Infinity`, `-Infinity`, `-0`) and `{ "$bigint": "123" }`. A typed column in a declared
-// column param (the encoder is given the language) is a plain array: a float column's NaN is `null`, its infinities
-// and -0 tagged as above; a category's values are strings and `null` (missing); decoding gives it back plain, and
-// normalization types it. Any other column is tagged, `{ "$column": "int32", "values": […] }` (a category:
-// `{ "$column": "category", "dict": […], "codes": […] }`), and decodes typed with no language. Parsing is strict
-// (a duplicate key is an issue, not last-wins) and reports every issue it finds, each with its path.
+// The JSON encoding of the tree (_spec/codecs.md "Codecs", JSON): the default interchange, readable by any tool. A node
+// is `{ kind, id?, params?, custom?, children?, args?, remarks? }` (remarks by position, `type` not `kind`), a list an
+// array, a record an object without `kind` (the keys `kind`, `__proto__` and `$…` are reserved); the atoms JSON lacks
+// are tagged objects, `{ "$number": "NaN" }` (also `Infinity`, `-Infinity`, `-0`) and `{ "$bigint": "123" }`, and the
+// atom objects `{ "$sym": "a" }`, `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }` and
+// `{ "$bytes": "<base-64>" }`; a malformed one is `repr.tree.value.tag` (an address that does not parse, its
+// `repr.tree.address.*` issue with the offset into it). A typed column in a declared column param (the encoder is given
+// the language) is a plain array: a float column's NaN is `null`, its infinities and -0 tagged as above; a category's
+// values are strings and `null` (missing); decoding gives it back plain, and normalization types it. Any other column
+// is tagged, `{ "$column": "int32", "values": […] }` (a category:
+// `{ "$column": "category", "dict": […], "codes": […] }`), and decodes typed with no language. Parsing is strict (a
+// duplicate key is an issue, not last-wins) and reports every issue it finds, each with its path.
 
+import { fromBase64, toBase64 } from '../../../util/base64.js';
 import { type Codec, CodecIssues, type DecodeOptions, type Decoded } from '../../codec/codec.js';
-import { type ColumnPlaces, declaredColumnPlaces, type Language } from '../../schema/index.js';
+import { readRemarks, remarkToPlain } from '../../codec/remarks.js';
+import type { Fields, Language, ParamType } from '../../schema/index.js';
+import { placeType, plainAt } from '../../schema/normalize.js';
+import { slotLanguage } from '../../schema/ops.js';
+import { addressAtomOf } from '../../tree/address.js';
+import {
+  bytes,
+  isAddressAtom,
+  isAtomObject,
+  isBytes,
+  isQuantity,
+  quantity,
+  sym,
+  UnitPattern,
+} from '../../tree/values.js';
 import {
   assertKeys,
   assertPrintable,
@@ -37,6 +55,9 @@ import {
   KindPattern,
   MaxDepth,
   type Node,
+  own,
+  parseAddress,
+  type Remark,
   TreeIssues,
   type TreePath,
   toColumn,
@@ -44,7 +65,7 @@ import {
   type ValueRecord,
 } from '../../tree/index.js';
 
-const NodeKeys = new Set(['kind', 'id', 'params', 'custom', 'children', 'args']);
+const NodeKeys = new Set(['kind', 'id', 'params', 'custom', 'children', 'args', 'remarks']);
 const SpecialNumbers: Readonly<Record<string, number>> = {
   NaN: Number.NaN,
   Infinity: Number.POSITIVE_INFINITY,
@@ -56,8 +77,9 @@ export interface JsonOptions {
   /** Indentation for people; compact by default. */
   readonly indent?: number;
   /**
-   * The language whose declared column params are written as plain arrays; every other column is tagged
-   * (`{ "$column": "int32", "values": […] }`). Without one, every column is tagged.
+   * The language whose declared column params are written as plain arrays, and whose declared plain `ref` params hold
+   * an address atom as its text (a plain string); every other column and address atom is tagged
+   * (`{ "$column": "int32", "values": […] }`, `{ "$addr": "/a" }`). Without one, every column and atom is tagged.
    */
   readonly language?: Language;
   /** The languages its slots name. */
@@ -66,36 +88,51 @@ export interface JsonOptions {
 
 /** The JSON-ready value of a node (for `JSON.stringify`). */
 export function toJson(node: Node, options: JsonOptions = {}): unknown {
-  const places = options.language
-    ? declaredColumnPlaces(options.language, node, { languages: options.languages })
-    : undefined;
-  return nodeToJson(node, places);
+  const { language, languages } = options;
+  // a use's override patch language (`<id>.override`) with no registration, as normalization resolves it
+  const resolve = language ? (id: string) => slotLanguage(id, language, languages) : undefined;
+  return nodeToJson(node, language, resolve);
 }
 
-function nodeToJson(node: Node, places: ColumnPlaces | undefined): unknown {
+/** The languages slots name, with a language; none without one (every column and address atom tagged). */
+type Resolve = ((id: string) => Language | undefined) | undefined;
+
+/**
+ * A node in `lang` when its place says (a child its parent's, a slot's node the slot's language): each value written
+ * with the type its place declares, so a column or an address atom is plain or tagged by its place, never by the
+ * object (_spec/codecs.md "Codecs", Where a column is plain and where tagged).
+ */
+function nodeToJson(node: Node, lang: Language | undefined, resolve: Resolve): unknown {
   assertPrintable(node);
+  const spec = lang ? own(lang.kinds, node.kind) : undefined;
   const out: Record<string, unknown> = { kind: node.kind };
   if (node.id !== undefined) out.id = node.id;
-  if (node.params !== undefined) out.params = recordToJson(node.params, places);
-  if (node.custom !== undefined) out.custom = recordToJson(node.custom, places);
-  if (node.children !== undefined) out.children = node.children.map((c) => nodeToJson(c, places));
-  if (node.args?.length) out.args = listToJson(node.args, places);
+  if (node.params !== undefined) out.params = recordToJson(node.params, spec?.params, undefined, resolve);
+  if (node.custom !== undefined) out.custom = recordToJson(node.custom, undefined, undefined, resolve);
+  if (node.children !== undefined) out.children = node.children.map((c) => nodeToJson(c, lang, resolve));
+  if (node.args?.length) {
+    const types = spec?.data?.args ?? [];
+    out.args = node.args.map((v, i) => valueToJson(v, types[Math.min(i, types.length - 1)], resolve));
+  }
+  // a remark's data has no language: its columns and atoms tagged
+  if (node.remarks?.length)
+    out.remarks = node.remarks.map((r) => remarkToPlain(r, (d) => recordToJson(d, undefined, undefined, undefined)));
   return out;
 }
 
-function recordToJson(record: ValueRecord, places: ColumnPlaces | undefined): Record<string, unknown> {
+/** A record whose keys the place declares (`fields`), or whose every value is of one type (`of`), or untyped. */
+function recordToJson(
+  record: ValueRecord,
+  fields: Fields | undefined,
+  of: ParamType | undefined,
+  resolve: Resolve,
+): Record<string, unknown> {
   assertKeys(record);
-  const declared = places?.get(record);
   const out: Record<string, unknown> = {};
   // an `undefined` value is absent, as in the other printer and the hash
   for (const key of Object.keys(record))
-    if (record[key] !== undefined) out[key] = valueToJson(record[key], places, declared?.has(key) ?? false);
+    if (record[key] !== undefined) out[key] = valueToJson(record[key], fields ? own(fields, key) : of, resolve);
   return out;
-}
-
-function listToJson(list: readonly Value[], places: ColumnPlaces | undefined): unknown[] {
-  const declared = places?.get(list);
-  return list.map((v, i) => valueToJson(v, places, declared?.has(i) ?? false));
 }
 
 function numberToJson(value: number): unknown {
@@ -103,7 +140,7 @@ function numberToJson(value: number): unknown {
   return { $number: Object.is(value, -0) ? '-0' : String(value) };
 }
 
-/** A column's values: a float column's NaN `null` (format.md), a category's strings and `null`. */
+/** A column's values: a float column's NaN `null` (_spec/codecs.md "Codecs", JSON), a category's strings and `null`. */
 function columnValuesToJson(column: Column): unknown[] {
   if (column instanceof CategoryColumn) {
     const out: (string | null)[] = new Array(column.length);
@@ -129,14 +166,27 @@ function taggedColumn(column: Column): unknown {
   return { $column: columnType(column), values: columnValuesToJson(column) };
 }
 
-function valueToJson(value: Value, places: ColumnPlaces | undefined, declared: boolean): unknown {
+function valueToJson(value: Value, type: ParamType | undefined, resolve: Resolve): unknown {
   if (typeof value === 'number') return numberToJson(value);
+  const declared = !!type && !!resolve && plainAt(type, value, resolve);
   if (typeof value === 'bigint') return { $bigint: value.toString() };
   if (value === null || typeof value !== 'object') return value;
+  if (isAtomObject(value)) {
+    if (isQuantity(value)) return { $q: [numberToJson(value.value), value.unit] };
+    // in a declared ref place its text: normalization reads it back as the atom
+    if (isAddressAtom(value)) return declared ? value.text : { $addr: value.text };
+    if (isBytes(value)) return { $bytes: toBase64(value.data) };
+    return { $sym: value.name };
+  }
   if (isColumn(value)) return declared ? columnValuesToJson(value) : taggedColumn(value);
-  if (Array.isArray(value)) return listToJson(value, places);
-  if (isNode(value)) return nodeToJson(value, places);
-  return recordToJson(value as ValueRecord, places);
+  const t = resolve ? placeType(type, value, resolve) : undefined;
+  if (Array.isArray(value)) {
+    const of = t?.type === 'list' ? t.of : undefined;
+    return value.map((v) => valueToJson(v, of, resolve));
+  }
+  if (isNode(value)) return nodeToJson(value, t?.type === 'node' && resolve ? resolve(t.language) : undefined, resolve);
+  const fields = t?.type === 'record' ? t.fields : t?.type === 'table' ? t.columns : undefined;
+  return recordToJson(value as ValueRecord, fields, t?.type === 'map' ? t.of : undefined, resolve);
 }
 
 /** The tree as JSON text. */
@@ -235,7 +285,7 @@ function decodeNode(value: unknown, path: TreePath, issues: Issue[], depth: numb
     report(issues, 'repr.tree.node.shape', path, 'A node must be an object with a string `kind`');
     return { kind: '' };
   }
-  const { kind, id, params, custom, children, args } = value;
+  const { kind, id, params, custom, children, args, remarks } = value;
   for (const key of Object.keys(value)) {
     if (!NodeKeys.has(key))
       report(
@@ -243,7 +293,7 @@ function decodeNode(value: unknown, path: TreePath, issues: Issue[], depth: numb
         'repr.tree.node.shape',
         [...path, key],
         'Not a node key',
-        'kind, id, params, custom, children, args',
+        'kind, id, params, custom, children, args, remarks',
       );
   }
   if (!KindPattern.test(kind)) report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
@@ -254,6 +304,7 @@ function decodeNode(value: unknown, path: TreePath, issues: Issue[], depth: numb
     custom?: ValueRecord;
     children?: Node[];
     args?: Value[];
+    remarks?: Remark[];
   } = { kind };
   if (id !== undefined) {
     if (typeof id !== 'string' || !IdPattern.test(id))
@@ -289,6 +340,10 @@ function decodeNode(value: unknown, path: TreePath, issues: Issue[], depth: numb
       );
     else if (args.length) node.args = args.map((a, i) => decodeValue(a, [...path, 'args', i], issues, depth + 1));
   }
+  if (remarks !== undefined) {
+    const read = readRemarks(remarks, [...path, 'remarks'], issues, (d, at) => decodeRecord(d, at, issues, depth + 1));
+    if (read?.length) node.remarks = read;
+  }
   return node;
 }
 
@@ -317,6 +372,7 @@ function decodeValue(value: unknown, path: TreePath, issues: Issue[], depth: num
     const keys = Object.keys(value);
     if (keys.length === 1 && (keys[0] === '$number' || keys[0] === '$bigint'))
       return decodeTag(keys[0], value, path, issues);
+    if (keys.length === 1 && Object.hasOwn(AtomTags, keys[0])) return decodeAtom(keys[0], value[keys[0]], path, issues);
     if (Object.hasOwn(value, '$column')) return decodeColumn(value, path, issues);
     return decodeRecord(value, path, issues, depth + 1);
   }
@@ -331,6 +387,41 @@ function decodeTag(tag: '$number' | '$bigint', value: Record<string, unknown>, p
   if (tag === '$bigint' && typeof payload === 'string' && /^-?(0|[1-9][0-9]*)$/.test(payload)) return BigInt(payload);
   const hint = tag === '$number' ? 'NaN, Infinity, -Infinity or -0' : 'an integer in decimal, as a string';
   report(issues, 'repr.tree.value.tag', path, 'A malformed tagged atom', hint);
+  return null;
+}
+
+const AtomTags: Readonly<Record<string, string>> = {
+  $sym: 'a name, as a string',
+  $q: '[number, unit]',
+  $addr: 'an address, as a string',
+  $bytes: 'base-64, as a string',
+};
+
+/** An atom object, `{ "$sym": "a" }`, `{ "$q": [7.1, "uM"] }`, `{ "$addr": "/a/b" }`, `{ "$bytes": "AQI=" }`. */
+function decodeAtom(tag: string, payload: unknown, path: TreePath, issues: Issue[]): Value {
+  if (tag === '$sym' && typeof payload === 'string') return sym(payload);
+  if (tag === '$q' && Array.isArray(payload) && payload.length === 2) {
+    const [v, unit] = payload;
+    const value =
+      typeof v === 'number'
+        ? v
+        : isObject(v) && Object.keys(v).length === 1
+          ? SpecialNumbers[v.$number as string]
+          : undefined;
+    if (typeof value === 'number' && typeof unit === 'string' && UnitPattern.test(unit)) return quantity(value, unit);
+  }
+  if (tag === '$addr' && typeof payload === 'string') {
+    // relative text too: its holder resolves it
+    const { pattern, issues: why } = parseAddress(payload, { relative: true });
+    if (pattern) return addressAtomOf(pattern);
+    for (const i of why) issues.push({ ...i, path: [...path, tag] });
+    return null;
+  }
+  if (tag === '$bytes' && typeof payload === 'string') {
+    const data = fromBase64(payload);
+    if (data) return bytes(data);
+  }
+  report(issues, 'repr.tree.value.tag', path, 'A malformed tagged atom', AtomTags[tag]);
   return null;
 }
 

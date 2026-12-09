@@ -736,7 +736,7 @@ describe("the app's Model Archive (lazy)", () => {
       // the track's layer: a Seq* values layer over a values node on the entity's sequence, each residue's pLDDT
       const layer = nodes.find((n) => n.kind === 'layer' && String(n.id).startsWith('model-archive.confidence'));
       expect(layer?.params?.type).toBe('values');
-      const data = nodes.find((n) => n.kind === 'values' && `/data/${n.id}` === layer?.params?.data);
+      const data = nodes.find((n) => n.kind === 'values' && `/data/${n.id}` === String(layer?.params?.data));
       expect([...((data?.params?.values as ArrayLike<number>) ?? [])]).toEqual([85, 70, 55, 40]);
       // drawn: Seq* resolves it placed (its type known, its data reaching the section)
       const resolved = band()

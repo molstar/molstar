@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { refsAsText } from '@molstar/seq-core/lang';
 import type { Node, Value } from '@molstar/core/repr/tree';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import {
@@ -94,7 +95,7 @@ export function latticeAssembly(model: StaticModel, view: ResolvedView, nav: Res
   if (of === undefined && first) {
     let n: Node | undefined = model.spec;
     for (const id of first.address.split('/').filter(Boolean)) n = n?.children?.find((c) => c.id === id);
-    of = n?.params?.of as Value | undefined;
+    of = refsAsText(n?.params?.of) as Value | undefined;
   }
   return of;
 }
