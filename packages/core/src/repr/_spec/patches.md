@@ -107,8 +107,8 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     and never before a later write (a category made canonical then, once: O(rows of the column)), and a later `set-rows`
     copies again. Why: hashes are cached per column object, and one taken before a write would stay wrong for good.
   - **Cost**: an apply pays one copy and the new column's hash; the compare only when the hashes agree (`changes()`).
-    The hash dominates, so a few rows into a large column cost about what a whole `set` of it costs, and ten writes in a
-    patch cost what one does: one whole-column copy and one hash a patch.
+    The hash dominates, so a few rows into a large column cost about what a whole `set` of it costs, and any number of
+    writes in a patch cost what one does: one whole-column copy and one hash a patch.
 - **No empty list**: a `remove` or a `move` that takes a parent's last child drops its `children`, as an `unset` drops
   an emptied `params` or `custom`, and a `remark` op emptying a list leaves no `remarks`; a list the node had is kept.
   Why: the hashes read an empty list as none, so a remove, an insert and a remove again must give the original by
@@ -270,8 +270,8 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     parent and nothing between that move's new address and the parent was made (a replaced parent is itself, by lineage;
     a parent inside a replaced node's new content is another; what sits above the move's new address says nothing of
     it); else a reparent (what it inherits is the holder's to read).
-  - `order`: each `reordered` parent; `structural` instead when the language given declares its kind `ordered`
-    ([schema.md](schema.md) "Schema", Kinds).
+  - `order`: each `reordered` parent, but one of a kind the language given declares `ordered` (structural:
+    [schema.md](schema.md) "Schema", Kinds).
   - `remark`: each node in `remarks`, once (its own list and its values' at once).
 
   One entry a node, class and `where`; a parent in `children` only for its children's sake has none. An edit inside a

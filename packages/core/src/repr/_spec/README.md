@@ -29,14 +29,14 @@ folder is an entry of the package (`@molstar/core/repr/tree`, …, `@molstar/cor
 language and the tree needs no codec. `@molstar/io` re-exports MessagePack's encoder and decoder
 (`@molstar/core/data/msgpack`) and this codec: a reader of JSON's binary twin needs no io dependency.
 
-| File                             | What                                                                                                                                    |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| README.md                        | the ground: the tree, values, identity, addresses, issues, the builder, configuration, tests                                            |
-| [codecs.md](codecs.md)           | the atoms' spelling (two dialects) and the codecs: their interface and suite, JSON, S-expressions, MessagePack, CBOR                    |
-| [schema.md](schema.md)           | languages as data: the schema, definitions and their parameters, validation, normalization                                              |
-| [definitions.md](definitions.md) | what a use may name inside its instance (the surface, exposed names, refs through a use), and expansion                                 |
-| [patches.md](patches.md)         | revisions and patches: the ops, applying, refs, link integrity, `Changes`, classes, the inverse, `diff`, the patch as a tree, its suite |
-| [merge.md](merge.md)             | `merge3`: the three-way merge by node identity                                                                                          |
+| File                             | What                                                                                                                                                                             |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| README.md                        | the ground: the tree, values, identity, addresses, issues, the builder, configuration, tests                                                                                     |
+| [codecs.md](codecs.md)           | the atoms' spelling (two dialects) and the codecs: their interface and suite, JSON, S-expressions, MessagePack, CBOR                                                             |
+| [schema.md](schema.md)           | languages as data: the schema, definitions and their parameters, validation, normalization                                                                                       |
+| [definitions.md](definitions.md) | what a use may name inside its instance (the surface, exposed names, refs through a use), and expansion                                                                          |
+| [patches.md](patches.md)         | revisions and patches: the ops, the index place and `child`, `set-rows`, applying, refs, link integrity, `Changes`, classes, the inverse, `diff`, the patch as a tree, its suite |
+| [merge.md](merge.md)             | `merge3`: the three-way merge by node identity                                                                                                                                   |
 
 ## The tree
 
@@ -160,9 +160,8 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
 - **Positional values** (a form's `args`) come before its keyword params, in order: an expression's operands,
   `(filter :test (> (prop b-factor) 60))`. Which forms take them is the language's that reads the form; the tree reads
   and prints them. A positional value after a keyword is `repr.tree.address.form`. **Operator heads**: every operator
-  kind (The tree) heads a form beside a kind, as in a tree; the head token is read as the S-expression reader reads it
-  (codecs.md "Atoms' spelling"), so `(/(x) 1)` is a head that is an address, refused as a kind. Why: a predicate nests
-  deep and reads as a query language's, and an expression reads alike inside an address and in a tree.
+  kind (The tree) heads a form beside a kind, as in a tree; its head token is read as in a tree ([codecs.md](codecs.md)
+  "Atoms' spelling", The head token). Why: a predicate nests deep and reads as a query language's.
 - **A numeric-looking key is a number**: `(chain :id 1)` compares the number 1 and never matches a string id `"1"`;
   quote it to match one, `(chain :id "1")`. The atoms' rule decides, not the param's type (a form is read without a
   language).
@@ -247,9 +246,9 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
 | `ApplyOptions.maxOps`                                                                                                                               | 10,000 (`MaxOps`)                                                  | a patch past it is refused before any op is checked; a diff's is applied with `Infinity` ([patches.md](patches.md) "Patches", All or nothing) |
 | `ValidateOptions.maxIssues`                                                                                                                         | 100                                                                | a broken input's report stays readable, and a warning says it was cut ([schema.md](schema.md) "Validation")                                   |
 | `diff`'s bound on the walk under one parent (diagonals visited and steps along them)                                                                | 10^6 steps, internal, no option                                    | past it the parent is replaced, so `diff` stays near-linear and correct                                                                       |
-| `KindSpec.ordered`                                                                                                                                  | `false`                                                            | children are a set by id, so a reorder is `order` and rebuilds nothing                                                                        |
+| `KindSpec.ordered`                                                                                                                                  | `false`                                                            | [schema.md](schema.md) "Schema", Kinds                                                                                                        |
 | `Language.definitions`                                                                                                                              | absent: no definitions                                             | a language opts in, naming its kinds, forms and keys; fixed words in core would be words in its tree                                          |
-| `DefinitionsSpec.maxNesting` (the bound on nested uses; `ExpandOptions.maxNesting` a call's)                                                        | 32                                                                 | nested templates are shallow (3 to 4 deep); `MaxDepth` (512) would find a cycle late                                                          |
+| `DefinitionsSpec.maxNesting` (the bound on nested uses; `ExpandOptions.maxNesting` a call's)                                                        | 32                                                                 | nested templates are shallow; `MaxDepth` (512) would find a cycle late                                                                        |
 | `DefinitionsSpec.maxNodes` (the bound on placed values: nodes, list items, record fields; `ExpandOptions.maxNodes` a call's, over the derived tree) | 10^7                                                               | a hundred times a large written document; per-copy data is columns, never uses                                                                |
 | `DefinitionsSpec.recordKind`                                                                                                                        | absent: none; `parameters`, `with` and `exposes` hold records only | a language with no bare record names one ([schema.md](schema.md) "Definitions", Record kinds)                                                 |
 | The def resolver (`ValidateOptions.resolve`, applying's through `ApplyOptions.validate`, `ExpandOptions.resolve`)                                   | absent: the tree's defs only                                       | a library is the host's; a global registry would be state outside the call                                                                    |
