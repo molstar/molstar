@@ -3,7 +3,7 @@
 ## Intent
 
 A node's kind is the word every spelling opens it with, every reader checks and every language types. Two kinds of
-words a language writes are refused today:
+words a language writes are ones a kind's grammar must take:
 
 - **A hierarchical namespace.** A language whose extensions are named by paths (an organisation, then a project, then
   a module) names its kinds `a.b:c`. `KindPattern` takes one word before the `:`, so the readers refuse such a kind and
@@ -40,14 +40,14 @@ export function kindNamespace(kind: string): string | undefined;  // `a.b` of `a
 - **The grammar**: `kind = [namespace ":"] word`, `namespace = word ("." word)*`, `word = [a-z][a-z0-9_-]*`. One `:`;
   the local name stays one word (no `.`). Why: the namespace is where a kind comes from, the word what it is; a dot in
   the word would make `a.b:c.d` read two ways.
-- **Namespaces compare whole.** A kind is the language's own when its namespace is absent or equals the language's id
-  (as today); any other namespace is foreign (an extension's), `a.b` and `a.b.c` alike. Why: a hierarchy's meaning (who
-  may extend whom) is the language's; the tree needs only "mine or not".
+- **Namespaces compare whole.** A kind is the language's own when its namespace is absent or equals the language's
+  id; any other namespace is foreign (an extension's), `a.b` and `a.b.c` alike. Why: a hierarchy's meaning (who may
+  extend whom) is the language's; the tree needs only "mine or not".
 - **Everywhere a kind's word is read**: node kinds in every codec, address forms' heads, remark types (in the tree and
   in the codecs' remark readers), a language's kind names, the exposed step's word, `assertPrintable` (and the
   builder through it). One pattern, so no reader takes what another refuses.
 - **Keys keep their rule.** A param or custom key is any non-reserved string; one in a namespace (`foreignKey`: a
-  prefix before `:` other than the language's id) is an extension's, whatever the prefix's spelling, as today. A key
+  prefix before `:` other than the language's id) is an extension's, whatever the prefix's spelling. A key
   that is not keyword-safe, a dotted namespaced one included, is written quoted in the S-expression (`:"a.b:key"`);
   the bare keyword spelling is not widened. Why: keys were never kinds, and narrowing them would turn foreign keys
   into unknown params.
@@ -81,9 +81,9 @@ export function isOperatorKind(kind: string): boolean;
   absent in every codec and in the hash, so `(?)` is `{ kind: '?' }`. Why: an operator heads an expression, a value;
   an addressable node has a name and a place, which an expression never needs.
 - **The head token**: at a form's head, the token's canonical text is the kind, and an operator head ends at a
-  delimiter (space, `(`, `)`, `[`, `]`). So `(/ a b)` is division in both atom dialects (the reader's address token
+  delimiter (`Delimiter`, as every word does). So `(/ a b)` is division in both atom dialects (the reader's address token
   `/` at the head is the kind `/`), `(/ /a /b)` divides two addresses, and `(/(x) 1)` is a head that is an address,
-  refused as a kind. Elsewhere `/`, `-1` and `/a` read as today (an address, a number).
+  refused as a kind. Elsewhere `/`, `-1` and `/a` read as atoms (an address, a number).
 - **As a data form, never an op's node**: an operator node sits wherever a declared data form does, a child and a
   root included (the codecs read both, as they read a data form there). An op's own node is never one: the patch
   work's node check (insert, replace) and the override run's stay `KindPattern` alone, so inserting or replacing with
@@ -117,7 +117,7 @@ export function isOperatorKind(kind: string): boolean;
   S-expression reader (the one data-form predicate, the head token) and printer, `schema/check.ts` (operator kinds
   need `data`), `schema/definitions.ts` (the exposed step), `builder/`: each reads the one pattern and the one set.
   The patch work's node check and `schema/override-run.ts` stay `KindPattern` alone; `foreignKey` keeps its prefix
-  rule. The spec's Addresses line "never a node's kind in a tree" is rewritten.
+  rule. The spec's Addresses section says an operator heads a form there as it heads a data form in the tree.
 - The codec conformance suite gains a dotted-namespace kind, a dotted extension param key, and operator nodes (each
   operator, nested, in a param, a list, args, custom data, a slot; one with params and a node arg; `(/ a b)` in both
   dialects and `(/ /a /b)`; `{kind:'>', id:'a'}` and `{kind:'?', children:[…]}` refused in JSON, MessagePack and
@@ -149,7 +149,8 @@ export function isOperatorKind(kind: string): boolean;
 | Decision | Where | Lane |
 |---|---|---|
 | H1 the dotted namespace, compared whole | repr › The tree | HEADS |
-| H1 keys stay ids, namespaced keys quoted | repr-codecs › Atoms' spelling | HEADS |
+| H1 keys keep their rule; namespaced keys print quoted | repr-codecs › Atoms' spelling | HEADS |
+| H2 the head token | repr-codecs › Atoms' spelling | HEADS |
 | H2 the closed operator list, data forms only, read with no language | repr › The tree | HEADS |
 | H2 operator heads inside an address | repr › Addresses | HEADS |
 | H2 a language declares its operators | repr-schema › Schema | HEADS |

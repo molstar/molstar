@@ -49,19 +49,17 @@ export interface DefinitionsSpec {
 - **`checkLanguage`**: `recordKind` names a kind of the language, with `ids` absent or `forbidden`, no `data`, no
   params, and no other role of definitions (`repr.schema.language.definitions` otherwise). `parameters` and `with` are
   declared `any` (both spellings), a `map` of `any` (records only), or a `node` slot of the language whose `kinds` is
-  `[recordKind]` (the record kind only). `exposes` is declared by no kind (read by its role on a body root) and admits
-  both spellings.
-- **Malformed**: a node of another kind, a record-kind node with an id, children or args, or a record-kind node at a
-  key declared `map` of `any`, is the one issue the key's malformed record gives today (`repr.schema.def.parameter`,
+  `[recordKind]` (the record kind only). `exposes` is read by its role on a body root, whatever its kind declares, and admits both spellings.
+- **Malformed**: a node of another kind, a record-kind node with an id, children or args, a record-kind node at a key declared `map` of `any`, or a record at a key declared a node slot of the record kind, is the one issue the key's malformed record gives (`repr.schema.def.parameter`,
   the argument's, the exposed name's), at the same path; never a slot issue beside it, never a silent empty record.
 - **Paths**: an issue or a ref site inside such a node is the record's path with the node's `params` step
-  (`['params', 'with', 'params', 'x']`), as the untyped walk of a node in a param gives today. An op's path stops at
-  the key (a `set` of the whole key is a value change of it, as today); a `remark` path reaches inside as into any node.
+  (`['params', 'with', 'params', 'x']`), as the untyped walk of a node in a param gives. An op's path stops at
+  the key (a `set` of the whole key is a value change of it); a `remark` path reaches inside as into any node.
 - **Counts**: the placed-value bounds count a record-kind node as the record it is read as (its params' values, not
   the node), at every place it is read as one (a parameter's type's record positions included), so the two spellings
   meet `maxNodes` alike.
 - **Hash and identity**: the tree holds what was written: a record and a record-kind node with the same params are two
-  values with two hashes, and no stored hash moves (no tree today has a record kind). An instance's cache key hashes
+  values with two hashes, and no stored hash moves (a tree with no record kind holds none). An instance's cache key hashes
   the arguments' record as the reader gives it (the node's params; the node's remarks outside it), so uses writing
   either spelling share an instance; a def written in the two spellings keys apart (its key starts from the def's own
   revision).
@@ -86,8 +84,7 @@ export interface DefinitionsSpec {
   its record positions, the reader beside `recordAt`), `schema/validate-defs.ts` (parameters, exposes, arguments, the
   argument bound), `schema/checker.ts` (the generic walk skipping these places; `exposes` on a body root),
   `schema/skeleton.ts` (the exposed names, the arguments), `schema/normalize.ts` (a record-kind node's params
-  normalized, the node kept), `schema/validate-changes.ts`, `schema/placed.ts`, `def/expand.ts` (arguments,
-  `countDef`, the argument count, the exposed table, `argsKey`), `def/cache.ts`, `def/values.ts`. Link integrity: a relative ref inside a record-kind node at one of these keys belongs
+  normalized, the node kept), `schema/validate-changes.ts`, `schema/placed.ts`, `def/expand.ts` (arguments, `countDef`, the argument count, the exposed table, `argsKey`: the cache reads the key it gives). Link integrity: a relative ref inside a record-kind node at one of these keys belongs
   to the node holding the key (its holder), as a ref in a record there does: `patch/refs.ts` (`holderOf`,
   `holderBelow`) and its callers in `patch/apply.ts`, `patch/ref-index.ts`, `patch/ref-pass.ts`, `patch/merge.ts`.
   `patch/def-refs.ts` reads key-level changes only.
@@ -121,3 +118,5 @@ export interface DefinitionsSpec {
 | G1 one reading at the three keys, typed by the role, malformed as a record | repr-schema › Schema › Definitions | RECORDS |
 | G1 paths inside a record-kind node | repr-definitions › Definitions › The surface | RECORDS |
 | G1 the cache key reads arguments by name | repr-definitions › Definitions › Expansion | RECORDS |
+| G1 a record-kind node's refs its holder's, by the holder's role | repr › Addresses | RECORDS |
+| G1 counts as the record read | repr-schema › Schema › Definitions | RECORDS |
