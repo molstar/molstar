@@ -19,7 +19,7 @@
 
 <!-- Last stage: measure, finalize -->
 - [x] **the measurements** the plan's rows at full size against their budgets (every row within budget; findings)
-- [ ] the spec read whole against the design; `designs-in-specs` with none pending
+- [x] the spec read whole against the design; `designs-in-specs` with none pending (SPECREAD, merge of 0a27bee78, reviewed)
 - [ ] GATE: last
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the gate;
       the record; `state.md`'s closing line; the next plan

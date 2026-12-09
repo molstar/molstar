@@ -59,3 +59,7 @@
   refs through exposed steps (`Expansion.exposed`); `expandCache()` keeps instances across calls, so an edit rebuilds
   only what it changed; `usesOf` lists the uses a def's edit reaches. Encoders write a declared ref plain at its place
   only. `@molstar/core/repr/schema`: `declaredColumnPlaces` and `ColumnPlaces` removed.
+- `@molstar/core/repr/schema`: a relative ref with no holder (in the params or args of a node in a slot, a node with no
+  id and what is under it, a data form, a node an override writes) is `repr.tree.address.relative`, so a patch writing
+  one with a language is refused even with `allowDangling`; every def is bounded by `maxNodes`, used or not. Validation
+  and expansion read a value shared at many places once an object.

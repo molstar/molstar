@@ -253,7 +253,11 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   code; each value bound at its exact edge (a wide list or record alone); and `expand` against an oracle that copies
   every use, as a seeded property; validation's and expansion's counts equal at the bound in every shape; each value
   read once an object (a call count or object identity per memo, a 40-times doubling refused at once); issues at the
-  nearest addressed node; and the module layers' one-way imports.
+  nearest addressed node; and the module layers' one-way imports. The last read: every def bounded, used or not, at the
+  def; a def counted before it is keyed, at the same edge as validation; a language with no definitions bounded alike;
+  relative refs with no holder by content kind (a slot's node, an id-less node, a data form's args, a node an override
+  writes), never in a stored patch's ops (a copied patch language too), and a patch writing one, with and without a
+  language; untyped values validated once an object (a read count, a 2^40 doubling at once).
 - **Medium**: the float sweeps whole, the change classes' oracle over 600 seeds and the skeleton's dry run over 30000,
   integrity through uses over 6000, expansion against its oracle at 100× its quick seeds. Why: coverage a PR checks,
   past a second.

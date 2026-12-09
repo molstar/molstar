@@ -62,8 +62,10 @@ patches edit only what is written (R10, R11).
   `exposes` (D5) whatever its kind declares, read by its role; the instance does not.
 - **A use** node (a child, or a node in a slot): `def` an address atom naming a def, `with` a record of arguments by
   parameter name, `set` an override patch (D5). Content that stays without an address in the tree (a node in a slot, a
-  use in a slot and its instance) holds no relative ref: one there is `repr.tree.address.relative` (D2); a patch's op
-  forms are not such content (D2).
+  use in a slot and its instance, a node with no id and what is under it, a data form's args, a node an override writes
+  in a value) holds no relative ref: one in its params or args is `repr.tree.address.relative` (D2); a patch's op
+  forms are not such content (D2), and custom data and an untyped value held at an address are link integrity's, as
+  every untyped place is (D6).
 - **The instance is the body root**: expanded, a use is replaced by its def's body root (its kind, params and
   children), carrying the use's id at the use's place; the root's children keep their ids. Its params are the body
   root's overlaid by the use's own params other than the definition keys, the use's winning; its custom data the
@@ -109,7 +111,7 @@ patches edit only what is written (R10, R11).
   `repr.tree.address.relative`.
 - **One base**: every relative atom resolves against its holder, the node whose value holds it. `exposes` sits on the
   body root, so its `./a` is from the body root; content that stays without an address in the tree
-  (slot-held nodes and their instances, D1) has no base: a relative atom there is `repr.tree.address.relative`.
+  (D1's list) has no base: a relative atom in its params or args is `repr.tree.address.relative`.
 - **In a patch's ops**, in any patch language, ordinary or override, a relative atom in an op's value resolves against
   the node the op writes, at its place in the dry run: for `set`, `unset` and `remark` the op's target; for `insert`
   and `replace` the embedded node itself, its descendants each against themselves. "No base without an address" never
@@ -198,7 +200,8 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
   at the use, so one past the bound is refused even where no hole reads it; a use's `set` too, before it is keyed. A
   value held at many places is read once an object (counted, keyed, filled, normalized, placed), so 2^n places cost
   its n distinct objects; a use's `set` (keyed by revision, applied by the patch work) and a def as written (hashed by
-  revision) are read by place, each after it is counted, so never past the bound. An argument is counted before it is hashed, so hashing never walks past
+  revision) are read by place, each after it is counted (a def by its body, as its instance counts it, and by its
+  parameters, apart), so never past the bound. Validation reads an untyped value once an object too. An argument is counted before it is hashed, so hashing never walks past
   the bound; a wide list or record trips it as many nodes do, since a caller walks either; a derived depth past `MaxDepth` (512)
   `repr.def.depth`; a cycle of definitions `repr.def.cycle`. Both bounds are options of each call, with a default the
   language sets, never a codec's. Past either, or on a cycle, the issues and no derived tree, never a truncation
