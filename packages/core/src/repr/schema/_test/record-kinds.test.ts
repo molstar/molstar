@@ -139,6 +139,27 @@ describe('repr/schema: the record reader', () => {
     expect(paramSpecOf(t)).toBeUndefined();
     expect(paramSpecOf({ ...fields({ type: 'number' }), id: 'x' }, d)).toBeUndefined();
   });
+
+  it('reads a field or a column named `default` as a type, in a union too, in both spellings', () => {
+    const d = RecLab.definitions;
+    for (const R of [(r: Record<string, Value>): Value => r, fields]) {
+      const t = R({
+        type: 'union',
+        of: [
+          R({ type: 'record', fields: R({ default: R({ type: 'number', default: R({ a: 1 }) }) }) }),
+          R({ type: 'table', columns: R({ default: R({ type: 'column', of: 'float32' }) }) }),
+        ],
+      });
+      expect(paramSpecOf(t, d)).toEqual({
+        type: 'union',
+        doc: '',
+        of: [
+          { type: 'record', doc: '', fields: { default: { type: 'number', doc: '', default: R({ a: 1 }) } } },
+          { type: 'table', doc: '', columns: { default: { type: 'column', of: 'float32', doc: '' } } },
+        ],
+      });
+    }
+  });
 });
 
 describe('repr/schema: validation reads a record-kind node as the record of its params', () => {
@@ -177,6 +198,46 @@ describe('repr/schema: validation reads a record-kind node as the record of its 
     expect(both({ a: listOf })).toEqual({ record: [], node: [] });
     // node slots of the record kind take the node alone: no unknown param of the record kind
     expect(at(validate(NodeLab, doc([n('def', 'g', { params: fields({ a: listOf }) }, ok)])))).toEqual([]);
+  });
+
+  it('reads a field and a column named `default` as types: validated, typing arguments, counted alike', () => {
+    const R = (r: Record<string, Value>): Value => r;
+    const typeOf = (S: (r: Record<string, Value>) => Value) => ({
+      r: S({ type: 'record', fields: S({ default: S({ type: 'number', min: 0 }) }) }),
+      t: S({ type: 'table', columns: S({ default: S({ type: 'column', of: 'float32' }) }) }),
+    });
+    expect(both(typeOf(R))).toEqual({ record: [], node: [] });
+    expect(both(typeOf(fields))).toEqual({ record: [], node: [] });
+    expect(both({ r: fields({ type: 'record', fields: fields({ default: fields({ type: 'nope' }) }) }) })).toEqual({
+      record: [`repr.schema.def.parameter ${P}.r`],
+      node: [`repr.schema.def.parameter ${P}.params.r`],
+    });
+    // the arguments typed by it, in both spellings of the def's parameters
+    const W = 'children.1.params.with';
+    const host = (S: (r: Record<string, Value>) => Value, w: Value) =>
+      at(
+        validate(
+          RecLab,
+          doc([n('def', 'g', { params: S(typeOf(S)) as never }, ok)], use('u', 'g', { with: w as never })),
+        ),
+      );
+    for (const S of [R, fields]) {
+      expect(host(S, { r: { default: 1 }, t: { default: new Float32Array([1]) } })).toEqual([]);
+      expect(host(S, { r: { default: -1 }, t: { default: 'x' } })).toEqual([
+        `repr.schema.param.range ${W}.r.default`,
+        `repr.schema.param.type ${W}.t.default`,
+      ]);
+    }
+    // the placed-value counts read it as a type: both spellings meet the bound at one edge
+    const edge = (S: (r: Record<string, Value>) => Value) => {
+      for (let maxNodes = 1; ; maxNodes++) {
+        const l = { ...RecLab, definitions: { ...RecLab.definitions, maxNodes } } as Language;
+        const issues = validate(l, doc([n('def', 'g', { params: S(typeOf(S)) as never }, ok)]));
+        if (!issues.some((i) => i.code === 'repr.schema.def.nodes')) return { maxNodes, issues: at(issues) };
+      }
+    };
+    expect(edge(fields)).toEqual(edge(R));
+    expect(edge(R).issues).toEqual([]);
   });
 
   it('refuses a malformed parameters record with its one issue, never a slot issue beside it', () => {

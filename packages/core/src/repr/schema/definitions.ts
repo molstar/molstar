@@ -302,14 +302,21 @@ export function recordReading(language: Language): RecordReading | undefined {
   return r;
 }
 
+/** `asData`'s memos: a record read as a type, and one read as names (a record's `fields`, a table's `columns`). */
+interface DataMemo {
+  readonly type: WeakMap<object, Value>;
+  readonly names: WeakMap<object, Value>;
+}
+
 /**
  * A value read as data: every symbol its name (the `typed` dialect reads bare words as symbols), and a node of the
- * record kind its params' record (every record position of a type, `asRecord`), but in a `default`.
+ * record kind its params' record (every record position of a type, `asRecord`), but in a `default`. `default` is
+ * skipped only as a type's own key: in `fields` and `columns` (`names`) a key is a name, its value a type.
  */
-function asData(v: Value, asRecord: (v: Value) => Value, memo: WeakMap<object, Value>, key?: string): Value {
-  if (key === 'default') return v;
+function asData(v: Value, asRecord: (v: Value) => Value, memo: DataMemo, names = false): Value {
   // read once an object: a type held at many places (a doubling) is one object read once
-  const known = v !== null && typeof v === 'object' ? memo.get(v) : undefined;
+  const m = names ? memo.names : memo.type;
+  const known = v !== null && typeof v === 'object' ? m.get(v) : undefined;
   if (known !== undefined) return known;
   const w = asRecord(v);
   let out: Value = w;
@@ -317,10 +324,17 @@ function asData(v: Value, asRecord: (v: Value) => Value, memo: WeakMap<object, V
   else if (Array.isArray(w)) out = w.map((x) => asData(x, asRecord, memo));
   else if (isRecord(w)) {
     const r: Record<string, Value> = {};
-    for (const k of Object.keys(w)) r[k] = asData(w[k], asRecord, memo, k);
+    for (const k of Object.keys(w)) {
+      const x = w[k];
+      r[k] = names
+        ? asData(x, asRecord, memo)
+        : k === 'default'
+          ? x
+          : asData(x, asRecord, memo, k === 'fields' || k === 'columns');
+    }
     out = r;
   }
-  if (v !== null && typeof v === 'object') memo.set(v, out);
+  if (v !== null && typeof v === 'object') m.set(v, out);
   return out;
 }
 
@@ -427,7 +441,7 @@ const sameValue = (v: Value) => v;
 export function paramSpecOf(v: Value, d?: DefinitionsSpec): ParamSpec | undefined {
   const asRecord =
     d?.recordKind !== undefined ? (x: Value) => (isRecordNode(d, x) ? (x.params ?? NoFields) : x) : sameValue;
-  const data = asData(v, asRecord, new WeakMap());
+  const data = asData(v, asRecord, { type: new WeakMap(), names: new WeakMap() });
   if (!typeShape(data)) return undefined;
   return withDocs(data as Record<string, Value>, new WeakMap()) as unknown as ParamSpec;
 }

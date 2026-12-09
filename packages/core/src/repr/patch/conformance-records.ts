@@ -10,9 +10,9 @@
 // twice, its records written as records and as nodes of the record kind. A ref argument (absolute, and relative from
 // its use) followed through a move and a rename; an exposed name reached through a name a record-kind node declares,
 // kept by link integrity, its node renamed; a chain's exposed names; a relative ref in a parameter's default, its type
-// written with the record kind; a def's parameter renamed and its uses re-validated; arguments of a record type and of
-// a list of records re-validated after a `set` of the key; a record-kind node at a same-named key of another kind, a
-// node like any other. The expected trees are written by hand.
+// written with the record kind, and one in a field and a column named `default`; a def's parameter renamed and its uses
+// re-validated; arguments of a record type and of a list of records re-validated after a `set` of the key; a
+// record-kind node at a same-named key of another kind, a node like any other. The expected trees are written by hand.
 
 import { defineLanguage, type Language } from '../schema/index.js';
 import { address, type Node, type Value } from '../tree/index.js';
@@ -216,6 +216,48 @@ export function recordKindCases(): PatchCase[] {
                 }),
               },
               group('r', { target: hole('t') }, leaf('a2')),
+            ),
+          ],
+          group('h'),
+        ),
+      ),
+      ok(
+        'a relative ref in a field named `default`, and in a column so named, follows a rename',
+        doc(
+          [
+            nd(
+              'def',
+              'm',
+              {
+                params: R({
+                  n: R({ type: 'record', fields: R({ default: R({ type: 'ref', default: at('./r/a') }) }) }),
+                  t: R({
+                    type: 'table',
+                    columns: R({ default: R({ type: 'list', of: R({ type: 'ref' }), x: at('./r/a') }) }),
+                  }),
+                }),
+              },
+              group('r', { extra: hole('n') }, leaf('a')),
+            ),
+          ],
+          group('h'),
+        ),
+        [rename(['defs', 'm', 'r', 'a'], 'a2')],
+        doc(
+          [
+            nd(
+              'def',
+              'm',
+              {
+                params: R({
+                  n: R({ type: 'record', fields: R({ default: R({ type: 'ref', default: at('./r/a2') }) }) }),
+                  t: R({
+                    type: 'table',
+                    columns: R({ default: R({ type: 'list', of: R({ type: 'ref' }), x: at('./r/a2') }) }),
+                  }),
+                }),
+              },
+              group('r', { extra: hole('n') }, leaf('a2')),
             ),
           ],
           group('h'),
