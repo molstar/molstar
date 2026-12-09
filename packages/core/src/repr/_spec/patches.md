@@ -82,9 +82,8 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     whose kept children, those without ids by lineage, changed relative order.
   - **Stored patches and overrides**: a stored patch's `at` and `parent` follow moves and renames as any op's; its
     indices are read as written. The override patch language takes both forms (an instance's children without ids by
-    index under an addressed node; with `child`, `at` is a parent, so `.` may hold children); the instance skeleton's
-    dry run reads index ops as the patch work does, never leaving one out, a child with an id taken by index judged on
-    the surface as by its address.
+    index under an addressed node); the instance skeleton's dry run reads index ops as the patch work does, never
+    leaving one out. Index ops on the surface: [definitions.md](definitions.md) "The surface", A `set` on the surface.
 - **`set-rows`** (`{ at, key, where?, path?, rows, values }`, `patch/rows.ts`) writes some rows of a column, its length
   kept: the column at `key`, or with `path` one inside its value (a table's or record's, through records and lists,
   never a node); `rows` a range `{ from, count }` or sorted unique `{ rows: Int32Array }`; `values` one a row in their
