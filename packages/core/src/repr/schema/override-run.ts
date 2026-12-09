@@ -55,9 +55,9 @@ export function targetIn(d: DefinitionsSpec, inst: SkeletonNode, p: AddressPatte
 
 /**
  * Dry-runs a use's `set` over an instance's ids, op by op: an op whose address is wrong, or names a node off the
- * surface (or any op but `set`, `unset` and `remark` at the root), is reported and skipped; one whose node is gone,
- * or that the patch work would refuse, is skipped; an inserted use with no instance is reported, and is the
- * instance's problem.
+ * surface (or any op but `set`, `unset` and `remark`, or a `remove` or `move` with `child`, at the root), is reported
+ * and skipped; one whose node is gone, or that the patch work would refuse, is skipped; an inserted use with no instance
+ * is reported, and is the instance's problem.
  */
 export function runOverride(
   sk: Skeletons,
@@ -100,7 +100,12 @@ export function overrideOpIn(
     if (!t.path.length) {
       // with `child`, `at` is a parent: the instance's root holds children as any parent
       if (key === 'at' && o.child === undefined && o.op !== 'set' && o.op !== 'unset' && o.op !== 'remark') {
-        report?.(o.index, key, 'surface', "At the instance's root only set, unset and remark apply");
+        report?.(
+          o.index,
+          key,
+          'surface',
+          "At the instance's root only set, unset and remark apply, or a remove or move by child",
+        );
         return undefined;
       }
       return t.path;
