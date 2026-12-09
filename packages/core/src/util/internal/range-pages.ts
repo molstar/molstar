@@ -36,9 +36,16 @@ function timeValidators(ms: number | undefined): Validators {
     : NoValidators;
 }
 
+/** The validators of a file, made once (a `File`'s date does not change): one object for its readers, held or not. */
+const fileValidators = new WeakMap<File, Validators>();
+
 /** A `File`'s `lastModified`; a `Blob` with no name has none. */
-const blobValidators = (file: unknown) =>
-  timeValidators(typeof File !== 'undefined' && file instanceof File ? file.lastModified : undefined);
+function blobValidators(file: unknown): Validators {
+  if (typeof File === 'undefined' || !(file instanceof File)) return NoValidators;
+  let v = fileValidators.get(file);
+  if (!v) fileValidators.set(file, (v = timeValidators(file.lastModified)));
+  return v;
+}
 /** Requests of one asset in flight at once. */
 const Concurrency = 4;
 
@@ -547,7 +554,7 @@ function fileStore(name: string, file: Blob, pageSize: number, maxPages: number,
 /** What `defaultRanges` reads of its manager. */
 interface RangeHost {
   readonly manager: AssetManager;
-  /** A held file asset: the bytes it has in memory with the file they were read from (none for a download), or its file. */
+  /** A held file asset: its bytes in memory with the file they were read from (none for a download), or its file. */
   held(asset: Asset.File): { bytes?: Uint8Array; file?: Blob } | undefined;
   /** The URL cache's key of a read (`urlCacheKey`), undefined for one that is not cached (a body). */
   urlKey(asset: Asset.Url, net: Net): string | undefined;

@@ -629,6 +629,14 @@ describe('the reader’s validators', () => {
     h.dispose();
     held.dispose();
 
+    // held or not, readers of one file share one object
+    const again = await open(m, asset);
+    const unheld = await open(new DefaultAssetManager(), asset);
+    expect(again.validators).toBe(h.validators);
+    expect(unheld.validators).toBe(h.validators);
+    again.dispose();
+    unheld.dispose();
+
     const blob = await open(m, Asset.File(new Blob([data]) as File));
     expect(blob.validators).toStrictEqual({});
     blob.dispose();
