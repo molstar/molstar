@@ -33,6 +33,15 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `strings`, and under `typed` where its name is no plain word (`(:$sym true)`, `(:$sym "0.51/s")`); a quantity whose
   number is NaN, infinite or -0, or whose unit holds `/` inside an address, is tagged (`(:$q nan uM)`,
   `(:$q 2 "kT/nm2")`); bytes always.
+- **The head token**: at a form's head the token's canonical text is the kind, in both dialects; an operator head ends
+  at a delimiter (space, `(`, `)`, `[`, `]`), `/` there being the reader's address token. So `(/ a b)` divides,
+  `(/ /a /b)` divides two addresses, and `(/(x) 1)` (an address) and `(->a b)` (a longer word) are no kinds. Elsewhere
+  `+ - * -> ?` are words, `/` and `/a` addresses, `-1` and `-0.5` numbers. Why: no table of operators enters the word
+  rule, and a head reads alike in a tree and in an address.
+- **Keys keep their rule**: a param or custom key is any non-reserved string; one in a namespace other than the
+  language's id (a prefix before `:`, dotted or not) is an extension's. A key that is no bare keyword, a namespaced one
+  included, prints quoted (`:"org.tool:key"`); the bare keyword spelling is not widened. Why: keys were never kinds, and
+  narrowing them would turn foreign keys into unknown params.
 - **Ids, kinds, keys and an address's id steps are strings in both dialects**: a word where the grammar places an id, a
   kind or a key is read as `strings` reads it. A form's keyword values follow the dialect (`(chain :id A)` holds a
   symbol under `typed`); an address nested in a form is a string (part of the outer one). An address atom's text is
@@ -53,12 +62,14 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   printing) to the meaning hash only.
 - **The conformance suite** (`codec/conformance.ts`) is data and a function (`checkCodec`), no test framework, so a
   codec elsewhere runs the same suite from its own test. Its trees cover every atom, odd keys, slots, data forms, custom
-  data, extension kinds, columns of every element type with their edge values, NaNs with a payload and a sign bit,
-  columns in custom data and in an `any` param, a table, the atom objects at every value position (a param, a list, a
-  record, custom data, a data form's args, a table's extra column) with the names, numbers and units a spelling might
-  get wrong, remarks at every anchor and place (two at one anchor, a comment without text or with data, a tool's data
-  with atom objects and a column, anchors gone, an arg anchor before an arg that is a form, texts with lines, blank
-  lines, brackets and `;`), and a deep tree; its columns are short (at most 8 values).
+  data, extension kinds (a dotted namespace too, with its param keys and remark types), operator forms no language
+  declares (each operator, nested, at every value position, with params and a node arg, empty args), columns of every
+  element type with their edge values, NaNs with a payload and a sign bit, columns in custom data and in an `any` param,
+  a table, the atom objects at every value position (a param, a list, a record, custom data, a data form's args, a
+  table's extra column) with the names, numbers and units a spelling might get wrong, remarks at every anchor and place
+  (two at one anchor, a comment without text or with data, a tool's data with atom objects and a column, anchors gone,
+  an arg anchor before an arg that is a form, texts with lines, blank lines, brackets and `;`), and a deep tree; its
+  columns are short (at most 8 values).
 - **Where a column is plain and where tagged**: given the language (`language`, `languages` options), an encoder writes
   a column in a declared column param (a table's declared columns included) as a plain list, which normalization types
   on read. Every other column (in `custom`, an `any` param, an undeclared table column, or all of them without a
@@ -102,7 +113,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `(:$column category :dict [a b] :codes [0 1 -1])`, in the people's printing up to the head (8 by default); past it a
   column is elided in a brace form, `{float32 × 3,000,000: 0.5 0.5 … …}`, which no value reads as (braces are reserved)
   and the reader refuses (`repr.codec.sexpr.elided`). Data forms are read as such when the reader is told their kinds
-  (`dataForms`).
+  (`dataForms`), and the operator kinds always: one predicate decides a data form at every reader site (an id's and a
+  remark's place, `formToValue`).
   - **The people's** (the default; docs, tests, agents): columns elided past their head, remarks skipped on reading
     (`elides: true`, conformance by meaning). Never stored: its reader refuses the brace form.
   - **The stored** (`sexprCodec({ stored: true })`, `elides: false`): every column whole (`head` ignored), every remark

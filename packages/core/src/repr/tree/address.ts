@@ -442,8 +442,9 @@ function readForm(text: string, i: number, end: number, depth: number, atoms: At
     };
   const open = i;
   i = skipSpace(text, i + 1, end);
-  // the head token as the S-expression reader reads it: a word to a delimiter, but one opening with `/` an address
-  // word through its forms, so `(/ a b)` divides and `(/(x) 1)` is a head that is an address, refused as a kind
+  // the head token as the S-expression reader reads it (_spec/codecs.md "Atoms' spelling"): a word to a delimiter, but
+  // one opening with `/` an address word through its forms, so `(/ a b)` divides and `(/(x) 1)` is a head that is an
+  // address, refused as a kind
   const headEnd = text[i] === '/' ? addressWordEnd(text, i, end) : wordEnd(text, i, end);
   if (headEnd < 0) return syntax('An unclosed query form', i);
   const head = text.slice(i, headEnd);

@@ -87,10 +87,10 @@ export function kindNamespace(kind: string): string | undefined {
 }
 
 /**
- * The operator kinds: comparisons, arithmetic, an arrow and a mark, a closed list (it grows by a design only), so every
- * reader and printer knows it with no language. What each means is the language's that reads it. A node whose kind is
- * one is a data form (`args` and params; no id, no children), in a tree as inside an address; an operator has no
- * namespace.
+ * The operator kinds (_spec/README.md "The tree"): comparisons, arithmetic, an arrow and a mark, a closed list (no
+ * language adds to it), so every reader and printer knows it with no language. What each means is the language's that
+ * reads it. A node whose kind is one is a data form (`args` and params; no id, no children), in a tree as inside an
+ * address; an operator has no namespace.
  */
 export const OperatorKinds: ReadonlySet<string> = new Set([
   '=',

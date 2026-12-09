@@ -261,7 +261,8 @@ type DataForms = ReadonlySet<string>;
 
 /**
  * Whether a kind is a data form (its items values, `args`, never an id and children): one of the caller's `dataForms`
- * or an operator, which every reader takes with no language. The one predicate of every reader site.
+ * or an operator, which every reader takes with no language. The one predicate of every reader site (_spec/codecs.md
+ * "Codecs").
  */
 const isDataForm = (data: DataForms, kind: string): boolean => data.has(kind) || isOperatorKind(kind);
 
