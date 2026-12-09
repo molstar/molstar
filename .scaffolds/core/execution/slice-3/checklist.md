@@ -11,7 +11,7 @@
 
 <!-- Stage 2: child places -->
 - [x] **PLACES** (strong) insert, remove and move by index (and R18: no empty list left by a patch); `diff` among id-less children, bounded; the classes; `merge3`'s child list as one key; conformance cases and the laws' generators; the spec (merge df8e140e6)
-- [ ] GATE 2: the checks; PLACES's review closed; the spec read against P1–P4 by a fresh agent, its fixes a lane of their own
+- [x] GATE 2: the checks; PLACES's review closed; the spec read against P1–P4 by a fresh agent, its fixes a lane of their own (merge b7be5e913)
 
 <!-- Stage 3: spellings (R16, R17; the authors, 2026-12-09) -->
 - [ ] the designs [column-alignment](../../design/column-alignment.md) and [reader-throughput](../../design/reader-throughput.md) agreed into `design/` ("Agree both", 2026-12-09), independently reviewed

@@ -6,16 +6,16 @@ Branch: `claude/core-repr-needs-2-694a35` (the integration branch)
 
 GATE 1 closed (891f4115d). PLACES merged (df8e140e6) and reviewed, with R18; the authors' amendments to P4 and H2
 agreed; GATE 2's checks green (quick 19,259, medium 1,101, `repr` heavy 51); GATE 2's read done, its design lines
-fixed (4ecb21ea9), its code and spec fixes in lane GATE2. Stage 3's designs agreed and reviewed, the padding by nested
+fixed (4ecb21ea9), its code and spec fixes merged with lane GATE2 (b7be5e913); GATE 2 closed. Stage 3's designs agreed and reviewed, the padding by nested
 self-describe tags.
 
 ## In progress
 
-- GATE2 (lane), then its review and merge, then GATE 2 ticked.
+- ALIGN and THROUGHPUT, beside each other.
 
 ## Next
 
-ALIGN and THROUGHPUT beside each other; GATE 3; the measurements; SPECREAD; the last gate; FINALIZE.
+Their reviews and merges; GATE 3; the measurements; SPECREAD; the last gate; FINALIZE.
 
 ## Followups
 
