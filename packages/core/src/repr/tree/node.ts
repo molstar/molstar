@@ -143,8 +143,8 @@ export function assertPrintable(node: Node): void {
   if (node.id !== undefined && !IdPattern.test(node.id)) throw new Error('A node id is not an id');
   if (node.params) assertKeys(node.params);
   if (node.custom) assertKeys(node.custom);
-  if (node.args !== undefined && (node.id !== undefined || node.children !== undefined))
-    throw new Error('A data form (a node with args) has no id and no children');
+  if ((node.args !== undefined || isOperatorKind(node.kind)) && (node.id !== undefined || node.children !== undefined))
+    throw new Error('A data form (a node with args, or of an operator kind) has no id and no children');
   if (node.remarks !== undefined) {
     if (!Array.isArray(node.remarks)) throw new Error("A node's remarks are a list");
     for (const r of node.remarks) {

@@ -51,6 +51,14 @@ describe('repr/tree: nodes and kinds', () => {
     expect(() => assertPrintable({ kind: 'a.b:c', id: 'x', children: [{ kind: 'a.b.c:d' }] })).not.toThrow();
     for (const kind of ['a..b:c', 'a:b.c', 'a.b:c:d']) expect(() => assertPrintable({ kind })).toThrow();
   });
+
+  it('prints an operator node as a data form only: an id or children throw, args or not', () => {
+    expect(() => assertPrintable({ kind: '>', args: [1, 2], params: { k: 1 } })).not.toThrow();
+    expect(() => assertPrintable({ kind: '?' })).not.toThrow();
+    expect(() => assertPrintable({ kind: '>', id: 'a' })).toThrow();
+    expect(() => assertPrintable({ kind: '?', children: [{ kind: 'x' }] })).toThrow();
+    expect(() => assertPrintable({ kind: '=>' })).toThrow();
+  });
 });
 
 describe('repr/tree: hashNode', () => {

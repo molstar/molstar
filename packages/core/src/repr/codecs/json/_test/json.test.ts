@@ -141,6 +141,20 @@ describe('repr/codecs/json', () => {
     }
   });
 
+  it('refuses an operator node with an id or children by its kind, with args or without', () => {
+    const seen = (t: unknown) =>
+      fromJson({ kind: 'doc', params: { t } }).issues.map((i) => [i.code, pathToPointer(i.path ?? [])]);
+    expect(seen({ kind: '>', id: 'a' })).toEqual([['repr.tree.node.shape', '/params/t/id']]);
+    expect(seen({ kind: '?', children: [{ kind: 'x' }] })).toEqual([['repr.tree.node.shape', '/params/t/children']]);
+    expect(seen({ kind: '->', id: 'a', args: [1] })).toEqual([
+      ['repr.tree.node.shape', '/params/t/id'],
+      ['repr.tree.node.shape', '/params/t/args'],
+    ]);
+    expect(fromJson({ kind: '=', id: 'root' }).issues.map((i) => i.code)).toEqual(['repr.tree.node.shape']);
+    // empty args are absent: `(?)` is `{ kind: '?' }`
+    expect(fromJson({ kind: '?', args: [] })).toEqual({ node: { kind: '?' }, issues: [] });
+  });
+
   it('reports text that is not JSON, and skips a byte order mark', () => {
     const { issues } = parseJson('{"kind": "x",');
     expect(issues.map((i) => [i.code, i.severity])).toEqual([['repr.codec.json.syntax', 'error']]);

@@ -297,8 +297,17 @@ function decodeNode(value: unknown, path: TreePath, issues: Issue[], depth: numb
         'kind, id, params, custom, children, args, remarks',
       );
   }
-  if (!KindPattern.test(kind) && !isOperatorKind(kind))
-    report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
+  const word = KindPattern.test(kind);
+  if (!word && !isOperatorKind(kind)) report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
+  // an operator node is a data form by its kind, with `args` or without: no id, no children
+  else if (!word && (id !== undefined || children !== undefined))
+    report(
+      issues,
+      'repr.tree.node.shape',
+      [...path, id !== undefined ? 'id' : 'children'],
+      'An operator node has no id and no children',
+      'an operator form holds args and params only',
+    );
   const node: {
     kind: string;
     id?: string;
