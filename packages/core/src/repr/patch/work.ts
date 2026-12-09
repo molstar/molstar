@@ -7,10 +7,9 @@
 // The ops at work (_spec/patches.md "Patches", All or nothing): a draft over the root, made of the nodes along the
 // paths the ops touch, each draft knowing where it came from (the old root's node and its address, or made by the
 // patch). Every op is checked whole before it changes anything, so a refused op leaves the draft as it was. `finalize`
-// gives the new root by structural sharing: an untouched subtree is the old object. The draft also gives the net
-// `Changes` and records each op's inverse against the state just before it.
+// gives the new root by structural sharing: an untouched subtree is the old object. The draft records each op's
+// inverse against the state just before it, and gives the net `Changes` (net-changes.ts).
 
-import type { Changes, ParamChange, RemarkChange, Reordered } from '../schema/index.js';
 import {
   type Address,
   type Column,
@@ -27,19 +26,17 @@ import {
   nodesEqual,
   own,
   type Params,
-  printAddress,
   type Remark,
   resolveAddress,
   sameRevision,
   type TreePath,
   type Value,
-  valuesEqual,
 } from '../tree/index.js';
 import { childIndex } from '../tree/select.js';
-import { isUnder, nodeHeight, sameAddress, setIn, valueHeight } from './paths.js';
+import { isUnder, nodeHeight, setIn, valueHeight } from './paths.js';
 import { type Op, type PatchCode, PatchIssues, type Place, type RemarkOp, type Where } from './patch.js';
-import { nodeRemarkOps, remark, remarkChanges } from './remark-ops.js';
-import { columnRowsOf, type Held, type KeyRows, seal, setRows, wholeKey } from './rows.js';
+import { nodeRemarkOps, remark } from './remark-ops.js';
+import { type Held, type KeyRows, seal, setRows, wholeKey } from './rows.js';
 
 /** A node of the draft. Its unchanged parts are read from `base`; `kids` is materialized on first use. */
 export interface Draft {
@@ -192,7 +189,7 @@ export class Work {
   /** Address changes, in order: what refs follow. */
   readonly moves: { readonly from: Address; readonly to: Address }[] = [];
   /** Subtrees taken out (removed, or a replaced node's kids): where `removed` is read from. */
-  private readonly gone: { draft: Draft; cover: Address | undefined }[] = [];
+  readonly gone: { draft: Draft; cover: Address | undefined }[] = [];
   /** Whether an op inserted, removed, replaced, renamed or moved a node to another parent. */
   structural = false;
   listener?: WorkListener;
@@ -614,147 +611,4 @@ export class Work {
     if (d.remarks !== undefined) n.remarks = d.remarks;
     return n;
   }
-
-  /** The net difference from the old root to the draft (Applying, the result). */
-  changes(): Changes {
-    const made: Address[] = [];
-    const params: ParamChange[] = [];
-    const children: Address[] = [];
-    const moved: { from: Address; to: Address }[] = [];
-    const reordered: Reordered[] = [];
-    const remarks: RemarkChange[] = [];
-    // a ref rewrite no key names (in a node's args, or in a node without an address): its nearest addressed ancestor,
-    // with no keys, or `relinked` on that node's entry when it has one
-    const below = new Map<string, Address>();
-    const walk = (d: Draft, address: Address | undefined, parentMade: boolean, anchor: Address) => {
-      if (d.made && !parentMade && address) made.push(address);
-      if (d.relocated && d.oldAddress && address && !sameAddress(d.oldAddress, address) && !backHome(d))
-        moved.push({ from: d.oldAddress, to: address });
-      if (!d.made && d.origin) {
-        // a remark op's path into args changes them in remarks only
-        let unnamed = d.args !== d.origin.args && !valuesEqual(d.args ?? [], d.origin.args ?? []);
-        if (address) remarkChanges(d, this.finalize(d), address, remarks);
-        for (const where of ['params', 'custom'] as const) {
-          const keys = d.touched?.[where];
-          if (!keys) continue;
-          const before = d.origin[where];
-          const now = d[where];
-          const changed: string[] = [];
-          for (const k of keys) {
-            const [x, y] = [before ? own(before, k) : undefined, now ? own(now, k) : undefined];
-            if (!valuesEqual(x, y)) changed.push(k);
-            // a set that changed only the remarks inside a value
-            else if (address && !sameRevision(x, y)) remarks.push({ at: address, path: [where, k] });
-          }
-          if (!changed.length) continue;
-          const rows = columnRowsOf(d, where, changed.sort());
-          const rewritten = rewrittenOnly(d, where, changed);
-          if (address)
-            params.push({
-              at: address,
-              keys: changed,
-              where,
-              ...(rewritten.length ? { rewritten } : {}),
-              ...(rows ? { rows } : {}),
-            });
-          else unnamed = true;
-        }
-        if (unnamed) below.set(printAddress(anchor), anchor);
-        if (address && d.kids && kidsChanged(d)) {
-          children.push(address);
-          if (keptReordered(d)) reordered.push({ at: address, kind: d.kind });
-        }
-      }
-      if (d.kids)
-        for (const k of d.kids) {
-          const at = address && k.id !== undefined ? [...address, k.id] : undefined;
-          walk(k, at, d.made, at ?? anchor);
-        }
-    };
-    walk(this.root.draft, [], false, []);
-    if (below.size) {
-      const has = new Map<string, number>();
-      for (let i = params.length - 1; i >= 0; i--) has.set(printAddress(params[i].at), i);
-      for (const [k, at] of below) {
-        const i = has.get(k);
-        if (i === undefined) params.push({ at, keys: [], where: 'params' });
-        else params[i] = { ...params[i], relinked: true };
-      }
-    }
-    const removed: Address[] = [];
-    const collect = (d: Draft, cover: Address | undefined) => {
-      let c = cover;
-      if (d.oldAddress && !(cover && isUnder(d.oldAddress, cover))) {
-        removed.push(d.oldAddress);
-        c = d.oldAddress;
-      }
-      if (d.kids) for (const k of d.kids) collect(k, c);
-    };
-    for (const g of this.gone) collect(g.draft, g.cover);
-    return {
-      made,
-      params,
-      children,
-      removed,
-      moved,
-      ...(reordered.length ? { reordered } : {}),
-      ...(remarks.length ? { remarks } : {}),
-    };
-  }
-}
-
-function kidsChanged(d: Draft): boolean {
-  const before = d.origin!.children ?? [];
-  const now = d.kids!;
-  if (before.length !== now.length) return true;
-  for (let i = 0; i < now.length; i++) if (now[i].origin !== before[i] || now[i].id !== before[i].id) return true;
-  return false;
-}
-
-// What change classes read (_spec/patches.md "Patches", Change classes)
-
-/**
- * Whether a relocated draft is back under its own old parent (by lineage: the draft of its old address) with its old
- * id: its address moved with its parent's, so it is no move of its own (`Changes.moved` is net).
- */
-function backHome(d: Draft): boolean {
-  const old = d.oldAddress!;
-  const p = d.parent?.oldAddress;
-  return !!p && d.id === old[old.length - 1] && p.length === old.length - 1 && isUnder(old, p);
-}
-
-/** The keys among a draft's changed ones no op changed: neither set nor unset (`byOp`) nor written by `set-rows`. */
-function rewrittenOnly(d: Draft, where: Where, changed: readonly string[]): string[] {
-  return changed.filter((k) => {
-    const site = siteKeyOf(where, k);
-    return !d.byOp?.has(site) && !d.columnRows?.has(site);
-  });
-}
-
-/**
- * Whether a draft's kept kids (its origin's children, under it still, renamed or not: their old address one level
- * below its own) are in another relative order than in its origin: read from its kids alone, nothing below them.
- */
-function keptReordered(d: Draft): boolean {
-  const old = d.oldAddress;
-  if (!old) return false;
-  let position: Map<string, number> | undefined;
-  let last = -1;
-  for (const k of d.kids!) {
-    const o = k.oldAddress;
-    if (!o || o.length !== old.length + 1 || !isUnder(o, old)) continue;
-    if (!position) {
-      position = new Map();
-      const before = d.origin!.children ?? [];
-      for (let i = 0; i < before.length; i++) {
-        const id = before[i].id;
-        if (id !== undefined && !position.has(id)) position.set(id, i);
-      }
-    }
-    const i = position.get(o[o.length - 1]);
-    if (i === undefined) continue;
-    if (i < last) return true;
-    last = i;
-  }
-  return false;
 }

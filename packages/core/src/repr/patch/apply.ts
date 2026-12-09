@@ -66,6 +66,7 @@ import {
   Unresolved,
 } from './refs.js';
 import { sameAddress } from './paths.js';
+import { changesOf } from './net-changes.js';
 import { type Draft, type Normalizer, Work } from './work.js';
 
 const refuse = (...issues: Issue[]): PatchResult => ({ ok: false, issues });
@@ -137,7 +138,7 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
     after = root;
     next = revision;
   }
-  let changes = changed ? work.changes() : NoChanges;
+  let changes = changed ? changesOf(work) : NoChanges;
   const issues: Issue[] = [];
   const needs: { allowDangling?: true; allowRebind?: true } = {};
   let fixups: Op[] = [];
