@@ -214,6 +214,37 @@ export function placeCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] {
     },
     lang,
   );
+  // one node object at two indices: each index its own child by lineage, its ref followed through a rename
+  const twin = item(5, undefined, address('/a/x'));
+  for (const options of [undefined, lang])
+    put(
+      `one node object at two indices: remove one, remark and move the other, a rename its ref names${options ? ', with a language' : ''}`,
+      doc({ title: 'T' }, A(), g(twin, item(1), twin)),
+      [
+        { op: 'remove', at: G, child: 0 },
+        { op: 'remark', at: G, path: ['children', 1], remarks: [{ type: 'comment', text: 't', at: 'head' }] },
+        { op: 'move', at: G, child: 1, parent: G, place: { index: 0 } },
+        { op: 'move', at: ['a', 'x'], parent: ['a'], place: { last: true }, rename: 'x2' },
+      ],
+      doc(
+        { title: 'T' },
+        box('a', { label: 'A' }, leaf('y'), leaf('x2')),
+        g({ ...item(5, undefined, address('/a/x2')), remarks: [{ type: 'comment', text: 't', at: 'head' }] }, item(1)),
+      ),
+      {
+        params: [{ at: G, keys: [], where: 'params' }],
+        children: [['a'], G],
+        moved: [{ from: ['a', 'x'], to: ['a', 'x2'] }],
+        reordered: [
+          { at: ['a'], kind: 'box' },
+          { at: G, kind: 'bag' },
+        ],
+        remarks: [{ at: G, path: ['children', 0] }],
+        removedChildren: [{ at: G, index: 0 }],
+      },
+      options,
+    );
+
   // a remark on a child with no id, then an insert before it: its path in the new root
   const note: Remark = { type: 'comment', text: 'n', at: 'head' };
   put(
