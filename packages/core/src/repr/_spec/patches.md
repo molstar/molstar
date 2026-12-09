@@ -49,7 +49,9 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     inverses; addresses from the instance let one `set` mean the same at every use.
 - **The index place and `child`**: `{ index: i }`, `0 ≤ i ≤` the parent's child count before the op (for a move, the
   moved node not counted, as an `after` place counts it), puts the node at index `i`; an `insert` by index takes a node
-  with or without an id (an id still unique among its siblings), an operator form too (a data form child). `child` on
+  with or without an id (an id still unique among its siblings), an operator form too (a data form child: no id, no
+  children, else `repr.patch.op`); inserting one at an `after`, first or last place, or replacing with one, is
+  `repr.patch.op` (such a node needs an id), and a replacing node may hold one below it, as any data form. `child` on
   `remove` and `move`: `at` is the parent and the op takes its child at that index, with or without an id; one with an
   id is that node's op (its address moves as any move's: refs follow it, the cycle check reads its address). A node
   without an id takes an index place wherever it goes (a `move` of one by `after` or `last` to a parent of children with
