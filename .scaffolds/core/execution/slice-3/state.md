@@ -4,12 +4,13 @@ Branch: `claude/core-repr-needs-2-694a35` (the integration branch)
 
 ## Where it stands
 
-Gate 0 and the six review calls agreed; the designs revised by their reviews. HEADS merged (6c8e55fc6), its merge
-checks running; RECORDS building on `core/records`.
+Gate 0 and the six review calls agreed; the designs revised by their reviews. HEADS merged (6c8e55fc6) and RECORDS
+(b83471511), each reviewed; the merge checks green (quick 19,223, medium 1,098, `repr` heavy 48). GATE 1's fresh read
+running.
 
 ## In progress
 
-- RECORDS (lane), then its review and merge.
+- GATE 1's fresh read of the spec against H1, H2, G1; its fixes a lane of their own (with the carried nits below).
 
 ## Next
 
@@ -24,6 +25,9 @@ GATE 1: the checks, the spec read against H1, H2, G1 by a fresh agent; the three
 - A `set` putting a hole into a typed slot inside a def body (`target: (arg t)`) is refused (`param.type`):
   `validateChanges` reads the value with no current language, so the hole check never runs; on master already, with or
   without record kinds (RECORDS). A GATE 1 fix or `packages/core/TODO.md`.
+- RECORDS's review nits, for GATE 1's fix lane: merge's synthetic `set` holder's kind looked up in `theirs` at a stale
+  `op.at` after a later move (the stale address on master already); validation counts a def's `parameters` key only
+  where expansion counts all its params and custom data.
 - A def nested inside a body is counted differently by the skeleton and by expansion; on master already (RECORDS).
 
 ## Blockers and open questions
