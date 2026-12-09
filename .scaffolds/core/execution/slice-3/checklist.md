@@ -17,7 +17,7 @@
 - [ ] the designs [column-alignment](../../design/column-alignment.md) and [reader-throughput](../../design/reader-throughput.md) agreed into `design/` ("Agree both", 2026-12-09), independently reviewed
 - [x] **ALIGN** (strong) the CBOR writer's `aligned` padding, the reader's view rule, the conformance check of views; the spec
 - [x] **THROUGHPUT** (strong, beside ALIGN) the S-expression reader profiled and sped up to its budget, its rules unchanged (the differential fixture); the heavy guard
-- [ ] GATE 3: the checks; both reviews closed; the spec read against L1 by a fresh agent, its fixes a lane of their own
+- [x] GATE 3: the checks; both reviews closed; the spec read against L1 by a fresh agent, its fixes a lane of their own (merge f9792b132)
 
 <!-- Last stage: measure, finalize -->
 - [ ] **the measurements** the plan's rows at full size against their budgets
