@@ -161,10 +161,10 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   relative or not); bytes are MessagePack's `bin`. Why: `encodeMsgPack` writes a non-finite number as nil and -0 as 0,
   and has no bigint; the specials are one byte, being rare. A column is always tagged (`typedColumns: true`).
   - **Zero copy**: the encoder writes a column's bytes where they are; the wire is little-endian, a big-endian host
-    byte-swaps a copy on both sides (`swapBytes`). The decoder gives a column as a view into its input where the
-    payload's offset is a multiple of the element size, else one copy; never writing into its input, so a float column
-    holding a NaN is copied (the tree makes NaN canonical in a column it owns; a foreign encoder may write a payload). A
-    tree decoded in place shares its input's memory: the caller does not change the input afterwards.
+    byte-swaps a copy on both sides (`swapBytes`). The decoder gives a column (a category's codes when canonical) as a
+    view into its input where the payload's offset is a multiple of the element size, else one copy; never writing into
+    its input (a float column holding a NaN copied: [README.md](README.md) "Values", One NaN). A tree decoded in place
+    shares its input's memory: the caller does not change the input afterwards.
   - **Reading what is not a tree**: `decode` never throws. Bytes that are not one MessagePack value are
     `repr.codec.msgpack.syntax` with the offset reached; only the parser's stack overflow is `repr.tree.depth_exceeded`;
     a key given twice is `repr.codec.msgpack.duplicate_key`, a key not a string `repr.codec.msgpack.key_type` (a second
@@ -197,24 +197,25 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     open and registered, so an extension's values stay apart from another's.
   - **Columns**: RFC 8746's little-endian typed-array tags over a byte string (uint8 64, int8 72, uint16 69, int16 77,
     uint32 70, int32 78, float32 85, float64 86), written where the bytes lie and read as MessagePack's are (a view
-    where aligned, else one copy; a float column with a NaN copied; never writing the input). From a foreign encoder:
-    the big-endian tags (65, 66, 73, 74, 81, 82) with a swap, uint8-clamped (68) as uint8; the 64-bit integer, float16
-    and float128 tags are `repr.codec.cbor.tag` (no column holds them). A byte string under no tag is bytes, never a
-    column. A column is always tagged (`typedColumns: true`).
+    where aligned, else one copy; never writing the input: a float column holding a NaN copied, [README.md](README.md)
+    "Values", One NaN). From a foreign encoder: the big-endian tags (65, 66, 73, 74, 81, 82) with a swap, uint8-clamped
+    (68) as uint8; the 64-bit integer, float16 and float128 tags are `repr.codec.cbor.tag` (no column holds them). A
+    byte string under no tag is bytes, never a column. A column is always tagged (`typedColumns: true`).
   - **Aligned columns**: the writer places every typed column's payload, and a category's codes inside their tag, at an
     offset from the document's start (the prefix included) that is a multiple of its element size, by nesting the fewest
     self-describe tags (0–7, three bytes each) over the typed-array tag; an aligned payload gets none (`data/cbor`'s
     `CborAligned`, placed by one function of the running offset in the size and the write pass, so one column at two
     places is padded for each). So a document read from a buffer at an offset aligned to 8 (a file read whole, a fetched
-    `ArrayBuffer`) gives every column as a view, except a float column holding a NaN (none on a big-endian host, which
-    swaps); one at another offset gives views where the residues agree, else copies. Why this padding: 3 and 8 share no
-    factor, so 3k reaches every residue modulo 8; every CBOR reader drops the self-describe tag, so a reader with no tag
-    table still reads the column and no tag of the block is spent. Non-preferred heads (1, 2, 3, 5, 9 bytes) cannot
-    reach every residue; a padding tag of the block would make a reader without it refuse the document; always eight
-    bytes would pad a `uint8` column for nothing. The padding is no value: the same tree gives the same bytes,
-    `json(cbor(x))` is `json(x)`, and the hash, of the tree, never of bytes, does not move.
-    `checkCodec(codec, { views: true })` holds a binary codec to the views, on every case and one of a column of every
-    element type after content of an odd number of bytes; CBOR's runs ask for it.
+    `ArrayBuffer`) gives every column as a view, a category's codes too (canonical as the writer writes them; codes not
+    canonical are rebuilt, `categoryFromCodes`), except a float column holding a NaN ([README.md](README.md) "Values",
+    One NaN; none on a big-endian host, which swaps); one at another offset gives views where the residues agree, else
+    copies. Why this padding: 3 and 8 share no factor, so 3k reaches every residue modulo 8; every CBOR reader drops the
+    self-describe tag, so a reader with no tag table still reads the column and no tag of the block is spent.
+    Non-preferred heads (1, 2, 3, 5, 9 bytes) cannot reach every residue; a padding tag of the block would make a reader
+    without it refuse the document; always eight bytes would pad a `uint8` column for nothing. The padding is no value:
+    the same tree gives the same bytes, `json(cbor(x))` is `json(x)`, and the hash, of the tree, never of bytes, does
+    not move. `checkCodec(codec, { views: true })` holds a binary codec to the views on every case (its odd-offset case:
+    "Codecs", The conformance suite); CBOR's runs ask for it.
   - **The self-describe prefix** (tag 55799, `d9d9f7`) is written by default (`selfDescribe: true`) and dropped on read
     wherever it stands, nested too, taking no level of the depth bound (RFC 8949 §3.4.6 allows it on any item, not only
     the first; a column's padding nests up to seven), so a reader tells CBOR, MessagePack and JSON apart by their first
