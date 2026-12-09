@@ -547,7 +547,7 @@ function fileStore(name: string, file: Blob, pageSize: number, maxPages: number,
 /** What `defaultRanges` reads of its manager. */
 interface RangeHost {
   readonly manager: AssetManager;
-  /** The bytes a held file asset has in memory, or its file. */
+  /** A held file asset: the bytes it has in memory with the file they were read from (none for a download), or its file. */
   held(asset: Asset.File): { bytes?: Uint8Array; file?: Blob } | undefined;
   /** The URL cache's key of a read (`urlCacheKey`), undefined for one that is not cached (a body). */
   urlKey(asset: Asset.Url, net: Net): string | undefined;
@@ -593,7 +593,7 @@ export function defaultRanges(host: RangeHost) {
         if (held?.bytes) {
           const bytes = held.bytes;
           if (maxBytes !== undefined && bytes.length > maxBytes) throw new SizeLimitExceeded(maxBytes, asset.name);
-          return bytesReader(bytes, asset.name, blobValidators(held.file ?? asset.file), () => {});
+          return bytesReader(bytes, asset.name, blobValidators(held.file), () => {});
         }
         const file = held?.file ?? asset.file;
         if (!(file instanceof Blob)) throw new Error(`Cannot resolve file asset '${asset.name}' (${asset.id})`);

@@ -634,6 +634,21 @@ describe('the reader’s validators', () => {
     blob.dispose();
   });
 
+  it('a file the manager holds under another File (set): that file’s date, held or not', async () => {
+    const m = new DefaultAssetManager();
+    const asset = Asset.File(new File([data], 'x.bw', { lastModified: Date.UTC(2020, 0, 1) }));
+    const other = new File([data], 'x.bw', { lastModified: Date.UTC(2026, 10, 2, 10, 0, 0) });
+    m.set(asset, other);
+    const unheld = await open(m, asset);
+    expect(unheld.validators).toStrictEqual({ lastModified });
+    unheld.dispose();
+    const held = await m.resolve(asset, 'binary', { shared: true }).run();
+    const r = await open(m, asset);
+    expect(r.validators).toStrictEqual({ lastModified });
+    r.dispose();
+    held.dispose();
+  });
+
   it('a file:// URL in Node.js: its stat mtime as an HTTP date', async () => {
     let prev: ReturnType<typeof getFS> | undefined;
     try {
