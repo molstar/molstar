@@ -49,8 +49,7 @@ document read from an aligned buffer gives every column as a view: no copy, what
 ## Consequences
 
 - `data/cbor/encode.ts` holds the mechanism: an aligned-content value (the typed-array tag, its bytes, the alignment) that the size pass and the write pass both place by one function of a running offset (the
-  self-describe prefix included); never a tag hook's answer, which is cached per object and so cannot depend on
-  where it lands. `repr/codecs/cbor/cbor.ts` asks for it for every column; `data/cbor/decode.ts` drops nested self-describe tags
+  self-describe prefix included); a tag hook may answer with one: what it answers is cached per object, its padding placed anew at each place it is written, never cached. `repr/codecs/cbor/cbor.ts` asks for it for every column; `data/cbor/decode.ts` drops nested self-describe tags
   without a depth level; `data/cbor/typed-arrays.ts` keeps the view rule.
 - The codec conformance suite: CBOR's runs gain a check that every typed column of every case decodes as a view
   (`buffer === input.buffer`) when the input starts aligned, except a float column holding a NaN (copied to make it
