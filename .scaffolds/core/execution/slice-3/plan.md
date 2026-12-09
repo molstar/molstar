@@ -4,9 +4,9 @@ The loop is [loop.md](loop.md); the items are [checklist.md](checklist.md).
 
 Work id `slice-3`. What a language on the tree needs of `repr` that it does not give, found by a language's design
 pass against `repr`'s code and restated as R12–R15 in the [sources](../../sources/README.md): kinds in a dotted
-namespace and operator heads on values (draft [heads](drafts/heads.md)), a definition's records written as a headed
-node (draft [record-kinds](drafts/record-kinds.md)), and edits among siblings with no id (draft
-[child-places](drafts/child-places.md)). The first three block that language's first build lane; the fourth blocks
+namespace and operator heads on values ([heads](../../design/heads.md)), a definition's records written as a headed
+node ([record-kinds](../../design/record-kinds.md)), and edits among siblings with no id (
+[child-places](../../design/child-places.md)). The first three block that language's first build lane; the fourth blocks
 nothing and follows them. The authors' words: "let's start the subsession that adds the missing features".
 
 ## Where this is heading
@@ -21,9 +21,9 @@ nothing and follows them. The authors' words: "let's start the subsession that a
 
 | Design | Lanes |
 |---|---|
-| [heads](drafts/heads.md) (draft, to `design/heads.md` at Gate 0) | HEADS |
-| [record-kinds](drafts/record-kinds.md) (draft, to `design/record-kinds.md` at Gate 0) | RECORDS |
-| [child-places](drafts/child-places.md) (draft, to `design/child-places.md` at Gate 0) | PLACES |
+| [heads](../../design/heads.md) | HEADS |
+| [record-kinds](../../design/record-kinds.md) | RECORDS |
+| [child-places](../../design/child-places.md) | PLACES |
 
 ## How this work runs
 
@@ -132,3 +132,7 @@ spec and code before its lane starts, its findings settled in the design.
 
 The measurements; the spec read whole (SPECREAD); GATE last; FINALIZE (the fold-back, the record, the PR message
 drafted).
+
+Re-planned 2026-12-09: Gate 0 agreed, the ten questions as recommended (the authors: "Agree as recommended"): the
+twelve operators; `recordKind`; need 4 in this slice as stage 2; `diff`'s bound internal (10^6 matching steps); the
+drafts moved to `design/`.

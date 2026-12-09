@@ -1,7 +1,7 @@
 # Checklist: slice-3
 
 <!-- Stage 0: the designs settled -->
-- [ ] GATE 0: the plan's questions answered; [heads](drafts/heads.md), [record-kinds](drafts/record-kinds.md) and [child-places](drafts/child-places.md) agreed into `design/` (the authors' words in the tick's commit)
+- [x] GATE 0: the plan's questions answered; [heads](../../design/heads.md), [record-kinds](../../design/record-kinds.md) and [child-places](../../design/child-places.md) agreed into `design/` (the authors' words in the tick's commit) ("Agree as recommended", 2026-12-09)
 - [ ] the designs' independent review against `repr`'s spec and code, its findings settled in the designs
 
 <!-- Stage 1: the blocking needs -->

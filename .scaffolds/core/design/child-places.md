@@ -52,8 +52,8 @@ export interface MoveOp { readonly op: 'move'; readonly at: Address; readonly ch
   are compared as sequences of keys (an id, or an id-less child's meaning hash); the fewest removes and inserts that
   keep a longest common subsequence, kept id'd children descended into, a changed id-less child a remove and an insert
   at its index. Emission keeps every index valid in order: removes from the right, then inserts and moves left to right.
-  Past a bound on the sequences' product (`diff`'s option, default chosen at Gate 0) the parent is replaced, as today.
-  Why: a longest common subsequence of duplicable keys has no O(n log n) form; the bound keeps `diff` linear-time in
+  Past 10^6 matching steps under one parent (an internal bound, no option) the parent is replaced, as today.
+  Why: a longest common subsequence of duplicable keys has no O(n log n) form; the bound keeps `diff` near-linear in
   practice and correct always.
 - **Remark-only differences** stay `remark` ops at `['children', i]`.
 

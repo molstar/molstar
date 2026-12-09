@@ -17,3 +17,6 @@ different domain reads right; a language's use of a mechanism stays in the langu
 | [change-classes](change-classes.md) | six classes read from a patch's net changes (R8) |
 | [column-ranges](column-ranges.md) | `set-rows` on a column, dense or sparse, with its inverse (R9) |
 | [definitions](definitions.md) | relative addresses; definitions, uses, expansion, the surface and exposed names; plainness by place (R10, R11) |
+| [heads](heads.md) | a kind's dotted namespace; the closed operator kinds of data forms (R12, R13) |
+| [record-kinds](record-kinds.md) | a node of a named kind read as the record of its params at a definition's keys (R14) |
+| [child-places](child-places.md) | insert, remove and move by index among siblings with no id; diff, classes and merge over them (R15) |

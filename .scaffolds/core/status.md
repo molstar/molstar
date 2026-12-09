@@ -32,4 +32,5 @@ Needs R1–R11 are built.
 
 `slice-3` (its plan in `execution/slice-3/`): R12–R15, the needs a language's design pass found against `repr`'s
 code: dotted namespaces and operator data forms, record kinds in definitions, then insert, remove and move by index
-among id-less siblings. At Gate 0: three drafts and ten questions for the authors.
+among id-less siblings. Gate 0 agreed (2026-12-09); its designs [heads](design/heads.md), [record-kinds](design/record-kinds.md),
+[child-places](design/child-places.md).
