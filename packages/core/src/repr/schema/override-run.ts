@@ -55,9 +55,9 @@ export function targetIn(d: DefinitionsSpec, inst: SkeletonNode, p: AddressPatte
 
 /**
  * Dry-runs a use's `set` over an instance's ids, op by op: an op whose address is wrong, or names a node off the
- * surface (or any op but `set`, `unset` and `remark` at the root), is reported and skipped; one whose node is gone,
- * or that the patch work would refuse, is skipped; an inserted use with no instance is reported, and is the
- * instance's problem.
+ * surface (or any op but `set`, `unset` and `remark`, or a `remove` or `move` with `child`, at the root), is reported
+ * and skipped; one whose node is gone, or that the patch work would refuse, is skipped; an inserted use with no instance
+ * is reported, and is the instance's problem.
  */
 export function runOverride(
   sk: Skeletons,
@@ -100,7 +100,12 @@ export function overrideOpIn(
     if (!t.path.length) {
       // with `child`, `at` is a parent: the instance's root holds children as any parent
       if (key === 'at' && o.child === undefined && o.op !== 'set' && o.op !== 'unset' && o.op !== 'remark') {
-        report?.(o.index, key, 'surface', "At the instance's root only set, unset and remark apply");
+        report?.(
+          o.index,
+          key,
+          'surface',
+          "At the instance's root only set, unset and remark apply, or a remove or move by child",
+        );
         return undefined;
       }
       return t.path;
@@ -244,8 +249,9 @@ function rewrite(
 /**
  * Applies one op to a skeleton's ids, as the patch work does (_spec/patches.md "Patches", Eight ops): the new root,
  * or false when the work would refuse it (a node or parent missing, the root removed or moved, an id missing,
- * malformed or taken, a place naming no sibling, a move under itself, a parent with an id-less child), or the problem
- * of a node `make` could not build. Values are not read: `set`, `unset`, `remark` and `set-rows` need their node.
+ * malformed or taken, a place naming no sibling, a move under itself, a parent with an id-less child, an id-less node
+ * placed by id), or the problem of a node `make` could not build. Values are not read: `set`, `unset`, `remark` and
+ * `set-rows` need their node.
  */
 export function applyIdOp<P extends string>(
   root: SkeletonNode,
@@ -294,6 +300,8 @@ export function applyIdOp<P extends string>(
       if (d.id === undefined && op.rename !== undefined) return false;
       const place = op.place;
       if (!('index' in place) && anonymous(dst)) return false;
+      // a node with no id takes an index place wherever it goes
+      if (d.id === undefined && !('index' in place)) return false;
       const id = op.rename ?? d.id;
       const there = id !== undefined ? childOf(dst, id) : undefined;
       if (there && there !== d) return false;

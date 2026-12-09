@@ -178,3 +178,26 @@ describe('the instance skeleton: an operator node inserted by index', () => {
     }
   });
 });
+
+describe('the instance skeleton: a child with no id moved to a parent of children with ids only', () => {
+  it('takes an index place: after a sibling or last refused as the patch work refuses it', () => {
+    const root: Node = {
+      kind: 'g',
+      children: [
+        { kind: 'g', id: 'a', children: [{ kind: 'x', id: 'x' }] },
+        { kind: 'g', id: 'b', children: [{ kind: 'x' }] },
+      ],
+    };
+    for (const [place, ok] of [
+      [{ index: 1 }, true],
+      [{ after: 'x' }, false],
+      [{ after: null }, false],
+      [{ last: true }, false],
+    ] as [Place, boolean][]) {
+      const ops: Op[] = [{ op: 'move', at: ['b'], child: 0, parent: ['a'], place }];
+      const r = applyPatch(root, { ops });
+      expect(r.ok ? [] : r.issues.map((i) => i.code)).toEqual(ok ? [] : ['repr.patch.id']);
+      expect(typeof dryRunIds(plainSkeleton(root), ops)).toBe(ok ? 'object' : 'number');
+    }
+  });
+});

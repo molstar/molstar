@@ -49,11 +49,15 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     inverses; addresses from the instance let one `set` mean the same at every use.
 - **The index place and `child`**: `{ index: i }`, `0 ≤ i ≤` the parent's child count before the op (for a move, the
   moved node not counted, as an `after` place counts it), puts the node at index `i`; an `insert` by index takes a node
-  with or without an id (an id still unique among its siblings), an operator form too (a data form child). `child` on
+  with or without an id (an id still unique among its siblings), an operator form too (a data form child: no id, no
+  children, else `repr.patch.op`); inserting one at an `after`, first or last place, or replacing with one, is
+  `repr.patch.op` (such a node needs an id), and a replacing node may hold one below it, as any data form. `child` on
   `remove` and `move`: `at` is the parent and the op takes its child at that index, with or without an id; one with an
   id is that node's op (its address moves as any move's: refs follow it, the cycle check reads its address). A node
-  without an id takes no `rename` (`repr.patch.id`: no op takes an id away, so no inverse could). Why: a child without
-  an id has no address, and an index is exact on the revision it was made for (a stale patch is refused).
+  without an id takes an index place wherever it goes (a `move` of one by `after` or `last` to a parent of children with
+  ids only is `repr.patch.id`, as its insert is) and no `rename` (`repr.patch.id`: no op takes an id away, so no inverse
+  could). Why: a child without an id has no address, and an index is exact on the revision it was made for (a stale
+  patch is refused).
   - **One form per parent**, read before each op, for each parent it reads (its target's and its place's apart) as the
     earlier ops left it: under a parent holding a child without an id, a place by `after`, first or last and a target by
     address are `repr.patch.unaddressable`; under a parent of children with ids only both forms are read. `set`,
@@ -80,9 +84,8 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     whose kept children, those without ids by lineage, changed relative order.
   - **Stored patches and overrides**: a stored patch's `at` and `parent` follow moves and renames as any op's; its
     indices are read as written. The override patch language takes both forms (an instance's children without ids by
-    index under an addressed node; with `child`, `at` is a parent, so `.` may hold children); the instance skeleton's
-    dry run reads index ops as the patch work does, never leaving one out, a child with an id taken by index judged on
-    the surface as by its address.
+    index under an addressed node); the instance skeleton's dry run reads index ops as the patch work does, never
+    leaving one out. Index ops on the surface: [definitions.md](definitions.md) "The surface", A `set` on the surface.
 - **`set-rows`** (`{ at, key, where?, path?, rows, values }`, `patch/rows.ts`) writes some rows of a column, its length
   kept: the column at `key`, or with `path` one inside its value (a table's or record's, through records and lists,
   never a node); `rows` a range `{ from, count }` or sorted unique `{ rows: Int32Array }`; `values` one a row in their
@@ -311,13 +314,13 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     descents.
   - **A child without an id in `a` or `b`**: the index form. The two child lists as sequences of keys (an id, or a
     child's meaning hash) matched by a longest common subsequence (deterministic: the common prefix and suffix first,
-    then Myers' O((n+m)·D) greedy walk). A child with an id on both sides outside it is moved (its refs keep it); one
-    without an id is never moved: a changed one is a remove and an insert. Emission, every index valid in order: removes
-    from the right (old indices); then `b`'s children left to right, each out of the run moved or inserted right after
-    its predecessor in `b` as the earlier ops left the list (so the run keeps its order and each child gets one op);
-    then the descents into children with ids; then `remark` ops for matched children without ids whose remarks differ,
-    at `b`'s indices (`['children', i]`). Past 10^6 steps of the walk (diagonals visited and steps along them) under one
-    parent, an internal bound with no option, the parent is replaced. Why: a longest common subsequence of duplicable
+    then a greedy O((n+m)·D) walk along diagonals). A child with an id on both sides outside it is moved (its refs keep
+    it); one without an id is never moved: a changed one is a remove and an insert. Emission, every index valid in
+    order: removes from the right (old indices); then `b`'s children left to right, each out of the run moved or
+    inserted right after its predecessor in `b` as the earlier ops left the list (so the run keeps its order and each
+    child gets one op); then the descents into children with ids; then `remark` ops for matched children without ids
+    whose remarks differ, at `b`'s indices (`['children', i]`). Past the walk's bound under one parent
+    ([README.md](README.md) "Configuration"), the parent is replaced. Why: a longest common subsequence of duplicable
     keys has no O(n log n) form; the bound keeps `diff` near-linear in practice and correct always (a holder sees a
     coarser class for a very wide, much changed list).
 - **The patch as a tree** (`patch/language.ts`): `patchToNode` lays a patch out as `(patch :base … op …)`, one child per

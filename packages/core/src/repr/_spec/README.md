@@ -71,11 +71,9 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   namespace), wherever a data form may sit (a param, a list, a record, args, custom data, a slot, a child, the root;
   inside an address too), nested to `MaxDepth`, read and printed by every codec with no language: a caller's data forms
   are joined with them, never replace them. One with an id or children is `repr.tree.node.shape` in JSON, MessagePack
-  and CBOR whether `args` is there or not, and `assertPrintable` throws. An op's own node is never one but by index:
-  inserting at an `after`, first or last place or replacing with an operator node is `repr.patch.op` (such a node needs
-  an id), an insert at an index takes one as a child (a data form: no id, no children, else `repr.patch.op`), and a
-  replacing node may hold one below it, as any data form. What each means is the language's that reads it. Why: an
-  expression is a value, and a closed list keeps every reader's lexical rules fixed; no language adds to it.
+  and CBOR whether `args` is there or not, and `assertPrintable` throws. An op's own node is never one but by index
+  ([patches.md](patches.md) "Patches", The index place and `child`). What each means is the language's that reads it.
+  Why: an expression is a value, and a closed list keeps every reader's lexical rules fixed; no language adds to it.
 - **Reserved keys**: `kind`, `__proto__` and `$…` in params, custom data and records. `$` is the encodings' (JSON's
   tagged atoms and `$column`, the printing's `:$custom` and `:$column`).
 - **Readers are bounded** at `MaxDepth` (512) levels; trees built in code are hashed, printed and validated by
@@ -241,6 +239,7 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
 | `CborOptions.selfDescribe`                                                                                                                          | `true`                                                 | a reader tells CBOR, MessagePack and JSON apart by their first bytes                                            |
 | `sexprCodec({ stored })`                                                                                                                            | `false`: the people's printing                         | docs, tests and agents read it; a stored text asks for the stored printing                                      |
 | The printing's width                                                                                                                                | 80 columns, fixed, no option                           | equal trees print alike, so line diffs of stored texts stay small                                               |
+| `diff`'s bound on the walk under one parent (diagonals visited and steps along them)                                                                | 10^6 steps, internal, no option                        | past it the parent is replaced, so `diff` stays near-linear and correct                                         |
 | `KindSpec.ordered`                                                                                                                                  | `false`                                                | children are a set by id, so a reorder is `order` and rebuilds nothing                                          |
 | `Language.definitions`                                                                                                                              | absent: no definitions                                 | a language opts in, naming its kinds, forms and keys; fixed words in core would be words in its tree            |
 | `DefinitionsSpec.maxNesting` (the bound on nested uses; `ExpandOptions.maxNesting` a call's)                                                        | 32                                                     | nested templates are shallow (3 to 4 deep); `MaxDepth` (512) would find a cycle late                            |
@@ -258,29 +257,33 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   builder (`@ts-expect-error` misuse included), every codec through the conformance suite and its own cases (malformed
   input, both dialects, the stored printing whole by revision, floats exact and shortest, canonical order), remarks at
   every place and anchor through both hashes, each codec, each op, `diff` and `merge3`, the issue catalog against the
-  sources, and a short seeded fuzz of the readers. Patches: the conformance suite, net `Changes`, sharing, the patch
-  tree's round trip, diff's three laws and merge's laws as seeded property tests, refs as atoms with and without a
-  language, `set-rows` (copy once, the no-op, 10^4 rows), and change classes (the sequences that must land in one class;
-  a few oracle seeds). Definitions: every misuse of a def, a use, a hole and an override by code and address; the
-  surface, exposed names and refs through uses; the placed-value bound at its exact edge; the instance skeleton's id dry
-  run against `applyPatch` as a seeded property; overrides applied with exposed steps; link integrity through uses by
-  the patch conformance suite (every case with its inverse) and a seeded property against an oracle that expands by uid;
-  re-validation reading the uses only; a use's `def` by a plain address only, an unresolved use's override addresses by
-  form, and an exposed step ending an address. Expansion: holes, defaults, chains, overrides inner to outer, a use's
-  params and custom data over the root's, sharing, the cache's hits and rebuilds, the exposed table, every issue by
-  code; each value bound at its exact edge (a wide list or record alone); and `expand` against an oracle that copies
-  every use, as a seeded property; validation's and expansion's counts equal at the bound in every shape; each value
-  read once an object (a call count or object identity per memo, a 40-times doubling refused at once); issues at the
-  nearest addressed node; and the module layers' one-way imports. The last read: every def bounded, used or not, at the
-  def; a def counted before it is keyed, at the same edge as validation; a language with no definitions bounded alike;
-  relative refs with no holder by content kind (a slot's node, an id-less node, a data form's args, a node an override
-  writes), never in a stored patch's ops (a copied patch language too), and a patch writing one, with and without a
-  language; untyped values validated once an object (a read count, a 2^40 doubling at once).
+  sources, and a short seeded fuzz of the readers. Patches: the conformance suite (index places and `child`, their
+  inverses and refusals among its cases), net `Changes`, sharing, the patch tree's round trip, diff's three laws and
+  merge's laws as seeded property tests (children without ids in both generators), index ops against an oracle that
+  edits the lists by hand, refs as atoms with and without a language, `set-rows` (copy once, the no-op, 10^4 rows), and
+  change classes (the sequences that must land in one class; a few oracle seeds). Definitions: every misuse of a def, a
+  use, a hole and an override by code and address; the surface, exposed names and refs through uses; the placed-value
+  bound at its exact edge; the instance skeleton's id dry run against `applyPatch` as a seeded property; overrides
+  applied with exposed steps; link integrity through uses by the patch conformance suite (every case with its inverse)
+  and a seeded property against an oracle that expands by uid; re-validation reading the uses only; a use's `def` by a
+  plain address only, an unresolved use's override addresses by form, and an exposed step ending an address. Expansion:
+  holes, defaults, chains, overrides inner to outer, a use's params and custom data over the root's, sharing, the
+  cache's hits and rebuilds, the exposed table, every issue by code; each value bound at its exact edge (a wide list or
+  record alone); and `expand` against an oracle that copies every use, as a seeded property; validation's and
+  expansion's counts equal at the bound in every shape; each value read once an object (a call count or object identity
+  per memo, a 40-times doubling refused at once); issues at the nearest addressed node; and the module layers' one-way
+  imports. The last read: every def bounded, used or not, at the def; a def counted before it is keyed, at the same edge
+  as validation; a language with no definitions bounded alike; relative refs with no holder by content kind (a slot's
+  node, an id-less node, a data form's args, a node an override writes), never in a stored patch's ops (a copied patch
+  language too), and a patch writing one, with and without a language; untyped values validated once an object (a read
+  count, a 2^40 doubling at once).
 - **Medium**: the float sweeps whole, the change classes' oracle over 600 seeds and the skeleton's dry run over 30000,
-  integrity through uses over 6000, expansion against its oracle at 100× its quick seeds. Why: coverage a PR checks,
-  past a second.
+  integrity through uses over 6000, expansion against its oracle at 100× its quick seeds, and the child places' sweeps
+  at 100× their quick seeds (`places-diff`, `places-merge`, `places-property`). Why: coverage a PR checks, past a
+  second.
 - **Heavy**: wall-clock bounds and scale: MessagePack and CBOR decode throughput, `hashNode` and `diff` of 10^5-node
-  trees, `set-rows` into a 10^7-row column (one copy and one hash counted), the ref index's and classes' bounds, the
-  long fuzz; expansion: a doubling of uses and of an argument to 2^24 places, and of a node argument in node slots to
-  2^20, costing their distinct objects, 1000 uses linear in the distinct instances, and an edit rebuilding only the
-  instances it reaches.
+  trees, `set-rows` into a 10^7-row column (one copy and one hash counted), index ops under a wide parent of children
+  without ids (`places-scale.test.ts`: a diff of 10^4 and of 10^5 such children, an insert by index and its inverse at
+  10^4), the ref index's and classes' bounds, the long fuzz; expansion: a doubling of uses and of an argument to 2^24
+  places, and of a node argument in node slots to 2^20, costing their distinct objects, 1000 uses linear in the distinct
+  instances, and an edit rebuilding only the instances it reaches.
