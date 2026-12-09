@@ -37,16 +37,19 @@ import {
   type DefinitionsSpec,
   type DefResolver,
   findDef,
+  keyRecord,
   maxNestingOf,
   maxNodesOf,
   recordAt,
+  type RecordReading,
+  recordReading,
   type ResolvedDef,
   parametersOf,
 } from './definitions.js';
 import type { Language } from './language.js';
 import type { IdOp } from './ops.js';
 import { overrideOpIn, runOverride, targetIn } from './override-run.js';
-import { slotsNodes, valueNodes } from './placed.js';
+import { heldNodes, slotsNodes, valueNodes } from './placed.js';
 
 export { applyIdOp, dryRunIds, plainSkeleton } from './override-run.js';
 
@@ -147,6 +150,8 @@ export class Skeletons {
   private readonly lookup: DefResolver | undefined;
   readonly maxNesting: number;
   readonly maxNodes: number;
+  /** How the placed values read a record-kind node at a key of definitions (none without a record kind). */
+  private readonly reading: RecordReading | undefined;
   /** A skeleton's placed values, up to one past the bound (shared nodes counted once a place, never materialized). */
   private readonly sizes = new WeakMap<SkeletonNode, number>();
   /**
@@ -170,6 +175,7 @@ export class Skeletons {
   ) {
     this.maxNesting = maxNestingOf(d);
     this.maxNodes = maxNodesOf(d);
+    this.reading = recordReading(language);
     if (resolve) {
       // one answer an address: a resolver making fresh objects reads as one def, and is asked once
       const memo = new Map<string, ResolvedDef | undefined>();
@@ -257,7 +263,7 @@ export class Skeletons {
       let root = this.build(body, depth, undefined, this.d.keys.exposes);
       // a default holding a use is placed where its hole is: its def reached as the body's are (a cycle through it)
       if (typeof root !== 'string')
-        for (const p of parametersOf(this.d, def).values()) {
+        for (const p of parametersOf(this.language, def).values()) {
           if (p?.default === undefined || !usesSome(this.d, p.default)) continue;
           const k = this.slotSize(p.default, true, depth);
           if (typeof k === 'string') {
@@ -288,7 +294,7 @@ export class Skeletons {
   private exposing(root: SkeletonNode, body: Node, depth: number): DefSkeleton {
     const exposes = new Map(root.instance?.exposes);
     const issues = new Map<string, string>();
-    const names = recordAt(body, this.d.keys.exposes);
+    const names = recordAt(this.language, body, this.d.keys.exposes);
     if (names)
       for (const name of Object.keys(names)) {
         const p = addressValue(names[name]);
@@ -313,7 +319,13 @@ export class Skeletons {
    * A written node's skeleton, uses placed as instances; `token` marks it inserted by that override. A use whose def
    * has no body is unresolved where it sits, a leaf: the def holding it keeps its skeleton.
    */
-  build(n: Node, depth: { value: number }, token?: object, skip?: string): SkeletonNode | InstanceProblem {
+  build(
+    n: Node,
+    depth: { value: number },
+    token?: object,
+    skip?: string,
+    bodyRoot = false,
+  ): SkeletonNode | InstanceProblem {
     // (a lean frame: a tower of uses nests this MaxDepth deep)
     if (n.kind === this.d.use) {
       const p = this.place(n, undefined, true, depth);
@@ -321,12 +333,14 @@ export class Skeletons {
       // an inserted use is on its instance's surface, its own instance's nodes on its own surface only
       return typeof p === 'string' || !token ? p : { ...p, insertedBy: token };
     }
-    const slots = this.nodeSlots(n, depth, skip);
+    const slots = this.nodeSlots(n, depth, skip, bodyRoot);
     if (typeof slots === 'string') return slots;
     const children: SkeletonNode[] = [];
+    // a def held here is placed as written: its body root's exposed names read by their role
+    const body = this.reading && n.kind === this.d.def ? bodyOf(n) : undefined;
     if (n.children)
       for (const c of n.children) {
-        const k = this.build(c, depth, token);
+        const k = this.build(c, depth, token, undefined, c === body);
         if (typeof k === 'string') return k;
         children.push(k);
       }
@@ -340,13 +354,23 @@ export class Skeletons {
     };
   }
 
-  /** The values a node's params place (its uses as instances), and its custom data and args as written. */
-  private nodeSlots(n: Node, depth: { value: number }, skip: string | undefined): number | InstanceProblem {
-    const params = n.params ? this.slotSize(n.params, true, depth, true, skip) : 0;
+  /**
+   * The values a node's params place (its uses as instances; a record-kind node at a key of definitions as the record
+   * it is read as), and its custom data and args as written.
+   */
+  private nodeSlots(
+    n: Node,
+    depth: { value: number },
+    skip: string | undefined,
+    bodyRoot: boolean,
+  ): number | InstanceProblem {
+    const r = this.reading;
+    const held = r ? (key: string) => heldNodes(r, n, key, bodyRoot) : undefined;
+    const params = n.params ? this.slotSize(n.params, true, depth, true, skip, held) : 0;
     if (typeof params === 'string') return params;
     // custom data and args as written: expansion places no use in them
-    let slots = params + (n.custom ? slotsNodes(n.custom) : 0);
-    if (n.args) for (const x of n.args) slots += valueNodes(x);
+    let slots = params + (n.custom ? slotsNodes(n.custom, r) : 0);
+    if (n.args) for (const x of n.args) slots += valueNodes(x, r);
     return Math.min(slots, this.maxNodes + 1);
   }
 
@@ -361,6 +385,7 @@ export class Skeletons {
     depth: { value: number },
     slots = false,
     skip?: string,
+    held?: (key: string) => number | undefined,
   ): number | InstanceProblem {
     const cap = this.maxNodes + 1;
     // a list item or record field is one value, or a node's count, and what it holds
@@ -413,7 +438,7 @@ export class Skeletons {
     for (const key of Object.keys(v)) {
       const y = (v as ValueRecord)[key];
       if (y === undefined || key === skip) continue;
-      const r = size(y);
+      const r = held?.(key) ?? size(y);
       if (typeof r === 'string') return r;
       s = Math.min(s + r, cap);
     }
@@ -493,7 +518,10 @@ export class Skeletons {
    */
   private useSlots(use: Node, root: SkeletonNode, inBody: boolean, depth: { value: number }): number | InstanceProblem {
     const k = this.d.keys;
-    const w = use.params ? own(use.params, k.with) : undefined;
+    // read by the one reader: a node of the record kind as its params' record (_spec/schema.md "Definitions", Record
+    // kinds); a malformed one is no record of slots, its value sized as written
+    const read = keyRecord(this.language, use, k.with);
+    const w = read === 'malformed' ? own(use.params!, k.with) : read?.record;
     const args = w === undefined ? 0 : this.slotSize(w, inBody, depth, true);
     if (typeof args === 'string') return args;
     let s = args;
@@ -503,7 +531,7 @@ export class Skeletons {
       for (const key of Object.keys(r)) {
         const v = r[key];
         if (v === undefined || (field === 'params' && (key === k.def || key === k.with || key === k.set))) continue;
-        s += valueNodes(v) - this.rootValue(root.origin, field, key, depth);
+        s += valueNodes(v, this.reading) - this.rootValue(root.origin, field, key, depth);
       }
     }
     return s;
@@ -520,12 +548,12 @@ export class Skeletons {
       const v = x[field] ? own(x[field]!, key) : undefined;
       if (x.kind !== this.d.use) {
         if (v === undefined || (field === 'params' && key === k.exposes)) return 0;
-        if (field === 'custom') return valueNodes(v);
+        if (field === 'custom') return valueNodes(v, this.reading);
         const r = this.slotSize(v, true, depth);
         return typeof r === 'string' ? 0 : r;
       }
       if (v !== undefined && !(field === 'params' && (key === k.def || key === k.with || key === k.set)))
-        return valueNodes(v);
+        return valueNodes(v, this.reading);
       const f = this.defOf(x, undefined, true);
       x = 'def' in f ? bodyOf(f.def) : undefined;
     }

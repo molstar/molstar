@@ -28,16 +28,17 @@ root's children keeping theirs, the use's `set` applied. Its ids are read from t
   instance, removes or replaces a root child). Ops are judged in order over the skeleton, so an earlier op's insert,
   move or rename is what a later op sees.
 - **`exposes`**, on a def's body root whatever its kind declares (read by its role; anywhere else a param the kind
-  lacks): a record from a name to a relative address from the body root, `./a/b`, or through a use inside it,
-  `./x/(<exposed> y)`; normalized to address atoms, so they are refs and follow a rename inside the body while uses keep
-  the name. A value that is no record is `repr.schema.param.type`; an address from the root there
-  `repr.schema.ref.address`, one with `..` `repr.schema.def.outward`. Past a use inside the body (or the inner use of a
-  chain), a name reaches only that use's surface; an address off it, or one the skeleton cannot read (a form other than
-  one exposed step last, an exposed step after a node that is no use), is `repr.schema.def.surface` and names nothing.
-  Why: a def cannot promise what its inner use does not. Absent: the surface is the root's. A **chain** (a body root
-  that is a use) inherits the inner def's names and adds its own body root's, the outer's winning on a name both hold,
-  each resolved through the skeleton (the inner use's `set` applied). A name follows the moves and renames of the `set`s
-  it passes through; a name whose node an op removed names nothing.
+  lacks): a record (or a node of the record kind: [schema.md](schema.md) "Definitions", Record kinds) from a name to a
+  relative address from the body root, `./a/b`, or through a use inside it, `./x/(<exposed> y)`; normalized to address
+  atoms, so they are refs and follow a rename inside the body while uses keep the name. A value that is no record is
+  `repr.schema.param.type`; an address from the root there `repr.schema.ref.address`, one with `..`
+  `repr.schema.def.outward`. Past a use inside the body (or the inner use of a chain), a name reaches only that use's
+  surface; an address off it, or one the skeleton cannot read (a form other than one exposed step last, an exposed step
+  after a node that is no use), is `repr.schema.def.surface` and names nothing. Why: a def cannot promise what its inner
+  use does not. Absent: the surface is the root's. A **chain** (a body root that is a use) inherits the inner def's
+  names and adds its own body root's, the outer's winning on a name both hold, each resolved through the skeleton (the
+  inner use's `set` applied). A name follows the moves and renames of the `set`s it passes through; a name whose node an
+  op removed names nothing.
 - **`(<exposed> <name>)`**: an address step only, its word the language's (`definitions.exposed`), never a node's kind.
   `exposedResolver(language, resolve?)` is its form resolver for selection over the written tree
   (`SelectOptions.resolvers`): on a use, or on a node holding one use in a slot (a use holding another use in `with` is
@@ -56,6 +57,10 @@ root's children keeping theirs, the use's `set` applied. Its ids are read from t
   by the name. Why: a ref from outside names what the use's def promises, as a `set` does, and an id the def may move or
   rename is never reached by an id run alone. How an edit re-judges them is link integrity's ([patches.md](patches.md)
   "Patches", Through uses).
+- **Paths inside a record-kind node**: an issue or a ref site inside a node of the record kind at `parameters`, `with`
+  or `exposes` is at the record's path with the node's `params` step (`['params', 'with', 'params', 'x']`), as the
+  untyped walk of a node gives it. An op's path stops at the key: a `set` of the whole key is a value change of it; a
+  `remark` reaches inside as into any node. Why: the path is where the value is written, read the same by every walk.
 
 ### Expansion
 
@@ -123,10 +128,12 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
   inner def's edit moves every def that reaches it. A def's revision is its written text's, read by place as the tree's
   own hash reads it, never an instance, and only once the def is counted (Bounded). Why: a def's written hash does not
   move when an inner def of its chain does.
-- **Shared by inputs**: an instance is keyed by its def's expanded hash, its arguments' revision and its `set`'s, each
-  with the expanded hashes of the defs the uses inside it name. Uses with equal keys share one instance below its root
-  (a part no hole or override touches is the def's own object). Why: an instance keeps its refs as written and they stay
-  inside its body, so its key is independent of where it sits.
+- **Shared by inputs**: an instance is keyed by its def's expanded hash, its arguments' record as read (by name: a
+  record-kind node's params, its own remarks outside the key) and its `set`'s revision, each with the expanded hashes of
+  the defs the uses inside it name, so uses writing either spelling of the arguments share an instance, and a def
+  written in the two spellings keys apart (its revision). Uses with equal keys share one instance below its root (a part
+  no hole or override touches is the def's own object). Why: an instance keeps its refs as written and they stay inside
+  its body, so its key is independent of where it sits.
 - **The cache** (`expandCache()`, `ExpandCache`, the caller's): keyed by the language's id and version, then by the
   instance key; each entry keeps its nesting and placed size, checked against the call's bounds on a hit; two
   generations, so what the last call used survives a call and the rest is dropped. Never persisted. After an edit only

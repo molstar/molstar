@@ -6,8 +6,8 @@
 
 // What expansion reads in values (_spec/definitions.md "Expansion"): holes filled from an environment, a use's ref
 // arguments made absolute, the uses a value holds, and a node's placed count and height summed over the distinct
-// objects (a shared subtree once a place, never walked once a place). Each reads a value once an object: a list held
-// at many places costs its distinct objects.
+// objects (a shared subtree once a place, never walked once a place), a node without one param. Each reads a value
+// once an object: a list held at many places costs its distinct objects.
 
 import { type DefinitionsSpec, nameOf } from '../schema/definitions.js';
 import {
@@ -17,6 +17,7 @@ import {
   isColumn,
   isNode,
   type Node,
+  own,
   printPattern,
   hashNode,
   revisionOf,
@@ -255,4 +256,12 @@ function valueHeight(v: Value | undefined): number {
   for (const x of Array.isArray(v) ? v : Object.values(v as ValueRecord)) h = Math.max(h, valueHeight(x));
   Heights.set(v, h + 1);
   return h + 1;
+}
+
+/** A node without one param (the instance drops a body root's `exposes`). */
+export function withoutKey(n: Node, key: string): Node {
+  if (!n.params || own(n.params, key) === undefined) return n;
+  const { [key]: _, ...params } = n.params;
+  const { params: __, ...rest } = n;
+  return Object.keys(params).length ? { ...rest, params } : rest;
 }

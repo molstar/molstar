@@ -9,11 +9,13 @@
 // each op; removing and renaming a def in use; renaming and moving a body node a use's override or a ref through the
 // use names, directly and through a nested use; removing one; a ref through a use written on and off the surface, and
 // re-judged when the use's `def` or `set` changes; exposed names a ref reaches; a def resolver's addresses; the uses an
-// edit of a def reaches, re-validated; relative refs in an override's values. The expected trees are written by hand.
+// edit of a def reaches, re-validated; relative refs in an override's values; and the record kind's cases
+// (conformance-records.ts). The expected trees are written by hand.
 
 import { defineLanguage, type DefResolver, type Language } from '../schema/index.js';
 import { address, type Node, type Value } from '../tree/index.js';
 import type { PatchCase } from './conformance.js';
+import { recordKindCases } from './conformance-records.js';
 import type { ApplyOptions, Op } from './patch.js';
 
 const any = { type: 'any', doc: 'Anything.' } as const;
@@ -649,5 +651,7 @@ export function defsCases(): PatchCase[] {
       ['repr.schema.def.outward'],
     ),
   );
+  // the same through a language with a record kind, in both spellings of its records
+  cases.push(...recordKindCases());
   return cases;
 }

@@ -28,7 +28,7 @@ import { applyPatch } from './apply.js';
 import { diff, longestIncreasing } from './diff.js';
 import { type InsertOp, type MoveOp, type Op, PatchIssues, type PatchValidator, type RemarkOp } from './patch.js';
 import { RefPass } from './ref-pass.js';
-import { holderBelow, holderOf, runsAt } from './refs.js';
+import { heldRecords, holderBelow, holderOf, runsAt } from './refs.js';
 
 export interface MergeOptions {
   /** With a language, the merge is normalized, its refs checked for links and validated; without one, it says so. */
@@ -370,6 +370,8 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
   };
   // without a language, the address atoms alone are refs
   const pass = new RefPass(theirs, options.language, options.validate);
+  const records = heldRecords(options.language);
+  const place = records && { records, root: theirs };
   for (const op of t.ops) {
     if (op.op === 'insert') {
       const after = 'after' in op.place ? op.place.after : null;
@@ -384,7 +386,7 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
       pass.walkSubtree(
         op.node,
         (tail, rel, value, step) => {
-          if (!step) for (const run of runsAt(value, holderBelow(op.node, at, tail, rel)) ?? []) named(run, op);
+          if (!step) for (const run of runsAt(value, holderBelow(op.node, at, tail, rel, place)) ?? []) named(run, op);
         },
         at,
       );
@@ -397,7 +399,7 @@ function leaveOutDependents(t: Side, base: Node, theirs: Node, options: MergeOpt
           op.value,
           (rel, value, step) => {
             const holding = { [op.where ?? 'params']: { [op.key]: op.value } };
-            if (!step) for (const run of runsAt(value, holderOf(holding, op.at, rel)) ?? []) named(run, op);
+            if (!step) for (const run of runsAt(value, holderOf(holding, op.at, rel, place)) ?? []) named(run, op);
           },
           op.where ?? 'params',
           op.at,

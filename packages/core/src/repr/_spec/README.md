@@ -192,16 +192,19 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   no value and a remark is never a ref). Why: a part names its neighbours by where it sits, so a subtree placed
   elsewhere keeps its links; `..` only at the head, so resolving is one cut of the holder's address. No holder (content
   with no address: a slot's node, a node in a value, a node with no id and what is under it, a data form's args), a step
-  above the root or a form holding one is `repr.tree.address.relative`. Validation reports one with no holder in the
-  params and args of content with no address (a typed ref, and anywhere in an untyped value there), a node a use's
-  override writes in a value included; never in a stored patch's ops (a patch language's, known by its shape: their
-  content has the node the op writes), nor in custom data or in an untyped value held at an address (a node in it too):
-  those are link integrity's ([patches.md](patches.md) "Patches", Relative refs), as what any ref names is. One leaving
-  a body is [schema.md](schema.md) "Parameters inside a body"'s. A value validated alone (`validateValue`) has no place,
-  so no holder is judged. Why: content with no address has no place to name from, the same wherever it sits; untyped
-  values are read where they are, at their cost. Unresolved, it names nothing: no exact address, no match, no selection.
-  It is read only where asked (`parseAddress`'s `relative`: `address()`, the codecs, normalization): a reader rebuilding
-  an address from `segments` would read it from the root.
+  above the root or a form holding one is `repr.tree.address.relative`; a node of the record kind where its holder's
+  role reads a key of definitions (a def's `parameters` and the record positions of a parameter's type in them, never
+  inside a `default`; a use's `with`; a def's body root's `exposes`) is read as a record, its refs its holder's; at a
+  key of the same name on another kind it is a node like any other ([schema.md](schema.md) "Definitions", Record kinds).
+  Validation reports one with no holder in the params and args of content with no address (a typed ref, and anywhere in
+  an untyped value there), a node a use's override writes in a value included; never in a stored patch's ops (a patch
+  language's, known by its shape: their content has the node the op writes), nor in custom data or in an untyped value
+  held at an address (a node in it too): those are link integrity's ([patches.md](patches.md) "Patches", Relative refs),
+  as what any ref names is. One leaving a body is [schema.md](schema.md) "Parameters inside a body"'s. A value validated
+  alone (`validateValue`) has no place, so no holder is judged. Why: content with no address has no place to name from,
+  the same wherever it sits; untyped values are read where they are, at their cost. Unresolved, it names nothing: no
+  exact address, no match, no selection. It is read only where asked (`parseAddress`'s `relative`: `address()`, the
+  codecs, normalization): a reader rebuilding an address from `segments` would read it from the root.
 
 ## Issues
 
