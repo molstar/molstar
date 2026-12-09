@@ -108,7 +108,9 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   `CategoryColumn` (`{ dict, codes: Int32Array }`, `-1` missing). Why: real data without a per-value cost.
 - **A category is canonical**: made by `categoryColumn` / `categoryFromCodes` only, its dictionary in the order of first
   use with no unused entry. Why: its identity is then the sequence of its values, so an encoding that writes the values
-  (JSON's plain array) gives the same bytes back.
+  (JSON's plain array) gives the same bytes back. `categoryFromCodes` keeps codes already canonical (one scan; an
+  `Int32Array` taken as it is, as any column the tree is given) and rebuilds any other: the column is the same either
+  way.
 - **The tree owns a column it is given** (`toColumn`, `normalize`, the builder, and `applyPatch` for the values and
   nodes a patch carries, hashed as the tree's): no copy is made, its NaNs are made the canonical NaN in place, its hash
   is cached per column object as a node's is per node, so it is never mutated after (a `set-rows` writes a copy,

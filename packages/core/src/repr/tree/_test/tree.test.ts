@@ -176,6 +176,43 @@ describe('repr/tree: columns', () => {
     expect(() => categoryFromCodes(['a'], [1])).toThrow();
   });
 
+  it('a category takes canonical codes in place, one scan; any other is rebuilt, its hash and equality the same', () => {
+    const codes = Int32Array.of(0, 1, -1, 0, 2);
+    const kept = categoryFromCodes(['b', 'a', 'c'], codes);
+    expect(kept.codes).toBe(codes);
+    expect(hashColumn(kept)).toBe(hashColumn(categoryColumn(['b', 'a', null, 'b', 'c'])));
+    // codes as numbers, canonical: copied once into an Int32Array, as they are
+    expect(Array.from(categoryFromCodes(['x'], [0, -1, 0]).codes)).toEqual([0, -1, 0]);
+    // not canonical: out of first-use order, an unused entry, an entry twice; each rebuilt to the same column
+    const values = ['a', 'b', null, 'a'];
+    for (const [dict, raw] of [
+      [
+        ['b', 'a'],
+        [1, 0, -1, 1],
+      ],
+      [
+        ['a', 'b', 'unused'],
+        [0, 1, -1, 0],
+      ],
+      [
+        ['a', 'b', 'a'],
+        [0, 1, -1, 2],
+      ],
+    ] as const) {
+      const given = Int32Array.from(raw);
+      const before = given.slice();
+      const out = categoryFromCodes(dict, given);
+      expect(out.codes, `${dict}`).not.toBe(given);
+      expect(given, `${dict}`).toEqual(before);
+      expect(out.dict, `${dict}`).toEqual(['a', 'b']);
+      expect(Array.from(out.codes), `${dict}`).toEqual([0, 1, -1, 0]);
+      expect(hashColumn(out), `${dict}`).toBe(hashColumn(categoryColumn(values)));
+      expect(columnsEqual(out, categoryColumn(values)), `${dict}`).toBe(true);
+    }
+    expect(() => categoryFromCodes(['a'], Int32Array.of(0, 1))).toThrow();
+    expect(() => categoryFromCodes(['a'], Int32Array.of(-2))).toThrow();
+  });
+
   it('every NaN of a float column is the canonical NaN, made so in place (the tree owns the column)', () => {
     const odd = new Float32Array(2);
     new DataView(odd.buffer).setUint32(0, 0x7fc00001, true); // a payload

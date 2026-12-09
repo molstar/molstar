@@ -145,8 +145,30 @@ export function categoryColumn(values: ArrayLike<string | null>): CategoryColumn
   return new CategoryColumn(dict, codes);
 }
 
-/** A canonical category column from a dictionary and codes in any order (`-1`: missing); a code out of range throws. */
+/**
+ * Whether `dict` and `codes` are a canonical category as they stand (one scan): no entry twice, every code `-1` or the
+ * next unused entry or one used before, every entry used. A code out of range is not.
+ */
+function isCanonicalCategory(dict: readonly string[], codes: ArrayLike<number>): boolean {
+  if (new Set(dict).size !== dict.length) return false;
+  let next = 0;
+  for (let i = 0; i < codes.length; i++) {
+    const c = codes[i];
+    if (c === next) next++;
+    else if (c !== -1 && !(c >= 0 && c < next)) return false;
+  }
+  return next === dict.length;
+}
+
+/**
+ * A canonical category column from a dictionary and codes in any order (`-1`: missing); a code out of range throws.
+ * Codes already canonical (first-use order, no unused entry: one scan) are kept: an `Int32Array` is taken as it is,
+ * no copy (a decoder's view into its input among them), the tree owning it from then on as it owns any column it is
+ * given; other codes are rebuilt, so the column, its hash and equality are the same either way.
+ */
 export function categoryFromCodes(dict: readonly string[], codes: ArrayLike<number>): CategoryColumn {
+  if (isCanonicalCategory(dict, codes))
+    return new CategoryColumn(dict.slice(), codes instanceof Int32Array ? codes : Int32Array.from(codes));
   const values: (string | null)[] = new Array(codes.length);
   for (let i = 0; i < codes.length; i++) {
     const c = codes[i];

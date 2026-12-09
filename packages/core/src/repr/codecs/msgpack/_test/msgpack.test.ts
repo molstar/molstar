@@ -138,6 +138,24 @@ describe('repr/codecs/msgpack', () => {
     }
   });
 
+  it("decodes a category's canonical codes in place where they are aligned, with one copy where not", () => {
+    const tree: Node = { kind: 'x', params: { c: categoryColumn(['p', null, 'q', 'p']) } };
+    const encoded = MsgPackCodec.encode(tree);
+    // the codes end the document
+    const pad = (4 - ((encoded.length - 16) % 4)) % 4;
+    for (const [shift, aligned] of [
+      [pad, true],
+      [pad + 1, false],
+    ] as const) {
+      const host = new Uint8Array(encoded.length + 8);
+      host.set(encoded, shift);
+      const out = MsgPackCodec.decode(host.subarray(shift, shift + encoded.length)).node!;
+      const c = out.params!.c as CategoryColumn;
+      expect(c.codes.buffer === host.buffer, `in place at shift ${shift}`).toBe(aligned);
+      expect(hashNode(out)).toBe(hashNode(tree));
+    }
+  });
+
   it('never writes into its input: a float column with a NaN payload is copied, aligned or not', () => {
     for (const [type, size, make] of [
       ['float32', 4, () => new Float32Array([1, Number.NaN, 2])],
