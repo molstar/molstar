@@ -80,6 +80,8 @@ export function encodeCbor(value: unknown, options?: CborEncodeOptions): Uint8Ar
   const w: Writer = { bytes, view: new DataView(bytes.buffer), offset: 0, claimed };
   if (prefix) writeHead(w, 6, CborSelfDescribeTag);
   write(w, value);
+  // the two passes place every value alike: a size that is not what was written is the encoder's own error
+  if (w.offset !== bytes.length) throw new Error(`CBOR: ${w.offset} bytes written of ${bytes.length} sized (internal)`);
   return bytes;
 }
 
