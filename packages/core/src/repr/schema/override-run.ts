@@ -10,7 +10,15 @@
 // same reasons (a test holds them equal). `Skeletons` places instances with it (skeleton.ts).
 
 import { isUnder } from '../tree/address.js';
-import { type Address, type AddressPattern, IdPattern, isNode, KindPattern, type Node } from '../tree/index.js';
+import {
+  type Address,
+  type AddressPattern,
+  IdPattern,
+  isNode,
+  KindPattern,
+  type Node,
+  OperatorKinds,
+} from '../tree/index.js';
 import type { DefinitionsSpec } from './definitions.js';
 import { type IdOp, type Op, overrideForm, type Place, readIdOps } from './ops.js';
 import {
@@ -90,7 +98,8 @@ export function overrideOpIn(
     if ('wrong' in t) report?.(o.index, key, t.malformed ? 'op' : 'surface', t.wrong);
     if (!('path' in t)) return undefined;
     if (!t.path.length) {
-      if (key === 'at' && o.op !== 'set' && o.op !== 'unset' && o.op !== 'remark') {
+      // with `child`, `at` is a parent: the instance's root holds children as any parent
+      if (key === 'at' && o.child === undefined && o.op !== 'set' && o.op !== 'unset' && o.op !== 'remark') {
         report?.(o.index, key, 'surface', "At the instance's root only set, unset and remark apply");
         return undefined;
       }
@@ -105,6 +114,16 @@ export function overrideOpIn(
   const a = o.at ? at(o, 'at', inst) : undefined;
   const p = o.parent ? at(o, 'parent', inst) : undefined;
   if ((o.at && !a) || (o.parent && !p)) return undefined;
+  // at `.` too, though the instance root's own children are always on its surface (_spec/definitions.md "The
+  // surface"): no child there is off it
+  if (a && o.child !== undefined) {
+    // a child with an id taken by index is that node: on the surface as by its address
+    const c = findPath(inst, a)?.children[o.child];
+    if (c?.id !== undefined && !onSurface(inst, [...a, c.id])) {
+      report?.(o.index, 'at', 'surface', 'A node off the surface: its def does not expose it');
+      return undefined;
+    }
+  }
   const op = plainOp(o, a, p);
   if (!op) return undefined;
   const r = applyIdOp(inst, op, (n) => sk.build(n, depth, owner));
@@ -140,23 +159,37 @@ function plainOp(o: IdOp, at: Address | undefined, parent: Address | undefined):
       // what they change is no id: they need their node, already found
       return undefined;
     case 'remove':
-      return at ? { op: 'remove', at } : undefined;
+      return at ? { op: 'remove', at, ...(o.child !== undefined ? { child: o.child } : {}) } : undefined;
     case 'insert':
       return parent && o.place && o.node ? { op: 'insert', parent, place: o.place, node: o.node } : undefined;
     case 'move':
       return at && parent && o.place
-        ? { op: 'move', at, parent, place: o.place, ...(o.rename !== undefined ? { rename: o.rename } : {}) }
+        ? {
+            op: 'move',
+            at,
+            ...(o.child !== undefined ? { child: o.child } : {}),
+            parent,
+            place: o.place,
+            ...(o.rename !== undefined ? { rename: o.rename } : {}),
+          }
         : undefined;
     case 'replace':
       return at && o.node ? { op: 'replace', at, node: o.node } : undefined;
   }
 }
 
-/** Whether a parent has a child without an id: an insert, remove or move under it is refused. */
+/**
+ * Whether a parent has a child without an id: a place or a target by id under it is refused (one form per parent);
+ * an index and `child` are read under any parent.
+ */
 const anonymous = (n: SkeletonNode) => n.children.some((c) => c.id === undefined);
 
-/** Where a place puts a node among a parent's children (the node itself out of them); -1 when it names no sibling. */
+/**
+ * Where a place puts a node among a parent's children (the node itself out of them); -1 when it names no sibling or
+ * its index is past them.
+ */
 function position(children: readonly SkeletonNode[], place: Place): number {
+  if ('index' in place) return place.index <= children.length ? place.index : -1;
   if ('last' in place) return children.length;
   if (place.after === null) return 0;
   const i = children.findIndex((c) => c.id === place.after);
@@ -228,8 +261,14 @@ export function applyIdOp<P extends string>(
     case 'insert': {
       const p = findPath(root, op.parent);
       const n = op.node;
-      if (!p || !isNode(n) || !KindPattern.test(n.kind) || anonymous(p)) return false;
-      if (n.id === undefined || !IdPattern.test(n.id) || childOf(p, n.id)) return false;
+      const byIndex = 'index' in op.place;
+      // by index, an operator form too: a data form, no id and no children
+      const form = isNode(n) && OperatorKinds.has(n.kind) && n.id === undefined && !n.children;
+      const kind = isNode(n) && (KindPattern.test(n.kind) || (byIndex && form));
+      if (!p || !kind || (!byIndex && anonymous(p))) return false;
+      // by index, a node with no id too
+      if (n.id !== undefined || !byIndex)
+        if (n.id === undefined || !IdPattern.test(n.id) || childOf(p, n.id)) return false;
       const i = position(p.children, op.place);
       if (i < 0) return false;
       const s = make(n);
@@ -240,38 +279,41 @@ export function applyIdOp<P extends string>(
       }));
     }
     case 'remove': {
-      if (!op.at.length) return false;
-      const from = op.at.slice(0, -1);
-      const p = findPath(root, from);
-      const d = p && childOf(p, op.at[op.at.length - 1]);
-      if (!p || !d || anonymous(p)) return false;
-      const r = update(root, from, 0, (x) => ({ ...x, children: x.children.filter((c) => c !== d) }));
-      return rewrite(r, from, 0, [], (abs) => (isUnder(abs, op.at) ? undefined : abs));
+      const t = taken(root, op.at, op.child);
+      if (!t) return false;
+      const r = update(root, t.from, 0, (x) => ({ ...x, children: without(x.children, t.i) }));
+      return t.at ? rewrite(r, t.from, 0, [], (abs) => (isUnder(abs, t.at!) ? undefined : abs)) : r;
     }
     case 'move': {
-      if (!op.at.length) return false;
       if (op.rename !== undefined && !IdPattern.test(op.rename)) return false;
-      const from = op.at.slice(0, -1);
-      const src = findPath(root, from);
-      const d = src && childOf(src, op.at[op.at.length - 1]);
+      const t = taken(root, op.at, op.child);
       const dst = findPath(root, op.parent);
-      if (!src || !d || !dst || isUnder(op.parent, op.at) || anonymous(src) || anonymous(dst)) return false;
-      const id = op.rename ?? d.id!;
-      const taken = childOf(dst, id);
-      if (taken && taken !== d) return false;
+      if (!t || !dst || (t.at && isUnder(op.parent, t.at))) return false;
+      const d = t.node;
+      // no op takes an id away
+      if (d.id === undefined && op.rename !== undefined) return false;
       const place = op.place;
-      if (!('last' in place) && place.after !== null) {
+      if (!('index' in place) && anonymous(dst)) return false;
+      const id = op.rename ?? d.id;
+      const there = id !== undefined ? childOf(dst, id) : undefined;
+      if (there && there !== d) return false;
+      if (!('last' in place) && !('index' in place) && place.after !== null) {
         const k = childOf(dst, place.after);
         if (!k || k === d) return false;
       }
-      const out = update(root, from, 0, (x) => ({ ...x, children: x.children.filter((c) => c !== d) }));
+      const out = update(root, t.from, 0, (x) => ({ ...x, children: without(x.children, t.i) }));
       const moved = { ...d, id };
-      const into = update(out, op.parent, 0, (x) => {
-        const i = position(x.children, place);
-        return { ...x, children: [...x.children.slice(0, i), moved, ...x.children.slice(i)] };
-      });
+      const into = findPath(out, op.parent)!;
+      const j = position(into.children, place);
+      if (j < 0) return false;
+      const done = update(out, op.parent, 0, (x) => ({
+        ...x,
+        children: [...x.children.slice(0, j), moved, ...x.children.slice(j)],
+      }));
+      if (!t.at || id === undefined) return done;
       const to = [...op.parent, id];
-      return rewrite(into, from, 0, [], (abs) => (isUnder(abs, op.at) ? [...to, ...abs.slice(op.at.length)] : abs));
+      const from = t.at;
+      return rewrite(done, t.from, 0, [], (abs) => (isUnder(abs, from) ? [...to, ...abs.slice(from.length)] : abs));
     }
     case 'replace': {
       const d = findPath(root, op.at);
@@ -288,6 +330,32 @@ export function applyIdOp<P extends string>(
     }
   }
 }
+
+/**
+ * The node a remove or a move takes, as the patch work reads its target: by address (its parent without a child with
+ * no id), or with `child` its parent's child at that index; its parent's path, its index, and its own path when it has
+ * an id. Undefined when the work would refuse it.
+ */
+function taken(
+  root: SkeletonNode,
+  at: Address,
+  child: number | undefined,
+): { from: Address; i: number; node: SkeletonNode; at?: Address } | undefined {
+  if (child !== undefined) {
+    const p = findPath(root, at);
+    const node = p?.children[child];
+    if (!node) return undefined;
+    return { from: at, i: child, node, ...(node.id !== undefined ? { at: [...at, node.id] } : {}) };
+  }
+  if (!at.length) return undefined;
+  const from = at.slice(0, -1);
+  const p = findPath(root, from);
+  const node = p && childOf(p, at[at.length - 1]);
+  if (!p || !node || anonymous(p)) return undefined;
+  return { from, i: p.children.indexOf(node), node, at };
+}
+
+const without = (xs: readonly SkeletonNode[], i: number) => [...xs.slice(0, i), ...xs.slice(i + 1)];
 
 /** A skeleton of a written node with no definitions read: ids and kinds (the dry run's own test reads it). */
 export function plainSkeleton(n: Node): SkeletonNode {

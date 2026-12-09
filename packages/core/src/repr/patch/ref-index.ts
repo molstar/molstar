@@ -399,7 +399,8 @@ export interface LiveSite {
  */
 export class LiveRefs implements WorkListener {
   private baseIndex?: MapRefIndex;
-  private readonly superseded = new WeakMap<Node, Set<string>>();
+  /** The keys of the old root's drafts an op or a rewrite changed: their base sites no longer count. */
+  private readonly superseded = new WeakMap<Draft, Set<string>>();
   private readonly overlay = new Map<Draft, Map<string, LiveSite[]>>();
   private readonly byFirst = new Map<string, Set<LiveSite>>();
   /** The overlay's relative refs, apart: their runs move with their holders. */
@@ -502,8 +503,7 @@ export class LiveRefs implements WorkListener {
 
   /** A key of a draft changed (a site key): its sites derived again. */
   key(d: Draft, key: string) {
-    if (d.origin && !d.made)
-      (this.superseded.get(d.origin) ?? this.superseded.set(d.origin, new Set()).get(d.origin)!).add(key);
+    if (d.origin && !d.made) (this.superseded.get(d) ?? this.superseded.set(d, new Set()).get(d)!).add(key);
     this.drop(d, key);
     const k = keyOfSite(key);
     const emit: Emit = (rel, value, step) => this.add(d, rel, value, step);
@@ -563,14 +563,17 @@ export class LiveRefs implements WorkListener {
     this.overlay.get(holder)!.delete(key);
   }
 
-  /** The draft a base site's node is now, or undefined (removed, made over, or its key changed). */
+  /**
+   * The draft a base site's node is now, or undefined (removed, made over, or its key changed): its anchor followed
+   * through the moves, then the child indices below it by lineage (an index op may have moved a child with no id).
+   */
   private locate(s: Site): Draft | undefined {
-    if (this.superseded.get(s.node)?.has(siteKey(s.rel))) return undefined;
     let anchor = s.anchor;
     for (const m of this.work.moves) if (isUnder(anchor, m.from)) anchor = [...m.to, ...anchor.slice(m.from.length)];
     const at = this.work.find(anchor);
-    const d = at && this.work.below(at, s.tail);
-    return d && !d.made && d.origin === s.node && this.work.attached(d) ? d : undefined;
+    const d = at && (s.tail.length ? this.work.belowFirst(at, s.tail) : at);
+    if (!d || d.made || d.origin !== s.node || !this.work.attached(d)) return undefined;
+    return this.superseded.get(d)?.has(siteKey(s.rel)) ? undefined : d;
   }
 
   /** The live sites whose id run (or an address nested in their forms) names `prefix` or below. */

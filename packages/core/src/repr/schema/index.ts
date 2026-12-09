@@ -15,7 +15,16 @@ export {
   type LanguageCode,
   LanguageIssues,
 } from './check.js';
-export type { Changes, ColumnRows, ParamChange, RemarkChange, Reordered, RowSet, Where } from './changes.js';
+export type {
+  Changes,
+  ChildPlace,
+  ColumnRows,
+  ParamChange,
+  RemarkChange,
+  Reordered,
+  RowSet,
+  Where,
+} from './changes.js';
 export type { DefinitionKeys, DefinitionsSpec, DefResolver, ResolvedDef } from './definitions.js';
 export { languageToMarkdown, signature, withDefaults } from './docs.js';
 export {

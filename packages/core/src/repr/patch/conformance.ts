@@ -20,6 +20,7 @@ import { CategoryColumn, isColumn, type Node, revisionOf, type Value } from '../
 import { isAtomObject } from '../tree/values.js';
 import { patchLanguage, patchToNode } from './language.js';
 import { atomCases } from './conformance-atoms.js';
+import { placeCases } from './conformance-places.js';
 import { relativeCases } from './conformance-relative.js';
 import { classCases } from './conformance-classes.js';
 import { defsCases } from './conformance-defs.js';
@@ -47,6 +48,8 @@ export interface PatchCase {
     readonly inverseNeeds?: { readonly allowDangling?: true; readonly allowRebind?: true };
     /** The result's `refs`, exactly (none: absent). */
     readonly refs?: 'rewritten' | 'not-rewritten';
+    /** The empty `children` and `remarks` lists the result holds are the expected root's (a patch leaves none). */
+    readonly emptyLists?: true;
   };
 }
 
@@ -478,6 +481,7 @@ function patchCases(): PatchCase[] {
     ...remarkCases({ lang, leaf, box, doc, step, no }),
     ...rowCases({ lang, leaf, box, doc, step, no }),
     ...classCases({ lang, leaf, box, doc, step, no }),
+    ...placeCases({ lang, leaf, box, doc, step, no }),
     ...defsCases(),
     {
       name: 'refs inside the moved subtree to itself move with it',
@@ -680,6 +684,8 @@ export function checkPatches(
     }
     if (!r.ok) continue;
     if (expected && revisionOf(r.root) !== revisionOf(expected)) fail('the root is not the expected one');
+    if (expected && c.expect.emptyLists && emptyLists(r.root).join() !== emptyLists(expected).join())
+      fail(`the root holds the empty lists ${emptyLists(r.root).join(', ') || 'none'}`);
     if (r.revision !== revisionOf(r.root)) fail("the revision is not the root's (revisionOf)");
     if (!r.changed && revisionOf(r.root) !== revisionOf(root)) fail('unchanged, and the root changed');
     if (r.changed && !r.inverse) fail('changed, and no inverse');
@@ -700,6 +706,14 @@ export function checkPatches(
     else if (revisionOf(back.root) !== revisionOf(root)) fail('the inverse does not give the root back');
   }
   return failures;
+}
+
+/** Where a tree holds an empty `children` or `remarks` list: its nodes' step paths (the hashes cannot tell). */
+function emptyLists(n: Node, at = '', out: string[] = []): string[] {
+  if (n.children?.length === 0) out.push(`${at}/children`);
+  if (n.remarks?.length === 0) out.push(`${at}/remarks`);
+  n.children?.forEach((c, i) => emptyLists(c, `${at}/${i}`, out));
+  return out;
 }
 
 /** A deep copy that keeps the atom objects (immutable): `structuredClone` would drop their classes. */

@@ -648,13 +648,18 @@ describe('repr/patch: diff', () => {
     ]);
   });
 
-  it('falls back to a replace: a kind change, children without ids, a root of another kind', () => {
+  it('falls back to a replace: a kind change, duplicate ids, a root of another kind', () => {
     expect(diff(doc(leaf('a')), doc(box('a', undefined))).ops).toEqual([
       { op: 'replace', at: ['a'], node: box('a', undefined) },
     ]);
+    // children without ids change by index (places-diff.test.ts); two children with one id, by a replace
     const bag = (n: number): Node =>
       doc({ kind: 'bag', id: 'g', children: Array.from({ length: n }, () => ({ kind: 'item' })) });
-    expect(diff(bag(1), bag(2)).ops).toEqual([{ op: 'replace', at: ['g'], node: bag(2).children![0] }]);
+    expect(diff(bag(1), bag(2)).ops).toEqual([
+      { op: 'insert', parent: ['g'], place: { index: 1 }, node: { kind: 'item' } },
+    ]);
+    const twins = (label: string) => doc(box('g', undefined, leaf('x'), leaf('x', { label })));
+    expect(diff(twins('p'), twins('q')).ops).toEqual([{ op: 'replace', at: ['g'], node: twins('q').children![0] }]);
     expect(diff(doc(), leaf('r')).ops).toEqual([{ op: 'replace', at: [], node: leaf('r') }]);
   });
 

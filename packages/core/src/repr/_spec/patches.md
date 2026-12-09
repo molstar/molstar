@@ -19,20 +19,21 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
 - **Eight ops** by address of ids (`[]` the root; an applied op never targets a form or `/*`): `set` and `unset` one key
   (`where` params by default, or custom; a record param set whole; an equal value, by `sameRevision`, or an absent key
   is a no-op keeping the node; a reserved key `repr.patch.key`); `insert` a node with an id unique among its new
-  siblings at a `place` (after a sibling, first with `after: null`, or last); `remove` a subtree; `move` to a parent and
-  place, `rename` giving a new id (never under itself: `repr.patch.cycle`); `replace` a whole node keeping its id, its
-  kind free (equal by both hashes: a no-op keeping the old object; equal by meaning only: the `remark` ops between the
-  two, the node kept, reported in `Changes.remarks` alone); `remark` (`{ at, path?, remarks }`) sets the remark list of
-  the node at `at` whole, or with `path` of a node inside its values (`['params', 'q']`, `['args', 0]`, deeper through
-  lists, records and a node's `params`, `custom` and `args`, and `['children', i]` to a child without an id (one with an
-  id is reached by its address: `repr.patch.op`); never through `remarks`); an empty list takes them all, an equal one
-  is a no-op, its inverse sets the old list; a malformed list or path `repr.patch.op`, a path to no node
+  siblings at a `place` (after a sibling, first with `after: null`, last, or at an `index`); `remove` a subtree; `move`
+  to a parent and place, `rename` giving a new id (never under itself: `repr.patch.cycle`); `remove` and `move` take
+  their node by its address, or with `child` by its parent's address and its index; `replace` a whole node keeping its
+  id, its kind free (equal by both hashes: a no-op keeping the old object; equal by meaning only: the `remark` ops
+  between the two, the node kept, reported in `Changes.remarks` alone); `remark` (`{ at, path?, remarks }`) sets the
+  remark list of the node at `at` whole, or with `path` of a node inside its values (`['params', 'q']`, `['args', 0]`,
+  deeper through lists, records and a node's `params`, `custom` and `args`, and `['children', i]` to a child without an
+  id (one with an id is reached by its address: `repr.patch.op`; below a child without an id nothing has an address, so
+  the path reaches children with ids there too); never through `remarks`); an empty list takes them all, an equal one is
+  a no-op, its inverse sets the old list; a malformed list or path `repr.patch.op`, a path to no node
   `repr.patch.target`. Every other op keeps a node's remarks with their anchors (`set`, `unset`, `move` and its rename);
   `replace` writes the new node's (a writer that keeps them copies them), `remove` takes them with the subtree, a `set`
   writes those inside its value. No op moves a remark, so every inverse restores them with the rest. On the root: `set`,
-  `unset`, `set-rows`, `replace` and `remark` only (`repr.patch.op`). Under a parent with any child without an id,
-  `insert`, `remove` and `move` are `repr.patch.unaddressable`: a position after a sibling cannot be restored among
-  siblings with no names, so that parent changes by `replace`.
+  `unset`, `set-rows`, `replace` and `remark` only (`repr.patch.op`). Under a parent with a child without an id,
+  `insert`, `remove` and `move` read an index place and `child` only (The index place and `child`).
   - **The override patch language** (`patchLanguage(language, { override: true })`, the object `schema` memoizes, id
     `<language id>.override`): a use's `set`, a stored patch with no `base` or `result` whose `at` and `parent` are
     relative to the instance's root (`.`, `./a/b`) and may end in one exposed step (`./x/(<exposed> n)`). Reading an
@@ -46,6 +47,42 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     reading the override leaves that op out. Normalization, validation, ref following and the codecs resolve
     `<id>.override` with no registration. Why: an override list is a list of ops, with `applyPatch`'s refusals and
     inverses; addresses from the instance let one `set` mean the same at every use.
+- **The index place and `child`**: `{ index: i }`, `0 ≤ i ≤` the parent's child count before the op (for a move, the
+  moved node not counted, as an `after` place counts it), puts the node at index `i`; an `insert` by index takes a node
+  with or without an id (an id still unique among its siblings), an operator form too (a data form child). `child` on
+  `remove` and `move`: `at` is the parent and the op takes its child at that index, with or without an id; one with an
+  id is that node's op (its address moves as any move's: refs follow it, the cycle check reads its address). A node
+  without an id takes no `rename` (`repr.patch.id`: no op takes an id away, so no inverse could). Why: a child without
+  an id has no address, and an index is exact on the revision it was made for (a stale patch is refused).
+  - **One form per parent**, read before each op, for each parent it reads (its target's and its place's apart) as the
+    earlier ops left it: under a parent holding a child without an id, a place by `after`, first or last and a target by
+    address are `repr.patch.unaddressable`; under a parent of children with ids only both forms are read. `set`,
+    `unset`, `replace`, `remark` and `set-rows` by the address of a child with an id are read under either. Why: an
+    `after` place cannot name a sibling with no id.
+  - **Issues**: an index past the children `repr.patch.place`; a `child` past them `repr.patch.target`; an index or a
+    `child` not an integer from 0, or an index beside `after` or `last`, `repr.patch.op`.
+  - **Inverses** in the forward op's form, part by part, the index form wherever the op read one or the node has no id:
+    an insert at `i` undone by a remove of child `i`, a remove of child `i` by an insert at `i` of the removed subtree,
+    a move by the move back from its new index to its old. Applied in order on the exact revision, an index names one
+    child. Why: the inverse restores the place, which is all a list needs.
+  - **Lineage, not position**: the patch work knows each child of a parent by its index when the parent's children were
+    first read, never by its node object (one object may sit at two indices) nor by where it is now. What compares the
+    old root with the new reads children without ids by lineage: net `Changes` and `reordered`; the ref index (a site
+    below a child without an id found by its old indices); link integrity's same place (a node's old self is its origin,
+    or inside a replacement the replaced node's child at its first index; a node an op inserted has none); the inverse's
+    restoring sets (a removed child without an id's refs set back by a replace of its nearest old ancestor with an
+    address, a ref there that dangled in the old root needing `allowDangling`); a `remark` op at `['children', i]`,
+    recorded on the child it reaches, its path in the new root read at the end.
+  - **Net changes**: `Changes.madeChildren` lists a child without an id made (inserted, or moved in from another
+    parent), at its parent's address and its index in the new root; `removedChildren` one removed (or moved out), at its
+    old parent's address and its index in the old root, by place; both net (one inserted and removed in one patch is in
+    neither). A child with an id made or removed by index is in `made` and `removed` as any. `reordered` holds a parent
+    whose kept children, those without ids by lineage, changed relative order.
+  - **Stored patches and overrides**: a stored patch's `at` and `parent` follow moves and renames as any op's; its
+    indices are read as written. The override patch language takes both forms (an instance's children without ids by
+    index under an addressed node; with `child`, `at` is a parent, so `.` may hold children); the instance skeleton's
+    dry run reads index ops as the patch work does, never leaving one out, a child with an id taken by index judged on
+    the surface as by its address.
 - **`set-rows`** (`{ at, key, where?, path?, rows, values }`, `patch/rows.ts`) writes some rows of a column, its length
   kept: the column at `key`, or with `path` one inside its value (a table's or record's, through records and lists,
   never a node); `rows` a range `{ from, count }` or sorted unique `{ rows: Int32Array }`; `values` one a row in their
@@ -69,6 +106,10 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   - **Cost**: an apply pays one copy and the new column's hash; the compare only when the hashes agree (`changes()`).
     The hash dominates, so a few rows into a large column cost about what a whole `set` of it costs, and ten writes in a
     patch cost what one does: one whole-column copy and one hash a patch.
+- **No empty list**: a `remove` or a `move` that takes a parent's last child drops its `children`, as an `unset` drops
+  an emptied `params` or `custom`, and a `remark` op emptying a list leaves no `remarks`; a list the node had is kept.
+  Why: the hashes read an empty list as none, so a remove, an insert and a remove again must give the original by
+  structure too.
 - **All or nothing**: every op is checked whole before it changes anything, and the first refused op refuses the patch:
   the caller's root is never touched, and the new root shares every subtree no op touched. Bounds: `maxOps` (10,000;
   `Infinity` for a diff, so law 1 holds on any diff, `repr.patch.limit`), and depth(parent) + height(node), a value's
@@ -202,15 +243,19 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   lineage) with its old id is no move, whatever address its parent's move gave it. `remarks` (absent when none): the
   nodes not made whose remark list changed, in the new root, `{ at }` or `{ at, path }` for a node in its values (a
   `set` that changed only the remarks inside a value: `[where, key]`; a remark op's path into a key a later `set` or
-  `unset` wrote is not one). Nothing else moves for a remark-only patch: validation, link integrity and the validators
-  see no change.
+  `unset` wrote is not one). `madeChildren` and `removedChildren` (absent when none): children without ids by place (The
+  index place and `child`, Net changes). Nothing else moves for a remark-only patch: validation, link integrity and the
+  validators see no change.
 - **Change classes** (`classifyChanges(changes, { language? })`, `patch/classes.ts`): what kind of change, read from
   `Changes` alone in time proportional to them, so every holder that redoes the least after a patch reads the same
   classes. `ClassedChange`: `{ class, at, was?, keys?, where?, rows?, removed? }`, in this order of `Changes`:
   - `structural`: each node made (`made`) and each removed (`removed`, at its old address, `removed: true`): rebuild
     there. A node removed and another made at its address are two entries, told apart by `removed`. A node replaced and
     moved is one entry with `was`, its old address, and no move of its own: a holder drops the old state and rebuilds
-    once.
+    once. A child without an id made or removed (`madeChildren`, `removedChildren`) is one at its parent's address with
+    `child` its index (the new root's when made, the old root's with `removed`); one moved to another parent is a
+    removed and a made entry (it has no address for a `reparent`'s `was`). Why: a holder rebuilds one item, not the
+    parent.
   - `value`: a `params` entry's keys an op changed (`keys` but `rewritten`), with `where` and its `rows`.
   - `relink`: its `rewritten` keys (what they name is the same node at another address: re-key, recompute nothing); an
     entry of no keys or `relinked` (a rewrite in args or below a node without an address) is a keyless relink, no `keys`
@@ -254,33 +299,47 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
 - **Issue paths**: an issue about the spec has the new root's path and address; one about an op the patch tree's
   (`['children', i, 'params', key]`, as `patchToNode` lays it out). Codes: `repr.patch.*` (`PatchIssues`).
 - **`diff(a, b)`** (`patch/diff.ts`): `base` and `result` the two revisions. Merkle descent (equal revisions skipped,
-  `sameRevision`: a subtree equal by meaning and other in remarks is descended into); children matched by id within a
-  parent; a kept id with a changed subtree descended into. Fallbacks: a kind change, a `replace` of that node; duplicate
-  ids or a child without an id among either side's children, a `replace` of the parent (the nearest node with an
-  address); a root of another kind or id, a `replace` of the root. Moves within a parent are the fewest that keep the
-  longest run in order (a longest increasing subsequence, O(n log n)). Emission, so every `place` is valid in order:
-  removes, then `b`'s children left to right (each not in the kept run placed after its predecessor in `b`), then the
-  descents. Changes of parent and renames come out as a remove and an insert. Where only remarks differ it emits
-  `remark` ops: a node's own list at its address; a value equal by meaning (a param, a custom key, a data form's args)
-  walked to each node whose list differs, at its path; children equal by meaning under a parent with a child without an
-  id, per child (`['children', i]`) rather than a `replace`. Remarks are compared only after the meaning is equal.
+  `sameRevision`: a subtree equal by meaning and other in remarks is descended into); a kept id with a changed subtree
+  descended into. Fallbacks: a kind change, a `replace` of that node; duplicate ids among either side's children, a
+  `replace` of the parent; a root of another kind or id, a `replace` of the root. Changes of parent and renames come out
+  as a remove and an insert. Where only remarks differ it emits `remark` ops: a node's own list at its address; a value
+  equal by meaning (a param, a custom key, a data form's args) walked to each node whose list differs, at its path.
+  Remarks are compared only after the meaning is equal.
+  - **Children with ids only** (in `a` and `b`): matched by id; moves within a parent are the fewest that keep the
+    longest run in order (a longest increasing subsequence, O(n log n)). Emission, so every `place` is valid in order:
+    removes, then `b`'s children left to right (each not in the kept run placed after its predecessor in `b`), then the
+    descents.
+  - **A child without an id in `a` or `b`**: the index form. The two child lists as sequences of keys (an id, or a
+    child's meaning hash) matched by a longest common subsequence (deterministic: the common prefix and suffix first,
+    then Myers' O((n+m)·D) greedy walk). A child with an id on both sides outside it is moved (its refs keep it); one
+    without an id is never moved: a changed one is a remove and an insert. Emission, every index valid in order: removes
+    from the right (old indices); then `b`'s children left to right, each out of the run moved or inserted right after
+    its predecessor in `b` as the earlier ops left the list (so the run keeps its order and each child gets one op);
+    then the descents into children with ids; then `remark` ops for matched children without ids whose remarks differ,
+    at `b`'s indices (`['children', i]`). Past 10^6 steps of the walk (diagonals visited and steps along them) under one
+    parent, an internal bound with no option, the parent is replaced. Why: a longest common subsequence of duplicable
+    keys has no O(n log n) form; the bound keeps `diff` near-linear in practice and correct always (a holder sees a
+    coarser class for a very wide, much changed list).
 - **The patch as a tree** (`patch/language.ts`): `patchToNode` lays a patch out as `(patch :base … op …)`, one child per
-  op, `at` and `parent` plain address strings, a place as `:after id`, `:first true` or `:last true`, an embedded node a
-  slot; `(remark :at … :path [...] :remarks [...])`, each remark a record (`type`, `text`, `data`, `at`), both `any` (a
-  stored remark op's `at` follows renames as any op's; its remarks are no refs, with a language);
-  `(set-rows :at … :key … :from … :count … :values …)` or `:rows (:$column int32 …)` (a list of integers read as one),
-  `:where`, `:path` and `:values` (a column or a plain list) `any`. `patchLanguage(language)` describes it for a
-  language (memoized; id `<id>.patch`, embedded nodes slots of the language); `AnyPatchLanguage` over none (embedded
-  nodes `any`). `patchFromNode` reads it back, a malformed op `repr.patch.op` at its path.
+  op, `at` and `parent` plain address strings, a place as `:after id`, `:first true`, `:last true` or `:index i`, a
+  target's `:child i` (both integers from 0), an embedded node a slot; `(remark :at … :path [...] :remarks [...])`, each
+  remark a record (`type`, `text`, `data`, `at`), both `any` (a stored remark op's `at` follows renames as any op's; its
+  remarks are no refs, with a language); `(set-rows :at … :key … :from … :count … :values …)` or
+  `:rows (:$column int32 …)` (a list of integers read as one), `:where`, `:path` and `:values` (a column or a plain
+  list) `any`. `patchLanguage(language)` describes it for a language (memoized; id `<id>.patch`, embedded nodes slots of
+  the language); `AnyPatchLanguage` over none (embedded nodes `any`). `patchFromNode` reads it back, a malformed op
+  `repr.patch.op` at its path.
 - **The conformance suite** (`patch/conformance.ts`, `@molstar/core/repr/patch/conformance`; the atom cases in
   `conformance-atoms.ts`, `set-rows`'s in `conformance-rows.ts`: every element type dense and sparse, paths, refusals;
   the change classes' in `conformance-classes.ts`: each class, an ordered kind, and the sequences that must land in one
   class; relative refs' in `conformance-relative.ts`: following moves, kept relative, with and without a language;
-  remarks' in `conformance-remarks.ts`: the `remark` op, its no-op and refusals, every other op keeping remarks;
-  definitions' in `conformance-defs.ts`, in a language of their own: overrides, refs through uses, exposed names, a
-  resolver, re-validation): `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with a
-  language is written as text reads and checked on its roots normalized (a ref slot's address string its atom). It
+  remarks' in `conformance-remarks.ts`: the `remark` op, its no-op and refusals, every other op keeping remarks; child
+  places' in `conformance-places.ts`: each op by index with its inverse under a parent of children without ids, of mixed
+  children and of children with ids only, sequences under one parent, refs and remarks by lineage, no empty list left,
+  the refusals; definitions' in `conformance-defs.ts`, in a language of their own: overrides, refs through uses, exposed
+  names, a resolver, re-validation): `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with
+  a language is written as text reads and checked on its roots normalized (a ref slot's address string its atom). It
   checks the result and its codes as expected, the root by hash, the `changes`, their `classes` (with the case's
-  language), `inverseNeeds` and `refs` where a case gives them, the caller's root unchanged, and every inverse giving
-  the root back applied with its `inverseNeeds` only (the case's allowances stripped). A language runs it with its own
-  cases.
+  language), `inverseNeeds`, `refs` and the empty lists the root holds (`emptyLists`) where a case gives them, the
+  caller's root unchanged, and every inverse giving the root back applied with its `inverseNeeds` only (the case's
+  allowances stripped). A language runs it with its own cases.

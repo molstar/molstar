@@ -7,10 +7,9 @@
 // The ops at work (_spec/patches.md "Patches", All or nothing): a draft over the root, made of the nodes along the
 // paths the ops touch, each draft knowing where it came from (the old root's node and its address, or made by the
 // patch). Every op is checked whole before it changes anything, so a refused op leaves the draft as it was. `finalize`
-// gives the new root by structural sharing: an untouched subtree is the old object. The draft also gives the net
-// `Changes` and records each op's inverse against the state just before it.
+// gives the new root by structural sharing: an untouched subtree is the old object. The draft records each op's
+// inverse against the state just before it, and gives the net `Changes` (net-changes.ts).
 
-import type { Changes, ParamChange, RemarkChange, Reordered } from '../schema/index.js';
 import {
   type Address,
   type Column,
@@ -24,22 +23,21 @@ import {
   KindPattern,
   MaxDepth,
   type Node,
+  OperatorKinds,
   nodesEqual,
   own,
   type Params,
-  printAddress,
   type Remark,
   resolveAddress,
   sameRevision,
   type TreePath,
   type Value,
-  valuesEqual,
 } from '../tree/index.js';
 import { childIndex } from '../tree/select.js';
-import { isUnder, nodeHeight, sameAddress, setIn, valueHeight } from './paths.js';
+import { isUnder, nodeHeight, setIn, valueHeight } from './paths.js';
 import { type Op, type PatchCode, PatchIssues, type Place, type RemarkOp, type Where } from './patch.js';
-import { nodeRemarkOps, remark, remarkChanges } from './remark-ops.js';
-import { columnRowsOf, type Held, type KeyRows, seal, setRows, wholeKey } from './rows.js';
+import { nodeRemarkOps, remark } from './remark-ops.js';
+import { type Held, type KeyRows, seal, setRows, wholeKey } from './rows.js';
 
 /** A node of the draft. Its unchanged parts are read from `base`; `kids` is materialized on first use. */
 export interface Draft {
@@ -75,6 +73,18 @@ export interface Draft {
   /** How many kids have no id, with `kids`. */
   anonymous: number;
   parent: Draft | undefined;
+  /**
+   * Lineage (_spec/patches.md "Patches", One form per parent): the draft whose children it was when they were first
+   * read, and its index there; none when an op made it. A child with no id is known by them, never by its node object
+   * (one object may sit at two indices) nor by where it is now.
+   */
+  home: Draft | undefined;
+  homeIndex: number;
+  /**
+   * The kids as first read, by their index then: a child's old index finds it wherever it is now. Copied before the
+   * first op changes `kids` (`changeKids`); until then `kids` is it.
+   */
+  firstKids: Draft[] | undefined;
   /** Taken out by a remove or a replace. */
   detached: boolean;
   /** The columns a `set-rows` copied into its values, which later ones write in place, and where (rows.ts). */
@@ -110,6 +120,9 @@ function draftOf(
     byId: undefined,
     anonymous: 0,
     parent,
+    home: undefined,
+    homeIndex: -1,
+    firstKids: undefined,
     detached: false,
     columns: undefined,
     columnRows: undefined,
@@ -156,6 +169,10 @@ const isPlace = (p: unknown): p is Place =>
     ((p as { after: unknown }).after === null || typeof (p as { after: unknown }).after === 'string')) ||
     (p as { last?: unknown }).last === true);
 const isWhere = (w: unknown) => w === undefined || w === 'params' || w === 'custom';
+/** An operator node as a data form: no id, no children (_spec/README.md "The tree", Operator kinds). */
+const operatorForm = (n: Node) => OperatorKinds.has(n.kind) && n.id === undefined && !n.children;
+/** An index among children: an integer from 0. */
+const isIndex = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 
 class Refused {
   constructor(readonly issue: Issue) {}
@@ -192,7 +209,7 @@ export class Work {
   /** Address changes, in order: what refs follow. */
   readonly moves: { readonly from: Address; readonly to: Address }[] = [];
   /** Subtrees taken out (removed, or a replaced node's kids): where `removed` is read from. */
-  private readonly gone: { draft: Draft; cover: Address | undefined }[] = [];
+  readonly gone: { draft: Draft; cover: Address | undefined }[] = [];
   /** Whether an op inserted, removed, replaced, renamed or moved a node to another parent. */
   structural = false;
   listener?: WorkListener;
@@ -221,14 +238,50 @@ export class Work {
   kids(d: Draft): Draft[] {
     if (d.kids) return d.kids;
     const children = d.base.children ?? [];
-    d.kids = children.map((c) => {
+    d.kids = children.map((c, i) => {
       // the old root's children are the origin's own: a made node's (a replacement's too) are new
       const inner = d.base === d.origin ? c : undefined;
       const oldAddress = inner && d.oldAddress && c.id !== undefined ? [...d.oldAddress, c.id] : undefined;
-      return draftOf(c, inner, oldAddress, d.made, d);
+      const k = draftOf(c, inner, oldAddress, d.made, d);
+      k.home = d;
+      k.homeIndex = i;
+      return k;
     });
     reindex(d);
     return d.kids;
+  }
+
+  /** `kids` about to change: the order as first read kept for lineage (copied once, only for a parent an op changes). */
+  private changeKids(d: Draft): Draft[] {
+    d.firstKids ??= d.kids!.slice();
+    return d.kids!;
+  }
+
+  /** The draft `tail` (child indices as first read) below `d`, by lineage: wherever each is now. */
+  belowFirst(d: Draft, tail: readonly number[]): Draft | undefined {
+    let at: Draft | undefined = d;
+    for (const i of tail) {
+      const kids: Draft[] = this.kids(at);
+      at = (at.firstKids ?? kids)[i];
+      if (!at) return undefined;
+    }
+    return at;
+  }
+
+  /**
+   * A draft's node in the old root by lineage: its origin, or, inside a replacement, the replaced node's child at the
+   * same index as first read; none for a node an op inserted (or inside one): it has no old self.
+   */
+  oldSelf(d: Draft): Node | undefined {
+    if (d.origin) return d.origin;
+    return d.home ? this.oldSelf(d.home)?.children?.[d.homeIndex] : undefined;
+  }
+
+  /** The nearest draft by lineage (itself, or its homes up) with an address in the old root. */
+  oldOwner(d: Draft): Draft | undefined {
+    let at: Draft | undefined = d;
+    while (at && !at.oldAddress) at = at.home;
+    return at;
   }
 
   /** The kid with `id`: O(1) once its parent is materialized (the child index of the base's array before). */
@@ -326,9 +379,9 @@ export class Work {
       case 'insert':
         return this.insert(op.parent, op.place, op.node);
       case 'remove':
-        return this.remove(op.at);
+        return this.remove(op.at, op.child);
       case 'move':
-        return this.move(op.at, op.parent, op.place, op.rename);
+        return this.move(op.at, op.child, op.parent, op.place, op.rename);
       case 'replace':
         return this.replace(op.at, op.node);
       case 'remark':
@@ -409,10 +462,33 @@ export class Work {
     this.inverseMeta.push(meta);
   }
 
+  /**
+   * A place checked whole: one of after (a sibling's id, or null for first), last and index (an integer from 0); an
+   * index beside another is no place. Whether it is by index.
+   */
+  private placeOf(place: unknown): boolean {
+    if (!isRecord(place as Value)) this.refuse('repr.patch.op', 'A place is {after}, {last: true} or {index}');
+    const p = place as { after?: unknown; last?: unknown; index?: unknown };
+    if (Object.hasOwn(p, 'index')) {
+      if (Object.hasOwn(p, 'after') || Object.hasOwn(p, 'last'))
+        this.refuse('repr.patch.op', 'An index is the place alone', 'index');
+      if (!isIndex(p.index)) this.refuse('repr.patch.op', 'An index is an integer from 0', 'index');
+      return true;
+    }
+    if (!isPlace(place)) this.refuse('repr.patch.op', 'A place is {after}, {last: true} or {index}');
+    return false;
+  }
+
   /** Where `place` puts a node among a parent's kids, `skip` (a moved node) out of them; refuses a place naming none. */
   private position(p: Draft, place: Place, skip?: Draft): number {
     const kids = p.kids!;
     const out = skip && skip.parent === p ? 1 : 0;
+    if ('index' in place) {
+      // the node moved not counted, as an `after` place does not count it
+      if (place.index > kids.length - out)
+        this.refuse('repr.patch.place', "The index is past the parent's children", 'index');
+      return place.index;
+    }
     if ('last' in place && place.last === true) return kids.length - out;
     const after = (place as { after: string | null }).after;
     if (after === null) return 0;
@@ -422,72 +498,129 @@ export class Work {
     return out && kids.indexOf(skip!) < i ? i : i + 1;
   }
 
+  /**
+   * One form per parent, read before each op (_spec/patches.md "Patches", One form per parent): a place or a target by
+   * id under a parent holding a child with no id names nothing there; an index and `child` are read under any parent.
+   */
   private addressable(d: Draft, key: string) {
     this.kids(d);
     if (d.anonymous) this.refuse('repr.patch.unaddressable', 'A child of this parent has no id', key);
   }
 
-  private checkNode(node: unknown, key: string): asserts node is Node {
-    if (!isNode(node) || !KindPattern.test(node.kind)) this.refuse('repr.patch.op', 'Not a node', key);
+  /** The child at `child` of the parent at `at`, read whole: the parent and the child's index. */
+  private childAt(at: unknown, child: unknown): { p: Draft; i: number } {
+    if (!isIndex(child)) this.refuse('repr.patch.op', 'A child is an index from 0', 'child');
+    const p = this.target(at);
+    if (child >= this.kids(p).length) this.refuse('repr.patch.target', 'No child at this index', 'child');
+    return { p, i: child };
+  }
+
+  /** A node an op embeds: of a word kind; by index, an operator form too (no id, no children: a data form). */
+  private checkNode(node: unknown, key: string, byIndex = false): asserts node is Node {
+    if (!isNode(node) || !(KindPattern.test(node.kind) || (byIndex && operatorForm(node))))
+      this.refuse('repr.patch.op', 'Not a node', key);
   }
 
   private insert(parent: Address, place: Place, node: Node) {
     const p = this.target(parent, 'parent');
-    if (!isPlace(place)) this.refuse('repr.patch.op', 'A place is {after} or {last: true}');
-    this.checkNode(node, 'node');
-    this.addressable(p, 'parent');
-    if (node.id === undefined || !IdPattern.test(node.id))
-      this.refuse('repr.patch.id', `An inserted node has an id: ${IdHint}`, 'node');
-    if (p.byId!.has(node.id)) this.refuse('repr.patch.id', 'A sibling has this id', 'node');
+    const byIndex = this.placeOf(place);
+    this.checkNode(node, 'node', byIndex);
+    if (byIndex) this.kids(p);
+    else this.addressable(p, 'parent');
+    // by index, a node with no id too (_spec/patches.md "Patches", The index place and `child`)
+    if (node.id !== undefined || !byIndex) {
+      if (node.id === undefined || !IdPattern.test(node.id))
+        this.refuse('repr.patch.id', `An inserted node has an id: ${IdHint}`, 'node');
+      if (p.byId!.has(node.id)) this.refuse('repr.patch.id', 'A sibling has this id', 'node');
+    }
     const i = this.position(p, place);
     if (parent.length + 1 + this.height(node, MaxDepth) > MaxDepth)
       this.refuse('repr.patch.depth', `The node would sit past ${MaxDepth} levels`, 'node');
     const n = this.normalizer ? this.normalizer.node(node) : node;
     const d = draftOf(n, undefined, undefined, true, p);
-    p.kids!.splice(i, 0, d);
-    p.byId!.set(node.id, d);
-    this.push({ op: 'remove', at: [...parent, node.id] }, undefined);
+    this.changeKids(p).splice(i, 0, d);
+    if (node.id !== undefined) p.byId!.set(node.id, d);
+    else p.anonymous++;
+    // an index op's inverse is by index: it names one child on the exact revision
+    this.push(
+      byIndex ? { op: 'remove', at: parent, child: i } : { op: 'remove', at: [...parent, node.id!] },
+      undefined,
+    );
     this.structural = true;
     this.listener?.made(d);
   }
 
-  private remove(at: Address) {
+  private remove(at: Address, child: number | undefined) {
     if (!isAddress(at)) this.refuse('repr.patch.op', 'An address is a list of ids', 'at');
-    if (!at.length) this.refuse('repr.patch.op', 'The root is never removed', 'at');
-    const parent = at.slice(0, -1);
-    const p = this.target(parent);
-    const d = this.kid(p, at[at.length - 1]);
-    if (!d) this.refuse('repr.patch.target', 'No node at this address', 'at');
-    this.addressable(p, 'at');
+    let p: Draft;
+    let d: Draft;
+    if (child !== undefined) {
+      const c = this.childAt(at, child);
+      p = c.p;
+      d = p.kids![c.i];
+    } else {
+      if (!at.length) this.refuse('repr.patch.op', 'The root is never removed', 'at');
+      p = this.target(at.slice(0, -1));
+      const k = this.kid(p, at[at.length - 1]);
+      if (!k) this.refuse('repr.patch.target', 'No node at this address', 'at');
+      d = k;
+      this.addressable(p, 'at');
+    }
     const kids = p.kids!;
     const i = kids.indexOf(d);
+    const parent = child !== undefined ? at : at.slice(0, -1);
     this.push(
-      { op: 'insert', parent, place: { after: i > 0 ? kids[i - 1].id! : null }, node: this.finalize(d) },
+      {
+        op: 'insert',
+        parent,
+        place: child !== undefined ? { index: i } : { after: i > 0 ? kids[i - 1].id! : null },
+        node: this.finalize(d),
+      },
       { kind: 'node', draft: d },
     );
-    kids.splice(i, 1);
-    unindex(p, d);
+    this.changeKids(p).splice(i, 1);
+    if (d.id !== undefined) unindex(p, d);
+    else p.anonymous--;
     d.detached = true;
     this.gone.push({ draft: d, cover: undefined });
     this.structural = true;
   }
 
-  private move(at: Address, parent: Address, place: Place, rename: string | undefined) {
+  private move(at: Address, child: number | undefined, parent: Address, place: Place, rename: string | undefined) {
     if (!isAddress(at)) this.refuse('repr.patch.op', 'An address is a list of ids', 'at');
-    if (!at.length) this.refuse('repr.patch.op', 'The root is never moved', 'at');
-    if (!isPlace(place)) this.refuse('repr.patch.op', 'A place is {after} or {last: true}');
+    if (child === undefined && !at.length) this.refuse('repr.patch.op', 'The root is never moved', 'at');
+    const byIndex = this.placeOf(place);
     if (rename !== undefined && (typeof rename !== 'string' || !IdPattern.test(rename)))
       this.refuse('repr.patch.id', `A new id is an id: ${IdHint}`, 'rename');
-    const from = at.slice(0, -1);
-    const src = this.target(from);
-    const d = this.kid(src, at[at.length - 1]);
-    if (!d) this.refuse('repr.patch.target', 'No node at this address', 'at');
+    let src: Draft;
+    let d: Draft;
+    /** The parent's address, and the node's (none for a node with no id). */
+    let from: Address;
+    let nodeAt: Address | undefined;
+    if (child !== undefined) {
+      const c = this.childAt(at, child);
+      src = c.p;
+      d = src.kids![c.i];
+      from = at;
+      nodeAt = d.id !== undefined ? [...at, d.id] : undefined;
+      // no op takes an id away, so no inverse could give one back
+      if (d.id === undefined && rename !== undefined)
+        this.refuse('repr.patch.id', 'A node with no id takes no new id', 'rename');
+    } else {
+      from = at.slice(0, -1);
+      src = this.target(from);
+      const k = this.kid(src, at[at.length - 1]);
+      if (!k) this.refuse('repr.patch.target', 'No node at this address', 'at');
+      d = k;
+      nodeAt = at;
+    }
     const dst = this.target(parent, 'parent');
-    if (isUnder(parent, at)) this.refuse('repr.patch.cycle', 'A node never moves under itself', 'parent');
-    this.addressable(src, 'at');
-    this.addressable(dst, 'parent');
-    const id = rename ?? d.id!;
-    const taken = dst.byId!.get(id);
+    if (nodeAt && isUnder(parent, nodeAt)) this.refuse('repr.patch.cycle', 'A node never moves under itself', 'parent');
+    if (child === undefined) this.addressable(src, 'at');
+    if (byIndex) this.kids(dst);
+    else this.addressable(dst, 'parent');
+    const id = rename ?? d.id;
+    const taken = id !== undefined ? dst.byId!.get(id) : undefined;
     if (taken && taken !== d) this.refuse('repr.patch.id', 'A sibling has this id', 'rename');
     const j = this.position(dst, place, d);
     const sameParent = src === dst;
@@ -500,28 +633,29 @@ export class Work {
     const srcKids = src.kids!;
     const i = srcKids.indexOf(d);
     if (sameParent && id === d.id && i === j) return; // where it is: a no-op
-    const to = [...parent, id];
-    const changes = !sameParent || id !== d.id;
+    const to = id !== undefined ? [...parent, id] : undefined;
+    // a node with an address moved to another parent or renamed: refs follow it
+    const relocates = !sameParent || id !== d.id;
+    const changes = !!nodeAt && !!to && relocates;
+    // each part of the inverse in its forward part's form: by index where the op read one, or the node has no id
+    const backAt = byIndex || id === undefined ? { at: parent, child: j } : { at: to! };
+    const backPlace = child !== undefined ? { index: i } : { after: i > 0 ? srcKids[i - 1].id! : null };
     this.push(
-      {
-        op: 'move',
-        at: to,
-        parent: from,
-        place: { after: i > 0 ? srcKids[i - 1].id! : null },
-        ...(id !== d.id ? { rename: d.id! } : {}),
-      },
-      changes ? { kind: 'move', from: to, to: at } : undefined,
+      { op: 'move', ...backAt, parent: from, place: backPlace, ...(id !== d.id ? { rename: d.id! } : {}) },
+      changes ? { kind: 'move', from: to!, to: nodeAt! } : undefined,
     );
-    srcKids.splice(i, 1);
-    unindex(src, d);
-    dst.kids!.splice(j, 0, d);
+    this.changeKids(src).splice(i, 1);
+    if (d.id !== undefined) unindex(src, d);
+    else src.anonymous--;
+    this.changeKids(dst).splice(j, 0, d);
     d.id = id;
     d.parent = dst;
-    dst.byId!.set(id, d);
+    if (id !== undefined) dst.byId!.set(id, d);
+    else dst.anonymous++;
+    if (relocates) this.structural = true;
     if (changes) {
       d.relocated = true;
-      this.structural = true;
-      this.moves.push({ from: at, to });
+      this.moves.push({ from: nodeAt!, to: to! });
     }
   }
 
@@ -544,12 +678,15 @@ export class Work {
     this.push({ op: 'replace', at, node: old }, { kind: 'node', draft: d });
     const next = draftOf(n, d.origin, d.oldAddress, true, d.parent);
     next.relocated = d.relocated;
+    // a replacement is an edit in place: its lineage is the replaced node's
+    next.home = d.home;
+    next.homeIndex = d.homeIndex;
     // what the old node held is made over at its address; a node moved into it from elsewhere is gone
     if (d.kids) for (const k of d.kids) this.gone.push({ draft: k, cover: d.oldAddress });
     d.detached = true;
     if (!d.parent) this.root.draft = next;
     else {
-      const kids = d.parent.kids!;
+      const kids = this.changeKids(d.parent);
       kids[kids.indexOf(d)] = next;
       if (d.id !== undefined && d.parent.byId!.get(d.id) === d) d.parent.byId!.set(d.id, next);
     }
@@ -609,152 +746,10 @@ export class Work {
     if (d.id !== undefined) n.id = d.id;
     if (d.params !== undefined) n.params = d.params;
     if (d.custom !== undefined) n.custom = d.custom;
-    if (children !== undefined && (children.length || base.children)) n.children = children;
+    // a list the ops emptied is dropped, never left `[]` (_spec/patches.md "Patches", No empty list); one the node had is kept
+    if (children !== undefined && (children.length || children === base.children)) n.children = children;
     if (d.args !== undefined) n.args = d.args;
     if (d.remarks !== undefined) n.remarks = d.remarks;
     return n;
   }
-
-  /** The net difference from the old root to the draft (Applying, the result). */
-  changes(): Changes {
-    const made: Address[] = [];
-    const params: ParamChange[] = [];
-    const children: Address[] = [];
-    const moved: { from: Address; to: Address }[] = [];
-    const reordered: Reordered[] = [];
-    const remarks: RemarkChange[] = [];
-    // a ref rewrite no key names (in a node's args, or in a node without an address): its nearest addressed ancestor,
-    // with no keys, or `relinked` on that node's entry when it has one
-    const below = new Map<string, Address>();
-    const walk = (d: Draft, address: Address | undefined, parentMade: boolean, anchor: Address) => {
-      if (d.made && !parentMade && address) made.push(address);
-      if (d.relocated && d.oldAddress && address && !sameAddress(d.oldAddress, address) && !backHome(d))
-        moved.push({ from: d.oldAddress, to: address });
-      if (!d.made && d.origin) {
-        // a remark op's path into args changes them in remarks only
-        let unnamed = d.args !== d.origin.args && !valuesEqual(d.args ?? [], d.origin.args ?? []);
-        if (address) remarkChanges(d, this.finalize(d), address, remarks);
-        for (const where of ['params', 'custom'] as const) {
-          const keys = d.touched?.[where];
-          if (!keys) continue;
-          const before = d.origin[where];
-          const now = d[where];
-          const changed: string[] = [];
-          for (const k of keys) {
-            const [x, y] = [before ? own(before, k) : undefined, now ? own(now, k) : undefined];
-            if (!valuesEqual(x, y)) changed.push(k);
-            // a set that changed only the remarks inside a value
-            else if (address && !sameRevision(x, y)) remarks.push({ at: address, path: [where, k] });
-          }
-          if (!changed.length) continue;
-          const rows = columnRowsOf(d, where, changed.sort());
-          const rewritten = rewrittenOnly(d, where, changed);
-          if (address)
-            params.push({
-              at: address,
-              keys: changed,
-              where,
-              ...(rewritten.length ? { rewritten } : {}),
-              ...(rows ? { rows } : {}),
-            });
-          else unnamed = true;
-        }
-        if (unnamed) below.set(printAddress(anchor), anchor);
-        if (address && d.kids && kidsChanged(d)) {
-          children.push(address);
-          if (keptReordered(d)) reordered.push({ at: address, kind: d.kind });
-        }
-      }
-      if (d.kids)
-        for (const k of d.kids) {
-          const at = address && k.id !== undefined ? [...address, k.id] : undefined;
-          walk(k, at, d.made, at ?? anchor);
-        }
-    };
-    walk(this.root.draft, [], false, []);
-    if (below.size) {
-      const has = new Map<string, number>();
-      for (let i = params.length - 1; i >= 0; i--) has.set(printAddress(params[i].at), i);
-      for (const [k, at] of below) {
-        const i = has.get(k);
-        if (i === undefined) params.push({ at, keys: [], where: 'params' });
-        else params[i] = { ...params[i], relinked: true };
-      }
-    }
-    const removed: Address[] = [];
-    const collect = (d: Draft, cover: Address | undefined) => {
-      let c = cover;
-      if (d.oldAddress && !(cover && isUnder(d.oldAddress, cover))) {
-        removed.push(d.oldAddress);
-        c = d.oldAddress;
-      }
-      if (d.kids) for (const k of d.kids) collect(k, c);
-    };
-    for (const g of this.gone) collect(g.draft, g.cover);
-    return {
-      made,
-      params,
-      children,
-      removed,
-      moved,
-      ...(reordered.length ? { reordered } : {}),
-      ...(remarks.length ? { remarks } : {}),
-    };
-  }
-}
-
-function kidsChanged(d: Draft): boolean {
-  const before = d.origin!.children ?? [];
-  const now = d.kids!;
-  if (before.length !== now.length) return true;
-  for (let i = 0; i < now.length; i++) if (now[i].origin !== before[i] || now[i].id !== before[i].id) return true;
-  return false;
-}
-
-// What change classes read (_spec/patches.md "Patches", Change classes)
-
-/**
- * Whether a relocated draft is back under its own old parent (by lineage: the draft of its old address) with its old
- * id: its address moved with its parent's, so it is no move of its own (`Changes.moved` is net).
- */
-function backHome(d: Draft): boolean {
-  const old = d.oldAddress!;
-  const p = d.parent?.oldAddress;
-  return !!p && d.id === old[old.length - 1] && p.length === old.length - 1 && isUnder(old, p);
-}
-
-/** The keys among a draft's changed ones no op changed: neither set nor unset (`byOp`) nor written by `set-rows`. */
-function rewrittenOnly(d: Draft, where: Where, changed: readonly string[]): string[] {
-  return changed.filter((k) => {
-    const site = siteKeyOf(where, k);
-    return !d.byOp?.has(site) && !d.columnRows?.has(site);
-  });
-}
-
-/**
- * Whether a draft's kept kids (its origin's children, under it still, renamed or not: their old address one level
- * below its own) are in another relative order than in its origin: read from its kids alone, nothing below them.
- */
-function keptReordered(d: Draft): boolean {
-  const old = d.oldAddress;
-  if (!old) return false;
-  let position: Map<string, number> | undefined;
-  let last = -1;
-  for (const k of d.kids!) {
-    const o = k.oldAddress;
-    if (!o || o.length !== old.length + 1 || !isUnder(o, old)) continue;
-    if (!position) {
-      position = new Map();
-      const before = d.origin!.children ?? [];
-      for (let i = 0; i < before.length; i++) {
-        const id = before[i].id;
-        if (id !== undefined && !position.has(id)) position.set(id, i);
-      }
-    }
-    const i = position.get(o[o.length - 1]);
-    if (i === undefined) continue;
-    if (i < last) return true;
-    last = i;
-  }
-  return false;
 }

@@ -66,6 +66,7 @@ import {
   Unresolved,
 } from './refs.js';
 import { sameAddress } from './paths.js';
+import { changesOf } from './net-changes.js';
 import { type Draft, type Normalizer, Work } from './work.js';
 
 const refuse = (...issues: Issue[]): PatchResult => ({ ok: false, issues });
@@ -137,7 +138,7 @@ export function applyPatch(root: Node, patch: Patch, options: ApplyOptions = {})
     after = root;
     next = revision;
   }
-  let changes = changed ? work.changes() : NoChanges;
+  let changes = changed ? changesOf(work) : NoChanges;
   const issues: Issue[] = [];
   const needs: { allowDangling?: true; allowRebind?: true } = {};
   let fixups: Op[] = [];
@@ -240,25 +241,6 @@ function oldStep(work: Work, h: Draft, step: Step | undefined): Step | undefined
   return { ...step, ...(isNode(slot) ? { slot } : {}), ...(outer ? { outer } : {}), ...(holder ? { holder } : {}) };
 }
 
-/**
- * A draft's node in the old root by place: its nearest addressed ancestor's node there, then the same child positions
- * (a node without an address, a data form child, has no other name).
- */
-function oldByPlace(work: Work, h: Draft): Node | undefined {
-  const tail: number[] = [];
-  let d = h;
-  let at = work.addressOf(d);
-  while (!at) {
-    if (!d.parent) return undefined;
-    tail.unshift(d.parent.kids!.indexOf(d));
-    d = d.parent;
-    at = work.addressOf(d);
-  }
-  let n = resolveAddress(work.old, at);
-  for (const i of tail) n = n?.children?.[i];
-  return n;
-}
-
 /** A draft's step path in the new root. */
 function stepPath(d: Draft): TreePath {
   const out: (string | number)[] = [];
@@ -328,8 +310,9 @@ function linkIntegrity(
     const h = s.holder;
     const key = siteKey(s.rel);
     if (h.made) {
-      // by place: an anonymous node's old self is under its nearest addressed ancestor
-      const old = valueAtPath(oldByPlace(work, h), s.rel);
+      // by lineage: an anonymous node's old self, or inside a replacement the replaced node's child at its index; a
+      // node an op inserted has none
+      const old = valueAtPath(work.oldSelf(h), s.rel);
       // the same ref at the same place, dangling before: not introduced
       if (sameRef(old, s.value) && !names(oldPass, s.run, s.step)) untouched(s, false);
       else if (!names(newPass, s.run, s.step)) report('repr.patch.dangling', danglingWhy(s), s);
@@ -380,19 +363,23 @@ function linkIntegrity(
  * The nodes of a subtree taken out (removed, or made over by a replace) that the old root had: each as it was when
  * taken out, with its old root's node and address.
  */
-function restored(work: Work, d: Draft, visit: (node: Node, origin: Node, at: Address) => void) {
+function restored(
+  work: Work,
+  d: Draft,
+  visit: (node: Node, origin: Node, at: Address, draft: Draft | undefined) => void,
+) {
   const nodes = (n: Node, at: Address) => {
-    visit(n, n, at);
+    visit(n, n, at, undefined);
     for (const c of n.children ?? []) if (c.id !== undefined) nodes(c, [...at, c.id]);
   };
   const drafts = (x: Draft) => {
     if (!x.kids && x.origin && x.base === x.origin && x.oldAddress) {
       // untouched below: the old root's own nodes, the draft's params aside
-      visit(work.finalize(x), x.origin, x.oldAddress);
+      visit(work.finalize(x), x.origin, x.oldAddress, undefined);
       for (const c of x.base.children ?? []) if (c.id !== undefined) nodes(c, [...x.oldAddress, c.id]);
       return;
     }
-    if (x.origin && x.oldAddress && !x.made) visit(work.finalize(x), x.origin, x.oldAddress);
+    if (x.origin && x.oldAddress && !x.made) visit(work.finalize(x), x.origin, x.oldAddress, x);
     for (const k of x.kids ?? []) drafts(k);
   };
   drafts(d);
@@ -485,7 +472,26 @@ function restoringSets(
     } else if (m?.kind === 'node') {
       if (op.op !== 'insert' && op.op !== 'replace') return;
       // the content the inverse restores, by lineage: each node of it the old root had, at its old address
-      restored(work, m.draft, (node, origin, at) => {
+      const d = m.draft;
+      if (d.id === undefined && !d.oldAddress) {
+        // a child with no id the inverse inserts again: its refs as it restores them, set back by a replace of its
+        // nearest old ancestor with an address when the inverse's later moves take them along; a ref there that
+        // dangled in the old root is written again, and needs `allowDangling`
+        const owner = work.oldOwner(d);
+        const was = work.oldSelf(d);
+        if (op.op !== 'insert' || !owner?.oldAddress || !was) return;
+        const at = owner.oldAddress;
+        oldPass.walkSubtree(op.node, (tail, rel, value, step) => {
+          const run = live.runOf(value, undefined, undefined, rel, step);
+          if (!run) return;
+          if (!oldPass.names(run, step)) dangling = true;
+          let o: Node | undefined = was;
+          for (const j of tail) o = o?.children?.[j];
+          put(at, ReplaceKey, { pos, sites: [{ value, run, step, expected: valueAtPath(o, rel) }] });
+        });
+        return;
+      }
+      restored(work, d, (node, origin, at, draft) => {
         oldPass.walkNode(
           node,
           (rel, value, step) => {
@@ -500,7 +506,8 @@ function restoringSets(
         // dangled in the old root is written by the inverse (made content), and needs `allowDangling`
         node.children?.forEach((c, i) => {
           if (c.id !== undefined) return;
-          const was = origin.children?.[i];
+          // by lineage where the draft read its children (an index op may have moved them), else by place
+          const was = draft?.kids ? work.oldSelf(draft.kids[i]) : origin.children?.[i];
           oldPass.walkSubtree(c, (tail, rel, value, step) => {
             const run = live.runOf(value, undefined, undefined, rel, step);
             if (!run) return;
@@ -524,8 +531,7 @@ function restoringSets(
         if (h.made || !h.origin || h.byOp?.has(key)) continue;
         // a node without an address (an anonymous child: a data form's args) is set back by a replace of its nearest
         // ancestor that has one, with that ancestor as the old root has it
-        let owner: Draft | undefined = h;
-        while (owner && !owner.oldAddress) owner = owner.parent;
+        const owner = work.oldOwner(h);
         if (!owner?.oldAddress || owner.made) continue;
         let set = seen.get(h);
         if (!set) seen.set(h, (set = new Set()));

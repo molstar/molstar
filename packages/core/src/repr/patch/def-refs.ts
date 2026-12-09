@@ -118,7 +118,9 @@ export class DefRefs {
   bodyMove(op: Op): boolean {
     if (op.op !== 'move' || !Array.isArray(op.at)) return false;
     let dr: Draft | undefined = this.work.root.draft;
-    for (let i = 0; i < op.at.length - 2; i++) {
+    // with `child`, `at` is the moved node's parent
+    const parent = op.child !== undefined ? op.at.length : op.at.length - 1;
+    for (let i = 0; i < parent - 1; i++) {
       dr = this.work.kid(dr, op.at[i]);
       if (!dr) return false;
       if (dr.kind === this.d.def) return true;
