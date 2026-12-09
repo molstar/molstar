@@ -24,10 +24,14 @@ const BoundMs: Record<'readForms' | 'parseSexpr', Record<AtomsDialect, number>> 
   readForms: { typed: 460, strings: 300 },
   parseSexpr: { typed: 550, strings: 400 },
 };
-/** Times `JsonCodec.decode` of the same tree a reading may take, with room for a busy machine. */
+/**
+ * Times `JsonCodec.decode` of the same tree a reading may take: on the reference machine 1.2 and 1.0 (`readForms`), 1.5
+ * and 1.4 (`parseSexpr`), with a fourth or more of room; a reader at its rate before the char-code reading took 1.9 to
+ * 2.3.
+ */
 const Ratio: Record<'readForms' | 'parseSexpr', Record<AtomsDialect, number>> = {
-  readForms: { typed: 2.6, strings: 2.6 },
-  parseSexpr: { typed: 2.9, strings: 3.0 },
+  readForms: { typed: 1.55, strings: 1.3 },
+  parseSexpr: { typed: 1.9, strings: 1.8 },
 };
 
 describe('repr/codec: the S-expression reader at its rate', () => {
