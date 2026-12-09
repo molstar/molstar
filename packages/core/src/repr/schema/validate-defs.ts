@@ -56,8 +56,10 @@ export interface Body {
 export interface DefsChecker {
   /** A def node's parameters and body (its own params and parent rule are the checker's). */
   def(n: Node): void;
-  /** A def's parameters, as data. */
-  parameters(n: Node): void;
+  /** A def's parameters, as data; true when they alone place past the bound (said at the key). */
+  parameters(n: Node): boolean;
+  /** A def's own values (all its params, its custom data) against the bound, said at the def. */
+  values(n: Node): void;
   /** A use: read as its def root's kind, its arguments, its overrides. */
   use(n: Node, parent: string | undefined, spec: KindSpec): void;
   /** A body root's exposed names. */
@@ -160,19 +162,32 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     return false;
   }
 
-  function def(n: Node) {
-    // the def's own values as expansion counts them: all its params (its parameters among them) and its custom data
-    // (_spec/schema.md "Definitions", Placed values are bounded)
-    if (!parameters(n)) {
+  /**
+   * A def's own values as expansion counts them before keying it: all its params (its parameters among them) and its
+   * custom data (_spec/schema.md "Definitions", Placed values are bounded); once a def, read at it and at each use.
+   */
+  const ownCounts = new WeakMap<Node, boolean>();
+  function ownPast(n: Node): boolean {
+    let past = ownCounts.get(n);
+    if (past === undefined) {
       const reading = recordReading(lang);
       const own = (n.params ? paramsNodes(n, reading) : 0) + (n.custom ? slotsNodes(n.custom, reading) : 0);
-      if (own > maxNodesOf(d))
-        c.report(
-          'repr.schema.def.nodes',
-          'Its parameters and its other values place more values (nodes, list items, record fields) than the bound',
-          `at most ${maxNodesOf(d)}`,
-        );
+      ownCounts.set(n, (past = own > maxNodesOf(d)));
     }
+    return past;
+  }
+
+  function values(n: Node) {
+    if (ownPast(n))
+      c.report(
+        'repr.schema.def.nodes',
+        'Its parameters and its other values place more values (nodes, list items, record fields) than the bound',
+        `at most ${maxNodesOf(d)}`,
+      );
+  }
+
+  function def(n: Node) {
+    if (!parameters(n)) values(n);
     const kids = n.children ?? [];
     if (!bodyOf(n))
       c.report('repr.schema.def.body', 'A definition holds one body root, with an id', undefined, 'children');
@@ -642,7 +657,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     });
   }
 
-  return { def, parameters, use, exposes, hole, scan, relativeRef, kindOf };
+  return { def, parameters, values, use, exposes, hole, scan, relativeRef, kindOf };
 }
 
 /**

@@ -295,6 +295,7 @@ export function recordKindCases(): PatchCase[] {
           group('h'),
         ),
       ),
+      ...boundCases(R, name),
       ok(
         'a ref argument is followed through a move',
         tree(),
@@ -447,4 +448,50 @@ export function recordKindCases(): PatchCase[] {
     );
   }
   return cases;
+}
+
+/** A language of the cases with a bound of 20 placed values. */
+const Bounded: ApplyOptions = {
+  language: { ...PatchRecordsLanguage, definitions: { ...PatchRecordsLanguage.definitions!, maxNodes: 20 } },
+};
+
+/**
+ * A def's own values bounded again when a change writes its params or its custom data (the parameters' 2, a and its
+ * type, beside them): another param and a custom key past the bound, and parameters under it alone, over it with the
+ * rest.
+ */
+function boundCases(R: Spell, name: (s: string) => string): PatchCase[] {
+  const items = (k: number) => Array.from({ length: k }, (_, i) => i);
+  const def = (params: P, extra: P = {}) => nd('def', 'm', { params: R(params), ...extra }, group('r'));
+  const one = { a: R({ type: 'number' }) };
+  const tree = (extra: P = {}) => doc([def(one, extra)], group('h'));
+  const no = (n: string, root: Node, ops: Op[]): PatchCase => ({
+    name: name(n),
+    root,
+    patch: { ops },
+    options: Bounded,
+    expect: { ok: false, codes: ['repr.schema.def.nodes'] },
+  });
+  const six: P = {};
+  for (const k of ['a', 'b', 'c', 'd', 'e', 'f']) six[k] = R({ type: 'number' });
+  return [
+    {
+      name: name('a def’s other param set within the bound'),
+      root: tree(),
+      patch: { ops: [{ op: 'set', at: ['defs', 'm'], key: 'ext:big', value: items(10) }] },
+      options: Bounded,
+      expect: { ok: true, root: tree({ 'ext:big': items(10) }), codes: [] },
+    },
+    no('a def’s other param set past the bound is refused', tree(), [
+      { op: 'set', at: ['defs', 'm'], key: 'ext:big', value: items(20) },
+    ]),
+    no('a def’s custom data set past the bound is refused', tree(), [
+      { op: 'set', at: ['defs', 'm'], key: 'note', where: 'custom', value: items(20) },
+    ]),
+    no(
+      'a def’s parameters set under the bound alone, past it with its other values, are refused',
+      tree({ 'ext:big': items(10) }),
+      [{ op: 'set', at: ['defs', 'm'], key: 'params', value: R(six) }],
+    ),
+  ];
 }

@@ -80,8 +80,16 @@ export function validateChanges(
         }),
       );
     }
+    // the defs whose params or custom data changed: their own values bounded again, as expansion counts them
+    const bounded = new Map<string, { readonly at: Located; readonly address: readonly string[]; said: boolean }>();
     for (const change of changes.params) {
-      if (change.where !== 'params' || inMade(change.at)) continue;
+      if (inMade(change.at)) continue;
+      if (defs) {
+        const at = locate(root, change.at);
+        const k = addressKey(change.at);
+        if (at?.node.kind === d!.def && !bounded.has(k)) bounded.set(k, { at, address: change.at, said: false });
+      }
+      if (change.where !== 'params') continue;
       const at = locate(root, change.at);
       const spec = at && own(language.kinds, at.node.kind);
       if (!at || !spec) continue; // an extension's kind: its params are not checked
@@ -95,7 +103,11 @@ export function validateChanges(
         (at.node.kind === d?.def && k === d.keys.parameters) || (body?.root === at.node && k === d?.keys.exposes);
       if (change.keys.some(role))
         c.at(at.path, change.at, () =>
-          within(change.at, () => (at.node.kind === d!.def ? defs!.parameters(at.node) : defs!.exposes(at.node))),
+          within(change.at, () => {
+            if (at.node.kind !== d!.def) return defs!.exposes(at.node);
+            // the parameters past the bound alone are said at their key, the def's values then not again
+            if (defs!.parameters(at.node)) bounded.get(addressKey(change.at))!.said = true;
+          }),
         );
       c.at([...at.path, 'params'], change.at, () =>
         within(change.at, () => {
@@ -120,6 +132,8 @@ export function validateChanges(
         }),
       );
     }
+    for (const { at, address, said } of bounded.values())
+      if (!said) c.at(at.path, address, () => within(address, () => defs!.values(at.node)));
     for (const { to } of changes.moved) {
       if (inMade(to)) continue;
       const at = locate(root, to);
