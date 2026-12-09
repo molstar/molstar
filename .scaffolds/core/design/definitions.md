@@ -37,7 +37,7 @@ patches edit only what is written (R10, R11).
     readonly exposed: string;      // the address step naming an exposed node, (<exposed> <name>): a step only
     readonly keys: DefinitionKeys;
     readonly maxNesting?: number;  // the default bound on nested uses, else 32 (D4)
-    readonly maxNodes?: number;    // the default bound on placed nodes, else 10^7 (D4)
+    readonly maxNodes?: number;    // the default bound on placed values, else 10^7 (D4)
   }
   export interface DefinitionKeys {
     readonly parameters: string;   // on a def: a record from a name to a ParamSpec as data
@@ -66,7 +66,8 @@ patches edit only what is written (R10, R11).
   forms are not such content (D2).
 - **The instance is the body root**: expanded, a use is replaced by its def's body root (its kind, params and
   children), carrying the use's id at the use's place; the root's children keep their ids. Its params are the body
-  root's overlaid by the use's own params other than the definition keys, the use's winning; its remarks are the body
+  root's overlaid by the use's own params other than the definition keys, the use's winning; its custom data the
+  body root's overlaid by the use's the same way, the use's winning on a key both hold; its remarks are the body
   root's, then the use's (after them, at their anchors); the derived hash follows both. Its holes filled and the
   use's `set` applied (D4). A chain is a body root that is itself a use: its instance is the inner def's root, so the
   outer instance's surface holds the inner root's params. The use's own params stay as written, never normalized by
@@ -77,7 +78,7 @@ patches edit only what is written (R10, R11).
   def is found nowhere (the tree holds none and no resolver answers) is `repr.schema.def.unresolved`, a warning: its
   parent rule, params and arguments are not checked; its `set`'s shape, holes and outward refs are. A param the
   chain's roots write is not required of the use. A def that only reaches a cycle is said once, at a use outside every
-  body. Validation counts each def's and each use's placed nodes (as `expand` counts them, D4) against `maxNodes`:
+  body. Validation counts each def's and each use's placed values (as `expand` counts them, D4) against `maxNodes`:
   past it is `repr.schema.def.nodes`, an error; the whole derived tree is `expand`'s to bound.
 - **The instance skeleton** (internal, `repr/schema`): a def's body as written, its chain followed, its inner uses'
   `set`s dry-run over ids (inserts, removes, moves, renames), holes left unfilled. `schema` declares the ops' shapes
@@ -162,7 +163,7 @@ patches edit only what is written (R10, R11).
 // @molstar/core/repr/def
 export interface ExpandOptions {
   readonly maxNesting?: number;     // default: language.definitions.maxNesting, else 32
-  readonly maxNodes?: number;       // placed nodes; default: language.definitions.maxNodes, else 10^7
+  readonly maxNodes?: number;       // placed values; default: language.definitions.maxNodes, else 10^7
   readonly resolve?: DefResolver;   // defs outside the tree (repr/schema's); absent: the tree's only
   readonly cache?: ExpandCache;     // instances kept across calls; absent: within the call
   readonly languages?: (id: string) => Language | undefined;
@@ -170,7 +171,7 @@ export interface ExpandOptions {
 export interface Expansion {
   readonly root?: Node;             // absent only past a bound (nesting, nodes, depth) or on a cycle
   readonly issues: readonly Issue[];
-  readonly nodes: number;           // placed nodes
+  readonly nodes: number;           // placed values
   readonly exposed: ReadonlyMap<string, Address>;  // an outside (<exposed> n) ref, by its resolved absolute text, to its id path
 }
 export function expand(language: Language, root: Node, options?: ExpandOptions): Expansion;
@@ -190,12 +191,14 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
   the table covers outside refs only. `expand` never rewrites a ref: the derived tree keeps refs as written, and the table maps them.
 - **A `set` applied**: op by op, through a skip mode of the patch work: an op whose target is gone from the body is
   `repr.def.set`, a warning, and skipped; no validation or link integrity runs (`repr.def.ref` covers the refs).
-- **Bounded**, before anything is built: nested uses to `maxNesting` (`repr.def.nesting`); the **placed nodes** (what a
-  caller walks: a shared instance counts at every place, a node in a slot and an id-less node too) to `maxNodes`
-  (`repr.def.nodes`), computed by multiplying per-key sizes along the uses; a derived depth past `MaxDepth` (512)
+- **Bounded**, as each instance is built and before its arguments are keyed: nested uses to `maxNesting`
+  (`repr.def.nesting`); the **placed values** (what a caller walks: each node, list item and record field, a shared
+  instance counted at every place, a node in a slot and an id-less node too) to `maxNodes` (`repr.def.nodes`), computed
+  by multiplying per-key sizes along the uses. An argument is counted before it is hashed, so hashing never walks past
+  the bound; a wide list or record trips it as many nodes do, since a caller walks either; a derived depth past `MaxDepth` (512)
   `repr.def.depth`; a cycle of definitions `repr.def.cycle`. Both bounds are options of each call, with a default the
   language sets, never a codec's. Past either, or on a cycle, the issues and no derived tree, never a truncation
-  (§bounded-work). Distinct nodes are not bounded apart: they are never more than the placed ones.
+  (§bounded-work). Distinct nodes are not bounded apart: they are never more than the placed values.
 - **The expanded hash**, a cache key only, never stored or pinned: H(the def's revision as written, the expanded hashes
   of the defs its uses name, in the order of those uses' addresses), a Merkle combination costing O(defs + uses). By
   revision, so a remark-only edit of a def is served fresh. A resolver's hash is opaque and namespaced apart, so it
@@ -246,7 +249,8 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
 - **`(<exposed> <name>)`**: an address step, its kind the language's (`definitions.exposed`); `repr` provides its
   resolver (`exposedResolver(language, resolve?)`, `repr/schema`, for `SelectOptions.resolvers`) for selection over
   the written tree. It resolves on a use, or on a node holding one use in a slot (`/host/(<exposed> tip)`); a use
-  holding another use in a `with` slot is itself the one. It returns `{ kind: 'other', type: 'exposed', value }`, the value the targets it reaches
+  holding another use in a `with` slot is itself the one. A use held in a slot gets no entry in `Expansion.exposed`:
+  its instance has no id path of its own a ref could be mapped to without naming another node. It returns `{ kind: 'other', type: 'exposed', value }`, the value the targets it reaches
   (`ExposedTarget`: the use and the path inside its instance, read by name sites), so a step
   after it is `repr.tree.address.resolver` (a matched use whose def has no instance, by a cycle or a bound, is
   `repr.schema.def.surface`); its skeletons and the def resolver's answers are kept per tree root for the resolver
@@ -314,7 +318,7 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
 |---|---|---|---|
 | `Language.definitions` | absent (no definitions) | a language opts in, naming its kinds, forms and keys | fixed words in core: a language's words in the tree |
 | `ExpandOptions.maxNesting` (`DefinitionsSpec.maxNesting`) | 32 | nested templates are shallow (3 to 4 deep) | `MaxDepth` (512): a cycle found late |
-| `ExpandOptions.maxNodes` (`DefinitionsSpec.maxNodes`) | 10^7 placed nodes (the authors, 2026-12-08: "Agree, maxNodes 10^7") | a hundred times a large written document; per-copy data is columns, never uses | 10^6: ten times a realistic document |
+| `ExpandOptions.maxNodes` (`DefinitionsSpec.maxNodes`) | 10^7 placed values: nodes, list items, record fields (the authors, 2026-12-08: "Agree, maxNodes 10^7"; 2026-12-09: values counted, "Agree all four") | a hundred times a large written document; per-copy data is columns, never uses | 10^6: ten times a realistic document |
 | The def resolver (`ValidateOptions.resolve`, `ExpandOptions.resolve`) | absent: defs in the tree only | a library is the host's | a global registry: state outside the call |
 | `ExpandOptions.cache` | absent: shared within the call | the caller holds what outlives a call | a module cache: leaks |
 | `exposes` | absent: the root only (its params and children) | a def's inner body can change | the whole body exposed: brittle |
