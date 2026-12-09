@@ -60,7 +60,7 @@ import {
 import { isAtomObject } from '../tree/values.js';
 import { type Entry, type ExpandCache, Instances } from './cache.js';
 import { type DefCode, DefIssues } from './issues.js';
-import { absoluteArgs, type Filling, fillHoles, heightOf, usesIn, valueHash } from './values.js';
+import { absoluteArgs, type Filling, fillHoles, heightOf, usesIn, valueHash, withoutKey } from './values.js';
 
 export interface ExpandOptions {
   /** The bound on nested uses; default the language's (`DefinitionsSpec.maxNesting`), else 32. */
@@ -823,12 +823,4 @@ class Expander {
   private combine(parts: readonly string[]): string {
     return hashNode({ kind: 'key', params: { p: parts } });
   }
-}
-
-/** A node without one param (the instance drops a body root's `exposes`). */
-function withoutKey(n: Node, key: string): Node {
-  if (!n.params || own(n.params, key) === undefined) return n;
-  const { [key]: _, ...params } = n.params;
-  const { params: __, ...rest } = n;
-  return Object.keys(params).length ? { ...rest, params } : rest;
 }
