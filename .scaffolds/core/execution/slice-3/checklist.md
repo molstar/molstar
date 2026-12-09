@@ -1,0 +1,21 @@
+# Checklist: slice-3
+
+<!-- Stage 0: the designs settled -->
+- [ ] GATE 0: the plan's questions answered; [heads](drafts/heads.md), [record-kinds](drafts/record-kinds.md) and [child-places](drafts/child-places.md) agreed into `design/` (the authors' words in the tick's commit)
+- [ ] the designs' independent review against `repr`'s spec and code, its findings settled in the designs
+
+<!-- Stage 1: the blocking needs -->
+- [ ] **HEADS** (strong) dotted namespaces and operator data forms: the pattern, the closed list, every codec and the address reader, the language check, conformance cases, the spec
+- [ ] **RECORDS** (strong, beside HEADS) the record kind read at `parameters`, `with` and `exposes` by every pass; definitions conformance cases in both spellings; the spec
+- [ ] GATE 1: the checks at every merge; both reviews closed; the spec read against H1, H2 and G1 by a fresh agent, its fixes a lane of their own; the three needs reported with the branch and commits
+
+<!-- Stage 2: child places -->
+- [ ] **PLACES** (strong) insert, remove and move by index; `diff` among id-less children, bounded; the classes; `merge3`'s child list as one key; conformance cases and the laws' generators; the spec
+- [ ] GATE 2: the checks; PLACES's review closed; the spec read against P1–P4 by a fresh agent, its fixes a lane of their own
+
+<!-- Last stage: measure, finalize -->
+- [ ] **the measurements** the plan's rows at full size against their budgets
+- [ ] the spec read whole against the designs; `designs-in-specs` with none pending (SPECREAD)
+- [ ] GATE: last (the workspace's quick and medium lanes, core's heavy lane, `tsc -b`, lint, format, the workspace check and every instance check)
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the gate;
+      the record; `state.md`'s closing line; the PR message drafted for the authors

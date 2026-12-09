@@ -30,4 +30,6 @@ Needs R1–R11 are built.
 
 ## Next
 
-None planned: the authors' next ask.
+`slice-3` (its plan in `execution/slice-3/`): R12–R15, the needs a language's design pass found against `repr`'s
+code: dotted namespaces and operator data forms, record kinds in definitions, then insert, remove and move by index
+among id-less siblings. At Gate 0: three drafts and ten questions for the authors.
