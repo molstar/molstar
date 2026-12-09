@@ -9,9 +9,17 @@
 // checks it and the declarations of the keys, and one reader reads the keys.
 
 import { describe, expect, it } from 'vitest';
-import { address, type Issue, type Node } from '../../tree/index.js';
+import {
+  address,
+  hashNode,
+  type Issue,
+  isAddressAtom,
+  type Node,
+  type Value,
+  type ValueRecord,
+} from '../../tree/index.js';
 import { keyRecord, paramSpecOf } from '../definitions.js';
-import { checkLanguage, type Language, validate } from '../index.js';
+import { checkLanguage, type Language, normalize, validate, validateChanges } from '../index.js';
 import { doc, fields, hole, Lab, n, NodeLab, RecLab, set, use } from './defs-fixtures.js';
 
 const misfits = (l: Language) => checkLanguage(l).filter((i) => i.code === 'repr.schema.language.definitions').length;
@@ -272,5 +280,62 @@ describe('repr/schema: validation reads a record-kind node as the record of its 
     ]);
     expect(tip(fields({ tip: address('./c/d'), off: address('./c/x') }))).toEqual([]);
     expect(tip(n('group', undefined, { tip: address('./c/d') }))).toEqual([`repr.schema.param.type ${E}`, S]);
+  });
+});
+
+describe('repr/schema: normalization and change validation of a record-kind node', () => {
+  const body = (exposes: Value) =>
+    n('group', 'b', { exposes }, n('group', 'c', undefined, n('leaf', 'd', { radius: 1 })));
+  const tree = (exposes: Value) => doc([n('def', 'g', undefined, body(exposes))]);
+
+  it("normalizes a body root's exposed names in a record-kind node, the node kept as written", () => {
+    const out = normalize(RecLab, tree(fields({ tip: './c/d' })));
+    const ex = out.children![0].children![0].children![0].params!.exposes as Node;
+    expect(ex.kind).toBe('fields');
+    expect(isAddressAtom(ex.params!.tip)).toBe(true);
+    // the record-kind node's remarks are its own, kept
+    const remarked = { ...fields({ tip: './c/d' }), remarks: [{ text: 'mine' }] } as Node;
+    const kept = normalize(RecLab, tree(remarked)).children![0].children![0].children![0].params!.exposes as Node;
+    expect(kept.remarks).toEqual([{ text: 'mine' }]);
+    // normalized once, the tree comes back as it is
+    expect(normalize(RecLab, out)).toBe(out);
+    // the record spelling as before; the two spellings are two values with two hashes
+    const asRecord = normalize(RecLab, tree({ tip: './c/d' }));
+    expect(isAddressAtom((asRecord.children![0].children![0].children![0].params!.exposes as ValueRecord).tip)).toBe(
+      true,
+    );
+    expect(hashNode(asRecord)).not.toBe(hashNode(out));
+    // a malformed one is left as written
+    const other = n('group', undefined, { tip: './c/d' });
+    expect(normalize(RecLab, tree(other)).children![0].children![0].children![0].params!.exposes).toBe(other);
+  });
+
+  const none = { made: [], params: [], children: [], removed: [], moved: [] };
+  const changed = (at: string[], key: string) => ({ ...none, params: [{ at, keys: [key], where: 'params' as const }] });
+
+  it("checks a def's changed parameters, a use's changed arguments and a body root's changed names by their role", () => {
+    const leaf = (params: Value, w: Value, exposes: Value) =>
+      doc(
+        [n('def', 'l', { params }, n('leaf', 'x', { radius: hole('r'), exposes }))],
+        n('group', 'h', undefined, use('u', 'l', { with: w })),
+      );
+    const P = fields({ r: fields({ type: 'number', min: 0, required: true }) });
+    const ok = leaf(P, fields({ r: 1 }), fields({ me: address('.') }));
+    expect(validate(RecLab, ok)).toEqual([]);
+    const v = (t: Node, at: string[], key: string) =>
+      validateChanges(RecLab, t, changed(at, key)).map((i) => `${i.code} ${(i.path ?? []).join('.')}`);
+    expect(v(ok, ['defs', 'l'], 'params')).toEqual([]);
+    expect(
+      v(leaf(fields({ r: fields({ type: 'nope' }) }), fields({ r: 1 }), undefined as never), ['defs', 'l'], 'params'),
+    ).toEqual(['repr.schema.def.parameter children.0.children.0.params.params.params.r']);
+    expect(v(leaf(n('group', undefined, {}), fields({ r: 1 }), undefined as never), ['defs', 'l'], 'params')).toEqual([
+      'repr.schema.def.parameter children.0.children.0.params.params',
+    ]);
+    expect(v(leaf(P, fields({ r: -1 }), undefined as never), ['h', 'u'], 'with')).toEqual([
+      'repr.schema.param.range children.1.children.0.params.with.params.r',
+    ]);
+    expect(v(leaf(P, fields({ r: 1 }), fields({ me: address('../x') })), ['defs', 'l', 'x'], 'exposes')).toEqual([
+      'repr.schema.def.outward children.0.children.0.children.0.params.exposes.params.me',
+    ]);
   });
 });

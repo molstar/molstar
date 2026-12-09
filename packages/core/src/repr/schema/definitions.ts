@@ -285,6 +285,23 @@ export const recordAt = (language: Language, n: Node, key: string): ValueRecord 
   return r === undefined || r === 'malformed' ? undefined : r.record;
 };
 
+/** How the placed-value counts read the keys of definitions in a language with a record kind (`recordReading`). */
+export interface RecordReading {
+  readonly language: Language;
+  readonly d: DefinitionsSpec;
+}
+
+const Readings = new WeakMap<Language, RecordReading>();
+
+/** A language's record reading, one object a language; undefined when it names no record kind (nothing to read). */
+export function recordReading(language: Language): RecordReading | undefined {
+  const d = language.definitions;
+  if (d?.recordKind === undefined) return undefined;
+  let r = Readings.get(language);
+  if (!r) Readings.set(language, (r = { language, d }));
+  return r;
+}
+
 /**
  * A value read as data: every symbol its name (the `typed` dialect reads bare words as symbols), and a node of the
  * record kind its params' record (every record position of a type, `asRecord`), but in a `default`.

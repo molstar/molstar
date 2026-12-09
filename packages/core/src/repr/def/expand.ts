@@ -23,11 +23,14 @@ import {
   maxNodesOf,
   nameOf,
   parametersOf,
+  type RecordReading,
+  recordAt,
+  recordReading,
   type ResolvedDef,
 } from '../schema/definitions.js';
 import type { Language } from '../schema/index.js';
 import { normalizeShared } from '../schema/normalize.js';
-import { placedNodes, slotsNodes, valueNodes } from '../schema/placed.js';
+import { paramsNodes, placedNodes, slotsNodes, valueNodes } from '../schema/placed.js';
 import { readIdOps } from '../schema/ops.js';
 import {
   type DefLookup,
@@ -44,7 +47,6 @@ import {
   isAddressAtom,
   isColumn,
   isNode,
-  isRecord,
   issueOf,
   MaxDepth,
   type Node,
@@ -153,6 +155,8 @@ function asWritten(root: Node, maxNodes: number): Expansion {
 class Expander {
   private readonly maxNesting: number;
   private readonly maxNodes: number;
+  /** How the placed values read a record-kind node at a key of definitions (none without a record kind). */
+  private readonly reading: RecordReading | undefined;
   private readonly sk: Skeletons;
   private readonly instances: Instances;
   private readonly lookup: ((a: Address) => ResolvedDef | undefined) | undefined;
@@ -186,6 +190,7 @@ class Expander {
   ) {
     this.maxNesting = options.maxNesting ?? maxNestingOf(d);
     this.maxNodes = options.maxNodes ?? maxNodesOf(d);
+    this.reading = recordReading(language);
     if (options.resolve) {
       // call-stable: one answer an address
       const memo = new Map<string, ResolvedDef | undefined>();
@@ -210,7 +215,7 @@ class Expander {
   run(): Expansion {
     try {
       const derived = this.place(this.root, [], false, []);
-      const nodes = placedNodes(derived);
+      const nodes = placedNodes(derived, this.reading);
       if (nodes > this.maxNodes)
         throw new Stop(
           'repr.def.nodes',
@@ -428,10 +433,12 @@ class Expander {
     this.level++;
     try {
       if (this.level > this.maxNesting) throw new Stop('repr.def.nesting', `Uses nest past ${this.maxNesting}`, where);
-      const w = use.params ? own(use.params, this.d.keys.with) : undefined;
+      // the arguments read by the one reader: a node of the record kind as its params' record, so uses writing either
+      // spelling share a key (_spec/definitions.md "Expansion", Shared)
+      const w = recordAt(this.language, use, this.d.keys.with);
       // the arguments' values counted before they are made absolute or keyed (absolute, they place the same values): a
       // refusal never hashes what it refuses
-      const argNodes = isRecord(w) ? slotsNodes(w) : 0;
+      const argNodes = w ? slotsNodes(w, this.reading) : 0;
       if (argNodes > this.maxNodes)
         throw new Stop(
           'repr.def.nodes',
@@ -439,11 +446,11 @@ class Expander {
           where,
           argNodes,
         );
-      const args = isRecord(w) ? absoluteArgs(w, inBody ? undefined : holder) : {};
+      const args = w ? absoluteArgs(w, inBody ? undefined : holder) : {};
       const s = use.params ? own(use.params, this.d.keys.set) : undefined;
       const set = isNode(s) ? s : undefined;
       // its overrides' values too: keyed by revision and read by the patch work at every place, so never past the cap
-      const setNodes = set ? placedNodes(set) : 0;
+      const setNodes = set ? placedNodes(set, this.reading) : 0;
       if (setNodes > this.maxNodes)
         throw new Stop(
           'repr.def.nodes',
@@ -511,7 +518,7 @@ class Expander {
       let skeleton = bare;
       const rootOps: Node[] = [];
       if (set) ({ inst, skeleton } = this.override(inst, set, bare, where, rootOps));
-      const placed = placedNodes(inst);
+      const placed = placedNodes(inst, this.reading);
       if (placed > this.maxNodes)
         throw new Stop(
           'repr.def.nodes',
@@ -785,9 +792,10 @@ class Expander {
     let body = 0;
     for (const c of def.children ?? []) {
       const x = c.params ? own(c.params, exposes) : undefined;
-      body += placedNodes(c) - (x === undefined ? 0 : valueNodes(x));
+      body += placedNodes(c, this.reading) - (x === undefined ? 0 : valueNodes(x, this.reading));
     }
-    const values = (def.params ? slotsNodes(def.params) : 0) + (def.custom ? slotsNodes(def.custom) : 0);
+    const values =
+      (def.params ? paramsNodes(def, this.reading) : 0) + (def.custom ? slotsNodes(def.custom, this.reading) : 0);
     for (const [count, what] of [
       [body, "A definition's body places"],
       [values, "A definition's parameters place"],
