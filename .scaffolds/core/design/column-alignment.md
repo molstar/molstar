@@ -56,7 +56,7 @@ document read from an aligned buffer gives every column as a view: no copy, what
   (`buffer === input.buffer`) when the input starts aligned, except a float column holding a NaN (copied to make it
   canonical) and on a big-endian host (swapped); a case of a column after an odd number of bytes for every
   element type.
-- The spec's codecs.md › Codecs: the CBOR bullet's block (a spare given to `aligned`) and the view rule.
+- The spec's codecs.md › Codecs: the CBOR bullet's padding by self-describe tags and the view rule.
 - A medium test: a 10^6-row `float32` column decoded as a view (no copy) after odd-length content.
 
 ## Self-check
