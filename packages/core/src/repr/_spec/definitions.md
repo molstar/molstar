@@ -101,21 +101,24 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
   apart, as they are never more than the placed values. Why: a caller walks placed values, a wide list as surely as many
   nodes.
   - **Where the cap holds**: as each instance is built, so a refusal comes at the first instance past it. A use's
-    arguments are bounded on their own at the use, counted before they are keyed: a use whose arguments alone pass the
-    cap is refused, whether its body uses them or not, and a refusal never hashes what it refuses. Cycles and nesting
-    are refused before an instance is built, a parameter's default holding a use with the body. Why: what an instance
-    places is known once its holes are filled and its overrides applied; arguments are what a caller can make wide at no
-    cost of its own.
+    arguments and its overrides are bounded on their own at the use, counted before they are keyed: a use whose
+    arguments or overrides alone pass the cap is refused, whether its body uses them or not, and a refusal never hashes
+    what it refuses. Cycles and nesting are refused before an instance is built, a parameter's default holding a use
+    with the body. Why: what an instance places is known once its holes are filled and its overrides applied; arguments
+    and overrides are what a caller can make wide at no cost of its own.
   - **Read once an object**: a value held at many places (a shared instance, or an argument doubled on,
-    `:with (:x [(arg x) (arg x)])`) is counted, keyed, filled, normalized, placed, measured and judged once an object,
-    so a doubling of 2^n places costs its n distinct objects. The written tree's own hash is the exception: a def's
-    revision is its written text's, which a value shared in memory inside a def repeats at every place. Why: the bound
-    is read in the time of what it admits, never of what it refuses.
+    `:with (:x [(arg x) (arg x)])`) is counted, keyed, listed for its uses, filled, made absolute, normalized, sized by
+    the skeleton, placed, measured and judged once an object, so a doubling of 2^n places costs its n distinct objects.
+    Read by place: a use's `set`, keyed by its revision and its values read by the patch work at every place, after it
+    is counted (so never past the cap); and a def as written, by its revision (The expanded hash). Why: the bound is
+    read in the time of what it admits, never of what it refuses.
 - **The expanded hash** (a cache key only, never stored or pinned): H(the def's revision as written, then the expanded
   hashes of the defs its uses name, in its body then in its parameters' defaults, in the order written); a resolver's
   def by its own hash, namespaced apart. By revision, so a remark-only edit of a def is served fresh; Merkle, so an
-  inner def's edit moves every def that reaches it. Why: a def's written hash does not move when an inner def of its
-  chain does.
+  inner def's edit moves every def that reaches it. A def's revision is its written text's, so a value shared in memory
+  inside a def is hashed at every place it sits (and its body's nodes built so by the skeleton): the def as written,
+  read by place as the tree's own hash reads it, never an instance. Why: a def's written hash does not move when an
+  inner def of its chain does.
 - **Shared by inputs**: an instance is keyed by its def's expanded hash, its arguments' revision and its `set`'s, each
   with the expanded hashes of the defs the uses inside it name. Uses with equal keys share one instance below its root
   (a part no hole or override touches is the def's own object). Why: an instance keeps its refs as written and they stay
@@ -131,8 +134,11 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
   address, not a plain address of one node, relative inside a body, or relative with no holder), `repr.def.set` (an op
   skipped), `repr.def.ref` (a ref inside an instance that names no node of it or of the derived tree, leaves it, or
   steps through an exposed name: kept as written). Each instance is judged whole, after its `set`, by what it holds
-  alone, never by what was expanded before it. A warning is said once a cause, with its count and first places. Why: an
-  instance shared by its key says the same wherever it is placed, and a use's def has one reason it cannot be read.
+  alone, never by what was expanded before it. A warning is said once a cause, with its count and first places. An issue
+  is said at the nearest addressed node: a use at its address, a use held in a slot at its holder's, one under an
+  id-less node at its nearest addressed ancestor's; an issue inside an instance at the use outside every body that
+  places it. Why: an instance shared by its key says the same wherever it is placed, a use's def has one reason it
+  cannot be read, and a place a holder can name is one it can show.
 - **An unresolved use** is kept as written: the uses in its `with` and `set` are not placed.
 - **`usesOf(language, root, def, options?)`**: the uses a def's edit reaches: its uses (a use in a slot, an argument or
   an override by the addressed node holding it; a use with no address, under an id-less node, by its nearest addressed

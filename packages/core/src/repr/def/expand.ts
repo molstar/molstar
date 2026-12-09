@@ -9,8 +9,9 @@
 // override wins over an inner one and an override over its def. An instance is built once a key (its def's expanded
 // hash, its arguments' and its overrides') and shared below its root by every use with that key; the instance skeleton
 // (the one validation and the ref index read) finds cycles and nesting before an instance is built, and says where an
-// override's address leads, op by op, as the patch work applies the op. Placed values are summed over distinct objects,
-// and every value is read once an object, so what a caller would walk is bounded without walking it.
+// override's address leads, op by op, as the patch work applies the op. Placed values are summed over distinct objects
+// and values read once an object (a def's and a `set`'s written text aside: hashed by revision, the set counted first,
+// _spec/definitions.md "Expansion", Bounded), so what a caller would walk is bounded without walking it.
 
 import { OverrideWork } from '../patch/override.js';
 import {
@@ -25,6 +26,7 @@ import {
 } from '../schema/definitions.js';
 import type { Language } from '../schema/index.js';
 import { normalizeShared } from '../schema/normalize.js';
+import { placedNodes, slotsNodes } from '../schema/placed.js';
 import { readIdOps } from '../schema/ops.js';
 import {
   type DefLookup,
@@ -57,16 +59,7 @@ import {
 import { isAtomObject } from '../tree/values.js';
 import { type Entry, type ExpandCache, Instances } from './cache.js';
 import { type DefCode, DefIssues } from './issues.js';
-import {
-  absoluteArgs,
-  type Filling,
-  fillHoles,
-  heightOf,
-  placedNodes,
-  usesIn,
-  valueHash,
-  slotsNodes,
-} from './values.js';
+import { absoluteArgs, type Filling, fillHoles, heightOf, usesIn, valueHash } from './values.js';
 
 export interface ExpandOptions {
   /** The bound on nested uses; default the language's (`DefinitionsSpec.maxNesting`), else 32. */
@@ -268,19 +261,23 @@ class Expander {
     const params = n.params && (this.slots(n.params, inBody, here) as ValueRecord);
     let children = n.children;
     if (children) {
-      // a child with no address is placed once an object, as a node in a value is (inline: a tower of uses nests this
-      // MaxDepth deep)
+      // a child with no address is placed once an object, as a node in a value is; a loop, not a callback: a tower of
+      // uses nests this frame MaxDepth deep
       let memo: WeakMap<object, Value> | undefined;
-      const out = children.map((c) => {
-        if (at && c.id !== undefined) return this.place(c, [...at, c.id], inBody, here);
-        memo ??= this.slotMemo(inBody, here, reads);
-        const known = memo.get(c) as Node | undefined;
-        if (known) return known;
-        const placed = this.place(c, undefined, inBody, here, reads);
-        memo.set(c, placed);
-        return placed;
-      });
-      if (out.some((c, i) => c !== children![i])) children = out;
+      let out: Node[] | undefined;
+      for (let i = 0; i < children.length; i++) {
+        const c = children[i];
+        let p: Node;
+        if (at && c.id !== undefined) p = this.place(c, [...at, c.id], inBody, here);
+        else {
+          memo ??= this.slotMemo(inBody, here, reads);
+          p = (memo.get(c) as Node | undefined) ?? this.place(c, undefined, inBody, here, reads);
+          memo.set(c, p);
+        }
+        if (p !== c) out ??= children.slice(0, i);
+        out?.push(p);
+      }
+      if (out) children = out;
     }
     if (params === n.params && children === n.children) return n;
     return { ...n, ...(params ? { params } : {}), ...(children ? { children } : {}) };
@@ -433,6 +430,15 @@ class Expander {
       const args = isRecord(w) ? absoluteArgs(w, inBody ? undefined : holder) : {};
       const s = use.params ? own(use.params, this.d.keys.set) : undefined;
       const set = isNode(s) ? s : undefined;
+      // its overrides' values too: keyed by revision and read by the patch work at every place, so never past the cap
+      const setNodes = set ? placedNodes(set) : 0;
+      if (setNodes > this.maxNodes)
+        throw new Stop(
+          'repr.def.nodes',
+          `A use's overrides place more than ${this.maxNodes} values (nodes, list items, record fields)`,
+          where,
+          setNodes,
+        );
       // a map key, never stored: the three parts side by side
       const key = `${this.defHash(found.def, found.address)} ${this.argsKey(args)} ${set ? this.valueKey(set) : ''}`;
       // a hit was built with no cycle and the same defs (its key holds their expanded hashes): only the call's bounds

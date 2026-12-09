@@ -154,9 +154,10 @@ const NoUses: readonly Node[] = [];
 const UsesMemo = new WeakMap<DefinitionsSpec, WeakMap<object, readonly Node[]>>();
 
 /**
- * The uses a value holds, in the order written: a use itself (its arguments' and overrides' uses after it), and those in
- * a node's params, custom data and children, through lists and records; a def node's are its own. Read once an object,
- * so a value holding one list at many places costs its distinct objects.
+ * The distinct uses a value holds, in the order first written: a use itself (its arguments' and overrides' uses after
+ * it), and those in a node's params, custom data and children, through lists and records; a def node's are its own.
+ * Read once an object and each use once, so a value holding one list (or one use) at many places costs its distinct
+ * objects and its list is no longer than its distinct uses.
  */
 export function usesIn(d: DefinitionsSpec, v: Value | undefined): readonly Node[] {
   if (v === null || v === undefined || typeof v !== 'object' || isAtomObject(v) || isColumn(v)) return NoUses;
@@ -164,12 +165,25 @@ export function usesIn(d: DefinitionsSpec, v: Value | undefined): readonly Node[
   if (!memo) UsesMemo.set(d, (memo = new WeakMap()));
   const known = memo.get(v);
   if (known) return known;
-  let out: Node[] | undefined;
+  // the first non-empty part kept as it is; a second one merged by a set (never spread: a part may be long)
   let only: readonly Node[] = NoUses;
+  let out: Node[] | undefined;
+  let seen: Set<Node> | undefined;
   const add = (xs: readonly Node[]) => {
-    if (!xs.length) return;
-    if (!out && !only.length) only = xs;
-    else (out ??= [...only]).push(...xs);
+    if (!xs.length || xs === only) return;
+    if (!out && !only.length) {
+      only = xs;
+      return;
+    }
+    if (!out) {
+      out = only.slice();
+      seen = new Set(only);
+    }
+    for (const x of xs)
+      if (!seen!.has(x)) {
+        seen!.add(x);
+        out.push(x);
+      }
   };
   if (Array.isArray(v)) for (const x of v) add(usesIn(d, x));
   else if (isNode(v)) {
@@ -213,52 +227,6 @@ export function valueHash(v: Value): string {
 }
 
 const combine = (parts: readonly string[]) => hashNode({ kind: 'k', params: { p: parts } });
-
-/** The values a list or record places, by object. */
-const Sizes = new WeakMap<object, number>();
-
-/**
- * The values placed at a node (_spec/definitions.md "Expansion", Bounded): itself, the values in its params, its custom
- * data and its args, read alike (a node in them, an id-less node, a data form, each list item and record field), and
- * its children's, a shared subtree counted at every place it sits. Summed over the distinct objects, each once, so a
- * doubling of shared instances costs its distinct nodes.
- */
-export function placedNodes(n: Node): number {
-  const known = Sizes.get(n);
-  if (known !== undefined) return known;
-  let s = 1 + (n.params ? slotsNodes(n.params) : 0) + (n.custom ? slotsNodes(n.custom) : 0);
-  if (n.args) for (const x of n.args) s += valueNodes(x);
-  for (const c of n.children ?? []) s += placedNodes(c);
-  Sizes.set(n, s);
-  return s;
-}
-
-/**
- * The values placed in a record of slots (a node's params or custom data, a use's arguments): its fields' values, not
- * the fields.
- */
-export function slotsNodes(r: ValueRecord): number {
-  let s = 0;
-  for (const k of Object.keys(r)) if (r[k] !== undefined) s += valueNodes(r[k]);
-  return s;
-}
-
-/**
- * The values a value places, by object: a node as `placedNodes` counts it; a list each item, a record each field (one,
- * or a node's count), and what they hold; a scalar in a slot is its holder's.
- */
-export function valueNodes(v: Value): number {
-  if (v === null || typeof v !== 'object' || isAtomObject(v) || isColumn(v)) return 0;
-  if (isNode(v)) return placedNodes(v);
-  const known = Sizes.get(v);
-  if (known !== undefined) return known;
-  let s = 0;
-  const item = (x: Value) => (isNode(x) ? placedNodes(x) : 1 + valueNodes(x));
-  if (Array.isArray(v)) for (const x of v) s += item(x);
-  else for (const x of Object.values(v as ValueRecord)) if (x !== undefined) s += item(x);
-  Sizes.set(v, s);
-  return s;
-}
 
 const Heights = new WeakMap<object, number>();
 

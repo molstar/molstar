@@ -27,7 +27,7 @@ export interface Entry {
   readonly skeleton: SkeletonNode;
   /** Its deepest nesting of uses, itself counted. */
   readonly nesting: number;
-  /** Its placed nodes. */
+  /** Its placed values. */
   readonly placed: number;
   /** The absolute refs inside it, by their text: judged in the derived tree it sits in. */
   readonly refs: ReadonlyMap<string, Address>;

@@ -16,11 +16,11 @@ import { type IdOp, type Op, overrideForm, type Place, readIdOps } from './ops.j
 import {
   childOf,
   findPath,
+  type InstanceProblem,
   onSurface,
   type OverrideAddress,
   type OverrideReport,
   type OverrideTarget,
-  type InstanceProblem,
   type SkeletonNode,
   type SkeletonProblem,
   type Skeletons,

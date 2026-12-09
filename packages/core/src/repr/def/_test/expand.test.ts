@@ -16,6 +16,7 @@ import { doc, hole, Lab, n, Pairs, pairs, set, use } from '../../schema/_test/de
 import { type DefResolver, defineLanguage, normalize, validate } from '../../schema/index.js';
 import { address, isNode, type Node, resolveAddress, revisionOf, type Value } from '../../tree/index.js';
 import { expand, expandCache } from '../index.js';
+import { placedNodes } from '../../schema/placed.js';
 import { fillHoles } from '../values.js';
 
 const op = (kind: string, params: Record<string, Value>) => n(kind, undefined, params);
@@ -994,5 +995,69 @@ describe('repr/def: custom data and args counted, id-less nodes, the def a use n
     );
     const e = expand(Lab, tree([d], n('group', 'host', undefined, use('u', 'd', { with: { z: 'blue' } }))));
     expect(at(e.root, '/host/u')!.params?.color).toEqual(hole('z'));
+  });
+});
+
+describe('repr/def: validation and expansion count an instance alike', () => {
+  it("bounds an instance at the same count: a use's own params and custom data (over the root's), custom, args, inserts", () => {
+    const wide = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    const bound = (maxNodes: number) => defineLanguage({ ...Lab, definitions: { ...Lab.definitions!, maxNodes } });
+    const refused = (t: Node, b: number) => validate(bound(b), t).some((i) => i.code === 'repr.schema.def.nodes');
+    /**
+     * The least bound validation passes: the instance's count as the skeleton reads it (a def alone is bounded too, so
+     * each case's use places at least what its def does).
+     */
+    const threshold = (t: Node) => {
+      let [lo, hi] = [1, 5000];
+      while (lo < hi) {
+        const m = (lo + hi) >> 1;
+        if (refused(t, m)) lo = m + 1;
+        else hi = m;
+      }
+      return lo;
+    };
+    const e0 = n('def', 'e', undefined, n('group', 'r', { any: [1, 2] }, n('leaf', 'a', { radius: 1 })));
+    const withCustom = (x: Node, custom: Record<string, Value>): Node => ({ ...x, custom });
+    const cases: [string, Node[], Node][] = [
+      ['custom in a body', [n('def', 'd', undefined, withCustom(n('group', 'r'), { w: wide }))], use('u', 'd')],
+      [
+        'args',
+        [n('def', 'd', undefined, n('group', 'r', { any: { kind: 'arg', args: ['nope', wide] } }))],
+        use('u', 'd'),
+      ],
+      ["a use's custom", [e0], withCustom(use('u', 'e'), { w: wide })],
+      ["a use's params", [e0], use('u', 'e', { look: n('group', 'g'), target: address('/x'), count: 3 })],
+      ["a use's param over the root's", [e0], use('u', 'e', { any: wide })],
+      [
+        "a use's custom over the root's",
+        [n('def', 'c', undefined, withCustom(n('group', 'r'), { w: [1] }))],
+        withCustom(use('u', 'c'), { w: wide }),
+      ],
+      [
+        'a chain, over the inner use',
+        [e0, n('def', 'c', undefined, use('r', 'e', { any: [1, 2, 3] }))],
+        use('u', 'c', { any: wide }),
+      ],
+      [
+        'a use in a body with custom',
+        [e0, n('def', 'd', undefined, n('group', 'r', undefined, withCustom(use('i', 'e'), { w: wide })))],
+        use('u', 'd'),
+      ],
+      [
+        'an insert with custom',
+        [e0],
+        use('u', 'e', {
+          set: set(
+            op('insert', { parent: '.', last: true, node: withCustom(n('leaf', 'z', { radius: 1 }), { w: wide }) }),
+          ),
+        }),
+      ],
+    ];
+    for (const [name, defs, u] of cases) {
+      const t = tree(defs, n('group', 'host', undefined, u));
+      const e = expand(Lab, t);
+      expect(codes(e), name).toEqual([]);
+      expect(threshold(t), name).toBe(placedNodes(at(e.root, '/host/u')!));
+    }
   });
 });

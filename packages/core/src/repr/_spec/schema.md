@@ -92,11 +92,11 @@ it by address, with arguments by name and overrides. The surface and the exposed
   "Expansion", Bounded): a shared instance at every place, a node in a slot, an id-less node, each list item and record
   field in a param, in custom data and in args (these two as written: no use in them is placed), a use's arguments'
   values (once, at the use: where they land is expansion's to count) and a `set`'s inserts, a body root's `exposes` not
-  (the instance drops it); a use whose def has no body is a leaf where it sits, so the def holding it keeps its
-  skeleton; counted over the distinct objects, never by materializing, and stopping one past the bound. Past it, a def
-  or a use is `repr.schema.def.nodes`, an error, never a truncation. Why: validation refuses a def or a use that alone
-  places past the bound, as expansion would, and a doubling of uses (2^n placed) costs n distinct nodes to read; the
-  whole derived tree's count is expansion's.
+  (the instance drops it); a use whose def has no body is unresolved alone, never the def whose body or override holds
+  it; counted over the distinct objects, never by materializing, and stopping one past the bound. Past it, a def or a
+  use is `repr.schema.def.nodes`, an error, never a truncation. Why: validation refuses a def or a use that alone places
+  past the bound, as expansion would, and a doubling of uses (2^n placed) costs n distinct nodes to read; the whole
+  derived tree's count is expansion's.
 - **The dry run** is the patch work's on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent
   missing, the root removed or moved, an id missing, malformed or taken, a place naming no sibling, a move under itself,
   a parent with an id-less child), on trees whose siblings' ids are unique (validation holds them so; a resolver's defs
