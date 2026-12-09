@@ -39,7 +39,10 @@ function guard(changed: readonly string[], dropped: readonly string[]) {
   );
 }
 
-/** The records kept in their order (a changed one rewritten, a dropped one gone: `--rules` only), new texts appended. */
+/**
+ * The records kept in their order, each text once (a changed one rewritten, a dropped one gone: `--rules` only), new
+ * texts appended.
+ */
 function updated(recorded: readonly Entry[], current: readonly Entry[]): Entry[] {
   const now = new Map(current.map((e) => [e.text, e]));
   const same = (e: Entry) => JSON.stringify(now.get(e.text)!.readings) === JSON.stringify(e.readings);
@@ -47,9 +50,10 @@ function updated(recorded: readonly Entry[], current: readonly Entry[]): Entry[]
     recorded.filter((e) => now.has(e.text) && !same(e)).map((e) => short(e.text)),
     recorded.filter((e) => !now.has(e.text)).map((e) => short(e.text)),
   );
-  const out = recorded.filter((e) => now.has(e.text)).map((e) => now.get(e.text)!);
-  const seen = new Set(out.map((e) => e.text));
-  for (const e of current) {
+  const out: Entry[] = [];
+  const seen = new Set<string>();
+  // a text recorded twice is kept once, at its first place
+  for (const e of [...recorded.filter((r) => now.has(r.text)).map((r) => now.get(r.text)!), ...current]) {
     if (seen.has(e.text)) continue;
     out.push(e);
     seen.add(e.text);
