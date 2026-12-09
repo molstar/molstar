@@ -13,7 +13,7 @@
 
 import { itWithin, ratioWithin } from '@molstar/test-harness/timing';
 import { describe, expect } from 'vitest';
-import { doc, hole, Lab, n, set, use } from '../../schema/_test/defs-fixtures.js';
+import { doc, hole, Lab, n, Pairs, pairs, set, use } from '../../schema/_test/defs-fixtures.js';
 import { normalize } from '../../schema/index.js';
 import { type Node, resolveAddress, type Value } from '../../tree/index.js';
 import { expand, expandCache } from '../index.js';
@@ -109,6 +109,15 @@ describe('repr/def: expand at scale', () => {
     expect(numbers.issues).toEqual([]);
     const nodes = within(30, () => expand(Lab, groups, { maxNesting: 64 }));
     expect(nodes.issues.map((i) => i.code)).toEqual(['repr.def.nodes']);
+  });
+
+  // A doubled node argument normalized and sized in node slots at every place it lands (the filled body normalized; the
+  // skeleton of the inner use's arguments): k = 20, 5.4 s for the skeleton alone, out of memory for normalization. Each
+  // read once an object: a few milliseconds.
+  itWithin('costs the distinct objects of a doubled node argument in node slots: 2^20 places', (within) => {
+    const t = pairs(20);
+    const e = within(50, () => expand(Pairs, t, { maxNesting: 64 }));
+    expect(e.issues).toEqual([]);
   });
 
   // Measured (best of 15): 1,000 uses as 100 instances 4.1 ms, as 1,000 instances 27 ms (about 25 us an instance of 100

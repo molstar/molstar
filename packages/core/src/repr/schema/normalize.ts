@@ -123,11 +123,41 @@ export function normalizeValue(type: ParamType, value: Value, options: Normalize
   return normalizer((id) => slotLanguage(id, undefined, options.languages)).value(type, value);
 }
 
+/**
+ * `normalize`, each node, list and record read once an object (by its type, a node by its language): a value held at
+ * many places costs its distinct objects, and its normalization is shared. Expansion's (_spec/definitions.md
+ * "Expansion", Bounded), whose filled bodies hold an argument at every place it lands; the results are `normalize`'s.
+ */
+export function normalizeShared(language: Language, root: Node, options: NormalizeOptions = {}): Node {
+  const resolve = (id: string) => slotLanguage(id, language, options.languages);
+  return normalizer(resolve, true).node(language, root);
+}
+
 /** A body root's exposed names, read as refs. */
 const ExposesType: ParamType = { type: 'map', of: { type: 'ref' } };
 
-function normalizer(resolve: (id: string) => Language | undefined) {
+/** A memo by two objects. */
+type Memo2<K extends object, V> = WeakMap<K, WeakMap<object, V>>;
+function memoGet<K extends object, V>(m: Memo2<K, V> | undefined, k: K, o: object): V | undefined {
+  return m?.get(k)?.get(o);
+}
+function memoSet<K extends object, V>(m: Memo2<K, V> | undefined, k: K, o: object, v: V): V {
+  if (!m) return v;
+  let inner = m.get(k);
+  if (!inner) m.set(k, (inner = new WeakMap()));
+  inner.set(o, v);
+  return v;
+}
+
+function normalizer(resolve: (id: string) => Language | undefined, shared = false) {
+  const nodes: Memo2<Language, Node> | undefined = shared ? new WeakMap() : undefined;
+  const values: Memo2<ParamType, Value> | undefined = shared ? new WeakMap() : undefined;
   function node(lang: Language, n: Node): Node {
+    const known = memoGet(nodes, lang, n);
+    if (known !== undefined) return known;
+    return memoSet(nodes, lang, n, nodeOnce(lang, n));
+  }
+  function nodeOnce(lang: Language, n: Node): Node {
     // an unknown (extension) kind is kept as it is; its children are still the language's
     const spec: KindSpec | undefined = own(lang.kinds, n.kind);
     const params = spec?.params && n.params ? record(spec.params, n.params) : n.params;
@@ -174,6 +204,16 @@ function normalizer(resolve: (id: string) => Language | undefined) {
 
   function value(t: ParamType, v: Value): Value {
     if (!needs(t)) return v;
+    // a list or record by its type, once an object (a node by its language, in `node`)
+    if (values && v !== null && typeof v === 'object' && !isNode(v) && (Array.isArray(v) || isRecord(v))) {
+      const known = memoGet(values, t, v);
+      if (known !== undefined) return known;
+      return memoSet(values, t, v, valueOnce(t, v));
+    }
+    return valueOnce(t, v);
+  }
+
+  function valueOnce(t: ParamType, v: Value): Value {
     switch (t.type) {
       case 'string':
         return isSym(v) ? v.name : isQuantity(v) ? quantityText(v.value, v.unit) : (bareDot(v) ?? v);

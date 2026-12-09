@@ -8,7 +8,8 @@
 // root may be), typed slots a hole can sit in, and a slot of groups (a kind-typed slot a use may fill).
 
 import { type Value, address, type Node } from '../../tree/index.js';
-import { defineLanguage } from '../index.js';
+import { sym } from '../../tree/values.js';
+import { defineLanguage, normalize } from '../index.js';
 
 const any = { type: 'any', doc: 'Anything.' } as const;
 
@@ -94,3 +95,42 @@ export const set = (...ops: Node[]): Node => ({ kind: 'patch', children: ops });
 /** A document of defs and the rest. */
 export const doc = (defs: readonly Node[], ...rest: Node[]): Node =>
   n('doc', undefined, undefined, n('defs', 'defs', undefined, ...defs), ...rest);
+
+/** A pair of node slots: a doubled argument normalized in them at every place it lands. */
+export const Pairs = defineLanguage({
+  ...Lab,
+  kinds: {
+    ...Lab.kinds,
+    pair: {
+      doc: 'Two slots.',
+      parents: ['group'],
+      params: {
+        a: { type: 'node', language: 'lab', kinds: ['pair', 'tag'], doc: 'One.' },
+        b: { type: 'node', language: 'lab', kinds: ['pair', 'tag'], doc: 'Two.' },
+      },
+    },
+    tag: { doc: 'A tag.', parents: [], params: { s: { type: 'string', doc: 'Its text.' } } },
+  },
+});
+
+/** `k` defs, each passing a pair of its argument to the one before; d0 places it in a pair's two slots. */
+export function pairs(k: number): Node {
+  const P = { x: { type: 'any' } };
+  const defs: Node[] = [n('def', 'd0', { params: P }, n('pair', 'r', { a: hole('x'), b: hole('x') }))];
+  for (let i = 1; i <= k; i++)
+    defs.push(
+      n(
+        'def',
+        `d${i}`,
+        { params: P },
+        n(
+          'group',
+          'r',
+          undefined,
+          use('a', `d${i - 1}`, { with: { x: n('pair', undefined, { a: hole('x'), b: hole('x') }) } }),
+        ),
+      ),
+    );
+  const x = n('tag', undefined, { s: sym('q') });
+  return normalize(Pairs, doc(defs, n('group', 'host', undefined, use('u', `d${k}`, { with: { x } }))));
+}

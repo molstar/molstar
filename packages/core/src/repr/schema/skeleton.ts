@@ -13,8 +13,8 @@
 //
 // Skeletons are immutable and shared: a use with no `set` places its def's skeleton by reference (one node, its id),
 // and a `set` copies only the paths its ops change; an exposed name is an id path from its instance's root, rewritten
-// as a ref is by the moves. The placed nodes (a shared instance at every place) are a number summed over the distinct
-// ones and checked against the language's `maxNodes`, so memory stays the distinct nodes and the bound expansion's.
+// as a ref is by the moves. The placed values (a shared instance at every place) are a number summed over the distinct
+// objects and checked against the language's `maxNodes`, so memory stays the distinct nodes and the bound expansion's.
 
 import {
   type Address,
@@ -46,6 +46,7 @@ import {
 import type { Language } from './language.js';
 import type { IdOp } from './ops.js';
 import { overrideOpIn, runOverride, targetIn } from './override-run.js';
+import { slotsNodes, valueNodes } from './placed.js';
 
 export { applyIdOp, dryRunIds, plainSkeleton } from './override-run.js';
 
@@ -61,7 +62,10 @@ export interface SkeletonNode {
   readonly unresolved?: true;
   /** The override that inserted it (an instance's `owner`): on that instance's surface. */
   readonly insertedBy?: object;
-  /** The nodes placed in its params (a use's: its arguments), each counted as `placed` counts. */
+  /**
+   * The values placed in its params (a use's: its arguments), each counted as `placed` counts, and in its custom data
+   * and args as written (no use in them is placed).
+   */
   readonly slots?: number;
   /**
    * The written node it was built from: a body's node, a node an override embeds, or at an instance's root its use;
@@ -80,10 +84,13 @@ export interface Instance {
 }
 
 /**
- * Why a def has no skeleton: it is on a cycle of definitions, or reaches one; nesting past the bound; more placed nodes than
- * the bound; no body root.
+ * Why a def has no skeleton: it is on a cycle of definitions, or reaches one; nesting past the bound; more placed
+ * values than the bound; no body root.
  */
 export type SkeletonProblem = 'cycle' | 'reach' | 'nesting' | 'nodes' | 'body';
+
+/** Why a use built inside another has no instance: a use whose def has no body is a leaf there. */
+export type InstanceProblem = Exclude<SkeletonProblem, 'body'>;
 
 export interface DefSkeleton {
   /** The body root's skeleton (an instance root: its `instance` holds the def's exposed names). */
@@ -110,7 +117,7 @@ export type OverrideTarget =
   | { readonly wrong: string; readonly malformed?: true };
 
 /** What a use's `set` does wrong, by op: off the surface, or an inserted use with no instance. */
-export type OverrideIssue = 'surface' | 'op' | Exclude<SkeletonProblem, 'body'>;
+export type OverrideIssue = 'surface' | 'op' | InstanceProblem;
 
 /**
  * An override's address read at an op of a use's `set`, in the instance the earlier ops left (`state`): by default
@@ -140,10 +147,16 @@ export class Skeletons {
   private readonly lookup: DefResolver | undefined;
   readonly maxNesting: number;
   readonly maxNodes: number;
-  /** A skeleton's placed nodes, up to one past the bound (shared nodes counted once a place, never materialized). */
+  /** A skeleton's placed values, up to one past the bound (shared nodes counted once a place, never materialized). */
   private readonly sizes = new WeakMap<SkeletonNode, number>();
-  /** The nodes a list or record with no use in it places, by object (capped one past the bound). */
-  private readonly valueSizes = new WeakMap<object, number>();
+  /**
+   * What a node, list or record in a value places (capped one past the bound) and the nesting it reaches, by object, in
+   * a body or not.
+   */
+  private readonly valueSizes = [
+    new WeakMap<object, { readonly size: number; readonly depth: number }>(),
+    new WeakMap<object, { readonly size: number; readonly depth: number }>(),
+  ];
   /** The defs found, each at the address a use named it by; their nodes' addresses read once a def. */
   private readonly defAt = new Map<Node, { readonly address: Address; readonly resolved: boolean }>();
   private readonly addressed = new Set<Node>();
@@ -295,14 +308,19 @@ export class Skeletons {
     };
   }
 
-  /** A written node's skeleton, uses placed as instances; `token` marks it inserted by that override. */
-  build(n: Node, depth: { value: number }, token?: object, skip?: string): SkeletonNode | SkeletonProblem {
+  /**
+   * A written node's skeleton, uses placed as instances; `token` marks it inserted by that override. A use whose def has
+   * no body is unresolved where it sits, a leaf: the def holding it keeps its skeleton.
+   */
+  build(n: Node, depth: { value: number }, token?: object, skip?: string): SkeletonNode | InstanceProblem {
+    // (a lean frame: a tower of uses nests this MaxDepth deep)
     if (n.kind === this.d.use) {
       const p = this.place(n, undefined, true, depth);
+      if (p === 'body') return unresolvedLeaf(n, token);
       // an inserted use is on its instance's surface, its own instance's nodes on its own surface only
       return typeof p === 'string' || !token ? p : { ...p, insertedBy: token };
     }
-    const slots = n.params ? this.slotSize(n.params, true, depth, true, skip) : 0;
+    const slots = this.nodeSlots(n, depth, skip);
     if (typeof slots === 'string') return slots;
     const children: SkeletonNode[] = [];
     if (n.children)
@@ -321,6 +339,16 @@ export class Skeletons {
     };
   }
 
+  /** The values a node's params place (its uses as instances), and its custom data and args as written. */
+  private nodeSlots(n: Node, depth: { value: number }, skip: string | undefined): number | InstanceProblem {
+    const params = n.params ? this.slotSize(n.params, true, depth, true, skip) : 0;
+    if (typeof params === 'string') return params;
+    // custom data and args as written: expansion places no use in them
+    let slots = params + (n.custom ? slotsNodes(n.custom) : 0);
+    if (n.args) for (const x of n.args) slots += valueNodes(x);
+    return Math.min(slots, this.maxNodes + 1);
+  }
+
   /**
    * The values a value places (_spec/schema.md "Definitions", The instance skeleton): a node in it as `placed` counts
    * it, a use as its instance, a list item or record field one and what it holds (`slots`: a record of slots, its fields
@@ -332,34 +360,50 @@ export class Skeletons {
     depth: { value: number },
     slots = false,
     skip?: string,
-  ): number | SkeletonProblem {
+  ): number | InstanceProblem {
     const cap = this.maxNodes + 1;
     // a list item or record field is one value, or a node's count, and what it holds
-    const item = (x: Value): number | SkeletonProblem => {
+    const item = (x: Value): number | InstanceProblem => {
       if (isNode(x)) return size(x);
       const r = size(x);
       return typeof r === 'string' ? r : Math.min(1 + r, cap);
     };
-    const size = (x: Value): number | SkeletonProblem => {
-      if (isNode(x)) {
-        const k = x.kind === this.d.use ? this.place(x, undefined, inBody, depth) : this.build(x, depth);
-        return typeof k === 'string' ? k : this.placed(k);
+    // a node, list or record sized once an object (an argument doubled is one object at two places): what it places
+    // and the nesting it reaches are its own, read with no holder; a problem, or a build cut at a bound, is not kept
+    const sized = this.valueSizes[inBody ? 1 : 0];
+    const size = (x: Value): number | InstanceProblem => {
+      if (x === null || typeof x !== 'object' || isAtomObject(x) || isColumn(x)) return 0;
+      if (!isNode(x) && !Array.isArray(x) && !isRecord(x)) return 0;
+      const known = sized.get(x);
+      if (known) {
+        depth.value = Math.max(depth.value, known.depth);
+        return known.size;
       }
-      const list = Array.isArray(x);
-      if (!list && !isRecord(x)) return 0;
-      // a list or record with no use in it sized once an object: an argument doubled is one object at two places
-      const plain = !usesSome(this.d, x);
-      const known = plain ? this.valueSizes.get(x) : undefined;
-      if (known !== undefined) return known;
+      const outer = depth.value;
+      depth.value = 0;
+      const r = sizeOnce(x);
+      const reached = depth.value;
+      depth.value = Math.max(outer, reached);
+      if (typeof r !== 'string' && !this.cut) sized.set(x, { size: r, depth: reached });
+      return r;
+    };
+    const sizeOnce = (x: Value): number | InstanceProblem => {
+      if (isNode(x)) {
+        if (x.kind !== this.d.use) {
+          const k = this.build(x, depth);
+          return typeof k === 'string' ? k : this.placed(k);
+        }
+        // a use whose def has no body is a leaf where it sits (`build`)
+        const k = this.place(x, undefined, inBody, depth);
+        return k === 'body' ? 1 : typeof k === 'string' ? k : this.placed(k);
+      }
       let s = 0;
-      for (const y of list ? x : Object.values(x as ValueRecord)) {
+      for (const y of Array.isArray(x) ? x : Object.values(x as ValueRecord)) {
         if (y === undefined) continue;
         const r = item(y);
         if (typeof r === 'string') return r;
         s = Math.min(s + r, cap);
-        if (s >= cap && !plain) break;
       }
-      if (plain) this.valueSizes.set(x, s);
       return s;
     };
     if (!slots || !isRecord(v)) return size(v);
@@ -376,7 +420,7 @@ export class Skeletons {
   }
 
   /**
-   * The nodes placed at a skeleton (_spec/schema.md "Definitions", The instance skeleton): itself, its slots and its children's, a shared
+   * The values placed at a skeleton (_spec/schema.md "Definitions", The instance skeleton): itself, its slots and its children's, a shared
    * instance once at every place; computed by sums over the distinct nodes, never by materializing, and counting
    * stops one past `maxNodes`.
    */
@@ -397,7 +441,7 @@ export class Skeletons {
    * A use's instance at its place: its def's skeleton under the use's id (shared, one node), its arguments' nodes in
    * its slots, its `set` dry-run on a copy of the paths it changes (ops that name no node, or one off the surface,
    * skipped; `report` told of the latter). A use whose def is found nowhere is a leaf; a def with no skeleton, an
-   * inserted use with none, or an instance placing more nodes than `maxNodes` is the problem.
+   * inserted use with none, or an instance placing more values than `maxNodes` is the problem.
    */
   place(
     use: Node,
@@ -416,8 +460,9 @@ export class Skeletons {
   }
 
   /**
-   * A use's instance before its `set`: its def's skeleton under the use's id, its arguments' nodes in its slots, its
-   * origin the use; a leaf when its def is found nowhere, or the problem of a def with no skeleton.
+   * A use's instance before its `set`: its def's skeleton under the use's id, its arguments' nodes and its own params and
+   * custom data in its slots (`useSlots`), its origin the use; a leaf when its def is found nowhere, or the problem of a
+   * def with no skeleton.
    */
   bare(
     use: Node,
@@ -430,14 +475,60 @@ export class Skeletons {
     const ds = this.def(found.def);
     if (typeof ds === 'string') return ds;
     depth.value = Math.max(depth.value, ds.depth);
-    const w = use.params ? own(use.params, this.d.keys.with) : undefined;
-    const args = w === undefined ? 0 : this.slotSize(w, inBody, depth, true);
-    if (typeof args === 'string') return args;
-    const slots = args ? { slots: (ds.root.slots ?? 0) + args } : {};
+    // (few locals: a tower of uses nests this frame MaxDepth deep)
+    const extra = this.useSlots(use, ds.root, inBody, depth);
+    if (typeof extra === 'string') return extra;
+    const slots = extra ? { slots: Math.min((ds.root.slots ?? 0) + extra, this.maxNodes + 1) } : {};
     const set = use.params ? own(use.params, this.d.keys.set) : undefined;
     return isNode(set)
       ? { ...ds.root, id: use.id, origin: use, instance: { ...ds.root.instance!, owner: {} }, ...slots }
       : { ...ds.root, id: use.id, origin: use, ...slots };
+  }
+
+  /**
+   * What a use adds to its instance root's values, as expansion places them (_spec/definitions.md "Expansion", The
+   * instance at its place): its arguments (once, at the use), and its own params (other than the definition keys) and
+   * custom data as written, each less the root's value it overlays.
+   */
+  private useSlots(use: Node, root: SkeletonNode, inBody: boolean, depth: { value: number }): number | InstanceProblem {
+    const k = this.d.keys;
+    const w = use.params ? own(use.params, k.with) : undefined;
+    const args = w === undefined ? 0 : this.slotSize(w, inBody, depth, true);
+    if (typeof args === 'string') return args;
+    let s = args;
+    for (const field of ['params', 'custom'] as const) {
+      const r = use[field];
+      if (!r) continue;
+      for (const key of Object.keys(r)) {
+        const v = r[key];
+        if (v === undefined || (field === 'params' && (key === k.def || key === k.with || key === k.set))) continue;
+        s += valueNodes(v) - this.rootValue(root.origin, field, key, depth);
+      }
+    }
+    return s;
+  }
+
+  /**
+   * The values an instance root's param or custom key holds, as its skeleton counted them: a body root's (its params
+   * with their uses placed, `exposes` none), else, down a chain, the nearest use's own value as written.
+   */
+  private rootValue(origin: Node | undefined, field: 'params' | 'custom', key: string, depth: { value: number }) {
+    const k = this.d.keys;
+    let x = origin;
+    for (let i = 0; x && i <= this.maxNesting; i++) {
+      const v = x[field] ? own(x[field]!, key) : undefined;
+      if (x.kind !== this.d.use) {
+        if (v === undefined || (field === 'params' && key === k.exposes)) return 0;
+        if (field === 'custom') return valueNodes(v);
+        const r = this.slotSize(v, true, depth);
+        return typeof r === 'string' ? 0 : r;
+      }
+      if (v !== undefined && !(field === 'params' && (key === k.def || key === k.with || key === k.set)))
+        return valueNodes(v);
+      const f = this.defOf(x, undefined, true);
+      x = 'def' in f ? bodyOf(f.def) : undefined;
+    }
+    return 0;
   }
 
   /** An override's address read in an instance (override-run.ts). */
@@ -452,9 +543,24 @@ export class Skeletons {
     depth: { value: number },
     report?: OverrideReport,
     address?: OverrideAddress,
-  ): SkeletonNode | SkeletonProblem | undefined {
+  ): SkeletonNode | InstanceProblem | undefined {
     return overrideOpIn(this, inst, o, depth, report, address);
   }
+}
+
+/**
+ * A use built inside another (a body, a value, an inserted node) whose def has no body: unresolved where it sits, a
+ * leaf, so the def holding it keeps its skeleton (only that use is unresolved).
+ */
+function unresolvedLeaf(use: Node, token: object | undefined): SkeletonNode {
+  return {
+    id: use.id,
+    kind: use.kind,
+    children: [],
+    unresolved: true,
+    origin: use,
+    ...(token ? { insertedBy: token } : {}),
+  };
 }
 
 /** The first child with an id, as the patch work and `resolveAddress` find it. */

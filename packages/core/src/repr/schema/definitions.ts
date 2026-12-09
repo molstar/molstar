@@ -47,7 +47,10 @@ export interface DefinitionsSpec {
   readonly keys: DefinitionKeys;
   /** The default bound on nested uses (validation's chains, expansion's nesting); else 32. */
   readonly maxNesting?: number;
-  /** The default bound on placed nodes (expansion's); else 10^7. */
+  /**
+   * The default bound on placed values (each node, list item and record field, at every place): validation's per def
+   * and use, expansion's over the derived tree; else 10^7.
+   */
   readonly maxNodes?: number;
 }
 
