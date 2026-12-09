@@ -103,6 +103,9 @@ export function expand(language: Language, root: Node, options: ExpandOptions = 
   return new Expander(language, language.definitions, root, options).run();
 }
 
+/** The arguments' revisions, by record object. */
+const ArgsRevisions = new WeakMap<ValueRecord, string>();
+
 class Expander {
   private readonly maxNesting: number;
   private readonly maxNodes: number;
@@ -319,11 +322,8 @@ class Expander {
       const args = isRecord(w) ? absoluteArgs(w, inBody ? undefined : holder) : {};
       const s = use.params ? own(use.params, this.d.keys.set) : undefined;
       const set = isNode(s) ? s : undefined;
-      const key = this.combine([
-        this.defHash(found.def, found.address),
-        this.valueKey({ kind: 'with', params: args }),
-        set ? this.valueKey(set) : '',
-      ]);
+      // a map key, never stored: the three parts side by side
+      const key = `${this.defHash(found.def, found.address)} ${this.argsKey(args)} ${set ? this.valueKey(set) : ''}`;
       // a hit was built with no cycle and the same defs (its key holds their expanded hashes): only the call's bounds
       let e = this.instances.get(key);
       if (e) {
@@ -566,10 +566,18 @@ class Expander {
   }
 
   /** A value's key: its revision, then the expanded hashes of the defs its uses name (an edit of one moves it). */
-  private valueKey(v: Node): string {
-    const parts = [revisionOf(v)];
+  private valueKey(v: Node, revision = revisionOf(v)): string {
+    const parts = [revision];
     for (const u of usesIn(this.d, v)) parts.push(this.useHash(u));
     return parts.length === 1 ? parts[0] : this.combine(parts);
+  }
+
+  /** The arguments' key: their revision read once a record object (a relative ref made absolute is a new one). */
+  private argsKey(args: ValueRecord): string {
+    let r = ArgsRevisions.get(args);
+    const wrapped: Node = { kind: 'with', params: args };
+    if (r === undefined) ArgsRevisions.set(args, (r = revisionOf(wrapped)));
+    return this.valueKey(wrapped, r);
   }
 
   private combine(parts: readonly string[]): string {
