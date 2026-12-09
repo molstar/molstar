@@ -143,3 +143,8 @@ record-kinds 3 must-fix and 11 should-fix) settled in the designs; the six calls
 spellings, `map` of `any` records only, a node slot the node only; the placed-value counts read the record; an id-less
 child moved across parents a removed and a made entry; no `rename` on an id-less child's move; a remark of an id-less
 child against a list change, and an id'd child both sides inserted there, an `order` conflict.
+
+Re-planned 2026-12-09: three later needs sent by the language's work (R16 the S-expression reader's throughput, R17
+CBOR columns aligned, R18 no empty list left by a patch), placed by the authors ("R18 in PLACES; R16-17 stage 3"):
+R18 built inside PLACES; R16 and R17 a stage 3 after GATE 2, their designs drafted for the authors' agreement before
+their lanes.

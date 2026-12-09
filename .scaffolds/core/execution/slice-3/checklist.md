@@ -10,8 +10,14 @@
 - [x] GATE 1: the checks at every merge; both reviews closed; the spec read against H1, H2 and G1 by a fresh agent, its fixes a lane of their own; the three needs reported with the branch and commits (2026-12-09, merge 891f4115d: quick 19,228, medium 1,098, `repr` heavy 48, every check exit 0)
 
 <!-- Stage 2: child places -->
-- [ ] **PLACES** (strong) insert, remove and move by index; `diff` among id-less children, bounded; the classes; `merge3`'s child list as one key; conformance cases and the laws' generators; the spec
+- [ ] **PLACES** (strong) insert, remove and move by index (and R18: no empty list left by a patch); `diff` among id-less children, bounded; the classes; `merge3`'s child list as one key; conformance cases and the laws' generators; the spec
 - [ ] GATE 2: the checks; PLACES's review closed; the spec read against P1–P4 by a fresh agent, its fixes a lane of their own
+
+<!-- Stage 3: spellings (R16, R17; the authors, 2026-12-09) -->
+- [ ] the drafts [column-alignment](drafts/column-alignment.md) and [reader-throughput](drafts/reader-throughput.md) agreed into `design/`, independently reviewed
+- [ ] **ALIGN** (strong) the CBOR writer's `aligned` padding, the reader's view rule, the conformance check of views; the spec
+- [ ] **THROUGHPUT** (strong, beside ALIGN) the S-expression reader profiled and sped up to its budget, its rules unchanged (the differential fixture); the heavy guard
+- [ ] GATE 3: the checks; both reviews closed; the spec read against L1 by a fresh agent, its fixes a lane of their own
 
 <!-- Last stage: measure, finalize -->
 - [ ] **the measurements** the plan's rows at full size against their budgets
