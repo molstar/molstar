@@ -644,6 +644,16 @@ export function checker(language: Language | undefined, options: ValidateOptions
       }
     },
     current: () => current,
+    /** Runs `f` with `lang` the language of what it reads (a node's params checked outside `node`: a hole read). */
+    inLanguage: (lang: Language, f: () => void) => {
+      const outer = current;
+      current = lang;
+      try {
+        f();
+      } finally {
+        current = outer;
+      }
+    },
     /** Runs `f` with a relative ref's place judged by its caller, never here (a use's `def`: by the use). */
     ownPlace: (f: () => void) => {
       const outer = { body, instance, inOps };

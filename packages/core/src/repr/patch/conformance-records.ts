@@ -10,9 +10,11 @@
 // twice, its records written as records and as nodes of the record kind. A ref argument (absolute, and relative from
 // its use) followed through a move and a rename; an exposed name reached through a name a record-kind node declares,
 // kept by link integrity, its node renamed; a chain's exposed names; a relative ref in a parameter's default, its type
-// written with the record kind; a def's parameter renamed and its uses re-validated; arguments of a record type and of
-// a list of records re-validated after a `set` of the key; a record-kind node at a same-named key of another kind, a
-// node like any other. The expected trees are written by hand.
+// written with the record kind, and one in a field and a column named `default`; a def's parameter renamed and its uses
+// re-validated, the renamed hole set into a typed slot of the body (one of another type, or naming no parameter,
+// refused); arguments of a record type and of a list of records re-validated after a `set` of the key; a record-kind
+// node at a same-named key of another kind, and at another key of a parameter's type, a node like any other. The
+// expected trees are written by hand.
 
 import { defineLanguage, type Language } from '../schema/index.js';
 import { address, type Node, type Value } from '../tree/index.js';
@@ -134,7 +136,7 @@ export function recordKindCases(): PatchCase[] {
         n: R({ type: 'record', fields: R({ x: R({ type: 'number' }) }) }),
         l: R({ type: 'list', of: R({ type: 'record', fields: R({ y: R({ type: 'string' }) }) }), default: [] }),
       });
-    /** d: r { extra ← [t, n]; exposes tip → ./g/b } → a, g → b, c. */
+    /** d: r { target ← t, extra ← [n]; exposes tip → ./g/b } → a, g → b, c. */
     const D = (o: { g?: string; tip?: string; t?: string } = {}) =>
       nd(
         'def',
@@ -142,7 +144,11 @@ export function recordKindCases(): PatchCase[] {
         { params: params(o.t) },
         group(
           'r',
-          { extra: [hole(o.t ?? 't'), hole('n')], exposes: R({ tip: at(o.tip ?? `./${o.g ?? 'g'}/b`) }) },
+          {
+            target: hole(o.t ?? 't'),
+            extra: [hole('n')],
+            exposes: R({ tip: at(o.tip ?? `./${o.g ?? 'g'}/b`) }),
+          },
           leaf('a'),
           group(o.g ?? 'g', undefined, leaf('b'), leaf('c')),
         ),
@@ -222,6 +228,75 @@ export function recordKindCases(): PatchCase[] {
         ),
       ),
       ok(
+        'a relative ref in a field named `default`, and in a column so named, follows a rename',
+        doc(
+          [
+            nd(
+              'def',
+              'm',
+              {
+                params: R({
+                  n: R({ type: 'record', fields: R({ default: R({ type: 'ref', default: at('./r/a') }) }) }),
+                  t: R({
+                    type: 'table',
+                    columns: R({ default: R({ type: 'list', of: R({ type: 'ref' }), x: at('./r/a') }) }),
+                  }),
+                }),
+              },
+              group('r', { extra: hole('n') }, leaf('a')),
+            ),
+          ],
+          group('h'),
+        ),
+        [rename(['defs', 'm', 'r', 'a'], 'a2')],
+        doc(
+          [
+            nd(
+              'def',
+              'm',
+              {
+                params: R({
+                  n: R({ type: 'record', fields: R({ default: R({ type: 'ref', default: at('./r/a2') }) }) }),
+                  t: R({
+                    type: 'table',
+                    columns: R({ default: R({ type: 'list', of: R({ type: 'ref' }), x: at('./r/a2') }) }),
+                  }),
+                }),
+              },
+              group('r', { extra: hole('n') }, leaf('a2')),
+            ),
+          ],
+          group('h'),
+        ),
+      ),
+      ok(
+        'a record-kind node at another key of a parameter’s type is a node: its relative ref has no holder',
+        doc(
+          [
+            nd(
+              'def',
+              'm',
+              { params: R({ t: R({ type: 'any', x: asNode({ r: at('./r/a') }) }) }) },
+              group('r', undefined, leaf('a')),
+            ),
+          ],
+          group('h'),
+        ),
+        [rename(['defs', 'm', 'r', 'a'], 'a2')],
+        doc(
+          [
+            nd(
+              'def',
+              'm',
+              { params: R({ t: R({ type: 'any', x: asNode({ r: at('./r/a') }) }) }) },
+              group('r', undefined, leaf('a2')),
+            ),
+          ],
+          group('h'),
+        ),
+      ),
+      ...boundCases(R, name),
+      ok(
         'a ref argument is followed through a move',
         tree(),
         [move(['k', 'p'], ['k', 'q'])],
@@ -279,7 +354,7 @@ export function recordKindCases(): PatchCase[] {
               { params: params() },
               group(
                 'r',
-                { extra: [hole('t'), hole('n')], exposes: R({ tip: at('./g/b') }) },
+                { target: hole('t'), extra: [hole('n')], exposes: R({ tip: at('./g/b') }) },
                 group('g', undefined, leaf('b'), leaf('c')),
                 leaf('a2'),
               ),
@@ -306,7 +381,7 @@ export function recordKindCases(): PatchCase[] {
         tree(),
         [
           { op: 'set', at: ['defs', 'd'], key: 'params', value: params('t2') },
-          { op: 'set', at: ['defs', 'd', 'r'], key: 'extra', value: [hole('t2'), hole('n')] },
+          { op: 'set', at: ['defs', 'd', 'r'], key: 'target', value: hole('t2') },
           { op: 'set', at: ['h', 'u'], key: 'with', value: R({ t2: at('/k/p'), n: { x: 1 }, l: [{ y: 'a' }] }) },
           {
             op: 'set',
@@ -335,6 +410,18 @@ export function recordKindCases(): PatchCase[] {
         ),
       ),
       no(
+        'a hole of another type set into a typed slot inside a body is refused',
+        tree(),
+        [{ op: 'set', at: ['defs', 'd', 'r'], key: 'label', value: hole('n') }],
+        ['repr.schema.def.hole_type'],
+      ),
+      no(
+        'a hole naming no parameter set into a typed slot inside a body is refused',
+        tree(),
+        [{ op: 'set', at: ['defs', 'd', 'r'], key: 'target', value: hole('nope') }],
+        ['repr.schema.def.hole_unknown'],
+      ),
+      no(
         'an argument of a record type set wrong is refused',
         tree(),
         [{ op: 'set', at: ['h', 'u'], key: 'with', value: args('/k/p', { x: 'one' }) }],
@@ -361,4 +448,50 @@ export function recordKindCases(): PatchCase[] {
     );
   }
   return cases;
+}
+
+/** A language of the cases with a bound of 20 placed values. */
+const Bounded: ApplyOptions = {
+  language: { ...PatchRecordsLanguage, definitions: { ...PatchRecordsLanguage.definitions!, maxNodes: 20 } },
+};
+
+/**
+ * A def's own values bounded again when a change writes its params or its custom data (the parameters' 2, a and its
+ * type, beside them): another param and a custom key past the bound, and parameters under it alone, over it with the
+ * rest.
+ */
+function boundCases(R: Spell, name: (s: string) => string): PatchCase[] {
+  const items = (k: number) => Array.from({ length: k }, (_, i) => i);
+  const def = (params: P, extra: P = {}) => nd('def', 'm', { params: R(params), ...extra }, group('r'));
+  const one = { a: R({ type: 'number' }) };
+  const tree = (extra: P = {}) => doc([def(one, extra)], group('h'));
+  const no = (n: string, root: Node, ops: Op[]): PatchCase => ({
+    name: name(n),
+    root,
+    patch: { ops },
+    options: Bounded,
+    expect: { ok: false, codes: ['repr.schema.def.nodes'] },
+  });
+  const six: P = {};
+  for (const k of ['a', 'b', 'c', 'd', 'e', 'f']) six[k] = R({ type: 'number' });
+  return [
+    {
+      name: name('a def’s other param set within the bound'),
+      root: tree(),
+      patch: { ops: [{ op: 'set', at: ['defs', 'm'], key: 'ext:big', value: items(10) }] },
+      options: Bounded,
+      expect: { ok: true, root: tree({ 'ext:big': items(10) }), codes: [] },
+    },
+    no('a def’s other param set past the bound is refused', tree(), [
+      { op: 'set', at: ['defs', 'm'], key: 'ext:big', value: items(20) },
+    ]),
+    no('a def’s custom data set past the bound is refused', tree(), [
+      { op: 'set', at: ['defs', 'm'], key: 'note', where: 'custom', value: items(20) },
+    ]),
+    no(
+      'a def’s parameters set under the bound alone, past it with its other values, are refused',
+      tree({ 'ext:big': items(10) }),
+      [{ op: 'set', at: ['defs', 'm'], key: 'params', value: R(six) }],
+    ),
+  ];
 }

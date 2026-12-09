@@ -62,18 +62,19 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   `namespace = word ("." word)*`, `word = [a-z][a-z0-9_-]*` (`ext:track`, `org.project:track`); one `:`, the word after
   it one word. Namespaces compare whole (`kindNamespace`): a kind is the language's own when its namespace is absent or
   the language's id, any other is foreign (`a.b` and `a.b.c` alike); a language id outside the namespace grammar writes
-  its kinds bare. One pattern for node kinds in every codec, address form heads, remark types, a language's kinds and
-  the exposed step. Why: extension kinds stay apart from the language's and from each other's; a dot in the word would
-  make `a.b:c.d` read two ways; who may extend whom is the language's, the tree needs only "mine or not".
+  its kinds bare. One pattern for node kinds in every codec, address form heads, remark types, a language's kinds, the
+  exposed step and `assertPrintable` (the builder through it). Why: extension kinds stay apart from the language's and
+  from each other's; a dot in the word would make `a.b:c.d` read two ways; who may extend whom is the language's, the
+  tree needs only "mine or not".
 - **Operator kinds** (`OperatorKinds`, `isOperatorKind`), a closed list: `=`, `!=`, `<`, `<=`, `>`, `>=`, `+`, `-`, `*`,
-  `/`, `->`, `?`. A node of one is a data form (args and params; no id, no children, no namespace), wherever a data form
-  may sit (a param, a list, a record, args, custom data, a slot, a child, the root; inside an address too), nested to
-  `MaxDepth`, read and printed by every codec with no language: a caller's data forms are joined with them, never
-  replace them. One with an id or children is `repr.tree.node.shape` in JSON, MessagePack and CBOR whether `args` is
-  there or not, and `assertPrintable` throws. An op's own node is never one: inserting or replacing with an operator
-  node is `repr.patch.op` (an inserted node needs an id), while a replacing node may hold one below it, as any data
-  form. What each means is the language's that reads it. Why: an expression is a value, and a closed list keeps every
-  reader's lexical rules fixed; no language adds to it.
+  `/`, `->`, `?`. A node of one is a data form (args and params, empty args absent: Identity; no id, no children, no
+  namespace), wherever a data form may sit (a param, a list, a record, args, custom data, a slot, a child, the root;
+  inside an address too), nested to `MaxDepth`, read and printed by every codec with no language: a caller's data forms
+  are joined with them, never replace them. One with an id or children is `repr.tree.node.shape` in JSON, MessagePack
+  and CBOR whether `args` is there or not, and `assertPrintable` throws. An op's own node is never one: inserting or
+  replacing with an operator node is `repr.patch.op` (an inserted node needs an id), while a replacing node may hold one
+  below it, as any data form. What each means is the language's that reads it. Why: an expression is a value, and a
+  closed list keeps every reader's lexical rules fixed; no language adds to it.
 - **Reserved keys**: `kind`, `__proto__` and `$…` in params, custom data and records. `$` is the encodings' (JSON's
   tagged atoms and `$column`, the printing's `:$custom` and `:$column`).
 - **Readers are bounded** at `MaxDepth` (512) levels; trees built in code are hashed, printed and validated by
@@ -119,9 +120,9 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
 ## Identity
 
 - **`hashNode`**: MurmurHash3 x86 128-bit (core's) over a canonical text: record keys sorted, every atom kind told
-  apart, children by their hashes (Merkle), cached per node. Absent `params`, `custom`, `children` hash as empty ones.
-  The seed and the text are pinned (a pinned test). Why: equal across key order and encodings; an unchanged subtree
-  costs nothing.
+  apart, children by their hashes (Merkle), cached per node. Absent `params`, `custom`, `children` hash as empty ones;
+  absent or empty `args` hash alike and are absent in every codec, so `(?)` is `{ kind: '?' }`. The seed and the text
+  are pinned (a pinned test). Why: equal across key order and encodings; an unchanged subtree costs nothing.
 - **Columns by element type and bytes** (`hashColumn`, `columnsEqual`): NaN equals NaN, -0 is not 0, an `Int8Array` is
   not a `Uint8Array` of the same bytes, a typed column is not the plain array of its values. Bytes are the platform's
   (little-endian on every engine that runs this). Two columns whose cached hashes differ are unequal without a scan.
@@ -192,19 +193,17 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   no value and a remark is never a ref). Why: a part names its neighbours by where it sits, so a subtree placed
   elsewhere keeps its links; `..` only at the head, so resolving is one cut of the holder's address. No holder (content
   with no address: a slot's node, a node in a value, a node with no id and what is under it, a data form's args), a step
-  above the root or a form holding one is `repr.tree.address.relative`; a node of the record kind where its holder's
-  role reads a key of definitions (a def's `parameters` and the record positions of a parameter's type in them, never
-  inside a `default`; a use's `with`; a def's body root's `exposes`) is read as a record, its refs its holder's; at a
-  key of the same name on another kind it is a node like any other ([schema.md](schema.md) "Definitions", Record kinds).
-  Validation reports one with no holder in the params and args of content with no address (a typed ref, and anywhere in
-  an untyped value there), a node a use's override writes in a value included; never in a stored patch's ops (a patch
-  language's, known by its shape: their content has the node the op writes), nor in custom data or in an untyped value
-  held at an address (a node in it too): those are link integrity's ([patches.md](patches.md) "Patches", Relative refs),
-  as what any ref names is. One leaving a body is [schema.md](schema.md) "Parameters inside a body"'s. A value validated
-  alone (`validateValue`) has no place, so no holder is judged. Why: content with no address has no place to name from,
-  the same wherever it sits; untyped values are read where they are, at their cost. Unresolved, it names nothing: no
-  exact address, no match, no selection. It is read only where asked (`parseAddress`'s `relative`: `address()`, the
-  codecs, normalization): a reader rebuilding an address from `segments` would read it from the root.
+  above the root or a form holding one is `repr.tree.address.relative`; a node of the record kind read as a record: its
+  refs are its holder's ([schema.md](schema.md) "Definitions", Record kinds). Validation reports one with no holder in
+  the params and args of content with no address (a typed ref, and anywhere in an untyped value there), a node a use's
+  override writes in a value included; never in a stored patch's ops (a patch language's, known by its shape: their
+  content has the node the op writes), nor in custom data or in an untyped value held at an address (a node in it too):
+  those are link integrity's ([patches.md](patches.md) "Patches", Relative refs), as what any ref names is. One leaving
+  a body is [schema.md](schema.md) "Parameters inside a body"'s. A value validated alone (`validateValue`) has no place,
+  so no holder is judged. Why: content with no address has no place to name from, the same wherever it sits; untyped
+  values are read where they are, at their cost. Unresolved, it names nothing: no exact address, no match, no selection.
+  It is read only where asked (`parseAddress`'s `relative`: `address()`, the codecs, normalization): a reader rebuilding
+  an address from `segments` would read it from the root.
 
 ## Issues
 
@@ -234,7 +233,7 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
 
 | Item                                                                                                                                                | Default                                                | Why                                                                                                             |
 | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| The atoms' dialect (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAddress`'s `atoms`)                                                            | `strings`                                              | every existing text, fixture and stored patch would read differently at once                                    |
+| The atoms' dialect (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAddress`'s `atoms`)                                                            | `strings`                                              | [codecs.md](codecs.md) "Atoms' spelling"                                                                        |
 | A quantity's unit, checked by the language's units hook (`units` of `checkLanguage` and validation)                                                 | no hook: a param's `unit` unchecked, any quantity fits | units are a language's table, not the core's                                                                    |
 | `PrintOptions.remarks`                                                                                                                              | `true`: all                                            | a hand-written spec keeps its comments through any save                                                         |
 | `CborOptions.tagBase`                                                                                                                               | 45504 (`DefaultCborTagBase`, `0xb1c0`)                 | IANA's first-come first-served block, unregistered until the shapes hold; below 65536, a node's tag three bytes |
