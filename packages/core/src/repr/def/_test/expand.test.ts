@@ -12,10 +12,11 @@
 import { describe, expect, it } from 'vitest';
 import { printJson } from '../../codecs/json/index.js';
 import { printSexpr } from '../../codecs/sexpr/index.js';
-import { doc, hole, Lab, n, set, use } from '../../schema/_test/defs-fixtures.js';
+import { doc, hole, Lab, n, Pairs, pairs, set, use } from '../../schema/_test/defs-fixtures.js';
 import { type DefResolver, defineLanguage, normalize, validate } from '../../schema/index.js';
 import { address, isNode, type Node, resolveAddress, revisionOf, type Value } from '../../tree/index.js';
 import { expand, expandCache } from '../index.js';
+import { fillHoles } from '../values.js';
 
 const op = (kind: string, params: Record<string, Value>) => n(kind, undefined, params);
 const codes = (e: { issues: readonly { code: string; severity: string }[] }) =>
@@ -24,8 +25,8 @@ const tree = (defs: readonly Node[], ...rest: Node[]) => normalize(Lab, doc(defs
 const at = (root: Node | undefined, path: string) => resolveAddress(root!, path.split('/').filter(Boolean));
 
 /**
- * Every value placed, by a walk of the derived tree: each node, each list item and record field in its params, and its
- * children's, at every place.
+ * Every value placed, by a walk of the derived tree: each node, each list item and record field in its params, custom
+ * data and args (read as params are), and its children's, at every place.
  */
 function walkCount(x: Node): number {
   let s = 1;
@@ -39,7 +40,7 @@ function walkCount(x: Node): number {
     if (!isNode(v)) s++;
     value(v);
   };
-  for (const v of Object.values(x.params ?? {})) value(v);
+  for (const v of [...Object.values(x.params ?? {}), ...Object.values(x.custom ?? {}), ...(x.args ?? [])]) value(v);
   for (const c of x.children ?? []) s += walkCount(c);
   return s;
 }
@@ -831,5 +832,167 @@ describe('repr/def: the cache', () => {
     expect(validate(Lab, t).map((i) => i.code)).toEqual(['repr.schema.def.cycle']);
     const cache = expandCache();
     for (let i = 0; i < 2; i++) expect(codes(expand(Lab, t, { cache }))).toEqual(['repr.def.cycle error']);
+  });
+});
+
+/** A value doubled `k` times, one object a level: `[x x]` of `[x x]` ... of `x`, 2^k places of `x`. */
+function doubled(k: number, x: Value): Value {
+  let v = x;
+  for (let i = 0; i < k; i++) v = [v, v];
+  return v;
+}
+
+describe('repr/def: written values read once an object', () => {
+  it('refuses at once a use whose written argument doubles 40 times (refs in it: relative, through an exposed step)', () => {
+    const d0 = n('def', 'd', { params: { x: { type: 'any' } } }, n('group', 'r', { any: hole('x') }));
+    const leaf = [address('./a'), address('/host/w/(exposed t)')];
+    const t = tree([d0], n('group', 'host', undefined, use('u', 'd', { with: { x: doubled(40, leaf) } })));
+    const e = expand(Lab, t);
+    expect(codes(e)).toEqual(['repr.def.nodes error']);
+    expect(e.nodes).toBeGreaterThan(2 ** 40);
+  });
+
+  it("fills a body's holes once an object: a hole doubled 20 times in a body is asked for once", () => {
+    const body = n('group', 'r', { any: doubled(20, hole('x')) });
+    let asked = 0;
+    const filled = fillHoles(Lab.definitions!, body, () => (asked++, { value: 1 }));
+    expect(asked).toBe(1);
+    let v = filled.params!.any as Value;
+    for (let i = 0; i < 20; i++) {
+      const [l, r] = v as Value[];
+      expect(l).toBe(r);
+      v = l;
+    }
+    expect(v).toBe(1);
+  });
+
+  it('normalizes a doubled node argument in node slots once an object: 2^20 places expanded, 2^40 refused at once', () => {
+    const e = expand(Pairs, pairs(20), { maxNesting: 64 });
+    expect(codes(e)).toEqual([]);
+    let x = at(e.root, '/host/u')!;
+    for (let i = 0; i < 20; i++) x = x.children![0];
+    // a symbol in a string slot normalized to its name, the two slots one object
+    let p = x.params!.a as Node;
+    expect(p).toBe(x.params!.b);
+    while (p.kind === 'pair') p = p.params!.a as Node;
+    expect(p.params!.s).toBe('q');
+    expect(codes(expand(Pairs, pairs(40), { maxNesting: 64 }))).toEqual(['repr.def.nodes error']);
+  });
+});
+
+describe('repr/def: custom data and args counted, id-less nodes, the def a use names', () => {
+  it("counts a node's custom data and a data form's args as its params: a wide list in either trips the bound", () => {
+    const wide = Array.from({ length: 200 }, (_, i) => i);
+    const bound = (maxNodes: number) => defineLanguage({ ...Lab, definitions: { ...Lab.definitions!, maxNodes } });
+    const roots: Node[] = [
+      { ...n('group', 'r'), custom: { wide } },
+      n('group', 'r', { any: { kind: 'arg', args: ['nope', wide] } }),
+    ];
+    for (const r of roots) {
+      const t = tree([n('def', 'd', undefined, r)], n('group', 'host', undefined, use('u', 'd')));
+      const e = expand(Lab, t);
+      expect(codes(e)).toEqual([]);
+      expect(e.nodes).toBe(walkCount(e.root!));
+      expect(e.nodes).toBeGreaterThan(400);
+      expect(codes(expand(Lab, t, { maxNodes: e.nodes }))).toEqual([]);
+      expect(codes(expand(Lab, t, { maxNodes: 100 }))).toEqual(['repr.def.nodes error']);
+      // the skeleton counts as expansion does: the def alone past a bound of 100
+      expect(validate(bound(100), t).map((i) => i.code)).toContain('repr.schema.def.nodes');
+      expect(validate(bound(1000), t).map((i) => i.code)).not.toContain('repr.schema.def.nodes');
+    }
+  });
+
+  it('maps an outside ref through an exposed step in a node under an id-less one; a use there says its issues at the nearest address', () => {
+    const e0 = n(
+      'def',
+      'e',
+      undefined,
+      n(
+        'group',
+        'r',
+        { exposes: { tip: address('./g/x') } },
+        n('group', 'g', undefined, n('leaf', 'x', { radius: 1 })),
+      ),
+    );
+    const t = tree(
+      [e0],
+      n('group', 'host', undefined, use('u', 'e')),
+      n(
+        'group',
+        'k',
+        undefined,
+        n(
+          'group',
+          undefined,
+          undefined,
+          n('group', 'refs', { target: address('/host/u/(exposed tip)') }),
+          use('v', '/defs/nope'),
+        ),
+      ),
+    );
+    const e = expand(Lab, t);
+    expect(e.exposed.get('/host/u/(exposed tip)')).toEqual(['host', 'u', 'g', 'x']);
+    expect(codes(e)).toEqual(['repr.def.unresolved warning']);
+    expect(e.issues[0].address).toBe('/k');
+  });
+
+  it('keeps a use whose def has no body unresolved where it sits: in a body, or inserted by an override', () => {
+    const none = n('def', 'none');
+    const d = n('def', 'd', undefined, n('group', 'r', undefined, n('leaf', 'a', { radius: 1 }), use('i', 'none')));
+    const plain = n('def', 'p', undefined, n('group', 'r', undefined, n('leaf', 'a', { radius: 1 })));
+    const t = tree(
+      [none, d, plain],
+      n(
+        'group',
+        'host',
+        undefined,
+        use('u', 'd'),
+        use('v', 'p', { set: set(op('insert', { parent: '.', last: true, node: use('w', 'none') })) }),
+      ),
+    );
+    const e = expand(Lab, t);
+    expect(codes(e)).toEqual(['repr.def.unresolved warning']);
+    expect(e.issues[0].message).toContain('no body root');
+    expect(e.issues[0].count).toBe(2);
+    // the outer instance placed, the inner use kept as written
+    expect(at(e.root, '/host/u/a')!.params?.radius).toBe(1);
+    expect(at(e.root, '/host/u/i')!.kind).toBe('use');
+    expect(at(e.root, '/host/v/w')!.kind).toBe('use');
+  });
+
+  it("says why a use's def cannot be read, each its own message (one code: repr.def.unresolved)", () => {
+    const e0 = n('def', 'e', undefined, n('group', 'r'));
+    const cases: [Node, string][] = [
+      [use('u', '/defs/missing'), 'found nowhere'],
+      [n('use', 'u', { def: 7 }), 'not an address'],
+      [use('u', '/defs/(exposed e)'), 'one node'],
+    ];
+    for (const [u, says] of cases) {
+      const e = expand(Lab, tree([e0], n('group', 'host', undefined, u)));
+      expect(codes(e)).toEqual(['repr.def.unresolved warning']);
+      expect(e.issues[0].message).toContain(says);
+    }
+    // inside a body by a relative address (e exists); in a slot, relative with no holder
+    const inBody = expand(
+      Lab,
+      tree([e0, n('def', 'd', undefined, n('group', 'r', undefined, use('i', '../../e')))], use('u', 'd')),
+    );
+    // the use kept as written: its relative def address leaves the instance (a ref inside it)
+    expect(codes(inBody)).toEqual(['repr.def.unresolved warning', 'repr.def.ref warning']);
+    expect(inBody.issues[0].message).toContain('inside a body');
+    const slot = expand(Lab, tree([e0], n('group', 'host', { look: use(undefined, '../defs/e') })));
+    expect(codes(slot)).toEqual(['repr.def.unresolved warning']);
+    expect(slot.issues[0].message).toContain('no holder');
+  });
+
+  it("keeps a hole for an undeclared name as written, though the use's arguments hold the name", () => {
+    const d = n(
+      'def',
+      'd',
+      { params: { c: { type: 'string', default: 'red' } } },
+      n('group', 'r', { color: hole('z') }),
+    );
+    const e = expand(Lab, tree([d], n('group', 'host', undefined, use('u', 'd', { with: { z: 'blue' } }))));
+    expect(at(e.root, '/host/u')!.params?.color).toEqual(hole('z'));
   });
 });

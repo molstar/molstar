@@ -449,9 +449,13 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
         key,
       );
     });
-    // its arguments or its overrides place more nodes than the bound (_spec/schema.md "Definitions")
+    // its arguments or its overrides place more values than the bound (_spec/schema.md "Definitions")
     if (placed === 'nodes' && !atOp)
-      c.report('repr.schema.def.nodes', 'Its instance places more nodes than the bound', `at most ${maxNodesOf(d)}`);
+      c.report(
+        'repr.schema.def.nodes',
+        'Its instance places more values (nodes, list items, record fields) than the bound',
+        `at most ${maxNodesOf(d)}`,
+      );
   }
 
   /** A use's address of a node its op writes (`at` or `parent`), from the instance before the `set`; or none. */

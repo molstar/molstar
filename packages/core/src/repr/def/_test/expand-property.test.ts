@@ -463,7 +463,10 @@ class Oracle {
   }
 }
 
-/** Every value placed: the children, and the nodes, list items and record fields in params, at every place. */
+/**
+ * Every value placed: the children, and the nodes, list items and record fields in params, custom data and args (read as
+ * params are), at every place.
+ */
 function placed(x: Node): number {
   let s = 1;
   const value = (v: Value) => {
@@ -476,7 +479,7 @@ function placed(x: Node): number {
     if (!isNode(v)) s++;
     value(v);
   };
-  for (const v of Object.values(x.params ?? {})) value(v);
+  for (const v of [...Object.values(x.params ?? {}), ...Object.values(x.custom ?? {}), ...(x.args ?? [])]) value(v);
   for (const c of x.children ?? []) s += placed(c);
   return s;
 }

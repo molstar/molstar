@@ -15,7 +15,10 @@ import { type Address, isAddressAtom, type Node, own, printPattern, resolveRelat
 import type { ExpandOptions } from './expand.js';
 import { usesIn } from './values.js';
 
-/** Each written root's uses by the absolute text of the def they name: the use's address, a slot's by its holder's. */
+/**
+ * Each written root's uses by the absolute text of the def they name: the use's address, a slot's by its holder's, one
+ * with no address (under an id-less node) by its nearest addressed ancestor's.
+ */
 const Referrers = new WeakMap<Node, WeakMap<DefinitionsSpec, ReadonlyMap<string, readonly Address[]>>>();
 
 function referrersOf(d: DefinitionsSpec, root: Node): ReadonlyMap<string, readonly Address[]> {
@@ -35,21 +38,27 @@ function referrersOf(d: DefinitionsSpec, root: Node): ReadonlyMap<string, readon
     if (!list) out.set(key, [holder]);
     else if (list[list.length - 1] !== holder) list.push(holder);
   };
-  const walk = (n: Node, at: Address) => {
-    if (n.kind === d.use) add(n, at, true);
+  // `at`: the node's address, or its nearest addressed ancestor's when it has none (_spec/patches.md "Patches", Link
+  // integrity: a node without an address is placed by that ancestor); `self`: the node has an address of its own
+  const walk = (n: Node, at: Address, self: boolean) => {
+    if (n.kind === d.use) add(n, at, self);
     // the uses its values hold (a slot's, an argument's, an override's): by this node's address
     for (const u of usesIn(d, n.params ?? {})) add(u, at, false);
-    for (const c of n.children ?? []) if (c.id !== undefined) walk(c, [...at, c.id]);
+    for (const c of n.children ?? []) {
+      const addressed = self && c.id !== undefined;
+      walk(c, addressed ? [...at, c.id!] : at, addressed);
+    }
   };
-  walk(root, []);
+  walk(root, [], true);
   byLanguage.set(d, out);
   return out;
 }
 
 /**
  * The uses a def's edit reaches (_spec/definitions.md "Expansion", `usesOf`): its uses, a use in a slot by its
- * holder's address, then each use inside another def's body that def's, through chains and nested exposed paths,
- * bounded by `maxNesting` levels; each once, in the order found.
+ * holder's address, one under an id-less node by its nearest addressed ancestor's, then each use inside another def's
+ * body that def's, through chains and nested exposed paths, bounded by `maxNesting` levels; each once, in the order
+ * found.
  */
 export function usesOf(language: Language, root: Node, def: Address, options: ExpandOptions = {}): readonly Address[] {
   const d = language.definitions;

@@ -66,9 +66,9 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
   any use. Why: a holder reads one tree with no definitions left in it, and the written tree stays what patches edit.
 - **Holes filled top-down**: a hole takes its argument, else its parameter's default; an optional parameter with neither
   leaves no value (the key unset, the list item or arg left out); a name the def does not declare is kept as written
-  (validation's). A body passing its hole to a nested use's arguments or overrides fills them from its own. The filled
-  body is normalized, so an argument takes its slot's type. Why: `with` is untyped for the codecs, and the instance's
-  values are its slots' whatever its arguments.
+  (validation's), whatever the use's arguments hold. A body passing its hole to a nested use's arguments or overrides
+  fills them from its own. The filled body is normalized, so an argument takes its slot's type. Why: `with` is untyped
+  for the codecs, and the instance's values are its slots' whatever its arguments.
 - **The instance at its place**: its root carries the use's id; its params are the root's overlaid by the use's own
   (other than the definition keys), its custom data the root's overlaid by the use's (the use's winning on a key both
   hold), its remarks the root's then the use's; the body root's `exposes` is dropped. A relative ref argument outside a
@@ -86,24 +86,31 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
   through an exposed step (in a node's params, a use's arguments included), by its resolved absolute text, to the
   exposed node's id path: the use's address then the path inside its instance, after its `set`. A use held in a slot
   gets no entry: its instance has no address, and its names' paths read from its holder could name the holder's own
-  nodes, so no entry is better than a wrong one. A nested instance is found by its ids in the skeleton of the instance
-  it sits in, so an outer override that copies its root keeps its names. `expand` never rewrites a ref. `outsideRefs`
-  reads the refs in params (a use's arguments included); a `set`'s values, `custom` data and remarks are not read for
-  it. Why: the derived tree would otherwise hold refs no one wrote.
+  nodes, so no entry is better than a wrong one. A ref in a node with no address (under an id-less node) is read as any
+  outside ref: an absolute one gets its entry, a relative one has no holder (validation's). A nested instance keeps its
+  names under an outer override that copies its root or moves it. Only the refs in params are read (a use's arguments
+  included), never a `set`'s values, `custom` data or remarks. `expand` never rewrites a ref. Why: the derived tree
+  would otherwise hold refs no one wrote.
 - **Bounded**, never truncated: nesting past `maxNesting` is `repr.def.nesting`; more **placed** values than `maxNodes`
-  `repr.def.nodes`, counted over the whole derived tree under the one cap: a node, the values in its params (a node in a
-  slot, id-less, a data form; each list item and record field, and what it holds; a scalar in a param is its node's) and
-  its children's, a shared instance at every place it sits, a hole's argument at each place it lands, an unused argument
-  nowhere; a derived height past `MaxDepth` `repr.def.depth`; a def reaching itself `repr.def.cycle`, through a body, an
-  argument, an override's insert or a parameter's default. The count is summed over distinct objects, each once, and the
-  cap is checked as each instance is built (not before anything is built: an instance's count is known only once its
-  holes are filled and its overrides applied; the skeleton's earlier check counts what a def or use places alone, and
-  the whole tree's count is expansion's), so a doubling of uses (2^n placed) costs its distinct nodes; a use's arguments
-  are counted before their key is read, so a refusal never hashes what it refuses. An argument doubled on
-  (`:with (:x [(arg x) (arg x)])`) is one object at two places: its key, its uses, its placing, its size and its refs
-  are read once an object, so 2^n places cost n objects. Cycles and nesting are found by the instance skeleton before an
-  instance is built; the skeleton builds a default holding a use as it builds the body. Why: a caller walks placed
-  values, a wide list as surely as many nodes, and distinct ones are never more.
+  `repr.def.nodes`, counted over the whole derived tree under the one cap: a node, the values in its params, its custom
+  data and its args, read alike (a node in them, id-less, a data form; each list item and record field, and what it
+  holds; a scalar there is its node's) and its children's, a shared instance at every place it sits, a hole's argument
+  at each place it lands; remarks are not counted (outside meaning); a derived height past `MaxDepth` `repr.def.depth`;
+  a def reaching itself `repr.def.cycle`, through a body, an argument, an override's insert or a parameter's default.
+  The bounds are each call's options, defaulting to the language's, never a codec's; distinct nodes are not bounded
+  apart, as they are never more than the placed values. Why: a caller walks placed values, a wide list as surely as many
+  nodes.
+  - **Where the cap holds**: as each instance is built, so a refusal comes at the first instance past it. A use's
+    arguments are bounded on their own at the use, counted before they are keyed: a use whose arguments alone pass the
+    cap is refused, whether its body uses them or not, and a refusal never hashes what it refuses. Cycles and nesting
+    are refused before an instance is built, a parameter's default holding a use with the body. Why: what an instance
+    places is known once its holes are filled and its overrides applied; arguments are what a caller can make wide at no
+    cost of its own.
+  - **Read once an object**: a value held at many places (a shared instance, or an argument doubled on,
+    `:with (:x [(arg x) (arg x)])`) is counted, keyed, filled, normalized, placed, measured and judged once an object,
+    so a doubling of 2^n places costs its n distinct objects. The written tree's own hash is the exception: a def's
+    revision is its written text's, which a value shared in memory inside a def repeats at every place. Why: the bound
+    is read in the time of what it admits, never of what it refuses.
 - **The expanded hash** (a cache key only, never stored or pinned): H(the def's revision as written, then the expanded
   hashes of the defs its uses name, in its body then in its parameters' defaults, in the order written); a resolver's
   def by its own hash, namespaced apart. By revision, so a remark-only edit of a def is served fresh; Merkle, so an
@@ -119,16 +126,18 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
   the changed instances are rebuilt and the written tree is walked once. Why: a holder re-expands after every patch, and
   a module cache would leak.
 - **Severities** (`DefIssues`): past a bound and a cycle are errors and drop the root; every other issue a warning that
-  keeps it: `repr.def.unresolved` (a use whose def is found nowhere, or has no body root: kept as written),
-  `repr.def.set` (an op skipped), `repr.def.ref` (a ref inside an instance that names no node of it or of the derived
-  tree, or leaves it: kept as written). Each instance is judged whole, after its `set`, whatever was expanded before it:
-  a node's verdict (the relative refs leaving it, by levels and steps; whether one staying in it names no node) is read
-  once a node object, as what a ref inside a node names in it depends on that object only. A warning is said once a
-  cause, with its count and first places.
+  keeps it: `repr.def.unresolved` (a use whose def cannot be read, kept as written, each cause its own message: found
+  nowhere; no body root, only the use naming it, never a def whose body or override holds that use; its `def` no
+  address, not a plain address of one node, relative inside a body, or relative with no holder), `repr.def.set` (an op
+  skipped), `repr.def.ref` (a ref inside an instance that names no node of it or of the derived tree, leaves it, or
+  steps through an exposed name: kept as written). Each instance is judged whole, after its `set`, by what it holds
+  alone, never by what was expanded before it. A warning is said once a cause, with its count and first places. Why: an
+  instance shared by its key says the same wherever it is placed, and a use's def has one reason it cannot be read.
 - **An unresolved use** is kept as written: the uses in its `with` and `set` are not placed.
 - **`usesOf(language, root, def, options?)`**: the uses a def's edit reaches: its uses (a use in a slot, an argument or
-  an override by the addressed node holding it), then for each use inside another def's body that def's, through chains
-  and nested exposed paths, each once, to `maxNesting` levels; the direct uses found by one walk, kept per root. Why: a
-  holder maps an edit inside a def, classed at the def's address, to the instances to recompute.
+  an override by the addressed node holding it; a use with no address, under an id-less node, by its nearest addressed
+  ancestor, as [patches](patches.md) place an address-less node), then for each use inside another def's body that
+  def's, through chains and nested exposed paths, each once, to `maxNesting` levels; the direct uses found by one walk,
+  kept per root. Why: a holder maps an edit inside a def, classed at the def's address, to the instances to recompute.
 - **Identity**: a use's hash does not move when its def changes (it holds an address); the derived subtree's does. A
   holder keys what it computes on the derived tree, never on a use.

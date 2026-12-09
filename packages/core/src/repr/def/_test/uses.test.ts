@@ -61,6 +61,21 @@ describe('repr/def: usesOf', () => {
     expect(usesOf(Lab, tree, ['defs', 'nope'])).toEqual([]);
   });
 
+  it('gives a use under an id-less node by its nearest addressed ancestor, in a body too', () => {
+    const t = normalize(
+      Lab,
+      doc(
+        [
+          n('def', 'd0', undefined, n('group', 'r', undefined, n('leaf', 'a', { radius: 1 }))),
+          n('def', 'd1', undefined, n('group', 'r', undefined, n('group', undefined, undefined, use('u', 'd0')))),
+        ],
+        n('group', 'k', undefined, n('group', undefined, undefined, use('x', 'd0'), use(undefined, 'd1'))),
+      ),
+    );
+    expect(text(usesOf(Lab, t, ['defs', 'd0']))).toEqual(['/defs/d1/r', '/k']);
+    expect(text(usesOf(Lab, t, ['defs', 'd1']))).toEqual(['/k']);
+  });
+
   it('is bounded by maxNesting levels', () => {
     expect(text(usesOf(Lab, tree, ['defs', 'd0'], { maxNesting: 1 }))).toEqual([
       '/defs/d1/r/u',

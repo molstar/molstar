@@ -20,6 +20,7 @@ import {
   type OverrideAddress,
   type OverrideReport,
   type OverrideTarget,
+  type InstanceProblem,
   type SkeletonNode,
   type SkeletonProblem,
   type Skeletons,
@@ -80,7 +81,7 @@ export function overrideOpIn(
   depth: { value: number },
   report?: OverrideReport,
   address?: OverrideAddress,
-): SkeletonNode | SkeletonProblem | undefined {
+): SkeletonNode | InstanceProblem | undefined {
   const owner = inst.instance!.owner;
   const at = (o: IdOp, key: 'at' | 'parent', root: SkeletonNode): Address | undefined => {
     const p = o[key];
@@ -108,7 +109,7 @@ export function overrideOpIn(
   if (!op) return undefined;
   const r = applyIdOp(inst, op, (n) => sk.build(n, depth, owner));
   if (typeof r === 'string') {
-    if (r === 'body') return undefined;
+    // an inserted use whose def has no body is a leaf, unresolved where it sits (Skeletons.build)
     report?.(o.index, 'node', r, problemMessage(r));
     return r;
   }
@@ -116,7 +117,7 @@ export function overrideOpIn(
 }
 
 /** What an inserted use's missing instance is, said at the op. */
-function problemMessage(p: Exclude<SkeletonProblem, 'body'>): string {
+function problemMessage(p: InstanceProblem): string {
   switch (p) {
     case 'cycle':
       return 'The inserted use reaches the definition it sits in';
@@ -213,11 +214,11 @@ function rewrite(
  * malformed or taken, a place naming no sibling, a move under itself, a parent with an id-less child), or the problem
  * of a node `make` could not build. Values are not read: `set`, `unset`, `remark` and `set-rows` need their node.
  */
-export function applyIdOp(
+export function applyIdOp<P extends string>(
   root: SkeletonNode,
   op: Op,
-  make: (n: Node) => SkeletonNode | SkeletonProblem,
-): SkeletonNode | false | SkeletonProblem {
+  make: (n: Node) => SkeletonNode | P,
+): SkeletonNode | false | P {
   switch (op.op) {
     case 'set':
     case 'unset':

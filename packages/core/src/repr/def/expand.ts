@@ -9,8 +9,8 @@
 // override wins over an inner one and an override over its def. An instance is built once a key (its def's expanded
 // hash, its arguments' and its overrides') and shared below its root by every use with that key; the instance skeleton
 // (the one validation and the ref index read) finds cycles and nesting before an instance is built, and says where an
-// override's address leads, op by op, as the patch work applies the op. Placed nodes are summed over distinct objects,
-// so what a caller would walk is bounded without walking it.
+// override's address leads, op by op, as the patch work applies the op. Placed values are summed over distinct objects,
+// and every value is read once an object, so what a caller would walk is bounded without walking it.
 
 import { OverrideWork } from '../patch/override.js';
 import {
@@ -23,9 +23,16 @@ import {
   parametersOf,
   type ResolvedDef,
 } from '../schema/definitions.js';
-import { type Language, normalize } from '../schema/index.js';
+import type { Language } from '../schema/index.js';
+import { normalizeShared } from '../schema/normalize.js';
 import { readIdOps } from '../schema/ops.js';
-import { type OverrideTarget, type SkeletonNode, type SkeletonProblem, Skeletons } from '../schema/skeleton.js';
+import {
+  type DefLookup,
+  type OverrideTarget,
+  type SkeletonNode,
+  type SkeletonProblem,
+  Skeletons,
+} from '../schema/skeleton.js';
 import {
   type Address,
   hashNode,
@@ -64,7 +71,10 @@ import {
 export interface ExpandOptions {
   /** The bound on nested uses; default the language's (`DefinitionsSpec.maxNesting`), else 32. */
   readonly maxNesting?: number;
-  /** The bound on placed nodes; default the language's (`DefinitionsSpec.maxNodes`), else 10^7. */
+  /**
+   * The bound on placed values (each node, list item and record field, at every place); default the language's
+   * (`DefinitionsSpec.maxNodes`), else 10^7.
+   */
   readonly maxNodes?: number;
   /** Defs outside the tree (a library's); absent: the tree's only. */
   readonly resolve?: DefResolver;
@@ -78,7 +88,7 @@ export interface Expansion {
   /** The derived tree; absent only past a bound (nesting, nodes, depth) or on a cycle. */
   readonly root?: Node;
   readonly issues: readonly Issue[];
-  /** The placed nodes of the derived tree (past the node bound, the count that passed it). */
+  /** The placed values of the derived tree (past the bound, the count that passed it). */
   readonly nodes: number;
   /** Each outside ref through an exposed step, by its resolved absolute text, to its id path in the derived tree. */
   readonly exposed: ReadonlyMap<string, Address>;
@@ -113,6 +123,15 @@ interface RefVerdict {
   readonly absolute: Map<string, Address>;
 }
 
+/** Why a use's def cannot be read (the skeleton's lookup), said as `repr.def.unresolved`. */
+const Unread: Record<Exclude<DefLookup, { def: Node }>['problem'], string> = {
+  unresolved: "The use's definition is found nowhere",
+  outward: 'A use inside a body names its definition by a relative address',
+  relative: "A use's relative definition address has no holder (the use has no address)",
+  spelling: "The use's definition is not an address",
+  form: "The use's definition is not a plain address of one node",
+};
+
 /** An address as a memo key (ids joined by a separator no id holds). */
 const printAddressKey = (a: Address) => `/${a.join('\u0000')}`;
 
@@ -142,6 +161,8 @@ class Expander {
   /** Outside refs through an exposed step: their resolved text, the ids before the step and its name. */
   private readonly exposedRefs: { readonly text: string; readonly prefix: Address; readonly name: string }[] = [];
   private readonly frames: Frame[] = [];
+  /** The values whose outside refs were read with no holder (a node in a value: its refs need none). */
+  private readonly refsRead = new WeakSet<object>();
   /** The ref verdicts of node objects, with an address and without. */
   private readonly verdicts = new WeakMap<object, RefVerdict>();
   private readonly verdictsUnaddressed = new WeakMap<object, RefVerdict>();
@@ -234,19 +255,31 @@ class Expander {
 
   /**
    * A node with its uses placed (a use itself replaced by its instance): its children, and the nodes in its params'
-   * slots. `at` is its address (none inside an instance, or under a node with no id), `where` the address its issues
-   * are said at; def nodes are kept as written.
+   * slots. `at` is its address (none inside an instance, in a value, or under a node with no id), `where` the address
+   * its issues are said at (its nearest addressed ancestor's when it has none); def nodes are kept as written. `read`:
+   * its outside refs are read here (a child of a node read so, not a node in a value: its holder's walk reads those).
    */
-  private place(n: Node, at: Address | undefined, inBody: boolean, where: Address | undefined): Node {
+  private place(n: Node, at: Address | undefined, inBody: boolean, where: Address | undefined, read = false): Node {
     if (n.kind === this.d.def) return n;
-    if (!inBody && at) this.outsideRefs(n, at);
-    if (n.kind === this.d.use) return this.instanceAt(n, at, inBody, at ?? where);
-    const params = n.params && (this.slots(n.params, inBody, where) as ValueRecord);
+    const reads = !inBody && (at !== undefined || read);
+    if (reads) this.outsideRefs(n, at);
+    const here = at ?? where;
+    if (n.kind === this.d.use) return this.instanceAt(n, at, inBody, here);
+    const params = n.params && (this.slots(n.params, inBody, here) as ValueRecord);
     let children = n.children;
     if (children) {
-      const out = children.map((c) =>
-        this.place(c, at && c.id !== undefined ? [...at, c.id] : undefined, inBody, where),
-      );
+      // a child with no address is placed once an object, as a node in a value is (inline: a tower of uses nests this
+      // MaxDepth deep)
+      let memo: WeakMap<object, Value> | undefined;
+      const out = children.map((c) => {
+        if (at && c.id !== undefined) return this.place(c, [...at, c.id], inBody, here);
+        memo ??= this.slotMemo(inBody, here, reads);
+        const known = memo.get(c) as Node | undefined;
+        if (known) return known;
+        const placed = this.place(c, undefined, inBody, here, reads);
+        memo.set(c, placed);
+        return placed;
+      });
       if (out.some((c, i) => c !== children![i])) children = out;
     }
     if (params === n.params && children === n.children) return n;
@@ -254,17 +287,17 @@ class Expander {
   }
 
   /**
-   * A value with the uses in it placed: a node in a slot has no address. A list or record is read once an object in a
-   * call (an argument landing in a hole twice is one object at two places).
+   * A value with the uses in it placed: a node in a slot has no address. A node, list or record is read once an object
+   * in a call (an argument landing in a hole twice is one object at two places).
    */
   private slots(v: Value, inBody: boolean, where: Address | undefined): Value {
     if (v === null || typeof v !== 'object' || isAtomObject(v) || isColumn(v)) return v;
-    if (isNode(v)) return this.place(v, undefined, inBody, where);
-    const memo = this.slotMemo(inBody, where);
+    const memo = this.slotMemo(inBody, where, false);
     const known = memo.get(v);
     if (known !== undefined) return known;
     let result: Value;
-    if (Array.isArray(v)) {
+    if (isNode(v)) result = this.place(v, undefined, inBody, where);
+    else if (Array.isArray(v)) {
       const out = v.map((x) => this.slots(x, inBody, where));
       result = out.some((x, i) => x !== v[i]) ? out : v;
     } else {
@@ -281,22 +314,32 @@ class Expander {
     return result;
   }
 
-  /** The placed lists and records of a frame, a place kind and an issue address (what placing one says and registers). */
-  private slotMemo(inBody: boolean, where: Address | undefined): WeakMap<object, Value> {
+  /** The placed nodes, lists and records of a frame, a place kind, an issue address and a reading (what placing says). */
+  private slotMemo(inBody: boolean, where: Address | undefined, read: boolean): WeakMap<object, Value> {
     const f = this.frames[this.frames.length - 1];
     const by = f ? (f.slotted ??= new Map()) : this.slotted;
-    const k = `${inBody ? 1 : 0}${where ? printAddressKey(where) : ''}`;
+    const k = `${inBody ? 1 : 0}${read ? 1 : 0}${where ? printAddressKey(where) : ''}`;
     let m = by.get(k);
     if (!m) by.set(k, (m = new WeakMap()));
     return m;
   }
 
-  /** The outside refs through an exposed step in a written node's params (a use's arguments too, not its overrides). */
-  private outsideRefs(n: Node, at: Address) {
+  /**
+   * The outside refs through an exposed step in a written node's params (a use's arguments too, not its overrides),
+   * each value read once an object: a relative one resolved against `at`, none when the node has no address.
+   */
+  private outsideRefs(n: Node, at: Address | undefined) {
     if (!n.params) return;
     const isUse = n.kind === this.d.use;
+    // by object: under a holder once a call; with none (a node in a value, or no address) once an expansion
+    const seen = new Set<object>();
     const walk = (v: Value | undefined, holder: Address | undefined) => {
       if (v === null || v === undefined || typeof v !== 'object' || isColumn(v)) return;
+      if (!isAtomObject(v)) {
+        if (holder ? seen.has(v) : this.refsRead.has(v)) return;
+        if (holder) seen.add(v);
+        else this.refsRead.add(v);
+      }
       if (isAddressAtom(v)) {
         const ex = v.pattern.segments.findIndex((s) => typeof s !== 'string' && s.kind === this.d.exposed);
         if (ex < 0) return;
@@ -370,18 +413,16 @@ class Expander {
   private instanceAt(use: Node, holder: Address | undefined, inBody: boolean, where: Address | undefined): Node {
     const found = this.sk.defOf(use, holder, inBody);
     if (!('def' in found)) {
-      this.say('repr.def.unresolved', "The use's definition is found nowhere: kept as written", where);
+      this.say('repr.def.unresolved', `${Unread[found.problem]}: kept as written`, where);
       return use;
     }
     this.level++;
     try {
       if (this.level > this.maxNesting) throw new Stop('repr.def.nesting', `Uses nest past ${this.maxNesting}`, where);
       const w = use.params ? own(use.params, this.d.keys.with) : undefined;
-      const args = isRecord(w) ? absoluteArgs(w, inBody ? undefined : holder) : {};
-      const s = use.params ? own(use.params, this.d.keys.set) : undefined;
-      const set = isNode(s) ? s : undefined;
-      // the arguments' nodes before their key is read: a refusal never hashes what it refuses
-      const argNodes = slotsNodes(args);
+      // the arguments' values counted before they are made absolute or keyed (absolute, they place the same values): a
+      // refusal never hashes what it refuses
+      const argNodes = isRecord(w) ? slotsNodes(w) : 0;
       if (argNodes > this.maxNodes)
         throw new Stop(
           'repr.def.nodes',
@@ -389,6 +430,9 @@ class Expander {
           where,
           argNodes,
         );
+      const args = isRecord(w) ? absoluteArgs(w, inBody ? undefined : holder) : {};
+      const s = use.params ? own(use.params, this.d.keys.set) : undefined;
+      const set = isNode(s) ? s : undefined;
       // a map key, never stored: the three parts side by side
       const key = `${this.defHash(found.def, found.address)} ${this.argsKey(args)} ${set ? this.valueKey(set) : ''}`;
       // a hit was built with no cycle and the same defs (its key holds their expanded hashes): only the call's bounds
@@ -432,16 +476,17 @@ class Expander {
     this.frames.push(frame);
     try {
       const params = parametersOf(this.d, def);
+      // a name the def does not declare is kept as written, whatever the arguments hold
       const fill = (name: string): Filling => {
+        if (!params.has(name)) return undefined;
         const a = own(args, name);
         if (a !== undefined) return { value: a };
-        if (!params.has(name)) return undefined;
         const p = params.get(name);
         return p?.default !== undefined ? { value: p.default } : 'drop';
       };
       const body = bodyOf(def)!;
       let filled = fillHoles(this.d, body, fill);
-      if (filled !== body) filled = normalize(this.language, filled, { languages: this.options.languages });
+      if (filled !== body) filled = normalizeShared(this.language, filled, { languages: this.options.languages });
       // a chain: the body root is a use, its instance placed here (an inner level)
       let inst = withoutKey(this.place(filled, undefined, true, where), this.d.keys.exposes);
       const pre = { params: inst.params, custom: inst.custom, remarks: inst.remarks };
@@ -508,7 +553,7 @@ class Expander {
         },
         (op, key, st) => (cap[key] = this.sk.target(st, op[key]!)),
       );
-      if (typeof next === 'string') this.problem(next === 'body' ? 'cycle' : next, where);
+      if (typeof next === 'string') this.problem(next, where);
       if (wrong !== undefined) {
         this.say('repr.def.set', `An override op is skipped: ${wrong}`, where);
         continue;
@@ -528,7 +573,7 @@ class Expander {
           params: {
             ...node.params,
             node: this.place(
-              normalize(this.language, embedded, { languages: this.options.languages }),
+              normalizeShared(this.language, embedded, { languages: this.options.languages }),
               undefined,
               true,
               where,

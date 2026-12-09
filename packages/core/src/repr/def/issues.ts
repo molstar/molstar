@@ -32,8 +32,9 @@ export const DefIssues = defineIssues('repr.def', {
   },
   'repr.def.unresolved': {
     severity: 'warning',
-    description: "A use's definition is found nowhere (no def in the tree, no resolver's): the use is kept as written",
-    hint: 'Give the def resolver of the library that holds it',
+    description:
+      "A use's definition cannot be read (found nowhere, no body root, or its address not one a use may name there): the use is kept as written",
+    hint: 'Give the def resolver of the library that holds it, or name the def by a plain address of one node (from the root inside a body)',
   },
   'repr.def.set': {
     severity: 'warning',
