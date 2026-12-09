@@ -92,7 +92,7 @@ parents holding an id-less child).
 | the S-expression, JSON, MessagePack and CBOR reads of a 10^5-node tree (a kind checked at every node) | `msgpack.heavy.test.ts`, `cbor.heavy.test.ts`, a heavy row HEADS adds for the text codecs | within 3 % of the parent |
 | `expand` of the quick representative with a record kind | `expand.test.ts` (quick) | the representative; equal to the record spelling's within noise |
 | `diff` of a 10^5-node tree with no id-less child | `diff.heavy.test.ts` | within 2 % of the parent |
-| `diff` of a parent of 10^4 id-less children, one inserted, one removed, one changed | `diff.heavy.test.ts` (PLACES) | linear in the children; three ops out |
+| `diff` of a parent of 10^4 id-less children, one inserted, one removed, one changed | `diff.heavy.test.ts` (PLACES) | linear in the children; four ops out (a changed id-less child is a remove and an insert) |
 | an insert by index into a parent of 10^4 children, applied and inverted | `scale.test.ts`'s heavy rows (PLACES) | linear in the children, as an insert by `after` |
 
 ## Testing strategy
