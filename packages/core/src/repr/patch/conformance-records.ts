@@ -13,7 +13,8 @@
 // written with the record kind, and one in a field and a column named `default`; a def's parameter renamed and its uses
 // re-validated, the renamed hole set into a typed slot of the body (one of another type, or naming no parameter,
 // refused); arguments of a record type and of a list of records re-validated after a `set` of the key; a record-kind
-// node at a same-named key of another kind, a node like any other. The expected trees are written by hand.
+// node at a same-named key of another kind, and at another key of a parameter's type, a node like any other. The
+// expected trees are written by hand.
 
 import { defineLanguage, type Language } from '../schema/index.js';
 import { address, type Node, type Value } from '../tree/index.js';
@@ -263,6 +264,32 @@ export function recordKindCases(): PatchCase[] {
                 }),
               },
               group('r', { extra: hole('n') }, leaf('a2')),
+            ),
+          ],
+          group('h'),
+        ),
+      ),
+      ok(
+        'a record-kind node at another key of a parameter’s type is a node: its relative ref has no holder',
+        doc(
+          [
+            nd(
+              'def',
+              'm',
+              { params: R({ t: R({ type: 'any', x: asNode({ r: at('./r/a') }) }) }) },
+              group('r', undefined, leaf('a')),
+            ),
+          ],
+          group('h'),
+        ),
+        [rename(['defs', 'm', 'r', 'a'], 'a2')],
+        doc(
+          [
+            nd(
+              'def',
+              'm',
+              { params: R({ t: R({ type: 'any', x: asNode({ r: at('./r/a') }) }) }) },
+              group('r', undefined, leaf('a2')),
             ),
           ],
           group('h'),

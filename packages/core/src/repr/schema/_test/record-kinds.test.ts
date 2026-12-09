@@ -18,6 +18,7 @@ import {
   type Value,
   type ValueRecord,
 } from '../../tree/index.js';
+import { sym } from '../../tree/values.js';
 import { keyRecord, paramSpecOf } from '../definitions.js';
 import { checkLanguage, type Language, normalize, type ParamSpec, validate, validateChanges } from '../index.js';
 import { doc, fields, hole, Lab, n, NodeLab, RecLab, set, use } from './defs-fixtures.js';
@@ -138,6 +139,28 @@ describe('repr/schema: the record reader', () => {
     // with no record kind, a node is no type
     expect(paramSpecOf(t)).toBeUndefined();
     expect(paramSpecOf({ ...fields({ type: 'number' }), id: 'x' }, d)).toBeUndefined();
+  });
+
+  it("keeps a record-kind node at a type's other keys a node, as the counts and ref holders read it", () => {
+    const d = RecLab.definitions;
+    const node = fields({ a: sym('x') });
+    const spec = paramSpecOf(fields({ type: 'string', x: node, y: { z: [node] } }), d) as unknown as {
+      x: unknown;
+      y: unknown;
+    };
+    expect(spec.x).toBe(node);
+    expect(spec.y).toEqual({ z: [node] });
+    // an enum is a list of texts: a node there is no type in either reading
+    expect(paramSpecOf(fields({ type: 'string', enum: [node] }), d)).toBeUndefined();
+    // the placed-value counts read it as a node of any kind there: a group of the same params counts alike
+    const count = (x: Node) => {
+      for (let maxNodes = 1; ; maxNodes++) {
+        const l = { ...RecLab, definitions: { ...RecLab.definitions, maxNodes } } as Language;
+        const t = doc([n('def', 'g', { params: { p: { type: 'any', x } } }, n('group', 'b'))]);
+        if (!validate(l, t).some((i) => i.code === 'repr.schema.def.nodes')) return maxNodes;
+      }
+    };
+    expect(count(node)).toBe(count(n('group', undefined, { a: sym('x') })));
   });
 
   it('reads a field or a column named `default` as a type, in a union too, in both spellings', () => {
