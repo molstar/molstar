@@ -10,6 +10,7 @@ import { CborSimple, CborTag, encodeCbor } from '../../../../data/cbor/encode.js
 import { cborColumnDecoder, cborColumnEncoder } from '../../../../data/cbor/typed-arrays.js';
 import { checkCodec, conformanceTrees } from '../../../codec/index.js';
 import {
+  columnsEqual,
   address,
   bytes,
   CategoryColumn,
@@ -274,6 +275,28 @@ describe('repr/codecs/cbor', () => {
         expect(host).toEqual(before);
         expect((out.params!.c as Float64Array).buffer === host.buffer, `shift ${shift}`).toBe(aligned);
       }
+    }
+  });
+
+  it('scans a float view once while decoding: marked canonical, not scanned again by the hash or equality', () => {
+    for (const column of [Float64Array.of(0.5, -0, Number.POSITIVE_INFINITY), Float32Array.of(1.5, -2, -0)]) {
+      const tree: Node = { kind: 'x', params: { c: column } };
+      const input = CborCodec.encode(tree);
+      const host = input;
+      const out = CborCodec.decode(input).node!;
+      const c = out.params!.c as Float64Array | Float32Array;
+      expect(c.buffer === host.buffer).toBe(true);
+      // a payload NaN put under the view after (never done to an input the tree holds): not made canonical, so the
+      // view was not scanned again
+      const word = new DataView(c.buffer, c.byteOffset);
+      const at = column instanceof Float32Array ? 0 : 4;
+      const was = word.getUint32(at, true);
+      word.setUint32(at, 0x7ff80001, true);
+      const nan = column.slice();
+      nan[0] = Number.NaN;
+      expect(columnsEqual(c, nan)).toBe(false);
+      word.setUint32(at, was, true);
+      expect(hashNode(out)).toBe(hashNode(tree));
     }
   });
 

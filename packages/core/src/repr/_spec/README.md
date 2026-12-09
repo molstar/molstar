@@ -114,7 +114,9 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   is cached per column object as a node's is per node, so it is never mutated after (a `set-rows` writes a copy,
   [patches.md](patches.md) "Patches"). Why: a large column costs no copy, and its hash is computed once.
 - **One NaN**: every NaN of a float column is the canonical NaN (any payload or sign bit rewritten, `canonicalColumn`,
-  once per column, also before hashing and comparing). Why: identity is by bytes, and NaN means missing, one value.
+  once per column, also before hashing and comparing). A decoder's view into its input is made so by `canonicalView`:
+  one scan, never written; a NaN gives a canonical copy, none marks the view canonical. Why: identity is by bytes, and
+  NaN means missing, one value; the input is not the tree's to write, and a view is scanned once.
 
 ## Identity
 

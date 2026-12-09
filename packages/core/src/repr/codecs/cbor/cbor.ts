@@ -25,6 +25,7 @@ import {
   CategoryColumn,
   type Column,
   canonicalColumn,
+  canonicalView,
   categoryFromCodes,
   defineIssues,
   IdHint,
@@ -185,12 +186,6 @@ const isMap = (v: unknown): v is Record<string, unknown> =>
   !Array.isArray(v) &&
   !isAtomObject(v);
 
-/** Whether a float view holds a NaN: one may carry a payload, which making it canonical would write into the input. */
-function hasNaN(view: Float32Array | Float64Array): boolean {
-  for (let i = 0; i < view.length; i++) if (Number.isNaN(view[i])) return true;
-  return false;
-}
-
 /** The tag hook: the block's tags and the typed arrays; the columns it makes are noted (a byte string is bytes). */
 function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): CborTagDecoder {
   return (tag, content) => {
@@ -204,10 +199,8 @@ function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): Cbo
         return new Malformed(`a typed array: ${(e as Error).message}`);
       }
       if (column === undefined) throw new Error(`Tag ${tag} is no typed array`);
-      // never written into the input: the tree makes NaN canonical in a column it owns
-      if ((column instanceof Float32Array || column instanceof Float64Array) && column.buffer === input.buffer) {
-        if (hasNaN(column)) column = column.slice();
-      }
+      // never written into the input: a view holding a NaN is copied canonical, one without is marked so (one scan)
+      if ((column as ArrayBufferView).buffer === input.buffer) column = canonicalView(column as Column);
       made.add(column as object);
       return column;
     }
