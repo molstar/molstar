@@ -82,11 +82,13 @@ it by address, with arguments by name and overrides. The surface and the exposed
   selection, a ref through a use), the resolver asked once an address; never cached across calls. Why: a cache across
   calls is expansion's, keyed by the expanded hash. It is immutable and shared: a use with no `set` places its def's
   skeleton by reference, a `set` copies only the paths its ops change, an exposed name is an id path from its instance's
-  root, rewritten by a move as a ref is. Its **placed** nodes are counted against `maxNodes`, as expansion counts them
-  (definitions.md "Bounded"): a shared instance at every place, a node in a slot, an id-less node, a use's arguments'
-  nodes and a `set`'s inserts; a number summed bottom-up over the distinct nodes, never by materializing, stopping one
-  past the bound. Past it, a def or a use is `repr.schema.def.nodes`, an error, never a truncation. Why: validation
-  refuses what expansion would, and a doubling of uses (2^n placed) costs n distinct nodes to read.
+  root, rewritten by a move as a ref is. Its **placed** nodes are counted against `maxNodes` (definitions.md
+  "Expansion", Bounded): a shared instance at every place, a node in a slot, an id-less node, a use's arguments' nodes
+  (once, at the use: where they land is expansion's to count) and a `set`'s inserts; a number summed bottom-up over the
+  distinct nodes, never by materializing, stopping one past the bound. Past it, a def or a use is
+  `repr.schema.def.nodes`, an error, never a truncation. Why: validation refuses a def or a use that alone places past
+  the bound, as expansion would, and a doubling of uses (2^n placed) costs n distinct nodes to read; the whole derived
+  tree's count is expansion's.
 - **The dry run** is the patch work's on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent
   missing, the root removed or moved, an id missing, malformed or taken, a place naming no sibling, a move under itself,
   a parent with an id-less child), on trees whose siblings' ids are unique (validation holds them so; a resolver's defs

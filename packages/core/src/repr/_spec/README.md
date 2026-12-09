@@ -16,24 +16,25 @@ spec is what is built: rules and their reasons.
 | `codecs/msgpack` | the MessagePack codec, on `data/msgpack`; its column extensions as a decoder hook    |
 | `codecs/cbor`    | the CBOR codec, on `data/cbor` (its typed-array tags are `data/cbor`'s hooks)        |
 | `patch/`         | revisions, patches, diff and merge; the patch language; the conformance suite        |
+| `def/`           | expansion of definitions: the derived tree, its bounds, shared instances, the cache  |
 
 **Imports go one way**: `tree` ← `schema` ← `builder`; `tree` ← `schema` ← `patch` ← `def`; `codec` imports `tree` and
 `schema` (the conformance trees are normalized); `codecs/*` import `tree`, `schema` (where a language's declared columns
 sit) and `codec`; `codecs/msgpack` also `data/msgpack` (MessagePack's encoder and decoder), `codecs/cbor` also
 `data/cbor` (CBOR's). Nothing here imports outside `@molstar/core` (`data/util/hash-functions`, `data/int`,
 `util/array`, `util/number`, `util/utf8`, `util/base64`, `data/msgpack` and `data/cbor` are its dependencies). Each
-folder is an entry of the package (`@molstar/core/repr/tree`, …, `@molstar/core/repr/codecs/sexpr`), exported as
-`./state` is; `patch/`'s entry is `repr/patch.ts` (as `data/int.ts` is `data/int/`'s), reached through the wildcard
-export, its suite `@molstar/core/repr/patch/conformance`. Why: a codec needs no language and the tree needs no codec.
-`@molstar/io` re-exports MessagePack's encoder and decoder (`@molstar/core/data/msgpack`) and this codec: a reader of
-JSON's binary twin needs no io dependency.
+folder is an entry of the package (`@molstar/core/repr/tree`, …, `@molstar/core/repr/codecs/sexpr`,
+`@molstar/core/repr/def`), exported as `./state` is; `patch/`'s entry is `repr/patch.ts` (as `data/int.ts` is
+`data/int/`'s), reached through the wildcard export, its suite `@molstar/core/repr/patch/conformance`. Why: a codec
+needs no language and the tree needs no codec. `@molstar/io` re-exports MessagePack's encoder and decoder
+(`@molstar/core/data/msgpack`) and this codec: a reader of JSON's binary twin needs no io dependency.
 
 | File                             | What                                                                                                                 |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | README.md                        | the ground: the tree, values, identity, addresses, issues, the builder, configuration, tests                         |
 | [codecs.md](codecs.md)           | the atoms' spelling (two dialects) and the codecs: their interface and suite, JSON, S-expressions, MessagePack, CBOR |
 | [schema.md](schema.md)           | languages as data: the schema, definitions and their parameters, validation, normalization                           |
-| [definitions.md](definitions.md) | what a use may name inside its instance: the surface, exposed names, refs through a use                              |
+| [definitions.md](definitions.md) | what a use may name inside its instance (the surface, exposed names, refs through a use), and expansion              |
 | [patches.md](patches.md)         | revisions and patches: the ops, applying, refs, link integrity, `Changes`, change classes, the inverse, `diff`       |
 | [merge.md](merge.md)             | `merge3`: the three-way merge by node identity                                                                       |
 
@@ -209,21 +210,22 @@ JSON's binary twin needs no io dependency.
 
 ## Configuration
 
-| Item                                                                                                                  | Default                                                | Why                                                                                                             |
-| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| The atoms' dialect (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAddress`'s `atoms`)                              | `strings`                                              | every existing text, fixture and stored patch would read differently at once                                    |
-| A quantity's unit, checked by the language's units hook (`units` of `checkLanguage` and validation)                   | no hook: a param's `unit` unchecked, any quantity fits | units are a language's table, not the core's                                                                    |
-| `PrintOptions.remarks`                                                                                                | `true`: all                                            | a hand-written spec keeps its comments through any save                                                         |
-| `CborOptions.tagBase`                                                                                                 | 45504 (`DefaultCborTagBase`, `0xb1c0`)                 | IANA's first-come first-served block, unregistered until the shapes hold; below 65536, a node's tag three bytes |
-| `CborOptions.selfDescribe`                                                                                            | `true`                                                 | a reader tells CBOR, MessagePack and JSON apart by their first bytes                                            |
-| `sexprCodec({ stored })`                                                                                              | `false`: the people's printing                         | docs, tests and agents read it; a stored text asks for the stored printing                                      |
-| The printing's width                                                                                                  | 80 columns, fixed, no option                           | equal trees print alike, so line diffs of stored texts stay small                                               |
-| `KindSpec.ordered`                                                                                                    | `false`                                                | children are a set by id, so a reorder is `order` and rebuilds nothing                                          |
-| `Language.definitions`                                                                                                | absent: no definitions                                 | a language opts in, naming its kinds, forms and keys; fixed words in core would be words in its tree            |
-| `DefinitionsSpec.maxNesting` (the bound on nested uses)                                                               | 32                                                     | nested templates are shallow (3 to 4 deep); `MaxDepth` (512) would find a cycle late                            |
-| `DefinitionsSpec.maxNodes` (the bound on placed nodes; validation counts the skeleton's, a shared one at every place) | 10^7                                                   | a hundred times a large written document; per-copy data is columns, never uses                                  |
-| The def resolver (`ValidateOptions.resolve`)                                                                          | absent: the tree's defs only                           | a library is the host's; a global registry would be state outside the call                                      |
-| `exposes`                                                                                                             | absent: the surface is the instance root's             | a def's inner body can change; exposing the whole body would make every use brittle                             |
+| Item                                                                                                             | Default                                                | Why                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| The atoms' dialect (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAddress`'s `atoms`)                         | `strings`                                              | every existing text, fixture and stored patch would read differently at once                                    |
+| A quantity's unit, checked by the language's units hook (`units` of `checkLanguage` and validation)              | no hook: a param's `unit` unchecked, any quantity fits | units are a language's table, not the core's                                                                    |
+| `PrintOptions.remarks`                                                                                           | `true`: all                                            | a hand-written spec keeps its comments through any save                                                         |
+| `CborOptions.tagBase`                                                                                            | 45504 (`DefaultCborTagBase`, `0xb1c0`)                 | IANA's first-come first-served block, unregistered until the shapes hold; below 65536, a node's tag three bytes |
+| `CborOptions.selfDescribe`                                                                                       | `true`                                                 | a reader tells CBOR, MessagePack and JSON apart by their first bytes                                            |
+| `sexprCodec({ stored })`                                                                                         | `false`: the people's printing                         | docs, tests and agents read it; a stored text asks for the stored printing                                      |
+| The printing's width                                                                                             | 80 columns, fixed, no option                           | equal trees print alike, so line diffs of stored texts stay small                                               |
+| `KindSpec.ordered`                                                                                               | `false`                                                | children are a set by id, so a reorder is `order` and rebuilds nothing                                          |
+| `Language.definitions`                                                                                           | absent: no definitions                                 | a language opts in, naming its kinds, forms and keys; fixed words in core would be words in its tree            |
+| `DefinitionsSpec.maxNesting` (the bound on nested uses; `ExpandOptions.maxNesting` a call's)                     | 32                                                     | nested templates are shallow (3 to 4 deep); `MaxDepth` (512) would find a cycle late                            |
+| `DefinitionsSpec.maxNodes` (the bound on placed nodes; `ExpandOptions.maxNodes` a call's, over the derived tree) | 10^7                                                   | a hundred times a large written document; per-copy data is columns, never uses                                  |
+| The def resolver (`ValidateOptions.resolve`, `ExpandOptions.resolve`)                                            | absent: the tree's defs only                           | a library is the host's; a global registry would be state outside the call                                      |
+| `ExpandOptions.cache` (`expandCache()`)                                                                          | absent: instances shared within the call               | the caller holds what outlives a call; a module cache would leak                                                |
+| `exposes`                                                                                                        | absent: the surface is the instance root's             | a def's inner body can change; exposing the whole body would make every use brittle                             |
 
 ## Tests
 

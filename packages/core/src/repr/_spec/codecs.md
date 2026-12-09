@@ -60,18 +60,23 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   with atom objects and a column, anchors gone, an arg anchor before an arg that is a form, texts with lines, blank
   lines, brackets and `;`), and a deep tree; its columns are short (at most 8 values).
 - **Where a column is plain and where tagged**: given the language (`language`, `languages` options), an encoder writes
-  a column in a declared column param (a table's declared columns included; `declaredColumnPlaces`) as a plain list,
-  which normalization types on read. Every other column (in `custom`, an `any` param, an undeclared table column, or all
-  of them without a language) is tagged, and decodes typed with no language. Why: JSON stays plain where a reader knows
-  the language, and no column is ever lost to a plain array nothing types.
-- **Where an atom is plain**: the same places mark an address atom in a declared plain `ref` slot
-  (`declaredColumnPlaces`, a list's, record's, union's or table's included): JSON writes its text as a plain string, the
-  S-expression printer a word (Atoms' spelling), and normalization makes it the atom again. Everywhere else, and without
-  a language, it is tagged: in a union whose member for its text is not a plain ref (a `string` first), and in a
-  container an untyped place (custom, `any`, an undeclared param or arg) holds too, the same object (a codec writes it
-  once; a column there is tagged too). MessagePack and CBOR take no language and always tag it (`0x1d`, the block's
-  address tag); so do archives (read back with no language). The tagged JSON and the binary spellings carry no dialect:
-  the dialects are the text's.
+  a column in a declared column param (a table's declared columns included) as a plain list, which normalization types
+  on read. Every other column (in `custom`, an `any` param, an undeclared table column, or all of them without a
+  language) is tagged, and decodes typed with no language. Why: JSON stays plain where a reader knows the language, and
+  no column is ever lost to a plain array nothing types.
+- **Where an atom is plain**: an address atom in a declared plain `ref` slot (a list's, record's, map's, union's or
+  table's included): JSON writes its text as a plain string, the S-expression printer a word (Atoms' spelling), and
+  normalization makes it the atom again. Everywhere else, and without a language, it is tagged: in a union whose member
+  for its text is not a plain ref (a `string` first), in custom data, an `any`, an undeclared param or arg. MessagePack
+  and CBOR take no language and always tag it (`0x1d`, the block's address tag); so do archives (read back with no
+  language). The tagged JSON and the binary spellings carry no dialect: the dialects are the text's.
+- **Plain by place, never by object**: JSON's encoder and the S-expression printer decide on their own walk, by the type
+  declared where a value stands (`plainAt`, a union read by its member for the value), so one object held at a declared
+  place and at an untyped one is written plain at the first and tagged at the second, as two copies would be. The
+  conformance suite holds every tree's printing equal to its copy with no object held twice. Why: expansion shares one
+  instance among the uses with equal keys, and a printing by object identity would depend on how a tree was built, never
+  on what it is. A stored text holding a shared object prints as its copy does; its hashes read the tree, never the
+  bytes.
 - **JSON** (`codecs/json`): `{ kind, id?, params?, custom?, children?, args?, remarks? }`; atoms JSON lacks as
   `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`; the atom objects `{ "$sym": "a" }`,
   `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }` (relative text too: `"../a"`),
