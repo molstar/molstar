@@ -28,12 +28,14 @@ import {
   parseAddress,
   toColumn,
   type Value,
+  type ValueRecord,
 } from '../tree/index.js';
 import { addressAtomOf } from '../tree/address.js';
 import { isRelativeWord, quantityText, readQuantity } from '../tree/atoms.js';
 import { isAddressAtom, isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
 import { categoryNames, type ValidateOptions } from './checker.js';
+import { keyRecord } from './definitions.js';
 import { slotLanguage } from './ops.js';
 import { unionMember, validate } from './validate.js';
 
@@ -171,7 +173,7 @@ function normalizer(resolve: (id: string) => Language | undefined, shared = fals
     if (n.children) {
       // a def's body root carries its exposed names by their role: relative addresses, refs (definitions.md)
       const body = lang.definitions && n.kind === lang.definitions.def ? lang.definitions.keys.exposes : undefined;
-      const out = n.children.map((c) => (body ? exposes(node(lang, c), body) : node(lang, c)));
+      const out = n.children.map((c) => (body ? exposes(lang, node(lang, c), body) : node(lang, c)));
       if (out.some((c, i) => c !== n.children![i])) children = out;
     }
     if (params === n.params && args === n.args && children === n.children) return n;
@@ -182,12 +184,16 @@ function normalizer(resolve: (id: string) => Language | undefined, shared = fals
     return next;
   }
 
-  /** A body root's exposed names: each an address string its atom. */
-  function exposes(n: Node, key: string): Node {
-    const r = n.params ? own(n.params, key) : undefined;
-    if (!isRecord(r)) return n;
-    const out = value(ExposesType, r);
-    return out === r ? n : { ...n, params: { ...n.params, [key]: out } };
+  /**
+   * A body root's exposed names: each an address string its atom; read by the one reader, so a node of the record
+   * kind has its params normalized and is kept (_spec/schema.md "Definitions", Record kinds).
+   */
+  function exposes(lang: Language, n: Node, key: string): Node {
+    const r = keyRecord(lang, n, key);
+    if (r === undefined || r === 'malformed') return n;
+    const out = value(ExposesType, r.record);
+    if (out === r.record) return n;
+    return { ...n, params: { ...n.params, [key]: r.node ? { ...r.node, params: out as ValueRecord } : out } };
   }
 
   function record(specs: Fields, values: Readonly<Record<string, Value>>): Readonly<Record<string, Value>> {

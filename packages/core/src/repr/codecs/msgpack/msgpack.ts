@@ -21,6 +21,7 @@ import {
   CategoryColumn,
   type Column,
   canonicalColumn,
+  canonicalView,
   categoryFromCodes,
   columnConstructor,
   columnType,
@@ -33,6 +34,7 @@ import {
   isReservedKey,
   issueOf,
   KindHint,
+  isOperatorKind,
   KindPattern,
   MaxDepth,
   type Node,
@@ -327,23 +329,16 @@ function extensionDecoder(made: WeakSet<object>) {
   };
 }
 
-/** Whether a float view holds a NaN: one may carry a payload, which making it canonical would write into the input. */
-function hasNaN(view: Float32Array | Float64Array): boolean {
-  for (let i = 0; i < view.length; i++) if (Number.isNaN(view[i])) return true;
-  return false;
-}
-
 /**
  * A view into the payload when it is aligned for the element type, the host is little-endian and a float column holds
- * no NaN (the tree writes the canonical NaN into a column it owns: never into the input); else one copy.
+ * no NaN (`canonicalView`: one scan, a NaN column copied canonical, never written into the input); else one copy.
  */
 function numericColumn(type: NumericColumnType, data: Uint8Array): Column | undefined {
   const Ctor = columnConstructor(type);
   const size = Ctor.BYTES_PER_ELEMENT;
   if (data.length % size !== 0) return undefined;
   if (HostLittleEndian && data.byteOffset % size === 0) {
-    const view = new Ctor(data.buffer as ArrayBuffer, data.byteOffset, data.length / size);
-    if (!(view instanceof Float32Array || view instanceof Float64Array) || !hasNaN(view)) return view;
+    return canonicalView(new Ctor(data.buffer as ArrayBuffer, data.byteOffset, data.length / size));
   }
   const copy = new Uint8Array(data.length);
   copy.set(data);
@@ -369,9 +364,15 @@ function categoryColumnOf(data: Uint8Array): CategoryColumn | undefined {
   }
   const rest = data.length - at;
   if (rest % 4 !== 0) return undefined;
-  const codes = new Int32Array(rest / 4);
   const raw = data.subarray(at);
-  new Uint8Array(codes.buffer).set(HostLittleEndian ? raw : swapBytes(raw, 4));
+  // a view where aligned on a little-endian host, as a numeric column's; canonical codes are taken in place
+  let codes: Int32Array;
+  if (HostLittleEndian && raw.byteOffset % 4 === 0)
+    codes = new Int32Array(raw.buffer as ArrayBuffer, raw.byteOffset, rest / 4);
+  else {
+    codes = new Int32Array(rest / 4);
+    new Uint8Array(codes.buffer).set(HostLittleEndian ? raw : swapBytes(raw, 4));
+  }
   try {
     return categoryFromCodes(dict, codes);
   } catch {
@@ -508,7 +509,18 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
         'kind, id, params, custom, children, args, remarks',
       );
   }
-  if (!KindPattern.test(kind)) report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
+  const word = KindPattern.test(kind);
+  // an operator node is a data form by its kind, with `args` or without: no id, no children (one issue, this one)
+  const misfit = !word && isOperatorKind(kind) && (id !== undefined || children !== undefined);
+  if (!word && !isOperatorKind(kind)) report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
+  else if (misfit)
+    report(
+      issues,
+      'repr.tree.node.shape',
+      [...path, id !== undefined ? 'id' : 'children'],
+      'An operator node has no id and no children',
+      'an operator form holds args and params only',
+    );
   const node: {
     kind: string;
     id?: string;
@@ -551,7 +563,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
     }
   }
   if (args !== undefined) {
-    if (!Array.isArray(args) || node.id !== undefined || node.children !== undefined)
+    if (!Array.isArray(args) || (!misfit && (node.id !== undefined || node.children !== undefined)))
       report(
         issues,
         'repr.tree.node.shape',

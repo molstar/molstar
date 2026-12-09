@@ -30,4 +30,6 @@ Needs R1–R11 are built.
 
 ## Next
 
-None planned: the authors' next ask.
+Slice-3 closed (2026-12-09, [its record](records/slice-3/2026-12-09-slice-3.md)): R12–R19, what a language on `repr`
+needs, built and gated; its PR message drafted for the authors, not opened. No slice-4 planned; the open items are in
+`packages/core/TODO.md`.

@@ -10,6 +10,7 @@
 
 import type {
   Changes,
+  ChildPlace,
   ColumnRows,
   InsertOp,
   Language,
@@ -33,6 +34,7 @@ import { defineIssues, type Issue, type Node } from '../tree/index.js';
 // the ops' shapes are declared in `schema` (the instance skeleton reads them) and re-exported here
 export type {
   Changes,
+  ChildPlace,
   ColumnRows,
   InsertOp,
   MoveOp,
@@ -127,17 +129,17 @@ export const PatchIssues = defineIssues('repr.patch', {
   },
   'repr.patch.target': {
     severity: 'error',
-    description: 'An op names a node the tree does not have (its `at` or `parent`)',
+    description: 'An op names a node the tree does not have (its `at` or `parent`, or a `child` past the count)',
   },
   'repr.patch.id': {
     severity: 'error',
     description:
-      'An inserted or renamed node has no id, a malformed one or one a sibling has, or a replacement has another id',
+      'An inserted or renamed node has no id where it needs one, a malformed one or one a sibling has, a replacement has another id, or a node with no id is renamed',
     hint: 'An id is unique among its siblings; a replacement keeps the id of what it replaces',
   },
   'repr.patch.place': {
     severity: 'error',
-    description: 'A place names no sibling (its `after`)',
+    description: "A place names no sibling (its `after`), or an index past the parent's children",
   },
   'repr.patch.cycle': {
     severity: 'error',
@@ -149,8 +151,8 @@ export const PatchIssues = defineIssues('repr.patch', {
   },
   'repr.patch.unaddressable': {
     severity: 'error',
-    description: 'An insert, remove or move under a parent with a child that has no id',
-    hint: 'Change that parent by `replace`',
+    description: 'An insert, remove or move under a parent with a child that has no id names a place or a node by id',
+    hint: 'Name the place by `index` and the node by its parent and `child`',
   },
   'repr.patch.op': {
     severity: 'error',

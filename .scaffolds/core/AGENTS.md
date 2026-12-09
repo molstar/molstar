@@ -56,12 +56,29 @@ same thing (package rules, tests, headers, changelog) the root wins.
    builds, never restates it; the fixes a gate's read asks for are a lane of their own, reviewed as any lane; a gate
    is ticked before the next stage's first item (`closed-work` fails otherwise). Why: the gate reads found code gaps
    the lane reviews had passed, a brief's paraphrase misstated a bound, and a gate's own fixes brought must-fix.
+7. Lanes and measurements (slice-3's fold-back, B2–B5): a lane that adds work per item (a column, a node, a value) in
+   a codec or a walk measures a tree of many small items beside its large-item rows, against the parent, before its
+   review; a rate goal names its runner (the heavy lane's) and its reference machine, and speed-ups are measured
+   there; a fixture built from another suite takes its inputs by name and compares by text, and its update changes no
+   record without an explicit flag; each brief's spec item names `README.md` › Tests (its tests, by lane) and ›
+   Configuration (a default it adds or states), and the review checks both. Why: a per-column cost (+4 %) passed
+   every large-column row; a reader met its goals bundled and missed one under the test runner; a tree added to a
+   suite moved a fixture's records; the gate reads found Tests and Configuration incomplete for four features.
 
 Everything in `.scaffolds/core/` is agent context: never auto-formatted, and machine-invariant (no local paths).
 
 ## Checks
 
-They read the git index: stage first (`git add .scaffolds/core packages/core`).
+They read the git index: stage into a temporary index, never the working one (slice-3's fold-back, B1), so a scratch
+file a reader or a lane left in the tree never reaches a commit:
+
+```sh
+export GIT_INDEX_FILE="$(mktemp -d)/index" && git read-tree HEAD && git add .scaffolds/core packages/core
+# … the checks below …
+unset GIT_INDEX_FILE
+```
+
+No reader writes inside the repository while they run; a reader's scratch files go outside it.
 
 ```sh
 node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/core --allow '^(?!\.scaffolds/(principles|_method|core)/)'

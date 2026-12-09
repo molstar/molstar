@@ -24,23 +24,36 @@ function tagError(h: string) {
   throw new Error(`${h} decoded`);
 }
 
-/** Each written type: the array, its tag's head and the little-endian payload. */
-const Written: [ArrayLike<number> & ArrayBufferView, string, string][] = [
-  [Uint8Array.of(1, 255), 'd840', '4201ff'],
-  [Int8Array.of(-1, 2), 'd848', '42ff02'],
-  [Uint16Array.of(0x0102, 0xffff), 'd845', '440201ffff'],
-  [Int16Array.of(-2, 3), 'd84d', '44feff0300'],
-  [Uint32Array.of(0x01020304), 'd846', '4404030201'],
-  [Int32Array.of(-1), 'd84e', '44ffffffff'],
-  [Float32Array.of(1.5), 'd855', '440000c03f'],
-  [Float64Array.of(-2), 'd856', '4800000000000000c0'],
+const SD = 'd9d9f7';
+
+/**
+ * Each written type: the array, its tag's head and the little-endian payload; written alone, the padding before it
+ * (its bytes at 3 + 3k from the start: k 0 for one byte, 1 for two, 3 for four, 7 for eight).
+ */
+const Written: [ArrayLike<number> & ArrayBufferView, string, string, string][] = [
+  [Uint8Array.of(1, 255), '', 'd840', '4201ff'],
+  [Int8Array.of(-1, 2), '', 'd848', '42ff02'],
+  [Uint16Array.of(0x0102, 0xffff), SD, 'd845', '440201ffff'],
+  [Int16Array.of(-2, 3), SD, 'd84d', '44feff0300'],
+  [Uint32Array.of(0x01020304), SD.repeat(3), 'd846', '4404030201'],
+  [Int32Array.of(-1), SD.repeat(3), 'd84e', '44ffffffff'],
+  [Float32Array.of(1.5), SD.repeat(3), 'd855', '440000c03f'],
+  [Float64Array.of(-2), SD.repeat(7), 'd856', '4800000000000000c0'],
 ];
+
+/** The self-describe tags a 16-byte column needs at each start modulo 8 by element size, counted by hand (encode.test). */
+const Padding: Record<number, readonly number[]> = {
+  1: [0, 0, 0, 0, 0, 0, 0, 0],
+  2: [1, 0, 1, 0, 1, 0, 1, 0],
+  4: [3, 0, 1, 2, 3, 0, 1, 2],
+  8: [7, 4, 1, 6, 3, 0, 5, 2],
+};
 
 describe('the typed-array tags', () => {
   it('writes and reads each little-endian tag', () => {
-    for (const [array, head, payload] of Written) {
+    for (const [array, padding, head, payload] of Written) {
       const name = array.constructor.name;
-      expect(write(array), name).toBe(head + payload);
+      expect(write(array), name).toBe(padding + head + payload);
       const back = read(head + payload) as typeof array;
       expect(back.constructor, name).toBe(array.constructor);
       expect(Array.from(back), name).toEqual(Array.from(array));
@@ -92,7 +105,28 @@ describe('the typed-array tags', () => {
 
   it('writes the bytes of a view where they lie, not its whole buffer', () => {
     const host = Float32Array.of(1, 2, 3, 4);
-    expect(write(host.subarray(1, 3))).toBe('d85548' + '00000040' + '00004040');
+    expect(write(host.subarray(1, 3))).toBe(SD.repeat(3) + 'd85548' + '00000040' + '00004040');
+  });
+
+  it('writes every type aligned to its element size after text of every length 0-7, and reads it as a view', () => {
+    const types = [Uint8Array, Int8Array, Uint16Array, Int16Array, Uint32Array, Int32Array, Float32Array, Float64Array];
+    for (const Type of types) {
+      const size = Type.BYTES_PER_ELEMENT;
+      const column = new Type(16 / size).map((_, i) => i + 1);
+      const payload = hex(new Uint8Array(column.buffer));
+      const tag = Written.find(([a]) => a.constructor === Type)![2];
+      for (let n = 0; n < 8; n++) {
+        // `[text of n, column]`: the array's head, the text's, n bytes; the column at 2 + n
+        const before = '82' + (0x60 + n).toString(16) + '61'.repeat(n);
+        const padding = SD.repeat(Padding[size][(2 + n) % 8]);
+        const encoded = encodeCbor(['a'.repeat(n), column], { tags: cborColumnEncoder });
+        const name = `${Type.name} at ${2 + n}`;
+        expect(hex(encoded), name).toBe(before + padding + tag + '50' + payload);
+        const back = (decodeCbor(encoded, { tags: cborColumnDecoder }) as unknown[])[1] as typeof column;
+        expect(back.buffer === encoded.buffer, name).toBe(true);
+        expect(Array.from(back), name).toEqual(Array.from(column));
+      }
+    }
   });
 
   it('reads at every alignment 0-7: a view where aligned, else a copy, equal values', () => {

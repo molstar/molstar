@@ -19,6 +19,7 @@ import {
   isReservedKey,
   type Node,
   own,
+  resolveAddress,
   type Value,
 } from '../tree/index.js';
 import { childById } from '../tree/select.js';
@@ -30,15 +31,18 @@ import {
   bodyOf,
   defAbove,
   type DefinitionsSpec,
+  keyRecord,
   maxNestingOf,
   maxNodesOf,
   nameOf,
   parametersOf,
+  recordReading,
   paramSpecOf,
   typeFits,
 } from './definitions.js';
 import type { Fields, KindSpec, Language, ParamSpec, ParamType } from './language.js';
 import { OpKinds, overrideForm, overrideLanguage, readIdOps } from './ops.js';
+import { heldNodes, paramsNodes, slotsNodes, valueNodes } from './placed.js';
 import { type SkeletonNode, Skeletons } from './skeleton.js';
 import { typeName } from './type-names.js';
 
@@ -53,8 +57,10 @@ export interface Body {
 export interface DefsChecker {
   /** A def node's parameters and body (its own params and parent rule are the checker's). */
   def(n: Node): void;
-  /** A def's parameters, as data. */
-  parameters(n: Node): void;
+  /** A def's parameters, as data; true when they alone place past the bound (said at the key). */
+  parameters(n: Node): boolean;
+  /** A def's own values (all its params, its custom data) against the bound, said at the def. */
+  values(n: Node): void;
   /** A use: read as its def root's kind, its arguments, its overrides. */
   use(n: Node, parent: string | undefined, spec: KindSpec): void;
   /** A body root's exposed names. */
@@ -95,24 +101,48 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     }
   };
 
-  function parameters(n: Node) {
+  /**
+   * A def's parameters, read by the one reader (_spec/schema.md "Definitions", Record kinds): a record or a node of the
+   * record kind, else one issue at the key. With a record kind the key is read by its role alone, so its holes and
+   * refs are scanned here, as an untyped value's.
+   */
+  function parameters(n: Node): boolean {
     const key = d.keys.parameters;
-    const r = n.params ? own(n.params, key) : undefined;
-    if (r === undefined) return;
-    if (!isRecord(r))
-      return c.report(
+    const read = keyRecord(lang, n, key);
+    if (read === undefined) return false;
+    if (d.recordKind !== undefined) at(['params', key], () => scan(n.params![key]));
+    if (read === 'malformed') {
+      c.report(
         'repr.schema.def.parameter',
         'Parameters are a record from a name to a param type',
         undefined,
         'params',
         key,
       );
+      return false;
+    }
+    // bounded before they are read as types (expansion's count of them): a type held at many places is never walked
+    // at each (_spec/schema.md "Definitions", Placed values are bounded)
+    const reading = recordReading(lang);
+    const placed = reading ? (heldNodes(reading, n, key, false) ?? 0) : valueNodes(read.record);
+    if (placed > maxNodesOf(d)) {
+      c.report(
+        'repr.schema.def.nodes',
+        'Its parameters place more values (nodes, list items, record fields) than the bound',
+        `at most ${maxNodesOf(d)}`,
+        'params',
+        key,
+      );
+      return true;
+    }
+    const r = read.record;
+    const base = read.node ? ['params', key, 'params'] : ['params', key];
     for (const name of Object.keys(r)) {
       if (r[name] === undefined) continue;
-      at(['params', key, name], () => {
+      at([...base, name], () => {
         if (!IdPattern.test(name) || isReservedKey(name))
           return c.report('repr.schema.def.parameter', 'A parameter is named by an id');
-        const spec = paramSpecOf(r[name]);
+        const spec = paramSpecOf(r[name], d);
         if (!spec) return c.report('repr.schema.def.parameter', 'Not a param type: a type and its fields');
         // the type's own consistency, as a language's param's
         const probe = {
@@ -130,10 +160,35 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
           );
       });
     }
+    return false;
+  }
+
+  /**
+   * A def's own values as expansion counts them before keying it: all its params (its parameters among them) and its
+   * custom data (_spec/schema.md "Definitions", Placed values are bounded); once a def, read at it and at each use.
+   */
+  const ownCounts = new WeakMap<Node, boolean>();
+  function ownPast(n: Node): boolean {
+    let past = ownCounts.get(n);
+    if (past === undefined) {
+      const reading = recordReading(lang);
+      const own = (n.params ? paramsNodes(n, reading) : 0) + (n.custom ? slotsNodes(n.custom, reading) : 0);
+      ownCounts.set(n, (past = own > maxNodesOf(d)));
+    }
+    return past;
+  }
+
+  function values(n: Node) {
+    if (ownPast(n))
+      c.report(
+        'repr.schema.def.nodes',
+        'Its parameters and its other values place more values (nodes, list items, record fields) than the bound',
+        `at most ${maxNodesOf(d)}`,
+      );
   }
 
   function def(n: Node) {
-    parameters(n);
+    if (!parameters(n)) values(n);
     const kids = n.children ?? [];
     if (!bodyOf(n))
       c.report('repr.schema.def.body', 'A definition holds one body root, with an id', undefined, 'children');
@@ -145,7 +200,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
         'Its instance places more values (nodes, list items, record fields) than the bound',
         `at most ${maxNodesOf(d)}`,
       );
-    const params = parametersOf(d, n);
+    const params = parametersOf(lang, n);
     const address = c.address();
     kids.forEach((k, i) =>
       at(['children', i], () => {
@@ -158,24 +213,28 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
 
   function exposes(n: Node) {
     const key = d.keys.exposes;
-    const v = n.params ? own(n.params, key) : undefined;
-    if (v === undefined) return;
+    const read = keyRecord(lang, n, key);
+    if (read === undefined) return;
     at(['params', key], () => {
-      if (!isRecord(v))
+      if (read === 'malformed')
         return c.report('repr.schema.param.type', 'Expected a record from a name to a relative address');
-      for (const name of Object.keys(v)) {
-        if (v[name] === undefined) continue;
-        const p = addressValue(v[name]);
-        if (!p || p.up === undefined)
-          c.report('repr.schema.ref.address', 'Expected a relative address from the body root', './a/b', name);
-        else if (p.up > 0)
-          c.report('repr.schema.def.outward', 'An exposed name stays inside the body', undefined, name);
-      }
-      // read in the skeleton: an address it cannot read, or a node off a nested use's surface
-      const b = c.body();
-      const ds = b?.root === n ? sk().def(b.def) : undefined;
-      if (ds && typeof ds !== 'string')
-        for (const [name, message] of ds.exposeIssues) c.report('repr.schema.def.surface', message, undefined, name);
+      const v = read.record;
+      // a node of the record kind: its names are its params
+      at(read.node ? ['params'] : [], () => {
+        for (const name of Object.keys(v)) {
+          if (v[name] === undefined) continue;
+          const p = addressValue(v[name]);
+          if (!p || p.up === undefined)
+            c.report('repr.schema.ref.address', 'Expected a relative address from the body root', './a/b', name);
+          else if (p.up > 0)
+            c.report('repr.schema.def.outward', 'An exposed name stays inside the body', undefined, name);
+        }
+        // read in the skeleton: an address it cannot read, or a node off a nested use's surface
+        const b = c.body();
+        const ds = b?.root === n ? sk().def(b.def) : undefined;
+        if (ds && typeof ds !== 'string')
+          for (const [name, message] of ds.exposeIssues) c.report('repr.schema.def.surface', message, undefined, name);
+      });
     });
   }
 
@@ -332,28 +391,31 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
   }
 
   function args(n: Node, def: Node, holder: Address | undefined, inBody: boolean) {
-    const params = parametersOf(d, def);
+    const params = parametersOf(lang, def);
     const key = d.keys.with;
-    const w = n.params ? own(n.params, key) : undefined;
-    const given = isRecord(w) ? w : {};
+    // read by the one reader (_spec/schema.md "Definitions", Record kinds): a node of the record kind, its params
+    const read = keyRecord(lang, n, key);
+    const given = read !== undefined && read !== 'malformed' ? read.record : {};
     at(['params', key], () => {
-      if (w !== undefined && !isRecord(w)) c.report('repr.schema.param.type', 'Expected a record of arguments by name');
-      for (const name of Object.keys(given)) {
-        const v = given[name];
-        if (v === undefined) continue;
-        at([name], () => {
-          if (!params.has(name)) {
-            c.report('repr.schema.def.arg_unknown', 'Not a parameter of its definition');
-            return scan(v);
-          }
-          const spec = params.get(name);
-          if (spec) arg(spec, v, holder, inBody);
-          else scan(v);
-        });
-      }
-      for (const [name, spec] of params)
-        if (spec?.required && own(given, name) === undefined)
-          c.report('repr.schema.def.arg_missing', 'A required argument is missing', spec.doc || undefined, name);
+      if (read === 'malformed') c.report('repr.schema.param.type', 'Expected a record of arguments by name');
+      at(read !== undefined && read !== 'malformed' && read.node ? ['params'] : [], () => {
+        for (const name of Object.keys(given)) {
+          const v = given[name];
+          if (v === undefined) continue;
+          at([name], () => {
+            if (!params.has(name)) {
+              c.report('repr.schema.def.arg_unknown', 'Not a parameter of its definition');
+              return scan(v);
+            }
+            const spec = params.get(name);
+            if (spec) arg(spec, v, holder, inBody);
+            else scan(v);
+          });
+        }
+        for (const [name, spec] of params)
+          if (spec?.required && own(given, name) === undefined)
+            c.report('repr.schema.def.arg_missing', 'A required argument is missing', spec.doc || undefined, name);
+      });
     });
   }
 
@@ -471,6 +533,16 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
       return c.report(
         'repr.schema.def.nodes',
         'Its instances place more values (nodes, list items, record fields) than the bound',
+        `at most ${maxNodesOf(d)}`,
+        'params',
+        d.keys.def,
+      );
+    // its def's own values past the bound (said at the def too): expansion refuses the use, as it keys the def
+    const tree = c.tree();
+    if (tree && resolveAddress(tree, found.address) === found.def && ownPast(found.def))
+      return c.report(
+        'repr.schema.def.nodes',
+        "Its definition's parameters and other values place more values (nodes, list items, record fields) than the bound",
         `at most ${maxNodesOf(d)}`,
         'params',
         d.keys.def,
@@ -596,7 +668,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     });
   }
 
-  return { def, parameters, use, exposes, hole, scan, relativeRef, kindOf };
+  return { def, parameters, values, use, exposes, hole, scan, relativeRef, kindOf };
 }
 
 /**
@@ -608,6 +680,11 @@ export function bodyAt(language: Language, root: Node, address: Address): Body |
   const found = d && defAbove(d, root, address);
   const body = found && childById(found.def, address[found.at.length]);
   return (
-    body && { def: found.def, root: body, params: parametersOf(d, found.def), rootAddress: [...found.at, body.id!] }
+    body && {
+      def: found.def,
+      root: body,
+      params: parametersOf(language, found.def),
+      rootAddress: [...found.at, body.id!],
+    }
   );
 }

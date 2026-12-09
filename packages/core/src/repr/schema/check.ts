@@ -16,6 +16,7 @@ import {
   type Issue,
   isFloatType,
   isNode,
+  isOperatorKind,
   isReservedKey,
   issueOf,
   KindHint,
@@ -46,7 +47,7 @@ export const LanguageIssues = defineIssues('repr.schema.language', {
   'repr.schema.language.name': {
     severity: 'error',
     description:
-      'A kind is not a (namespaced) word, a param or the language is not an id, or a param is a reserved key',
+      'A kind is not a (namespaced) word or an operator declared as a data form, a param or the language is not an id, or a param is a reserved key',
   },
   'repr.schema.language.default': { severity: 'error', description: 'A default is not of its param type' },
   'repr.schema.language.range': {
@@ -95,7 +96,16 @@ export function checkLanguage(language: Language, options: CheckLanguageOptions 
   if (!IdPattern.test(language.id)) report('repr.schema.language.name', 'The language id is not an id', []);
   if (!own(language.kinds, language.root)) report('repr.schema.language.root', 'The root names no kind', []);
   for (const [kind, spec] of Object.entries(language.kinds)) {
-    if (!KindPattern.test(kind)) report('repr.schema.language.name', 'A kind is not a word', [kind], KindHint);
+    // an operator kind is a data form: declared with its positional values, never with ids (_spec/schema.md "Schema")
+    if (isOperatorKind(kind)) {
+      if (!spec.data || (spec.ids !== undefined && spec.ids !== 'forbidden'))
+        report(
+          'repr.schema.language.name',
+          'An operator kind is a data form: it declares data, and no ids',
+          [kind],
+          'data: { args: [...] }; ids absent or forbidden',
+        );
+    } else if (!KindPattern.test(kind)) report('repr.schema.language.name', 'A kind is not a word', [kind], KindHint);
     for (const p of spec.parents)
       if (!own(language.kinds, p)) report('repr.schema.language.parent', 'A parent names no kind', [kind]);
     fields(spec.params ?? {}, [kind]);

@@ -51,3 +51,13 @@ The decisions still open. One entry each, with a pointer; an entry leaves when i
   only by expansion.
 - **A `set`'s values read once an object by the patch work**: below `maxNodes` an override's value is read by place (its
   height and normalization; 2^20 places about 150 ms), after it is counted.
+- **MessagePack's typed columns aligned** as CBOR's are (a padding count in the ext payload), so its columns decode as
+  views by rule, not by chance.
+- **JSON and MessagePack depth counted as CBOR's**: the readers' bounds differ by spelling.
+- **The ref index's chunks below a child without an id keyed by its old index**: by position, correct; an insert at `k`
+  re-walks the siblings after `k`.
+- **`patch/lcs.ts` in `algorithms/sequence`**: the bounded longest common subsequence is generic (a public API).
+- **A float column's NaN scan lazy**: a view pays an eager scan at decode (0.5 ms per 10^6 rows); a lazy one needs a
+  borrowed-column mark, so the view is never written.
+- **The heavy S-expression read row's bound under load**: it ran 916–1225 ms against 900 under another process.
+- **`def/expand.ts` under 800 lines** (834).

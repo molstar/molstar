@@ -26,6 +26,7 @@ import {
   resolveAddress,
   type TreePath,
   type Value,
+  type ValueRecord,
 } from '../tree/index.js';
 import { isRelativeWord } from '../tree/atoms.js';
 import { childById } from '../tree/select.js';
@@ -52,6 +53,11 @@ export interface DefinitionsSpec {
    * and use, expansion's over the derived tree; else 10^7.
    */
   readonly maxNodes?: number;
+  /**
+   * A kind whose node, held at `parameters`, `with` or `exposes`, is read as the record of its params (a language with
+   * no bare record writes its records so); absent: those keys hold records only.
+   */
+  readonly recordKind?: string;
 }
 
 /** The keys of definitions and uses, by their role. */
@@ -87,22 +93,33 @@ export const maxNestingOf = (d: DefinitionsSpec) => d.maxNesting ?? DefaultMaxNe
 /** A language's bound on nodes. */
 export const maxNodesOf = (d: DefinitionsSpec) => d.maxNodes ?? DefaultMaxNodes;
 
-/** Whether a param type holds an untyped record: `any`, or a `map` of `any`. */
-const untypedRecord = (t: ParamType | undefined) =>
-  !!t && (t.type === 'any' || (t.type === 'map' && t.of.type === 'any'));
+/**
+ * Whether a param type declares a key read as a record: `any` (both spellings), a `map` of `any` (records only), or a
+ * `node` slot of the language taking the record kind alone (its nodes only).
+ */
+const recordSlot = (language: Language, t: ParamType | undefined) =>
+  !!t &&
+  (t.type === 'any' ||
+    (t.type === 'map' && t.of.type === 'any') ||
+    (language.definitions?.recordKind !== undefined &&
+      t.type === 'node' &&
+      t.language === language.id &&
+      t.kinds?.length === 1 &&
+      t.kinds[0] === language.definitions.recordKind));
 
 /**
  * What is wrong with a language's definitions (`checkLanguage` reports each as `repr.schema.language.definitions`):
- * the def kind declares `parameters` (an untyped record), the use kind `def` (a plain ref), `with` (an untyped record)
- * and `set` (a `node` slot of `<language id>.override`); the hole kind is a data form with one positional (the name,
- * a string); the exposed step is a word that is no kind of the language; no kind, form or key is named twice.
+ * the def kind declares `parameters` (a record: `any`, a `map` of `any`, or a node slot of the record kind), the use
+ * kind `def` (a plain ref), `with` (a record, as `parameters`) and `set` (a `node` slot of `<language id>.override`);
+ * the hole kind is a data form with one positional (the name, a string); the exposed step is a word that is no kind of
+ * the language; the record kind a kind of it with no id, data or params; no kind, form or key is named twice.
  */
 export function definitionsMisfits(language: Language): { readonly message: string; readonly at: string[] }[] {
   const d = language.definitions;
   if (!d) return [];
   const out: { message: string; at: string[] }[] = [];
   const bad = (message: string, ...at: string[]) => out.push({ message, at });
-  const forms = [d.def, d.use, d.param, d.exposed];
+  const forms = [d.def, d.use, d.param, d.exposed, ...(d.recordKind !== undefined ? [d.recordKind] : [])];
   if (new Set(forms).size !== forms.length) bad('A kind or form of definitions is named twice');
   const keys = [d.keys.parameters, d.keys.exposes, d.keys.def, d.keys.with, d.keys.set];
   if (new Set(keys).size !== keys.length) bad('A key of definitions is named twice');
@@ -119,14 +136,16 @@ export function definitionsMisfits(language: Language): { readonly message: stri
     if (v !== undefined && !(Number.isInteger(v) && v > 0)) bad(`${name} is a positive integer`);
   const field = (kind: string, key: string) => own(language.kinds, kind)?.params?.[key];
   if (own(language.kinds, d.def)?.ids === 'forbidden') bad('A def is named by its id: its kind takes one', d.def);
-  if (own(language.kinds, d.def) && !untypedRecord(field(d.def, d.keys.parameters)))
-    bad('A def declares its parameters: any or a map of any', d.def, d.keys.parameters);
+  const records =
+    d.recordKind !== undefined ? `any, a map of any, or a node slot of ${d.recordKind}` : 'any or a map of any';
+  if (own(language.kinds, d.def) && !recordSlot(language, field(d.def, d.keys.parameters)))
+    bad(`A def declares its parameters: ${records}`, d.def, d.keys.parameters);
   if (own(language.kinds, d.use)) {
     const def = field(d.use, d.keys.def);
     if (!def || def.type !== 'ref' || def.in !== undefined)
       bad('A use declares its def: a plain ref', d.use, d.keys.def);
-    if (!untypedRecord(field(d.use, d.keys.with)))
-      bad('A use declares its arguments: any or a map of any', d.use, d.keys.with);
+    if (!recordSlot(language, field(d.use, d.keys.with)))
+      bad(`A use declares its arguments: ${records}`, d.use, d.keys.with);
     const set = field(d.use, d.keys.set);
     if (!set || set.type !== 'node' || set.language !== `${language.id}${OverrideSuffix}`)
       bad(`A use declares its overrides: a node slot of ${language.id}${OverrideSuffix}`, d.use, d.keys.set);
@@ -134,6 +153,12 @@ export function definitionsMisfits(language: Language): { readonly message: stri
   const hole = own(language.kinds, d.param)?.data;
   if (own(language.kinds, d.param) && (!hole || hole.args.length !== 1 || hole.rest || hole.args[0].type !== 'string'))
     bad('The hole is a data form with one positional value: its name, a string', d.param);
+  if (d.recordKind !== undefined) {
+    const r = own(language.kinds, d.recordKind);
+    if (!r) bad('The record kind names no kind of the language', d.recordKind);
+    else if ((r.ids !== undefined && r.ids !== 'forbidden') || r.data || (r.params && Object.keys(r.params).length))
+      bad('The record kind takes no id, no positional values and declares no params', d.recordKind);
+  }
   return out;
 }
 
@@ -219,23 +244,104 @@ export function bodyOf(def: Node): Node | undefined {
   return c?.length === 1 && c[0].id !== undefined ? c[0] : undefined;
 }
 
-/** The record a key holds on a node's params, or undefined. */
-export const recordAt = (n: Node, key: string) => {
-  const v = n.params ? own(n.params, key) : undefined;
-  return isRecord(v) ? v : undefined;
+/** Whether a value is a node of the record kind as a record is written: no id, no children, no args. */
+export function isRecordNode(d: DefinitionsSpec, v: Value | undefined): v is Node {
+  return (
+    d.recordKind !== undefined &&
+    isNode(v) &&
+    v.kind === d.recordKind &&
+    v.id === undefined &&
+    v.children === undefined &&
+    v.args === undefined
+  );
+}
+
+const NoFields: ValueRecord = Object.freeze({});
+
+/**
+ * A key of definitions read as a record (_spec/schema.md "Definitions", Record kinds): a def's `parameters`, a use's
+ * `with`, a body root's `exposes`. A record is itself, a node of the record kind its params (`node`: that node);
+ * absent, undefined; anything else `'malformed'`: another value, a node of another kind, a record-kind node with an
+ * id, children or args, one where the holder's kind declares the key a `map` (records only), or a record where it
+ * declares a node slot of the record kind (its nodes only). The one reader every pass reads these keys through.
+ */
+export function keyRecord(
+  language: Language,
+  holder: Node,
+  key: string,
+): { readonly record: ValueRecord; readonly node?: Node } | 'malformed' | undefined {
+  const v = holder.params ? own(holder.params, key) : undefined;
+  if (v === undefined) return undefined;
+  const declared = own(language.kinds, holder.kind)?.params?.[key]?.type;
+  if (isRecord(v)) return declared === 'node' ? 'malformed' : { record: v };
+  const d = language.definitions;
+  if (!d || !isRecordNode(d, v) || declared === 'map') return 'malformed';
+  return { record: v.params ?? NoFields, node: v };
+}
+
+/** The record a key of definitions holds on a node, read by its role (`keyRecord`), or undefined when it holds none. */
+export const recordAt = (language: Language, n: Node, key: string): ValueRecord | undefined => {
+  const r = keyRecord(language, n, key);
+  return r === undefined || r === 'malformed' ? undefined : r.record;
 };
 
-/** A value read as data: every symbol its name (the `typed` dialect reads bare words as symbols), but in a `default`. */
-function asData(v: Value, key?: string): Value {
-  if (key === 'default') return v;
-  if (isSym(v)) return v.name;
-  if (Array.isArray(v)) return v.map((x) => asData(x));
-  if (isRecord(v)) {
-    const out: Record<string, Value> = {};
-    for (const k of Object.keys(v)) out[k] = asData(v[k], k);
-    return out;
+/** How the placed-value counts read the keys of definitions in a language with a record kind (`recordReading`). */
+export interface RecordReading {
+  readonly language: Language;
+  readonly d: DefinitionsSpec;
+}
+
+const Readings = new WeakMap<Language, RecordReading>();
+
+/** A language's record reading, one object a language; undefined when it names no record kind (nothing to read). */
+export function recordReading(language: Language): RecordReading | undefined {
+  const d = language.definitions;
+  if (d?.recordKind === undefined) return undefined;
+  let r = Readings.get(language);
+  if (!r) Readings.set(language, (r = { language, d }));
+  return r;
+}
+
+/** `asData`'s memos, by what a value is read as: a type, a record of types by name, a plain value. */
+interface DataMemo {
+  readonly type: WeakMap<object, Value>;
+  readonly names: WeakMap<object, Value>;
+  readonly plain: WeakMap<object, Value>;
+}
+
+type Reading = keyof DataMemo;
+
+/**
+ * A parameter's type read as data: every symbol its name (the `typed` dialect reads bare words as symbols), and a node
+ * of the record kind its params' record (`asRecord`) at a record position of the type only: the type itself, `of` and
+ * its items, `fields` and `columns` (a record of types by name, so a key there is a name, `default` too) and each type
+ * in them; anywhere else (a type's `default`, `enum`, another key) a node stays a node, as the counts and ref holders
+ * read it.
+ */
+function asData(v: Value, asRecord: (v: Value) => Value, memo: DataMemo, reading: Reading = 'type'): Value {
+  // read once an object: a type held at many places (a doubling) is one object read once
+  const m = memo[reading];
+  const known = v !== null && typeof v === 'object' ? m.get(v) : undefined;
+  if (known !== undefined) return known;
+  const w = reading === 'plain' ? v : asRecord(v);
+  let out: Value = w;
+  if (isSym(w)) out = w.name;
+  else if (Array.isArray(w)) out = w.map((x) => asData(x, asRecord, memo, 'plain'));
+  else if (isRecord(w)) {
+    const r: Record<string, Value> = {};
+    for (const k of Object.keys(w)) {
+      const x = w[k];
+      if (reading === 'plain') r[k] = asData(x, asRecord, memo, 'plain');
+      else if (reading === 'names') r[k] = asData(x, asRecord, memo, 'type');
+      else if (k === 'default') r[k] = x;
+      else if (k === 'of')
+        r[k] = Array.isArray(x) ? x.map((y) => asData(y, asRecord, memo, 'type')) : asData(x, asRecord, memo, 'type');
+      else r[k] = asData(x, asRecord, memo, k === 'fields' || k === 'columns' ? 'names' : 'plain');
+    }
+    out = r;
   }
-  return v;
+  if (v !== null && typeof v === 'object') m.set(v, out);
+  return out;
 }
 
 const TypeNames = new Set([
@@ -258,8 +364,18 @@ const TypeNames = new Set([
 ]);
 
 /** Whether a value read as data is a param type's shape, nested ones included (what the type's own check reads). */
+const Shapes = new WeakMap<object, boolean>();
+
+/** `typeShape`, once an object (a type held at many places is read once). */
 function typeShape(t: Value): boolean {
-  if (!isRecord(t) || typeof t.type !== 'string' || !TypeNames.has(t.type)) return false;
+  if (!isRecord(t)) return false;
+  let known = Shapes.get(t);
+  if (known === undefined) Shapes.set(t, (known = typeShapeOnce(t)));
+  return known;
+}
+
+function typeShapeOnce(t: Record<string, Value>): boolean {
+  if (typeof t.type !== 'string' || !TypeNames.has(t.type)) return false;
   const list = (x: Value) => Array.isArray(x) && x.every((s) => typeof s === 'string');
   const opt = (k: string, f: (x: Value) => boolean) => t[k] === undefined || f(t[k]);
   const fields = (x: Value) => isRecord(x) && Object.values(x).every(typeShape);
@@ -302,9 +418,12 @@ function typeShape(t: Value): boolean {
 }
 
 /** Docs filled where data leaves them out, so a parameter reads as a `ParamSpec`. */
-function withDocs(t: Record<string, Value>): Record<string, Value> {
+function withDocs(t: Record<string, Value>, memo: WeakMap<object, Record<string, Value>>): Record<string, Value> {
+  const known = memo.get(t);
+  if (known) return known;
   const out: Record<string, Value> = { ...t, doc: typeof t.doc === 'string' ? t.doc : '' };
-  const fill = (x: Value) => (isRecord(x) ? withDocs(x as Record<string, Value>) : x);
+  memo.set(t, out);
+  const fill = (x: Value) => (isRecord(x) ? withDocs(x as Record<string, Value>, memo) : x);
   if (isRecord(t.of)) out.of = fill(t.of);
   if (Array.isArray(t.of)) out.of = t.of.map(fill);
   for (const k of ['fields', 'columns'])
@@ -316,22 +435,29 @@ function withDocs(t: Record<string, Value>): Record<string, Value> {
   return out;
 }
 
+const sameValue = (v: Value) => v;
+
 /**
  * A parameter declared as data, as a `ParamSpec` (its symbols their names, its docs optional), or undefined when its
- * shape is none: a record with a known `type` and that type's fields. Whether it is consistent (ranges, patterns, a
- * default of its type) is `checkLanguage`'s, run on it by validation.
+ * shape is none: a record with a known `type` and that type's fields. With a record kind, a node of it is read as its
+ * params' record at every record position (the type, a list's or map's `of`, a record's `fields`, a table's
+ * `columns`, a union's members). Whether it is consistent (ranges, patterns, a default of its type) is
+ * `checkLanguage`'s, run on it by validation.
  */
-export function paramSpecOf(v: Value): ParamSpec | undefined {
-  const data = asData(v);
+export function paramSpecOf(v: Value, d?: DefinitionsSpec): ParamSpec | undefined {
+  const asRecord =
+    d?.recordKind !== undefined ? (x: Value) => (isRecordNode(d, x) ? (x.params ?? NoFields) : x) : sameValue;
+  const data = asData(v, asRecord, { type: new WeakMap(), names: new WeakMap(), plain: new WeakMap() });
   if (!typeShape(data)) return undefined;
-  return withDocs(data as Record<string, Value>) as unknown as ParamSpec;
+  return withDocs(data as Record<string, Value>, new WeakMap()) as unknown as ParamSpec;
 }
 
-/** A def's parameters read as data: each by name, `undefined` where its shape is none. */
-export function parametersOf(d: DefinitionsSpec, def: Node): ReadonlyMap<string, ParamSpec | undefined> {
+/** A def's parameters read as data (`keyRecord`): each by name, `undefined` where its shape is none. */
+export function parametersOf(language: Language, def: Node): ReadonlyMap<string, ParamSpec | undefined> {
   const out = new Map<string, ParamSpec | undefined>();
-  const r = recordAt(def, d.keys.parameters);
-  if (r) for (const name of Object.keys(r)) if (r[name] !== undefined) out.set(name, paramSpecOf(r[name]));
+  const d = language.definitions!;
+  const r = recordAt(language, def, d.keys.parameters);
+  if (r) for (const name of Object.keys(r)) if (r[name] !== undefined) out.set(name, paramSpecOf(r[name], d));
   return out;
 }
 

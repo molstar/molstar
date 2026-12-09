@@ -28,6 +28,19 @@ Part of the [`repr` spec](README.md): the three-way merge.
   children on both sides: kept from the base, or inserted on both with equal content. One side's new order of the kept
   children is taken, the same one once; two different ones, or a node both inserted placed two ways, conflict and ours
   is kept. Why: the merge is then symmetric up to the order of siblings one side alone inserted.
+- **Child lists**: a parent with a child without an id in the base, ours or theirs is one key for its child list: every
+  insert, remove and move under it (with or without an id) and every `remark` at `['children', i…]` below it. The two
+  sides' lists are equal when their keys (ids, meaning hashes) and the remarks of their children without ids are: merged
+  once. One side alone changed the list: its list ops in diff order, then its remarks (the other side's list is the
+  base's, so their indices stand). Both changed it, unequally: one `order` conflict at the parent, ours kept, `ours` and
+  `theirs` their list ops and those remarks; a child with an id both inserted there is in it (never an `insert`
+  conflict), and a remark of a child without an id against a list change on the other side conflicts so too. When
+  neither side made, removed or moved a child there, only remarks changed: they name the same children on all three, so
+  each node's remark list is one key, as anywhere. A child with an id one side removes from a list is a remove of that
+  node (a change of the other side at or under it conflicts as `remove`); changes inside children with ids merge by
+  node. A list op in a conflict takes its whole list with it. Why: indices from two sides cannot be placed against each
+  other without a position transform, which `repr` does not have; a conflict is exact and no coarser than two replaces
+  of the parent.
 - **Placement**: a child only one side inserted (or kept while the other's remove of it conflicts) goes after its
   nearest predecessor on that side that still stands, else first; ours' before theirs' after one sibling. It never fails
   the merge.

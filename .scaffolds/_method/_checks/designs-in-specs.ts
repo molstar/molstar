@@ -7,6 +7,10 @@
 // its immediate heading; a bold lead in a nested bullet also sits under the bold leads of the bullets above it, so
 // `<spec> › <heading> › <lead> › <sub-lead>` names it there, as `<spec> › <heading> › <sub-lead>` still does) or
 // `design-only: <reason>`. Designs with no decision heading (plans, catalogs, the vision) are not checked.
+// A plain bullet (no bold lead) is a section too, by the start of its text, read only when no heading or bold lead
+// matches: a rule kept in a list of plain bullets is pointed at by its words, not by the heading above it, so a row
+// fails until the bullet is written (slice-3's fold-back of the core scaffold: a row at a heading passed before its
+// lane wrote anything).
 // A pointer must be unambiguous: when its text starts more than one heading or bold lead of the spec, it fails and
 // names the candidates with their headings, unless exactly one of them is the pointer's whole text (and its immediate
 // heading the pointer's last heading's whole text, when it names one); a heading above it in the pointer settles it,
@@ -39,6 +43,8 @@ interface Lead {
   under: string[];
   /** The line it is on: a nested lead is listed twice (under its headings, and under them and its leads), one section. */
   line: number;
+  /** A plain bullet's text: read only when no heading or bold lead matches. */
+  plain?: boolean;
 }
 
 const specLeads = new Map<string, Lead[]>();
@@ -75,6 +81,13 @@ function parseLeads(text: string): Lead[] {
       bullets = bullets.filter((x) => x.indent < indent);
     }
     const headings = stack.map((s) => s.text);
+    if (b && !line.slice((b[0] as string).length).startsWith("**")) {
+      const text = line.slice((b[0] as string).length).trim();
+      if (text) {
+        out.push({ text, under: headings, line: i, plain: true });
+        if (bullets.length) out.push({ text, under: [...headings, ...bullets.map((x) => x.text)], line: i, plain: true });
+      }
+    }
     let first = true;
     for (const m of line.replace(/\\\*/g, "∗").matchAll(/\*\*([^*]+)\*\*/g)) {
       const text = (m[1] as string).replace(/∗/g, "*").trim();
@@ -109,7 +122,9 @@ function within(under: readonly string[], parents: readonly string[]): boolean {
 function resolve(specLeads: readonly Lead[], pointer: string): { ok: true } | { ok: false; why: string } {
   const parts = pointer.split("›").map(norm);
   const want = parts.pop() as string;
-  const hits = specLeads.filter((l) => norm(l.text).startsWith(want) && within(l.under, parts));
+  const match = (l: Lead) => norm(l.text).startsWith(want) && within(l.under, parts);
+  const led = specLeads.filter((l) => !l.plain && match(l));
+  const hits = led.length ? led : specLeads.filter((l) => l.plain && match(l));
   if (hits.length === 0) return { ok: false, why: "no section" };
   if (new Set(hits.map((h) => h.line)).size === 1) return { ok: true };
   const parent = parts[parts.length - 1];
@@ -150,6 +165,11 @@ if (flags.has("--self-check")) {
       "  - **Through uses**: j",
       "  - **The override language**: k",
       "- **Through uses of a def**: l",
+      "## Range reads",
+      "- Pages are read by run.",
+      "- The reader's validators say which revision it reads.",
+      "- The reader's size is known at open.",
+      "- **Links**: m",
     ].join("\n"),
   );
   const cases: [string, boolean][] = [
@@ -182,6 +202,11 @@ if (flags.has("--self-check")) {
     ["Patches › Through uses", true], // the whole text settles it against the longer top-level lead
     ["Patches › Through uses of", true],
     ["Relative refs › Through uses of", false], // not under that lead
+    ["Range reads › The reader's validators", true], // a plain bullet, by its words
+    ["Range reads › The reader's", false], // two plain bullets start with it
+    ["Range reads › Links", true], // a bold lead wins over plain bullets
+    ["Range reads › The reader's checksum", false], // not written
+    ["Patches › Relative", true], // a bold lead, no plain bullet in the way
   ];
   const wrong = cases
     .filter(([p, ok]) => resolve(planted, p).ok !== ok)

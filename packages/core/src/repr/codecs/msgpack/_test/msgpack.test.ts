@@ -8,6 +8,7 @@ import { checkCodec, ConformanceLanguage } from '../../../codec/index.js';
 import { JsonCodec } from '../../json/index.js';
 import { normalize } from '../../../schema/normalize.js';
 import {
+  columnsEqual,
   address,
   bytes,
   CategoryColumn,
@@ -137,6 +138,24 @@ describe('repr/codecs/msgpack', () => {
     }
   });
 
+  it("decodes a category's canonical codes in place where they are aligned, with one copy where not", () => {
+    const tree: Node = { kind: 'x', params: { c: categoryColumn(['p', null, 'q', 'p']) } };
+    const encoded = MsgPackCodec.encode(tree);
+    // the codes end the document
+    const pad = (4 - ((encoded.length - 16) % 4)) % 4;
+    for (const [shift, aligned] of [
+      [pad, true],
+      [pad + 1, false],
+    ] as const) {
+      const host = new Uint8Array(encoded.length + 8);
+      host.set(encoded, shift);
+      const out = MsgPackCodec.decode(host.subarray(shift, shift + encoded.length)).node!;
+      const c = out.params!.c as CategoryColumn;
+      expect(c.codes.buffer === host.buffer, `in place at shift ${shift}`).toBe(aligned);
+      expect(hashNode(out)).toBe(hashNode(tree));
+    }
+  });
+
   it('never writes into its input: a float column with a NaN payload is copied, aligned or not', () => {
     for (const [type, size, make] of [
       ['float32', 4, () => new Float32Array([1, Number.NaN, 2])],
@@ -172,6 +191,32 @@ describe('repr/codecs/msgpack', () => {
     expect(out.buffer).toBe(host.buffer);
   });
 
+  it('scans a float view once while decoding: marked canonical, not scanned again by the hash or equality', () => {
+    for (const column of [Float64Array.of(0.5, -0, Number.POSITIVE_INFINITY), Float32Array.of(1.5, -2, -0)]) {
+      const tree: Node = { kind: 'x', params: { c: column } };
+      const bytes = MsgPackCodec.encode(tree);
+      // the payload ends the document: placed so it starts aligned
+      const pad = (8 - ((bytes.length - column.byteLength) % 8)) % 8;
+      const host = new Uint8Array(bytes.length + 8);
+      host.set(bytes, pad);
+      const input = host.subarray(pad, pad + bytes.length);
+      const out = MsgPackCodec.decode(input).node!;
+      const c = out.params!.c as Float64Array | Float32Array;
+      expect(c.buffer === host.buffer).toBe(true);
+      // a payload NaN put under the view after (never done to an input the tree holds): not made canonical, so the
+      // view was not scanned again
+      const word = new DataView(c.buffer, c.byteOffset);
+      const at = column instanceof Float32Array ? 0 : 4;
+      const was = word.getUint32(at, true);
+      word.setUint32(at, 0x7ff80001, true);
+      const nan = column.slice();
+      nan[0] = Number.NaN;
+      expect(columnsEqual(c, nan)).toBe(false);
+      word.setUint32(at, was, true);
+      expect(hashNode(out)).toBe(hashNode(tree));
+    }
+  });
+
   it('swaps the bytes of a column between the wire (little-endian) and a big-endian host', () => {
     const bytes = Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8);
     expect([...swapBytes(bytes, 1)]).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
@@ -193,6 +238,14 @@ describe('repr/codecs/msgpack', () => {
     expect(issue(encodeMsgPack({ kind: 'x', params: { $a: 1 } }))).toEqual(['repr.tree.value.reserved_key']);
     expect(issue(encodeMsgPack({ kind: 'X' }))).toEqual(['repr.tree.node.kind']);
     expect(issue(encodeMsgPack({ kind: 'x', other: 1 }))).toEqual(['repr.tree.node.shape']);
+    // an operator node with an id or children, by its kind, with args or without
+    expect(issue(encodeMsgPack({ kind: 'x', params: { t: { kind: '>', id: 'a' } } }))).toEqual([
+      'repr.tree.node.shape',
+    ]);
+    expect(issue(encodeMsgPack({ kind: '?', children: [{ kind: 'x' }] }))).toEqual(['repr.tree.node.shape']);
+    // one fault, one issue: the by-kind one, never also the args-based one
+    expect(issue(encodeMsgPack({ kind: '->', id: 'a', args: [1] }))).toEqual(['repr.tree.node.shape']);
+    expect(MsgPackCodec.decode(encodeMsgPack({ kind: '?', args: [] }))).toEqual({ node: { kind: '?' }, issues: [] });
   });
 
   it('reports a key given twice and a key that is not a string, with offset and path', () => {

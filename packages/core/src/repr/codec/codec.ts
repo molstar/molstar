@@ -19,7 +19,10 @@ export interface Decoded {
 }
 
 export interface DecodeOptions {
-  /** Kinds whose positional items are values (`args`), for codecs whose spelling cannot tell (S-expressions). */
+  /**
+   * Kinds whose positional items are values (`args`), for codecs whose spelling cannot tell (S-expressions); the
+   * operator kinds are data forms whatever this says.
+   */
   readonly dataForms?: ReadonlySet<string>;
 }
 

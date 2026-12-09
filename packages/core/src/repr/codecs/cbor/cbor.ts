@@ -11,8 +11,9 @@
 // and -0 as half floats, a bigint as a bignum (tags 2, 3), bytes as a byte string, a typed column as RFC 8746's
 // little-endian typed-array tags. What CBOR lacks is a block of eight tags from `tagBase`: the node, a symbol (its
 // name), a quantity (`[value, unit]`), an address (its canonical text), a category column (`[dict, codes]`, codes an
-// int32 typed array); three spare. The encoder writes a column's bytes where they are; the decoder gives a view into
-// its input where the payload is aligned, else one copy, and never writes its input.
+// int32 typed array); three spare. The encoder writes a column's bytes where they are, each typed column and a
+// category's codes padded by nested self-describe tags to start aligned to its element size; the decoder gives a view
+// into its input where the payload is aligned, else one copy, and never writes its input.
 
 import type { Codec, DecodeOptions, Decoded } from '../../codec/index.js';
 import { readRemarks, remarkToPlain } from '../../codec/remarks.js';
@@ -24,6 +25,7 @@ import {
   CategoryColumn,
   type Column,
   canonicalColumn,
+  canonicalView,
   categoryFromCodes,
   defineIssues,
   IdHint,
@@ -34,6 +36,7 @@ import {
   isReservedKey,
   issueOf,
   KindHint,
+  isOperatorKind,
   KindPattern,
   MaxDepth,
   type Node,
@@ -48,7 +51,7 @@ import {
 import { bytes, isAddressAtom, isAtomObject, isBytes, isSym, quantity, sym, UnitPattern } from '../../tree/values.js';
 import { addressAtomOf, parseAddress } from '../../tree/address.js';
 import { CborError, type CborTagDecoder, decodeCbor } from '../../../data/cbor/decode.js';
-import { CborSelfDescribeTag, CborTag, encodeCbor } from '../../../data/cbor/encode.js';
+import { type CborAligned, CborSelfDescribeTag, CborTag, encodeCbor } from '../../../data/cbor/encode.js';
 import { CborRefusedTypedArrayTags, cborColumnDecoder, cborColumnEncoder } from '../../../data/cbor/typed-arrays.js';
 
 /** The tags of the block, as offsets from `tagBase`. */
@@ -154,7 +157,8 @@ class Encoder {
     return new CborTag(this.base + CborTreeTag.quantity, [value.value, value.unit]);
   }
 
-  column(column: Column): CborTag {
+  /** Aligned to its element size (a category's codes too), so an aligned input reads it in place. */
+  column(column: Column): CborTag | CborAligned {
     canonicalColumn(column);
     if (column instanceof CategoryColumn)
       return new CborTag(this.base + CborTreeTag.category, [column.dict, cborColumnEncoder(column.codes)]);
@@ -182,13 +186,7 @@ const isMap = (v: unknown): v is Record<string, unknown> =>
   !Array.isArray(v) &&
   !isAtomObject(v);
 
-/** Whether a float view holds a NaN: one may carry a payload, which making it canonical would write into the input. */
-function hasNaN(view: Float32Array | Float64Array): boolean {
-  for (let i = 0; i < view.length; i++) if (Number.isNaN(view[i])) return true;
-  return false;
-}
-
-/** The tag hook: the block's tags and the typed arrays; the columns it makes are noted (a byte string is bytes). */
+/** The tag hook: the block's tags and the typed arrays; the uint8 columns it makes are noted (a byte string: bytes). */
 function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): CborTagDecoder {
   return (tag, content) => {
     if (tag >= 64 && tag <= 87) {
@@ -201,11 +199,11 @@ function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): Cbo
         return new Malformed(`a typed array: ${(e as Error).message}`);
       }
       if (column === undefined) throw new Error(`Tag ${tag} is no typed array`);
-      // never written into the input: the tree makes NaN canonical in a column it owns
-      if ((column instanceof Float32Array || column instanceof Float64Array) && column.buffer === input.buffer) {
-        if (hasNaN(column)) column = column.slice();
-      }
-      made.add(column as object);
+      // never written into the input: a view holding a NaN is copied canonical, one without is marked so (one scan)
+      if ((column as ArrayBufferView).buffer === input.buffer) column = canonicalView(column as Column);
+      // only a uint8 column can be taken for bytes (a byte string): the decoder makes the other types in this hook
+      // alone, so they need no mark (a WeakSet add per column)
+      if (column instanceof Uint8Array) made.add(column);
       return column;
     }
     switch (tag - base) {
@@ -231,9 +229,7 @@ function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): Cbo
         if (!Array.isArray(dict) || !dict.every((d) => typeof d === 'string') || !(codes instanceof Int32Array))
           return new Malformed('a category column');
         try {
-          const column = categoryFromCodes(dict, codes);
-          made.add(column);
-          return column;
+          return categoryFromCodes(dict, codes);
         } catch {
           return new Malformed('a category column (a code out of its dictionary)');
         }
@@ -271,7 +267,7 @@ function decodeTree(base: number, data: Uint8Array): Decoded {
   return issues.length ? { issues } : { node, issues };
 }
 
-/** The walk's context: the columns the decoder made, the block's base. */
+/** The walk's context: the uint8 columns the decoder made, the block's base. */
 interface Walk {
   readonly made: WeakSet<object>;
   readonly base: number;
@@ -323,8 +319,19 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
         'kind, id, params, custom, children, args, remarks',
       );
   }
-  if (!KindPattern.test(kind as string))
+  const word = KindPattern.test(kind as string);
+  // an operator node is a data form by its kind, with `args` or without: no id, no children (one issue, this one)
+  const misfit = !word && isOperatorKind(kind as string) && (id !== undefined || children !== undefined);
+  if (!word && !isOperatorKind(kind as string))
     report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
+  else if (misfit)
+    report(
+      issues,
+      'repr.tree.node.shape',
+      [...path, id !== undefined ? 'id' : 'children'],
+      'An operator node has no id and no children',
+      'an operator form holds args and params only',
+    );
   const node: {
     kind: string;
     id?: string;
@@ -366,7 +373,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
     }
   }
   if (args !== undefined) {
-    if (!Array.isArray(args) || node.id !== undefined || node.children !== undefined)
+    if (!Array.isArray(args) || (!misfit && (node.id !== undefined || node.children !== undefined)))
       report(
         issues,
         'repr.tree.node.shape',
@@ -435,9 +442,10 @@ function decodeValue(value: unknown, path: Stack, issues: Issue[], depth: number
     return null;
   }
   if (isAtomObject(value)) return value;
-  if (isColumn(value) && ctx.made.has(value)) return value;
-  // a byte string (a column is a tag the decoder made): bytes, owning the decoder's copy
-  if (value instanceof Uint8Array) return bytes(value);
+  // a byte string is a Uint8Array as a uint8 column is: the uint8 columns the hook made are marked, the rest bytes,
+  // owning the decoder's copy; any other column the hook alone makes
+  if (value instanceof Uint8Array) return ctx.made.has(value) ? value : bytes(value);
+  if (isColumn(value)) return value;
   if (value instanceof NodeMap) return decodeNode(value, path, issues, depth + 1, ctx);
   if ((Array.isArray(value) || isMap(value)) && tooDeep(depth + 1, path, issues)) return null;
   if (Array.isArray(value)) {

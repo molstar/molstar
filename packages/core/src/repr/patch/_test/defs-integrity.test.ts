@@ -15,6 +15,7 @@ import { normalize } from '../../schema/index.js';
 import { address, hashNode, type Node, revisionOf, type Value } from '../../tree/index.js';
 import { PatchConformanceLanguage as PC } from '../conformance.js';
 import { PatchDefsLanguage as L } from '../conformance-defs.js';
+import { PatchRecordsLanguage as LR } from '../conformance-records.js';
 import { refIndexOf } from '../ref-index.js';
 
 type P = Record<string, Value>;
@@ -63,6 +64,82 @@ describe('repr/patch: a use’s set is one key to diff and merge', () => {
     expect(one.ok && revisionOf(one.root)).toBe(revisionOf(ours));
     // the same edit on both sides is no conflict
     expect(merge3(base, ours, ours, { language: L }).ok).toBe(true);
+  });
+});
+
+describe('repr/patch: merge reads a use’s arguments by its role, in both spellings', () => {
+  // theirs writes a relative ref argument to a node it inserts, which conflicts with ours': the argument's change
+  // depends on it and is left out with it, whether the use stays, is reordered in its parent or moves to another
+  it('leaves the change out with the insert it depends on, the use staying, reordered or moved', () => {
+    type Spell = (p: P) => Value;
+    const conflicts = (R: Spell) => {
+      const hole = (name: string): Node => ({ kind: 'arg', args: [name] });
+      const D = nd('def', 'd', { params: R({ t: R({ type: 'ref' }) }) }, nd('group', 'r', { target: hole('t') }));
+      const u = (t: string) => nd('use', 'u', { def: address('/defs/d'), with: R({ t: address(t) }) });
+      const tree = (h: Node[], g: Node[], k: Node[]) =>
+        normalize(
+          LR,
+          nd(
+            'doc',
+            undefined,
+            undefined,
+            nd('defs', 'defs', undefined, D),
+            nd('group', 'h', undefined, ...h, nd('group', 'g', undefined, ...g)),
+            nd('group', 'k', undefined, nd('group', 'p'), ...k),
+          ),
+        );
+      const base = tree([u('../../k/p')], [], []);
+      const ours = tree([u('../../k/p')], [], [nd('group', 'x', { label: 'o' })]);
+      const x = [nd('group', 'x', { label: 't' })];
+      return [
+        tree([u('../../k/x')], [], x),
+        tree([nd('group', 'v'), u('../../k/x')], [], x),
+        tree([], [u('../../../k/x')], x),
+      ].map((theirs) => {
+        const m = merge3(base, ours, theirs, { language: LR });
+        return m.ok
+          ? []
+          : m.conflicts.map((c) => [
+              c.kind,
+              c.at,
+              c.theirs.map((o) => [o.op, o.op === 'insert' ? [...o.parent, o.node.id] : 'at' in o ? o.at : []]),
+            ]);
+      });
+    };
+    const record = conflicts((p) => p);
+    expect(record).toEqual([
+      [
+        [
+          'insert',
+          ['k', 'x'],
+          [
+            ['set', ['h', 'u']],
+            ['insert', ['k', 'x']],
+          ],
+        ],
+      ],
+      [
+        [
+          'insert',
+          ['k', 'x'],
+          [
+            ['set', ['h', 'u']],
+            ['insert', ['k', 'x']],
+          ],
+        ],
+      ],
+      [
+        [
+          'insert',
+          ['k', 'x'],
+          [
+            ['insert', ['h', 'g', 'u']],
+            ['insert', ['k', 'x']],
+          ],
+        ],
+      ],
+    ]);
+    expect(conflicts((p) => ({ kind: 'rec', params: p }))).toEqual(record);
   });
 });
 

@@ -17,6 +17,8 @@ import { type Address, type AddressPattern, type Node, own, type TreePath } from
 import { isUnder } from './paths.js';
 import { type Emit, RefPass, type Step } from './ref-pass.js';
 import {
+  heldRecords,
+  type RecordPlace,
   holderOf,
   keyOfSite,
   moved,
@@ -113,6 +115,8 @@ const samePos = (
  * children of a path copy.
  */
 function buildChunks(pass: RefPass, family: Family, prev?: Chunk): Chunk | undefined {
+  const records = heldRecords(pass.language);
+  const place = records && { records, root: pass.root };
   const go = (
     n: Node,
     path: readonly (string | number)[],
@@ -133,7 +137,7 @@ function buildChunks(pass: RefPass, family: Family, prev?: Chunk): Chunk | undef
         if (!r) return;
         const relative = !Array.isArray(r);
         const runs = relative
-          ? relativeRuns(value, r as AddressPattern, step ? step.holder : holderOf(n, at, rel))
+          ? relativeRuns(value, r as AddressPattern, step ? step.holder : holderOf(n, at, rel, place))
           : (r as readonly Address[]);
         const site: { -readonly [K in keyof Site]: Site[K] } = {
           path: [...path, ...rel],
@@ -395,7 +399,8 @@ export interface LiveSite {
  */
 export class LiveRefs implements WorkListener {
   private baseIndex?: MapRefIndex;
-  private readonly superseded = new WeakMap<Node, Set<string>>();
+  /** The keys of the old root's drafts an op or a rewrite changed: their base sites no longer count. */
+  private readonly superseded = new WeakMap<Draft, Set<string>>();
   private readonly overlay = new Map<Draft, Map<string, LiveSite[]>>();
   private readonly byFirst = new Map<string, Set<LiveSite>>();
   /** The overlay's relative refs, apart: their runs move with their holders. */
@@ -413,12 +418,20 @@ export class LiveRefs implements WorkListener {
   private overlayPass?: RefPass;
   /** How many refs the moves rewrote. */
   rewritten = 0;
+  /**
+   * The language's record kind, where its nodes are read as records (their refs their holder's): a node's holder read
+   * in the old root, a draft by its own kind and parent.
+   */
+  private readonly records: RecordPlace | undefined;
 
   constructor(
     readonly work: Work,
     readonly language: Language | undefined,
     readonly options: ValidateOptions | undefined,
-  ) {}
+  ) {
+    const records = heldRecords(language);
+    this.records = records && { records, root: work.old };
+  }
 
   /** The old root's pass: names in the old root. */
   get oldPass(): RefPass {
@@ -440,7 +453,7 @@ export class LiveRefs implements WorkListener {
     step?: Step,
   ): Address | undefined {
     if (!relativeOf(value)) return parsedRuns(value)?.[0];
-    return runsAt(value, step ? step.holder : holderOf(node, at, rel))?.[0];
+    return runsAt(value, step ? step.holder : holderOf(node, at, rel, this.records))?.[0];
   }
 
   /** A live site's run in the old root: a relative ref's from its holder's old address. */
@@ -462,7 +475,7 @@ export class LiveRefs implements WorkListener {
       return runs && { holder, rel, value, run: runs[0], runs, ...(step ? { step } : {}) };
     }
     const work = this.work;
-    const runs = () => runsAt(value, step ? step.holder : holderOf(holder, work.addressOf(holder), rel))!;
+    const runs = () => runsAt(value, step ? step.holder : holderOf(holder, work.addressOf(holder), rel, this.records))!;
     return {
       holder,
       rel,
@@ -490,8 +503,7 @@ export class LiveRefs implements WorkListener {
 
   /** A key of a draft changed (a site key): its sites derived again. */
   key(d: Draft, key: string) {
-    if (d.origin && !d.made)
-      (this.superseded.get(d.origin) ?? this.superseded.set(d.origin, new Set()).get(d.origin)!).add(key);
+    if (d.origin && !d.made) (this.superseded.get(d) ?? this.superseded.set(d, new Set()).get(d)!).add(key);
     this.drop(d, key);
     const k = keyOfSite(key);
     const emit: Emit = (rel, value, step) => this.add(d, rel, value, step);
@@ -551,14 +563,17 @@ export class LiveRefs implements WorkListener {
     this.overlay.get(holder)!.delete(key);
   }
 
-  /** The draft a base site's node is now, or undefined (removed, made over, or its key changed). */
+  /**
+   * The draft a base site's node is now, or undefined (removed, made over, or its key changed): its anchor followed
+   * through the moves, then the child indices below it by lineage (an index op may have moved a child with no id).
+   */
   private locate(s: Site): Draft | undefined {
-    if (this.superseded.get(s.node)?.has(siteKey(s.rel))) return undefined;
     let anchor = s.anchor;
     for (const m of this.work.moves) if (isUnder(anchor, m.from)) anchor = [...m.to, ...anchor.slice(m.from.length)];
     const at = this.work.find(anchor);
-    const d = at && this.work.below(at, s.tail);
-    return d && !d.made && d.origin === s.node && this.work.attached(d) ? d : undefined;
+    const d = at && (s.tail.length ? this.work.belowFirst(at, s.tail) : at);
+    if (!d || d.made || d.origin !== s.node || !this.work.attached(d)) return undefined;
+    return this.superseded.get(d)?.has(siteKey(s.rel)) ? undefined : d;
   }
 
   /** The live sites whose id run (or an address nested in their forms) names `prefix` or below. */
@@ -706,7 +721,7 @@ export class LiveRefs implements WorkListener {
       // the work has moved: a holder under `to` was under `from`; a stored patch's op holder moves as its `at` does
       const after = s.step
         ? s.step.holder && moved(s.step.holder, from, to)
-        : holderOf(s.holder, this.work.addressOf(s.holder), s.rel);
+        : holderOf(s.holder, this.work.addressOf(s.holder), s.rel, this.records);
       const before = s.step ? s.step.holder : after && moved(after, to, from);
       rewrite(s, rewriteRefAt(s.value, before, after, from, to));
     }

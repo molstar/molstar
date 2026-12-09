@@ -16,12 +16,13 @@
 // own params and remarks, and applies the use's overrides one op at a time with `applyPatch` (no language: the generated
 // values are already normal, and no generated move takes a ref's node), its addresses read by its own reader and its
 // exposed names followed through moves and removes by its own rule. Compared: the derived tree by revision (both
-// hashes), the placed node count, the exposed table, and whether an op was skipped. A quick representative and a
-// medium sweep of 100× its seeds.
+// hashes), the placed node count, the exposed table, and whether an op was skipped; the same tree spelled with a
+// record kind (its parameters, arguments and exposed names nodes of it) against the oracle's tree spelled so. A quick
+// representative and a medium sweep of 100× its seeds.
 
 import { describe, expect, it } from 'vitest';
 import { applyPatch, type Op } from '../../patch.js';
-import { doc, hole, Lab, n, set, use } from '../../schema/_test/defs-fixtures.js';
+import { doc, hole, Lab, n, RecLab, set, spellNodes, use } from '../../schema/_test/defs-fixtures.js';
 import { type DefResolver, normalize, validate } from '../../schema/index.js';
 import {
   type Address,
@@ -71,6 +72,9 @@ const Lib = n(
   ),
 );
 const resolve: DefResolver = (a) => (a.join('/') === 'lib/t' ? { def: Lib, hash: 'lib-t-1' } : undefined);
+/** The resolver's def spelled with the record kind (its parameters and exposed names nodes of it). */
+const LibNodes = spellNodes(Lib);
+const resolveNodes: DefResolver = (a) => (a.join('/') === 'lib/t' ? { def: LibNodes, hash: 'lib-t-nodes' } : undefined);
 
 interface DefMeta {
   /** The names it exposes, the deep ones through a nested use among them. */
@@ -558,6 +562,18 @@ function check(seed: number) {
     if (p) table.set(t.text, ['host', id, ...(through ? ['u'] : []), ...p]);
   }
   expect(new Map([...e.exposed].sort()), `seed ${seed}: the exposed table`).toEqual(new Map([...table].sort()));
+  // the same tree spelled with a record kind derives the oracle's tree spelled so, places as many values and maps the
+  // same exposed refs
+  const spelled = expand(RecLab, spellNodes(tree), { resolve: resolveNodes });
+  expect(
+    spelled.issues.filter((i) => i.severity === 'error'),
+    `seed ${seed}: spelled`,
+  ).toEqual([]);
+  expect(revisionOf(spelled.root!), `seed ${seed}: the derived tree, spelled`).toBe(revisionOf(spellNodes(want)));
+  expect(spelled.nodes, `seed ${seed}: placed nodes, spelled`).toBe(e.nodes);
+  expect(new Map([...spelled.exposed].sort()), `seed ${seed}: the exposed table, spelled`).toEqual(
+    new Map([...table].sort()),
+  );
   // the cache leg: one cache across the tree and a random edit of it serves what a fresh expansion gives
   const edited = edit(tree, random(seed * 7919));
   const cache = expandCache();

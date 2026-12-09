@@ -170,10 +170,17 @@ export function checker(language: Language | undefined, options: ValidateOptions
     } else if (spec.ids === 'required') report('repr.schema.id.missing', `${n.kind} needs an id`);
     if (n.args && !spec.data)
       report('repr.schema.args.shape', `${n.kind} takes no positional values`, undefined, 'args');
-    // a def's body root carries `exposes` whatever its kind declares, read by its role
+    // a def's body root carries `exposes` whatever its kind declares, read by its role; with a record kind, a def's
+    // `parameters` are read by their role alone too (either spelling, one issue when malformed)
     const bodyRoot = !!d && body?.root === n;
+    const ds = lang.definitions;
+    const byRole = ds?.recordKind !== undefined && n.kind === ds.def;
+    const role =
+      bodyRoot || byRole
+        ? [...(bodyRoot ? [ds!.keys.exposes] : []), ...(byRole ? [ds!.keys.parameters] : [])]
+        : undefined;
     path.push('params');
-    fields(spec.params ?? {}, n.params ?? {}, 'param', lang.id, extensionNode(lang.id, spec, n), bodyRoot);
+    fields(spec.params ?? {}, n.params ?? {}, 'param', lang.id, extensionNode(lang.id, spec, n), role);
     path.pop();
     if (bodyRoot) d!.exposes(n);
     if (spec.data) args(spec.data, n.args ?? []);
@@ -241,7 +248,8 @@ export function checker(language: Language | undefined, options: ValidateOptions
 
   /**
    * `lang`: a node's params, where a key in a foreign namespace is an extension's, carried unchecked; `open`: the node
-   * is an extension's (`KindSpec.extensionParam`), so every undeclared param is.
+   * is an extension's (`KindSpec.extensionParam`), so every undeclared param is; `role`: a key of definitions read by
+   * its role (validate-defs.ts), skipped here.
    */
   function fields(
     specs: Fields,
@@ -249,11 +257,10 @@ export function checker(language: Language | undefined, options: ValidateOptions
     what: 'param' | 'field' | 'column',
     lang?: string,
     open = false,
-    bodyRoot = false,
+    role?: readonly string[],
   ) {
-    const exposes = bodyRoot ? current?.definitions?.keys.exposes : undefined;
     for (const key of Object.keys(values)) {
-      if (values[key] === undefined || key === exposes) continue;
+      if (values[key] === undefined || role?.includes(key)) continue;
       if (!own(specs, key)) {
         if (lang !== undefined && (open || foreignKey(lang, key))) continue;
         // a table's extra columns are its custom fields, checked by `table`
@@ -262,6 +269,7 @@ export function checker(language: Language | undefined, options: ValidateOptions
       }
     }
     for (const [key, spec] of Object.entries(specs)) {
+      if (role?.includes(key)) continue;
       const v = own(values, key);
       if (v === undefined) {
         if (spec.required) report('repr.schema.param.missing', `The ${what} "${key}" is required`, spec.doc, key);
@@ -636,6 +644,16 @@ export function checker(language: Language | undefined, options: ValidateOptions
       }
     },
     current: () => current,
+    /** Runs `f` with `lang` the language of what it reads (a node's params checked outside `node`: a hole read). */
+    inLanguage: (lang: Language, f: () => void) => {
+      const outer = current;
+      current = lang;
+      try {
+        f();
+      } finally {
+        current = outer;
+      }
+    },
     /** Runs `f` with a relative ref's place judged by its caller, never here (a use's `def`: by the use). */
     ownPlace: (f: () => void) => {
       const outer = { body, instance, inOps };

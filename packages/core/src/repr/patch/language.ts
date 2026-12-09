@@ -102,6 +102,7 @@ export function patchToNode(patch: Patch): Node {
 }
 
 function placeParams(place: Place): Record<string, Value> {
+  if ('index' in place) return { index: place.index };
   if ('last' in place) return { last: true };
   return place.after === null ? { first: true } : { after: place.after };
 }
@@ -121,9 +122,9 @@ function opToNode(op: Op): Node {
     case 'insert':
       return p({ parent: a(op.parent), ...placeParams(op.place), node: op.node });
     case 'remove':
-      return p({ at: a(op.at) });
+      return p({ at: a(op.at), child: op.child });
     case 'move':
-      return p({ at: a(op.at), parent: a(op.parent), ...placeParams(op.place), rename: op.rename });
+      return p({ at: a(op.at), child: op.child, parent: a(op.parent), ...placeParams(op.place), rename: op.rename });
     case 'replace':
       return p({ at: a(op.at), node: op.node });
     case 'remark':
@@ -139,6 +140,9 @@ function opToNode(op: Op): Node {
       });
   }
 }
+
+/** An index among children: an integer from 0. */
+const isIndex = (v: Value | undefined): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 
 /** A value a column holds: a number, a string or null. */
 const isItem = (v: Value) => v === null || typeof v === 'number' || typeof v === 'string';
@@ -218,12 +222,25 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
       const after = get('after');
       const first = get('first') === true;
       const last = get('last') === true;
-      const n = (after !== undefined ? 1 : 0) + (first ? 1 : 0) + (last ? 1 : 0);
+      const index = get('index');
+      const n = (after !== undefined ? 1 : 0) + (first ? 1 : 0) + (last ? 1 : 0) + (index !== undefined ? 1 : 0);
       if (n !== 1 || (after !== undefined && typeof after !== 'string')) {
-        bad('A place is one of after, first and last', 'children', i, 'params');
+        bad('A place is one of after, first, last and index', 'children', i, 'params');
+        return undefined;
+      }
+      if (index !== undefined) {
+        if (isIndex(index)) return { index };
+        bad('An index is an integer from 0', 'children', i, 'params', 'index');
         return undefined;
       }
       return last ? { last: true } : { after: first ? null : (after as string) };
+    };
+    /** A `child` index, absent, or false when malformed (said). */
+    const child = (): number | undefined | false => {
+      const c = get('child');
+      if (c === undefined || isIndex(c)) return c;
+      bad('A child is an index from 0', 'children', i, 'params', 'child');
+      return false;
     };
     const embedded = (): Node | undefined => {
       const n = get('node');
@@ -260,17 +277,26 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
       }
       case 'remove': {
         const at = address('at');
-        if (at) op = { op: 'remove', at };
+        const c = child();
+        if (at && c !== false) op = { op: 'remove', at, ...(c !== undefined ? { child: c } : {}) };
         break;
       }
       case 'move': {
         const at = address('at');
+        const c = child();
         const parent = address('parent');
         const pl = place();
         const rename = get('rename');
         if (rename !== undefined && typeof rename !== 'string') bad('A new id', 'children', i, 'params', 'rename');
-        if (at && parent && pl)
-          op = { op: 'move', at, parent, place: pl, ...(typeof rename === 'string' ? { rename } : {}) };
+        if (at && c !== false && parent && pl)
+          op = {
+            op: 'move',
+            at,
+            ...(c !== undefined ? { child: c } : {}),
+            parent,
+            place: pl,
+            ...(typeof rename === 'string' ? { rename } : {}),
+          };
         break;
       }
       case 'replace': {

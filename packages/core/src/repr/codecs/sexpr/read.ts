@@ -10,8 +10,8 @@
 
 import { CodecIssues, type Decoded } from '../../codec/codec.js';
 import { addressAtomOf, readTaggedAtom, type TaggedItem } from '../../tree/address.js';
-import { TaggedAtomKeys } from '../../tree/atoms.js';
-import { isSym } from '../../tree/values.js';
+import { DelimiterCodes, TaggedAtomKeys } from '../../tree/atoms.js';
+import { isQuantity, isSym } from '../../tree/values.js';
 import { AtKey } from './remarks.js';
 import {
   addressWordEnd,
@@ -21,10 +21,10 @@ import {
   type ColumnType,
   ColumnTypes,
   categoryFromCodes,
-  Delimiter,
   IdHint,
   IdPattern,
   type Issue,
+  isOperatorKind,
   isRecord,
   isReservedKey,
   issueOf,
@@ -48,8 +48,39 @@ import {
   type Value,
 } from '../../tree/index.js';
 
-/** Reserved: never in a word, so a later spelling may use them. */
-const RESERVED = /[{},]/;
+/**
+ * The delimiters' table (tree/atoms.ts), held here: the word loop reads it a character, and a module-local binding is a
+ * plain load wherever the module runs (a loader may reach an imported binding through its namespace object each use).
+ */
+const Delimiters = DelimiterCodes;
+// the imported names the reader calls a word or a node, bound here likewise
+const wordAtom = readWord;
+const quoted = readQuoted;
+const isSymbol = isSym;
+const isQuantityAtom = isQuantity;
+const isOperator = isOperatorKind;
+const isReserved = isReservedKey;
+const KindWord = KindPattern;
+const IdWord = IdPattern;
+
+/** The char codes the reader branches on. */
+const TabCode = 9;
+const LFCode = 10;
+const CRCode = 13;
+const SpaceCode = 32;
+const QuoteCode = 34;
+const OpenParenCode = 40;
+const CloseParenCode = 41;
+const CommaCode = 44;
+const DotCode = 46;
+const SlashCode = 47;
+const ColonCode = 58;
+const SemicolonCode = 59;
+const OpenBracketCode = 91;
+const CloseBracketCode = 93;
+const OpenBraceCode = 123;
+const CloseBraceCode = 125;
+
 /** The keyword custom data is spelled under: `$` keeps it apart from every param. */
 export const CustomKey = '$custom';
 /** The keyword a tagged column is spelled with: `(:$column int32 :values [1 2])`. */
@@ -93,51 +124,56 @@ function read(
   });
   let i = start === 0 && text.charCodeAt(0) === 0xfeff ? 1 : start;
   while (i < end) {
-    const c = text[i];
-    if (c === ' ' || c === '\t' || c === '\r' || c === '\n') i++;
-    else if (c === ';' && !remarks) while (i < end && text[i] !== '\n') i++;
-    else if (c === ';') {
+    // one pass over char codes (a table for the delimiters), the character itself only for a message
+    const c = text.charCodeAt(i);
+    if (c === SpaceCode || c === TabCode || c === CRCode || c === LFCode) i++;
+    else if (c === SemicolonCode && !remarks) while (i < end && text.charCodeAt(i) !== LFCode) i++;
+    else if (c === SemicolonCode) {
       // a run of `;` lines on adjacent lines is one comment: `; ` (or `;`) off each line, the lines joined
       const from = i;
       const lines: string[] = [];
       for (;;) {
         let j = i + 1;
-        while (j < end && text[j] !== '\n') j++;
+        while (j < end && text.charCodeAt(j) !== LFCode) j++;
         let line = text.slice(i + 1, j);
         if (line.endsWith('\r')) line = line.slice(0, -1);
         lines.push(line.startsWith(' ') ? line.slice(1) : line);
         i = j;
         let k = i + 1;
-        while (k < end && (text[k] === ' ' || text[k] === '\t')) k++;
-        if (i >= end || k >= end || text[k] !== ';') break;
+        while (k < end && (text.charCodeAt(k) === SpaceCode || text.charCodeAt(k) === TabCode)) k++;
+        if (i >= end || k >= end || text.charCodeAt(k) !== SemicolonCode) break;
         i = k;
       }
       push({ t: 'comment', text: lines.join('\n'), start: from });
-    } else if (c === '(' || c === '[') {
+    } else if (c === OpenParenCode || c === OpenBracketCode) {
       if (stack.length === MaxDepth)
         return fail(`Nested deeper than ${MaxDepth} levels`, i, undefined, 'repr.tree.depth_exceeded');
-      stack.push({ t: c === '(' ? 'list' : 'vector', items: [], start: i++ });
-    } else if (c === ')' || c === ']') {
+      stack.push({ t: c === OpenParenCode ? 'list' : 'vector', items: [], start: i++ });
+    } else if (c === CloseParenCode || c === CloseBracketCode) {
+      const ch = text[i];
       const open = stack.pop();
-      if (!open) return fail(`Unexpected ${c}`, i);
-      if ((open.t === 'list') !== (c === ')')) return fail(`${c} closes the ${open.t} opened at ${open.start}`, i);
+      if (!open) return fail(`Unexpected ${ch}`, i);
+      if ((open.t === 'list') !== (c === CloseParenCode))
+        return fail(`${ch} closes the ${open.t} opened at ${open.start}`, i);
       // a remark form is skipped where remarks are not read, as a `;` comment is
       if (remarks || !isRemarkForm(open)) push(open);
       i++;
-    } else if (c === '{' && ELIDED.test(text.slice(i, i + 16)))
+    } else if (c === OpenBraceCode && ELIDED.test(text.slice(i, i + 16)))
       return fail('An elided column', i, CodecIssues.codes['repr.codec.sexpr.elided'].hint, 'repr.codec.sexpr.elided');
-    else if (RESERVED.test(c)) return fail(`${c} is reserved`, i, 'quote a string that holds it');
-    else if (c === '"') {
-      const s = readQuoted(text, i, end);
+    // reserved: never in a word, so a later spelling may use them
+    else if (c === OpenBraceCode || c === CloseBraceCode || c === CommaCode)
+      return fail(`${text[i]} is reserved`, i, 'quote a string that holds it');
+    else if (c === QuoteCode) {
+      const s = quoted(text, i, end);
       if (!s) return fail('An unterminated or malformed string', i);
       push({ t: 'atom', value: s[0], word: false, start: i });
       i = s[1];
-    } else if (c === ':' && text[i + 1] === '"') {
-      const s = readQuoted(text, i + 1, end);
+    } else if (c === ColonCode && text.charCodeAt(i + 1) === QuoteCode) {
+      const s = quoted(text, i + 1, end);
       if (!s) return fail('An unterminated or malformed keyword', i);
       push({ t: 'keyword', name: s[0], start: i });
       i = s[1];
-    } else if (c === '.' && isRelativeWord(text.slice(i, addressWordEnd(text, i, end)))) {
+    } else if (c === DotCode && isRelativeWord(text.slice(i, addressWordEnd(text, i, end)))) {
       // a relative address (the word rule): read as `/a/b` is, a string under `strings`, an atom under `typed`
       const close = addressWordEnd(text, i, end);
       if (close < 0) return fail('An unclosed or malformed query form in an address', i);
@@ -147,7 +183,7 @@ function read(
       const value = atoms === 'typed' ? addressAtomOf(pattern) : canonical;
       push({ t: 'atom', value, word: true, text: canonical, start: i });
       i = close;
-    } else if (c === '/') {
+    } else if (c === SlashCode) {
       // an address (tree/address.ts): a word through balanced query forms, `/data/p53/(range :from 94 :to 292)`
       const close = addressWordEnd(text, i, end);
       if (close < 0) return fail('An unclosed or malformed query form in an address', i);
@@ -160,9 +196,12 @@ function read(
       i = close;
     } else {
       const from = i;
-      while (i < end && !Delimiter.test(text[i])) i++;
+      for (; i < end; i++) {
+        const k = text.charCodeAt(i);
+        if (k < 128 && Delimiters[k] === 1) break;
+      }
       const raw = text.slice(from, i);
-      if (c === ':') {
+      if (c === ColonCode) {
         const name = raw.slice(1);
         if (
           name !== CustomKey &&
@@ -175,9 +214,10 @@ function read(
         push({ t: 'keyword', name, start: from });
         continue;
       }
-      const atom = readWord(raw, atoms);
+      const atom = wordAtom(raw, atoms);
       if (atom === undefined) return fail('Not a word', from, 'quote it for a string');
-      const word = atoms === 'strings' ? typeof atom === 'string' : typeof readWord(raw) === 'string';
+      // written bare: a string under `strings`; under `typed` the same words read as a symbol or a quantity
+      const word = atoms === 'strings' ? typeof atom === 'string' : isSymbol(atom) || isQuantityAtom(atom);
       push({ t: 'atom', value: atom, word, text: raw, start: from });
     }
   }
@@ -195,7 +235,10 @@ export type Form = SNode;
 
 /** How a reader reads forms: which kinds are data forms, and the dialect of its words. */
 export interface ReadOptions {
-  /** Kinds whose positional items are values (`args`), not an id and children; none by default. */
+  /**
+   * Kinds whose positional items are values (`args`), not an id and children (a language's `dataFormsOf`); joined with
+   * the operator kinds (`OperatorKinds`), which are data forms with no language.
+   */
   readonly dataForms?: ReadonlySet<string>;
   /**
    * How a bare word reads (tree/atoms.ts): `strings` (the default) a string, `typed` a symbol or a quantity, an address
@@ -255,6 +298,13 @@ export function parseSexpr(text: string, options: ReadOptions = {}): Decoded {
 
 type DataForms = ReadonlySet<string>;
 
+/**
+ * Whether a kind is a data form (its items values, `args`, never an id and children): one of the caller's `dataForms`
+ * or an operator, which every reader takes with no language. The one predicate of every reader site (_spec/codecs.md
+ * "Codecs").
+ */
+const isDataForm = (data: DataForms, kind: string): boolean => data.has(kind) || isOperator(kind);
+
 /** A remark read before its anchor is known: `at` only when its form says it (`:$at`). */
 type Pending = Omit<Remark, 'at'> & { readonly at?: RemarkAnchor };
 /** Where a node's remarks go: a remark at the anchor its place gives (or its own). */
@@ -282,7 +332,7 @@ function remarkOf(s: SNode, path: TreePath, issues: Issue[], data: DataForms): P
     issues.push(issue('repr.codec.sexpr.shape', message, at, path, '(@type "text" :key value …)'));
     return [];
   };
-  if (!KindPattern.test(type)) return bad('A remark form opens with @ and its type, a word', head.start);
+  if (!KindWord.test(type)) return bad('A remark form opens with @ and its type, a word', head.start);
   // the remarks inside the form, at its own level and inside its values
   const inner: Pending[] = [];
   const hoist = (r: Pending) => inner.push(r);
@@ -379,8 +429,10 @@ function toNode(
     );
     return { kind: '' };
   }
+  // the head token's canonical text is the kind (`/` an address token's, `+` a word's), in both dialects
   const kind = kindForm.text ?? (kindForm.value as string);
-  if (!KindPattern.test(kind))
+  const dataForm = isDataForm(data, kind);
+  if (!KindWord.test(kind) && !isOperator(kind))
     issues.push(issue('repr.tree.node.kind', 'Not a kind', kindForm.start, [...path, 'kind'], KindHint));
   const node: {
     kind: string;
@@ -397,7 +449,7 @@ function toNode(
   // remarks between the kind and an id are the node's head
   let rest = items;
   const lead = rest.findIndex((x) => !isRemarkItem(x));
-  if (lead > 0 && rest[lead].t === 'atom' && !data.has(kind)) {
+  if (lead > 0 && rest[lead].t === 'atom' && !dataForm) {
     for (const x of rest.slice(0, lead)) {
       for (const r of remarkOf(x, path, issues, data)) place(r, 'head');
     }
@@ -418,7 +470,7 @@ function toNode(
   };
   const notRecord = (at: number) =>
     issues.push(issue('repr.codec.sexpr.shape', 'Custom data is a record, (:key value …)', at, [...path, 'custom']));
-  if (data.has(node.kind)) {
+  if (dataForm) {
     const params = pairs(
       rest,
       [...path, 'params'],
@@ -446,7 +498,7 @@ function toNode(
     const at = rest[0];
     // an id is a string in both dialects: a word's text
     const id = at.word ? at.text : at.value;
-    if (typeof id !== 'string' || !IdPattern.test(id))
+    if (typeof id !== 'string' || !IdWord.test(id))
       issues.push(issue('repr.tree.node.id', 'Not an id', at.start, [...path, 'id'], IdHint));
     else node.id = id;
     k = 1;
@@ -536,7 +588,7 @@ function pairs(
     }
     out ??= {};
     const hoist = (r: Pending) => place?.(r, anchor);
-    if (isReservedKey(s.name))
+    if (isReserved(s.name))
       issues.push(
         issue('repr.tree.value.reserved_key', 'A reserved key', s.start, [...path, s.name], 'kind, __proto__, $…'),
       );
@@ -641,7 +693,7 @@ function taggedAtom(tag: string, forms: readonly SNode[], at: number, path: Tree
 }
 
 /** A word's name under either dialect: a symbol read where a string is meant (a column's type, a category's entry). */
-const named = (v: Value) => (isSym(v) ? v.name : v);
+const named = (v: Value) => (isSymbol(v) ? v.name : v);
 
 /**
  * A tagged column, `(:$column int32 :values [1 2])` or `(:$column category :dict [a b] :codes [0 1 -1])`, typed here;

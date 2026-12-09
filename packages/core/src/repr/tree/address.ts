@@ -26,7 +26,8 @@
 // reader refuses it, so a relative pattern never reaches one that reads its segments as from the root.
 //
 // Positional values (a form's `args`) come before its keyword params: an expression's operands (`(> (prop b) 60)`),
-// which the language reading the form accepts or refuses; operator symbols (`OperatorKinds`) are heads too.
+// which the language reading the form accepts or refuses; the operator kinds (`OperatorKinds`) are heads too, as in a
+// tree.
 //
 // Resolution, matching and selection are select.ts's.
 //
@@ -62,6 +63,7 @@ import {
   IdHint,
   IdPattern,
   isNode,
+  isOperatorKind,
   isReservedKey,
   KindHint,
   KindPattern,
@@ -94,14 +96,8 @@ const issue = (code: Code, message: string, offset?: number, hint?: string): Iss
 const FormHint =
   '(kind value … :key value …): positional values first; values are atoms, lists, addresses or nested forms; no id, no children';
 
-/**
- * The operator symbols an address form may have as its head beside a kind (`(> (prop b-factor) 60)`): comparisons, an
- * expression language's. Forms only: never a node's kind in a tree.
- */
-export const OperatorKinds: ReadonlySet<string> = new Set(['=', '!=', '<', '<=', '>', '>=']);
-
 /** Whether a form's head is a kind or an operator symbol. */
-const isHead = (head: string) => KindPattern.test(head) || OperatorKinds.has(head);
+const isHead = (head: string) => KindPattern.test(head) || isOperatorKind(head);
 
 /** Whether an address is `prefix` or below it, by ids. */
 export const isUnder = (a: Address, prefix: Address): boolean =>
@@ -446,7 +442,11 @@ function readForm(text: string, i: number, end: number, depth: number, atoms: At
     };
   const open = i;
   i = skipSpace(text, i + 1, end);
-  const headEnd = wordEnd(text, i, end);
+  // the head token as the S-expression reader reads it (_spec/codecs.md "Atoms' spelling"): a word to a delimiter, but
+  // one opening with `/` an address word through its forms, so `(/ a b)` divides and `(/(x) 1)` is a head that is an
+  // address, refused as a kind
+  const headEnd = text[i] === '/' ? addressWordEnd(text, i, end) : wordEnd(text, i, end);
+  if (headEnd < 0) return syntax('An unclosed query form', i);
   const head = text.slice(i, headEnd);
   if (!head || head.startsWith(':'))
     return { issue: issue('repr.tree.address.form', 'A query form opens with its kind', i, FormHint) };

@@ -33,6 +33,14 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `strings`, and under `typed` where its name is no plain word (`(:$sym true)`, `(:$sym "0.51/s")`); a quantity whose
   number is NaN, infinite or -0, or whose unit holds `/` inside an address, is tagged (`(:$q nan uM)`,
   `(:$q 2 "kT/nm2")`); bytes always.
+- **The head token**: at a form's head the token's canonical text is the kind, in both dialects; an operator head ends
+  at a delimiter (`Delimiter`, as every word does), `/` there being the reader's address token. So `(/ a b)` divides,
+  `(/ /a /b)` divides two addresses, and `(/(x) 1)` (an address) and `(->a b)` (a longer word) are no kinds. Elsewhere
+  `+ - * -> ?` are words, `/` and `/a` addresses, `-1` and `-0.5` numbers. Why: no table of operators enters the word
+  rule, and a head reads alike in a tree and in an address.
+- **A key that is no bare keyword** prints quoted, a namespaced one included (`:"org.tool:key"`); which keys are an
+  extension's is [schema.md](schema.md) "Validation", Extension params. Why: a key is no kind; reading it by the kind
+  grammar would make a foreign key an unknown param.
 - **Ids, kinds, keys and an address's id steps are strings in both dialects**: a word where the grammar places an id, a
   kind or a key is read as `strings` reads it. A form's keyword values follow the dialect (`(chain :id A)` holds a
   symbol under `typed`); an address nested in a form is a string (part of the outer one). An address atom's text is
@@ -43,7 +51,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   under `typed`. Without the language it is tagged (`(:$addr "/a/b")`). Why: a spec printed with its language reads as
   it was written.
 - **The default is `strings`**, so a text reads as written with no option. A language that wants `typed` says so to its
-  reader. Why: every existing text, fixture and stored patch would read differently at once.
+  reader. Why: a bare word is then a string, as JSON's plain string is, so a text read with no language and no option
+  means what its JSON does; the atom objects are a language's choice.
 
 ## Codecs
 
@@ -53,12 +62,15 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   printing) to the meaning hash only.
 - **The conformance suite** (`codec/conformance.ts`) is data and a function (`checkCodec`), no test framework, so a
   codec elsewhere runs the same suite from its own test. Its trees cover every atom, odd keys, slots, data forms, custom
-  data, extension kinds, columns of every element type with their edge values, NaNs with a payload and a sign bit,
-  columns in custom data and in an `any` param, a table, the atom objects at every value position (a param, a list, a
-  record, custom data, a data form's args, a table's extra column) with the names, numbers and units a spelling might
-  get wrong, remarks at every anchor and place (two at one anchor, a comment without text or with data, a tool's data
-  with atom objects and a column, anchors gone, an arg anchor before an arg that is a form, texts with lines, blank
-  lines, brackets and `;`), and a deep tree; its columns are short (at most 8 values).
+  data, extension kinds (a dotted namespace too, with its param keys and remark types), operator forms no language
+  declares (each operator, nested, at every value position, with params and a node arg, empty args), columns of every
+  element type with their edge values, NaNs with a payload and a sign bit, columns in custom data and in an `any` param,
+  a table, the atom objects at every value position (a param, a list, a record, custom data, a data form's args, a
+  table's extra column) with the names, numbers and units a spelling might get wrong, remarks at every anchor and place
+  (two at one anchor, a comment without text or with data, a tool's data with atom objects and a column, anchors gone,
+  an arg anchor before an arg that is a form, texts with lines, blank lines, brackets and `;`), a deep tree, and a
+  column of every element type after content of an odd number of bytes; its columns are short (at most 8 values), so the
+  people's printing, eliding past its default head, keeps them whole.
 - **Where a column is plain and where tagged**: given the language (`language`, `languages` options), an encoder writes
   a column in a declared column param (a table's declared columns included) as a plain list, which normalization types
   on read. Every other column (in `custom`, an `any` param, an undeclared table column, or all of them without a
@@ -99,10 +111,12 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   in the codec's dialect (Atoms' spelling); the tagged atom forms `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`,
   `(:$bytes "AQI=")` read the same in both, as `(:$column …)` does (malformed: `repr.tree.value.tag`). A plain column
   prints as a list, a tagged one as `(:$column int32 :values [1 2])` or
-  `(:$column category :dict [a b] :codes [0 1 -1])`, in the people's printing up to the head (8 by default); past it a
-  column is elided in a brace form, `{float32 × 3,000,000: 0.5 0.5 … …}`, which no value reads as (braces are reserved)
-  and the reader refuses (`repr.codec.sexpr.elided`). Data forms are read as such when the reader is told their kinds
-  (`dataForms`).
+  `(:$column category :dict [a b] :codes [0 1 -1])`, in the people's printing up to the head (`PrintOptions.head`,
+  [README.md](README.md) "Configuration"); past it a column is elided in a brace form,
+  `{float32 × 3,000,000: 0.5 0.5 … …}`, which no value reads as (braces are reserved) and the reader refuses
+  (`repr.codec.sexpr.elided`). Data forms are read as such when the reader is told their kinds (`dataForms`), and the
+  operator kinds always: one predicate decides a data form at every reader site (an id's and a remark's place,
+  `formToValue`).
   - **The people's** (the default; docs, tests, agents): columns elided past their head, remarks skipped on reading
     (`elides: true`, conformance by meaning). Never stored: its reader refuses the brace form.
   - **The stored** (`sexprCodec({ stored: true })`, `elides: false`): every column whole (`head` ignored), every remark
@@ -149,10 +163,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   relative or not); bytes are MessagePack's `bin`. Why: `encodeMsgPack` writes a non-finite number as nil and -0 as 0,
   and has no bigint; the specials are one byte, being rare. A column is always tagged (`typedColumns: true`).
   - **Zero copy**: the encoder writes a column's bytes where they are; the wire is little-endian, a big-endian host
-    byte-swaps a copy on both sides (`swapBytes`). The decoder gives a column as a view into its input where the
-    payload's offset is a multiple of the element size, else one copy; never writing into its input, so a float column
-    holding a NaN is copied (the tree makes NaN canonical in a column it owns; a foreign encoder may write a payload). A
-    tree decoded in place shares its input's memory: the caller does not change the input afterwards.
+    byte-swaps a copy on both sides (`swapBytes`). The decoder gives columns as views into its input by CBOR's rule
+    (Aligned columns); its writer does not pad, so a column is a view where it happens to lie aligned. A tree decoded in
+    place shares its input's memory: the caller does not change the input afterwards.
   - **Reading what is not a tree**: `decode` never throws. Bytes that are not one MessagePack value are
     `repr.codec.msgpack.syntax` with the offset reached; only the parser's stack overflow is `repr.tree.depth_exceeded`;
     a key given twice is `repr.codec.msgpack.duplicate_key`, a key not a string `repr.codec.msgpack.key_type` (a second
@@ -184,15 +197,31 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     the base it used beside them. A block over a tag CBOR defines (2, 3, 64–87, 55799) throws. Why: CBOR's tag space is
     open and registered, so an extension's values stay apart from another's.
   - **Columns**: RFC 8746's little-endian typed-array tags over a byte string (uint8 64, int8 72, uint16 69, int16 77,
-    uint32 70, int32 78, float32 85, float64 86), written where the bytes lie and read as MessagePack's are (a view
-    where aligned, else one copy; a float column with a NaN copied; never writing the input). From a foreign encoder:
-    the big-endian tags (65, 66, 73, 74, 81, 82) with a swap, uint8-clamped (68) as uint8; the 64-bit integer, float16
-    and float128 tags are `repr.codec.cbor.tag` (no column holds them). A byte string under no tag is bytes, never a
-    column. A column is always tagged (`typedColumns: true`).
-  - **The self-describe prefix** (tag 55799, `d9d9f7`) is written by default (`selfDescribe: true`) and skipped on read
-    wherever it stands (RFC 8949 §3.4.6 allows it on any item, not only the first), so a reader tells CBOR, MessagePack
-    and JSON apart by their first bytes. Without it a tag's head (`0xd8`–`0xdb`) is also a MessagePack head (fixext 16,
-    str 8/16/32): sniffing then holds only for a tree, whose MessagePack starts with a map.
+    uint32 70, int32 78, float32 85, float64 86), written where the bytes lie and read as views (Aligned columns). From
+    a foreign encoder: the big-endian tags (65, 66, 73, 74, 81, 82) with a swap, uint8-clamped (68) as uint8; the 64-bit
+    integer, float16 and float128 tags are `repr.codec.cbor.tag` (no column holds them). A byte string under no tag is
+    bytes, never a column. A column is always tagged (`typedColumns: true`).
+  - **Aligned columns**: a decoder (CBOR's and MessagePack's) gives a typed column, and a category's codes when
+    canonical (others are rebuilt, `categoryFromCodes`), as a view into its input where the payload's offset in its
+    buffer is a multiple of the element size, else one copy; it never writes its input, so a float column holding a NaN
+    is copied ([README.md](README.md) "Values", One NaN), and a big-endian host swaps a copy. The writer places every
+    typed column's payload, and a category's codes inside their tag, at an offset from the document's start (the prefix
+    included) that is a multiple of its element size, by nesting the fewest self-describe tags (0–7, three bytes each)
+    over the typed-array tag; an aligned payload gets none (`data/cbor`'s `CborAligned`, placed by one function of the
+    running offset in the size and the write pass, so one column at two places is padded for each). So a document read
+    from a buffer at an offset aligned to 8 (a file read whole, a fetched `ArrayBuffer`) gives every column as a view by
+    that rule, a category's codes too (canonical as the writer writes them); one at another offset gives views where the
+    residues agree, else copies. Why this padding: three bytes a tag, and 3 and 8 share no factor, so 3k reaches every
+    residue modulo 8; every CBOR reader drops the self-describe tag, so a reader with no tag table still reads the
+    column and no tag of the block is spent. The padding is no value: the same tree gives the same bytes,
+    `json(cbor(x))` is `json(x)`, and the hash is of the tree, never of its bytes. `checkCodec(codec, { views: true })`
+    holds a binary codec to the views on every case (its odd-offset case: "Codecs", The conformance suite); CBOR's runs
+    ask for it.
+  - **The self-describe prefix** (tag 55799, `d9d9f7`) is written by default (`selfDescribe: true`) and dropped on read
+    wherever it stands, nested too, taking no level of the depth bound (RFC 8949 §3.4.6 allows it on any item, not only
+    the first; a column's padding nests up to seven), so a reader tells CBOR, MessagePack and JSON apart by their first
+    bytes. Without it a tag's head (`0xd8`–`0xdb`) is also a MessagePack head (fixext 16, str 8/16/32): sniffing then
+    holds only for a tree, whose MessagePack starts with a map.
   - **Reading what is not a tree**: `decode` never throws. Bytes that are not one CBOR item (truncated, bad UTF-8,
     reserved additional information, a break outside an indefinite item, bytes after it) are `repr.codec.cbor.syntax`; a
     key given twice `repr.codec.cbor.duplicate_key`; a key not a text string `repr.codec.cbor.key_type`; a tag the tree
@@ -201,4 +230,4 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
     bound `repr.tree.depth_exceeded`. A known tag over content that does not read is `repr.tree.value.tag` at its path;
     `undefined` and the other simple values `repr.tree.value.shape`. Indefinite lengths are read, never written.
   - **For a plain value**: `data/cbor`'s `cborColumnDecoder` and `cborColumnEncoder` read and write the typed-array
-    tags; the block's tags are the codec's.
+    tags, the encoder aligned as the codec writes them (Aligned columns); the block's tags are the codec's.

@@ -6,7 +6,8 @@
     "repr-schema": "packages/core/src/repr/_spec/schema.md",
     "repr-patches": "packages/core/src/repr/_spec/patches.md",
     "repr-merge": "packages/core/src/repr/_spec/merge.md",
-    "repr-definitions": "packages/core/src/repr/_spec/definitions.md"
+    "repr-definitions": "packages/core/src/repr/_spec/definitions.md",
+    "util-assets": "packages/core/src/util/_spec/assets.md"
   },
   "pending": []
 }

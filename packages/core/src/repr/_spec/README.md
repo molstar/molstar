@@ -29,14 +29,14 @@ folder is an entry of the package (`@molstar/core/repr/tree`, …, `@molstar/cor
 language and the tree needs no codec. `@molstar/io` re-exports MessagePack's encoder and decoder
 (`@molstar/core/data/msgpack`) and this codec: a reader of JSON's binary twin needs no io dependency.
 
-| File                             | What                                                                                                                                    |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| README.md                        | the ground: the tree, values, identity, addresses, issues, the builder, configuration, tests                                            |
-| [codecs.md](codecs.md)           | the atoms' spelling (two dialects) and the codecs: their interface and suite, JSON, S-expressions, MessagePack, CBOR                    |
-| [schema.md](schema.md)           | languages as data: the schema, definitions and their parameters, validation, normalization                                              |
-| [definitions.md](definitions.md) | what a use may name inside its instance (the surface, exposed names, refs through a use), and expansion                                 |
-| [patches.md](patches.md)         | revisions and patches: the ops, applying, refs, link integrity, `Changes`, classes, the inverse, `diff`, the patch as a tree, its suite |
-| [merge.md](merge.md)             | `merge3`: the three-way merge by node identity                                                                                          |
+| File                             | What                                                                                                                                                                             |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| README.md                        | the ground: the tree, values, identity, addresses, issues, the builder, configuration, tests                                                                                     |
+| [codecs.md](codecs.md)           | the atoms' spelling (two dialects) and the codecs: their interface and suite, JSON, S-expressions, MessagePack, CBOR                                                             |
+| [schema.md](schema.md)           | languages as data: the schema, definitions and their parameters, validation, normalization                                                                                       |
+| [definitions.md](definitions.md) | what a use may name inside its instance (the surface, exposed names, refs through a use), and expansion                                                                          |
+| [patches.md](patches.md)         | revisions and patches: the ops, the index place and `child`, `set-rows`, applying, refs, link integrity, `Changes`, classes, the inverse, `diff`, the patch as a tree, its suite |
+| [merge.md](merge.md)             | `merge3`: the three-way merge by node identity                                                                                                                                   |
 
 ## The tree
 
@@ -58,8 +58,22 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   Why: an address of ids is a bare word with nothing to quote.
 - **`custom`** is extension data on any node: kept, hashed and encoded, never validated against the kind. Its columns
   are encoded tagged ([codecs.md](codecs.md) "Codecs"), so they come back typed with no language.
-- **Kinds** are words, optionally namespaced: `^([a-z][a-z0-9_-]*:)?[a-z][a-z0-9_-]*$` (`ext:track`). Why: extension
-  kinds stay apart from the language's and from each other's.
+- **Kinds** are words, optionally namespaced (`KindPattern`): `kind = [namespace ":"] word`,
+  `namespace = word ("." word)*`, `word = [a-z][a-z0-9_-]*` (`ext:track`, `org.project:track`); one `:`, the word after
+  it one word. Namespaces compare whole (`kindNamespace`): a kind is the language's own when its namespace is absent or
+  the language's id, any other is foreign (`a.b` and `a.b.c` alike); a language id outside the namespace grammar writes
+  its kinds bare. One pattern for node kinds in every codec, address form heads, remark types, a language's kinds, the
+  exposed step and `assertPrintable` (the builder through it). Why: extension kinds stay apart from the language's and
+  from each other's; a dot in the word would make `a.b:c.d` read two ways; who may extend whom is the language's, the
+  tree needs only "mine or not".
+- **Operator kinds** (`OperatorKinds`, `isOperatorKind`), a closed list: `=`, `!=`, `<`, `<=`, `>`, `>=`, `+`, `-`, `*`,
+  `/`, `->`, `?`. A node of one is a data form (args and params, empty args absent: Identity; no id, no children, no
+  namespace), wherever a data form may sit (a param, a list, a record, args, custom data, a slot, a child, the root;
+  inside an address too), nested to `MaxDepth`, read and printed by every codec with no language: a caller's data forms
+  are joined with them, never replace them. One with an id or children is `repr.tree.node.shape` in JSON, MessagePack
+  and CBOR whether `args` is there or not, and `assertPrintable` throws. An op's own node is never one but by index
+  ([patches.md](patches.md) "Patches", The index place and `child`). What each means is the language's that reads it.
+  Why: an expression is a value, and a closed list keeps every reader's lexical rules fixed; no language adds to it.
 - **Reserved keys**: `kind`, `__proto__` and `$…` in params, custom data and records. `$` is the encodings' (JSON's
   tagged atoms and `$column`, the printing's `:$custom` and `:$column`).
 - **Readers are bounded** at `MaxDepth` (512) levels; trees built in code are hashed, printed and validated by
@@ -94,20 +108,24 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   `CategoryColumn` (`{ dict, codes: Int32Array }`, `-1` missing). Why: real data without a per-value cost.
 - **A category is canonical**: made by `categoryColumn` / `categoryFromCodes` only, its dictionary in the order of first
   use with no unused entry. Why: its identity is then the sequence of its values, so an encoding that writes the values
-  (JSON's plain array) gives the same bytes back.
+  (JSON's plain array) gives the same bytes back. `categoryFromCodes` keeps codes already canonical (one scan; an
+  `Int32Array` taken as it is, as any column the tree is given) and rebuilds any other: the column is the same either
+  way.
 - **The tree owns a column it is given** (`toColumn`, `normalize`, the builder, and `applyPatch` for the values and
   nodes a patch carries, hashed as the tree's): no copy is made, its NaNs are made the canonical NaN in place, its hash
   is cached per column object as a node's is per node, so it is never mutated after (a `set-rows` writes a copy,
   [patches.md](patches.md) "Patches"). Why: a large column costs no copy, and its hash is computed once.
 - **One NaN**: every NaN of a float column is the canonical NaN (any payload or sign bit rewritten, `canonicalColumn`,
-  once per column, also before hashing and comparing). Why: identity is by bytes, and NaN means missing, one value.
+  once per column, also before hashing and comparing). A decoder's view into its input is made so by `canonicalView`:
+  one scan, never written; a NaN gives a canonical copy, none marks the view canonical. Why: identity is by bytes, and
+  NaN means missing, one value; the input is not the tree's to write, and a view is scanned once.
 
 ## Identity
 
 - **`hashNode`**: MurmurHash3 x86 128-bit (core's) over a canonical text: record keys sorted, every atom kind told
-  apart, children by their hashes (Merkle), cached per node. Absent `params`, `custom`, `children` hash as empty ones.
-  The seed and the text are pinned (a pinned test). Why: equal across key order and encodings; an unchanged subtree
-  costs nothing.
+  apart, children by their hashes (Merkle), cached per node. Absent `params`, `custom`, `children` hash as empty ones;
+  absent or empty `args` hash alike and are absent in every codec, so `(?)` is `{ kind: '?' }`. The seed and the text
+  are pinned (a pinned test). Why: equal across key order and encodings; an unchanged subtree costs nothing.
 - **Columns by element type and bytes** (`hashColumn`, `columnsEqual`): NaN equals NaN, -0 is not 0, an `Int8Array` is
   not a `Uint8Array` of the same bytes, a typed column is not the plain array of its values. Bytes are the platform's
   (little-endian on every engine that runs this). Two columns whose cached hashes differ are unequal without a scan.
@@ -141,9 +159,9 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   where.
 - **Positional values** (a form's `args`) come before its keyword params, in order: an expression's operands,
   `(filter :test (> (prop b-factor) 60))`. Which forms take them is the language's that reads the form; the tree reads
-  and prints them. A positional value after a keyword is `repr.tree.address.form`. **Operator heads**: `OperatorKinds`
-  (`=`, `!=`, `<`, `<=`, `>`, `>=`) head a form beside a kind; never a node's kind in a tree (`KindPattern` is
-  unchanged). Why: a predicate nests deep and reads as a query language's.
+  and prints them. A positional value after a keyword is `repr.tree.address.form`. **Operator heads**: every operator
+  kind (The tree) heads a form beside a kind, as in a tree; its head token is read as in a tree ([codecs.md](codecs.md)
+  "Atoms' spelling", The head token). Why: a predicate nests deep and reads as a query language's.
 - **A numeric-looking key is a number**: `(chain :id 1)` compares the number 1 and never matches a string id `"1"`;
   quote it to match one, `(chain :id "1")`. The atoms' rule decides, not the param's type (a form is read without a
   language).
@@ -177,8 +195,9 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   no value and a remark is never a ref). Why: a part names its neighbours by where it sits, so a subtree placed
   elsewhere keeps its links; `..` only at the head, so resolving is one cut of the holder's address. No holder (content
   with no address: a slot's node, a node in a value, a node with no id and what is under it, a data form's args), a step
-  above the root or a form holding one is `repr.tree.address.relative`. Validation reports one with no holder in the
-  params and args of content with no address (a typed ref, and anywhere in an untyped value there), a node a use's
+  above the root or a form holding one is `repr.tree.address.relative`; a node of the record kind read as a record: its
+  refs are its holder's ([schema.md](schema.md) "Definitions", Record kinds). Validation reports one with no holder in
+  the params and args of content with no address (a typed ref, and anywhere in an untyped value there), a node a use's
   override writes in a value included; never in a stored patch's ops (a patch language's, known by its shape: their
   content has the node the op writes), nor in custom data or in an untyped value held at an address (a node in it too):
   those are link integrity's ([patches.md](patches.md) "Patches", Relative refs), as what any ref names is. One leaving
@@ -214,55 +233,79 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
 
 ## Configuration
 
-| Item                                                                                                                                                | Default                                                | Why                                                                                                             |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| The atoms' dialect (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAddress`'s `atoms`)                                                            | `strings`                                              | every existing text, fixture and stored patch would read differently at once                                    |
-| A quantity's unit, checked by the language's units hook (`units` of `checkLanguage` and validation)                                                 | no hook: a param's `unit` unchecked, any quantity fits | units are a language's table, not the core's                                                                    |
-| `PrintOptions.remarks`                                                                                                                              | `true`: all                                            | a hand-written spec keeps its comments through any save                                                         |
-| `CborOptions.tagBase`                                                                                                                               | 45504 (`DefaultCborTagBase`, `0xb1c0`)                 | IANA's first-come first-served block, unregistered until the shapes hold; below 65536, a node's tag three bytes |
-| `CborOptions.selfDescribe`                                                                                                                          | `true`                                                 | a reader tells CBOR, MessagePack and JSON apart by their first bytes                                            |
-| `sexprCodec({ stored })`                                                                                                                            | `false`: the people's printing                         | docs, tests and agents read it; a stored text asks for the stored printing                                      |
-| The printing's width                                                                                                                                | 80 columns, fixed, no option                           | equal trees print alike, so line diffs of stored texts stay small                                               |
-| `KindSpec.ordered`                                                                                                                                  | `false`                                                | children are a set by id, so a reorder is `order` and rebuilds nothing                                          |
-| `Language.definitions`                                                                                                                              | absent: no definitions                                 | a language opts in, naming its kinds, forms and keys; fixed words in core would be words in its tree            |
-| `DefinitionsSpec.maxNesting` (the bound on nested uses; `ExpandOptions.maxNesting` a call's)                                                        | 32                                                     | nested templates are shallow (3 to 4 deep); `MaxDepth` (512) would find a cycle late                            |
-| `DefinitionsSpec.maxNodes` (the bound on placed values: nodes, list items, record fields; `ExpandOptions.maxNodes` a call's, over the derived tree) | 10^7                                                   | a hundred times a large written document; per-copy data is columns, never uses                                  |
-| The def resolver (`ValidateOptions.resolve`, applying's through `ApplyOptions.validate`, `ExpandOptions.resolve`)                                   | absent: the tree's defs only                           | a library is the host's; a global registry would be state outside the call                                      |
-| `ExpandOptions.cache` (`expandCache()`)                                                                                                             | absent: instances shared within the call               | the caller holds what outlives a call; a module cache would leak                                                |
-| `exposes`                                                                                                                                           | absent: the surface is the instance root's             | a def's inner body can change; exposing the whole body would make every use brittle                             |
+| Item                                                                                                                                                | Default                                                            | Why                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The atoms' dialect (`ReadOptions.atoms`, `PrintOptions.atoms`, `parseAddress`'s `atoms`)                                                            | `strings`                                                          | [codecs.md](codecs.md) "Atoms' spelling"                                                                                                                                            |
+| A quantity's unit, checked by the language's units hook (`units` of `checkLanguage` and validation)                                                 | no hook: a param's `unit` unchecked, any quantity fits             | units are a language's table, not the core's                                                                                                                                        |
+| `PrintOptions.remarks`                                                                                                                              | `true`: all                                                        | a hand-written spec keeps its comments through any save                                                                                                                             |
+| `CborOptions.tagBase`                                                                                                                               | 45504 (`DefaultCborTagBase`, `0xb1c0`)                             | IANA's first-come first-served block, unregistered until the shapes hold; below 65536, a node's tag three bytes                                                                     |
+| `CborOptions.selfDescribe`                                                                                                                          | `true`                                                             | a reader tells CBOR, MessagePack and JSON apart by their first bytes                                                                                                                |
+| `sexprCodec({ stored })`                                                                                                                            | `false`: the people's printing                                     | docs, tests and agents read it; a stored text asks for the stored printing                                                                                                          |
+| The people's printing's column head (`PrintOptions.head`)                                                                                           | 8 values, then the column elided                                   | docs, tests and agents read a column's start, never its bulk; the stored printing ignores it ([codecs.md](codecs.md) "Codecs", S-expressions)                                       |
+| The printing's width                                                                                                                                | 80 columns, fixed, no option                                       | equal trees print alike, so line diffs of stored texts stay small                                                                                                                   |
+| `ApplyOptions.maxOps`                                                                                                                               | 10,000 (`MaxOps`)                                                  | bounds the work a patch from another source can ask for, refused before any op is checked; a diff's is applied with `Infinity` ([patches.md](patches.md) "Patches", All or nothing) |
+| `ValidateOptions.maxIssues`                                                                                                                         | 100                                                                | a broken input's report stays readable, and a warning says it was cut ([schema.md](schema.md) "Validation")                                                                         |
+| `diff`'s bound on the walk under one parent (diagonals visited and steps along them)                                                                | 10^6 steps, internal, no option                                    | past it the parent is replaced, so `diff` stays near-linear and correct                                                                                                             |
+| `KindSpec.ordered`                                                                                                                                  | `false`                                                            | [schema.md](schema.md) "Schema", Kinds                                                                                                                                              |
+| `Language.definitions`                                                                                                                              | absent: no definitions                                             | a language opts in, naming its kinds, forms and keys; fixed words in core would be words in its tree                                                                                |
+| `DefinitionsSpec.maxNesting` (the bound on nested uses; `ExpandOptions.maxNesting` a call's)                                                        | 32                                                                 | nested templates are shallow; `MaxDepth` (512) would find a cycle late                                                                                                              |
+| `DefinitionsSpec.maxNodes` (the bound on placed values: nodes, list items, record fields; `ExpandOptions.maxNodes` a call's, over the derived tree) | 10^7                                                               | a hundred times a large written document; per-copy data is columns, never uses                                                                                                      |
+| `DefinitionsSpec.recordKind`                                                                                                                        | absent: none; `parameters`, `with` and `exposes` hold records only | a language with no bare record names one ([schema.md](schema.md) "Definitions", Record kinds)                                                                                       |
+| The def resolver (`ValidateOptions.resolve`, applying's through `ApplyOptions.validate`, `ExpandOptions.resolve`)                                   | absent: the tree's defs only                                       | a library is the host's; a global registry would be state outside the call                                                                                                          |
+| `ExpandOptions.cache` (`expandCache()`)                                                                                                             | absent: instances shared within the call                           | the caller holds what outlives a call; a module cache would leak                                                                                                                    |
+| `exposes`                                                                                                                                           | absent: the surface is the instance root's                         | a def's inner body can change; exposing the whole body would make every use brittle                                                                                                 |
 
 ## Tests
 
 `_test/` per folder.
 
 - **Quick**: the tree (pinned hashes, columns, the atom objects at every value position through every walker and codec),
-  addresses and selection, the schema (every misuse by code, severity and address; normalization; the units hook), the
-  builder (`@ts-expect-error` misuse included), every codec through the conformance suite and its own cases (malformed
-  input, both dialects, the stored printing whole by revision, floats exact and shortest, canonical order), remarks at
-  every place and anchor through both hashes, each codec, each op, `diff` and `merge3`, the issue catalog against the
-  sources, and a short seeded fuzz of the readers. Patches: the conformance suite, net `Changes`, sharing, the patch
-  tree's round trip, diff's three laws and merge's laws as seeded property tests, refs as atoms with and without a
-  language, `set-rows` (copy once, the no-op, 10^4 rows), and change classes (the sequences that must land in one class;
-  a few oracle seeds). Definitions: every misuse of a def, a use, a hole and an override by code and address; the
-  surface, exposed names and refs through uses; the placed-value bound at its exact edge; the instance skeleton's id dry
-  run against `applyPatch` as a seeded property; overrides applied with exposed steps; link integrity through uses by
-  the patch conformance suite (every case with its inverse) and a seeded property against an oracle that expands by uid;
-  re-validation reading the uses only; a use's `def` by a plain address only, an unresolved use's override addresses by
-  form, and an exposed step ending an address. Expansion: holes, defaults, chains, overrides inner to outer, a use's
-  params and custom data over the root's, sharing, the cache's hits and rebuilds, the exposed table, every issue by
-  code; each value bound at its exact edge (a wide list or record alone); and `expand` against an oracle that copies
-  every use, as a seeded property; validation's and expansion's counts equal at the bound in every shape; each value
-  read once an object (a call count or object identity per memo, a 40-times doubling refused at once); issues at the
-  nearest addressed node; and the module layers' one-way imports. The last read: every def bounded, used or not, at the
-  def; a def counted before it is keyed, at the same edge as validation; a language with no definitions bounded alike;
-  relative refs with no holder by content kind (a slot's node, an id-less node, a data form's args, a node an override
-  writes), never in a stored patch's ops (a copied patch language too), and a patch writing one, with and without a
-  language; untyped values validated once an object (a read count, a 2^40 doubling at once).
+  addresses and selection, the schema (every misuse by code, severity and address; normalization; the units hook;
+  operator kinds declared, refused and validated as data forms), the builder (`@ts-expect-error` misuse included), every
+  codec through the conformance suite and its own cases (malformed input, both dialects, the stored printing whole by
+  revision, floats exact and shortest, canonical order), the CBOR writer's padding at every starting residue and element
+  size and nested self-describe tags dropped at the depth bound (`data/cbor`), and `checkCodec`'s `views` on CBOR (every
+  typed column and a category's codes a view of an aligned input), the S-expression reader against its fixture's corpus
+  (hand-written and random texts, every conformance tree's printings, seeded mutations) in four readings (both dialects,
+  remarks skipped and read, a language's data forms), remarks at every place and anchor through both hashes, each codec,
+  each op, `diff` and `merge3`, the issue catalog against the sources, and a short seeded fuzz of the readers. Patches:
+  the conformance suite (index places and `child`, their inverses and refusals among its cases), net `Changes`, sharing,
+  the patch tree's round trip, diff's three laws ([patches.md](patches.md) "Patches", The laws of `diff`) and merge's
+  laws as seeded property tests (children without ids in both generators), index ops against an oracle that edits the
+  lists by hand, refs as atoms with and without a language, `set-rows` (copy once, the no-op, 10^4 rows), no empty list
+  left (`empty-lists.test.ts`), and change classes (the sequences that must land in one class; a few oracle seeds).
+  Definitions: every misuse of a def, a use, a hole and an override by code and address; the surface, exposed names and
+  refs through uses; the placed-value bound at its exact edge; the instance skeleton's id dry run against `applyPatch`
+  as a seeded property; overrides applied with exposed steps; link integrity through uses by the patch conformance suite
+  (every case with its inverse) and a seeded property against an oracle that expands by uid; re-validation reading the
+  uses only; a use's `def` by a plain address only, an unresolved use's override addresses by form, and an exposed step
+  ending an address. Expansion: holes, defaults, chains, overrides inner to outer, a use's params and custom data over
+  the root's, sharing, the cache's hits and rebuilds, the exposed table, every issue by code; each value bound at its
+  exact edge (a wide list or record alone); and `expand` against an oracle that copies every use, as a seeded property;
+  validation's and expansion's counts equal at the bound in every shape; each value read once an object (a call count or
+  object identity per memo, a 40-times doubling refused at once); issues at the nearest addressed node; and the module
+  layers' one-way imports. The last read: every def bounded, used or not, at the def; a def counted before it is keyed,
+  at the same edge as validation; a language with no definitions bounded alike; relative refs with no holder by content
+  kind (a slot's node, an id-less node, a data form's args, a node an override writes), never in a stored patch's ops (a
+  copied patch language too), and a patch writing one, with and without a language; untyped values validated once an
+  object (a read count, a 2^40 doubling at once). Record kinds: `checkLanguage`'s refusals; both spellings at every key
+  through validation, expansion, link integrity and the placed bound (`conformance-records.ts`); a record-kind node held
+  at many places read once an object.
 - **Medium**: the float sweeps whole, the change classes' oracle over 600 seeds and the skeleton's dry run over 30000,
-  integrity through uses over 6000, expansion against its oracle at 100× its quick seeds. Why: coverage a PR checks,
-  past a second.
-- **Heavy**: wall-clock bounds and scale: MessagePack and CBOR decode throughput, `hashNode` and `diff` of 10^5-node
-  trees, `set-rows` into a 10^7-row column (one copy and one hash counted), the ref index's and classes' bounds, the
-  long fuzz; expansion: a doubling of uses and of an argument to 2^24 places, and of a node argument in node slots to
-  2^20, costing their distinct objects, 1000 uses linear in the distinct instances, and an edit rebuilding only the
-  instances it reaches.
+  integrity through uses over 6000, expansion against its oracle at 100× its quick seeds, and the child places' sweeps
+  at 100× their quick seeds (`places-diff`, `places-merge`, `places-property`), relative refs following moves at 100×
+  theirs (`relative-property.test.ts`), the S-expression fixture's seeded sweep by a hash of each text's record, and a
+  10^6-row `float32` CBOR column decoded as a view after odd-length content. Why: coverage a PR checks, past a second.
+- **Heavy**: wall-clock bounds and scale: MessagePack and CBOR decode throughput, the S-expression reader's rate
+  (`readForms` and `parseSexpr` in both dialects, on one seeded text: a bound in milliseconds, best of three, and a
+  ratio to the JSON codec's decode of the same tree, which holds on any machine), `hashNode` and `diff` of 10^5-node
+  trees, `set-rows` into a 10^7-row column (one copy and one hash counted), index ops under a wide parent of children
+  without ids (`places-scale.test.ts`: a diff of 10^4 and of 10^5 such children, an insert by index and its inverse at
+  10^4), the ref index's and classes' bounds, the long fuzz; expansion: a doubling of uses and of an argument to 2^24
+  places, and of a node argument in node slots to 2^20, costing their distinct objects, 1000 uses linear in the distinct
+  instances, and an edit rebuilding only the instances it reaches.
+- **The S-expression reader's fixture** (`codec/_test/sexpr-fixture.*`) records what the reader makes of every text (the
+  tree, the issues whole, a hash of the forms), the corpus compared by text, the sweep by place (its seed fixes its
+  texts): a changed record is a change of the reader's rules, reviewed as one (`--update --rules`); a new text appends
+  its records (`--update`, which refuses to change or drop one), so a tree added to the conformance suite moves none.
+  Why: a stored spelling's reader is its meaning.

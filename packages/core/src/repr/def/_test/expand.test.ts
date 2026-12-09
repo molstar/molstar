@@ -5,14 +5,14 @@
  */
 
 // Expansion (_spec/definitions.md "Expansion"): the quick representative (50 uses of 5 defs of 8 nodes, nesting 3, a
-// chain and a root-param override); every `repr.def.*` code with its severity; the bounds at their exact edges (each
-// count from a walk of the derived tree or a formula, never from `expand`'s own sums); cycles; sharing by inputs; the
-// cache's two generations; refs into instances and the exposed table.
+// chain and a root-param override; once with a record kind); every `repr.def.*` code with its severity; the bounds at
+// their exact edges (each count from a walk of the derived tree or a formula, never from `expand`'s own sums); cycles;
+// sharing by inputs; the cache's two generations; refs into instances and the exposed table.
 
 import { describe, expect, it } from 'vitest';
 import { printJson } from '../../codecs/json/index.js';
 import { printSexpr } from '../../codecs/sexpr/index.js';
-import { doc, hole, Lab, n, Pairs, pairs, set, use } from '../../schema/_test/defs-fixtures.js';
+import { doc, hole, Lab, n, Pairs, pairs, RecLab, set, spellNodes, use } from '../../schema/_test/defs-fixtures.js';
 import { type DefResolver, defineLanguage, normalize, validate } from '../../schema/index.js';
 import { address, isNode, type Node, resolveAddress, revisionOf, type Value } from '../../tree/index.js';
 import { expand, expandCache } from '../index.js';
@@ -108,6 +108,17 @@ describe('repr/def: expand, the representative', () => {
     expect(at(e.root, '/host/u1')!.children).not.toBe(at(e.root, '/host/u6')!.children);
     // def nodes stay as written
     expect(at(e.root, '/defs')).toBe(at(t, '/defs'));
+  });
+
+  it('expands it alike with a record kind: its parameters and arguments nodes of it', () => {
+    const t = spellNodes(representative());
+    const e = expand(RecLab, t);
+    expect(e.issues).toEqual([]);
+    const plain = expand(Lab, representative());
+    // the instances are the same values, the defs as written in their spelling; placed alike
+    expect(revisionOf(at(e.root, '/host')!)).toBe(revisionOf(at(plain.root, '/host')!));
+    expect(e.nodes).toBe(plain.nodes);
+    expect(at(e.root, '/host/u1')!.children).toBe(at(e.root, '/host/u16')!.children);
   });
 });
 
@@ -688,6 +699,41 @@ describe('repr/def: the bounds, at their exact edges', () => {
     expect(bodyRefused(11)).toBe(false);
     expect(validate(bound(10), t).map((i) => i.code)).toContain('repr.schema.def.nodes');
     expect(bodyRefused(10)).toBe(true);
+  });
+
+  it("counts a def's own values as expansion does: its parameters, its other params and its custom data", () => {
+    const bound = (maxNodes: number) => defineLanguage({ ...Lab, definitions: { ...Lab.definitions!, maxNodes } });
+    const ten = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    // its parameters' 2 (a and its type), an extension param's ten items and its custom data's ten: 22
+    const d: Node = {
+      ...n('def', 'd', { params: { a: { type: 'number' } }, 'ext:big': ten }, n('group', 'r')),
+      custom: { note: ten },
+    };
+    const t = tree(
+      [d],
+      n('group', 'host', undefined, use('u', 'd', { with: { a: 1 } }), use('v', 'd', { with: { a: 2 } })),
+    );
+    const valuesRefused = (maxNodes: number) =>
+      expand(Lab, t, { maxNodes }).issues.some((i) => i.message.startsWith("A definition's parameters place"));
+    const nodes = (maxNodes: number) =>
+      validate(bound(maxNodes), t)
+        .filter((i) => i.code === 'repr.schema.def.nodes')
+        .map((i) => (i.path ?? []).join('.'));
+    expect(nodes(22)).toEqual([]);
+    expect(valuesRefused(22)).toBe(false);
+    // the parameters alone pass the bound, the def's values do not: refused by both, at the def and at its uses
+    expect(nodes(21)).toEqual([
+      'children.0.children.0',
+      'children.1.children.0.params.def',
+      'children.1.children.1.params.def',
+    ]);
+    expect(valuesRefused(21)).toBe(true);
+    // the parameters alone past it: said at the key, and at each use
+    expect(nodes(1)).toEqual([
+      'children.0.children.0.params.params',
+      'children.1.children.0.params.def',
+      'children.1.children.1.params.def',
+    ]);
   });
 
   it('bounds a tree of a language with no definitions alike: the written tree is the derived one', () => {

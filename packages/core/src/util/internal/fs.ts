@@ -19,7 +19,8 @@ export function getFS() {
   return _fs;
 }
 
-export function setFS(fs: typeof import('fs')) {
+/** Sets the module; `undefined` unsets it (a test restoring a host that had none). */
+export function setFS(fs: typeof import('fs') | undefined) {
   _fs = fs;
 }
 

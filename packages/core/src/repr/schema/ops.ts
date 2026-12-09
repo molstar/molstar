@@ -27,8 +27,11 @@ import {
 import type { RowSet, Where } from './changes.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
 
-/** Where a node goes among its new siblings: after one (by id), first (`after: null`), or last. */
-export type Place = { readonly after: string | null } | { readonly last: true };
+/**
+ * Where a node goes among its new siblings: after one (by id), first (`after: null`), last, or at an index (`0` to the
+ * count of the siblings, the node itself not counted): the one form under a parent holding a child with no id.
+ */
+export type Place = { readonly after: string | null } | { readonly last: true } | { readonly index: number };
 
 export interface SetOp {
   readonly op: 'set';
@@ -49,13 +52,20 @@ export interface InsertOp {
   readonly place: Place;
   readonly node: Node;
 }
+/** Removes the node at `at`; with `child`, `at` is its parent and the node its child at that index (an id or none). */
 export interface RemoveOp {
   readonly op: 'remove';
   readonly at: Address;
+  readonly child?: number;
 }
+/**
+ * Moves the node at `at` (with `child`, `at` its parent and the node its child at that index) to a parent and a place,
+ * renamed with `rename` (never a node with no id: no op takes an id away).
+ */
 export interface MoveOp {
   readonly op: 'move';
   readonly at: Address;
+  readonly child?: number;
   readonly parent: Address;
   readonly place: Place;
   readonly rename?: string;
@@ -117,6 +127,12 @@ const PlaceFields = {
   after: { type: 'string', doc: 'The id of the sibling it goes after.' },
   first: { type: 'boolean', doc: 'It goes first among its siblings.' },
   last: { type: 'boolean', doc: 'It goes last among its siblings.' },
+  index: { type: 'integer', min: 0, doc: 'The index it takes among its siblings, from 0.' },
+} as const;
+const Child = {
+  type: 'integer',
+  min: 0,
+  doc: 'With it, `at` is the parent and the op takes its child at this index, from 0.',
 } as const;
 
 /**
@@ -153,9 +169,10 @@ export function patchKinds(node: ParamType, override = false): Record<string, Ki
     }),
     unset: op('Unsets one key.', { at: At, key: Key, where: Where }),
     insert: op('Inserts a node under a parent, at a place.', { parent: Parent, ...PlaceFields, node: embedded }),
-    remove: op('Removes a node and its subtree.', { at: At }),
+    remove: op('Removes a node and its subtree.', { at: At, child: Child }),
     move: op('Moves a node to a parent and a place, optionally under a new id.', {
       at: At,
+      child: Child,
       parent: Parent,
       ...PlaceFields,
       rename: { type: 'string', doc: 'Its id at the new place.' },
@@ -300,16 +317,21 @@ export interface IdOp {
   /** The op's index among the patch's children. */
   readonly index: number;
   readonly at?: AddressPattern;
+  /** With it, `at` is the parent and the op takes its child at this index. */
+  readonly child?: number;
   readonly parent?: AddressPattern;
   readonly place?: Place;
   readonly rename?: string;
   readonly node?: Node;
 }
 
+/** An index among children: an integer from 0. */
+const isIndex = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+
 /**
  * A patch tree's ops, for their ids only: each op the reader can place (its addresses parse, relative ones too; its
- * place is one of after, first and last). An op it cannot read is left out: what is wrong with it is validation's and
- * `patchFromNode`'s to say.
+ * place is one of after, first, last and index; a `child` an index), as the patch work reads them. An op it cannot read
+ * is left out: what is wrong with it is validation's and `patchFromNode`'s to say.
  */
 export function readIdOps(patch: Node): IdOp[] {
   const out: IdOp[] = [];
@@ -329,14 +351,19 @@ export function readIdOps(patch: Node): IdOp[] {
     const op = c.kind as Op['op'];
     const needsParent = op === 'insert' || op === 'move';
     if ((op !== 'insert' && !at) || (needsParent && !parent)) return;
+    const child = op === 'remove' || op === 'move' ? own(params, 'child') : undefined;
+    if (child !== undefined && !isIndex(child)) return;
     let place: Place | undefined;
     if (needsParent) {
       const after = own(params, 'after');
       const first = own(params, 'first') === true;
       const last = own(params, 'last') === true;
-      if ((after !== undefined ? 1 : 0) + (first ? 1 : 0) + (last ? 1 : 0) !== 1) return;
+      const index = own(params, 'index');
+      if ((after !== undefined ? 1 : 0) + (first ? 1 : 0) + (last ? 1 : 0) + (index !== undefined ? 1 : 0) !== 1)
+        return;
       if (after !== undefined && typeof after !== 'string') return;
-      place = last ? { last: true } : { after: first ? null : (after as string) };
+      if (index !== undefined && !isIndex(index)) return;
+      place = index !== undefined ? { index } : last ? { last: true } : { after: first ? null : (after as string) };
     }
     const rename = own(params, 'rename');
     const node = own(params, 'node');
@@ -344,6 +371,7 @@ export function readIdOps(patch: Node): IdOp[] {
       op,
       index,
       ...(at ? { at } : {}),
+      ...(child !== undefined ? { child } : {}),
       ...(parent ? { parent } : {}),
       ...(place ? { place } : {}),
       ...(typeof rename === 'string' ? { rename } : {}),

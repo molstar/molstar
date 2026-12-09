@@ -9,11 +9,13 @@
 // each op; removing and renaming a def in use; renaming and moving a body node a use's override or a ref through the
 // use names, directly and through a nested use; removing one; a ref through a use written on and off the surface, and
 // re-judged when the use's `def` or `set` changes; exposed names a ref reaches; a def resolver's addresses; the uses an
-// edit of a def reaches, re-validated; relative refs in an override's values. The expected trees are written by hand.
+// edit of a def reaches, re-validated; relative refs in an override's values; and the record kind's cases
+// (conformance-records.ts). The expected trees are written by hand.
 
 import { defineLanguage, type DefResolver, type Language } from '../schema/index.js';
 import { address, type Node, type Value } from '../tree/index.js';
 import type { PatchCase } from './conformance.js';
+import { recordKindCases } from './conformance-records.js';
 import type { ApplyOptions, Op } from './patch.js';
 
 const any = { type: 'any', doc: 'Anything.' } as const;
@@ -58,6 +60,12 @@ export const PatchDefsLanguage: Language = defineLanguage({
       parents: ['group'],
       ids: 'required',
       params: { label: { type: 'string', doc: 'A label.' }, size: { type: 'number', doc: 'A size.' } },
+    },
+    item: {
+      doc: 'An item without an id.',
+      parents: ['group'],
+      ids: 'forbidden',
+      params: { label: { type: 'string', doc: 'A label.' } },
     },
     arg: {
       doc: 'A hole.',
@@ -160,6 +168,46 @@ export function defsCases(): PatchCase[] {
         tree({ uSet: set(o) }),
       ),
     );
+  // an instance's children without ids, inserted among and removed by index; a later op names what an earlier one put
+  const items = (...labels: string[]) => labels.map((label) => nd('item', undefined, { label }));
+  const byIndex = set(
+    op('insert', { parent: './g', index: 1, node: leaf('n') }),
+    op('set', { at: './g/n', key: 'label', value: 'x' }),
+    op('remove', { at: './g', child: 0 }),
+    op('move', { at: './g', child: 1, parent: './g', index: 0 }),
+  );
+  const listed = D('a', './a', items('p', 'q'));
+  // a child with an id taken by index is judged on the surface as by its address: a root child is on it, at `.` too;
+  // below, an exposed one is, another is not
+  const taking = (at: string, child: number) => set(op('remove', { at, child }));
+  for (const [name, at, child] of [
+    ["a root child taken by index at the instance's root", '.', 0],
+    ['an exposed child taken by index below the root', './g', 0],
+  ] as const)
+    cases.push(
+      ok(
+        `a use's override: ${name} is on the surface`,
+        tree(),
+        [{ op: 'set', at: ['h', 'u'], key: 'set', value: taking(at, child) }],
+        tree({ uSet: taking(at, child) }),
+      ),
+    );
+  cases.push(
+    no(
+      "a use's override: a child off the surface taken by index is refused",
+      tree(),
+      [{ op: 'set', at: ['h', 'u'], key: 'set', value: taking('./g', 1) }],
+      ['repr.schema.def.surface'],
+    ),
+  );
+  cases.push(
+    ok(
+      "a use's override inserting and removing by index among its instance's children without ids",
+      tree({ d: listed }),
+      [{ op: 'set', at: ['h', 'u'], key: 'set', value: byIndex }],
+      tree({ d: listed, uSet: byIndex }),
+    ),
+  );
   cases.push(
     no(
       "an override's address from the root is repr.patch.op",
@@ -649,5 +697,7 @@ export function defsCases(): PatchCase[] {
       ['repr.schema.def.outward'],
     ),
   );
+  // the same through a language with a record kind, in both spellings of its records
+  cases.push(...recordKindCases());
   return cases;
 }

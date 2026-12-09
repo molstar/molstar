@@ -8,10 +8,10 @@
 // elements. Written little-endian (uint8 64, uint16 69, uint32 70, int8 72, int16 77, int32 78, float32 85, float64
 // 86), from the array's bytes where they lie; read also big-endian (65, 66, 73, 74, 81, 82) with a swap, and
 // uint8-clamped (68) as uint8. The 64-bit integers (67, 71, 75, 79), float16 (80, 84) and float128 (83, 87) are
-// refused: no column holds them. A column is read as a view into the input where its bytes are aligned for the
-// element type and in the host's order, else one copy.
+// refused: no column holds them. A column is written aligned for its element type (`CborAligned`), and read as a view
+// into the input where its bytes are aligned and in the host's order, else one copy.
 
-import { CborTag, type CborTagEncoder } from './encode.js';
+import { CborAligned, type CborTagEncoder } from './encode.js';
 import { type CborTagDecoder, copyBytes } from './decode.js';
 
 type TypedArrayCtor =
@@ -113,8 +113,9 @@ function tagOf(value: object): number | undefined {
 
 /**
  * The typed arrays as a tag encoder (`encodeCbor(value, { tags: cborColumnEncoder })`): each of the eight a
- * little-endian typed-array tag over its bytes, written where they lie (a big-endian host writes a swapped copy). A
- * `Uint8Array` is a uint8 typed array (64), not a byte string; other values are the encoder's.
+ * little-endian typed-array tag over its bytes, written where they lie (a big-endian host writes a swapped copy) and
+ * aligned to its element size, so an aligned input reads it as a view. A `Uint8Array` is a uint8 typed array (64), not
+ * a byte string; other values are the encoder's.
  */
 export const cborColumnEncoder: CborTagEncoder = (value) => {
   const tag = tagOf(value);
@@ -122,5 +123,5 @@ export const cborColumnEncoder: CborTagEncoder = (value) => {
   const array = value as ArrayBufferView & { BYTES_PER_ELEMENT: number };
   const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
   const size = array.BYTES_PER_ELEMENT;
-  return new CborTag(tag, size > 1 && !HostLittleEndian ? swapBytes(bytes, size) : bytes);
+  return new CborAligned(tag, size > 1 && !HostLittleEndian ? swapBytes(bytes, size) : bytes, size);
 };

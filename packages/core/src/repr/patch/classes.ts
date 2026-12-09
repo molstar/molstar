@@ -32,6 +32,11 @@ export interface ClassedChange {
   readonly where?: Where;
   /** A value change's columns a `set-rows` alone wrote, with their rows (`ParamChange.rows`). */
   readonly rows?: readonly ColumnRows[];
+  /**
+   * A structural entry of a child with no id made or removed: `at` its parent's address, `child` its index (the new
+   * root's when made, the old root's when removed).
+   */
+  readonly child?: number;
 }
 
 export interface ClassifyOptions {
@@ -41,7 +46,8 @@ export interface ClassifyOptions {
 
 /**
  * The classes of a patch's net changes: `structural` for each node made (one replaced and moved with `was`, no move of
- * its own), each removed (`removed`, at its old address) and a reorder under an ordered kind; `value` for the keys an
+ * its own), each removed (`removed`, at its old address), each child with no id made or removed (at its parent, with
+ * `child` its index) and a reorder under an ordered kind; `value` for the keys an
  * op changed, `relink` for those only a ref rewrite changed (never one key in both) and a keyless one for refs no key
  * names; `rename` and `reparent` for each move, by whether the old parent (followed through its own moves) is the new
  * one; `order` for each reorder; `remark` once a node whose remarks changed. One entry a node, class and `where`, in
@@ -58,7 +64,12 @@ export function classifyChanges(changes: Changes, options: ClassifyOptions = {})
     if (was) folded.add(keyOf(at));
     out.push({ class: 'structural', at, ...(was ? { was } : {}) });
   }
+  // a child with no id made: structural at its parent, by its index in the new root (a holder rebuilds one item)
+  for (const c of changes.madeChildren ?? []) out.push({ class: 'structural', at: c.at, child: c.index });
   for (const at of changes.removed) out.push({ class: 'structural', at, removed: true });
+  // and removed: by its index in the old root
+  for (const c of changes.removedChildren ?? [])
+    out.push({ class: 'structural', at: c.at, removed: true, child: c.index });
   for (const p of changes.params) {
     const { at, where } = p;
     const rewritten = p.rewritten?.length ? new Set(p.rewritten) : undefined;

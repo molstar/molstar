@@ -145,8 +145,37 @@ export function categoryColumn(values: ArrayLike<string | null>): CategoryColumn
   return new CategoryColumn(dict, codes);
 }
 
-/** A canonical category column from a dictionary and codes in any order (`-1`: missing); a code out of range throws. */
+/** Whether no string is in `dict` twice: a small one pairwise, as a set allocated per column costs more. */
+function distinct(dict: readonly string[]): boolean {
+  if (dict.length > 16) return new Set(dict).size === dict.length;
+  for (let i = 1; i < dict.length; i++) for (let j = 0; j < i; j++) if (dict[i] === dict[j]) return false;
+  return true;
+}
+
+/**
+ * Whether `dict` and `codes` are a canonical category as they stand (one scan): no entry twice, every code `-1` or the
+ * next unused entry or one used before, every entry used. A code out of range or not an integer is not.
+ */
+function isCanonicalCategory(dict: readonly string[], codes: ArrayLike<number>): boolean {
+  if (!distinct(dict)) return false;
+  let next = 0;
+  for (let i = 0; i < codes.length; i++) {
+    const c = codes[i];
+    if (c === next) next++;
+    else if (c !== -1 && !(Number.isInteger(c) && c >= 0 && c < next)) return false;
+  }
+  return next === dict.length;
+}
+
+/**
+ * A canonical category column from a dictionary and codes in any order (`-1`: missing); a code out of range throws.
+ * Codes already canonical (first-use order, no unused entry: one scan) are kept: an `Int32Array` is taken as it is,
+ * no copy (a decoder's view into its input among them), the tree owning it from then on as it owns any column it is
+ * given; other codes are rebuilt, so the column, its hash and equality are the same either way.
+ */
 export function categoryFromCodes(dict: readonly string[], codes: ArrayLike<number>): CategoryColumn {
+  if (isCanonicalCategory(dict, codes))
+    return new CategoryColumn(dict.slice(), codes instanceof Int32Array ? codes : Int32Array.from(codes));
   const values: (string | null)[] = new Array(codes.length);
   for (let i = 0; i < codes.length; i++) {
     const c = codes[i];
@@ -178,12 +207,46 @@ const Canonical = new WeakSet<Column>();
  * owns a column once it is given one, so NaN is one value for hashing and equality. Once per column object.
  */
 export function canonicalColumn<C extends Column>(column: C): C {
+  // an integer or category column has no NaN: canonical as it is, no mark (a WeakSet add per column is most of a
+  // small column's read)
+  if (!(column instanceof Float32Array || column instanceof Float64Array)) return column;
   if (Canonical.has(column)) return column;
-  if (column instanceof Float32Array || column instanceof Float64Array) {
-    for (let i = 0; i < column.length; i++) if (Number.isNaN(column[i])) column[i] = Number.NaN;
-  }
+  for (let i = 0; i < column.length; i++) if (Number.isNaN(column[i])) column[i] = Number.NaN;
   Canonical.add(column);
   return column;
+}
+
+/** The index of the first NaN in a float column, or -1: float32 by its bits (an exponent of ones, a mantissa not zero). */
+function firstNaN(column: Float32Array | Float64Array): number {
+  if (column instanceof Float32Array) {
+    // the bits as integers: no float compare per element, about twice as fast
+    const bits = new Int32Array(column.buffer, column.byteOffset, column.length);
+    for (let i = 0; i < bits.length; i++) if ((bits[i] & 0x7fffffff) > 0x7f800000) return i;
+    return -1;
+  }
+  // as fast as a self-compare (measured), which the lint refuses
+  for (let i = 0; i < column.length; i++) if (Number.isNaN(column[i])) return i;
+  return -1;
+}
+
+/**
+ * A column over bytes the tree does not own (a decoder's view into its input), made canonical with one scan and never
+ * written: a float column holding a NaN gives a copy, its NaNs canonical; a float column without one the view itself,
+ * marked canonical so hashing and equality do not scan it again; an integer or category column the view itself.
+ */
+export function canonicalView<C extends Column>(view: C): C {
+  // an integer or category column has no NaN: the view itself, unmarked (as `canonicalColumn`)
+  if (!(view instanceof Float32Array || view instanceof Float64Array)) return view;
+  if (Canonical.has(view)) return view;
+  const at = firstNaN(view);
+  if (at >= 0) {
+    const copy = view.slice();
+    for (let i = at; i < copy.length; i++) if (Number.isNaN(copy[i])) copy[i] = Number.NaN;
+    Canonical.add(copy);
+    return copy as C;
+  }
+  Canonical.add(view);
+  return view;
 }
 
 const Seed = 0x72657072; // 'repr'
