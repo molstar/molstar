@@ -72,7 +72,7 @@ export interface CborEncodeOptions {
 }
 
 export function encodeCbor(value: unknown, options?: CborEncodeOptions): Uint8Array {
-  const claimed = new Map<object, CborTag>();
+  const claimed = new Map<object, CborTag | CborAligned>();
   const tags = options?.tags;
   const prefix = options?.selfDescribe ? 3 : 0;
   // offsets from the document's start, the prefix included: where an aligned value lands
