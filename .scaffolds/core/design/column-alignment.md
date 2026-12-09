@@ -26,8 +26,9 @@ document read from an aligned buffer gives every column as a view: no copy, what
   multiple of its element size (1, 2, 4 or 8). A category column's codes (`int32`) are padded the same way inside
   their tag. Why a tag: an array item cannot be added beside a value in a map, and a padding that is its own item,
   tagged, is read by any CBOR reader as data it can skip.
-- **The reader** reads `aligned` as the column it wraps, the padding dropped (its bytes not checked beyond being a byte
-  string of at most 7 bytes; more, or another shape, `repr.codec.cbor.tag`). A column decodes as a view when its
+- **The reader** reads `aligned` as the column it wraps, the padding dropped. It holds a byte string of at most 7
+  bytes and a typed-array tag (64 to 87), as a column value or as a category's codes; anything else is malformed,
+  `repr.tree.value.tag` at its path, as any known tag over content that does not read. A column decodes as a view when its
   payload is aligned in the input's buffer (the document's offset in it included), else one copy, as before.
 - **Deterministic**: the same tree written with the same options gives the same bytes; the hash is of the tree, never
   of bytes, so no hash moves. `json(cbor(x))` stays `json(x)`: the wrapper is no value.
@@ -43,20 +44,27 @@ document read from an aligned buffer gives every column as a view: no copy, what
 
 ## Consequences
 
-- `repr/codecs/cbor/cbor.ts` (the writer knows its offset as it writes; the wrapper; the reader's tag hook),
-  `data/cbor/encode.ts` if the encoder must expose its offset to a tag encoder, `data/cbor/typed-arrays.ts`.
+- `data/cbor/encode.ts` holds the mechanism: an aligned-content value (the wrapping tag, the typed-array tag, its
+  bytes, the alignment) that the size pass and the write pass both place by one function of a running offset (the
+  self-describe prefix included); never a tag hook's answer, which is cached per object and so cannot depend on
+  where it lands. `repr/codecs/cbor/cbor.ts` asks for it and reads the wrapper; `data/cbor/typed-arrays.ts` keeps the
+  view rule.
+- A reader built before this refuses a document holding the wrapper (an unknown tag of the block): no reader of the
+  codec has been released.
+- The wrapper adds two decoding levels a column, inside `MaxCborDepth`'s slack (the spec says so).
 - The codec conformance suite: CBOR's runs gain a check that every typed column of every case decodes as a view
-  (`buffer === input.buffer`) when the input starts aligned; a case of a column after an odd number of bytes for every
+  (`buffer === input.buffer`) when the input starts aligned, except a float column holding a NaN (copied to make it
+  canonical) and on a big-endian host (swapped); a case of a column after an odd number of bytes for every
   element type; the wrapper malformed refused.
 - The spec's codecs.md › Codecs: the CBOR bullet's block (a spare given to `aligned`) and the view rule.
-- A heavy row: a 10^6-row `float32` column decoded as a view (no copy) after odd-length content.
+- A medium test: a 10^6-row `float32` column decoded as a view (no copy) after odd-length content.
 
 ## Self-check
 
 - Claim: every typed column a writer writes decodes as a view from an aligned buffer, and no hash moves.
-- Negated: a column the writer could not align (a residue no padding reaches). With 0 to 7 bytes of padding and the
-  wrapper's own fixed head, every residue modulo 8 is reached; the conformance check runs every element type at every
-  starting residue.
+- Negated: a column the writer could not align. The wrapper adds its fixed heads (the tag's, the array's, the byte
+  string's) and p padding bytes, p from 0 to 7: eight consecutive sizes, so every residue modulo 8 is reached for any
+  tag base, element size and depth; the conformance check runs every element type at every starting residue.
 
 ## In the specs
 

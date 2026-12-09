@@ -13,25 +13,31 @@ reads is unchanged byte for byte (R16).
 - Hand-written tokenizers of fast JSON readers (one pass over char codes, no regular expression per token, numbers
   parsed from the codes, strings sliced once): taken, the techniques; not taken, a second reader (one reader, every
   rule kept).
-- `repr`'s own MessagePack and CBOR readers, whose heavy rows guard their rates: taken, the form of the guard.
+- `repr`'s own text readers' heavy rows (`codec/_test/read.heavy.test.ts`), bounds in milliseconds with room for a
+  slower machine: taken, the form of the guard.
 
 ## Decision
 
 ### T1 The rate and its guard
 
-- **The budget**: `readForms` in the `typed` dialect at least 30 MB/s on the seeded spec above (so a language's
-  builder over it stays above 20 MB/s), and `parseSexpr` within 15 % of `readForms` on it; both in the `strings`
-  dialect too. A heavy row holds each, as a bound with the best of three runs (`itWithin`), the spec seeded so every
-  run reads the same text.
-- **Measured before changed**: the lane profiles the reader on the spec first and changes what the profile names
-  (tokenizing, the word rule, numbers and quantities, allocation per form), one change a commit with its measure.
+- **The text**: one seeded generator, shared by the guard and the profile (its file, seed and atom mix named in the
+  test): 10^5 nodes, three params a node (a symbol, a quantity, a string), about 6.5 to 7.5 MB in the `typed` dialect.
+- **The goal**, on the reference machine named in the test's comment: `readForms` at least 30 MB/s in `typed` and
+  45 MB/s in `strings`; `parseSexpr` (the reader and the node builder) at least 25 MB/s in `typed` and 35 MB/s in
+  `strings`. Why these: a language's own builder over `readForms` then stays above 20 MB/s; `parseSexpr`'s figure is
+  its own, since its node builder costs alike whatever the tokenizer does.
+- **The guard** is a time in milliseconds a heavy row bounds (`itWithin`, best of three), set from the goal with room
+  for a slower machine, as the text readers' rows are; and a ratio to `JsonCodec.decode` of the same tree
+  (`ratioWithin`), which holds on any machine. The goal is a figure of the test, never a rule of the spec.
 
 ### T2 What it reads is unchanged
 
 - **No rule moves**: every text reads to the same tree and the same issues (codes, offsets, paths) as before: the
-  codec conformance suite, the fuzz tests and the dialect tests unchanged, and a differential test over a corpus of generated and hand-written texts (every atom kind, remarks, data forms,
-  operators, errors at every kind of place): their trees and issues recorded from the reader at the lane's base as a
-  committed fixture, compared after every change. Why: a stored spelling's reader is its meaning.
+  codec conformance suite, the fuzz tests and the dialect tests unchanged, and a differential test over a corpus of a few hundred generated and hand-written texts (every atom kind, remarks,
+  data forms, operators, errors at every kind of place): per text the tree as the JSON codec's text (typed atoms in
+  their tagged spelling) and the issues whole (code, offset, path, hint; messages too), recorded from the reader at
+  the lane's base into a committed fixture under 1 MB by a script with an explicit `--update`, and compared after every
+  change. Regenerating the fixture later is a change of the reader's rules, reviewed as one. Why: a stored spelling's reader is its meaning.
 
 ## Rejected alternatives
 
@@ -47,7 +53,8 @@ reads is unchanged byte for byte (R16).
 
 ## Self-check
 
-- Claim: the reader reads the spec at 30 MB/s or more and every text as before.
+- Claim: the reader reads the spec at its goal on the reference machine, within its guard on any, and every text as
+  before.
 - Negated: a speed-up that changes an issue's offset or an atom's kind. The differential test reads every case with
   both readers and fails on any difference.
 
