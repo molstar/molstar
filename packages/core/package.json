@@ -48,6 +48,11 @@
       "types": "./lib/repr/schema/index.d.ts",
       "import": "./lib/repr/schema/index.js"
     },
+    "./repr/def": {
+      "molstar-src": "./src/repr/def/index.ts",
+      "types": "./lib/repr/def/index.d.ts",
+      "import": "./lib/repr/def/index.js"
+    },
     "./repr/builder": {
       "molstar-src": "./src/repr/builder/index.ts",
       "types": "./lib/repr/builder/index.d.ts",
@@ -131,8 +136,10 @@
     "./repr/codecs/sexpr/_test/*": null,
     "./repr/patch/*": null,
     "./repr/schema/*": null,
+    "./repr/def/*": null,
     "./repr/patch/_test/*": null,
     "./repr/schema/_test/*": null,
+    "./repr/def/_test/*": null,
     "./repr/tree/_test/*": null,
     "./state/_test/*": null,
     "./task/util/_test/*": null,

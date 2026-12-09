@@ -8,5 +8,5 @@
     "repr-merge": "packages/core/src/repr/_spec/merge.md",
     "repr-definitions": "packages/core/src/repr/_spec/definitions.md"
   },
-  "pending": ["definitions"]
+  "pending": []
 }

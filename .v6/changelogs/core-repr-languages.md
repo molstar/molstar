@@ -45,7 +45,7 @@
 - `@molstar/core/repr/schema`: definitions in a language (`Language.definitions`, `DefinitionsSpec`): a def holding one
   body root with typed parameters, a use naming it by address with arguments by name and overrides (`set`), holes
   `(<param> <name>)` inside a body; validation reads a use as its def root's kind, checks arguments, holes, cycles, the
-  nesting and placed-node bounds, and an override's reach (the instance root's params and children, and the names its
+  nesting and placed-value bounds (nodes, list items, record fields), and an override's reach (the instance root's params and children, and the names its
   def `exposes`); defs outside the tree through a resolver (`ValidateOptions.resolve`); `exposedResolver` for the
   `(<exposed> <name>)` address step.
 - `@molstar/core/repr/patch`: definitions in patches: `patchLanguage(language, { override: true })` (a use's overrides
@@ -53,3 +53,9 @@
   exposed name an override or a ref reaches, or a body node one names is refused as dangling; renaming or moving one
   rewrites every use's `def`, override and ref through a use in the same patch); an edit of a def re-validates its
   uses, transitively.
+- `@molstar/core/repr/def`: the derived tree of a tree with definitions: `expand(language, root, options?)` replaces
+  every use by its instance (holes filled, overrides applied inner to outer, a use's own params and custom data over
+  the root's), shares equal instances, bounds nesting (`maxNesting`, 32) and placed values (`maxNodes`, 10^7) and maps
+  refs through exposed steps (`Expansion.exposed`); `expandCache()` keeps instances across calls, so an edit rebuilds
+  only what it changed; `usesOf` lists the uses a def's edit reaches. Encoders write a declared ref plain at its place
+  only. `@molstar/core/repr/schema`: `declaredColumnPlaces` and `ColumnPlaces` removed.

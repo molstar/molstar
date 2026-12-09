@@ -240,13 +240,18 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
   tree's round trip, diff's three laws and merge's laws as seeded property tests, refs as atoms with and without a
   language, `set-rows` (copy once, the no-op, 10^4 rows), and change classes (the sequences that must land in one class;
   a few oracle seeds). Definitions: every misuse of a def, a use, a hole and an override by code and address; the
-  surface, exposed names and refs through uses; the placed-node bound at its exact edge; the instance skeleton's id dry
+  surface, exposed names and refs through uses; the placed-value bound at its exact edge; the instance skeleton's id dry
   run against `applyPatch` as a seeded property; overrides applied with exposed steps; link integrity through uses by
   the patch conformance suite (every case with its inverse) and a seeded property against an oracle that expands by uid;
   re-validation reading the uses only; a use's `def` by a plain address only, an unresolved use's override addresses by
-  form, and an exposed step ending an address.
+  form, and an exposed step ending an address. Expansion: holes, defaults, chains, overrides inner to outer, a use's
+  params and custom data over the root's, sharing, the cache's hits and rebuilds, the exposed table, every issue by
+  code; each value bound at its exact edge (a wide list or record alone); and `expand` against an oracle that copies
+  every use, as a seeded property.
 - **Medium**: the float sweeps whole, the change classes' oracle over 600 seeds and the skeleton's dry run over 30000,
-  integrity through uses over 6000. Why: coverage a PR checks, past a second.
+  integrity through uses over 6000, expansion against its oracle at 100× its quick seeds. Why: coverage a PR checks,
+  past a second.
 - **Heavy**: wall-clock bounds and scale: MessagePack and CBOR decode throughput, `hashNode` and `diff` of 10^5-node
   trees, `set-rows` into a 10^7-row column (one copy and one hash counted), the ref index's and classes' bounds, the
-  long fuzz.
+  long fuzz; expansion: a doubling of uses and of an argument to 2^24 places costing their distinct objects, 1000 uses
+  linear in the distinct instances, and an edit rebuilding only the instances it reaches.
