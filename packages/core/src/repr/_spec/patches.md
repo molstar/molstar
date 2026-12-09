@@ -69,6 +69,10 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   - **Cost**: an apply pays one copy and the new column's hash; the compare only when the hashes agree (`changes()`).
     The hash dominates, so a few rows into a large column cost about what a whole `set` of it costs, and ten writes in a
     patch cost what one does: one whole-column copy and one hash a patch.
+- **No empty list**: a `remove` or a `move` that takes a parent's last child drops its `children`, as an `unset` drops
+  an emptied `params` or `custom`, and a `remark` op emptying a list leaves no `remarks`; a list the node had is kept.
+  Why: the hashes read an empty list as none, so a remove, an insert and a remove again must give the original by
+  structure too.
 - **All or nothing**: every op is checked whole before it changes anything, and the first refused op refuses the patch:
   the caller's root is never touched, and the new root shares every subtree no op touched. Bounds: `maxOps` (10,000;
   `Infinity` for a diff, so law 1 holds on any diff, `repr.patch.limit`), and depth(parent) + height(node), a value's

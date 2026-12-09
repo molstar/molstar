@@ -733,7 +733,8 @@ export class Work {
     if (d.id !== undefined) n.id = d.id;
     if (d.params !== undefined) n.params = d.params;
     if (d.custom !== undefined) n.custom = d.custom;
-    if (children !== undefined && (children.length || base.children)) n.children = children;
+    // a list the ops emptied is dropped, never left `[]` (_spec/patches.md "Patches", No empty list); one the node had is kept
+    if (children !== undefined && (children.length || children === base.children)) n.children = children;
     if (d.args !== undefined) n.args = d.args;
     if (d.remarks !== undefined) n.remarks = d.remarks;
     return n;

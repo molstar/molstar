@@ -238,6 +238,27 @@ export function placeCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] {
     },
   );
 
+  // no empty list left behind: a parent whose last child an op takes has no children, as an unset key goes
+  const lone = (...kids: Node[]) => doc({ title: 'T' }, box('a', { label: 'A' }, ...kids), bag('h'));
+  for (const [name, ops, to] of [
+    ['a remove of the last child by address', [{ op: 'remove', at: ['a', 'x'] }], lone()],
+    ['a remove of the last child by index', [{ op: 'remove', at: ['a'], child: 0 }], lone()],
+    [
+      'a move of the last child to another parent',
+      [{ op: 'move', at: ['a', 'x'], parent: ['h'], place: { last: true } }],
+      doc({ title: 'T' }, box('a', { label: 'A' }), bag('h', leaf('x'))),
+    ],
+    ['a remark list emptied', [{ op: 'remark', at: ['a', 'x'], remarks: [] }], lone(leaf('x'))],
+  ] as const)
+    cases.push({
+      name: `${name} leaves no empty list`,
+      root: name.startsWith('a remark')
+        ? lone({ ...leaf('x'), remarks: [{ type: 'comment', text: 'n', at: 'head' }] })
+        : lone(leaf('x')),
+      patch: { ops: ops as unknown as PatchCase['patch']['ops'] },
+      expect: { ok: true, root: to, emptyLists: true },
+    });
+
   // the refusals: one form per parent, the index's and the child's ranges and shapes
   const t = tree(g(), mixed());
   cases.push(
