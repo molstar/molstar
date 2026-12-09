@@ -33,6 +33,7 @@ import {
   isBytes,
   isQuantity,
   isSym,
+  isUnit,
   type Quantity,
   quantity,
   sym,
@@ -42,13 +43,13 @@ import {
 /** How words read and print: `strings` (the default) a word as a string, `typed` as a symbol or a quantity. */
 export type AtomsDialect = 'strings' | 'typed';
 
-/** A JavaScript decimal number, optionally signed (no hex, no `Infinity`, no separators). */
-const NumberWord = /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/;
+// The words' patterns, read by char codes below (`readWord`): a JavaScript decimal number, optionally signed (no hex,
+// no `Infinity`, no separators), `^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`; a bigint, `^-?[0-9]+n$`.
+
 /** The longest decimal number a word opens with, then the rest (a quantity's unit when it is one). */
 const QuantityWord = /^([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(.+)$/;
 /** A zero then a radix letter (`0x10`, `0b1`, `0o7`): a number's spelling elsewhere, never a quantity. */
 const RadixWord = /^[+-]?0[xXbBoO]/;
-const BigIntWord = /^-?[0-9]+n$/;
 
 /** What may be a bare word. */
 export const WordPattern = /^[^\p{C}\p{Z}()";[\]{},:$][^\p{C}\p{Z}()";[\]{},]*$/u;
@@ -84,11 +85,19 @@ const Words: ReadonlyMap<string, Atom> = new Map<string, Atom>([
  * one (`isRelativeWord`), is an address, the caller's to read first.
  */
 export function readWord(word: string, atoms: AtomsDialect = 'strings'): Atom | undefined {
-  if (Words.has(word)) return Words.get(word);
-  if (NumberWord.test(word)) return Number(word);
-  if (BigIntWord.test(word)) return BigInt(word.slice(0, -1));
-  if (!WordPattern.test(word)) return undefined;
-  return atoms === 'typed' ? (readQuantity(word) ?? sym(word)) : word;
+  // the patterns above, by char codes (a reader's hot path): a number, a bigint and a named word open with a digit, a
+  // sign, a dot or `t`, `f`, `n`; any other word skips their tests, and a quantity opens with a number
+  const c = word.charCodeAt(0);
+  const numeric = isDigit(c) || c === Plus || c === Minus || c === Dot;
+  if (numeric || c === LowerT || c === LowerF || c === LowerN) {
+    const named = Words.get(word);
+    if (named !== undefined) return named;
+    if (numeric && word.length && numberEnd(word) === word.length) return Number(word);
+    if (isBigIntWord(word)) return BigInt(word.slice(0, -1));
+  }
+  if (!isWordText(word)) return undefined;
+  if (atoms !== 'typed') return word;
+  return (numeric ? readQuantity(word) : undefined) ?? sym(word);
 }
 
 /**
@@ -96,9 +105,95 @@ export function readWord(word: string, atoms: AtomsDialect = 'strings'): Atom | 
  * alone, interning nothing (a number slot reads untrusted strings through it).
  */
 export function readQuantity(word: string): Quantity | undefined {
+  const end = numberEnd(word);
+  if (end === 0) return undefined;
+  // the longest number leaves the unit, unless it leaves nothing: the pattern backtracks there (`1e5`: 1 and `e5`)
+  if (end === word.length) return readQuantityByPattern(word);
+  const unit = word.slice(end);
+  if (!isUnit(unit) || isRadixWord(word)) return undefined;
+  return quantity(Number(word.slice(0, end)), unit);
+}
+
+/** `readQuantity` by its patterns: the rule the char codes follow. */
+function readQuantityByPattern(word: string): Quantity | undefined {
   const m = QuantityWord.exec(word);
   if (!m || !UnitPattern.test(m[2]) || RadixWord.test(word)) return undefined;
   return quantity(Number(m[1]), m[2]);
+}
+
+const Plus = 43;
+const Minus = 45;
+const Dot = 46;
+const Zero = 48;
+const LowerN = 110;
+const LowerT = 116;
+const LowerF = 102;
+const isDigit = (c: number) => c >= Zero && c <= 57;
+
+/**
+ * The end of the longest decimal number `word` opens with (`QuantityWord`'s), 0 when it opens with none: a word is a
+ * number when it ends there.
+ */
+function numberEnd(word: string): number {
+  let i = 0;
+  let c = word.charCodeAt(0);
+  if (c === Plus || c === Minus) c = word.charCodeAt(++i);
+  if (isDigit(c)) {
+    while (isDigit(word.charCodeAt(i))) i++;
+    if (word.charCodeAt(i) === Dot) {
+      i++;
+      while (isDigit(word.charCodeAt(i))) i++;
+    }
+  } else if (c === Dot && isDigit(word.charCodeAt(i + 1))) {
+    i++;
+    while (isDigit(word.charCodeAt(i))) i++;
+  } else return 0;
+  const e = word.charCodeAt(i);
+  if (e === 101 || e === 69) {
+    let j = i + 1;
+    const sign = word.charCodeAt(j);
+    if (sign === Plus || sign === Minus) j++;
+    if (isDigit(word.charCodeAt(j))) {
+      while (isDigit(word.charCodeAt(j))) j++;
+      i = j;
+    }
+  }
+  return i;
+}
+
+/** A bigint's word, `^-?[0-9]+n$`, by char codes. */
+function isBigIntWord(word: string): boolean {
+  const n = word.length - 1;
+  if (word.charCodeAt(n) !== LowerN) return false;
+  let i = word.charCodeAt(0) === Minus ? 1 : 0;
+  if (i >= n) return false;
+  while (i < n && isDigit(word.charCodeAt(i))) i++;
+  return i === n;
+}
+
+/** `RadixWord` by char codes. */
+function isRadixWord(word: string): boolean {
+  const i = word.charCodeAt(0) === Plus || word.charCodeAt(0) === Minus ? 1 : 0;
+  if (word.charCodeAt(i) !== Zero) return false;
+  const r = word.charCodeAt(i + 1) | 0x20;
+  return r === 120 || r === 98 || r === 111;
+}
+
+/** The printable ASCII characters a word never holds: the delimiters but white space. */
+const NotInWord = new Uint8Array(128);
+for (const c of '()";[]{},') NotInWord[c.charCodeAt(0)] = 1;
+
+/** `WordPattern`, by char codes while the word is printable ASCII. */
+function isWordText(word: string): boolean {
+  const n = word.length;
+  if (n === 0) return false;
+  for (let i = 0; i < n; i++) {
+    const c = word.charCodeAt(i);
+    if (c < 0x21 || c > 0x7e) return WordPattern.test(word);
+    if (NotInWord[c]) return false;
+  }
+  const first = word.charCodeAt(0);
+  return first !== 58 && first !== 36;
 }
 
 /**

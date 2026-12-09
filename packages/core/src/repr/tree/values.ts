@@ -101,6 +101,23 @@ class BytesClass extends AtomObject {
  */
 export const UnitPattern = /^\p{L}[\p{L}\p{N}^*./-]*$/u;
 
+/** The characters a unit holds after its first letter, letters and digits aside: `^ * . / -`. */
+const UnitTail = new Uint8Array(128);
+for (const c of '^*./-') UnitTail[c.charCodeAt(0)] = 1;
+
+/** `UnitPattern`, by char codes while the unit is ASCII. */
+export function isUnit(unit: string): boolean {
+  const n = unit.length;
+  if (n === 0) return false;
+  for (let i = 0; i < n; i++) {
+    const c = unit.charCodeAt(i);
+    if (c > 0x7e) return UnitPattern.test(unit);
+    const ok = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (i > 0 && ((c >= 48 && c <= 57) || UnitTail[c] === 1));
+    if (!ok) return false;
+  }
+  return true;
+}
+
 /**
  * Interned symbols, one live object a name in this realm, held weakly: a name no tree holds any more leaves the table
  * when its symbol is collected, so reading untrusted names does not grow it for ever.
@@ -131,7 +148,7 @@ export function internedSymbolCount(): number {
 /** A quantity: a float64 and a unit as written (`UnitPattern`); a unit that is not one is a programmer error. */
 export function quantity(value: number, unit: string): Quantity {
   if (typeof value !== 'number') throw new Error('A quantity holds a number');
-  if (typeof unit !== 'string' || !UnitPattern.test(unit)) throw new Error('A quantity unit is not a unit word');
+  if (typeof unit !== 'string' || !isUnit(unit)) throw new Error('A quantity unit is not a unit word');
   return new QuantityClass(value, unit) as unknown as Quantity;
 }
 
