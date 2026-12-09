@@ -107,18 +107,19 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     and never before a later write (a category made canonical then, once: O(rows of the column)), and a later `set-rows`
     copies again. Why: hashes are cached per column object, and one taken before a write would stay wrong for good.
   - **Cost**: an apply pays one copy and the new column's hash; the compare only when the hashes agree (`changes()`).
-    The hash dominates, so a few rows into a large column cost about what a whole `set` of it costs, and ten writes in a
-    patch cost what one does: one whole-column copy and one hash a patch.
+    The hash dominates, so a few rows into a large column cost about what a whole `set` of it costs, and any number of
+    writes in a patch cost what one does: one whole-column copy and one hash a patch.
 - **No empty list**: a `remove` or a `move` that takes a parent's last child drops its `children`, as an `unset` drops
   an emptied `params` or `custom`, and a `remark` op emptying a list leaves no `remarks`; a list the node had is kept.
   Why: the hashes read an empty list as none, so a remove, an insert and a remove again must give the original by
   structure too.
 - **All or nothing**: every op is checked whole before it changes anything, and the first refused op refuses the patch:
-  the caller's root is never touched, and the new root shares every subtree no op touched. Bounds: `maxOps` (10,000;
-  `Infinity` for a diff, so law 1 holds on any diff, `repr.patch.limit`), and depth(parent) + height(node), a value's
-  nesting counted, at most `MaxDepth` (`repr.patch.depth`). On a parent an earlier op touched, a lookup by id (the first
-  of two with one id), a taken id, a place and the addressable check are O(1), so many ops on one wide parent are not
-  quadratic (a splice stays O(fan-out)).
+  the caller's root is never touched, and the new root shares every subtree no op touched. Bounds: `maxOps`
+  ([README.md](README.md) "Configuration"; `Infinity` for a diff, so law 1 (The laws of `diff`) holds on any diff,
+  `repr.patch.limit`), and depth(parent) + height(node), a value's nesting counted, at most `MaxDepth`
+  (`repr.patch.depth`). On a parent an earlier op touched, a lookup by id (the first of two with one id), a taken id, a
+  place and the addressable check are O(1), so many ops on one wide parent are not quadratic (a splice stays
+  O(fan-out)).
 - **The inverse** is each op's inverse against the state just before it, in reverse order, with `base` the new revision
   and `result` the old.
 - **With a language** (`ApplyOptions.language`, slots through `validate.languages`), in order after the ops (refs
@@ -251,7 +252,7 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   validators see no change.
 - **Change classes** (`classifyChanges(changes, { language? })`, `patch/classes.ts`): what kind of change, read from
   `Changes` alone in time proportional to them, so every holder that redoes the least after a patch reads the same
-  classes. `ClassedChange`: `{ class, at, was?, keys?, where?, rows?, removed? }`, in this order of `Changes`:
+  classes. `ClassedChange`: `{ class, at, was?, keys?, where?, rows?, removed?, child? }`, in this order of `Changes`:
   - `structural`: each node made (`made`) and each removed (`removed`, at its old address, `removed: true`): rebuild
     there. A node removed and another made at its address are two entries, told apart by `removed`. A node replaced and
     moved is one entry with `was`, its old address, and no move of its own: a holder drops the old state and rebuilds
@@ -269,8 +270,8 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     parent and nothing between that move's new address and the parent was made (a replaced parent is itself, by lineage;
     a parent inside a replaced node's new content is another; what sits above the move's new address says nothing of
     it); else a reparent (what it inherits is the holder's to read).
-  - `order`: each `reordered` parent; `structural` instead when the language given declares its kind `ordered`
-    ([schema.md](schema.md) "Schema", Kinds).
+  - `order`: each `reordered` parent, but one of a kind the language given declares `ordered` (structural:
+    [schema.md](schema.md) "Schema", Kinds).
   - `remark`: each node in `remarks`, once (its own list and its values' at once).
 
   One entry a node, class and `where`; a parent in `children` only for its children's sake has none. An edit inside a
@@ -298,7 +299,7 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   made, and the old root of the inverse does not hold it, so the "same place" exception cannot see it), each key it
   writes judged as the old root holds it (a restored step may hold an `at` a move rewrote, so its own dry run is not the
   old root's), and `allowRebind` when it makes again content an old root's ref named (from the inverse's side, a node it
-  made). Law 3 holds with these only: the patch's own allowances are not the inverse's.
+  made). Law 3 (The laws of `diff`) holds with these only: the patch's own allowances are not the inverse's.
 - **Issue paths**: an issue about the spec has the new root's path and address; one about an op the patch tree's
   (`['children', i, 'params', key]`, as `patchToNode` lays it out). Codes: `repr.patch.*` (`PatchIssues`).
 - **`diff(a, b)`** (`patch/diff.ts`): `base` and `result` the two revisions. Merkle descent (equal revisions skipped,
@@ -323,6 +324,11 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     ([README.md](README.md) "Configuration"), the parent is replaced. Why: a longest common subsequence of duplicable
     keys has no O(n log n) form; the bound keeps `diff` near-linear in practice and correct always (a holder sees a
     coarser class for a very wide, much changed list).
+  - **The laws of `diff`**, three, held for any two trees (children without ids, remarks, refs; with a language or
+    none), each a seeded property test: (1) `applyPatch(a, diff(a, b))` gives `b` by revision; (2) `diff(a, a)` has no
+    ops; (3) the inverse of any applied patch, a diff's or not, applied to its result with its `inverseNeeds` only,
+    gives `a` back by revision. Why: a history records revisions and derives patches, so a diff takes one revision
+    exactly to the other and an inverse undoes exactly.
 - **The patch as a tree** (`patch/language.ts`): `patchToNode` lays a patch out as `(patch :base … op …)`, one child per
   op, `at` and `parent` plain address strings, a place as `:after id`, `:first true`, `:last true` or `:index i`, a
   target's `:child i` (both integers from 0), an embedded node a slot; `(remark :at … :path [...] :remarks [...])`, each
@@ -340,9 +346,10 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   places' in `conformance-places.ts`: each op by index with its inverse under a parent of children without ids, of mixed
   children and of children with ids only, sequences under one parent, refs and remarks by lineage, no empty list left,
   the refusals; definitions' in `conformance-defs.ts`, in a language of their own: overrides, refs through uses, exposed
-  names, a resolver, re-validation): `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with
-  a language is written as text reads and checked on its roots normalized (a ref slot's address string its atom). It
-  checks the result and its codes as expected, the root by hash, the `changes`, their `classes` (with the case's
-  language), `inverseNeeds`, `refs` and the empty lists the root holds (`emptyLists`) where a case gives them, the
-  caller's root unchanged, and every inverse giving the root back applied with its `inverseNeeds` only (the case's
-  allowances stripped). A language runs it with its own cases.
+  names, a resolver, re-validation; with a record kind, in `conformance-records.ts`, each case in both spellings):
+  `PatchCases`, each with its options, and `checkPatches(apply, cases?)`. A case with a language is written as text
+  reads and checked on its roots normalized (a ref slot's address string its atom). It checks the result and its codes
+  as expected, the root by hash, the `changes`, their `classes` (with the case's language), `inverseNeeds`, `refs` and
+  the empty lists the root holds (`emptyLists`) where a case gives them, the caller's root unchanged, and every inverse
+  giving the root back applied with its `inverseNeeds` only (the case's allowances stripped). A language runs it with
+  its own cases.

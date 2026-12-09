@@ -108,8 +108,9 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
   a def reaching itself `repr.def.cycle`, through a body, an argument, an override's insert or a parameter's default.
   The bounds are each call's options, defaulting to the language's, never a codec's; distinct nodes are not bounded
   apart, as they are never more than the placed values. A language with no definitions has the written tree as its
-  derived tree, its placed values bounded alike (`maxNodes` the call's, else 10^7; its depth is its reader's). Why: a
-  caller walks placed values, a wide list as surely as many nodes, whatever the language.
+  derived tree, its placed values bounded alike (`maxNodes` the call's, else the default, [README.md](README.md)
+  "Configuration"; its depth is its reader's). Why: a caller walks placed values, a wide list as surely as many nodes,
+  whatever the language.
   - **Where the cap holds**: as each instance is built, so a refusal comes at the first instance past it. A use's
     arguments and its overrides are bounded on their own at the use, counted before they are keyed: a use whose
     arguments or overrides alone pass the cap is refused, whether its body uses them or not, and a refusal never hashes

@@ -55,9 +55,9 @@ it by address, with arguments by name and overrides. The surface and the exposed
 
 - **A language opts in** (`Language.definitions`, a `DefinitionsSpec`): it names the def kind, the use kind, the hole
   kind (`param`), the exposed step's word (`exposed`) and the keys by their role (`DefinitionKeys`: `parameters` on a
-  def, `exposes` on its body root, `def`, `with` and `set` on a use), the default bounds `maxNesting` (32) and
-  `maxNodes` (10^7), and optionally a **record kind** (`recordKind`, Record kinds below). Absent: no definitions. Why:
-  no word of `repr`'s sits in a language's tree.
+  def, `exposes` on its body root, `def`, `with` and `set` on a use), the default bounds `maxNesting` and `maxNodes`,
+  and optionally a **record kind** (`recordKind`, Record kinds below); their defaults are [README.md](README.md)
+  "Configuration"'s. Absent: no definitions. Why: no word of `repr`'s sits in a language's tree.
 - **`checkLanguage` checks them** (`repr.schema.language.definitions`): the three kinds are the language's, the exposed
   step a word that is no kind of it, no kind, form or key named twice, the keys ids, the bounds positive integers; the
   def kind takes an id and declares `parameters`, and the use kind `with`, as untyped records (`any`, both spellings; a
@@ -174,9 +174,9 @@ it by address, with arguments by name and overrides. The surface and the exposed
 
 ## Validation
 
-- **Every issue**, capped by `maxIssues` (default 100, then a `repr.schema.limit_exceeded` warning). Unknown params,
-  missing required ones, types, enums, patterns, ranges, ids (missing, forbidden, duplicate among siblings), parents,
-  slots (language, kind), refs' spelling, data forms' arity, columns' element types, tables.
+- **Every issue**, capped by `maxIssues` ([README.md](README.md) "Configuration"), then a `repr.schema.limit_exceeded`
+  warning. Unknown params, missing required ones, types, enums, patterns, ranges, ids (missing, forbidden, duplicate
+  among siblings), parents, slots (language, kind), refs' spelling, data forms' arity, columns' element types, tables.
 - **An unknown kind in a foreign namespace** is `repr.schema.kind.extension`, a warning: kept, reported, skipped. An
   unknown kind without one is an error. Either way its children are checked with the language's kinds, with no parent
   rule for them (what sits under it is the extension's); normalization goes on below it too. Why: a spec with one
