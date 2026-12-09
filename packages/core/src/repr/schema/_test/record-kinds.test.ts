@@ -225,6 +225,13 @@ describe('repr/schema: validation reads a record-kind node as the record of its 
     expect(host({ ...fields({ r: 1 }), args: [1] })).toEqual(one);
     const nodeDef = leafDef(fields({ r: fields({ type: 'number', min: 0, required: true }) }));
     expect(host({ r: 1 }, NodeLab, nodeDef)).toEqual(one);
+    // arguments declared a map of any take records only: a record-kind node there is the one issue
+    const MapWith = {
+      ...RecLab,
+      kinds: { ...RecLab.kinds, use: { ...RecLab.kinds.use, params: Lab.kinds.use.params } },
+    } as Language;
+    expect(host(fields({ r: 1 }), MapWith)).toEqual(one);
+    expect(host({ r: 1 }, MapWith)).toEqual([]);
   });
 
   it('finds the holes and uses inside a record-kind node of arguments in a body', () => {
@@ -280,6 +287,14 @@ describe('repr/schema: validation reads a record-kind node as the record of its 
     ]);
     expect(tip(fields({ tip: address('./c/d'), off: address('./c/x') }))).toEqual([]);
     expect(tip(n('group', undefined, { tip: address('./c/d') }))).toEqual([`repr.schema.param.type ${E}`, S]);
+    // a record-kind node with an id, children or args is no record: the one issue, the name then unknown
+    const named = fields({ tip: address('./c/d') });
+    for (const bad of [
+      { ...named, id: 'f' },
+      { ...named, children: [n('group', 'z')] },
+      { ...named, args: [1] },
+    ])
+      expect(tip(bad)).toEqual([`repr.schema.param.type ${E}`, S]);
   });
 });
 
