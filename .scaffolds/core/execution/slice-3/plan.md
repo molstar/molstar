@@ -148,3 +148,7 @@ Re-planned 2026-12-09: three later needs sent by the language's work (R16 the S-
 CBOR columns aligned, R18 no empty list left by a patch), placed by the authors ("R18 in PLACES; R16-17 stage 3"):
 R18 built inside PLACES; R16 and R17 a stage 3 after GATE 2, their designs drafted for the authors' agreement before
 their lanes.
+
+Re-planned 2026-12-09: stage 3's designs agreed as drafted (the authors: "Agree both"): column-alignment (R17, lane
+ALIGN) and reader-throughput (R16, lane THROUGHPUT), each reviewed independently before its lane, the two lanes beside
+each other (CBOR and the S-expression reader apart), after GATE 2.

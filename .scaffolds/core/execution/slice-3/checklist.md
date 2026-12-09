@@ -14,7 +14,7 @@
 - [ ] GATE 2: the checks; PLACES's review closed; the spec read against P1–P4 by a fresh agent, its fixes a lane of their own
 
 <!-- Stage 3: spellings (R16, R17; the authors, 2026-12-09) -->
-- [ ] the drafts [column-alignment](drafts/column-alignment.md) and [reader-throughput](drafts/reader-throughput.md) agreed into `design/`, independently reviewed
+- [ ] the designs [column-alignment](../../design/column-alignment.md) and [reader-throughput](../../design/reader-throughput.md) agreed into `design/` ("Agree both", 2026-12-09), independently reviewed
 - [ ] **ALIGN** (strong) the CBOR writer's `aligned` padding, the reader's view rule, the conformance check of views; the spec
 - [ ] **THROUGHPUT** (strong, beside ALIGN) the S-expression reader profiled and sped up to its budget, its rules unchanged (the differential fixture); the heavy guard
 - [ ] GATE 3: the checks; both reviews closed; the spec read against L1 by a fresh agent, its fixes a lane of their own
