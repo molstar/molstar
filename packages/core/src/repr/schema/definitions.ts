@@ -306,17 +306,22 @@ export function recordReading(language: Language): RecordReading | undefined {
  * A value read as data: every symbol its name (the `typed` dialect reads bare words as symbols), and a node of the
  * record kind its params' record (every record position of a type, `asRecord`), but in a `default`.
  */
-function asData(v: Value, asRecord: (v: Value) => Value, key?: string): Value {
+function asData(v: Value, asRecord: (v: Value) => Value, memo: WeakMap<object, Value>, key?: string): Value {
   if (key === 'default') return v;
-  v = asRecord(v);
-  if (isSym(v)) return v.name;
-  if (Array.isArray(v)) return v.map((x) => asData(x, asRecord));
-  if (isRecord(v)) {
-    const out: Record<string, Value> = {};
-    for (const k of Object.keys(v)) out[k] = asData(v[k], asRecord, k);
-    return out;
+  // read once an object: a type held at many places (a doubling) is one object read once
+  const known = v !== null && typeof v === 'object' ? memo.get(v) : undefined;
+  if (known !== undefined) return known;
+  const w = asRecord(v);
+  let out: Value = w;
+  if (isSym(w)) out = w.name;
+  else if (Array.isArray(w)) out = w.map((x) => asData(x, asRecord, memo));
+  else if (isRecord(w)) {
+    const r: Record<string, Value> = {};
+    for (const k of Object.keys(w)) r[k] = asData(w[k], asRecord, memo, k);
+    out = r;
   }
-  return v;
+  if (v !== null && typeof v === 'object') memo.set(v, out);
+  return out;
 }
 
 const TypeNames = new Set([
@@ -339,8 +344,18 @@ const TypeNames = new Set([
 ]);
 
 /** Whether a value read as data is a param type's shape, nested ones included (what the type's own check reads). */
+const Shapes = new WeakMap<object, boolean>();
+
+/** `typeShape`, once an object (a type held at many places is read once). */
 function typeShape(t: Value): boolean {
-  if (!isRecord(t) || typeof t.type !== 'string' || !TypeNames.has(t.type)) return false;
+  if (!isRecord(t)) return false;
+  let known = Shapes.get(t);
+  if (known === undefined) Shapes.set(t, (known = typeShapeOnce(t)));
+  return known;
+}
+
+function typeShapeOnce(t: Record<string, Value>): boolean {
+  if (typeof t.type !== 'string' || !TypeNames.has(t.type)) return false;
   const list = (x: Value) => Array.isArray(x) && x.every((s) => typeof s === 'string');
   const opt = (k: string, f: (x: Value) => boolean) => t[k] === undefined || f(t[k]);
   const fields = (x: Value) => isRecord(x) && Object.values(x).every(typeShape);
@@ -383,9 +398,12 @@ function typeShape(t: Value): boolean {
 }
 
 /** Docs filled where data leaves them out, so a parameter reads as a `ParamSpec`. */
-function withDocs(t: Record<string, Value>): Record<string, Value> {
+function withDocs(t: Record<string, Value>, memo: WeakMap<object, Record<string, Value>>): Record<string, Value> {
+  const known = memo.get(t);
+  if (known) return known;
   const out: Record<string, Value> = { ...t, doc: typeof t.doc === 'string' ? t.doc : '' };
-  const fill = (x: Value) => (isRecord(x) ? withDocs(x as Record<string, Value>) : x);
+  memo.set(t, out);
+  const fill = (x: Value) => (isRecord(x) ? withDocs(x as Record<string, Value>, memo) : x);
   if (isRecord(t.of)) out.of = fill(t.of);
   if (Array.isArray(t.of)) out.of = t.of.map(fill);
   for (const k of ['fields', 'columns'])
@@ -409,9 +427,9 @@ const sameValue = (v: Value) => v;
 export function paramSpecOf(v: Value, d?: DefinitionsSpec): ParamSpec | undefined {
   const asRecord =
     d?.recordKind !== undefined ? (x: Value) => (isRecordNode(d, x) ? (x.params ?? NoFields) : x) : sameValue;
-  const data = asData(v, asRecord);
+  const data = asData(v, asRecord, new WeakMap());
   if (!typeShape(data)) return undefined;
-  return withDocs(data as Record<string, Value>) as unknown as ParamSpec;
+  return withDocs(data as Record<string, Value>, new WeakMap()) as unknown as ParamSpec;
 }
 
 /** A def's parameters read as data (`keyRecord`): each by name, `undefined` where its shape is none. */

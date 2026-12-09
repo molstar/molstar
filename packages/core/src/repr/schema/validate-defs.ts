@@ -35,11 +35,13 @@ import {
   maxNodesOf,
   nameOf,
   parametersOf,
+  recordReading,
   paramSpecOf,
   typeFits,
 } from './definitions.js';
 import type { Fields, KindSpec, Language, ParamSpec, ParamType } from './language.js';
 import { OpKinds, overrideForm, overrideLanguage, readIdOps } from './ops.js';
+import { heldNodes, valueNodes } from './placed.js';
 import { type SkeletonNode, Skeletons } from './skeleton.js';
 import { typeName } from './type-names.js';
 
@@ -111,6 +113,18 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
         'repr.schema.def.parameter',
         'Parameters are a record from a name to a param type',
         undefined,
+        'params',
+        key,
+      );
+    // bounded before they are read as types (expansion's count of them): a type held at many places is never walked
+    // at each (_spec/schema.md "Definitions", Placed values are bounded)
+    const reading = recordReading(lang);
+    const placed = reading ? (heldNodes(reading, n, key, false) ?? 0) : valueNodes(read.record);
+    if (placed > maxNodesOf(d))
+      return c.report(
+        'repr.schema.def.nodes',
+        'Its parameters place more values (nodes, list items, record fields) than the bound',
+        `at most ${maxNodesOf(d)}`,
         'params',
         key,
       );

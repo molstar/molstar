@@ -19,7 +19,7 @@ import {
   type ValueRecord,
 } from '../../tree/index.js';
 import { keyRecord, paramSpecOf } from '../definitions.js';
-import { checkLanguage, type Language, normalize, validate, validateChanges } from '../index.js';
+import { checkLanguage, type Language, normalize, type ParamSpec, validate, validateChanges } from '../index.js';
 import { doc, fields, hole, Lab, n, NodeLab, RecLab, set, use } from './defs-fixtures.js';
 
 const misfits = (l: Language) => checkLanguage(l).filter((i) => i.code === 'repr.schema.language.definitions').length;
@@ -337,5 +337,47 @@ describe('repr/schema: normalization and change validation of a record-kind node
     expect(v(leaf(P, fields({ r: 1 }), fields({ me: address('../x') })), ['defs', 'l', 'x'], 'exposes')).toEqual([
       'repr.schema.def.outward children.0.children.0.children.0.params.exposes.params.me',
     ]);
+  });
+});
+
+describe('repr/schema: a parameter type held at many places, read once an object', () => {
+  const at = (issues: readonly Issue[]) => issues.map((i) => `${i.code} ${(i.path ?? []).join('.')}`);
+  /** A record type of two fields, each the type one level down: 2^k places, k + 1 objects. */
+  const doubled = (k: number, spell: (r: Record<string, Value>) => Value) => {
+    let t = spell({ type: 'number' });
+    for (let i = 0; i < k; i++) t = spell({ type: 'record', fields: spell({ a: t, b: t }) });
+    return t;
+  };
+  const spellings = [(r: Record<string, Value>): Value => r, (r: Record<string, Value>): Value => fields(r)];
+
+  const cases = [
+    [Lab, spellings[0]],
+    [RecLab, spellings[0]],
+    [RecLab, spellings[1]],
+  ] as const;
+  const def = (k: number, spell: (r: Record<string, Value>) => Value, l: Language) =>
+    at(validate(l, doc([n('def', 'g', { params: spell({ x: doubled(k, spell) }) as never }, n('group', 'b'))])));
+  const bound = (l: Language, maxNodes: number) => ({ ...l, definitions: { ...l.definitions!, maxNodes } }) as Language;
+
+  it('reads it as a type once an object, in both spellings', () => {
+    for (const spell of spellings) {
+      const spec = paramSpecOf(doubled(12, spell), RecLab.definitions);
+      expect(spec?.type).toBe('record');
+      const f = (spec as { fields: Record<string, ParamSpec> }).fields;
+      expect(f.a).toBe(f.b);
+    }
+  });
+
+  it("bounds a def's parameters before reading them as types, at the same edge in both spellings", () => {
+    // 2^12 places of a few objects: past a bound of 1000, never walked at each
+    for (const [l, spell] of cases) {
+      expect(def(6, spell, bound(l, 1000))).toEqual([]);
+      expect(def(12, spell, bound(l, 1000))).toEqual(['repr.schema.def.nodes children.0.children.0.params.params']);
+    }
+  });
+
+  it('refuses 2^40 places at the default bound, reading its distinct objects', () => {
+    for (const [l, spell] of cases)
+      expect(def(40, spell, l)).toEqual(['repr.schema.def.nodes children.0.children.0.params.params']);
   });
 });
