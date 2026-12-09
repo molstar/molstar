@@ -102,9 +102,10 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     address from holder to target, even where its old text still resolves; one taking both or neither keeps it while it
     names the same node, else makes it minimal. Why: it follows what it named, and a move and its reverse give a minimal
     ref back (the inverse sets nothing back). With no holder or above the root it names nothing: written,
-    `repr.patch.dangling`, its message naming the cause (with a language, one with no holder is refused by validation
-    first, `repr.tree.address.relative`). A stored patch's `at` and `parent` are from the root: a relative one is
-    `repr.patch.op` (only an override patch language reads them relative).
+    `repr.patch.dangling`, its message naming the cause (with a language, one with no holder in the params or args of
+    content with no address is refused by validation first, `repr.tree.address.relative`, whatever `allowDangling`; one
+    in custom data or in an untyped value held at an address is this rule's alone). A stored patch's `at` and `parent`
+    are from the root: a relative one is `repr.patch.op` (only an override patch language reads them relative).
   - **A stored patch** (a slot of a patch language) is walked by its own rule, not by its params' types: `at` and
     `parent`; the refs of an embedded node, by the target language; a `set` value when the target language types its key
     as a ref in any kind that has it. Typing reads the language alone, never the spec: whether a value is a ref never

@@ -147,7 +147,7 @@ describe('repr/def: a def counted before its revision is read', () => {
     const e = expand(Lab, t, { maxNodes: 1000 });
     expect(reads).toBeLessThan(10);
     expect(codes(e)).toEqual(['repr.def.nodes']);
-    expect(e.issues[0].message).toMatch(/^A definition as written places more than 1000 values/);
+    expect(e.issues[0].message).toMatch(/^A definition's body places more than 1000 values/);
   });
 
   it('refuses at once a def whose body doubles 40 times', () => {

@@ -176,13 +176,17 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   the dry run (a `set`'s target; an inserted or replacing node, and each of its descendants itself; an `unset` carries
   no value and a remark is never a ref). Why: a part names its neighbours by where it sits, so a subtree placed
   elsewhere keeps its links; `..` only at the head, so resolving is one cut of the holder's address. No holder (content
-  with no address: a slot's node, a node in a value, a child of a node with no id), a step above the root or a form
-  holding one is `repr.tree.address.relative`. Validation reports one with no holder wherever it is written but in a
-  patch's ops (whose content has the node the op writes); one leaving a body is [schema.md](schema.md) "Parameters
-  inside a body"'s, and what a ref names is link integrity's ([patches.md](patches.md) "Patches", Relative refs). Why:
-  content with no address has no place to name from, the same wherever it sits. Unresolved, it names nothing: no exact
-  address, no match, no selection. It is read only where asked (`parseAddress`'s `relative`: `address()`, the codecs,
-  normalization): a reader rebuilding an address from `segments` would read it from the root.
+  with no address: a slot's node, a node in a value, a node with no id and what is under it, a data form's args), a step
+  above the root or a form holding one is `repr.tree.address.relative`. Validation reports one with no holder in the
+  params and args of content with no address (a typed ref, and anywhere in an untyped value there), a node a use's
+  override writes in a value included; never in a stored patch's ops (a patch language's, known by its shape: their
+  content has the node the op writes), nor in custom data or in an untyped value held at an address (a node in it too):
+  those are link integrity's ([patches.md](patches.md) "Patches", Relative refs), as what any ref names is. One leaving
+  a body is [schema.md](schema.md) "Parameters inside a body"'s. A value validated alone (`validateValue`) has no place,
+  so no holder is judged. Why: content with no address has no place to name from, the same wherever it sits; untyped
+  values are read where they are, at their cost. Unresolved, it names nothing: no exact address, no match, no selection.
+  It is read only where asked (`parseAddress`'s `relative`: `address()`, the codecs, normalization): a reader rebuilding
+  an address from `segments` would read it from the root.
 
 ## Issues
 

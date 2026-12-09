@@ -29,14 +29,16 @@ export function validate(language: Language, root: Node, options: ValidateOption
 /** Every issue of a value against a param type (a default, a value from elsewhere); slots resolve through `options`. */
 export function validateValue(type: ParamType, value: Value, options: ValidateOptions = {}): Issue[] {
   const c = checker(undefined, options);
-  c.run(() => c.value(type, value));
+  // a value alone has no place: a relative ref's holder is where it is written (_spec/README.md "Addresses")
+  c.run(() => c.ownPlace(() => c.value(type, value)));
   return c.issues;
 }
 
 /**
- * The member of a union validation reads a value by: a node by the member that takes its kind; else the first member
- * of its own type it fits quietly (`exactMember`), then the first member it fits quietly; else, for a string, the union's ref (its spelling is then what is wrong). Normalization and the
- * passes over refs read a union the same way, so they never disagree with validation on which member a value is.
+ * The member of a union validation reads a value by: a node by the member that takes its kind; else the first member of
+ * its own type it fits quietly (`exactMember`), then the first member it fits quietly; else, for a string, the union's
+ * ref (its spelling is then what is wrong). Normalization and the passes over refs read a union the same way, so they
+ * never disagree with validation on which member a value is.
  */
 export function unionMember(of: readonly ParamType[], v: Value, options: ValidateOptions = {}): ParamType | undefined {
   if (isNode(v) && of.some((m) => m.type === 'node')) {

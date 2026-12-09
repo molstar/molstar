@@ -113,7 +113,8 @@ it by address, with arguments by name and overrides. The surface and the exposed
 - **A use's overrides** are a patch of the override language, its ops checked by that language; an op's value and an
   embedded node are read in the use's body, at the node the op writes (the use's address, then the op's ids): holes by
   the enclosing def's parameters (`repr.schema.def.hole_outside` outside every body), relative refs kept inside the
-  use's instance (`repr.schema.def.outward`), inside a body or not. Why: the instance is what the op writes into.
+  use's instance (`repr.schema.def.outward`), inside a body or not; a node an op writes in a value has no address there,
+  so a relative ref in it has no holder (`repr.tree.address.relative`). Why: the instance is what the op writes into.
 - **Changes**: `validateChanges` checks a use whose keys changed whole, a def's changed `parameters` and a body root's
   changed `exposes` by their role, and a node made inside a body with that body's parameters.
 
@@ -160,6 +161,10 @@ it by address, with arguments by name and overrides. The surface and the exposed
   quietly (a symbol a `symbol`, a quantity a `quantity` or a number with a unit, a string a `string`), then by the first
   member it fits quietly: a lenient reading (a symbol as its name, a string as a symbol) only when no member takes the
   value as it is. Normalization reads it by the same member.
+- **Untyped values are read once an object** where they are read (holes and relative refs; the context the verdict
+  depends on, its body, instance and holder, apart), so a value doubled 2^n times costs its n distinct objects; an issue
+  in a shared object is said at its first place. Why: a written value is no cost a caller pays for every place it is
+  held.
 - **Refs**: their spelling, and a relative one's holder ([README.md](README.md) "Addresses", Relative addresses): an
   address atom (an address by construction) or a string that parses in a plain `ref`, an id with `in`. What they name is
   a resolve pass's; link integrity judges it under a patch.

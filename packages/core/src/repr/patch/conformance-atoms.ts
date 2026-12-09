@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The patches' conformance cases of address atoms (_spec/patches.md "Patches", The conformance suite), part of `PatchCases`: written
-// with the suite's helpers, passed in (a type-only import back, so no import cycle).
+// The patches' conformance cases of address atoms (_spec/patches.md "Patches", The conformance suite), part of
+// `PatchCases`: written with the suite's helpers, passed in (a type-only import back, so no import cycle).
 
 import { address, type Node, type Value } from '../tree/index.js';
 import type { PatchCase } from './conformance.js';

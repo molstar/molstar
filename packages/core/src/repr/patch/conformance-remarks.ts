@@ -4,9 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The patches' conformance cases of remarks (_spec/patches.md "Patches", The conformance suite), part of `PatchCases`: the `remark` op
-// on a node and on a node inside its values, its no-op, its refusals and `Changes.remarks`; every other op keeping a
-// node's remarks with their anchors; a `set` writing the remarks inside its value. Written with the suite's helpers.
+// The patches' conformance cases of remarks (_spec/patches.md "Patches", The conformance suite), part of `PatchCases`:
+// the `remark` op on a node and on a node inside its values, its no-op, its refusals and `Changes.remarks`; every other
+// op keeping a node's remarks with their anchors; a `set` writing the remarks inside its value. Written with the
+// suite's helpers.
 
 import { type Address, address, type Node, type Remark } from '../tree/index.js';
 import type { PatchCase } from './conformance.js';

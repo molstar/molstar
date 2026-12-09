@@ -13,6 +13,7 @@ import {
   type Address,
   IdPattern,
   isAddressAtom,
+  isColumn,
   isNode,
   isRecord,
   isReservedKey,
@@ -21,6 +22,7 @@ import {
   type Value,
 } from '../tree/index.js';
 import { childById } from '../tree/select.js';
+import { isAtomObject } from '../tree/values.js';
 import { checkLanguage } from './check.js';
 import { type Checker, extensionNode } from './checker.js';
 import {
@@ -209,26 +211,77 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     return false;
   }
 
+  /**
+   * The holes and relative refs of an untyped value, each object read once a context (the body, the instance, the
+   * holder's address and whether in a patch's ops: what its verdicts depend on), so a value held at many places in one
+   * context costs its distinct objects (_spec/schema.md "Definitions", Placed values are bounded).
+   */
   function scan(v: Value) {
+    if (v === null || typeof v !== 'object' || isColumn(v)) return;
+    if (isAddressAtom(v)) return void relativeRef(v);
+    if (isAtomObject(v)) return;
+    walk(v, {}, true);
+  }
+
+  /** The context an object was last read in by `scan`. */
+  const readIn = new WeakMap<object, string>();
+  const ids = new WeakMap<object, number>();
+  let nextId = 1;
+  const idOf = (o: object | undefined) => {
+    if (!o) return 0;
+    let x = ids.get(o);
+    if (x === undefined) ids.set(o, (x = nextId++));
+    return x;
+  };
+  /** The context's key, made when first needed. */
+  const keyOf = (ctx: { key?: string }) => {
+    if (ctx.key === undefined) {
+      const a = c.address();
+      ctx.key = `${idOf(c.body())} ${idOf(c.instance())} ${c.inOps() ? 1 : 0} ${a ? `/${a.join('\u0000')}` : ''}`;
+    }
+    return ctx.key;
+  };
+  /** Whether a list or record holds an object: one of scalars alone is read where it is, its places no doubling. */
+  const holdsObject = (xs: readonly Value[]) => {
+    for (const x of xs) if (x !== null && typeof x === 'object') return true;
+    return false;
+  };
+
+  /** `top`: the value a holder holds, read once a place anyway (its holder's context is its place's). */
+  function walk(v: Value, ctx: { key?: string }, top = false) {
+    if (v === null || typeof v !== 'object' || isColumn(v)) return;
+    if (isAddressAtom(v)) return void relativeRef(v);
+    if (isAtomObject(v)) return;
     if (isNode(v)) {
       if (v.kind === d.param) return void hole(AnyType, v);
-      // a node in a value has no address: a relative ref in it has no holder
-      return c.at([], undefined, () => {
-        if (v.params) for (const k of Object.keys(v.params)) at(['params', k], () => scan(v.params![k]));
-        if (v.args) v.args.forEach((x, i) => at(['args', i], () => scan(x)));
-        if (v.children) v.children.forEach((x, i) => at(['children', i], () => scan(x)));
-      });
+      // a node an override writes in a value has no address in the instance: a relative ref in it has no holder
+      if (c.instance() && c.address()) return c.at([], undefined, () => scan(v));
+      if (!top) {
+        const key = keyOf(ctx);
+        if (readIn.get(v) === key) return;
+        readIn.set(v, key);
+      }
+      if (v.params) for (const k of Object.keys(v.params)) at(['params', k], () => walk(v.params![k], ctx));
+      if (v.args) v.args.forEach((x, i) => at(['args', i], () => walk(x, ctx)));
+      if (v.children) v.children.forEach((x, i) => at(['children', i], () => walk(x, ctx)));
+      return;
     }
-    if (Array.isArray(v)) return v.forEach((x, i) => at([i], () => scan(x)));
-    if (isAddressAtom(v)) return void relativeRef(v);
-    if (isRecord(v)) for (const k of Object.keys(v)) at([k], () => scan(v[k]));
+    const xs = Array.isArray(v) ? v : isRecord(v) ? Object.values(v) : undefined;
+    if (!xs || !holdsObject(xs)) return;
+    if (!top) {
+      const key = keyOf(ctx);
+      if (readIn.get(v) === key) return;
+      readIn.set(v, key);
+    }
+    if (Array.isArray(v)) return v.forEach((x, i) => at([i], () => walk(x, ctx)));
+    for (const k of Object.keys(v)) at([k], () => walk((v as Record<string, Value>)[k], ctx));
   }
 
   /**
    * A relative ref inside a body stays inside it; one in a use's overrides' values stays inside its instance, from the
    * node the op writes, inside a body or not (_spec/schema.md "Parameters inside a body", "Definitions": A use's
-   * overrides); elsewhere, in content with no
-   * address, it has no holder (_spec/README.md "Addresses", Relative addresses).
+   * overrides); elsewhere, in content with no address, it has no holder (_spec/README.md "Addresses", Relative
+   * addresses).
    */
   function relativeRef(v: Value): boolean {
     const inst = c.instance();
@@ -481,10 +534,10 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
   }
 
   /**
-   * A use's overrides (_spec/schema.md "Definitions", A use's overrides): the patch and its ops by the override language,
-   * their values and embedded nodes by this one, each at the node it writes (holes in a body's parameters, relative
-   * refs kept inside the body), their addresses by their form (a malformed one `repr.patch.op`: _spec/definitions.md
-   * "The surface", A `set` on the surface), an instance or none.
+   * A use's overrides (_spec/schema.md "Definitions", A use's overrides): the patch and its ops by the override
+   * language, their values and embedded nodes by this one, each at the node it writes (holes in a body's parameters,
+   * relative refs kept inside the body), their addresses by their form (a malformed one `repr.patch.op`:
+   * _spec/definitions.md "The surface", A `set` on the surface), an instance or none.
    */
   function overrides(
     spec: ParamSpec | undefined,

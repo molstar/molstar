@@ -240,8 +240,8 @@ export function checker(language: Language | undefined, options: ValidateOptions
   }
 
   /**
-   * `lang`: a node's params, where a key in a foreign namespace is an extension's, carried unchecked; `open`: the node is
-   * an extension's (`KindSpec.extensionParam`), so every undeclared param is.
+   * `lang`: a node's params, where a key in a foreign namespace is an extension's, carried unchecked; `open`: the node
+   * is an extension's (`KindSpec.extensionParam`), so every undeclared param is.
    */
   function fields(
     specs: Fields,
@@ -284,7 +284,8 @@ export function checker(language: Language | undefined, options: ValidateOptions
     switch (t.type) {
       case 'any':
         if (d) d.scan(v);
-        else holderScan(v, !!address);
+        // an untyped value held at an address is link integrity's: only content with no address is read here
+        else if (!address && !inOps) holderScan(v);
         return true;
       case 'string':
       case 'symbol': {
@@ -557,38 +558,33 @@ export function checker(language: Language | undefined, options: ValidateOptions
   };
 
   /**
-   * The relative atoms of an untyped value (`holderPlace`): with no address, or in a node it holds (a node in a value has
-   * none); each object read once a reading.
+   * The relative atoms of an untyped value in content with no address (`holderPlace`), outside a patch's ops: none has
+   * a holder, a node's in the value included. Each object read once a validation (the context is the same wherever it
+   * is read: no address, no ops).
    */
-  const scanned = [new WeakSet<object>(), new WeakSet<object>()];
-  const holderScan = (v: Value, held: boolean) => {
+  const unheld = new WeakSet<object>();
+  const holderScan = (v: Value) => {
     if (v === null || typeof v !== 'object' || isColumn(v)) return;
-    if (isAddressAtom(v)) return void (held || holderPlace(v));
-    if (isSym(v) || isQuantity(v) || isBytes(v) || scanned[+held].has(v)) return;
-    scanned[+held].add(v);
-    const step = (k: string | number, x: Value | undefined, h: boolean) => {
+    if (isAddressAtom(v)) return void holderPlace(v);
+    if (isSym(v) || isQuantity(v) || isBytes(v) || unheld.has(v)) return;
+    unheld.add(v);
+    const step = (k: string | number, x: Value | undefined) => {
       if (x === undefined) return;
       path.push(k);
-      holderScan(x, h);
+      holderScan(x);
       path.pop();
     };
-    if (Array.isArray(v)) v.forEach((x, i) => step(i, x, held));
+    if (Array.isArray(v)) v.forEach((x, i) => step(i, x));
     else if (isNode(v)) {
-      const outer = address;
-      address = undefined;
-      try {
-        for (const where of ['params', 'args', 'children'] as const) {
-          const r = v[where];
-          if (!r) continue;
-          path.push(where);
-          if (Array.isArray(r)) r.forEach((x: Value, i: number) => step(i, x, false));
-          else for (const k of Object.keys(r)) step(k, (r as Record<string, Value>)[k], false);
-          path.pop();
-        }
-      } finally {
-        address = outer;
+      for (const where of ['params', 'args', 'children'] as const) {
+        const r = v[where];
+        if (!r) continue;
+        path.push(where);
+        if (Array.isArray(r)) r.forEach((x: Value, i: number) => step(i, x));
+        else for (const k of Object.keys(r)) step(k, (r as Record<string, Value>)[k]);
+        path.pop();
       }
-    } else for (const k of Object.keys(v)) step(k, (v as Record<string, Value>)[k], held);
+    } else for (const k of Object.keys(v)) step(k, (v as Record<string, Value>)[k]);
   };
 
   /**
@@ -621,6 +617,8 @@ export function checker(language: Language | undefined, options: ValidateOptions
     path,
     options,
     address: () => address,
+    /** Whether in a patch's ops (a patch language's node and what it embeds). */
+    inOps: () => inOps,
     holderPlace,
     tree: () => tree,
     setTree: (root: Node | undefined) => {

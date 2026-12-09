@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Uses read in the written tree (_spec/definitions.md "The surface"; _spec/definitions.md "Expansion", The uses a
-// def's edit reaches): the exposed step's resolver for selection, a ref's id path past a use resolved by its def's skeleton (on the
-// surface only), and the uses a def's edit reaches, transitively, from the direct referrers a caller gives.
+// Uses read in the written tree (_spec/definitions.md "The surface"; _spec/definitions.md "Expansion", The uses a def's
+// edit reaches): the exposed step's resolver for selection, a ref's id path past a use resolved by its def's skeleton
+// (on the surface only), and the uses a def's edit reaches, transitively, from the direct referrers a caller gives.
 
 import { type Address, type FormResolver, type Issue, issueOf, type Node, TreeIssues } from '../tree/index.js';
 import { childById } from '../tree/select.js';
@@ -137,10 +137,10 @@ export function throughUses(
 }
 
 /**
- * The uses a def's edit reaches (_spec/definitions.md "Expansion", The uses a def's edit reaches): its direct referrers (`referrers`,
- * the ref index's or a walk's: a use in a slot by its holder's address), then, for each that sits in another def's
- * body, that def's, and so on through chains and nested exposed paths; bounded by the language's `maxNesting` levels.
- * Each use once, in the order found.
+ * The uses a def's edit reaches (_spec/definitions.md "Expansion", The uses a def's edit reaches): its direct referrers
+ * (`referrers`, the ref index's or a walk's: a use in a slot by its holder's address), then, for each that sits in
+ * another def's body, that def's, and so on through chains and nested exposed paths; bounded by the language's
+ * `maxNesting` levels. Each use once, in the order found.
  */
 export function transitiveUses(
   language: Language,

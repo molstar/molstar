@@ -4,14 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Expansion (_spec/definitions.md "Expansion"): the derived tree, every use outside a def body replaced by its instance.
-// Holes are filled top-down, instances built bottom-up and their uses' overrides applied inner to outer, so an outer
-// override wins over an inner one and an override over its def. An instance is built once a key (its def's expanded
-// hash, its arguments' and its overrides') and shared below its root by every use with that key; the instance skeleton
-// (the one validation and the ref index read) finds cycles and nesting before an instance is built, and says where an
-// override's address leads, op by op, as the patch work applies the op. Placed values are summed over distinct objects
-// and values read once an object (a def's and a `set`'s written text aside: hashed by revision, each counted first,
-// _spec/definitions.md "Expansion", Bounded), so what a caller would walk is bounded without walking it.
+// Expansion (_spec/definitions.md "Expansion"): the derived tree, every use outside a def body replaced by its
+// instance. Holes are filled top-down, instances built bottom-up and their uses' overrides applied inner to outer, so
+// an outer override wins over an inner one and an override over its def. An instance is built once a key (its def's
+// expanded hash, its arguments' and its overrides') and shared below its root by every use with that key; the instance
+// skeleton (the one validation and the ref index read) finds cycles and nesting before an instance is built, and says
+// where an override's address leads, op by op, as the patch work applies the op. Placed values are summed over distinct
+// objects and values read once an object (a def's and a `set`'s written text aside: hashed by revision, each counted
+// first, _spec/definitions.md "Expansion", Bounded), so what a caller would walk is bounded without walking it.
 
 import { OverrideWork } from '../patch/override.js';
 import {
@@ -27,7 +27,7 @@ import {
 } from '../schema/definitions.js';
 import type { Language } from '../schema/index.js';
 import { normalizeShared } from '../schema/normalize.js';
-import { placedNodes, slotsNodes } from '../schema/placed.js';
+import { placedNodes, slotsNodes, valueNodes } from '../schema/placed.js';
 import { readIdOps } from '../schema/ops.js';
 import {
   type DefLookup,
@@ -140,23 +140,14 @@ export function expand(language: Language, root: Node, options: ExpandOptions = 
 }
 
 /**
- * A language with no definitions: its derived tree is the written one, bounded as any (_spec/definitions.md
- * "Expansion", Bounded).
+ * A language with no definitions: its derived tree is the written one, its placed values bounded as any
+ * (_spec/definitions.md "Expansion", Bounded); its depth is its reader's.
  */
 function asWritten(root: Node, maxNodes: number): Expansion {
   const nodes = placedNodes(root);
-  const stop =
-    nodes > maxNodes
-      ? issueOf(
-          DefIssues,
-          'repr.def.nodes',
-          `The derived tree places ${nodes} values (nodes, list items, record fields), past ${maxNodes}`,
-          { address: '/' },
-        )
-      : heightOf(root) > MaxDepth
-        ? issueOf(DefIssues, 'repr.def.depth', `The derived tree is deeper than ${MaxDepth} levels`, { address: '/' })
-        : undefined;
-  return stop ? { issues: [stop], nodes, exposed: new Map() } : { root, issues: [], nodes, exposed: new Map() };
+  if (nodes <= maxNodes) return { root, issues: [], nodes, exposed: new Map() };
+  const message = `The derived tree places ${nodes} values (nodes, list items, record fields), past ${maxNodes}`;
+  return { issues: [issueOf(DefIssues, 'repr.def.nodes', message, { address: '/' })], nodes, exposed: new Map() };
 }
 
 class Expander {
@@ -550,8 +541,8 @@ class Expander {
   /**
    * A use's overrides applied to its instance, op by op (_spec/definitions.md "Expansion", A `set` applied): each
    * address read in the skeleton the earlier ops left (an exposed step to its ids), an op off the surface or whose node
-   * is gone skipped (`repr.def.set`), the rest applied by the patch work in its skip mode; a node an op inserts with its
-   * uses placed first. The ops at the root are kept, to replay over a use's own params.
+   * is gone skipped (`repr.def.set`), the rest applied by the patch work in its skip mode; a node an op inserts with
+   * its uses placed first. The ops at the root are kept, to replay over a use's own params.
    */
   private override(
     inst: Node,
@@ -634,9 +625,9 @@ class Expander {
 
   /**
    * A node's ref verdict, by object and whether it has an address (a node in a slot, or under one with no id, has none:
-   * its relative refs are validation's): the relative refs that leave it (levels above it, then the steps down), whether
-   * one that stays in it names no node, whether one goes through an exposed step, and its absolute refs. A def node's
-   * refs are its own. Context-free: what a ref inside a node names in it depends on that node object only.
+   * its relative refs are validation's): the relative refs that leave it (levels above it, then the steps down),
+   * whether one that stays in it names no node, whether one goes through an exposed step, and its absolute refs. A def
+   * node's refs are its own. Context-free: what a ref inside a node names in it depends on that node object only.
    */
   private refVerdict(n: Node, addressed: boolean): RefVerdict {
     const memo = addressed ? this.verdicts : this.verdictsUnaddressed;
@@ -714,10 +705,10 @@ class Expander {
   }
 
   /**
-   * An instance at a use's place: its root carrying the use's id, its params the root's overlaid by the use's own (other
-   * than the definition keys), its custom data the root's overlaid by the use's (the use's winning on a key both hold),
-   * its remarks the root's then the use's; the ops its overrides applied at the root are
-   * replayed over them (the use's own params before its overrides). Below the root, shared.
+   * An instance at a use's place: its root carrying the use's id, its params the root's overlaid by the use's own
+   * (other than the definition keys), its custom data the root's overlaid by the use's (the use's winning on a key both
+   * hold), its remarks the root's then the use's; the ops its overrides applied at the root are replayed over them (the
+   * use's own params before its overrides). Below the root, shared.
    */
   private rootAt(e: Entry, use: Node): Node {
     const k = this.d.keys;
@@ -771,16 +762,7 @@ class Expander {
     this.hashing.add(def);
     try {
       const inTree = resolveAddress(this.root, address) === def;
-      if (inTree) {
-        const written = placedNodes(def);
-        if (written > this.maxNodes)
-          throw new Stop(
-            'repr.def.nodes',
-            `A definition as written places more than ${this.maxNodes} values (nodes, list items, record fields)`,
-            where,
-            written,
-          );
-      }
+      if (inTree) this.countDef(def, where);
       const parts = [inTree ? `T${revisionOf(def)}` : `R${this.lookup?.(address)?.hash ?? ''}`];
       // the uses its body and its parameters' defaults name: a default is placed where its hole is
       for (const u of usesIn(this.d, def.children ?? [])) parts.push(this.useHash(u, where));
@@ -791,6 +773,32 @@ class Expander {
     } finally {
       this.hashing.delete(def);
     }
+  }
+
+  /**
+   * A def of the tree counted before its revision is read (_spec/definitions.md "Expansion", Bounded: Read once an
+   * object): its body as its instance counts it (the body root's `exposes` not), and its own values (its parameters,
+   * their defaults among them) apart, each against the bound.
+   */
+  private countDef(def: Node, where: Address | undefined) {
+    const exposes = this.d.keys.exposes;
+    let body = 0;
+    for (const c of def.children ?? []) {
+      const x = c.params ? own(c.params, exposes) : undefined;
+      body += placedNodes(c) - (x === undefined ? 0 : valueNodes(x));
+    }
+    const values = (def.params ? slotsNodes(def.params) : 0) + (def.custom ? slotsNodes(def.custom) : 0);
+    for (const [count, what] of [
+      [body, "A definition's body places"],
+      [values, "A definition's parameters place"],
+    ] as const)
+      if (count > this.maxNodes)
+        throw new Stop(
+          'repr.def.nodes',
+          `${what} more than ${this.maxNodes} values (nodes, list items, record fields)`,
+          where,
+          count,
+        );
   }
 
   private useHash(u: Node, where: Address | undefined): string {

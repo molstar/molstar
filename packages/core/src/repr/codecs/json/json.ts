@@ -4,18 +4,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The JSON encoding of the tree (_spec/codecs.md "Codecs", JSON): the default interchange, readable by any tool.
-// A node is `{ kind, id?, params?, custom?, children?, args?, remarks? }` (remarks by position, `type` not `kind`), a list an array, a record an object without `kind`
-// (the keys `kind`, `__proto__` and `$…` are reserved); the atoms JSON lacks are tagged objects,
-// `{ "$number": "NaN" }` (also `Infinity`, `-Infinity`, `-0`) and `{ "$bigint": "123" }`, and the atom objects
-// `{ "$sym": "a" }`, `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }` and
+// The JSON encoding of the tree (_spec/codecs.md "Codecs", JSON): the default interchange, readable by any tool. A node
+// is `{ kind, id?, params?, custom?, children?, args?, remarks? }` (remarks by position, `type` not `kind`), a list an
+// array, a record an object without `kind` (the keys `kind`, `__proto__` and `$…` are reserved); the atoms JSON lacks
+// are tagged objects, `{ "$number": "NaN" }` (also `Infinity`, `-Infinity`, `-0`) and `{ "$bigint": "123" }`, and the
+// atom objects `{ "$sym": "a" }`, `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }` and
 // `{ "$bytes": "<base-64>" }`; a malformed one is `repr.tree.value.tag` (an address that does not parse, its
-// `repr.tree.address.*` issue with the offset into it). A typed column in a declared
-// column param (the encoder is given the language) is a plain array: a float column's NaN is `null`, its infinities
-// and -0 tagged as above; a category's values are strings and `null` (missing); decoding gives it back plain, and
-// normalization types it. Any other column is tagged, `{ "$column": "int32", "values": […] }` (a category:
-// `{ "$column": "category", "dict": […], "codes": […] }`), and decodes typed with no language. Parsing is strict
-// (a duplicate key is an issue, not last-wins) and reports every issue it finds, each with its path.
+// `repr.tree.address.*` issue with the offset into it). A typed column in a declared column param (the encoder is given
+// the language) is a plain array: a float column's NaN is `null`, its infinities and -0 tagged as above; a category's
+// values are strings and `null` (missing); decoding gives it back plain, and normalization types it. Any other column
+// is tagged, `{ "$column": "int32", "values": […] }` (a category:
+// `{ "$column": "category", "dict": […], "codes": […] }`), and decodes typed with no language. Parsing is strict (a
+// duplicate key is an issue, not last-wins) and reports every issue it finds, each with its path.
 
 import { fromBase64, toBase64 } from '../../../util/base64.js';
 import { type Codec, CodecIssues, type DecodeOptions, type Decoded } from '../../codec/codec.js';

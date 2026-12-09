@@ -156,8 +156,8 @@ export function followIn(
 }
 
 /**
- * What an exposed step after `ids` names (_spec/definitions.md "The surface", `(<exposed> <name>)`): on a use, or on a node
- * holding one use in a slot, the node its def exposes under `name`, after the use's `set`; whether it names one.
+ * What an exposed step after `ids` names (_spec/definitions.md "The surface", `(<exposed> <name>)`): on a use, or on a
+ * node holding one use in a slot, the node its def exposes under `name`, after the use's `set`; whether it names one.
  */
 export function exposedNames(sk: Skeletons, root: Node, ids: Address, name: string): boolean {
   const n = traceNode(sk, root, ids);

@@ -672,6 +672,24 @@ describe('repr/def: the bounds, at their exact edges', () => {
     expect(past.root).toBeUndefined();
   });
 
+  it("counts a def before keying it as its instance does: its body, at the same edge as validation's", () => {
+    const bound = (maxNodes: number) => defineLanguage({ ...Lab, definitions: { ...Lab.definitions!, maxNodes } });
+    // r, its exposed name aside, and its list's ten items: 11
+    const d = n(
+      'def',
+      'd',
+      undefined,
+      n('group', 'r', { any: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], exposes: { me: address('.') } }),
+    );
+    const t = tree([d], n('group', 'host', undefined, use('u', 'd')));
+    const bodyRefused = (maxNodes: number) =>
+      expand(Lab, t, { maxNodes }).issues.some((i) => i.message.startsWith("A definition's body places"));
+    expect(validate(bound(11), t).map((i) => i.code)).not.toContain('repr.schema.def.nodes');
+    expect(bodyRefused(11)).toBe(false);
+    expect(validate(bound(10), t).map((i) => i.code)).toContain('repr.schema.def.nodes');
+    expect(bodyRefused(10)).toBe(true);
+  });
+
   it('bounds a tree of a language with no definitions alike: the written tree is the derived one', () => {
     const { definitions: _, ...plain } = Lab;
     // doc, g and its list's three items: 5

@@ -131,7 +131,7 @@ export function patchKinds(node: ParamType, override = false): Record<string, Ki
   const Key = { type: 'string', required: true, doc: 'The key it sets or unsets.' } as const;
   const embedded = { ...node, required: true, doc: 'The node it inserts or replaces with.' } as Fields[string];
   const op = (doc: string, params: Fields): KindSpec => ({ doc, parents: ['patch'], ids: 'forbidden', params });
-  const kinds: Record<string, KindSpec> = {
+  return {
     patch: {
       doc: 'A patch: its ops in order.',
       parents: [],
@@ -184,19 +184,31 @@ export function patchKinds(node: ParamType, override = false): Record<string, Ki
       values: { type: 'any', required: true, doc: "One value a row, in the rows' order: a column of its type." },
     }),
   };
-  OpKindSets.add(kinds);
-  return kinds;
 }
 
-/** The kinds `patchKinds` made: a patch language's, whatever object holds them. */
-const OpKindSets = new WeakSet<object>();
+const PatchShapes = new WeakMap<Language, boolean>();
 
 /**
- * Whether a language is a patch language (its kinds `patchKinds`'): a relative ref in its ops' content resolves
- * against the node the op writes, so it has a holder though the content has no address (_spec/README.md "Addresses",
- * Relative addresses).
+ * Whether a language is a patch language, by its shape (a copy of one is one too): its root `patch`, its kinds `patch`
+ * and the ops, each op under `patch` only. A relative ref in its ops' content resolves against the node the op writes,
+ * so it has a holder though the content has no address (_spec/README.md "Addresses", Relative addresses).
  */
-export const isPatchLanguage = (language: Language): boolean => OpKindSets.has(language.kinds);
+export function isPatchLanguage(language: Language): boolean {
+  let known = PatchShapes.get(language);
+  if (known === undefined) {
+    const kinds = Object.keys(language.kinds);
+    known =
+      language.root === 'patch' &&
+      kinds.length === OpKinds.length + 1 &&
+      own(language.kinds, 'patch') !== undefined &&
+      OpKinds.every((k) => {
+        const spec = own(language.kinds, k);
+        return spec !== undefined && spec.parents.length === 1 && spec.parents[0] === 'patch';
+      });
+    PatchShapes.set(language, known);
+  }
+  return known;
+}
 
 /** The suffix of an override patch language's id. */
 export const OverrideSuffix = '.override';

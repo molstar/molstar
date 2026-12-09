@@ -102,8 +102,8 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
   a def reaching itself `repr.def.cycle`, through a body, an argument, an override's insert or a parameter's default.
   The bounds are each call's options, defaulting to the language's, never a codec's; distinct nodes are not bounded
   apart, as they are never more than the placed values. A language with no definitions has the written tree as its
-  derived tree, bounded alike (`maxNodes` the call's, else 10^7). Why: a caller walks placed values, a wide list as
-  surely as many nodes, whatever the language.
+  derived tree, its placed values bounded alike (`maxNodes` the call's, else 10^7; its depth is its reader's). Why: a
+  caller walks placed values, a wide list as surely as many nodes, whatever the language.
   - **Where the cap holds**: as each instance is built, so a refusal comes at the first instance past it. A use's
     arguments and its overrides are bounded on their own at the use, counted before they are keyed: a use whose
     arguments or overrides alone pass the cap is refused, whether its body uses them or not, and a refusal never hashes
@@ -114,9 +114,9 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
     `:with (:x [(arg x) (arg x)])`) is counted, keyed, listed for its uses, filled, made absolute, normalized, sized,
     placed, measured and judged once an object, so a doubling of 2^n places costs its n distinct objects. Read by place,
     each after it is counted, so never past the cap: a use's `set` (keyed by its revision, applied op by op) and a def
-    of the tree as written (keyed by its revision, The expanded hash): a def that places more than the cap as written is
-    refused before it is keyed, as the derived tree that keeps it would be. Why: the bound is read in the time of what
-    it admits, never of what it refuses.
+    of the tree as written (keyed by its revision, The expanded hash): a def whose body places more than the cap, as its
+    instance counts it and validation does, or whose parameters do, is refused before it is keyed. Why: the bound is
+    read in the time of what it admits, never of what it refuses.
 - **The expanded hash** (a cache key only, never stored or pinned): H(the def's revision as written, then the expanded
   hashes of the defs its uses name, in its body then in its parameters' defaults, in the order written); a resolver's
   def by its own hash, namespaced apart. By revision, so a remark-only edit of a def is served fresh; Merkle, so an
@@ -137,7 +137,8 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
   nowhere; no body root, only the use naming it, never a def whose body or override holds that use; its `def` no
   address, not a plain address of one node, relative inside a body, or relative with no holder), `repr.def.set` (an op
   skipped), `repr.def.ref` (a ref inside an instance that names no node of it or of the derived tree, leaves it, or
-  steps through an exposed name: kept as written). Each instance is judged whole, after its `set`, by what it holds
+  steps through an exposed name: kept as written; one with no holder, in a node an override writes in a value, is
+  validation's and kept as written with no issue). Each instance is judged whole, after its `set`, by what it holds
   alone, never by what was expanded before it. A warning is said once a cause, with its count and first places. An issue
   is said at the nearest addressed node: a use at its address, a use held in a slot at its holder's, one under an
   id-less node at its nearest addressed ancestor's; an issue inside an instance at the use outside every body that
