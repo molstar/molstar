@@ -193,6 +193,14 @@ describe('repr/codecs/msgpack', () => {
     expect(issue(encodeMsgPack({ kind: 'x', params: { $a: 1 } }))).toEqual(['repr.tree.value.reserved_key']);
     expect(issue(encodeMsgPack({ kind: 'X' }))).toEqual(['repr.tree.node.kind']);
     expect(issue(encodeMsgPack({ kind: 'x', other: 1 }))).toEqual(['repr.tree.node.shape']);
+    // an operator node with an id or children, by its kind, with args or without
+    expect(issue(encodeMsgPack({ kind: 'x', params: { t: { kind: '>', id: 'a' } } }))).toEqual([
+      'repr.tree.node.shape',
+    ]);
+    expect(issue(encodeMsgPack({ kind: '?', children: [{ kind: 'x' }] }))).toEqual(['repr.tree.node.shape']);
+    // one fault, one issue: the by-kind one, never also the args-based one
+    expect(issue(encodeMsgPack({ kind: '->', id: 'a', args: [1] }))).toEqual(['repr.tree.node.shape']);
+    expect(MsgPackCodec.decode(encodeMsgPack({ kind: '?', args: [] }))).toEqual({ node: { kind: '?' }, issues: [] });
   });
 
   it('reports a key given twice and a key that is not a string, with offset and path', () => {

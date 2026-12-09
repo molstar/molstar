@@ -12,6 +12,10 @@ normalization.
   the kind uses; documented, not acted on), `ordered` (its children's order is meaning: a reorder under it is a
   structural change class, [patches.md](patches.md) "Patches", Change classes; default false, children a set by id, so a
   reorder is `order` and rebuilds nothing).
+- **Operator kinds** a language reads in the tree it declares as kinds with `data` (`checkLanguage`: one without `data`,
+  or with `ids` other than `forbidden`, is `repr.schema.language.name`); an undeclared one in the tree is
+  `repr.schema.kind.unknown`, as an undeclared word is. Inside an address a form stays its resolver's, declared or not.
+  Why: a language says which expressions it reads, and checks their arity and types as any data form's.
 - **Param types**: `string`, `number`, `integer`, `boolean`, `list`, `record`, `map`, `union`, `node` (a slot, its
   language by id, resolved late), `ref` (an address word, or a bare id with `in`), `any`, the atom objects' and the
   delta:

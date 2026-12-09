@@ -58,8 +58,22 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   Why: an address of ids is a bare word with nothing to quote.
 - **`custom`** is extension data on any node: kept, hashed and encoded, never validated against the kind. Its columns
   are encoded tagged ([codecs.md](codecs.md) "Codecs"), so they come back typed with no language.
-- **Kinds** are words, optionally namespaced: `^([a-z][a-z0-9_-]*:)?[a-z][a-z0-9_-]*$` (`ext:track`). Why: extension
-  kinds stay apart from the language's and from each other's.
+- **Kinds** are words, optionally namespaced (`KindPattern`): `kind = [namespace ":"] word`,
+  `namespace = word ("." word)*`, `word = [a-z][a-z0-9_-]*` (`ext:track`, `org.project:track`); one `:`, the word after
+  it one word. Namespaces compare whole (`kindNamespace`): a kind is the language's own when its namespace is absent or
+  the language's id, any other is foreign (`a.b` and `a.b.c` alike); a language id outside the namespace grammar writes
+  its kinds bare. One pattern for node kinds in every codec, address form heads, remark types, a language's kinds and
+  the exposed step. Why: extension kinds stay apart from the language's and from each other's; a dot in the word would
+  make `a.b:c.d` read two ways; who may extend whom is the language's, the tree needs only "mine or not".
+- **Operator kinds** (`OperatorKinds`, `isOperatorKind`), a closed list: `=`, `!=`, `<`, `<=`, `>`, `>=`, `+`, `-`, `*`,
+  `/`, `->`, `?`. A node of one is a data form (args and params; no id, no children, no namespace), wherever a data form
+  may sit (a param, a list, a record, args, custom data, a slot, a child, the root; inside an address too), nested to
+  `MaxDepth`, read and printed by every codec with no language: a caller's data forms are joined with them, never
+  replace them. One with an id or children is `repr.tree.node.shape` in JSON, MessagePack and CBOR whether `args` is
+  there or not, and `assertPrintable` throws. An op's own node is never one: inserting or replacing with an operator
+  node is `repr.patch.op` (an inserted node needs an id), while a replacing node may hold one below it, as any data
+  form. What each means is the language's that reads it. Why: an expression is a value, and a closed list keeps every
+  reader's lexical rules fixed; no language adds to it.
 - **Reserved keys**: `kind`, `__proto__` and `$…` in params, custom data and records. `$` is the encodings' (JSON's
   tagged atoms and `$column`, the printing's `:$custom` and `:$column`).
 - **Readers are bounded** at `MaxDepth` (512) levels; trees built in code are hashed, printed and validated by
@@ -141,9 +155,10 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   where.
 - **Positional values** (a form's `args`) come before its keyword params, in order: an expression's operands,
   `(filter :test (> (prop b-factor) 60))`. Which forms take them is the language's that reads the form; the tree reads
-  and prints them. A positional value after a keyword is `repr.tree.address.form`. **Operator heads**: `OperatorKinds`
-  (`=`, `!=`, `<`, `<=`, `>`, `>=`) head a form beside a kind; never a node's kind in a tree (`KindPattern` is
-  unchanged). Why: a predicate nests deep and reads as a query language's.
+  and prints them. A positional value after a keyword is `repr.tree.address.form`. **Operator heads**: every operator
+  kind (The tree) heads a form beside a kind, as in a tree; the head token is read as the S-expression reader reads it
+  (codecs.md "Atoms' spelling"), so `(/(x) 1)` is a head that is an address, refused as a kind. Why: a predicate nests
+  deep and reads as a query language's, and an expression reads alike inside an address and in a tree.
 - **A numeric-looking key is a number**: `(chain :id 1)` compares the number 1 and never matches a string id `"1"`;
   quote it to match one, `(chain :id "1")`. The atoms' rule decides, not the param's type (a form is read without a
   language).

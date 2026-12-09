@@ -14,6 +14,7 @@ import {
   matchesAddress,
   type Named,
   type Node,
+  OperatorKinds,
   parseAddress,
   type Segment,
   type Selected,
@@ -357,6 +358,30 @@ describe('positional values and operator heads', () => {
   it('a positional value after a keyword, an unknown symbol head: refused with an offset', () => {
     expect(parseAddress('/(f :a 1 2)').issues.map((i) => [i.code, i.offset])).toEqual([['repr.tree.address.form', 9]]);
     expect(parseAddress('/(=> 1 2)').issues.map((i) => i.code)).toEqual(['repr.tree.node.kind']);
+  });
+
+  it('takes every operator as a head, a dotted head, and a form with params and a node arg, canonically', () => {
+    for (const op of OperatorKinds) {
+      const text = `/(f :test (${op} (prop x) -1))`;
+      expect(round(text)).toBe(text);
+      const test = (parseAddress(text).pattern!.segments[0] as Node).params!.test;
+      expect(test).toEqual({ kind: op, args: [{ kind: 'prop', args: ['x'] }, -1] });
+    }
+    // written out of order: printed with args first and keys sorted
+    expect(round('/a/(-> (b :k 1)  (c) :w 2 :v [1 2])')).toBe('/a/(-> (b :k 1) (c) :v [1 2] :w 2)');
+    expect(round('/(? )')).toBe('/(?)');
+    expect(round('/(/ /a /b)')).toBe('/(/ /a /b)');
+    expect(round('/(* 2 (+ 1 (- 3)))')).toBe('/(* 2 (+ 1 (- 3)))');
+    expect(round('/x/(org.tool:range :from 1)')).toBe('/x/(org.tool:range :from 1)');
+    expect(parseAddress('/(/ a b)').pattern!.segments[0]).toEqual({ kind: '/', args: ['a', 'b'] });
+    const built: Segment = { kind: '/', args: [{ kind: 'a.b:c', params: { k: 1 } }, 2] };
+    expect(printAddress([built])).toBe('/(/ (a.b:c :k 1) 2)');
+  });
+
+  it('reads the head token whole: a head that is an address is refused as a kind', () => {
+    for (const t of ['/(/(x) 1)', '/(/a 1)', '/(->x 1)', '/(a.:b)', '/(a:b.c 1)'])
+      expect(parseAddress(t).issues.map((i) => [i.code, i.offset])).toEqual([['repr.tree.node.kind', 2]]);
+    expect(() => printAddress([{ kind: '=>', args: [1] } as Segment])).toThrow();
   });
 
   it('every existing address reads and prints as before; a form with values selects no child', () => {

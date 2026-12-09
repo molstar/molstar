@@ -204,6 +204,14 @@ describe('repr/codecs/cbor', () => {
       ['repr.tree.value.shape', '/params/s'],
     ]);
     expect(seen(node({ kind: 'x', params: [undefined] }))).toEqual([['repr.tree.node.shape', '/params']]);
+    // an operator node with an id or children, by its kind, with args or without
+    expect(seen(node({ kind: 'x', params: { t: node({ kind: '>', id: 'a' }) } }))).toEqual([
+      ['repr.tree.node.shape', '/params/t/id'],
+    ]);
+    expect(seen(node({ kind: '?', children: [node({ kind: 'x' })] }))).toEqual([['repr.tree.node.shape', '/children']]);
+    // one fault, one issue: the by-kind one, never also the args-based one
+    expect(seen(node({ kind: '->', id: 'a', args: [1] }))).toEqual([['repr.tree.node.shape', '/id']]);
+    expect(CborCodec.decode(encodeCbor(node({ kind: '?', args: [] })))).toEqual({ node: { kind: '?' }, issues: [] });
   });
 
   it('refuses undefined (f7) as a value and under every node key, written as raw bytes', () => {
