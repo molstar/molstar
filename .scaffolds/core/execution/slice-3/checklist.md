@@ -21,6 +21,7 @@
 
 <!-- Last stage: measure, finalize -->
 - [ ] **the measurements** the plan's rows at full size against their budgets
+- [ ] **VALIDATORS** (strong) range-validators V1 in `util/assets-range.ts` and `util/internal/range-pages.ts`; tests; assets §10
 - [ ] the spec read whole against the designs; `designs-in-specs` with none pending (SPECREAD)
 - [ ] GATE: last (the workspace's quick and medium lanes, core's heavy lane, `tsc -b`, lint, format, the workspace check and every instance check)
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the gate;

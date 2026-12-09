@@ -160,3 +160,8 @@ block spent. MessagePack's columns, unaligned the same way, to `packages/core/TO
 Re-planned 2026-12-09: PLACES's two design amendments agreed (the authors: "Accept both"): child-places P4, remark-only
 edits of an id-less list merge per child when neither side changed the list; heads H2, an insert by index takes an
 operator node with no id and no children.
+
+Re-planned 2026-12-09: R19 (a range reader's validators, from the Meso* reading layer) placed in slice-3 as a small
+lane (the authors: "Small lane in slice-3"); [range-validators](../../design/range-validators.md) V1 agreed ("Agree
+V1"); lane VALIDATORS after SPECREAD and PERF, before the last gate.
+
