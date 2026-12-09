@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ref index (_spec/patches.md "Patches", Refs): it answers by address prefix behind `RefIndex`; this one is built
-// on plain maps, kept in chunks by node, and `derive` walks only what changed. A revision's index is cached per root,
-// language and options, or left pending; an apply's (`LiveRefs`) is derived across its ops. A relative ref's runs are
-// resolved against its holder (_spec/patches.md "Patches", Refs follow a move or a rename): in a revision's index at
-// the holder's address there; in an apply's, at the holder's address now, so they are kept apart, by the first ids of
-// their runs now: the revision's index's own until a move, then indexed again after each move (one walk of them, as a
-// move's rewrite is), so a query by prefix reads the refs under it, never all of them.
+// The ref index (_spec/patches.md "Patches", Refs are indexed): it answers by address prefix behind `RefIndex`; this
+// one is built on plain maps, kept in chunks by node, and `derive` walks only what changed. A revision's index is
+// cached per root, language and options, or left pending; an apply's (`LiveRefs`) is derived across its ops. A relative
+// ref's runs are resolved against its holder (_spec/patches.md "Patches", Refs follow a move or a rename): in a
+// revision's index at the holder's address there; in an apply's, at the holder's address now, so they are kept apart,
+// by the first ids of their runs now: the revision's index's own until a move, then indexed again after each move (one
+// walk of them, as a move's rewrite is), so a query by prefix reads the refs under it, never all of them.
 
 import { type Language, type ValidateOptions } from '../schema/index.js';
 import { type Address, type AddressPattern, type Node, own, type TreePath } from '../tree/index.js';
@@ -388,10 +388,10 @@ export interface LiveSite {
 }
 
 /**
- * The ref index of an apply, derived across its ops (_spec/patches.md "Patches", Refs): the old root's index (built
- * once, cached per revision) for what the ops left alone, and an overlay for each key an op wrote or a rewrite changed
- * and each node an op made, kept by the draft that holds it. A base site counts while its node is where the moves so
- * far put it, still the old root's, and its key untouched.
+ * The ref index of an apply, derived across its ops (_spec/patches.md "Patches", Refs are indexed): the old root's
+ * index (built once, cached per revision) for what the ops left alone, and an overlay for each key an op wrote or a
+ * rewrite changed and each node an op made, kept by the draft that holds it. A base site counts while its node is where
+ * the moves so far put it, still the old root's, and its key untouched.
  */
 export class LiveRefs implements WorkListener {
   private baseIndex?: MapRefIndex;
@@ -402,8 +402,8 @@ export class LiveRefs implements WorkListener {
   private readonly relatives = new Set<LiveSite>();
   /**
    * The relative refs by the first ids of their runs now, the old root's and the overlay's: built on the first query
-   * after a move (a move puts their holders elsewhere, and so their runs), kept by the overlay's changes until the next.
-   * Before any move the old root's are its index's own (their runs there are their runs now).
+   * after a move (a move puts their holders elsewhere, and so their runs), kept by the overlay's changes until the
+   * next. Before any move the old root's are its index's own (their runs there are their runs now).
    */
   private relativesNow?: {
     readonly moves: number;

@@ -12,7 +12,16 @@
 import { describe, expect, it } from 'vitest';
 import { address, type Issue, type Node, type Value } from '../../tree/index.js';
 import { typeFits } from '../definitions.js';
-import { checkLanguage, type Language, normalize, type ParamType, validate, validateChanges } from '../index.js';
+import { patchLanguage } from '../../patch.js';
+import {
+  checkLanguage,
+  defineLanguage,
+  type Language,
+  normalize,
+  type ParamType,
+  validate,
+  validateChanges,
+} from '../index.js';
 import { overrideLanguage } from '../ops.js';
 import { doc, hole, Lab, n, set, use } from './defs-fixtures.js';
 
@@ -307,6 +316,126 @@ describe('repr/schema: relative refs inside a body', () => {
     const outer = n('def', 'o', undefined, n('group', 'b', undefined, use('x', 'i', { with: { t: './y' } })));
     expect(codes(validate(Lab, doc([inner, outer])))).toEqual(['repr.schema.def.outward']);
     expect(codes(validate(Lab, doc([inner], use('u', 'i', { with: { t: '../defs' } }))))).toEqual([]);
+  });
+});
+
+describe('repr/schema: relative refs in content with no address, outside every body', () => {
+  const { definitions: _, ...plain } = Lab;
+  /** A data form of one untyped positional, under the root: no id, so no address. */
+  const Forms = defineLanguage({
+    id: 'forms',
+    version: '0.0.0',
+    root: 'doc',
+    doc: '',
+    kinds: {
+      doc: { doc: '', parents: [] },
+      f: { doc: '', parents: ['doc'], data: { args: [{ name: 'x', type: 'any', required: true, doc: '' }] } },
+    },
+  });
+
+  it('have no holder: a slot’s node, an id-less node’s own params, a data form’s args; with definitions or without', () => {
+    for (const lang of [Lab, plain]) {
+      const v = (host: Node) => at(validate(lang, n('doc', undefined, undefined, host)));
+      // an addressed holder: what it names is link integrity's, not validation's; so is an untyped value held there,
+      // a node in it included
+      expect(v(n('group', 'h', { target: address('./x'), any: [address('../x')] }))).toEqual([]);
+      expect(v(n('group', 'h', { any: [n('group', 'c', { target: address('./x') })] }))).toEqual([]);
+      expect(v(n('group', 'h', { look: n('group', 'c', { target: address('../x') }) }))).toEqual([
+        'repr.tree.address.relative children.0.params.look.params.target',
+      ]);
+      expect(v(n('group', 'h', { look: n('group', 'c', { any: [address('./x')] }) }))).toEqual([
+        'repr.tree.address.relative children.0.params.look.params.any.0',
+      ]);
+      expect(v(n('group', undefined, { target: address('./x') }))).toEqual([
+        'repr.schema.id.missing children.0',
+        'repr.tree.address.relative children.0.params.target',
+      ]);
+    }
+    const form: Node = { kind: 'f', args: [[address('./x')]] };
+    expect(at(validate(Forms, n('doc', undefined, undefined, form)))).toEqual([
+      'repr.tree.address.relative children.0.args.0.0',
+    ]);
+  });
+
+  it("have no holder in a use's override value either (the node the op writes has none)", () => {
+    const ov = doc(
+      [n('def', 'd', undefined, n('group', 'r'))],
+      n(
+        'group',
+        'h',
+        undefined,
+        use('u', 'd', {
+          set: set(
+            n('set', undefined, { at: address('.'), key: 'look', value: n('group', 'c', { target: address('./x') }) }),
+          ),
+        }),
+      ),
+    );
+    expect(at(validate(Lab, ov))).toEqual([
+      'repr.tree.address.relative children.1.children.0.params.set.children.0.params.value.params.target',
+    ]);
+  });
+
+  it('read a stored patch’s ops as content with a holder, in a copy of its language too', () => {
+    const PL = patchLanguage(plain);
+    const op = n('set', undefined, { at: '/h', key: 'look', value: n('group', 'c', { target: address('./x') }) });
+    const stored: Node = { kind: 'patch', children: [op] };
+    expect(at(validate(PL, stored))).toEqual([]);
+    expect(at(validate({ ...PL, kinds: { ...PL.kinds } }, stored))).toEqual([]);
+  });
+
+  it('read a value shared between a stored patch and plain content in each: the plain one is reported', () => {
+    const PL = patchLanguage(plain);
+    const shared = [address('./x')];
+    const Holder = defineLanguage({
+      id: 'holder',
+      version: '0.0.0',
+      root: 'doc',
+      doc: '',
+      kinds: {
+        doc: { doc: '', parents: [], params: { p: { type: 'node', language: PL.id, doc: '' } } },
+        group: {
+          doc: '',
+          parents: ['doc'],
+          params: { any: { type: 'any', doc: '' }, look: { type: 'node', language: 'holder', doc: '' } },
+        },
+      },
+    });
+    const stored: Node = { kind: 'patch', children: [n('set', undefined, { at: '/h', key: 'any', value: shared })] };
+    const t = n('doc', undefined, { p: stored }, n('group', 'h', { look: n('group', 'c', { any: shared }) }));
+    const languages = (id: string) => (id === PL.id ? PL : id === plain.id ? plain : undefined);
+    expect(at(validate(Holder, t, { languages }))).toEqual([
+      'repr.tree.address.relative children.0.params.look.params.any.0',
+    ]);
+  });
+
+  it('read a doubled untyped value once an object: its bottom read a few times, not 2^16', () => {
+    let reads = 0;
+    const bottom = new Proxy([address('./x')], {
+      get: (t, p, r) => {
+        if (p === '0') reads++;
+        return Reflect.get(t, p, r);
+      },
+    });
+    let x: Value = bottom as Value;
+    for (let i = 0; i < 16; i++) x = [x, x];
+    for (const lang of [Lab, plain]) {
+      reads = 0;
+      expect(at(validate(lang, n('doc', undefined, { any: x })))).toEqual([]);
+      expect(reads, lang.definitions ? 'with definitions' : 'without').toBeLessThan(10);
+    }
+  });
+
+  it('read a doubled untyped value once an object: 2^40 places validate at once', () => {
+    let x: Value = [1, address('./x')];
+    for (let i = 0; i < 40; i++) x = [x, x];
+    expect(at(validate(Lab, n('doc', undefined, { any: x })))).toEqual([]);
+    expect(at(validate(plain, n('doc', undefined, { any: x })))).toEqual([]);
+    // a default and an argument: read once an object, refused by the bound at once
+    const d = n('def', 'd', { params: { p: { type: 'any', default: x } } }, n('group', 'r', { any: hole('p') }));
+    expect(at(validate(Lab, doc([d], n('group', 'h', undefined, use('u', 'd', { with: { p: x } })))))).toEqual([
+      'repr.schema.def.nodes children.1.children.0',
+    ]);
   });
 });
 

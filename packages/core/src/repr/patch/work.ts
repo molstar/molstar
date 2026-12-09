@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ops at work (_spec/patches.md "Patches", Applying): a draft over the root, made of the nodes along the paths the
-// ops touch, each draft knowing where it came from (the old root's node and its address, or made by the patch). Every
-// op is checked whole before it changes anything, so a refused op leaves the draft as it was. `finalize` gives the new
-// root by structural sharing: an untouched subtree is the old object. The draft also gives the net `Changes` and
-// records each op's inverse against the state just before it.
+// The ops at work (_spec/patches.md "Patches", All or nothing): a draft over the root, made of the nodes along the
+// paths the ops touch, each draft knowing where it came from (the old root's node and its address, or made by the
+// patch). Every op is checked whole before it changes anything, so a refused op leaves the draft as it was. `finalize`
+// gives the new root by structural sharing: an untouched subtree is the old object. The draft also gives the net
+// `Changes` and records each op's inverse against the state just before it.
 
 import type { Changes, ParamChange, RemarkChange, Reordered } from '../schema/index.js';
 import {

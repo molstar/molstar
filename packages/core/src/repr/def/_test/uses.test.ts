@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The uses a def's edit reaches (_spec/definitions.md "Expansion", `usesOf`; _spec/patches.md "Patches", Change
-// classes): transitively through nested uses, chains and slots, bounded by `maxNesting`; change classes stay read from
-// `Changes` alone, at the def's address, and a holder maps them to the instances by `usesOf`. The expected lists are
-// written out by hand from the tree.
+// The uses a def's edit reaches (_spec/definitions.md "Expansion", The uses a def's edit reaches; _spec/patches.md
+// "Patches", Change classes): transitively through nested uses, chains and slots, bounded by `maxNesting`; change
+// classes stay read from `Changes` alone, at the def's address, and a holder maps them to the instances by `usesOf`.
+// The expected lists are written out by hand from the tree.
 
 import { describe, expect, it } from 'vitest';
 import { applyPatch, classifyChanges } from '../../patch.js';

@@ -21,9 +21,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 | `(:$sym a)`, `(:$q nan uM)`, `(:$addr "/a/b")`, `(:$bytes "AQI=")` | the atom                | the atom                       |
 
 - **The word rule**: a word `.`, `..`, `./…` or `../…` reads as `/a/b` does: a string under `strings`, an address atom
-  under `typed` (a symbol named `.` or `..` prints tagged) and in a plain `ref` slot; in a `string` or `symbol` slot `.`
-  and `..` are their text (schema.md). `.5` stays a number, `.x` a word, and a bare `.` or `..` in a form a word. Why: a
-  relative ref is written as an absolute one is; a blank insertion code is `.`.
+  under `typed` (a symbol named `.` or `..` prints tagged) and in a plain `ref` slot (in a `string` or `symbol` slot:
+  [schema.md](schema.md) "Schema", Slots read atoms by type). `.5` stays a number, `.x` a word, and a bare `.` or `..`
+  in a form a word. Why: a relative ref is written as an absolute one is.
 - **A decimal number** is a word JavaScript reads as one (`-1`, `1e5`, `.5`); a zero then a radix letter (`0x10`, `0b1`,
   `0o7`, the prefix in either case) is never a quantity. Why: residue labels and quantities need no quotes under
   `strings`, and no units table is needed to read them under either.
@@ -71,12 +71,11 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   and CBOR take no language and always tag it (`0x1d`, the block's address tag); so do archives (read back with no
   language). The tagged JSON and the binary spellings carry no dialect: the dialects are the text's.
 - **Plain by place, never by object**: JSON's encoder and the S-expression printer decide on their own walk, by the type
-  declared where a value stands (`plainAt`, a union read by its member for the value), so one object held at a declared
-  place and at an untyped one is written plain at the first and tagged at the second, as two copies would be. The
-  conformance suite holds every tree's printing equal to its copy with no object held twice. Why: expansion shares one
-  instance among the uses with equal keys, and a printing by object identity would depend on how a tree was built, never
-  on what it is. A stored text holding a shared object prints as its copy does; its hashes read the tree, never the
-  bytes.
+  declared where a value stands (a union read by its member for the value), so one object held at a declared place and
+  at an untyped one is written plain at the first and tagged at the second, as two copies would be. The conformance
+  suite holds every tree's printing equal to its copy with no object held twice. Why: expansion shares one instance
+  among the uses with equal keys, and a printing by object identity would depend on how a tree was built, never on what
+  it is. A stored text holding a shared object prints as its copy does; its hashes read the tree, never the bytes.
 - **JSON** (`codecs/json`): `{ kind, id?, params?, custom?, children?, args?, remarks? }`; atoms JSON lacks as
   `{ "$number": "NaN" | "Infinity" | "-Infinity" | "-0" }` and `{ "$bigint": "…" }`; the atom objects `{ "$sym": "a" }`,
   `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }` (relative text too: `"../a"`),

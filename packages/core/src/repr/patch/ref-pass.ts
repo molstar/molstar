@@ -4,18 +4,19 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The core's pass over refs (_spec/patches.md "Patches", Refs): a ref is an address atom anywhere (params, custom data,
-// `any`, lists, records, data forms' args, tables), with or without a language; and, with a language, an address
-// string in a value it types `ref` (not those with `in`), in params only, inside lists, records, maps, unions (by the
-// member validation would choose), tables, data forms' args and slots. A string anywhere else is never a ref. A stored
-// patch's slot is walked by its own rule: its `at` and `parent`, the refs in the nodes it embeds by the target
-// language, and a `set` value whose key the target language types as a ref in any kind that has it (by the language
-// alone, never by reading the spec), each resolved over a dry run of the step's earlier ops; a relative ref in an op's
-// value from the node the op writes (its target, or the embedded node and its descendants by their ids). A use's
-// overrides (`<language id>.override`) are walked as a stored patch's values and nodes, a relative ref there from the
-// node the op writes inside the instance (the use's address, then the op's ids: an address through the use); their
-// `at` and `parent` are no refs here (def-refs.ts reads them). With definitions, a ref past a use names through its
-// def's skeleton, and an address a def resolver answers names a node (_spec/patches.md "Patches", Link integrity).
+// The core's pass over refs (_spec/patches.md "Patches", Refs follow a move or a rename): a ref is an address atom
+// anywhere (params, custom data, `any`, lists, records, data forms' args, tables), with or without a language; and,
+// with a language, an address string in a value it types `ref` (not those with `in`), in params only, inside lists,
+// records, maps, unions (by the member validation would choose), tables, data forms' args and slots. A string anywhere
+// else is never a ref. A stored patch's slot is walked by its own rule: its `at` and `parent`, the refs in the nodes it
+// embeds by the target language, and a `set` value whose key the target language types as a ref in any kind that has it
+// (by the language alone, never by reading the spec), each resolved over a dry run of the step's earlier ops; a
+// relative ref in an op's value from the node the op writes (its target, or the embedded node and its descendants by
+// their ids). A use's overrides (`<language id>.override`) are walked as a stored patch's values and nodes, a relative
+// ref there from the node the op writes inside the instance (the use's address, then the op's ids: an address through
+// the use); their `at` and `parent` are no refs here (def-refs.ts reads them). With definitions, a ref past a use names
+// through its def's skeleton, and an address a def resolver answers names a node (_spec/patches.md "Patches", Link
+// integrity).
 
 import { type Fields, type KindSpec, type Language, type ParamType, type ValidateOptions } from '../schema/index.js';
 import {

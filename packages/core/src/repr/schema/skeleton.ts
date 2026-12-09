@@ -206,8 +206,9 @@ export class Skeletons {
 
   /**
    * Where a skeleton's origin is written (_spec/patches.md "Patches", Link integrity): `T` and its address in the tree
-   * for a node of a def the tree holds, `R` and the resolver's address and the path below it for a resolver's; undefined
-   * for a node an override embeds (no address: it is named through its op). Each def found is read once, on demand.
+   * for a node of a def the tree holds, `R` and the resolver's address and the path below it for a resolver's;
+   * undefined for a node an override embeds (no address: it is named through its op). Each def found is read once, on
+   * demand.
    */
   originAddress(origin: Node | undefined): string | undefined {
     if (!origin) return undefined;
@@ -309,8 +310,8 @@ export class Skeletons {
   }
 
   /**
-   * A written node's skeleton, uses placed as instances; `token` marks it inserted by that override. A use whose def has
-   * no body is unresolved where it sits, a leaf: the def holding it keeps its skeleton.
+   * A written node's skeleton, uses placed as instances; `token` marks it inserted by that override. A use whose def
+   * has no body is unresolved where it sits, a leaf: the def holding it keeps its skeleton.
    */
   build(n: Node, depth: { value: number }, token?: object, skip?: string): SkeletonNode | InstanceProblem {
     // (a lean frame: a tower of uses nests this MaxDepth deep)
@@ -350,9 +351,9 @@ export class Skeletons {
   }
 
   /**
-   * The values a value places (_spec/schema.md "Definitions", The instance skeleton): a node in it as `placed` counts
-   * it, a use as its instance, a list item or record field one and what it holds (`slots`: a record of slots, its fields
-   * not counted); up to one past the bound, or the problem of a use in it with no instance.
+   * The values a value places (_spec/schema.md "Definitions", Placed values are bounded): a node in it as `placed`
+   * counts it, a use as its instance, a list item or record field one and what it holds (`slots`: a record of slots,
+   * its fields not counted); up to one past the bound, or the problem of a use in it with no instance.
    */
   private slotSize(
     v: Value,
@@ -420,9 +421,9 @@ export class Skeletons {
   }
 
   /**
-   * The values placed at a skeleton (_spec/schema.md "Definitions", The instance skeleton): itself, its slots and its children's, a shared
-   * instance once at every place; computed by sums over the distinct nodes, never by materializing, and counting
-   * stops one past `maxNodes`.
+   * The values placed at a skeleton (_spec/schema.md "Definitions", Placed values are bounded): itself, its slots and
+   * its children's, a shared instance once at every place; computed by sums over the distinct nodes, never by
+   * materializing, and counting stops one past `maxNodes`.
    */
   placed(n: SkeletonNode): number {
     const known = this.sizes.get(n);
@@ -460,9 +461,9 @@ export class Skeletons {
   }
 
   /**
-   * A use's instance before its `set`: its def's skeleton under the use's id, its arguments' nodes and its own params and
-   * custom data in its slots (`useSlots`), its origin the use; a leaf when its def is found nowhere, or the problem of a
-   * def with no skeleton.
+   * A use's instance before its `set`: its def's skeleton under the use's id, its arguments' nodes and its own params
+   * and custom data in its slots (`useSlots`), its origin the use; a leaf when its def is found nowhere, or the problem
+   * of a def with no skeleton.
    */
   bare(
     use: Node,

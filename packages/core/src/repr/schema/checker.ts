@@ -32,10 +32,10 @@ import {
 } from '../tree/index.js';
 import { isRelativeWord, quantityText, readQuantity } from '../tree/atoms.js';
 import { isAddressAtom, isBytes, isQuantity, isSym, type Quantity } from '../tree/values.js';
-import type { DefResolver } from './definitions.js';
+import { addressValue, type DefResolver } from './definitions.js';
 import { type Code, SchemaIssues } from './issues.js';
 import type { ColumnSpec, DataSpec, Fields, KindSpec, Language, ParamType, TableSpec, UnitsHook } from './language.js';
-import { slotLanguage } from './ops.js';
+import { isPatchLanguage, slotLanguage } from './ops.js';
 import { columnHint, refHint, typeName } from './type-names.js';
 import { type Body, type DefsChecker, defsChecker } from './validate-defs.js';
 
@@ -121,6 +121,8 @@ export function checker(language: Language | undefined, options: ValidateOptions
   let body: Body | undefined;
   /** In a use's overrides' values: the instance's root (the use's address; undefined for a use with none). */
   let instance: { readonly root: readonly string[] | undefined } | undefined;
+  /** In a patch's ops (a patch language's node and what it embeds): a relative ref there is from the node an op writes. */
+  let inOps = false;
   const defsOf = new Map<Language, DefsChecker>();
   const defs = (lang: Language | undefined): DefsChecker | undefined => {
     if (!lang?.definitions) return undefined;
@@ -132,13 +134,16 @@ export function checker(language: Language | undefined, options: ValidateOptions
   function node(lang: Language, n: Node, parent: string | undefined, at: string[] | undefined) {
     const outer = address;
     const outerLang = current;
+    const outerOps = inOps;
     address = at;
     current = lang;
+    inOps ||= isPatchLanguage(lang);
     try {
       nodeIn(lang, n, parent);
     } finally {
       address = outer;
       current = outerLang;
+      inOps = outerOps;
     }
   }
 
@@ -235,8 +240,8 @@ export function checker(language: Language | undefined, options: ValidateOptions
   }
 
   /**
-   * `lang`: a node's params, where a key in a foreign namespace is an extension's, carried unchecked; `open`: the node is
-   * an extension's (`KindSpec.extensionParam`), so every undeclared param is.
+   * `lang`: a node's params, where a key in a foreign namespace is an extension's, carried unchecked; `open`: the node
+   * is an extension's (`KindSpec.extensionParam`), so every undeclared param is.
    */
   function fields(
     specs: Fields,
@@ -279,6 +284,8 @@ export function checker(language: Language | undefined, options: ValidateOptions
     switch (t.type) {
       case 'any':
         if (d) d.scan(v);
+        // an untyped value held at an address is link integrity's: only content with no address is read here
+        else if (!address && !inOps) holderScan(v);
         return true;
       case 'string':
       case 'symbol': {
@@ -540,8 +547,51 @@ export function checker(language: Language | undefined, options: ValidateOptions
     return ok;
   }
 
-  /** A ref's place: inside a body, a relative one stays in it (validate-defs.ts). */
-  const refPlace = (v: Value) => (!body && !instance) || (defs(current)?.relativeRef(v) ?? true);
+  /**
+   * A relative ref in content with no address has no holder (_spec/README.md "Addresses", Relative addresses): false,
+   * reported, when `v` is one; true otherwise.
+   */
+  const holderPlace = (v: Value) => {
+    if (address || inOps || addressValue(v)?.up === undefined) return true;
+    report('repr.tree.address.relative', 'A relative address in content with no address has no holder');
+    return false;
+  };
+
+  /**
+   * The relative atoms of an untyped value in content with no address (`holderPlace`), outside a patch's ops: none has
+   * a holder, a node's in the value included. Each object read once a validation (the context is the same wherever it
+   * is read: no address, no ops).
+   */
+  const unheld = new WeakSet<object>();
+  const holderScan = (v: Value) => {
+    if (v === null || typeof v !== 'object' || isColumn(v)) return;
+    if (isAddressAtom(v)) return void holderPlace(v);
+    if (isSym(v) || isQuantity(v) || isBytes(v) || unheld.has(v)) return;
+    unheld.add(v);
+    const step = (k: string | number, x: Value | undefined) => {
+      if (x === undefined) return;
+      path.push(k);
+      holderScan(x);
+      path.pop();
+    };
+    if (Array.isArray(v)) v.forEach((x, i) => step(i, x));
+    else if (isNode(v)) {
+      for (const where of ['params', 'args', 'children'] as const) {
+        const r = v[where];
+        if (!r) continue;
+        path.push(where);
+        if (Array.isArray(r)) r.forEach((x: Value, i: number) => step(i, x));
+        else for (const k of Object.keys(r)) step(k, (r as Record<string, Value>)[k]);
+        path.pop();
+      }
+    } else for (const k of Object.keys(v)) step(k, (v as Record<string, Value>)[k]);
+  };
+
+  /**
+   * A ref's place: in content with no address a relative one has no holder; inside a body, a relative one stays in it
+   * (validate-defs.ts).
+   */
+  const refPlace = (v: Value) => (!body && !instance ? holderPlace(v) : (defs(current)?.relativeRef(v) ?? true));
 
   /** A node's kind as a slot or a union reads it: a use's, its def root's (when found). */
   const kindOf = (v: Node, lang = current): string | undefined =>
@@ -567,6 +617,9 @@ export function checker(language: Language | undefined, options: ValidateOptions
     path,
     options,
     address: () => address,
+    /** Whether in a patch's ops (a patch language's node and what it embeds). */
+    inOps: () => inOps,
+    holderPlace,
     tree: () => tree,
     setTree: (root: Node | undefined) => {
       tree = root;
@@ -583,6 +636,18 @@ export function checker(language: Language | undefined, options: ValidateOptions
       }
     },
     current: () => current,
+    /** Runs `f` with a relative ref's place judged by its caller, never here (a use's `def`: by the use). */
+    ownPlace: (f: () => void) => {
+      const outer = { body, instance, inOps };
+      body = undefined;
+      instance = undefined;
+      inOps = true;
+      try {
+        f();
+      } finally {
+        ({ body, instance, inOps } = outer);
+      }
+    },
     /** The instance a use's overrides' values are in (a relative ref there stays inside it), or undefined. */
     instance: () => instance,
     inInstance: (root: readonly string[] | undefined, f: () => void) => {

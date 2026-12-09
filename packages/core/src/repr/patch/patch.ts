@@ -67,7 +67,10 @@ export interface ApplyOptions {
    * one, its address atoms still follow moves (a string is a ref only in a slot a language types).
    */
   readonly language?: Language;
-  /** The slots' languages and the units hook, as validation and normalization take them. */
+  /**
+   * The slots' languages, the units hook and the def resolver, as validation and normalization take them (ref
+   * following, link integrity and re-validation read the resolver too).
+   */
   readonly validate?: ValidateOptions;
   readonly validators?: readonly PatchValidator[];
   /** At most this many ops (default 10,000); a patch from `diff` is applied with `Infinity`. */

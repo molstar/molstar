@@ -4,14 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The patches' conformance suite (_spec/patches.md "Patches", Tests): cases as data, each with its options, and
-// `checkPatches`, which says how an `apply` breaks them. No test framework, as `repr/codec`'s suite: a language's own
-// test runs it with its own cases (a Seq spec's), and expects no failure. Every op and its inverse at the root, in the
-// middle and at the leaves; every refusal by code; normalization, refs following a move, rebinding and dangling refs
-// refused and allowed, a remove-then-insert passing link integrity, validation of what changed, and a stored patch;
-// address atoms in custom data and `any`, followed and judged with and without a language (`conformance-atoms.ts`). A
-// case with a language is written as text reads (an address string in a ref slot) and checked on the tree as read: its
-// root and expected root normalized, so its refs are address atoms.
+// The patches' conformance suite (_spec/patches.md "Patches", The conformance suite): cases as data, each with its
+// options, and `checkPatches`, which says how an `apply` breaks them. No test framework, as `repr/codec`'s suite: a
+// language's own test runs it with its own cases (a Seq spec's), and expects no failure. Every op and its inverse at
+// the root, in the middle and at the leaves; every refusal by code; normalization, refs following a move, rebinding and
+// dangling refs refused and allowed, a remove-then-insert passing link integrity, validation of what changed, and a
+// stored patch; address atoms in custom data and `any`, followed and judged with and without a language
+// (`conformance-atoms.ts`). A case with a language is written as text reads (an address string in a ref slot) and
+// checked on the tree as read: its root and expected root normalized, so its refs are address atoms.
 
 import { defineLanguage } from '../schema/check.js';
 import type { Language } from '../schema/language.js';
@@ -642,9 +642,9 @@ function patchCases(): PatchCase[] {
 export const PatchCases: readonly PatchCase[] = patchCases();
 
 /**
- * How `apply` breaks the cases (empty when it holds them all): a result other than expected, a root other than
- * expected (by revision: both hashes), issue codes other than expected, the caller's root changed, or an inverse that does not give
- * the root back when applied with what it needs.
+ * How `apply` breaks the cases (empty when it holds them all): a result other than expected, a root other than expected
+ * (by revision: both hashes), issue codes other than expected, the caller's root changed, or an inverse that does not
+ * give the root back when applied with what it needs.
  */
 export function checkPatches(
   apply: (root: Node, patch: Patch, options?: ApplyOptions) => PatchResult,

@@ -186,6 +186,30 @@ export function patchKinds(node: ParamType, override = false): Record<string, Ki
   };
 }
 
+const PatchShapes = new WeakMap<Language, boolean>();
+
+/**
+ * Whether a language is a patch language, by its shape (a copy of one is one too): its root `patch`, its kinds `patch`
+ * and the ops, each op under `patch` only. A relative ref in its ops' content resolves against the node the op writes,
+ * so it has a holder though the content has no address (_spec/README.md "Addresses", Relative addresses).
+ */
+export function isPatchLanguage(language: Language): boolean {
+  let known = PatchShapes.get(language);
+  if (known === undefined) {
+    const kinds = Object.keys(language.kinds);
+    known =
+      language.root === 'patch' &&
+      kinds.length === OpKinds.length + 1 &&
+      own(language.kinds, 'patch') !== undefined &&
+      OpKinds.every((k) => {
+        const spec = own(language.kinds, k);
+        return spec !== undefined && spec.parents.length === 1 && spec.parents[0] === 'patch';
+      });
+    PatchShapes.set(language, known);
+  }
+  return known;
+}
+
 /** The suffix of an override patch language's id. */
 export const OverrideSuffix = '.override';
 

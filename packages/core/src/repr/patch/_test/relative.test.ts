@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { applyPatch, merge3, patchFromNode } from '../../patch.js';
+import { Lab, n } from '../../schema/_test/defs-fixtures.js';
 import { address, type Node, type Value } from '../../tree/index.js';
 
 const leaf = (id: string, params?: Node['params']): Node => ({ kind: 'leaf', id, ...(params ? { params } : {}) });
@@ -98,5 +99,29 @@ describe("a stored patch's at and parent are from the root", () => {
       ['repr.patch.op', ['children', 1, 'params', 'parent'], true],
       ['repr.patch.op', ['children', 2, 'params', 'parent'], true],
     ]);
+  });
+});
+
+describe('a relative ref with no holder that a patch writes, with a language and without', () => {
+  const { definitions: _, ...plain } = Lab;
+  const root = n('doc', undefined, undefined, n('group', 'h'));
+  const codes = (r: { issues: readonly { code: string; severity: string }[] }) =>
+    r.issues.map((i) => `${i.code} ${i.severity}`);
+
+  it("a slot's node: refused by validation with a language, allowDangling or not; a dangling warning without", () => {
+    const op = { op: 'set', at: ['h'], key: 'look', value: n('group', 'c', { target: address('./x') }) } as const;
+    const withLanguage = applyPatch(root, { ops: [op] }, { language: plain, allowDangling: true });
+    expect(withLanguage.ok).toBe(false);
+    expect(codes(withLanguage)).toEqual(['repr.tree.address.relative error']);
+    const without = applyPatch(root, { ops: [op] }, { allowDangling: true });
+    expect(without.ok).toBe(true);
+    expect(codes(without)).toEqual(['repr.patch.dangling warning']);
+  });
+
+  it("an id-less node's own param: refused by validation with a language", () => {
+    const node = n('group', 'h', undefined, n('group', undefined, { target: address('./x') }));
+    const op = { op: 'replace', at: ['h'], node } as const;
+    const r = applyPatch(root, { ops: [op] }, { language: plain, allowDangling: true });
+    expect(codes(r)).toContain('repr.tree.address.relative error');
   });
 });

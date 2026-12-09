@@ -31,7 +31,7 @@ export const ChildIndexThreshold = 8;
 const ChildIndices = new WeakMap<readonly Node[], Map<string, number>>();
 
 /**
- * The position of the first child with `id`, or -1 (_spec/README.md "Addresses", the child index). Above
+ * The position of the first child with `id`, or -1 (_spec/README.md "Addresses", A lookup by id). Above
  * `ChildIndexThreshold` children, a native `Map` from id to position, built on the first lookup and cached per children
  * array: a path copy makes a new array, whose index is built again on its first lookup, O(fan-out) as the copy was.
  */
@@ -283,9 +283,10 @@ export interface Selection {
 
 /**
  * What a pattern names, with the addresses of the nodes (a relative one, as text or a pattern, is
- * `repr.tree.address.relative`: resolve it against its holder first): an id segment steps to the child with that id, a form to
- * every addressable child fitting it (or to its resolver's result), and `subtree` adds every addressable node below
- * each. All ids is a walk of O(depth × fan-out). The walk keeps one path stack; an address is copied per match only.
+ * `repr.tree.address.relative`: resolve it against its holder first): an id segment steps to the child with that id, a
+ * form to every addressable child fitting it (or to its resolver's result), and `subtree` adds every addressable node
+ * below each. All ids is a walk of O(depth × fan-out). The walk keeps one path stack; an address is copied per match
+ * only.
  */
 export function selectAddress(root: Node, address: AddressPattern | string, options: SelectOptions): Selection {
   let pattern: AddressPattern;
