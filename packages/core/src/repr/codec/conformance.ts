@@ -21,6 +21,7 @@ import {
   categoryFromCodes,
   hashNode,
   isColumn,
+  isNode,
   type Node,
   OperatorKinds,
   pathToPointer,
@@ -352,6 +353,7 @@ export function conformanceTrees(): readonly { readonly name: string; readonly n
     { name: 'a deep tree', node: deep(64) },
     { name: 'remarks at every anchor and place', node: remarked() },
     { name: 'one object at a declared and an untyped place', node: shared() },
+    { name: 'a column of every element type after content of an odd number of bytes', node: afterOdd() },
   ];
   return trees.map(({ name, node }) => ({ name, node: normalize(ConformanceLanguage, node) }));
 }
@@ -519,6 +521,38 @@ function unshared<T extends Value>(v: T): T {
   return out as T;
 }
 
+/**
+ * A column of every element type, each after a text of an odd number of bytes in a binary spelling (a head and an
+ * even length): where an unpadded column would start unaligned.
+ */
+function afterOdd(): Node {
+  return {
+    kind: 'doc',
+    params: {
+      any: [
+        'ab',
+        Int8Array.of(-1, 1),
+        '',
+        Uint8Array.of(1, 2, 3),
+        'abcd',
+        Int16Array.of(-2, 2),
+        'ab',
+        Uint16Array.of(1, 2, 3),
+        '',
+        Int32Array.of(-3, 3),
+        'abcdef',
+        Uint32Array.of(4, 5, 6),
+        'ab',
+        Float32Array.of(0.5, -1.5),
+        'abcd',
+        Float64Array.of(0.25, -2, 1e300),
+        '',
+        categoryColumn(['x', null, 'y']),
+      ],
+    },
+  };
+}
+
 function deep(depth: number): Node {
   let node: Node = { kind: 'item', id: 'leaf', params: { i32: [depth] } };
   for (let i = depth - 1; i >= 0; i--) node = { kind: 'item', id: `n${i}`, children: [node] };
@@ -532,7 +566,15 @@ export interface CheckCodecOptions {
    * reader that skips remarks (the S-expression's for people).
    */
   readonly remarks?: boolean;
+  /**
+   * Whether every typed column decodes as a view of an input that starts aligned to 8 (`buffer` its buffer): for a
+   * binary codec that writes its columns aligned. Not a float column holding a NaN (copied to make it canonical), nor on
+   * a big-endian host (swapped).
+   */
+  readonly views?: boolean;
 }
+
+const HostLittleEndian = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
 
 /**
  * How a codec breaks the guarantees on the conformance trees (none: it conforms): a decode issue, a tree that does
@@ -554,12 +596,18 @@ export function checkCodec<T extends string | Uint8Array>(codec: Codec<T>, optio
       failures.push(`${name}: encode threw (${String(e)})`);
       continue;
     }
-    const decoded = codec.decode(encoded, { dataForms });
+    // an input that starts aligned: a codec may give a view into a larger buffer
+    const input =
+      options.views && typeof encoded !== 'string' && encoded.byteOffset % 8 ? (encoded.slice() as T) : encoded;
+    const decoded = codec.decode(input, { dataForms });
     if (!decoded.node) {
       const why = decoded.issues.map((i) => `${i.code} at ${i.offset ?? pathToPointer(i.path ?? [])}`).join(', ');
       failures.push(`${name}: decode gave issues (${why})`);
       continue;
     }
+    if (options.views && HostLittleEndian && typeof input !== 'string')
+      for (const at of copiedColumns(decoded.node, input.buffer))
+        failures.push(`${name}: the column at ${at} is a copy, not a view of the input`);
     const back = normalize(ConformanceLanguage, decoded.node);
     if (!same(back, node)) failures.push(`${name}: the decoded tree is not the tree`);
     // a reader that skips remarks gives a tree that prints without them: its encoding is checked on the tree
@@ -570,6 +618,40 @@ export function checkCodec<T extends string | Uint8Array>(codec: Codec<T>, optio
       failures.push(`${name}: a tree holding one object at two places prints apart from its copy`);
   }
   return failures;
+}
+
+/** The pointers of the typed columns in `node` that are not views of `buffer`, but a float column holding a NaN. */
+function copiedColumns(node: Node, buffer: ArrayBufferLike): string[] {
+  const out: string[] = [];
+  const path: (string | number)[] = [];
+  const at = (key: string | number, v: unknown) => {
+    path.push(key);
+    visit(v);
+    path.pop();
+  };
+  const visit = (v: unknown): void => {
+    if (v === null || typeof v !== 'object' || isAtomObject(v)) return;
+    if (isColumn(v)) {
+      if (v instanceof CategoryColumn) return;
+      const nan = (v instanceof Float32Array || v instanceof Float64Array) && v.some(Number.isNaN);
+      if (!nan && v.buffer !== buffer) out.push(pathToPointer(path));
+      return;
+    }
+    if (Array.isArray(v)) v.forEach((x, i) => at(i, x));
+    else if (isNode(v)) {
+      for (const key of ['params', 'custom'] as const) if (v[key]) at(key, v[key]);
+      if (v.children) at('children', v.children);
+      if (v.args) at('args', v.args);
+      v.remarks?.forEach((r, i) => {
+        if (!r.data) return;
+        path.push('remarks', i);
+        at('data', r.data);
+        path.length -= 2;
+      });
+    } else for (const [k, x] of Object.entries(v)) at(k, x);
+  };
+  visit(node);
+  return out;
 }
 
 function sameOutput(a: string | Uint8Array, b: string | Uint8Array): boolean {

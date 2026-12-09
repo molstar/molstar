@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { decodeCbor } from '../../../../data/cbor/decode.js';
 import { CborSimple, CborTag, encodeCbor } from '../../../../data/cbor/encode.js';
-import { cborColumnEncoder } from '../../../../data/cbor/typed-arrays.js';
+import { cborColumnDecoder, cborColumnEncoder } from '../../../../data/cbor/typed-arrays.js';
 import { checkCodec, conformanceTrees } from '../../../codec/index.js';
 import {
   address,
@@ -34,10 +34,10 @@ const seen = (value: unknown) =>
   CborCodec.decode(encodeCbor(value)).issues.map((i) => [i.code, i.offset ?? pathToPointer(i.path ?? [])]);
 
 describe('repr/codecs/cbor', () => {
-  it('conforms to the codec interface, with and without the prefix, at another base', () => {
-    expect(checkCodec(CborCodec)).toEqual([]);
-    expect(checkCodec(cborCodec({ selfDescribe: false }))).toEqual([]);
-    expect(checkCodec(cborCodec({ tagBase: 1000 }))).toEqual([]);
+  it('conforms to the codec interface, every typed column a view, with and without the prefix, at another base', () => {
+    expect(checkCodec(CborCodec, { views: true })).toEqual([]);
+    expect(checkCodec(cborCodec({ selfDescribe: false }), { views: true })).toEqual([]);
+    expect(checkCodec(cborCodec({ tagBase: 1000 }), { views: true })).toEqual([]);
   });
 
   it('is json(x) through CBOR on every conformance tree: json(cbor(x)) is json(x), by revision too', () => {
@@ -274,6 +274,22 @@ describe('repr/codecs/cbor', () => {
         expect(host).toEqual(before);
         expect((out.params!.c as Float64Array).buffer === host.buffer, `shift ${shift}`).toBe(aligned);
       }
+    }
+  });
+
+  it("writes a category's codes aligned inside its tag, after text of every length 0-7", () => {
+    for (let n = 0; n < 8; n++) {
+      const encoded = CborCodec.encode({
+        kind: 'x',
+        params: { a: 'a'.repeat(n), c: categoryColumn(['p', null, 'q']) },
+      });
+      const plain = decodeCbor(encoded, { tags: cborColumnDecoder }) as CborTag;
+      const category = (plain.value as { params: { c: CborTag } }).params.c;
+      expect(category.tag).toBe(B + CborTreeTag.category);
+      const codes = (category.value as [string[], Int32Array])[1];
+      expect(codes).toBeInstanceOf(Int32Array);
+      expect(codes.buffer === encoded.buffer, `after ${n}`).toBe(true);
+      expect(Array.from(codes)).toEqual([0, -1, 1]);
     }
   });
 

@@ -11,8 +11,9 @@
 // and -0 as half floats, a bigint as a bignum (tags 2, 3), bytes as a byte string, a typed column as RFC 8746's
 // little-endian typed-array tags. What CBOR lacks is a block of eight tags from `tagBase`: the node, a symbol (its
 // name), a quantity (`[value, unit]`), an address (its canonical text), a category column (`[dict, codes]`, codes an
-// int32 typed array); three spare. The encoder writes a column's bytes where they are; the decoder gives a view into
-// its input where the payload is aligned, else one copy, and never writes its input.
+// int32 typed array); three spare. The encoder writes a column's bytes where they are, each typed column and a
+// category's codes padded by nested self-describe tags to start aligned to its element size; the decoder gives a view
+// into its input where the payload is aligned, else one copy, and never writes its input.
 
 import type { Codec, DecodeOptions, Decoded } from '../../codec/index.js';
 import { readRemarks, remarkToPlain } from '../../codec/remarks.js';
@@ -155,6 +156,7 @@ class Encoder {
     return new CborTag(this.base + CborTreeTag.quantity, [value.value, value.unit]);
   }
 
+  /** Aligned to its element size (a category's codes too), so an aligned input reads it in place. */
   column(column: Column): CborTag | CborAligned {
     canonicalColumn(column);
     if (column instanceof CategoryColumn)
