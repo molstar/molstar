@@ -67,11 +67,13 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
   make `a.b:c.d` read two ways; who may extend whom is the language's, the tree needs only "mine or not".
 - **Operator kinds** (`OperatorKinds`, `isOperatorKind`), a closed list: `=`, `!=`, `<`, `<=`, `>`, `>=`, `+`, `-`, `*`,
   `/`, `->`, `?`. A node of one is a data form (args and params; no id, no children, no namespace), wherever a data form
-  may sit (a param, a list, a record, args, custom data, a slot; inside an address too), read and printed by every codec
-  with no language: a caller's data forms are joined with them, never replace them. One with an id or children is
-  `repr.tree.node.shape` in JSON, MessagePack and CBOR whether `args` is there or not, and `assertPrintable` throws; a
-  patch never inserts or replaces with one (`repr.patch.op`). What each means is the language's that reads it. Why: an
-  expression is a value, and a closed list keeps every reader's lexical rules fixed; no language adds to it.
+  may sit (a param, a list, a record, args, custom data, a slot, a child, the root; inside an address too), nested to
+  `MaxDepth`, read and printed by every codec with no language: a caller's data forms are joined with them, never
+  replace them. One with an id or children is `repr.tree.node.shape` in JSON, MessagePack and CBOR whether `args` is
+  there or not, and `assertPrintable` throws. An op's own node is never one: inserting or replacing with an operator
+  node is `repr.patch.op` (an inserted node needs an id), while a replacing node may hold one below it, as any data
+  form. What each means is the language's that reads it. Why: an expression is a value, and a closed list keeps every
+  reader's lexical rules fixed; no language adds to it.
 - **Reserved keys**: `kind`, `__proto__` and `$…` in params, custom data and records. `$` is the encodings' (JSON's
   tagged atoms and `$column`, the printing's `:$custom` and `:$column`).
 - **Readers are bounded** at `MaxDepth` (512) levels; trees built in code are hashed, printed and validated by

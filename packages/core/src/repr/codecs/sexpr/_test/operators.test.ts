@@ -49,6 +49,20 @@ describe('repr/codecs/sexpr: operator forms', () => {
     expect(read('(?)', 'strings')).toEqual({ kind: '?' });
   });
 
+  it('reads an operator form as a child and as the root, in both dialects', () => {
+    for (const atoms of both) {
+      const word = (w: string) => (atoms === 'typed' ? sym(w) : w);
+      expect(parseSexpr('(doc (> a b) (item x))', { atoms }).node).toEqual({
+        kind: 'doc',
+        children: [
+          { kind: '>', args: [word('a'), word('b')] },
+          { kind: 'item', id: 'x' },
+        ],
+      });
+      expect(parseSexpr('(?)', { atoms }).node).toEqual({ kind: '?' });
+    }
+  });
+
   it("joins the caller's data forms with the operators, never replacing them", () => {
     const dataForms = new Set(['expr']);
     expect(read('(> (expr x) 60)', 'strings', dataForms)).toEqual({

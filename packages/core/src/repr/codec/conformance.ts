@@ -224,6 +224,11 @@ export function conformanceTrees(): readonly { readonly name: string; readonly n
     },
     { name: 'operator forms, read with no language', node: operators() },
     {
+      name: 'operator forms as children',
+      node: { kind: 'doc', children: [{ kind: '>', args: [1, 2] }, { kind: 'item', id: 'a' }, { kind: '?' }] },
+    },
+    { name: 'an operator form as the root', node: { kind: '?' } },
+    {
       name: 'typed columns of every element type',
       node: {
         kind: 'doc',

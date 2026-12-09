@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { parseSexpr, printSexpr } from '../../codecs/sexpr/index.js';
-import { applyPatch, type Patch, type PatchResult, patchFromNode, patchToNode } from '../../patch.js';
+import { applyPatch, diff, type Patch, type PatchResult, patchFromNode, patchToNode } from '../../patch.js';
 import { hashNode, type Node } from '../../tree/index.js';
 import { checkPatches, type PatchCase, PatchCases, PatchConformanceLanguage } from '../conformance.js';
 
@@ -60,6 +60,27 @@ describe('repr/patch: operator forms', () => {
         ops: [{ op: 'replace', at: ['a'], node: { kind: '=', id: 'a', args: [1] } }],
       }),
       no('the root replaced by an operator node', { ops: [{ op: 'replace', at: [], node: { kind: '?' } }] }),
+    ];
+    expect(checkPatches(applyPatch, cases)).toEqual([]);
+  });
+
+  it('replaces with a node holding an operator child, and diffs to such a tree; both invert', () => {
+    const holding: Node = {
+      kind: 'box',
+      id: 'a',
+      params: { label: 'A' },
+      children: [{ kind: '>', args: [1, 2] }, { kind: '?' }],
+    };
+    const to: Node = { kind: 'doc', children: [holding] };
+    const cases: PatchCase[] = [
+      {
+        name: 'a replace whose node holds operator children',
+        root,
+        patch: { ops: [{ op: 'replace', at: ['a'], node: holding }] },
+        expect: { ok: true, root: to },
+      },
+      { name: 'the diff to such a tree', root, patch: diff(root, to), expect: { ok: true, root: to } },
+      { name: 'the diff back from it', root: to, patch: diff(to, root), expect: { ok: true, root } },
     ];
     expect(checkPatches(applyPatch, cases)).toEqual([]);
   });
