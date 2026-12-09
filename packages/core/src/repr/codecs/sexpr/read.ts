@@ -11,7 +11,7 @@
 import { CodecIssues, type Decoded } from '../../codec/codec.js';
 import { addressAtomOf, readTaggedAtom, type TaggedItem } from '../../tree/address.js';
 import { isDelimiterCode, TaggedAtomKeys } from '../../tree/atoms.js';
-import { isSym } from '../../tree/values.js';
+import { isQuantity, isSym } from '../../tree/values.js';
 import { AtKey } from './remarks.js';
 import {
   addressWordEnd,
@@ -198,7 +198,8 @@ function read(
       }
       const atom = readWord(raw, atoms);
       if (atom === undefined) return fail('Not a word', from, 'quote it for a string');
-      const word = atoms === 'strings' ? typeof atom === 'string' : typeof readWord(raw) === 'string';
+      // written bare: a string under `strings`; under `typed` the same words read as a symbol or a quantity
+      const word = atoms === 'strings' ? typeof atom === 'string' : isSym(atom) || isQuantity(atom);
       push({ t: 'atom', value: atom, word, text: raw, start: from });
     }
   }
