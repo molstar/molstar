@@ -7,7 +7,7 @@
 <!-- Stage 1: the blocking needs -->
 - [x] **HEADS** (strong) dotted namespaces and operator data forms: the pattern, the closed list, every codec and the address reader, the language check, conformance cases, the spec (merge 6c8e55fc6)
 - [x] **RECORDS** (strong, beside HEADS) the record kind read at `parameters`, `with` and `exposes` by every pass; definitions conformance cases in both spellings; the spec (merge b83471511)
-- [ ] GATE 1: the checks at every merge; both reviews closed; the spec read against H1, H2 and G1 by a fresh agent, its fixes a lane of their own; the three needs reported with the branch and commits
+- [x] GATE 1: the checks at every merge; both reviews closed; the spec read against H1, H2 and G1 by a fresh agent, its fixes a lane of their own; the three needs reported with the branch and commits (2026-12-09, merge 891f4115d: quick 19,228, medium 1,098, `repr` heavy 48, every check exit 0)
 
 <!-- Stage 2: child places -->
 - [ ] **PLACES** (strong) insert, remove and move by index; `diff` among id-less children, bounded; the classes; `merge3`'s child list as one key; conformance cases and the laws' generators; the spec
