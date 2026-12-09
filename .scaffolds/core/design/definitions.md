@@ -78,8 +78,8 @@ patches edit only what is written (R10, R11).
   def is found nowhere (the tree holds none and no resolver answers) is `repr.schema.def.unresolved`, a warning: its
   parent rule, params and arguments are not checked; its `set`'s shape, holes and outward refs are. A param the
   chain's roots write is not required of the use. A def that only reaches a cycle is said once, at a use outside every
-  body. Validation counts each def's and each use's placed values (as `expand` counts them, D4) against `maxNodes`:
-  past it is `repr.schema.def.nodes`, an error; the whole derived tree is `expand`'s to bound.
+  body. Validation counts each def's and each use's placed values against `maxNodes` (a use's arguments once, at the
+  use, where they land being `expand`'s to count): past it is `repr.schema.def.nodes`, an error; the whole derived tree is `expand`'s to bound.
 - **The instance skeleton** (internal, `repr/schema`): a def's body as written, its chain followed, its inner uses'
   `set`s dry-run over ids (inserts, removes, moves, renames), holes left unfilled. `schema` declares the ops' shapes
   (the patch language's kinds as data) and an ids-only reader of the patch tree; `patch` re-exports them and builds on
@@ -189,22 +189,24 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
   exposed step names a descendant no written id path reaches: `Expansion.exposed` maps each such ref, by its resolved
   absolute text, to the instance's id path. A ref inside a body holds no exposed step (`repr.schema.def.outward`), so
   the table covers outside refs only. `expand` never rewrites a ref: the derived tree keeps refs as written, and the table maps them.
-- **A `set` applied**: op by op, through a skip mode of the patch work: an op whose target is gone from the body is
-  `repr.def.set`, a warning, and skipped; no validation or link integrity runs (`repr.def.ref` covers the refs).
+- **A `set` applied**: op by op, through a skip mode of the patch work: an op whose target is gone from the body, off the
+  surface, unreadable or refused by the patch work is `repr.def.set`, a warning, and skipped; no validation or link integrity runs (`repr.def.ref` covers the refs).
 - **Bounded**, as each instance is built and before its arguments are keyed: nested uses to `maxNesting`
-  (`repr.def.nesting`); the **placed values** (what a caller walks: each node, list item and record field, a shared
-  instance counted at every place, a node in a slot and an id-less node too) to `maxNodes` (`repr.def.nodes`), computed
-  by multiplying per-key sizes along the uses. An argument is counted before it is hashed, so hashing never walks past
+  (`repr.def.nesting`); the **placed values** (what a caller walks: each node, list item and record field, custom data and a data form's args among them,
+  remarks not; a shared instance counted at every place, a node in a slot and an id-less node too) to `maxNodes`
+  (`repr.def.nodes`), summed over the distinct objects, each read once. A use's arguments are bounded on their own
+  at the use, so one past the bound is refused even where no hole reads it. An argument is counted before it is hashed, so hashing never walks past
   the bound; a wide list or record trips it as many nodes do, since a caller walks either; a derived depth past `MaxDepth` (512)
   `repr.def.depth`; a cycle of definitions `repr.def.cycle`. Both bounds are options of each call, with a default the
   language sets, never a codec's. Past either, or on a cycle, the issues and no derived tree, never a truncation
   (§bounded-work). Distinct nodes are not bounded apart: they are never more than the placed values.
 - **The expanded hash**, a cache key only, never stored or pinned: H(the def's revision as written, the expanded hashes
-  of the defs its uses name, in the order of those uses' addresses), a Merkle combination costing O(defs + uses). By
+  of the defs its uses name, in its body then in its parameters' defaults, in the order written), a Merkle combination costing O(defs + uses). By
   revision, so a remark-only edit of a def is served fresh. A resolver's hash is opaque and namespaced apart, so it
   never equals a key computed from the tree.
 - **Shared**: an instance is keyed by the def's expanded hash, the arguments' hashes (a ref argument by its resolved
-  absolute address) and the overrides' hash (its `set`). Two uses with equal keys share one instance below its root;
+  absolute address) and the overrides' hash (its `set`), the arguments and the `set` each with the expanded hashes of
+  the defs the uses inside them name, so an edit of such a def never serves a stale instance. Two uses with equal keys share one instance below its root;
   an instance keeps its refs as written (they stay inside the body, D2), so its key is independent of where it sits.
 - **The cache** (`ExpandCache`, the caller's): keyed by the language's id and version; each entry keeps its nesting
   depth and placed size, checked against the call's bounds on a hit; two generations, so what the last call hit
@@ -212,7 +214,7 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
   walked once.
 - **Severities**: past a bound (`repr.def.nesting`, `repr.def.nodes`, `repr.def.depth`) and a cycle (`repr.def.cycle`)
   are errors and drop the root; every other issue of `expand` is a warning that keeps it: a use whose def is found
-  nowhere (`repr.def.unresolved`, the use kept as written), a `set` op whose target is gone (`repr.def.set`, the op
+  nowhere or has no body root (`repr.def.unresolved`, the use kept as written), a `set` op whose target is gone (`repr.def.set`, the op
   skipped), a ref inside an instance that dangles or leaves it (`repr.def.ref`, kept as written).
 - **`usesOf`** wraps the transitive walk (D1): the uses a def's edit reaches, through chains and nested exposed paths;
   a use in a slot by its holder's address.
@@ -294,8 +296,8 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
   pin it: a tree built with shared objects and the same tree built without print alike.
 - **Why**: `expand` shares one instance among the uses with equal keys, and a holder prints or stores what it built;
   a printing by object identity would depend on how a tree is built, never on what it is.
-- **Stored texts**: a stored text holding a shared object prints other bytes; its hashes stay (they read the tree,
-  never the bytes).
+- **Stored texts**: a stored text holding a shared object prints as its copy does; its hashes read the tree, never
+  the bytes.
 - **The walk** is each encoder's own: JSON's encoder its walk, the S-expression the declared-order printer's. The
   identity map (`declaredColumnPlaces`, `ColumnPlaces`) is no codec's input and leaves `repr/schema`.
 
