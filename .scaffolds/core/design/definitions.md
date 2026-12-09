@@ -195,7 +195,10 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
   (`repr.def.nesting`); the **placed values** (what a caller walks: each node, list item and record field, custom data and a data form's args among them,
   remarks not; a shared instance counted at every place, a node in a slot and an id-less node too) to `maxNodes`
   (`repr.def.nodes`), summed over the distinct objects, each read once. A use's arguments are bounded on their own
-  at the use, so one past the bound is refused even where no hole reads it. An argument is counted before it is hashed, so hashing never walks past
+  at the use, so one past the bound is refused even where no hole reads it; a use's `set` too, before it is keyed. A
+  value held at many places is read once an object (counted, keyed, filled, normalized, placed), so 2^n places cost
+  its n distinct objects; a use's `set` (keyed by revision, applied by the patch work) and a def as written (hashed by
+  revision) are read by place, each after it is counted, so never past the bound. An argument is counted before it is hashed, so hashing never walks past
   the bound; a wide list or record trips it as many nodes do, since a caller walks either; a derived depth past `MaxDepth` (512)
   `repr.def.depth`; a cycle of definitions `repr.def.cycle`. Both bounds are options of each call, with a default the
   language sets, never a codec's. Past either, or on a cycle, the issues and no derived tree, never a truncation
@@ -215,9 +218,11 @@ export function usesOf(language: Language, root: Node, def: Address, options?: E
 - **Severities**: past a bound (`repr.def.nesting`, `repr.def.nodes`, `repr.def.depth`) and a cycle (`repr.def.cycle`)
   are errors and drop the root; every other issue of `expand` is a warning that keeps it: a use whose def is found
   nowhere or has no body root (`repr.def.unresolved`, the use kept as written), a `set` op whose target is gone (`repr.def.set`, the op
-  skipped), a ref inside an instance that dangles or leaves it (`repr.def.ref`, kept as written).
+  skipped), a ref inside an instance that dangles or leaves it (`repr.def.ref`, kept as written). An issue is said at
+  the nearest addressed node: a use held in a slot at its holder's address, a node under an id-less one at its nearest
+  addressed ancestor's, an issue inside an instance at the use outside every body that places it.
 - **`usesOf`** wraps the transitive walk (D1): the uses a def's edit reaches, through chains and nested exposed paths;
-  a use in a slot by its holder's address.
+  a use in a slot by its holder's address, one under an id-less node by its nearest addressed ancestor's.
 
 ### D5 Overrides, the surface, exposed names and integrity
 

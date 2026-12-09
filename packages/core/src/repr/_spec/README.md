@@ -247,11 +247,14 @@ needs no language and the tree needs no codec. `@molstar/io` re-exports MessageP
   form, and an exposed step ending an address. Expansion: holes, defaults, chains, overrides inner to outer, a use's
   params and custom data over the root's, sharing, the cache's hits and rebuilds, the exposed table, every issue by
   code; each value bound at its exact edge (a wide list or record alone); and `expand` against an oracle that copies
-  every use, as a seeded property.
+  every use, as a seeded property; validation's and expansion's counts equal at the bound in every shape; each value
+  read once an object (a call count or object identity per memo, a 40-times doubling refused at once); issues at the
+  nearest addressed node; and the module layers' one-way imports.
 - **Medium**: the float sweeps whole, the change classes' oracle over 600 seeds and the skeleton's dry run over 30000,
   integrity through uses over 6000, expansion against its oracle at 100× its quick seeds. Why: coverage a PR checks,
   past a second.
 - **Heavy**: wall-clock bounds and scale: MessagePack and CBOR decode throughput, `hashNode` and `diff` of 10^5-node
   trees, `set-rows` into a 10^7-row column (one copy and one hash counted), the ref index's and classes' bounds, the
-  long fuzz; expansion: a doubling of uses and of an argument to 2^24 places costing their distinct objects, 1000 uses
-  linear in the distinct instances, and an edit rebuilding only the instances it reaches.
+  long fuzz; expansion: a doubling of uses and of an argument to 2^24 places, and of a node argument in node slots to
+  2^20, costing their distinct objects, 1000 uses linear in the distinct instances, and an edit rebuilding only the
+  instances it reaches.

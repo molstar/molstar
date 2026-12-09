@@ -14,11 +14,11 @@
 - [x] **SPLIT-SPEC** (strong) `repr`'s spec (799 lines) split by area into files under 800 lines, no rule changed; the designs' `In the specs` pointers and `designs-in-specs.json` follow (merge of ce4623011)
 - [x] **DEFS-SCHEMA** (strong) the hole and exposed forms, `DefinitionsSpec`, validation of defs and uses, the instance skeleton, the transitive uses, the ops' shapes in `schema` (merge of 9ebe65e7b)
 - [x] **DEFS-INTEGRITY** (strong, after DEFS-SCHEMA) the override patch language, the ref index's name and use sites, link integrity through uses, re-validation of uses (transitive), merge and diff over a `set` (merge of d4ce4a44a)
-- [x] **EXPAND** (strong, after DEFS-INTEGRITY) `expand`: substitution, overrides inner to outer, bounds, cycles, shared instances, change classes mapped to uses
-- [ ] GATE 2
+- [x] **EXPAND** (strong, after DEFS-INTEGRITY) `expand`: substitution, overrides inner to outer, bounds, cycles, shared instances, change classes mapped to uses (merge of 7c5374ff7)
+- [x] GATE 2 (2026-12-09, merge of 6279e98c8): the checks at every merge; EXPAND's review closed; the spec read against D4 and D6 by a fresh agent (B6), the code and spec made true (GATE2, reviewed), the design's stale lines fixed (a36ca94bd)
 
 <!-- Last stage: measure, finalize -->
-- [ ] **the measurements** the plan's rows at full size against their budgets
+- [x] **the measurements** the plan's rows at full size against their budgets (every row within budget; findings)
 - [ ] the spec read whole against the design; `designs-in-specs` with none pending
 - [ ] GATE: last
 - [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the gate;
