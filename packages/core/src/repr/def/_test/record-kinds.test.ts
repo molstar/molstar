@@ -18,6 +18,7 @@ import { expand, expandCache } from '../index.js';
 const codes = (e: { issues: readonly { code: string; severity: string }[] }) =>
   e.issues.map((i) => `${i.code} ${i.severity}`);
 const tree = (defs: readonly Node[], ...rest: Node[]) => normalize(RecLab, doc(defs, ...rest));
+const atPath = (root: Node | undefined, path: string) => resolveAddress(root!, path.split('/').filter(Boolean));
 const bound = (maxNodes: number): Language =>
   defineLanguage({ ...RecLab, definitions: { ...RecLab.definitions, maxNodes } });
 
@@ -223,5 +224,71 @@ describe('repr/def: expansion reads a record-kind node as the record of its para
     const k = edge(say({ s: 2, z: x }));
     expect(k).toBe(8);
     expect(edge(say(fields({ s: 2, z: x })))).toBe(k);
+  });
+});
+
+describe('repr/def: a record-kind node held at many places, read once an object', () => {
+  /**
+   * `k` defs, each using the one before twice with one shared arguments value `w`, and declaring one shared parameters
+   * value `p`: the arguments land at 2^k places, the parameters are held by k + 1 defs.
+   */
+  const doubling = (k: number, w: Value, p: Value) => {
+    const defs: Node[] = [n('def', 'd0', { params: p as never }, n('group', 'r', { any: hole('x') }))];
+    for (let i = 1; i <= k; i++)
+      defs.push(
+        n(
+          'def',
+          `d${i}`,
+          { params: p as never },
+          n('group', 'r', undefined, use('a', `d${i - 1}`, { with: w }), use('b', `d${i - 1}`, { with: w })),
+        ),
+      );
+    return tree(defs, n('group', 'host', undefined, use('u', `d${k}`, { with: w })));
+  };
+  const P = { x: { type: 'list', of: { type: 'number' } } };
+  const list = [1, 2, 3];
+
+  it('places, validates and keys alike in both spellings, at the same edge', () => {
+    const a = doubling(4, { x: list }, P);
+    const b = doubling(4, fields({ x: list }), fields({ x: fields({ type: 'list', of: fields({ type: 'number' }) }) }));
+    const ea = expand(RecLab, a);
+    const eb = expand(RecLab, b);
+    expect(codes(ea)).toEqual([]);
+    expect(eb.nodes).toBe(ea.nodes);
+    for (const t of [a, b]) {
+      expect(codes(expand(RecLab, t, { maxNodes: ea.nodes - 1 }))).toEqual(['repr.def.nodes error']);
+      // one instance a key: the two uses of a level share it below its root
+      const e = expand(RecLab, t);
+      expect(atPath(e.root, '/host/u/a')!.children).toBe(atPath(e.root, '/host/u/b')!.children);
+    }
+    const clean = (t: Node) => (k: number) => !validate(bound(k), t).some((i) => i.code === 'repr.schema.def.nodes');
+    expect(edge(clean(b))).toBe(edge(clean(a)));
+  });
+
+  it('reads the shared arguments and parameters by written place, never at each of 2^k placed ones', () => {
+    let reads = 0;
+    const counted = <T extends object>(o: T): T =>
+      new Proxy(o, {
+        get: (t, k, r) => {
+          if (k === 'x') reads++;
+          return Reflect.get(t, k, r);
+        },
+      });
+    const w = { kind: 'fields', params: counted({ x: list }) } as Node;
+    const p = {
+      kind: 'fields',
+      params: counted({ x: fields({ type: 'list', of: fields({ type: 'number' }) }) }),
+    } as Node;
+    const run = (k: number) => {
+      reads = 0;
+      const t = doubling(k, w, p);
+      expect(codes(expand(RecLab, t, { maxNesting: 64, maxNodes: 1000 }))).toEqual(['repr.def.nodes error']);
+      expect(validate(bound(1000), t).map((i) => i.code)).toContain('repr.schema.def.nodes');
+      return reads;
+    };
+    // the reads grow with the written uses and defs (k a level), never with the 2^k places
+    const r20 = run(20);
+    const r40 = run(40);
+    expect(r40).toBeLessThan(2 * r20 + 100);
   });
 });
