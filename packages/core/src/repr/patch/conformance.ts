@@ -20,6 +20,7 @@ import { CategoryColumn, isColumn, type Node, revisionOf, type Value } from '../
 import { isAtomObject } from '../tree/values.js';
 import { patchLanguage, patchToNode } from './language.js';
 import { atomCases } from './conformance-atoms.js';
+import { placeCases } from './conformance-places.js';
 import { relativeCases } from './conformance-relative.js';
 import { classCases } from './conformance-classes.js';
 import { defsCases } from './conformance-defs.js';
@@ -478,6 +479,7 @@ function patchCases(): PatchCase[] {
     ...remarkCases({ lang, leaf, box, doc, step, no }),
     ...rowCases({ lang, leaf, box, doc, step, no }),
     ...classCases({ lang, leaf, box, doc, step, no }),
+    ...placeCases({ lang, leaf, box, doc, step, no }),
     ...defsCases(),
     {
       name: 'refs inside the moved subtree to itself move with it',

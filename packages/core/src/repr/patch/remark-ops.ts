@@ -73,10 +73,12 @@ export function valueRemarkOps(x: Value, y: Value, at: Address, path: TreePath, 
 /**
  * A draft's remark changes against its origin: its own list, and the lists at the paths a remark op set (`now` the
  * draft finalized), but a path into a key an op set or unset (that key is in `params`, or a set changed only remarks; `siteKeyOf`'s
- * spelling).
+ * spelling). A node with no address is said at `at`, its nearest addressed ancestor, `prefix` the path to it there (its
+ * children's indices in the new root).
  */
-export function remarkChanges(d: Draft, now: Node, at: Address, out: RemarkChange[]) {
-  if (d.remarks !== d.origin!.remarks && !remarksEqual(d.remarks, d.origin!.remarks)) out.push({ at });
+export function remarkChanges(d: Draft, now: Node, at: Address, out: RemarkChange[], prefix: TreePath = []) {
+  if (d.remarks !== d.origin!.remarks && !remarksEqual(d.remarks, d.origin!.remarks))
+    out.push(prefix.length ? { at, path: prefix } : { at });
   if (!d.remarkPaths) return;
   const seen = new Set<string>();
   for (const path of d.remarkPaths) {
@@ -92,7 +94,7 @@ export function remarkChanges(d: Draft, now: Node, at: Address, out: RemarkChang
     const was = valueAtPath(d.origin, path);
     const is = valueAtPath(now, path);
     const r = (v: Value | undefined) => (isNode(v) ? v.remarks : undefined);
-    if (!remarksEqual(r(was), r(is))) out.push({ at, path });
+    if (!remarksEqual(r(was), r(is))) out.push({ at, path: [...prefix, ...path] });
   }
 }
 
@@ -125,7 +127,15 @@ export function remark(work: Work, op: RemarkOp) {
     steps.length ? { op: 'remark', at, path, remarks: old.was ?? [] } : { op: 'remark', at, remarks: old.was ?? [] },
     undefined,
   );
-  if (steps.length) (d.remarkPaths ??= []).push(steps);
+  // a path through children without ids is recorded on the child it reaches (its place in the new root is read at the
+  // end: an index op may move it)
+  let holder = d;
+  let rest = steps;
+  while (rest[0] === 'children' && typeof rest[1] === 'number') {
+    holder = work.kids(holder)[rest[1]];
+    rest = rest.slice(2);
+  }
+  if (rest.length) (holder.remarkPaths ??= []).push(rest);
 }
 
 /** Sets the remarks at `path` below a draft: the list it had, or undefined when equal (a no-op). */
