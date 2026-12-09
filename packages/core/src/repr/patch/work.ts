@@ -517,7 +517,7 @@ export class Work {
     this.checkNode(node, 'node', byIndex);
     if (byIndex) this.kids(p);
     else this.addressable(p, 'parent');
-    // by index, a node with no id too (_spec/patches.md "Patches", The index place)
+    // by index, a node with no id too (_spec/patches.md "Patches", The index place and `child`)
     if (node.id !== undefined || !byIndex) {
       if (node.id === undefined || !IdPattern.test(node.id))
         this.refuse('repr.patch.id', `An inserted node has an id: ${IdHint}`, 'node');
