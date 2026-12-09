@@ -33,7 +33,7 @@ import {
   isBytes,
   isQuantity,
   isSym,
-  isUnit,
+  isUnitWord,
   type Quantity,
   quantity,
   sym,
@@ -92,7 +92,7 @@ export function readWord(word: string, atoms: AtomsDialect = 'strings'): Atom | 
   if (numeric || c === LowerT || c === LowerF || c === LowerN) {
     const named = Words.get(word);
     if (named !== undefined) return named;
-    if (numeric && word.length && numberEnd(word) === word.length) return Number(word);
+    if (numeric && numberEnd(word) === word.length) return Number(word);
     if (isBigIntWord(word)) return BigInt(word.slice(0, -1));
   }
   if (!isWordText(word)) return undefined;
@@ -110,7 +110,7 @@ export function readQuantity(word: string): Quantity | undefined {
   // the longest number leaves the unit, unless it leaves nothing: the pattern backtracks there (`1e5`: 1 and `e5`)
   if (end === word.length) return readQuantityByPattern(word);
   const unit = word.slice(end);
-  if (!isUnit(unit) || isRadixWord(word)) return undefined;
+  if (!isUnitWord(unit) || isRadixWord(word)) return undefined;
   return quantity(Number(word.slice(0, end)), unit);
 }
 

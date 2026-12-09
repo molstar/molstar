@@ -106,7 +106,7 @@ const UnitTail = new Uint8Array(128);
 for (const c of '^*./-') UnitTail[c.charCodeAt(0)] = 1;
 
 /** `UnitPattern`, by char codes while the unit is ASCII. */
-export function isUnit(unit: string): boolean {
+export function isUnitWord(unit: string): boolean {
   const n = unit.length;
   if (n === 0) return false;
   for (let i = 0; i < n; i++) {
@@ -148,7 +148,7 @@ export function internedSymbolCount(): number {
 /** A quantity: a float64 and a unit as written (`UnitPattern`); a unit that is not one is a programmer error. */
 export function quantity(value: number, unit: string): Quantity {
   if (typeof value !== 'number') throw new Error('A quantity holds a number');
-  if (typeof unit !== 'string' || !isUnit(unit)) throw new Error('A quantity unit is not a unit word');
+  if (typeof unit !== 'string' || !isUnitWord(unit)) throw new Error('A quantity unit is not a unit word');
   return new QuantityClass(value, unit) as unknown as Quantity;
 }
 

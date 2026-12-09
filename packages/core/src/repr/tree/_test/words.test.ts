@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { PCG } from '../../../data/util/hash-functions.js';
 import { readQuantity } from '../atoms.js';
 import { type Atom, type AtomsDialect, isQuantity, quantity, readWord, sym, WordPattern } from '../index.js';
-import { isUnit, UnitPattern } from '../values.js';
+import { isUnitWord, UnitPattern } from '../values.js';
 
 const NumberWord = /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/;
 const QuantityWord = /^([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(.+)$/;
@@ -85,7 +85,7 @@ describe('repr/tree: a word reads by its patterns', () => {
   });
 
   it('a unit', () => {
-    for (const w of all) expect(isUnit(w), JSON.stringify(w)).toBe(UnitPattern.test(w));
+    for (const w of all) expect(isUnitWord(w), JSON.stringify(w)).toBe(UnitPattern.test(w));
   });
 
   it('readQuantity', () => {

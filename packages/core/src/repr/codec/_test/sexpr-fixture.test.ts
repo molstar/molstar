@@ -35,13 +35,13 @@ describe('repr/codec: the S-expression reader against its fixture', () => {
   });
 
   it('reads the seeded sweep as recorded', { tags: ['medium'] }, () => {
-    const hashes = sweep(SweepCount).map((text) => hashOf(recordOf(text)));
+    const texts = sweep(SweepCount);
+    const hashes = texts.map((text) => hashOf(recordOf(text)));
     if (Update) writeFileSync(SweepFile, `${hashes.join('\n')}\n`);
     const recorded = readFileSync(SweepFile, 'utf8')
       .split('\n')
       .filter((l) => l.length);
     expect(recorded.length).toBe(SweepCount);
-    const texts = sweep(SweepCount);
     for (let k = 0; k < SweepCount; k++) expect(hashes[k], JSON.stringify(texts[k])).toBe(recorded[k]);
   });
 });
