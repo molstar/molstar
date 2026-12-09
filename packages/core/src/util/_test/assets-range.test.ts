@@ -87,7 +87,7 @@ function serve(routes: Record<string, Served>) {
     const a = Number(m[1]);
     const b = Math.min(Number(m[2]), size - 1);
     if (s.refuse || a >= size)
-      return new Response('', { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+      return new Response('', { status: 416, headers: { ...meta, 'Content-Range': `bytes */${size}` } });
     const contentRange = s.contentRange?.(a, b, size) ?? `bytes ${a}-${b}/${size}`;
     return new Response(s.body.slice(a, b + 1), {
       status: 206,
@@ -586,6 +586,14 @@ describe('the reader’s validators', () => {
     await r.read([{ offset: 2 * Page, length: 3 }]);
     expect(r.validators).toBe(before);
     expect(r.validators).toStrictEqual({ etag: '"a1"', lastModified });
+    r.dispose();
+  });
+
+  it('an empty asset (a 416 on the first page): the validators of that response', async () => {
+    serve({ [url]: { body: new Uint8Array(0), etag: '"e"', lastModified } });
+    const r = await open(new DefaultAssetManager(), Asset.Url(url));
+    expect(r.size).toBe(0);
+    expect(r.validators).toStrictEqual({ etag: '"e"', lastModified });
     r.dispose();
   });
 
