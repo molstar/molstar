@@ -125,7 +125,7 @@ function problemMessage(p: Exclude<SkeletonProblem, 'body'>): string {
     case 'nesting':
       return 'The inserted use nests past the bound';
     case 'nodes':
-      return 'The instances place more nodes than the bound';
+      return 'The instances place more values (nodes, list items, record fields) than the bound';
   }
 }
 

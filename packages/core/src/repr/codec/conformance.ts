@@ -16,8 +16,11 @@ import { dataFormsOf } from '../schema/language.js';
 import {
   address,
   bytes,
+  CategoryColumn,
   categoryColumn,
+  categoryFromCodes,
   hashNode,
+  isColumn,
   type Node,
   pathToPointer,
   quantity,
@@ -27,6 +30,7 @@ import {
   sym,
   type Value,
 } from '../tree/index.js';
+import { isAtomObject } from '../tree/values.js';
 import type { Codec } from './codec.js';
 
 const any = { type: 'any', doc: 'Anything.' } as const;
@@ -62,6 +66,8 @@ export const ConformanceLanguage = defineLanguage({
         f32: column('float32'),
         f64: column('float64'),
         cat: { type: 'column', of: 'category', missing: true, doc: 'A category column.' },
+        to: { type: 'ref', doc: 'A ref.' },
+        tos: { type: 'list', of: { type: 'ref', doc: 'A ref.' }, doc: 'Refs.' },
         rows: {
           type: 'table',
           columns: {
@@ -314,6 +320,7 @@ export function conformanceTrees(): readonly { readonly name: string; readonly n
     },
     { name: 'a deep tree', node: deep(64) },
     { name: 'remarks at every anchor and place', node: remarked() },
+    { name: 'one object at a declared and an untyped place', node: shared() },
   ];
   return trees.map(({ name, node }) => ({ name, node: normalize(ConformanceLanguage, node) }));
 }
@@ -412,6 +419,35 @@ function oddNaN(type: typeof Float32Array | typeof Float64Array): Float32Array |
   return column;
 }
 
+/**
+ * A table, a list of refs and a column, each one object held by a declared place and by an untyped one (`any`, custom
+ * data): what an expansion sharing one instance among its uses gives (_spec/codecs.md "Codecs", Where a column is
+ * plain and where tagged).
+ */
+function shared(): Node {
+  const rows = { start: Int32Array.of(1, 2), score: Float64Array.of(0.5, Number.NaN) };
+  const tos = [address('/a'), address('/b/c')];
+  const i32 = Int32Array.of(7, 8);
+  const to = address('/d');
+  return {
+    kind: 'doc',
+    children: [
+      { kind: 'item', params: { rows, tos, i32, to, any: { rows, tos, i32, to, all: [rows, tos] } }, custom: { rows } },
+    ],
+  };
+}
+
+/** A value copied: no object held twice (atom objects are values, a column's elements copied). */
+function unshared<T extends Value>(v: T): T {
+  if (v === null || typeof v !== 'object' || isAtomObject(v)) return v;
+  if (isColumn(v))
+    return (v instanceof CategoryColumn ? categoryFromCodes(v.dict, v.codes.slice()) : (v as Int32Array).slice()) as T;
+  if (Array.isArray(v)) return v.map(unshared) as unknown as T;
+  const out: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(v)) out[k] = x === undefined ? x : unshared(x as Value);
+  return out as T;
+}
+
 function deep(depth: number): Node {
   let node: Node = { kind: 'item', id: 'leaf', params: { i32: [depth] } };
   for (let i = depth - 1; i >= 0; i--) node = { kind: 'item', id: `n${i}`, children: [node] };
@@ -458,6 +494,9 @@ export function checkCodec<T extends string | Uint8Array>(codec: Codec<T>, optio
     // a reader that skips remarks gives a tree that prints without them: its encoding is checked on the tree
     if (!sameOutput(codec.encode(options.remarks === false ? node : back), encoded))
       failures.push(`${name}: encoding is not deterministic`);
+    // plainness by place: the same tree built with no object held twice prints alike
+    if (!sameOutput(codec.encode(unshared(node)), encoded))
+      failures.push(`${name}: a tree holding one object at two places prints apart from its copy`);
   }
   return failures;
 }

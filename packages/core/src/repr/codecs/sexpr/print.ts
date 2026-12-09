@@ -7,16 +7,10 @@
 // The S-expression printer (_spec/codecs.md "Codecs"; the grammar is sexpr.ts's): a tree to a layout spec (`Doc`), laid
 // out one line when it fits in the width, else one argument a line. Remarks (remarks.ts) print unless `remarks: false`.
 
-import {
-  type ColumnPlaces,
-  declaredColumnPlaces,
-  type Fields,
-  type Language,
-  type ParamType,
-} from '../../schema/index.js';
+import type { Fields, Language, ParamType } from '../../schema/index.js';
 import { float32Text } from '../../../util/number.js';
+import { placeType, plainAt } from '../../schema/normalize.js';
 import { slotLanguage } from '../../schema/ops.js';
-import { unionMember } from '../../schema/validate.js';
 import { isAddressAtom, isAtomObject } from '../../tree/values.js';
 import { type KeyOrder, orderedKeys } from './order.js';
 import { ColumnKey, CustomKey } from './read.js';
@@ -92,22 +86,17 @@ interface Printing {
   readonly order: KeyOrder;
   /** The languages slots name, the printer's own included; none without a language. */
   readonly resolve: (id: string) => Language | undefined;
-  /** The places a column or an address atom prints plain (`declaredColumnPlaces`); none without a language. */
-  readonly places?: ColumnPlaces;
 }
 
 /**
  * The printer. Each value is printed with the type its place declares (none in an untyped place: custom data, an `any`,
  * an undeclared param or arg, a remark's data, everything without a language), passed down as it walks, so a record's
  * keys print in the order its place declares, never by the object: a record shared by two places prints as two equal
- * copies would. A column or an address atom prints plain where `places` marks it (Codecs, Where a column is plain).
+ * copies would. A column or an address atom prints plain by the type of its place too (`plainAt`, Codecs, Where a
+ * column is plain and where tagged): one object at a declared place and at an untyped one prints plain and tagged.
  */
-function printer({ head, atoms, which, oneLine, order, resolve, places }: Printing) {
-  const declared = (container: object, key: string | number) => places?.get(container)?.has(key) ?? false;
+function printer({ head, atoms, which, oneLine, order, resolve }: Printing) {
   const atom = (v: Atom) => printAddressAtom(v, atoms);
-  /** A union's member for a value, as validation reads it; other types as they are. */
-  const member = (t: ParamType | undefined, v: Value): ParamType | undefined =>
-    t?.type === 'union' ? member(unionMember(t.of, v, { languages: resolve }), v) : t;
   /** Remarks as parts: a `;` run, or a form `(@type "text" :key value … :$at anchor)`. */
   const remarkParts = (printed: readonly Printed[] | undefined): [null, Doc][] =>
     (printed ?? []).map((p) => [null, p.line && !oneLine ? { comment: p.remark.text! } : remarkForm(p)]);
@@ -140,7 +129,7 @@ function printer({ head, atoms, which, oneLine, order, resolve, places }: Printi
     const argTypes = spec?.data?.args ?? [];
     const arg = (i: number) => {
       parts.push(...remarkParts(placed?.args.get(i)));
-      parts.push([null, valueDoc(args[i], argTypes[Math.min(i, argTypes.length - 1)], declared(args, i))]);
+      parts.push([null, valueDoc(args[i], argTypes[Math.min(i, argTypes.length - 1)])]);
     };
     let lead = 0;
     while (lead < args.length && !isNode(args[lead])) arg(lead++);
@@ -148,7 +137,7 @@ function printer({ head, atoms, which, oneLine, order, resolve, places }: Printi
     for (const key of orderedKeys(order, params, spec?.params)) {
       parts.push(...remarkParts(placed?.keys.get(key)));
       const type = spec?.params ? own(spec.params, key) : undefined;
-      parts.push([key, valueDoc(params[key], type, declared(params, key))]);
+      parts.push([key, valueDoc(params[key], type)]);
     }
     const custom = node.custom ?? {};
     const customKeys = orderedKeys(order, custom);
@@ -156,7 +145,7 @@ function printer({ head, atoms, which, oneLine, order, resolve, places }: Printi
       const inner: [string | null, Doc][] = [];
       for (const k of customKeys) {
         inner.push(...remarkParts(placed?.custom.get(k)));
-        inner.push([k, valueDoc(custom[k], undefined, declared(custom, k))]);
+        inner.push([k, valueDoc(custom[k])]);
       }
       assertKeys(custom);
       parts.push([CustomKey, { open: '(', parts: inner }]);
@@ -200,17 +189,18 @@ function printer({ head, atoms, which, oneLine, order, resolve, places }: Printi
     };
   }
 
-  /** A value in a place declaring `type` (none: an untyped place), plain where `places` marks it. */
-  function valueDoc(v: Value, type?: ParamType, plain = false): Doc {
+  /** A value in a place declaring `type` (none: an untyped place), plain where that type reads it back typed. */
+  function valueDoc(v: Value, type?: ParamType): Doc {
+    const plain = !!type && plainAt(type, v, resolve);
     // an address atom in a declared ref place: its text (bare, a canonical address), which normalization reads back as
     // the atom; elsewhere tagged under `strings`
     if (plain && isAddressAtom(v)) return atom(atoms === 'typed' ? v : v.text);
     if (v === null || typeof v !== 'object' || isAtomObject(v)) return atom(v as Atom);
     if (isColumn(v)) return columnDoc(v, plain);
-    const t = member(type, v);
+    const t = placeType(type, v, resolve);
     if (Array.isArray(v)) {
       const of = t?.type === 'list' ? t.of : undefined;
-      return { open: '[', parts: v.map((x, i) => [null, valueDoc(x, of, declared(v, i))] as [null, Doc]) };
+      return { open: '[', parts: v.map((x) => [null, valueDoc(x, of)] as [null, Doc]) };
     }
     if (isNode(v)) return nodeDoc(v, t?.type === 'node' ? resolve(t.language) : undefined);
     const r = v as ValueRecord;
@@ -220,7 +210,7 @@ function printer({ head, atoms, which, oneLine, order, resolve, places }: Printi
     return {
       open: '(',
       parts: orderedKeys(order, r, fields).map(
-        (k) => [k, valueDoc(r[k], fields ? own(fields, k) : of, declared(r, k))] as [string, Doc],
+        (k) => [k, valueDoc(r[k], fields ? own(fields, k) : of)] as [string, Doc],
       ),
     };
   }
@@ -314,10 +304,9 @@ function fill(parts: readonly [string | null, Doc][], column: number): string {
   return [...lines, `${cur}]`].join('\n');
 }
 
-function printing(options: PrintOptions, root?: Node, oneLine = false): Printing {
+function printing(options: PrintOptions, oneLine = false): Printing {
   const { language, languages } = options;
   return {
-    places: language && root ? declaredColumnPlaces(language, root, { languages }) : undefined,
     head: options.head ?? 8,
     atoms: options.atoms ?? 'strings',
     which: options.remarks ?? true,
@@ -330,7 +319,7 @@ function printing(options: PrintOptions, root?: Node, oneLine = false): Printing
 
 /** The tree's printing: `parseSexpr(printSexpr(x))` is `x` once normalized, unless a column was elided. */
 export function printSexpr(node: Node, options: PrintOptions = {}): string {
-  return layout(printer(printing(options, node)).nodeDoc(node, options.language), 0);
+  return layout(printer(printing(options)).nodeDoc(node, options.language), 0);
 }
 
 /**
@@ -350,5 +339,5 @@ export function printForm(
 
 /** The tree's printing on one line, however long: its comments as `(@comment "text")` forms. */
 export function printSexprLine(node: Node, options: PrintOptions = {}): string {
-  return flat(printer(printing(options, node, true)).nodeDoc(node, options.language));
+  return flat(printer(printing(options, true)).nodeDoc(node, options.language));
 }

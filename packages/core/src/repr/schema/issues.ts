@@ -78,7 +78,7 @@ export const SchemaIssues = defineIssues('repr.schema', {
   'repr.schema.def.nodes': {
     severity: 'error',
     description:
-      "A def's or a use's instance places more nodes than the language's bound (maxNodes): never a truncation",
+      "A def's or a use's instance places more values (nodes, list items, record fields) than the language's bound (maxNodes): never a truncation",
   },
   'repr.schema.def.unresolved': {
     severity: 'warning',

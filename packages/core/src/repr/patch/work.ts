@@ -201,6 +201,8 @@ export class Work {
   constructor(
     readonly old: Node,
     readonly normalizer?: Normalizer,
+    /** A node's height, exact up to the budget (`nodeHeight`; a caller holding shared subtrees gives one by object). */
+    readonly height: (node: Node, budget: number) => number = nodeHeight,
   ) {
     this.root = { draft: draftOf(old, old, [], false, undefined) };
   }
@@ -438,7 +440,7 @@ export class Work {
       this.refuse('repr.patch.id', `An inserted node has an id: ${IdHint}`, 'node');
     if (p.byId!.has(node.id)) this.refuse('repr.patch.id', 'A sibling has this id', 'node');
     const i = this.position(p, place);
-    if (parent.length + 1 + nodeHeight(node, MaxDepth) > MaxDepth)
+    if (parent.length + 1 + this.height(node, MaxDepth) > MaxDepth)
       this.refuse('repr.patch.depth', `The node would sit past ${MaxDepth} levels`, 'node');
     const n = this.normalizer ? this.normalizer.node(node) : node;
     const d = draftOf(n, undefined, undefined, true, p);
@@ -492,7 +494,7 @@ export class Work {
     if (
       !sameParent &&
       parent.length > from.length &&
-      parent.length + 1 + nodeHeight(this.finalize(d, false), MaxDepth) > MaxDepth
+      parent.length + 1 + this.height(this.finalize(d, false), MaxDepth) > MaxDepth
     )
       this.refuse('repr.patch.depth', `The node would sit past ${MaxDepth} levels`, 'parent');
     const srcKids = src.kids!;
@@ -527,7 +529,7 @@ export class Work {
     const d = this.target(at);
     this.checkNode(node, 'node');
     if (node.id !== d.id) this.refuse('repr.patch.id', 'A replacement keeps the id of what it replaces', 'node');
-    if (at.length + nodeHeight(node, MaxDepth) > MaxDepth)
+    if (at.length + this.height(node, MaxDepth) > MaxDepth)
       this.refuse('repr.patch.depth', `The node would sit past ${MaxDepth} levels`, 'node');
     const n = this.normalizer ? this.normalizer.node(node) : node;
     const old = this.finalize(d);

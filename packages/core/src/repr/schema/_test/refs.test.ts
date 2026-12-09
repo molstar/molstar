@@ -188,16 +188,23 @@ describe('repr/schema: refs as address atoms', () => {
     expect(read(parseSexpr(text).node)).toBe(want);
     expect(read(parseJson(printJson(tree, options)).node)).toBe(want);
   });
-  it('tags an atom with the language where an untyped place shares its container with a declared one', () => {
-    // one list held by a declared ref list and by `any`: a codec writes it once, so it is tagged for both
+  it('writes an atom plain or tagged by its place: one container held by a declared and an untyped place', () => {
+    // one list held by a declared ref list and by `any`: plain at the first, tagged at the second, as two copies are
     const shared = [address('/x')];
     const tree: Node = { ...root({ many: shared, extra: shared, rec: { at: address('/y') } }), custom: {} };
+    const copies: Node = {
+      ...root({ many: [address('/x')], extra: [address('/x')], rec: { at: address('/y') } }),
+      custom: {},
+    };
     const options = { language: Refs };
     const text = printSexpr(tree, options);
-    expect(text).toContain(':many [(:$addr "/x")]');
+    expect(text).toContain(':many [/x]');
     expect(text).toContain(':extra [(:$addr "/x")]');
     expect(text).toContain(':rec (:at /y)');
-    expect(JSON.parse(printJson(tree, options)).params.many).toEqual([{ $addr: '/x' }]);
+    expect(text).toBe(printSexpr(copies, options));
+    expect(JSON.parse(printJson(tree, options)).params.many).toEqual(['/x']);
+    expect(JSON.parse(printJson(tree, options)).params.extra).toEqual([{ $addr: '/x' }]);
+    expect(printJson(tree, options)).toBe(printJson(copies, options));
     const want = hashNode(tree);
     const read = (n: Node | undefined) => hashNode(normalize(Refs, n!));
     expect(read(parseSexpr(text).node)).toBe(want);

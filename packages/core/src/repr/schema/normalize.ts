@@ -31,11 +31,11 @@ import {
 } from '../tree/index.js';
 import { addressAtomOf } from '../tree/address.js';
 import { isRelativeWord, quantityText, readQuantity } from '../tree/atoms.js';
-import { isAddressAtom, isAtomObject, isQuantity, isSym, sym } from '../tree/values.js';
+import { isAddressAtom, isQuantity, isSym, sym } from '../tree/values.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
 import { categoryNames, type ValidateOptions } from './checker.js';
 import { slotLanguage } from './ops.js';
-import { unionMember, validate, validateValue } from './validate.js';
+import { unionMember, validate } from './validate.js';
 
 export interface NormalizeOptions {
   /** The languages slots may name, resolved late, as validation's. */
@@ -247,139 +247,34 @@ export function validateAndNormalize(
 }
 
 /**
- * Where a tree's columns sit in declared column params (a table's declared columns included), and its address atoms in
- * declared plain `ref` params: each container (a params record, a table, a list, a data form's args) with the keys or
- * indices that hold one. A codec writes a column there as a plain array and an address atom as its text (normalization
- * types both on read), and tags every other one (`$column`, `$addr`), so one in `custom`, an `any` param or an
- * undeclared table column comes back typed (_spec/codecs.md "Codecs"). An atom in a union is plain only where the union
- * reads its text back as a plain ref; a container an untyped place reaches too (one object shared) has no plain place.
+ * A value's type at its place, a union read by its member for the value (as validation and normalization read it); any
+ * other type as it is; none in an untyped place. What an encoder passes down its walk (_spec/codecs.md "Codecs", Where
+ * a column is plain and where tagged).
  */
-export type ColumnPlaces = WeakMap<object, Set<string | number>>;
-
-export function declaredColumnPlaces(language: Language, root: Node, options: NormalizeOptions = {}): ColumnPlaces {
-  const places: ColumnPlaces = new WeakMap();
-  // a use's override patch language (`<id>.override`) with no registration, as normalization resolves it
-  const resolve = (id: string) => slotLanguage(id, language, options.languages);
-  const mark = (container: object, key: string | number) => {
-    let keys = places.get(container);
-    if (!keys) places.set(container, (keys = new Set()));
-    keys.add(key);
-  };
-  // the containers an untyped position reaches (custom data, `any`, an undeclared param or arg): one also held by a
-  // declared place is shared, and a codec writes it once for both, so it is tagged (its marks dropped at the end)
-  const untyped: object[] = [];
-  const seen = new WeakSet<object>();
-  function loose(v: Value | undefined) {
-    if (v === null || typeof v !== 'object' || isAtomObject(v) || isColumn(v) || seen.has(v)) return;
-    seen.add(v);
-    untyped.push(v);
-    if (Array.isArray(v)) for (const x of v) loose(x);
-    else for (const k of Object.keys(v)) loose((v as Record<string, Value>)[k]);
-  }
-
-  function node(lang: Language, n: Node) {
-    const spec: KindSpec | undefined = own(lang.kinds, n.kind);
-    if (n.params) record(spec?.params ?? {}, n.params);
-    if (n.custom) loose(n.custom);
-    if (n.args) {
-      const specs = spec?.data?.args ?? [];
-      if (specs.length) n.args.forEach((v, i) => value(specs[Math.min(i, specs.length - 1)], v, n.args!, i));
-      else n.args.forEach(loose);
-    }
-    for (const c of n.children ?? []) node(lang, c);
-  }
-
-  function record(specs: Fields, values: Readonly<Record<string, Value>>) {
-    for (const key of Object.keys(values)) {
-      const spec = own(specs, key);
-      const v = values[key];
-      if (v === undefined) continue;
-      if (!spec) loose(v);
-      else if (needs(spec)) value(spec, v, values, key);
-      else if (holdsAny(spec)) loose(v);
-    }
-  }
-
-  function value(t: ParamType, v: Value, container: object, key: string | number) {
-    switch (t.type) {
-      case 'column':
-        if (columnType(v) === t.of) mark(container, key);
-        return;
-      case 'ref':
-        if (t.in === undefined && isAddressAtom(v)) mark(container, key);
-        return;
-      case 'any':
-        loose(v);
-        return;
-      case 'table':
-      case 'record':
-        if (isRecord(v)) record(t.type === 'table' ? t.columns : t.fields, v);
-        return;
-      case 'list':
-        if (Array.isArray(v)) {
-          if (needs(t.of)) v.forEach((x, i) => value(t.of, x, v, i));
-          else if (holdsAny(t.of)) loose(v);
-        }
-        return;
-      case 'map':
-        if (isRecord(v)) {
-          if (needs(t.of)) for (const k of Object.keys(v)) value(t.of, v[k], v, k);
-          else if (holdsAny(t.of)) loose(v);
-        }
-        return;
-      case 'union': {
-        if (isAddressAtom(v)) {
-          // plain only where the union reads its text back as a plain ref (not as a string member first)
-          const m = unionMember(t.of, v.text, { languages: resolve });
-          if (m?.type === 'ref' && m.in === undefined) mark(container, key);
-          return;
-        }
-        const m = isColumn(v)
-          ? t.of.find((x) => x.type === 'column' && x.of === columnType(v as Column))
-          : t.of.find((x) => needs(x) && validateValue(x, v, { languages: resolve, maxIssues: 1 }).length === 0);
-        if (m) value(m, v, container, key);
-        else if (t.of.some(holdsAny)) loose(v);
-        return;
-      }
-      case 'node': {
-        const lang = isNode(v) ? resolve(t.language) : undefined;
-        if (lang) node(lang, v as Node);
-        return;
-      }
-    }
-  }
-
-  node(language, root);
-  for (const c of untyped) places.delete(c);
-  return places;
+export function placeType(
+  t: ParamType | undefined,
+  v: Value,
+  languages: (id: string) => Language | undefined,
+): ParamType | undefined {
+  return t?.type === 'union' ? placeType(unionMember(t.of, v, { languages }), v, languages) : t;
 }
 
-/** Whether values of a type may hold an `any` (a value no type reads): containers of one. */
-const HoldsAny = new WeakMap<object, boolean>();
-function holdsAny(t: ParamType): boolean {
-  let h = HoldsAny.get(t);
-  if (h !== undefined) return h;
-  HoldsAny.set(t, false); // a recursive type is cut here
-  switch (t.type) {
-    case 'any':
-      h = true;
-      break;
-    case 'list':
-    case 'map':
-      h = holdsAny(t.of);
-      break;
-    case 'record':
-      h = Object.values(t.fields).some(holdsAny);
-      break;
-    case 'table':
-      h = true; // its undeclared columns are untyped
-      break;
-    case 'union':
-      h = t.of.some(holdsAny);
-      break;
-    default:
-      h = false;
+/**
+ * Whether a value is written plain at a place declaring `t` (_spec/codecs.md "Codecs", Where a column is plain and where
+ * tagged), which normalization reads back typed: a column of the declared element type in a column param (a union's
+ * column member of its type), an address atom in a plain `ref` (in a union, where the member for its text is a plain
+ * ref, not a `string` first). Decided by the place on the encoder's walk, never by the object: one object held at a
+ * declared place and at an untyped one is plain at the first and tagged at the second.
+ */
+export function plainAt(t: ParamType | undefined, v: Value, languages: (id: string) => Language | undefined): boolean {
+  if (!t) return false;
+  if (isColumn(v)) {
+    const of = columnType(v as Column);
+    return t.type === 'column'
+      ? t.of === of
+      : t.type === 'union' && t.of.some((m) => m.type === 'column' && m.of === of);
   }
-  HoldsAny.set(t, h);
-  return h;
+  if (!isAddressAtom(v)) return false;
+  const m = t.type === 'union' ? unionMember(t.of, v.text, { languages }) : t;
+  return m?.type === 'ref' && m.in === undefined;
 }

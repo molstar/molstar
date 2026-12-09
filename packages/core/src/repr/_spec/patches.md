@@ -237,10 +237,13 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   - `order`: each `reordered` parent; `structural` instead when the language given declares its kind `ordered` (Schema).
   - `remark`: each node in `remarks`, once (its own list and its values' at once).
 
-  One entry a node, class and `where`; a parent in `children` only for its children's sake has none. `diff` infers no
-  move across parents and no rename, so its patches (and `merge3`'s changes) class such a change `structural`, with a
-  `value` for a ref it sets, where the written patch would class `reparent` and `relink`. A node moved away from an
-  address and another put back at it (its old parent removed, a new one inserted) is no move in `Changes`: the same
+  One entry a node, class and `where`; a parent in `children` only for its children's sake has none. An edit inside a
+  def's body is classed at its address, as any: the classes never read definitions. A holder maps it to the instances by
+  `usesOf` (definitions.md "Expansion"), the uses the def's edit reaches; a use's own entry moves nothing when its def
+  changes (it holds an address). Why: one rule for every change, and the uses are the holder's to recompute. `diff`
+  infers no move across parents and no rename, so its patches (and `merge3`'s changes) class such a change `structural`,
+  with a `value` for a ref it sets, where the written patch would class `reparent` and `relink`. A node moved away from
+  an address and another put back at it (its old parent removed, a new one inserted) is no move in `Changes`: the same
   address. A resource that resolves to other bytes, or a declaration of another version, is no change here: it is the
   holder's.
 

@@ -71,7 +71,8 @@ const refuse = (...issues: Issue[]): PatchResult => ({ ok: false, issues });
 const issue = (code: PatchCode, message: string, path: TreePath) =>
   issueOf(PatchIssues, code, message, { path, hint: PatchIssues.codes[code].hint });
 
-function normalizerOf(language: Language, options: ValidateOptions): Normalizer {
+/** Normalization of what a patch makes, by the language (internal: the override work reads it too). */
+export function normalizerOf(language: Language, options: ValidateOptions): Normalizer {
   const languages = (id: string) => (id === language.id ? language : options.languages?.(id));
   return {
     node: (n) => normalize(language, n, { languages }),

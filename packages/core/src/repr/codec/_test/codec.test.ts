@@ -12,6 +12,7 @@ import { CborIssues } from '../../codecs/cbor/index.js';
 import { fromJson, JsonCodec, parseJson, printJson } from '../../codecs/json/index.js';
 import { MsgPackIssues } from '../../codecs/msgpack/index.js';
 import { parseSexpr, printSexpr } from '../../codecs/sexpr/index.js';
+import { DefIssues } from '../../def/index.js';
 import { PatchIssues } from '../../patch.js';
 import { dataFormsOf, LanguageIssues, normalize, SchemaIssues } from '../../schema/index.js';
 import { hashNode, type Node, TreeIssues } from '../../tree/index.js';
@@ -28,6 +29,7 @@ describe('repr/codec: the conformance suite', () => {
       'columns outside declared params: custom data, an any param, a NaN with a payload and a sign bit: the decoded tree is not the tree',
       'the atom objects at every value position: the decoded tree is not the tree',
       'remarks at every anchor and place: the decoded tree is not the tree',
+      'one object at a declared and an untyped place: the decoded tree is not the tree',
     ]);
     // one that drops remarks: held to them by default, not when said to skip them
     const dropsRemarks: Codec<string> = {
@@ -67,7 +69,16 @@ function strip(node: Node): Node {
 
 describe('repr: issue codes', () => {
   it('every code a source uses is cataloged, with its severity', () => {
-    const catalogs = [TreeIssues, SchemaIssues, LanguageIssues, CodecIssues, PatchIssues, MsgPackIssues, CborIssues];
+    const catalogs = [
+      TreeIssues,
+      SchemaIssues,
+      LanguageIssues,
+      CodecIssues,
+      PatchIssues,
+      DefIssues,
+      MsgPackIssues,
+      CborIssues,
+    ];
     const known = new Set(catalogs.flatMap((c) => Object.keys(c.codes)));
     for (const c of catalogs)
       for (const info of Object.values(c.codes)) expect(info.severity).toMatch(/^(error|warning|info)$/);
