@@ -257,7 +257,7 @@ export class Skeletons {
       let root = this.build(body, depth, undefined, this.d.keys.exposes);
       // a default holding a use is placed where its hole is: its def reached as the body's are (a cycle through it)
       if (typeof root !== 'string')
-        for (const p of parametersOf(this.d, def).values()) {
+        for (const p of parametersOf(this.language, def).values()) {
           if (p?.default === undefined || !usesSome(this.d, p.default)) continue;
           const k = this.slotSize(p.default, true, depth);
           if (typeof k === 'string') {
@@ -288,7 +288,7 @@ export class Skeletons {
   private exposing(root: SkeletonNode, body: Node, depth: number): DefSkeleton {
     const exposes = new Map(root.instance?.exposes);
     const issues = new Map<string, string>();
-    const names = recordAt(body, this.d.keys.exposes);
+    const names = recordAt(this.language, body, this.d.keys.exposes);
     if (names)
       for (const name of Object.keys(names)) {
         const p = addressValue(names[name]);

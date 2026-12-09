@@ -5,7 +5,8 @@
  */
 
 // A small language with definitions, for the definitions' tests: a container of defs, groups and leaves (kinds a body
-// root may be), typed slots a hole can sit in, and a slot of groups (a kind-typed slot a use may fill).
+// root may be), typed slots a hole can sit in, and a slot of groups (a kind-typed slot a use may fill); the same with a
+// record kind, its records written as nodes.
 
 import { type Value, address, type Node } from '../../tree/index.js';
 import { sym } from '../../tree/values.js';
@@ -73,6 +74,36 @@ export const Lab = defineLanguage({
     keys: { parameters: 'params', exposes: 'exposes', def: 'def', with: 'with', set: 'set' },
   },
 });
+
+const recordNodes = (doc: string) => ({ type: 'node', language: 'lab', kinds: ['fields'], doc }) as const;
+
+/**
+ * Lab with a record kind, `fields`: a node of it at `params`, `with` and `exposes` is read as the record of its params.
+ * Its def's `params` and its use's `with` are declared `any`, so both spellings are admitted.
+ */
+export const RecLab = defineLanguage({
+  ...Lab,
+  kinds: {
+    ...Lab.kinds,
+    def: { ...Lab.kinds.def, params: { params: { ...any, doc: 'Its parameters.' } } },
+    use: { ...Lab.kinds.use, params: { ...Lab.kinds.use.params, with: { ...any, doc: 'The arguments.' } } },
+    fields: { doc: 'A record, written as a node.', parents: [], ids: 'forbidden' },
+  },
+  definitions: { ...Lab.definitions, recordKind: 'fields' },
+});
+
+/** RecLab writing its records as nodes only: `params` and `with` are node slots of the record kind. */
+export const NodeLab = defineLanguage({
+  ...RecLab,
+  kinds: {
+    ...RecLab.kinds,
+    def: { ...RecLab.kinds.def, params: { params: recordNodes('Its parameters.') } },
+    use: { ...RecLab.kinds.use, params: { ...RecLab.kinds.use.params, with: recordNodes('The arguments.') } },
+  },
+});
+
+/** A record written as a node of the record kind. */
+export const fields = (params: Record<string, Value>): Node => ({ kind: 'fields', params });
 
 /** A node. */
 export const n = (kind: string, id?: string, params?: Record<string, Value>, ...children: Node[]): Node => ({

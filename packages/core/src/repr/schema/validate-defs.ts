@@ -112,7 +112,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
       at(['params', key, name], () => {
         if (!IdPattern.test(name) || isReservedKey(name))
           return c.report('repr.schema.def.parameter', 'A parameter is named by an id');
-        const spec = paramSpecOf(r[name]);
+        const spec = paramSpecOf(r[name], d);
         if (!spec) return c.report('repr.schema.def.parameter', 'Not a param type: a type and its fields');
         // the type's own consistency, as a language's param's
         const probe = {
@@ -145,7 +145,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
         'Its instance places more values (nodes, list items, record fields) than the bound',
         `at most ${maxNodesOf(d)}`,
       );
-    const params = parametersOf(d, n);
+    const params = parametersOf(lang, n);
     const address = c.address();
     kids.forEach((k, i) =>
       at(['children', i], () => {
@@ -332,7 +332,7 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
   }
 
   function args(n: Node, def: Node, holder: Address | undefined, inBody: boolean) {
-    const params = parametersOf(d, def);
+    const params = parametersOf(lang, def);
     const key = d.keys.with;
     const w = n.params ? own(n.params, key) : undefined;
     const given = isRecord(w) ? w : {};
@@ -608,6 +608,11 @@ export function bodyAt(language: Language, root: Node, address: Address): Body |
   const found = d && defAbove(d, root, address);
   const body = found && childById(found.def, address[found.at.length]);
   return (
-    body && { def: found.def, root: body, params: parametersOf(d, found.def), rootAddress: [...found.at, body.id!] }
+    body && {
+      def: found.def,
+      root: body,
+      params: parametersOf(language, found.def),
+      rootAddress: [...found.at, body.id!],
+    }
   );
 }

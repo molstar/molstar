@@ -493,7 +493,7 @@ class Expander {
     const frame: Frame = { said: [], refs: new Map() };
     this.frames.push(frame);
     try {
-      const params = parametersOf(this.d, def);
+      const params = parametersOf(this.language, def);
       // a name the def does not declare is kept as written, whatever the arguments hold
       const fill = (name: string): Filling => {
         if (!params.has(name)) return undefined;
