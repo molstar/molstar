@@ -33,6 +33,7 @@ import {
   revisionOf,
   type Value,
 } from '../../tree/index.js';
+import { expandCache } from '../cache.js';
 import { expand } from '../expand.js';
 
 function random(seed: number) {
@@ -58,6 +59,7 @@ const Lib = n(
       c: { type: 'string' },
       t: { type: 'ref' },
       k: { type: 'string' },
+      x: { type: 'any' },
     },
   },
   n(
@@ -73,6 +75,8 @@ const resolve: DefResolver = (a) => (a.join('/') === 'lib/t' ? { def: Lib, hash:
 interface DefMeta {
   /** The names it exposes, the deep ones through a nested use among them. */
   readonly names: readonly string[];
+  /** Whether its instance holds a nested use `u` (on its surface: an override may touch it). */
+  readonly nested: boolean;
 }
 
 function generate(next: Rng): Node {
@@ -82,6 +86,9 @@ function generate(next: Rng): Node {
   let fresh = 0;
   const targetDef = (below: number) => (next() < 0.15 ? '/lib/t' : `/defs/d${Math.floor(next() * below)}`);
   const namesOf = (def: string) => (def === '/lib/t' ? ['tip'] : metas[+def.slice(7)].names);
+  const nestedIn = (def: string) => def !== '/lib/t' && metas[+def.slice(7)].nested;
+  /** An argument doubled on to a nested use: `x` lands at twice the places, one object. */
+  const doubled = () => (next() < 0.5 ? { x: [hole('x'), hole('x')] } : {});
   /** A use's overrides, by ops a use of its def may write; `rich` adds the ones that change ids. */
   const overrides = (def: string, rich: boolean, below: number): Node | undefined => {
     const ops: Node[] = [];
@@ -92,6 +99,7 @@ function generate(next: Rng): Node {
       if (r < 0.2) ops.push(op('set', { at: '.', key: 'color', value: `c${fresh++}` }));
       else if (r < 0.35) ops.push(op('set', { at: './a', key: 'radius', value: fresh++ }));
       else if (r < 0.5) ops.push(op('set', { at: `./(exposed ${pick(next, names)})`, key: 'radius', value: fresh++ }));
+      else if (r < 0.56 && nestedIn(def)) ops.push(op('set', { at: './u', key: 'color', value: `n${fresh++}` }));
       else if (!rich) ops.push(op('set', { at: './g', key: 'size', value: fresh++ }));
       else if (r < 0.58)
         ops.push(op('insert', { parent: '.', last: true, node: n('leaf', `i${fresh++}`, { radius: 3 }) }));
@@ -118,16 +126,23 @@ function generate(next: Rng): Node {
       s: { type: 'number', min: 0, default: 1 },
       t: { type: 'ref' },
       k: { type: 'string' },
+      // optional, or a default holding a use of an earlier def
+      x:
+        i > 0 && next() < 0.3
+          ? { type: 'any', default: use(undefined, `/defs/d${Math.floor(next() * i)}`, { with: { s: 2 } }) }
+          : { type: 'any' },
     };
     const names = ['tip'];
+    let nested = false;
     const exposes: Record<string, Value> = { tip: address('./g/x') };
     let root: Node;
     if (i > 0 && next() < 0.3) {
       // a chain: the body root is a use of an earlier def, its arguments this def's holes
       const inner = targetDef(i);
       const s = overrides(inner, false, i);
+      nested = nestedIn(inner);
       root = use('r', inner, {
-        with: { s: hole('s'), ...(next() < 0.5 ? { c: hole('c') } : {}) },
+        with: { s: hole('s'), ...(next() < 0.5 ? { c: hole('c') } : {}), ...doubled() },
         ...(s ? { set: s } : {}),
         ...(next() < 0.5 ? { count: 7 } : {}),
       });
@@ -145,9 +160,10 @@ function generate(next: Rng): Node {
       if (i > 0 && next() < 0.6) {
         const inner = targetDef(i);
         const s = overrides(inner, false, i);
+        nested = true;
         children.push(
           use('u', inner, {
-            with: next() < 0.5 ? { s: hole('s') } : { s: 6, c: 'teal' },
+            with: { ...(next() < 0.5 ? { s: hole('s') } : { s: 6, c: 'teal' }), ...doubled() },
             ...(s ? { set: s } : {}),
           }),
         );
@@ -156,10 +172,11 @@ function generate(next: Rng): Node {
       }
       const rp: Record<string, Value> = { color: hole('c'), size: hole('s'), tags: ['x', hole('c')], exposes };
       if (next() < 0.5) rp.target = hole('t');
+      if (next() < 0.6) rp.any = hole('x');
       root = { ...n('group', 'r', rp, ...children), ...(next() < 0.3 ? { remarks: comment(`body ${i}`) } : {}) };
     }
     defs.push(n('def', `d${i}`, { params }, root));
-    metas.push({ names });
+    metas.push({ names, nested });
   }
   const hosts: Node[] = [];
   const hostUses = 1 + Math.floor(next() * 5);
@@ -169,6 +186,7 @@ function generate(next: Rng): Node {
     if (next() < 0.6) args.s = Math.floor(next() * 9);
     if (next() < 0.4) args.c = `arg${j}`;
     if (next() < 0.4) args.t = next() < 0.5 ? address('../../refs/r0') : address('/refs/r1');
+    if (next() < 0.4) args.x = next() < 0.5 ? Math.floor(next() * 9) : n('leaf', undefined, { radius: 7 });
     const s = def === '/defs/missing' ? undefined : overrides(def, true, count);
     const u = use(`u${j}`, def, {
       ...(Object.keys(args).length ? { with: args } : {}),
@@ -179,8 +197,11 @@ function generate(next: Rng): Node {
   }
   const refs: Node[] = [n('group', 'r0'), n('group', 'r1')];
   hosts.forEach((u, j) => {
-    if (u.params!.def !== undefined && String(u.params!.def) !== '/defs/missing')
-      refs.push(n('group', `x${j}`, { target: address(`/host/u${j}/(exposed tip)`) }));
+    const def = (u.params!.def as AddressAtom).text;
+    if (def === '/defs/missing') return;
+    refs.push(n('group', `x${j}`, { target: address(`/host/u${j}/(exposed tip)`) }));
+    // through the nested use on the instance's surface (an override may have touched it)
+    if (nestedIn(def)) refs.push(n('group', `y${j}`, { target: address(`/host/u${j}/u/(exposed tip)`) }));
   });
   const slot = n('group', 'slotted', { look: use(undefined, targetDef(count), { with: { s: 3 } }) });
   return normalize(
@@ -195,11 +216,16 @@ type Exposes = Map<string, string[]>;
 interface Placed {
   readonly node: Node;
   readonly exposes: Exposes;
+  /** The names of the instances nested at its root's children, by their id path (followed through moves). */
+  readonly nested: Map<string, Exposes>;
 }
 
 class Oracle {
   skipped = 0;
   readonly exposedOf = new Map<string, Exposes>();
+  readonly nestedOf = new Map<string, Map<string, Exposes>>();
+  /** The names of an instance root as placed (before an outer override copies it). */
+  private readonly placedExposes = new WeakMap<Node, Exposes>();
   constructor(readonly root: Node) {}
 
   find(ids: readonly string[]): Node | undefined {
@@ -275,7 +301,7 @@ class Oracle {
 
   instance(u: Node, at: string[] | undefined): Placed {
     const found = this.defAt(u.params!.def as AddressAtom, at);
-    if (!found) return { node: u, exposes: new Map() };
+    if (!found) return { node: u, exposes: new Map(), nested: new Map() };
     const decl = (found.def.params?.params ?? {}) as Record<string, Record<string, Value>>;
     const args: Record<string, Value> = { ...((u.params!.with as Record<string, Value>) ?? {}) };
     for (const [k, v] of Object.entries(args))
@@ -287,12 +313,20 @@ class Oracle {
       name in args ? args[name] : 'default' in (decl[name] ?? {}) ? decl[name].default : undefined;
     const body = this.fill(found.def.children![0], env) as Node;
     const exposes: Exposes = new Map();
+    let nested = new Map<string, Exposes>();
     let root: Node;
     if (body.kind === 'use') {
       const inner = this.instance(body, undefined);
       root = inner.node;
       for (const [k, v] of inner.exposes) exposes.set(k, v);
-    } else root = this.node(body, undefined);
+      nested = new Map([...inner.nested].map(([k, v]) => [k, new Map(v)]));
+    } else {
+      root = this.node(body, undefined);
+      for (const c of root.children ?? []) {
+        const ex = this.placedExposes.get(c);
+        if (ex && c.id !== undefined) nested.set(c.id, new Map(ex));
+      }
+    }
     // the body root's own names, read in the instance before the use's overrides (the outer's win)
     const own = (body.params?.exposes ?? {}) as Record<string, AddressAtom>;
     for (const [name, a] of Object.entries(own)) {
@@ -324,11 +358,18 @@ class Oracle {
       root = rest;
     }
     for (const o of ((u.params!.set as Node | undefined)?.children ?? []) as Node[])
-      root = this.apply(root, o, exposes);
+      root = this.apply(root, o, exposes, nested);
     // a name whose node is gone names nothing
     for (const [k, p] of exposes) if (!this.at(root, p)) exposes.delete(k);
+    for (const [base, ex] of nested) {
+      const b = base.split('/');
+      if (!this.at(root, b)) nested.delete(base);
+      else for (const [k, p] of ex) if (!this.at(root, [...b, ...p])) ex.delete(k);
+    }
     this.exposedOf.set(this.keyOf(root, []), exposes);
-    return { node: root, exposes };
+    this.nestedOf.set(this.keyOf(root, []), nested);
+    this.placedExposes.set(root, exposes);
+    return { node: root, exposes, nested };
   }
 
   /** A key of an instance by its object and a path below it (nested instances are found by where they sit). */
@@ -354,7 +395,7 @@ class Oracle {
     return exposes.get(m[1]);
   }
 
-  apply(root: Node, o: Node, exposes: Exposes): Node {
+  apply(root: Node, o: Node, exposes: Exposes, nested: Map<string, Exposes>): Node {
     const p = o.params as Record<string, Value>;
     const at = typeof p.at === 'string' ? this.address(p.at, exposes) : undefined;
     const parent = typeof p.parent === 'string' ? this.address(p.parent, exposes) : undefined;
@@ -400,6 +441,24 @@ class Oracle {
       if (x.op === 'move' && under(v, x.at))
         exposes.set(k, [...x.parent, x.rename ?? x.at[x.at.length - 1], ...v.slice(x.at.length)]);
     }
+    // a nested instance's names: gone or moved with it, and its names' nodes inside it as the instance's own
+    for (const [base, ex] of [...nested]) {
+      const b = base.split('/');
+      if (x.op === 'remove' && under(b, x.at)) nested.delete(base);
+      else if (x.op === 'move' && under(b, x.at)) {
+        nested.delete(base);
+        nested.set([...x.parent, x.rename ?? x.at[x.at.length - 1], ...b.slice(x.at.length)].join('/'), ex);
+      } else
+        for (const [k, v] of ex) {
+          const full = [...b, ...v];
+          if (x.op === 'remove' && under(full, x.at)) ex.delete(k);
+          if (x.op === 'move' && under(full, x.at)) {
+            const moved = [...x.parent, x.rename ?? x.at[x.at.length - 1], ...full.slice(x.at.length)];
+            if (under(moved, b)) ex.set(k, moved.slice(b.length));
+            else ex.delete(k);
+          }
+        }
+    }
     return r.root;
   }
 }
@@ -418,10 +477,52 @@ function placed(x: Node): number {
   return s;
 }
 
+/**
+ * A random edit of a generated tree: a def's default, a leaf of a def's body, or a use's argument; the tree normalized
+ * again. What a cache across the edit must serve as a fresh expansion would.
+ */
+function edit(tree: Node, next: Rng): Node {
+  const swap = (xs: readonly Node[], i: number, x: Node) => xs.map((c, j) => (j === i ? x : c));
+  const top = tree.children!;
+  const di = top.findIndex((c) => c.id === 'defs');
+  const hi = top.findIndex((c) => c.id === 'host');
+  const defs = top[di].children!;
+  const r = next();
+  let out: readonly Node[];
+  if (r < 0.7) {
+    const i = Math.floor(next() * defs.length);
+    const d = defs[i];
+    let changed: Node;
+    const body = d.children![0];
+    if (r < 0.35 || body.kind !== 'group') {
+      const params = d.params!.params as Record<string, Value>;
+      changed = { ...d, params: { ...d.params, params: { ...params, c: { type: 'string', default: `e${i}` } } } };
+    } else {
+      const leaf = body.children![0];
+      changed = {
+        ...d,
+        children: [{ ...body, children: swap(body.children!, 0, { ...leaf, params: { ...leaf.params, radius: 42 } }) }],
+      };
+    }
+    out = swap(top, di, { ...top[di], children: swap(defs, i, changed) });
+  } else {
+    const hosts = top[hi].children!;
+    const j = Math.floor(next() * hosts.length);
+    const u = hosts[j];
+    const w = (u.params!.with as Record<string, Value> | undefined) ?? {};
+    const changed = { ...u, params: { ...u.params, with: { ...w, s: 11 } } };
+    out = swap(top, hi, { ...top[hi], children: swap(hosts, j, changed) });
+  }
+  return normalize(Lab, { ...tree, children: out });
+}
+
 function check(seed: number) {
   const tree = generate(random(seed));
   const errors = validate(Lab, tree, { resolve }).filter((i) => i.severity === 'error');
-  expect(errors, `seed ${seed}: the generated tree is valid`).toEqual([]);
+  expect(
+    errors.map((i) => `${i.code} ${i.address} ${i.message}`),
+    `seed ${seed}: the generated tree is valid`,
+  ).toEqual([]);
   const e = expand(Lab, tree, { resolve });
   expect(
     e.issues.filter((i) => i.severity === 'error'),
@@ -440,12 +541,30 @@ function check(seed: number) {
   for (const r of tree.children!.find((c) => c.id === 'refs')!.children ?? []) {
     const t = r.params?.target as AddressAtom | undefined;
     if (!t) continue;
-    const u = want.children!.find((c) => c.id === 'host')!.children!.find((c) => c.id === t.pattern.segments[1]);
-    const ex = u && oracle.exposedOf.get(oracle.keyOf(u, []));
+    const id = t.pattern.segments[1] as string;
+    const u = want.children!.find((c) => c.id === 'host')!.children!.find((c) => c.id === id);
+    if (!u) continue;
+    // `/host/uj/(exposed tip)`, or `/host/uj/u/(exposed tip)` through the nested use
+    const through = t.pattern.segments.length === 4;
+    const ex = through ? oracle.nestedOf.get(oracle.keyOf(u, []))?.get('u') : oracle.exposedOf.get(oracle.keyOf(u, []));
     const p = ex?.get('tip');
-    if (p) table.set(t.text, ['host', t.pattern.segments[1] as string, ...p]);
+    if (p) table.set(t.text, ['host', id, ...(through ? ['u'] : []), ...p]);
   }
   expect(new Map([...e.exposed].sort()), `seed ${seed}: the exposed table`).toEqual(new Map([...table].sort()));
+  // the cache leg: one cache across the tree and a random edit of it serves what a fresh expansion gives
+  const edited = edit(tree, random(seed * 7919));
+  const cache = expandCache();
+  expand(Lab, tree, { resolve, cache });
+  const cached = expand(Lab, edited, { resolve, cache });
+  const fresh = expand(Lab, edited, { resolve });
+  expect(cached.root && revisionOf(cached.root), `seed ${seed}: the cache across an edit`).toBe(
+    fresh.root && revisionOf(fresh.root),
+  );
+  expect(cached.nodes, `seed ${seed}: the cache's placed nodes`).toBe(fresh.nodes);
+  expect([...cached.exposed].sort(), `seed ${seed}: the cache's exposed table`).toEqual([...fresh.exposed].sort());
+  expect(cached.issues.map((i) => i.code).sort(), `seed ${seed}: the cache's issues`).toEqual(
+    fresh.issues.map((i) => i.code).sort(),
+  );
 }
 
 const QuickSeeds = 60;
