@@ -68,8 +68,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   a table, the atom objects at every value position (a param, a list, a record, custom data, a data form's args, a
   table's extra column) with the names, numbers and units a spelling might get wrong, remarks at every anchor and place
   (two at one anchor, a comment without text or with data, a tool's data with atom objects and a column, anchors gone,
-  an arg anchor before an arg that is a form, texts with lines, blank lines, brackets and `;`), and a deep tree; its
-  columns are short (at most 8 values).
+  an arg anchor before an arg that is a form, texts with lines, blank lines, brackets and `;`), a deep tree, and a
+  column of every element type after content of an odd number of bytes; its columns are short (at most 8 values).
 - **Where a column is plain and where tagged**: given the language (`language`, `languages` options), an encoder writes
   a column in a declared column param (a table's declared columns included) as a plain list, which normalization types
   on read. Every other column (in `custom`, an `any` param, an undeclared table column, or all of them without a
