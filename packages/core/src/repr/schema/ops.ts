@@ -317,16 +317,21 @@ export interface IdOp {
   /** The op's index among the patch's children. */
   readonly index: number;
   readonly at?: AddressPattern;
+  /** With it, `at` is the parent and the op takes its child at this index. */
+  readonly child?: number;
   readonly parent?: AddressPattern;
   readonly place?: Place;
   readonly rename?: string;
   readonly node?: Node;
 }
 
+/** An index among children: an integer from 0. */
+const isIndex = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+
 /**
  * A patch tree's ops, for their ids only: each op the reader can place (its addresses parse, relative ones too; its
- * place is one of after, first and last). An op it cannot read is left out: what is wrong with it is validation's and
- * `patchFromNode`'s to say.
+ * place is one of after, first, last and index; a `child` an index), as the patch work reads them. An op it cannot read
+ * is left out: what is wrong with it is validation's and `patchFromNode`'s to say.
  */
 export function readIdOps(patch: Node): IdOp[] {
   const out: IdOp[] = [];
@@ -346,14 +351,19 @@ export function readIdOps(patch: Node): IdOp[] {
     const op = c.kind as Op['op'];
     const needsParent = op === 'insert' || op === 'move';
     if ((op !== 'insert' && !at) || (needsParent && !parent)) return;
+    const child = op === 'remove' || op === 'move' ? own(params, 'child') : undefined;
+    if (child !== undefined && !isIndex(child)) return;
     let place: Place | undefined;
     if (needsParent) {
       const after = own(params, 'after');
       const first = own(params, 'first') === true;
       const last = own(params, 'last') === true;
-      if ((after !== undefined ? 1 : 0) + (first ? 1 : 0) + (last ? 1 : 0) !== 1) return;
+      const index = own(params, 'index');
+      if ((after !== undefined ? 1 : 0) + (first ? 1 : 0) + (last ? 1 : 0) + (index !== undefined ? 1 : 0) !== 1)
+        return;
       if (after !== undefined && typeof after !== 'string') return;
-      place = last ? { last: true } : { after: first ? null : (after as string) };
+      if (index !== undefined && !isIndex(index)) return;
+      place = index !== undefined ? { index } : last ? { last: true } : { after: first ? null : (after as string) };
     }
     const rename = own(params, 'rename');
     const node = own(params, 'node');
@@ -361,6 +371,7 @@ export function readIdOps(patch: Node): IdOp[] {
       op,
       index,
       ...(at ? { at } : {}),
+      ...(child !== undefined ? { child } : {}),
       ...(parent ? { parent } : {}),
       ...(place ? { place } : {}),
       ...(typeof rename === 'string' ? { rename } : {}),

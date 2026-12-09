@@ -7,7 +7,8 @@
 // The instance skeleton's id dry run against `applyPatch` (_spec/schema.md "Definitions", The instance skeleton), a
 // seeded property: random trees (ids from a small pool, unique among siblings, a child with no id now and then) and random
 // patches of the eight ops but `set-rows` (addresses mostly the tree's, some missing; places after a sibling, first,
-// last or after none; ids taken, missing or malformed; moves under themselves; replaces keeping or changing the id).
+// last, after none or at an index, in range or past it; a remove or a move by its parent and `child` now and then; ids
+// taken, missing or malformed; moves under themselves; replaces keeping or changing the id).
 // The oracle is `applyPatch`, which shares no code with the dry run: when it applies the patch, the dry run gives the
 // same ids and kinds; when it refuses one, the dry run stops at the same op. A quick representative and a medium sweep
 // of 100× its seeds.
@@ -38,7 +39,7 @@ function tree(next: Rng, depth: number, id?: string): Node {
       // ids unique among siblings, as validation holds them; now and then a child with none (its parent is
       // unaddressable)
       const free = Ids.filter((x) => !children.some((c) => c.id === x));
-      if (next() < 0.05) children.push({ kind: 'x' });
+      if (next() < 0.15) children.push({ kind: 'x' });
       else children.push(tree(next, depth - 1, pick(next, free)));
     }
   }
@@ -73,8 +74,11 @@ function op(next: Rng, root: Node): Op {
   };
   const place = (): Place => {
     const r = next();
-    return r < 0.3 ? { last: true } : r < 0.5 ? { after: null } : { after: next() < 0.05 ? 'zz' : pick(next, Ids) };
+    if (r < 0.2) return { index: Math.floor(next() * 5) };
+    return r < 0.4 ? { last: true } : r < 0.55 ? { after: null } : { after: next() < 0.05 ? 'zz' : pick(next, Ids) };
   };
+  /** A target by index now and then: `at` its parent, `child` an index, past the children sometimes. */
+  const child = () => (next() < 0.3 ? { child: Math.floor(next() * 4) } : {});
   const node = (keep?: string): Node => {
     const t = tree(next, Math.floor(next() * 2), keep);
     if (keep !== undefined) return t;
@@ -92,12 +96,13 @@ function op(next: Rng, root: Node): Op {
     case 'insert':
       return { op: 'insert', parent: addr(), place: place(), node: node() };
     case 'remove':
-      return { op: 'remove', at: addr() };
+      return { op: 'remove', at: addr(), ...child() };
     case 'move': {
       const r = id();
       return {
         op: 'move',
         at: addr(),
+        ...child(),
         parent: addr(),
         place: place(),
         ...(next() < 0.4 && r !== undefined ? { rename: r } : {}),

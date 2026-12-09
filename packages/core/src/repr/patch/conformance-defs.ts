@@ -61,6 +61,12 @@ export const PatchDefsLanguage: Language = defineLanguage({
       ids: 'required',
       params: { label: { type: 'string', doc: 'A label.' }, size: { type: 'number', doc: 'A size.' } },
     },
+    item: {
+      doc: 'An item without an id.',
+      parents: ['group'],
+      ids: 'forbidden',
+      params: { label: { type: 'string', doc: 'A label.' } },
+    },
     arg: {
       doc: 'A hole.',
       parents: [],
@@ -162,6 +168,23 @@ export function defsCases(): PatchCase[] {
         tree({ uSet: set(o) }),
       ),
     );
+  // an instance's children without ids, inserted among and removed by index; a later op names what an earlier one put
+  const items = (...labels: string[]) => labels.map((label) => nd('item', undefined, { label }));
+  const byIndex = set(
+    op('insert', { parent: './g', index: 1, node: leaf('n') }),
+    op('set', { at: './g/n', key: 'label', value: 'x' }),
+    op('remove', { at: './g', child: 0 }),
+    op('move', { at: './g', child: 1, parent: './g', index: 0 }),
+  );
+  const listed = D('a', './a', items('p', 'q'));
+  cases.push(
+    ok(
+      "a use's override inserting and removing by index among its instance's children without ids",
+      tree({ d: listed }),
+      [{ op: 'set', at: ['h', 'u'], key: 'set', value: byIndex }],
+      tree({ d: listed, uSet: byIndex }),
+    ),
+  );
   cases.push(
     no(
       "an override's address from the root is repr.patch.op",
