@@ -49,7 +49,7 @@ import {
 import { bytes, isAddressAtom, isAtomObject, isBytes, isSym, quantity, sym, UnitPattern } from '../../tree/values.js';
 import { addressAtomOf, parseAddress } from '../../tree/address.js';
 import { CborError, type CborTagDecoder, decodeCbor } from '../../../data/cbor/decode.js';
-import { CborSelfDescribeTag, CborTag, encodeCbor } from '../../../data/cbor/encode.js';
+import { type CborAligned, CborSelfDescribeTag, CborTag, encodeCbor } from '../../../data/cbor/encode.js';
 import { CborRefusedTypedArrayTags, cborColumnDecoder, cborColumnEncoder } from '../../../data/cbor/typed-arrays.js';
 
 /** The tags of the block, as offsets from `tagBase`. */
@@ -155,7 +155,7 @@ class Encoder {
     return new CborTag(this.base + CborTreeTag.quantity, [value.value, value.unit]);
   }
 
-  column(column: Column): CborTag {
+  column(column: Column): CborTag | CborAligned {
     canonicalColumn(column);
     if (column instanceof CategoryColumn)
       return new CborTag(this.base + CborTreeTag.category, [column.dict, cborColumnEncoder(column.codes)]);

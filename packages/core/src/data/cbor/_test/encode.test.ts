@@ -5,9 +5,32 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { CborSimple, CborTag, type CborTagEncoder, encodeCbor } from '../encode.js';
+import { CborAligned, CborSimple, CborTag, type CborTagEncoder, encodeCbor } from '../encode.js';
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
+/**
+ * The self-describe tags an aligned value of 16 bytes needs at each starting offset modulo 8, by element size, counted
+ * by hand: its bytes start past its tag's head (2 bytes) and the byte string's (1), at `start + 3 + 3k`, the fewest k
+ * that make it a multiple of the size.
+ */
+const Padding: Record<number, readonly number[]> = {
+  1: [0, 0, 0, 0, 0, 0, 0, 0],
+  2: [1, 0, 1, 0, 1, 0, 1, 0],
+  4: [3, 0, 1, 2, 3, 0, 1, 2],
+  8: [7, 4, 1, 6, 3, 0, 5, 2],
+};
+
+/** `[text of length n, value]` as bytes: the array's head, the text's, its n bytes; the value starts at 2 + n. */
+const afterText = (n: number) => [0x82, 0x60 + n, ...new Array(n).fill(0x61)];
+/** An aligned value of 16 bytes under a one-byte tag at `start`: its padding, the tag's head, the string's, the bytes. */
+const alignedAt = (start: number, size: number, tag: number, payload: Uint8Array) => [
+  ...new Array(Padding[size][start % 8]).fill([0xd9, 0xd9, 0xf7]).flat(),
+  0xd8,
+  tag,
+  0x50,
+  ...payload,
+];
 
 /** RFC 8949 Appendix A's examples that the encoder's choices write as the RFC does. */
 const AppendixA: [unknown, string][] = [
@@ -162,6 +185,50 @@ describe('encodeCbor', () => {
   it('starts with the self-describe tag when asked', () => {
     expect(hex(encodeCbor(1, { selfDescribe: true }))).toBe('d9d9f701');
     expect(hex(encodeCbor({}, { selfDescribe: true }))).toBe('d9d9f7a0');
+  });
+
+  describe('an aligned value', () => {
+    const payload = Uint8Array.from({ length: 16 }, (_, i) => i);
+
+    it('is padded by the fewest self-describe tags at every starting residue 0-7, for every element size', () => {
+      for (const size of [1, 2, 4, 8])
+        for (let n = 0; n < 8; n++) {
+          const expected = [...afterText(n), ...alignedAt(2 + n, size, 85, payload)];
+          const encoded = encodeCbor(['a'.repeat(n), new CborAligned(85, payload, size)]);
+          expect(hex(encoded), `size ${size} at ${2 + n}`).toBe(hex(Uint8Array.from(expected)));
+          expect((expected.length - 16) % size, `size ${size} at ${2 + n}`).toBe(0);
+        }
+    });
+
+    it('counts the self-describe prefix in its offset', () => {
+      for (let n = 0; n < 8; n++) {
+        const expected = [0xd9, 0xd9, 0xf7, ...afterText(n), ...alignedAt(5 + n, 8, 86, payload)];
+        const encoded = encodeCbor(['a'.repeat(n), new CborAligned(86, payload, 8)], { selfDescribe: true });
+        expect(hex(encoded), `at ${5 + n}`).toBe(hex(Uint8Array.from(expected)));
+      }
+    });
+
+    it('is placed where it is written: one object at two offsets padded for each, inside a tag and a map too', () => {
+      const v = new CborAligned(70, payload, 4);
+      // v at 1 (k 0), 19 bytes; 'x' at 20, two; v again at 22 (k 1)
+      const expected = [0x83, ...alignedAt(1, 4, 70, payload), 0x61, 0x78, ...alignedAt(22, 4, 70, payload)];
+      expect(hex(encodeCbor([v, 'x', v]))).toBe(hex(Uint8Array.from(expected)));
+      // a map { a: v } under tag 1000: the tag's head (3), the map's (1), the key (2): v at 6 (k 1)
+      const tagged = [0xd9, 0x03, 0xe8, 0xa1, 0x61, 0x61, ...alignedAt(6, 4, 70, payload)];
+      expect(hex(encodeCbor(new CborTag(1000, { a: v })))).toBe(hex(Uint8Array.from(tagged)));
+    });
+
+    it("as a hook's answer is placed at each place, not once per object", () => {
+      const column = Uint8Array.from(payload);
+      const tags: CborTagEncoder = (x) => (x === column ? new CborAligned(86, column, 8) : undefined);
+      // the column at 1 (k 4), then at 1 + 12 + 3 + 16 = 32 (k 7)
+      const expected = [0x82, ...alignedAt(1, 8, 86, payload), ...alignedAt(32, 8, 86, payload)];
+      expect(hex(encodeCbor([column, column], { tags }))).toBe(hex(Uint8Array.from(expected)));
+    });
+
+    it('refuses an alignment other than 1, 2, 4 or 8', () => {
+      for (const a of [0, 3, 16, 1.5]) expect(() => new CborAligned(64, payload, a), String(a)).toThrow(/alignment/);
+    });
   });
 
   describe('the tag hook', () => {
