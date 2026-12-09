@@ -701,6 +701,30 @@ describe('repr/def: the bounds, at their exact edges', () => {
     expect(bodyRefused(10)).toBe(true);
   });
 
+  it("counts a def's own values as expansion does: its parameters, its other params and its custom data", () => {
+    const bound = (maxNodes: number) => defineLanguage({ ...Lab, definitions: { ...Lab.definitions!, maxNodes } });
+    const ten = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    // its parameters' 2 (a and its type), an extension param's ten items and its custom data's ten: 22
+    const d: Node = {
+      ...n('def', 'd', { params: { a: { type: 'number' } }, 'ext:big': ten }, n('group', 'r')),
+      custom: { note: ten },
+    };
+    const t = tree([d], n('group', 'host', undefined, use('u', 'd', { with: { a: 1 } })));
+    const valuesRefused = (maxNodes: number) =>
+      expand(Lab, t, { maxNodes }).issues.some((i) => i.message.startsWith("A definition's parameters place"));
+    const nodes = (maxNodes: number) =>
+      validate(bound(maxNodes), t)
+        .filter((i) => i.code === 'repr.schema.def.nodes')
+        .map((i) => (i.path ?? []).join('.'));
+    expect(nodes(22)).toEqual([]);
+    expect(valuesRefused(22)).toBe(false);
+    // the parameters alone pass the bound, the def's values do not: refused by both, at the def
+    expect(nodes(21)).toEqual(['children.0.children.0']);
+    expect(valuesRefused(21)).toBe(true);
+    // the parameters alone past it: said at the key, once
+    expect(nodes(1)).toEqual(['children.0.children.0.params.params']);
+  });
+
   it('bounds a tree of a language with no definitions alike: the written tree is the derived one', () => {
     const { definitions: _, ...plain } = Lab;
     // doc, g and its list's three items: 5

@@ -119,11 +119,12 @@ it by address, with arguments by name and overrides. The surface and the exposed
   record field in a param, in custom data and in args (these two as written: no use in them is placed), a use's
   arguments' values (once, at the use: where they land is expansion's to count) and a `set`'s inserts, a body root's
   `exposes` not (the instance drops it); a record-kind node at a key of definitions as the record it is read as (a def's
-  `parameters` at every record position of a type), so the two spellings meet the bound alike; a use whose def has no
-  body is unresolved alone, never the def whose body or override holds it. Past it is `repr.schema.def.nodes`, an error
-  at the def and at each use of it, never a truncation; the count costs the distinct objects, so a doubling of uses (2^n
-  placed) costs n. Why: validation refuses a def or a use that alone places past the bound, as expansion would; the
-  whole derived tree's count is expansion's.
+  `parameters` at every record position of a type), so the two spellings meet the bound alike; a def's own values (all
+  its params, its parameters among them, and its custom data) apart, as expansion counts them before keying it, said at
+  the parameters' key when they alone pass it; a use whose def has no body is unresolved alone, never the def whose body
+  or override holds it. Past it is `repr.schema.def.nodes`, an error at the def and at each use of it, never a
+  truncation; the count costs the distinct objects, so a doubling of uses (2^n placed) costs n. Why: validation refuses
+  a def or a use that alone places past the bound, as expansion would; the whole derived tree's count is expansion's.
 - **The dry run** is `applyPatch`'s on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent
   missing, the root removed or moved, an id missing, malformed or taken, a place naming no sibling, a move under itself,
   a parent with an id-less child), on trees whose siblings' ids are unique (validation holds them so; a resolver's defs
