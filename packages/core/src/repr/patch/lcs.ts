@@ -5,8 +5,8 @@
  */
 
 // A longest common subsequence of two key sequences (_spec/patches.md "Patches", `diff(a, b)`): Myers' O((n+m)·D) walk,
-// keys of duplicable children having no O(n log n) form. Greedy along each diagonal, so among equal choices a match
-// lands on the earliest item of `a`: the output is deterministic. Bounded: past `bound` steps (each diagonal visited
+// keys of duplicable children having no O(n log n) form. Deterministic: the common prefix and suffix first, then
+// Myers' greedy walk. Bounded: past `bound` steps (each diagonal visited
 // and each step along one) it gives up, and the caller falls back.
 
 /**
