@@ -37,6 +37,7 @@ import {
   type DefinitionsSpec,
   type DefResolver,
   findDef,
+  keyRecord,
   maxNestingOf,
   maxNodesOf,
   recordAt,
@@ -493,7 +494,10 @@ export class Skeletons {
    */
   private useSlots(use: Node, root: SkeletonNode, inBody: boolean, depth: { value: number }): number | InstanceProblem {
     const k = this.d.keys;
-    const w = use.params ? own(use.params, k.with) : undefined;
+    // read by the one reader: a node of the record kind as its params' record (_spec/schema.md "Definitions", Record
+    // kinds); a malformed one is no record of slots, its value sized as written
+    const read = keyRecord(this.language, use, k.with);
+    const w = read === 'malformed' ? own(use.params!, k.with) : read?.record;
     const args = w === undefined ? 0 : this.slotSize(w, inBody, depth, true);
     if (typeof args === 'string') return args;
     let s = args;

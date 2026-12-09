@@ -30,6 +30,7 @@ import {
   bodyOf,
   defAbove,
   type DefinitionsSpec,
+  keyRecord,
   maxNestingOf,
   maxNodesOf,
   nameOf,
@@ -95,11 +96,17 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
     }
   };
 
+  /**
+   * A def's parameters, read by the one reader (_spec/schema.md "Definitions", Record kinds): a record or a node of the
+   * record kind, else one issue at the key. With a record kind the key is read by its role alone, so its holes and
+   * refs are scanned here, as an untyped value's.
+   */
   function parameters(n: Node) {
     const key = d.keys.parameters;
-    const r = n.params ? own(n.params, key) : undefined;
-    if (r === undefined) return;
-    if (!isRecord(r))
+    const read = keyRecord(lang, n, key);
+    if (read === undefined) return;
+    if (d.recordKind !== undefined) at(['params', key], () => scan(n.params![key]));
+    if (read === 'malformed')
       return c.report(
         'repr.schema.def.parameter',
         'Parameters are a record from a name to a param type',
@@ -107,9 +114,11 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
         'params',
         key,
       );
+    const r = read.record;
+    const base = read.node ? ['params', key, 'params'] : ['params', key];
     for (const name of Object.keys(r)) {
       if (r[name] === undefined) continue;
-      at(['params', key, name], () => {
+      at([...base, name], () => {
         if (!IdPattern.test(name) || isReservedKey(name))
           return c.report('repr.schema.def.parameter', 'A parameter is named by an id');
         const spec = paramSpecOf(r[name], d);
@@ -158,24 +167,28 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
 
   function exposes(n: Node) {
     const key = d.keys.exposes;
-    const v = n.params ? own(n.params, key) : undefined;
-    if (v === undefined) return;
+    const read = keyRecord(lang, n, key);
+    if (read === undefined) return;
     at(['params', key], () => {
-      if (!isRecord(v))
+      if (read === 'malformed')
         return c.report('repr.schema.param.type', 'Expected a record from a name to a relative address');
-      for (const name of Object.keys(v)) {
-        if (v[name] === undefined) continue;
-        const p = addressValue(v[name]);
-        if (!p || p.up === undefined)
-          c.report('repr.schema.ref.address', 'Expected a relative address from the body root', './a/b', name);
-        else if (p.up > 0)
-          c.report('repr.schema.def.outward', 'An exposed name stays inside the body', undefined, name);
-      }
-      // read in the skeleton: an address it cannot read, or a node off a nested use's surface
-      const b = c.body();
-      const ds = b?.root === n ? sk().def(b.def) : undefined;
-      if (ds && typeof ds !== 'string')
-        for (const [name, message] of ds.exposeIssues) c.report('repr.schema.def.surface', message, undefined, name);
+      const v = read.record;
+      // a node of the record kind: its names are its params
+      at(read.node ? ['params'] : [], () => {
+        for (const name of Object.keys(v)) {
+          if (v[name] === undefined) continue;
+          const p = addressValue(v[name]);
+          if (!p || p.up === undefined)
+            c.report('repr.schema.ref.address', 'Expected a relative address from the body root', './a/b', name);
+          else if (p.up > 0)
+            c.report('repr.schema.def.outward', 'An exposed name stays inside the body', undefined, name);
+        }
+        // read in the skeleton: an address it cannot read, or a node off a nested use's surface
+        const b = c.body();
+        const ds = b?.root === n ? sk().def(b.def) : undefined;
+        if (ds && typeof ds !== 'string')
+          for (const [name, message] of ds.exposeIssues) c.report('repr.schema.def.surface', message, undefined, name);
+      });
     });
   }
 
@@ -334,26 +347,29 @@ export function defsChecker(c: Checker, lang: Language, d: DefinitionsSpec): Def
   function args(n: Node, def: Node, holder: Address | undefined, inBody: boolean) {
     const params = parametersOf(lang, def);
     const key = d.keys.with;
-    const w = n.params ? own(n.params, key) : undefined;
-    const given = isRecord(w) ? w : {};
+    // read by the one reader (_spec/schema.md "Definitions", Record kinds): a node of the record kind, its params
+    const read = keyRecord(lang, n, key);
+    const given = read !== undefined && read !== 'malformed' ? read.record : {};
     at(['params', key], () => {
-      if (w !== undefined && !isRecord(w)) c.report('repr.schema.param.type', 'Expected a record of arguments by name');
-      for (const name of Object.keys(given)) {
-        const v = given[name];
-        if (v === undefined) continue;
-        at([name], () => {
-          if (!params.has(name)) {
-            c.report('repr.schema.def.arg_unknown', 'Not a parameter of its definition');
-            return scan(v);
-          }
-          const spec = params.get(name);
-          if (spec) arg(spec, v, holder, inBody);
-          else scan(v);
-        });
-      }
-      for (const [name, spec] of params)
-        if (spec?.required && own(given, name) === undefined)
-          c.report('repr.schema.def.arg_missing', 'A required argument is missing', spec.doc || undefined, name);
+      if (read === 'malformed') c.report('repr.schema.param.type', 'Expected a record of arguments by name');
+      at(read !== undefined && read !== 'malformed' && read.node ? ['params'] : [], () => {
+        for (const name of Object.keys(given)) {
+          const v = given[name];
+          if (v === undefined) continue;
+          at([name], () => {
+            if (!params.has(name)) {
+              c.report('repr.schema.def.arg_unknown', 'Not a parameter of its definition');
+              return scan(v);
+            }
+            const spec = params.get(name);
+            if (spec) arg(spec, v, holder, inBody);
+            else scan(v);
+          });
+        }
+        for (const [name, spec] of params)
+          if (spec?.required && own(given, name) === undefined)
+            c.report('repr.schema.def.arg_missing', 'A required argument is missing', spec.doc || undefined, name);
+      });
     });
   }
 

@@ -9,10 +9,10 @@
 // checks it and the declarations of the keys, and one reader reads the keys.
 
 import { describe, expect, it } from 'vitest';
-import type { Node } from '../../tree/index.js';
+import { address, type Issue, type Node } from '../../tree/index.js';
 import { keyRecord, paramSpecOf } from '../definitions.js';
-import { checkLanguage, type Language } from '../index.js';
-import { fields, Lab, n, NodeLab, RecLab } from './defs-fixtures.js';
+import { checkLanguage, type Language, validate } from '../index.js';
+import { doc, fields, hole, Lab, n, NodeLab, RecLab, set, use } from './defs-fixtures.js';
 
 const misfits = (l: Language) => checkLanguage(l).filter((i) => i.code === 'repr.schema.language.definitions').length;
 
@@ -65,12 +65,14 @@ describe('repr/schema: a record kind, checked by checkLanguage', () => {
   });
 });
 
+/** RecLab with its def's parameters declared a map of any: records only. */
+const MapLab = {
+  ...RecLab,
+  kinds: { ...RecLab.kinds, def: { ...RecLab.kinds.def, params: { params: Lab.kinds.def.params.params } } },
+} as Language;
+
 describe('repr/schema: the record reader', () => {
   const def = (params: unknown): Node => ({ kind: 'def', id: 'g', params: { params: params as never } });
-  const MapLab = {
-    ...RecLab,
-    kinds: { ...RecLab.kinds, def: { ...RecLab.kinds.def, params: { params: Lab.kinds.def.params.params } } },
-  } as Language;
 
   it('reads a record as itself and a node of the record kind as its params', () => {
     const r = { a: { type: 'number' } };
@@ -95,6 +97,8 @@ describe('repr/schema: the record reader', () => {
       expect(keyRecord(RecLab, def(v), 'params')).toBe('malformed');
     expect(keyRecord(MapLab, def(fields({ a: 1 })), 'params')).toBe('malformed');
     expect(keyRecord(MapLab, def({ a: 1 }), 'params')).toEqual({ record: { a: 1 } });
+    // a node slot of the record kind takes its nodes only
+    expect(keyRecord(NodeLab, def({ a: 1 }), 'params')).toBe('malformed');
     // a language with no record kind reads records only
     expect(keyRecord(Lab, def(fields({ a: 1 })), 'params')).toBe('malformed');
   });
@@ -126,5 +130,147 @@ describe('repr/schema: the record reader', () => {
     // with no record kind, a node is no type
     expect(paramSpecOf(t)).toBeUndefined();
     expect(paramSpecOf({ ...fields({ type: 'number' }), id: 'x' }, d)).toBeUndefined();
+  });
+});
+
+describe('repr/schema: validation reads a record-kind node as the record of its params', () => {
+  const at = (issues: readonly Issue[]) => issues.map((i) => `${i.code} ${(i.path ?? []).join('.')}`);
+  const ok = n('group', 'b');
+  /** The issues of a def `g` with these parameters, in both spellings: the record's, and the node's (`params` added). */
+  const both = (params: Record<string, unknown>, l: Language = RecLab) => {
+    const v = (p: unknown) => at(validate(l, doc([n('def', 'g', { params: p as never }, ok)])));
+    return { record: v(params), node: v(fields(params as never)) };
+  };
+  const P = 'children.0.children.0.params.params';
+
+  it("reads a def's parameters in either spelling, each issue at the record's path", () => {
+    expect(both({ a: { type: 'number', min: 0, default: 1 }, b: { type: 'string', required: true } })).toEqual({
+      record: [],
+      node: [],
+    });
+    expect(both({ a: { type: 'nope' } })).toEqual({
+      record: [`repr.schema.def.parameter ${P}.a`],
+      node: [`repr.schema.def.parameter ${P}.params.a`],
+    });
+    expect(both({ a: { type: 'number', min: 0, default: -1 } })).toEqual({
+      record: [`repr.schema.def.default ${P}.a`],
+      node: [`repr.schema.def.default ${P}.params.a`],
+    });
+    // a hole in a default is outside every body: found inside the node too
+    expect(both({ a: { type: 'any', default: hole('q') } })).toEqual({
+      record: [`repr.schema.def.hole_outside ${P}.a.default`],
+      node: [`repr.schema.def.hole_outside ${P}.params.a.default`],
+    });
+    // a parameter's type written with the record kind at its record positions
+    const listOf = fields({
+      type: 'list',
+      of: fields({ type: 'record', fields: fields({ x: fields({ type: 'number' }) }) }),
+    });
+    expect(both({ a: listOf })).toEqual({ record: [], node: [] });
+    // node slots of the record kind take the node alone: no unknown param of the record kind
+    expect(at(validate(NodeLab, doc([n('def', 'g', { params: fields({ a: listOf }) }, ok)])))).toEqual([]);
+  });
+
+  it('refuses a malformed parameters record with its one issue, never a slot issue beside it', () => {
+    const v = (l: Language, p: unknown) => at(validate(l, doc([n('def', 'g', { params: p as never }, ok)])));
+    const one = [`repr.schema.def.parameter ${P}`];
+    expect(v(RecLab, 'x')).toEqual(one);
+    expect(v(RecLab, n('group', undefined, { a: 1 }))).toEqual(one);
+    expect(v(RecLab, { ...fields({ a: { type: 'number' } }), id: 'f' })).toEqual(one);
+    expect(v(RecLab, { ...fields({ a: { type: 'number' } }), children: [n('group', 'c')] })).toEqual(one);
+    expect(v(NodeLab, { a: { type: 'number' } })).toEqual(one);
+    expect(v(NodeLab, n('group', undefined, { a: 1 }))).toEqual(one);
+    expect(v(MapLab, fields({ a: { type: 'number' } }))).toEqual(one);
+  });
+
+  const leafDef = (params: unknown = { r: { type: 'number', min: 0, required: true } }) =>
+    n('def', 'l', { params: params as never }, n('leaf', 'x', { radius: hole('r') }));
+  const host = (w: unknown, l: Language = RecLab, def = leafDef()) =>
+    at(validate(l, doc([def], n('group', 'h', undefined, use('u', 'l', { with: w as never })))));
+  const W = 'children.1.children.0.params.with';
+
+  it("reads a use's arguments in either spelling, each issue at the record's path", () => {
+    expect(host({ r: 1 })).toEqual([]);
+    expect(host(fields({ r: 1 }))).toEqual([]);
+    const nodeDef = leafDef(fields({ r: fields({ type: 'number', min: 0, required: true }) }));
+    expect(host(fields({ r: 1 }), NodeLab, nodeDef)).toEqual([]);
+    expect(host({ r: -1, nope: 1 })).toEqual([
+      `repr.schema.param.range ${W}.r`,
+      `repr.schema.def.arg_unknown ${W}.nope`,
+    ]);
+    expect(host(fields({ r: -1, nope: 1 }))).toEqual([
+      `repr.schema.param.range ${W}.params.r`,
+      `repr.schema.def.arg_unknown ${W}.params.nope`,
+    ]);
+    expect(host({})).toEqual([`repr.schema.def.arg_missing ${W}.r`]);
+    expect(host(fields({}))).toEqual([`repr.schema.def.arg_missing ${W}.params.r`]);
+    // the def's parameters in the node spelling type the arguments alike
+    const def = leafDef(fields({ r: fields({ type: 'number', min: 0, required: true }) }));
+    expect(host(fields({ r: -1 }), RecLab, def)).toEqual([`repr.schema.param.range ${W}.params.r`]);
+    expect(host({ r: -1 }, RecLab, def)).toEqual([`repr.schema.param.range ${W}.r`]);
+  });
+
+  it('refuses malformed arguments with their one issue (a required one then missing, as of any malformed record)', () => {
+    const one = [`repr.schema.param.type ${W}`, `repr.schema.def.arg_missing ${W}.r`];
+    expect(host('x')).toEqual(one);
+    expect(host(n('group', undefined, { r: 1 }))).toEqual(one);
+    expect(host({ ...fields({ r: 1 }), args: [1] })).toEqual(one);
+    const nodeDef = leafDef(fields({ r: fields({ type: 'number', min: 0, required: true }) }));
+    expect(host({ r: 1 }, NodeLab, nodeDef)).toEqual(one);
+  });
+
+  it('finds the holes and uses inside a record-kind node of arguments in a body', () => {
+    const groupDef = n('def', 'g', undefined, n('group', 'b', { color: 'red' }));
+    const outer = (w: Node) =>
+      n(
+        'def',
+        'o',
+        { params: fields({ s: fields({ type: 'number', min: 0, required: true }) }) },
+        n('group', 'r', undefined, use('x', 'l', { with: w })),
+      );
+    const v = (w: Node) => at(validate(RecLab, doc([leafDef(), groupDef, outer(w)])));
+    const X = 'children.0.children.2.children.0.children.0.params.with.params';
+    expect(v(fields({ r: hole('s') }))).toEqual([]);
+    expect(v(fields({ r: hole('nope') }))).toEqual([`repr.schema.def.hole_unknown ${X}.r.args.0`]);
+    // a use in an unknown argument is scanned as an untyped value: its holes found
+    expect(v(fields({ r: 1, extra: use(undefined, 'g', { color: hole('nope') }) }))).toEqual([
+      `repr.schema.def.arg_unknown ${X}.extra`,
+      `repr.schema.def.hole_unknown ${X}.extra.params.color.args.0`,
+    ]);
+  });
+
+  it("reads a body root's exposed names in either spelling", () => {
+    const g = (exposes: unknown) =>
+      n(
+        'def',
+        'g',
+        undefined,
+        n('group', 'b', { exposes: exposes as never }, n('group', 'c', undefined, n('leaf', 'd', { radius: 1 }))),
+      );
+    const tip = (exposes: unknown, value = 2) =>
+      at(
+        validate(
+          RecLab,
+          doc(
+            [g(exposes)],
+            use('u', 'g', {
+              set: set(n('set', undefined, { at: './(exposed tip)', key: 'radius', value })),
+            }),
+          ),
+        ),
+      );
+    expect(tip({ tip: address('./c/d') })).toEqual([]);
+    expect(tip(fields({ tip: address('./c/d') }))).toEqual([]);
+    // a name it does not expose is off the surface, in either spelling
+    const S = 'repr.schema.def.surface children.1.params.set.children.0.params.at';
+    expect(tip({ top: address('./c/d') })).toEqual([S]);
+    expect(tip(fields({ top: address('./c/d') }))).toEqual([S]);
+    const E = 'children.0.children.0.children.0.params.exposes';
+    expect(tip(fields({ tip: address('./c/d'), up: address('../x'), abs: address('/defs') }))).toEqual([
+      `repr.schema.def.outward ${E}.params.up`,
+      `repr.schema.ref.address ${E}.params.abs`,
+    ]);
+    expect(tip(fields({ tip: address('./c/d'), off: address('./c/x') }))).toEqual([]);
+    expect(tip(n('group', undefined, { tip: address('./c/d') }))).toEqual([`repr.schema.param.type ${E}`, S]);
   });
 });
