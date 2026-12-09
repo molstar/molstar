@@ -205,6 +205,15 @@ describe('repr/def: expansion reads a record-kind node as the record of its para
     expect(e.exposed.get('/host/u/(exposed tip)')).toEqual(['host', 'u', 'c', 'd']);
   });
 
+  it('maps a relative ref argument through an exposed name in either spelling of the arguments, from its use', () => {
+    for (const w of [{ t: address('../u/(exposed tip)') }, fields({ t: address('../u/(exposed tip)') })]) {
+      const e = expand(RecLab, tree([g], n('group', 'host', undefined, use('u', 'g'), use('v', 'g', { with: w }))));
+      // the ref lands in v's instance, through an exposed step: said, and kept as written
+      expect(codes(e)).toEqual(['repr.def.ref warning']);
+      expect(e.exposed.get('/host/u/(exposed tip)')).toEqual(['host', 'u', 'c', 'd']);
+    }
+  });
+
   it("bounds a use's arguments at the same edge in both spellings", () => {
     const x = [1, 2, 3, 4, 5, 6, 7, 8];
     const say = (w: Value) => (k: number) =>

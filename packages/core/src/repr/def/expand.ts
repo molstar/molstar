@@ -377,7 +377,7 @@ class Expander {
     };
     for (const k of Object.keys(n.params)) {
       if (isUse && (k === this.d.keys.def || k === this.d.keys.set)) continue;
-      walk(n.params[k], at);
+      walk(isUse && k === this.d.keys.with ? (recordAt(this.language, n, k) ?? n.params[k]) : n.params[k], at);
     }
   }
 
