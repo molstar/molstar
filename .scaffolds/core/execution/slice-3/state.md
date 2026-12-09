@@ -33,7 +33,8 @@ GATE 1: the checks, the spec read against H1, H2, G1 by a fresh agent; the three
 ## Blockers and open questions
 
 - R16 (the S-expression reader's throughput) and R17 (CBOR columns aligned), sent later by the language's work as
-  non-blocking: a stage 3 of this slice, or `packages/core/TODO.md`: the authors' call, asked at GATE 1.
+  non-blocking: a stage 3 of this slice, or `packages/core/TODO.md`: the authors' call, asked at GATE 1. R18 (no
+  empty `children` or `remarks` left by a patch): recommended inside PLACES, which rewrites the child lists.
 
 ## Verify
 
