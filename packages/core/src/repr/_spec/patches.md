@@ -319,10 +319,10 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
     from the right (old indices); then `b`'s children left to right, each out of the run moved or inserted right after
     its predecessor in `b` as the earlier ops left the list (so the run keeps its order and each child gets one op);
     then the descents into children with ids; then `remark` ops for matched children without ids whose remarks differ,
-    at `b`'s indices (`['children', i]`). Past 10^6 steps of the walk (diagonals visited and steps along them) under one
-    parent, an internal bound with no option, the parent is replaced. Why: a longest common subsequence of duplicable
-    keys has no O(n log n) form; the bound keeps `diff` near-linear in practice and correct always (a holder sees a
-    coarser class for a very wide, much changed list).
+    at `b`'s indices (`['children', i]`). Past the walk's bound under one parent ([README.md](README.md)
+    "Configuration"), the parent is replaced. Why: a longest common subsequence of duplicable keys has no O(n log n)
+    form; the bound keeps `diff` near-linear in practice and correct always (a holder sees a coarser class for a very
+    wide, much changed list).
 - **The patch as a tree** (`patch/language.ts`): `patchToNode` lays a patch out as `(patch :base … op …)`, one child per
   op, `at` and `parent` plain address strings, a place as `:after id`, `:first true`, `:last true` or `:index i`, a
   target's `:child i` (both integers from 0), an embedded node a slot; `(remark :at … :path [...] :remarks [...])`, each
