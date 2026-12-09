@@ -29,6 +29,7 @@ describe('repr/codec: the conformance suite', () => {
       'columns outside declared params: custom data, an any param, a NaN with a payload and a sign bit: the decoded tree is not the tree',
       'the atom objects at every value position: the decoded tree is not the tree',
       'remarks at every anchor and place: the decoded tree is not the tree',
+      'one object at a declared and an untyped place: the decoded tree is not the tree',
     ]);
     // one that drops remarks: held to them by default, not when said to skip them
     const dropsRemarks: Codec<string> = {

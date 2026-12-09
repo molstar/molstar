@@ -36,8 +36,6 @@ export {
   type UnitsHook,
 } from './language.js';
 export {
-  type ColumnPlaces,
-  declaredColumnPlaces,
   type NormalizeOptions,
   normalize,
   normalizeValue,

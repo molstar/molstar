@@ -20,7 +20,9 @@
 import { fromBase64, toBase64 } from '../../../util/base64.js';
 import { type Codec, CodecIssues, type DecodeOptions, type Decoded } from '../../codec/codec.js';
 import { readRemarks, remarkToPlain } from '../../codec/remarks.js';
-import { type ColumnPlaces, declaredColumnPlaces, type Language } from '../../schema/index.js';
+import type { Fields, Language, ParamType } from '../../schema/index.js';
+import { placeType, plainAt } from '../../schema/normalize.js';
+import { slotLanguage } from '../../schema/ops.js';
 import { addressAtomOf } from '../../tree/address.js';
 import {
   bytes,
@@ -53,6 +55,7 @@ import {
   KindPattern,
   MaxDepth,
   type Node,
+  own,
   parseAddress,
   type Remark,
   TreeIssues,
@@ -85,38 +88,51 @@ export interface JsonOptions {
 
 /** The JSON-ready value of a node (for `JSON.stringify`). */
 export function toJson(node: Node, options: JsonOptions = {}): unknown {
-  const places = options.language
-    ? declaredColumnPlaces(options.language, node, { languages: options.languages })
-    : undefined;
-  return nodeToJson(node, places);
+  const { language, languages } = options;
+  // a use's override patch language (`<id>.override`) with no registration, as normalization resolves it
+  const resolve = language ? (id: string) => slotLanguage(id, language, languages) : undefined;
+  return nodeToJson(node, language, resolve);
 }
 
-function nodeToJson(node: Node, places: ColumnPlaces | undefined): unknown {
+/** The languages slots name, with a language; none without one (every column and address atom tagged). */
+type Resolve = ((id: string) => Language | undefined) | undefined;
+
+/**
+ * A node in `lang` when its place says (a child its parent's, a slot's node the slot's language): each value written
+ * with the type its place declares, so a column or an address atom is plain or tagged by its place, never by the
+ * object (_spec/codecs.md "Codecs", Where a column is plain and where tagged).
+ */
+function nodeToJson(node: Node, lang: Language | undefined, resolve: Resolve): unknown {
   assertPrintable(node);
+  const spec = lang ? own(lang.kinds, node.kind) : undefined;
   const out: Record<string, unknown> = { kind: node.kind };
   if (node.id !== undefined) out.id = node.id;
-  if (node.params !== undefined) out.params = recordToJson(node.params, places);
-  if (node.custom !== undefined) out.custom = recordToJson(node.custom, places);
-  if (node.children !== undefined) out.children = node.children.map((c) => nodeToJson(c, places));
-  if (node.args?.length) out.args = listToJson(node.args, places);
+  if (node.params !== undefined) out.params = recordToJson(node.params, spec?.params, undefined, resolve);
+  if (node.custom !== undefined) out.custom = recordToJson(node.custom, undefined, undefined, resolve);
+  if (node.children !== undefined) out.children = node.children.map((c) => nodeToJson(c, lang, resolve));
+  if (node.args?.length) {
+    const types = spec?.data?.args ?? [];
+    out.args = node.args.map((v, i) => valueToJson(v, types[Math.min(i, types.length - 1)], resolve));
+  }
   // a remark's data has no language: its columns and atoms tagged
-  if (node.remarks?.length) out.remarks = node.remarks.map((r) => remarkToPlain(r, (d) => recordToJson(d, undefined)));
+  if (node.remarks?.length)
+    out.remarks = node.remarks.map((r) => remarkToPlain(r, (d) => recordToJson(d, undefined, undefined, undefined)));
   return out;
 }
 
-function recordToJson(record: ValueRecord, places: ColumnPlaces | undefined): Record<string, unknown> {
+/** A record whose keys the place declares (`fields`), or whose every value is of one type (`of`), or untyped. */
+function recordToJson(
+  record: ValueRecord,
+  fields: Fields | undefined,
+  of: ParamType | undefined,
+  resolve: Resolve,
+): Record<string, unknown> {
   assertKeys(record);
-  const declared = places?.get(record);
   const out: Record<string, unknown> = {};
   // an `undefined` value is absent, as in the other printer and the hash
   for (const key of Object.keys(record))
-    if (record[key] !== undefined) out[key] = valueToJson(record[key], places, declared?.has(key) ?? false);
+    if (record[key] !== undefined) out[key] = valueToJson(record[key], fields ? own(fields, key) : of, resolve);
   return out;
-}
-
-function listToJson(list: readonly Value[], places: ColumnPlaces | undefined): unknown[] {
-  const declared = places?.get(list);
-  return list.map((v, i) => valueToJson(v, places, declared?.has(i) ?? false));
 }
 
 function numberToJson(value: number): unknown {
@@ -150,8 +166,9 @@ function taggedColumn(column: Column): unknown {
   return { $column: columnType(column), values: columnValuesToJson(column) };
 }
 
-function valueToJson(value: Value, places: ColumnPlaces | undefined, declared: boolean): unknown {
+function valueToJson(value: Value, type: ParamType | undefined, resolve: Resolve): unknown {
   if (typeof value === 'number') return numberToJson(value);
+  const declared = !!type && !!resolve && plainAt(type, value, resolve);
   if (typeof value === 'bigint') return { $bigint: value.toString() };
   if (value === null || typeof value !== 'object') return value;
   if (isAtomObject(value)) {
@@ -162,9 +179,14 @@ function valueToJson(value: Value, places: ColumnPlaces | undefined, declared: b
     return { $sym: value.name };
   }
   if (isColumn(value)) return declared ? columnValuesToJson(value) : taggedColumn(value);
-  if (Array.isArray(value)) return listToJson(value, places);
-  if (isNode(value)) return nodeToJson(value, places);
-  return recordToJson(value as ValueRecord, places);
+  const t = resolve ? placeType(type, value, resolve) : undefined;
+  if (Array.isArray(value)) {
+    const of = t?.type === 'list' ? t.of : undefined;
+    return value.map((v) => valueToJson(v, of, resolve));
+  }
+  if (isNode(value)) return nodeToJson(value, t?.type === 'node' && resolve ? resolve(t.language) : undefined, resolve);
+  const fields = t?.type === 'record' ? t.fields : t?.type === 'table' ? t.columns : undefined;
+  return recordToJson(value as ValueRecord, fields, t?.type === 'map' ? t.of : undefined, resolve);
 }
 
 /** The tree as JSON text. */
