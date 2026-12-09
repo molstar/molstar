@@ -5,9 +5,10 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { applyPatch, type PatchResult } from '../../patch.js';
+import { parseSexpr, printSexpr } from '../../codecs/sexpr/index.js';
+import { applyPatch, type Patch, type PatchResult, patchFromNode, patchToNode } from '../../patch.js';
 import { hashNode, type Node } from '../../tree/index.js';
-import { checkPatches, type PatchCase, PatchCases } from '../conformance.js';
+import { checkPatches, type PatchCase, PatchCases, PatchConformanceLanguage } from '../conformance.js';
 
 describe('repr/patch: the conformance suite', () => {
   it('applyPatch holds every case, and every inverse gives the root back', () => {
@@ -61,5 +62,37 @@ describe('repr/patch: operator forms', () => {
       no('the root replaced by an operator node', { ops: [{ op: 'replace', at: [], node: { kind: '?' } }] }),
     ];
     expect(checkPatches(applyPatch, cases)).toEqual([]);
+  });
+
+  it('sets a param holding an operator form, and its inverse gives the root back', () => {
+    const test: Node = {
+      kind: '->',
+      args: [
+        { kind: '>', args: [{ kind: '?' }, 60] },
+        { kind: '*', args: [2, 'r'] },
+      ],
+    };
+    const set = (value: Node): Patch => ({ ops: [{ op: 'set', at: ['a'], key: 'extra', value }] });
+    const at = (extra?: Node): Node => ({
+      kind: 'doc',
+      children: [{ kind: 'box', id: 'a', params: { label: 'A', ...(extra ? { extra } : {}) } }],
+    });
+    const ok = (name: string, patch: Patch, from: Node, to: Node, language: boolean): PatchCase => ({
+      name,
+      root: from,
+      patch,
+      ...(language ? { options: { language: PatchConformanceLanguage } } : {}),
+      expect: { ok: true, root: to },
+    });
+    const other: Node = { kind: '/', args: ['/a', '/b'] };
+    const cases = [true, false].flatMap((language) => [
+      ok('an operator form set', set(test), at(), at(test), language),
+      ok('an operator form set over another', set(other), at(test), at(other), language),
+    ]);
+    expect(checkPatches(applyPatch, cases)).toEqual([]);
+    // the patch as a tree, through its text: the form stays a value of the op
+    const node = patchToNode(set(test));
+    const back = patchFromNode(parseSexpr(printSexpr(node)).node!);
+    expect(back.patch).toEqual(set(test));
   });
 });
