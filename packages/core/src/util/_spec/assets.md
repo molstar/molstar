@@ -125,10 +125,9 @@ The code is the truth for how; this file records the rules the code relies on, e
   reads of a URL share one download; a failed download is not cached; gzip is inflated on request; the four options of
   §8 honored or the read refused; and, for a manager with `openRange`, range reads (§10: the bytes asked, by page; a
   changed `ETag` fails; a server that ignores `Range` read once, under `maxBytes`; the reader's validators the headers
-  as sent). Data and a function, no test
-  framework, as `checkCodec`: an app runs it on its own manager in its tests, `DefaultAssetManager` runs it in core's
-  (`_test/assets-conformance.test.ts`, with a derived manager that adds credentials, and one that drops the options,
-  which the suite must catch).
+  as sent). Data and a function, no test framework, as `checkCodec`: an app runs it on its own manager in its tests,
+  `DefaultAssetManager` runs it in core's (`_test/assets-conformance.test.ts`, with a derived manager that adds
+  credentials, one that drops the options and one whose range readers drop the validators, which the suite must catch).
 - It runs on a fake `fetch` installed on `globalThis` for the run (restored after, one run at a time): nothing reaches
   the network, and a manager is observed by the requests it makes. A manager that does not download through `fetch` is
   outside its reach.
@@ -172,6 +171,16 @@ The code is the truth for how; this file records the rules the code relies on, e
   pages, never the whole file. `maxBytes` is checked against the file's size.
 - `file://` URLs in Node.js: `stat` against `maxBytes` before any byte, then reads at an offset with the module
   `setFSModule` set (held in `internal/fs.ts`).
+- The reader's validators (`AssetRangeReader.validators`, `{ etag?, lastModified? }`) say which revision it reads: read
+  once at open and constant for its life (a change between pages stays a refusal, never a second value); readers of one
+  key share one object. HTTP gives the first response's `ETag` and `Last-Modified` as sent (a weak `W/` tag kept; a
+  server that ignores `Range`, its 200's), a field the server does not send or a cross-origin one does not expose
+  absent; a `File` its `lastModified`, a `file://` URL in Node.js its `stat` modification time, each as an HTTP date
+  (`toUTCString`), never an `etag`; a `Blob` with no name, a request with a body and the whole-asset fallback (`resolve`
+  keeps no headers) none. Why: the reader gives the facts and a consumer that pins what it read (an index, a cache by
+  asset) compares them, with `size`, across opens, by its own rule (strong only, weak too, the time); only the server's
+  own spelling compares exactly, and one spelling of the time whatever the source. A source with none is compared by
+  size alone, and a file replaced by one of the same size and time to the second reads as the same: the source's limits.
 - The implementation is in `util/internal/` (`range-pages.ts`: the page stores and the whole-asset fallback; `fs.ts`:
   the module `setFSModule` sets), which the package does not export (`"./util/internal/*": null`): only the names above
   are public. Why: `DefaultAssetManager` needs the stores, and core's `./*` would otherwise publish them.
