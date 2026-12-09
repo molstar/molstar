@@ -12,8 +12,8 @@
 import { describe, expect, it } from 'vitest';
 import { doc, fields, hole, n, RecLab, spellNodes, use } from '../../schema/_test/defs-fixtures.js';
 import { defineLanguage, type Language, normalize, validate } from '../../schema/index.js';
-import { address, type Node, type Value } from '../../tree/index.js';
-import { expand } from '../index.js';
+import { address, type Node, resolveAddress, revisionOf, type Value } from '../../tree/index.js';
+import { expand, expandCache } from '../index.js';
 
 const codes = (e: { issues: readonly { code: string; severity: string }[] }) =>
   e.issues.map((i) => `${i.code} ${i.severity}`);
@@ -112,5 +112,107 @@ describe('repr/def: a record-kind node counts as the record it is read as', () =
       !validate(bound(k), x).some((i) => i.code === 'repr.schema.def.nodes' && i.path?.length === 4);
     expect(edge(v(t))).toBe(b);
     expect(edge(v(spellNodes(t)))).toBe(b);
+  });
+});
+
+describe('repr/def: expansion reads a record-kind node as the record of its params', () => {
+  const at = (root: Node | undefined, path: string) => resolveAddress(root!, path.split('/').filter(Boolean));
+  const g = n(
+    'def',
+    'g',
+    { params: { s: { type: 'number', min: 0, default: 1 }, t: { type: 'ref' } } },
+    n(
+      'group',
+      'b',
+      { size: hole('s'), target: hole('t'), exposes: fields({ tip: address('./c/d') }) },
+      n('group', 'c', { size: hole('s') }, n('leaf', 'd', { radius: 1 })),
+    ),
+  );
+
+  it('fills holes from either spelling of the arguments; uses of either share one instance', () => {
+    const t = tree(
+      [g],
+      n('group', 'host', undefined, use('u', 'g', { with: { s: 2 } }), use('v', 'g', { with: fields({ s: 2 }) })),
+    );
+    const cache = expandCache();
+    const e = expand(RecLab, t, { cache });
+    expect(codes(e)).toEqual([]);
+    expect(at(e.root, '/host/u')!.params?.size).toBe(2);
+    expect(at(e.root, '/host/v')!.params?.size).toBe(2);
+    expect(at(e.root, '/host/v')!.children).toBe(at(e.root, '/host/u')!.children);
+    expect(cache.size).toBe(1);
+    // the node's remarks are outside the key; other arguments key apart
+    const remarked = { ...fields({ s: 2 }), remarks: [{ text: 'mine' }] } as Node;
+    const r = expand(
+      RecLab,
+      tree([g], n('group', 'host', undefined, use('u', 'g', { with: { s: 2 } }), use('v', 'g', { with: remarked }))),
+    );
+    expect(at(r.root, '/host/v')!.children).toBe(at(r.root, '/host/u')!.children);
+    const other = expand(
+      RecLab,
+      tree(
+        [g],
+        n('group', 'host', undefined, use('u', 'g', { with: { s: 2 } }), use('v', 'g', { with: fields({ s: 3 }) })),
+      ),
+    );
+    expect(at(other.root, '/host/v')!.children).not.toBe(at(other.root, '/host/u')!.children);
+  });
+
+  it('keys a def written in the two spellings apart (its revision), and drops a record-kind exposes', () => {
+    const g2 = spellNodes(doc([g])).children![0].children![0];
+    expect(g2.params!.params).toMatchObject({ kind: 'fields' });
+    const h = { ...g2, id: 'h' };
+    const cache = expandCache();
+    const t = tree(
+      [g, h],
+      n('group', 'host', undefined, use('u', 'g', { with: { s: 2 } }), use('v', 'h', { with: { s: 2 } })),
+    );
+    const e = expand(RecLab, t, { cache });
+    expect(codes(e)).toEqual([]);
+    expect(cache.size).toBe(2);
+    expect(at(e.root, '/host/v')!.children).not.toBe(at(e.root, '/host/u')!.children);
+    // the same values: equal but for the use's id
+    expect(revisionOf({ ...at(e.root, '/host/v')!, id: 'u' })).toBe(revisionOf(at(e.root, '/host/u')!));
+    // the instance drops the body root's exposed names, a node of the record kind as a record
+    expect(at(e.root, '/host/u')!.params?.exposes).toBeUndefined();
+  });
+
+  it('resolves a relative ref argument in a record-kind node against its use, keyed by its absolute address', () => {
+    const t = tree(
+      [g],
+      n('group', 'x'),
+      n(
+        'group',
+        'host',
+        undefined,
+        use('u', 'g', { with: fields({ t: address('../../x') }) }),
+        use('v', 'g', { with: { t: address('/x') } }),
+      ),
+    );
+    const e = expand(RecLab, t);
+    expect(codes(e)).toEqual([]);
+    expect(at(e.root, '/host/u')!.params?.target).toEqual(address('/x'));
+    expect(at(e.root, '/host/v')!.children).toBe(at(e.root, '/host/u')!.children);
+  });
+
+  it('maps an outside ref through an exposed name a record-kind node declares', () => {
+    const t = tree(
+      [g],
+      n('group', 'host', undefined, use('u', 'g'), n('group', 'p', { target: address('/host/u/(exposed tip)') })),
+    );
+    const e = expand(RecLab, t);
+    expect(codes(e)).toEqual([]);
+    expect(e.exposed.get('/host/u/(exposed tip)')).toEqual(['host', 'u', 'c', 'd']);
+  });
+
+  it("bounds a use's arguments at the same edge in both spellings", () => {
+    const x = [1, 2, 3, 4, 5, 6, 7, 8];
+    const say = (w: Value) => (k: number) =>
+      !expand(RecLab, tree([g], n('group', 'host', undefined, use('u', 'g', { with: w }))), {
+        maxNodes: k,
+      }).issues.some((i) => i.message.startsWith("A use's arguments place"));
+    const k = edge(say({ s: 2, z: x }));
+    expect(k).toBe(8);
+    expect(edge(say(fields({ s: 2, z: x })))).toBe(k);
   });
 });
