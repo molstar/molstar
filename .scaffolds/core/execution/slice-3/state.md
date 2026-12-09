@@ -4,16 +4,18 @@ Branch: `claude/core-repr-needs-2-694a35` (the integration branch)
 
 ## Where it stands
 
-GATE 1 closed (891f4115d): HEADS, RECORDS and GATE1 merged and reviewed; quick 19,228, medium 1,098, `repr` heavy 48,
-every check exit 0. Needs R12–R14 (the language's blocking three) built on this branch and reported.
+GATE 1 closed (891f4115d). PLACES merged (df8e140e6) and reviewed, with R18; the authors' amendments to P4 and H2
+agreed; GATE 2's checks green (quick 19,259, medium 1,101, `repr` heavy 51); GATE 2's read done, its design lines
+fixed (4ecb21ea9), its code and spec fixes in lane GATE2. Stage 3's designs agreed and reviewed, the padding by nested
+self-describe tags.
 
 ## In progress
 
-- None: PLACES waits on the authors' word on R16–R18's placement only for its scope (R18 with it, recommended).
+- GATE2 (lane), then its review and merge, then GATE 2 ticked.
 
 ## Next
 
-PLACES (child-places P1–P4; R18 with it if agreed); GATE 2; the measurements; SPECREAD; the last gate; FINALIZE.
+ALIGN and THROUGHPUT beside each other; GATE 3; the measurements; SPECREAD; the last gate; FINALIZE.
 
 ## Followups
 
@@ -33,11 +35,12 @@ PLACES (child-places P1–P4; R18 with it if agreed); GATE 2; the measurements; 
 - `patch/lcs.ts`'s bounded longest common subsequence is generic: a candidate for `algorithms/sequence` (a public API:
   the authors').
 
+- The method (for the fold-back): a gate's check run stages `packages/core` while a gate reader writes a scratch test
+  in the tree; one was committed by the next scaffold commit (32755b39a, removed 074d5c127). A reader's scratch files
+  go outside the tracked tree, or the checks run after the read.
+
 ## Blockers and open questions
 
-- R16 (the S-expression reader's throughput) and R17 (CBOR columns aligned), sent later by the language's work as
-  non-blocking: a stage 3 of this slice, or `packages/core/TODO.md`: the authors' call, asked at GATE 1. R18 (no
-  empty `children` or `remarks` left by a patch): recommended inside PLACES, which rewrites the child lists.
 
 ## Verify
 

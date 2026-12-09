@@ -10,7 +10,7 @@
 - [x] GATE 1: the checks at every merge; both reviews closed; the spec read against H1, H2 and G1 by a fresh agent, its fixes a lane of their own; the three needs reported with the branch and commits (2026-12-09, merge 891f4115d: quick 19,228, medium 1,098, `repr` heavy 48, every check exit 0)
 
 <!-- Stage 2: child places -->
-- [ ] **PLACES** (strong) insert, remove and move by index (and R18: no empty list left by a patch); `diff` among id-less children, bounded; the classes; `merge3`'s child list as one key; conformance cases and the laws' generators; the spec
+- [x] **PLACES** (strong) insert, remove and move by index (and R18: no empty list left by a patch); `diff` among id-less children, bounded; the classes; `merge3`'s child list as one key; conformance cases and the laws' generators; the spec (merge df8e140e6)
 - [ ] GATE 2: the checks; PLACES's review closed; the spec read against P1–P4 by a fresh agent, its fixes a lane of their own
 
 <!-- Stage 3: spellings (R16, R17; the authors, 2026-12-09) -->
