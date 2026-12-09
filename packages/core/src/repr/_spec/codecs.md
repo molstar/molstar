@@ -38,10 +38,9 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   `(/ /a /b)` divides two addresses, and `(/(x) 1)` (an address) and `(->a b)` (a longer word) are no kinds. Elsewhere
   `+ - * -> ?` are words, `/` and `/a` addresses, `-1` and `-0.5` numbers. Why: no table of operators enters the word
   rule, and a head reads alike in a tree and in an address.
-- **Keys keep their rule**: a param or custom key is any non-reserved string; one in a namespace other than the
-  language's id (a prefix before `:`, dotted or not) is an extension's. A key that is no bare keyword, a namespaced one
-  included, prints quoted (`:"org.tool:key"`); the bare keyword spelling is not widened. Why: keys were never kinds, and
-  narrowing them would turn foreign keys into unknown params.
+- **A key that is no bare keyword** prints quoted, a namespaced one included (`:"org.tool:key"`); which keys are an
+  extension's is [schema.md](schema.md) "Validation", Extension params. Why: a key is no kind; reading it by the kind
+  grammar would make a foreign key an unknown param.
 - **Ids, kinds, keys and an address's id steps are strings in both dialects**: a word where the grammar places an id, a
   kind or a key is read as `strings` reads it. A form's keyword values follow the dialect (`(chain :id A)` holds a
   symbol under `typed`); an address nested in a form is a string (part of the outer one). An address atom's text is
@@ -52,7 +51,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   under `typed`. Without the language it is tagged (`(:$addr "/a/b")`). Why: a spec printed with its language reads as
   it was written.
 - **The default is `strings`**, so a text reads as written with no option. A language that wants `typed` says so to its
-  reader. Why: every existing text, fixture and stored patch would read differently at once.
+  reader. Why: a bare word is then a string, as JSON's plain string is, so a text read with no language and no option
+  means what its JSON does; the atom objects are a language's choice.
 
 ## Codecs
 

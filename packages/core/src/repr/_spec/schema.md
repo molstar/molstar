@@ -79,12 +79,13 @@ it by address, with arguments by name and overrides. The surface and the exposed
   node slot) is the key's one issue at the key (`repr.schema.def.parameter`, `repr.schema.param.type` for arguments and
   exposed names), never a slot issue beside it. Its refs are its holder's, as a record's are (a relative one resolves
   from the def, the use or the body root), where the holder's role reads the key (a def kind's `parameters`, at every
-  record position of a type but never inside a `default`, a value as written; a use kind's `with`; a def's body root's
-  `exposes`); at a key of the same name on another kind it is a node like any other, its refs with no holder.
-  Normalization normalizes its params as the record's and keeps the node; its remarks are its own. The tree holds what
-  was written: a record and a record-kind node with the same params are two values with two hashes. Why: a language
-  whose values are all headed forms has no bare record, and a second reading in one pass is a place two passes disagree
-  on a use; one named kind, so a node of the language's own kind at `with` never becomes a record by accident.
+  record position of a type but never inside a type's own `default`, a value as written: a field or a column named
+  `default` is a type; a use kind's `with`; a def's body root's `exposes`); at a key of the same name on another kind it
+  is a node like any other, its refs with no holder. Normalization normalizes its params as the record's and keeps the
+  node; its remarks are its own. The tree holds what was written: a record and a record-kind node with the same params
+  are two values with two hashes. Why: a language whose values are all headed forms has no bare record, and a second
+  reading in one pass is a place two passes disagree on a use; one named kind, so a node of the language's own kind at
+  `with` never becomes a record by accident.
 - **A def**: its id its name. Its `parameters` a record from a name (an id) to a param type as data (a symbol is its
   name, a `doc` optional), each checked as a language's param is (`repr.schema.def.parameter`; a default not of its type
   `repr.schema.def.default`; required or defaulted, never both). It holds one child, the **body root**, with an id (else
@@ -175,15 +176,16 @@ it by address, with arguments by name and overrides. The surface and the exposed
 - **Every issue**, capped by `maxIssues` (default 100, then a `repr.schema.limit_exceeded` warning). Unknown params,
   missing required ones, types, enums, patterns, ranges, ids (missing, forbidden, duplicate among siblings), parents,
   slots (language, kind), refs' spelling, data forms' arity, columns' element types, tables.
-- **An unknown kind in a foreign namespace** is `repr.schema.kind.extension`, a warning: kept, reported, skipped An
+- **An unknown kind in a foreign namespace** is `repr.schema.kind.extension`, a warning: kept, reported, skipped. An
   unknown kind without one is an error. Either way its children are checked with the language's kinds, with no parent
   rule for them (what sits under it is the extension's); normalization goes on below it too. Why: a spec with one
   extension node keeps every check of what the language does know.
-- **Extension params**: a param key in a namespace other than the language's (`ext:bundle`) is an extension's: kept,
-  carried and not checked, on any kind. A kind's `extensionParam` names the param whose value, when namespaced
-  (`type: 'ext:ribbons'`), makes the node an extension's: its undeclared params are then kept unchecked too (the
-  declared ones are checked as ever); so does its `fallbackParam` when given (`fallback`: a newer type's params kept by
-  an older reader, which warns elsewhere). Why: an extension's params ride on the language's nodes, checked by the
+- **Extension params**: a param or custom key is any non-reserved string; one in a namespace (a prefix before `:`,
+  dotted or not: `ext:bundle`, `org.tool:key`) other than the language's id is an extension's: kept, carried and not
+  checked, on any kind. A kind's `extensionParam` names the param whose value, when namespaced (`type: 'ext:ribbons'`),
+  makes the node an extension's: its undeclared params are then kept unchecked too (the declared ones are checked); so
+  does its `fallbackParam` when given (`fallback`: what a reader lacking the node's type draws, the type's params kept
+  unchecked, a warning said elsewhere). Why: an extension's params ride on the language's nodes, checked by the
   extension that owns the namespace; a reader without it keeps them, so a spec prints and patches the same with and
   without it.
 - **A union** reads a node by the member that takes its kind, anything else by the first member of its own type it fits
