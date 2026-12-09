@@ -13,7 +13,8 @@ document read from an aligned buffer gives every column as a view: no copy, what
 - Apache Arrow's IPC format and FlatBuffers: taken, buffers padded to an alignment so a reader maps them in place;
   not taken, a separate body region (CBOR is one item).
 - RFC 8746 typed arrays: taken as they stand; the alignment is the writer's, the tag unchanged.
-- CBOR's non-preferred heads (a length or tag argument written wider than needed, RFC 8949, section 3): considered; their
+- CBOR's non-preferred heads (a length or tag argument written wider than needed, RFC 8949, section 3): considered;
+  their
   sizes (1, 2, 3, 5, 9 bytes) cannot reach every residue modulo 4 or 8 for a long column, so they do not guarantee it.
 
 ## Decision
@@ -26,16 +27,16 @@ document read from an aligned buffer gives every column as a view: no copy, what
   8); a column already aligned gets none. A category column's codes (`int32`) are padded the same way inside their
   tag. The same holds for the plain-value encoder of `data/cbor`, which has no tag block. Why this tag: every CBOR
   reader drops it wherever it stands (RFC 8949 gives it no meaning but "this is CBOR"; the codec's spec skips it on
-  read anywhere), so a reader built before this, or one with no tag table, still reads the column as it is; no tag of
+  read anywhere), so a reader with no tag table still reads the column as it is; no tag of
   the block is spent.
 - **The reader** drops the nested tags as it drops any self-describe tag, and never counts them against its depth
   bound. A column decodes as a view when its payload is aligned in the input's buffer (the document's offset in it
-  included), else one copy, as before.
+  included), else one copy.
 - **Deterministic**: the same tree written with the same options gives the same bytes; the hash is of the tree, never
   of bytes, so no hash moves. `json(cbor(x))` stays `json(x)`: the padding is no value.
 - **Where it holds**: a document whose bytes start at an offset aligned to 8 in their buffer (a file read whole, a
   fetched `ArrayBuffer`) gives every column as a view; one embedded at another offset gives views where the residues
-  happen to agree, else copies, as before.
+  happen to agree, else copies.
 
 ## Rejected alternatives
 
@@ -48,9 +49,13 @@ document read from an aligned buffer gives every column as a view: no copy, what
 
 ## Consequences
 
-- `data/cbor/encode.ts` holds the mechanism: an aligned-content value (the typed-array tag, its bytes, the alignment) that the size pass and the write pass both place by one function of a running offset (the
-  self-describe prefix included); a tag hook may answer with one: what it answers is cached per object, its padding placed anew at each place it is written, never cached. `repr/codecs/cbor/cbor.ts` asks for it for every column; `data/cbor/decode.ts` drops nested self-describe tags
-  without a depth level; `data/cbor/typed-arrays.ts` keeps the view rule.
+- `data/cbor/encode.ts` holds the mechanism: an aligned-content value (the typed-array tag, its bytes, the
+  alignment) that the size pass and the write pass both place by one function of a running offset (the self-describe
+  prefix included); a tag hook may answer with one: what it answers is cached per object, its padding placed anew at
+  each place it is written. `repr/codecs/cbor/cbor.ts` asks for it for every column; a category's codes, already
+  canonical (first-use order, no unused value) as this writer writes them, are taken in place, else rebuilt;
+  `data/cbor/decode.ts` drops nested self-describe tags without a depth level; `data/cbor/typed-arrays.ts` keeps the
+  view rule.
 - The codec conformance suite: CBOR's runs gain a check that every typed column of every case decodes as a view
   (`buffer === input.buffer`) when the input starts aligned, except a float column holding a NaN (copied to make it
   canonical) and on a big-endian host (swapped); a case of a column after an odd number of bytes for every
@@ -61,11 +66,13 @@ document read from an aligned buffer gives every column as a view: no copy, what
 ## Self-check
 
 - Claim: every typed column a writer writes decodes as a view from an aligned buffer, and no hash moves.
-- Negated: a column the writer could not align. The padding adds 3k bytes, k from 0 to 7: 0, 3, 6, 9, 12, 15, 18, 21, which are 0, 3, 6, 1, 4, 7, 2, 5 modulo 8,
-  so every residue is reached for any element size and depth; the conformance check runs every element type at every starting residue.
+- Negated: a column the writer could not align. The padding adds 3k bytes, k from 0 to 7: 0, 3, 6, 9, 12, 15, 18, 21,
+  which are 0, 3, 6, 1, 4, 7, 2, 5 modulo 8,
+  so every residue is reached for any element size and depth; the encoder's tests place every element size at every
+  starting residue, and the conformance case puts a column of every element type after odd-length content.
 
 ## In the specs
 
 | Decision | Where | Lane |
 |---|---|---|
-| L1 padding by nested self-describe tags, the view rule | repr-codecs › Codecs | ALIGN |
+| L1 padding by nested self-describe tags, the view rule | repr-codecs › Codecs | ALIGN, GATE3 |
