@@ -315,12 +315,6 @@ class Expander {
     this.level++;
     try {
       if (this.level > this.maxNesting) throw new Stop('repr.def.nesting', `Uses nest past ${this.maxNesting}`, where);
-      const bare = this.sk.bare(use, holder, inBody);
-      if (bare === 'body') {
-        this.say('repr.def.unresolved', "The use's definition has no body root: kept as written", where);
-        return use;
-      }
-      if (typeof bare === 'string') this.problem(bare, where);
       const w = use.params ? own(use.params, this.d.keys.with) : undefined;
       const args = isRecord(w) ? absoluteArgs(w, inBody ? undefined : holder) : {};
       const s = use.params ? own(use.params, this.d.keys.set) : undefined;
@@ -330,6 +324,7 @@ class Expander {
         this.valueKey({ kind: 'with', params: args }),
         set ? this.valueKey(set) : '',
       ]);
+      // a hit was built with no cycle and the same defs (its key holds their expanded hashes): only the call's bounds
       let e = this.instances.get(key);
       if (e) {
         if (this.level - 1 + e.nesting > this.maxNesting)
@@ -338,7 +333,14 @@ class Expander {
           throw new Stop('repr.def.nodes', `An instance places more than ${this.maxNodes} nodes`, where, e.placed);
         for (const x of e.said) this.say(x.code, x.message, where);
       } else {
-        e = this.build(found.def, args, set, bare as SkeletonNode, where);
+        // the skeleton first: a cycle and the nesting found before anything is built
+        const bare = this.sk.bare(use, holder, inBody);
+        if (bare === 'body') {
+          this.say('repr.def.unresolved', "The use's definition has no body root: kept as written", where);
+          return use;
+        }
+        if (typeof bare === 'string') this.problem(bare, where);
+        e = this.build(found.def, args, set, bare, where);
         this.instances.set(key, e);
       }
       for (const [t, a] of e.refs) this.ref(t, a, where);
