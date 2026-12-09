@@ -10,7 +10,7 @@
 
 import { CodecIssues, type Decoded } from '../../codec/codec.js';
 import { addressAtomOf, readTaggedAtom, type TaggedItem } from '../../tree/address.js';
-import { TaggedAtomKeys } from '../../tree/atoms.js';
+import { isDelimiterCode, TaggedAtomKeys } from '../../tree/atoms.js';
 import { isSym } from '../../tree/values.js';
 import { AtKey } from './remarks.js';
 import {
@@ -21,7 +21,6 @@ import {
   type ColumnType,
   ColumnTypes,
   categoryFromCodes,
-  Delimiter,
   IdHint,
   IdPattern,
   type Issue,
@@ -49,8 +48,24 @@ import {
   type Value,
 } from '../../tree/index.js';
 
-/** Reserved: never in a word, so a later spelling may use them. */
-const RESERVED = /[{},]/;
+/** The char codes the reader branches on. */
+const TabCode = 9;
+const LFCode = 10;
+const CRCode = 13;
+const SpaceCode = 32;
+const QuoteCode = 34;
+const OpenParenCode = 40;
+const CloseParenCode = 41;
+const CommaCode = 44;
+const DotCode = 46;
+const SlashCode = 47;
+const ColonCode = 58;
+const SemicolonCode = 59;
+const OpenBracketCode = 91;
+const CloseBracketCode = 93;
+const OpenBraceCode = 123;
+const CloseBraceCode = 125;
+
 /** The keyword custom data is spelled under: `$` keeps it apart from every param. */
 export const CustomKey = '$custom';
 /** The keyword a tagged column is spelled with: `(:$column int32 :values [1 2])`. */
@@ -94,51 +109,56 @@ function read(
   });
   let i = start === 0 && text.charCodeAt(0) === 0xfeff ? 1 : start;
   while (i < end) {
-    const c = text[i];
-    if (c === ' ' || c === '\t' || c === '\r' || c === '\n') i++;
-    else if (c === ';' && !remarks) while (i < end && text[i] !== '\n') i++;
-    else if (c === ';') {
+    // one pass over char codes (a table for the delimiters), the character itself only for a message
+    const c = text.charCodeAt(i);
+    if (c === SpaceCode || c === TabCode || c === CRCode || c === LFCode) i++;
+    else if (c === SemicolonCode && !remarks) while (i < end && text.charCodeAt(i) !== LFCode) i++;
+    else if (c === SemicolonCode) {
       // a run of `;` lines on adjacent lines is one comment: `; ` (or `;`) off each line, the lines joined
       const from = i;
       const lines: string[] = [];
       for (;;) {
         let j = i + 1;
-        while (j < end && text[j] !== '\n') j++;
+        while (j < end && text.charCodeAt(j) !== LFCode) j++;
         let line = text.slice(i + 1, j);
         if (line.endsWith('\r')) line = line.slice(0, -1);
         lines.push(line.startsWith(' ') ? line.slice(1) : line);
         i = j;
         let k = i + 1;
-        while (k < end && (text[k] === ' ' || text[k] === '\t')) k++;
-        if (i >= end || k >= end || text[k] !== ';') break;
+        while (k < end && (text.charCodeAt(k) === SpaceCode || text.charCodeAt(k) === TabCode)) k++;
+        if (i >= end || k >= end || text.charCodeAt(k) !== SemicolonCode) break;
         i = k;
       }
       push({ t: 'comment', text: lines.join('\n'), start: from });
-    } else if (c === '(' || c === '[') {
+    } else if (c === OpenParenCode || c === OpenBracketCode) {
       if (stack.length === MaxDepth)
         return fail(`Nested deeper than ${MaxDepth} levels`, i, undefined, 'repr.tree.depth_exceeded');
-      stack.push({ t: c === '(' ? 'list' : 'vector', items: [], start: i++ });
-    } else if (c === ')' || c === ']') {
+      stack.push({ t: c === OpenParenCode ? 'list' : 'vector', items: [], start: i++ });
+    } else if (c === CloseParenCode || c === CloseBracketCode) {
+      const ch = text[i];
       const open = stack.pop();
-      if (!open) return fail(`Unexpected ${c}`, i);
-      if ((open.t === 'list') !== (c === ')')) return fail(`${c} closes the ${open.t} opened at ${open.start}`, i);
+      if (!open) return fail(`Unexpected ${ch}`, i);
+      if ((open.t === 'list') !== (c === CloseParenCode))
+        return fail(`${ch} closes the ${open.t} opened at ${open.start}`, i);
       // a remark form is skipped where remarks are not read, as a `;` comment is
       if (remarks || !isRemarkForm(open)) push(open);
       i++;
-    } else if (c === '{' && ELIDED.test(text.slice(i, i + 16)))
+    } else if (c === OpenBraceCode && ELIDED.test(text.slice(i, i + 16)))
       return fail('An elided column', i, CodecIssues.codes['repr.codec.sexpr.elided'].hint, 'repr.codec.sexpr.elided');
-    else if (RESERVED.test(c)) return fail(`${c} is reserved`, i, 'quote a string that holds it');
-    else if (c === '"') {
+    // reserved: never in a word, so a later spelling may use them
+    else if (c === OpenBraceCode || c === CloseBraceCode || c === CommaCode)
+      return fail(`${text[i]} is reserved`, i, 'quote a string that holds it');
+    else if (c === QuoteCode) {
       const s = readQuoted(text, i, end);
       if (!s) return fail('An unterminated or malformed string', i);
       push({ t: 'atom', value: s[0], word: false, start: i });
       i = s[1];
-    } else if (c === ':' && text[i + 1] === '"') {
+    } else if (c === ColonCode && text.charCodeAt(i + 1) === QuoteCode) {
       const s = readQuoted(text, i + 1, end);
       if (!s) return fail('An unterminated or malformed keyword', i);
       push({ t: 'keyword', name: s[0], start: i });
       i = s[1];
-    } else if (c === '.' && isRelativeWord(text.slice(i, addressWordEnd(text, i, end)))) {
+    } else if (c === DotCode && isRelativeWord(text.slice(i, addressWordEnd(text, i, end)))) {
       // a relative address (the word rule): read as `/a/b` is, a string under `strings`, an atom under `typed`
       const close = addressWordEnd(text, i, end);
       if (close < 0) return fail('An unclosed or malformed query form in an address', i);
@@ -148,7 +168,7 @@ function read(
       const value = atoms === 'typed' ? addressAtomOf(pattern) : canonical;
       push({ t: 'atom', value, word: true, text: canonical, start: i });
       i = close;
-    } else if (c === '/') {
+    } else if (c === SlashCode) {
       // an address (tree/address.ts): a word through balanced query forms, `/data/p53/(range :from 94 :to 292)`
       const close = addressWordEnd(text, i, end);
       if (close < 0) return fail('An unclosed or malformed query form in an address', i);
@@ -161,9 +181,9 @@ function read(
       i = close;
     } else {
       const from = i;
-      while (i < end && !Delimiter.test(text[i])) i++;
+      while (i < end && !isDelimiterCode(text.charCodeAt(i))) i++;
       const raw = text.slice(from, i);
-      if (c === ':') {
+      if (c === ColonCode) {
         const name = raw.slice(1);
         if (
           name !== CustomKey &&

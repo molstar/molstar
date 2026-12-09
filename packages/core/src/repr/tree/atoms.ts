@@ -57,6 +57,13 @@ export const KeywordPattern = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 /** What ends a word. */
 export const Delimiter = /[ \t\r\n()";[\]{},]/;
 
+/** `Delimiter` by char code, for the readers' loops: a table lookup a character, no regular expression. */
+const DelimiterCodes = new Uint8Array(128);
+for (const c of ' \t\r\n()";[]{},') DelimiterCodes[c.charCodeAt(0)] = 1;
+
+/** Whether a char code ends a word (`Delimiter`). */
+export const isDelimiterCode = (code: number): boolean => code < 128 && DelimiterCodes[code] === 1;
+
 /** A word read as a relative address: `.`, `..`, `./…` or `../…` (never `.5`, a number, or `.x`, a word). */
 const RelativeWord = /^\.\.?(?:\/|$)/;
 
