@@ -56,7 +56,9 @@ export function usesOf(language: Language, root: Node, def: Address, options: Ex
   if (!d) return [];
   const referrers = referrersOf(d, root);
   const bounded =
-    options.maxNesting === undefined ? language : { ...language, definitions: { ...d, maxNesting: options.maxNesting } };
+    options.maxNesting === undefined
+      ? language
+      : { ...language, definitions: { ...d, maxNesting: options.maxNesting } };
   return transitiveUses(bounded, root, def, (a) => {
     return referrers.get(printPattern({ segments: a, subtree: false })) ?? [];
   });

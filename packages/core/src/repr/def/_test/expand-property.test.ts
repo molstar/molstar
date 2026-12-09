@@ -52,7 +52,14 @@ const comment = (text: string) => [{ type: 'comment', text, at: 'head' as const 
 const Lib = n(
   'def',
   't',
-  { params: { s: { type: 'number', min: 0, default: 4 }, c: { type: 'string' }, t: { type: 'ref' }, k: { type: 'string' } } },
+  {
+    params: {
+      s: { type: 'number', min: 0, default: 4 },
+      c: { type: 'string' },
+      t: { type: 'ref' },
+      k: { type: 'string' },
+    },
+  },
   n(
     'group',
     'r',
@@ -86,10 +93,18 @@ function generate(next: Rng): Node {
       else if (r < 0.35) ops.push(op('set', { at: './a', key: 'radius', value: fresh++ }));
       else if (r < 0.5) ops.push(op('set', { at: `./(exposed ${pick(next, names)})`, key: 'radius', value: fresh++ }));
       else if (!rich) ops.push(op('set', { at: './g', key: 'size', value: fresh++ }));
-      else if (r < 0.58) ops.push(op('insert', { parent: '.', last: true, node: n('leaf', `i${fresh++}`, { radius: 3 }) }));
-      else if (r < 0.64) ops.push(op('insert', { parent: './g', after: 'x', node: n('leaf', `i${fresh++}`, { radius: 5 }) }));
+      else if (r < 0.58)
+        ops.push(op('insert', { parent: '.', last: true, node: n('leaf', `i${fresh++}`, { radius: 3 }) }));
+      else if (r < 0.64)
+        ops.push(op('insert', { parent: './g', after: 'x', node: n('leaf', `i${fresh++}`, { radius: 5 }) }));
       else if (r < 0.7 && below > 0)
-        ops.push(op('insert', { parent: '.', first: true, node: use(`w${fresh++}`, `/defs/d${Math.floor(next() * below)}`, { with: { s: 2 } }) }));
+        ops.push(
+          op('insert', {
+            parent: '.',
+            first: true,
+            node: use(`w${fresh++}`, `/defs/d${Math.floor(next() * below)}`, { with: { s: 2 } }),
+          }),
+        );
       else if (r < 0.78) ops.push(op('remove', { at: pick(next, ['./a', `./(exposed ${pick(next, names)})`]) }));
       else if (r < 0.86) ops.push(op('move', { at: './g', parent: '.', first: true, rename: `h${fresh++}` }));
       else if (r < 0.92) ops.push(op('remark', { at: '.', remarks: comment(`set ${fresh++}`) as unknown as Value }));
@@ -168,7 +183,10 @@ function generate(next: Rng): Node {
       refs.push(n('group', `x${j}`, { target: address(`/host/u${j}/(exposed tip)`) }));
   });
   const slot = n('group', 'slotted', { look: use(undefined, targetDef(count), { with: { s: 3 } }) });
-  return normalize(Lab, doc(defs, n('group', 'host', undefined, ...hosts), n('group', 'refs', undefined, ...refs), slot));
+  return normalize(
+    Lab,
+    doc(defs, n('group', 'host', undefined, ...hosts), n('group', 'refs', undefined, ...refs), slot),
+  );
 }
 
 // ---- the oracle: expansion by plain substitution ----
@@ -265,7 +283,8 @@ class Oracle {
         const ids = [...at.slice(0, at.length - v.pattern.up), ...(v.pattern.segments as string[])];
         args[k] = address(`/${ids.join('/')}`);
       }
-    const env = (name: string) => (name in args ? args[name] : 'default' in (decl[name] ?? {}) ? decl[name].default : undefined);
+    const env = (name: string) =>
+      name in args ? args[name] : 'default' in (decl[name] ?? {}) ? decl[name].default : undefined;
     const body = this.fill(found.def.children![0], env) as Node;
     const exposes: Exposes = new Map();
     let root: Node;
@@ -304,7 +323,8 @@ class Oracle {
       const { id: __, ...rest } = root;
       root = rest;
     }
-    for (const o of ((u.params!.set as Node | undefined)?.children ?? []) as Node[]) root = this.apply(root, o, exposes);
+    for (const o of ((u.params!.set as Node | undefined)?.children ?? []) as Node[])
+      root = this.apply(root, o, exposes);
     // a name whose node is gone names nothing
     for (const [k, p] of exposes) if (!this.at(root, p)) exposes.delete(k);
     this.exposedOf.set(this.keyOf(root, []), exposes);
@@ -342,7 +362,10 @@ class Oracle {
       this.skipped++;
       return root;
     };
-    if ((p.at !== undefined && (!at || !this.at(root, at))) || (p.parent !== undefined && (!parent || !this.at(root, parent))))
+    if (
+      (p.at !== undefined && (!at || !this.at(root, at))) ||
+      (p.parent !== undefined && (!parent || !this.at(root, parent)))
+    )
       return skip();
     const place = p.last ? { last: true as const } : { after: p.first ? null : (p.after as string) };
     let x: Op;
@@ -374,7 +397,8 @@ class Oracle {
     const under = (a: readonly string[], b: readonly string[]) => b.length <= a.length && b.every((s, i) => a[i] === s);
     for (const [k, v] of exposes) {
       if (x.op === 'remove' && under(v, x.at)) exposes.delete(k);
-      if (x.op === 'move' && under(v, x.at)) exposes.set(k, [...x.parent, x.rename ?? x.at[x.at.length - 1], ...v.slice(x.at.length)]);
+      if (x.op === 'move' && under(v, x.at))
+        exposes.set(k, [...x.parent, x.rename ?? x.at[x.at.length - 1], ...v.slice(x.at.length)]);
     }
     return r.root;
   }
@@ -407,7 +431,10 @@ function check(seed: number) {
   const want = oracle.node(tree, []);
   expect(revisionOf(e.root!), `seed ${seed}: the derived tree`).toBe(revisionOf(want));
   expect(e.nodes, `seed ${seed}: placed nodes`).toBe(placed(want));
-  expect(e.issues.some((i) => i.code === 'repr.def.set'), `seed ${seed}: a skipped op`).toBe(oracle.skipped > 0);
+  expect(
+    e.issues.some((i) => i.code === 'repr.def.set'),
+    `seed ${seed}: a skipped op`,
+  ).toBe(oracle.skipped > 0);
   // the exposed table: each outside ref by its text, to the instance's id path
   const table = new Map<string, Address>();
   for (const r of tree.children!.find((c) => c.id === 'refs')!.children ?? []) {
@@ -428,11 +455,7 @@ describe('repr/def: expand against an oracle that expands by substitution', () =
     for (let seed = 1; seed <= QuickSeeds; seed++) check(seed);
   });
 
-  it(
-    `agrees on ${QuickSeeds * 100} seeds`,
-    { tags: ['medium'] },
-    () => {
-      for (let seed = 1; seed <= QuickSeeds * 100; seed++) check(seed);
-    },
-  );
+  it(`agrees on ${QuickSeeds * 100} seeds`, { tags: ['medium'] }, () => {
+    for (let seed = 1; seed <= QuickSeeds * 100; seed++) check(seed);
+  });
 });

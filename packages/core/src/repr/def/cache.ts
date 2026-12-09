@@ -28,7 +28,10 @@ export interface Entry {
   /** The absolute refs inside it, by their text: judged in the derived tree it sits in. */
   readonly refs: ReadonlyMap<string, Address>;
   /** What expansion says of it, at each place it sits (warnings). */
-  readonly said: readonly { readonly code: 'repr.def.set' | 'repr.def.ref' | 'repr.def.unresolved'; readonly message: string }[];
+  readonly said: readonly {
+    readonly code: 'repr.def.set' | 'repr.def.ref' | 'repr.def.unresolved';
+    readonly message: string;
+  }[];
 }
 
 class Generations {

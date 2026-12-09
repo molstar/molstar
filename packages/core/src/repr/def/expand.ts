@@ -122,6 +122,8 @@ class Expander {
   /** Outside refs through an exposed step: their resolved text, the ids before the step and its name. */
   private readonly exposedRefs: { readonly text: string; readonly prefix: Address; readonly name: string }[] = [];
   private readonly frames: Frame[] = [];
+  /** The nodes whose refs are judged: a shared instance's once. */
+  private readonly judged = new WeakSet<Node>();
   /** The nesting of the use being placed (1: a use outside every body). */
   private level = 0;
   /** The deepest nesting reached under the instance being built. */
@@ -147,7 +149,12 @@ class Expander {
     }
     // the skeleton's own node bound is lifted: expansion counts placed nodes over the derived tree (a hole's argument
     // at each place it lands), not validation's per def
-    this.sk = new Skeletons(language, { ...d, maxNesting: this.maxNesting, maxNodes: Number.MAX_SAFE_INTEGER }, root, this.lookup);
+    this.sk = new Skeletons(
+      language,
+      { ...d, maxNesting: this.maxNesting, maxNodes: Number.MAX_SAFE_INTEGER },
+      root,
+      this.lookup,
+    );
     this.instances = new Instances(options.cache, language);
   }
 
@@ -249,7 +256,8 @@ class Expander {
         if (!p || p.subtree) return;
         const step = p.segments[p.segments.length - 1];
         const prefix = p.segments.slice(0, -1);
-        if (typeof step === 'string' || step.kind !== this.d.exposed || prefix.some((s) => typeof s !== 'string')) return;
+        if (typeof step === 'string' || step.kind !== this.d.exposed || prefix.some((s) => typeof s !== 'string'))
+          return;
         const name = nameOf(step);
         if (name !== undefined) this.exposedRefs.push({ text: printPattern(p), prefix: prefix as Address, name });
         return;
@@ -411,7 +419,7 @@ class Expander {
     where: Address | undefined,
     rootOps: Node[],
   ): { inst: Node; exposes: ReadonlyMap<string, Address | undefined> } {
-    const work = new OverrideWork(this.language, inst, this.options.languages);
+    const work = new OverrideWork(this.language, inst, this.options.languages, heightOf);
     const ops = readIdOps(set);
     const read = new Set(ops.map((o) => o.index));
     (set.children ?? []).forEach((_, i) => {
@@ -440,13 +448,24 @@ class Expander {
       const parent = cap.parent && 'path' in cap.parent ? cap.parent.path : undefined;
       const ids = o.op === 'insert' || o.op === 'remove' || o.op === 'move' || o.op === 'replace';
       if ((cap.at && !at) || (cap.parent && !parent) || (ids && !next)) {
-        this.say('repr.def.set', "An override op whose node is gone from the instance is skipped", where);
+        this.say('repr.def.set', 'An override op whose node is gone from the instance is skipped', where);
         continue;
       }
       let node = set.children![o.index];
       const embedded = node.params ? own(node.params, 'node') : undefined;
       if ((o.op === 'insert' || o.op === 'replace') && isNode(embedded))
-        node = { ...node, params: { ...node.params, node: this.place(embedded, undefined, true, where) } };
+        node = {
+          ...node,
+          params: {
+            ...node.params,
+            node: this.place(
+              normalize(this.language, embedded, { languages: this.options.languages }),
+              undefined,
+              true,
+              where,
+            ),
+          },
+        };
       const r = work.apply(node, o.index, at, parent);
       if ('refused' in r) {
         this.say('repr.def.set', `An override op is skipped: ${r.refused}`, where);
@@ -490,7 +509,9 @@ class Expander {
       else for (const x of Object.values(v as ValueRecord)) value(x, holder);
     };
     const node = (n: Node, at: Address | undefined) => {
-      if (n.kind === this.d.def) return;
+      // a nested instance's nodes were judged when it was built (its refs leave it, or stay in this one too)
+      if (n.kind === this.d.def || this.judged.has(n)) return;
+      this.judged.add(n);
       for (const r of [n.params, n.custom]) if (r) for (const x of Object.values(r)) value(x, at);
       for (const x of n.args ?? []) value(x, at);
       for (const c of n.children ?? []) node(c, at && c.id !== undefined ? [...at, c.id] : undefined);
@@ -525,7 +546,7 @@ class Expander {
         if (e.pre.custom) start.custom = e.pre.custom;
         const rs = [...(e.pre.remarks ?? []), ...(remarks ?? [])];
         if (rs.length) start.remarks = rs;
-        const work = new OverrideWork(this.language, start, this.options.languages);
+        const work = new OverrideWork(this.language, start, this.options.languages, heightOf);
         e.rootOps.forEach((op, i) => work.apply(op, i, [], undefined));
         const { children: _, ...replayed } = work.finalize();
         n = { ...replayed, ...(n.children ? { children: n.children } : {}) };

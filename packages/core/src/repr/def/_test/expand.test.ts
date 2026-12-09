@@ -10,6 +10,8 @@
 // cache's two generations; refs into instances and the exposed table.
 
 import { describe, expect, it } from 'vitest';
+import { printJson } from '../../codecs/json/index.js';
+import { printSexpr } from '../../codecs/sexpr/index.js';
 import { doc, hole, Lab, n, set, use } from '../../schema/_test/defs-fixtures.js';
 import { type DefResolver, defineLanguage, normalize } from '../../schema/index.js';
 import { address, isNode, type Node, resolveAddress, revisionOf, type Value } from '../../tree/index.js';
@@ -48,9 +50,24 @@ function representative(): Node {
   const params = { s: { type: 'number', min: 0, default: 1 }, c: { type: 'string', default: 'red' } };
   const defs = [
     n('def', 'd0', { params }, n('group', 'r', { color: hole('c') }, ...body([n('leaf', 'q', { radius: 5 })]))),
-    n('def', 'd1', { params }, n('group', 'r', { color: hole('c') }, ...body([use('q', 'd0', { with: { s: hole('s') } })]))),
-    n('def', 'd2', { params }, n('group', 'r', { color: hole('c') }, ...body([use('q', 'd1', { with: { c: 'blue' } })]))),
-    n('def', 'd3', { params }, use('r', 'd2', { with: { s: hole('s') }, set: set(op('set', { at: './a', key: 'radius', value: 9 })) })),
+    n(
+      'def',
+      'd1',
+      { params },
+      n('group', 'r', { color: hole('c') }, ...body([use('q', 'd0', { with: { s: hole('s') } })])),
+    ),
+    n(
+      'def',
+      'd2',
+      { params },
+      n('group', 'r', { color: hole('c') }, ...body([use('q', 'd1', { with: { c: 'blue' } })])),
+    ),
+    n(
+      'def',
+      'd3',
+      { params },
+      use('r', 'd2', { with: { s: hole('s') }, set: set(op('set', { at: './a', key: 'radius', value: 9 })) }),
+    ),
     n('def', 'd4', { params }, n('group', 'r', { color: hole('c') }, ...body([n('leaf', 'q', { radius: 6 })]))),
   ];
   const uses: Node[] = [];
@@ -92,10 +109,26 @@ describe('repr/def: the derived tree', () => {
         n(
           'def',
           'd',
-          { params: { c: { type: 'string', default: 'red' }, l: { type: 'string' }, s: { type: 'number', min: 0, required: true } } },
-          n('group', 'r', { color: hole('c'), tags: ['x', hole('l'), hole('c')], size: hole('s') }, n('leaf', 'a', { radius: 1, label: hole('l') })),
+          {
+            params: {
+              c: { type: 'string', default: 'red' },
+              l: { type: 'string' },
+              s: { type: 'number', min: 0, required: true },
+            },
+          },
+          n(
+            'group',
+            'r',
+            { color: hole('c'), tags: ['x', hole('l'), hole('c')], size: hole('s') },
+            n('leaf', 'a', { radius: 1, label: hole('l') }),
+          ),
         ),
-        n('def', 'e', { params: { s: { type: 'number', min: 0, required: true } } }, n('group', 'r', undefined, use('in', 'd', { with: { s: hole('s'), l: 'L' } }))),
+        n(
+          'def',
+          'e',
+          { params: { s: { type: 'number', min: 0, required: true } } },
+          n('group', 'r', undefined, use('in', 'd', { with: { s: hole('s'), l: 'L' } })),
+        ),
       ],
       n('group', 'host', undefined, use('u', 'd', { with: { s: 2 } }), use('v', 'e', { with: { s: 7 } })),
     );
@@ -111,7 +144,12 @@ describe('repr/def: the derived tree', () => {
   it("gives the instance the use's id, overlays the use's own params and appends its remarks; drops exposes", () => {
     const remark = (text: string) => ({ type: 'comment', text, at: 'head' as const });
     const t = tree(
-      [n('def', 'd', undefined, { ...n('group', 'r', { color: 'red', size: 1, exposes: { a: address('./a') } }, n('leaf', 'a', { radius: 1 })), remarks: [remark('body')] })],
+      [
+        n('def', 'd', undefined, {
+          ...n('group', 'r', { color: 'red', size: 1, exposes: { a: address('./a') } }, n('leaf', 'a', { radius: 1 })),
+          remarks: [remark('body')],
+        }),
+      ],
       n('group', 'host', undefined, { ...use('u', 'd', { color: 'blue' }), remarks: [remark('use')] }),
     );
     const u = at(expand(Lab, t).root, '/host/u')!;
@@ -124,9 +162,25 @@ describe('repr/def: the derived tree', () => {
     const t = tree(
       [
         n('def', 'd0', undefined, n('group', 'r', { color: 'def' }, n('leaf', 'a', { radius: 1 }))),
-        n('def', 'd1', undefined, use('r', 'd0', { set: set(op('set', { at: '.', key: 'color', value: 'inner' }), op('set', { at: './a', key: 'radius', value: 2 })) })),
+        n(
+          'def',
+          'd1',
+          undefined,
+          use('r', 'd0', {
+            set: set(
+              op('set', { at: '.', key: 'color', value: 'inner' }),
+              op('set', { at: './a', key: 'radius', value: 2 }),
+            ),
+          }),
+        ),
       ],
-      n('group', 'host', undefined, use('u', 'd1', { set: set(op('set', { at: '.', key: 'color', value: 'outer' })) }), use('v', 'd1')),
+      n(
+        'group',
+        'host',
+        undefined,
+        use('u', 'd1', { set: set(op('set', { at: '.', key: 'color', value: 'outer' })) }),
+        use('v', 'd1'),
+      ),
     );
     const e = expand(Lab, t);
     expect(at(e.root, '/host/u')!.params?.color).toBe('outer');
@@ -137,7 +191,10 @@ describe('repr/def: the derived tree', () => {
   it("replays a root override over the use's own params: the override wins, the rest of the use's stay", () => {
     const t = tree(
       [n('def', 'd', undefined, n('group', 'r', { color: 'red', size: 1 }, n('leaf', 'a', { radius: 1 })))],
-      n('group', 'host', undefined,
+      n(
+        'group',
+        'host',
+        undefined,
         use('u', 'd', { color: 'own', size: 5, set: set(op('set', { at: '.', key: 'color', value: 'set' })) }),
         use('v', 'd', { size: 6, set: set(op('unset', { at: '.', key: 'color' })) }),
       ),
@@ -153,8 +210,18 @@ describe('repr/def: the derived tree', () => {
     const lib = n('def', 't', undefined, n('group', 'r', { color: 'lib' }, n('leaf', 'z', { radius: 1 })));
     const resolve: DefResolver = (a) => (a.join('/') === 'lib/t' ? { def: lib, hash: 'lib-1' } : undefined);
     const t = tree(
-      [n('def', 'd', { params: { look: { type: 'any' } } }, n('group', 'r', { look: hole('look') }, n('group', 'g', { look: hole('look') })))],
-      n('group', 'host', undefined,
+      [
+        n(
+          'def',
+          'd',
+          { params: { look: { type: 'any' } } },
+          n('group', 'r', { look: hole('look') }, n('group', 'g', { look: hole('look') })),
+        ),
+      ],
+      n(
+        'group',
+        'host',
+        undefined,
         use('u', 'd', {
           with: { look: use(undefined, '/lib/t') },
           set: set(op('insert', { parent: '.', last: true, node: use('w', '/lib/t') })),
@@ -173,10 +240,23 @@ describe('repr/def: the derived tree', () => {
   it('keeps refs as written and maps outside refs through an exposed step, relative ones and a slot’s use too', () => {
     const t = tree(
       [
-        n('def', 'd0', undefined, n('group', 'r', { exposes: { tip: address('./g/x') } }, n('group', 'g', undefined, n('leaf', 'x', { radius: 1 })))),
+        n(
+          'def',
+          'd0',
+          undefined,
+          n(
+            'group',
+            'r',
+            { exposes: { tip: address('./g/x') } },
+            n('group', 'g', undefined, n('leaf', 'x', { radius: 1 })),
+          ),
+        ),
         n('def', 'd1', undefined, n('group', 'r', { exposes: { deep: address('./u/(exposed tip)') } }, use('u', 'd0'))),
       ],
-      n('group', 'host', { target: address('./u/(exposed deep)') },
+      n(
+        'group',
+        'host',
+        { target: address('./u/(exposed deep)') },
         use('u', 'd1', { set: set(op('move', { at: './u', parent: '.', last: true, rename: 'w' })) }),
         n('group', 's', { look: use(undefined, 'd0'), target: address('../s/(exposed tip)') }),
       ),
@@ -193,6 +273,27 @@ describe('repr/def: the derived tree', () => {
   });
 });
 
+describe('repr/def: a shared instance printed by place', () => {
+  it('prints the derived tree as a copy holding no object twice prints (JSON and the S-expression, with the language)', () => {
+    const t = representative();
+    const derived = expand(Lab, t).root!;
+    const copy = (v: Value): Value => {
+      if (v === null || typeof v !== 'object' || Object.isFrozen(v) || ArrayBuffer.isView(v)) return v;
+      if (Array.isArray(v)) return v.map(copy);
+      return Object.fromEntries(
+        Object.entries(v).map(([k, x]) => [k, x === undefined ? x : copy(x as Value)]),
+      ) as Value;
+    };
+    const unshared = copy(derived) as Node;
+    expect(at(derived, '/host/u1')!.children).toBe(at(derived, '/host/u16')!.children);
+    expect(at(unshared, '/host/u1')!.children).not.toBe(at(unshared, '/host/u16')!.children);
+    expect(printJson(derived, { language: Lab })).toBe(printJson(unshared, { language: Lab }));
+    expect(printSexpr(derived, { language: Lab, order: 'declared' })).toBe(
+      printSexpr(unshared, { language: Lab, order: 'declared' }),
+    );
+  });
+});
+
 describe('repr/def: the codes and their severities', () => {
   it('repr.def.unresolved: a use whose def is found nowhere is kept as written, a warning', () => {
     const u = use('u', '/defs/missing');
@@ -204,8 +305,24 @@ describe('repr/def: the codes and their severities', () => {
 
   it('repr.def.set: an op whose node an earlier op removed, or off the surface, is skipped with a warning', () => {
     const t = tree(
-      [n('def', 'd', undefined, n('group', 'r', undefined, n('leaf', 'a', { radius: 1 }), n('group', 'g', undefined, n('leaf', 'x', { radius: 1 }))))],
-      n('group', 'host', undefined,
+      [
+        n(
+          'def',
+          'd',
+          undefined,
+          n(
+            'group',
+            'r',
+            undefined,
+            n('leaf', 'a', { radius: 1 }),
+            n('group', 'g', undefined, n('leaf', 'x', { radius: 1 })),
+          ),
+        ),
+      ],
+      n(
+        'group',
+        'host',
+        undefined,
         use('u', 'd', {
           set: set(
             op('remove', { at: './a' }),
@@ -228,7 +345,19 @@ describe('repr/def: the codes and their severities', () => {
   it('repr.def.ref: a ref inside an instance that names no node or leaves it, kept as written, a warning', () => {
     const t = tree(
       [
-        n('def', 'd', undefined, n('group', 'r', { target: address('./nope') }, n('group', 'g', { target: address('../../out') }), n('group', 'h', { target: address('/nowhere') }), n('group', 'k', { target: address('../g') }))),
+        n(
+          'def',
+          'd',
+          undefined,
+          n(
+            'group',
+            'r',
+            { target: address('./nope') },
+            n('group', 'g', { target: address('../../out') }),
+            n('group', 'h', { target: address('/nowhere') }),
+            n('group', 'k', { target: address('../g') }),
+          ),
+        ),
       ],
       n('group', 'host', undefined, use('u', 'd')),
     );
@@ -244,9 +373,20 @@ describe('repr/def: the codes and their severities', () => {
     const resolve: DefResolver = (a) => (a.join('/') === 'lib/a' ? { def: lib, hash: 'a' } : undefined);
     const cases: [Node[], Node][] = [
       [[n('def', 'd', undefined, n('group', 'r', undefined, use('u', 'd')))], use('u', 'd')],
-      [[n('def', 'd', undefined, use('r', 'e')), n('def', 'e', undefined, n('group', 'r', undefined, use('u', 'd')))], use('u', 'e')],
       [
-        [n('def', 'd', undefined, n('group', 'r')), n('def', 'e', undefined, use('r', 'd', { set: set(op('insert', { parent: '.', last: true, node: use('w', 'e') })) }))],
+        [n('def', 'd', undefined, use('r', 'e')), n('def', 'e', undefined, n('group', 'r', undefined, use('u', 'd')))],
+        use('u', 'e'),
+      ],
+      [
+        [
+          n('def', 'd', undefined, n('group', 'r')),
+          n(
+            'def',
+            'e',
+            undefined,
+            use('r', 'd', { set: set(op('insert', { parent: '.', last: true, node: use('w', 'e') })) }),
+          ),
+        ],
         use('u', 'e'),
       ],
       [[], use('u', '/lib/a')],
@@ -269,14 +409,16 @@ function chain(k: number): Node {
 /** `k` defs, each body a group holding a use of the one before: a use of the last places a derived tree `k + 3` high. */
 function tower(k: number): Node {
   const defs = [n('def', 'd0', undefined, n('group', 'r', undefined, n('group', 'a')))];
-  for (let i = 1; i < k; i++) defs.push(n('def', `d${i}`, undefined, n('group', 'r', undefined, use('u', `d${i - 1}`))));
+  for (let i = 1; i < k; i++)
+    defs.push(n('def', `d${i}`, undefined, n('group', 'r', undefined, use('u', `d${i - 1}`))));
   return tree(defs, n('group', 'host', undefined, use('u', `d${k - 1}`)));
 }
 
 /** `k` defs, each body two uses of the one before: 2^k leaves placed, about 4k distinct nodes. */
 function doubling(k: number): Node {
   const defs = [n('def', 'd0', undefined, n('group', 'r', undefined, n('leaf', 'a', { radius: 1 })))];
-  for (let i = 1; i < k; i++) defs.push(n('def', `d${i}`, undefined, n('group', 'r', undefined, use('p', `d${i - 1}`), use('q', `d${i - 1}`))));
+  for (let i = 1; i < k; i++)
+    defs.push(n('def', `d${i}`, undefined, n('group', 'r', undefined, use('p', `d${i - 1}`), use('q', `d${i - 1}`))));
   return tree(defs, n('group', 'host', undefined, use('u', `d${k - 1}`)));
 }
 
@@ -314,8 +456,26 @@ describe('repr/def: the bounds, at their exact edges', () => {
   it("counts a hole's argument at each place it lands, nodes in slots and id-less nodes, and an unused one nowhere", () => {
     const look = n('group', undefined, undefined, n('leaf', 'z', { radius: 1 }), n('leaf', 'y', { radius: 1 }));
     const t = tree(
-      [n('def', 'd', { params: { look: { type: 'any' }, unused: { type: 'any' } } }, n('group', 'r', { look: hole('look') }, n('group', 'g', { look: hole('look') }), n('group', 'h', { look: hole('look') })))],
-      n('group', 'host', undefined, use('u', 'd', { with: { look, unused: n('group', undefined, undefined, n('leaf', 'w', { radius: 1 })) } })),
+      [
+        n(
+          'def',
+          'd',
+          { params: { look: { type: 'any' }, unused: { type: 'any' } } },
+          n(
+            'group',
+            'r',
+            { look: hole('look') },
+            n('group', 'g', { look: hole('look') }),
+            n('group', 'h', { look: hole('look') }),
+          ),
+        ),
+      ],
+      n(
+        'group',
+        'host',
+        undefined,
+        use('u', 'd', { with: { look, unused: n('group', undefined, undefined, n('leaf', 'w', { radius: 1 })) } }),
+      ),
     );
     const e = expand(Lab, t);
     // doc, defs, def and its 7 nodes (3 groups, 3 holes, and r), host, the instance's 3 groups and 3 looks of 3 nodes
@@ -340,14 +500,22 @@ describe('repr/def: the bounds, at their exact edges', () => {
 
 describe('repr/def: instances shared by their inputs', () => {
   const defs = [
-    n('def', 'd', { params: { s: { type: 'number', min: 0, default: 1 } } }, n('group', 'r', undefined, n('group', 'g', { size: hole('s') }, n('leaf', 'x', { radius: 1 })))),
+    n(
+      'def',
+      'd',
+      { params: { s: { type: 'number', min: 0, default: 1 } } },
+      n('group', 'r', undefined, n('group', 'g', { size: hole('s') }, n('leaf', 'x', { radius: 1 }))),
+    ),
   ];
   const inst = (e: { root?: Node }, id: string) => at(e.root, `/host/${id}`)!;
 
   it('the same def, arguments and overrides give one instance object below the root; another input another', () => {
     const t = tree(
       defs,
-      n('group', 'host', undefined,
+      n(
+        'group',
+        'host',
+        undefined,
         use('a', 'd', { with: { s: 2 } }),
         use('b', 'd', { with: { s: 2 }, color: 'own' }),
         use('c', 'd', { with: { s: 3 } }),
@@ -368,8 +536,18 @@ describe('repr/def: instances shared by their inputs', () => {
   });
 
   it('a relative ref argument is keyed as its absolute address: equal from two places, one instance', () => {
-    const d = n('def', 'd', { params: { t: { type: 'ref' } } }, n('group', 'r', undefined, n('group', 'g', { target: hole('t') })));
-    const t = tree([d], n('group', 'host', undefined, use('a', 'd', { with: { t: address('../../x') } })), n('group', 'other', undefined, use('b', 'd', { with: { t: address('/x') } })), n('group', 'x'));
+    const d = n(
+      'def',
+      'd',
+      { params: { t: { type: 'ref' } } },
+      n('group', 'r', undefined, n('group', 'g', { target: hole('t') })),
+    );
+    const t = tree(
+      [d],
+      n('group', 'host', undefined, use('a', 'd', { with: { t: address('../../x') } })),
+      n('group', 'other', undefined, use('b', 'd', { with: { t: address('/x') } })),
+      n('group', 'x'),
+    );
     const e = expand(Lab, t);
     expect(at(e.root, '/host/a/g')!.params?.target).toEqual(address('/x'));
     expect(at(e.root, '/host/a')!.children).toBe(at(e.root, '/other/b')!.children);
@@ -379,7 +557,8 @@ describe('repr/def: instances shared by their inputs', () => {
 describe('repr/def: the cache', () => {
   // holes, so an instance built is a new object (one with none shares its def's)
   const s = { s: { type: 'number', min: 0, default: 1 } };
-  const d = (color: string) => n('def', 'd', { params: s }, n('group', 'r', { color }, n('leaf', 'a', { radius: hole('s') })));
+  const d = (color: string) =>
+    n('def', 'd', { params: s }, n('group', 'r', { color }, n('leaf', 'a', { radius: hole('s') })));
   const e2 = n('def', 'e', { params: s }, n('group', 'r', undefined, n('leaf', 'b', { radius: hole('s') })));
   const host = (...uses: Node[]) => n('group', 'host', undefined, ...uses);
 

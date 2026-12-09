@@ -192,7 +192,10 @@ describe('repr/schema: refs as address atoms', () => {
     // one list held by a declared ref list and by `any`: plain at the first, tagged at the second, as two copies are
     const shared = [address('/x')];
     const tree: Node = { ...root({ many: shared, extra: shared, rec: { at: address('/y') } }), custom: {} };
-    const copies: Node = { ...root({ many: [address('/x')], extra: [address('/x')], rec: { at: address('/y') } }), custom: {} };
+    const copies: Node = {
+      ...root({ many: [address('/x')], extra: [address('/x')], rec: { at: address('/y') } }),
+      custom: {},
+    };
     const options = { language: Refs };
     const text = printSexpr(tree, options);
     expect(text).toContain(':many [/x]');
@@ -207,5 +210,4 @@ describe('repr/schema: refs as address atoms', () => {
     expect(read(parseSexpr(text).node)).toBe(want);
     expect(read(parseJson(printJson(tree, options)).node)).toBe(want);
   });
-
 });

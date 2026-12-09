@@ -27,7 +27,17 @@ const tree: Node = normalize(
       n('def', 'd0', undefined, n('group', 'r', undefined, n('leaf', 'a', { radius: 1 }))),
       n('def', 'd1', undefined, n('group', 'r', undefined, use('u', 'd0'))),
       n('def', 'd2', undefined, use('r', 'd1')),
-      n('def', 'd3', undefined, n('group', 'r', undefined, use('v', 'd2', { set: set(op('insert', { parent: '.', last: true, node: use('w', 'd0') })) }))),
+      n(
+        'def',
+        'd3',
+        undefined,
+        n(
+          'group',
+          'r',
+          undefined,
+          use('v', 'd2', { set: set(op('insert', { parent: '.', last: true, node: use('w', 'd0') })) }),
+        ),
+      ),
       n('def', 'other', undefined, n('group', 'r')),
     ],
     n('group', 'host', undefined, use('a', 'd0'), use('b', 'd2'), use('c', 'other'), use('e', '../../defs/d3')),
@@ -52,13 +62,21 @@ describe('repr/def: usesOf', () => {
   });
 
   it('is bounded by maxNesting levels', () => {
-    expect(text(usesOf(Lab, tree, ['defs', 'd0'], { maxNesting: 1 }))).toEqual(['/defs/d1/r/u', '/defs/d3/r/v', '/host/a']);
+    expect(text(usesOf(Lab, tree, ['defs', 'd0'], { maxNesting: 1 }))).toEqual([
+      '/defs/d1/r/u',
+      '/defs/d3/r/v',
+      '/host/a',
+    ]);
   });
 });
 
 describe('repr/def: change classes mapped to instances', () => {
   it('classes an edit inside a def at its address from Changes alone; usesOf maps it to the instances', () => {
-    const r = applyPatch(tree, { ops: [{ op: 'set', at: ['defs', 'd0', 'r', 'a'], key: 'radius', value: 5 }] }, { language: Lab });
+    const r = applyPatch(
+      tree,
+      { ops: [{ op: 'set', at: ['defs', 'd0', 'r', 'a'], key: 'radius', value: 5 }] },
+      { language: Lab },
+    );
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const classes = classifyChanges(r.changes, { language: Lab });
@@ -76,7 +94,11 @@ describe('repr/def: change classes mapped to instances', () => {
   });
 
   it('keeps a use’s hash when its def changes: a holder keys on the derived subtree, which moves', () => {
-    const r = applyPatch(tree, { ops: [{ op: 'set', at: ['defs', 'd0', 'r', 'a'], key: 'radius', value: 5 }] }, { language: Lab });
+    const r = applyPatch(
+      tree,
+      { ops: [{ op: 'set', at: ['defs', 'd0', 'r', 'a'], key: 'radius', value: 5 }] },
+      { language: Lab },
+    );
     if (!r.ok) throw new Error('refused');
     const at = (root: Node, p: string) => resolveAddress(root, p.split('/'))!;
     expect(at(r.root, 'host/a')).toBe(at(tree, 'host/a'));

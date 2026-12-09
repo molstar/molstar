@@ -54,14 +54,23 @@ export function applyOverride(
 /**
  * The override work's skip mode (_spec/definitions.md "Expansion", A `set` applied): a use's `set` applied op by op to
  * an instance, each op's `at` and `parent` read to ids from the instance's root by the caller (an exposed step
- * resolved), an op the patch work refuses skipped and the rest applied; what an op makes normalized by the language.
- * No validation, no link integrity, no ref followed: the instance keeps its refs as written.
+ * resolved), an op the patch work refuses skipped and the rest applied; the values an op sets normalized by the
+ * language, the nodes it inserts taken as given (the caller normalizes them before placing their uses: an expanded
+ * node may hold shared instances a normalization would walk at every place). No validation, no link integrity, no ref
+ * followed: the instance keeps its refs as written.
  */
 export class OverrideWork {
   private readonly work: Work;
 
-  constructor(language: Language, instance: Node, languages?: (id: string) => Language | undefined) {
-    this.work = new Work(instance, normalizerOf(language, { languages }));
+  constructor(
+    language: Language,
+    instance: Node,
+    languages?: (id: string) => Language | undefined,
+    /** A node's height by object (an instance holds shared subtrees): `nodeHeight` walks each at every place. */
+    height?: (node: Node) => number,
+  ) {
+    const normalizer = { ...normalizerOf(language, { languages }), node: (n: Node) => n };
+    this.work = new Work(instance, normalizer, height);
   }
 
   /** One op (a node of the override language), its addresses given as ids: the op applied, or why it is refused. */

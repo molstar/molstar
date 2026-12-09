@@ -266,11 +266,7 @@ export function placeType(
  * ref, not a `string` first). Decided by the place on the encoder's walk, never by the object: one object held at a
  * declared place and at an untyped one is plain at the first and tagged at the second.
  */
-export function plainAt(
-  t: ParamType | undefined,
-  v: Value,
-  languages: (id: string) => Language | undefined,
-): boolean {
+export function plainAt(t: ParamType | undefined, v: Value, languages: (id: string) => Language | undefined): boolean {
   if (!t) return false;
   if (isColumn(v)) {
     const of = columnType(v as Column);

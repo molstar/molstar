@@ -440,7 +440,8 @@ function shared(): Node {
 /** A value copied: no object held twice (atom objects are values, a column's elements copied). */
 function unshared<T extends Value>(v: T): T {
   if (v === null || typeof v !== 'object' || isAtomObject(v)) return v;
-  if (isColumn(v)) return (v instanceof CategoryColumn ? categoryFromCodes(v.dict, v.codes.slice()) : (v as Int32Array).slice()) as T;
+  if (isColumn(v))
+    return (v instanceof CategoryColumn ? categoryFromCodes(v.dict, v.codes.slice()) : (v as Int32Array).slice()) as T;
   if (Array.isArray(v)) return v.map(unshared) as unknown as T;
   const out: Record<string, unknown> = {};
   for (const [k, x] of Object.entries(v)) out[k] = x === undefined ? x : unshared(x as Value);

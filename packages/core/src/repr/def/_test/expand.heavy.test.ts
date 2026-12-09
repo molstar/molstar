@@ -22,14 +22,25 @@ const op = (kind: string, params: Record<string, Value>) => n(kind, undefined, p
 
 /** A def of 100 nodes: a root, 9 groups of 10 leaves, one with a hole (`s`); d1 a chain over d0. */
 function def(i: number, color = 'red'): Node {
-  if (i === 1) return n('def', 'd1', { params: { s: { type: 'number', min: 0, default: 1 } } }, use('r', 'd0', { with: { s: hole('s') } }));
+  if (i === 1)
+    return n(
+      'def',
+      'd1',
+      { params: { s: { type: 'number', min: 0, default: 1 } } },
+      use('r', 'd0', { with: { s: hole('s') } }),
+    );
   const groups: Node[] = [];
   for (let g = 0; g < 9; g++) {
     const leaves: Node[] = [];
     for (let l = 0; l < 10; l++) leaves.push(n('leaf', `l${l}`, { radius: g === 0 && l === 0 ? hole('s') : l }));
     groups.push(n('group', `g${g}`, undefined, ...leaves));
   }
-  return n('def', `d${i}`, { params: { s: { type: 'number', min: 0, default: 1 } } }, n('group', 'r', { color }, ...groups));
+  return n(
+    'def',
+    `d${i}`,
+    { params: { s: { type: 'number', min: 0, default: 1 } } },
+    n('group', 'r', { color }, ...groups),
+  );
 }
 
 /** `uses` uses of 10 defs with `args` arguments: 10 × `args` distinct instances; one use (`u7`) with an override `v`. */
@@ -51,7 +62,28 @@ function tree(uses: number, args: number, d0 = def(0), v = 1): Node {
 
 const at = (root: Node, u: number) => resolveAddress(root, ['host', `u${u}`])!;
 
+/** `k` defs, each body two uses of the one before (2^k placed leaves, about 4k distinct nodes); the last used, or inserted. */
+function doubling(k: number, inserted: boolean): Node {
+  const defs = [n('def', 'd0', undefined, n('group', 'r', undefined, n('leaf', 'a', { radius: 1 })))];
+  for (let i = 1; i < k; i++)
+    defs.push(n('def', `d${i}`, undefined, n('group', 'r', undefined, use('p', `d${i - 1}`), use('q', `d${i - 1}`))));
+  const last = use('w', `d${k - 1}`);
+  const u = inserted ? use('u', 'd0', { set: set(op('insert', { parent: '.', last: true, node: last })) }) : last;
+  return normalize(Lab, doc(defs, n('group', 'host', undefined, u)));
+}
+
 describe('repr/def: expand at scale', () => {
+  // A walk of a shared instance at every place (its refs judged: 2.1 s; an inserted node's height measured by the patch
+  // work: 0.32 s, at 2^24 placed nodes); by object, each once, under a millisecond.
+  itWithin('costs the distinct nodes of a doubling of uses: 2^24 placed, used or inserted by an override', (within) => {
+    for (const inserted of [false, true]) {
+      const t = doubling(24, inserted);
+      const e = within(30, () => expand(Lab, t, { maxNesting: 64, maxNodes: 2 ** 30 }));
+      expect(e.issues).toEqual([]);
+      expect(e.nodes).toBeGreaterThan(2 ** 24);
+    }
+  });
+
   // Measured (best of 15): 1,000 uses as 100 instances 4.1 ms, as 1,000 instances 27 ms (about 25 us an instance of 100
   // nodes, under 2 us a use); with a cache, an unchanged tree 1.6 ms. The bounds leave room for a slower machine.
   itWithin('expands 1,000 uses of 10 defs of 100 nodes, linear in the distinct instances', (within) => {
@@ -62,8 +94,18 @@ describe('repr/def: expand at scale', () => {
     expect(e.issues).toEqual([]);
     expect(e.nodes).toBeGreaterThan(100_000);
     // twice the distinct instances: at most about twice the time (a use's own cost is constant)
-    ratioWithin(within, 2.5, () => expand(Lab, tree(1000, 20)), () => expand(Lab, tree(1000, 40)));
-    ratioWithin(within, 2.5, () => expand(Lab, tree(1000, 40)), () => expand(Lab, tree(1000, 80)));
+    ratioWithin(
+      within,
+      2.5,
+      () => expand(Lab, tree(1000, 20)),
+      () => expand(Lab, tree(1000, 40)),
+    );
+    ratioWithin(
+      within,
+      2.5,
+      () => expand(Lab, tree(1000, 40)),
+      () => expand(Lab, tree(1000, 80)),
+    );
   });
 
   itWithin('rebuilds only the instances of the uses an inner def of a chain reaches', (within) => {
@@ -91,6 +133,11 @@ describe('repr/def: expand at scale', () => {
     expect(changed).toEqual([7]);
     // the cached call against a fresh one: what it spares is the build
     const fresh = tree(1000, 10, def(0), 3);
-    ratioWithin(within, 0.5, () => expand(Lab, fresh), () => expand(Lab, edited, { cache }));
+    ratioWithin(
+      within,
+      0.5,
+      () => expand(Lab, fresh),
+      () => expand(Lab, edited, { cache }),
+    );
   });
 });
