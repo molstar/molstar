@@ -26,6 +26,7 @@ import {
   type Value,
 } from '../tree/index.js';
 import { addressAtomOf } from '../tree/address.js';
+import type { Language } from '../schema/language.js';
 import type { Where } from './patch.js';
 import { isUnder, sameAddress } from './paths.js';
 import { siteKeyOf } from './work.js';
@@ -240,29 +241,70 @@ export interface Holding {
 }
 
 /**
- * The address of the node that holds the ref at `rel` (`[where, key, …]`) in `node`, at `at`: `at`, unless the path
- * passes through a node held in a value (a slot's, a data form's), which has no address.
+ * A language's record kind and the keys of definitions a node of it is read as a record at (_spec/schema.md
+ * "Definitions", Record kinds): its refs are its holder's, as a record's are.
  */
-export function holderOf(node: Holding | undefined, at: Address | undefined, rel: TreePath): Address | undefined {
+export interface HeldRecords {
+  readonly kind: string;
+  readonly keys: readonly string[];
+}
+
+const Held = new WeakMap<Language, HeldRecords | null>();
+
+/** A language's `HeldRecords`, one object a language; undefined when it names no record kind. */
+export function heldRecords(language: Language | undefined): HeldRecords | undefined {
+  const d = language?.definitions;
+  if (d?.recordKind === undefined) return undefined;
+  let h = Held.get(language!);
+  if (h === undefined) {
+    h = { kind: d.recordKind, keys: [d.keys.parameters, d.keys.with, d.keys.exposes] };
+    Held.set(language!, h);
+  }
+  return h ?? undefined;
+}
+
+/** Whether a param's value is a record-kind node read as a record there: no address of its own. */
+function heldRecord(records: HeldRecords | undefined, key: string | number, v: unknown): boolean {
+  if (!records || !isNode(v) || v.kind !== records.kind || !records.keys.includes(key as string)) return false;
+  return v.id === undefined && v.children === undefined && v.args === undefined;
+}
+
+/**
+ * The address of the node that holds the ref at `rel` (`[where, key, …]`) in `node`, at `at`: `at`, unless the path
+ * passes through a node held in a value (a slot's, a data form's), which has no address; a record-kind node at a key
+ * of definitions (`records`) is read as the record it is, its refs its holder's.
+ */
+export function holderOf(
+  node: Holding | undefined,
+  at: Address | undefined,
+  rel: TreePath,
+  records?: HeldRecords,
+): Address | undefined {
   if (!at || !node) return undefined;
   if (rel.length <= 2) return at;
   let v: unknown = (node as Record<string, unknown>)[rel[0]];
   for (let i = 1; i < rel.length; i++) {
-    if (i > 1 && isNode(v)) return undefined;
+    if (i > 1 && isNode(v) && !(i === 2 && rel[0] === 'params' && heldRecord(records, rel[1], v))) return undefined;
     v = typeof v === 'object' && v !== null ? (v as Record<string | number, unknown>)[rel[i]] : undefined;
   }
   return at;
 }
 
 /** The holder of a ref `tail` (child positions) below `node` at `at`: each child on the way named by its id. */
-export function holderBelow(node: Node, at: Address | undefined, tail: readonly number[], rel: TreePath) {
+export function holderBelow(
+  node: Node,
+  at: Address | undefined,
+  tail: readonly number[],
+  rel: TreePath,
+  records?: HeldRecords,
+) {
   let n: Node | undefined = node;
   let a = at;
   for (const i of tail) {
     n = n?.children?.[i];
     a = a && n?.id !== undefined ? [...a, n.id] : undefined;
   }
-  return holderOf(n, a, rel);
+  return holderOf(n, a, rel, records);
 }
 
 /**

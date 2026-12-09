@@ -39,7 +39,7 @@ import { unionMember } from '../schema/validate.js';
 import { isAtomObject } from '../tree/values.js';
 import { patchFromNode, patchTarget } from './language.js';
 import type { Op, Where } from './patch.js';
-import { holderOf, type RefValue, relativeOf } from './refs.js';
+import { type HeldRecords, heldRecords, holderOf, type RefValue, relativeOf } from './refs.js';
 import { Work } from './work.js';
 
 /** Where a stored patch's ref resolves: the spec with the step's ops before `op` applied (or through it, `after`). */
@@ -437,7 +437,7 @@ export class RefPass {
           a = a && isNode(x) && x.id !== undefined ? [...a, x.id] : undefined;
           k += 2;
         }
-        return holderOf(isNode(x) ? x : undefined, a, p.slice(k));
+        return holderOf(isNode(x) ? x : undefined, a, p.slice(k), heldRecords(target));
       };
       const inner =
         (base: readonly string[], from: TreePath): Emit =>
@@ -504,7 +504,7 @@ export class RefPass {
       const base = [...at, op.op === 'set' ? 'value' : 'node'];
       const inner: Emit = (p, v, step) => {
         if (step || !relativeOf(v)) return emit(p, v, step ?? through);
-        const holder = writtenHolder(op, p.slice(base.length));
+        const holder = writtenHolder(op, p.slice(base.length), heldRecords(target));
         emit(p, v, holder ? { ...through, holder } : through);
       };
       this.outer = through;
@@ -539,9 +539,14 @@ export class RefPass {
  * or from a `set`'s value): the target of a `set`; an inserted node at its parent and id, a replacement at its
  * address, and their descendants by their ids. Undefined where a node on the way has no id or sits in a value.
  */
-function writtenHolder(op: Op, rel: TreePath): Address | undefined {
+function writtenHolder(op: Op, rel: TreePath, records: HeldRecords | undefined): Address | undefined {
   if (op.op === 'set')
-    return holderOf({ [op.where ?? 'params']: { [op.key]: op.value } }, op.at, [op.where ?? 'params', op.key, ...rel]);
+    return holderOf(
+      { [op.where ?? 'params']: { [op.key]: op.value } },
+      op.at,
+      [op.where ?? 'params', op.key, ...rel],
+      records,
+    );
   if (op.op !== 'insert' && op.op !== 'replace') return undefined;
   let n: Node | undefined = op.node;
   let at: Address | undefined = op.op === 'replace' ? op.at : n.id !== undefined ? [...op.parent, n.id] : undefined;
@@ -551,5 +556,5 @@ function writtenHolder(op: Op, rel: TreePath): Address | undefined {
     at = at && n?.id !== undefined ? [...at, n.id] : undefined;
     i += 2;
   }
-  return holderOf(n, at, rel.slice(i));
+  return holderOf(n, at, rel.slice(i), records);
 }
