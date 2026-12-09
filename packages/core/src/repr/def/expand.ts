@@ -50,7 +50,16 @@ import {
 import { isAtomObject } from '../tree/values.js';
 import { type Entry, type ExpandCache, Instances } from './cache.js';
 import { type DefCode, DefIssues } from './issues.js';
-import { absoluteArgs, type Filling, fillHoles, heightOf, placedNodes, usesIn } from './values.js';
+import {
+  absoluteArgs,
+  type Filling,
+  fillHoles,
+  heightOf,
+  placedNodes,
+  usesIn,
+  valueHash,
+  valueNodes,
+} from './values.js';
 
 export interface ExpandOptions {
   /** The bound on nested uses; default the language's (`DefinitionsSpec.maxNesting`), else 32. */
@@ -91,7 +100,21 @@ type Said = Entry['said'][number];
 interface Frame {
   readonly said: Said[];
   readonly refs: Map<string, Address>;
+  /** The lists and records placed in it, by place kind and issue address. */
+  slotted?: Map<string, WeakMap<object, Value>>;
 }
+
+/** What the refs inside a node say about it (`Expander.refVerdict`). */
+interface RefVerdict {
+  /** The relative refs leaving it, by levels above it and steps down (none: a pattern, only whether it leaves). */
+  readonly escapes: Map<string, { readonly up: number; readonly steps: Address | undefined }>;
+  noNode: boolean;
+  exposed: boolean;
+  readonly absolute: Map<string, Address>;
+}
+
+/** An address as a memo key (ids joined by a separator no id holds). */
+const printAddressKey = (a: Address) => `/${a.join('\u0000')}`;
 
 /**
  * The derived tree of a written one (_spec/definitions.md "Expansion"): every use outside a def body replaced by its
@@ -103,9 +126,6 @@ export function expand(language: Language, root: Node, options: ExpandOptions = 
   return new Expander(language, language.definitions, root, options).run();
 }
 
-/** The arguments' revisions, by record object. */
-const ArgsRevisions = new WeakMap<ValueRecord, string>();
-
 class Expander {
   private readonly maxNesting: number;
   private readonly maxNodes: number;
@@ -115,15 +135,18 @@ class Expander {
   private readonly defHashes = new Map<Node, string>();
   private readonly hashing = new Set<Node>();
   private readonly issues = new Map<string, { issue: Issue; count: number; places: IssuePlace[] }>();
-  /** The placed instance roots and the names they expose. */
-  private readonly exposesAt = new WeakMap<Node, ReadonlyMap<string, Address | undefined>>();
+  /** The placed instance roots and their skeletons (the names they and their nested instances expose). */
+  private readonly skeletonAt = new WeakMap<Node, SkeletonNode>();
   /** The absolute refs inside instances, by text, and a place one sits. */
   private readonly refs = new Map<string, { readonly address: Address; readonly where?: Address }>();
   /** Outside refs through an exposed step: their resolved text, the ids before the step and its name. */
   private readonly exposedRefs: { readonly text: string; readonly prefix: Address; readonly name: string }[] = [];
   private readonly frames: Frame[] = [];
-  /** The nodes whose refs are judged: a shared instance's once. */
-  private readonly judged = new WeakSet<Node>();
+  /** The ref verdicts of node objects, with an address and without. */
+  private readonly verdicts = new WeakMap<object, RefVerdict>();
+  private readonly verdictsUnaddressed = new WeakMap<object, RefVerdict>();
+  /** The lists and records whose uses are placed outside any instance, by object. */
+  private readonly slotted = new Map<string, WeakMap<object, Value>>();
   /** The nesting of the use being placed (1: a use outside every body). */
   private level = 0;
   /** The deepest nesting reached under the instance being built. */
@@ -225,22 +248,42 @@ class Expander {
     return { ...n, ...(params ? { params } : {}), ...(children ? { children } : {}) };
   }
 
-  /** A value with the uses in it placed: a node in a slot has no address. */
+  /**
+   * A value with the uses in it placed: a node in a slot has no address. A list or record is read once an object in a
+   * call (an argument landing in a hole twice is one object at two places).
+   */
   private slots(v: Value, inBody: boolean, where: Address | undefined): Value {
     if (v === null || typeof v !== 'object' || isAtomObject(v) || isColumn(v)) return v;
     if (isNode(v)) return this.place(v, undefined, inBody, where);
+    const memo = this.slotMemo(inBody, where);
+    const known = memo.get(v);
+    if (known !== undefined) return known;
+    let result: Value;
     if (Array.isArray(v)) {
       const out = v.map((x) => this.slots(x, inBody, where));
-      return out.some((x, i) => x !== v[i]) ? out : v;
+      result = out.some((x, i) => x !== v[i]) ? out : v;
+    } else {
+      const r = v as ValueRecord;
+      let out: Record<string, Value> | undefined;
+      for (const k of Object.keys(r)) {
+        if (r[k] === undefined) continue;
+        const x = this.slots(r[k], inBody, where);
+        if (x !== r[k]) (out ??= { ...r })[k] = x;
+      }
+      result = out ?? r;
     }
-    const r = v as ValueRecord;
-    let out: Record<string, Value> | undefined;
-    for (const k of Object.keys(r)) {
-      if (r[k] === undefined) continue;
-      const x = this.slots(r[k], inBody, where);
-      if (x !== r[k]) (out ??= { ...r })[k] = x;
-    }
-    return out ?? r;
+    memo.set(v, result);
+    return result;
+  }
+
+  /** The placed lists and records of a frame, a place kind and an issue address (what placing one says and registers). */
+  private slotMemo(inBody: boolean, where: Address | undefined): WeakMap<object, Value> {
+    const f = this.frames[this.frames.length - 1];
+    const by = f ? (f.slotted ??= new Map()) : this.slotted;
+    const k = `${inBody ? 1 : 0}${where ? printAddressKey(where) : ''}`;
+    let m = by.get(k);
+    if (!m) by.set(k, (m = new WeakMap()));
+    return m;
   }
 
   /** The outside refs through an exposed step in a written node's params (a use's arguments too, not its overrides). */
@@ -280,15 +323,23 @@ class Expander {
   private exposedTable(derived: Node): Map<string, Address> {
     const out = new Map<string, Address>();
     for (const r of this.exposedRefs) {
-      const n = resolveAddress(derived, r.prefix);
+      // down the derived tree with the skeleton of the instance it is in: an override's clone of a nested instance's
+      // root is no registered object, but its skeleton node carries the names (and follows the override's moves)
+      let n: Node | undefined = derived;
+      let sk: SkeletonNode | undefined = this.skeletonAt.get(derived);
+      for (const id of r.prefix) {
+        n = n.children?.find((c) => c.id === id);
+        if (!n) break;
+        sk = this.skeletonAt.get(n) ?? sk?.children.find((c) => c.id === id);
+      }
       if (!n) continue;
-      let ex = this.exposesAt.get(n);
+      let ex = sk?.instance?.exposes;
       let slot = false;
       if (!ex) {
         const held: ReadonlyMap<string, Address | undefined>[] = [];
         for (const v of Object.values(n.params ?? {}))
           for (const x of Array.isArray(v) ? v : [v]) {
-            const e = isNode(x) ? this.exposesAt.get(x) : undefined;
+            const e = isNode(x) ? this.skeletonAt.get(x)?.instance?.exposes : undefined;
             if (e) held.push(e);
           }
         if (held.length !== 1) continue;
@@ -330,6 +381,10 @@ class Expander {
       const args = isRecord(w) ? absoluteArgs(w, inBody ? undefined : holder) : {};
       const s = use.params ? own(use.params, this.d.keys.set) : undefined;
       const set = isNode(s) ? s : undefined;
+      // the arguments' nodes before their key is read: a refusal never hashes what it refuses
+      const argNodes = valueNodes(args);
+      if (argNodes > this.maxNodes)
+        throw new Stop('repr.def.nodes', `A use's arguments place more than ${this.maxNodes} nodes`, where, argNodes);
       // a map key, never stored: the three parts side by side
       const key = `${this.defHash(found.def, found.address)} ${this.argsKey(args)} ${set ? this.valueKey(set) : ''}`;
       // a hit was built with no cycle and the same defs (its key holds their expanded hashes): only the call's bounds
@@ -381,9 +436,9 @@ class Expander {
       // a chain: the body root is a use, its instance placed here (an inner level)
       let inst = withoutKey(this.place(filled, undefined, true, where), this.d.keys.exposes);
       const pre = { params: inst.params, custom: inst.custom, remarks: inst.remarks };
-      let exposes = bare.instance?.exposes ?? new Map<string, Address | undefined>();
+      let skeleton = bare;
       const rootOps: Node[] = [];
-      if (set) ({ inst, exposes } = this.override(inst, set, bare, where, rootOps));
+      if (set) ({ inst, skeleton } = this.override(inst, set, bare, where, rootOps));
       const placed = placedNodes(inst);
       if (placed > this.maxNodes)
         throw new Stop('repr.def.nodes', `An instance places more than ${this.maxNodes} nodes`, where, placed);
@@ -394,7 +449,7 @@ class Expander {
         node: inst,
         pre,
         rootOps,
-        exposes,
+        skeleton,
         nesting: this.deep - level + 1,
         placed,
         refs: frame.refs,
@@ -418,7 +473,7 @@ class Expander {
     bare: SkeletonNode,
     where: Address | undefined,
     rootOps: Node[],
-  ): { inst: Node; exposes: ReadonlyMap<string, Address | undefined> } {
+  ): { inst: Node; skeleton: SkeletonNode } {
     const work = new OverrideWork(this.language, inst, this.options.languages, heightOf);
     const ops = readIdOps(set);
     const read = new Set(ops.map((o) => o.index));
@@ -474,49 +529,102 @@ class Expander {
       if (next) state = next;
       if (!ids && at && !at.length) rootOps.push(node);
     }
-    return { inst: work.finalize(), exposes: state.instance?.exposes ?? new Map() };
+    return { inst: work.finalize(), skeleton: state };
   }
 
   /**
    * The refs inside an instance (_spec/definitions.md "Expansion", Severities): a relative one that leaves it, or names
-   * no node of it, is `repr.def.ref`; an absolute one is judged in the derived tree at the end. Kept as written.
+   * no node of it, is `repr.def.ref`; an absolute one is judged in the derived tree at the end. Kept as written. Each
+   * instance is judged whole, by the verdicts of its distinct node objects (`refVerdict`): a node shared with another
+   * instance, or with the instance before its overrides, is read once, and its refs judged against this instance.
    */
   private judge(inst: Node, where: Address | undefined) {
-    const value = (v: Value | undefined, holder: Address | undefined) => {
-      if (v === null || v === undefined || typeof v !== 'object' || isColumn(v)) return;
-      if (isAddressAtom(v)) {
-        const p = v.pattern;
-        if (p.up === undefined) {
-          if (p.segments.some((s) => typeof s !== 'string' && s.kind === this.d.exposed))
-            this.say('repr.def.ref', 'A ref inside an instance through an exposed step leaves it', where);
-          else if (!p.subtree && p.segments.every((s) => typeof s === 'string'))
-            this.ref(v.text, p.segments as Address, where);
-          return;
-        }
-        if (!holder) return; // no base: validation's
-        if (p.up > holder.length) {
-          this.say('repr.def.ref', 'A relative ref inside an instance leaves it', where);
-          return;
-        }
-        if (p.subtree || p.segments.some((s) => typeof s !== 'string')) return;
-        const target = [...holder.slice(0, holder.length - p.up), ...(p.segments as Address)];
-        if (!resolveAddress(inst, target)) this.say('repr.def.ref', 'A ref inside an instance names no node', where);
+    const v = this.refVerdict(inst, true);
+    if (v.exposed) this.say('repr.def.ref', 'A ref inside an instance through an exposed step leaves it', where);
+    if (v.escapes.size) this.say('repr.def.ref', 'A relative ref inside an instance leaves it', where);
+    if (v.noNode) this.say('repr.def.ref', 'A ref inside an instance names no node', where);
+    for (const [t, a] of v.absolute) this.ref(t, a, where);
+  }
+
+  /**
+   * A node's ref verdict, by object and whether it has an address (a node in a slot, or under one with no id, has none:
+   * its relative refs are validation's): the relative refs that leave it (levels above it, then the steps down), whether
+   * one that stays in it names no node, whether one goes through an exposed step, and its absolute refs. A def node's
+   * refs are its own. Context-free: what a ref inside a node names in it depends on that node object only.
+   */
+  private refVerdict(n: Node, addressed: boolean): RefVerdict {
+    const memo = addressed ? this.verdicts : this.verdictsUnaddressed;
+    const known = memo.get(n);
+    if (known) return known;
+    const out: RefVerdict = { escapes: new Map(), noNode: false, exposed: false, absolute: new Map() };
+    if (n.kind === this.d.def) {
+      memo.set(n, out);
+      return out;
+    }
+    const merge = (c: RefVerdict, lift: boolean | 'here') => {
+      out.noNode ||= c.noNode;
+      out.exposed ||= c.exposed;
+      for (const [t, a] of c.absolute) out.absolute.set(t, a);
+      if (!lift) return;
+      // a child's escapes are a level lower than this node's; a value's are this node's own
+      const by = lift === 'here' ? 0 : 1;
+      for (const [k, e] of c.escapes) {
+        const up = e.up - by;
+        if (up > 0) out.escapes.set(`${up}${k.slice(k.indexOf(' '))}`, { up, steps: e.steps });
+        else if (e.steps && !resolveAddress(n, e.steps)) out.noNode = true;
+      }
+    };
+    const value = (v: Value | undefined) => {
+      if (v === null || v === undefined || typeof v !== 'object' || isColumn(v) || isAtomObject(v)) {
+        if (isAddressAtom(v)) merge(this.valueVerdict(v, addressed), 'here');
         return;
       }
-      if (isAtomObject(v)) return;
-      if (Array.isArray(v)) for (const x of v) value(x, holder);
-      else if (isNode(v)) node(v, undefined);
-      else for (const x of Object.values(v as ValueRecord)) value(x, holder);
+      merge(this.valueVerdict(v, addressed), isNode(v) ? false : 'here');
     };
-    const node = (n: Node, at: Address | undefined) => {
-      // a nested instance's nodes were judged when it was built (its refs leave it, or stay in this one too)
-      if (n.kind === this.d.def || this.judged.has(n)) return;
-      this.judged.add(n);
-      for (const r of [n.params, n.custom]) if (r) for (const x of Object.values(r)) value(x, at);
-      for (const x of n.args ?? []) value(x, at);
-      for (const c of n.children ?? []) node(c, at && c.id !== undefined ? [...at, c.id] : undefined);
+    for (const r of [n.params, n.custom]) if (r) for (const x of Object.values(r)) value(x);
+    for (const x of n.args ?? []) value(x);
+    for (const c of n.children ?? []) {
+      const a = addressed && c.id !== undefined;
+      merge(this.refVerdict(c, a), a);
+    }
+    memo.set(n, out);
+    return out;
+  }
+
+  /**
+   * The verdict of a value a node holds, its relative refs' levels counted from that node (0: below it), by object and
+   * whether the node has an address: a list or record held at many places is read once.
+   */
+  private valueVerdict(v: Value, addressed: boolean): RefVerdict {
+    // a node in a value has no address: its own verdict, without its escapes (none, unaddressed)
+    if (isNode(v)) return this.refVerdict(v, false);
+    const obj = v as object;
+    const memo = addressed ? this.verdicts : this.verdictsUnaddressed;
+    const known = memo.get(obj);
+    if (known) return known;
+    const out: RefVerdict = { escapes: new Map(), noNode: false, exposed: false, absolute: new Map() };
+    const add = (c: RefVerdict) => {
+      out.noNode ||= c.noNode;
+      out.exposed ||= c.exposed;
+      for (const [t, a] of c.absolute) out.absolute.set(t, a);
+      for (const [k, e] of c.escapes) out.escapes.set(k, e);
     };
-    node(inst, []);
+    if (isAddressAtom(v)) {
+      const p = v.pattern;
+      if (p.up === undefined) {
+        if (p.segments.some((s) => typeof s !== 'string' && s.kind === this.d.exposed)) out.exposed = true;
+        else if (!p.subtree && p.segments.every((s) => typeof s === 'string'))
+          out.absolute.set(v.text, p.segments as Address);
+      } else if (addressed) {
+        // a relative ref with no base is validation's
+        const steps = p.subtree || p.segments.some((s) => typeof s !== 'string') ? undefined : (p.segments as Address);
+        out.escapes.set(`${p.up} ${steps ? steps.join('\u0000') : '*'}`, { up: p.up, steps });
+      }
+    } else if (v !== null && typeof v === 'object' && !isAtomObject(v) && !isColumn(v))
+      for (const x of Array.isArray(v) ? v : Object.values(v as ValueRecord))
+        if (x !== undefined && x !== null && typeof x === 'object') add(this.valueVerdict(x, addressed));
+    memo.set(obj, out);
+    return out;
   }
 
   /**
@@ -556,7 +664,7 @@ class Expander {
       const { id: _, ...rest } = n;
       n = use.id === undefined ? rest : { ...rest, id: use.id };
     }
-    this.exposesAt.set(n, e.exposes);
+    this.skeletonAt.set(n, e.skeleton);
     return n;
   }
 
@@ -572,7 +680,9 @@ class Expander {
     try {
       const inTree = resolveAddress(this.root, address) === def;
       const parts = [inTree ? `T${revisionOf(def)}` : `R${this.lookup?.(address)?.hash ?? ''}`];
+      // the uses its body and its parameters' defaults name: a default is placed where its hole is
       for (const u of usesIn(this.d, def.children ?? [])) parts.push(this.useHash(u));
+      for (const u of usesIn(this.d, def.params ?? {})) parts.push(this.useHash(u));
       const h = this.combine(parts);
       this.defHashes.set(def, h);
       return h;
@@ -587,18 +697,17 @@ class Expander {
   }
 
   /** A value's key: its revision, then the expanded hashes of the defs its uses name (an edit of one moves it). */
-  private valueKey(v: Node, revision = revisionOf(v)): string {
-    const parts = [revision];
+  private valueKey(v: Node): string {
+    const parts = [revisionOf(v)];
     for (const u of usesIn(this.d, v)) parts.push(this.useHash(u));
     return parts.length === 1 ? parts[0] : this.combine(parts);
   }
 
-  /** The arguments' key: their revision read once a record object (a relative ref made absolute is a new one). */
+  /** The arguments' key: their hash by object (a list held at many places hashed once), then their uses' defs. */
   private argsKey(args: ValueRecord): string {
-    let r = ArgsRevisions.get(args);
-    const wrapped: Node = { kind: 'with', params: args };
-    if (r === undefined) ArgsRevisions.set(args, (r = revisionOf(wrapped)));
-    return this.valueKey(wrapped, r);
+    const parts = [valueHash(args)];
+    for (const u of usesIn(this.d, args)) parts.push(this.useHash(u));
+    return parts.length === 1 ? parts[0] : this.combine(parts);
   }
 
   private combine(parts: readonly string[]): string {

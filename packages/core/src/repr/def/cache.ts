@@ -9,6 +9,7 @@
 // two generations, so what the last call used survives a call and the rest is dropped. Never persisted: the keys are
 // no stored hash.
 
+import type { SkeletonNode } from '../schema/skeleton.js';
 import type { Address, Node } from '../tree/index.js';
 
 /** An instance built once, placed at every use with its key. */
@@ -19,8 +20,11 @@ export interface Entry {
   readonly pre: Pick<Node, 'params' | 'custom' | 'remarks'>;
   /** The overrides' ops applied at its root, as written, in order (replayed over a use's own params and remarks). */
   readonly rootOps: readonly Node[];
-  /** The names its def exposes, each an id path from its root (undefined: naming nothing). */
-  readonly exposes: ReadonlyMap<string, Address | undefined>;
+  /**
+   * Its skeleton after its overrides: the names its def exposes (`instance.exposes`, id paths from its root) and those
+   * of the instances nested in it, where an override's ops left them.
+   */
+  readonly skeleton: SkeletonNode;
   /** Its deepest nesting of uses, itself counted. */
   readonly nesting: number;
   /** Its placed nodes. */

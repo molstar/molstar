@@ -84,6 +84,33 @@ describe('repr/def: expand at scale', () => {
     }
   });
 
+  /** `k` defs, each passing its argument doubled (`[x x]`) to the one before: a value of 2^k places, k + 1 objects. */
+  function doubledArgs(k: number, x: Value): Node {
+    const P = { x: { type: 'any' } };
+    const defs: Node[] = [n('def', 'd0', { params: P }, n('group', 'r', { any: hole('x') }))];
+    for (let i = 1; i <= k; i++)
+      defs.push(
+        n(
+          'def',
+          `d${i}`,
+          { params: P },
+          n('group', 'r', undefined, use('a', `d${i - 1}`, { with: { x: [hole('x'), hole('x')] } })),
+        ),
+      );
+    return normalize(Lab, doc(defs, n('group', 'host', undefined, use('u', `d${k}`, { with: { x } }))));
+  }
+
+  // A doubled argument read at every place (its key hashed, its uses placed, its size counted by the skeleton, its refs
+  // judged): k = 16, 20, 24 for a number 44, 474, 7,536 ms; for a node 92, 1,444 ms, then out of memory hashing the key.
+  // Each read once an object: about a millisecond, and a node argument past the bound refused before its key is read.
+  itWithin('costs the distinct objects of a doubled argument: 2^24 places of a number, of a node refused', (within) => {
+    const [ones, groups] = [doubledArgs(24, 1), doubledArgs(24, n('group', 'g'))];
+    const numbers = within(30, () => expand(Lab, ones, { maxNesting: 64 }));
+    expect(numbers.issues).toEqual([]);
+    const nodes = within(30, () => expand(Lab, groups, { maxNesting: 64 }));
+    expect(nodes.issues.map((i) => i.code)).toEqual(['repr.def.nodes']);
+  });
+
   // Measured (best of 15): 1,000 uses as 100 instances 4.1 ms, as 1,000 instances 27 ms (about 25 us an instance of 100
   // nodes, under 2 us a use); with a cache, an unchanged tree 1.6 ms. The bounds leave room for a slower machine.
   itWithin('expands 1,000 uses of 10 defs of 100 nodes, linear in the distinct instances', (within) => {

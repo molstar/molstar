@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { printJson } from '../../codecs/json/index.js';
 import { printSexpr } from '../../codecs/sexpr/index.js';
 import { doc, hole, Lab, n, set, use } from '../../schema/_test/defs-fixtures.js';
-import { type DefResolver, defineLanguage, normalize } from '../../schema/index.js';
+import { type DefResolver, defineLanguage, normalize, validate } from '../../schema/index.js';
 import { address, isNode, type Node, resolveAddress, revisionOf, type Value } from '../../tree/index.js';
 import { expand, expandCache } from '../index.js';
 
@@ -271,6 +271,43 @@ describe('repr/def: the derived tree', () => {
     // as written
     expect(at(e.root, '/refs')!.params?.target).toBe(at(t, '/refs')!.params?.target);
   });
+
+  it('maps a ref through a nested instance an override touches (the clone found by its ids, not its object)', () => {
+    const e0 = n(
+      'def',
+      'e',
+      undefined,
+      n('group', 'r', { exposes: { y: address('./g/y') } }, n('group', 'g', undefined, n('leaf', 'y', { radius: 1 }))),
+    );
+    const d0 = n('def', 'd', undefined, n('group', 'r', undefined, use('x', 'e')));
+    const refs = n('group', 'refs', { target: address('/host/u/x/(exposed y)') });
+    for (const s of [
+      undefined,
+      op('set', { at: './x', key: 'color', value: 'z' }),
+      op('set', { at: '.', key: 'color', value: 'z' }),
+    ]) {
+      const t = tree([e0, d0], n('group', 'host', undefined, use('u', 'd', s ? { set: set(s) } : {})), refs);
+      const e = expand(Lab, t);
+      expect(e.exposed.get('/host/u/x/(exposed y)')).toEqual(['host', 'u', 'x', 'g', 'y']);
+    }
+    expect(
+      at(
+        expand(
+          Lab,
+          tree(
+            [e0, d0],
+            n(
+              'group',
+              'host',
+              undefined,
+              use('u', 'd', { set: set(op('set', { at: './x', key: 'color', value: 'z' })) }),
+            ),
+          ),
+        ).root,
+        '/host/u/x',
+      )!.params?.color,
+    ).toBe('z');
+  });
 });
 
 describe('repr/def: a shared instance printed by place', () => {
@@ -368,6 +405,31 @@ describe('repr/def: the codes and their severities', () => {
     expect(at(e.root, '/host/u/g')!.params?.target).toEqual(address('../../out'));
   });
 
+  it('repr.def.ref: judged against each instance, whatever was expanded before it, through a chain too', () => {
+    const e0 = n(
+      'def',
+      'e',
+      undefined,
+      n('group', 'r', undefined, n('group', 'g', { target: address('../l') }), n('leaf', 'l', { radius: 1 })),
+    );
+    const rm = () => set(op('remove', { at: './l' }));
+    const refCodes = (...rest: Node[]) =>
+      expand(Lab, tree(...(rest as [readonly Node[], ...Node[]]))).issues.map((i) => i.code);
+    // the overridden use alone, after a plain use of the same def, and with the remove on the outer use of a chain
+    expect(refCodes([e0], n('group', 'host', undefined, use('v', 'e', { set: rm() })))).toEqual(['repr.def.ref']);
+    expect(refCodes([e0], n('group', 'host', undefined, use('u', 'e'), use('v', 'e', { set: rm() })))).toEqual([
+      'repr.def.ref',
+    ]);
+    expect(
+      refCodes(
+        [e0, n('def', 'o', undefined, use('r', 'e'))],
+        n('group', 'host', undefined, use('v', 'o', { set: rm() })),
+      ),
+    ).toEqual(['repr.def.ref']);
+    // the plain uses alone say nothing
+    expect(refCodes([e0], n('group', 'host', undefined, use('u', 'e'), use('w', 'e')))).toEqual([]);
+  });
+
   it('repr.def.cycle: a def reaching itself (directly, mutually, by an inserted use, through a resolver) is an error, no tree', () => {
     const lib = n('def', 'a', undefined, n('group', 'r', undefined, use('u', '/lib/a')));
     const resolve: DefResolver = (a) => (a.join('/') === 'lib/a' ? { def: lib, hash: 'a' } : undefined);
@@ -451,6 +513,37 @@ describe('repr/def: the bounds, at their exact edges', () => {
     const e = expand(Lab, doubling(41), { maxNesting: 64 });
     expect(codes(e)).toEqual(['repr.def.nodes error']);
     expect(e.nodes).toBeGreaterThan(10_000_000);
+  });
+
+  it('reads a doubled argument once an object: 2^24 places of a number expanded, of a node refused before keying', () => {
+    const doubledArgs = (k: number, x: Value) => {
+      const P = { x: { type: 'any' } };
+      const defs: Node[] = [n('def', 'd0', { params: P }, n('group', 'r', { any: hole('x') }))];
+      for (let i = 1; i <= k; i++)
+        defs.push(
+          n(
+            'def',
+            `d${i}`,
+            { params: P },
+            n('group', 'r', undefined, use('a', `d${i - 1}`, { with: { x: [hole('x'), hole('x')] } })),
+          ),
+        );
+      return tree(defs, n('group', 'host', undefined, use('u', `d${k}`, { with: { x } })));
+    };
+    // a list of 2^24 ones, one object per level: the written tree's nodes, the use replaced by 25 groups (list items
+    // are no nodes)
+    const written = doubledArgs(24, 1);
+    const numbers = expand(Lab, written, { maxNesting: 64 });
+    expect(codes(numbers)).toEqual([]);
+    expect(numbers.nodes).toBe(walkCount(written) - walkCount(at(written, '/host/u')!) + 25);
+    let list = at(numbers.root, '/host/u')!;
+    for (let i = 0; i < 24; i++) list = list.children![0];
+    const held = list.params!.any as Value[];
+    expect(held[0]).toBe(held[1]);
+    // 2^24 nodes held: refused at the use whose arguments pass the bound, before their key is read
+    const nodes = expand(Lab, doubledArgs(24, n('group', 'g')), { maxNesting: 64, maxNodes: 1000 });
+    expect(codes(nodes)).toEqual(['repr.def.nodes error']);
+    expect(nodes.nodes).toBe(1024);
   });
 
   it("counts a hole's argument at each place it lands, nodes in slots and id-less nodes, and an unused one nowhere", () => {
@@ -603,5 +696,60 @@ describe('repr/def: the cache', () => {
     expect(at(hit.root, '/host/u')!.children).toBe(at(full.root, '/host/u')!.children);
     const other = defineLanguage({ ...Lab, version: '0.0.1' });
     expect(at(expand(other, t, { cache }).root, '/host/u')!.children).not.toBe(at(full.root, '/host/u')!.children);
+  });
+
+  it('keys by the defs named in arguments, overrides and defaults: an edit of one moves the key', () => {
+    // `e` is named only inside `d`'s use: in its argument, in a node its override inserts, or in its param's default
+    const e0 = (radius: number) => n('def', 'e', undefined, n('group', 'r', undefined, n('leaf', 'l', { radius })));
+    const P = { x: { type: 'any' } };
+    const d0 = (params = P) => n('def', 'd', { params }, n('group', 'r', { any: hole('x') }, n('group', 'k')));
+    const ways: [string, (r: number) => Node, (root: Node | undefined) => Node | undefined][] = [
+      [
+        'with',
+        (r) => tree([e0(r), d0()], host(use('u', 'd', { with: { x: use(undefined, 'e') } }))),
+        (x) => at(x, '/host/u')!.params!.any as Node,
+      ],
+      [
+        'set',
+        (r) =>
+          tree(
+            [e0(r), d0()],
+            host(
+              use('u', 'd', {
+                with: { x: 1 },
+                set: set(op('insert', { parent: './k', last: true, node: use('i', 'e') })),
+              }),
+            ),
+          ),
+        (x) => at(x, '/host/u/k/i'),
+      ],
+      [
+        'default',
+        (r) => tree([e0(r), d0({ x: { type: 'any', default: use(undefined, 'e') } } as typeof P)], host(use('u', 'd'))),
+        (x) => at(x, '/host/u')!.params!.any as Node,
+      ],
+    ];
+    for (const [, mk, inst] of ways) {
+      const cache = expandCache();
+      const radius = (r: number) => inst(expand(Lab, mk(r), { cache }).root)!.children![0].params?.radius;
+      expect([radius(1), radius(2), radius(1)]).toEqual([1, 2, 1]);
+    }
+  });
+
+  it('a cycle through a default is an error, in validation and expansion, with a cache too', () => {
+    const t = tree(
+      [
+        n(
+          'def',
+          'd',
+          { params: { x: { type: 'any', default: use(undefined, 'd', { with: { x: 1 } }) } } },
+          n('group', 'r', { any: hole('x') }),
+        ),
+      ],
+      host(use('u', 'd')),
+    );
+    expect(validate(Lab, t).map((i) => i.code)).toEqual(['repr.schema.def.cycle']);
+    const cache = expandCache();
+    for (let i = 0; i < 2; i++) expect(codes(expand(Lab, t, { cache }))).toEqual(['repr.def.cycle error']);
   });
 });

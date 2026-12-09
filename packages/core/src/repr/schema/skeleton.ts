@@ -19,6 +19,7 @@
 import {
   type Address,
   type AddressPattern,
+  isColumn,
   isNode,
   isRecord,
   type Node,
@@ -27,7 +28,9 @@ import {
   resolveRelative,
   type Segment,
   type Value,
+  type ValueRecord,
 } from '../tree/index.js';
+import { isAtomObject } from '../tree/values.js';
 import {
   addressValue,
   bodyOf,
@@ -38,6 +41,7 @@ import {
   maxNodesOf,
   recordAt,
   type ResolvedDef,
+  parametersOf,
 } from './definitions.js';
 import type { Language } from './language.js';
 import type { IdOp } from './ops.js';
@@ -138,6 +142,8 @@ export class Skeletons {
   readonly maxNodes: number;
   /** A skeleton's placed nodes, up to one past the bound (shared nodes counted once a place, never materialized). */
   private readonly sizes = new WeakMap<SkeletonNode, number>();
+  /** The nodes a list or record with no use in it places, by object (capped one past the bound). */
+  private readonly valueSizes = new WeakMap<object, number>();
   /** The defs found, each at the address a use named it by; their nodes' addresses read once a def. */
   private readonly defAt = new Map<Node, { readonly address: Address; readonly resolved: boolean }>();
   private readonly addressed = new Set<Node>();
@@ -233,7 +239,17 @@ export class Skeletons {
     let out: DefSkeleton | SkeletonProblem;
     try {
       const depth = { value: 0 };
-      const root = this.build(body, depth);
+      let root = this.build(body, depth);
+      // a default holding a use is placed where its hole is: its def reached as the body's are (a cycle through it)
+      if (typeof root !== 'string')
+        for (const p of parametersOf(this.d, def).values()) {
+          if (p?.default === undefined || !usesSome(this.d, p.default)) continue;
+          const k = this.slotSize(p.default, true, depth);
+          if (typeof k === 'string') {
+            root = k;
+            break;
+          }
+        }
       if (typeof root === 'string') out = root;
       else {
         out = this.exposing(root, body, depth.value + 1);
@@ -309,30 +325,30 @@ export class Skeletons {
    * it, a use as its instance; up to one past the bound, or the problem of a use in it with no instance.
    */
   private slotSize(v: Value, inBody: boolean, depth: { value: number }): number | SkeletonProblem {
-    let s = 0;
-    const add = (x: Value): SkeletonProblem | undefined => {
-      if (s > this.maxNodes) return undefined;
+    const cap = this.maxNodes + 1;
+    const size = (x: Value): number | SkeletonProblem => {
       if (isNode(x)) {
         const k = x.kind === this.d.use ? this.place(x, undefined, inBody, depth) : this.build(x, depth);
-        if (typeof k === 'string') return k;
-        s += this.placed(k);
-      } else if (Array.isArray(x)) {
-        for (const y of x) {
-          const r = add(y);
-          if (r) return r;
-        }
-      } else if (isRecord(x)) {
-        for (const key of Object.keys(x)) {
-          const y = x[key];
-          if (y === undefined) continue;
-          const r = add(y);
-          if (r) return r;
-        }
+        return typeof k === 'string' ? k : this.placed(k);
       }
-      return undefined;
+      const list = Array.isArray(x);
+      if (!list && !isRecord(x)) return 0;
+      // a list or record with no use in it sized once an object: an argument doubled is one object at two places
+      const plain = !usesSome(this.d, x);
+      const known = plain ? this.valueSizes.get(x) : undefined;
+      if (known !== undefined) return known;
+      let s = 0;
+      for (const y of list ? x : Object.values(x as ValueRecord)) {
+        if (y === undefined) continue;
+        const r = size(y);
+        if (typeof r === 'string') return r;
+        s = Math.min(s + r, cap);
+        if (s >= cap && !plain) break;
+      }
+      if (plain) this.valueSizes.set(x, s);
+      return s;
     };
-    const r = add(v);
-    return r ?? Math.min(s, this.maxNodes + 1);
+    return size(v);
   }
 
   /**
@@ -500,3 +516,26 @@ function reachable(root: SkeletonNode, path: Address): boolean {
 /** The address segments of a selected node as ids, or undefined when a form names it. */
 export const idsOf = (segments: readonly Segment[]): Address | undefined =>
   segments.every((s) => typeof s === 'string') ? (segments as Address) : undefined;
+
+const HoldsUses = new WeakMap<DefinitionsSpec, WeakMap<object, boolean>>();
+
+/** Whether a value holds a use (a def node's are its own), by object. */
+function usesSome(d: DefinitionsSpec, v: Value): boolean {
+  if (v === null || typeof v !== 'object' || isAtomObject(v) || isColumn(v)) return false;
+  let memo = HoldsUses.get(d);
+  if (!memo) HoldsUses.set(d, (memo = new WeakMap()));
+  const known = memo.get(v);
+  if (known !== undefined) return known;
+  let r: boolean;
+  if (Array.isArray(v)) r = v.some((x) => usesSome(d, x));
+  else if (isNode(v))
+    r =
+      v.kind !== d.def &&
+      (v.kind === d.use ||
+        (!!v.params && usesSome(d, v.params)) ||
+        (!!v.custom && usesSome(d, v.custom)) ||
+        (v.children ?? []).some((c) => usesSome(d, c)));
+  else r = Object.values(v as ValueRecord).some((x) => x !== undefined && usesSome(d, x));
+  memo.set(v, r);
+  return r;
+}

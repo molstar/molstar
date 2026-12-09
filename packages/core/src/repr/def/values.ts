@@ -17,6 +17,8 @@ import {
   isNode,
   type Node,
   printPattern,
+  hashNode,
+  revisionOf,
   resolveRelative,
   type Value,
   type ValueRecord,
@@ -120,27 +122,69 @@ export function absoluteArgs(args: ValueRecord, holder: Address | undefined): Va
   return value(args) as ValueRecord;
 }
 
+const NoUses: readonly Node[] = [];
+const UsesMemo = new WeakMap<DefinitionsSpec, WeakMap<object, readonly Node[]>>();
+
 /**
  * The uses a value holds, in the order written: a use itself (its arguments' and overrides' uses after it), and those in
- * a node's params, custom data and children, through lists and records; a def node's are its own.
+ * a node's params, custom data and children, through lists and records; a def node's are its own. Read once an object,
+ * so a value holding one list at many places costs its distinct objects.
  */
-export function usesIn(d: DefinitionsSpec, v: Value | undefined, out: Node[] = []): Node[] {
-  if (v === null || v === undefined || typeof v !== 'object' || isAtomObject(v) || isColumn(v)) return out;
-  if (Array.isArray(v)) {
-    for (const x of v) usesIn(d, x, out);
-    return out;
-  }
-  if (isNode(v)) {
-    if (v.kind === d.def) return out;
-    if (v.kind === d.use) out.push(v);
-    if (v.params) usesIn(d, v.params, out);
-    if (v.custom) usesIn(d, v.custom, out);
-    for (const c of v.children ?? []) usesIn(d, c, out);
-    return out;
-  }
-  for (const x of Object.values(v as ValueRecord)) usesIn(d, x, out);
-  return out;
+export function usesIn(d: DefinitionsSpec, v: Value | undefined): readonly Node[] {
+  if (v === null || v === undefined || typeof v !== 'object' || isAtomObject(v) || isColumn(v)) return NoUses;
+  let memo = UsesMemo.get(d);
+  if (!memo) UsesMemo.set(d, (memo = new WeakMap()));
+  const known = memo.get(v);
+  if (known) return known;
+  let out: Node[] | undefined;
+  let only: readonly Node[] = NoUses;
+  const add = (xs: readonly Node[]) => {
+    if (!xs.length) return;
+    if (!out && !only.length) only = xs;
+    else (out ??= [...only]).push(...xs);
+  };
+  if (Array.isArray(v)) for (const x of v) add(usesIn(d, x));
+  else if (isNode(v)) {
+    if (v.kind !== d.def) {
+      if (v.kind === d.use) add([v]);
+      if (v.params) add(usesIn(d, v.params));
+      if (v.custom) add(usesIn(d, v.custom));
+      for (const c of v.children ?? []) add(usesIn(d, c));
+    }
+  } else for (const x of Object.values(v as ValueRecord)) add(usesIn(d, x));
+  const r = out ?? only;
+  memo.set(v, r);
+  return r;
 }
+
+const ValueHashes = new WeakMap<object, string>();
+
+/**
+ * A value's hash, both of a node's hashes in it (a node by its revision), by object: a list or a record held at many
+ * places is hashed once. Equal values hash alike whatever is shared in them. A key, never stored.
+ */
+export function valueHash(v: Value): string {
+  if (v !== null && typeof v === 'object' && !isAtomObject(v)) {
+    const known = ValueHashes.get(v);
+    if (known !== undefined) return known;
+    let h: string;
+    if (isNode(v)) h = `N${revisionOf(v)}`;
+    else if (isColumn(v)) h = `C${hashNode({ kind: 'c', params: { v } })}`;
+    else if (Array.isArray(v)) h = combine(['L', ...v.map(valueHash)]);
+    else {
+      const r = v as ValueRecord;
+      const keys = Object.keys(r)
+        .filter((k) => r[k] !== undefined)
+        .sort();
+      h = combine(['R', ...keys.flatMap((k) => [k, valueHash(r[k])])]);
+    }
+    ValueHashes.set(v, h);
+    return h;
+  }
+  return `A${hashNode({ kind: 'a', params: { v } })}`;
+}
+
+const combine = (parts: readonly string[]) => hashNode({ kind: 'k', params: { p: parts } });
 
 /** The nodes a value places, by object: a list's or a record's, its nodes' sizes summed. */
 const Sizes = new WeakMap<object, number>();
@@ -159,7 +203,8 @@ export function placedNodes(n: Node): number {
   return s;
 }
 
-function valueNodes(v: Value): number {
+/** The nodes a value places (a node in it as `placedNodes` counts it), by object. */
+export function valueNodes(v: Value): number {
   if (v === null || typeof v !== 'object' || isAtomObject(v) || isColumn(v)) return 0;
   if (isNode(v)) return placedNodes(v);
   const known = Sizes.get(v);
