@@ -136,3 +136,10 @@ drafted).
 Re-planned 2026-12-09: Gate 0 agreed, the ten questions as recommended (the authors: "Agree as recommended"): the
 twelve operators; `recordKind`; need 4 in this slice as stage 2; `diff`'s bound internal (10^6 matching steps); the
 drafts moved to `design/`.
+
+Re-planned 2026-12-09: the designs' independent reviews (child-places 7 must-fix and 5 should-fix; heads and
+record-kinds 3 must-fix and 11 should-fix) settled in the designs; the six calls agreed as recommended (the authors:
+"Accept all six"): a record-kind node read at every record position of a parameter's type; `any` takes both
+spellings, `map` of `any` records only, a node slot the node only; the placed-value counts read the record; an id-less
+child moved across parents a removed and a made entry; no `rename` on an id-less child's move; a remark of an id-less
+child against a list change, and an id'd child both sides inserted there, an `order` conflict.
