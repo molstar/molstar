@@ -8,9 +8,11 @@
 // _spec/patches.md "Patches", Link integrity), part of `PatchCases` through the definitions' cases, in a language of
 // their own (`pcr`, its def's parameters and its use's arguments untyped, so both spellings are written): each case
 // twice, its records written as records and as nodes of the record kind. A ref argument (absolute, and relative from
-// its use) followed through a move and a rename; an exposed name reached through a name a record-kind node declares, kept by link integrity, its node
-// renamed; a chain's exposed names; a def's parameter renamed and its uses re-validated; arguments of a record type and
-// of a list of records re-validated after a `set` of the key. The expected trees are written by hand.
+// its use) followed through a move and a rename; an exposed name reached through a name a record-kind node declares,
+// kept by link integrity, its node renamed; a chain's exposed names; a relative ref in a parameter's default, its type
+// written with the record kind; a def's parameter renamed and its uses re-validated; arguments of a record type and of
+// a list of records re-validated after a `set` of the key; a record-kind node at a same-named key of another kind, a
+// node like any other. The expected trees are written by hand.
 
 import { defineLanguage, type Language } from '../schema/index.js';
 import { address, type Node, type Value } from '../tree/index.js';

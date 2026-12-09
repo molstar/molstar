@@ -5,9 +5,9 @@
  */
 
 // Expansion (_spec/definitions.md "Expansion"): the quick representative (50 uses of 5 defs of 8 nodes, nesting 3, a
-// chain and a root-param override; once with a record kind); every `repr.def.*` code with its severity; the bounds at their exact edges (each
-// count from a walk of the derived tree or a formula, never from `expand`'s own sums); cycles; sharing by inputs; the
-// cache's two generations; refs into instances and the exposed table.
+// chain and a root-param override; once with a record kind); every `repr.def.*` code with its severity; the bounds at
+// their exact edges (each count from a walk of the derived tree or a formula, never from `expand`'s own sums); cycles;
+// sharing by inputs; the cache's two generations; refs into instances and the exposed table.
 
 import { describe, expect, it } from 'vitest';
 import { printJson } from '../../codecs/json/index.js';

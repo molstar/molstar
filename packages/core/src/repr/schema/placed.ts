@@ -118,14 +118,14 @@ export function heldNodes(r: RecordReading, holder: Node, key: string, bodyRoot:
   return s;
 }
 
-/** A value at a type's record position as a list item or record field: a record-kind node as the record it is read as. */
+/** A value at a type's record position, as a list item or record field: a record-kind node as the record it is. */
 function typeItem(v: Value, r: RecordReading): number {
   if (isRecordNode(r.d, v)) return 1 + typeNodes(v.params ?? {}, r);
   if (isNode(v)) return nodeCount(v, r, false);
   return 1 + (isRecord(v) ? typeNodes(v, r) : valueNodes(v, r));
 }
 
-/** The values a parameter's type places, as a record (a record spelling counts as `valueNodes` counts it), by object. */
+/** The values a parameter's type places as a record (a record spelling counts as `valueNodes` does), by object. */
 function typeNodes(t: ValueRecord, r: RecordReading): number {
   const memo = readSizes(r).types;
   const known = memo.get(t);

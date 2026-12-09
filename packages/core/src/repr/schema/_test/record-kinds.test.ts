@@ -144,7 +144,7 @@ describe('repr/schema: the record reader', () => {
 describe('repr/schema: validation reads a record-kind node as the record of its params', () => {
   const at = (issues: readonly Issue[]) => issues.map((i) => `${i.code} ${(i.path ?? []).join('.')}`);
   const ok = n('group', 'b');
-  /** The issues of a def `g` with these parameters, in both spellings: the record's, and the node's (`params` added). */
+  /** A def `g`'s issues with these parameters, in both spellings: the record's, and the node's (`params` added). */
   const both = (params: Record<string, unknown>, l: Language = RecLab) => {
     const v = (p: unknown) => at(validate(l, doc([n('def', 'g', { params: p as never }, ok)])));
     return { record: v(params), node: v(fields(params as never)) };

@@ -260,10 +260,10 @@ const NoFields: ValueRecord = Object.freeze({});
 
 /**
  * A key of definitions read as a record (_spec/schema.md "Definitions", Record kinds): a def's `parameters`, a use's
- * `with`, a body root's `exposes`. A record is itself, a node of the record kind its params (`node`: that node); absent,
- * undefined; anything else `'malformed'`: another value, a node of another kind, a record-kind node with an id,
- * children or args, one where the holder's kind declares the key a `map` (records only), or a record where it declares
- * a node slot of the record kind (its nodes only). The one reader every pass reads these keys through.
+ * `with`, a body root's `exposes`. A record is itself, a node of the record kind its params (`node`: that node);
+ * absent, undefined; anything else `'malformed'`: another value, a node of another kind, a record-kind node with an
+ * id, children or args, one where the holder's kind declares the key a `map` (records only), or a record where it
+ * declares a node slot of the record kind (its nodes only). The one reader every pass reads these keys through.
  */
 export function keyRecord(
   language: Language,
