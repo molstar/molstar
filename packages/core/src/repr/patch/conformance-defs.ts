@@ -177,6 +177,29 @@ export function defsCases(): PatchCase[] {
     op('move', { at: './g', child: 1, parent: './g', index: 0 }),
   );
   const listed = D('a', './a', items('p', 'q'));
+  // a child with an id taken by index is judged on the surface as by its address: a root child is on it, at `.` too;
+  // below, an exposed one is, another is not
+  const taking = (at: string, child: number) => set(op('remove', { at, child }));
+  for (const [name, at, child] of [
+    ["a root child taken by index at the instance's root", '.', 0],
+    ['an exposed child taken by index below the root', './g', 0],
+  ] as const)
+    cases.push(
+      ok(
+        `a use's override: ${name} is on the surface`,
+        tree(),
+        [{ op: 'set', at: ['h', 'u'], key: 'set', value: taking(at, child) }],
+        tree({ uSet: taking(at, child) }),
+      ),
+    );
+  cases.push(
+    no(
+      "a use's override: a child off the surface taken by index is refused",
+      tree(),
+      [{ op: 'set', at: ['h', 'u'], key: 'set', value: taking('./g', 1) }],
+      ['repr.schema.def.surface'],
+    ),
+  );
   cases.push(
     ok(
       "a use's override inserting and removing by index among its instance's children without ids",
