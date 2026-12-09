@@ -71,13 +71,16 @@ export type RemarkAnchor =
 export const CommentRemark = 'comment';
 
 /**
- * A kind is a word, optionally in a namespace (`ext:track`), so it is a symbol in the S-expression spelling. The
- * namespace is how an extension's kinds stay apart from the language's and from each other's.
+ * A kind is a word, optionally in a namespace (`ext:track`, `org.project:track`), so it is a symbol in the S-expression
+ * spelling. The namespace, one word or a dotted path of words, is where a kind comes from; the word after its one `:`
+ * is what it is (no `.`: `a.b:c.d` would read two ways). Namespaces compare whole: a language's own kinds have none or
+ * its id, any other is foreign (`kindNamespace`).
  */
-export const KindPattern = /^([a-z][a-z0-9_-]*:)?[a-z][a-z0-9_-]*$/;
-export const KindHint = 'a lowercase letter, then a-z, 0-9, _ or -; an extension kind after its namespace and `:`';
+export const KindPattern = /^(?:[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)*:)?[a-z][a-z0-9_-]*$/;
+export const KindHint =
+  'a lowercase letter, then a-z, 0-9, _ or -; an extension kind after its namespace (such words joined by .) and `:`';
 
-/** The namespace of a kind (`ext` of `ext:track`), or undefined. */
+/** The namespace of a kind (`ext` of `ext:track`, `a.b` of `a.b:c`), or undefined. */
 export function kindNamespace(kind: string): string | undefined {
   const i = kind.indexOf(':');
   return i < 0 ? undefined : kind.slice(0, i);

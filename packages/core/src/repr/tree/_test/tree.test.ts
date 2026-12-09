@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   address,
+  assertPrintable,
   bytes,
   CategoryColumn,
   categoryColumn,
@@ -36,6 +37,19 @@ describe('repr/tree: nodes and kinds', () => {
     for (const k of ['Spec', '1a', 'ext:', ':a', 'a:b:c', 'ext:Track']) expect(KindPattern.test(k)).toBe(false);
     expect(kindNamespace('ext:track')).toBe('ext');
     expect(kindNamespace('track')).toBeUndefined();
+  });
+
+  it('takes a dotted namespace, compared whole; the word after the one `:` stays one word', () => {
+    for (const k of ['a.b:c', 'a.b.c:d', 'org.my-ext.v_2:layer']) expect(KindPattern.test(k)).toBe(true);
+    for (const k of ['a.:b', '.a:b', 'a..b:c', 'a:b.c', 'A.b:c', 'a.b:c:d', 'a.b', 'a.B:c', 'a.1:c'])
+      expect(KindPattern.test(k)).toBe(false);
+    expect(kindNamespace('a.b:c')).toBe('a.b');
+    expect(kindNamespace('a.b.c:d')).toBe('a.b.c');
+  });
+
+  it('prints a dotted kind and refuses a kind no reader takes', () => {
+    expect(() => assertPrintable({ kind: 'a.b:c', id: 'x', children: [{ kind: 'a.b.c:d' }] })).not.toThrow();
+    for (const kind of ['a..b:c', 'a:b.c', 'a.b:c:d']) expect(() => assertPrintable({ kind })).toThrow();
   });
 });
 

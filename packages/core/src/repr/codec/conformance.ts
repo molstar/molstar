@@ -189,6 +189,30 @@ export function conformanceTrees(): readonly { readonly name: string; readonly n
       },
     },
     {
+      name: 'dotted namespaces: kinds, extension keys and remark types',
+      node: {
+        kind: 'doc',
+        children: [
+          {
+            kind: 'item',
+            id: 'k',
+            params: { any: 1, 'org.tool:key': [1, 'a'] },
+            custom: { 'org.tool.v2:color': '#00ff00' },
+            remarks: [
+              { type: 'org.tool:layout', data: { x: 1 }, at: { key: 'org.tool:key' } },
+              { type: 'org.tool.v2:mark', text: 'kept', at: { key: 'org.tool.v2:color', where: 'custom' } },
+            ],
+          },
+          {
+            kind: 'org.project:thing',
+            id: 't',
+            params: { 'org.project:size': 2 },
+            children: [{ kind: 'org.project.module:part', id: 'p' }, { kind: 'item' }],
+          },
+        ],
+      },
+    },
+    {
       name: 'data forms',
       node: {
         kind: 'doc',
