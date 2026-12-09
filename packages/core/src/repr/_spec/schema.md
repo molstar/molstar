@@ -51,15 +51,34 @@ it by address, with arguments by name and overrides. The surface and the exposed
 
 - **A language opts in** (`Language.definitions`, a `DefinitionsSpec`): it names the def kind, the use kind, the hole
   kind (`param`), the exposed step's word (`exposed`) and the keys by their role (`DefinitionKeys`: `parameters` on a
-  def, `exposes` on its body root, `def`, `with` and `set` on a use), and the default bounds `maxNesting` (32) and
-  `maxNodes` (10^7). Absent: no definitions. Why: no word of `repr`'s sits in a language's tree.
+  def, `exposes` on its body root, `def`, `with` and `set` on a use), the default bounds `maxNesting` (32) and
+  `maxNodes` (10^7), and optionally a **record kind** (`recordKind`, Record kinds below). Absent: no definitions. Why:
+  no word of `repr`'s sits in a language's tree.
 - **`checkLanguage` checks them** (`repr.schema.language.definitions`): the three kinds are the language's, the exposed
   step a word that is no kind of it, no kind, form or key named twice, the keys ids, the bounds positive integers; the
-  def kind takes an id and declares `parameters`, and the use kind `with`, as untyped records (`any` or a `map` of
-  `any`: a `record` would make every name it lacks an unknown param), the use kind `def` as a plain `ref` and `set` as a
-  `node` slot of `<language id>.override`; the hole is a data form of one positional value, its name, a `string`. Why
-  untyped: parameters and arguments are read as data and typed by validation, so a text reads alike with and without its
-  library.
+  def kind takes an id and declares `parameters`, and the use kind `with`, as untyped records (`any`, both spellings; a
+  `map` of `any`, records only: a `record` would make every name it lacks an unknown param; with a record kind, a `node`
+  slot of the language whose `kinds` is the record kind alone, its nodes only), the use kind `def` as a plain `ref` and
+  `set` as a `node` slot of `<language id>.override`; the hole is a data form of one positional value, its name, a
+  `string`; the record kind a kind of the language with `ids` absent or `forbidden`, no `data`, no params, and no other
+  role of definitions. Why untyped: parameters and arguments are read as data and typed by validation, so a text reads
+  alike with and without its library.
+- **Record kinds**: at a def's `parameters`, a use's `with` and a body root's `exposes`, a node of the record kind (no
+  id, no children, no args) is read as the record of its params, a record as itself (`keyRecord`), by every pass that
+  reads the key: validation and the instance skeleton, normalization, expansion (the arguments, the exposed table, the
+  cache key), ref following and link integrity, re-validation of uses, change validation, the placed counts. Inside
+  `parameters` the same holds at every record position of a parameter's type as data (the type, a list's or map's `of`,
+  a record's `fields`, a table's `columns`, a union's members). Its params are typed by the role, never by the kind: the
+  record kind declares none, and the generic walk of params and slots skips the key there (no `param.unknown`), the scan
+  for holes and uses reading its params; elsewhere it is a node of its kind like any other. Malformed (a node of another
+  kind, a record-kind node with an id, children or args, one at a key declared a `map`, or a record at a key declared a
+  node slot) is the key's one issue at the key (`repr.schema.def.parameter`, `repr.schema.param.type` for arguments and
+  exposed names), never a slot issue beside it. Its refs are its holder's, as a record's are (a relative one resolves
+  from the def, the use or the body root). Normalization normalizes its params as the record's and keeps the node; its
+  remarks are its own. The tree holds what was written: a record and a record-kind node with the same params are two
+  values with two hashes. Why: a language whose values are all headed forms has no bare record, and a second reading in
+  one pass is a place two passes disagree on a use; one named kind, so a node of the language's own kind at `with` never
+  becomes a record by accident.
 - **A def**: its id its name. Its `parameters` a record from a name (an id) to a param type as data (a symbol is its
   name, a `doc` optional), each checked as a language's param is (`repr.schema.def.parameter`; a default not of its type
   `repr.schema.def.default`; required or defaulted, never both). It holds one child, the **body root**, with an id (else
@@ -93,10 +112,12 @@ it by address, with arguments by name and overrides. The surface and the exposed
   used or not, and every use: a shared instance at every place, a node in a slot, an id-less node, each list item and
   record field in a param, in custom data and in args (these two as written: no use in them is placed), a use's
   arguments' values (once, at the use: where they land is expansion's to count) and a `set`'s inserts, a body root's
-  `exposes` not (the instance drops it); a use whose def has no body is unresolved alone, never the def whose body or
-  override holds it. Past it is `repr.schema.def.nodes`, an error at the def and at each use of it, never a truncation;
-  the count costs the distinct objects, so a doubling of uses (2^n placed) costs n. Why: validation refuses a def or a
-  use that alone places past the bound, as expansion would; the whole derived tree's count is expansion's.
+  `exposes` not (the instance drops it); a record-kind node at a key of definitions as the record it is read as (a def's
+  `parameters` at every record position of a type), so the two spellings meet the bound alike; a use whose def has no
+  body is unresolved alone, never the def whose body or override holds it. Past it is `repr.schema.def.nodes`, an error
+  at the def and at each use of it, never a truncation; the count costs the distinct objects, so a doubling of uses (2^n
+  placed) costs n. Why: validation refuses a def or a use that alone places past the bound, as expansion would; the
+  whole derived tree's count is expansion's.
 - **The dry run** is `applyPatch`'s on ids: an op is refused for the reasons `applyPatch` refuses it (a node or parent
   missing, the root removed or moved, an id missing, malformed or taken, a place naming no sibling, a move under itself,
   a parent with an id-less child), on trees whose siblings' ids are unique (validation holds them so; a resolver's defs
@@ -116,7 +137,7 @@ it by address, with arguments by name and overrides. The surface and the exposed
   use's instance (`repr.schema.def.outward`), inside a body or not; a node an op writes in a value has no address there,
   so a relative ref in it has no holder (`repr.tree.address.relative`). Why: the instance is what the op writes into.
 - **Changes**: `validateChanges` checks a use whose keys changed whole, a def's changed `parameters` and a body root's
-  changed `exposes` by their role, and a node made inside a body with that body's parameters.
+  changed `exposes` by their role (either spelling), and a node made inside a body with that body's parameters.
 
 ### Parameters inside a body
 
