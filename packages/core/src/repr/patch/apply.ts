@@ -473,7 +473,7 @@ function restoringSets(
       if (op.op !== 'insert' && op.op !== 'replace') return;
       // the content the inverse restores, by lineage: each node of it the old root had, at its old address
       const d = m.draft;
-      if (!d.oldAddress) {
+      if (d.id === undefined && !d.oldAddress) {
         // a child with no id the inverse inserts again: its refs as it restores them, set back by a replace of its
         // nearest old ancestor with an address when the inverse's later moves take them along; a ref there that
         // dangled in the old root is written again, and needs `allowDangling`
