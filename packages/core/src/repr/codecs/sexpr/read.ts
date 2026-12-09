@@ -10,7 +10,7 @@
 
 import { CodecIssues, type Decoded } from '../../codec/codec.js';
 import { addressAtomOf, readTaggedAtom, type TaggedItem } from '../../tree/address.js';
-import { isDelimiterCode, TaggedAtomKeys } from '../../tree/atoms.js';
+import { DelimiterCodes, TaggedAtomKeys } from '../../tree/atoms.js';
 import { isQuantity, isSym } from '../../tree/values.js';
 import { AtKey } from './remarks.js';
 import {
@@ -47,6 +47,12 @@ import {
   toColumn,
   type Value,
 } from '../../tree/index.js';
+
+/**
+ * The delimiters' table (tree/atoms.ts), held here: the word loop reads it a character, and a module-local binding is a
+ * plain load wherever the module runs (a loader may reach an imported binding through its namespace object each time).
+ */
+const Delimiters = DelimiterCodes;
 
 /** The char codes the reader branches on. */
 const TabCode = 9;
@@ -181,7 +187,10 @@ function read(
       i = close;
     } else {
       const from = i;
-      while (i < end && !isDelimiterCode(text.charCodeAt(i))) i++;
+      for (; i < end; i++) {
+        const k = text.charCodeAt(i);
+        if (k < 128 && Delimiters[k] === 1) break;
+      }
       const raw = text.slice(from, i);
       if (c === ColonCode) {
         const name = raw.slice(1);
