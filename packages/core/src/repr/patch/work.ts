@@ -80,7 +80,10 @@ export interface Draft {
    */
   home: Draft | undefined;
   homeIndex: number;
-  /** The kids as first read, by their index then: a child's old index finds it wherever it is now. */
+  /**
+   * The kids as first read, by their index then: a child's old index finds it wherever it is now. Copied before the
+   * first op changes `kids` (`changeKids`); until then `kids` is it.
+   */
   firstKids: Draft[] | undefined;
   /** Taken out by a remove or a replace. */
   detached: boolean;
@@ -244,17 +247,22 @@ export class Work {
       k.homeIndex = i;
       return k;
     });
-    d.firstKids = d.kids.slice();
     reindex(d);
     return d.kids;
+  }
+
+  /** `kids` about to change: the order as first read kept for lineage (copied once, only for a parent an op changes). */
+  private changeKids(d: Draft): Draft[] {
+    d.firstKids ??= d.kids!.slice();
+    return d.kids!;
   }
 
   /** The draft `tail` (child indices as first read) below `d`, by lineage: wherever each is now. */
   belowFirst(d: Draft, tail: readonly number[]): Draft | undefined {
     let at: Draft | undefined = d;
     for (const i of tail) {
-      this.kids(at);
-      at = at.firstKids![i];
+      const kids: Draft[] = this.kids(at);
+      at = (at.firstKids ?? kids)[i];
       if (!at) return undefined;
     }
     return at;
@@ -530,7 +538,7 @@ export class Work {
       this.refuse('repr.patch.depth', `The node would sit past ${MaxDepth} levels`, 'node');
     const n = this.normalizer ? this.normalizer.node(node) : node;
     const d = draftOf(n, undefined, undefined, true, p);
-    p.kids!.splice(i, 0, d);
+    this.changeKids(p).splice(i, 0, d);
     if (node.id !== undefined) p.byId!.set(node.id, d);
     else p.anonymous++;
     // an index op's inverse is by index: it names one child on the exact revision
@@ -570,7 +578,7 @@ export class Work {
       },
       { kind: 'node', draft: d },
     );
-    kids.splice(i, 1);
+    this.changeKids(p).splice(i, 1);
     if (d.id !== undefined) unindex(p, d);
     else p.anonymous--;
     d.detached = true;
@@ -636,10 +644,10 @@ export class Work {
       { op: 'move', ...backAt, parent: from, place: backPlace, ...(id !== d.id ? { rename: d.id! } : {}) },
       changes ? { kind: 'move', from: to!, to: nodeAt! } : undefined,
     );
-    srcKids.splice(i, 1);
+    this.changeKids(src).splice(i, 1);
     if (d.id !== undefined) unindex(src, d);
     else src.anonymous--;
-    dst.kids!.splice(j, 0, d);
+    this.changeKids(dst).splice(j, 0, d);
     d.id = id;
     d.parent = dst;
     if (id !== undefined) dst.byId!.set(id, d);
@@ -678,7 +686,7 @@ export class Work {
     d.detached = true;
     if (!d.parent) this.root.draft = next;
     else {
-      const kids = d.parent.kids!;
+      const kids = this.changeKids(d.parent);
       kids[kids.indexOf(d)] = next;
       if (d.id !== undefined && d.parent.byId!.get(d.id) === d) d.parent.byId!.set(d.id, next);
     }
