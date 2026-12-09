@@ -12,10 +12,9 @@ import { JsonCodec } from '../../codecs/json/index.js';
 import { SexprCodec } from '../../codecs/sexpr/index.js';
 import { hashNode, type Node } from '../../tree/index.js';
 
-// The text readers' cost on a 10^5-node tree of word kinds (_spec/codecs.md "Codecs"): what the kind pattern and the
-// data-form predicate cost a tree with neither a dotted namespace nor an operator. Measured when operator kinds came
-// in, the best of 20 runs alternating with the parent: the S-expression read 390 ms both, the JSON read 188 ms both
-// (within 1 %). The bounds guard a regression with room for a slower machine.
+// The text readers on a 10^5-node tree of word kinds (_spec/codecs.md "Codecs"): the bounds guard what the kind
+// pattern and the data-form predicate cost a tree with neither a dotted namespace nor an operator, with room for a
+// slower machine.
 
 const SexprBoundMs = 900;
 const JsonBoundMs = 450;
