@@ -27,6 +27,7 @@ describe('repr/codec: the conformance suite', () => {
     expect(checkCodec(dropsCustom)).toEqual([
       'ids, custom data and extension kinds: the decoded tree is not the tree',
       'dotted namespaces: kinds, extension keys and remark types: the decoded tree is not the tree',
+      'operator forms, read with no language: the decoded tree is not the tree',
       'columns outside declared params: custom data, an any param, a NaN with a payload and a sign bit: the decoded tree is not the tree',
       'the atom objects at every value position: the decoded tree is not the tree',
       'remarks at every anchor and place: the decoded tree is not the tree',

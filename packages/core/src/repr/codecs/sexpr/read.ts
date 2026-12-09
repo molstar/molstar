@@ -25,6 +25,7 @@ import {
   IdHint,
   IdPattern,
   type Issue,
+  isOperatorKind,
   isRecord,
   isReservedKey,
   issueOf,
@@ -195,7 +196,10 @@ export type Form = SNode;
 
 /** How a reader reads forms: which kinds are data forms, and the dialect of its words. */
 export interface ReadOptions {
-  /** Kinds whose positional items are values (`args`), not an id and children; none by default. */
+  /**
+   * Kinds whose positional items are values (`args`), not an id and children (a language's `dataFormsOf`); joined with
+   * the operator kinds (`OperatorKinds`), which are data forms with no language.
+   */
   readonly dataForms?: ReadonlySet<string>;
   /**
    * How a bare word reads (tree/atoms.ts): `strings` (the default) a string, `typed` a symbol or a quantity, an address
@@ -254,6 +258,12 @@ export function parseSexpr(text: string, options: ReadOptions = {}): Decoded {
 }
 
 type DataForms = ReadonlySet<string>;
+
+/**
+ * Whether a kind is a data form (its items values, `args`, never an id and children): one of the caller's `dataForms`
+ * or an operator, which every reader takes with no language. The one predicate of every reader site.
+ */
+const isDataForm = (data: DataForms, kind: string): boolean => data.has(kind) || isOperatorKind(kind);
 
 /** A remark read before its anchor is known: `at` only when its form says it (`:$at`). */
 type Pending = Omit<Remark, 'at'> & { readonly at?: RemarkAnchor };
@@ -379,8 +389,10 @@ function toNode(
     );
     return { kind: '' };
   }
+  // the head token's canonical text is the kind (`/` an address token's, `+` a word's), in both dialects
   const kind = kindForm.text ?? (kindForm.value as string);
-  if (!KindPattern.test(kind))
+  const dataForm = isDataForm(data, kind);
+  if (!KindPattern.test(kind) && !isOperatorKind(kind))
     issues.push(issue('repr.tree.node.kind', 'Not a kind', kindForm.start, [...path, 'kind'], KindHint));
   const node: {
     kind: string;
@@ -397,7 +409,7 @@ function toNode(
   // remarks between the kind and an id are the node's head
   let rest = items;
   const lead = rest.findIndex((x) => !isRemarkItem(x));
-  if (lead > 0 && rest[lead].t === 'atom' && !data.has(kind)) {
+  if (lead > 0 && rest[lead].t === 'atom' && !dataForm) {
     for (const x of rest.slice(0, lead)) {
       for (const r of remarkOf(x, path, issues, data)) place(r, 'head');
     }
@@ -418,7 +430,7 @@ function toNode(
   };
   const notRecord = (at: number) =>
     issues.push(issue('repr.codec.sexpr.shape', 'Custom data is a record, (:key value …)', at, [...path, 'custom']));
-  if (data.has(node.kind)) {
+  if (dataForm) {
     const params = pairs(
       rest,
       [...path, 'params'],

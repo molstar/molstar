@@ -87,6 +87,32 @@ export function kindNamespace(kind: string): string | undefined {
 }
 
 /**
+ * The operator kinds: comparisons, arithmetic, an arrow and a mark, a closed list (it grows by a design only), so every
+ * reader and printer knows it with no language. What each means is the language's that reads it. A node whose kind is
+ * one is a data form (`args` and params; no id, no children), in a tree as inside an address; an operator has no
+ * namespace.
+ */
+export const OperatorKinds: ReadonlySet<string> = new Set([
+  '=',
+  '!=',
+  '<',
+  '<=',
+  '>',
+  '>=',
+  '+',
+  '-',
+  '*',
+  '/',
+  '->',
+  '?',
+]);
+
+/** Whether a kind is an operator (`OperatorKinds`). */
+export function isOperatorKind(kind: string): boolean {
+  return OperatorKinds.has(kind);
+}
+
+/**
  * An id is local: unique among its siblings, and a node's address is the path of ids from the root (address.ts). So an
  * id is one address segment: letters, digits, `_`, `.`, `+`, `-`, opening with a letter, a digit or `_` (no separator,
  * no empty segment, nothing an address would have to quote).
@@ -112,7 +138,8 @@ export function own<T>(record: Readonly<Record<string, T>>, key: string): T | un
 
 /** Printing a tree no reader would give back is a programmer error: this throws. */
 export function assertPrintable(node: Node): void {
-  if (!KindPattern.test(node.kind)) throw new Error('A node kind is not a word');
+  if (!KindPattern.test(node.kind) && !isOperatorKind(node.kind))
+    throw new Error('A node kind is not a word or an operator');
   if (node.id !== undefined && !IdPattern.test(node.id)) throw new Error('A node id is not an id');
   if (node.params) assertKeys(node.params);
   if (node.custom) assertKeys(node.custom);

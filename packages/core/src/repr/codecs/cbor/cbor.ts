@@ -34,6 +34,7 @@ import {
   isReservedKey,
   issueOf,
   KindHint,
+  isOperatorKind,
   KindPattern,
   MaxDepth,
   type Node,
@@ -323,7 +324,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
         'kind, id, params, custom, children, args, remarks',
       );
   }
-  if (!KindPattern.test(kind as string))
+  if (!KindPattern.test(kind as string) && !isOperatorKind(kind as string))
     report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
   const node: {
     kind: string;
