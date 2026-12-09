@@ -166,6 +166,8 @@ const isPlace = (p: unknown): p is Place =>
     ((p as { after: unknown }).after === null || typeof (p as { after: unknown }).after === 'string')) ||
     (p as { last?: unknown }).last === true);
 const isWhere = (w: unknown) => w === undefined || w === 'params' || w === 'custom';
+/** An operator node as a data form: no id, no children (_spec/README.md "The tree", Operator kinds). */
+const operatorForm = (n: Node) => OperatorKinds.has(n.kind) && n.id === undefined && !n.children;
 /** An index among children: an integer from 0. */
 const isIndex = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 
@@ -505,9 +507,9 @@ export class Work {
     return { p, i: child };
   }
 
-  /** A node an op embeds: of a word kind; by index, an operator form too (a child with no id, as any data form). */
+  /** A node an op embeds: of a word kind; by index, an operator form too (no id, no children: a data form). */
   private checkNode(node: unknown, key: string, byIndex = false): asserts node is Node {
-    if (!isNode(node) || !(KindPattern.test(node.kind) || (byIndex && OperatorKinds.has(node.kind))))
+    if (!isNode(node) || !(KindPattern.test(node.kind) || (byIndex && operatorForm(node))))
       this.refuse('repr.patch.op', 'Not a node', key);
   }
 

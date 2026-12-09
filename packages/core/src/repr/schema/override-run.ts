@@ -260,7 +260,9 @@ export function applyIdOp<P extends string>(
       const p = findPath(root, op.parent);
       const n = op.node;
       const byIndex = 'index' in op.place;
-      const kind = isNode(n) && (KindPattern.test(n.kind) || (byIndex && OperatorKinds.has(n.kind)));
+      // by index, an operator form too: a data form, no id and no children
+      const form = isNode(n) && OperatorKinds.has(n.kind) && n.id === undefined && !n.children;
+      const kind = isNode(n) && (KindPattern.test(n.kind) || (byIndex && form));
       if (!p || !kind || (!byIndex && anonymous(p))) return false;
       // by index, a node with no id too
       if (n.id !== undefined || !byIndex)

@@ -259,6 +259,14 @@ export function placeCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] {
       expect: { ok: true, root: to, emptyLists: true },
     });
 
+  put(
+    'an operator node inserted by index: a data form child',
+    tree(),
+    [{ op: 'insert', parent: G, place: { index: 1 }, node: { kind: '+', args: [1, 2] } }],
+    tree(g(item(0), { kind: '+', args: [1, 2] }, item(1), item(2))),
+    { children: [G], madeChildren: [{ at: G, index: 1 }] },
+  );
+
   // the refusals: one form per parent, the index's and the child's ranges and shapes
   const t = tree(g(), mixed());
   cases.push(
@@ -329,6 +337,27 @@ export function placeCases({ lang, leaf, box, doc, no }: CaseKit): PatchCase[] {
       'an insert by index of an id a sibling has',
       { ops: [{ op: 'insert', parent: ['m'], place: { index: 0 }, node: item(1, 'k') }] },
       ['repr.patch.id'],
+      undefined,
+      t,
+    ),
+    no(
+      'an operator node with an id inserted by index',
+      { ops: [{ op: 'insert', parent: G, place: { index: 0 }, node: { kind: '+', id: 'q', args: [1, 2] } }] },
+      ['repr.patch.op'],
+      undefined,
+      t,
+    ),
+    no(
+      'an operator node with children inserted by index',
+      { ops: [{ op: 'insert', parent: G, place: { index: 0 }, node: { kind: '+', children: [item(1)] } }] },
+      ['repr.patch.op'],
+      undefined,
+      t,
+    ),
+    no(
+      'an operator node inserted after a sibling',
+      { ops: [{ op: 'insert', parent: ['a'], place: { after: 'x' }, node: { kind: '+', args: [1, 2] } }] },
+      ['repr.patch.op'],
       undefined,
       t,
     ),
