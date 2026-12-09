@@ -41,6 +41,8 @@ ALIGN and THROUGHPUT beside each other; GATE 3; the measurements; SPECREAD; the 
 
 ## Blockers and open questions
 
+- None.
+
 
 ## Verify
 
