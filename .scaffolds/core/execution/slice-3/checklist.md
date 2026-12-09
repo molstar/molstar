@@ -2,7 +2,7 @@
 
 <!-- Stage 0: the designs settled -->
 - [x] GATE 0: the plan's questions answered; [heads](../../design/heads.md), [record-kinds](../../design/record-kinds.md) and [child-places](../../design/child-places.md) agreed into `design/` (the authors' words in the tick's commit) ("Agree as recommended", 2026-12-09)
-- [ ] the designs' independent review against `repr`'s spec and code, its findings settled in the designs
+- [x] the designs' independent review against `repr`'s spec and code, its findings settled in the designs (122559f07, 0cf800896; record-kinds' three calls and child-places' three to the authors)
 
 <!-- Stage 1: the blocking needs -->
 - [ ] **HEADS** (strong) dotted namespaces and operator data forms: the pattern, the closed list, every codec and the address reader, the language check, conformance cases, the spec
