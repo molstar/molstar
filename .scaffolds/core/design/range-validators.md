@@ -62,4 +62,4 @@ and a consumer compares them across opens (R19).
 
 | Decision | Where | Lane |
 |---|---|---|
-| V1 the reader's validators | util-assets › 10. Range reads › The reader's validators | VALIDATORS |
+| V1 the reader's validators | util-assets › 10. Range reads | VALIDATORS |
