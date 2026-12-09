@@ -13,7 +13,7 @@ document read from an aligned buffer gives every column as a view: no copy, what
 - Apache Arrow's IPC format and FlatBuffers: taken, buffers padded to an alignment so a reader maps them in place;
   not taken, a separate body region (CBOR is one item).
 - RFC 8746 typed arrays: taken as they stand; the alignment is the writer's, the tag unchanged.
-- CBOR's non-preferred heads (a length or tag argument written wider than needed, RFC 8949 §3): considered; their
+- CBOR's non-preferred heads (a length or tag argument written wider than needed, RFC 8949, section 3): considered; their
   sizes (1, 2, 3, 5, 9 bytes) cannot reach every residue modulo 4 or 8 for a long column, so they do not guarantee it.
 
 ## Decision
