@@ -5,6 +5,10 @@
  */
 
 import { until } from '@molstar/test-harness/wait';
+import * as nodeFs from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Task } from '@molstar/core/task';
 import {
@@ -18,7 +22,7 @@ import {
 } from '../assets.js';
 import * as DataSource from '../data-source.js';
 import * as RangeModule from '../assets-range.js';
-import { getFS } from '../internal/fs.js';
+import { getFS, setFS } from '../internal/fs.js';
 
 // Range reads (`_spec/assets.md` §10) against a fake `fetch` serving one buffer: nothing reaches the network. The
 // server's toggles: an honest 206, one that ignores `Range` (200), a `Content-Range` other than asked, a total or an
@@ -46,6 +50,8 @@ interface Served {
   refuse?: boolean;
   /** Sends no `Content-Range`, as a cross-origin server that does not expose it. */
   hideContentRange?: boolean;
+  /** Sends no `ETag` or `Last-Modified`, as a cross-origin server that does not expose them. */
+  hideValidators?: boolean;
 }
 
 interface Request {
@@ -73,15 +79,15 @@ function serve(routes: Record<string, Served>) {
     if (!s) return new Response('', { status: 404 });
     const size = s.body.length;
     const meta: Record<string, string> = {};
-    if (s.etag) meta.ETag = s.etag;
-    if (s.lastModified) meta['Last-Modified'] = s.lastModified;
+    if (s.etag && !s.hideValidators) meta.ETag = s.etag;
+    if (s.lastModified && !s.hideValidators) meta['Last-Modified'] = s.lastModified;
     const m = /^bytes=(\d+)-(\d+)$/.exec(headers.Range ?? '');
     if (!m || s.ignoresRange)
       return new Response(s.body.slice(), { status: 200, headers: { ...meta, 'Content-Length': String(size) } });
     const a = Number(m[1]);
     const b = Math.min(Number(m[2]), size - 1);
     if (s.refuse || a >= size)
-      return new Response('', { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+      return new Response('', { status: 416, headers: { ...meta, 'Content-Range': `bytes */${size}` } });
     const contentRange = s.contentRange?.(a, b, size) ?? `bytes ${a}-${b}/${size}`;
     return new Response(s.body.slice(a, b + 1), {
       status: 206,
@@ -537,8 +543,165 @@ describe('range reads of a file', () => {
       expect(reads).toEqual([[2 * Page, Page]]);
       r.dispose();
     } finally {
-      DataSource.setFSModule(prev as unknown as Parameters<typeof DataSource.setFSModule>[0]);
+      // the module before, or none when none was set
+      setFS(prev);
     }
+  });
+});
+
+describe('the reader’s validators', () => {
+  const url = 'https://x.org/v.bw';
+  const data = bytes(3 * Page + 7);
+  const lastModified = 'Mon, 02 Nov 2026 10:00:00 GMT';
+
+  it('each header of the first response as sent, both, or neither', async () => {
+    for (const [served, expected] of [
+      [{ etag: '"a1"' }, { etag: '"a1"' }],
+      [{ lastModified }, { lastModified }],
+      [
+        { etag: '"a1"', lastModified },
+        { etag: '"a1"', lastModified },
+      ],
+      [{}, {}],
+    ] as const) {
+      const log = serve({ [url]: { body: data, ...served } });
+      const r = await open(new DefaultAssetManager(), Asset.Url(url));
+      expect(r.validators).toStrictEqual(expected);
+      // read at open: no request of its own
+      expect(log.length).toBe(1);
+      r.dispose();
+    }
+  });
+
+  it('a weak ETag is given as sent, W/ kept', async () => {
+    serve({ [url]: { body: data, etag: 'W/"a1"', lastModified } });
+    const r = await open(new DefaultAssetManager(), Asset.Url(url));
+    expect(r.validators).toStrictEqual({ etag: 'W/"a1"', lastModified });
+    r.dispose();
+  });
+
+  it('constant for the reader’s life: a later page does not change them', async () => {
+    serve({ [url]: { body: data, etag: '"a1"', lastModified } });
+    const r = await open(new DefaultAssetManager(), Asset.Url(url));
+    const before = r.validators;
+    await r.read([{ offset: 2 * Page, length: 3 }]);
+    expect(r.validators).toBe(before);
+    expect(r.validators).toStrictEqual({ etag: '"a1"', lastModified });
+    r.dispose();
+  });
+
+  it('an empty asset (a 416 on the first page): the validators of that response', async () => {
+    serve({ [url]: { body: new Uint8Array(0), etag: '"e"', lastModified } });
+    const r = await open(new DefaultAssetManager(), Asset.Url(url));
+    expect(r.size).toBe(0);
+    expect(r.validators).toStrictEqual({ etag: '"e"', lastModified });
+    r.dispose();
+  });
+
+  it('a server that ignores Range (a 200): the validators of that response', async () => {
+    serve({ [url]: { body: data, ignoresRange: true, etag: '"w"', lastModified } });
+    const r = await open(new DefaultAssetManager(), Asset.Url(url));
+    expect(r.validators).toStrictEqual({ etag: '"w"', lastModified });
+    r.dispose();
+  });
+
+  it('a cross-origin server hiding them: none', async () => {
+    serve({ [url]: { body: data, etag: '"a1"', lastModified, hideValidators: true } });
+    const r = await open(new DefaultAssetManager(), Asset.Url(url));
+    expect(r.validators).toStrictEqual({});
+    r.dispose();
+  });
+
+  it('two readers of one key give the same object', async () => {
+    serve({ [url]: { body: data, etag: '"a1"' } });
+    const m = new DefaultAssetManager();
+    const [a, b] = await Promise.all([open(m, Asset.Url(url)), open(m, Asset.Url(url))]);
+    expect(a.validators).toStrictEqual({ etag: '"a1"' });
+    expect(b.validators).toBe(a.validators);
+    a.dispose();
+    b.dispose();
+  });
+
+  it('a File gives its lastModified as an HTTP date, also when its bytes are held; a Blob none; no etag', async () => {
+    const ms = Date.UTC(2026, 10, 2, 10, 0, 0, 500);
+    const file = new File([data], 'x.bw', { lastModified: ms });
+    const m = new DefaultAssetManager();
+    const r = await open(m, Asset.File(file));
+    expect(r.validators).toStrictEqual({ lastModified: new Date(ms).toUTCString() });
+    expect(r.validators).toStrictEqual({ lastModified });
+    r.dispose();
+
+    const asset = Asset.File(new File([data], 'y.bw', { lastModified: ms }));
+    const held = await m.resolve(asset, 'binary', { shared: true }).run();
+    const h = await open(m, asset);
+    expect(h.validators).toStrictEqual({ lastModified });
+    h.dispose();
+    held.dispose();
+
+    // held or not, readers of one file share one object
+    const again = await open(m, asset);
+    const unheld = await open(new DefaultAssetManager(), asset);
+    expect(again.validators).toBe(h.validators);
+    expect(unheld.validators).toBe(h.validators);
+    again.dispose();
+    unheld.dispose();
+
+    const blob = await open(m, Asset.File(new Blob([data]) as File));
+    expect(blob.validators).toStrictEqual({});
+    blob.dispose();
+  });
+
+  it('a file the manager holds under another File (set): that file’s date, held or not', async () => {
+    const m = new DefaultAssetManager();
+    const asset = Asset.File(new File([data], 'x.bw', { lastModified: Date.UTC(2020, 0, 1) }));
+    const other = new File([data], 'x.bw', { lastModified: Date.UTC(2026, 10, 2, 10, 0, 0) });
+    m.set(asset, other);
+    const unheld = await open(m, asset);
+    expect(unheld.validators).toStrictEqual({ lastModified });
+    unheld.dispose();
+    const held = await m.resolve(asset, 'binary', { shared: true }).run();
+    const r = await open(m, asset);
+    expect(r.validators).toStrictEqual({ lastModified });
+    r.dispose();
+    held.dispose();
+  });
+
+  it('a file:// URL in Node.js: its stat mtime as an HTTP date', async () => {
+    let prev: ReturnType<typeof getFS> | undefined;
+    try {
+      prev = getFS();
+    } catch {
+      prev = undefined;
+    }
+    const dir = nodeFs.mkdtempSync(join(tmpdir(), 'molstar-range-'));
+    try {
+      const path = join(dir, 'x.bw');
+      nodeFs.writeFileSync(path, data);
+      const mtime = new Date(Date.UTC(2026, 10, 2, 10, 0, 0));
+      nodeFs.utimesSync(path, mtime, mtime);
+      DataSource.setFSModule(nodeFs);
+      const r = await open(new DefaultAssetManager(), Asset.Url(pathToFileURL(path).href));
+      expect(r.size).toBe(data.length);
+      expect(r.validators).toStrictEqual({ lastModified });
+      r.dispose();
+    } finally {
+      nodeFs.rmSync(dir, { recursive: true, force: true });
+      // the module before, or none when none was set
+      setFS(prev);
+    }
+  });
+
+  it('the whole-asset fallback and a request with a body give none', async () => {
+    const custom = {
+      resolve: () => Task.create('read', async () => ({ data: bytes(10) as Uint8Array<ArrayBuffer>, dispose() {} })),
+    } as unknown as AssetManager;
+    const r = await openRanges(custom, Asset.Url(url)).run();
+    expect(r.validators).toStrictEqual({});
+    r.dispose();
+    serve({ 'https://x.org/q': { body: bytes(100), etag: '"q"' } });
+    const q = await open(new DefaultAssetManager(), Asset.Url('https://x.org/q', { body: '{}' }));
+    expect(q.validators).toStrictEqual({});
+    q.dispose();
   });
 });
 

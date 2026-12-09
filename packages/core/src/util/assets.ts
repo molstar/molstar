@@ -230,6 +230,11 @@ class HeldAsset implements AssetManager.Entry {
     return this.source?.name ?? 'raw-data';
   }
 
+  /** The file the bytes are read from, if any (a range reader's validators, §10). */
+  get sourceFile(): File | undefined {
+    return this.source;
+  }
+
   /** Lets go of bytes read from the source file; a download's bytes are all it has and stay. */
   dropBytes() {
     if (!this.source) return;
@@ -448,7 +453,9 @@ class DefaultAssetManager implements AssetManager {
     manager: this,
     held: (asset) => {
       const entry = this._assets.get(asset.id);
-      return entry && (entry.bytes ? { bytes: entry.bytes } : { file: entry.file });
+      if (!entry) return undefined;
+      // the entry's file, not the asset's: `set` may hold another one under the asset
+      return entry.bytes ? { bytes: entry.bytes, file: entry.sourceFile } : { file: entry.file };
     },
     urlKey: urlCacheKey,
   });
