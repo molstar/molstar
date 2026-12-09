@@ -186,7 +186,7 @@ const isMap = (v: unknown): v is Record<string, unknown> =>
   !Array.isArray(v) &&
   !isAtomObject(v);
 
-/** The tag hook: the block's tags and the typed arrays; the columns it makes are noted (a byte string is bytes). */
+/** The tag hook: the block's tags and the typed arrays; the uint8 columns it makes are noted (a byte string: bytes). */
 function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): CborTagDecoder {
   return (tag, content) => {
     if (tag >= 64 && tag <= 87) {
@@ -201,7 +201,9 @@ function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): Cbo
       if (column === undefined) throw new Error(`Tag ${tag} is no typed array`);
       // never written into the input: a view holding a NaN is copied canonical, one without is marked so (one scan)
       if ((column as ArrayBufferView).buffer === input.buffer) column = canonicalView(column as Column);
-      made.add(column as object);
+      // only a uint8 column can be taken for bytes (a byte string): the decoder makes the other types in this hook
+      // alone, so they need no mark (a WeakSet add per column)
+      if (column instanceof Uint8Array) made.add(column);
       return column;
     }
     switch (tag - base) {
@@ -227,9 +229,7 @@ function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): Cbo
         if (!Array.isArray(dict) || !dict.every((d) => typeof d === 'string') || !(codes instanceof Int32Array))
           return new Malformed('a category column');
         try {
-          const column = categoryFromCodes(dict, codes);
-          made.add(column);
-          return column;
+          return categoryFromCodes(dict, codes);
         } catch {
           return new Malformed('a category column (a code out of its dictionary)');
         }
@@ -267,7 +267,7 @@ function decodeTree(base: number, data: Uint8Array): Decoded {
   return issues.length ? { issues } : { node, issues };
 }
 
-/** The walk's context: the columns the decoder made, the block's base. */
+/** The walk's context: the uint8 columns the decoder made, the block's base. */
 interface Walk {
   readonly made: WeakSet<object>;
   readonly base: number;
@@ -442,9 +442,10 @@ function decodeValue(value: unknown, path: Stack, issues: Issue[], depth: number
     return null;
   }
   if (isAtomObject(value)) return value;
-  if (isColumn(value) && ctx.made.has(value)) return value;
-  // a byte string (a column is a tag the decoder made): bytes, owning the decoder's copy
-  if (value instanceof Uint8Array) return bytes(value);
+  // a byte string is a Uint8Array as a uint8 column is: the uint8 columns the hook made are marked, the rest bytes,
+  // owning the decoder's copy; any other column the hook alone makes
+  if (value instanceof Uint8Array) return ctx.made.has(value) ? value : bytes(value);
+  if (isColumn(value)) return value;
   if (value instanceof NodeMap) return decodeNode(value, path, issues, depth + 1, ctx);
   if ((Array.isArray(value) || isMap(value)) && tooDeep(depth + 1, path, issues)) return null;
   if (Array.isArray(value)) {
