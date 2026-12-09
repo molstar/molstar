@@ -157,6 +157,7 @@ const anonymous = (n: SkeletonNode) => n.children.some((c) => c.id === undefined
 
 /** Where a place puts a node among a parent's children (the node itself out of them); -1 when it names no sibling. */
 function position(children: readonly SkeletonNode[], place: Place): number {
+  if ('index' in place) return -1;
   if ('last' in place) return children.length;
   if (place.after === null) return 0;
   const i = children.findIndex((c) => c.id === place.after);
@@ -260,6 +261,7 @@ export function applyIdOp<P extends string>(
       const taken = childOf(dst, id);
       if (taken && taken !== d) return false;
       const place = op.place;
+      if ('index' in place) return false;
       if (!('last' in place) && place.after !== null) {
         const k = childOf(dst, place.after);
         if (!k || k === d) return false;

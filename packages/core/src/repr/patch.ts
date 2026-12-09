@@ -23,6 +23,7 @@ export { AnyPatchLanguage, patchFromNode, patchLanguage, patchToNode } from './p
 export {
   type ApplyOptions,
   type Changes,
+  type ChildPlace,
   type ColumnRows,
   type InsertOp,
   type MoveOp,

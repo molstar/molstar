@@ -72,6 +72,22 @@ export interface Changes {
    * nothing else in `Changes` moves for a remark-only patch.
    */
   readonly remarks?: readonly RemarkChange[];
+  /**
+   * Children with no id made (inserted, or moved in from another parent), at their parent's address and their index in
+   * the new root; net (one inserted and removed in one patch is in neither). Absent when none.
+   */
+  readonly madeChildren?: readonly ChildPlace[];
+  /**
+   * Children with no id removed (or moved out to another parent), at their parent's address and their index in the
+   * old root. Absent when none.
+   */
+  readonly removedChildren?: readonly ChildPlace[];
+}
+
+/** A child by place: its parent's address and its index among the parent's children. */
+export interface ChildPlace {
+  readonly at: Address;
+  readonly index: number;
 }
 
 export interface Reordered {

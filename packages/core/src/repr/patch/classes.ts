@@ -32,6 +32,11 @@ export interface ClassedChange {
   readonly where?: Where;
   /** A value change's columns a `set-rows` alone wrote, with their rows (`ParamChange.rows`). */
   readonly rows?: readonly ColumnRows[];
+  /**
+   * A structural entry of a child with no id made or removed: `at` its parent's address, `child` its index (the new
+   * root's when made, the old root's when removed).
+   */
+  readonly child?: number;
 }
 
 export interface ClassifyOptions {

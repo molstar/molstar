@@ -27,8 +27,11 @@ import {
 import type { RowSet, Where } from './changes.js';
 import type { Fields, KindSpec, Language, ParamType } from './language.js';
 
-/** Where a node goes among its new siblings: after one (by id), first (`after: null`), or last. */
-export type Place = { readonly after: string | null } | { readonly last: true };
+/**
+ * Where a node goes among its new siblings: after one (by id), first (`after: null`), last, or at an index (`0` to the
+ * count of the siblings, the node itself not counted): the one form under a parent holding a child with no id.
+ */
+export type Place = { readonly after: string | null } | { readonly last: true } | { readonly index: number };
 
 export interface SetOp {
   readonly op: 'set';
@@ -49,13 +52,20 @@ export interface InsertOp {
   readonly place: Place;
   readonly node: Node;
 }
+/** Removes the node at `at`; with `child`, `at` is its parent and the node its child at that index (an id or none). */
 export interface RemoveOp {
   readonly op: 'remove';
   readonly at: Address;
+  readonly child?: number;
 }
+/**
+ * Moves the node at `at` (with `child`, `at` its parent and the node its child at that index) to a parent and a place,
+ * renamed with `rename` (never a node with no id: no op takes an id away).
+ */
 export interface MoveOp {
   readonly op: 'move';
   readonly at: Address;
+  readonly child?: number;
   readonly parent: Address;
   readonly place: Place;
   readonly rename?: string;
@@ -117,6 +127,12 @@ const PlaceFields = {
   after: { type: 'string', doc: 'The id of the sibling it goes after.' },
   first: { type: 'boolean', doc: 'It goes first among its siblings.' },
   last: { type: 'boolean', doc: 'It goes last among its siblings.' },
+  index: { type: 'integer', min: 0, doc: 'The index it takes among its siblings, from 0.' },
+} as const;
+const Child = {
+  type: 'integer',
+  min: 0,
+  doc: 'With it, `at` is the parent and the op takes its child at this index, from 0.',
 } as const;
 
 /**
@@ -153,9 +169,10 @@ export function patchKinds(node: ParamType, override = false): Record<string, Ki
     }),
     unset: op('Unsets one key.', { at: At, key: Key, where: Where }),
     insert: op('Inserts a node under a parent, at a place.', { parent: Parent, ...PlaceFields, node: embedded }),
-    remove: op('Removes a node and its subtree.', { at: At }),
+    remove: op('Removes a node and its subtree.', { at: At, child: Child }),
     move: op('Moves a node to a parent and a place, optionally under a new id.', {
       at: At,
+      child: Child,
       parent: Parent,
       ...PlaceFields,
       rename: { type: 'string', doc: 'Its id at the new place.' },
