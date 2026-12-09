@@ -316,6 +316,32 @@ describe('repr/codecs/cbor', () => {
     }
   });
 
+  it("decodes a category's canonical codes as a view of its input; a foreign category not canonical is rebuilt", () => {
+    for (let n = 0; n < 8; n++) {
+      const tree: Node = { kind: 'x', params: { a: 'a'.repeat(n), c: categoryColumn(['p', null, 'q', 'p']) } };
+      const input = CborCodec.encode(tree);
+      const out = CborCodec.decode(input).node!;
+      const c = out.params!.c as CategoryColumn;
+      expect(c.codes.buffer === input.buffer, `after ${n}`).toBe(true);
+      expect(hashNode(out)).toBe(hashNode(tree));
+    }
+    // out of first-use order with an unused entry, as a foreign encoder may write it
+    const foreign = encodeCbor(
+      node({
+        kind: 'x',
+        params: {
+          c: new CborTag(B + CborTreeTag.category, [['q', 'p', 'r'], cborColumnEncoder(Int32Array.of(1, -1, 0, 1))]),
+        },
+      }),
+    );
+    const out = CborCodec.decode(foreign).node!;
+    const c = out.params!.c as CategoryColumn;
+    expect(c.dict).toEqual(['p', 'q']);
+    expect(Array.from(c.codes)).toEqual([0, -1, 1, 0]);
+    expect(c.codes.buffer === foreign.buffer).toBe(false);
+    expect(hashNode(out)).toBe(hashNode({ kind: 'x', params: { c: categoryColumn(['p', null, 'q', 'p']) } }));
+  });
+
   it('decodes a 10^6-row float32 column as a view after odd-length content, no copy', { tags: ['medium'] }, () => {
     const column = new Float32Array(1_000_000).map((_, i) => i * 0.25);
     const tree: Node = { kind: 'x', params: { a: 'odd', c: column } };

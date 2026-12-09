@@ -61,9 +61,9 @@ describe('repr/codec: the conformance suite', () => {
     expect(checkCodec(copies)).toEqual([]);
     const failures = checkCodec(copies, { views: true });
     const odd = failures.filter((f) => f.startsWith('a column of every element type'));
-    // every column of the case but the category, whose codes the tree owns
+    // every column of the case, the category by its codes
     expect(odd.map((f) => f.slice(f.indexOf(' at ') + 4))).toEqual(
-      [1, 3, 5, 7, 9, 11, 13, 15].map((i) => `/params/any/${i} is a copy, not a view of the input`),
+      [1, 3, 5, 7, 9, 11, 13, 15, 17].map((i) => `/params/any/${i} is a copy, not a view of the input`),
     );
     // a float column holding a NaN is never asked to be a view
     expect(failures.some((f) => f.includes('/params/f32'))).toBe(false);

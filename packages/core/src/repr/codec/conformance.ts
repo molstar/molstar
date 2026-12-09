@@ -567,9 +567,9 @@ export interface CheckCodecOptions {
    */
   readonly remarks?: boolean;
   /**
-   * Whether every typed column decodes as a view of an input that starts aligned to 8 (`buffer` its buffer): for a
-   * binary codec that writes its columns aligned. Except a float column holding a NaN (copied to make it canonical);
-   * none on a big-endian host (swapped).
+   * Whether every typed column (a category's codes among them) decodes as a view of an input that starts aligned to 8
+   * (`buffer` its buffer): for a binary codec that writes its columns aligned. Except a float column holding a NaN
+   * (copied to make it canonical); none on a big-endian host (swapped).
    */
   readonly views?: boolean;
 }
@@ -620,7 +620,10 @@ export function checkCodec<T extends string | Uint8Array>(codec: Codec<T>, optio
   return failures;
 }
 
-/** The pointers of the typed columns in `node` that are not views of `buffer`, but a float column holding a NaN. */
+/**
+ * The pointers of the typed columns in `node` (a category's codes among them) that are not views of `buffer`, but a
+ * float column holding a NaN.
+ */
 function copiedColumns(node: Node, buffer: ArrayBufferLike): string[] {
   const out: string[] = [];
   const path: (string | number)[] = [];
@@ -632,9 +635,9 @@ function copiedColumns(node: Node, buffer: ArrayBufferLike): string[] {
   const visit = (v: unknown): void => {
     if (v === null || typeof v !== 'object' || isAtomObject(v)) return;
     if (isColumn(v)) {
-      if (v instanceof CategoryColumn) return;
+      // a category by its codes
       const nan = (v instanceof Float32Array || v instanceof Float64Array) && v.some(Number.isNaN);
-      if (!nan && v.buffer !== buffer) out.push(pathToPointer(path));
+      if (!nan && (v instanceof CategoryColumn ? v.codes : v).buffer !== buffer) out.push(pathToPointer(path));
       return;
     }
     if (Array.isArray(v)) v.forEach((x, i) => at(i, x));

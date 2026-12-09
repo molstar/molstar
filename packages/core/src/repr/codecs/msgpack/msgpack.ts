@@ -364,9 +364,15 @@ function categoryColumnOf(data: Uint8Array): CategoryColumn | undefined {
   }
   const rest = data.length - at;
   if (rest % 4 !== 0) return undefined;
-  const codes = new Int32Array(rest / 4);
   const raw = data.subarray(at);
-  new Uint8Array(codes.buffer).set(HostLittleEndian ? raw : swapBytes(raw, 4));
+  // a view where aligned on a little-endian host, as a numeric column's; canonical codes are taken in place
+  let codes: Int32Array;
+  if (HostLittleEndian && raw.byteOffset % 4 === 0)
+    codes = new Int32Array(raw.buffer as ArrayBuffer, raw.byteOffset, rest / 4);
+  else {
+    codes = new Int32Array(rest / 4);
+    new Uint8Array(codes.buffer).set(HostLittleEndian ? raw : swapBytes(raw, 4));
+  }
   try {
     return categoryFromCodes(dict, codes);
   } catch {
