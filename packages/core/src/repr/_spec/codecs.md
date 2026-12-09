@@ -34,7 +34,7 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   number is NaN, infinite or -0, or whose unit holds `/` inside an address, is tagged (`(:$q nan uM)`,
   `(:$q 2 "kT/nm2")`); bytes always.
 - **The head token**: at a form's head the token's canonical text is the kind, in both dialects; an operator head ends
-  at a delimiter (space, `(`, `)`, `[`, `]`), `/` there being the reader's address token. So `(/ a b)` divides,
+  at a delimiter (`Delimiter`, as every word does), `/` there being the reader's address token. So `(/ a b)` divides,
   `(/ /a /b)` divides two addresses, and `(/(x) 1)` (an address) and `(->a b)` (a longer word) are no kinds. Elsewhere
   `+ - * -> ?` are words, `/` and `/a` addresses, `-1` and `-0.5` numbers. Why: no table of operators enters the word
   rule, and a head reads alike in a tree and in an address.
