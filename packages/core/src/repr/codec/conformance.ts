@@ -22,6 +22,7 @@ import {
   hashNode,
   isColumn,
   type Node,
+  OperatorKinds,
   pathToPointer,
   quantity,
   type Remark,
@@ -189,6 +190,30 @@ export function conformanceTrees(): readonly { readonly name: string; readonly n
       },
     },
     {
+      name: 'dotted namespaces: kinds, extension keys and remark types',
+      node: {
+        kind: 'doc',
+        children: [
+          {
+            kind: 'item',
+            id: 'k',
+            params: { any: 1, 'org.tool:key': [1, 'a'] },
+            custom: { 'org.tool.v2:color': '#00ff00' },
+            remarks: [
+              { type: 'org.tool:layout', data: { x: 1 }, at: { key: 'org.tool:key' } },
+              { type: 'org.tool.v2:mark', text: 'kept', at: { key: 'org.tool.v2:color', where: 'custom' } },
+            ],
+          },
+          {
+            kind: 'org.project:thing',
+            id: 't',
+            params: { 'org.project:size': 2 },
+            children: [{ kind: 'org.project.module:part', id: 'p' }, { kind: 'item' }],
+          },
+        ],
+      },
+    },
+    {
       name: 'data forms',
       node: {
         kind: 'doc',
@@ -197,6 +222,12 @@ export function conformanceTrees(): readonly { readonly name: string; readonly n
         },
       },
     },
+    { name: 'operator forms, read with no language', node: operators() },
+    {
+      name: 'operator forms as children',
+      node: { kind: 'doc', children: [{ kind: '>', args: [1, 2] }, { kind: 'item', id: 'a' }, { kind: '?' }] },
+    },
+    { name: 'an operator form as the root', node: { kind: '?' } },
     {
       name: 'typed columns of every element type',
       node: {
@@ -323,6 +354,46 @@ export function conformanceTrees(): readonly { readonly name: string; readonly n
     { name: 'one object at a declared and an untyped place', node: shared() },
   ];
   return trees.map(({ name, node }) => ({ name, node: normalize(ConformanceLanguage, node) }));
+}
+
+/**
+ * Operator forms (`OperatorKinds`), which no language declares here, so every reader takes them as data forms with no
+ * language: each operator; nested; in a param, a list, a record, another form's args, custom data and a slot; one with
+ * params and a node arg; empty args (`(?)`); `/` over words and over addresses; numbers a spelling might take for an
+ * operator (`-1`, `-0.5`).
+ */
+function operators(): Node {
+  const each: Node[] = [...OperatorKinds].map((kind, i) => ({ kind, args: [{ kind: 'expr', args: ['x'] }, i] }));
+  const nested: Node = {
+    kind: '->',
+    args: [{ kind: '*', args: [2, { kind: '+', args: [1, { kind: '-', args: [-1, -0.5] }] }] }, { kind: '?' }],
+  };
+  return {
+    kind: 'doc',
+    params: {
+      any: {
+        each,
+        nested,
+        record: { test: { kind: '>', args: [{ kind: 'expr', args: ['b-factor'] }, 60] } },
+        divide: { kind: '/', args: ['a', 'b'] },
+        addresses: { kind: '/', args: ['/a', '/b'] },
+        atoms: { kind: '/', args: [address('/a'), address('/b')] },
+        edge: {
+          kind: '->',
+          args: [
+            { kind: 'item', id: 'a', params: { any: 1 } },
+            { kind: 'item', id: 'b' },
+          ],
+          params: { weight: 2, 'org.tool:label': 'e' },
+        },
+        empty: { kind: '?' },
+      },
+      slot: { kind: '<=', args: [{ kind: '-', args: [3] }, nested] },
+      list: [{ kind: '=', args: [1, 1] }, { kind: 'doc' }, { kind: '?', args: [sym('x')] }],
+    },
+    custom: { when: { kind: '!=', args: ['a', null] } },
+    children: [{ kind: 'item', id: 'p', params: { any: [{ kind: '>=', args: [1, 0] }] } }],
+  };
 }
 
 const comment = (text: string | undefined, at: RemarkAnchor = 'head'): Remark =>

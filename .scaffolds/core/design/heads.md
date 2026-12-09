@@ -84,10 +84,13 @@ export function isOperatorKind(kind: string): boolean;
   delimiter (space, `(`, `)`, `[`, `]`). So `(/ a b)` is division in both atom dialects (the reader's address token
   `/` at the head is the kind `/`), `(/ /a /b)` divides two addresses, and `(/(x) 1)` is a head that is an address,
   refused as a kind. Elsewhere `/`, `-1` and `/a` read as today (an address, a number).
-- **Never a child or an inserted node**: the patch work's node check (insert, replace) and the override run's stay
-  `KindPattern` alone, so an operator node inserted or replaced as a child is `repr.patch.op`.
+- **As a data form, never an op's node**: an operator node sits wherever a declared data form does, a child and a
+  root included (the codecs read both, as they read a data form there). An op's own node is never one: the patch
+  work's node check (insert, replace) and the override run's stay `KindPattern` alone, so inserting or replacing with
+  an operator node is `repr.patch.op` (an inserted node needs an id, which an operator never has); a `replace` whose
+  node holds an operator child is a data form below it, as any.
 - **Where it sits**: wherever a data form may (a param, a list item, a record field, another form's args, a slot,
-  custom data), in the tree and inside an address, nested to `MaxDepth`.
+  custom data, a child, the root), in the tree and inside an address, nested to `MaxDepth`.
 - **A language declares the operators it reads in the tree** as kinds with a `data` spec (`checkLanguage`: an
   operator kind without `data`, or with `ids` set and not `forbidden`, is `repr.schema.language.name`); with a
   language, an undeclared operator in the tree is `repr.schema.kind.unknown`, as an undeclared word is. Inside an
@@ -109,7 +112,7 @@ export function isOperatorKind(kind: string): boolean;
 
 ## Consequences
 
-- `tree/node.ts` (`KindPattern`, `kindNamespace`, `assertPrintable`), `tree/address.ts` (`OperatorKinds`, the form
+- `tree/node.ts` (`KindPattern`, `kindNamespace`, `assertPrintable`, `OperatorKinds`, `isOperatorKind`), `tree/address.ts` (the form
   head), every codec's kind check and remark-type check (`codec/remarks.ts`, the reader's remark forms), the
   S-expression reader (the one data-form predicate, the head token) and printer, `schema/check.ts` (operator kinds
   need `data`), `schema/definitions.ts` (the exposed step), `builder/`: each reads the one pattern and the one set.

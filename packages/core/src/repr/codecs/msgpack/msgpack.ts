@@ -33,6 +33,7 @@ import {
   isReservedKey,
   issueOf,
   KindHint,
+  isOperatorKind,
   KindPattern,
   MaxDepth,
   type Node,
@@ -508,7 +509,18 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
         'kind, id, params, custom, children, args, remarks',
       );
   }
-  if (!KindPattern.test(kind)) report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
+  const word = KindPattern.test(kind);
+  // an operator node is a data form by its kind, with `args` or without: no id, no children (one issue, this one)
+  const misfit = !word && isOperatorKind(kind) && (id !== undefined || children !== undefined);
+  if (!word && !isOperatorKind(kind)) report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
+  else if (misfit)
+    report(
+      issues,
+      'repr.tree.node.shape',
+      [...path, id !== undefined ? 'id' : 'children'],
+      'An operator node has no id and no children',
+      'an operator form holds args and params only',
+    );
   const node: {
     kind: string;
     id?: string;
@@ -551,7 +563,7 @@ function decodeNode(value: unknown, path: Stack, issues: Issue[], depth: number,
     }
   }
   if (args !== undefined) {
-    if (!Array.isArray(args) || node.id !== undefined || node.children !== undefined)
+    if (!Array.isArray(args) || (!misfit && (node.id !== undefined || node.children !== undefined)))
       report(
         issues,
         'repr.tree.node.shape',

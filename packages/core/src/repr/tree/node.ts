@@ -71,16 +71,45 @@ export type RemarkAnchor =
 export const CommentRemark = 'comment';
 
 /**
- * A kind is a word, optionally in a namespace (`ext:track`), so it is a symbol in the S-expression spelling. The
- * namespace is how an extension's kinds stay apart from the language's and from each other's.
+ * A kind is a word, optionally in a namespace (`ext:track`, `org.project:track`), so it is a symbol in the S-expression
+ * spelling. The namespace, one word or a dotted path of words, is where a kind comes from; the word after its one `:`
+ * is what it is (no `.`: `a.b:c.d` would read two ways). Namespaces compare whole: a language's own kinds have none or
+ * its id, any other is foreign (`kindNamespace`).
  */
-export const KindPattern = /^([a-z][a-z0-9_-]*:)?[a-z][a-z0-9_-]*$/;
-export const KindHint = 'a lowercase letter, then a-z, 0-9, _ or -; an extension kind after its namespace and `:`';
+export const KindPattern = /^(?:[a-z][a-z0-9_-]*(?:\.[a-z][a-z0-9_-]*)*:)?[a-z][a-z0-9_-]*$/;
+export const KindHint =
+  'a lowercase letter, then a-z, 0-9, _ or -; an extension kind after its namespace (such words joined by .) and `:`';
 
-/** The namespace of a kind (`ext` of `ext:track`), or undefined. */
+/** The namespace of a kind (`ext` of `ext:track`, `a.b` of `a.b:c`), or undefined. */
 export function kindNamespace(kind: string): string | undefined {
   const i = kind.indexOf(':');
   return i < 0 ? undefined : kind.slice(0, i);
+}
+
+/**
+ * The operator kinds (_spec/README.md "The tree"): comparisons, arithmetic, an arrow and a mark, a closed list (no
+ * language adds to it), so every reader and printer knows it with no language. What each means is the language's that
+ * reads it. A node whose kind is one is a data form (`args` and params; no id, no children), in a tree as inside an
+ * address; an operator has no namespace.
+ */
+export const OperatorKinds: ReadonlySet<string> = new Set([
+  '=',
+  '!=',
+  '<',
+  '<=',
+  '>',
+  '>=',
+  '+',
+  '-',
+  '*',
+  '/',
+  '->',
+  '?',
+]);
+
+/** Whether a kind is an operator (`OperatorKinds`). */
+export function isOperatorKind(kind: string): boolean {
+  return OperatorKinds.has(kind);
 }
 
 /**
@@ -109,12 +138,13 @@ export function own<T>(record: Readonly<Record<string, T>>, key: string): T | un
 
 /** Printing a tree no reader would give back is a programmer error: this throws. */
 export function assertPrintable(node: Node): void {
-  if (!KindPattern.test(node.kind)) throw new Error('A node kind is not a word');
+  if (!KindPattern.test(node.kind) && !isOperatorKind(node.kind))
+    throw new Error('A node kind is not a word or an operator');
   if (node.id !== undefined && !IdPattern.test(node.id)) throw new Error('A node id is not an id');
   if (node.params) assertKeys(node.params);
   if (node.custom) assertKeys(node.custom);
-  if (node.args !== undefined && (node.id !== undefined || node.children !== undefined))
-    throw new Error('A data form (a node with args) has no id and no children');
+  if ((node.args !== undefined || isOperatorKind(node.kind)) && (node.id !== undefined || node.children !== undefined))
+    throw new Error('A data form (a node with args, or of an operator kind) has no id and no children');
   if (node.remarks !== undefined) {
     if (!Array.isArray(node.remarks)) throw new Error("A node's remarks are a list");
     for (const r of node.remarks) {

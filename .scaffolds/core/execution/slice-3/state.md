@@ -4,20 +4,31 @@ Branch: `claude/core-repr-needs-2-694a35` (the integration branch)
 
 ## Where it stands
 
-The needs restated (R12–R15 in the sources), three designs drafted, the plan with its Gate 0 questions; waiting on the
-authors' Gate 0.
+Gate 0 and the six review calls agreed; the designs revised by their reviews. HEADS merged (6c8e55fc6), its merge
+checks running; RECORDS building on `core/records`.
 
 ## In progress
 
-- None: Gate 0 is the authors'.
+- RECORDS (lane), then its review and merge.
 
 ## Next
 
-Gate 0's answers; the drafts moved to `design/`; the designs' independent review; HEADS and RECORDS.
+GATE 1: the checks, the spec read against H1, H2, G1 by a fresh agent; the three needs reported; then PLACES.
+
+## Followups
+
+- JSON and MessagePack count a data form nested in `args` as two levels (the args list, then the node) where the
+  S-expression reader counts one, so they refuse a nest past 256 that the S-expression reads to 512; on master
+  already, for every data form (HEADS). To `packages/core/TODO.md` at the close.
+
+- A `set` putting a hole into a typed slot inside a def body (`target: (arg t)`) is refused (`param.type`):
+  `validateChanges` reads the value with no current language, so the hole check never runs; on master already, with or
+  without record kinds (RECORDS). A GATE 1 fix or `packages/core/TODO.md`.
+- A def nested inside a body is counted differently by the skeleton and by expansion; on master already (RECORDS).
 
 ## Blockers and open questions
 
-- Gate 0 (the plan's ten questions).
+- None.
 
 ## Verify
 

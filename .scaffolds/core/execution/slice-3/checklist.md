@@ -5,7 +5,7 @@
 - [x] the designs' independent review against `repr`'s spec and code, its findings settled in the designs (122559f07, 0cf800896; the six calls agreed: "Accept all six")
 
 <!-- Stage 1: the blocking needs -->
-- [ ] **HEADS** (strong) dotted namespaces and operator data forms: the pattern, the closed list, every codec and the address reader, the language check, conformance cases, the spec
+- [x] **HEADS** (strong) dotted namespaces and operator data forms: the pattern, the closed list, every codec and the address reader, the language check, conformance cases, the spec (merge 6c8e55fc6)
 - [ ] **RECORDS** (strong, beside HEADS) the record kind read at `parameters`, `with` and `exposes` by every pass; definitions conformance cases in both spellings; the spec
 - [ ] GATE 1: the checks at every merge; both reviews closed; the spec read against H1, H2 and G1 by a fresh agent, its fixes a lane of their own; the three needs reported with the branch and commits
 
