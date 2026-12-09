@@ -198,6 +198,8 @@ describe('repr/codecs/msgpack', () => {
       'repr.tree.node.shape',
     ]);
     expect(issue(encodeMsgPack({ kind: '?', children: [{ kind: 'x' }] }))).toEqual(['repr.tree.node.shape']);
+    // one fault, one issue: the by-kind one, never also the args-based one
+    expect(issue(encodeMsgPack({ kind: '->', id: 'a', args: [1] }))).toEqual(['repr.tree.node.shape']);
     expect(MsgPackCodec.decode(encodeMsgPack({ kind: '?', args: [] }))).toEqual({ node: { kind: '?' }, issues: [] });
   });
 

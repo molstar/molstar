@@ -298,9 +298,10 @@ function decodeNode(value: unknown, path: TreePath, issues: Issue[], depth: numb
       );
   }
   const word = KindPattern.test(kind);
+  // an operator node is a data form by its kind, with `args` or without: no id, no children (one issue, this one)
+  const misfit = !word && isOperatorKind(kind) && (id !== undefined || children !== undefined);
   if (!word && !isOperatorKind(kind)) report(issues, 'repr.tree.node.kind', [...path, 'kind'], 'Not a kind', KindHint);
-  // an operator node is a data form by its kind, with `args` or without: no id, no children
-  else if (!word && (id !== undefined || children !== undefined))
+  else if (misfit)
     report(
       issues,
       'repr.tree.node.shape',
@@ -342,7 +343,7 @@ function decodeNode(value: unknown, path: TreePath, issues: Issue[], depth: numb
     else node.children = children.map((c, i) => decodeNode(c, [...path, 'children', i], issues, depth + 1));
   }
   if (args !== undefined) {
-    if (!Array.isArray(args) || node.id !== undefined || node.children !== undefined)
+    if (!Array.isArray(args) || (!misfit && (node.id !== undefined || node.children !== undefined)))
       report(
         issues,
         'repr.tree.node.shape',

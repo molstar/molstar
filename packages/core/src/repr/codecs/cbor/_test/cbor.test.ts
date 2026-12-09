@@ -209,6 +209,8 @@ describe('repr/codecs/cbor', () => {
       ['repr.tree.node.shape', '/params/t/id'],
     ]);
     expect(seen(node({ kind: '?', children: [node({ kind: 'x' })] }))).toEqual([['repr.tree.node.shape', '/children']]);
+    // one fault, one issue: the by-kind one, never also the args-based one
+    expect(seen(node({ kind: '->', id: 'a', args: [1] }))).toEqual([['repr.tree.node.shape', '/id']]);
     expect(CborCodec.decode(encodeCbor(node({ kind: '?', args: [] })))).toEqual({ node: { kind: '?' }, issues: [] });
   });
 

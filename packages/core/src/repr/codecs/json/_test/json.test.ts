@@ -146,10 +146,11 @@ describe('repr/codecs/json', () => {
       fromJson({ kind: 'doc', params: { t } }).issues.map((i) => [i.code, pathToPointer(i.path ?? [])]);
     expect(seen({ kind: '>', id: 'a' })).toEqual([['repr.tree.node.shape', '/params/t/id']]);
     expect(seen({ kind: '?', children: [{ kind: 'x' }] })).toEqual([['repr.tree.node.shape', '/params/t/children']]);
-    expect(seen({ kind: '->', id: 'a', args: [1] })).toEqual([
-      ['repr.tree.node.shape', '/params/t/id'],
-      ['repr.tree.node.shape', '/params/t/args'],
-    ]);
+    // one fault, one issue: the by-kind one, never also the args-based one
+    expect(seen({ kind: '->', id: 'a', args: [1] })).toEqual([['repr.tree.node.shape', '/params/t/id']]);
+    expect(seen({ kind: '+', children: [], args: [1] })).toEqual([['repr.tree.node.shape', '/params/t/children']]);
+    // a word kind with an id and args keeps the args-based issue
+    expect(seen({ kind: 'f', id: 'a', args: [1] })).toEqual([['repr.tree.node.shape', '/params/t/args']]);
     expect(fromJson({ kind: '=', id: 'root' }).issues.map((i) => i.code)).toEqual(['repr.tree.node.shape']);
     // empty args are absent: `(?)` is `{ kind: '?' }`
     expect(fromJson({ kind: '?', args: [] })).toEqual({ node: { kind: '?' }, issues: [] });
