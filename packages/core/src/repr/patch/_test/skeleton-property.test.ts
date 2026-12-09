@@ -161,3 +161,20 @@ describe('the instance skeleton: the id dry run against applyPatch, a seeded pro
     for (let seed = 1; seed <= QuickSeeds * 100; seed++) check(seed);
   });
 });
+
+describe('the instance skeleton: an operator node inserted by index', () => {
+  it('is a data form: one with an id or children refused as the patch work refuses it', () => {
+    const root: Node = { kind: 'g', children: [{ kind: 'g', id: 'a', children: [{ kind: 'x' }] }] };
+    const form = { kind: '+', args: [1, 2] } as Node;
+    for (const [node, ok] of [
+      [form, true],
+      [{ ...form, id: 'q' }, false],
+      [{ kind: '+', children: [{ kind: 'x' }] } as Node, false],
+    ] as const) {
+      const ops: Op[] = [{ op: 'insert', parent: ['a'], place: { index: 0 }, node }];
+      const r = applyPatch(root, { ops });
+      expect(r.ok ? [] : r.issues.map((i) => i.code)).toEqual(ok ? [] : ['repr.patch.op']);
+      expect(typeof dryRunIds(plainSkeleton(root), ops)).toBe(ok ? 'object' : 'number');
+    }
+  });
+});

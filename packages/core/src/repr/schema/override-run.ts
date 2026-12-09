@@ -114,6 +114,8 @@ export function overrideOpIn(
   const a = o.at ? at(o, 'at', inst) : undefined;
   const p = o.parent ? at(o, 'parent', inst) : undefined;
   if ((o.at && !a) || (o.parent && !p)) return undefined;
+  // at `.` too, though the instance root's own children are always on its surface (_spec/definitions.md "The
+  // surface"): no child there is off it
   if (a && o.child !== undefined) {
     // a child with an id taken by index is that node: on the surface as by its address
     const c = findPath(inst, a)?.children[o.child];
