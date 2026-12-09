@@ -85,18 +85,26 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
   surface node is an id path that resolves in the derived tree as written. `Expansion.exposed` maps each outside ref
   through an exposed step (in a node's params, a use's arguments included), by its resolved absolute text, to the
   exposed node's id path: the use's address then the path inside its instance, after its `set` (a use in a slot: its
-  holder's address). `expand` never rewrites a ref. Why: the derived tree would otherwise hold refs no one wrote.
+  holder's address). A nested instance is found by its ids in the skeleton of the instance it sits in, so an outer
+  override that copies its root keeps its names. `expand` never rewrites a ref. `outsideRefs` reads the refs in params
+  (a use's arguments included); a `set`'s values, `custom` data and remarks are not read for it. Why: the derived tree
+  would otherwise hold refs no one wrote.
 - **Bounded**, never truncated: nesting past `maxNesting` is `repr.def.nesting`; more **placed** nodes than `maxNodes`
   `repr.def.nodes`, counted over the whole derived tree: a node, the nodes in its params (in a slot, id-less, a data
   form) and its children's, a shared instance at every place it sits, a hole's argument at each place it lands, an
-  unused argument nowhere; a derived height past `MaxDepth` `repr.def.depth`; a def reaching itself `repr.def.cycle`.
-  The count is summed over distinct objects, each once, and an instance is checked as it is built, so a doubling of uses
-  (2^n placed) costs its distinct nodes. Cycles and nesting are found by the instance skeleton before an instance is
-  built. Why: a caller walks placed nodes, and distinct ones are never more.
+  unused argument nowhere; a derived height past `MaxDepth` `repr.def.depth`; a def reaching itself `repr.def.cycle`,
+  through a body, an argument, an override's insert or a parameter's default. The count is summed over distinct objects,
+  each once, and an instance is checked as it is built, so a doubling of uses (2^n placed) costs its distinct nodes; a
+  use's arguments are counted before their key is read, so a refusal never hashes what it refuses. An argument doubled
+  on (`:with (:x [(arg x) (arg x)])`) is one object at two places: its key, its uses, its placing, its size and its refs
+  are read once an object, so 2^n places cost n objects. Cycles and nesting are found by the instance skeleton before an
+  instance is built; the skeleton builds a default holding a use as it builds the body. Why: a caller walks placed
+  nodes, and distinct ones are never more.
 - **The expanded hash** (a cache key only, never stored or pinned): H(the def's revision as written, then the expanded
-  hashes of the defs its uses name, in the order written); a resolver's def by its own hash, namespaced apart. By
-  revision, so a remark-only edit of a def is served fresh; Merkle, so an inner def's edit moves every def that reaches
-  it. Why: a def's written hash does not move when an inner def of its chain does.
+  hashes of the defs its uses name, in its body then in its parameters' defaults, in the order written); a resolver's
+  def by its own hash, namespaced apart. By revision, so a remark-only edit of a def is served fresh; Merkle, so an
+  inner def's edit moves every def that reaches it. Why: a def's written hash does not move when an inner def of its
+  chain does.
 - **Shared by inputs**: an instance is keyed by its def's expanded hash, its arguments' revision and its `set`'s, each
   with the expanded hashes of the defs the uses inside it name. Uses with equal keys share one instance below its root
   (a part no hole or override touches is the def's own object). Why: an instance keeps its refs as written and they stay
@@ -109,7 +117,11 @@ never stored and never patched. `ExpandOptions`: `maxNesting`, `maxNodes`, `reso
 - **Severities** (`DefIssues`): past a bound and a cycle are errors and drop the root; every other issue a warning that
   keeps it: `repr.def.unresolved` (a use whose def is found nowhere, or has no body root: kept as written),
   `repr.def.set` (an op skipped), `repr.def.ref` (a ref inside an instance that names no node of it or of the derived
-  tree, or leaves it: kept as written). A warning is said once a cause, with its count and first places.
+  tree, or leaves it: kept as written). Each instance is judged whole, after its `set`, whatever was expanded before it:
+  a node's verdict (the relative refs leaving it, by levels and steps; whether one staying in it names no node) is read
+  once a node object, as what a ref inside a node names in it depends on that object only. A warning is said once a
+  cause, with its count and first places.
+- **An unresolved use** is kept as written: the uses in its `with` and `set` are not placed.
 - **`usesOf(language, root, def, options?)`**: the uses a def's edit reaches: its uses (a use in a slot, an argument or
   an override by the addressed node holding it), then for each use inside another def's body that def's, through chains
   and nested exposed paths, each once, to `maxNesting` levels; the direct uses found by one walk, kept per root. Why: a

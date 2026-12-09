@@ -220,7 +220,8 @@ const Heights = new WeakMap<object, number>();
 
 /**
  * A node's height as a reader nests it (1 for a leaf, its values' nesting counted, as the patch work reads it), by
- * object, so a shared subtree is measured once.
+ * object, so a shared subtree is measured once. The rule is `nodeHeight`'s (patch/paths.ts), which walks a tree at every
+ * place: the two change together.
  */
 export function heightOf(n: Node): number {
   const known = Heights.get(n);
