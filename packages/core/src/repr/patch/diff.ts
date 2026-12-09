@@ -163,23 +163,45 @@ function byIndexes(
     const i = pairOfB[j] < 0 && c.id !== undefined ? idsA.get(c.id) : undefined;
     if (i !== undefined) (movedFrom[j] = i), (moving[i] = 1);
   });
-  // the list as the ops leave it, by a's index (-1 - j for b's child j once placed)
-  const list: number[] = [];
   for (let i = ac.length - 1; i >= 0; i--) if (!inRunA[i] && !moving[i]) ops.push({ op: 'remove', at, child: i });
-  for (let i = 0; i < ac.length; i++) if (inRunA[i] || moving[i]) list.push(i);
-  const placedAt = (j: number) => (pairOfB[j] >= 0 ? pairOfB[j] : movedFrom[j] >= 0 ? movedFrom[j] : -1 - j);
+  // The list's order is known ahead: each child of a at its own slot, and after each child of the run (or before the
+  // first) the chain of b's children placed right after it. A child's index is then the count of the slots filled
+  // before its own, read in O(log n) (a Fenwick tree): no scan of the list per op.
+  const chain = new Int32Array(ac.length + 1);
+  const anchorOf = new Int32Array(bc.length);
+  const step = new Int32Array(bc.length);
+  for (let j = 0, anchor = -1, k = 0; j < bc.length; j++) {
+    if (pairOfB[j] >= 0) {
+      anchor = pairOfB[j];
+      k = 0;
+      continue;
+    }
+    anchorOf[j] = anchor;
+    step[j] = ++k;
+    chain[anchor + 1] = k;
+  }
+  const start = new Int32Array(ac.length + 1);
+  let size = 0;
+  for (let a = 0; a <= ac.length; a++) {
+    start[a] = size;
+    size += 1 + chain[a];
+  }
+  const filled = new Fenwick(size);
+  for (let i = 0; i < ac.length; i++) if (inRunA[i] || moving[i]) filled.add(start[i + 1], 1);
   for (let j = 0; j < bc.length; j++) {
     if (pairOfB[j] >= 0) continue;
-    // right after its predecessor in b, as the list stands now
-    const index = j > 0 ? list.indexOf(placedAt(j - 1)) + 1 : 0;
+    const slot = start[anchorOf[j] + 1] + step[j];
     if (movedFrom[j] >= 0) {
-      const from = list.indexOf(movedFrom[j]);
-      const to = from < index ? index - 1 : index;
-      list.splice(from, 1);
-      list.splice(to, 0, movedFrom[j]);
+      const old = start[movedFrom[j] + 1];
+      const from = filled.before(old);
+      filled.add(old, -1);
+      // right after its predecessor in b, among the others (the node moved not counted)
+      const to = filled.before(slot);
+      filled.add(slot, 1);
       if (from !== to) ops.push({ op: 'move', at, child: from, parent: at, place: { index: to } });
     } else {
-      list.splice(index, 0, -1 - j);
+      const index = filled.before(slot);
+      filled.add(slot, 1);
       ops.push({ op: 'insert', parent: at, place: { index }, node: bc[j] });
     }
   }
@@ -192,6 +214,23 @@ function byIndexes(
     const i = pairOfB[j];
     if (i >= 0 && bc[j].id === undefined && !sameRevision(ac[i], bc[j]))
       nodeRemarkOps(ac[i], bc[j], at, ['children', j], ops);
+  }
+}
+
+/** Counts over slots: a slot filled or not, and how many are filled before one, each in O(log n). */
+class Fenwick {
+  private readonly tree: Int32Array;
+  constructor(size: number) {
+    this.tree = new Int32Array(size + 1);
+  }
+  add(slot: number, delta: number) {
+    for (let i = slot + 1; i < this.tree.length; i += i & -i) this.tree[i] += delta;
+  }
+  /** How many slots before `slot` are filled. */
+  before(slot: number): number {
+    let sum = 0;
+    for (let i = slot; i > 0; i -= i & -i) sum += this.tree[i];
+    return sum;
   }
 }
 

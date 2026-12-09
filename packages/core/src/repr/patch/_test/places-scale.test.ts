@@ -9,9 +9,10 @@
 // an insert by index into a parent of 10^4 children, applied and inverted, costs what an insert after a sibling does.
 // Quick without the clock, heavy with it (itWithin). Measured alone, the best of 15: the diff 28 ms at 10^4 and 109 ms
 // at 4·10^4 children (fresh objects: hashing them dominates); an apply and its inverse 6-7 ms, index or after alike.
-// Each bound is about 5x that.
+// Each bound is about 5x that. A diff of 10^5 such children with 1000 inserted: about 330 ms, hashing them dominating
+// (each op's index read in O(log n), against a scan of the list per op: 6 ms less here).
 
-import { itWithin } from '@molstar/test-harness/timing';
+import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { describe, expect } from 'vitest';
 import { applyPatch, diff, type Patch } from '../../patch.js';
 import type { Node } from '../../tree/index.js';
@@ -54,4 +55,20 @@ describe('repr/patch: index ops at scale', () => {
       expect(back.children![0].children!.length).toBe(10_000);
     },
   );
+
+  itWithin('a diff of a parent of 10^5 children without ids, 1000 inserted: O(log n) an op', (within) => {
+    // quick: 10^4 children and 100 inserts, no clock; heavy: the full shape, bounded
+    const n = isBounded(within) ? 100_000 : 10_000;
+    const every = 100;
+    const a = items(n);
+    const kids: Node[] = [];
+    a.forEach((c, i) => {
+      if (i % every === 0) kids.push(item(-1 - i));
+      kids.push(c);
+    });
+    const p = within(1500, () => diff(bag(items(n)), bag(kids.map((c) => ({ ...c })))));
+    expect(p.ops.length).toBe(n / every);
+    const r = applyPatch(bag(a), p, { maxOps: Number.POSITIVE_INFINITY });
+    expect(r.ok && r.root.children![0].children!.length).toBe(kids.length);
+  });
 });
