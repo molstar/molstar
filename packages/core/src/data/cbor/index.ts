@@ -7,6 +7,7 @@
 // @molstar/core/data/cbor: CBOR's (RFC 8949) encoder and decoder with their tag hooks, as `data/msgpack`'s.
 
 export {
+  CborAligned,
   CborSelfDescribeTag,
   CborSimple,
   CborTag,

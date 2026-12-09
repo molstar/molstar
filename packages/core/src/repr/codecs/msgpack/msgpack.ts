@@ -21,6 +21,7 @@ import {
   CategoryColumn,
   type Column,
   canonicalColumn,
+  canonicalView,
   categoryFromCodes,
   columnConstructor,
   columnType,
@@ -328,23 +329,16 @@ function extensionDecoder(made: WeakSet<object>) {
   };
 }
 
-/** Whether a float view holds a NaN: one may carry a payload, which making it canonical would write into the input. */
-function hasNaN(view: Float32Array | Float64Array): boolean {
-  for (let i = 0; i < view.length; i++) if (Number.isNaN(view[i])) return true;
-  return false;
-}
-
 /**
  * A view into the payload when it is aligned for the element type, the host is little-endian and a float column holds
- * no NaN (the tree writes the canonical NaN into a column it owns: never into the input); else one copy.
+ * no NaN (`canonicalView`: one scan, a NaN column copied canonical, never written into the input); else one copy.
  */
 function numericColumn(type: NumericColumnType, data: Uint8Array): Column | undefined {
   const Ctor = columnConstructor(type);
   const size = Ctor.BYTES_PER_ELEMENT;
   if (data.length % size !== 0) return undefined;
   if (HostLittleEndian && data.byteOffset % size === 0) {
-    const view = new Ctor(data.buffer as ArrayBuffer, data.byteOffset, data.length / size);
-    if (!(view instanceof Float32Array || view instanceof Float64Array) || !hasNaN(view)) return view;
+    return canonicalView(new Ctor(data.buffer as ArrayBuffer, data.byteOffset, data.length / size));
   }
   const copy = new Uint8Array(data.length);
   copy.set(data);

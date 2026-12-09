@@ -11,6 +11,7 @@ import {
   bytes,
   CategoryColumn,
   categoryColumn,
+  canonicalView,
   categoryFromCodes,
   columnsEqual,
   hashBytes,
@@ -187,6 +188,41 @@ describe('repr/tree: columns', () => {
     new DataView(odd64.buffer).setUint32(4, 0xfff80000, true);
     expect(toColumn('float64', odd64)).toBe(odd64);
     expect(columnsEqual(odd64, new Float64Array([Number.NaN]))).toBe(true);
+  });
+
+  it('a view is made canonical with one scan, never written: a NaN gives a canonical copy, none the view marked', () => {
+    for (const Type of [Float32Array, Float64Array]) {
+      const odd = new Type([1, Number.POSITIVE_INFINITY, -0, Number.NaN, 2, Number.NaN]);
+      const dv = new DataView(odd.buffer);
+      // a payload on the first NaN, the sign bit on the second
+      if (Type === Float32Array) {
+        dv.setUint32(12, 0x7fc00001, true);
+        dv.setUint32(20, 0xffc00000, true);
+      } else {
+        dv.setUint32(24, 1, true);
+        dv.setUint32(44, 0xfff80000, true);
+      }
+      const before = new Uint8Array(odd.buffer).slice();
+      const out = canonicalView(odd);
+      expect(out, Type.name).not.toBe(odd);
+      expect(new Uint8Array(odd.buffer), Type.name).toEqual(before);
+      expect(columnsEqual(out, new Type([1, Number.POSITIVE_INFINITY, -0, Number.NaN, 2, Number.NaN])), Type.name).toBe(
+        true,
+      );
+      const canon = Type === Float32Array ? [0x7fc00000] : [0, 0x7ff80000];
+      const words = (i: number) =>
+        Array.from(new Uint32Array(out.buffer, i * Type.BYTES_PER_ELEMENT, Type.BYTES_PER_ELEMENT / 4));
+      expect([words(3), words(5)], Type.name).toEqual([canon, canon]);
+      // no NaN (infinities and -0 are not): the view itself, marked canonical, so not scanned again
+      const plain = new Type([1, Number.NEGATIVE_INFINITY, -0, Number.POSITIVE_INFINITY]);
+      expect(canonicalView(plain), Type.name).toBe(plain);
+      // a payload NaN written after (never done to a column the tree holds): left as it is, so it was not scanned
+      new DataView(plain.buffer).setUint32(Type === Float32Array ? 0 : 4, 0x7ff80001, true);
+      const same = new Type([Number.NaN, Number.NEGATIVE_INFINITY, -0, Number.POSITIVE_INFINITY]);
+      expect(columnsEqual(plain, same), Type.name).toBe(false);
+    }
+    const ints = Int32Array.of(1, 2);
+    expect(canonicalView(ints)).toBe(ints);
   });
 
   it('takes ownership: no copy, and the hash is computed once', () => {

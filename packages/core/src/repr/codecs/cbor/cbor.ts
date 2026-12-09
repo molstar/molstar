@@ -11,8 +11,9 @@
 // and -0 as half floats, a bigint as a bignum (tags 2, 3), bytes as a byte string, a typed column as RFC 8746's
 // little-endian typed-array tags. What CBOR lacks is a block of eight tags from `tagBase`: the node, a symbol (its
 // name), a quantity (`[value, unit]`), an address (its canonical text), a category column (`[dict, codes]`, codes an
-// int32 typed array); three spare. The encoder writes a column's bytes where they are; the decoder gives a view into
-// its input where the payload is aligned, else one copy, and never writes its input.
+// int32 typed array); three spare. The encoder writes a column's bytes where they are, each typed column and a
+// category's codes padded by nested self-describe tags to start aligned to its element size; the decoder gives a view
+// into its input where the payload is aligned, else one copy, and never writes its input.
 
 import type { Codec, DecodeOptions, Decoded } from '../../codec/index.js';
 import { readRemarks, remarkToPlain } from '../../codec/remarks.js';
@@ -24,6 +25,7 @@ import {
   CategoryColumn,
   type Column,
   canonicalColumn,
+  canonicalView,
   categoryFromCodes,
   defineIssues,
   IdHint,
@@ -49,7 +51,7 @@ import {
 import { bytes, isAddressAtom, isAtomObject, isBytes, isSym, quantity, sym, UnitPattern } from '../../tree/values.js';
 import { addressAtomOf, parseAddress } from '../../tree/address.js';
 import { CborError, type CborTagDecoder, decodeCbor } from '../../../data/cbor/decode.js';
-import { CborSelfDescribeTag, CborTag, encodeCbor } from '../../../data/cbor/encode.js';
+import { type CborAligned, CborSelfDescribeTag, CborTag, encodeCbor } from '../../../data/cbor/encode.js';
 import { CborRefusedTypedArrayTags, cborColumnDecoder, cborColumnEncoder } from '../../../data/cbor/typed-arrays.js';
 
 /** The tags of the block, as offsets from `tagBase`. */
@@ -155,7 +157,8 @@ class Encoder {
     return new CborTag(this.base + CborTreeTag.quantity, [value.value, value.unit]);
   }
 
-  column(column: Column): CborTag {
+  /** Aligned to its element size (a category's codes too), so an aligned input reads it in place. */
+  column(column: Column): CborTag | CborAligned {
     canonicalColumn(column);
     if (column instanceof CategoryColumn)
       return new CborTag(this.base + CborTreeTag.category, [column.dict, cborColumnEncoder(column.codes)]);
@@ -183,12 +186,6 @@ const isMap = (v: unknown): v is Record<string, unknown> =>
   !Array.isArray(v) &&
   !isAtomObject(v);
 
-/** Whether a float view holds a NaN: one may carry a payload, which making it canonical would write into the input. */
-function hasNaN(view: Float32Array | Float64Array): boolean {
-  for (let i = 0; i < view.length; i++) if (Number.isNaN(view[i])) return true;
-  return false;
-}
-
 /** The tag hook: the block's tags and the typed arrays; the columns it makes are noted (a byte string is bytes). */
 function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): CborTagDecoder {
   return (tag, content) => {
@@ -202,10 +199,8 @@ function tagDecoder(base: number, input: Uint8Array, made: WeakSet<object>): Cbo
         return new Malformed(`a typed array: ${(e as Error).message}`);
       }
       if (column === undefined) throw new Error(`Tag ${tag} is no typed array`);
-      // never written into the input: the tree makes NaN canonical in a column it owns
-      if ((column instanceof Float32Array || column instanceof Float64Array) && column.buffer === input.buffer) {
-        if (hasNaN(column)) column = column.slice();
-      }
+      // never written into the input: a view holding a NaN is copied canonical, one without is marked so (one scan)
+      if ((column as ArrayBufferView).buffer === input.buffer) column = canonicalView(column as Column);
       made.add(column as object);
       return column;
     }

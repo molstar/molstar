@@ -45,6 +45,7 @@ export {
   ColumnTypes,
   categoryColumn,
   canonicalColumn,
+  canonicalView,
   categoryFromCodes,
   columnConstructor,
   columnMisfit,

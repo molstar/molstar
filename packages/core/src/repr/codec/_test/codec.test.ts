@@ -8,7 +8,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { CborIssues } from '../../codecs/cbor/index.js';
+import { CborCodec, CborIssues } from '../../codecs/cbor/index.js';
 import { fromJson, JsonCodec, parseJson, printJson } from '../../codecs/json/index.js';
 import { MsgPackIssues } from '../../codecs/msgpack/index.js';
 import { parseSexpr, printSexpr } from '../../codecs/sexpr/index.js';
@@ -54,6 +54,19 @@ describe('repr/codec: the conformance suite', () => {
       },
     };
     expect(checkCodec(throws)[0]).toMatch(/encode threw/);
+  });
+
+  it('finds a binary codec whose columns are copies, not views of its input, when held to views', () => {
+    const copies: Codec<Uint8Array> = { ...CborCodec, decode: (data, o) => CborCodec.decode(data.slice(), o) };
+    expect(checkCodec(copies)).toEqual([]);
+    const failures = checkCodec(copies, { views: true });
+    const odd = failures.filter((f) => f.startsWith('a column of every element type'));
+    // every column of the case but the category, whose codes the tree owns
+    expect(odd.map((f) => f.slice(f.indexOf(' at ') + 4))).toEqual(
+      [1, 3, 5, 7, 9, 11, 13, 15].map((i) => `/params/any/${i} is a copy, not a view of the input`),
+    );
+    // a float column holding a NaN is never asked to be a view
+    expect(failures.some((f) => f.includes('/params/f32'))).toBe(false);
   });
 
   it('JSON and the printing carry the same tree', () => {

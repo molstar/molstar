@@ -186,6 +186,39 @@ export function canonicalColumn<C extends Column>(column: C): C {
   return column;
 }
 
+/** The index of the first NaN in a float column, or -1: float32 by its bits (an exponent of ones, a mantissa not zero). */
+function firstNaN(column: Float32Array | Float64Array): number {
+  if (column instanceof Float32Array) {
+    // the bits as integers: no float compare per element, about twice as fast
+    const bits = new Int32Array(column.buffer, column.byteOffset, column.length);
+    for (let i = 0; i < bits.length; i++) if ((bits[i] & 0x7fffffff) > 0x7f800000) return i;
+    return -1;
+  }
+  // as fast as a self-compare (measured), which the lint refuses
+  for (let i = 0; i < column.length; i++) if (Number.isNaN(column[i])) return i;
+  return -1;
+}
+
+/**
+ * A column over bytes the tree does not own (a decoder's view into its input), made canonical with one scan and never
+ * written: a float column holding a NaN gives a copy, its NaNs canonical; any other the view itself, marked canonical
+ * so hashing and equality do not scan it again.
+ */
+export function canonicalView<C extends Column>(view: C): C {
+  if (Canonical.has(view)) return view;
+  if (view instanceof Float32Array || view instanceof Float64Array) {
+    const at = firstNaN(view);
+    if (at >= 0) {
+      const copy = view.slice();
+      for (let i = at; i < copy.length; i++) if (Number.isNaN(copy[i])) copy[i] = Number.NaN;
+      Canonical.add(copy);
+      return copy as C;
+    }
+  }
+  Canonical.add(view);
+  return view;
+}
+
 const Seed = 0x72657072; // 'repr'
 const Hashes = new WeakMap<Column, string>();
 

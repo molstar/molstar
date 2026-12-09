@@ -17,6 +17,7 @@
 //                                orders them, then insertion order; a key whose value is undefined is left out, as
 //                                JSON.stringify does); any other object (a class instance, a Date) the hook's
 //   CborTag, CborSimple          the tag over its content, the simple value
+//   CborAligned                  the tag over its byte string, padded so the bytes start aligned (below)
 
 import { utf8ByteCount, utf8Write } from '../../util/utf8.js';
 
@@ -26,6 +27,25 @@ export class CborTag {
     readonly tag: number,
     readonly value: unknown,
   ) {}
+}
+
+/**
+ * A tag over a byte string whose bytes start at a multiple of `alignment` (1, 2, 4 or 8) from the document's start,
+ * the self-describe prefix included, so a reader of an aligned input takes them in place (repr/_spec/codecs.md
+ * "Codecs", CBOR). The encoder nests the fewest self-describe tags (55799, three bytes each) over the tag that align
+ * them: 0 to 7, as 3 and 8 share no factor, so 3k reaches every residue modulo 8; aligned bytes get none. Every reader
+ * drops the self-describe tag, so the padding is no value. Placed where it is written, never once per object: one
+ * object at two offsets is padded for each.
+ */
+export class CborAligned {
+  constructor(
+    readonly tag: number,
+    readonly bytes: Uint8Array,
+    readonly alignment: number,
+  ) {
+    if (alignment !== 1 && alignment !== 2 && alignment !== 4 && alignment !== 8)
+      throw new Error(`An alignment is 1, 2, 4 or 8 bytes, not ${alignment}`);
+  }
 }
 
 /** A simple value with no JS counterpart (0–19, 32–255). */
@@ -39,9 +59,10 @@ export const CborSelfDescribeTag = 55799;
 /**
  * Asked for every object (arrays and byte strings included) before it is encoded, once: a returned tag is written
  * over its content, which is encoded as any value (asking the hook again), except a `Uint8Array` content, which is
- * always its byte string (a typed array's bytes, written where they lie).
+ * always its byte string (a typed array's bytes, written where they lie); a returned `CborAligned` is placed, padded,
+ * wherever the object is written.
  */
-export type CborTagEncoder = (value: object) => CborTag | undefined;
+export type CborTagEncoder = (value: object) => CborTag | CborAligned | undefined;
 
 export interface CborEncodeOptions {
   /** The hook for values the encoder does not know (`cborColumnEncoder` for typed arrays). */
@@ -51,13 +72,16 @@ export interface CborEncodeOptions {
 }
 
 export function encodeCbor(value: unknown, options?: CborEncodeOptions): Uint8Array {
-  const claimed = new Map<object, CborTag>();
+  const claimed = new Map<object, CborTag | CborAligned>();
   const tags = options?.tags;
   const prefix = options?.selfDescribe ? 3 : 0;
-  const bytes = new Uint8Array(prefix + sizeOf(value, { tags, claimed, path: new Set() }));
+  // offsets from the document's start, the prefix included: where an aligned value lands
+  const bytes = new Uint8Array(prefix + sizeOf(value, { tags, claimed, path: new Set() }, prefix));
   const w: Writer = { bytes, view: new DataView(bytes.buffer), offset: 0, claimed };
   if (prefix) writeHead(w, 6, CborSelfDescribeTag);
   write(w, value);
+  // the two passes place every value alike: a size that is not what was written is the encoder's own error
+  if (w.offset !== bytes.length) throw new Error(`CBOR: ${w.offset} bytes written of ${bytes.length} sized (internal)`);
   return bytes;
 }
 
@@ -66,7 +90,7 @@ interface Writer {
   readonly view: DataView;
   offset: number;
   /** The hook's answers from the size pass, so the write pass does not ask again. */
-  readonly claimed: Map<object, CborTag>;
+  readonly claimed: Map<object, CborTag | CborAligned>;
 }
 
 const TwoTo32 = 0x100000000;
@@ -141,6 +165,21 @@ function tagHeadSize(tag: number) {
   return headSize(tag);
 }
 
+/**
+ * The self-describe tags nested over `value` written at offset `at`: the fewest that put its bytes at a multiple of its
+ * alignment. The one placement both passes use, the size pass at its running offset and the write pass at its own.
+ */
+function alignedPadding(value: CborAligned, at: number): number {
+  const payload = at + tagHeadSize(value.tag) + headSize(value.bytes.byteLength);
+  for (let k = 0; k < 8; k++) if ((payload + 3 * k) % value.alignment === 0) return k;
+  throw new Error(`No padding aligns to ${value.alignment}`);
+}
+
+function alignedSize(value: CborAligned, at: number): number {
+  const n = value.bytes.byteLength;
+  return 3 * alignedPadding(value, at) + tagHeadSize(value.tag) + headSize(n) + n;
+}
+
 function simpleSize(value: number) {
   // 24-31 are not simple values: 24 is the one-byte form's head, 25-31 floats, reserved and break
   if (!Number.isInteger(value) || value < 0 || value > 255 || (value >= 24 && value < 32))
@@ -155,11 +194,12 @@ function unknownObject(value: object): never {
 /** The size pass's state: the hook, its answers, and the containers being walked (a cycle's guard). */
 interface Sizer {
   readonly tags: CborTagEncoder | undefined;
-  readonly claimed: Map<object, CborTag>;
+  readonly claimed: Map<object, CborTag | CborAligned>;
   readonly path: Set<object>;
 }
 
-function sizeOf(value: unknown, s: Sizer): number {
+/** The size of `value` written at offset `at` (an aligned value's padding depends on it). */
+function sizeOf(value: unknown, s: Sizer, at: number): number {
   switch (typeof value) {
     case 'string': {
       assertWellFormed(value);
@@ -185,8 +225,8 @@ function sizeOf(value: unknown, s: Sizer): number {
       const t = s.tags?.(value);
       if (t) {
         s.claimed.set(value, t);
-        size = tagHeadSize(t.tag) + contentSize(t.value, s);
-      } else size = objectSize(value, s);
+        size = taggedSize(t, s, at);
+      } else size = objectSize(value, s, at);
       s.path.delete(value);
       return size;
     }
@@ -194,26 +234,32 @@ function sizeOf(value: unknown, s: Sizer): number {
   throw new Error(`CBOR cannot encode a ${typeof value}`);
 }
 
-function contentSize(content: unknown, s: Sizer): number {
-  if (content instanceof Uint8Array) return headSize(content.byteLength) + content.byteLength;
-  return sizeOf(content, s);
+function taggedSize(t: CborTag | CborAligned, s: Sizer, at: number): number {
+  if (t instanceof CborAligned) return alignedSize(t, at);
+  const head = tagHeadSize(t.tag);
+  const content = t.value;
+  if (content instanceof Uint8Array) return head + headSize(content.byteLength) + content.byteLength;
+  return head + sizeOf(content, s, at + head);
 }
 
-function objectSize(value: object, s: Sizer): number {
+function objectSize(value: object, s: Sizer, at: number): number {
   if (value instanceof Uint8Array) return headSize(value.byteLength) + value.byteLength;
   if (Array.isArray(value)) {
     let size = headSize(value.length);
-    for (let i = 0; i < value.length; i++) size += sizeOf(value[i], s);
+    for (let i = 0; i < value.length; i++) size += sizeOf(value[i], s, at + size);
     return size;
   }
-  if (value instanceof CborTag) return tagHeadSize(value.tag) + contentSize(value.value, s);
+  if (value instanceof CborTag || value instanceof CborAligned) return taggedSize(value, s, at);
   if (value instanceof CborSimple) return simpleSize(value.value);
   // a map is a plain object: a class instance, a Date, a RegExp, a typed array or a Map is the hook's to claim
   const proto = Object.getPrototypeOf(value);
   if (proto !== Object.prototype && proto !== null) unknownObject(value);
   const keys = definedKeys(value);
   let size = headSize(keys.length);
-  for (const key of keys) size += sizeOf(key, s) + sizeOf((value as any)[key], s);
+  for (const key of keys) {
+    size += sizeOf(key, s, at + size);
+    size += sizeOf((value as any)[key], s, at + size);
+  }
   return size;
 }
 
@@ -256,6 +302,17 @@ function writeContent(w: Writer, content: unknown) {
   else write(w, content);
 }
 
+function writeTagged(w: Writer, t: CborTag | CborAligned) {
+  if (t instanceof CborAligned) {
+    for (let k = alignedPadding(t, w.offset); k > 0; k--) writeHead(w, 6, CborSelfDescribeTag);
+    writeHead(w, 6, t.tag);
+    writeBytes(w, t.bytes);
+  } else {
+    writeHead(w, 6, t.tag);
+    writeContent(w, t.value);
+  }
+}
+
 function write(w: Writer, value: unknown): void {
   switch (typeof value) {
     case 'string':
@@ -282,16 +339,14 @@ function write(w: Writer, value: unknown): void {
   const obj = value as object;
   const t = w.claimed.get(obj);
   if (t) {
-    writeHead(w, 6, t.tag);
-    writeContent(w, t.value);
+    writeTagged(w, t);
   } else if (obj instanceof Uint8Array) {
     writeBytes(w, obj);
   } else if (Array.isArray(obj)) {
     writeHead(w, 4, obj.length);
     for (let i = 0; i < obj.length; i++) write(w, obj[i]);
-  } else if (obj instanceof CborTag) {
-    writeHead(w, 6, obj.tag);
-    writeContent(w, obj.value);
+  } else if (obj instanceof CborTag || obj instanceof CborAligned) {
+    writeTagged(w, obj);
   } else if (obj instanceof CborSimple) {
     writeHead(w, 7, obj.value);
   } else {
