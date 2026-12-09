@@ -124,7 +124,8 @@ The code is the truth for how; this file records the rules the code relies on, e
   breaks the interface: a read gives data; references are counted and released (also after a failed read); concurrent
   reads of a URL share one download; a failed download is not cached; gzip is inflated on request; the four options of
   §8 honored or the read refused; and, for a manager with `openRange`, range reads (§10: the bytes asked, by page; a
-  changed `ETag` fails; a server that ignores `Range` read once, under `maxBytes`). Data and a function, no test
+  changed `ETag` fails; a server that ignores `Range` read once, under `maxBytes`; the reader's validators the headers
+  as sent). Data and a function, no test
   framework, as `checkCodec`: an app runs it on its own manager in its tests, `DefaultAssetManager` runs it in core's
   (`_test/assets-conformance.test.ts`, with a derived manager that adds credentials, and one that drops the options,
   which the suite must catch).
