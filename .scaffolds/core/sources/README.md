@@ -81,7 +81,7 @@ layer**: not core's) and the draft that answers it.
 | # | Need | Stands | Draft |
 |---|---|---|---|
 | R16 | **The S-expression reader's throughput**: `readForms` in the `typed` dialect reads 18 to 19.5 MB/s on a 10^5-node spec of three params a node (6.45 MB), so a language wanting 20 MB/s or more for its text spelling is bound by the reader alone; profiled and sped up (tokens, the word rule, numbers and quantities, allocation per form), with a heavy-lane benchmark | partly (no budget, no benchmark of the text reader's throughput) | none yet |
-| R18 | **A patch leaves no empty list behind**: a `remove` of a parent's last child leaves `children: []`, so remove-then-insert-then-remove gives a tree equal by hash but not by structure; an emptied `children` (and `remarks`) dropped by the patch, as an emptied `params` is | partly (`unset` drops an emptied `params` and `custom`; `remove` keeps `children: []`) | none yet (with PLACES) |
+| R18 | **A patch leaves no empty list behind**: a `remove` of a parent's last child leaves `children: []`, so remove-then-insert-then-remove gives a tree equal by hash but not by structure; an emptied `children` (and `remarks`) dropped by the patch, as an emptied `params` is | built in slice-3 (PLACES) | child-places (R18 rows) |
 | R17 | **CBOR columns aligned**: the writer pads before a typed column's payload so every column decodes as a typed-array view (zero copy), never by chance of its offset; a test holds that a written column always decodes as a view | partly (a view when the offset happens to be aligned, else a copy) | none yet |
 
 ### The cases
