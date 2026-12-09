@@ -251,7 +251,7 @@ Part of the [`repr` spec](README.md): revisions, patches, `diff`, the patch lang
   validators see no change.
 - **Change classes** (`classifyChanges(changes, { language? })`, `patch/classes.ts`): what kind of change, read from
   `Changes` alone in time proportional to them, so every holder that redoes the least after a patch reads the same
-  classes. `ClassedChange`: `{ class, at, was?, keys?, where?, rows?, removed? }`, in this order of `Changes`:
+  classes. `ClassedChange`: `{ class, at, was?, keys?, where?, rows?, removed?, child? }`, in this order of `Changes`:
   - `structural`: each node made (`made`) and each removed (`removed`, at its old address, `removed: true`): rebuild
     there. A node removed and another made at its address are two entries, told apart by `removed`. A node replaced and
     moved is one entry with `was`, its old address, and no move of its own: a holder drops the old state and rebuilds
