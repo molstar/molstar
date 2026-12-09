@@ -568,8 +568,8 @@ export interface CheckCodecOptions {
   readonly remarks?: boolean;
   /**
    * Whether every typed column decodes as a view of an input that starts aligned to 8 (`buffer` its buffer): for a
-   * binary codec that writes its columns aligned. Not a float column holding a NaN (copied to make it canonical), nor on
-   * a big-endian host (swapped).
+   * binary codec that writes its columns aligned. Except a float column holding a NaN (copied to make it canonical);
+   * none on a big-endian host (swapped).
    */
   readonly views?: boolean;
 }

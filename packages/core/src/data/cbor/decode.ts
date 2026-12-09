@@ -6,9 +6,9 @@
 
 // CBOR's decoder (RFC 8949), a reader of untrusted bytes: every major type, definite and indefinite lengths; half,
 // single and double floats as numbers; an integer past ±2^53 and a bignum (tags 2, 3) as a bigint; the self-describe
-// tag (55799) dropped wherever it stands, nested too, with no depth level (it pads an aligned column); any other tag given to a hook (`cborColumnDecoder` for typed arrays), else a `CborTag`. It never
-// writes its input, bounds its depth, and fails only with a `CborError`, which carries the offset and a kind the
-// caller turns into its issues.
+// tag (55799) dropped wherever it stands, nested too, with no depth level (it pads an aligned column); any other tag
+// given to a hook (`cborColumnDecoder` for typed arrays), else a `CborTag`. It never writes its input, bounds its
+// depth, and fails only with a `CborError`, which carries the offset and a kind the caller turns into its issues.
 
 import { MAX_STRING_LENGTH } from '../../util/string-like.js';
 import { utf8ReadValue } from '../../util/utf8.js';
