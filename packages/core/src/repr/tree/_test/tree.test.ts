@@ -17,6 +17,7 @@ import {
   hashColumn,
   hashNode,
   issueOf,
+  isOperatorKind,
   KindPattern,
   kindNamespace,
   type Node,
@@ -58,6 +59,17 @@ describe('repr/tree: nodes and kinds', () => {
     expect(() => assertPrintable({ kind: '>', id: 'a' })).toThrow();
     expect(() => assertPrintable({ kind: '?', children: [{ kind: 'x' }] })).toThrow();
     expect(() => assertPrintable({ kind: '=>' })).toThrow();
+  });
+
+  it('gives an operator no namespace: `ext:>` is no kind', () => {
+    expect(KindPattern.test('ext:>')).toBe(false);
+    expect(isOperatorKind('ext:>')).toBe(false);
+    expect(() => assertPrintable({ kind: 'ext:>', args: [1] })).toThrow();
+  });
+
+  it('hashes empty args as absent: `(?)` is `{ kind: "?" }`', () => {
+    expect(hashNode({ kind: '?', args: [] })).toBe(hashNode({ kind: '?' }));
+    expect(hashNode({ kind: '?', args: [1] })).not.toBe(hashNode({ kind: '?' }));
   });
 });
 

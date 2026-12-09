@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { address, type Node } from '../../tree/index.js';
 import { checkLanguage, defineLanguage, type Language, validate } from '../index.js';
+import { Lab } from './defs-fixtures.js';
 
 const any = { type: 'any', doc: 'Anything.' } as const;
 const num = (name: string) => ({ name, type: 'number', doc: 'A number.' }) as const;
@@ -59,6 +60,27 @@ describe('repr/schema: operator kinds in a language', () => {
       'repr.schema.language.name',
       'repr.schema.language.name',
       'repr.schema.language.name',
+    ]);
+  });
+
+  it('takes a dotted exposed step, and refuses an operator one', () => {
+    const exposed = (step: string) =>
+      checkLanguage({ ...Lab, definitions: { ...Lab.definitions!, exposed: step } }).map((i) => i.code);
+    expect(exposed('org.lab:exposed')).toEqual([]);
+    expect(exposed('>')).toEqual(['repr.schema.language.definitions']);
+  });
+
+  it('lets a language whose id is no namespace write its kinds bare', () => {
+    const Bare = defineLanguage({
+      id: 'Ab',
+      version: '1.0.0',
+      root: 'doc',
+      doc: 'An id outside the namespace grammar.',
+      kinds: { doc: { doc: 'The root.', parents: [] }, item: { doc: 'An item.', parents: ['doc'] } },
+    });
+    expect(validate(Bare, { kind: 'doc', children: [{ kind: 'item' }] })).toEqual([]);
+    expect(validate(Bare, { kind: 'doc', children: [{ kind: 'other' }] }).map((i) => i.code)).toEqual([
+      'repr.schema.kind.unknown',
     ]);
   });
 

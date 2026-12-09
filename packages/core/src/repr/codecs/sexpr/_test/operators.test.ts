@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { address, type AtomsDialect, type Node, OperatorKinds, sym } from '../../../tree/index.js';
+import { address, type AtomsDialect, MaxDepth, type Node, OperatorKinds, sym } from '../../../tree/index.js';
 import { formToValue, parseSexpr, printSexpr, readForms } from '../index.js';
 
 const both: readonly AtomsDialect[] = ['strings', 'typed'];
@@ -61,6 +61,20 @@ describe('repr/codecs/sexpr: operator forms', () => {
       });
       expect(parseSexpr('(?)', { atoms }).node).toEqual({ kind: '?' });
     }
+  });
+
+  it('reads operator forms nested to MaxDepth, and refuses one level past it', () => {
+    const text = (n: number) => `${'(- '.repeat(n)}1${')'.repeat(n)}`;
+    const d = parseSexpr(text(MaxDepth));
+    expect(d.issues).toEqual([]);
+    let depth = 0;
+    for (let v: unknown = d.node; v && typeof v === 'object'; v = (v as Node).args?.[0]) depth++;
+    expect(depth).toBe(MaxDepth);
+    expect(parseSexpr(text(MaxDepth + 1)).issues.map((i) => i.code)).toEqual(['repr.tree.depth_exceeded']);
+  });
+
+  it('refuses a namespaced operator: an operator has no namespace', () => {
+    expect(read('(ext:> a b)', 'strings')).toContain('repr.tree.node.kind');
   });
 
   it("joins the caller's data forms with the operators, never replacing them", () => {

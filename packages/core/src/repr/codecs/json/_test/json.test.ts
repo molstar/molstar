@@ -13,6 +13,7 @@ import {
   CategoryColumn,
   categoryColumn,
   hashNode,
+  MaxDepth,
   type Node,
   pathToPointer,
   quantity,
@@ -152,6 +153,7 @@ describe('repr/codecs/json', () => {
     // a word kind with an id and args keeps the args-based issue
     expect(seen({ kind: 'f', id: 'a', args: [1] })).toEqual([['repr.tree.node.shape', '/params/t/args']]);
     expect(fromJson({ kind: '=', id: 'root' }).issues.map((i) => i.code)).toEqual(['repr.tree.node.shape']);
+    expect(seen({ kind: 'ext:>', args: [1] })).toEqual([['repr.tree.node.kind', '/params/t/kind']]);
     // empty args are absent: `(?)` is `{ kind: '?' }`
     expect(fromJson({ kind: '?', args: [] })).toEqual({ node: { kind: '?' }, issues: [] });
   });
@@ -160,6 +162,16 @@ describe('repr/codecs/json', () => {
     const { issues } = parseJson('{"kind": "x",');
     expect(issues.map((i) => [i.code, i.severity])).toEqual([['repr.codec.json.syntax', 'error']]);
     expect(parseJson('﻿{"kind":"ext:x"}').node).toEqual({ kind: 'ext:x' });
+  });
+
+  it('bounds operator forms nested in args as it bounds any value', () => {
+    const nest = (n: number): Node => {
+      let v: Node = { kind: '-', args: [1] };
+      for (let i = 1; i < n; i++) v = { kind: '-', args: [v] };
+      return v;
+    };
+    expect(fromJson(nest(MaxDepth / 2)).issues).toEqual([]);
+    expect(fromJson(nest(MaxDepth + 1)).issues.map((i) => i.code)).toEqual(['repr.tree.depth_exceeded']);
   });
 
   it('bounds the depth it builds', () => {
