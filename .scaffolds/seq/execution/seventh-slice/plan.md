@@ -136,3 +136,9 @@ entry line: its own work).
 ## Briefs to write
 
 MOCK after GATE 0; LINK and FOLD after GATE 1; BESIDE after FOLD's merge; FIXES after GATE 2.
+
+## Re-plan
+
+- 2026-12-10: FOLD's field is `section.folded`, not `section.collapsed` (Gate 0's name 4): the language already has
+  `section.collapsed`, the pieces the `section.collapse` command switches to. Renamed as recommended (the coordinating
+  session: "go as recommended"); the author may still override it.

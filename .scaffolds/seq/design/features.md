@@ -168,7 +168,7 @@ what undo does to each.
 | Follow and scroll groups | sections follow through maps (scale 1, 3, 1/3); a move asked of a follower moves its leader (`follow.followerMoves`, the second slice) | done | — | 113, 114, 211 | p53: protein on its gene |
 | Viewport persistence | keep center and zoom across updates; pending intents | done | — | 111, 112 | every view |
 | Copies merged or split | `×N` blocks, hover for every member | done: `copies: merge | each` (RB, DC, EC-65, 67; Globins: hemoglobin) | [layouts](layouts.md) | 65 | Globins: hemoglobin |
-| Folded sections | a section folded to one line of 24 px: the chevron, its name, range and lit item inline, its first track's one-lane summary; the fold session state, `section.collapsed` its opening state | planned | [track-groups](track-groups.md) | 103 | Features › Folded sections |
+| Folded sections | a section folded to one line of 24 px: the chevron, its name, range and lit item inline, its first track's one-lane summary; the fold session state, `section.folded` its opening state | planned | [track-groups](track-groups.md) | 103 | Features › Folded sections |
 | A ring beside its region | a small ring at the start of the linear section that follows its window, at that section's height (`section.beside`, `height: 'follower'`), no title or labels; a press centres the window, a drag on its arc pans it | planned | [layouts](layouts.md) | 113, 114 | Features › Ring beside its region |
 
 ## Interaction and editing

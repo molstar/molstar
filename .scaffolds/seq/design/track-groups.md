@@ -250,7 +250,7 @@ as one line and opens the one the person works in, without swapping view specs. 
 (its row: a chevron, the label, a one-lane summary); IGV's collapsed track and Ensembl's compact view (one fixed-height
 line, the name inline).
 
-- **F1. A folded section** (`section.collapsed?: boolean`, the opening state; the fold itself session state, as a
+- **F1. A folded section** (`section.folded?: boolean`, the opening state; the fold itself session state, as a
   group's): drawn as one row of `rows.line` px (24): at its start the chevron and the section's name, its visible range
   and its lit item ("TP53 · 7.66–7.69 Mb · R175H"), inline over the row (not in the label column), then the one-lane
   summary of its first track (`lanes: 'one'`, a values track as a strip), as a folded group's summary. A press on the
@@ -260,7 +260,8 @@ line, the name inline).
 
 Defaults: 24 px, the name in the body type, the range and the lit item muted. Rejected: the host swapping between a full
 and a one-lane spec (it loses the section's scroll and history). Tension: an inline header over data against the label
-column: inline, because a folded line has no rows to label. The language gains `section.collapsed` (`0.12.0`).
+column: inline, because a folded line has no rows to label. The language gains `section.folded` (`0.12.0`); not `collapsed`, which names the pieces the `section.collapse` command
+switches to (the clash found at the lane's brief, 2026-12-10, the rename as recommended; the author may override it).
 
 ## Defaults
 
@@ -315,7 +316,7 @@ search hit inside a folded group opening it and Alt+Left folding it back. Whethe
 | `group.summary.stripPx` (render config) | 4 | the values layer's thin look reads from 3 px | 3 to 8 (not built) |
 | `group.summary.maxStrips` (render config) | 4 | a folded row stays near one lane's height | any (not built) |
 | the group header's click (bindings) | `groups.toggle` | the chevron and the label one target, as a tree view's row | `none` (the chevron only) (not built) |
-| a section's `collapsed` (spec) | false | a view opens showing its sections | true |
+| a section's `folded` (spec) | false | a view opens showing its sections | true |
 | a folded section's line (render config, `rows.line`) | 24 px | a group's folded row | px |
 
 ## Rejected alternatives
