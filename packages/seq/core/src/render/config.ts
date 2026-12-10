@@ -220,6 +220,8 @@ export interface RenderConfig {
      * with the one rail; an export shows all of it.
      */
     readonly maxPx: number;
+    /** A folded section's line, px (24: a group's folded row; _spec/README.md "Render", Track groups, A folded section). */
+    readonly line: number;
   };
   /** What a want adds on each side of the view, as a fraction of it (the store's `margin` priority). */
   readonly margin: number;
@@ -359,8 +361,6 @@ export interface RenderConfig {
     readonly pinInPlace: boolean;
     /** A rows band with no `height` is as tall as its rows up to this many px (480: an alignment wants more than features). */
     readonly maxPx: number;
-    /** A folded section's line, px (24: a group's folded row; _spec/README.md "Render", Track groups, A folded section). */
-    readonly line: number;
     readonly buildBudget: number;
     readonly columns: {
       readonly floorPx: number;
@@ -548,7 +548,7 @@ export const DefaultRenderConfig: RenderConfig = {
     actions: { show: 'hover' },
     states: { export: 'include' },
   },
-  section: { header: 'auto', maxPx: 600 },
+  section: { header: 'auto', maxPx: 600, line: 24 },
   margin: 0.5,
   followArc: 'shortest',
   maxTemplateTracks: 200,
@@ -584,7 +584,6 @@ export const DefaultRenderConfig: RenderConfig = {
     labelMinPx: 8,
     pinInPlace: true,
     maxPx: 480,
-    line: 24,
     buildBudget: 1 << 18,
     columns: { floorPx: 32, gapPx: 6, dataMinPx: 200, titlePx: 16 },
   },

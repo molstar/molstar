@@ -5,7 +5,7 @@
  */
 
 // A section folded to one line (_spec/README.md "Render", Track groups, A folded section; EC-103's form for a whole
-// section): F1, one row of `rows.line` px whose header (the chevron, the name, the range in view, the lit item) is drawn
+// section): F1, one row of `section.line` px whose header (the chevron, the name, the range in view, the lit item) is drawn
 // inline over its data, its band its first summarized track in one lane (a values track as a strip); F2, its height fixed
 // (two folded sections `2 × 24` px). Text folds as tracks do; a ring is drawn open and says so once; an export draws no
 // chevron.
@@ -57,7 +57,7 @@ const texts = (lists: DrawLists) => {
 };
 
 describe('a section folded to one line', () => {
-  it('F1: one row of `rows.line` px, its header inline over the data (chevron, name, range, lit item), its first summarized track in one lane', async () => {
+  it('F1: one row of `section.line` px, its header inline over the data (chevron, name, range, lit item), its first summarized track in one lane', async () => {
     const s = await settle(spec({ features: true }));
     const f = await s.frame({ size: Size, lit: { '/views/v/features': 'PRD' } });
     const [features, signal] = f.layout.sections;
@@ -66,7 +66,7 @@ describe('a section folded to one line', () => {
     expect(features.tracks[0].track.layers.map((l) => [l.address, l.params.lanes])).toEqual([
       ['/views/v/features/domains/l#summary', 'one'],
     ]);
-    expect(features.tracks[0].well.height).toBe(config.rows.line);
+    expect(features.tracks[0].well.height).toBe(config.section.line);
     expect(features.tracks[0].box.height).toBe(lanesHeight(1, config));
     expect(features.height).toBe(24);
     // no section header line, no track label, no direction mark: the line's header is over the data

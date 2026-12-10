@@ -9,7 +9,7 @@
 - [x] **LINK** (`briefs/link-host.md`, strong) H1–H3: `linkHost`, `linkStructure` on it; viewer › Host link (`54c6b2e62`)
 - [x] **FOLD** (`briefs/fold-section.md`, strong) F1–F2: `section.folded` (renamed: plan, Re-plan); core › Track groups (`bec552d99`)
 - [x] ~~**BESIDE**~~ cut (the author, 2026-12-10, after GATE 2: app-level composition; reverted `f6e08ce05`, `27e7ec481`) (`briefs/ring-beside.md`, strong) B1–B3: `section.beside`, the window's press on the beside ring; core › Section layouts and Rings layout, viewer › Behaviors (`829febadc`, fix round `46fe65dd5`)
-- [ ] GATE 2: the look (the three stories, Struct\*'s sequence panel)
+- [x] GATE 2: the look (the three stories, Struct\*'s sequence panel): BESIDE cut; the four questions "as recommended" (the author, 2026-12-10)
 - [ ] **FIXES** `fixes.md`'s open items after GATE 2
 
 <!-- Last stage: use, measure, finalize -->

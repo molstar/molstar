@@ -427,7 +427,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   const pinnedPx = pinnedAt.size * SlimRailPx;
   // a bridge's band above the section after it in the stack (_spec/README.md "Render", Bridges): its height and a gap
   const bridgeRoom = input.view.bridges && BridgeHooks.rooms?.(input.view, config);
-  // the section before was folded to its line: two lines stack with no gap (F2: two folded sections `2 × rows.line`)
+  // the section before was folded to its line: two lines stack with no gap (F2: two folded sections `2 × section.line`)
   let prevLined = false;
   for (const section of input.view.sections) {
     const collapsed = collapsedSection(section);

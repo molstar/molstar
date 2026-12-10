@@ -15,7 +15,7 @@ import { baseSpanText } from './region-hover.js';
 import { lanesHeight } from './sizing.js';
 import type { SectionLayout } from './tracks-types.js';
 
-// A section folded to one line (_spec/README.md "Render", Track groups, A folded section): one band `rows.line` px high
+// A section folded to one line (_spec/README.md "Render", Track groups, A folded section): one band `section.line` px high
 // (F2: its height fixed while folded) holding its first summarized track's layers in their summary forms (a folded
 // group's: a ranges layer in one lane, a values layer as a strip), and over the row's start its header inline: the
 // chevron ▸ (chrome: a figure draws none), the section's name, its range in view and its lit item, muted (F1). Part of
@@ -28,7 +28,7 @@ const PadPx = 6;
 
 /** A folded section's line as the layout placed it: its row, its header's parts measured once, its hits made once. */
 export interface SectionLine {
-  /** The row: the data's x and width, `rows.line` px high. */
+  /** The row: the data's x and width, `section.line` px high. */
   readonly box: Box;
   /** The chevron drawn (chrome: an export's figure draws none, the name at the row's start). */
   readonly chevron: boolean;
@@ -63,7 +63,7 @@ const Bands = new WeakMap<ResolvedSection, { band: ResolvedTrack; out: LineBands
 
 /**
  * A folded section's one band: its first shown track that has a summary form (a `lane` or a `strip` layer), its layers
- * in those forms, centred in `rows.line` px by the band's padding; none such, an empty row.
+ * in those forms, centred in `section.line` px by the band's padding; none such, an empty row.
  */
 export function lineBands(
   section: ResolvedSection,
@@ -89,7 +89,7 @@ export function lineBands(
       source = t;
     }
   }
-  const line = config.rows.line;
+  const line = config.section.line;
   const height = Math.min(line, source ? (lane ? lanesHeight(1, config) : config.group.summary.stripPx) : line);
   const top = Math.floor((line - height) / 2);
   const kept = Bands.get(section);

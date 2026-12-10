@@ -251,7 +251,7 @@ as one line and opens the one the person works in, without swapping view specs. 
 line, the name inline).
 
 - **F1. A folded section** (`section.folded?: boolean`, the opening state; the fold itself session state, as a
-  group's): drawn as one row of `rows.line` px (24): at its start the chevron and the section's name, its visible range
+  group's): drawn as one row of `section.line` px (24): at its start the chevron and the section's name, its visible range
   and its lit item ("TP53 · 7.66–7.69 Mb · R175H"), inline over the row (not in the label column), then the one-lane
   summary of its first track (`lanes: 'one'`, a values track as a strip), as a folded group's summary. A press on the
   chevron (or Enter on the section's header) opens it; the section header menu's Fold folds it. The tracks and text
@@ -317,7 +317,7 @@ search hit inside a folded group opening it and Alt+Left folding it back. Whethe
 | `group.summary.maxStrips` (render config) | 4 | a folded row stays near one lane's height | any (not built) |
 | the group header's click (bindings) | `groups.toggle` | the chevron and the label one target, as a tree view's row | `none` (the chevron only) (not built) |
 | a section's `folded` (spec) | false | a view opens showing its sections | true |
-| a folded section's line (render config, `rows.line`) | 24 px | a group's folded row | px |
+| a folded section's line (render config, `section.line`) | 24 px | a group's folded row | px |
 
 ## Rejected alternatives
 
