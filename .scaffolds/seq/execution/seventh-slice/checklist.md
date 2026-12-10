@@ -8,7 +8,7 @@
 <!-- Stage 1: the lanes -->
 - [x] **LINK** (`briefs/link-host.md`, strong) H1–H3: `linkHost`, `linkStructure` on it; viewer › Host link (`54c6b2e62`)
 - [x] **FOLD** (`briefs/fold-section.md`, strong) F1–F2: `section.folded` (renamed: plan, Re-plan); core › Track groups (`bec552d99`)
-- [ ] **BESIDE** (`briefs/ring-beside.md`, strong) B1–B3: `section.beside`, the window's press on the beside ring; core › Section layouts and Rings layout, viewer › Behaviors
+- [x] **BESIDE** (`briefs/ring-beside.md`, strong) B1–B3: `section.beside`, the window's press on the beside ring; core › Section layouts and Rings layout, viewer › Behaviors (`829febadc`, fix round `46fe65dd5`)
 - [ ] GATE 2: the look (the three stories, Struct\*'s sequence panel)
 - [ ] **FIXES** `fixes.md`'s open items after GATE 2
 
