@@ -147,7 +147,7 @@ describe('a section folded to one line in the viewer', () => {
     expect(sectionOf(v, Second).height).toBe(24);
     expect(sectionOf(v, First).line).toBeUndefined();
     const steps = v.view.history.value.back;
-    expect(await v.execute('section.fold', { section: First })).toBe('first folded');
+    expect(await v.execute('section.fold', { section: First })).toBe('Alpha folded');
     await settle(v);
     expect(v.view.get(First)?.folded).toBe(true);
     expect(sectionOf(v, First).line?.name).toBe('Alpha');
@@ -157,7 +157,7 @@ describe('a section folded to one line in the viewer', () => {
     expect(v.view.history.value.back).toBe(steps);
     expect((v.spec.history as UiHistory).stack.steps.value.length).toBe(0);
     expect(await v.execute('section.fold', { section: First, folded: true })).toBe('Already so');
-    expect(v.notice.value.text).toBe('section first, folded');
+    expect(v.notice.value.text).toBe('section Alpha, folded');
   });
 
   it('a jump’s step keeps the folds: back restores them with the window; a patch of `folded` resets the session’s', async () => {
@@ -224,7 +224,7 @@ describe('a section folded to one line in the viewer', () => {
     expect([fold.command, fold.args, fold.enabled]).toEqual(['section.fold', { section: First, folded: true }, true]);
     // chosen in the menu opened over the view
     expect(headers.openMenu({ section: First, track: First }, { x: 10, y: 10 })).toBe(true);
-    expect(await headers.runItem(fold)).toBe('first folded');
+    expect(await headers.runItem(fold)).toBe('Alpha folded');
     await settle(v);
     expect(sectionOf(v, First).height).toBe(24);
     expect(item('Open').args).toEqual({ section: First, folded: false });
@@ -238,5 +238,25 @@ describe('a section folded to one line in the viewer', () => {
     pointer('pointermove', canvas, x, domains.box.y + domains.box.height / 2);
     await settle(v);
     expect(sectionOf(v, Second).line!.rest).toContain('PRD');
+  });
+
+  it('one name: the cursor’s and the hover’s words on a section’s line say the name the line shows, not its id', async () => {
+    const { v } = await mount();
+    const d = (await import('../describe.js')).describerFor({ ...v, layout: () => v.frame?.layout });
+    const system = v.view.resolved.value!.sections[1].axis.system;
+    const cursor = (section: string) => ({
+      cursor: { section, system, position: 0, part: 'header' as const, track: section },
+    });
+    // the folded line's and the open header line's
+    expect(sectionOf(v, Second).line!.name).toBe('Alpha');
+    expect(sectionOf(v, First).header!.fold!.name).toBe('Alpha');
+    expect(d.text(cursor(Second))).toBe('Alpha, Enter for actions');
+    expect(d.text(cursor(First))).toBe('Alpha, Enter for actions');
+    expect(
+      d.text({ section: First, layer: First, system: undefined, position: Number.NaN, target: 'section-header' }),
+    ).toMatch(/^Alpha\b/);
+    const headers = v.behaviors.get('headers') as HeadersBehavior;
+    const actions = headers.menuOf({ section: First, track: First })!;
+    expect(JSON.stringify(actions)).not.toContain('"first"');
   });
 });
