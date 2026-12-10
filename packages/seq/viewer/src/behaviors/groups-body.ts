@@ -7,14 +7,15 @@
 // The `groups` behavior's body (_spec/README.md "Behaviors", Groups: lazy), loaded when a spec holds a section with a
 // group (`groups.ts`, the door): a section's track groups folded as session state, the clade folds' model. A toggle is a hand's move (no step); collapse all, expand all and a reveal are jumps (back restores
 // the folds with the window); `groups.keep` writes the folds shown into the groups' `collapsed` (one patch), and a
-// patch or an undo that changes a group's `collapsed` resets the section's folds to the spec's.
+// patch or an undo that changes a group's `collapsed` resets the section's folds to the spec's. `section.fold` folds a
+// section to its line or opens it (its `when` the door's, eager).
 
 import type { Op } from '@molstar/core/repr/patch';
 import type { Node, Value } from '@molstar/core/repr/tree';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
 import type { EditOutcome, SpecModel, ViewModel } from '@molstar/seq-viewer/models';
 import type { ResolvedSection } from '@molstar/seq-core/view';
-import { GroupsCommandIds, type GroupsBehavior, type GroupsContext } from './groups.js';
+import { foldableSection, GroupsCommandIds, type GroupsBehavior, type GroupsContext } from './groups.js';
 
 const idOf = (address: string) => address.slice(address.lastIndexOf('/') + 1);
 const sectionOf = (address: string) => address.slice(0, address.lastIndexOf('/'));
@@ -62,6 +63,24 @@ export function groupsBody(spec: SpecModel, view: ViewModel, say?: (text: string
         : { message: o.issues.find((i) => i.severity === 'error')?.message ?? 'Refused' };
 
   const commands: CommandDefinition<GroupsContext>[] = [
+    {
+      // a section folded to one line or opened (the door's `when`; its line drawn by render's groups chunk, loaded)
+      id: GroupsCommandIds.fold,
+      title: 'Fold a section to one line or open it',
+      category: 'Groups',
+      when: when((ctx) => !!foldableSection(view, ctx.section), 'No section to fold there'),
+      run: (_, ctx): CommandResult => {
+        const s = foldableSection(view, ctx.section);
+        if (!s) return { message: 'No section to fold there' };
+        const now = view.isSectionFolded(s.address);
+        const want = ctx.folded ?? !now;
+        if (want === now) return { message: 'Already so' };
+        view.setSectionFolded(s.address, want);
+        const name = idOf(s.address);
+        say?.(`section ${name}, ${want ? 'folded' : 'opened'}`);
+        return { message: want ? `${name} folded` : `${name} opened` };
+      },
+    },
     {
       id: GroupsCommandIds.toggle,
       title: 'Fold or open a group of tracks',

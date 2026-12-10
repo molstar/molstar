@@ -918,7 +918,7 @@ export const SeqLanguage = defineLanguage({
         folded: {
           type: 'boolean',
           default: false,
-          doc: 'Tracks and text: whether the section opens folded to one line (its name, its range in view, its lit item and its first track’s one-lane summary): the opening state, the fold itself the reader’s; a rings or grid section ignores it. Not `collapsed`: the pieces `section.collapse` switches to.',
+          doc: 'Tracks and text: whether the section opens folded to one line (the reader folds it after).',
         },
         layout: builtInOr(
           ['tracks', 'text', 'rings', 'grid'],

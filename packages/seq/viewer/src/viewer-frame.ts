@@ -6,11 +6,12 @@
 
 import { validRowsZoom } from './config.js';
 import { clampSectionTops } from './section-scroll.js';
-import { SectionLit } from './section-lit.js';
+import type { SectionLit } from './section-lit.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Issue } from '@molstar/core/repr/tree';
 import { type Frame, type FrameInput, type Placement, Renderer } from '@molstar/seq-core/render';
 import type { SeqTokens } from '@molstar/seq-core/render';
+import type { ResolvedView } from '@molstar/seq-core/view';
 import type { HoverCardBehavior, RowsBehavior } from '@molstar/seq-viewer/behaviors';
 import type { CanvasBackend } from '@molstar/seq-viewer/canvas';
 import type { SeqViewer } from './viewer.js';
@@ -39,6 +40,7 @@ export class ViewerFrame {
   private readonly _size = { width: 0, height: 0 };
   private readonly _input = { size: this._size } as Mutable<FrameInput>;
   private _lit: SectionLit | undefined;
+  private _litLoading: Promise<void> | undefined;
   /** Bumped after every frame drawn: a navigator redraws over it. */
   private readonly _drawn = new State(0);
   readonly drawn: ReadonlyState<number> = this._drawn.asReadonly;
@@ -83,6 +85,16 @@ export class ViewerFrame {
     const sections = this._frame?.layout.sections;
     if (!sections) return undefined;
     for (let i = 0; i < sections.length; i++) if (sections[i].section.address === section) return sections[i].placement;
+    return undefined;
+  }
+
+  /** A folded section's lit item, its module loaded at the first call (undefined until it landed). */
+  private _litOf(resolved: ResolvedView): Readonly<Record<string, string>> | undefined {
+    if (this._lit) return this._lit.of(resolved);
+    this._litLoading ??= import('./section-lit.js').then((m) => {
+      this._lit = new m.SectionLit(this.viewer);
+      this.viewer.schedule();
+    });
     return undefined;
   }
 
@@ -166,7 +178,11 @@ export class ViewerFrame {
     input.emphasis = this.emphasis.emphasis;
     input.cvdSafe = viewer.legends.cvdSafe.value;
     // a folded section's lit item (core's "Render", Track groups, A folded section): its words, one record while they hold
-    const lit = (this._lit ??= new SectionLit(viewer)).of(resolved);
+    // (`section-lit.ts`, lazy: loaded at the first folded section, the frame drawn again once it lands)
+    let folded = false;
+    for (let i = 0; i < resolved.sections.length && !folded; i++)
+      folded = viewer.view.isSectionFolded(resolved.sections[i].address);
+    const lit = folded ? this._litOf(resolved) : undefined;
     if (lit) input.lit = lit;
     else delete input.lit;
     // the host's text options (`setFillHeight`, `setTextDensity`)

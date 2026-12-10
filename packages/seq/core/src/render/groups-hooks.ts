@@ -34,7 +34,7 @@ export const GroupsHooks: {
   draw?: typeof import('./groups-draw.js').drawGroupHeaders;
   /** The headers' hit (`groups-draw.ts`), once landed. */
   hit?: typeof import('./groups-draw.js').hitGroupHeader;
-  /** A folded section's band, its header, their drawing and hit (`section-line.ts`), once landed. */
+  /** A folded section's band, its header, their drawing and hit (`section-line.ts`, by `groups-draw.ts`), once landed. */
   lineBands?: typeof import('./section-line.js').lineBands;
   line?: typeof import('./section-line.js').sectionLine;
   drawLine?: typeof import('./section-line.js').drawSectionLine;
@@ -43,18 +43,16 @@ export const GroupsHooks: {
 
 /** Loads the track groups' chunk. */
 export function loadGroups(): Promise<void> {
-  return Promise.all([import('./groups.js'), import('./groups-draw.js'), import('./section-line.js')]).then(
-    ([g, d, l]) => {
-      GroupsHooks.fold = g.foldGroups;
-      GroupsHooks.headers = g.groupHeaders;
-      GroupsHooks.draw = d.drawGroupHeaders;
-      GroupsHooks.hit = d.hitGroupHeader;
-      GroupsHooks.lineBands = l.lineBands;
-      GroupsHooks.line = l.sectionLine;
-      GroupsHooks.drawLine = l.drawSectionLine;
-      GroupsHooks.hitLine = l.hitSectionLine;
-    },
-  );
+  return Promise.all([import('./groups.js'), import('./groups-draw.js')]).then(([g, d]) => {
+    GroupsHooks.fold = g.foldGroups;
+    GroupsHooks.headers = g.groupHeaders;
+    GroupsHooks.draw = d.drawGroupHeaders;
+    GroupsHooks.hit = d.hitGroupHeader;
+    GroupsHooks.lineBands = d.lineBands;
+    GroupsHooks.line = d.sectionLine;
+    GroupsHooks.drawLine = d.drawSectionLine;
+    GroupsHooks.hitLine = d.hitSectionLine;
+  });
 }
 
 let registered = false;

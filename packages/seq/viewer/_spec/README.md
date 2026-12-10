@@ -204,9 +204,10 @@ nothing and tells nothing. Beside `models/view.ts` (the moves and the publish): 
   entry too: the frame reads its fold, its window its leader's), kept by a step of the history
   (`Snapshot.sectionFolds`); a setter is a hand's move. A new resolved view whose section's `folded` changed (a patch,
   an undo), or that lost the section, drops the session's fold of it; other edits keep it. Why session: the host owns no
-  part of it, and a reader opens and folds as often as they scroll. **Its lit item** (`section-lit.ts`): the hover
-  card's title of the item hovered, else of the item the selection was made on (a selection changed otherwise drops it),
-  given to the frame (`FrameInput.lit`) for each folded section on that item's system, one record while the words hold.
+  part of it, and a reader opens and folds as often as they scroll. **Its lit item** (`section-lit.ts`, lazy: loaded at
+  the first folded section, the frame drawn again once it lands): the hover card's title of the item hovered, else of
+  the item the selection was made on (a selection changed otherwise drops it), given to the frame (`FrameInput.lit`) for
+  each folded section on that item's system, one record while the words hold.
 - **History** (`jump`, `back`, `forward`, `history`): a jump (a focus, a fit, a reveal, a bookmark's or a link's move,
   the cursor's Enter) runs through `jump(move)`, which pushes the viewports it left (every group's range, a detached
   follower's among them) when it moved the view, and drops the steps forward; `same` when the view already showed it,
@@ -1295,12 +1296,13 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   group's header (`group-header`) runs its bound command (`groups.toggle`), never a selection's.
   `section.fold { section, folded? }` (session, a hand's move; `folded` absent: the other of what it is; "Already so"
   when it is) folds a tracks or text section with no blocks to its line or opens it (else "No section to fold there"),
-  its run loading render's groups chunk first (`loadGroups`: a spec with no group and no `folded` has not), its new
-  state said ("section first, folded"). A click on a folded section's chevron (`section-fold`) runs its bound command
-  (`section.fold`, `folded: false`), never a selection's; the section's menu has Fold, Open on a folded one (`seq:fold`,
-  `HeaderFacts.fold`, a tracks or text section's own header). `layer.lanes { address, lanes }` sets a ranges layer's
-  `lanes` (`one`: `set`; `packed`: `unset`), one patch: the figure's look is the spec's, the fold the session's. Why a
-  behavior beside `headers`: the commands stand without the headers' parts (a host's own header, a key).
+  its `when` eager, its run the body's after render's groups chunk (`loadGroups`: a spec with no group and no `folded`
+  has loaded neither), its new state said ("section first, folded"). A click on a folded section's chevron
+  (`section-fold`) runs its bound command (`section.fold`, `folded: false`), never a selection's; the section's menu has
+  Fold, Open on a folded one (`seq:fold`, `HeaderFacts.fold`, a tracks or text section's own header).
+  `layer.lanes { address, lanes }` sets a ranges layer's `lanes` (`one`: `set`; `packed`: `unset`), one patch: the
+  figure's look is the spec's, the fold the session's. Why a behavior beside `headers`: the commands stand without the
+  headers' parts (a host's own header, a key).
 
 - **A section of blocks on several systems** (its axis on no system): a hit names its `block`, and its positions are
   read on that block's axis from its `offset`: a drag-select stays in the block it began on (clamped at its ends), a

@@ -111,28 +111,18 @@ export function groupsBehavior(spec: SpecModel, view: ViewModel): GroupsBehavior
       }),
   });
 
-  // a section folded to one line or opened (session state, a hand's move): its line drawn by render's groups chunk,
-  // loaded first (a spec with no group and no `folded` has not loaded it)
-  const foldable = (address: string | undefined) =>
-    view.resolved.value?.sections.find(
-      (s) => s.address === address && !s.blocks && (s.layout === 'tracks' || s.layout === 'text'),
-    );
+  // a section folded to one line or opened (session state, a hand's move): its `when` here, its run the body's, after
+  // render's groups chunk (its line's drawing: a spec with no group and no `folded` has loaded neither)
   commands.push({
     id: GroupsCommandIds.fold,
     title: 'Fold a section to one line or open it',
     category: 'Groups',
-    when: (ctx) => (disposed ? 'The viewer is retired' : foldable(ctx.section) ? true : 'No section to fold there'),
-    run: (_, ctx) =>
-      loadGroups().then(() => {
-        const s = foldable(ctx.section);
-        if (disposed || !s) return { message: 'No section to fold there' };
-        const now = view.isSectionFolded(s.address);
-        const want = ctx.folded ?? !now;
-        if (want === now) return { message: 'Already so' };
-        view.setSectionFolded(s.address, want);
-        const name = s.address.slice(s.address.lastIndexOf('/') + 1);
-        say(`section ${name}, ${want ? 'folded' : 'opened'}`);
-        return { message: want ? `${name} folded` : `${name} opened` };
+    when: (ctx) =>
+      disposed ? 'The viewer is retired' : foldableSection(view, ctx.section) ? true : 'No section to fold there',
+    run: (args, ctx, signal) =>
+      Promise.all([loadBody(), loadGroups()]).then(() => {
+        const c = of(GroupsCommandIds.fold);
+        return c ? c.run(args, ctx, signal) : { message: 'The viewer is retired' };
       }),
   });
 
@@ -148,6 +138,13 @@ export function groupsBehavior(spec: SpecModel, view: ViewModel): GroupsBehavior
       body?.dispose();
     },
   };
+}
+
+/** A tracks or text section with no blocks (one that folds to a line), by its address. */
+export function foldableSection(view: ViewModel, address: string | undefined) {
+  return view.resolved.value?.sections.find(
+    (s) => s.address === address && !s.blocks && (s.layout === 'tracks' || s.layout === 'text'),
+  );
 }
 
 /** A section's track groups folded and opened (_spec/README.md "Behaviors", Groups). */

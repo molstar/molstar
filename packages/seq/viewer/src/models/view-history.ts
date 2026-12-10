@@ -22,7 +22,6 @@ import {
   foldsEqual,
   type GroupFolds,
   type SectionFolds,
-  sectionFoldsEqual,
   type ViewGroupFolds,
   type ViewSectionFolds,
 } from './view-folds.js';
@@ -148,7 +147,7 @@ export function snapshotsEqual(a: Snapshot, b: Snapshot): boolean {
   }
   for (const [k, v] of a.bands) if (!sameBand(v, b.bands.get(k))) return false;
   if (!foldsEqual(a.folds, b.folds)) return false;
-  if (!sectionFoldsEqual(a.sectionFolds, b.sectionFolds)) return false;
+  if (!foldsEqual(a.sectionFolds, b.sectionFolds)) return false;
   if (a.ys.size !== b.ys.size) return false;
   for (const [k, v] of a.ys) {
     const w = b.ys.get(k);

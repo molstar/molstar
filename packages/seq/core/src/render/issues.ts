@@ -151,9 +151,8 @@ export const RenderIssues = defineIssues('seq.render', {
   },
   'seq.render.section.fold': {
     severity: 'info',
-    description:
-      'A rings or grid section, or one of blocks, is drawn open: a section folds to one line in tracks and text',
-    hint: 'Fold a tracks or text section; a ring or a plot has no line form',
+    description: 'A folded rings or grid section, or one of blocks, is drawn open: it has no line form',
+    hint: 'Fold a tracks or text section',
   },
   'seq.render.rows.second': {
     severity: 'warning',
