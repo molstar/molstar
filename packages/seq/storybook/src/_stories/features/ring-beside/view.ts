@@ -14,7 +14,8 @@ import type { SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
 
 // Features › Ring beside its region (core's _spec "Render", Section layouts, Beside): a whole genome's ring and the
 // region it looks at in one short band, as a host with a short band shows them: a fake genome of 24 blocks as a small
-// ring at the band's height (72 px), at the start of the linear section of three tracks that follows its window.
+// ring at the band's height (72 px), at the start of the linear section of three tracks that follows its window (its
+// header line, a ruler, genes and repeats: 72 px in all).
 
 /** The band: 72 px, no inset, no gap, no ruler rail (the host's compact band). */
 export const BesideBandConfig: NonNullable<SeqViewerSpec['config']> = [
@@ -78,8 +79,8 @@ export const RingBesideView: ExampleView = {
     b.views.view('band', (v) => {
       genome(v, 'genome', g, { layout: 'rings' });
       genome(v, 'region', g, {}, (s) => {
-        s.track('genes', { label: 'Genes', height: 22 }).layer('genes', { type: 'ranges', data: genes } as never);
-        s.track('repeats', { label: 'Repeats', height: 20 }).layer('r', { type: 'ranges', data: repeats } as never);
+        s.track('genes', { label: 'Genes', height: 13 }).layer('genes', { type: 'ranges', data: genes } as never);
+        s.track('repeats', { label: 'Repeats', height: 13 }).layer('r', { type: 'ranges', data: repeats } as never);
       });
     });
     const spec = b.build();

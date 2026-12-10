@@ -88,19 +88,22 @@ export function besidePlan(
 }
 
 /**
- * A beside ring's diameter: its `height` in px, else its follower's tracks' (their heights, paddings and gaps between
- * them as sized), at most `rings.maxDiameter`.
+ * A beside ring's slot: its `height` in px, else its follower's height as last laid out (`height`: its header, a fold,
+ * its rails), else its tracks' (their heights, paddings and gaps as sized: the view is laid out again once the follower
+ * is), at most `rings.maxDiameter`. The ring drawn is at most the follower's height, centred on it.
  */
 export function besideDiameter(
   ring: ResolvedSection,
   follower: ResolvedSection,
-  heights: readonly number[],
+  heights: readonly number[] | undefined,
   config: RenderConfig,
+  height?: number,
 ): number {
   const written = ring.params.height;
   let d = 0;
   if (typeof written === 'number' && written > 0) d = written;
-  else {
+  else if (height) d = height;
+  else if (heights) {
     const tracks = follower.tracks;
     for (let j = 0; j < heights.length; j++) {
       const p = tracks[j]?.padding ?? config.trackPadding;
@@ -122,15 +125,6 @@ export function besideConfig(base: RenderConfig, shift: number): RenderConfig {
   let c = m.get(shift);
   if (!c) m.set(shift, (c = { ...base, inset: base.inset + shift }));
   return c;
-}
-
-/** The top of a beside ring of diameter `d` in its follower's band: centred on the follower's tracks' wells. */
-export function besideTop(follower: SectionLayout, d: number): number {
-  const t = follower.tracks;
-  if (!t.length) return follower.y;
-  const top = t[0].well.y;
-  const last = t[t.length - 1].well;
-  return top + (last.y + last.height - top - d) / 2;
 }
 
 /** The ring's section as laid out beside (its diameter, no title or labels unless it says so), kept by `d`. */

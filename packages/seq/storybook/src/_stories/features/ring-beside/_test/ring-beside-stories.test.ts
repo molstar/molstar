@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { RingPlacement } from '@molstar/seq-core/render';
+import { Passes, type RingPlacement } from '@molstar/seq-core/render';
 import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openExample } from '../../../examples/_test/draw-checks.js';
@@ -51,9 +51,40 @@ describe('Features › Ring beside its region', () => {
     expect(region.config.inset).toBe(76);
     expect(region.tracks[0].box.x).toBeGreaterThan(76);
     expect(v.frame!.layout.height).toBe(72);
+    // the region's three tracks wholly in the band
+    const last = region.tracks[2].well;
+    expect(last.y + last.height).toBeLessThanOrEqual(72);
     // the region shows the ring's window: 40 Mb of the third block
     const w = v.view.get(BesideRegion)!;
     expect(w.end - w.start).toBeCloseTo(40e6, -3);
+  });
+
+  it('the ring is drawn whole inside the band: every primitive of it, in the canvas’s lists and in the SVG', async () => {
+    const v = await open();
+    const region = sectionOf(v, BesideRegion);
+    const right = region.config.inset;
+    const inside = (ys: number[]) => {
+      expect(ys.length).toBeGreaterThan(100);
+      for (const y of ys) {
+        expect(y).toBeGreaterThanOrEqual(-0.5);
+        expect(y).toBeLessThanOrEqual(72.5);
+      }
+    };
+    // the canvas's lists: every path point at the ring's side (left of the region's column), every pass
+    const canvas: number[] = [];
+    const lists = v.frame!.lists;
+    for (const pass of Passes) {
+      const l = lists.passes[pass].paths;
+      for (let i = 0; i < l.pointCount; i++) if (l.points[2 * i] < right) canvas.push(l.points[2 * i + 1]);
+    }
+    inside(canvas);
+    const out = await v.renderSvg({ size: { width: 720, height: 72 }, window: true });
+    const svg: number[] = [];
+    for (const m of out.svg.matchAll(/<path d="([^"]*)"/g)) {
+      const n = (m[1].match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+      for (let i = 0; i + 1 < n.length; i += 2) if (n[i] < right) svg.push(n[i + 1]);
+    }
+    inside(svg);
   });
 
   it('a press on the ring moves the region’s window there', async () => {
