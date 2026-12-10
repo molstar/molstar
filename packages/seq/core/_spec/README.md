@@ -2888,6 +2888,7 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
 | `track.maxPx`, `track.overflow`, `track.empty`, `track.emptyPx`                   | 240 px; `scroll`; `note`, 18 px                                                                                        | a track of lanes is as tall as its lanes up to the cap (16 lanes and padding), then its lanes scroll inside it (`compact`: squeezed to the band; `density`: the rest in a density row; a track's `height: content` lifts the cap): Track heights; a track with no items in what it covers is a one-line row of `emptyPx`, with a quiet "no items" (`note`), the row alone (`collapse`) or its well (`keep`): Empty tracks |
 | `ranges.maxLanes`                                                                 | 1,000                                                                                                                  | the most lanes a layer packs: layout work a frame is bounded; the last lane is then the density row                                                                                                                                                                                                                                                                                                                       |
 | `rows.maxPx`                                                                      | 480 px                                                                                                                 | a rows band with no `height` is as tall as its rows up to this, then its rows scroll (an alignment wants more than features; the track's `height: content` lifts it)                                                                                                                                                                                                                                                      |
+| `rows.line`                                                                       | 24 px                                                                                                                  | a folded section's line (Track groups, A folded section): a group's folded row                                                                                                                                                                                                                                                                                                                                            |
 | `rings.trackMaxPx`                                                                | 48 px                                                                                                                  | a ring's radial width for a lanes track past which its lanes compact (an annulus cannot scroll)                                                                                                                                                                                                                                                                                                                           |
 | `export.lanes`, `export.maxTrackPx`                                               | `all`; 4,000 px                                                                                                        | an export draws every lane of a capped track at its content height, to the bound (`view`: the band as on screen)                                                                                                                                                                                                                                                                                                          |
 | `density`                                                                         | letters 10, cells 3, dots 1, bars 1/64                                                                                 | each density step's lowest pixels a position (below)                                                                                                                                                                                                                                                                                                                                                                      |
@@ -4289,6 +4290,32 @@ the bands, never a warm frame's work).
 - **Elsewhere**: `text` and `rings` draw every group open with no header line and leave the authored summary tracks out
   (`seq.render.groups.layout`, info, once a section when some are folded; the folds kept, not applied); `grid` overlays
   its tracks: groups are ignored there. The label column's measure counts a group's header and its tracks' indent.
+
+#### A folded section
+
+`section-line.ts`, in the groups chunk (it loads for a spec holding a section with `folded: true` as for one with a
+group; a host folding a section first loads it, `loadGroups`). Why: a short band shows each section as one line and
+opens the one being worked in, the section keeping its scroll and history (a host swapping specs loses both).
+
+- **Folded or open**: the viewport's `folded` (the viewer's session state), else the section's `folded` (the opening
+  state). Part of the section's key (`sameWindow`).
+- **F1, its line**: one band `rows.line` (24) px high, laid out as `tracks` (a `text` section too: its whole axis), no
+  section header line, no rail, no track label or direction mark. Its band (`<section>#line`) is its first shown track
+  with a summary form, its `lane` and `strip` layers in those forms (a folded group's summary layers: a ranges layer in
+  `lanes: one`, its prep shared; a values layer as a strip `group.summary.stripPx` high), centred in the line by its
+  padding; with none, an empty row. Over the row's start, in the labels pass on a backdrop of `msui-bg`, its header
+  inline (not in the label column, a line has no rows to label): the chevron ▸ (chrome: a figure draws none), the
+  section's name (its system's), then muted the positions in view (`baseSpanText`) and its lit item, `·` between. The
+  lit item is the host's words (`FrameInput.lit`, by section address: its selection's or hover's first item), part of
+  the section's key. Why the first track with a form and not the first: a section's first track is often its letters or
+  ruler, which have none.
+- **F2, its height fixed** while folded: the line whatever its `height` or its tracks; two folded sections one after the
+  other stack with no `sectionGap` (two lines `2 × 24` px); next to an open section the gap stands.
+- **Hit**: the chevron `section-fold` (its section's address in `layer`), the rest of the header `section-header` (its
+  menu, the header cursor's keys), past it the band's items as a folded group's summary marks; made once a layout.
+- **Elsewhere**: a `rings` or `grid` section, or one of blocks, has no line form: drawn open, said once
+  (`seq.render.section.fold`, info). Kept across layouts as a group's folding (by the resolved section): a warm frame
+  and a hover redraw allocate nothing (`_test/groups.quick.ts`).
 
 ### Track heights
 

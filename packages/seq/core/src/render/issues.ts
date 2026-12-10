@@ -149,6 +149,12 @@ export const RenderIssues = defineIssues('seq.render', {
       'A text or rings section draws its groups of tracks open, with no header line: its folds are kept, not applied',
     hint: 'Fold groups in a tracks section; text repeats its bands every line and rings have no label column',
   },
+  'seq.render.section.fold': {
+    severity: 'info',
+    description:
+      'A rings or grid section, or one of blocks, is drawn open: a section folds to one line in tracks and text',
+    hint: 'Fold a tracks or text section; a ring or a plot has no line form',
+  },
   'seq.render.rows.second': {
     severity: 'warning',
     description: 'A section draws one rows layer (the cursor has one row order): a second one is not drawn',

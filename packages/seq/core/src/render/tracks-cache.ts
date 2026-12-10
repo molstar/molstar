@@ -125,6 +125,8 @@ export class SectionCache {
   axis: AxisTransform | undefined;
   gridY: PlaceContext['y'];
   viewport: Viewport | undefined;
+  /** A folded section's lit item, as its line said it (part of its key). */
+  lit: string | undefined;
   readonly reads = new SectionReads();
   private wants: Want[] = [];
   private nw = 0;
