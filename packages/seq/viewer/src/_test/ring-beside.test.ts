@@ -175,7 +175,7 @@ describe('a ring beside its follower: the window’s press and drag', () => {
     expect(e - s).toBeCloseTo(60, 6);
   });
 
-  it("a stacked ring keeps its press: a drag along its band selects an arc, the window kept", async () => {
+  it('a stacked ring keeps its press: a drag along its band selects an arc, the window kept', async () => {
     const { v, gesture, on } = await mount(false);
     gesture(on(300), on(310), on(330));
     expect(windowOf(v, Ring)).toEqual([100, 160]);
