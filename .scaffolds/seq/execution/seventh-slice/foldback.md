@@ -107,3 +107,17 @@ bug the looks found was in drawing (a clipped ring, a rim reserved for nothing),
 2. **B1–B5**: apply all five? Recommended: yes.
 
 ## Decided by the author
+
+Decided by the author, 2026-12-10: merged: "As recommended"
+
+- B1 made generic first (the author: "maybe the lesson is more generic? and should go to "patterns" section of the
+  method about "app composition"?"): composing at the application, the residue the base's. Applied: the manifest's
+  §compose-at-the-application (tightening §application-vs-base, proposed upstream as a `_core/patterns/` pattern, the
+  line to go at the re-sync that takes it); `_method/plan.md` Gate 0 (a need beside its composition, a feature tying two
+  views together says why they are not composed).
+- B2: `_method/loop.md` (the look: the pane's state read and shown, the row saying "visible").
+- B3: `_method/plan.md` Gate 0 (a new param beside its node's existing ones).
+- B4: `_method/loop.md` (the review: a new placement's primitives inside its box on every backend).
+- B5: `_method/plan.md` Measurements (the target the gate, a delta an estimate).
+- The open section among folded lines: its header line, ▾ and its name (FOLD-2, `4331d5de4`).
+

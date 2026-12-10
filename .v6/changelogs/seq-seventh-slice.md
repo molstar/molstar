@@ -9,3 +9,5 @@
   the chevron, Enter, the section menu's Fold), the spec's `folded` the opening state.
 - A ring with no window to show (nothing follows it) reserves no room for the window's rim: a ring of `height: 72` on
   its own is an 80 px box. The `genome()` builder takes `height` and `labels`, so a small genome ring is one call.
+- An open section a reader can fold (beside a folded one, or with `folded` set) shows a header line with ▾ and its
+  name; ▾ folds it. A section's words, card and menu say its name, not its id.

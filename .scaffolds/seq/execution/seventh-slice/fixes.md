@@ -27,10 +27,11 @@
   design). An open section draws no header line (`section.header: auto`: none without a state or a slot), so two open
   sections read "Domains", "Domains", and folding one back is only the track menu's Fold. Recommended: a section a
   reader can fold (a view with a folded section, or its own `folded` set) draws its header line, ▾ and its name, the
-  line's chevron folding it. The author's word at the fold-back.
+  line's chevron folding it. The author's word at the fold-back. **Fixed** (the author, 2026-12-10: "As recommended";
+  FOLD-2, `4331d5de4`).
 - **The header cursor names a section by its id** (the novice pass, 2026-12-10, Folded sections: a look). On a folded
   line the cursor's tooltip says "alpha" where the line says "Alpha" (the header facts' label is the section's id, the
-  line's name its sequence's). Done when: both say one name, with a test.
+  line's name its sequence's). Done when: both say one name, with a test. **Fixed** (FOLD-2, `4331d5de4`).
 - **Enter at a section's header is not in the keys panel** (the novice pass, 2026-12-10: a look). **Fixed**:
   `cursor.focus`'s title names it ("open a folded clade or section; on a header, its actions").
 

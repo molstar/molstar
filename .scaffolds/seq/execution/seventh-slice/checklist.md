@@ -2,7 +2,7 @@
 
 <!-- Stage 0: the plan and the mocks -->
 - [x] GATE 0: the plan agreed, its seven questions answered (2026-12-10: all as recommended)
-- [ ] ~~**MOCK**~~ skipped (the author, 2026-12-10) (`briefs/mock.md`, fast) folded sections; a ring beside its region
+- [x] ~~**MOCK**~~ cut (the author, 2026-12-10: no mocks) (`briefs/mock.md`, fast) folded sections; a ring beside its region
 - [x] GATE 1: (no mocks) the three drafts agreed into their designs (structure-syncing, track-groups, layouts; features rows planned)
 
 <!-- Stage 1: the lanes -->
@@ -15,5 +15,6 @@
 <!-- Last stage: use, measure, finalize -->
 - [x] **The novice pass**, its bugs reproduced before they are placed (the orchestrator, two stories)
 - [x] **The measurements**: the four size rows, the link's hover (the beside ring's frame cut with BESIDE)
-- [ ] GATE: last
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the record; `state.md`'s closing line; the next plan
+- [x] **FOLD-2** (`briefs/fold-open-header.md`, strong): an open section's header line, one name (`4331d5de4`)
+- [x] GATE: last (2026-12-10: the checks on the merged tree; the author's fold-back answer)
+- [x] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the record; `state.md`'s closing line; the next plan
