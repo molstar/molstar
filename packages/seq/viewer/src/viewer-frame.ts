@@ -5,7 +5,6 @@
  */
 
 import { validRowsZoom } from './config.js';
-import { besideWidths } from './section-at.js';
 import { clampSectionTops } from './section-scroll.js';
 import type { SectionLit } from './section-lit.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
@@ -221,8 +220,6 @@ export class ViewerFrame {
       (viewer.behaviors.get('rows') as RowsBehavior | undefined)?.framed(frame.layout);
       // a section's stored scroll kept within its content (its tracks hidden or shrunk while scrolled)
       clampSectionTops(viewer.view, frame.layout);
-      // a follower beside a ring: its data box less the ring's slot (its px pans and zooms by its own width)
-      besideWidths(viewer.view, frame.layout, viewer.width - viewer.dataX - frame.layout.config.inset);
       if (!this.clock.restDue) this.clock.changed();
       this._wanter?.want(frame.wants);
       this.issues.set(frame.layout.issues);

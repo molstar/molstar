@@ -285,12 +285,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   const shiftOf = (s: ResolvedSection): number => {
     const ring = beside?.ringOf.get(s.address);
     if (!ring) return 0;
-    // the follower's height as last laid out (its header, a fold, its rails), else its tracks' as sized
-    const kept = state.sections.get(s.address)?.layout?.height;
-    const sized = kept
-      ? undefined
-      : bandHeights(input, state, config, types, dataW, s, s.tracks, TracksLayout, true, report);
-    return BesideHooks.diameter!(ring, s, sized?.heights, config, kept) + BesideHooks.gap!;
+    const sized = bandHeights(input, state, config, types, dataW, s, s.tracks, TracksLayout, true, report);
+    return BesideHooks.diameter!(ring, s, sized.heights, config) + BesideHooks.gap!;
   };
   const axes = new Map<string, AxisTransform | undefined>();
   const visiting = new Set<string>();
@@ -454,16 +450,10 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   let ringX = 0;
   let ringY = 0;
   let ringD = 0;
-  // a follower laid out at another height than its ring was sized for: the view laid out again, once
-  let besideAgain = false;
   const ringAt = (l: SectionLayout, shift: number) => {
-    const slot = shift - BesideHooks.gap!;
-    // never past the follower's height (a fold to its line), centred on it
-    ringD = Math.min(slot, l.height);
+    ringD = shift - BesideHooks.gap!;
     ringX = viewConfig.inset;
-    ringY = l.y + (l.height - ringD) / 2;
-    if (slot !== l.height && typeof beside?.ringOf.get(l.section.address)?.params.height !== 'number')
-      besideAgain = true;
+    ringY = BesideHooks.top!(l, ringD);
   };
   for (const section of beside?.order ?? input.view.sections) {
     const shift = beside ? shiftOf(section) : 0;
@@ -1247,7 +1237,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   // the tooltips' tables, wanted beside the marks they decorate (Tooltip tables)
   TooltipRender.chunk?.tooltipWants(input.model, input.view, input.data, sections, wants);
   // a source's lanes grew in this layout: its track grows to them in the same frame, once (what is below moves once)
-  if (!again && (besideAgain || knownVersion(input.types) !== known)) return layoutView(input, state, true);
+  if (!again && knownVersion(input.types) !== known) return layoutView(input, state, true);
   // a section came past its cap, or none is now: the gutter's rail slot for it, laid out again once
   let slot = false;
   for (let i = 0; i < sections.length; i++) if (sections[i].sectionRail) slot = true;

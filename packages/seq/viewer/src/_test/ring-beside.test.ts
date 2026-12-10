@@ -166,20 +166,6 @@ describe('a ring beside its follower: the window’s press and drag', () => {
     expect(windowOf(v, Ring)).toEqual(before);
   });
 
-  it('a px pan on the follower moves its viewport by the px over its own data width (the view’s less the ring’s)', async () => {
-    const { v } = await mount();
-    const d = v.frame!.layout.sections.find((x) => x.section.address === Detail)!;
-    const width = d.axis!.width;
-    expect(v.view.get(Detail)!.width).toBeCloseTo(width, 6);
-    const [s0, e0] = windowOf(v, Detail);
-    const box = d.tracks[1].box;
-    expect(v.input.wheel(box.x + box.width / 2, box.y + 2, { deltaX: 100, deltaY: 0, deltaMode: 0 })).toBe(true);
-    frames.flush();
-    const [s1, e1] = windowOf(v, Detail);
-    expect(e1 - s1).toBeCloseTo(e0 - s0, 6);
-    expect(s1 - s0).toBeCloseTo((100 * (e0 - s0)) / width, 3);
-  });
-
   it('the keyboard as the window’s: its slider’s steps move it', async () => {
     const { v } = await mount();
     await v.execute('window.pan-on', { section: Ring });

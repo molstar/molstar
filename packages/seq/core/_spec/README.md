@@ -3614,15 +3614,13 @@ way, over a straight axis and a box, in every layout; a layout knows strips, ban
 
 - **A ring beside the linear section it leads** (`section.beside: 'start'`, B1; `render/layout/rings-beside.ts`, its
   door `render/beside-hooks.ts`): a rings section whose window a tracks section follows (the first in the view that
-  follows it, which takes one ring) is laid out at the start of that follower's band (its left), its slot the follower's
-  height (`height: 'follower'`, or absent: the follower's whole height as last laid out, its header line, a fold to its
-  line and its rails in it; before that its tracks' as sized, the view laid out again once when the two differ; a px
-  `height` as given; at most `rings.maxDiameter`). The ring drawn is a square of at most the follower's height, centred
-  on the follower's box: every primitive of it inside the band (a ring past the band's bottom is cut by the canvas and
-  the export alike). The follower's label column, its header lines, its menu, its hits and its data box move right by
-  the slot and a gap of 4 px (fixed: the ring apart from the column): its render config's `inset` grown by that much
-  over a page as much wider, so its right edge is the view's (`besideConfig`, kept by the base and the shift: a warm
-  frame makes none); its axis spans the data box left.
+  follows it, which takes one ring) is laid out at the start of that follower's band (its left), its diameter the
+  follower's tracks' height (`height: 'follower'`, or absent: their heights, paddings and the gaps between them as
+  sized; a px `height` as given; at most `rings.maxDiameter`), centred on the follower's wells. The follower's label
+  column, its header lines, its menu, its hits and its data box move right by the diameter and a gap of 4 px (fixed: the
+  ring apart from the column): its render config's `inset` grown by that much over a page as much wider, so its right
+  edge is the view's (`besideConfig`, kept by the base and the shift: a warm frame makes none); its axis spans the data
+  box left.
 - **The stacking skips it**: the ring adds no row and no section gap; it is laid out right after its follower (the
   layout's `sections` in that order, `SectionLayout.beside` set), its record its square in the follower's band. A
   section that reads its point by `y` alone reads the follower there; the viewer's `sectionAtPoint(layout, x, y)` reads
@@ -4035,13 +4033,12 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
 - **The rings layout's placement and hit-testing, offset into the follower's band** (B3; `besideLayout`, over the
   composition's rings layout, never importing it): the ring's own `place` with its centre at its square's (`at`,
   `blockAt`, `offsetAt` and the warp unchanged: an angle and a radius from that centre), its box the square, its strips'
-  tops and heights the square's. Its outer circle is the square less a rim each side (`besideRim`: a tenth of the
-  diameter, 6 to 12 px): the window's rim inside the square, never past the band.
-- **Its window is a stacked ring's** (B2's look: `drawRingWindow`'s parts, through `RingsLayout.windowParts`): a faint
-  sector over the rings, and on the rim the shared window's body in `seq-window` (the accent) and its grips (idle a
-  quiet outline), so the arc reads at 72 px; hit over the rim and the rings' band: its `start`, `end` and `body` parts
-  on the arc (its grips across the origin from either side), the rest `outside` (the viewer's press centres the window
-  there), the hole nothing. A beside ring's data is never hit: selection is the follower's.
+  tops and heights the square's. Its outer circle is the square's (no rim outside it, no margin).
+- **Its window is an arc over the rings' band** (B2's look): the shared window's body in `seq-window` (the accent) and
+  grips at its ends, across the rings' depth (idle a quiet outline); hit over the band: its `start`, `end` and `body`
+  parts on the arc (its grips across the origin from either side), the rest of the band `outside` (the viewer's press
+  centres the window there), the hole and past the outer circle nothing. A beside ring's data is never hit: selection is
+  the follower's.
 
 ### Blocks
 

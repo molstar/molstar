@@ -15,7 +15,7 @@
 
 import type { ResolvedSection, ResolvedView } from '@molstar/seq-core/view';
 import { fontSize, type RenderConfig } from '../config.js';
-import { NoColor, type PassWriter } from '../draw-lists.js';
+import type { PassWriter } from '../draw-lists.js';
 import type { Emphasis } from '../layer-type.js';
 import type { SectionLayout } from '../tracks-types.js';
 import type { RingPlacement, RingWindowParts } from './rings.js';
@@ -88,22 +88,19 @@ export function besidePlan(
 }
 
 /**
- * A beside ring's slot: its `height` in px, else its follower's height as last laid out (`height`: its header, a fold,
- * its rails), else its tracks' (their heights, paddings and gaps as sized: the view is laid out again once the follower
- * is), at most `rings.maxDiameter`. The ring drawn is at most the follower's height, centred on it.
+ * A beside ring's diameter: its `height` in px, else its follower's tracks' (their heights, paddings and gaps between
+ * them as sized), at most `rings.maxDiameter`.
  */
 export function besideDiameter(
   ring: ResolvedSection,
   follower: ResolvedSection,
-  heights: readonly number[] | undefined,
+  heights: readonly number[],
   config: RenderConfig,
-  height?: number,
 ): number {
   const written = ring.params.height;
   let d = 0;
   if (typeof written === 'number' && written > 0) d = written;
-  else if (height) d = height;
-  else if (heights) {
+  else {
     const tracks = follower.tracks;
     for (let j = 0; j < heights.length; j++) {
       const p = tracks[j]?.padding ?? config.trackPadding;
@@ -125,6 +122,15 @@ export function besideConfig(base: RenderConfig, shift: number): RenderConfig {
   let c = m.get(shift);
   if (!c) m.set(shift, (c = { ...base, inset: base.inset + shift }));
   return c;
+}
+
+/** The top of a beside ring of diameter `d` in its follower's band: centred on the follower's tracks' wells. */
+export function besideTop(follower: SectionLayout, d: number): number {
+  const t = follower.tracks;
+  if (!t.length) return follower.y;
+  const top = t[0].well.y;
+  const last = t[t.length - 1].well;
+  return top + (last.y + last.height - top - d) / 2;
 }
 
 /** The ring's section as laid out beside (its diameter, no title or labels unless it says so), kept by `d`. */
@@ -151,17 +157,10 @@ function insetAt(base: RenderConfig, inset: number): RenderConfig {
 }
 
 /**
- * The rim a beside ring's window is drawn and hit on, px: inside its square, outside its outer ring (a stacked ring's is
- * 12 px outside it); a tenth of the diameter, 6 to 12 px.
- */
-export const besideRim = (d: number) => Math.min(RingMetrics.rim, Math.max(6, Math.round(d / 10)));
-
-/**
  * The rings layout's placement with its centre at the box's (`ctx.box`: the ring's square in its follower's band, its
  * side the diameter): the ring's own place over a page as wide as twice the centre's x (its centre the page's middle),
  * an inset that leaves the diameter whole, the top raised by the ring's margin above its outer circle (the rings
- * layout's: its rim and margin, or with outside labels their room), then the box the square. The outer ring is the
- * square less its rim (`besideRim`) each side: the window's rim lies inside the square.
+ * layout's: its rim and margin, or with outside labels their room), then the box the square.
  */
 function place(
   rings: Rings,
@@ -172,8 +171,7 @@ function place(
 ) {
   const { box, config } = ctx;
   const d = box.height;
-  const rim = besideRim(d);
-  const beside = asBeside(section, Math.max(1, d - 2 * rim));
+  const beside = asBeside(section, d);
   const cx = box.x + d / 2;
   const outside = beside.params.labels !== 'none';
   const groups = section.groups && section.groups.length > 1 && outside ? RingMetrics.groupBand : 0;
@@ -187,7 +185,7 @@ function place(
       ...ctx,
       width: 2 * cx,
       config: insetAt(config, cx - d / 2 - SideRoom),
-      box: { x: box.x, y: box.y + rim - margin, width: d, height: d },
+      box: { x: box.x, y: box.y - margin, width: d, height: d },
     },
     viewport as never,
     prev,
@@ -202,12 +200,7 @@ function place(
   return p;
 }
 
-const Extent = new Float64Array(4);
-
-/**
- * The window as a stacked ring's (`drawRingWindow`): a faint sector over the rings, and on the rim (`besideRim`, inside
- * the square) its body in `seq-window` (the accent) and its grips, lit by the hovered part; idle a quiet outline.
- */
+/** The window over the rings' band: an arc in `seq-window` (the accent), grips at its ends; idle a quiet outline. */
 function drawWindow(
   parts: RingWindowParts,
   p: RingPlacement,
@@ -221,30 +214,10 @@ function drawWindow(
   const lit = h?.target === 'window' && h.section === s.id ? h.part : undefined;
   const w = p.warp.writer(out);
   const g = w.args;
-  if (p.windowActive) {
-    const ink = s.tokens.colors['seq-window'];
-    // a narrow window grows about its middle (the window's floor; no span on a ring's frame)
-    Extent[0] = p.wx0;
-    Extent[1] = p.wx1;
-    Extent[2] = Number.NEGATIVE_INFINITY;
-    Extent[3] = Number.POSITIVE_INFINITY;
-    parts.floor(Extent, 0, s.config.navigator.window);
-    g[0] = Extent[0];
-    g[1] = 0;
-    g[2] = Extent[1] - Extent[0];
-    g[3] = p.depth;
-    g[4] = ((ink & 0xffffff00) | Math.round(parts.fill * 0.5 * 255)) >>> 0;
-    g[5] = NoColor;
-    g[6] = 0;
-    g[7] = 0;
-    g[8] = 0;
-    w.rectArgs();
-  }
-  const rim = besideRim(p.box.height);
   g[0] = p.wx0;
   g[1] = p.wx1;
-  g[2] = -rim;
-  g[3] = rim;
+  g[2] = 0;
+  g[3] = p.depth;
   parts.draw(w, p.windowActive, lit, s.tokens, s.config.navigator.window);
   p.warp.close(out);
 }
@@ -286,17 +259,16 @@ export function besideLayout(rings: Rings): SectionLayoutType<RingPlacement> {
       if (!p.strips.n || !p.windowShown || !p.warp.unmap(x, y)) return undefined;
       const fx = p.warp.px;
       const fy = p.warp.py;
-      const rim = besideRim(p.box.height);
-      if (fy < -rim || fy >= p.depth) return undefined;
+      if (fy < 0 || fy >= p.depth) return undefined;
       let part: WindowPart = 'outside';
       if (p.windowActive) {
         p.windowFrame();
         const c = p.circumference;
         const wc = s.config.navigator.window;
         part =
-          parts.part(fx, fy, p.wx0, p.wx1, -rim, rim + p.depth, touch, wc) ??
-          parts.part(fx + c, fy, p.wx0, p.wx1, -rim, rim + p.depth, touch, wc) ??
-          parts.part(fx - c, fy, p.wx0, p.wx1, -rim, rim + p.depth, touch, wc) ??
+          parts.part(fx, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
+          parts.part(fx + c, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
+          parts.part(fx - c, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
           'outside';
       }
       return { layer: s.section.address, section: s.id, system: s.section.axis.system, target: 'window', part };
