@@ -35,14 +35,23 @@ bug the looks found was in drawing (a clipped ring, a rim reserved for nothing),
 
 ## B. What this work taught
 
-1. **A draft that couples two views asks first whether the application composes them.** (L, D)
-   - Proposed: a draft whose decision ties one view to another (a navigator, a follower, a placement in another's
-     band) states, before its decision, why the two are not two views the application lays out and links by address,
-     and Gate 0 asks that question in words; Seq*'s default is composition at the application.
-   - Why: BESIDE (`829febadc`, `46fe65dd5`, reverted `f6e08ce05`, `27e7ec481`); the author: "the whole seq* thing is
-     composable anyway and everything has address, etc.. so app-level syncing was the default".
-   - Where: `_method/plan.md` (Gate 0's questions), `_method/design.md` (Rejected alternatives: the composed form
-     always weighed), Seq*'s manifest Adaptations.
+1. **A host's need is composed at the application first; only the residue becomes the base's.** (P, L)
+   - Proposed: when a need comes from an application, the inventory first writes it as a composition of the public
+     surface (two viewers side by side, linked by addresses and the existing events), and restates as a base need only
+     what that composition cannot do (a part missing, a part that cannot be sized or configured, a guarantee every
+     host would rewrite). A base feature that ties two views together (a navigator, a follower, one placed in
+     another's band) is the first suspect. Gate 0 shows the composition beside each need.
+   - Why: BESIDE (`829febadc`, `46fe65dd5`, reverted `f6e08ce05`, `27e7ec481`) put an application's arrangement into
+     the language and the layout; the author: "the whole seq* thing is composable anyway and everything has address,
+     etc.. so app-level syncing was the default". Composed, the need left two small base gaps (a ring's rim room,
+     `genome()`'s options), fixed in an hour; LINK was the right kind of residue (a guarantee every host would rewrite).
+     It is §application-vs-base ("the base is the engine, not the game") applied where needs are restated, which the
+     rule does not yet say: every scaffold restating an application's needs (Seq\*, `@molstar/ui`, Struct\*, core)
+     meets it.
+   - Where: upstream's package, a pattern in `_core/patterns/` (application composition: compose, then the residue)
+     cited from §application-vs-base, proposed there and taken here at the next re-sync (the package is never forked
+     here); meanwhile `_method/`: the inventory a need restated in its own words gets a column "composed at the
+     application", and the plan template's Gate 0 shows it.
 2. **A look is evidence only in a visible pane, checked each time.** (L)
    - Proposed: before every look the orchestrator reads the pane's state (`tabs_context`) and shows it; the findings
      row says "visible" for each look.
@@ -88,8 +97,8 @@ bug the looks found was in drawing (a clipped ring, a rim reserved for nothing),
 2. **What it rests on, negated.** The author would have answered "as recommended" to B1's question too, as to all
    seven.
 3. **The negated world.** Then B1 adds a question nobody reads; the misread survives Gate 0 as it did.
-4. **Both held.** B1 asks in words, not as a yes or no: the draft states why the views are not composed, which is the
-   sentence BESIDE's draft would not have been able to write. Carried as a standing tension: a gate answered in bulk.
+4. **Both held.** B1 asks for a composition written out, not a yes or no: BESIDE's inventory row would have had to
+   write the two viewers side by side, and its residue would have been the two gaps found later. Carried as a standing tension: a gate answered in bulk.
 
 ## Questions for the author left by this close
 
