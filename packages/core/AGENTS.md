@@ -13,7 +13,7 @@ written on. Each folder is an entry of the package (`@molstar/core/<folder>`, `.
 | `repr/`       | the tree core: nodes, values, identity, languages, addresses, codecs, patches ([_spec](src/repr/_spec/README.md)) |
 | `state/`      | the state tree: transforms, cells, updates ([_spec](src/state/_spec/README.md))                                   |
 | `task/`       | cancellable, progress-reporting tasks                                                                             |
-| `util/`       | generic helpers: arrays, strings, numbers, assets, UTF-8 ([_spec](src/util/_spec/assets.md): assets)              |
+| `util/`       | generic helpers: arrays, strings, numbers, assets, UTF-8 ([_spec](src/util/_spec/README.md))              |
 
 - **Specs**: what each area is and its rules are its `_spec/` (also `data/immutable/_spec`); code comments cite their
   sections. Where code and spec disagree, fix whichever is wrong in the same commit. Open items are [TODO.md](TODO.md).
