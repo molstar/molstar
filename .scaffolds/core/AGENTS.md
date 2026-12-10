@@ -64,6 +64,17 @@ same thing (package rules, tests, headers, changelog) the root wins.
    Configuration (a default it adds or states), and the review checks both. Why: a per-column cost (+4 %) passed
    every large-column row; a reader met its goals bundled and missed one under the test runner; a tree added to a
    suite moved a fixture's records; the gate reads found Tests and Configuration incomplete for four features.
+8. Spellings, oracles, load and copies (slice-4's fold-back, B1–B4): a draft that changes what a codec writes or reads
+   for a node (an id, a kind, a key) tables every place a node can sit (the root, a child, a slot of the same and of
+   another language, a list or record param, an untyped place, custom data, a data form's arg, a remark's data) with
+   what it writes and reads there and the round trip, read at Gate 0, a test a row; a lane that makes a path faster
+   with the same output keeps the earlier code in its tests as the oracle of a byte-for-byte property test until the
+   next close; a gate's heavy run notes the load average beside each rate, reruns alone a row that failed above the
+   machine's core count before it is a finding, and runs while no sibling work on the machine runs a heavy lane (a
+   line in the shared notes while one runs); a lane that exports a helper searches every package for private copies,
+   moves those in its own paths and files the others with their owners. Why: P4's two bugs were places the draft never
+   listed; PRINT was agreed as built on its predecessor as the oracle; two heavy rows failed under three sibling
+   slices' load and passed alone; `isUnder` left copies in tests and in another package.
 
 Everything in `.scaffolds/core/` is agent context: never auto-formatted, and machine-invariant (no local paths).
 

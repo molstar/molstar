@@ -32,7 +32,8 @@ Needs R1–R23 are built.
 ## Next
 
 Slice-3 closed (2026-12-09, [its record](records/slice-3/2026-12-09-slice-3.md)): R12–R19, what a language on `repr`
-needs, built and gated; its PR message drafted for the authors, not opened. Slice-4 (writing at scale, R20–R23):
-built and through GATE 1 (2026-12-10); its fold-back drafted for the authors (in its
-work folder), the record waiting on their decision. The open items are in
-`packages/core/TODO.md`.
+needs, built and gated; its PR message drafted for the authors, not opened. Slice-4 closed (2026-12-10, [its record](records/slice-4/2026-12-10-slice-4.md)): R20–R23,
+writing at scale, built and gated; its fold-back applied (item 8 of the guide). No slice-5 planned. A next plan starts
+from `packages/core/TODO.md`'s Repr items, and with item 8: a spelling's draft tables every place a node sits before
+Gate 0, a speed-up keeps its predecessor as the oracle, heavy rows run while no sibling work runs one, and an export
+finds its copies across the workspace. After the merge, Seq\*'s private `under` moves onto `isUnder` (its session).

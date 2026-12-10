@@ -51,6 +51,12 @@ the rule sections by id>.
   lightened every strong label, slice-1 to slice-2);
 - **minimal code**: reuse <the base library's helpers> before writing new ones; a file grown past 800 lines is a
   question in the report, past 1500 a failure (§module-size);
+- **its predecessor as the oracle**: <when the lane makes a path faster with the same output> the earlier code kept
+  in the tests as the oracle of a byte-for-byte property test (quick and medium) until the next close (a speed-up was
+  agreed as built on that proof alone);
+- **a helper made public**: <when the lane exports one> every package searched for private copies; those in the lane's
+  paths moved onto it, the others named in the report for their owners (an export left copies in tests and in another
+  package);
 - **its performance representative**: <one quick case; a bound under the heavy lane for a time; an allocation case
   when it adds to a frame's path>;
 - **lazy parts awaited**: a test over a view with lazy parts awaits them before the gesture it checks;

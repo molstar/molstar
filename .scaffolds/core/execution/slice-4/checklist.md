@@ -10,4 +10,4 @@
 - [x] GATE 1: the rate measured, the fixture unchanged, the round trips (2026-12-10, on 3452b3103: the workspace's quick lane 19,321, `repr`'s medium and heavy lanes, `tsc -b`, lint, format, build, the workspace check and the scaffold checks exit 0; a heavy row over its bound only under load, passed alone at HEAD and at the parent)
 
 <!-- Last stage -->
-- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan
+- [x] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision ("All as recommended", 2026-12-10); the record; `state.md`'s closing line; the next plan (`status.md`, Next)

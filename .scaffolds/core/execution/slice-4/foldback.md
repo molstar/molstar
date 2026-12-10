@@ -92,3 +92,17 @@ Read:
    every place, needs the reader to know every place's language).
 2. **Which of B1–B4 to apply?** Each is one decision. **Recommended**: all four.
 3. **Seq\*'s private `under`** (`check-changes.ts`) onto `isUnder`, by Seq\*'s session. **Recommended**: yes.
+
+## Decided by the authors
+
+Decided by the author, 2026-12-10: merged: "All as recommended".
+
+Applied:
+- Question 1: spellings S3 as amended stands (the implied id on the tree's own nodes only; an id kind with
+  `ids: 'required'` and no data form; the printer's throw; the reader told the kinds as a set, the codec its own).
+- B1–B4 in the instance's [AGENTS.md](../../AGENTS.md) (How work happens here, item 8), for the next loop; and in the
+  method's templates, in words with no scaffold in them: B1 in `_method/design.md` (Decision), B2 and B4 in
+  `_method/brief.md` (How), B3 in `_method/loop.md` (one wide run at a time across works; the heavy lane's load noted,
+  a row failing under load run again alone). The TODO's two rate-row items removed: B3 is their rule.
+- Question 3: Seq\*'s private `under` moves onto `isUnder` in Seq\*'s own session, after this branch is merged into the
+  base; nothing in `packages/seq` changed here.
