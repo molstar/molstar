@@ -6,8 +6,8 @@
 - [x] GATE 1: (no mocks) the three drafts agreed into their designs (structure-syncing, track-groups, layouts; features rows planned)
 
 <!-- Stage 1: the lanes -->
-- [ ] **LINK** (`briefs/link.md`, strong) H1–H3: `linkHost`, `linkStructure` on it; viewer › Host link
-- [ ] **FOLD** (`briefs/fold.md`, fast) F1–F2: `section.collapsed`; core › Track groups
+- [x] **LINK** (`briefs/link-host.md`, strong) H1–H3: `linkHost`, `linkStructure` on it; viewer › Host link (`54c6b2e62`)
+- [ ] **FOLD** (`briefs/fold-section.md`, strong) F1–F2: `section.collapsed`; core › Track groups
 - [ ] **BESIDE** (`briefs/beside.md`, strong) B1–B3: `section.beside`, the window's press on the beside ring; core › Section layouts and Rings layout, viewer › Behaviors
 - [ ] GATE 2: the look (the three stories, Struct\*'s sequence panel)
 - [ ] **FIXES** `fixes.md`'s open items after GATE 2

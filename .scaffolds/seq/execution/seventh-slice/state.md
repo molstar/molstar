@@ -1,11 +1,11 @@
 # State: the seventh slice
 
 **Where it stands**: GATE 0 answered (2026-12-10: all as recommended, no mocks); GATE 1 done (`f37cd0894`: the drafts
-in structure-syncing, track-groups and layouts; the features rows planned). LINK and FOLD running.
+in structure-syncing, track-groups and layouts; the features rows planned). LINK merged (`54c6b2e62`); FOLD running.
 
-**In progress**: LINK (started 2026-12-10, `seq7/link`, strong); FOLD (started 2026-12-10, `seq7/fold`, strong).
+**In progress**: FOLD (started 2026-12-10, `seq7/fold`, strong).
 
-**Next**: LINK's and FOLD's checks, reviews and merges; BESIDE's brief after FOLD's merge.
+**Next**: FOLD's checks, review and merge; BESIDE's brief after FOLD's merge.
 
 **Blockers**: none (FOLD's field renamed `section.folded`: plan, Re-plan).
 
