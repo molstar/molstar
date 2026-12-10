@@ -7,10 +7,10 @@
 // The `window` behavior (_spec/README.md "Behaviors", Window): a window's drags and its slider, one for every window (a
 // ring's, a navigator's). The window is its section's viewport: a drag on its `body` pans it, a drag on its `start` or
 // `end` resizes it about the other end, never narrower than the floor (an inward drag on a floored window keeps it);
-// Esc during a drag puts the view back where the press found it. A press outside the window (on a ring beside its
-// follower: its band is the window's) centres the window there and drags its body from there. The pointer comes in as the display unit the
-// placement has under it (the layout's inverse: an angle on a ring), so the behavior knows no layout. As a slider:
-// commands pan it a step and grow or shrink it about its middle (the focused window's arrows and Shift+arrows), and its
+// Esc during a drag puts the view back where the press found it. A press outside the window ("The window": a ring
+// beside its follower, its band the window's) centres the window there and drags its body from there. The pointer comes
+// in as the display unit the placement has under it (the layout's inverse: an angle on a ring), so the behavior knows
+// no layout. As a slider: commands pan it a step and grow or shrink it about its middle (the focused window's arrows and Shift+arrows), and its
 // `aria-valuetext` is said when its viewport settles (a drag's end, a step), never a frame.
 
 import type { WindowPart } from '@molstar/seq-core/render';

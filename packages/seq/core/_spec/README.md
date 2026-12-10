@@ -59,8 +59,8 @@ is added in the change that builds what it describes.
   heights, Section scroll; a rings section reads it as absent, a ring having no content height; an older reader reads
   the track as having no `height`: its default sizing, EC-244's lenient rule). `0.12.0`: a section's `folded` (the
   opening state of its fold to one line; Render, Track groups, A folded section), a rings section's `beside` (`start`)
-  and `height: follower` (Render, Section layouts, Beside; `seq.lang.section.beside`, a warning, where no tracks
-  section follows the ring: stacked; an older reader stacks it, the height read as absent). A reader without groups (an older
+  and `height: follower` (Render, Section layouts, Beside; `seq.lang.section.beside`, a warning, where no tracks section
+  follows the ring: stacked; an older reader stacks it, the height read as absent). A reader without groups (an older
   minor, another renderer; EC-244) draws a group's tracks as the section's, every group open, its `summary` track left
   out: `FlattenedKinds` lists `group` with the version it came in (and `FlattenedValues` the param values,
   `height: content`), and a spec of an older `version` holding one is told so (`seq.lang.version.kind`). A spec in an
@@ -3610,6 +3610,27 @@ way, over a straight axis and a box, in every layout; a layout knows strips, ban
 - **The lay cache is bounded by the strips in view**: a layer's lay is kept per strip by its first display unit (tracks
   without blocks: by the layer's key alone), and a strip that leaves the view lets its lays go.
 
+#### Beside
+
+- **A ring beside the linear section it leads** (`section.beside: 'start'`, B1; `render/layout/rings-beside.ts`, its
+  door `render/beside-hooks.ts`): a rings section whose window a tracks section follows (the first in the view that
+  follows it, which takes one ring) is laid out at the start of that follower's band (its left), its diameter the
+  follower's tracks' height (`height: 'follower'`, or absent: their heights, paddings and the gaps between them as
+  sized; a px `height` as given; at most `rings.maxDiameter`), centred on the follower's wells. The follower's label
+  column, its header lines, its menu, its hits and its data box move right by the diameter and a gap of 4 px (fixed: the
+  ring apart from the column): its render config's `inset` grown by that much over a page as much wider, so its right
+  edge is the view's (`besideConfig`, kept by the base and the shift: a warm frame makes none); its axis spans the data
+  box left.
+- **The stacking skips it**: the ring adds no row and no section gap; it is laid out right after its follower (the
+  layout's `sections` in that order, `SectionLayout.beside` set), its record its square in the follower's band. A
+  section that reads its point by `y` alone reads the follower there; `sectionAtPoint(layout, x, y)` reads the ring in
+  its square (the viewer's input).
+- **No title or labels** unless the section sets them (`center`, `labels`: absent, `none`; labels set go round the ring
+  past its square). Where nothing follows the ring, or it is no rings section, it is stacked (`seq.lang.section.beside`,
+  a warning). Why: a host shows a genome's ring and the region it looks at in one short band; a ring above the tracks is
+  a second row of height. **Lazy**: the plan, placement, window and hit load the first time a spec holds a section with
+  `beside` (`withViewKind`), a model waiting for them; a view without one pays nothing.
+
 ### Section scroll
 
 - **A section scrolls past its cap, whatever its layout** (`layout/strips.ts` `capScroll`, the tracks and blocks
@@ -4006,6 +4027,18 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
 - `at` is `atan2` and the radius through the warp's inverse (a label before the rings; the rim `window` while active;
   the hole and outside `empty`; between blocks `gap`); `offsetAt` the nearest block's edge in a gap; both monotone in
   angle from the origin. Held by property tests over rotations.
+
+#### Beside
+
+- **The rings layout's placement and hit-testing, offset into the follower's band** (B3; `BesideRingsLayout`): the
+  ring's own `place` with its centre at its square's (`at`, `blockAt`, `offsetAt` and the warp unchanged: an angle and a
+  radius from that centre), its box the square, its strips' tops and heights the square's. Its outer circle is the
+  square's (no rim outside it, no margin).
+- **Its window is an arc over the rings' band** (B2's look): the shared window's body in `seq-window` (the accent) and
+  grips at its ends, across the rings' depth (idle a quiet outline); hit over the band: its `start`, `end` and `body`
+  parts on the arc (its grips across the origin from either side), the rest of the band `outside` (the viewer's press
+  centres the window there), the hole and past the outer circle nothing. A beside ring's data is never hit: selection is
+  the follower's.
 
 ### Blocks
 
