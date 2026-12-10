@@ -29,6 +29,7 @@ import {
   type AddressAtom,
   address,
   isAddressAtom,
+  isUnder,
   isNode,
   type Node,
   revisionOf,
@@ -439,26 +440,25 @@ class Oracle {
     const r = applyPatch(root, { ops: [x] }, { allowDangling: true, allowRebind: true });
     if (!r.ok) return skip();
     // the names follow a move and are gone with a remove
-    const under = (a: readonly string[], b: readonly string[]) => b.length <= a.length && b.every((s, i) => a[i] === s);
     for (const [k, v] of exposes) {
-      if (x.op === 'remove' && under(v, x.at)) exposes.delete(k);
-      if (x.op === 'move' && under(v, x.at))
+      if (x.op === 'remove' && isUnder(v, x.at)) exposes.delete(k);
+      if (x.op === 'move' && isUnder(v, x.at))
         exposes.set(k, [...x.parent, x.rename ?? x.at[x.at.length - 1], ...v.slice(x.at.length)]);
     }
     // a nested instance's names: gone or moved with it, and its names' nodes inside it as the instance's own
     for (const [base, ex] of [...nested]) {
       const b = base.split('/');
-      if (x.op === 'remove' && under(b, x.at)) nested.delete(base);
-      else if (x.op === 'move' && under(b, x.at)) {
+      if (x.op === 'remove' && isUnder(b, x.at)) nested.delete(base);
+      else if (x.op === 'move' && isUnder(b, x.at)) {
         nested.delete(base);
         nested.set([...x.parent, x.rename ?? x.at[x.at.length - 1], ...b.slice(x.at.length)].join('/'), ex);
       } else
         for (const [k, v] of ex) {
           const full = [...b, ...v];
-          if (x.op === 'remove' && under(full, x.at)) ex.delete(k);
-          if (x.op === 'move' && under(full, x.at)) {
+          if (x.op === 'remove' && isUnder(full, x.at)) ex.delete(k);
+          if (x.op === 'move' && isUnder(full, x.at)) {
             const moved = [...x.parent, x.rename ?? x.at[x.at.length - 1], ...full.slice(x.at.length)];
-            if (under(moved, b)) ex.set(k, moved.slice(b.length));
+            if (isUnder(moved, b)) ex.set(k, moved.slice(b.length));
             else ex.delete(k);
           }
         }

@@ -8,9 +8,10 @@
   the word reads as a quantity of unit `/h`, where it read as a symbol (`1/2` and `94/` stay symbols); the printer
   writes it back bare. The JSON, MessagePack and CBOR codecs accept such a unit in a tagged quantity.
 - `@molstar/core/repr/schema`: `KindSpec.idIsHead`, a section's id implied by its head: the S-expression printer
-  writes `(cell …)` for a node of kind `cell` whose id is `cell` (in the printer's language; any other id prints), and
-  a reader told the kinds (`ReadOptions.idIsHead`, from `idIsHeadOf`; `sexprCodec({ language })` tells its own) gives
-  such a node its head as its id when none is written. `checkLanguage` takes it on a kind that is an id, with
+  writes `(cell …)` for a node of kind `cell` whose id is `cell` (on the tree's own nodes, the root and its children
+  down; any other id prints, and a node held as a value writes its id), and a reader told the kinds
+  (`ReadOptions.idIsHead`, from `idIsHeadOf`; `sexprCodec({ language })` tells its own) gives such a node its head as
+  its id when none is written. `checkLanguage` takes it on a kind that is an id, with
   `ids: 'required'`, and no data form. Additive: a language that declares none prints and reads as before.
 - `@molstar/core/repr/tree`: `isUnder(a, prefix)`, whether an address is at or below another, exported.
 

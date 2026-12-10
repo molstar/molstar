@@ -87,11 +87,6 @@ interface Printing {
   readonly order: KeyOrder;
   /** The languages slots name, the printer's own included; none without a language. */
   readonly resolve: (id: string) => Language | undefined;
-  /**
-   * The printer's own language, whose `idIsHead` kinds leave an id equal to their head unwritten; a slot's language's
-   * never do, since a codec's reader is told its own language's kinds only (_spec/codecs.md "Codecs", An implied id).
-   */
-  readonly implied?: Language;
 }
 
 /**
@@ -101,7 +96,7 @@ interface Printing {
  * copies would. A column or an address atom prints plain by the type of its place too (`plainAt`, Codecs, Where a
  * column is plain and where tagged): one object at a declared place and at an untyped one prints plain and tagged.
  */
-function printer({ head, atoms, which, oneLine, order, resolve, implied }: Printing) {
+function printer({ head, atoms, which, oneLine, order, resolve }: Printing) {
   const atom = (v: Atom) => printAddressAtom(v, atoms);
   /** Remarks as parts: a `;` run, or a form `(@type "text" :key value … :$at anchor)`. */
   const remarkParts = (printed: readonly Printed[] | undefined): [null, Doc][] =>
@@ -121,15 +116,19 @@ function printer({ head, atoms, which, oneLine, order, resolve, implied }: Print
     if (at.where) parts.push(['where', JSON.stringify(at.where)]);
     return { open: '(', parts };
   }
-  /** A node, in `lang` when its place says (a child its parent's; a slot's node the slot's language). */
-  function nodeDoc(node: Node, lang?: Language): Doc {
+  /**
+   * A node, in `lang` when its place says (a child its parent's; a slot's node the slot's language); `spine` on the
+   * tree's own nodes (the root and its children down), the only place an id is left implied.
+   */
+  function nodeDoc(node: Node, lang?: Language, spine = false): Doc {
     assertPrintable(node);
     const spec = lang ? own(lang.kinds, node.kind) : undefined;
     const placed: Placed | undefined = placeRemarks(node, which);
     const parts: [string | null, Doc][] = [];
-    // an id is read as a string in both dialects; one the printer's language leaves implied by the head is not
-    // written (_spec/codecs.md "Codecs", An implied id), and a node of that kind with none has no spelling
-    const impliedId = !!spec?.idIsHead && lang === implied;
+    // an id is read as a string in both dialects; one the printer's language leaves implied by the head is not written
+    // on the tree's own nodes, and such a node with none has no spelling there (_spec/codecs.md "Codecs", An implied
+    // id); a node held as a value (a slot's, custom data's, a remark's) writes its id, and its reader gives none
+    const impliedId = spine && !!spec?.idIsHead;
     if (impliedId && node.id === undefined)
       throw new Error(`A node of kind ${node.kind}, whose id is its head, has no id: it would read back with one`);
     if (node.id !== undefined && !(impliedId && node.id === node.kind)) parts.push([null, printAddressAtom(node.id)]);
@@ -161,7 +160,7 @@ function printer({ head, atoms, which, oneLine, order, resolve, implied }: Print
       parts.push([CustomKey, { open: '(', parts: inner }]);
     }
     // an extension kind's children are still the language's
-    for (const child of node.children ?? []) parts.push([null, nodeDoc(child, lang)]);
+    for (const child of node.children ?? []) parts.push([null, nodeDoc(child, lang, spine)]);
     for (let i = lead; i < args.length; i++) arg(i);
     parts.push(...remarkParts(placed?.tail));
     const form: Doc = { open: '(', head: node.kind, parts };
@@ -365,7 +364,6 @@ function printing(options: PrintOptions, oneLine = false): Printing {
     which: options.remarks ?? true,
     oneLine,
     order: options.order ?? 'held',
-    implied: language,
     // a use's override patch language (`<id>.override`) with no registration, as normalization resolves it
     resolve: (id) => slotLanguage(id, language, languages),
   };
@@ -373,7 +371,7 @@ function printing(options: PrintOptions, oneLine = false): Printing {
 
 /** The tree's printing: `parseSexpr(printSexpr(x))` is `x` once normalized, unless a column was elided. */
 export function printSexpr(node: Node, options: PrintOptions = {}): string {
-  return layout(printer(printing(options)).nodeDoc(node, options.language), 0);
+  return layout(printer(printing(options)).nodeDoc(node, options.language, true), 0);
 }
 
 /**
@@ -393,5 +391,5 @@ export function printForm(
 
 /** The tree's printing on one line, however long: its comments as `(@comment "text")` forms. */
 export function printSexprLine(node: Node, options: PrintOptions = {}): string {
-  return flat(printer(printing(options, true)).nodeDoc(node, options.language));
+  return flat(printer(printing(options, true)).nodeDoc(node, options.language, true));
 }

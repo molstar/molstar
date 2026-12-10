@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { checkLanguage, defineLanguage, idIsHeadOf, type KindSpec, type Language } from '../../../schema/index.js';
 import { hashNode, hashRemarks, type Node } from '../../../tree/index.js';
 import { parseSexpr, printSexpr, sexprCodec } from '../index.js';
+import { printSexprLine } from '../print.js';
 
 const doc = 'A kind.';
 
@@ -25,20 +26,25 @@ const Sections = defineLanguage({
     model: {
       doc,
       parents: [],
-      params: { inner: { type: 'node', language: 'inner', doc: 'A node of another language.' } },
+      params: {
+        inner: { type: 'node', language: 'inner', doc: 'A node of another language.' },
+        self: { type: 'node', language: 'sections', doc: 'A node of this language.' },
+        many: { type: 'list', of: { type: 'node', language: 'sections' }, doc: 'Nodes of this language.' },
+        anyp: { type: 'any', doc: 'Anything.' },
+      },
     },
     cell: { doc, parents: ['model'], ids: 'required', idIsHead: true, params: { size: { type: 'number', doc } } },
     part: { doc, parents: ['cell', 'model'] },
   },
 });
 
-/** A language a slot names, with its own implied kind (written in a slot: only the printer's language implies ids). */
+/** A language a slot names, with its own implied kind, and a `cell` of its own whose id is optional. */
 const Inner = defineLanguage({
   id: 'inner',
   version: '1.0.0',
   root: 'box',
   doc: 'A slot language.',
-  kinds: { box: { doc, parents: [], ids: 'required', idIsHead: true } },
+  kinds: { box: { doc, parents: [], ids: 'required', idIsHead: true }, cell: { doc, parents: ['box'] } },
 });
 
 const languages = (id: string) => (id === 'inner' ? Inner : id === 'sections' ? Sections : undefined);
@@ -67,7 +73,7 @@ describe('repr/codecs/sexpr: an implied id', () => {
     expect(text).toContain('(cell other (part cell))');
     // a kind without the rule writes its id even when it is the head
     expect(text).toContain('(part part)');
-    // a slot's node writes its id: the printer's language only leaves ids implied, the kinds a codec's reader is told
+    // a node held as a value writes its id: only the tree's own nodes leave it implied
     expect(text).toContain(':inner (box box)');
   });
 
@@ -116,6 +122,65 @@ describe('repr/codecs/sexpr: an implied id', () => {
         expect(back.issues).toEqual([]);
         same(Tree, back.node!);
       }
+  });
+
+  it('leaves a node held as a value as it is: its id written, none given where none is written', () => {
+    const held: Node = {
+      kind: 'model',
+      id: 'm',
+      params: {
+        self: { kind: 'cell', id: 'cell' },
+        many: [{ kind: 'cell' }, { kind: 'cell', id: 'cell' }, { kind: 'cell', id: 'x' }],
+        anyp: { kind: 'cell' },
+        inner: { kind: 'box', id: 'box', children: [{ kind: 'cell' }] },
+      },
+      custom: { x: { kind: 'cell' }, y: { kind: 'cell', id: 'cell', children: [{ kind: 'cell' }] } },
+      remarks: [{ type: 'note', text: 'r', data: { n: { kind: 'cell' } }, at: 'tail' }],
+    };
+    for (const stored of [false, true])
+      for (const atoms of ['strings', 'typed'] as const) {
+        const codec = sexprCodec({ language: Sections, languages, stored, atoms });
+        const text = codec.encode(held);
+        expect(text).toContain(':self (cell cell)');
+        const back = codec.decode(text);
+        expect(back.issues).toEqual([]);
+        expect(hashNode(back.node!)).toBe(hashNode(held));
+        if (stored) expect(hashRemarks(back.node!)).toBe(hashRemarks(held));
+      }
+    // the reader alike, given the kinds of both languages
+    const all = idIsHeadOf([Sections, Inner]);
+    expect(parseSexpr('(model m :anyp (cell) :$custom (:x (cell)))', { idIsHead: all }).node).toEqual({
+      kind: 'model',
+      id: 'm',
+      params: { anyp: { kind: 'cell' } },
+      custom: { x: { kind: 'cell' } },
+    });
+  });
+
+  it('keeps remarks where they were, around an implied id, in both printings and on one line', () => {
+    const remarked: Node = {
+      kind: 'model',
+      id: 'm',
+      children: [
+        {
+          kind: 'cell',
+          id: 'cell',
+          params: { size: 1 },
+          remarks: [
+            { type: 'comment', text: 'the head', at: 'head' },
+            { type: 'comment', text: 'its size', at: { key: 'size' } },
+            { type: 'note', text: 'last', at: 'tail' },
+          ],
+        },
+      ],
+    };
+    const codec = sexprCodec({ language: Sections, stored: true });
+    const text = codec.encode(remarked);
+    expect(text).not.toContain('(cell cell');
+    same(remarked, codec.decode(text).node!);
+    const line = printSexprLine(remarked, { language: Sections });
+    expect(line).not.toContain('(cell cell');
+    same(remarked, parseSexpr(line, { idIsHead, remarks: true }).node!);
   });
 
   it('refuses to print a node of an idIsHead kind with no id: it would read back with one', () => {

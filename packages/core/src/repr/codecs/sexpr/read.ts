@@ -302,7 +302,7 @@ export function parseSexpr(text: string, options: ReadOptions = {}): Decoded {
   }
   const data = headsOf(options);
   const remarks = (xs: SNode[]) => withRemarks(xs, [], issues, data, () => {});
-  const node = toNode(forms[0], [], issues, data, remarks(head), remarks(tail));
+  const node = toNode(forms[0], [], issues, data, remarks(head), remarks(tail), true);
   return issues.length ? { issues } : { node, issues };
 }
 
@@ -435,6 +435,8 @@ function toNode(
   data: DataForms,
   head: readonly Pending[] = [],
   tail: readonly Pending[] = [],
+  /** The tree's own nodes, the root and its children down: where an id may be implied, never in a value. */
+  spine = false,
 ): Node {
   const [kindForm, ...items] = s.items;
   if (kindForm?.t !== 'atom' || !kindForm.word) {
@@ -516,8 +518,8 @@ function toNode(
       issues.push(issue('repr.tree.node.id', 'Not an id', at.start, [...path, 'id'], IdHint));
     else node.id = id;
     k = 1;
-  } else if (data.idIsHead.has(kind) && IdWord.test(kind)) {
-    // an implied id: the head read back as the id (_spec/codecs.md "Codecs", An implied id)
+  } else if (spine && data.idIsHead.has(kind) && IdWord.test(kind)) {
+    // an implied id: the head read back as the id, on the tree's own nodes only (_spec/codecs.md "Codecs", An implied id)
     node.id = kind;
   }
   const params = pairs(
@@ -531,7 +533,7 @@ function toNode(
         // a remark that says its anchor is this node's, never the child's head
         for (const r of before) if (r.at) place(r, r.at);
         const head = before.filter((r) => !r.at);
-        node.children.push(toNode(child, [...path, 'children', node.children.length], issues, data, head));
+        node.children.push(toNode(child, [...path, 'children', node.children.length], issues, data, head, [], spine));
       } else {
         for (const r of before) place(r, 'tail');
         issues.push(

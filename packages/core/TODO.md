@@ -61,3 +61,6 @@ The decisions still open. One entry each, with a pointer; an entry leaves when i
   borrowed-column mark, so the view is never written.
 - **The heavy S-expression read row's bound under load**: it ran 916–1225 ms against 900 under another process.
 - **`def/expand.ts` under 800 lines** (834).
+- **A kind that reads as a literal** (`true`, `false`, `nan`, `nil`) passes `KindPattern`, but a child form headed by it
+  is read as a literal head and refused (`repr.codec.sexpr.shape`); `checkLanguage` could refuse such a kind.
+- **The readers' rate rows under load**: `readForms`' typed row (460 ms bound) ran 474–554 ms at a load of 10–14.
