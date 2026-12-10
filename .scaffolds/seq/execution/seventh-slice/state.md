@@ -3,7 +3,7 @@
 **Where it stands**: GATE 0 and GATE 1 done; LINK (`54c6b2e62`) and FOLD (`bec552d99`) merged; BESIDE merged, then cut
 and reverted at the author's look (`f6e08ce05`, `27e7ec481`: two views, the application's layout and link; plan,
 Re-plan); the shared base (core slice-4) merged (`03b508108`) and `under` moved onto core's `isUnder`
-(`508a5e6f1`). GATE 2 passed.
+(`508a5e6f1`). GATE 2 passed; FIXES, the novice pass and the measurements done; `foldback.md` drafted.
 
 **In progress**: none.
 
@@ -17,6 +17,7 @@ two ranges, no echo), Folded sections (the chevron opens, the menu's Fold folds)
 met; headless 1,072.0, default 1,737.2, minimal 1,261.9, reading 336.8 kB); the folded line's height is `section.line`;
 `input.ts` split (its geometry in `input-geometry.ts`); `section.folded` kept. BESIDE cut at the look.
 
-**Next**: FIXES (`fixes.md`), the novice pass, the measurements, FINALIZE.
+**Next**: the author's word on `foldback.md` (B1–B5, the open section's name); then FINALIZE: reconcile, the record,
+the next plan.
 
 **Blockers**: none.
