@@ -4225,10 +4225,10 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
   takes no room: height 0, no gap before it, no line (even under `always`), no rail; what lies below moves up by what
   the section had.
 - **The section's line** (`section.header`: `auto` when a section entry gives it a slot (a state or a menu-only entry
-  never draws one), `always`, `none`): `header.sectionPx` high above its first track, the tracks moved down by it
-  (`SectionLayout.header`). Why `auto`: no line that says nothing, and a hidden track never adds one (the author,
-  2026-11-21: hiding must not move the UI; the application lists and restores hidden tracks, viewer _spec "Hidden
-  tracks").
+  never draws one) or a reader can fold it (Track groups, A folded section: the open header line), `always`, `none`):
+  `header.sectionPx` high above its first track, the tracks moved down by it (`SectionLayout.header`). Why `auto`: no
+  line that says nothing, and a hidden track never adds one (the author, 2026-11-21: hiding must not move the UI; the
+  application lists and restores hidden tracks, viewer _spec "Hidden tracks").
 - **Drawn**: the states in the labels pass (always: facts about the picture; a stack of blocks draws them once, on a
   track's first row, where they are hit), the actions in the tip pass over a backdrop of the label column's background
   (`msui-bg`: the column has no well) covering the label's tail (the label never moves; where the backdrop cuts the
@@ -4317,6 +4317,15 @@ opens the one being worked in, the section keeping its scroll and history (a hos
   other stack with no `sectionGap` (two lines `2 × 24` px); next to an open section the gap stands.
 - **Hit**: the chevron `section-fold` (its section's address in `layer`), the rest of the header `section-header` (its
   menu, the header cursor's keys), past it the band's items as a folded group's summary marks; made once a layout.
+- **The open header line**: a tracks or text section a reader can fold (the view holds a section folded to its line, or
+  its own `folded` is set, `false` too) draws its section header line whatever `section.header` says (`none` still
+  wins): at its start the chevron ▾ (chrome: a figure draws none, its hit none) and the section's name, the states
+  beside it leaving both whole, its states and slots as any section's (`SectionHeaderLine.fold`). The chevron hits as
+  `section-fold`, the rest of the line `section-header`. Part of the section's key (`SectionCache.foldable`): a fold
+  elsewhere draws or drops it. Why: two open sections among folded lines read alike ("Domains", "Domains") with no name
+  and nothing that folds them back but the menu. Not in the groups chunk: `folded: false` alone draws it.
+- **One name** (`sectionName`): the system's name, else the section's id; the folded line, the open header line and
+  every word about the section (the viewer's header facts, the fold's message) say it.
 - **Elsewhere**: a `rings` or `grid` section, or one of blocks, has no line form: drawn open, said once
   (`seq.render.section.fold`, info). Kept across layouts as a group's folding (by the resolved section): a warm frame
   and a hover redraw allocate nothing (`_test/groups.quick.ts`).

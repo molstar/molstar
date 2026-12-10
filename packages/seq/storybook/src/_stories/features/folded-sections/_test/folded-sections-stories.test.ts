@@ -11,7 +11,7 @@ import { FoldedBandConfig, FoldedSectionsView } from '../view.js';
 
 // Features › Folded sections, headless on a fake clock, composed as its story composes it (the view, the band's
 // config): the band of 92 px holding two lines and the open section under its header line, a fold and an opening by the commands the menu
-// and the chevron run, and the export drawing the lines without chevrons. The layout's own tests are
+// and the chevron run, and the export drawing the lines and the header line without chevrons. The layout's own tests are
 // `core/src/render/_test/section-line.test.ts`; the viewer's `viewer/src/_test/section-fold.test.ts`.
 
 let viewer: SeqViewer | undefined;
@@ -43,6 +43,9 @@ describe('Features › Folded sections', () => {
       ['gamma', 68, 24, 'Gamma'],
     ]);
     expect(v.frame!.layout.height).toBe(92);
+    // Beta open under its header line: ▾ and its name, the one its folded line would show
+    const beta = v.frame!.layout.sections[1];
+    expect(beta.header?.fold).toMatchObject({ chevron: true, name: 'Beta' });
     const alpha = v.frame!.layout.sections[0];
     // its line: the domains in one lane under the header
     expect(alpha.tracks.map((t) => t.track.layers.map((l) => l.params.lanes))).toEqual([['one']]);
@@ -65,5 +68,8 @@ describe('Features › Folded sections', () => {
     expect(svg).toContain('Alpha');
     expect(svg).toContain('Gamma');
     expect(svg).not.toContain('▸');
+    // Beta's header line: its name, no ▾
+    expect(svg).toContain('>Beta<');
+    expect(svg).not.toContain('▾');
   });
 });

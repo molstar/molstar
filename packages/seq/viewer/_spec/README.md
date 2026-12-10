@@ -1297,9 +1297,10 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   `section.fold { section, folded? }` (session, a hand's move; `folded` absent: the other of what it is; "Already so"
   when it is) folds a tracks or text section with no blocks to its line or opens it (else "No section to fold there"),
   its `when` eager, its run the body's after render's groups chunk (`loadGroups`: a spec with no group and no `folded`
-  has loaded neither), its new state said ("section first, folded"). A click on a folded section's chevron
-  (`section-fold`) runs its bound command (`section.fold`, `folded: false`), never a selection's; the section's menu has
-  Fold, Open on a folded one (`seq:fold`, `HeaderFacts.fold`, a tracks or text section's own header).
+  has loaded neither), its new state said by the section's name, the one its line shows (core's `sectionName`: "section
+  Alpha, folded"). A click on a section's chevron (`section-fold`: a folded line's ▸, an open header line's ▾) runs its
+  bound command (`section.fold`, `folded` the other of what it is: the ▸ opens, the ▾ folds), never a selection's; the
+  section's menu has Fold, Open on a folded one (`seq:fold`, `HeaderFacts.fold`, a tracks or text section's own header).
   `layer.lanes { address, lanes }` sets a ranges layer's `lanes` (`one`: `set`; `packed`: `unset`), one patch: the
   figure's look is the spec's, the fold the session's. Why a behavior beside `headers`: the commands stand without the
   headers' parts (a host's own header, a key).
@@ -1576,12 +1577,13 @@ rows' commands) reads the last frame's rows layers through the behavior context'
     the section's `seq:hidden-tracks` (menu only, "Show hidden ▸": a flyout of each hidden track, then "Show all",
     `track.show` of every hidden track in one patch), the section's `seq:reverse` and `seq:collapse`. `seq:pending` is
     not built (the TODO).
-  - **`HeaderFacts`**: plain data from the resolved view, the spec and the last layout (the address, label, section,
-    system, linear, the section's track ids, the track's layers with type, label, hidden, filtered rows, color and
-    fitting schemes, the hidden tracks, the element, and the viewer whose header it is: an entry is one object shared by
-    every viewer composed with it, so it reads what that viewer shows, never module state). Entries' functions are pure
-    over them, run once a layout a shown header (`partsOf`, the frame's `headers`, a new function when the entries
-    change: a new layout) and when a menu opens.
+  - **`HeaderFacts`**: plain data from the resolved view, the spec and the last layout (the address, label (a section's
+    its name, core's `sectionName`, the one its line shows: never its id), section, system, linear, the section's track
+    ids, the track's layers with type, label, hidden, filtered rows, color and fitting schemes, the hidden tracks, the
+    element, and the viewer whose header it is: an entry is one object shared by every viewer composed with it, so it
+    reads what that viewer shows, never module state). Entries' functions are pure over them, run once a layout a shown
+    header (`partsOf`, the frame's `headers`, a new function when the entries change: a new layout) and when a menu
+    opens.
   - **Shown or enabled**: an entry's `when` decides whether it shows, its command's `when` whether it runs (a disabled
     item muted, its reason its `why`). An action with `items` opens them (its slot opens the menu at it); a state's
     click runs it, its secondary click lists its items, then itself (the `hiddenChip: menu` param: the click lists
