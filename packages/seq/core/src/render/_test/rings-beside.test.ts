@@ -14,7 +14,16 @@ import type { Node } from '@molstar/core/repr/tree';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadGenome } from '@molstar/seq-core/resolve';
-import { type Frame, hitView, loadBeside, Passes, PlacePoint, type RingPlacement, recordDrawLists } from '../index.js';
+import {
+  type Frame,
+  hitView,
+  loadBeside,
+  loadGroups,
+  Passes,
+  PlacePoint,
+  type RingPlacement,
+  recordDrawLists,
+} from '../index.js';
 import { besideRim } from '../layout/rings-beside.js';
 import { renderSvg } from '../render-svg.js';
 import { settle } from './helpers.js';
@@ -209,6 +218,25 @@ describe('a ring beside its follower is drawn inside the follower’s band', () 
     expect(band.bottom - band.top).toBeGreaterThan(40);
     expect(canvas.length).toBeGreaterThan(100);
     expect(svg.length).toBeGreaterThan(100);
+    for (const y of [...canvas, ...svg]) {
+      expect(y).toBeGreaterThanOrEqual(band.top - 0.5);
+      expect(y).toBeLessThanOrEqual(band.bottom + 0.5);
+    }
+  });
+
+  it('a follower folded to its line: the ring its line’s height, inside it', async () => {
+    const spec = besideSpec();
+    const view = spec.children!.find((c) => c.kind === 'views')!.children![0];
+    const d = view.children!.find((c) => c.id === 'detail')! as { params?: Node['params'] };
+    d.params = { ...d.params, folded: true };
+    await loadGroups();
+    const { band, canvas, svg, f } = await ringPoints(spec, 400, Viewports);
+    const detail = sectionOf(f, '/views/v/detail');
+    expect(detail.line).toBeDefined();
+    const p = sectionOf(f, Ring).placement as RingPlacement;
+    expect(p.box.height).toBe(detail.height);
+    expect(p.box.y).toBe(detail.y);
+    expect(canvas.length).toBeGreaterThan(10);
     for (const y of [...canvas, ...svg]) {
       expect(y).toBeGreaterThanOrEqual(band.top - 0.5);
       expect(y).toBeLessThanOrEqual(band.bottom + 0.5);
