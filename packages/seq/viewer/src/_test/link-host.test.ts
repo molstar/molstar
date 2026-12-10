@@ -14,6 +14,9 @@ import type { Node } from '@molstar/core/repr/tree';
 import { seqToValue } from '@molstar/seq-core/data';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { type Location, location, locationsEqual } from '@molstar/seq-core/query';
+import { linkHost as headlessLinkHost, linkStructure as headlessLinkStructure } from '@molstar/seq-viewer/headless';
+import { linkHost as entryLinkHost } from '@molstar/seq-viewer/link-host';
+import { linkStructure } from '@molstar/seq-viewer/link-structure';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { type HostMap, type HostSide, type LinkHostOptions, linkHost, type SyncLimits } from '../link-host.js';
@@ -162,6 +165,14 @@ const hoverX = (v: SeqViewer, position: number) => v.hover.set({ section: XSecti
 const onX = (...ranges: number[]) => location({ parts: [{ system: X, ranges }] });
 const select = (v: SeqViewer, loc: Location) =>
   v.selection.set({ elements: v.selection.value.value.elements, location: loc, shown: loc });
+
+describe('the entries', () => {
+  it('linkHost is its own entry and the headless entry’s, beside linkStructure', () => {
+    expect(entryLinkHost).toBe(linkHost);
+    expect(headlessLinkHost).toBe(linkHost);
+    expect(headlessLinkStructure).toBe(linkStructure);
+  });
+});
 
 describe('linkHost over a fake host’s items', () => {
   it('hover out: one Location to two items; the same items again (a new array) send nothing; none is null', async () => {
