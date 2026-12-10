@@ -197,6 +197,16 @@ nothing and tells nothing. Beside `models/view.ts` (the moves and the publish): 
   or a reveal of items only folded groups' tracks draw (`foldedHolding`: none drawn by a track open, an authored summary
   track standing for its group) opens those groups inside its own jump; a selection or a highlight opens nothing (their
   marks show in the summary).
+- **A section's fold** (`view-folds.ts`, `ViewSectionFolds`; `sectionFolds`, `isSectionFolded(section)`,
+  `setSectionFolded(section, folded)`): each section folded to its line (core's "Render", Track groups, A folded
+  section) or opened by the reader, session state as a group's: absent, its `folded` (the opening state);
+  `setSectionFolded(section, undefined)` drops the session's. Published in its viewport (`Viewport.folded`, a follower's
+  entry too: the frame reads its fold, its window its leader's), kept by a step of the history
+  (`Snapshot.sectionFolds`); a setter is a hand's move. A new resolved view whose section's `folded` changed (a patch,
+  an undo), or that lost the section, drops the session's fold of it; other edits keep it. Why session: the host owns no
+  part of it, and a reader opens and folds as often as they scroll. **Its lit item** (`section-lit.ts`): the hover
+  card's title of the item hovered, else of the item the selection was made on (a selection changed otherwise drops it),
+  given to the frame (`FrameInput.lit`) for each folded section on that item's system, one record while the words hold.
 - **History** (`jump`, `back`, `forward`, `history`): a jump (a focus, a fit, a reveal, a bookmark's or a link's move,
   the cursor's Enter) runs through `jump(move)`, which pushes the viewports it left (every group's range, a detached
   follower's among them) when it moved the view, and drops the steps forward; `same` when the view already showed it,
@@ -1283,9 +1293,14 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   renamed (one gone and one new in a section, one edit) keeps its fold; other edits keep it. A folded group's summary
   mark is its member's item (hit, hover, selection), its card naming the member ("R248Q, in ClinVar"). A click on a
   group's header (`group-header`) runs its bound command (`groups.toggle`), never a selection's.
-  `layer.lanes { address, lanes }` sets a ranges layer's `lanes` (`one`: `set`; `packed`: `unset`), one patch: the
-  figure's look is the spec's, the fold the session's. Why a behavior beside `headers`: the commands stand without the
-  headers' parts (a host's own header, a key).
+  `section.fold { section, folded? }` (session, a hand's move; `folded` absent: the other of what it is; "Already so"
+  when it is) folds a tracks or text section with no blocks to its line or opens it (else "No section to fold there"),
+  its run loading render's groups chunk first (`loadGroups`: a spec with no group and no `folded` has not), its new
+  state said ("section first, folded"). A click on a folded section's chevron (`section-fold`) runs its bound command
+  (`section.fold`, `folded: false`), never a selection's; the section's menu has Fold, Open on a folded one (`seq:fold`,
+  `HeaderFacts.fold`, a tracks or text section's own header). `layer.lanes { address, lanes }` sets a ranges layer's
+  `lanes` (`one`: `set`; `packed`: `unset`), one patch: the figure's look is the spec's, the fold the session's. Why a
+  behavior beside `headers`: the commands stand without the headers' parts (a host's own header, a key).
 
 - **A section of blocks on several systems** (its axis on no system): a hit names its `block`, and its positions are
   read on that block's axis from its `offset`: a drag-select stays in the block it began on (clamped at its ends), a
@@ -1370,7 +1385,9 @@ rows' commands) reads the last frame's rows layers through the behavior context'
 - **Groups at the header cursor** (`header-cursor.ts`): a group's header is a stop between the section's line and its
   tracks' (`headersOf` reads the layout's `groups`; a folded group one stop, its bands skipped); Space there runs
   `groups.toggle` (on a track's header it does nothing: no conflict); Enter opens the menu as on a track's header. A
-  cursor on a track's header whose group folds moves to the group's header.
+  cursor on a track's header whose group folds moves to the group's header. A section folded to its line is one stop,
+  its line (`cursor.prev` at its first position goes onto it); Enter there opens the section (`section.fold`), the focus
+  kept on the view.
 - `cursor`: the keyboard cursor's commands, on the cursor's section (else the context's, else the first; the first key
   places the cursor at the section's first position shown): `cursor.prev`, `cursor.next` (a cell in display order,
   whatever the direction, clamped to the axis, across breaks: a step over one says what it crossed, "crossed a break,

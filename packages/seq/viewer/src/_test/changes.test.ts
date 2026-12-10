@@ -118,6 +118,8 @@ function look(v: SeqViewer) {
       v.view.band(RowsTrack)?.folds,
       // the folded track groups (session state)
       v.view.groupFolds.value,
+      // the sections folded to their line (session state)
+      v.view.sectionFolds.value,
       // a narrow frame's tree opened by the reader (session state)
       v.view.band(RowsTrack)?.tree,
     ],
@@ -288,6 +290,7 @@ const Cases: Record<string, { ctx: unknown; before?: (v: SeqViewer) => unknown }
   },
   'clades.keep': { ctx: { track: RowsTrack } },
   'groups.toggle': { ctx: { address: '/views/main/below/g' } },
+  'section.fold': { ctx: { section: Protein } },
   'layer.lanes': { ctx: { address: `${DomainsTrack}/d`, lanes: 'one' } },
   'groups.collapseAll': { ctx: { section: '/views/main/below' } },
   'groups.expandAll': {

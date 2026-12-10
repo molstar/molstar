@@ -6,6 +6,7 @@
 
 import { validRowsZoom } from './config.js';
 import { clampSectionTops } from './section-scroll.js';
+import { SectionLit } from './section-lit.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Issue } from '@molstar/core/repr/tree';
 import { type Frame, type FrameInput, type Placement, Renderer } from '@molstar/seq-core/render';
@@ -37,6 +38,7 @@ export class ViewerFrame {
   private _contentHeight = 0;
   private readonly _size = { width: 0, height: 0 };
   private readonly _input = { size: this._size } as Mutable<FrameInput>;
+  private _lit: SectionLit | undefined;
   /** Bumped after every frame drawn: a navigator redraws over it. */
   private readonly _drawn = new State(0);
   readonly drawn: ReadonlyState<number> = this._drawn.asReadonly;
@@ -163,6 +165,10 @@ export class ViewerFrame {
     input.settled = this.clock.quiet && store.store.settled.value;
     input.emphasis = this.emphasis.emphasis;
     input.cvdSafe = viewer.legends.cvdSafe.value;
+    // a folded section's lit item (core's "Render", Track groups, A folded section): its words, one record while they hold
+    const lit = (this._lit ??= new SectionLit(viewer)).of(resolved);
+    if (lit) input.lit = lit;
+    else delete input.lit;
     // the host's text options (`setFillHeight`, `setTextDensity`)
     if (viewer.fillHeight === undefined) delete input.fillHeight;
     else input.fillHeight = viewer.fillHeight;

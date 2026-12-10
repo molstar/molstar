@@ -118,6 +118,7 @@ describe('the header menu’s overlay', () => {
       'Move up',
       'Reverse',
       'Collapse or expand hidden stretches',
+      'Fold',
     ]);
     expect(menu.contains(document.activeElement)).toBe(true);
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

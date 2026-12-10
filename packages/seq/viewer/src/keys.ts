@@ -75,6 +75,7 @@ const TargetWords: Readonly<Record<string, string>> = {
   'header-state': 'on a header’s state',
   'header-label': 'on a track’s label',
   'section-header': 'on a section’s header',
+  'section-fold': 'on a section’s chevron',
   window: 'on a window',
   'tree-node': 'on a tree node',
   'tree-toggle': 'on the tree’s toggle',

@@ -16,6 +16,7 @@ import type { SpecModel, ViewModel } from '@molstar/seq-viewer/models';
 import type { EditOrigin } from '@molstar/seq-viewer/ports';
 import type { BehaviorProvider } from '@molstar/seq-viewer/viewer-spec';
 import type { SeqViewer } from '@molstar/seq-viewer/viewer';
+import { loadGroups } from '@molstar/seq-core/render';
 import { withViewKind } from '@molstar/seq-core/resolve';
 import { holdsGroup } from '@molstar/seq-core/view';
 
@@ -26,6 +27,8 @@ export interface GroupsContext {
   readonly origin?: EditOrigin;
   /** `layer.lanes`: a ranges layer's lanes, `packed` or `one` (its `address` the layer's). */
   readonly lanes?: 'packed' | 'one';
+  /** `section.fold`: folded to one line (true) or opened (false); absent, the other of what it is. */
+  readonly folded?: boolean;
 }
 
 export const GroupsCommandIds = {
@@ -34,6 +37,7 @@ export const GroupsCommandIds = {
   expandAll: 'groups.expandAll',
   keep: 'groups.keep',
   lanes: 'layer.lanes',
+  fold: 'section.fold',
 } as const;
 
 export interface GroupsBehavior {
@@ -104,6 +108,31 @@ export function groupsBehavior(spec: SpecModel, view: ViewModel): GroupsBehavior
       loadBody().then(() => {
         const c = of(GroupsCommandIds.lanes);
         return c ? c.run(args, ctx, signal) : { message: 'The viewer is retired' };
+      }),
+  });
+
+  // a section folded to one line or opened (session state, a hand's move): its line drawn by render's groups chunk,
+  // loaded first (a spec with no group and no `folded` has not loaded it)
+  const foldable = (address: string | undefined) =>
+    view.resolved.value?.sections.find(
+      (s) => s.address === address && !s.blocks && (s.layout === 'tracks' || s.layout === 'text'),
+    );
+  commands.push({
+    id: GroupsCommandIds.fold,
+    title: 'Fold a section to one line or open it',
+    category: 'Groups',
+    when: (ctx) => (disposed ? 'The viewer is retired' : foldable(ctx.section) ? true : 'No section to fold there'),
+    run: (_, ctx) =>
+      loadGroups().then(() => {
+        const s = foldable(ctx.section);
+        if (disposed || !s) return { message: 'No section to fold there' };
+        const now = view.isSectionFolded(s.address);
+        const want = ctx.folded ?? !now;
+        if (want === now) return { message: 'Already so' };
+        view.setSectionFolded(s.address, want);
+        const name = s.address.slice(s.address.lastIndexOf('/') + 1);
+        say(`section ${name}, ${want ? 'folded' : 'opened'}`);
+        return { message: want ? `${name} folded` : `${name} opened` };
       }),
   });
 

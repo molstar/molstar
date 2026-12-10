@@ -132,6 +132,8 @@ export const CommandChangeKinds: Readonly<Record<string, ChangeKind>> = {
   'groups.keep': 'patch',
   // a ranges layer in one lane or packed: the figure's look (a spec param), one patch
   'layer.lanes': 'patch',
+  // a section folded to one line or opened: session state (a hand's move), as a group's fold
+  'section.fold': 'session',
   'rows.pin': 'patch',
   'rows.hide': 'patch',
   'rows.show': 'patch',

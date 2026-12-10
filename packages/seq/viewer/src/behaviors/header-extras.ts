@@ -221,6 +221,14 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
         (c.kind === 'track' || (c.kind === 'group' && !track?.group)) && c.id !== undefined ? [c.id] : [],
       ),
       ...(section.trackGroups ? { groups: true } : {}),
+      // a section's own header: its fold to one line, where it has one (tracks and text, no blocks)
+      ...(!track &&
+      !group &&
+      !target.element &&
+      !section.blocks &&
+      (section.layout === 'tracks' || section.layout === 'text')
+        ? { fold: viewer.view.isSectionFolded(section.address) ? ('folded' as const) : ('open' as const) }
+        : {}),
       ...(track && section.layout !== 'rings'
         ? { lanes: { height: track.height, scrolls: at?.scrolls === true } }
         : {}),
