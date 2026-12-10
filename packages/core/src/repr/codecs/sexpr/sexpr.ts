@@ -32,6 +32,7 @@
 // comments and the `(@…)` forms alike.
 
 import type { Codec, DecodeOptions } from '../../codec/codec.js';
+import { idIsHeadOf } from '../../schema/language.js';
 import { type PrintOptions, printSexpr } from './print.js';
 import { parseSexpr } from './read.js';
 
@@ -54,13 +55,16 @@ export interface SexprCodecOptions extends PrintOptions {
 export function sexprCodec(options: SexprCodecOptions = {}): Codec<string> {
   const { stored = false, ...print } = options;
   const printing: PrintOptions = stored ? { ...print, head: Number.POSITIVE_INFINITY, remarks: true } : print;
+  // the ids its language's printing leaves implied are read back by the same language (_spec/codecs.md "Codecs")
+  const idIsHead = options.language ? idIsHeadOf([options.language]) : undefined;
   return {
     id: 'sexpr',
     output: 'text',
     typedColumns: false,
     elides: !stored,
     encode: (node) => printSexpr(node, printing),
-    decode: (text: string, o: DecodeOptions = {}) => parseSexpr(text, { ...o, atoms: options.atoms, remarks: stored }),
+    decode: (text: string, o: DecodeOptions = {}) =>
+      parseSexpr(text, { ...o, idIsHead, atoms: options.atoms, remarks: stored }),
   };
 }
 

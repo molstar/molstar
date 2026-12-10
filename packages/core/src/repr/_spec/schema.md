@@ -11,7 +11,9 @@ normalization.
 - **Kinds**: `doc`, `parents`, `ids`, `params`, `data` (a data form's positionals), `fallback` (what a reader without
   the kind uses; documented, not acted on), `ordered` (its children's order is meaning: a reorder under it is a
   structural change class, [patches.md](patches.md) "Patches", Change classes; default false, children a set by id, so a
-  reorder is `order` and rebuilds nothing).
+  reorder is `order` and rebuilds nothing), `idIsHead` (its id may be left implied by its head in text,
+  [codecs.md](codecs.md) "Codecs", An implied id: only on a kind that is an id, with `ids: 'required'`, and no data
+  form, else `repr.schema.language.name`, since a node with no id would print as one whose id is its head).
 - **Operator kinds** a language reads in the tree it declares as kinds with `data` (`checkLanguage`: one without `data`,
   or with `ids` other than `forbidden`, is `repr.schema.language.name`); an undeclared one in the tree is
   `repr.schema.kind.unknown`, as an undeclared word is. Inside an address a form stays its resolver's, declared or not.

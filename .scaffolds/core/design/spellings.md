@@ -93,8 +93,9 @@ export const CborCodec: Codec<Uint8Array>;   // typedColumns: true, elides: fals
   id, as on any tree no reader would give back.
 - **The reader is told the kinds**, as it is told the data forms: `ReadOptions.idIsHead`, a set of kinds, from
   `idIsHeadOf(languages)`; the codec's reader takes its language's (`sexprCodec({ language })`), so
-  `decode(encode(x))` is `x`. A slot's language's kinds are the caller's to pass, read by name across the set, as
-  data forms are.
+  `decode(encode(x))` is `x`. So only the printer's language (`PrintOptions.language`) leaves ids implied: a slot's
+  node of another language writes its id, which any reader reads. Why: the codec's reader knows one language, and a
+  slot's languages are a resolver's, not a list.
 
 ### S4 A unit after a slash
 

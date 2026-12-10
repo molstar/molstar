@@ -47,9 +47,10 @@ export interface PrintOptions {
   /** A column longer than this prints elided, its first `head` values shown (default 8). */
   readonly head?: number;
   /**
-   * The language whose declared column params print as plain lists, and whose declared plain `ref` params print an
-   * address atom bare; every other column is tagged (`(:$column int32 :values [1 2])`), every other address atom tagged
-   * under `strings` (`(:$addr "/a")`). Without one, every column and (under `strings`) every address atom is tagged.
+   * The language whose declared column params print as plain lists, whose declared plain `ref` params print an
+   * address atom bare, and whose `idIsHead` kinds leave an id equal to their head unwritten; every other column is
+   * tagged (`(:$column int32 :values [1 2])`), every other address atom tagged under `strings` (`(:$addr "/a")`).
+   * Without one, every column and (under `strings`) every address atom is tagged, and every id written.
    */
   readonly language?: Language;
   /** The languages its slots name. */
@@ -86,6 +87,11 @@ interface Printing {
   readonly order: KeyOrder;
   /** The languages slots name, the printer's own included; none without a language. */
   readonly resolve: (id: string) => Language | undefined;
+  /**
+   * The printer's own language, whose `idIsHead` kinds leave an id equal to their head unwritten; a slot's language's
+   * never do, since a codec's reader is told its own language's kinds only (_spec/codecs.md "Codecs", An implied id).
+   */
+  readonly implied?: Language;
 }
 
 /**
@@ -95,7 +101,7 @@ interface Printing {
  * copies would. A column or an address atom prints plain by the type of its place too (`plainAt`, Codecs, Where a
  * column is plain and where tagged): one object at a declared place and at an untyped one prints plain and tagged.
  */
-function printer({ head, atoms, which, oneLine, order, resolve }: Printing) {
+function printer({ head, atoms, which, oneLine, order, resolve, implied }: Printing) {
   const atom = (v: Atom) => printAddressAtom(v, atoms);
   /** Remarks as parts: a `;` run, or a form `(@type "text" :key value … :$at anchor)`. */
   const remarkParts = (printed: readonly Printed[] | undefined): [null, Doc][] =>
@@ -121,8 +127,12 @@ function printer({ head, atoms, which, oneLine, order, resolve }: Printing) {
     const spec = lang ? own(lang.kinds, node.kind) : undefined;
     const placed: Placed | undefined = placeRemarks(node, which);
     const parts: [string | null, Doc][] = [];
-    // an id is read as a string in both dialects
-    if (node.id !== undefined) parts.push([null, printAddressAtom(node.id)]);
+    // an id is read as a string in both dialects; one the printer's language leaves implied by the head is not
+    // written (_spec/codecs.md "Codecs", An implied id), and a node of that kind with none has no spelling
+    const impliedId = !!spec?.idIsHead && lang === implied;
+    if (impliedId && node.id === undefined)
+      throw new Error(`A node of kind ${node.kind}, whose id is its head, has no id: it would read back with one`);
+    if (node.id !== undefined && !(impliedId && node.id === node.kind)) parts.push([null, printAddressAtom(node.id)]);
     // a data form's leading values that are not forms go first, as an id does; its forms after the params, as children
     // do; the args keep their order either way; an arg's remarks before it
     const args = node.args ?? [];
@@ -355,6 +365,7 @@ function printing(options: PrintOptions, oneLine = false): Printing {
     which: options.remarks ?? true,
     oneLine,
     order: options.order ?? 'held',
+    implied: language,
     // a use's override patch language (`<id>.override`) with no registration, as normalization resolves it
     resolve: (id) => slotLanguage(id, language, languages),
   };

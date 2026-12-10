@@ -8,11 +8,19 @@
 // nesting (the depth bound), and a value with one leaf set (a ref rewritten). No draft, so every patch file imports
 // them without a cycle.
 
-import { isUnder } from '../tree/address.js';
-import { type Address, isColumn, isNode, type Node, type Params, type TreePath, type Value } from '../tree/index.js';
+import {
+  type Address,
+  isColumn,
+  isNode,
+  isUnder,
+  type Node,
+  type Params,
+  type TreePath,
+  type Value,
+} from '../tree/index.js';
 import { isAtomObject } from '../tree/values.js';
 
-// the prefix test is the tree's (one copy: schema's skeleton reads it too)
+// the prefix test is the tree's public one (_spec/README.md "Addresses"): one copy, re-exported for the patch's files
 export { isUnder };
 
 export const sameAddress = (a: Address, b: Address) => a.length === b.length && isUnder(a, b);
