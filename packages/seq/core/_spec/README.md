@@ -4323,7 +4323,9 @@ opens the one being worked in, the section keeping its scroll and history (a hos
   beside it leaving both whole, its states and slots as any section's (`SectionHeaderLine.fold`). The chevron hits as
   `section-fold`, the rest of the line `section-header`. Part of the section's key (`SectionCache.foldable`): a fold
   elsewhere draws or drops it. Why: two open sections among folded lines read alike ("Domains", "Domains") with no name
-  and nothing that folds them back but the menu. Not in the groups chunk: `folded: false` alone draws it.
+  and nothing that folds them back but the menu. Not in the groups chunk: `folded: false` alone draws it. Its chevron
+  and name are laid out as the folded line's (`FoldName`, drawn by one function): a warm frame, a hover on it and its
+  draw allocate nothing (`_test/groups.quick.ts`).
 - **One name** (`sectionName`): the system's name, else the section's id; the folded line, the open header line and
   every word about the section (the viewer's header facts, the fold's message) say it.
 - **Elsewhere**: a `rings` or `grid` section, or one of blocks, has no line form: drawn open, said once
