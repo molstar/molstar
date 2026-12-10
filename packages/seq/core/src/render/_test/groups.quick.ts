@@ -6,7 +6,8 @@
 
 // A section with track groups (_spec/README.md "Render", Track groups): a warm frame and its hover redraw allocate
 // nothing (a fold changes the layout once, never a warm frame's work); a pan frame (a layout and a draw) allocates at
-// most a bound. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
+// most a bound. A section folded to its line (Track groups, A folded section): a warm frame, its hover redraw and its
+// draw allocate nothing. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
@@ -63,5 +64,39 @@ describe('a section with track groups', () => {
     const pan = quickCase(task, 'groups pan frame', (i) => void s.renderer.frame(pans[i & 1]), LayoutOptions);
     console.info(`groups pan frame: ${pan.r.bytesPerStep.toFixed(0)} bytes a frame (${pan.r.note})`);
     expect(pan.r.bytesPerStep, pan.r.note).toBeLessThanOrEqual(PanBound);
+  });
+
+  it('a section folded to its line: a warm frame, a hover redraw on its header and its line, and its draw allocate nothing', async ({
+    task,
+  }) => {
+    const s = await settle(groupsSpec());
+    const emphasis: { hover?: ReturnType<typeof hitView> } = {};
+    const input = {
+      size: Size,
+      settled: true,
+      viewports: { [Section]: { start: 0, end: 40, folded: true } },
+      lit: { [Section]: 'PRD' },
+      emphasis,
+    };
+    const f = await s.frame(input);
+    const line = f.layout.sections[0].line!;
+    expect(line.rest).toContain('PRD');
+    const y = line.box.y + line.box.height / 2;
+    const hits = [hitView(f.layout, line.x + 2, y), hitView(f.layout, line.box.x + line.box.width - 40, y)];
+    const warm = quickCase(
+      task,
+      'folded section warm frame',
+      (i) => {
+        emphasis.hover = i % 3 === 2 ? undefined : hits[i % 3];
+        s.renderer.frame(input);
+      },
+      {},
+    );
+    console.info(`folded section warm frame: ${warm.r.bytesPerStep.toFixed(0)} bytes a frame (${warm.r.note})`);
+    expect(warm.r.bytesPerStep, warm.r.note).toBeLessThanOrEqual(inject('perfThreshold'));
+    const { layout, lists } = s.renderer.frame(input);
+    const d = quickCase(task, 'folded section draw', () => drawView(layout, lists), {});
+    console.info(`folded section draw: ${d.r.bytesPerStep.toFixed(0)} bytes a frame (${d.r.note})`);
+    expect(d.r.bytesPerStep, d.r.note).toBeLessThanOrEqual(inject('perfThreshold'));
   });
 });

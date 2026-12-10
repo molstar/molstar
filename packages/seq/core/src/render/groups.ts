@@ -99,11 +99,11 @@ export function foldedIds(section: ResolvedSection, own: readonly string[] | und
  * row say what the unfolded group's did, never the key.
  */
 const Summaries = new WeakMap<ResolvedLayer, ResolvedLayer>();
-function summaryLayer(l: ResolvedLayer, form: CollapseForm, member: ResolvedTrack, group: ResolvedTrackGroup) {
+export function summaryLayer(l: ResolvedLayer, form: CollapseForm, member: ResolvedTrack, groupLabel: string) {
   let s = Summaries.get(l);
   if (!s) {
     const own = member.label.trim();
-    const label = own || `${group.label.trim() ? `${group.label.trim()} ` : ''}${l.type}`;
+    const label = own || `${groupLabel.trim() ? `${groupLabel.trim()} ` : ''}${l.type}`;
     const params = { ...l.params, ...(form === 'lane' ? { lanes: 'one' } : {}), label };
     s = { ...l, params, ...(l.address !== undefined ? { address: `${l.address}#summary` } : {}) };
     Summaries.set(l, s);
@@ -293,7 +293,7 @@ function fold(
           if (!l.placed || l.params.hidden === true) continue;
           const form = collapseOf(typeOf(l));
           if (!form || form === 'row') continue;
-          const s = summaryLayer(l, form, m, group);
+          const s = summaryLayer(l, form, m, group.label);
           out.originals.set(s, l);
           if (form === 'lane') lane.push(s);
           else if (strips.length < config.group.summary.maxStrips) strips.push(s);
