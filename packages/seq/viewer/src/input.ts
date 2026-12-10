@@ -18,6 +18,7 @@ import {
   railUnitAt,
   type Hit as RenderHit,
   type SectionLayout,
+  sectionAtPoint,
   type WindowPart,
 } from '@molstar/seq-core/render';
 import type { HeaderActionEntry } from './header-entries.js';
@@ -362,18 +363,10 @@ export class ViewerInput {
     return !Number.isNaN(this._x);
   }
 
-  /** The section of the layout at a y (a pointer over its label, its tracks or the gaps within), by address. */
-  sectionAt(y: number): string | undefined {
+  /** The section of the layout at a y, by address; with `x`, a ring beside its follower in its square (core's). */
+  sectionAt(y: number, x = Number.NaN): string | undefined {
     const layout = this.viewer.frame?.layout;
-    if (!layout) return undefined;
-    // a pinned rail is the frame's foot's, past the sections (or over the foot of a section the frame clips)
-    for (const s of layout.sections) {
-      const rs = s.rails;
-      for (let i = 0; rs && i < rs.length; i++)
-        if (rs[i].pinned && y >= rs[i].top && y < rs[i].bottom) return s.section.address;
-    }
-    for (const s of layout.sections) if (y >= s.y && y < s.y + s.height) return s.section.address;
-    return undefined;
+    return layout && sectionAtPoint(layout, x, y);
   }
 
   /** The bridge whose band holds a y (the bridge chunk's): a drag or a wheel there moves both its sides. */
@@ -706,7 +699,7 @@ export class ViewerInput {
     this._railClick = undefined;
     this._rowsRailClick = undefined;
     this._touch = e.pointerType === 'touch';
-    const inSection = this.sectionAt(y);
+    const inSection = this.sectionAt(y, x);
     const section = inSection ?? this._band(y);
     if (section === undefined) return false;
     const mods = this._modifiers(e);
@@ -768,12 +761,14 @@ export class ViewerInput {
       this.viewer.schedule();
       return true;
     }
-    // a window's part is dragged by the window behavior (_spec/README.md "Behaviors", Window), Space+drag still pans
+    // a window's part is dragged by the window behavior (_spec/README.md "Behaviors", Window), Space+drag still pans;
+    // a press outside it (a beside ring's band) centred it: moved from the press, its click no selection's
     const win = this.windowBehavior;
     if (target === 'window' && hit?.part && win && !this._space) {
       const at = this.offsetAt(section, x, y);
       if (at === undefined || !win.begin(section, hit.part, at)) return false;
-      this._drag = { x, y, x0: x, y0: y, section, target, select: false, window: true, moved: false };
+      const moved = hit.part === 'outside';
+      this._drag = { x, y, x0: x, y0: y, section, target, select: false, window: true, moved };
       this._dragHit = this._renderHit && { ...this._renderHit };
       return true;
     }
@@ -948,7 +943,7 @@ export class ViewerInput {
       return true;
     }
     // a binding scoped to the hit's layer type (an extension's) wins there: run with the hit
-    const section = this.sectionAt(y);
+    const section = this.sectionAt(y, x);
     if (section !== undefined && this._scoped('click', section, x, y, this._modifiers(e))) return true;
     // the rest is a selection's (none without the select behavior)
     const select = this.selectBehavior;
@@ -1145,7 +1140,7 @@ export class ViewerInput {
     // a jump's motion stops where it is drawn: the input reads one picture
     this.viewer.stopMotion();
     this._restoreCleared();
-    const section = this.sectionAt(y);
+    const section = this.sectionAt(y, x);
     if (section === undefined) return false;
     const mods = this._modifiers(e);
     const hit = this._hitAt(x, y);
