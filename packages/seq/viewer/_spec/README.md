@@ -1647,6 +1647,8 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   (`window.pan-back`, `window.pan-on`, `window.grow`, `window.shrink`). The follower's viewport moves through the
   follow. A stacked ring keeps its press (a click selects, a drag selects an arc). The input reads the ring's section by
   its square (`sectionAt(y, x)`: `section-at.ts`, `sectionAtPoint`), a wheel over it the follower's (by `y`).
+- **The follower's width is its own**: the view's data width less the ring's slot and gap (`besideWidths`, after each
+  layout, from its moved label column), so a px pan or zoom on it moves its viewport by the px over its own width.
 
 ### Molecules: the interaction matrix's cells
 
