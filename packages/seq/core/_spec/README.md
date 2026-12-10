@@ -4030,10 +4030,10 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
 
 #### Beside
 
-- **The rings layout's placement and hit-testing, offset into the follower's band** (B3; `BesideRingsLayout`): the
-  ring's own `place` with its centre at its square's (`at`, `blockAt`, `offsetAt` and the warp unchanged: an angle and a
-  radius from that centre), its box the square, its strips' tops and heights the square's. Its outer circle is the
-  square's (no rim outside it, no margin).
+- **The rings layout's placement and hit-testing, offset into the follower's band** (B3; `besideLayout`, over the
+  composition's rings layout, never importing it): the ring's own `place` with its centre at its square's (`at`,
+  `blockAt`, `offsetAt` and the warp unchanged: an angle and a radius from that centre), its box the square, its strips'
+  tops and heights the square's. Its outer circle is the square's (no rim outside it, no margin).
 - **Its window is an arc over the rings' band** (B2's look): the shared window's body in `seq-window` (the accent) and
   grips at its ends, across the rings' depth (idle a quiet outline); hit over the band: its `start`, `end` and `body`
   parts on the arc (its grips across the origin from either side), the rest of the band `outside` (the viewer's press

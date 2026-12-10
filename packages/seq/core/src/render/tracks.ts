@@ -466,7 +466,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     const yBack = y;
     if (ring) y = ringY;
     const collapsed = collapsedSection(section);
-    const own = ring ? BesideHooks.layout! : layoutOf(section);
+    const own = ring ? BesideHooks.layout!(layoutOf(section)) : layoutOf(section);
     const viewport = input.viewports?.[section.address] ?? input.viewport;
     // folded to its line (_spec/README.md "Render", Track groups, A folded section): a tracks or text section, laid out
     // as tracks; a ring, a plot or blocks have no line form (said below, once)

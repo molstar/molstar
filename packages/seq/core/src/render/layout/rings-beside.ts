@@ -19,11 +19,17 @@ import type { PassWriter } from '../draw-lists.js';
 import type { Emphasis } from '../layer-type.js';
 import type { SectionLayout } from '../tracks-types.js';
 import { drawWindowArgs, windowPart } from '../window.js';
-import { RingMetrics, RingPlacement, RingsLayout } from './rings.js';
+import type { RingPlacement } from './rings.js';
 import type { PlaceContext, SectionLayoutType, WindowPart } from './types.js';
 
 /** The gap between a beside ring and its follower's label column, px (fixed: the ring apart from the column). */
 export const BesideGap = 4;
+/**
+ * The rings layout's `RingMetrics` its margin reads (a ring's margin and rim; a group's band), here by value: the rings
+ * layout itself comes from the composition's layouts (`besideLayout`), never imported, so a composition that lists no
+ * rings bundles none (and this chunk's import never pulls the rings layout into the first load).
+ */
+const RingMetrics = { margin: 4, rim: 12, groupBand: 16 } as const;
 /** Room enough for a ring's widest side (its labels' room, its rim): the ring's own layout never narrows it. */
 const SideRoom = 400;
 
@@ -157,7 +163,13 @@ function insetAt(base: RenderConfig, inset: number): RenderConfig {
  * an inset that leaves the diameter whole, the top raised by the ring's margin above its outer circle (the rings
  * layout's: its rim and margin, or with outside labels their room), then the box the square.
  */
-function place(section: ResolvedSection, ctx: PlaceContext, viewport: unknown, prev: RingPlacement | undefined) {
+function place(
+  rings: SectionLayoutType<RingPlacement>,
+  section: ResolvedSection,
+  ctx: PlaceContext,
+  viewport: unknown,
+  prev: RingPlacement | undefined,
+) {
   const { box, config } = ctx;
   const d = box.height;
   const beside = asBeside(section, d);
@@ -168,7 +180,7 @@ function place(section: ResolvedSection, ctx: PlaceContext, viewport: unknown, p
   const margin = outside
     ? rc.labelGap + 2 * groups + rc.leaderBend + fontSize(config.itemFont)
     : RingMetrics.margin + RingMetrics.rim;
-  const p = RingsLayout.place(
+  const p = rings.place(
     beside,
     {
       ...ctx,
@@ -205,40 +217,53 @@ function drawWindow(p: RingPlacement, s: SectionLayout, out: PassWriter, emphasi
   p.warp.close(out);
 }
 
+/** A ring's placement (pending is none): read by its methods, never its class (the rings layout is not imported). */
+const ringOf = (p: unknown): RingPlacement | undefined =>
+  typeof (p as RingPlacement).windowFrame === 'function' ? (p as RingPlacement) : undefined;
+
+const Layouts = new WeakMap<SectionLayoutType<RingPlacement>, SectionLayoutType<RingPlacement>>();
+
 /**
- * The beside ring's layout: the rings layout's, placed in its follower's band; its window over the rings' band, hit
- * there (its parts on the arc, `outside` elsewhere on the band: a press centres the window), its labels as a ring's.
+ * The beside ring's layout over the composition's rings layout (kept by it): the rings layout's, placed in its
+ * follower's band; its window over the rings' band, hit there (its parts on the arc, `outside` elsewhere on the band: a
+ * press centres the window), its labels as a ring's.
  */
-export const BesideRingsLayout: SectionLayoutType<RingPlacement> = {
-  ...RingsLayout,
-  place,
-  chrome(s, pass, out, emphasis, strip, band) {
-    const p = s.placement;
-    if (pass === 'window' && band < 0 && p instanceof RingPlacement) drawWindow(p, s, out, emphasis);
-    else RingsLayout.chrome(s, pass, out, emphasis, strip, band);
-  },
-  hitChrome(s, x, y, hover, touch) {
-    const p = s.placement;
-    if (!(p instanceof RingPlacement)) return undefined;
-    const i = p.fanAt(x, y, hover);
-    if (i >= 0) return p.fan.hits[i];
-    const k = p.labelAt(x, y);
-    if (k >= 0) return p.labels.hits[p.labels.placed[k]];
-    if (!p.strips.n || !p.windowShown || !p.warp.unmap(x, y)) return undefined;
-    const fx = p.warp.px;
-    const fy = p.warp.py;
-    if (fy < 0 || fy >= p.depth) return undefined;
-    let part: WindowPart = 'outside';
-    if (p.windowActive) {
-      p.windowFrame();
-      const c = p.circumference;
-      const wc = s.config.navigator.window;
-      part =
-        windowPart(fx, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
-        windowPart(fx + c, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
-        windowPart(fx - c, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
-        'outside';
-    }
-    return { layer: s.section.address, section: s.id, system: s.section.axis.system, target: 'window', part };
-  },
-};
+export function besideLayout(rings: SectionLayoutType<RingPlacement>): SectionLayoutType<RingPlacement> {
+  let made = Layouts.get(rings);
+  if (made) return made;
+  made = {
+    ...rings,
+    place: (section, ctx, viewport, prev) => place(rings, section, ctx, viewport, prev),
+    chrome(s, pass, out, emphasis, strip, band) {
+      const p = ringOf(s.placement);
+      if (pass === 'window' && band < 0 && p) drawWindow(p, s, out, emphasis);
+      else rings.chrome(s, pass, out, emphasis, strip, band);
+    },
+    hitChrome(s, x, y, hover, touch) {
+      const p = ringOf(s.placement);
+      if (!p) return undefined;
+      const i = p.fanAt(x, y, hover);
+      if (i >= 0) return p.fan.hits[i];
+      const k = p.labelAt(x, y);
+      if (k >= 0) return p.labels.hits[p.labels.placed[k]];
+      if (!p.strips.n || !p.windowShown || !p.warp.unmap(x, y)) return undefined;
+      const fx = p.warp.px;
+      const fy = p.warp.py;
+      if (fy < 0 || fy >= p.depth) return undefined;
+      let part: WindowPart = 'outside';
+      if (p.windowActive) {
+        p.windowFrame();
+        const c = p.circumference;
+        const wc = s.config.navigator.window;
+        part =
+          windowPart(fx, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
+          windowPart(fx + c, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
+          windowPart(fx - c, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
+          'outside';
+      }
+      return { layer: s.section.address, section: s.id, system: s.section.axis.system, target: 'window', part };
+    },
+  };
+  Layouts.set(rings, made);
+  return made;
+}
