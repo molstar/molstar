@@ -140,6 +140,31 @@ function linkStructure(viewer: SeqViewer, side: StructureSide, options?: LinkStr
 Why a helper and not a behavior: what it adds over the viewer's events is echo suppression, throttling and clearing,
 all per link; a host with other needs writes its own wiring over the same translation.
 
+### A host's own objects (`@molstar/seqx-viewer/link-host`) (amended 2026-12-10, the author: "as recommended")
+
+A host whose objects are not a structure viewer's (a list of items, a map's regions, a table's rows) links them both
+ways with the same guarantees, giving only the two maps between a Location and its own targets. Without it each such
+host writes the wiring and its echo guard again. Precedent: linked brushing in Vega and Observable (a selection shared
+through a mapping each view supplies: each view translates, the link only carries).
+
+- **H1. `linkHost<T>(viewer, side: HostSide<T>, map: HostMap<T>, options?)`**, its own entry, re-exported from the
+  headless entry. `HostSide<T>` is `StructureSide` with `StructureTarget` replaced by `T` (`highlight`, `select`,
+  `focus`, `pick?`, `onHover?`, `onSelect?`, `onFocus?`, `onChannel?`, `signal?`). `HostMap<T>`:
+  `toHost(location, limits): { target: T | null; pending?: boolean }` (one Location to any number of the host's
+  objects: `T` is the host's, an array or a set when it maps to many), `fromHost(target: T): Location` (many to one:
+  the union is the host's), `same?(a, b)` (the echo test by value; default `===`). Options: `hover`, `select`, `focus`
+  directions, `revealOnSelect`, `followJumps`, `limits` (the size gate a direction, read by `toHost`).
+- **H2. `linkStructure` on it**: its unit maps (`toUnits`, `fromUnits` with the shown systems, `complexes`, `ligand`)
+  are one `HostMap<StructureTarget>` (`structureMap(viewer, options)`); its signature, options and behaviour unchanged.
+- **H3. What the link keeps**, for every host as for the structure: the owner of the hover (a pointer's hover takes it
+  from the link), echoes by value both ways, a message from the side applied without being sent back, one selection
+  message a frame, `pending` targets sent again on the store's `nodeVersion`, a hover older than the pointer's last
+  own dropped, the disposer clearing both ends once.
+
+Nothing is drawn: no mock. Rejected: a host adapter that speaks Locations only (the host mapping inside its side):
+every host would rewrite the size gate and the echo by value against its own types. Tension: `T` by value against
+identity: the echo test is the host's (`same`), never the link's guess.
+
 ### "Color by this track"
 
 A host's header entry ([track-header-parts.md](track-header-parts.md)), never built into Seq\*: its command calls
@@ -251,6 +276,8 @@ side" is what the side is told. Nothing here exists without the link.
 | a section's `via` | section param (0.5.0) | none | a per-use choice | a map or a list |
 | unobserved positions | fixed | never sent | nothing to light | — |
 | the vocabulary | fixed | Locations on units | the application's (decided) | MolViewSpec types, Mol\* `Loci`: the host's |
+| a host link's `same` | `HostMap` field | `===` | the host's targets, the host's equality | `locationsEqual` for Location targets |
+| a host link's `limits` | link option | `DefaultSyncLimits` | the structure link's | any |
 
 ## In the specs
 
@@ -284,6 +311,8 @@ side" is what the side is told. Nothing here exists without the link.
 | Datasets (p53 with 2OCJ, the complex with 1FIN) | design-only: example fixtures |
 | The `structure` map kind kept, with provenance and status | core › Language › Maps |
 | The link's options and defaults | viewer › Structure link |
+| `linkHost`, `HostSide`, `HostMap` (H1); what the link keeps (H3) | viewer › Host link |
+| `linkStructure` on `linkHost`, `structureMap` (H2) | viewer › Structure link |
 
 ## Tensions
 

@@ -1,9 +1,9 @@
 # Checklist: the seventh slice
 
 <!-- Stage 0: the plan and the mocks -->
-- [ ] GATE 0: the plan agreed, its seven questions answered (2026-12-10: all as recommended)
+- [x] GATE 0: the plan agreed, its seven questions answered (2026-12-10: all as recommended)
 - [ ] ~~**MOCK**~~ skipped (the author, 2026-12-10) (`briefs/mock.md`, fast) folded sections; a ring beside its region
-- [ ] GATE 1: (no mocks) the three drafts agreed into their designs
+- [x] GATE 1: (no mocks) the three drafts agreed into their designs (structure-syncing, track-groups, layouts; features rows planned)
 
 <!-- Stage 1: the lanes -->
 - [ ] **LINK** (`briefs/link.md`, strong) H1–H3: `linkHost`, `linkStructure` on it; viewer › Host link
