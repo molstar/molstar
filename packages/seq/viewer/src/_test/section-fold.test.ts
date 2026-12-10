@@ -259,4 +259,39 @@ describe('a section folded to one line in the viewer', () => {
     const actions = headers.menuOf({ section: First, track: First })!;
     expect(JSON.stringify(actions)).not.toContain('"first"');
   });
+
+  it('the open header’s ▾ folds it and the folded line’s ▸ opens it (the browser’s order); Enter at the open header opens its menu', async () => {
+    const { v, container, press } = await mount();
+    // beside the folded Second, First draws its header line: its ▾ folds it
+    const h = sectionOf(v, First).header!;
+    expect(h.fold?.chevron).toBe(true);
+    press(h.line.x + 4, h.line.y + h.line.height / 2);
+    await new Promise((r) => setTimeout(r, 0));
+    await settle(v);
+    expect(v.view.isSectionFolded(First)).toBe(true);
+    expect(v.selection.value.value.location.parts.length).toBe(0);
+    // its line's ▸ opens it again
+    const line = sectionOf(v, First).line!;
+    press(line.box.x + 6, line.box.y + 12);
+    await new Promise((r) => setTimeout(r, 0));
+    await settle(v);
+    expect(v.view.isSectionFolded(First)).toBe(false);
+    expect(sectionOf(v, First).header?.fold?.name).toBe('Alpha');
+    // Enter at the open header's cursor: its menu, as before (no fold)
+    container.focus();
+    const s = v.view.resolved.value!.sections[0];
+    v.selection.setCursor({
+      section: First,
+      system: s.axis.system,
+      position: 0,
+      part: 'header',
+      track: First,
+      keyboard: true,
+    });
+    container.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await settle(v);
+    expect(v.view.isSectionFolded(First)).toBe(false);
+    const headers = v.behaviors.get('headers') as HeadersBehavior;
+    expect(headers.menu.value?.menu.target).toEqual({ section: First });
+  });
 });

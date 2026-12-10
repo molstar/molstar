@@ -934,10 +934,12 @@ export class ViewerInput {
       }
       return true;
     }
-    // a folded section's chevron: its bound command (opens the section by default), never a selection's
+    // a section's chevron: its bound command (a folded line's ▸ opens the section by default, an open header line's ▾
+    // folds it), never a selection's
     if (chip && t === 'section-fold') {
       const action = this.viewer.bindings.resolve('click', this._modifiers(e), 'section-fold');
-      if (action !== undefined) void this.viewer.execute(action, { section: chip.layer, folded: false });
+      const folded = !this.viewer.view.isSectionFolded(chip.layer);
+      if (action !== undefined) void this.viewer.execute(action, { section: chip.layer, folded });
       return true;
     }
     // a group of tracks' header: its bound command (folds or opens the group by default), never a selection's
