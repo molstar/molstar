@@ -16,7 +16,15 @@
 import { HashMap, HashSet, type MutableHashMap } from '@molstar/core/data/immutable';
 import type { Changes, PatchValidator } from '@molstar/core/repr/patch';
 import type { ParamChange } from '@molstar/core/repr/schema';
-import { type Address, type Issue, type Node, printAddress, type TreePath, type Value } from '@molstar/core/repr/tree';
+import {
+  type Address,
+  type Issue,
+  isUnder,
+  type Node,
+  printAddress,
+  type TreePath,
+  type Value,
+} from '@molstar/core/repr/tree';
 import { checkSubtreeDepth, DefaultSpecBounds, IssueCaps, type SpecBounds } from './bounds.js';
 import { checkBeside } from './check-beside.js';
 import {
@@ -215,7 +223,6 @@ const isRef = (address: string) => {
   const ids = split(address);
   return ids.length === 2 && ids[0] === RefsId;
 };
-const under = (a: Address, prefix: Address) => a.length >= prefix.length && prefix.every((s, i) => a[i] === s);
 
 /** An address through the moves, from the old root's to the new's (`forward`) or back. */
 function throughMoves(address: string, changes: Changes, forward: boolean): string {
@@ -223,7 +230,7 @@ function throughMoves(address: string, changes: Changes, forward: boolean): stri
   const moves = forward ? changes.moved : [...changes.moved].reverse();
   for (const m of moves) {
     const [from, to] = forward ? [m.from, m.to] : [m.to, m.from];
-    if (under(ids, from)) ids = [...to, ...ids.slice(from.length)];
+    if (isUnder(ids, from)) ids = [...to, ...ids.slice(from.length)];
   }
   return printAddress(ids);
 }
