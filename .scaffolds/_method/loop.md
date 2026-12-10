@@ -90,7 +90,9 @@ two heavy test runs at once.
      the lane or into `fixes.md`. A design's "Built" note lists ticked
      items only.
    - **look**, when something is drawn: the orchestrator looks itself, every time, in a **visible** pane, light and
-     dark (a hidden pane is never evidence). For an interactive part it drives each gesture of the part's matrix row
+     dark (a hidden pane is never evidence: the pane's state read before every look and the pane shown, the findings
+     row saying "visible"; a finding was once logged from a hidden pane, where no frame runs until an input). For an
+     interactive part it drives each gesture of the part's matrix row
      with real pointer events (click, a pointer path for hover, a press that could start a drag, keys) and says what
      each did, compared with the design's mock, gesture by gesture. A screenshot is evidence only
      with a second one after the pointer moved off, or with the DOM or the pixels agreeing.
@@ -117,7 +119,8 @@ two heavy test runs at once.
      - minimal code and module size (§module-size): reuse before new helpers; a file past 800 lines is a question in
        the report, past 1500 a failure;
      - a shared piece tested with its two consumers, live in one test;
-     - what is drawn against the data; each edge case the brief names in a test title;
+     - what is drawn against the data, and a new placement's primitives each inside its box on every backend (box tests
+       passed while a ring drew half outside its band); each edge case the brief names in a test title;
      - a test over lazy parts awaits them before the gesture it measures (a flake under fake timers suspects a late
        part or a real clock first);
      - a changed test expectation explained against the design;
