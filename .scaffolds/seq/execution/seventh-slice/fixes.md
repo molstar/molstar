@@ -14,7 +14,10 @@
   API). A rings section's `height` is the rings' diameter; the layout adds a margin and the window's rim each side
   (`RingMetrics.margin + rim`, 18 px) even with no labels and no window to draw, so an application giving a ring a 72 px
   box asks for 36. Done when: the rim's room is reserved only when a window can show (a follower), and the test says
-  the section's height is the diameter there.
+  the section's height is the diameter there. **Fixed** (the author: "Fix them here"): the rim reserved only where a
+  window can show (`PlaceContext.windowless`); a ring of 72 alone is 80 px (its 4 px margin), a followed one keeps its
+  rim; `rings-small.test.ts`, failing on the parent.
 - **`genome()` drops `height` and `labels`** (the orchestrator, 2026-12-10: an API gap). The genome builder passes only
   `layout` and `center` to its section, so a small genome ring cannot be written through it. Done when: `GenomeOptions`
-  takes `height` and `labels`, with a builder test.
+  takes `height` and `labels`, with a builder test. **Fixed**: `GenomeOptions.height`, `labels`; `rings-small.test.ts`
+  writes its ring through `genome()`, failing on the parent.

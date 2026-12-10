@@ -7,3 +7,5 @@
 - A section folds to one line (`section.folded`, language `0.12.0`): 24 px with the chevron, the section's name, its
   range in view and the lit item over a one-lane summary of its first track; the fold is the reader's (`section.fold`,
   the chevron, Enter, the section menu's Fold), the spec's `folded` the opening state.
+- A ring with no window to show (nothing follows it) reserves no room for the window's rim: a ring of `height: 72` on
+  its own is an 80 px box. The `genome()` builder takes `height` and `labels`, so a small genome ring is one call.

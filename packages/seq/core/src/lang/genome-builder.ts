@@ -48,6 +48,10 @@ export interface GenomeOptions {
   readonly layout?: 'tracks' | 'rings';
   /** Rings: what the hole holds (`section.center`), `title` or `none`; the render config's when absent. */
   readonly center?: 'title' | 'none';
+  /** The section's `height`: tracks, its height in px; rings, the rings' diameter in px (a small ring). */
+  readonly height?: Params<'section'>['height'];
+  /** Rings: the items' labels outside with leaders (`outside`, when absent) or `none`. */
+  readonly labels?: 'outside' | 'none';
   /** A bands annotation over the assembly: an ideogram navigator over the section (its id `ideogram`). */
   readonly bands?: RefValue<'ranges'>;
 }
@@ -68,6 +72,8 @@ export function genome(
     ...(options.include !== undefined ? { include: options.include } : {}),
     ...(options.layout ? { layout: options.layout } : {}),
     ...(options.center ? { center: options.center } : {}),
+    ...(options.height !== undefined ? { height: options.height } : {}),
+    ...(options.labels ? { labels: options.labels } : {}),
   };
   const section = view.section(id, params, (s) => {
     s.track('ruler').layer('ruler', { type: 'ruler', units: 'bases' });

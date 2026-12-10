@@ -520,8 +520,8 @@ of it.
 - **Genomes**: `b.data.assembly(id, params, (a) => a.sequence(id, override))`, `b.data.matrix`,
   `view.bridge(id, params, (br) => br.layer(…))`; and the helpers in their own module (`lang/genome-builder.ts`,
   exported from `lang`, so a writer that writes no genome bundles none of them): `assembly(name, sequences, extra)` (an
-  assembly's params from rows), `genome(view, id, of, { include, layout, center, bands })` (a section of the assemblies
-  with a ruler in bases and, given bands, an ideogram navigator: spelled, never inferred) and
+  assembly's params from rows), `genome(view, id, of, { include, layout, center, height, labels, bands })` (a section of
+  the assemblies with a ruler in bases and, given bands, an ideogram navigator: spelled, never inferred) and
   `colinearBlocks(runs, of, { minLength })` (the blocks of `of` in the order of a map's runs read once: a block a run of
   at least `minLength`, 100 kb by default, shorter runs merged into the block before as their hull, `reversed` where a
   run is; explicit data, exported as drawn). Why a helper and not a block's `{ along }`: a map read by region would turn
@@ -3987,6 +3987,10 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
   `rings.window: 'followed'` only while a section follows the ring (or the ring follows), `always` idle otherwise; a
   window over the whole ring (nowhere to go: the fit view) is idle too, quiet with no wash, grips or hover; an export
   draws it only with `windows` (`export.window`, `renderSvg`'s `window`).
+- **The rim's room only where a window can show**: a ring with no labels reserves its 4 px margin and, only where its
+  window can show (as above: followed, following, or `always`; in an export only with `windows`), the 12 px rim each
+  side (`PlaceContext.windowless` otherwise). So a ring of `height: 72` alone is a box of 80 px. Why: a small ring an
+  application lays beside another view takes no room for a window it never draws.
 - **Out of the key**: `sameKey` is always true (rotation and size are the section's and the view's), so a pan of a
   follower lays out the follower alone and draws the ring from its kept lays; its labels are not placed again.
 - **Its viewport** is the window: `RingsNav` pans it by px of the box's width, zooms about a unit, reveals a range round

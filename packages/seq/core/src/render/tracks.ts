@@ -889,6 +889,13 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
         ...(input.fillHeight !== undefined ? { fillHeight: input.fillHeight } : {}),
         ...(input.textDensity ? { textDensity: input.textDensity } : {}),
         ...(input.windows ? { windows: true } : {}),
+        ...(layout.window &&
+        !(
+          (windowActive(section.address, followed, input) || config.rings.window === 'always') &&
+          (!input.figure || input.windows === true)
+        )
+          ? { windowless: true }
+          : {}),
         ...(gridY ? { y: gridY } : {}),
       };
       placement = layout.place(line ? line.section : section, ctx, viewport, prevPlacement);
@@ -1241,11 +1248,17 @@ function setWindow(
   config: RenderConfig,
 ): void {
   const own = followed?.get(at);
-  let active = own !== undefined;
-  const sections = input.view.sections;
-  for (let i = 0; i < sections.length && !active; i++) if (sections[i].follow?.leader === at) active = true;
+  const active = windowActive(at, followed, input);
   const shown = (active || config.rings.window === 'always') && (!input.figure || input.windows === true);
   layout.window!(placement, own ?? viewport, active, shown);
+}
+
+/** Whether a section's window is active: it follows (its leader's range) or something follows it. */
+function windowActive(at: string, followed: Map<string, Viewport> | undefined, input: LayoutInput): boolean {
+  if (followed?.has(at)) return true;
+  const sections = input.view.sections;
+  for (let i = 0; i < sections.length; i++) if (sections[i].follow?.leader === at) return true;
+  return false;
 }
 
 /** The members made for a resolved categorical axis (by its object: kept while the view is), with what they were for. */

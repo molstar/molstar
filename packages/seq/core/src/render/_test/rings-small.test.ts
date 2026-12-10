@@ -7,10 +7,12 @@
 // A small ring on its own (_spec/README.md "Render", Rings layout): a genome's rings section at a px `height` with no
 // labels and no title, the size an application gives a ring it lays beside another view, lies inside its box.
 
-import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
+import type { Node } from '@molstar/core/repr/tree';
+import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
 import { loadGenome } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { RingPlacement } from '../index.js';
+import { RingMetrics } from '../layout/rings.js';
 import { toyGenome } from './genome-fixtures.js';
 import { settle } from './helpers.js';
 
@@ -18,28 +20,44 @@ beforeAll(async () => {
   await loadGenome();
 });
 
-function smallRing(height: number) {
+/** A genome's ring of 24 blocks at a px `height`, no labels, no title; with `follower`, a tracks section following it. */
+function smallRing(height: number, follower = false) {
   const b = createSeqSpec({ title: 'small ring' });
   b.data.assembly('g', assembly('toy', toyGenome(24, 0), { order: 'source' } as never));
-  b.views.view('v', (v) =>
-    v.section('ring', { of: '/data/g', layout: 'rings', height, labels: 'none', center: 'none' }, (s) =>
-      s.track('ruler').layer('ruler', { type: 'ruler', units: 'bases' }),
-    ),
-  );
-  return b.build();
+  b.views.view('v', (v) => {
+    genome(v, 'ring', '/data/g', { layout: 'rings', height, labels: 'none', center: 'none' });
+    if (follower) genome(v, 'region', '/data/g');
+  });
+  const spec = b.build();
+  if (follower) {
+    // the region follows the ring through the section's `follow`
+    const view = spec.children!.find((c) => c.kind === 'views')!.children![0];
+    const region = view.children!.find((c) => c.id === 'region')!;
+    (region as { params?: Node['params'] }).params = { ...region.params, follow: '/views/v/ring' };
+  }
+  return spec;
 }
 
 describe('a small ring on its own', () => {
-  it('a 72 px ring is 72 px across, inside its section, with no title', async () => {
+  it('a 72 px ring through genome() is 72 px across, its box only a margin more, with no title', async () => {
     const s = await settle(smallRing(72));
     const f = await s.frame({ size: { width: 400, height: 200 } });
     const p = f.layout.sections[0].placement as RingPlacement;
-    // `height` is the rings' diameter; the section adds a margin and the window's rim each side
+    // `height` is the rings' diameter; with no window to show, the box is the diameter and a margin each side
     expect(2 * p.r).toBe(72);
+    expect(p.box.height).toBe(72 + 2 * RingMetrics.margin);
     expect(p.cx - p.r).toBeGreaterThanOrEqual(p.box.x);
     expect(p.cx + p.r).toBeLessThanOrEqual(p.box.x + p.box.width);
     expect(p.cy - p.r).toBeGreaterThanOrEqual(p.box.y);
     expect(p.cy + p.r).toBeLessThanOrEqual(p.box.y + p.box.height);
     expect(p.title).toBe('');
+  });
+
+  it('a ring a section follows keeps the window’s rim', async () => {
+    const s = await settle(smallRing(72, true));
+    const f = await s.frame({ size: { width: 400, height: 400 } });
+    const p = f.layout.sections.find((x) => x.section.address === '/views/v/ring')!.placement as RingPlacement;
+    expect(2 * p.r).toBe(72);
+    expect(p.box.height).toBe(72 + 2 * (RingMetrics.margin + RingMetrics.rim));
   });
 });
