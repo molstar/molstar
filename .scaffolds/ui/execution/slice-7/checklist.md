@@ -1,9 +1,9 @@
 # Checklist: slice-7
 
 <!-- Stage 0: the plan and the mocks -->
-- [ ] GATE 0: the plan agreed, its eleven questions answered (2026-12-10: all as recommended)
+- [x] GATE 0: the plan agreed, its eleven questions answered (2026-12-10: all as recommended)
 - [ ] ~~**MOCKS**~~ skipped (the author, 2026-12-10) (`briefs/mocks.md`, fast) the line by priority, over and in place, strips with headers, tabs, the bounded table, the zoomable drawing, the timed row, tree move and paint
-- [ ] GATE 1: (no mocks) the drafts agreed into `shell.md` and `components.md`
+- [x] GATE 1: (no mocks) the drafts agreed into `shell.md` and `components.md` (U43 verified: on its anchor, not at the root's scale: C27, SMALL)
 
 <!-- Stage 1: the line, the stage, the strips, the count -->
 - [ ] **LINE** (`briefs/line.md`, strong) L1–L6: items by priority, the activity after the tools, tool groups, the subject on `SelectionSummary`, `CutText`'s middle cut and `measureText`, compact keeping four; stage › 3.2

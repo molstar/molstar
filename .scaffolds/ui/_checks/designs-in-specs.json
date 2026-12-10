@@ -15,5 +15,8 @@
     "list": "packages/ui/src/components/list/_spec/README.md",
     "selection": "packages/ui/src/selection/_spec/README.md"
   },
-  "pending": []
+  "pending": [
+    "components",
+    "shell"
+  ]
 }

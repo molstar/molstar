@@ -69,6 +69,74 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 - **C14. The specs' own words**: `@molstar/ui`'s specs name one app's panels, presets, services and data in their
   examples (a "Scene" tree, "Snapshots", a structure archive's symmetry, a preset type); each is rewritten with a
   generic example, the rule kept. Why: a shared package's spec reads right for every app (manifest, §app-invariant).
+- **C15. Tabs** (`TabStrip`, `components/tabs/`): `tabs` (`{ id; label; icon?; hidden?: MaybeReactive<boolean>;
+  disabled?: boolean | string }`), `value: State<string>` (the caller's), `iconOnly?` (each tab at its own width, its
+  label in the tip), `overflow?: 'menu' | 'select'` (default `menu`: the tabs that do not fit behind "More tabs", their
+  order kept, the selected never in it; `select`: the whole strip one select below the width of its tabs),
+  `panel(id): Child` (one panel shown, `role="tabpanel"` labelled by its tab; panels of tabs seen before kept as
+  `Kept`). One tab stop (`rovingFocus`); arrows, Home and End move; Enter or Space selects (manual activation). A
+  hidden tab takes no place and moves no other. Distinct from the shell's group tabs (bound to views). Why not
+  `Segmented`: a radio group's semantics (a value, not panels) hide the panels' relation (WAI-ARIA's Tabs pattern).
+- **C16. A bounded table** (`Table`, `components/table/`): `rows: ReadonlyState<readonly R[]>`, `rowKey`, `columns`
+  (`{ id; label; width?; minWidth?; align?; cell(row): Child; sort?: (a, b) => number }`), `sort?: State<{ id; dir:
+  'asc' | 'desc' } | undefined>` (the caller's: the table sorts by a column's `sort`, else the caller sorts and the
+  header shows it), `widths?: State<Record<id, number>>` (kept by the caller), `total?: ReadonlyState<number>` (rows the
+  source holds: when more than `rows`, the header says "First N of M" by C21), `selection?` (the selection grammar,
+  menus-and-selection M2), `menu?(row, anchor)`. Virtualised on `listWindow` (one row height); the header pinned;
+  `role="grid"` with `aria-rowcount` the total; ↑ ↓ Home End PageUp PageDown move the row, ← → the cell. A header's
+  press cycles the sort (ascending, descending, none); a drag on its edge sets a width (the keyboard: the header's
+  menu Wider, Narrower, Fit). Why: a bounded window on a query's rows says when it shows the first of them (capped
+  results' "first 1,000 of 24,512"); not on `GroupedList`, which moves by rows, a grid by cells.
+- **C17. A zoomable drawing** (`ZoomView`, `components/zoom/`; its math `zoomModel`, DOM-free): holds an SVG drawing in a
+  box and owns its view box: a drag on the ground pans; the wheel and a two-finger pinch zoom about the pointer within
+  `range` (default 0.1 to 8 times the fit); `fit(bounds)` frames the content's bounds at open, when `bounds` (a state)
+  changes and on its Fit control; a press that moves under 4 px stays a click; an element with `data-msui-grab` keeps
+  its own drag. The scale is a state the drawing reads (labels drawn at a fixed size where they fit); the controls
+  (zoom out, zoom in, Fit) in its lower right corner; keys + − 0 when focused. Why: every graph or map in a pane
+  writes pan and zoom again (a map's, d3-zoom's).
+- **C18. A timed row for several clocks** (`TimelineRow`): `marks?` (`{ at; label; glyph? }`, a state) drawn on the
+  scrubber's track, each a button that seeks to its time with its words in the tip; `lanes?` under the row aligned with
+  the scrubber's edges, each a row of spans (bars) and instants (ticks), grouped as a tree whose folded group is one
+  lane of its children's marks with a count, names where they fit and the rest in the tip, one playhead across every
+  lane; `format` may be a state (the readout follows it: the clock it shows); `columns?: 'own' | 'host'` (`host`: the
+  row's parts laid on the host's grid columns, so lanes under it share the track's edges). Why the row's and not a
+  second component: the lanes share the row's scrubber (a video editor's timeline).
+- **C19. Rows moved between rows of a tree** (`Tree`'s `move?`: `{ can(rows, target, where: 'before' | 'after' |
+  'into'): string | undefined; move(rows, target, where): void }`): a row (or the selection) dragged over another
+  shows the drop mark (a line before or after, a box into), or the refusal's reason in the tooltip layer at the pointer
+  with the mark struck; a folded row hovered for 600 ms opens; the edges scroll; the target is read from the row under
+  the pointer each frame, never cached. The drop is one call to `move`. The keyboard: the row's menu has Move to… (the
+  rows `can` accepts, `where` by its submenu), and Alt+↑ / Alt+↓ before and after a sibling. Built on `reorderRows`'s
+  marks, for nested and virtualised rows (a file explorer's).
+- **C20. A toggle column painted by a drag** (`paintToggles(container, { cell; valueOf(key); set(keys, on); labels })`,
+  `components/tree/`): a press on a toggle cell and a drag along the column sets every row crossed to the pressed row's
+  new value, drawn as it goes, `set` called once at the release (one step); Escape during the drag puts them back; a
+  press without a move is a press. The tree's and the legend's eyes take it (layer eyes in drawing apps).
+- **C21. Counts in words** (`formatCount(n, options?)`, `@molstar/core`'s `util`): `{ style?: 'exact' | 'short'; of?:
+  number; estimate?: boolean; locale?: string }`: exact with the locale's separators ("24,512"); short by
+  `Intl.NumberFormat`'s compact notation ("24.5K"); `of` gives "1,000 of 24,512"; `estimate` prefixes "≈". `en-US` by
+  default (the package's words are English); an app passes its own. The table's header, the legend's counts and the
+  status line's counts take it. Why in core: packages below the UI format counts too.
+- **C22. A tree row that can open and holds nothing** (`TreeRowView.expandable` answering `'empty'`): the chevron's slot
+  kept, the chevron dimmed and inert (no `aria-expanded`), so the label stays on its siblings' column.
+- **C23. Small parts**: `Meter`'s `mark?` (a tick on the track, its words in the tip and in `aria-valuetext`) and a value
+  past `max` drawn past it (`data-over`, a notch; the same under `min`); `LegendItem.count?` (a muted figure on the
+  entry's trailing column, C21's short form, the exact in the tip); `SwitchRow`'s `onChange` typed `(on: boolean) =>
+  void`; a `clock` glyph in the icon set.
+- **C24. A history step for a change already made** (`HistoryModel.record(label, origin, checkpoint, options?)`): a step
+  whose checkpoint (the state before) the caller gives for an edit it made at once outside `run`, queued in order with
+  the runs, so it never lands between a run's checkpoint and its work; undo restores that checkpoint through the port
+  as a run's.
+- **C25. A command's values as rows** (`CommandSpec.listValues?: string`, a param's name): the command menu lists one row
+  per value of that select param ("Place · Beside · below"), each running the command with it; the command's own row
+  stays.
+- **C26. A form row that wraps** (`ParamsForm`'s rows): a control beside its label while both fit in the row's width,
+  under it when not (a container query on the row), the label never cut before it wraps.
+- **C27. Menus under a scaled root**: a menu or popover opened from a root scaled by a CSS transform is drawn on its
+  anchor (a transformed ancestor sends its levels to a wrapper in the document's body, placed in viewport pixels) and
+  at that root's scale: the wrapper takes the root's scale (its box's width over its layout width), the menu's own
+  sizes and offsets in the root's pixels. Why: an app shown scaled to fit a frame had its menus on their anchors but
+  at the page's size, larger than the app around them.
 
 ## Defaults
 
@@ -80,6 +148,16 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 - C8: the label above at narrow widths, the select at the narrowest.
 - C12: `Meter` 4 px high, its track the sunken surface, its fill the accent.
 - C13: a 6 px accent dot at the button's top right.
+- C15: tabs 28 px high, the selected one underlined in the accent; icon-only 28 × 28; the overflow "»" at the end, or
+  one select at the strip's width.
+- C16: rows 24 px, the header 28 px with a hairline, sort arrows after the label, "First 1,000 of 24,512" muted in the
+  header's trailing cell; empty, the caller's `empty` line.
+- C17: its controls 24 px in its lower right corner over a scrim; Fit at open.
+- C18: marks as 6 px ticks on the track; lanes 16 px each, a folded group's count at its lane's end; the playhead a
+  1 px line in the accent across every lane.
+- C19, C22: the drop line 2 px in the accent; an empty row's chevron at the muted ink.
+- C23: the meter's mark a 1 px tick through the track, over-range a notch; a legend's count muted, right-aligned,
+  tabular.
 
 **Mock**: none: each is a story of its own component (`Components/Legend/Acting`, `Components/List/Grouped`,
 `Components/Segmented/Narrow`, …) on the component itself, the stories being the contract (§stories-are-tests).
@@ -92,11 +170,21 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 | `--msui-legend-min`, `--msui-legend-max` | 180, 240 px | a label and its mark at every width | any px |
 | `GroupedList.openMany` | off | one open row keeps the list scannable | on |
 | `TimelineRow.format` | number and unit | generic | the app's |
+| `TabStrip` activation | manual | a body may be heavy | automatic |
+| `TabStrip.overflow` | `menu` | the tabs keep their order | `select` |
+| `Table` row height | 24 px | the list's | a prop |
+| `ZoomView.range` | 0.1 to 8 times the fit | | a prop |
+| the click slop | 4 px | the pointer's | |
+| tree move's open delay | 600 ms | spring-loaded folders | |
+| `formatCount`'s locale | `en-US` | the package's words | the page's |
 
 ## Rejected alternatives
 
 - **A native `title` for cut text**: shows always, ignores the tooltip group, and is not the package's look.
 - **A legend that is a list component**: the legend stays a legend (a key to marks); the grouped list is for items.
+- **Tabs by `Segmented`**, **a table on `GroupedList`**, **a second timeline component for lanes**: as C15, C16, C18
+  say; **`formatCount` in `@molstar/ui`**: packages below it cannot depend on the UI.
+- **Column reorder, grouping and editing in the table; tabs dragged between strips**: not asked.
 
 ## Consequences
 
@@ -107,11 +195,16 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   switcher may use C8's fallback; its rows take C1 at once.
 - **Edge cases**: a legend whose entries change under an open menu closes the menu; a grouped list filtered to nothing
   shows its empty line once; a kept part whose `when` turns false mid-build finishes then hides.
-- **Performance**: C5's budget; the grouped list's scroll 0 B warm (`_test/grouped-list.quick.ts`).
+- **Performance**: C5's budget; the grouped list's scroll 0 B warm (`_test/grouped-list.quick.ts`); a table's scroll
+  over 50,000 rows and a drawing's pan over 2,000 nodes 0 B warm.
+- **C15–C26**: `_spec`s for tabs, table and zoom; tree › Move and Paint; the legend's, playback's, history's and
+  commands' specs gain their rows; core gains `formatCount` (its `util` spec). The shell and stage views grow only by
+  what they compose; tabs, table and the drawing measured as entries of their own.
 
 ## Tensions
 
 - C14 changes text the authors wrote; the rules stay, only their examples change. Asked at the gate.
+- A virtualised table or tree under a drag: auto-scroll moves rows under the pointer; the target is read each frame.
 
 ## Self-check
 
@@ -137,3 +230,16 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 | C12 small parts | styles › 10. Shared patterns |
 | C13 a changed view's mark | shell › 3.2 The rail |
 | C14 the specs' own words | design-only: an edit of examples, no decision |
+| C15 tabs | tabs › 1. Tabs |
+| C16 a bounded table | table › 1. The table |
+| C17 a zoomable drawing | zoom › 1. The drawing |
+| C18 a timed row for several clocks | playback › 3. Views › Timeline rows |
+| C19 rows moved in a tree | tree › Move |
+| C20 a toggle column painted | tree › Paint |
+| C21 counts in words | design-only: `@molstar/core`'s `util` spec holds it, outside this package |
+| C22 a row that holds nothing | tree › 2. A row › An empty row |
+| C23 small parts | legend › 1. Entries › Counts |
+| C24 a history step for a change made | history › Record |
+| C25 a command's values as rows | commands › 5.6 Find › Values as rows |
+| C26 a form row that wraps | params › 2. A row's control › A row that wraps |
+| C27 menus under a scaled root | styles › 10. Shared patterns › Menus under a scaled root |
