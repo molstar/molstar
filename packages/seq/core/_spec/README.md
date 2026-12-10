@@ -15,7 +15,7 @@ is added in the change that builds what it describes.
 
 ## Versions
 
-- The language has one version, `SeqLanguageVersion` (`0.11.0`). Why: one language, one description, one number for
+- The language has one version, `SeqLanguageVersion` (`0.12.0`). Why: one language, one description, one number for
   readers to check.
 - **Pre-release** (`0.x`): a change to the language moves the version with no migration (`0.1.0`: every child of the
   spec has an id, `layer` included; `0.2.0`: the `refs` container and the `ref` kind; `0.3.0`: the `snapshots` container
@@ -57,9 +57,10 @@ is added in the change that builds what it describes.
   layer's `reference` (up to four lines `{ at, label, color, style }`; Render, Layer types, `values`), and
   `height: content` on a `track` and a `section` (no `track.maxPx`, `rows.maxPx` or `section.maxPx` cap; Render, Track
   heights, Section scroll; a rings section reads it as absent, a ring having no content height; an older reader reads
-  the track as having no `height`: its default sizing, EC-244's lenient rule). A reader without groups (an older minor,
-  another renderer; EC-244) draws a group's tracks as the section's, every group open, its `summary` track left out:
-  `FlattenedKinds` lists `group` with the version it came in (and `FlattenedValues` the param values,
+  the track as having no `height`: its default sizing, EC-244's lenient rule). `0.12.0`: a section's `folded` (the
+  opening state of its fold to one line; Render, Track groups, A folded section). A reader without groups (an older
+  minor, another renderer; EC-244) draws a group's tracks as the section's, every group open, its `summary` track left
+  out: `FlattenedKinds` lists `group` with the version it came in (and `FlattenedValues` the param values,
   `height: content`), and a spec of an older `version` holding one is told so (`seq.lang.version.kind`). A spec in an
   earlier `0.x` reads as one in this one, and is reported where it no longer fits: a `0.6.0` spec reads unchanged (every
   addition is optional; inline pairs, grids or matrices over an assembly, never read in 0.6, now need their names:
