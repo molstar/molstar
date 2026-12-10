@@ -58,7 +58,9 @@ is added in the change that builds what it describes.
   `height: content` on a `track` and a `section` (no `track.maxPx`, `rows.maxPx` or `section.maxPx` cap; Render, Track
   heights, Section scroll; a rings section reads it as absent, a ring having no content height; an older reader reads
   the track as having no `height`: its default sizing, EC-244's lenient rule). `0.12.0`: a section's `folded` (the
-  opening state of its fold to one line; Render, Track groups, A folded section). A reader without groups (an older
+  opening state of its fold to one line; Render, Track groups, A folded section), a rings section's `beside` (`start`)
+  and `height: follower` (Render, Section layouts, Beside; `seq.lang.section.beside`, a warning, where no tracks
+  section follows the ring: stacked; an older reader stacks it, the height read as absent). A reader without groups (an older
   minor, another renderer; EC-244) draws a group's tracks as the section's, every group open, its `summary` track left
   out: `FlattenedKinds` lists `group` with the version it came in (and `FlattenedValues` the param values,
   `height: content`), and a spec of an older `version` holding one is told so (`seq.lang.version.kind`). A spec in an

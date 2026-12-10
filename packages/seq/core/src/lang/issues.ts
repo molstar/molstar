@@ -376,6 +376,12 @@ export const LangIssues = defineIssues('seq.lang', {
     description: 'A bridge joins a section to itself',
     hint: 'Name two sections',
   },
+  'seq.lang.section.beside': {
+    severity: 'warning',
+    description:
+      'A section is `beside` but is no rings section a linear section follows, or has `height: follower` and is not beside: it is stacked, the height read as absent',
+    hint: 'Put `beside` on a rings section that a tracks section follows (`follow`)',
+  },
   'seq.lang.section.include': {
     severity: 'warning',
     description: '`include` on a section of no assembly is ignored',
