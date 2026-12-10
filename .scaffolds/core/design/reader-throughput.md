@@ -1,11 +1,12 @@
-# Reader throughput: the S-expression reader held to a measured rate, with no change to what it reads
+# Reader throughput: the S-expression reader and printer held to a measured rate, with no change to what they read and write
 
 ## Intent
 
 The S-expression is a stored spelling, read whole when a document opens. A language
 that wants its text spelling read at 20 MB/s or more, with its own node builder over `readForms` costing 15 to
 20 %, is bound by the reader's rate. The reader is held to a rate a heavy test guards, and what it reads is fixed
-by a recorded fixture (R16).
+by a recorded fixture (R16). A language that stores large trees as text also writes them: the printer's cost is
+linear in its output, so a large tree prints in about the time it reads, its text byte for byte the same (R20).
 
 ## Precedents
 
@@ -14,6 +15,10 @@ by a recorded fixture (R16).
   rule kept).
 - `repr`'s own text readers' heavy rows (`codec/_test/read.heavy.test.ts`), bounds in milliseconds with room for a
   slower machine: taken, the form of the guard.
+- Wadler's and Oppen's pretty printers (a group's text measured once, then laid out against the width): taken, a
+  subtree's one-line width computed once, bottom up, and its text built only where it fits.
+- Clinger's fast path (a decimal read exactly when its digits and its power of ten are exact doubles): taken, a
+  candidate float formed in one rounding; not taken, Ryū's tables (the string search's choices kept byte for byte).
 
 ## Decision
 
@@ -45,9 +50,26 @@ by a recorded fixture (R16).
   text added to the corpus (a new conformance tree among them) appends its records, and `--update` changes no
   existing record without saying so. Why: a stored spelling's reader is its meaning.
 
+### T3 The printer at a rate
+
+- **Widths before text**: each layout spec's one-line width is measured once (memoized by the spec, as whether it holds
+  a comment is) and never by building its text; the layout compares widths with the room left, then builds only what
+  fits, appended in one walk. The cost is linear in the output. The text is byte for byte the string-building
+  layout's: a property test against that layout, kept in the tests as the oracle.
+- **`float32Text` by exact powers of ten**: the same search (the nearest `p`-digit decimal, then one unit either side,
+  the nearest that reads back), each candidate formed as an integer times or over an exact power of ten (one rounding,
+  as `Number` reads its string), not through `toExponential` and string parses. Where it cannot tell the string
+  search's choice from rounding error (a decimal half within 10^-6, a value next to a power of ten) or the power leaves
+  the exact table (below 10^-14, from 10^22), the string search answers. The same text for every float32: all 2^32 bit
+  patterns checked once; a seeded sample and the edges in the tests.
+- **The guard**: a column of 10^6 float32 triples and 10^5 small nodes of seven float32s printed whole within bounds
+  with room for a slower machine (`print-rate.test.ts`, heavy by `itWithin`, a hundredth in the quick lane): the column
+  under 3 s, the nodes under 2.5 s. As T1, the bounds are the test's figures, never a rule of the spec.
+
 ## Rejected alternatives
 
 - **A second, fast reader for trusted text**: two readers drift. Rejected.
+- **A second, fast printer for large trees**: two printers drift; the one printer is made fast. Rejected.
 - **A budget without a guard**: a rate measured once is lost by the next change. Rejected.
 
 ## Consequences
@@ -58,6 +80,9 @@ by a recorded fixture (R16).
   object each use; the address reader only if it shares the hot path.
 - A heavy file for the rates; a differential test (quick representative, medium sweep).
 - No rule of the reader's changes; the spec's Tests section names the fixture and the guard.
+- `repr/codecs/sexpr/print.ts` (widths, the one-walk append), `util/number.ts` (`float32Text`); a heavy file for the
+  printer's rate, an identity test against the earlier printer and `float32Text`'s string search (quick sample, medium
+  sweep).
 
 ## Self-check
 
@@ -66,6 +91,10 @@ by a recorded fixture (R16).
 - Negated: a speed-up that changes an issue's offset or an atom's kind. The differential test reads every corpus text
   and compares it with the record
   the base reader left, failing on any difference.
+- Claim: the printer writes any tree in time linear in its text, the same text as the string-building layout.
+- Negated: a width that differs from its text's length, or a float32 whose fast candidate rounds otherwise than its
+  string. The identity test prints seeded trees around the width's break in every layout and float32 words against the
+  oracles, failing on any byte.
 
 ## In the specs
 
@@ -73,3 +102,5 @@ by a recorded fixture (R16).
 |---|---|---|
 | T1 the guard on the reader's rate | repr › Tests | THROUGHPUT, GATE3 |
 | T2 one reader, its rules fixed by a fixture | repr › Tests | THROUGHPUT, GATE3 |
+| T3 the printer linear in its output, its text unchanged | repr-codecs › Codecs | PRINT |
+| T3 the guard on the printer's rate and its identity test | repr › Tests | PRINT |
