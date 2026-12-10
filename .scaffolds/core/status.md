@@ -11,15 +11,16 @@ gives languages that need richer values: four atoms, remarks and a second hash, 
 |---|---|---|
 | scaffold | the instance, its manifest, its checks | [principles/README.md](principles/README.md), [AGENTS.md](AGENTS.md) |
 | sources | three sources and three precedents, 11 needs restated and placed | [sources/README.md](sources/README.md) |
-| designs | atoms, remarks, spellings, change classes, column ranges (built in slice-1); definitions (built in slice-2) | [design/README.md](design/README.md) |
+| designs | atoms, remarks, spellings, change classes, column ranges (built in slice-1); definitions (built in slice-2); heads, record kinds, child places, column alignment, reader throughput, range validators (slice-3); the printer's rate, an implied id, a unit after a slash, `isUnder` (slice-4) | [design/README.md](design/README.md) |
 | atoms | symbols, quantities, address atoms (refs), bytes; the `strings` and `typed` text dialects | `repr`'s spec, Values and Atoms |
 | remarks | comments and a tool's data on any node, the remark hash, revisions by both hashes, the `remark` op | `repr`'s spec, Remarks |
 | spellings | the CBOR codec (tag block 45504–45511); the stored S-expression, shortest floats, declared order | `repr`'s spec, Codecs |
 | patches | `set-rows` (copy once, hash once); change classes (`classifyChanges`, seven classes) | `repr`'s spec, Patches |
 | addresses | relative addresses (`.`, `./a`, `../c`), resolved against their holder, kept relative through moves | `repr`'s spec, Addresses |
 | definitions | defs, uses, holes, overrides, exposed names, integrity and re-validation through uses; `expand`, `expandCache`, `usesOf` | `repr`'s spec, `definitions.md` |
+| writing at scale | the S-expression printer linear in its output, `float32Text` without string round trips; an implied id (`KindSpec.idIsHead`); a unit after `/`; `isUnder` public | `repr`'s spec, Codecs, Schema, Values, Addresses |
 
-Needs R1–R11 are built.
+Needs R1–R23 are built.
 
 ## Open
 
@@ -31,5 +32,7 @@ Needs R1–R11 are built.
 ## Next
 
 Slice-3 closed (2026-12-09, [its record](records/slice-3/2026-12-09-slice-3.md)): R12–R19, what a language on `repr`
-needs, built and gated; its PR message drafted for the authors, not opened. No slice-4 planned; the open items are in
+needs, built and gated; its PR message drafted for the authors, not opened. Slice-4 (writing at scale, R20–R23):
+built and through GATE 1 (2026-12-10); its fold-back drafted for the authors (in its
+work folder), the record waiting on their decision. The open items are in
 `packages/core/TODO.md`.

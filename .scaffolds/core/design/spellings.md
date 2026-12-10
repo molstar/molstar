@@ -86,9 +86,9 @@ export const CborCodec: Codec<Uint8Array>;   // typedColumns: true, elides: fals
   `(cell …)` for a node of kind `cell` whose id is `cell`; the reader gives a node of such a kind its head as its id
   when none is written; a node of that kind with another id prints it. Both on the tree's own nodes only, the root and
   its children down: a node held as a value (a param's or a slot's, custom data's, an arg's, a remark's data) writes
-  its id and is read as written, since its place may be another language's or untyped, which the reader cannot tell. Without a language the printer writes every
-  id. Why the language's: the tree has one id field; whether its text may leave it out is the spelling's rule, and a
-  reader with no language reads a written id the same.
+  its id and is read as written, since its place may be another language's or untyped, which the reader cannot tell.
+  Without a language the printer writes every id. Why the language's: the tree has one id field; whether its text may
+  leave it out is the spelling's rule, and a reader with no language reads a written id the same.
 - **What the language declares with it**: the kind is a word that is an id (no namespace: `a:b` is no id), carries ids
   (`ids: 'required'`: a node of the kind with no id would print as one whose id is its head) and is no data form;
   `checkLanguage` refuses any other (`repr.schema.language.name`). The printer throws on a node of such a kind with no
@@ -173,6 +173,9 @@ printing are independent lanes.
   refuses it. Carried: refused in this slice; a pass-through value is its own design when a language needs it.
 - **An implied id against "every tree prints back to the same tree"**: held, since the reader gives the head back as
   the id, and a node of the kind with no id is refused by the language and the printer.
+- **Kinds by name across languages**: a caller of the reader that passes several languages' implied kinds reads them
+  by kind word, so a kind of one language printed id-less on the tree's own nodes in another reads with an id. Carried,
+  as data forms are; the codec tells its own language's only.
 - **The tree's own nodes against every node**: a section held in a slot or custom data prints its id, as no reader
   can tell its place's language. Settled: the sections a language names by head are its tree's own.
 - **Bulk in text**: a stored S-expression with a 10^7-row column inline is valid and huge. Settled: the codec writes
