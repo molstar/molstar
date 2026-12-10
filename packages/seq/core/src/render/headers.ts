@@ -15,8 +15,8 @@ import {
   tracksOf,
 } from '@molstar/seq-core/view';
 import { fontSize, type RenderConfig } from './config.js';
-import { groupCount } from './groups-hooks.js';
-import type { Box, Hit } from './layer-type.js';
+import { ChevronPx, groupCount } from './groups-hooks.js';
+import { type Box, type Hit, sectionId } from './layer-type.js';
 import type { TextMetrics } from './text.js';
 
 // The headers' line (_spec/README.md "Render", Track headers): what a track's header and a section's header hold in the
@@ -189,6 +189,30 @@ export interface HeaderLine {
 /** A section's header line (`section.header`): a line above its first track, its own hit `section-header`. */
 export interface SectionHeaderLine extends HeaderLine {
   readonly hit: Hit;
+  /** A section a reader can fold: its name at the line's start, after the chevron ▾ (none in a figure). */
+  readonly fold?: SectionFoldHead;
+}
+
+/**
+ * An open section's fold head (_spec/README.md "Render", Track groups, A folded section: the open header line): the
+ * chevron ▾ from the line's start (`chevron`: a figure draws none), the name from `x`, its measure; the chevron's hit
+ * `section-fold` (what folds it), none in a figure.
+ */
+export interface SectionFoldHead {
+  readonly chevron: boolean;
+  readonly x: number;
+  readonly baseline: number;
+  readonly name: string;
+  readonly nameWidth: number;
+  readonly hit?: Hit;
+}
+
+/**
+ * A section's name, the one its folded line, its open header line and every word about it say: its system's name, else
+ * its id. Why one: a line saying "Alpha" and a cursor saying "alpha" read as two sections.
+ */
+export function sectionName(model: StaticModel, section: ResolvedSection): string {
+  return model.systems.get(section.axis.system)?.name ?? sectionId(section);
 }
 
 const NoSlots: readonly HeaderSlotBox[] = [];
@@ -493,16 +517,19 @@ const TrackLine: { header: HeaderLine; labelY: number } = { header: undefined as
 
 /**
  * Whether a section draws its header line (`section.header`): `auto` when a section entry gives it a slot (a state or a
- * menu-only entry never draws one), `always`, `none`.
+ * menu-only entry never draws one) or a reader can fold it (`foldable`), `always`, `none` (whatever the fold).
  */
-export function drawsSectionHeader(parts: HeaderParts | undefined, config: RenderConfig): boolean {
+export function drawsSectionHeader(parts: HeaderParts | undefined, config: RenderConfig, foldable = false): boolean {
   const mode = config.section.header;
   if (mode === 'none') return false;
-  if (mode === 'always') return true;
+  if (mode === 'always' || foldable) return true;
   return !!parts?.slots?.length;
 }
 
-/** A section's header line, `header.sectionPx` high from `top`: its states and its slots. */
+/**
+ * A section's header line, `header.sectionPx` high from `top`: its states and its slots; with `name` (a section a reader
+ * can fold) its fold head at the start, the states beside it leaving it whole.
+ */
 export function sectionHeaderLine(
   parts: HeaderParts | undefined,
   section: ResolvedSection,
@@ -511,6 +538,7 @@ export function sectionHeaderLine(
   config: RenderConfig,
   text: TextMetrics,
   figure: boolean,
+  name?: string,
 ): SectionHeaderLine {
   const h = config.header.sectionPx;
   const at = At;
@@ -523,11 +551,27 @@ export function sectionHeaderLine(
   at.ownLine = Number.NaN;
   at.figure = figure;
   at.labelHit = false;
-  at.labelW = 0;
+  const chevron = figure ? 0 : ChevronPx;
+  const nameWidth = name === undefined ? 0 : text.measure(config.labelFont, name);
+  at.labelW = name === undefined ? 0 : chevron + nameWidth;
   const line = layoutLine(parts, at, config, text);
+  const fold: SectionFoldHead | undefined =
+    name === undefined
+      ? undefined
+      : {
+          chevron: !figure,
+          x: config.inset + chevron,
+          baseline: top + h / 2 + labelSizeOf(config) * 0.35,
+          name,
+          nameWidth,
+          ...(figure
+            ? {}
+            : { hit: { layer: section.address, section: id, system: '', target: 'section-fold' as const } }),
+        };
   return {
     ...line,
     hit: { layer: section.address, section: id, system: '', target: 'section-header' },
+    ...(fold ? { fold } : {}),
   };
 }
 

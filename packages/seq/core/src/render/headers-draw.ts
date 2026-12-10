@@ -13,6 +13,7 @@ import {
   type HeaderSlotBox,
   type SectionHeaderLine,
 } from './headers.js';
+import { ChevronPx } from './groups-hooks.js';
 import type { Emphasis, Hit } from './layer-type.js';
 import type { SeqTokens } from './tokens.js';
 import type { SectionLayout, TrackLayout } from './tracks-types.js';
@@ -237,10 +238,63 @@ export function drawTrackHeader(
   }
 }
 
-/** A section's header line: its states (labels pass) and its actions when they show (tip pass). */
+/**
+ * A section's fold head (_spec/README.md "Render", Track groups, A folded section): its chevron (`glyph`, ▸ folded or ▾
+ * open; none: a figure's) from `cx`, its name from `x` cut to `room`. The folded line's and the open header line's.
+ */
+export function drawFoldName(
+  out: PassWriter,
+  glyph: string | undefined,
+  cx: number,
+  x: number,
+  baseline: number,
+  name: string,
+  nameWidth: number,
+  room: number,
+  tokens: SeqTokens,
+  config: RenderConfig,
+) {
+  const g = out.args;
+  if (glyph) {
+    g[0] = cx;
+    g[1] = baseline;
+    g[2] = ChevronPx;
+    g[3] = ChevronPx;
+    g[4] = tokens.colors['msui-text-muted'];
+    out.textArgs(glyph, AnchorStart, config.labelFont);
+  }
+  g[0] = x;
+  g[1] = baseline;
+  g[2] = nameWidth;
+  g[3] = Math.max(0, room);
+  g[4] = tokens.colors['msui-text'];
+  out.textArgs(name, AnchorStart, config.labelFont);
+}
+
+/**
+ * A section's header line: its fold head and its states (labels pass) and its actions when they show (tip pass); a
+ * host's DOM parts draw its parts, never its fold head.
+ */
 export function drawSectionHeader(out: PassWriter, s: SectionLayout, pass: string, emphasis: Emphasis | undefined) {
   const line = s.header;
-  if (!line || line.hosted) return;
+  if (!line) return;
+  const f = line.fold;
+  if (f && pass === 'labels') {
+    const room = line.label.x + line.label.width - f.x;
+    drawFoldName(
+      out,
+      f.chevron ? '▾' : undefined,
+      line.line.x,
+      f.x,
+      f.baseline,
+      f.name,
+      f.nameWidth,
+      room,
+      s.tokens,
+      s.config,
+    );
+  }
+  if (line.hosted) return;
   if (pass === 'labels') drawStates(out, line, s.tokens, s.config, 0);
   else if (pass === 'tip' && line.actions) {
     if (actionsShown(s.section.address, s.id, emphasis, s.config))
@@ -306,7 +360,11 @@ export function hitHeaders(
   const mouse = !touch && config.header.actions.show !== 'never';
   const sh = s.header;
   if (sh && y >= sh.line.y && y < sh.line.y + sh.line.height)
-    return hitLine(sh, x, y, mouse || actionsShown(s.section.address, s.id, HoverOnly, config)) ?? sh.hit;
+    return (
+      hitLine(sh, x, y, mouse || actionsShown(s.section.address, s.id, HoverOnly, config)) ??
+      // its chevron folds it (`section-fold`), the rest of the line is the section's header
+      (sh.fold?.hit && x < sh.fold.x ? sh.fold.hit : sh.hit)
+    );
   for (let i = 0; i < s.tracks.length; i++) {
     const t = s.tracks[i];
     const line = t.header;

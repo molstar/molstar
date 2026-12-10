@@ -11,12 +11,12 @@ import { viewerItem } from '@molstar/seq-viewer/config';
 import type { SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
 
 // Features › Folded sections (core's _spec "Render", Track groups, A folded section): three proteins, a section each,
-// in a band of 72 px, as a host with a short band shows them: each section a line's height, two folded to their line
-// and one open (its tracks scrolled inside the line's height). Generic proteins: domains, a signal and letters each.
+// in a band of 92 px, as a host with a short band shows them: each section a line's height, two folded to their line
+// and one open (its header line, ▾ and its name, then its tracks scrolled inside the line's height). Generic proteins: domains, a signal and letters each.
 
-/** The band: 72 px, the sections stacked with no inset, gap or ruler rail (the host's compact band). */
+/** The band: 92 px (two lines, an open section's header line and its line's height), the sections stacked with no inset, gap or ruler rail (the host's compact band). */
 export const FoldedBandConfig: NonNullable<SeqViewerSpec['config']> = [
-  [viewerItem('canvas.height'), 72],
+  [viewerItem('canvas.height'), 92],
   [viewerItem('navigator.form'), 'none'],
   [SeqCoreConfig.render, { inset: 0, sectionGap: 0 }],
 ];
@@ -73,7 +73,7 @@ export const FoldedSectionsView: ExampleView = {
   id: 'folded-sections',
   title: 'Folded sections',
   summary:
-    'Three proteins in a band of 72 px: Alpha and Gamma folded to one line (the name, the range in view and the item lit, then the domains in one lane), Beta open. Press a chevron, or Enter on a line, to open a section; its menu’s Fold folds it.',
+    'Three proteins in a band of 92 px: Alpha and Gamma folded to one line (the name, the range in view and the item lit, then the domains in one lane), Beta open under its header line (▾ and its name). Press a ▸, or Enter on a line, to open a section; its ▾ or its menu’s Fold folds it.',
   build() {
     const b = createSeqSpec({ title: 'Folded sections' });
     const data = Proteins.map((p, k) => {

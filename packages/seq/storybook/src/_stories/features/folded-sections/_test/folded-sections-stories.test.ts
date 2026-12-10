@@ -10,7 +10,7 @@ import { openExample } from '../../../examples/_test/draw-checks.js';
 import { FoldedBandConfig, FoldedSectionsView } from '../view.js';
 
 // Features › Folded sections, headless on a fake clock, composed as its story composes it (the view, the band's
-// config): the band of 72 px holding two lines and the open section, a fold and an opening by the commands the menu
+// config): the band of 92 px holding two lines and the open section under its header line, a fold and an opening by the commands the menu
 // and the chevron run, and the export drawing the lines without chevrons. The layout's own tests are
 // `core/src/render/_test/section-line.test.ts`; the viewer's `viewer/src/_test/section-fold.test.ts`.
 
@@ -34,29 +34,29 @@ const lines = (v: SeqViewer) =>
   v.frame!.layout.sections.map((s) => [s.section.address.split('/').pop(), s.y, s.height, s.line?.name ?? 'open']);
 
 describe('Features › Folded sections', () => {
-  it('Short band: Alpha and Gamma one line each, Beta open in a line’s height: 72 px in all', async () => {
+  it('Short band: Alpha and Gamma one line each, Beta open under its header line in a line’s height: 92 px in all', async () => {
     const v = await open();
     expect(v.frame!.layout.issues.filter((i) => i.severity === 'error')).toEqual([]);
     expect(lines(v)).toEqual([
       ['alpha', 0, 24, 'Alpha'],
-      ['beta', 24, 24, 'open'],
-      ['gamma', 48, 24, 'Gamma'],
+      ['beta', 24, 44, 'open'],
+      ['gamma', 68, 24, 'Gamma'],
     ]);
-    expect(v.frame!.layout.height).toBe(72);
+    expect(v.frame!.layout.height).toBe(92);
     const alpha = v.frame!.layout.sections[0];
     // its line: the domains in one lane under the header
     expect(alpha.tracks.map((t) => t.track.layers.map((l) => l.params.lanes))).toEqual([['one']]);
     expect(alpha.line!.rest).toBe(' · 1–120');
   });
 
-  it('a fold and an opening by the commands the menu and the chevron run: the band keeps its 72 px', async () => {
+  it('a fold and an opening by the commands the menu and the chevron run: the open one under its header line', async () => {
     const v = await open();
     await v.execute('section.fold', { section: '/views/band/beta', folded: true });
     await v.execute('section.fold', { section: '/views/band/gamma', folded: false });
     await vi.advanceTimersByTimeAsync(100);
     v.draw();
     expect(lines(v).map((l) => l[3])).toEqual(['Alpha', 'Beta', 'open']);
-    expect(lines(v).map((l) => l[2])).toEqual([24, 24, 24]);
+    expect(lines(v).map((l) => l[2])).toEqual([24, 24, 44]);
   });
 
   it('the export draws the lines as the viewer shows them, without their chevrons', async () => {

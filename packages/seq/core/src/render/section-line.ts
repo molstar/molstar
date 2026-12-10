@@ -10,6 +10,7 @@ import type { RenderConfig } from './config.js';
 import { Anchor, type PassWriter } from './draw-lists.js';
 import { collapseOf, summaryLayer } from './groups.js';
 import { ChevronPx } from './groups-hooks.js';
+import { drawFoldName } from './headers-draw.js';
 import type { Box, Hit, LayerType } from './layer-type.js';
 import { baseSpanText } from './region-hover.js';
 import { lanesHeight } from './sizing.js';
@@ -199,20 +200,7 @@ export function drawSectionLine(out: PassWriter, s: SectionLayout): void {
   g[8] = 0;
   out.rectArgs();
   const room = b.x + b.width - l.x;
-  if (l.chevron) {
-    g[0] = b.x + 4;
-    g[1] = l.baseline;
-    g[2] = ChevronPx;
-    g[3] = ChevronPx;
-    g[4] = tokens.colors['msui-text-muted'];
-    out.textArgs('▸', AnchorStart, config.labelFont);
-  }
-  g[0] = l.x;
-  g[1] = l.baseline;
-  g[2] = l.nameWidth;
-  g[3] = Math.max(0, room);
-  g[4] = tokens.colors['msui-text'];
-  out.textArgs(l.name, AnchorStart, config.labelFont);
+  drawFoldName(out, l.chevron ? '▸' : undefined, b.x + 4, l.x, l.baseline, l.name, l.nameWidth, room, tokens, config);
   if (!l.rest) return;
   g[0] = l.x + l.nameWidth;
   g[2] = l.restWidth;

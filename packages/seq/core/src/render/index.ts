@@ -288,7 +288,9 @@ export {
   type HiddenTrack,
   hiddenTrackName,
   layerName,
+  type SectionFoldHead,
   type SectionHeaderLine,
+  sectionName,
 } from './headers.js';
 export { type ValuesLay, type ValuesPrep, ValuesType } from './values.js';
 export { type VariantsLay, type VariantsPrep, VariantsType } from './variants.js';

@@ -124,3 +124,50 @@ describe('a section folded to one line', () => {
     expect(out.svg).not.toContain('TAD');
   });
 });
+
+describe('an open section a reader can fold: its header line, ▾ and its name', () => {
+  it('beside a folded section an open one draws its line, ▾ and the name its folded line shows; its chevron folds it', async () => {
+    const s = await settle(spec({ features: true }));
+    const f = await s.frame({ size: Size });
+    const [, signal, more] = f.layout.sections;
+    for (const open of [signal, more]) {
+      const h = open.header!;
+      expect(h.fold).toMatchObject({ chevron: true, name: 'Alpha' });
+      // the tracks below it
+      expect(open.tracks[0].well.y).toBeGreaterThanOrEqual(h.line.y + config.header.sectionPx);
+    }
+    expect(texts(f.lists).filter((t) => t === '▾').length).toBe(2);
+    expect(texts(f.lists).filter((t) => t === 'Alpha').length).toBe(3);
+    const h = signal.header!;
+    const y = h.line.y + h.line.height / 2;
+    expect(hitView(f.layout, h.line.x + 4, y)).toMatchObject({ target: 'section-fold', layer: '/views/v/signal' });
+    expect(hitView(f.layout, h.fold!.x + 2, y)).toMatchObject({ target: 'section-header', layer: '/views/v/signal' });
+  });
+
+  it('a view with no fold and no `folded` draws none; `section.header: none` wins; its own `folded` makes it foldable, text too', async () => {
+    const none = await (await settle(spec())).frame({ size: Size });
+    expect(none.layout.sections.map((x) => x.header)).toEqual([undefined, undefined, undefined]);
+    const off = await (await settle(spec({ features: true }), [], { section: { header: 'none' } })).frame({
+      size: Size,
+    });
+    expect(off.layout.sections.map((x) => x.header)).toEqual([undefined, undefined, undefined]);
+    // `folded: false`: open, foldable (a text section draws the line over its lines)
+    const t = await (await settle(spec({ more: false }, 'text'))).frame({ size: Size });
+    const [features, , more] = t.layout.sections;
+    expect(features.header).toBeUndefined();
+    expect(more.layout.name).toBe('text');
+    expect(more.header?.fold?.name).toBe('Alpha');
+    expect(texts(t.lists)).toContain('▾');
+    const y = more.header!.line.y + more.header!.line.height / 2;
+    expect(hitView(t.layout, more.header!.line.x + 4, y)).toMatchObject({
+      target: 'section-fold',
+      layer: '/views/v/more',
+    });
+  });
+
+  it('an export draws no ▾ and keeps the name', async () => {
+    const out = await exportSvg(spec({ features: true }), { size: { width: 640, height: 'auto' } });
+    expect(out.svg).not.toContain('▾');
+    expect(out.svg.split('>Alpha<').length - 1).toBe(3);
+  });
+});
