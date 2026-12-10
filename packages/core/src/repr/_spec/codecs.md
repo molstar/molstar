@@ -13,7 +13,8 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 | `true false nil nan +inf -inf`, `123n`, a decimal number           | its atom                | its atom                       |
 | `cytoplasm`, `GO:0005737`, `0x10`                                  | a string                | a symbol                       |
 | `7.1uM`, `2eV`, `0.05um3` (the longest decimal, then a unit)       | a string                | a quantity                     |
-| `0.51/s`, `94/A` (what follows the number is no unit)              | a string                | a symbol                       |
+| `0.01/h`, `2/nm2` (a unit opening with `/` then a letter: a rate)  | a string                | a quantity                     |
+| `1/2`, `94/` (what follows the number is no unit)                  | a string                | a symbol                       |
 | `"text"`                                                           | a string                | a string                       |
 | `/a/b` (outside an address)                                        | a string                | an address atom                |
 | `.`, `..`, `./a`, `../c` (a relative address)                      | a string                | an address atom                |
@@ -30,7 +31,7 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
 - **The printer writes a bare word only where its dialect reads the atom back**, else a quoted string or the tagged
   form: a string prints bare under `strings` when it reads back as itself and holds no `/` (else quoted:
   `"HBA_HUMAN/1-141"`), except a canonical address; under `typed` every string is quoted. A symbol is tagged under
-  `strings`, and under `typed` where its name is no plain word (`(:$sym true)`, `(:$sym "0.51/s")`); a quantity whose
+  `strings`, and under `typed` where its name is no plain word (`(:$sym true)`, `(:$sym "1/2")`); a quantity whose
   number is NaN, infinite or -0, or whose unit holds `/` inside an address, is tagged (`(:$q nan uM)`,
   `(:$q 2 "kT/nm2")`); bytes always.
 - **The head token**: at a form's head the token's canonical text is the kind, in both dialects; an operator head ends
@@ -117,6 +118,11 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   (`repr.codec.sexpr.elided`). Data forms are read as such when the reader is told their kinds (`dataForms`), and the
   operator kinds always: one predicate decides a data form at every reader site (an id's and a remark's place,
   `formToValue`).
+  - **The printer's cost is linear in its output**: each layout spec's one-line width is measured once (memoized by the
+    spec, never by building its text) and compared with the room left before any text is built; a spec that fits is
+    appended in one walk. Why: re-flattening a subtree at each enclosing level made a deep or long tree quadratic (a
+    heavy guard, `print-rate.test.ts`, holds the rate; `print-identity.test.ts` holds the text byte for byte against the
+    earlier printer).
   - **The people's** (the default; docs, tests, agents): columns elided past their head, remarks skipped on reading
     (`elides: true`, conformance by meaning). Never stored: its reader refuses the brace form.
   - **The stored** (`sexprCodec({ stored: true })`, `elides: false`): every column whole (`head` ignored), every remark

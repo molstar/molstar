@@ -96,23 +96,27 @@ class BytesClass extends AtomObject {
 }
 
 /**
- * A unit as written: a letter, then letters, digits and `^ * . / -` (`um3`, `uM`, `eV`, `kT/nm2`, `Å`). What it
- * means is the units hook's (schema `UnitsHook`), never the core's.
+ * A unit as written: a letter, or `/` then a letter (a rate, `/h`), then letters, digits and `^ * . / -` (`um3`, `uM`,
+ * `eV`, `kT/nm2`, `Å`, `/s`). What it means is the units hook's (schema `UnitsHook`), never the core's.
  */
-export const UnitPattern = /^\p{L}[\p{L}\p{N}^*./-]*$/u;
+export const UnitPattern = /^\/?\p{L}[\p{L}\p{N}^*./-]*$/u;
 
 /** The characters a unit holds after its first letter, letters and digits aside: `^ * . / -`. */
 const UnitTail = new Uint8Array(128);
 for (const c of '^*./-') UnitTail[c.charCodeAt(0)] = 1;
+const Slash = 47;
 
 /** `UnitPattern`, by char codes while the unit is ASCII. */
 export function isUnitWord(unit: string): boolean {
   const n = unit.length;
-  if (n === 0) return false;
-  for (let i = 0; i < n; i++) {
+  // a leading `/` (a rate) leaves the first letter at 1
+  const first = unit.charCodeAt(0) === Slash ? 1 : 0;
+  if (n === first) return false;
+  for (let i = first; i < n; i++) {
     const c = unit.charCodeAt(i);
     if (c > 0x7e) return UnitPattern.test(unit);
-    const ok = (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (i > 0 && ((c >= 48 && c <= 57) || UnitTail[c] === 1));
+    const ok =
+      (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (i > first && ((c >= 48 && c <= 57) || UnitTail[c] === 1));
     if (!ok) return false;
   }
   return true;

@@ -89,8 +89,9 @@ language and the tree needs no codec. `@molstar/io` re-exports MessagePack's enc
     interned): equality is identity, a column of symbols costs nothing a repeat, and `sym('a')` is never the string
     `'a'`;
   - a **quantity** `Quantity { value, unit }` (`quantity(value, unit)`): a float64 and its unit as written, a unit a
-    letter then letters, digits and `^ * . / -` (`uM`, `eV`, `kT/nm2`, `Å`); `7.1uM` and `0.0071mM` are two quantities,
-    converting is an edit, never a normalization;
+    letter, or `/` then a letter (a rate: `0.01/h` reads as `0.01` per `h`, how people write one), then letters, digits
+    and `^ * . / -` (`uM`, `eV`, `kT/nm2`, `Å`, `/s`); `7.1uM` and `0.0071mM` are two quantities, converting is an edit,
+    never a normalization;
   - an **address** `AddressAtom { text, pattern }` (`address(text)`, which throws on a malformed one): a parsed address
     carried as a value, `text` its canonical printing (also its `toString`, so a ref read by `String` or a template
     literal is its address); the addresses nested in its forms are part of it;

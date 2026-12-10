@@ -8,7 +8,7 @@
 import { Task } from '@molstar/core/task';
 import type { Asset, AssetManager } from '../assets.js';
 import { type AssetRange, AssetRangeError, type AssetRangeReader, type RangeReadOptions } from '../assets-range.js';
-import { checkMaxBytes, SizeLimitExceeded } from '../data-source.js';
+import { checkMaxBytes, HttpStatusError, SizeLimitExceeded } from '../data-source.js';
 import { RUNNING_IN_NODEJS } from '../nodejs-shims.js';
 import { fileUrlPath, getFS } from './fs.js';
 
@@ -417,7 +417,7 @@ function httpStore(asset: Asset.Url, net: Net, pageSize: number, maxPages: numbe
   };
   const status = async (response: Response) => {
     await response.body?.cancel().catch(() => {});
-    return new Error(`Download failed with status code ${response.status}`);
+    return new HttpStatusError(response.status, url);
   };
   const store = new PageStore(
     url,

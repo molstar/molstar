@@ -13,8 +13,8 @@
 //   123n -5n                  bigints                                                   both
 //   -1 1e5 0.25 .5 +2         a word that parses as a JavaScript decimal number         both
 //   "a b" "HBA_HUMAN/1-141"   a string in JSON's grammar, quoted                        both
-//   cytoplasm 0x10 94/A       any other word: a string (`strings`), a symbol (`typed`)
-//   7.1uM 2eV 94A             the longest decimal number, then a unit: a string (`strings`), a quantity (`typed`)
+//   cytoplasm 0x10 1/2        any other word: a string (`strings`), a symbol (`typed`)
+//   7.1uM 2eV 94A 0.01/h      the longest decimal number, then a unit: a string (`strings`), a quantity (`typed`)
 //   (:$sym a) (:$q nan uM)    the tagged forms, the same in both (with `(:$addr "/a")` and `(:$bytes "…")`)
 //   /a/b . .. ./a ../c        an address, absolute or relative: the caller's to read first (`isRelativeWord`); a
 //                             string (`strings`), an address atom (`typed`)

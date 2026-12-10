@@ -1,0 +1,30 @@
+# Checklist: slice-7
+
+<!-- Stage 0: the plan and the mocks -->
+- [ ] GATE 0: the plan agreed, its eleven questions answered (2026-12-10: all as recommended)
+- [ ] ~~**MOCKS**~~ skipped (the author, 2026-12-10) (`briefs/mocks.md`, fast) the line by priority, over and in place, strips with headers, tabs, the bounded table, the zoomable drawing, the timed row, tree move and paint
+- [ ] GATE 1: (no mocks) the drafts agreed into `shell.md` and `components.md`
+
+<!-- Stage 1: the line, the stage, the strips, the count -->
+- [ ] **LINE** (`briefs/line.md`, strong) L1–L6: items by priority, the activity after the tools, tool groups, the subject on `SelectionSummary`, `CutText`'s middle cut and `measureText`, compact keeping four; stage › 3.2
+- [ ] **STAGE** (`briefs/stage.md`, strong) S1–S7, S11: `overFrame`, `overItem`, `replaceKeeps`, `contentInsets`, `grid` over the free rectangle, the marks slot, `region.size` by side, a press's focus; shell › 2.1, stage › 2
+- [ ] **STRIPS** (`briefs/strips.md`, strong) S8–S10: `band.maxOpen`, a band's header, `order` as a state; shell › 2.1 Bands, 2 Visible flags
+- [ ] **COUNT** (`briefs/count.md`, fast) C21 `formatCount` in core, its spec; the status line on it
+
+<!-- Stage 2: tabs, the table, the drawing, the small parts -->
+- [ ] **TABS** (`briefs/tabs.md`, strong) C15 `TabStrip`, its `_spec`, its story
+- [ ] **TABLE** (`briefs/table.md`, strong) C16 `Table`, its `_spec`, its story, its quick case
+- [ ] **ZOOM** (`briefs/zoom.md`, strong) C17 `ZoomView` and `zoomModel`, its `_spec`, its story, its quick case
+- [ ] **SMALL** (`briefs/small.md`, fast) C22–C26: an empty-openable row, the meter's mark, the legend's counts, `SwitchRow`'s type, the clock glyph, `record`, a command's values as rows, the form row that wraps; U43 as answered
+- [ ] GATE 2: the look (the stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch)
+- [ ] **FIXES** `fixes.md`'s open items after GATE 2
+
+<!-- Stage 3: the timeline, moves and paint -->
+- [ ] **TIMELINE** (`briefs/timeline.md`, strong) C18 marks, lanes, a readout by state, the host's columns; playback › Timeline rows
+- [ ] **MOVE** (`briefs/move.md`, strong) C19 a tree's move, C20 paint on the tree's and the legend's eyes; tree › Move and Paint
+
+<!-- Last stage: use, measure, finalize -->
+- [ ] **The novice pass** after stage 3, its bugs reproduced before they are placed
+- [ ] **The measurements**: the stage and shell views, headless models and commands alone, tabs, table and drawing, a table's scroll, a drawing's pan, the line's fit
+- [ ] GATE: last
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the authors' decision; the record; `state.md`'s closing line; the next plan

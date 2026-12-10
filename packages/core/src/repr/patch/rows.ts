@@ -9,7 +9,10 @@
 // of the patch go into that copy. Every check is made before anything changes. The inverse is a `set-rows` at the same
 // rows with the values overwritten.
 
-import { OrderedSet } from '../../data/int/ordered-set.js';
+import * as Interval from '../../data/int/impl/interval.js';
+// the set's functions, not its namespace: a namespace bundles whole, with its siblings', and a set of rows needs five
+import * as OrderedSetOf from '../../data/int/impl/ordered-set.js';
+import type { OrderedSet } from '../../data/int/ordered-set.js';
 import type { ColumnRows, RowSet } from '../schema/index.js';
 import {
   CategoryColumn,
@@ -249,10 +252,12 @@ function recordRows(d: Draft, where: Where, key: string, path: readonly (string 
     k = { whole: !!d.touched?.[where]?.has(key), columns: new Map() };
     (d.columnRows ??= new Map()).set(site, k);
   }
-  const set = rows.rows ? OrderedSet.ofSortedArray(rows.rows) : OrderedSet.ofBounds(rows.from, rows.from + rows.count);
+  const set = (
+    rows.rows ? OrderedSetOf.ofSortedArray(rows.rows) : OrderedSetOf.ofBounds(rows.from, rows.from + rows.count)
+  ) as OrderedSet;
   const at = JSON.stringify(path);
   const had = k.columns.get(at);
-  if (had) had.set = OrderedSet.union(had.set, set);
+  if (had) had.set = OrderedSetOf.union(had.set, set) as OrderedSet;
   else k.columns.set(at, { path: [...path], set });
 }
 
@@ -277,8 +282,11 @@ export function columnRowsOf(d: Draft, where: Where, keys: readonly string[]): C
 
 /** An ordered set as a value: a range, or its rows in a new Int32Array. */
 function rowSetOf(set: OrderedSet): RowSet {
-  if (OrderedSet.isInterval(set)) return { from: OrderedSet.start(set), count: OrderedSet.size(set) };
-  return { rows: Int32Array.from(OrderedSet.toArray(set)) };
+  const count = OrderedSetOf.size(set);
+  if (Interval.is(set)) return { from: OrderedSetOf.start(set), count };
+  const rows = new Int32Array(count);
+  for (let i = 0; i < count; i++) rows[i] = OrderedSetOf.getAt(set, i);
+  return { rows };
 }
 
 /** The op's rows by their shape (a range of integers, or an Int32Array). */

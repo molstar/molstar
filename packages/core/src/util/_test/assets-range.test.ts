@@ -455,6 +455,10 @@ describe('range reads of a URL', () => {
   it('a status that is not a range or the body is a failed download', async () => {
     serve({});
     await expect(open(new DefaultAssetManager(), Asset.Url(url))).rejects.toThrow(/status code 404/);
+    await expect(open(new DefaultAssetManager(), Asset.Url(url))).rejects.toMatchObject({
+      code: 'http-status',
+      status: 404,
+    });
   });
 
   it('an aborted open rejects as aborted', async () => {

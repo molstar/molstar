@@ -221,11 +221,54 @@ const keyText = (k: string) => (k === CustomKey || k === ColumnKey || k === AtKe
 
 /** One line; never asked of a doc holding a comment (`broken`), which ends its line. */
 function flat(d: Doc): string {
-  if (typeof d === 'string') return d;
-  if ('comment' in d) return `; ${d.comment}`;
-  if ('pre' in d) return [...d.pre, d.doc].map(flat).join(' ');
-  const parts = d.parts.map(([k, v]) => (k === null ? flat(v) : `${keyText(k)} ${flat(v)}`));
-  return `${d.open}${[...(d.head !== undefined ? [d.head] : []), ...parts].join(' ')}${close(d.open)}`;
+  return typeof d === 'string' ? d : flatTo(d, '');
+}
+
+/** `s` then `d` on one line: appended in one walk, so a doc's text costs its length, never its depth. */
+function flatTo(d: Doc, s: string): string {
+  if (typeof d === 'string') return s + d;
+  if ('comment' in d) return `${s}; ${d.comment}`;
+  if ('pre' in d) {
+    for (const x of d.pre) s = `${flatTo(x, s)} `;
+    return flatTo(d.doc, s);
+  }
+  s += d.open;
+  let first = true;
+  if (d.head !== undefined) {
+    s += d.head;
+    first = false;
+  }
+  for (const [k, v] of d.parts) {
+    if (!first) s += ' ';
+    first = false;
+    if (k !== null) s += `${keyText(k)} `;
+    s = flatTo(v, s);
+  }
+  return s + close(d.open);
+}
+
+const Widths = new WeakMap<object, number>();
+/** `flat(d).length`, measured once a doc and never built: the layout compares widths, then builds what fits. */
+function width(d: Doc): number {
+  if (typeof d === 'string') return d.length;
+  let w = Widths.get(d);
+  if (w === undefined) {
+    if ('comment' in d) w = 2 + d.comment.length;
+    else if ('pre' in d) {
+      w = d.pre.length + width(d.doc);
+      for (const x of d.pre) w += width(x);
+    } else {
+      let items = d.head !== undefined ? 1 : 0;
+      w = 2 + (d.head?.length ?? 0);
+      for (const [k, v] of d.parts) {
+        w += (k === null ? 0 : keyText(k).length + 1) + width(v);
+        items++;
+      }
+      if (items > 1) w += items - 1;
+    }
+    Widths.set(d, w);
+  }
+  return w;
 }
 
 const Broken = new WeakMap<object, boolean>();
@@ -250,8 +293,7 @@ function broken(d: Doc): boolean {
 function layout(d: Doc, column: number): string {
   if (typeof d === 'string') return d;
   if ('comment' in d) return commentLines(d.comment, column);
-  const line = broken(d) ? undefined : flat(d);
-  if (line !== undefined && column + line.length <= WIDTH) return line;
+  if (!broken(d) && column + width(d) <= WIDTH) return flat(d);
   if ('pre' in d) return [...d.pre, d.doc].map((x) => layout(x, column)).join(`\n${' '.repeat(column)}`);
   if (d.open === '[' && d.parts.every(([, v]) => typeof v === 'string')) return fill(d.parts, column);
   let out = d.open + (d.head ?? '');
@@ -260,14 +302,16 @@ function layout(d: Doc, column: number): string {
     if (d.parts[0]?.[0] === null && typeof d.parts[0][1] === 'string') out += ` ${d.parts[k++][1]}`;
     let end = k;
     while (end < d.parts.length && d.parts[end][0] !== null) end++;
-    const run = d.parts.slice(k, end);
-    const params = run.map(([key, v]) => `${keyText(key!)} ${flat(v)}`);
-    if (
-      params.length &&
-      !run.some(([, v]) => broken(v)) &&
-      column + out.length + 1 + params.join(' ').length <= WIDTH
-    ) {
-      out += ` ${params.join(' ')}`;
+    // the run's width, `params.join(' ')`'s, measured before any of it is built
+    let run = end - k - 1;
+    let unbroken = true;
+    for (let i = k; i < end; i++) {
+      const [key, v] = d.parts[i];
+      run += keyText(key!).length + 1 + width(v);
+      if (broken(v)) unbroken = false;
+    }
+    if (end > k && unbroken && column + out.length + 1 + run <= WIDTH) {
+      for (let i = k; i < end; i++) out = flatTo(d.parts[i][1], `${out} ${keyText(d.parts[i][0]!)} `);
       k = end;
     }
   }
@@ -276,9 +320,8 @@ function layout(d: Doc, column: number): string {
     const [key, v] = d.parts[k];
     const first = out.length === 1;
     const lead = key === null ? '' : `${keyText(key)} `;
-    const text = broken(v) ? undefined : flat(v);
     let body: string;
-    if (typeof v === 'string' || (text !== undefined && inner + lead.length + text.length <= WIDTH)) body = lead + text;
+    if (typeof v === 'string' || (!broken(v) && inner + lead.length + width(v) <= WIDTH)) body = flatTo(v, lead);
     else if (key === null) body = layout(v, inner);
     else body = `${lead.trimEnd()}\n${' '.repeat(inner + 2)}${layout(v, inner + 2)}`;
     out += first ? body : `\n${' '.repeat(inner)}${body}`;

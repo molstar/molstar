@@ -112,6 +112,73 @@ export function formatGenomic(n: number, step: number): string {
 export function float32Text(v: number): string {
   if (Object.is(v, -0)) return '-0';
   if (!Number.isFinite(v) || v === 0 || (Number.isInteger(v) && Math.abs(v) <= 0x1000000)) return String(v);
+  return float32Scaled(v) ?? float32ByStrings(v);
+}
+
+/** 10^0 to 10^22, each exact as a float64. */
+const Pow10 = (() => {
+  const t = new Float64Array(23);
+  for (let i = 0; i < 23; i++) t[i] = Number(`1e${i}`);
+  return t;
+})();
+
+/**
+ * `d × 10^e` for `|e| ≤ 22` in one rounding: `Number(\`${d}e${e}\`)` exactly when `d` is an integer below 2^53. The
+ * table is never read at `-0` (a typed array's slow path in V8): `e` is negated only below zero.
+ */
+const times10 = (d: number, e: number) => (e >= 0 ? d * Pow10[e] : d / Pow10[-e]);
+/** `a / 10^e` for `|e| ≤ 22` in one rounding. */
+const over10 = (a: number, e: number) => (e >= 0 ? a / Pow10[e] : a * Pow10[-e]);
+
+/**
+ * `float32ByStrings`'s search with no string: the same `p`-digit decimal `m × 10^e` per step (`toExponential`'s, its
+ * half rounded up, a carry to `10^p` taken as its exponent's), the same candidates in the same order, each the same
+ * float64 (one rounding of an integer by an exact power of ten). Undefined where it cannot tell `toExponential`'s
+ * choice from rounding error (a decimal half within 10^-6, a value next to a power of ten) or a power leaves the exact
+ * table (below 10^-14, from 10^22): the string search then answers.
+ */
+function float32Scaled(v: number): string | undefined {
+  const a = v < 0 ? -v : v;
+  let E = Math.floor(Math.log10(a));
+  if (E < -14 || E > 21) return undefined;
+  const r = over10(a, E);
+  if (r < 1) E--;
+  else if (r >= 10) E++;
+  if (E < -14 || E > 21) return undefined;
+  const lead = over10(a, E);
+  if (lead < 1 + 1e-9 || lead > 10 - 1e-8) return undefined;
+  for (let p = 1; p <= 9; p++) {
+    let e = E - (p - 1);
+    const f = over10(a, e);
+    const floor = Math.floor(f);
+    const frac = f - floor;
+    if (Math.abs(frac - 0.5) < 1e-6) return undefined;
+    let m = frac > 0.5 ? floor + 1 : floor;
+    if (m === Pow10[p]) {
+      m = Pow10[p - 1];
+      e++;
+    }
+    // the string search's order, `m, m - 1, m + 1` on the signed digits: on a magnitude `m, m + 1, m - 1` below zero
+    const second = v < 0 ? m + 1 : m - 1;
+    const third = v < 0 ? m - 1 : m + 1;
+    let best = -1;
+    let bestDistance = 0;
+    for (let i = 0; i < 3; i++) {
+      const x = times10(i === 0 ? m : i === 1 ? second : third, e);
+      if (Math.fround(x) !== a) continue;
+      const distance = Math.abs(x - a);
+      if (best < 0 || distance < bestDistance) {
+        best = x;
+        bestDistance = distance;
+      }
+    }
+    if (best >= 0) return String(v < 0 ? -best : best);
+  }
+  return undefined;
+}
+
+/** The search by `toExponential`'s strings (the rule above): every float32 `float32Scaled` leaves. */
+function float32ByStrings(v: number): string {
   for (let p = 1; p <= 9; p++) {
     const [digits, exponent] = v.toExponential(p - 1).split('e');
     const m = Number(digits.replace('.', ''));

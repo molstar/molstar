@@ -51,7 +51,12 @@ The code is the truth for how; this file records the rules the code relies on, e
   hold nothing (a file without `shared`, `store: false`) inflate each time.
 - A gzip that declares (ISIZE) more than its data can hold (deflate shrinks at most ~1032×) is refused before its buffer
   is allocated. The inflate never writes past the declared size, so a stream over 4 GiB (ISIZE is modulo 2^32) fails, as
-  before.
+  before. `ungzip` holds the bound on every path, the platform's stream and the JS members alike: a declared size past
+  it is never allocated (the stream goes to the members' path, since the trailer may be junk after a member; BGZF's
+  summed sizes are refused), and an output grown by the JS inflater (plain members, a stream the platform refused) stops
+  there, its buffer at most 128 KiB past. `GzipLimits.maxBytes` bounds it lower, as `unzip`'s limits bound an archive;
+  both refuse with an `Error` naming the bound. Why: the platform's stream refusing an ISIZE that lies sent the stream
+  to the members' path, which grew without a bound.
 - `ungzip` reads every member of a multi-member stream (BGZF's blocks, concatenated `.gz` files), joined. Members are
   split: each found by BGZF's `BC` field (BSIZE) when present, else where the JS inflater's deflate stream ends, and
   inflated as one member with its own ISIZE into one output: the caller's buffer (never past it), a buffer of the
@@ -117,6 +122,9 @@ The code is the truth for how; this file records the rules the code relies on, e
   unbounded ones are the app's). Reads with the same options share as before. The cache behavior is otherwise unchanged;
   range reads (§10) key their pages the same way.
 - `SizeLimitExceeded` (`util/data-source`, re-exported from `util/assets`) names its `source`, a URL or a file name.
+- `HttpStatusError` (the same modules) is a download answered with a status outside 200–399, whole or by range: its
+  `status`, its `code` `'http-status'` and its `source`, the URL; its message is `Download failed with status code N`,
+  as before. Why: a caller tells a missing file (404) from a failing server by data, not by parsing a message.
 
 ## 9. The conformance suite
 

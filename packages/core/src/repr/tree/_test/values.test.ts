@@ -62,8 +62,8 @@ describe('repr/tree: the atom objects', () => {
     const q = quantity(1.5, 'uM');
     expect([q.value, q.unit]).toEqual([1.5, 'uM']);
     expect(quantity(Number.NaN, 'kT/nm2').unit).toBe('kT/nm2');
-    for (const u of ['um3', 'eV', 'A', 'Å', 'm^-1', 'kg*m/s']) expect(quantity(1, u).unit).toBe(u);
-    for (const u of ['', '3m', '/s', 'u M', '-m']) expect(() => quantity(1, u)).toThrow();
+    for (const u of ['um3', 'eV', 'A', 'Å', 'm^-1', 'kg*m/s', '/h', '/Å', '/nm2']) expect(quantity(1, u).unit).toBe(u);
+    for (const u of ['', '3m', '/', '//s', '/3', '/-m', 'u M', '-m']) expect(() => quantity(1, u)).toThrow();
   });
 
   it('prints an address canonically and refuses a malformed one', () => {

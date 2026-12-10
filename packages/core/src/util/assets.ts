@@ -9,6 +9,7 @@ import { UUID } from './uuid.js';
 import {
   checkMaxBytes,
   fetchData,
+  HttpStatusError,
   SizeLimitExceeded,
   type FetchDataParams,
   type DataType,
@@ -23,7 +24,7 @@ import { gzipDeclaredSize, isGzip, MaxDeflateRatio, ungzip } from './zip/zip.js'
 import type { AssetRangeReader, RangeReadOptions } from './assets-range.js';
 import { defaultRanges } from './internal/range-pages.js';
 
-export { AssetManager, DefaultAssetManager, Asset, SizeLimitExceeded };
+export { AssetManager, DefaultAssetManager, Asset, HttpStatusError, SizeLimitExceeded };
 export {
   type AssetRange,
   AssetRangeError,

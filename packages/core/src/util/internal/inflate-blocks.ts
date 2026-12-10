@@ -17,20 +17,23 @@ import { codes2map, makeCodes, U } from '../zip/util.js';
 
 /**
  * `buf` given: written into, never grown; else one of twice the data's size, grown as needed. `growable` grows `buf`
- * from `off` on (`ungzip`'s members sharing one output).
+ * from `off` on (`ungzip`'s members sharing one output). A grown output stops at `most` bytes: past it, the inflate
+ * throws (its buffer at most a block's look-ahead, 128 KiB, past `most`).
  */
 export function InflateContext(
   data: Uint8Array<ArrayBuffer>,
   buf?: Uint8Array<ArrayBuffer>,
   off = 0,
   growable = false,
+  most = Infinity,
 ) {
   const noBuf = buf === undefined || growable;
-  if (buf === undefined) buf = new Uint8Array((data.length >>> 2) << 3);
+  if (buf === undefined) buf = new Uint8Array(Math.min((data.length >>> 2) << 3, most + Ahead));
   return {
     data,
     buf,
     noBuf,
+    most,
     BFINAL: 0,
     off,
     pos: 0,
@@ -44,7 +47,7 @@ function cutShort(): never {
 }
 
 export function inflateBlocks(ctx: InflateContext, count: number) {
-  const { data, noBuf } = ctx;
+  const { data, noBuf, most } = ctx;
   let { buf, BFINAL, off, pos } = ctx;
   // A valid stream never reads past its last bit: a cut one is refused there, by name
   const maxPos = data.length * 8;
@@ -67,7 +70,7 @@ export function inflateBlocks(ctx: InflateContext, count: number) {
       const p8 = (pos >>> 3) + 4;
       const len = data[p8 - 4] | (data[p8 - 3] << 8);
       if ((p8 + len) * 8 > maxPos) cutShort();
-      if (noBuf) buf = _check(buf, off + len);
+      if (noBuf) buf = _check(buf, off + len, most);
       buf.set(new Uint8Array(data.buffer, data.byteOffset + p8, len), off);
       pos = (p8 + len) << 3;
       off += len;
@@ -75,7 +78,7 @@ export function inflateBlocks(ctx: InflateContext, count: number) {
     }
 
     // grow output buffer if not provided
-    if (noBuf) buf = _check(buf, off + (1 << 17));
+    if (noBuf) buf = _check(buf, off + Ahead, most);
 
     if (BTYPE === 1) {
       // block compressed with fixed Huffman codes
@@ -146,7 +149,7 @@ export function inflateBlocks(ctx: InflateContext, count: number) {
         const dst = (dbs >>> 4) + _bitsF(data, pos, dbs & 15);
         pos += dbs & 15;
 
-        if (noBuf) buf = _check(buf, off + (1 << 17));
+        if (noBuf) buf = _check(buf, off + Ahead, most);
         while (off < end) {
           buf[off] = buf[off++ - dst];
           buf[off] = buf[off++ - dst];
@@ -168,15 +171,17 @@ export function inflateBlocks(ctx: InflateContext, count: number) {
  * One deflate stream at the start of `data`, inflated in JS into `out.buf` from `out.off`, and where it ends: `used`,
  * the bytes it took (what follows is the gzip member's trailer). `growable` grows `out.buf` (amortized, by doubling:
  * the members of one stream share one output); else never past it (a longer stream throws). Throws when the stream is
- * cut short. For `ungzip`'s members: one without BGZF's `BC` field ends where its deflate stream does.
+ * cut short. A grown output stops at `most` bytes (a throw past it). For `ungzip`'s members: one without BGZF's `BC`
+ * field ends where its deflate stream does.
  */
 export async function inflateMember(
   runtime: RuntimeContext,
   data: Uint8Array<ArrayBuffer>,
   out: { buf: Uint8Array<ArrayBuffer>; off: number },
   growable: boolean,
+  most = Infinity,
 ): Promise<{ used: number }> {
-  const ctx = InflateContext(data, out.buf, out.off, growable);
+  const ctx = InflateContext(data, out.buf, out.off, growable, most);
   const fixed = growable ? undefined : out.buf.length;
   while (ctx.BFINAL === 0) {
     if (runtime.shouldUpdate) {
@@ -191,16 +196,22 @@ export async function inflateMember(
     }
     // writes past a buffer given are dropped by the typed array; the count still moves
     if (fixed !== undefined && ctx.off > fixed) throw new Error(`inflates past its declared ${fixed} bytes`);
+    if (ctx.off > most) throw new Error(`inflates past its bound of ${most} bytes`);
   }
   out.buf = ctx.buf;
   out.off = ctx.off;
   return { used: (ctx.pos + 7) >>> 3 };
 }
 
-function _check(buf: Uint8Array<ArrayBuffer>, len: number) {
+/** How far ahead of what is written a grown output reaches: a match's or a stored block's room, at most. */
+const Ahead = 1 << 17;
+
+/** `buf` grown to hold `len` bytes (amortized, by doubling), never past `most` and its look-ahead: past it, a throw. */
+function _check(buf: Uint8Array<ArrayBuffer>, len: number, most: number) {
   const bl = buf.length;
   if (len <= bl) return buf;
-  const nbuf = new Uint8Array(Math.max(bl << 1, len));
+  if (len > most + Ahead) throw new Error(`inflates past its bound of ${most} bytes`);
+  const nbuf = new Uint8Array(Math.min(Math.max(bl << 1, len), most + Ahead));
   nbuf.set(buf, 0);
   return nbuf;
 }

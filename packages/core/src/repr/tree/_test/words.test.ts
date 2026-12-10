@@ -63,7 +63,29 @@ function words(): string[] {
   for (const sign of ['', '+', '-'])
     for (const mantissa of ['0', '1', '12', '.5', '1.', '1.5', '.', '0x', '0b', '0O'])
       for (const exponent of ['', 'e', 'E', 'e5', 'E+5', 'e-5', 'e-', 'e+'])
-        for (const tail of ['', 'n', 'uM', 'x', 'X', 'b', 'o', 'A/s', '1', '.', 'e5', 'Å', '\u2028', 'u\n', ':', '$'])
+        for (const tail of [
+          '',
+          'n',
+          'uM',
+          'x',
+          'X',
+          'b',
+          'o',
+          'A/s',
+          '/s',
+          '/',
+          '/1',
+          '//s',
+          '/Å',
+          '1',
+          '.',
+          'e5',
+          'Å',
+          '\u2028',
+          'u\n',
+          ':',
+          '$',
+        ])
           out.push(sign + mantissa + exponent + tail);
   const rng = new PCG(7);
   for (let k = 0; k < 4000; k++) {

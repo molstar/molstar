@@ -1,0 +1,19 @@
+# Checklist: the seventh slice
+
+<!-- Stage 0: the plan and the mocks -->
+- [ ] GATE 0: the plan agreed, its seven questions answered (2026-12-10: all as recommended)
+- [ ] ~~**MOCK**~~ skipped (the author, 2026-12-10) (`briefs/mock.md`, fast) folded sections; a ring beside its region
+- [ ] GATE 1: (no mocks) the three drafts agreed into their designs
+
+<!-- Stage 1: the lanes -->
+- [ ] **LINK** (`briefs/link.md`, strong) H1–H3: `linkHost`, `linkStructure` on it; viewer › Host link
+- [ ] **FOLD** (`briefs/fold.md`, fast) F1–F2: `section.collapsed`; core › Track groups
+- [ ] **BESIDE** (`briefs/beside.md`, strong) B1–B3: `section.beside`, the window's press on the beside ring; core › Section layouts and Rings layout, viewer › Behaviors
+- [ ] GATE 2: the look (the three stories, Struct\*'s sequence panel)
+- [ ] **FIXES** `fixes.md`'s open items after GATE 2
+
+<!-- Last stage: use, measure, finalize -->
+- [ ] **The novice pass**, its bugs reproduced before they are placed
+- [ ] **The measurements**: the four size rows, the link's hover, a frame with a beside ring
+- [ ] GATE: last
+- [ ] FINALIZE: the unticked items run, cut or carried; reconcile; `foldback.md` with the author's decision; the record; `state.md`'s closing line; the next plan
