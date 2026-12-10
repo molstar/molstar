@@ -38,8 +38,9 @@ two heavy test runs at once.
   findings row records it; the orchestrator's look and checks gate both alike.
 - **One agent in the browser pane at a time**; a hidden pane is read by text. A lane opens one tab and closes it at its
   report; the orchestrator closes a lane's tabs at its merge. Why: finished lanes' tabs filled the pane (slice-6).
-- **One wide test run at a time**: perf, heavy and whole-lane runs never together, across lanes and the orchestrator.
-  Why: wide runs together reached load 85 and timed tests out (slice-6).
+- **One wide test run at a time**: perf, heavy and whole-lane runs never together, across lanes and the orchestrator,
+  and across works run at once on one machine (a line in their shared notes while one runs). Why: wide runs together
+  reached load 85 and timed tests out (slice-6); heavy rows failed under parallel works' load and passed alone.
 - **A report may predate a message**: after a SendMessage, a lane's answer is its next notification. Why: two
   approvals crossed a report (slice-6).
 - **Owners resumed while warm**: a lane in an area someone built goes to that agent (a new brief, worktree and branch,
@@ -202,8 +203,9 @@ At every `GATE` in `checklist.md`:
 - the quick lane's time per touched folder and in total, on a quiet machine (`uptime` under <n>) **with no lane
   running**; a test that fails once under load is run again alone and listed as a flake to watch, a second failure is
   a fix lane's;
-- the heavy lane alone (no other run beside it); a bound under <n> ms runs isolated in its worker, and no bound is
-  raised to pass under contention;
+- the heavy lane alone (no other run beside it), the load average noted beside each rate; a row that fails above the
+  machine's core count is run again alone before it is a finding; a bound under <n> ms runs isolated in its worker,
+  and no bound is raised to pass under contention;
 - the allocation tiers: no avoidable allocation in a warm frame (a small constant with a stated cause passes), a
   regression fixed before the gate passes;
 - the sizes against the plan's budgets (a number a stage, from its designs); a growth past one is trimmed first, then lazy-loaded

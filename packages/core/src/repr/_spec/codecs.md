@@ -118,6 +118,16 @@ spec, in two **dialects** chosen by the reader and the printer (`ReadOptions.ato
   (`repr.codec.sexpr.elided`). Data forms are read as such when the reader is told their kinds (`dataForms`), and the
   operator kinds always: one predicate decides a data form at every reader site (an id's and a remark's place,
   `formToValue`).
+  - **An implied id**: a kind its language declares `idIsHead` ([schema.md](schema.md) "Schema", Kinds) prints with no
+    id where its id is its head, `(cell …)` for the node of kind `cell` and id `cell`; any other id prints. Only the
+    tree's own nodes (the root and its children down, in the printer's language, `PrintOptions.language`) leave ids
+    implied; a node held as a value (a param's or a slot's, custom data's, an arg's, a remark's data) writes its id, and
+    without a language every id prints. The reader gives the head as the id where no id is written on the tree's own
+    nodes when it is told the kind (`ReadOptions.idIsHead`, from `idIsHeadOf`), never in a value or a data form; the
+    codec's reader is told its language's (`sexprCodec({ language })`), so `decode(encode(x))` is `x`. A node of such a
+    kind with no id has no spelling there: the printer throws. Why: a language whose sections are named by their head
+    prints them as its people write them; the tree keeps one id field, and whether the text may leave it out is the
+    spelling's rule; a value's node may be of another language, or an untyped place's, which the reader cannot tell.
   - **The printer's cost is linear in its output**: each layout spec's one-line width is measured once (memoized by the
     spec, never by building its text) and compared with the room left before any text is built; a spec that fits is
     appended in one walk. Why: re-flattening a subtree at each enclosing level made a deep or long tree quadratic (a

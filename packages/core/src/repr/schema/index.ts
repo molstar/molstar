@@ -34,6 +34,7 @@ export {
   type DataSpec,
   dataFormsOf,
   type Fields,
+  idIsHeadOf,
   type KindSpec,
   type Language,
   type ParamSpec,

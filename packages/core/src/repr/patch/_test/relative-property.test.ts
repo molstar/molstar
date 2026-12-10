@@ -20,6 +20,7 @@ import {
   address,
   hashNode,
   isAddressAtom,
+  isUnder,
   type Node,
   revisionOf,
   type Value,
@@ -158,7 +159,7 @@ function randomOp(next: Rng, root: Node, fresh: () => string): Op | undefined {
   const r = next();
   if (r < 0.15) return { op: 'remove', at: n };
   if (r < 0.45) return { op: 'move', at: n, parent: n.slice(0, -1), place: { last: true }, rename: fresh() };
-  const parents = [...addr.values()].filter((p) => !(p.length >= n.length && n.every((s, i) => p[i] === s)));
+  const parents = [...addr.values()].filter((p) => !isUnder(p, n));
   const parent = pick(next, parents);
   return { op: 'move', at: n, parent, place: { last: true }, ...(next() < 0.3 ? { rename: fresh() } : {}) };
 }

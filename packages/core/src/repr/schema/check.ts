@@ -47,7 +47,7 @@ export const LanguageIssues = defineIssues('repr.schema.language', {
   'repr.schema.language.name': {
     severity: 'error',
     description:
-      'A kind is not a (namespaced) word or an operator declared as a data form, a param or the language is not an id, or a param is a reserved key',
+      'A kind is not a (namespaced) word or an operator declared as a data form, a param or the language is not an id, a param is a reserved key, or a kind whose id is its head is no id, carries no required id or is a data form',
   },
   'repr.schema.language.default': { severity: 'error', description: 'A default is not of its param type' },
   'repr.schema.language.range': {
@@ -106,6 +106,15 @@ export function checkLanguage(language: Language, options: CheckLanguageOptions 
           'data: { args: [...] }; ids absent or forbidden',
         );
     } else if (!KindPattern.test(kind)) report('repr.schema.language.name', 'A kind is not a word', [kind], KindHint);
+    // an implied id is the head read back as the id: the head must be an id, and every node of the kind hold one
+    // (_spec/schema.md "Schema")
+    if (spec.idIsHead && (!IdPattern.test(kind) || spec.data || spec.ids !== 'required'))
+      report(
+        'repr.schema.language.name',
+        'A kind whose id is its head is an id, carries a required id and is no data form',
+        [kind],
+        "idIsHead: true, ids: 'required', on a kind with no namespace and no data",
+      );
     for (const p of spec.parents)
       if (!own(language.kinds, p)) report('repr.schema.language.parent', 'A parent names no kind', [kind]);
     fields(spec.params ?? {}, [kind]);

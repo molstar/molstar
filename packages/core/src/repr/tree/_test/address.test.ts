@@ -10,6 +10,7 @@ import {
   address,
   exactAddress,
   type FormResolver,
+  isUnder,
   type FormResolverInput,
   matchesAddress,
   type Named,
@@ -134,6 +135,19 @@ describe('repr/tree: address grammar', () => {
     expect(exactAddress(address('/data/p53'))).toBe('/data/p53');
     expect(exactAddress(address('/data/(sequence)'))).toBeUndefined();
     expect(exactAddress(sym('/data/p53'))).toBeUndefined();
+  });
+});
+
+describe('repr/tree: isUnder', () => {
+  it('is true at or below a prefix, by ids, and false beside or above it', () => {
+    expect(isUnder(['a', 'b'], ['a', 'b'])).toBe(true);
+    expect(isUnder(['a', 'b', 'c'], ['a', 'b'])).toBe(true);
+    expect(isUnder(['a'], [])).toBe(true);
+    expect(isUnder([], [])).toBe(true);
+    expect(isUnder(['a', 'c'], ['a', 'b'])).toBe(false);
+    expect(isUnder(['ab'], ['a'])).toBe(false);
+    expect(isUnder(['a'], ['a', 'b'])).toBe(false);
+    expect(isUnder([], ['a'])).toBe(false);
   });
 });
 

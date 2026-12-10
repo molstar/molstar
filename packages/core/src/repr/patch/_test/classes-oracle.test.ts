@@ -21,6 +21,7 @@ import {
   type AddressAtom,
   address,
   isAddressAtom,
+  isUnder,
   type Node,
   printAddress,
   type Remark,
@@ -206,8 +207,6 @@ class Gen {
     ];
   }
 }
-
-const isUnder = (a: Address, prefix: Address) => a.length >= prefix.length && prefix.every((s, i) => a[i] === s);
 
 interface Seen {
   readonly node: Node;

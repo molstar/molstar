@@ -17,6 +17,7 @@ export {
   formEnd,
   isCanonicalAddress,
   isExactAddress,
+  isUnder,
   type ParseAddressOptions,
   parseAddress,
   parseAddressIn,

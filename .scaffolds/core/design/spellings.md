@@ -1,4 +1,4 @@
-# Spellings: a CBOR codec beside MessagePack, and the S-expression stored whole with its comments
+# Spellings: a CBOR codec beside MessagePack, the S-expression stored whole with its comments, a section's id implied by its head
 
 ## Intent
 
@@ -7,7 +7,9 @@ that keeps typed columns as their bytes and lets a reader pass over what it does
 write, read and diff, comments included. `repr` has MessagePack, whose 128 application extension types leave no registry, so an extension's value cannot
 be told apart from another's by a reader that knows neither; and an S-expression printing that elides columns and
 drops comments. It gains a **CBOR codec** (R6), whose tag space is open and registered and whose typed arrays are
-standard, and a **stored S-expression** (R7).
+standard, and a **stored S-expression** (R7). A language whose sections are named by their head prints them as its people
+write them, `(cell …)` for the node of kind `cell` and id `cell`, and reads them back to the same tree (R22); a rate
+reads as the quantity it is written as, `0.01/h` (R21); and a language tests addresses with `repr`'s own test (R23).
 
 ## Precedents
 
@@ -17,6 +19,8 @@ standard, and a **stored S-expression** (R7).
 - `repr`'s MessagePack codec: taken whole as the model: the node as a map of fixed keys, columns zero-copy where
   aligned, a decoder that never throws, issues with offsets and paths, an extension hook for plain values.
 - Lisp source files and EDN: taken, a stored text spelling that is the document; not taken, evaluation on read.
+- UCUM's unit grammar (`/h`, `1/s`): taken, a unit may open with `/` after a number; not taken, a leading `1` before
+  the slash (a number then `/` then a letter reads as nothing else).
 
 ## Decision
 
@@ -76,6 +80,35 @@ export const CborCodec: Codec<Uint8Array>;   // typedColumns: true, elides: fals
 - **Atoms**: by the reader's dialect ([atoms](atoms.md), A5), the tagged forms where a bare word would not read back;
   bytes `(:$bytes "…")`.
 
+### S3 An implied id
+
+- **The rule**: a language declares a kind's id implied by its head (`KindSpec.idIsHead?: true`). Its printer writes
+  `(cell …)` for a node of kind `cell` whose id is `cell`; the reader gives a node of such a kind its head as its id
+  when none is written; a node of that kind with another id prints it. Both on the tree's own nodes only, the root and
+  its children down: a node held as a value (a param's or a slot's, custom data's, an arg's, a remark's data) writes
+  its id and is read as written, since its place may be another language's or untyped, which the reader cannot tell.
+  Without a language the printer writes every id. Why the language's: the tree has one id field; whether its text may
+  leave it out is the spelling's rule, and a reader with no language reads a written id the same.
+- **What the language declares with it**: the kind is a word that is an id (no namespace: `a:b` is no id), carries ids
+  (`ids: 'required'`: a node of the kind with no id would print as one whose id is its head) and is no data form;
+  `checkLanguage` refuses any other (`repr.schema.language.name`). The printer throws on a node of such a kind with no
+  id, as on any tree no reader would give back.
+- **The reader is told the kinds**, as it is told the data forms: `ReadOptions.idIsHead`, a set of kinds, from
+  `idIsHeadOf(languages)`; the codec's reader takes its language's (`sexprCodec({ language })`), so
+  `decode(encode(x))` is `x`: the tree's own nodes are the printer's language's.
+
+### S4 A unit after a slash
+
+- **The unit's first character**: a unit opens with a letter, or with `/` then a letter (`0.01/h`, `5/s`), so the
+  word is a quantity in the `typed` dialect and a string in `strings`; `1/2` and `94/` stay symbols. Why: `/h` is how
+  people write a rate, and a number then `/` then a letter reads as nothing else.
+
+### S5 The address test
+
+- **`isUnder` from `repr/tree`**: whether an address is at or below another, by ids, exported as the tree's one copy;
+  the patch's and the tests' prefix tests are it. Why: a language that moves and filters by subtree tests addresses
+  as `repr` does.
+
 ## Configuration
 
 | Item | Default | Why | Alternatives |
@@ -84,6 +117,8 @@ export const CborCodec: Codec<Uint8Array>;   // typedColumns: true, elides: fals
 | `CborOptions.selfDescribe` | `true` | three bytes buy sniffing | `false` for embedded payloads |
 | `sexprCodec({ stored })` | `false` (the people's printing) | a caller who prints for people asks nothing | stored by default |
 | the printing's width | 80, fixed (no option) | a terminal's line; no language has asked for another | `PrintOptions.width` when one does |
+| `KindSpec.idIsHead` | absent (false) | every id printed | |
+| `ReadOptions.idIsHead` | none | a reader with no language reads written ids only | |
 
 ## Rejected alternatives
 
@@ -96,6 +131,9 @@ export const CborCodec: Codec<Uint8Array>;   // typedColumns: true, elides: fals
   positional array, and JSON's and MessagePack's shape would no longer be CBOR's.
 - **Deterministic CBOR as the identity**: identity is the tree's hash in every spelling.
 - **The stored S-expression as a separate codec**: two readers of one grammar would drift; one reader, two printings.
+- **An implied id by a rule of the tree** (a node's id defaulting to its kind everywhere): every spelling and every
+  hash would read it; the id is the tree's, its leaving out the text's.
+- **A rate spelled `0.01h^-1` only**: valid, and kept; not how people write a rate.
 
 ## Consequences
 
@@ -106,6 +144,10 @@ skipped as elided), `data/msgpack`'s structure as the model for `data/cbor`, the
 `exports` and the workspace inventory's entry list); `sexprCodec`'s options gain `stored`, `order`, `remarks` and
 `atoms` (`PrintOptions.language` exists, for plain columns); the
 spec's "S-expressions: a printing for people, never stored" is rewritten. Nothing a composer calls changes behaviour.
+
+**Changes a public API, additively**: `KindSpec.idIsHead`, `ReadOptions.idIsHead`, `idIsHeadOf` (`repr/schema`),
+`isUnder` (`repr/tree`); the unit pattern takes more words (a text that read as a symbol `0.01/h` reads as a quantity
+under `typed`).
 
 **Order**: after [atoms](atoms.md) and [remarks](remarks.md), which both codecs carry; the CBOR codec and the stored
 printing are independent lanes.
@@ -129,6 +171,13 @@ printing are independent lanes.
 
 - **Unknown tags passed through against a closed value list**: an extension's tagged value is lost to a reader that
   refuses it. Carried: refused in this slice; a pass-through value is its own design when a language needs it.
+- **An implied id against "every tree prints back to the same tree"**: held, since the reader gives the head back as
+  the id, and a node of the kind with no id is refused by the language and the printer.
+- **Kinds by name across languages**: a caller of the reader that passes several languages' implied kinds reads them
+  by kind word, so a kind of one language printed id-less on the tree's own nodes in another reads with an id. Carried,
+  as data forms are; the codec tells its own language's only.
+- **The tree's own nodes against every node**: a section held in a slot or custom data prints its id, as no reader
+  can tell its place's language. Settled: the sections a language names by head are its tree's own.
 - **Bulk in text**: a stored S-expression with a 10^7-row column inline is valid and huge. Settled: the codec writes
   what the tree holds; keeping bulk outside is the language's.
 
@@ -148,3 +197,7 @@ printing are independent lanes.
 | The CBOR codec: shape, atoms, columns, the tag block, unknown tags, reading | repr-codecs › Codecs |
 | `data/cbor`'s encoder and decoder | repr-codecs › Codecs |
 | Two printings of the S-expression; the stored one whole and canonical; comments as remarks | repr-codecs › Codecs |
+| S3 an implied id printed and read back; the reader told the kinds | repr-codecs › Codecs |
+| S3 `KindSpec.idIsHead` and what the language declares with it | repr-schema › Schema |
+| S4 a unit opening with `/` | repr › Values |
+| S5 `isUnder` | repr › Addresses |
