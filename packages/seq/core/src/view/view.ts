@@ -262,7 +262,7 @@ export interface ResolvedSection {
   /**
    * Its layout's params as written (text: `group`, `numbers`, `group_labels`, `align`, `max_width`, `height`; rings:
    * `rotation`, `labels`, `center`, `height`; blocks: `arrange`, `copies`; tracks and rings: `heights`, the track sizing;
-   * tracks and text: `folded`; rings: `beside`), and the
+   * tracks and text: `folded`), and the
    * extensions' namespaced keys (`rondo:bundle`), carried for the extension that reads them.
    */
   readonly params: Readonly<Record<string, Value>>;
@@ -370,7 +370,6 @@ const LayoutParams = [
   'aspect',
   'heights',
   'folded',
-  'beside',
 ] as const;
 
 /**

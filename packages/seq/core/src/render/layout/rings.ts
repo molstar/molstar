@@ -73,12 +73,6 @@ export function ringParams(params: ResolvedSection['params']): RingParams {
   };
 }
 
-/** The shared window's drawing and parts (`render/window.ts`) as the rings layout carries them. */
-export interface RingWindowParts {
-  readonly draw: typeof drawWindowArgs;
-  readonly part: typeof windowPart;
-}
-
 /** A ring's outside labels: given while its strips are laid out, placed after; their arrays kept frame to frame. */
 class RingLabels {
   /** Given: n of them. */
@@ -588,11 +582,8 @@ function placeGroupNames(p: RingPlacement, text: TextMetrics, font: string): voi
 }
 
 /** Rings outside in: the section's tracks as rings round its whole axis, a block an arc. */
-export const RingsLayout: SectionLayoutType<RingPlacement> & { readonly windowParts: RingWindowParts } = {
+export const RingsLayout: SectionLayoutType<RingPlacement> = {
   name: 'rings',
-  // the shared window's drawing and parts, read by a ring beside its follower (`rings-beside.ts`, which never imports
-  // them: a composition that lists no rings bundles neither)
-  windowParts: { draw: drawWindowArgs, part: windowPart },
   fillBands: false,
   // its window passes the origin of a cyclic axis and draws there: the viewer's navigation wraps it
   wraps: true,

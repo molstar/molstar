@@ -62,39 +62,6 @@ describe('a folded section (language 0.12.0)', () => {
   });
 });
 
-describe('a ring beside the linear section it leads (language 0.12.0)', () => {
-  /** A ring and a tracks section; the ring's params and whether the tracks follow it given. */
-  const at = (ring: Record<string, unknown>, follows = true, layout: 'rings' | 'tracks' = 'rings'): Node => {
-    const b = createSeqSpec();
-    const g = b.data.sequence('g', { alphabet: 'dna', letters: 'ACGT'.repeat(25), cyclic: true });
-    b.views.view('main', (v) => {
-      const r = v.section('ring', { of: g, layout, ...ring });
-      v.section('detail', { of: g, ...(follows ? { follow: r } : {}) });
-    });
-    return b.build();
-  };
-  const codes = (spec: Node) => checkSeqSpec(spec).map((i) => [i.code, i.severity, i.path?.at(-1)]);
-
-  it('validates `beside: start` on a rings section a tracks section follows, its height `follower` or px', () => {
-    expect(SeqLanguage.kinds.section.params.beside).toMatchObject({ type: 'string', enum: ['start'] });
-    expect(checkSeqSpec(at({ beside: 'start' }))).toEqual([]);
-    expect(checkSeqSpec(at({ beside: 'start', height: 'follower' }))).toEqual([]);
-    expect(checkSeqSpec(at({ beside: 'start', height: 72 }))).toEqual([]);
-  });
-
-  it('warns (`seq.lang.section.beside`) on a tracks section beside, a ring with no follower, `follower` not beside', () => {
-    expect(codes(at({ beside: 'start' }, true, 'tracks'))).toEqual([['seq.lang.section.beside', 'warning', 'beside']]);
-    expect(codes(at({ beside: 'start' }, false))).toEqual([['seq.lang.section.beside', 'warning', 'beside']]);
-    expect(codes(at({ height: 'follower' }))).toEqual([['seq.lang.section.beside', 'warning', 'height']]);
-    expect(LangIssues.codes['seq.lang.section.beside'].severity).toBe('warning');
-  });
-
-  it('refuses a `beside` that is not `start`', () => {
-    const issues = checkSeqSpec(at({ beside: 'end' }));
-    expect(issues.map((i) => i.severity)).toContain('error');
-  });
-});
-
 describe('the p53 example', () => {
   const spec = p53Spec();
 
@@ -430,12 +397,6 @@ const Misuses: Record<keyof typeof LangIssues.codes, () => Node> = {
       const a = v.section('a', { of: s });
       v.bridge('x', { a, b: a });
     });
-    return b.build();
-  },
-  'seq.lang.section.beside': () => {
-    const b = createSeqSpec();
-    const s = b.data.sequence('s', { alphabet: 'dna', letters: 'ACGT' });
-    b.views.view('v', (v) => v.section('a', { of: s, layout: 'rings', beside: 'start' }));
     return b.build();
   },
   'seq.lang.section.include': () => {

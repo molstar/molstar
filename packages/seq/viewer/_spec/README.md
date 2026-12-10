@@ -1637,17 +1637,6 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   `preview(patch)` replaces the last, `endPreview(label)` ends it in one step, `cancelPreview()` in nothing. `when` says
   why one cannot run (no such node, no step shown, nothing to cancel).
 
-### The window
-
-- **A ring beside its follower is a navigator** (B2; core's "Render", Section layouts, Beside): a press on the ring's
-  band (its `outside` part, not only the arc) centres the window there, its width kept (within the axis where it does
-  not wrap), and the same press drags its body from there (`window.begin` with `outside`): moved from the press, so the
-  click after it selects nothing; a drag on the arc pans it, on its ends resizes it about the other, as on a ring's rim;
-  Esc during the drag puts the window back where the press found it, before the centring. The keyboard as the window's
-  (`window.pan-back`, `window.pan-on`, `window.grow`, `window.shrink`). The follower's viewport moves through the
-  follow. A stacked ring keeps its press (a click selects, a drag selects an arc). The input reads the ring's section by
-  its square (`sectionAt(y, x)`: `section-at.ts`, `sectionAtPoint`), a wheel over it the follower's (by `y`).
-
 ### Molecules: the interaction matrix's cells
 
 The cells the molecules design names, each built or not and why (the core's "Resolved view", Blocks; "Render", Blocks):

@@ -24,7 +24,6 @@ import {
 } from '@molstar/core/repr/tree';
 import { checkSpecBounds, DefaultSpecBounds, IssueCaps, type SpecBounds } from './bounds.js';
 import { isColorSpelling } from '@molstar/seq-core/theme/spelling';
-import { checkBeside } from './check-beside.js';
 import { checkTooltip } from './check-tooltips.js';
 import {
   checkBlockForm,
@@ -190,10 +189,7 @@ export function checkSeqLang(spec: Node, bounds: SpecBounds = DefaultSpecBounds)
   };
   const report = reporter(issues, caps);
   for (const at of all) checkPlaced(at, look, report);
-  for (const at of all) {
-    checkFollow(at, look, report);
-    checkBeside(at, report);
-  }
+  for (const at of all) checkFollow(at, look, report);
   issues.push(...caps.summary());
   return issues;
 }

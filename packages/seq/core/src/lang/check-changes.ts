@@ -26,7 +26,6 @@ import {
   type Value,
 } from '@molstar/core/repr/tree';
 import { checkSubtreeDepth, DefaultSpecBounds, IssueCaps, type SpecBounds } from './bounds.js';
-import { checkBeside } from './check-beside.js';
 import {
   checkFollow,
   checkPlaced,
@@ -395,9 +394,6 @@ export function checkSeqChanges(
       linksOf(printAddress(split(address).slice(0, -1)));
     }
     if (at.node.kind === 'section') {
-      // the section it follows: a ring beside it is checked again (its follower came or went)
-      const leader = sectionFollow(look, address);
-      if (leader !== undefined) touch(leader);
       const chain: string[] = [address];
       for (let a = sectionFollow(look, address); a !== undefined; ) {
         const back = chain.indexOf(a);
@@ -422,7 +418,6 @@ export function checkSeqChanges(
     const at = look.get(a)!;
     checkPlaced(at, look, report);
     checkFollow(at, look, report);
-    checkBeside(at, report);
   }
   if (!issues.length) return issues;
 
@@ -436,7 +431,6 @@ export function checkSeqChanges(
     if (!at) continue;
     checkPlaced(at, old, reportOld);
     checkFollow(at, old, reportOld);
-    checkBeside(at, reportOld);
   }
   const known = new Set(wasKeys);
   // what the change introduced, kept as the whole check keeps it: the first places of a code, the rest counted

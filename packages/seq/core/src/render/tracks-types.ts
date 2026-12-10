@@ -83,8 +83,6 @@ export interface SectionLayout {
   readonly groups?: readonly GroupHeader[];
   /** Its line when folded (_spec/README.md "Render", Track groups, A folded section): its header over its one band. */
   readonly line?: SectionLine;
-  /** A ring beside its follower (_spec/README.md "Render", Section layouts, Beside): its square in the follower's band. */
-  readonly beside?: boolean;
   /**
    * Each track with no items (`track.empty`): its one-line row, with a note (`note`) or without (`collapse`); undefined
    * for any other. The sizing's kept list (a layout makes none).

@@ -972,9 +972,9 @@ export const SeqLanguage = defineLanguage({
           type: 'union',
           of: [
             { type: 'number', min: 0 },
-            { type: 'string', enum: ['content', 'follower'] },
+            { type: 'string', enum: ['content'] },
           ],
-          doc: 'Text and tracks: the section’s height in px (past it its content scrolls inside, a tracks section’s ruler fixed), or `content` (all its content, no `section.maxPx` cap); its content’s, up to the render config’s `section.maxPx`, when absent. Rings: the rings’ diameter in px; the width’s, up to `rings.maxDiameter`, when absent (`content`: as absent, a ring has no content height); beside (`beside`), `follower` (when absent) or px.',
+          doc: 'Text and tracks: the section’s height in px (past it its content scrolls inside, a tracks section’s ruler fixed), or `content` (all its content, no `section.maxPx` cap); its content’s, up to the render config’s `section.maxPx`, when absent. Rings: the rings’ diameter in px; the width’s, up to `rings.maxDiameter`, when absent (`content`: as absent, a ring has no content height).',
         },
         heights: {
           type: 'union',
@@ -997,11 +997,6 @@ export const SeqLanguage = defineLanguage({
           type: 'string',
           enum: ['title', 'none'],
           doc: 'Rings: the hole’s title (`title`) or nothing (`none`: a layer draws there).',
-        },
-        beside: {
-          type: 'string',
-          enum: ['start'],
-          doc: 'Rings: at the start of the band of the tracks section following it (`start`), its follower’s height; stacked when absent.',
         },
         arrange: {
           type: 'string',
