@@ -7,6 +7,7 @@
 import type { RenderConfig } from './config.js';
 import { Anchor, grown, NoColor, Op, type PassWriter, PathCommandPoints } from './draw-lists.js';
 import {
+  type FoldName,
   type HeaderIcon,
   type HeaderLine,
   HeaderMenuPart,
@@ -239,36 +240,31 @@ export function drawTrackHeader(
 }
 
 /**
- * A section's fold head (_spec/README.md "Render", Track groups, A folded section): its chevron (`glyph`, ▸ folded or ▾
- * open; none: a figure's) from `cx`, its name from `x` cut to `room`. The folded line's and the open header line's.
+ * A section's chevron (`glyph`, ▸ folded or ▾ open; none: a figure's) and its name, as laid out (`FoldName`): the folded
+ * line's and the open header line's.
  */
 export function drawFoldName(
   out: PassWriter,
   glyph: string | undefined,
-  cx: number,
-  x: number,
-  baseline: number,
-  name: string,
-  nameWidth: number,
-  room: number,
+  f: FoldName,
   tokens: SeqTokens,
   config: RenderConfig,
 ) {
   const g = out.args;
   if (glyph) {
-    g[0] = cx;
-    g[1] = baseline;
+    g[0] = f.cx;
+    g[1] = f.baseline;
     g[2] = ChevronPx;
     g[3] = ChevronPx;
     g[4] = tokens.colors['msui-text-muted'];
     out.textArgs(glyph, AnchorStart, config.labelFont);
   }
-  g[0] = x;
-  g[1] = baseline;
-  g[2] = nameWidth;
-  g[3] = Math.max(0, room);
+  g[0] = f.x;
+  g[1] = f.baseline;
+  g[2] = f.nameWidth;
+  g[3] = f.room;
   g[4] = tokens.colors['msui-text'];
-  out.textArgs(name, AnchorStart, config.labelFont);
+  out.textArgs(f.name, AnchorStart, config.labelFont);
 }
 
 /**
@@ -278,22 +274,8 @@ export function drawFoldName(
 export function drawSectionHeader(out: PassWriter, s: SectionLayout, pass: string, emphasis: Emphasis | undefined) {
   const line = s.header;
   if (!line) return;
-  const f = line.fold;
-  if (f && pass === 'labels') {
-    const room = line.label.x + line.label.width - f.x;
-    drawFoldName(
-      out,
-      f.chevron ? '▾' : undefined,
-      line.line.x,
-      f.x,
-      f.baseline,
-      f.name,
-      f.nameWidth,
-      room,
-      s.tokens,
-      s.config,
-    );
-  }
+  if (line.fold && pass === 'labels')
+    drawFoldName(out, line.fold.chevron ? '▾' : undefined, line.fold, s.tokens, s.config);
   if (line.hosted) return;
   if (pass === 'labels') drawStates(out, line, s.tokens, s.config, 0);
   else if (pass === 'tip' && line.actions) {

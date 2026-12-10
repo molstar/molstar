@@ -10,6 +10,7 @@ import type { RenderConfig } from './config.js';
 import { Anchor, type PassWriter } from './draw-lists.js';
 import { collapseOf, summaryLayer } from './groups.js';
 import { ChevronPx } from './groups-hooks.js';
+import type { FoldName } from './headers.js';
 import { drawFoldName } from './headers-draw.js';
 import type { Box, Hit, LayerType } from './layer-type.js';
 import { baseSpanText } from './region-hover.js';
@@ -28,18 +29,14 @@ const Sep = ' · ';
 const PadPx = 6;
 
 /** A folded section's line as the layout placed it: its row, its header's parts measured once, its hits made once. */
-export interface SectionLine {
+export interface SectionLine extends FoldName {
   /** The row: the data's x and width, `section.line` px high. */
   readonly box: Box;
   /** The chevron drawn (chrome: an export's figure draws none, the name at the row's start). */
   readonly chevron: boolean;
   /** The header's backdrop over the row's data (its text's extent). */
   readonly backdrop: Box;
-  readonly baseline: number;
-  /** The name's x and measure, then the muted rest (`7.66–7.69 Mb · R175H`). */
-  readonly x: number;
-  readonly name: string;
-  readonly nameWidth: number;
+  /** After the name (`FoldName`: the chevron's x, the name's x, measure and room), the muted rest (`7.66–7.69 Mb · R175H`). */
   readonly rest: string;
   readonly restWidth: number;
   /** The header's hit (`section-header`: its menu, its keys) and the chevron's (`section-fold`): made once a layout. */
@@ -171,9 +168,11 @@ export function sectionLine(
     chevron: !figure,
     backdrop: { x: box.x, y: box.y, width, height: box.height },
     baseline: box.y + box.height / 2 + size * 0.35,
+    cx: box.x + 4,
     x,
     name,
     nameWidth,
+    room: Math.max(0, box.x + width - x),
     rest: rest ? `${Sep}${rest}` : '',
     restWidth,
     hit: { layer: section.address, section: id, system: '', target: 'section-header' },
@@ -200,7 +199,7 @@ export function drawSectionLine(out: PassWriter, s: SectionLayout): void {
   g[8] = 0;
   out.rectArgs();
   const room = b.x + b.width - l.x;
-  drawFoldName(out, l.chevron ? '▸' : undefined, b.x + 4, l.x, l.baseline, l.name, l.nameWidth, room, tokens, config);
+  drawFoldName(out, l.chevron ? '▸' : undefined, l, tokens, config);
   if (!l.rest) return;
   g[0] = l.x + l.nameWidth;
   g[2] = l.restWidth;
