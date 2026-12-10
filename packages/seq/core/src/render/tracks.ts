@@ -70,6 +70,7 @@ import { bandHeights, firstType, rowsFill, rulerTrack } from './tracks-heights.j
 import { sectionHeaderOf, trackHeaderOf } from './tracks-headers.js';
 import { collapsedSection } from './headers.js';
 import { GroupsHooks, registerGroups } from './groups-hooks.js';
+import { BesideHooks, registerBeside } from './beside-hooks.js';
 import { BridgeHooks } from './bridge-hooks.js';
 import type { Members } from './members.js';
 import { MemberHooks } from './members-hooks.js';
@@ -109,8 +110,9 @@ function directionMark(section: ResolvedSection, config: RenderConfig): string |
   return along === undefined ? '← reversed' : `← along ${along.slice(along.lastIndexOf('/') + 1)}`;
 }
 
-// a section's track groups: their chunk loaded when a spec holds one (`groups-hooks.ts`)
+// a section's track groups, a ring beside its follower: their chunks loaded when a spec holds one (`*-hooks.ts`)
 registerGroups();
+registerBeside();
 
 /** The folded group whose bands hold band `j`, if any (a loop: no closure a band). */
 function foldedAt<G extends { readonly folded: boolean; readonly first: number; readonly last: number }>(
@@ -277,6 +279,15 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       ...(input.textDensity ? { textDensity: input.textDensity } : {}),
     });
   };
+  // rings beside the tracks section that follows each (_spec/README.md "Render", Section layouts, Beside): the chunk's
+  const beside = BesideHooks.plan?.(input.view, (s) => layoutOf(s).name, collapsedSection);
+  /** The px a follower's label column and data move for the ring beside it (its diameter and the gap), else 0. */
+  const shiftOf = (s: ResolvedSection): number => {
+    const ring = beside?.ringOf.get(s.address);
+    if (!ring) return 0;
+    const sized = bandHeights(input, state, config, types, dataW, s, s.tracks, TracksLayout, true, report);
+    return BesideHooks.diameter!(ring, s, sized.heights, config) + BesideHooks.gap!;
+  };
   const axes = new Map<string, AxisTransform | undefined>();
   const visiting = new Set<string>();
   /** A following ring's window: its leader's range on its own axis (made when a ring follows). */
@@ -357,8 +368,9 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       const viewport = layoutOf(section).followWindow ? undefined : (input.viewports?.[at] ?? input.viewport);
       if (own) made = { pieces: turned(section, own, viewport), ...(viewport ? { viewport } : {}) };
     }
+    const sh = beside ? shiftOf(section) : 0;
     const axis = made?.pieces.length
-      ? AxisTransform.on(section.axis, made.pieces, dataX, dataW, dpr, made.viewport)
+      ? AxisTransform.on(section.axis, made.pieces, dataX + sh, dataW - sh, dpr, made.viewport)
       : undefined;
     if (axis && xMembers && made?.pieces === xMembers.pieces) axis.members = xMembers;
     if (!axes.has(at)) axes.set(at, axis);
@@ -429,18 +441,41 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   const bridgeRoom = input.view.bridges && BridgeHooks.rooms?.(input.view, config);
   // the section before was folded to its line: two lines stack with no gap (F2: two folded sections `2 × rows.line`)
   let prevLined = false;
-  for (const section of input.view.sections) {
+  // a follower's own config, page and data box (its column after the ring beside it); the ring's square, set by its
+  // follower for the ring laid out right after it
+  const viewConfig = config;
+  const viewWidth = width;
+  const viewDataX = dataX;
+  const viewDataW = dataW;
+  let ringX = 0;
+  let ringY = 0;
+  let ringD = 0;
+  const ringAt = (l: SectionLayout, shift: number) => {
+    ringD = shift - BesideHooks.gap!;
+    ringX = viewConfig.inset;
+    ringY = BesideHooks.top!(l, ringD);
+  };
+  for (const section of beside?.order ?? input.view.sections) {
+    const shift = beside ? shiftOf(section) : 0;
+    const config = shift ? BesideHooks.config!(viewConfig, shift) : viewConfig;
+    const width = viewWidth + shift;
+    const dataX = viewDataX + shift;
+    const dataW = viewDataW - shift;
+    // a ring beside its follower: laid out in the follower's band, the stacking's place kept
+    const ring = beside?.followerOf.has(section.address) === true;
+    const yBack = y;
+    if (ring) y = ringY;
     const collapsed = collapsedSection(section);
-    const own = layoutOf(section);
+    const own = ring ? BesideHooks.layout! : layoutOf(section);
     const viewport = input.viewports?.[section.address] ?? input.viewport;
     // folded to its line (_spec/README.md "Render", Track groups, A folded section): a tracks or text section, laid out
     // as tracks; a ring, a plot or blocks have no line form (said below, once)
     const folded = !collapsed && (viewport?.folded ?? section.params.folded === true);
     const lineable = (own === TracksLayout || own.name === 'text') && !section.blocks;
     const lined = folded && lineable && GroupsHooks.lineBands !== undefined;
-    if (anyShown && !collapsed)
+    if (anyShown && !collapsed && !ring)
       y += (lined && prevLined ? 0 : config.sectionGap) + (bridgeRoom?.get(section.address) ?? 0);
-    if (!collapsed) {
+    if (!collapsed && !ring) {
       anyShown = true;
       prevLined = lined;
     }
@@ -463,12 +498,14 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       kept &&
       reusable(kept, section, layout, stamp, y, axis, viewport, input.data) &&
       sameGridY(kept.gridY, gridY) &&
-      kept.lit === lit
+      kept.lit === lit &&
+      (!ring || kept.layout.placement.box.height === ringD)
     ) {
       kept.replay(sinks);
       if (layout.window) setWindow(layout, kept.layout.placement, section.address, viewport, followed, input, config);
       sections.push(kept.layout);
-      y += kept.layout.height;
+      if (shift) ringAt(kept.layout, shift);
+      y = ring ? yBack : y + kept.layout.height;
       continue;
     }
     // the kept layout's placement, read before the cache starts again
@@ -620,7 +657,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
         used += (j !== fill ? heights[j] + config.trackGap : 0) + pads[2 * j] + pads[2 * j + 1];
       if (heights === sizedBands.heights) heights = heights.slice();
       const n = rowsShown(shown[fill], input.model, config.rows.pinInPlace);
-      const room = height - top - used - config.inset - pinnedPx;
+      const room = height - top - used - viewConfig.inset - pinnedPx;
       const filled = rowsFillHeight(heights[fill], room, n, titleRowOf(shown[fill], config));
       // a rows band with no `height` takes its rows up to `rows.maxPx` (then its rows scroll); `height: fill` takes the room
       let explicit = false;
@@ -859,12 +896,14 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
           return true;
         }
       : undefined;
-    const sectionBox: Box = {
-      x: dataX,
-      y: top,
-      width: Math.max(1, width - dataX - config.inset - right),
-      height: Math.max(0, height - top),
-    };
+    const sectionBox: Box = ring
+      ? { x: ringX, y: ringY, width: ringD, height: ringD }
+      : {
+          x: dataX,
+          y: top,
+          width: Math.max(1, width - dataX - config.inset - right),
+          height: Math.max(0, height - top),
+        };
     let placement: Placement;
     let sectionLays: LayerLayout[] = NoSectionLays;
     if (axis) {
@@ -1148,6 +1187,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       // last: a section without groups builds its record as before them
       ...(groups ? { groups } : NoProps),
       ...(lineHeader ? { line: lineHeader } : NoProps),
+      ...(ring ? { beside: true } : NoProps),
     };
     sections.push(sectionLayout);
     cache.layout = sectionLayout;
@@ -1160,6 +1200,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     cache.viewport = viewport ? { ...viewport } : undefined;
     cache.lit = lit;
     state.sections.set(section.address, cache);
+    if (shift) ringAt(sectionLayout, shift);
+    if (ring) y = yBack;
   }
   // a section gone from the view lets its cache go
   if (state.sections.size > input.view.sections.length) {

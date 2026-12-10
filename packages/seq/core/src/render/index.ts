@@ -149,6 +149,7 @@ export {
 } from './layout/text.js';
 export { clampWindow, sameWindow, TracksLayout, TracksNav } from './layout/tracks.js';
 export { loadGroups } from './groups-hooks.js';
+export { loadBeside } from './beside-hooks.js';
 export type { SectionLine } from './section-line.js';
 export {
   ContentSizing,
