@@ -374,34 +374,6 @@ interface Placement {
   (24 px by touch); idle drawn quiet and not a target; drawn grown with `grab`/`grabbing` while dragged or hovered;
   Shift+arrows resize the focused window.
 
-### A ring beside the linear section it leads (amended 2026-12-10, the author: "as recommended")
-
-A host shows a whole genome's ring and the region it looks at in one short band: a small ring at the band's height, at
-the start of the linear section that follows its window, the tracks after it. The ring says where the region is in the
-whole; a press or a drag on it moves the region. Precedents: SnapGene's and Benchling's plasmid maps beside a linear
-map of one region (a circular overview with the region's arc beside the linear detail); genome browsers' chromosome
-ideogram above the tracks, its box the region (the overview inline with the tracks, its box moved by a press or a drag;
-not taken: a second row of height, the ring lies beside, not above).
-
-- **B1. A section beside its follower** (`section.beside?: 'start'`, a rings section whose window a linear section
-  follows): laid out at the start of its follower's band (its left in a left-to-right view), its diameter the
-  follower's height (`height: 'follower'`), the follower's tracks after it. Neither title nor labels are drawn
-  (`center: 'none'`, `labels: 'none'`) unless the section says so. Other sections stack as built; the view's stacking
-  skips a beside section.
-- **B2. Its window an arc a press or a drag moves**: the ring's window drawn as an arc on the ring; a press on the
-  ring's band (not only its rim) centres the window there, a drag on the arc pans it, its ends resize it, as the
-  `window` behavior does for a ring's rim; the keyboard as the window's. On a beside ring a press moves the window (it
-  is a navigator there); selection is the linear section's. A stacked ring keeps its press.
-- **B3. The hit and the geometry**: the beside ring's placement and hit-testing are the rings layout's (its `at` and
-  `blockAt`), offset into the follower's band; the follower's label column starts after the ring, and the follower's
-  header, its menu and its hit areas move with it.
-
-Defaults: the ring at the follower's height (a band of 72 px: a 72 px ring), a 4 px gap, its window arc in the accent,
-its blocks in their colours; no title, no labels, the genome's name in the hole only when the section sets
-`center: 'title'`. Rejected: the host drawing the small ring itself from the genome's numbers (it copies the angle map
-and the window's gestures); a ring above the tracks (a second row of height in a short band). The language gains
-`section.beside` and `height: 'follower'` (`0.12.0`).
-
 ### The tracks layout, restated
 
 - One strip a block in view, translated; the label column, the section's band, the clip a track as today. Its draw
@@ -822,7 +794,6 @@ reaches the same command, the layout giving the arithmetic.
 | **a block** | — | — | — | — | — | stacked: about the block under the pointer (EC-115) | — | no: a `range` or the blocks list by patch | `copies` merge or split by patch (EC-65) |
 | **a bookmark or link** | — | — | — | runs its action: text reveals, a ring moves its window | Alt+Left | — | — | — | — |
 | **a navigator**: the ring's window (the `window` target) | — | — | — | a click on the window is the ring's own (select), never a move | Alt+Left | drag its `start` or `end` part: the other end held | drag its `body` | no window when nothing follows | — |
-| **a beside ring** (a navigator) | no: the follower's | — | — | a press on its band centres the window there | Alt+Left | drag the window's ends | drag the window's arc | no window when nothing follows | — |
 
 ## Configuration
 
@@ -858,9 +829,6 @@ registry entry, an option of a call, or fixed with its reason).
 | `rings.window` | `RenderConfig` preset | `followed` | a window means only what a follower shows | `always` |
 | `reveal.linked` | `ViewerConfig` (the `reveal` group, with `reveal.cursor`) | `text` | a text hides most of itself (Jalview scrolls to a linked selection) | `all`, `none` |
 | the window's drags | `BehaviorProvider` (`window`, shared with the navigators) | in the default spec | a host may leave it out | — |
-| `section.beside` | spec param | none (stacked) | the view as built | `start` |
-| a beside ring's `height` | spec param | `follower` (the follower's height) | one band | px |
-| a beside ring's gap | fixed | 4 px | the ring apart from the label column | — |
 | key of `selection.copyLetters` | `ViewerConfig` (`view.keys`) | Cmd/Ctrl+C | the platform's copy | any |
 | the ring's window in an export | spec param of the view (`export.window`, optional), `renderSvg`'s `window` overriding it (decided) | false | an exported map is a figure | true |
 | groups bridged; a collapsed piece edge zero width on rings | fixed | — | no second use; one rule for breaks on every layout (decided) | — |
@@ -923,9 +891,6 @@ registry entry, an option of a call, or fixed with its reason).
 | A label with no room floats at the data's left edge | core › Past the cap, a track's lanes scroll inside it |
 | Export draws every lane (`export.lanes`, `export.maxTrackPx`) | core › Past the cap, a track's lanes scroll inside it |
 | The rows band to `rows.maxPx`; a ring compacts past `rings.trackMaxPx` | core › A track with no `height` fits its content |
-| A section beside its follower, `height: 'follower'`, no title or labels (B1) | core › Section layouts › Beside |
-| The beside ring's placement and hit offset into its follower's band; the label column after it (B3) | core › Rings layout › Beside |
-| A press on the beside ring centres the window, a drag pans it (B2) | viewer › Behaviors › The window |
 | Precedents, the interaction cells, the defaults' pictures | design-only: intent |
 
 ## Tensions

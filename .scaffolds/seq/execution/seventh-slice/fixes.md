@@ -10,3 +10,11 @@
 - **The legend row shifts the host's list** (the orchestrator, 2026-12-10, Features › Host link: a look). The viewer's
   legend row appears on the first hover and pushes what the story puts below it down. Done when: the story reserves its
   room, or the legend's row is there from the start.
+- **A small ring's box is its diameter plus 36 px** (the orchestrator, 2026-12-10, `rings-small.test.ts`: a look and an
+  API). A rings section's `height` is the rings' diameter; the layout adds a margin and the window's rim each side
+  (`RingMetrics.margin + rim`, 18 px) even with no labels and no window to draw, so an application giving a ring a 72 px
+  box asks for 36. Done when: the rim's room is reserved only when a window can show (a follower), and the test says
+  the section's height is the diameter there.
+- **`genome()` drops `height` and `labels`** (the orchestrator, 2026-12-10: an API gap). The genome builder passes only
+  `layout` and `center` to its section, so a small genome ring cannot be written through it. Done when: `GenomeOptions`
+  takes `height` and `labels`, with a builder test.
