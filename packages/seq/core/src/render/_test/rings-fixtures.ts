@@ -8,8 +8,39 @@
 // a ring with a linear detail following its window, and a small complex's chains and ligands as blocks.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { createSeqSpec } from '@molstar/seq-core/lang';
+import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
 import { seeded } from './fixtures.js';
+
+/**
+ * A genome of 24 blocks as a ring (its ruler) and the linear section of three tracks following its window (a ruler,
+ * genes and repeats over the assembly, inline), the ring `beside` its follower or stacked above it.
+ */
+export function besideGenomeSpec(beside = true): Node {
+  const b = createSeqSpec({ title: 'beside' });
+  const blocks = Array.from({ length: 24 }, (_, i) => ({ name: `chr${i + 1}`, length: (240 - i * 9) * 1e6 }));
+  const g = b.data.assembly('fake', assembly('Fake1', blocks));
+  const rows = (n: number, size: number) => {
+    const target: string[] = [];
+    const start: number[] = [];
+    for (const c of blocks)
+      for (let i = 0; i < n; i++) {
+        target.push(c.name);
+        start.push(Math.floor(((i + 0.5) / n) * (c.length - size)));
+      }
+    return { target, start, end: start.map((s) => s + size) };
+  };
+  const genes = b.data.ranges('genes', { target: g, rows: rows(6, 2e6) } as never);
+  const repeats = b.data.ranges('repeats', { target: g, rows: rows(4, 6e6) } as never);
+  b.views.view('v', (v) => {
+    const ring = v.section('ring', { of: g, layout: 'rings', ...(beside ? { beside: 'start' as const } : {}) });
+    ring.track('ruler').layer('ruler', { type: 'ruler', units: 'bases' } as never);
+    const d = v.section('detail', { of: g, follow: ring });
+    d.track('ruler').layer('ruler', { type: 'ruler', units: 'bases' } as never);
+    d.track('genes', { height: 20 }).layer('genes', { type: 'ranges', data: genes } as never);
+    d.track('repeats', { height: 20 }).layer('repeats', { type: 'ranges', data: repeats } as never);
+  });
+  return b.build();
+}
 
 export const RingLength = 600;
 

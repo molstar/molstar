@@ -7,9 +7,10 @@
 // The `window` behavior (_spec/README.md "Behaviors", Window): a window's drags and its slider, one for every window (a
 // ring's, a navigator's). The window is its section's viewport: a drag on its `body` pans it, a drag on its `start` or
 // `end` resizes it about the other end, never narrower than the floor (an inward drag on a floored window keeps it);
-// Esc during a drag puts the view back where the press found it. The pointer comes in as the display unit the
-// placement has under it (the layout's inverse: an angle on a ring), so the behavior knows no layout. As a slider:
-// commands pan it a step and grow or shrink it about its middle (the focused window's arrows and Shift+arrows), and its
+// Esc during a drag puts the view back where the press found it. A press outside the window ("The window": a ring
+// beside its follower, its band the window's) centres the window there and drags its body from there. The pointer comes
+// in as the display unit the placement has under it (the layout's inverse: an angle on a ring), so the behavior knows
+// no layout. As a slider: commands pan it a step and grow or shrink it about its middle (the focused window's arrows and Shift+arrows), and its
 // `aria-valuetext` is said when its viewport settles (a drag's end, a step), never a frame.
 
 import type { WindowPart } from '@molstar/seq-core/render';
@@ -35,7 +36,8 @@ export interface WindowValue {
 
 export interface WindowBehavior {
   /**
-   * A press on a window's part at display unit `at`: true when a drag begins (the window can move). `drawn`: the window
+   * A press on a window's part at display unit `at`: true when a drag begins (the window can move); `outside` the
+   * window (a beside ring's band) centres it at `at` first, then drags its body. `drawn`: the window
    * as drawn, in display units, when the floor drew it wider than the truth (a navigator's): an end dragged inward then
    * keeps the view, outward it zooms out from the drawn end.
    */
@@ -74,6 +76,8 @@ export function windowBehavior(view: ViewModel, config: ViewerConfig = DefaultVi
         /** The axis's length where the window does not wrap: a body drag stops at its ends, the width kept. */
         limit: number | undefined;
         drawn: readonly [number, number] | undefined;
+        /** The window the press found (Esc's): before an `outside` press centred it. */
+        back: readonly [number, number];
       }
     | undefined;
 
@@ -165,13 +169,25 @@ export function windowBehavior(view: ViewModel, config: ViewerConfig = DefaultVi
     },
     begin(section, part, at, drawn) {
       const v = view.get(section);
-      if (part === 'outside' || !v || v.pending || !view.canMove(section) || !Number.isFinite(at)) return false;
+      if (!v || v.pending || !view.canMove(section) || !Number.isFinite(at)) return false;
       // unwrapped over the origin where the section's window wraps it (`view.wraps`: a cyclic axis in tracks and rings)
       const axis = view.resolved.value?.sections.find((s) => s.address === section)?.axis;
       const total = axis && view.wraps(section) ? axisTotal(axis) : undefined;
       const floored = drawn && drawn[1] - drawn[0] > v.end - v.start ? drawn : undefined;
       const limit = total === undefined && axis ? axisTotal(axis) : undefined;
-      drag = { section, part, at0: at, start: v.start, end: v.end, last: at, moved: 0, total, limit, drawn: floored };
+      const back = [v.start, v.end] as const;
+      let { start, end } = v;
+      if (part === 'outside') {
+        // centred at the press (within the axis where it does not wrap), its width kept; dragged by its body from here
+        const w = end - start;
+        start = limit === undefined ? at - w / 2 : Math.max(0, Math.min(limit - w, at - w / 2));
+        view.setRange(section, start, start + w);
+        const now = view.get(section) ?? v;
+        start = now.start;
+        end = now.end;
+        part = 'body';
+      }
+      drag = { section, part, at0: at, start, end, last: at, moved: 0, total, limit, drawn: floored, back };
       return true;
     },
     dragTo(at) {
@@ -228,7 +244,7 @@ export function windowBehavior(view: ViewModel, config: ViewerConfig = DefaultVi
     cancel() {
       const d = drag;
       drag = undefined;
-      if (d) view.setRange(d.section, d.start, d.end);
+      if (d) view.setRange(d.section, d.back[0], d.back[1]);
     },
   };
 }
