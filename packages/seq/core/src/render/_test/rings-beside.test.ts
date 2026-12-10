@@ -14,15 +14,8 @@ import type { Node } from '@molstar/core/repr/tree';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadGenome } from '@molstar/seq-core/resolve';
-import {
-  type Frame,
-  hitView,
-  loadBeside,
-  Passes,
-  PlacePoint,
-  type RingPlacement,
-  recordDrawLists,
-} from '../index.js';
+import { type Frame, hitView, loadBeside, Passes, PlacePoint, type RingPlacement, recordDrawLists } from '../index.js';
+import { besideRim } from '../layout/rings-beside.js';
 import { renderSvg } from '../render-svg.js';
 import { settle } from './helpers.js';
 import { besideGenomeSpec, RingFeatures, RingLength, ringLetters } from './rings-fixtures.js';
@@ -72,13 +65,13 @@ describe('a ring beside the linear section it leads', () => {
     const band = detail.height;
     const last = tracks[tracks.length - 1].well;
     expect(band).toBeGreaterThanOrEqual(last.y + last.height - tracks[0].well.y);
-    // the ring's square: the follower's band's height, at the view's inset, on the band
+    // the ring's square: the follower's band's height, at the view's inset, on the band; the window's rim inside it
     expect(ring.beside).toBe(true);
     expect(p.box.width).toBeCloseTo(band, 6);
     expect(p.box.height).toBeCloseTo(band, 6);
     expect(p.box.x).toBe(inset);
     expect(p.box.y).toBeCloseTo(bandTop, 6);
-    expect(p.r * 2).toBeCloseTo(band, 6);
+    expect(p.r * 2).toBeCloseTo(band - 2 * besideRim(band), 6);
     expect(p.cx).toBeCloseTo(inset + band / 2, 6);
     expect(p.cy).toBeCloseTo(bandTop + band / 2, 6);
     // the follower's label column after the ring and the gap; its tracks after the column, to the view's right edge
@@ -103,7 +96,7 @@ describe('a ring beside the linear section it leads', () => {
     const f = await s.frame({ size: Size, viewports: Viewports });
     const p = sectionOf(f, Ring).placement as RingPlacement;
     expect(p.box.width).toBe(40);
-    expect(p.r).toBe(20);
+    expect(p.r).toBe(20 - besideRim(40));
     expect(p.title).toBe('construct');
     expect(sectionOf(f, '/views/v/detail').config.inset).toBe(f.layout.config.inset + 44);
   });
@@ -146,6 +139,30 @@ describe('a ring beside the linear section it leads', () => {
     const box = detail.tracks[1].box;
     expect(hitView(f.layout, box.x + box.width / 2, box.y + box.height / 2)?.layer).toContain('/views/v/detail');
     expect(RingLength).toBe(600);
+  });
+
+  it('draws its window as a stacked ring does: a faint sector, and on a rim outside its rings the arc and its grips', async () => {
+    const paths = async (beside: boolean) => {
+      const f = await (await settle(besideSpec({}, beside))).frame({ size: Size, viewports: Viewports });
+      const p = sectionOf(f, Ring).placement as RingPlacement;
+      // each path's fill and stroke, and its farthest point from the centre past the outer ring
+      return {
+        p,
+        drawn: readPaths(f.lists, 'window').map((x) => {
+          let out = 0;
+          for (let i = 0; i + 1 < x.xy.length; i += 2)
+            out = Math.max(out, Math.hypot(x.xy[i] - p.cx, x.xy[i + 1] - p.cy) - p.r);
+          return { fill: x.fill, stroke: x.stroke, out };
+        }),
+      };
+    };
+    const stacked = await paths(false);
+    const beside = await paths(true);
+    expect(beside.drawn.map((x) => [x.fill, x.stroke])).toEqual(stacked.drawn.map((x) => [x.fill, x.stroke]));
+    // the arc on its rim, outside the rings and inside the square
+    const rim = besideRim(beside.p.box.height);
+    expect(Math.max(...beside.drawn.map((x) => x.out))).toBeGreaterThan(rim - 1);
+    expect(Math.max(...beside.drawn.map((x) => x.out))).toBeLessThanOrEqual(rim + 0.5);
   });
 
   it('is drawn alike by the canvas’s lists and the SVG export, the window an arc only with `window`', async () => {

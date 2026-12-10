@@ -77,6 +77,8 @@ export function ringParams(params: ResolvedSection['params']): RingParams {
 export interface RingWindowParts {
   readonly draw: typeof drawWindowArgs;
   readonly part: typeof windowPart;
+  readonly floor: typeof floorExtent;
+  readonly fill: number;
 }
 
 /** A ring's outside labels: given while its strips are laid out, placed after; their arrays kept frame to frame. */
@@ -592,7 +594,7 @@ export const RingsLayout: SectionLayoutType<RingPlacement> & { readonly windowPa
   name: 'rings',
   // the shared window's drawing and parts, read by a ring beside its follower (`rings-beside.ts`, which never imports
   // them: a composition that lists no rings bundles neither)
-  windowParts: { draw: drawWindowArgs, part: windowPart },
+  windowParts: { draw: drawWindowArgs, part: windowPart, floor: floorExtent, fill: WindowFill },
   fillBands: false,
   // its window passes the origin of a cyclic axis and draws there: the viewer's navigation wraps it
   wraps: true,
