@@ -974,7 +974,7 @@ export const SeqLanguage = defineLanguage({
             { type: 'number', min: 0 },
             { type: 'string', enum: ['content', 'follower'] },
           ],
-          doc: 'Text and tracks: the section’s height in px (past it its content scrolls inside, a tracks section’s ruler fixed), or `content` (all its content, no `section.maxPx` cap); its content’s, up to the render config’s `section.maxPx`, when absent. Rings: the rings’ diameter in px; the width’s, up to `rings.maxDiameter`, when absent (`content`: as absent, a ring has no content height); beside its follower (`beside`), `follower` (when absent: the follower’s tracks’ height) or px.',
+          doc: 'Text and tracks: the section’s height in px (past it its content scrolls inside, a tracks section’s ruler fixed), or `content` (all its content, no `section.maxPx` cap); its content’s, up to the render config’s `section.maxPx`, when absent. Rings: the rings’ diameter in px; the width’s, up to `rings.maxDiameter`, when absent (`content`: as absent, a ring has no content height); beside (`beside`), `follower` (when absent) or px.',
         },
         heights: {
           type: 'union',
@@ -1001,7 +1001,7 @@ export const SeqLanguage = defineLanguage({
         beside: {
           type: 'string',
           enum: ['start'],
-          doc: 'Rings: laid out at the start of the band of the linear section that follows its window (`start`), that section’s label column and tracks after it, no title or labels unless `center` or `labels` says; stacked when absent.',
+          doc: 'Rings: at the start of the band of the tracks section following it (`start`), its follower’s height; stacked when absent.',
         },
         arrange: {
           type: 'string',

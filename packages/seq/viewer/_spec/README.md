@@ -1646,7 +1646,7 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   Esc during the drag puts the window back where the press found it, before the centring. The keyboard as the window's
   (`window.pan-back`, `window.pan-on`, `window.grow`, `window.shrink`). The follower's viewport moves through the
   follow. A stacked ring keeps its press (a click selects, a drag selects an arc). The input reads the ring's section by
-  its square (`sectionAt(y, x)`: core's `sectionAtPoint`), a wheel over it the follower's (by `y`).
+  its square (`sectionAt(y, x)`: `section-at.ts`, `sectionAtPoint`), a wheel over it the follower's (by `y`).
 
 ### Molecules: the interaction matrix's cells
 

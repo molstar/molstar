@@ -78,7 +78,7 @@ import { MemberHooks } from './members-hooks.js';
 export { multiSystem, sectionLayoutName } from './tracks-axes.js';
 export { labelColumnWidth, layerKey } from './tracks-columns.js';
 export { BreakSlop, drawView } from './tracks-draw.js';
-export { bridgeAt, hitView, sectionAtPoint } from './tracks-hit.js';
+export { bridgeAt, hitView } from './tracks-hit.js';
 export {
   type BridgeLayout,
   type BridgeRibbon,

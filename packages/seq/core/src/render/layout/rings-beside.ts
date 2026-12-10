@@ -18,8 +18,7 @@ import { fontSize, type RenderConfig } from '../config.js';
 import type { PassWriter } from '../draw-lists.js';
 import type { Emphasis } from '../layer-type.js';
 import type { SectionLayout } from '../tracks-types.js';
-import { drawWindowArgs, windowPart } from '../window.js';
-import type { RingPlacement } from './rings.js';
+import type { RingPlacement, RingWindowParts } from './rings.js';
 import type { PlaceContext, SectionLayoutType, WindowPart } from './types.js';
 
 /** The gap between a beside ring and its follower's label column, px (fixed: the ring apart from the column). */
@@ -164,7 +163,7 @@ function insetAt(base: RenderConfig, inset: number): RenderConfig {
  * layout's: its rim and margin, or with outside labels their room), then the box the square.
  */
 function place(
-  rings: SectionLayoutType<RingPlacement>,
+  rings: Rings,
   section: ResolvedSection,
   ctx: PlaceContext,
   viewport: unknown,
@@ -202,7 +201,13 @@ function place(
 }
 
 /** The window over the rings' band: an arc in `seq-window` (the accent), grips at its ends; idle a quiet outline. */
-function drawWindow(p: RingPlacement, s: SectionLayout, out: PassWriter, emphasis: Emphasis | undefined) {
+function drawWindow(
+  parts: RingWindowParts,
+  p: RingPlacement,
+  s: SectionLayout,
+  out: PassWriter,
+  emphasis: Emphasis | undefined,
+) {
   if (!p.windowShown || !p.strips.n) return;
   p.windowFrame();
   const h = emphasis?.hover;
@@ -213,7 +218,7 @@ function drawWindow(p: RingPlacement, s: SectionLayout, out: PassWriter, emphasi
   g[1] = p.wx1;
   g[2] = 0;
   g[3] = p.depth;
-  drawWindowArgs(w, p.windowActive, lit, s.tokens, s.config.navigator.window);
+  parts.draw(w, p.windowActive, lit, s.tokens, s.config.navigator.window);
   p.warp.close(out);
 }
 
@@ -221,27 +226,32 @@ function drawWindow(p: RingPlacement, s: SectionLayout, out: PassWriter, emphasi
 const ringOf = (p: unknown): RingPlacement | undefined =>
   typeof (p as RingPlacement).windowFrame === 'function' ? (p as RingPlacement) : undefined;
 
-const Layouts = new WeakMap<SectionLayoutType<RingPlacement>, SectionLayoutType<RingPlacement>>();
+/** The rings layout as the composition gives it: its window's drawing and parts with it (the built-in's). */
+type Rings = SectionLayoutType<RingPlacement> & { readonly windowParts?: RingWindowParts };
+
+const Layouts = new WeakMap<Rings, SectionLayoutType<RingPlacement>>();
 
 /**
  * The beside ring's layout over the composition's rings layout (kept by it): the rings layout's, placed in its
  * follower's band; its window over the rings' band, hit there (its parts on the arc, `outside` elsewhere on the band: a
- * press centres the window), its labels as a ring's.
+ * press centres the window), its labels as a ring's. A rings layout without the window's parts (a host's own) is
+ * placed beside as it is.
  */
-export function besideLayout(rings: SectionLayoutType<RingPlacement>): SectionLayoutType<RingPlacement> {
+export function besideLayout(rings: Rings): SectionLayoutType<RingPlacement> {
   let made = Layouts.get(rings);
   if (made) return made;
+  const parts = rings.windowParts;
   made = {
     ...rings,
     place: (section, ctx, viewport, prev) => place(rings, section, ctx, viewport, prev),
     chrome(s, pass, out, emphasis, strip, band) {
       const p = ringOf(s.placement);
-      if (pass === 'window' && band < 0 && p) drawWindow(p, s, out, emphasis);
+      if (pass === 'window' && band < 0 && p && parts) drawWindow(parts, p, s, out, emphasis);
       else rings.chrome(s, pass, out, emphasis, strip, band);
     },
     hitChrome(s, x, y, hover, touch) {
       const p = ringOf(s.placement);
-      if (!p) return undefined;
+      if (!p || !parts) return rings.hitChrome?.(s, x, y, hover, touch);
       const i = p.fanAt(x, y, hover);
       if (i >= 0) return p.fan.hits[i];
       const k = p.labelAt(x, y);
@@ -256,9 +266,9 @@ export function besideLayout(rings: SectionLayoutType<RingPlacement>): SectionLa
         const c = p.circumference;
         const wc = s.config.navigator.window;
         part =
-          windowPart(fx, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
-          windowPart(fx + c, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
-          windowPart(fx - c, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
+          parts.part(fx, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
+          parts.part(fx + c, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
+          parts.part(fx - c, fy, p.wx0, p.wx1, 0, p.depth, touch, wc) ??
           'outside';
       }
       return { layer: s.section.address, section: s.id, system: s.section.axis.system, target: 'window', part };

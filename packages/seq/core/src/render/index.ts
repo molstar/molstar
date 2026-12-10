@@ -265,7 +265,6 @@ export {
   layoutView,
   multiSystem,
   type SectionLayout,
-  sectionAtPoint,
   sectionLayoutName,
   type TrackLayout,
   type ViewLayout,

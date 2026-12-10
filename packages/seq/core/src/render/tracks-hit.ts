@@ -47,26 +47,6 @@ export function bridgeAt(layout: ViewLayout, x: number, y: number): number {
   return layout.bridges?.at(x, y) ?? -1;
 }
 
-/**
- * The section at a page point (a pointer over its label, its tracks or the gaps within), by address: a pinned rail's at
- * the frame's foot first, a ring beside its follower in its square (_spec/README.md "Render", Section layouts, Beside:
- * a NaN `x` reads none), else the section whose rows hold `y`.
- */
-export function sectionAtPoint(layout: ViewLayout, x: number, y: number): string | undefined {
-  const sections = layout.sections;
-  for (const s of sections) {
-    const rs = s.rails;
-    for (let i = 0; rs && i < rs.length; i++)
-      if (rs[i].pinned && y >= rs[i].top && y < rs[i].bottom) return s.section.address;
-  }
-  for (const s of sections) {
-    const b = s.beside ? s.placement.box : undefined;
-    if (b && x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height) return s.section.address;
-  }
-  for (const s of sections) if (!s.beside && y >= s.y && y < s.y + s.height) return s.section.address;
-  return undefined;
-}
-
 export function hitView(layout: ViewLayout, x: number, y: number, touch = false, hover?: Hit): Hit | undefined {
   const h = hitLayout(layout, x, y, touch, hover);
   // a run of small blocks (_spec/README.md "Render", Blocks): over its band, what names no item (a ruler's place, its

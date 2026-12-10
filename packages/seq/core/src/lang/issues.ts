@@ -378,9 +378,8 @@ export const LangIssues = defineIssues('seq.lang', {
   },
   'seq.lang.section.beside': {
     severity: 'warning',
-    description:
-      'A section is `beside` but is no rings section a linear section follows, or has `height: follower` and is not beside: it is stacked, the height read as absent',
-    hint: 'Put `beside` on a rings section that a tracks section follows (`follow`)',
+    description: '`beside` or `height: follower` on no rings section a tracks section follows',
+    hint: 'Put `beside` on a ring a tracks section follows',
   },
   'seq.lang.section.include': {
     severity: 'warning',

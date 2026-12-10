@@ -3623,8 +3623,8 @@ way, over a straight axis and a box, in every layout; a layout knows strips, ban
   box left.
 - **The stacking skips it**: the ring adds no row and no section gap; it is laid out right after its follower (the
   layout's `sections` in that order, `SectionLayout.beside` set), its record its square in the follower's band. A
-  section that reads its point by `y` alone reads the follower there; `sectionAtPoint(layout, x, y)` reads the ring in
-  its square (the viewer's input).
+  section that reads its point by `y` alone reads the follower there; the viewer's `sectionAtPoint(layout, x, y)` reads
+  the ring in its square (the viewer's input).
 - **No title or labels** unless the section sets them (`center`, `labels`: absent, `none`; labels set go round the ring
   past its square). Where nothing follows the ring, or it is no rings section, it is stacked (`seq.lang.section.beside`,
   a warning). Why: a host shows a genome's ring and the region it looks at in one short band; a ring above the tracks is

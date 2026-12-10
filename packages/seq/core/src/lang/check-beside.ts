@@ -13,30 +13,26 @@ import type { Placed, Report } from './check.js';
 import { refsAsText } from './refs.js';
 
 /** A section's layout as the view resolves it: its own, else its view's, else tracks. */
-function layoutOf(section: Node, view: Node | undefined): unknown {
-  return section.params?.layout ?? view?.params?.layout ?? 'tracks';
-}
-
-/** The tracks section of `view` that follows the section at `address` (its first in the view), if any. */
-export function besideFollower(view: Node | undefined, address: string): Node | undefined {
-  for (const c of view?.children ?? []) {
-    if (c.kind !== 'section' || layoutOf(c, view) !== 'tracks') continue;
-    if (exactAddress(refsAsText(c.params?.follow)) === address) return c;
-  }
-  return undefined;
-}
+const layoutOf = (s: Node, view: Node | undefined) => s.params?.layout ?? view?.params?.layout ?? 'tracks';
 
 export function checkBeside(at: Placed, report: Report): void {
   const n = at.node;
-  if (n.kind !== 'section' || !at.address) return;
-  const beside = n.params?.beside !== undefined;
-  const follower = n.params?.height === 'follower';
-  if (!beside && !follower) return;
-  const key = beside ? 'beside' : 'height';
-  if (layoutOf(n, at.parent) !== 'rings')
-    report('seq.lang.section.beside', 'Only a rings section lies beside its follower: it is stacked', at, key);
-  else if (!besideFollower(at.parent, at.address))
-    report('seq.lang.section.beside', 'No tracks section follows the ring: it is stacked', at, key);
-  else if (!beside)
-    report('seq.lang.section.beside', '`height: follower` is a beside ring’s: read as absent', at, 'height');
+  const view = at.parent;
+  const p = n.params;
+  if (n.kind !== 'section' || !at.address || (p?.beside === undefined && p?.height !== 'follower')) return;
+  const followed =
+    layoutOf(n, view) === 'rings' &&
+    view?.children?.some(
+      (c) =>
+        c.kind === 'section' &&
+        layoutOf(c, view) === 'tracks' &&
+        exactAddress(refsAsText(c.params?.follow)) === at.address,
+    );
+  if (!followed || p?.beside === undefined)
+    report(
+      'seq.lang.section.beside',
+      'Not a ring a tracks section follows: stacked',
+      at,
+      p?.beside === undefined ? 'height' : 'beside',
+    );
 }

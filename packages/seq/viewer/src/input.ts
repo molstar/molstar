@@ -18,9 +18,9 @@ import {
   railUnitAt,
   type Hit as RenderHit,
   type SectionLayout,
-  sectionAtPoint,
   type WindowPart,
 } from '@molstar/seq-core/render';
+import { sectionAtPoint } from './section-at.js';
 import type { HeaderActionEntry } from './header-entries.js';
 import { type PartCursor, partCursor } from './part-cursor.js';
 import { cancelFrameCallback, requestFrameCallback } from '@molstar/ui/dom/frame';
@@ -363,7 +363,7 @@ export class ViewerInput {
     return !Number.isNaN(this._x);
   }
 
-  /** The section of the layout at a y, by address; with `x`, a ring beside its follower in its square (core's). */
+  /** The section of the layout at a y, by address; with `x`, a ring beside its follower in its square. */
   sectionAt(y: number, x = Number.NaN): string | undefined {
     const layout = this.viewer.frame?.layout;
     return layout && sectionAtPoint(layout, x, y);
