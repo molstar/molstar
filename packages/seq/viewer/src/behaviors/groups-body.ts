@@ -14,6 +14,7 @@ import type { Op } from '@molstar/core/repr/patch';
 import type { Node, Value } from '@molstar/core/repr/tree';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
 import type { EditOutcome, SpecModel, ViewModel } from '@molstar/seq-viewer/models';
+import { sectionName } from '@molstar/seq-core/render/headers';
 import type { ResolvedSection } from '@molstar/seq-core/view';
 import { foldableSection, GroupsCommandIds, type GroupsBehavior, type GroupsContext } from './groups.js';
 
@@ -76,7 +77,8 @@ export function groupsBody(spec: SpecModel, view: ViewModel, say?: (text: string
         const want = ctx.folded ?? !now;
         if (want === now) return { message: 'Already so' };
         view.setSectionFolded(s.address, want);
-        const name = idOf(s.address);
+        // the name its line shows (core's `sectionName`)
+        const name = sectionName(spec.model.value, s);
         say?.(`section ${name}, ${want ? 'folded' : 'opened'}`);
         return { message: want ? `${name} folded` : `${name} opened` };
       },

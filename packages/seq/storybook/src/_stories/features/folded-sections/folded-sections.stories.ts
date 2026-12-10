@@ -15,9 +15,10 @@ const meta: Meta = { title: 'Features/Folded sections' };
 export default meta;
 
 /**
- * A band of 72 px: Alpha and Gamma folded to their line (the chevron, the name, the range in view and the item lit,
- * over their domains in one lane), Beta open, its tracks scrolled inside the line's height. Press a chevron or Enter on
- * a line to open it, Fold in a section's menu to fold it (not undone: a fold is the reader's); hover a domain of Beta
- * to see it lit on no other line (each protein its own system). The export draws the lines without their chevrons.
+ * A band of 92 px: Alpha and Gamma folded to their line (the chevron, the name, the range in view and the item lit,
+ * over their domains in one lane), Beta open under its header line (▾ and its name), its tracks scrolled inside the
+ * line's height. Press a ▸ or Enter on a line to open it, the ▾ or Fold in a section's menu to fold it (not undone: a
+ * fold is the reader's); hover a domain of Beta to see it lit on no other line (each protein its own system). The
+ * export draws the lines and the header line without their chevrons.
  */
 export const ShortBand: StoryObj = { render: () => exampleStory(FoldedSectionsView, { config: FoldedBandConfig }) };

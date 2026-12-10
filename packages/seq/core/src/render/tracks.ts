@@ -68,7 +68,7 @@ import {
 import { instanceInView, wantTemplate } from './tracks-templates.js';
 import { bandHeights, firstType, rowsFill, rulerTrack } from './tracks-heights.js';
 import { sectionHeaderOf, trackHeaderOf } from './tracks-headers.js';
-import { collapsedSection } from './headers.js';
+import { collapsedSection, sectionName } from './headers.js';
 import { GroupsHooks, registerGroups } from './groups-hooks.js';
 import { BridgeHooks } from './bridge-hooks.js';
 import type { Members } from './members.js';
@@ -111,6 +111,17 @@ function directionMark(section: ResolvedSection, config: RenderConfig): string |
 
 // a section's track groups: their chunk loaded when a spec holds one (`groups-hooks.ts`)
 registerGroups();
+
+/** A section folded to its line: a tracks or text one with no blocks, folded (its viewport's, else its `folded`). */
+function linedSection(section: ResolvedSection, own: SectionLayoutType<any>, viewport: Viewport | undefined): boolean {
+  return (
+    !collapsedSection(section) &&
+    (viewport?.folded ?? section.params.folded === true) &&
+    (own === TracksLayout || own.name === 'text') &&
+    !section.blocks &&
+    GroupsHooks.lineBands !== undefined
+  );
+}
 
 /** The folded group whose bands hold band `j`, if any (a loop: no closure a band). */
 function foldedAt<G extends { readonly folded: boolean; readonly first: number; readonly last: number }>(
@@ -429,6 +440,15 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   const bridgeRoom = input.view.bridges && BridgeHooks.rooms?.(input.view, config);
   // the section before was folded to its line: two lines stack with no gap (F2: two folded sections `2 × section.line`)
   let prevLined = false;
+  // a section a reader can fold draws its header line, ▾ and its name (_spec/README.md "Render", Track groups, A folded
+  // section): the view holds one folded to its line, or its own `folded` is set
+  let holdsLine = false;
+  for (const s of input.view.sections)
+    holdsLine ||= linedSection(
+      s,
+      layouts[sectionLayoutName(s, input.view)] ?? TracksLayout,
+      input.viewports?.[s.address] ?? input.viewport,
+    );
   for (const section of input.view.sections) {
     const collapsed = collapsedSection(section);
     const own = layoutOf(section);
@@ -437,7 +457,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     // as tracks; a ring, a plot or blocks have no line form (said below, once)
     const folded = !collapsed && (viewport?.folded ?? section.params.folded === true);
     const lineable = (own === TracksLayout || own.name === 'text') && !section.blocks;
-    const lined = folded && lineable && GroupsHooks.lineBands !== undefined;
+    const lined = linedSection(section, own, viewport);
+    const foldable = !collapsed && !lined && lineable && (holdsLine || section.params.folded !== undefined);
     if (anyShown && !collapsed)
       y += (lined && prevLined ? 0 : config.sectionGap) + (bridgeRoom?.get(section.address) ?? 0);
     if (!collapsed) {
@@ -463,7 +484,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       kept &&
       reusable(kept, section, layout, stamp, y, axis, viewport, input.data) &&
       sameGridY(kept.gridY, gridY) &&
-      kept.lit === lit
+      kept.lit === lit &&
+      kept.foldable === foldable
     ) {
       kept.replay(sinks);
       if (layout.window) setWindow(layout, kept.layout.placement, section.address, viewport, followed, input, config);
@@ -497,8 +519,15 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     // its header line above its first track, in a layout that draws track headers (_spec/README.md "Render", Track
     // headers)
     const sectionHeader =
-      layout === TracksLayout && !collapsed && !lined
-        ? sectionHeaderOf(input, section, sectionId(section), y, config)
+      (layout === TracksLayout || foldable) && !collapsed && !lined
+        ? sectionHeaderOf(
+            input,
+            section,
+            sectionId(section),
+            y,
+            config,
+            foldable ? sectionName(input.model, section) : undefined,
+          )
         : undefined;
     const headed = sectionHeader ? y + config.header.sectionPx : y;
     const top = topRail ? headed + SlimRailPx : headed;
@@ -1116,7 +1145,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       lined && tracks.length
         ? GroupsHooks.line!(
             section,
-            input.model.systems.get(section.axis.system)?.name ?? sectionId(section),
+            sectionName(input.model, section),
             tracks[0].well,
             axis,
             lit,
@@ -1166,6 +1195,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     // a copy: a caller may hand the same record again with new numbers (the viewer reuses its own)
     cache.viewport = viewport ? { ...viewport } : undefined;
     cache.lit = lit;
+    cache.foldable = foldable;
     state.sections.set(section.address, cache);
   }
   // a section gone from the view lets its cache go

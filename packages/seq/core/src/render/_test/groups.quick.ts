@@ -7,8 +7,9 @@
 // A section with track groups (_spec/README.md "Render", Track groups): a warm frame and its hover redraw allocate
 // nothing (a fold changes the layout once, never a warm frame's work); a pan frame (a layout and a draw) allocates at
 // most a bound. A section folded to its line (Track groups, A folded section): a warm frame, its hover redraw and its
-// draw allocate nothing. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
+// draw allocate nothing; an open one a reader can fold (its header line, ▾ and its name) the same. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 
+import { resolveAddress } from '@molstar/core/repr/tree';
 import { quickCase } from '@molstar/test-harness/quick';
 import { describe, expect, inject, it } from 'vitest';
 import { groupsSpec } from '../../view/_test/groups-spec.js';
@@ -97,6 +98,39 @@ describe('a section with track groups', () => {
     const { layout, lists } = s.renderer.frame(input);
     const d = quickCase(task, 'folded section draw', () => drawView(layout, lists), {});
     console.info(`folded section draw: ${d.r.bytesPerStep.toFixed(0)} bytes a frame (${d.r.note})`);
+    expect(d.r.bytesPerStep, d.r.note).toBeLessThanOrEqual(inject('perfThreshold'));
+  });
+
+  it('an open section a reader can fold: a warm frame, a hover redraw on its ▾ and its name, and its draw allocate nothing', async ({
+    task,
+  }) => {
+    // its own `folded: false`: open, foldable
+    const spec = groupsSpec();
+    const node = resolveAddress(spec, ['views', 'v', 'p53'])!;
+    (node as { params?: unknown }).params = { ...node.params, folded: false };
+    const s = await settle(spec);
+    const emphasis: { hover?: ReturnType<typeof hitView> } = {};
+    const input = { size: Size, settled: true, viewports: { [Section]: { start: 0, end: 40 } }, emphasis };
+    const f = await s.frame(input);
+    const h = f.layout.sections[0].header!;
+    expect(h.fold?.chevron).toBe(true);
+    const y = h.line.y + h.line.height / 2;
+    const hits = [hitView(f.layout, h.line.x + 4, y), hitView(f.layout, h.fold!.x + 2, y)];
+    expect(hits.map((x) => x?.target)).toEqual(['section-fold', 'section-header']);
+    const warm = quickCase(
+      task,
+      'open foldable section warm frame',
+      (i) => {
+        emphasis.hover = i % 3 === 2 ? undefined : hits[i % 3];
+        s.renderer.frame(input);
+      },
+      {},
+    );
+    console.info(`open foldable section warm frame: ${warm.r.bytesPerStep.toFixed(0)} bytes a frame (${warm.r.note})`);
+    expect(warm.r.bytesPerStep, warm.r.note).toBeLessThanOrEqual(inject('perfThreshold'));
+    const { layout, lists } = s.renderer.frame(input);
+    const d = quickCase(task, 'open foldable section draw', () => drawView(layout, lists), {});
+    console.info(`open foldable section draw: ${d.r.bytesPerStep.toFixed(0)} bytes a frame (${d.r.note})`);
     expect(d.r.bytesPerStep, d.r.note).toBeLessThanOrEqual(inject('perfThreshold'));
   });
 });

@@ -22,7 +22,7 @@ import {
   type SectionLayout,
   type ViewLayout,
 } from '@molstar/seq-core/render';
-import { hiddenTracksOf, layerName } from '@molstar/seq-core/render/headers';
+import { hiddenTracksOf, layerName, sectionName } from '@molstar/seq-core/render/headers';
 import { actionsShown } from '@molstar/seq-core/render/headers-draw';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import { type ResolvedSection, type ResolvedTrack, splitDataForms } from '@molstar/seq-core/view';
@@ -197,13 +197,8 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
         schemes: l.address && legend && Colored.has(l.type) ? legend.fittingSchemes(l.address) : [],
       });
     }
-    const label = track
-      ? track.label
-      : group
-        ? group.label
-        : typeof section.params.label === 'string'
-          ? section.params.label
-          : section.address.split('/').pop()!;
+    // a section's: the name its line shows (core's `sectionName`: its folded line's, its open header line's), not its id
+    const label = track ? track.label : group ? group.label : sectionName(model, section);
     return {
       on: target.element ? 'element' : track || group ? 'track' : 'section',
       address: track?.address ?? group?.address ?? section.address,
