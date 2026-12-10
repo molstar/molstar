@@ -16,7 +16,7 @@ export default meta;
 
 /**
  * A band of 72 px: the fake genome's 24 blocks as a 72 px ring at the band's start, its window an arc in the accent
- * over the third block; the region's ruler, genes and repeats after it. Press anywhere on the ring's band to centre
+ * over the third block; the region's ruler, genes and density after it. Press anywhere on the ring's band to centre
  * the region there, drag the arc to pan it round the genome, drag an end of the arc to widen or narrow it; a zoom or a
  * pan of the region moves the arc. The export draws the ring and the region as the viewer shows them.
  */

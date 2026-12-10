@@ -51,6 +51,20 @@ describe('Features › Ring beside its region', () => {
     expect(region.config.inset).toBe(76);
     expect(region.tracks[0].box.x).toBeGreaterThan(76);
     expect(v.frame!.layout.height).toBe(72);
+    // the region's three tracks (a ruler, genes, a density of values drawn), wholly in the band
+    expect(region.tracks.map((t) => t.labelText)).toEqual(['ruler', 'Genes', 'Density']);
+    expect(v.frame!.layout.issues).toEqual([]);
+    // the density drawn: marks in its well, its values read over the assembly
+    const well = region.tracks[2].well;
+    const data = v.frame!.lists.passes.data;
+    let marks = 0;
+    for (let i = 0; i < data.rects.n; i++)
+      if (data.rects.y[i] >= well.y && data.rects.y[i] < well.y + well.height) marks++;
+    for (let i = 0; i < data.paths.pointCount; i++) {
+      const y = data.paths.points[2 * i + 1];
+      if (data.paths.points[2 * i] > well.x && y >= well.y && y <= well.y + well.height) marks++;
+    }
+    expect(marks).toBeGreaterThan(10);
     // the region's three tracks wholly in the band
     const last = region.tracks[2].well;
     expect(last.y + last.height).toBeLessThanOrEqual(72);
