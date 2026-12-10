@@ -17,7 +17,6 @@ export const BesideHooks: {
   plan?: Beside['besidePlan'];
   diameter?: Beside['besideDiameter'];
   config?: Beside['besideConfig'];
-  top?: Beside['besideTop'];
   layout?: Beside['besideLayout'];
   gap?: number;
 } = {};
@@ -28,7 +27,6 @@ export function loadBeside(): Promise<void> {
     BesideHooks.plan = m.besidePlan;
     BesideHooks.diameter = m.besideDiameter;
     BesideHooks.config = m.besideConfig;
-    BesideHooks.top = m.besideTop;
     BesideHooks.layout = m.besideLayout;
     BesideHooks.gap = m.BesideGap;
   });

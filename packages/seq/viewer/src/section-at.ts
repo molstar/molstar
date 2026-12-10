@@ -5,6 +5,7 @@
  */
 
 import type { ViewLayout } from '@molstar/seq-core/render';
+import type { ViewModel } from '@molstar/seq-viewer/models';
 
 /**
  * The section at a page point (a pointer over its label, its tracks or the gaps within), by address (_spec/README.md
@@ -25,4 +26,17 @@ export function sectionAtPoint(layout: ViewLayout, x: number, y: number): string
   }
   for (const s of sections) if (!s.beside && y >= s.y && y < s.y + s.height) return s.section.address;
   return undefined;
+}
+
+/**
+ * A follower beside a ring takes the view's data width less the ring's slot (_spec/README.md "Behaviors", The window):
+ * its label column moved by it (its config's `inset` past the view's), so a px pan or zoom on it reads its own width.
+ */
+export function besideWidths(view: ViewModel, layout: ViewLayout, dataW: number): void {
+  const inset = layout.config.inset;
+  const sections = layout.sections;
+  for (let i = 0; i < sections.length; i++) {
+    const shift = sections[i].config.inset - inset;
+    if (shift > 0) view.setWidth(sections[i].section.address, Math.max(1, dataW - shift));
+  }
 }

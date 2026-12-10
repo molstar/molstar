@@ -13,10 +13,22 @@
 import type { Node } from '@molstar/core/repr/tree';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { type Frame, hitView, loadBeside, PlacePoint, type RingPlacement, recordDrawLists } from '../index.js';
+import { loadGenome } from '@molstar/seq-core/resolve';
+import {
+  type Frame,
+  hitView,
+  loadBeside,
+  loadGroups,
+  Passes,
+  PlacePoint,
+  type RingPlacement,
+  recordDrawLists,
+} from '../index.js';
+import { besideRim } from '../layout/rings-beside.js';
 import { renderSvg } from '../render-svg.js';
 import { settle } from './helpers.js';
-import { RingFeatures, RingLength, ringLetters } from './rings-fixtures.js';
+import { besideGenomeSpec, RingFeatures, RingLength, ringLetters } from './rings-fixtures.js';
+import { readPaths } from './small-helpers.js';
 
 const Size = { width: 640, height: 400 };
 const Ring = '/views/v/ring';
@@ -57,16 +69,18 @@ describe('a ring beside the linear section it leads', () => {
     const p = ring.placement as RingPlacement;
     const inset = f.layout.config.inset;
     const tracks = detail.tracks;
-    const bandTop = tracks[0].well.y;
+    // the follower's band: its whole height (its header line, its tracks)
+    const bandTop = detail.y;
+    const band = detail.height;
     const last = tracks[tracks.length - 1].well;
-    const band = last.y + last.height - bandTop;
-    // the ring's square: the follower's band's height, at the view's inset, on the band
+    expect(band).toBeGreaterThanOrEqual(last.y + last.height - tracks[0].well.y);
+    // the ring's square: the follower's band's height, at the view's inset, on the band; the window's rim inside it
     expect(ring.beside).toBe(true);
     expect(p.box.width).toBeCloseTo(band, 6);
     expect(p.box.height).toBeCloseTo(band, 6);
     expect(p.box.x).toBe(inset);
     expect(p.box.y).toBeCloseTo(bandTop, 6);
-    expect(p.r * 2).toBeCloseTo(band, 6);
+    expect(p.r * 2).toBeCloseTo(band - 2 * besideRim(band), 6);
     expect(p.cx).toBeCloseTo(inset + band / 2, 6);
     expect(p.cy).toBeCloseTo(bandTop + band / 2, 6);
     // the follower's label column after the ring and the gap; its tracks after the column, to the view's right edge
@@ -91,7 +105,7 @@ describe('a ring beside the linear section it leads', () => {
     const f = await s.frame({ size: Size, viewports: Viewports });
     const p = sectionOf(f, Ring).placement as RingPlacement;
     expect(p.box.width).toBe(40);
-    expect(p.r).toBe(20);
+    expect(p.r).toBe(20 - besideRim(40));
     expect(p.title).toBe('construct');
     expect(sectionOf(f, '/views/v/detail').config.inset).toBe(f.layout.config.inset + 44);
   });
@@ -136,6 +150,30 @@ describe('a ring beside the linear section it leads', () => {
     expect(RingLength).toBe(600);
   });
 
+  it('draws its window as a stacked ring does: a faint sector, and on a rim outside its rings the arc and its grips', async () => {
+    const paths = async (beside: boolean) => {
+      const f = await (await settle(besideSpec({}, beside))).frame({ size: Size, viewports: Viewports });
+      const p = sectionOf(f, Ring).placement as RingPlacement;
+      // each path's fill and stroke, and its farthest point from the centre past the outer ring
+      return {
+        p,
+        drawn: readPaths(f.lists, 'window').map((x) => {
+          let out = 0;
+          for (let i = 0; i + 1 < x.xy.length; i += 2)
+            out = Math.max(out, Math.hypot(x.xy[i] - p.cx, x.xy[i + 1] - p.cy) - p.r);
+          return { fill: x.fill, stroke: x.stroke, out };
+        }),
+      };
+    };
+    const stacked = await paths(false);
+    const beside = await paths(true);
+    expect(beside.drawn.map((x) => [x.fill, x.stroke])).toEqual(stacked.drawn.map((x) => [x.fill, x.stroke]));
+    // the arc on its rim, outside the rings and inside the square
+    const rim = besideRim(beside.p.box.height);
+    expect(Math.max(...beside.drawn.map((x) => x.out))).toBeGreaterThan(rim - 1);
+    expect(Math.max(...beside.drawn.map((x) => x.out))).toBeLessThanOrEqual(rim + 0.5);
+  });
+
   it('is drawn alike by the canvas’s lists and the SVG export, the window an arc only with `window`', async () => {
     const spec = besideSpec();
     const out = await renderSvg(spec, { size: Size, viewports: Viewports, window: true });
@@ -146,5 +184,62 @@ describe('a ring beside the linear section it leads', () => {
     expect(out.svg).toContain('<path');
     const live = await s.frame({ size: Size, viewports: Viewports });
     expect(live.lists.passes.window.opCount).toBeGreaterThan(0);
+  });
+});
+
+describe('a ring beside its follower is drawn inside the follower’s band', () => {
+  beforeAll(() => Promise.all([loadBeside(), loadGenome()]));
+
+  /** The points of every path at the ring's side (left of the follower's column), in the canvas's lists and the SVG. */
+  async function ringPoints(spec: Node, height: number, viewports: Record<string, { start: number; end: number }>) {
+    const config = { inset: 0, sectionGap: 0 };
+    const size = { width: 720, height };
+    const s = await settle(spec, [], config);
+    const f = await s.frame({ size, viewports, settled: true });
+    const detail = sectionOf(f, '/views/v/detail');
+    const right = detail.config.inset;
+    // the follower's band on the page: its whole height (its header line, its tracks, a fold), within the page
+    const band = { top: detail.y, bottom: Math.min(detail.y + detail.height, height) };
+    const canvas: number[] = [];
+    for (const pass of Passes)
+      for (const path of readPaths(f.lists, pass))
+        for (let i = 0; i + 1 < path.xy.length; i += 2) if (path.xy[i] < right) canvas.push(path.xy[i + 1]);
+    const out = await renderSvg(spec, { size, viewports, config, window: true });
+    const svg: number[] = [];
+    for (const m of out.svg.matchAll(/<path d="([^"]*)"/g)) {
+      const n = (m[1].match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+      for (let i = 0; i + 1 < n.length; i += 2) if (n[i] < right) svg.push(n[i + 1]);
+    }
+    return { band, canvas, svg, f };
+  }
+
+  it('every primitive of the ring, in the canvas’s lists and the SVG, lies inside the band', async () => {
+    const { band, canvas, svg } = await ringPoints(besideGenomeSpec(), 400, { [Ring]: { start: 500e6, end: 540e6 } });
+    expect(band.bottom - band.top).toBeGreaterThan(40);
+    expect(canvas.length).toBeGreaterThan(100);
+    expect(svg.length).toBeGreaterThan(100);
+    for (const y of [...canvas, ...svg]) {
+      expect(y).toBeGreaterThanOrEqual(band.top - 0.5);
+      expect(y).toBeLessThanOrEqual(band.bottom + 0.5);
+    }
+  });
+
+  it('a follower folded to its line: the ring its line’s height, inside it', async () => {
+    const spec = besideSpec();
+    const view = spec.children!.find((c) => c.kind === 'views')!.children![0];
+    const d = view.children!.find((c) => c.id === 'detail')! as { params?: Node['params'] };
+    d.params = { ...d.params, folded: true };
+    await loadGroups();
+    const { band, canvas, svg, f } = await ringPoints(spec, 400, Viewports);
+    const detail = sectionOf(f, '/views/v/detail');
+    expect(detail.line).toBeDefined();
+    const p = sectionOf(f, Ring).placement as RingPlacement;
+    expect(p.box.height).toBe(detail.height);
+    expect(p.box.y).toBe(detail.y);
+    expect(canvas.length).toBeGreaterThan(10);
+    for (const y of [...canvas, ...svg]) {
+      expect(y).toBeGreaterThanOrEqual(band.top - 0.5);
+      expect(y).toBeLessThanOrEqual(band.bottom + 0.5);
+    }
   });
 });
