@@ -353,6 +353,10 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   }
 }
 
+.msui-playback-mark[data-under-knob] {
+  pointer-events: none;
+}
+
 .msui-playback-lanes {
   --msui-knob-half: 5px;
   --msui-lane: 16px;
@@ -479,6 +483,10 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
     width: 2px;
     height: 12px;
   }
+}
+
+.msui-playback-laneSpan[hidden], .msui-playback-laneInstant[hidden] {
+  display: none;
 }
 
 .msui-playback-laneCount {

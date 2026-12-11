@@ -232,6 +232,7 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
           marks={held(props.marks, [])}
           model={model}
           end={end}
+          at={fraction}
           timed={timed}
           labels={labels}
           format={format}
@@ -292,21 +293,26 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
       )}
     </div>
   );
-  return props.lanes === undefined ? (
-    bar
-  ) : (
+  if (props.lanes === undefined) return bar;
+  const lanes = held(props.lanes, []);
+  return (
     <>
       {bar}
-      <TimelineLanes
-        lanes={held(props.lanes, [])}
-        end={end}
-        at={fraction}
-        timed={timed}
-        labels={labels}
-        format={format}
-        scrubber={scrubber}
-        host={props.columns === 'host'}
-      />
+      <Show when={derive(lanes, (l) => l.length > 0)}>
+        {() => (
+          <TimelineLanes
+            lanes={lanes}
+            timeline={props.timeline}
+            end={end}
+            at={fraction}
+            timed={timed}
+            labels={labels}
+            format={format}
+            scrubber={scrubber}
+            host={props.columns === 'host'}
+          />
+        )}
+      </Show>
     </>
   );
 }
@@ -382,6 +388,16 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel; timeline
   );
 }
 
+/** Half the scrubber's knob (its CSS: 10 px), px: a place on the track is from the knob's centre at either end. */
+const KnobHalf = 5;
+/** How near the knob's centre a mark gives the pointer to the scrubber, px: the knob's half and a mark's half (4). */
+const KnobReach = KnobHalf + 4;
+
+/** A position on a row's track: a time as it is, a frame rounded as the model seeks it (`Timeline.seek`). */
+function positionOf(timed: boolean, x: number): number {
+  return timed ? x : Math.round(x);
+}
+
 /** The row's `format` as a state (a function is a value here, never a getter to follow). */
 function formatOf(format: TimelineRowProps['format']): ReadonlyState<PositionFormat> {
   return isState(format) ? format : new State(format ?? formatPosition);
@@ -415,13 +431,20 @@ function Marks(props: {
   model: TimelineModel;
   /** The track's last position (a timed model's duration, a counted model's last frame). */
   end: ReadonlyState<number>;
+  /** Where the knob is, 0 to 1. */
+  at: ReadonlyState<number>;
   timed: boolean;
   labels: PlaybackLabels;
   format: ReadonlyState<PositionFormat>;
   scrubber: HTMLElement;
 }) {
   const { model, labels, end } = props;
-  const shown = derive([props.marks, end], (marks, e) => marks.filter((m) => m.at >= 0 && m.at <= e));
+  const pos = (x: number) => positionOf(props.timed, x);
+  const shown = derive([props.marks, end], (marks, e) => marks.filter((m) => pos(m.at) >= 0 && pos(m.at) <= e));
+  // The knob stays the scrubber's for the pointer: a mark within its reach takes no press (the scrubber gets it; the
+  // keyboard still reaches the mark). The track's width from its resizes, never read per frame.
+  const width = new State(0);
+  observeResize(props.scrubber, () => width.set(props.scrubber.getBoundingClientRect().width));
   let group: HTMLElement | undefined;
   // Read before the list changes (this effect is the list's elder): the focused mark's place, given back after.
   effect(shown, () => {
@@ -434,9 +457,14 @@ function Marks(props: {
       (left[Math.min(at, left.length - 1)] ?? props.scrubber).focus();
     });
   });
-  const place = (at: number) => derive(end, (e) => String(e > 0 ? at / e : 0));
+  const fractionOf = (at: number, e: number) => (e > 0 ? pos(at) / e : 0);
+  const place = (at: number) => derive(end, (e) => String(fractionOf(at, e)));
+  const underKnob = (at: number) =>
+    derive([props.at, end, width], (knob, e, w) =>
+      w > 0 && Math.abs(fractionOf(at, e) - knob) * Math.max(0, w - 2 * KnobHalf) < KnobReach ? '' : undefined,
+    );
   const said = (at: number, f: PositionFormat) =>
-    props.timed ? clamped(f)(at, 'seconds') : clamped(f)(at + 1, 'frames');
+    props.timed ? clamped(f)(at, 'seconds') : clamped(f)(pos(at) + 1, 'frames');
   return (
     <span
       class={classes.marks}
@@ -454,10 +482,11 @@ function Marks(props: {
             class={classes.mark}
             data-glyph={mark.glyph ?? 'tick'}
             style={{ '--msui-at': place(mark.at) }}
+            data-under-knob={underKnob(mark.at)}
             data-tip={mark.label}
             aria-label={derive(props.format, (f) => labels.mark(mark.label, said(mark.at, f)))}
             disabled={!model.seek}
-            onClick={() => model.seek?.(mark.at)}
+            onClick={() => model.seek?.(pos(mark.at))}
           />
         )}
       </For>
@@ -498,6 +527,8 @@ function TimelineLanes(props: {
   scrubber: HTMLElement;
   /** On the host's columns: the lanes a subgrid, nothing measured. */
   host: boolean;
+  /** The row's own mark: a focus inside the lanes is the row's when its clock goes. */
+  timeline?: string;
 }) {
   let root: HTMLElement | undefined;
   let fitting = false;
@@ -509,14 +540,16 @@ function TimelineLanes(props: {
     const cut = names.map((n) => n.scrollWidth > n.clientWidth);
     names.forEach((n, i) => n.toggleAttribute('data-cut', cut[i]));
   };
+  // Reads first, then writes; the names fitted in the next frame, after the columns took the new widths.
   const measure = () => {
     if (!root) return;
     const box = root.getBoundingClientRect();
     const track = props.scrubber.getBoundingClientRect();
-    const start = isRtl(root) ? box.right - track.right : track.left - box.left;
+    const rtl = isRtl(root);
+    const start = rtl ? box.right - track.right : track.left - box.left;
     setStyle(root, '--msui-lanes-start', `${Math.max(0, start)}px`);
     setStyle(root, '--msui-lanes-width', `${track.width}px`);
-    fit();
+    ctx.laidOut();
   };
   const ctx: Lanes = {
     end: props.end,
@@ -550,35 +583,43 @@ function TimelineLanes(props: {
   return (
     <div
       class={classes.lanes}
-      role="group"
+      role="list"
       aria-label={props.labels.lanes}
       tabIndex={-1}
       data-columns={props.host ? 'host' : undefined}
+      data-timeline={props.timeline}
       ref={(el: HTMLElement) => {
         root = el;
-        // On its own columns the edges are the scrubber's, measured; on the host's they are its track column's.
-        const observer = observeResize(el, props.host ? fit : measure);
-        if (!props.host) observer?.observe(props.scrubber);
+        // On its own columns the edges are the scrubber's, measured; on the host's they are its track column's, which
+        // the scrubber fills: either way a change of the scrubber's width fits the names again.
+        const observer = observeResize(el, props.host ? ctx.laidOut : measure);
+        observer?.observe(props.scrubber);
+        // The heads are one Tab stop, ↑ ↓ between them (stopping at the ends), Home, End.
+        onCleanup(rovingFocus(el, { items: 'button[data-lane]', axis: 'vertical', wrap: false }));
       }}
     >
-      <Show when={props.lanes}>{(lanes) => <LaneList lanes={lanes} depth={0} path="" ctx={ctx} />}</Show>
+      <Show when={props.lanes}>{(lanes) => <LaneList lanes={lanes} depth={0} path={[]} ctx={ctx} />}</Show>
       <span class={classes.playhead} style={{ '--msui-at': playhead }} aria-hidden="true" />
     </div>
   );
 }
 
-function LaneList(props: { lanes: readonly TimelineLane[]; depth: number; path: string; ctx: Lanes }) {
+function LaneList(props: { lanes: readonly TimelineLane[]; depth: number; path: readonly string[]; ctx: Lanes }) {
   return props.lanes.map((lane) => <Lane lane={lane} depth={props.depth} path={props.path} ctx={props.ctx} />);
 }
 
 /** A lane: its name (a group's a button that folds it), its marks on the track; a group's lanes under it while open. */
-function Lane(props: { lane: TimelineLane; depth: number; path: string; ctx: Lanes }) {
+function Lane(props: { lane: TimelineLane; depth: number; path: readonly string[]; ctx: Lanes }) {
   const { lane, ctx } = props;
-  const path = `${props.path}/${lane.id ?? lane.label}`;
+  // Its path's ids as a key no label can forge (a "/" in one is only a character of it).
+  const steps = [...props.path, lane.id ?? lane.label];
+  const path = JSON.stringify(steps);
   const depth = String(props.depth);
+  // Its level in the tree, said with each lane (a flat list of levels: the heads its only controls).
+  const level = String(props.depth + 1);
   if (!lane.lanes?.length) {
     return (
-      <div class={classes.lane} style={{ '--msui-depth': depth }}>
+      <div class={classes.lane} role="listitem" aria-level={level} style={{ '--msui-depth': depth }}>
         <span class={classes.laneName} data-tip-overflow="">
           {lane.label}
         </span>
@@ -591,7 +632,13 @@ function Lane(props: { lane: TimelineLane; depth: number; path: string; ctx: Lan
   const count = laneCount(lane);
   return (
     <>
-      <div class={classes.lane} style={{ '--msui-depth': depth }} data-folded={folded}>
+      <div
+        class={classes.lane}
+        role="listitem"
+        aria-level={level}
+        style={{ '--msui-depth': depth }}
+        data-folded={folded}
+      >
         <button
           type="button"
           class={classes.laneName}
@@ -619,7 +666,7 @@ function Lane(props: { lane: TimelineLane; depth: number; path: string; ctx: Lan
           )}
         </Show>
       </div>
-      <Show when={open}>{() => <LaneList lanes={lane.lanes!} depth={props.depth + 1} path={path} ctx={ctx} />}</Show>
+      <Show when={open}>{() => <LaneList lanes={lane.lanes!} depth={props.depth + 1} path={steps} ctx={ctx} />}</Show>
     </>
   );
 }
@@ -628,18 +675,27 @@ function Lane(props: { lane: TimelineLane; depth: number; path: string; ctx: Lan
 function LaneTrack(props: { lane: TimelineLane; folded: boolean; ctx: Lanes }) {
   const { ctx } = props;
   const { spans, instants } = laneMarks(props.lane, props.folded);
-  const place = (x: number) => derive(ctx.end, (e) => String(e > 0 ? Math.min(1, Math.max(0, x / e)) : 0));
-  const write = (x: number, f: PositionFormat) =>
-    ctx.timed ? clamped(f)(x, 'seconds') : clamped(f)(Math.round(x) + 1, 'frames');
+  // A position held to the track (a frame rounded as the model seeks it): what is partly in is clamped to it.
+  const inTrack = (x: number, e: number) => Math.min(Math.max(positionOf(ctx.timed, x), 0), Math.max(e, 0));
+  const place = (x: number) => derive(ctx.end, (e) => String(e > 0 ? inTrack(x, e) / e : 0));
+  const write = (x: number, e: number, f: PositionFormat) =>
+    ctx.timed ? clamped(f)(inTrack(x, e), 'seconds') : clamped(f)(inTrack(x, e) + 1, 'frames');
+  // Wholly out of the track: not there (as a mark out of range).
+  const outside = (from: number, to: number) =>
+    derive(ctx.end, (e) => positionOf(ctx.timed, to) < 0 || positionOf(ctx.timed, from) > e);
   const span = (s: LaneSpan) => {
-    const said = derive(ctx.format, (f) => ctx.labels.laneSpan(s.label, write(s.from, f), write(s.to, f)));
+    const [from, to] = s.from <= s.to ? [s.from, s.to] : [s.to, s.from];
+    const said = derive([ctx.format, ctx.end], (f, e) =>
+      ctx.labels.laneSpan(s.label, write(from, e, f), write(to, e, f)),
+    );
     return (
       <span
         class={classes.laneSpan}
         role="img"
         aria-label={said}
         data-tip={said}
-        style={{ '--msui-from': place(Math.min(s.from, s.to)), '--msui-to': place(Math.max(s.from, s.to)) }}
+        hidden={outside(from, to)}
+        style={{ '--msui-from': place(from), '--msui-to': place(to) }}
       >
         <span class={classes.laneSpanName} aria-hidden="true">
           {s.label}
@@ -648,13 +704,14 @@ function LaneTrack(props: { lane: TimelineLane; folded: boolean; ctx: Lanes }) {
     );
   };
   const instant = (i: LaneInstant) => {
-    const said = derive(ctx.format, (f) => ctx.labels.mark(i.label, write(i.at, f)));
+    const said = derive([ctx.format, ctx.end], (f, e) => ctx.labels.mark(i.label, write(i.at, e, f)));
     return (
       <span
         class={classes.laneInstant}
         role="img"
         aria-label={said}
         data-tip={said}
+        hidden={outside(i.at, i.at)}
         style={{ '--msui-at': place(i.at) }}
       />
     );

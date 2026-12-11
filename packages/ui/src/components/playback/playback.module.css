@@ -338,6 +338,11 @@
   }
 }
 
+/* A mark within the knob's reach: the pointer's press is the scrubber's (the knob drags); the keyboard still reaches it. */
+.mark[data-under-knob] {
+  pointer-events: none;
+}
+
 /* A row's lanes (playback §3, timeline rows): a grid under the row whose names column ends where the scrubber starts
    and whose track column is the scrubber's (measured: `--msui-lanes-start`, `--msui-lanes-width`), a lane 16 px each;
    a place on the track is from the knob's centre at either end, as a mark's. */
@@ -474,6 +479,12 @@
     border-radius: 1px;
     background: var(--msui-text-muted);
   }
+}
+
+/* A lane's span or instant wholly out of the track: not there. */
+.laneSpan[hidden],
+.laneInstant[hidden] {
+  display: none;
 }
 
 /* A folded group's count, muted, after its track. */

@@ -7,9 +7,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flush, render } from '../../../dom/index.js';
+import { flush, flushFrame, render } from '../../../dom/index.js';
+import { classes } from '../_generated/playback.module.css.js';
 import { axeViolations } from '../../../testing/axe.js';
 import {
   Durationless,
@@ -38,6 +41,9 @@ function mount(content: () => Node) {
   disposers.push(render(content, container));
   return container;
 }
+
+/** The page's next frame (the frame lane's tick runs on the host's timer or animation frame). */
+const nextFrame = () => new Promise((resolve) => setTimeout(resolve, 40));
 
 const key = (el: Element, k: string) =>
   el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
@@ -203,7 +209,7 @@ describe('lanes', () => {
     const t = new Timeline({ duration: 4 });
     const el = mount(() => <TimelineRow model={t} lanes={Lanes} />);
     const row = el.querySelector('[data-row]')!;
-    const lanes = el.querySelector<HTMLElement>('[role=group][aria-label=Lanes]')!;
+    const lanes = el.querySelector<HTMLElement>('[role=list][aria-label=Lanes]')!;
     expect(row.nextElementSibling).toBe(lanes);
     const names = [...lanes.querySelectorAll('.msui-playback-laneName')].map((n) => n.textContent);
     expect(names).toEqual(['Chain A', 'Binding', 'Contacts', 'Chain B', 'Solvent']);
@@ -284,7 +290,7 @@ describe('lanes', () => {
     c.dispose();
   });
 
-  it('take the scrubber’s edges, measured; a span’s name shows only whole', () => {
+  it('take the scrubber’s edges, measured; a span’s name shows only whole, fitted in the next frame', async () => {
     let observed: (() => void) | undefined;
     vi.stubGlobal(
       'ResizeObserver',
@@ -324,6 +330,7 @@ describe('lanes', () => {
     observed!();
     expect(lanes.style.getPropertyValue('--msui-lanes-start')).toBe('120px');
     expect(lanes.style.getPropertyValue('--msui-lanes-width')).toBe('160px');
+    await nextFrame();
     expect(short.hasAttribute('data-cut')).toBe(true);
     expect(long.hasAttribute('data-cut')).toBe(false);
     t.dispose();
@@ -386,11 +393,15 @@ describe('on the host’s columns', () => {
     d.dispose();
   });
 
-  it('the lanes are on them too: nothing measured', () => {
+  it('the lanes are on them too: nothing measured; the names fitted again when the track column changes', async () => {
     const observed: Element[] = [];
+    let told: (() => void) | undefined;
     vi.stubGlobal(
       'ResizeObserver',
       class {
+        constructor(fn: () => void) {
+          told = fn;
+        }
         observe(el: Element) {
           observed.push(el);
         }
@@ -398,10 +409,22 @@ describe('on the host’s columns', () => {
       },
     );
     const t = new Timeline({ duration: 4 });
-    const el = mount(() => <TimelineRow model={t} columns="host" lanes={Lanes} />);
+    const el = mount(() => (
+      <TimelineRow model={t} columns="host" lanes={[{ label: 'L', spans: [{ from: 0, to: 1, label: 'Short' }] }]} />
+    ));
     const lanes = el.querySelector<HTMLElement>('[aria-label=Lanes]')!;
+    const input = el.querySelector('input')!;
     expect(lanes.dataset.columns).toBe('host');
-    expect(observed).toEqual([lanes]);
+    // the lanes' box and the scrubber (its track column): either resizing fits the names again
+    expect(observed).toEqual([lanes, input]);
+    await nextFrame();
+    const name = el.querySelector<HTMLElement>('.msui-playback-laneSpanName')!;
+    expect(name.hasAttribute('data-cut')).toBe(false);
+    Object.defineProperty(name, 'scrollWidth', { value: 30 });
+    Object.defineProperty(name, 'clientWidth', { value: 20 });
+    told!();
+    await nextFrame();
+    expect(name.hasAttribute('data-cut')).toBe(true);
     expect(lanes.style.getPropertyValue('--msui-lanes-start')).toBe('');
     t.dispose();
   });
@@ -410,6 +433,211 @@ describe('on the host’s columns', () => {
     const t = new Timeline({ duration: 4 });
     const el = mount(() => <TimelineRow model={t} lanes={Lanes} />);
     expect(el.querySelector('[data-cell], [data-columns]')).toBeNull();
+    t.dispose();
+  });
+});
+
+describe('the review’s fixes', () => {
+  /** A ResizeObserver whose callbacks a test calls (`resize()`), every element it was given. */
+  function observers() {
+    const fns: (() => void)[] = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn: () => void) {
+          fns.push(fn);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    return () => {
+      for (const fn of fns) fn();
+    };
+  }
+
+  it('a focused lane head whose clock goes gives the focus to the row, never the page', async () => {
+    const t = new Timeline({ duration: 4 });
+    const model = new State<Timeline | undefined>(t);
+    const el = mount(() => <TimelineRow model={model} label="Simulation" lanes={Lanes} />);
+    const head = el.querySelector<HTMLButtonElement>('button[data-lane]')!;
+    head.focus();
+    model.set(undefined);
+    flush();
+    await Promise.resolve();
+    const row = el.querySelector<HTMLElement>('[data-row]')!;
+    expect(row.textContent).toBe('Nothing to play');
+    expect(document.activeElement).toBe(row);
+    t.dispose();
+  });
+
+  it('a mark within the knob’s reach leaves the pointer’s press to the scrubber (the knob drags)', () => {
+    const resize = observers();
+    const t = new Timeline({ duration: 4 });
+    const el = mount(() => <TimelineRow model={t} marks={Marks.slice(0, 2)} />);
+    const input = el.querySelector<HTMLElement>('input')!;
+    input.getBoundingClientRect = () => ({ left: 0, right: 210, width: 210 }) as DOMRect;
+    resize();
+    flush();
+    const [bound, opened] = [...el.querySelectorAll<HTMLButtonElement>('[aria-label=Marks] button')];
+    // the knob at 0, Bound at 0.125 of 200 px: 25 px away; Opened 100 px away
+    expect(bound.hasAttribute('data-under-knob')).toBe(false);
+    t.seek(0.35);
+    flush();
+    // 0.35 s: the knob 7.5 px from Bound: Bound takes no press (the stylesheet's `pointer-events: none`), Opened does
+    expect(bound.hasAttribute('data-under-knob')).toBe(true);
+    expect(opened.hasAttribute('data-under-knob')).toBe(false);
+    expect(bound.classList.contains(classes.mark)).toBe(true);
+    const css = readFileSync(join(import.meta.dirname, '../playback.module.css'), 'utf8');
+    expect(css).toMatch(/\.mark\[data-under-knob\]\s*\{\s*pointer-events:\s*none/);
+    // a press at the knob's place goes to the scrubber: its drag seeks (once a frame)
+    (input as HTMLInputElement).value = '0.4';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    flushFrame();
+    expect(t.time!.value).toBeCloseTo(0.4);
+    // the keyboard still reaches it
+    expect(bound.tabIndex).toBe(0);
+    t.dispose();
+  });
+
+  it('a counted row’s mark and lane items at a fractional frame are at the frame the model seeks', () => {
+    const c = new Timeline({ count: 10 });
+    const el = mount(() => (
+      <TimelineRow
+        model={c}
+        marks={[{ at: 2.5, label: 'Contact' }]}
+        lanes={[{ label: 'L', instants: [{ at: 2.5, label: 'Touch' }] }]}
+      />
+    ));
+    const mark = el.querySelector<HTMLButtonElement>('[aria-label=Marks] button')!;
+    expect(mark.getAttribute('aria-label')).toBe('Contact, 4');
+    expect(mark.style.getPropertyValue('--msui-at')).toBe(String(3 / 9));
+    mark.click();
+    expect(c.index!.value).toBe(3);
+    const touch = el.querySelector<HTMLElement>('[role=img][aria-label^=Touch]')!;
+    expect(touch.getAttribute('aria-label')).toBe('Touch, 4');
+    expect(touch.style.getPropertyValue('--msui-at')).toBe(String(3 / 9));
+    c.dispose();
+  });
+
+  it('lane items wholly out of the track are not there; a span partly in is clamped to it', () => {
+    const t = new Timeline({ duration: 4 });
+    const el = mount(() => (
+      <TimelineRow
+        model={t}
+        lanes={[
+          {
+            label: 'L',
+            spans: [
+              { from: 5, to: 6, label: 'After' },
+              { from: 3, to: 6, label: 'Across' },
+            ],
+            instants: [{ at: -1, label: 'Before' }],
+          },
+        ]}
+      />
+    ));
+    const item = (name: string) => el.querySelector<HTMLElement>(`[role=img][aria-label^=${name}]`)!;
+    expect(item('After').hidden).toBe(true);
+    expect(item('Before').hidden).toBe(true);
+    expect(item('Across').hidden).toBe(false);
+    expect(item('Across').getAttribute('aria-label')).toBe('Across, 3.0 s – 4.0 s');
+    expect(item('Across').style.getPropertyValue('--msui-to')).toBe('1');
+    t.dispose();
+  });
+
+  it('measure reads, then writes: no layout read after its writes', () => {
+    const resize = observers();
+    const t = new Timeline({ duration: 4 });
+    const el = mount(() => (
+      <TimelineRow model={t} lanes={[{ label: 'L', spans: [{ from: 0, to: 1, label: 'Short' }] }]} />
+    ));
+    const lanes = el.querySelector<HTMLElement>('[aria-label=Lanes]')!;
+    const input = el.querySelector<HTMLElement>('input')!;
+    const name = el.querySelector<HTMLElement>('.msui-playback-laneSpanName')!;
+    const log: string[] = [];
+    const rect = (left: number, width: number) => () =>
+      (log.push('read'), { left, right: left + width, width }) as DOMRect;
+    lanes.getBoundingClientRect = rect(0, 300);
+    input.getBoundingClientRect = rect(100, 160);
+    Object.defineProperty(name, 'scrollWidth', { get: () => (log.push('read'), 10) });
+    Object.defineProperty(name, 'clientWidth', { get: () => (log.push('read'), 10) });
+    const set = lanes.style.setProperty.bind(lanes.style);
+    lanes.style.setProperty = (k: string, v: string | null) => (log.push('write'), set(k, v));
+    resize();
+    const firstWrite = log.indexOf('write');
+    expect(firstWrite).toBeGreaterThan(0);
+    expect(log.slice(firstWrite)).not.toContain('read');
+    t.dispose();
+  });
+
+  it('a fold and an open before the frame still fit the names (one fit a frame, the lanes’ own)', async () => {
+    const t = new Timeline({ duration: 4 });
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains('msui-playback-laneSpanName') ? 50 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => 20);
+    const el = mount(() => <TimelineRow model={t} lanes={Lanes} />);
+    await nextFrame();
+    const head = el.querySelector<HTMLButtonElement>('button[data-lane]')!;
+    head.click();
+    flush();
+    head.click();
+    flush();
+    // the folded lane's track went before the frame its scope asked for; the open track drawn after must be fitted
+    const name = el.querySelector<HTMLElement>('.msui-playback-laneSpanName')!;
+    expect(name.hasAttribute('data-cut')).toBe(false);
+    await nextFrame();
+    expect(name.hasAttribute('data-cut')).toBe(true);
+    t.dispose();
+  });
+
+  it('the heads are one Tab stop, ↑ ↓ between them; every lane says its level', () => {
+    const t = new Timeline({ duration: 4 });
+    const el = mount(() => <TimelineRow model={t} lanes={Lanes} />);
+    const heads = [...el.querySelectorAll<HTMLButtonElement>('button[data-lane]')];
+    expect(heads.map((h) => h.tabIndex)).toEqual([0, -1]);
+    heads[0].focus();
+    key(heads[0], 'ArrowDown');
+    expect(document.activeElement).toBe(heads[1]);
+    key(heads[1], 'ArrowDown');
+    expect(document.activeElement).toBe(heads[1]);
+    key(heads[1], 'ArrowUp');
+    expect(document.activeElement).toBe(heads[0]);
+    const levels = [...el.querySelectorAll('[aria-label=Lanes] > [role=listitem]')].map((l) => [
+      l.querySelector('.msui-playback-laneName')!.textContent,
+      l.getAttribute('aria-level'),
+    ]);
+    expect(levels).toEqual([
+      ['Chain A', '1'],
+      ['Binding', '2'],
+      ['Contacts', '2'],
+      ['Chain B', '1'],
+      ['Solvent', '1'],
+    ]);
+    t.dispose();
+  });
+
+  it('a "/" in a label cannot share a fold with a path; no lanes draw nothing', () => {
+    const t = new Timeline({ duration: 4 });
+    const leaf = { label: 'x', instants: [{ at: 1, label: 'x' }] };
+    const el = mount(() => (
+      <TimelineRow
+        model={t}
+        lanes={[
+          { label: 'a/b', lanes: [leaf] },
+          { label: 'a', lanes: [{ label: 'b', lanes: [leaf] }] },
+        ]}
+      />
+    ));
+    const head = (name: string) =>
+      [...el.querySelectorAll<HTMLButtonElement>('button[data-lane]')].find((b) => b.textContent === name)!;
+    head('a/b').click();
+    flush();
+    expect(head('a/b').getAttribute('aria-expanded')).toBe('false');
+    expect(head('b').getAttribute('aria-expanded')).toBe('true');
+    const empty = mount(() => <TimelineRow model={t} lanes={[]} />);
+    expect(empty.querySelector('[aria-label=Lanes]')).toBeNull();
     t.dispose();
   });
 });

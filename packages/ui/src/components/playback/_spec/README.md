@@ -4,17 +4,16 @@
 only what that allows. Code comments cite its sections (`playback §2`). No app's names: what is stepped or played (a
 story's scenes, a recording's frames, a spin) is the app's.
 
-| File                 | What                                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `stepper-model.ts`   | `StepperModel` (interface), `Stepper` (reference), `headingRepeatsTitle`, `withoutTitle` (§1–3)                               |
-| `timeline-model.ts`  | `TimelineModel`, `timelineKind`, what a row shows and says, `TimelineMark`, `TimelineLane`, `Timeline`, `Durationless` (§1–3) |
-| `clock.ts`           | `PlaybackClock`, `TimerClock`: the reference models' ticks (§2)                                                               |
-| `labels.ts`          | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)                                     |
-| `playback.tsx`       | `PlaybackDeck`, `StepperRow`, `StepCard`, `MuteButton` (§3); `PlaybackBar` (§4)                                               |
-| `timeline-row.tsx`   | `TimelineRow` (§3): a file of its own, so a start that uses the bar alone does not carry the row                              |
-| `timeline-lanes.tsx` | `TimelineLanes`: a timeline row's lanes (§3), carried only by the row                                                         |
-| `step-list.tsx`      | `StepList`: the steps' list, the stepper's and the bar's (§3, §4)                                                             |
-| `bar-model.ts`       | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)                                 |
+| File                | What                                                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `stepper-model.ts`  | `StepperModel` (interface), `Stepper` (reference), `headingRepeatsTitle`, `withoutTitle` (§1–3)                               |
+| `timeline-model.ts` | `TimelineModel`, `timelineKind`, what a row shows and says, `TimelineMark`, `TimelineLane`, `Timeline`, `Durationless` (§1–3) |
+| `clock.ts`          | `PlaybackClock`, `TimerClock`: the reference models' ticks (§2)                                                               |
+| `labels.ts`         | `PlaybackLabels`, `DefaultPlaybackLabels`, `formatElapsed`: every word the views say (§3)                                     |
+| `playback.tsx`      | `PlaybackDeck`, `StepperRow`, `StepCard`, `MuteButton` (§3); `PlaybackBar` (§4)                                               |
+| `timeline-row.tsx`  | `TimelineRow` (§3): a file of its own, so a start that uses the bar alone does not carry the row; its lanes live in it too    |
+| `step-list.tsx`     | `StepList`: the steps' list, the stepper's and the bar's (§3, §4)                                                             |
+| `bar-model.ts`      | `PlaybackSequenceModel`, `ClipModel`, `clipAction`, `playbackBarShown`, `ReferenceStory` (§4)                                 |
 
 ## 1. Three kinds
 
@@ -102,18 +101,28 @@ story's scenes, a recording's frames, a spin) is the app's.
   group), ← → between them stopping at the ends, Home, End; a mark removed with the focus gives it to the mark in its
   place, else the last, and with none left to the scrubber. Why one stop: a long run of marks is not a long run of Tabs,
   and the scrubber comes first (it says where it is). A place is from the knob's centre at either end, so a mark at the
-  scrubber's value sits under the knob. With marks the scrubber and its marks are one track in its place.
+  scrubber's value sits under the knob; a mark within the knob's reach (its half and a mark's half: 9 px, from the
+  track's width as it resizes) takes no pointer press, so the knob always drags (the keyboard still reaches the mark).
+  On a counted row `at` is a frame rounded as the model seeks it (2.5 is the frame `seek` goes to, 3). With marks the
+  scrubber and its marks are one track in its place.
 - **Timeline rows' lanes** (`lanes`, `TimelineLane`: a label, spans `{ from; to; label }` and instants `{ at; label }`
   in the model's unit, a group's `lanes`, `folded` at first; a state or a list): rows under a timed or counted row (a
   durationless one has no track: none), 16 px each, their names column ending where the scrubber starts and their track
   the scrubber's edges (measured from the scrubber as it resizes), so a time is at one place in the row and every lane.
   Spans are bars, their name inside only while it fits whole; instants are ticks; each says and tips its words and
-  places ("Bound, 0.5 s – 2.0 s", `labels.laneSpan`, `labels.mark`). Groups are a tree: a group's head is a button that
-  folds it (`aria-expanded`), the focus staying on it; folded, it is one lane of its own and every lane's marks under it
-  and their count after the track (`labels.laneCount`). The row keeps a fold by the group's path (`id`, default its
-  label) as the lanes' state changes; a focused head found again by its path keeps the focus, else the lanes' group
-  takes it (never the page). One playhead, a 1 px line in the accent, across every lane at the row's position. Why the
-  row's and not a second component: the lanes share its scrubber (a video editor's timeline).
+  places ("Bound, 0.5 s – 2.0 s", `labels.laneSpan`, `labels.mark`); an item wholly out of the track is not there (as a
+  mark), a span partly in is clamped to it, shown and said; a counted row's are frames rounded as a mark's. The lanes
+  are a list (`labels.lanes`), each lane an item with its `aria-level`, so the nesting is said; the heads, their only
+  controls, are one Tab stop, ↑ ↓ between them stopping at the ends, Home, End. No lanes (an empty list) draw nothing.
+  Groups are a tree: a group's head is a button that folds it (`aria-expanded`), the focus staying on it; folded, it is
+  one lane of its own and every lane's marks under it and their count after the track (`labels.laneCount`). The row
+  keeps a fold by the group's path (its ids, default their labels, as a list: a "/" in one is no step of it) as the
+  lanes' state changes; a focused head found again by its path keeps the focus, else the lanes' group takes it (never
+  the page); a focus in the lanes whose clock goes is the row's, given to its line as a control's. The edges are
+  measured by reads, then writes; the span names fitted once a frame by the lanes (whichever lane asked), again as the
+  lanes or the scrubber resize (on the host's columns too: the track column is the scrubber's). One playhead, a 1 px
+  line in the accent, across every lane at the row's position. Why the row's and not a second component: the lanes share
+  its scrubber (a video editor's timeline).
 - **Timeline rows' columns** (`columns`: `own`, default, the row lays out its parts; `host`): on the host's grid, its
   columns named by their lines `names` (the icon and name), `track` (the scrubber and its marks), `readout` (where it
   is), `controls` (its buttons, then the host's `actions`); the row and its lanes are subgrids across them
