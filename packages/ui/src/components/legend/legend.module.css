@@ -103,6 +103,18 @@
   animation-timeline: scroll(self inline);
 }
 
+/* An entry's count (legend §1): muted, tabular, right-aligned on the entry's trailing column, before its ⋯ and eye. */
+.count {
+  justify-self: end;
+  color: var(--msui-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.item[data-counted] {
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) auto;
+}
+
 /* What the legend answers (the app's line or choice), under the title, folded with the entries. */
 .header {
   min-width: 0;

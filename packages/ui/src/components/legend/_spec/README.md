@@ -15,6 +15,10 @@ what it lists when the app asks it to. Code comments cite its sections (`legend 
   in one column whatever the glyph), a ramp per scale (its caption, a gradient named "lo to hi", its two ends). An entry
   with none of the acting props below is a plain key: no control, no Tab stop, no role. The entries are the legend's own
   children, so a host's grid can lay them out (a form's two columns). Why: most legends only say what a color means.
+- **Counts** (`LegendItem.count`): a number beside the entry's label: a muted figure, tabular and right-aligned on the
+  entry's trailing column (before the ⋯ and the eye), in `formatCount`'s short form ("24.5K"), the exact count ("24,512")
+  in its tip and, on an acting entry, after its label in its name. Why: a legend of classes says how many each holds
+  without a second column drawn by the app; the short form keeps the column narrow and the tip keeps the truth.
 - **An entry acts when the app passes the props for it**, each by the entry's `id` (default its label). Ids are unique
   within a legend: entries sharing one (a label repeated, no `id`) act as one, and an acting legend says so once
   (`console.warn`). Why not a position added to the label: the app keys `shown` and `selected` by ids it knows.
