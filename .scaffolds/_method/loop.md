@@ -94,8 +94,8 @@ full runs nearly exhausted the machine).
    - **look**, when something is drawn: the orchestrator looks itself, every time and before the merge, in a
      **visible** pane at 800 and 1440, light and dark, at least one story composing the part as an app would (several
      on one grid, in a docked layout, stacked); a layout rule no story shows is a browser-tier case (slice-7: every
-     look bug passed its review and jsdom, found after the gate) (a hidden pane is never evidence: the pane's state read before every look and the pane shown, the findings
-     row saying "visible"; a finding was once logged from a hidden pane, where no frame runs until an input). For an
+     look bug passed its review and jsdom, found after the gate) (a hidden pane is never evidence: the pane's state
+     read before every look and the pane shown, the findings row saying "visible"; a finding was once logged from a hidden pane, where no frame runs until an input). For an
      interactive part it drives each gesture of the part's matrix row
      with real pointer events (click, a pointer path for hover, a press that could start a drag, keys) and says what
      each did, compared with the design's mock, gesture by gesture. A screenshot is evidence only
