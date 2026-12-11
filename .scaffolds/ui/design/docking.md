@@ -106,7 +106,8 @@ type DockTarget =
 - **Pure and checked**: `moveTarget(layout, ref, target): ShellLayout | Refusal`, ending in `normalize`; refused when
   the lock says so or when the move changes nothing (a view onto its own place). The model's `move` writes it through
   the one layout write (shell › 2).
-- **Over and in place are drop targets** for a view whose placements allow them (shell D4): the content's compass
+- **Over and in place are drop targets** for a view whose placements allow them (shell D4; `placements.drop: 'stage'`,
+  the default `'window'` keeping the centre's Window): the content's compass
   gains **Over** and **In place** beside its splits, each drop one `place` call; a view that allows neither keeps the
   centre's **Window** (a drop there floats a window, movable, resizable, docked back by a drag). Why: a view moved
   between over, beside and in place by its own grip is one gesture, not a menu each time (the authors, 2026-12-11).

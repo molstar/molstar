@@ -441,6 +441,7 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | `placements.overFrame` | `frame` | the over view as built | `card`; a `place` option (rejected) |
 | `placements.cardMax` | 960 × 640 px | a drawing's room beside the content's edge | px |
 | `placements.first` | beside, over, replace | the press order as built | any placement |
+| `placements.drop` | `window` | a drop on the content's centre as built | `stage`: In place and Over on the compass |
 | `placements.replaceKeeps` | `none` | the replace as built | `chrome` |
 | `region.size` | one number | | by side |
 | `ToolbarLine.idleHideMs` | off | a toolbar hiding by itself surprises | ms |
