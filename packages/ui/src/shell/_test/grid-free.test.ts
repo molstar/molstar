@@ -8,7 +8,7 @@
 // parts' share left out); `grid(refs, shape)` places the views as its cells in one call and one undo step.
 
 import { describe, expect, it } from 'vitest';
-import { type LayoutNode, mainNode } from '../layout.js';
+import { findView, type LayoutNode, mainNode } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
@@ -30,6 +30,8 @@ function shell() {
     view('c', { home: 'stage' }),
     view('d', { home: 'stage' }),
     view('wide', { home: 'stage', placements: { refuse: { beside: 'Too wide' } } }),
+    view('e', { home: 'stage' }),
+    view('fixed', { home: 'stage', removable: false }),
   ]);
   return s;
 }
@@ -89,6 +91,36 @@ describe('a grid over the free rectangle', () => {
     const s = shell();
     const before = s.layout.value;
     expect(s.grid(['a', 'wide', 'b'], '2x2')).toEqual({ ok: false, reason: 'Too wide' });
+    expect(s.layout.value).toBe(before);
+  });
+
+  it('every view of a pane beside the content is closed, its background tabs too', () => {
+    const s = shell();
+    s.place('d', 'beside', 'bottom');
+    s.move('e', { kind: 'tab', group: s.paneNode('d')! });
+    expect(s.placements.placementOf('e')).toBe('beside');
+    s.grid(['a'], '2x1');
+    // both off (a stage view closed leaves the layout): no pane of theirs takes a place beside the grid
+    expect([s.placements.placementOf('d'), s.placements.placementOf('e')]).toEqual(['off', 'off']);
+    expect(findView(s.layout.value, 'd')).toBeUndefined();
+    expect(findView(s.layout.value, 'e')).toBeUndefined();
+    expect(cells(s)).toEqual([['content'], ['a']]);
+  });
+
+  it('a close the person may not make refuses the whole grid; nothing changes', () => {
+    const s = shell();
+    s.place('fixed', 'beside', 'right');
+    const before = s.layout.value;
+    expect(s.grid(['a'], '2x1', { by: 'person' })).toEqual({ ok: false, reason: s.labels.cannotRemove('fixed') });
+    expect(s.layout.value).toBe(before);
+  });
+
+  it('a count of views that does not fit the shape is refused with its reason', () => {
+    const s = shell();
+    const before = s.layout.value;
+    expect(s.grid(['a', 'b'], '2x2')).toEqual({ ok: false, reason: s.labels.gridViews('2x2', 3) });
+    expect(s.grid(['a', 'b'], '2x1')).toEqual({ ok: false, reason: s.labels.gridViews('2x1', 1) });
+    expect(s.grid([], '1x2').ok).toBe(false);
     expect(s.layout.value).toBe(before);
   });
 });

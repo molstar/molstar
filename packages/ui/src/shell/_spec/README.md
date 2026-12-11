@@ -528,9 +528,11 @@ two ways. Why: a drawing over the content whose marks never mix with the content
 - **A grid over the free rectangle** (`arrangeGrid`, `grid(refs, shape)`): the cells are even over the region's box,
   under `over` the free rectangle the docked parts leave (not the main area); `grid(refs, '2x1' | '1x2' | '2x2')`
   (columns × rows) places the content and `refs` as the cells in one call and one undo step, the content first, then
-  `refs` in their order (as many as the shape has cells), the other panes beside the content closed; a view refusing
-  `beside` refuses it and nothing changes. Each cell a stage of its own, composed by the app. Why: a 2 × 2 made over the
-  main area came out unequal under `over`.
+  `refs` in their order; every view of the panes beside the content not among them is closed (its background tabs too).
+  Refused with its reason, nothing changed: a count of `refs` the shape does not take (one, or three for `2x2`:
+  `gridViews`), a view refusing `beside`, a view it would close that may not be closed (its own `off` reason, or
+  `removable: false` for the person). Each cell a stage of its own, composed by the app. Why: a 2 × 2 made over the main
+  area came out unequal under `over`.
 
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).
@@ -1240,11 +1242,11 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   ("Beside Notes"), `moveOutOfGroup`, `moveBesideContent`.
 - **Placements** (§2.1): a row each, `placeReplace`, `placeBeside(side)`, `placeOver`, `placeOff`; a side a view does
   not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the over view's item's ✕,
-  `closeOver(title)`; the command, `placeViewTitle`, `placedMessage(title, where)`; a band (§2.1, Bands), its row
-  `placeBand(edge)` ("Band at the top"), an edge a view does not take `notAtEdge(title, edge)`, its menu's `bandOver`,
-  `bandPush`, `bandEdge(edge)`, `bandNearer`, its fold's `foldBand(title)` and `unfoldBand(title)`, its resize bar's
-  `resizeBand(title)`; linked panes (`PaneLinks`), the pane menu's `linkMenu`, `linkWith(title)`, `unlink`, the mark's
-  `linkedWith(titles)`.
+  `closeOver(title)`; a grid given views its shape does not take, `gridViews(shape, n)`; the command, `placeViewTitle`,
+  `placedMessage(title, where)`; a band (§2.1, Bands), its row `placeBand(edge)` ("Band at the top"), an edge a view
+  does not take `notAtEdge(title, edge)`, its menu's `bandOver`, `bandPush`, `bandEdge(edge)`, `bandNearer`, its fold's
+  `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`; linked panes (`PaneLinks`), the pane
+  menu's `linkMenu`, `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
   `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,

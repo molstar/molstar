@@ -435,8 +435,10 @@ export class StagePlacements {
   }
 
   /**
-   * The content and `refs` as a grid's cells (`ShellModel.grid`, shell §2.1): each refused beside, nothing changes; the
-   * panes beside the content not among them closed, each placed beside, then the grid arranged in their order.
+   * The content and `refs` as a grid's cells (`ShellModel.grid`, shell §2.1): refused, nothing changes, for a count of
+   * `refs` the shape does not take (one for `2x1` and `1x2`, three for `2x2`), a view refusing beside, or a view the
+   * grid would close that may not be closed; else every view of the panes beside the content not among them closed,
+   * each placed beside, then the grid arranged in their order.
    */
   grid(
     refs: readonly ViewRef[],
@@ -445,32 +447,42 @@ export class StagePlacements {
     arrange: (columns: number, order: readonly ViewRef[]) => void,
   ): PlaceResult {
     const s = this.#shell;
-    const cells = refs.slice(0, shape === '2x2' ? 3 : 1);
+    const need = shape === '2x2' ? 3 : 1;
+    if (refs.length !== need) return { ok: false, reason: s.labels.gridViews(shape, need) };
     const by = rules.person ? 'person' : 'app';
-    for (const ref of cells) {
+    for (const ref of refs) {
       const reason = this.refusal(ref, 'beside', undefined, by);
       if (reason) return { ok: false, reason };
     }
+    const closed = this.#besideContent().filter((v) => !refs.includes(v));
+    for (const ref of closed) {
+      const def = s.view(ref);
+      const reason =
+        reasonNow(def?.placements?.refuse?.off) ??
+        (by === 'person' && def?.removable === false ? s.labels.cannotRemove(s.paneTitle(ref).value) : undefined);
+      if (reason) return { ok: false, reason };
+    }
     return batch((): PlaceResult => {
-      for (const ref of this.#besideContent()) if (!cells.includes(ref)) s.close(ref, { by });
-      for (const ref of cells) {
+      for (const ref of closed) s.close(ref, { by });
+      for (const ref of refs) {
         const r = this.place(ref, 'beside', undefined, rules);
         if (!r.ok) return r;
       }
-      arrange(shape === '1x2' ? 1 : 2, cells);
+      arrange(shape === '1x2' ? 1 : 2, refs);
       return { ok: true, changed: true };
     });
   }
 
-  /** The views that show beside the content now (each region pane's view on screen). */
+  /** Every view of the panes beside the content that is not hidden (a background tab too). */
   #besideContent(): ViewRef[] {
     const s = this.#shell;
+    const l = s.layout.value;
     const out: ViewRef[] = [];
     const walk = (n: LayoutNode | undefined) => {
       if (n?.kind === 'split') for (const c of n.children) walk(c);
-      else if (n?.kind === 'group' && n.active && !n.fold && s.shows(n.active)) out.push(n.active);
+      else if (n?.kind === 'group') for (const v of n.views) if (!l.hidden.includes(v) && s.shows(v)) out.push(v);
     };
-    walk(mainNode(s.layout.value).root);
+    walk(mainNode(l).root);
     return out;
   }
 

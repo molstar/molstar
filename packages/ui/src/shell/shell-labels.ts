@@ -213,6 +213,8 @@ export interface ShellLabels {
   // The over view's line item (shell §2.1, An over view as a card)
   /** Its trailing ✕: "Close <title>" (`overItem`). */
   readonly closeOver: (title: string) => string;
+  /** A grid given views its shape does not take (`ShellModel.grid`): how many it takes. */
+  readonly gridViews: (shape: string, views: number) => string;
 }
 
 /** The shell's words in English (shell §6). */
@@ -363,4 +365,6 @@ export const DefaultShellLabels: ShellLabels = {
   dockUnchanged: (title) => `${title} is already there`,
   dockNoSplit: 'A split on that side would take the edge’s place',
   closeOver: (title) => `Close ${title}`,
+  gridViews: (shape, views) =>
+    `A ${shape.replace('x', ' × ')} grid takes ${views === 1 ? 'one view' : `${views} views`} beside the content`,
 };
