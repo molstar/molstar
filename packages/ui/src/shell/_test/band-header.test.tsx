@@ -64,6 +64,16 @@ const head = (m: Mounted, ref: string) => band(m, ref).querySelector<HTMLElement
 const button = (m: Mounted, ref: string, part: string) =>
   head(m, ref).querySelector<HTMLButtonElement>(`[${part}] button`)!;
 const rows = () => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
+/**
+ * A key on a focused button, as a browser does: the keydown first (a handler may take it), then, unless taken, the
+ * button's activation (Enter and Space press it).
+ */
+function press(el: HTMLButtonElement, k: 'Enter' | ' '): void {
+  el.focus();
+  const e = key(el, k);
+  if (!e.defaultPrevented) el.click();
+  flush();
+}
 
 describe('a band’s header', () => {
   it('is one line over its body: the icon and name, its words (a state), its controls; no end chrome', () => {
@@ -151,25 +161,53 @@ describe('a band’s header', () => {
     expect(m.shell.shows('three')).toBe(true);
   });
 
-  it('closes: hidden in place; the focus to the edge’s next header, the last to the main area', () => {
+  it('closes from the keyboard: hidden in place; the focus to the next header in the stack, else the previous, else the main area', () => {
     const m = mountHeaded();
-    const close = button(m, 'one', 'data-band-close');
-    expect(close.getAttribute('aria-label')).toBe('Close One');
-    close.focus();
-    // a key on a button presses it
-    key(close, 'Enter');
-    close.click();
-    flush();
-    expect(m.shell.layout.value.hidden).toContain('one');
-    expect(m.shell.bands.of('one')).toBeDefined();
-    expect(document.activeElement).toBe(button(m, 'two', 'data-band-edges'));
-    for (const id of ['two', 'three']) {
-      const c = button(m, id, 'data-band-close');
-      c.focus();
-      c.click();
-      flush();
-    }
+    // the middle of three: the next one (three)
+    const close = button(m, 'two', 'data-band-close');
+    expect(close.getAttribute('aria-label')).toBe('Close Two');
+    press(close, 'Enter');
+    expect(m.shell.layout.value.hidden).toContain('two');
+    expect(m.shell.bands.of('two')).toBeDefined();
+    expect(document.activeElement).toBe(button(m, 'three', 'data-band-edges'));
+    // the last of the stack: the one before it
+    press(button(m, 'three', 'data-band-close'), ' ');
+    expect(document.activeElement).toBe(button(m, 'one', 'data-band-edges'));
+    // none left: the main area
+    press(button(m, 'one', 'data-band-close'), 'Enter');
     expect(document.activeElement).toBe(m.main());
+  });
+
+  it('folded, has no resize bar (its kept size stays); open, never resizes below its header line', () => {
+    const m = mountHeaded();
+    m.shell.bands.setSize('one', 90);
+    flush();
+    const bar = band(m, 'one').querySelector<HTMLElement>('[data-band-resize]')!;
+    expect(bar.getAttribute('aria-valuemin')).toBe('28');
+    m.shell.bands.fold('one', true);
+    flush();
+    expect(bar.hidden).toBe(true);
+    key(bar, 'ArrowDown');
+    key(bar, 'ArrowUp', { shiftKey: true });
+    expect(m.shell.bands.of('one')!.size).toBe(90);
+    m.shell.bands.fold('one', false);
+    flush();
+    expect(bar.hidden).toBe(false);
+    m.shell.bands.setSize('one', 10);
+    expect(m.shell.bands.boxOf('one')!.size).toBe(28);
+  });
+
+  it('a row of the edge’s menu that shows a hidden, folded band and unfolds it is one undo step', () => {
+    const m = mountHeaded();
+    m.shell.bands.fold('two', true);
+    m.shell.close('two');
+    const before = m.shell.layout.value;
+    edgeMenu(m.shell, 'top')[1].run();
+    expect(m.shell.shows('two')).toBe(true);
+    expect(m.shell.bands.of('two')!.folded).toBeUndefined();
+    expect(m.shell.undoLayout()).toBe(true);
+    expect(m.shell.layout.value.hidden).toEqual(before.hidden);
+    expect(m.shell.bands.of('two')!.folded).toBe(true);
   });
 
   it('opens its band menu with Shift+F10 from its header', () => {

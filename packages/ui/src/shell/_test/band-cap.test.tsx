@@ -103,3 +103,24 @@ describe('a cap per edge', () => {
     expect(folded(m)).toEqual([]);
   });
 });
+
+describe('the starting layout', () => {
+  it('more open bands than the cap: the oldest folded as the views register', () => {
+    const first = mountTracks();
+    for (const id of ['one', 'two', 'three']) first.shell.place(id, 'band', 'top');
+    const saved = first.shell.save();
+    first.dispose();
+    m = mountTracks({ layout: saved, band: { maxOpen: { top: 2 } } });
+    expect(folded(m)).toEqual(['one']);
+    expect(open(m)).toEqual(['two', 'three']);
+  });
+});
+
+describe('the cap is the model’s own', () => {
+  it('is not on the bands’ surface an app reads', () => {
+    const m = mountTracks({ band: { maxOpen: { top: 1 } } });
+    expect('capped' in m.shell.bands).toBe(false);
+    expect('collectFolds' in m.shell.bands).toBe(false);
+    expect(m.shell.bands.maxOpen.value).toEqual({ top: 1 });
+  });
+});

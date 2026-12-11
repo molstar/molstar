@@ -33,7 +33,7 @@ import { putBackMenu } from './view-menu.js';
 import { type CornerPart, CornerStack, type StageCorner } from '../stage/corner-stack.js';
 import { relayHover } from '../stage/hover-label.js';
 import { type BandHeader, DefaultBandEdges, UnmeasuredArea } from './shell-types.js';
-import { bandOf, bandsOf, MinBandSize, type Side, type ViewRef } from './layout.js';
+import { bandOf, bandsOf, type Side, type ViewRef } from './layout.js';
 import { focusOnceDrawn, KeptFrame } from './layer-hosts.js';
 import type { ShellModel } from './shell-model.js';
 import type { ViewBodies } from './view-bodies.js';
@@ -229,7 +229,8 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
       <Show when={derive(mode, (m) => m === 'over')}>
         {() => <div class={classes.bandFade} data-band-fade="" aria-hidden="true" />}
       </Show>
-      <BandResize shell={shell} ref={ref} box={box} />
+      {/* folded to its header line: no resize bar (its kept size stays) */}
+      <BandResize shell={shell} ref={ref} box={derive(box, (b) => (b?.folded ? undefined : b))} />
       {header ? null : <BandEnd shell={shell} ref={ref} box={box} shown={shown} />}
     </section>
   ) as HTMLElement;
@@ -464,13 +465,18 @@ function BandHead(props: {
   const edge = derive(box, (b) => b?.edge ?? 'top');
   const folded = derive(box, (b) => !!b?.folded);
   const close = (from: Element) => {
-    // the edge's next header (another band there, drawn), else the main area
-    const band = from.closest(`[data-band]`)!;
-    (
-      band.parentElement!.querySelector<HTMLElement>(
-        `[data-band][data-edge="${edge.value}"]:not([data-band="${CSS.escape(ref)}"]) [data-band-edges] button`,
-      ) ?? band.closest<HTMLElement>('[data-msui-shell-main]')
-    )?.focus({ preventScroll: true });
+    // the next header in the edge's stack, else the previous, else the main area
+    const root = from.getRootNode() as ParentNode;
+    const stack = shell.bands.list
+      .filter((b) => b.edge === edge.value && shell.shows(b.views[0]))
+      .map((b) => b.views[0]);
+    const at = stack.indexOf(ref);
+    const order = [...stack.slice(at + 1), ...stack.slice(0, at).reverse()];
+    const head = (r: ViewRef) =>
+      root.querySelector<HTMLElement>(`[data-band="${CSS.escape(r)}"] [data-band-edges] button`);
+    (order.map(head).find((x) => !!x) ?? from.closest<HTMLElement>('[data-msui-shell-main]'))?.focus({
+      preventScroll: true,
+    });
     shell.close(ref, P);
   };
   return (
@@ -553,8 +559,14 @@ export function edgeMenu(shell: ShellModel, edge: Side): ContextMenuItem[] {
         run: () => {
           if (open) return shell.bands.fold(ref, true, P);
           if (!band) return void shell.place(ref, 'band', edge, P);
-          if (!shell.shows(ref)) shell.show(def.id, P);
-          if (shell.bands.of(ref)?.folded) shell.bands.fold(ref, false, P);
+          // shown and unfolded in one undo step
+          const step = shell.layoutStep();
+          try {
+            if (!shell.shows(ref)) shell.show(def.id, P);
+            if (shell.bands.of(ref)?.folded) shell.bands.fold(ref, false, P);
+          } finally {
+            step();
+          }
         },
       },
     ];
@@ -603,12 +615,13 @@ function BandResize(props: { shell: ShellModel; ref: ViewRef; box: ReadonlyState
       role="separator"
       tabIndex={0}
       aria-label={derive(shell.paneTitle(ref), (title) => t.resizeBand(title))}
-      aria-valuemin={String(MinBandSize)}
     />
   ) as HTMLElement;
   watch([box], () => {
     const b = box.value;
+    setAttr(el, 'hidden', !b);
     if (!b) return;
+    setAttr(el, 'aria-valuemin', String(shell.bands.minOf(ref)));
     setAttr(el, 'aria-orientation', across(b.edge) ? 'horizontal' : 'vertical');
     setAttr(el, 'aria-valuenow', String(b.size));
     setAttr(el, 'aria-valuemax', String(shell.bands.capOf(ref)));

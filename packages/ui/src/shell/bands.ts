@@ -118,7 +118,7 @@ export function bandGeometry(base: Rect, area: Area, l: ShellLayout, src: BandSo
         // one line at least, its cap at most (a stored size of any number: shell §2.1, Bands); folded, its header line
         const size = band.folded
           ? head
-          : Math.max(MinBandSize, Math.min(band.size ?? content + head, bandCap(edge, area, src.maxShare)));
+          : Math.max(MinBandSize, head, Math.min(band.size ?? content + head, bandCap(edge, area, src.maxShare)));
         const { x, y, width, height } = within;
         const at = inset[edge];
         const mid = Math.max(0, height - inset.top - inset.bottom);
@@ -210,11 +210,7 @@ export class ShellBands {
     this.#write = write;
     this.#maxShare = options.maxShare ?? BandMaxShare;
     this.foldTo = options.foldTo ?? 'top-right';
-    // a cap per edge (shell §2.1, A cap per edge): a lower cap, or a band whose view comes back, folds the oldest at once
     this.maxOpen = stateOf<MaxOpen>(options.maxOpen, NoCap);
-    const recap = () => write(undefined, (l) => l);
-    listen(this.maxOpen, recap);
-    listen(shell.absent, recap);
   }
 
   /** Where the bands lie (their boxes in the main area's px; what they take of its edges). */
@@ -268,6 +264,11 @@ export class ShellBands {
     this.#write(options, (l) => setBand(l, ref, { mode }));
   }
 
+  /** The least `ref`'s band takes across its edge: one line, or its header's line. */
+  minOf(ref: ViewRef): number {
+    return this.#shell.view(ref)?.band?.header ? Math.max(MinBandSize, BandHeaderSize) : MinBandSize;
+  }
+
   /** The most `ref`'s band takes across its edge now (`maxShare` of the main area along it). */
   capOf(ref: ViewRef): number {
     const b = this.of(ref);
@@ -280,7 +281,7 @@ export class ShellBands {
    */
   setSize(ref: ViewRef, px: number, options?: ActOptions): void {
     if (!this.of(ref) || (options?.by === 'person' && this.#shell.locked.value)) return;
-    const size = Math.round(Math.max(MinBandSize, Math.min(this.capOf(ref), px)));
+    const size = Math.round(Math.max(this.minOf(ref), Math.min(this.capOf(ref), px)));
     this.#write(options, (l) => setBand(l, ref, { size }));
   }
 
@@ -329,42 +330,76 @@ export class ShellBands {
     this.#write(options, (l) => bandNearer(l, ref, this.#peers));
   }
 
-  // -------------------------------------------------------------------------------------------------------------------
-  // A cap per edge (shell §2.1, A cap per edge)
-
   /** The most bands open at each edge (`ShellOptions.band.maxOpen`; none: no cap). */
   readonly maxOpen: ReadonlyState<MaxOpen>;
+}
+
+/**
+ * A cap per edge (shell §2.1, A cap per edge), the model's own (never on its public surface): it keeps the session's
+ * order of opening, caps every layout write (`capped`) and says which bands a call folded (`collectFolds`). A lower cap,
+ * or a band whose view comes back, folds the oldest at once (a write only when one folds).
+ *
+ * @internal
+ */
+export class BandCap {
+  readonly #shell: ShellModel;
+  readonly #cap: ReadonlyState<MaxOpen>;
   /** The open bands (`ref@edge`) in the session's order of opening, the oldest first. */
   #opened: string[] = [];
   /** The bands the cap folded while `collectFolds` runs. */
   #collected: ViewRef[] | undefined;
 
-  /**
-   * `l` with the cap kept (every layout write passes here): the bands open in it that were not are the newest (in their
-   * order), and an edge showing more than its cap folds the ones there opened first.
-   */
-  capped(l: ShellLayout): ShellLayout {
+  constructor(shell: ShellModel, cap: ReadonlyState<MaxOpen>, write: BandWrite) {
+    this.#shell = shell;
+    this.#cap = cap;
+    const recap = () => {
+      const l = shell.layout.value;
+      if (this.#over(l).length) write(undefined, (x) => x);
+    };
+    listen(cap, recap);
+    listen(shell.absent, recap);
+  }
+
+  /** The open bands of `l` (`ref@edge`) in the order they opened, the ones newly open last (in their order). */
+  #track(l: ShellLayout): string[] {
     const absent = this.#shell.absent.value;
-    const open = bandsOf(l).filter((b) => {
+    const now = bandsOf(l).flatMap((b) => {
       const ref = b.views[0];
-      return !b.folded && !!this.#shell.view(ref) && !absent.has(viewIdOf(ref)) && !l.hidden.includes(ref);
+      const open = !b.folded && !!this.#shell.view(ref) && !absent.has(viewIdOf(ref)) && !l.hidden.includes(ref);
+      return open ? [`${ref}@${b.edge}`] : [];
     });
     // a band moved to another edge is opened there anew
-    const now = open.map((b) => `${b.views[0]}@${b.edge}`);
     const kept = this.#opened.filter((k) => now.includes(k));
     this.#opened = [...kept, ...now.filter((k) => !kept.includes(k))];
-    const cap = this.maxOpen.value;
-    let next = l;
-    for (const edge of ['top', 'bottom', 'left', 'right'] as const) {
-      const most = cap[edge];
-      if (most === undefined) continue;
-      const here = this.#opened.filter((k) => k.endsWith(`@${edge}`));
-      for (const k of here.slice(0, Math.max(0, here.length - Math.max(1, Math.floor(most))))) {
-        next = setBand(next, k.slice(0, k.lastIndexOf('@')), { folded: true });
-        this.#opened = this.#opened.filter((x) => x !== k);
-        this.#collected?.push(k.slice(0, k.lastIndexOf('@')));
-      }
+    return this.#opened;
+  }
+
+  /** The bands (`ref@edge`) `l` shows past each edge's cap, the oldest first; none without a cap. */
+  #over(l: ShellLayout): string[] {
+    const cap = this.#cap.value;
+    const edges = (['top', 'bottom', 'left', 'right'] as const).filter((e) => cap[e] !== undefined);
+    if (!edges.length) return [];
+    const opened = this.#track(l);
+    return edges.flatMap((edge) => {
+      const here = opened.filter((k) => k.endsWith(`@${edge}`));
+      return here.slice(0, Math.max(0, here.length - Math.max(1, Math.floor(cap[edge]!))));
+    });
+  }
+
+  /** `l` with the cap kept (every layout write passes here): the bands past an edge's cap there opened first folded. */
+  capped(l: ShellLayout): ShellLayout {
+    const over = this.#over(l);
+    if (!over.length) {
+      this.#track(l);
+      return l;
     }
+    let next = l;
+    for (const k of over) {
+      const ref = k.slice(0, k.lastIndexOf('@'));
+      next = setBand(next, ref, { folded: true });
+      this.#collected?.push(ref);
+    }
+    this.#opened = this.#opened.filter((k) => !over.includes(k));
     return next;
   }
 

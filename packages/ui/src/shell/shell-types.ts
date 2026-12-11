@@ -83,10 +83,10 @@ export interface BandOptions {
   readonly foldTo?: ContentCorner | 'app';
   // a cap per edge (shell §2.1, A cap per edge)
   /**
-   * The most bands open at each edge (default none): opening one more there folds the one opened first (the session's
-   * order of opening); a lower cap folds the oldest at once.
+   * The most bands open at each edge (default none), a value or a state followed: opening one more there folds the one
+   * opened first (the session's order of opening); a lower cap folds the oldest at once.
    */
-  readonly maxOpen?: MaybeReactive<Partial<Record<Side, number>>>;
+  readonly maxOpen?: Partial<Record<Side, number>> | ReadonlyState<Partial<Record<Side, number>>>;
 }
 
 /**
@@ -165,10 +165,10 @@ export interface ShellViewDef {
   /** What goes in its header after the title (a page's own tabs, a view's actions). */
   readonly actions?: ViewRenderer<ShellViewContext>;
   /**
-   * Its place among the views of its group (across contributors); a state is followed: a change moves its tab and rail
-   * button only (shell §2, Contributions by state).
+   * Its place among the views of its group (across contributors), a number or a state followed: a change moves its tab
+   * and rail button only (shell §2, Contributions by state).
    */
-  readonly order?: MaybeReactive<number>;
+  readonly order?: number | ReadonlyState<number>;
   /** On a rail: its head (Home, a section of its own), the strip (default), or its foot (Settings, Help). */
   readonly place?: 'head' | 'strip' | 'foot';
   /** While false the view leaves its strip (it keeps its place and comes back there); a view that exists only sometimes. */

@@ -11,12 +11,12 @@
 // view, its fold and its size kept); a view whose `visible` turns false and back comes back at its place, its fold, its
 // size and its body's scroll kept.
 
-import { State } from '@molstar/core/reactive';
-import { afterEach, describe, expect, it } from 'vitest';
+import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { afterEach, describe, expect, expectTypeOf, it } from 'vitest';
 import { flush, render } from '../../dom/index.js';
 import { OrderDemo } from '../_stories/contributions.js';
-import { findGroup, findView } from '../layout.js';
-import type { ShellModel } from '../shell-model.js';
+import { findGroup, findView, type Side } from '../layout.js';
+import type { BandOptions, ShellModel, ShellViewDef } from '../shell-model.js';
 import { type Mounted, mountShell, probeView } from './fixture.js';
 
 let m: Mounted | undefined;
@@ -58,7 +58,7 @@ describe('order as a state', () => {
     expect(findGroup(s.layout.value, 'right')!.group.active).toBe('gamma');
   });
 
-  it('moves its tab in a group of tabs; unregistered, its order is no longer followed', () => {
+  it('moves its tab in a group of tabs; registered again under its id, the old state is no longer followed', () => {
     const order = new State(0);
     m = mountShell([probeView('files', { home: 'left', order }), probeView('outline', { home: 'left', order: 1 })]);
     const s = m.shell;
@@ -76,6 +76,27 @@ describe('order as a state', () => {
     order.set(-1);
     expect(findGroup(s.layout.value, 'left')!.group.views).toEqual(['outline', 'files', 'notes']);
     late();
+  });
+
+  it('unregistered, its order state is no longer followed: its kept place stays where it was', () => {
+    const order = new State(1);
+    m = mountShell([probeView('files', { home: 'left', order: 0 }), probeView('notes', { home: 'left', order: 2 })]);
+    const s = m.shell;
+    const undo = s.registerViews([probeView('outline', { home: 'left', order }).def]);
+    expect(findGroup(s.layout.value, 'left')!.group.views).toEqual(['files', 'outline', 'notes']);
+    undo();
+    const before = s.layout.value;
+    order.set(-1);
+    order.set(9);
+    expect(s.layout.value).toBe(before);
+    expect(findGroup(s.layout.value, 'left')!.group.views).toEqual(['files', 'outline', 'notes']);
+  });
+
+  it('takes a number or a state only (no other stream: no subscription a view)', () => {
+    expectTypeOf<ShellViewDef['order']>().toEqualTypeOf<number | ReadonlyState<number> | undefined>();
+    expectTypeOf<NonNullable<BandOptions['maxOpen']>>().toEqualTypeOf<
+      Partial<Record<Side, number>> | ReadonlyState<Partial<Record<Side, number>>>
+    >();
   });
 });
 

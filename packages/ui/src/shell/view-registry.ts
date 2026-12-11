@@ -5,22 +5,12 @@
  */
 
 import { batch, derive, isState, listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { MaybeReactive } from '../dom/index.js';
 import { findView, isBand, layoutIndex, moveView, setGroupState, type ShellLayout, type ViewRef } from './layout.js';
 import { type RailItem, type ShellSection, type ShellViewDef, viewIdOf } from './shell-types.js';
 
-/**
- * A value that may be a state, as a state the model follows (a plain value, or none: a state that never changes). A
- * stream that is no state is not followed by the headless model: its value is the fallback.
- */
-export function stateOf<T>(value: MaybeReactive<T> | undefined, fallback: T): ReadonlyState<T> {
-  if (isState(value)) return value as ReadonlyState<T>;
-  if (value && typeof value === 'object' && 'asReadonly' in value && isState(value.asReadonly)) return value.asReadonly;
-  return new State<T>(
-    value === undefined || (typeof value === 'object' && value !== null && 'subscribe' in value)
-      ? fallback
-      : (value as T),
-  );
+/** A value or a state, as a state the model follows (a value, or none: a state that never changes). */
+export function stateOf<T>(value: T | ReadonlyState<T> | undefined, fallback: T): ReadonlyState<T> {
+  return isState(value) ? (value as ReadonlyState<T>) : new State<T>(value === undefined ? fallback : (value as T));
 }
 
 /** A view's place among its group's views now (`order`, a number or a state; none: after the others). */
