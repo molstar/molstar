@@ -488,11 +488,25 @@ export function viewRef(id: string, key?: string): ViewRef {
   return key === undefined ? id : `${id}#${key}`;
 }
 
-/** The view id of a ref. */
+/**
+ * The view id of a ref. An instance's (`id#key`) is sliced once and kept, so the readers on every layout write (the
+ * band cap, a group giving way) allocate nothing; the kept ids are few (the refs a session opens), and dropped all at
+ * once past `KeptIds`.
+ */
 export function viewIdOf(ref: ViewRef): string {
   const i = ref.indexOf('#');
-  return i < 0 ? ref : ref.slice(0, i);
+  if (i < 0) return ref;
+  let id = InstanceIds.get(ref);
+  if (id === undefined) {
+    if (InstanceIds.size >= KeptIds) InstanceIds.clear();
+    id = ref.slice(0, i);
+    InstanceIds.set(ref, id);
+  }
+  return id;
 }
+
+const KeptIds = 512;
+const InstanceIds = new Map<ViewRef, string>();
 
 /** The instance key of a ref (`id#key`), if it has one. */
 export function keyOf(ref: ViewRef): string | undefined {
