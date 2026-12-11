@@ -1,0 +1,43 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A zoomable drawing (zoom §1): the drawing fills the view; its controls in the lower right corner. */
+.zoom {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+
+  /* the ring inside its box: a pane's drawing fills it, and its edge would cut an outer one */
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+/* The pointer's own: no page scroll or text selection under a pan or a pinch. */
+.svg {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+
+/* The controls: 24 px buttons on one raised block, as the toolbars that float over content. */
+.controls {
+  position: absolute;
+  right: var(--msui-space-2);
+  bottom: var(--msui-space-2);
+  display: flex;
+  padding: var(--msui-surface-pad);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow:
+    inset 0 0 0 1px var(--msui-line),
+    var(--msui-shadow-float);
+}
