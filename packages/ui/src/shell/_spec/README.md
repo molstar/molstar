@@ -557,10 +557,10 @@ draws: a grip in a body, a chip on the line): a press on it moved past the slop 
 never shown); the drop is one undo step, Escape cancels. A press without a drag (a click, Enter or Space, Shift+F10)
 opens the view's places under it as a menu (`placementRows`), the focus in it when the keys opened it, back on the
 handle when it closes; a handle whose press is its own (`data-own-press`: a toolbar button whose menu is the places
-already) only drags. `viewHandle` makes an element that takes no focus a button in the tab order (`role`, `tabindex`)
-and marks its menu (`aria-haspopup`); it returns what undoes it. The mark is read by the shell's press listener
-(`DockDrag`), so a handle's name, role and keys are in the first load, and the drag loads as any drag's (§3.10). Why: a
-view drawn by the app moves as one the shell frames.
+already) only drags. `viewHandle` makes an element that takes no focus a button in the tab order (`role`, `tabindex`,
+Enter and Space pressing it) and marks its menu (`aria-haspopup`); it returns what undoes it. The mark is read by the
+shell's press listener (`DockDrag`), so a handle's name, role and keys are in the first load, and the drag loads as any
+drag's (§3.10). Why: a view drawn by the app moves as one the shell frames.
 
 - **A view's first placement** (`placements.first`, `firstOf`): the placement a press of its `placementItem` (and
   `pressTarget`) takes first, a band at its first edge, then its others in the order beside (its sides), over, replace;

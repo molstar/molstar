@@ -555,19 +555,15 @@ export class StagePlacements {
    */
   homeBound(ref: ViewRef): boolean {
     const def = this.#shell.view(ref);
-    if (!def?.placements?.home || !isDockedHome(def.home)) return false;
-    return this.holds(ref) || !this.atHome(ref);
+    return !!def?.placements?.home && isDockedHome(def.home) && (this.holds(ref) || !this.atHome(ref));
   }
 
-  /** Whether `ref` is in a group of its docked home (its tab there, shown or not). */
+  /** Whether `ref` is in a group of its docked home (its tab there, shown or not; a window's, a pane's, a band's not). */
   atHome(ref: ViewRef): boolean {
-    const s = this.#shell;
-    const def = s.view(ref);
-    const place = findView(s.layout.value, ref);
-    if (!def || !place || place.window || inRegion(s.layout.value, place.group.id)) return false;
-    if (bandOf(s.layout.value, ref)) return false;
-    const home = def.home ?? 'right';
-    return place.group.id === home || homeOf(s.layout.value, place.group.id) === home;
+    const l = this.#shell.layout.value;
+    const home = this.#shell.view(ref)?.home ?? 'right';
+    const id = findView(l, ref)?.group.id;
+    return !!id && (id === home || homeOf(l, id) === home);
   }
 
   /**
@@ -577,8 +573,10 @@ export class StagePlacements {
   #home(ref: ViewRef, by: 'person' | 'app'): PlaceResult {
     const s = this.#shell;
     const before = this.placed(ref);
-    const was = this.atHome(ref) && !this.holds(ref) && !s.layout.value.hidden.includes(ref);
-    if (was && s.shows(ref) && findView(s.layout.value, ref)?.group.active === ref) return { ok: true, changed: false };
+    const l = s.layout.value;
+    if (!this.holds(ref) && this.atHome(ref) && !l.hidden.includes(ref) && findView(l, ref)?.group.active === ref) {
+      return { ok: true, changed: false };
+    }
     batch(() => {
       if (this.#over.value === ref) this.#setOver(undefined);
       if (this.#inPlace.value === ref) this.#setInPlace(undefined);

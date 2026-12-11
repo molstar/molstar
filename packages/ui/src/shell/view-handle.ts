@@ -23,20 +23,24 @@ const Focusable = 'button, a[href], input, select, textarea, [tabindex]';
  * takes no focus becomes a button in the tab order. Returns what undoes it.
  */
 export function viewHandle(el: HTMLElement, ref: ViewRef): () => void {
-  const set: string[] = [];
-  const mark = (name: string, value: string) => {
-    if (el.hasAttribute(name)) return;
-    el.setAttribute(name, value);
-    set.push(name);
+  // no native button: a button's role, its place in the tab order and its keys (Enter and Space press it)
+  const own = !el.matches(Focusable);
+  const marks: [string, string][] = [
+    [ViewHandleAttr, ref],
+    ['aria-haspopup', 'menu'],
+  ];
+  if (own) marks.push(['role', 'button'], ['tabindex', '0']);
+  const set = marks.filter(([name]) => name === ViewHandleAttr || !el.hasAttribute(name));
+  for (const [name, value] of set) el.setAttribute(name, value);
+  const keys = (e: KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      el.click();
+    }
   };
-  el.setAttribute(ViewHandleAttr, ref);
-  mark('aria-haspopup', 'menu');
-  if (!el.matches(Focusable)) {
-    mark('role', 'button');
-    mark('tabindex', '0');
-  }
+  if (own) el.addEventListener('keydown', keys);
   return () => {
-    if (el.getAttribute(ViewHandleAttr) === ref) el.removeAttribute(ViewHandleAttr);
-    for (const name of set) el.removeAttribute(name);
+    for (const [name] of set) el.removeAttribute(name);
+    el.removeEventListener('keydown', keys);
   };
 }

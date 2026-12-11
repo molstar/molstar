@@ -120,12 +120,11 @@ export function DockDrag(props: { shell: ShellModel }) {
   // A view back in its docked home (shell §2.1, A docked home) from where the focus was (its frame over the content, its
   // pane, its menu's button, gone with it): the focus on its tab there; the focus anywhere else stays.
   follow(shell.placements.moved, (m, first) => {
-    if (first || !m || m.to.placement !== 'off' || !shell.view(m.ref)?.placements?.home) return;
-    if (!shell.placements.atHome(m.ref)) return;
-    DomHost.setTimeout(() => {
-      const a = doc.activeElement;
-      if (!disposed && (!a || a === doc.body || !a.isConnected)) focusView(m.ref);
-    }, 0);
+    if (!first && m?.to.placement === 'off' && shell.view(m.ref)?.placements?.home && shell.placements.atHome(m.ref))
+      DomHost.setTimeout(() => {
+        const a = doc.activeElement;
+        if (!disposed && (!a?.isConnected || a === doc.body)) focusView(m.ref);
+      }, 0);
   });
 
   let disposed = false;
@@ -170,31 +169,17 @@ export function DockDrag(props: { shell: ShellModel }) {
   const dragPointer = () => waiting?.press.pointer ?? session?.pointer;
 
   /**
-   * The view's handle (shell §2.1, A view's handle) an event is on, in this shell, whose press is the shell's (not one
-   * whose press is its own, `data-own-press`: a toolbar button with the places as its menu already).
+   * A press or a menu key on a view's handle (shell §2.1, A view's handle) in this shell whose press is the shell's (not
+   * one whose press is its own, `data-own-press`): its view's places as a menu under it, the focus in it from the keys.
    */
-  const handleAt = (target: EventTarget | null): { el: HTMLElement; ref: ViewRef } | undefined => {
-    const host = shellRoot();
-    if (!host || !(target instanceof Element)) return undefined;
-    const el = target.closest<HTMLElement>(`[${ViewHandleAttr}]`);
-    if (!el || el.closest('[data-msui-shell]') !== host || el.hasAttribute('data-own-press')) return undefined;
-    const ref = el.getAttribute(ViewHandleAttr)!;
-    return shell.view(ref) ? { el, ref } : undefined;
-  };
-  /** The view's places as a menu under its handle (`placementRows`); opened by the keys, the focus in it. */
-  const places = (el: HTMLElement, ref: ViewRef, pointer: boolean) => {
-    const rows = placementRows(shell, ref);
-    if (rows.length) openMenuBelow(el.closest<HTMLElement>('.msui-root') ?? doc.body, el, rows, undefined, { pointer });
-  };
-  /** A handle's keys: Shift+F10 and the menu key on any; Enter and Space on one that is no native button. */
-  const handleKey = (e: KeyboardEvent) => {
-    const h = handleAt(eventTarget(e));
-    if (!h) return;
-    const menuKey = (e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu';
-    const activate = (e.key === 'Enter' || e.key === ' ') && !h.el.matches('button, a[href], input, select, textarea');
-    if (!menuKey && !activate) return;
+  const places = (e: MouseEvent | KeyboardEvent) => {
+    const el = (eventTarget(e) as Element | null)?.closest?.<HTMLElement>(`[${ViewHandleAttr}]:not([data-own-press])`);
+    const ref = el?.getAttribute(ViewHandleAttr);
+    if (!el || !ref || el.closest('[data-msui-shell]') !== shellRoot() || !shell.view(ref)) return;
     e.preventDefault();
-    places(h.el, h.ref, false);
+    openMenuBelow(el.closest<HTMLElement>('.msui-root') ?? doc.body, el, placementRows(shell, ref), undefined, {
+      pointer: e.detail > 0,
+    });
   };
 
   const endPress = () => {
@@ -385,11 +370,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     (e) => {
       if (!swallowClick) {
         // a press on a view's handle with no drag: its places (shell §2.1, A view's handle)
-        const h = handleAt(eventTarget(e));
-        if (h) {
-          e.preventDefault();
-          places(h.el, h.ref, e.detail > 0);
-        }
+        places(e);
         return;
       }
       swallowClick = false;
@@ -403,7 +384,7 @@ export function DockDrag(props: { shell: ShellModel }) {
     'keydown',
     (e) => {
       if (!dragging()) {
-        if (e.key !== 'Escape') handleKey(e);
+        if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') places(e);
         return;
       }
       if (e.key !== 'Escape') return;

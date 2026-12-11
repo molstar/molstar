@@ -21,8 +21,6 @@ export interface DockSource {
   readonly window?: string;
   /** A header's empty part (not a tab, not a rail button). */
   readonly header: boolean;
-  /** A view's handle the app draws (shell §2.1, A view's handle): its view may be in no place of the layout yet. */
-  readonly handle?: boolean;
 }
 
 /** What a press on these is theirs, never a drag (a header's buttons, a field, a link, a splitter). */
@@ -56,10 +54,8 @@ export function dockSource(shell: ShellModel, root: Element, target: Element): D
   if (!ownedBy(root, target)) return undefined;
   // A view's handle (shell §2.1): its view, registered, wherever it is (over the content, off, in a column)
   const handle = target.closest<HTMLElement>(`[${ViewHandleAttr}]`);
-  if (handle && ownedBy(root, handle)) {
-    const ref = handle.getAttribute(ViewHandleAttr)!;
-    return shell.view(ref) ? { dragged: { kind: 'view', ref }, el: handle, header: false, handle: true } : undefined;
-  }
+  const ref = handle?.getAttribute(ViewHandleAttr);
+  if (handle && ref) return shell.view(ref) ? { dragged: { kind: 'view', ref }, el: handle, header: false } : undefined;
   const button = target.closest<HTMLElement>('[data-rail-button]');
   if (button) {
     // A view's button (its head, its strip, its foot): not a tool's, not More, not Hide.
