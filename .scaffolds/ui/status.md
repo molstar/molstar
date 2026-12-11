@@ -18,8 +18,8 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 
 ## Open
 
-- slice-7's carried items and the questions for the authors are in `execution/slice-7/fixes.md` (Carried); slice-6's
-  in `execution/slice-6/fixes.md`.
+- None planned: slice-7's carried items (a vector's axis names, an open band's cost a splitter frame) are in
+  `execution/slice-7/fixes.md` (Carried).
 
 `foundations` closed 2026-12-05 ([its record](records/foundations/2026-12-05-designs-agreed.md)); `slice-1` closed
 2026-12-06 ([its record](records/slice-1/2026-12-06-the-layout.md)); `slice-2` closed 2026-12-06
@@ -27,8 +27,9 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 ([its record](records/slice-3/2026-12-06-menus-selection-and-keys.md)); `slice-4` closed 2026-12-07
 ([its record](records/slice-4/2026-12-07-components.md)); `slice-5` closed 2026-12-07
 ([its record](records/slice-5/2026-12-07-checks-words-and-adoption.md)); `slice-6` closed 2026-12-07
-([its record](records/slice-6/2026-12-07-canaries-and-the-open-questions.md)).
+([its record](records/slice-6/2026-12-07-canaries-and-the-open-questions.md)); `slice-7` closed 2026-12-11
+([its record](records/slice-7/2026-12-11-what-a-dense-app-composes.md)).
 
 ## Next
 
-None planned (the authors: slice-6 the last for now); a next work starts from new feedback or a new design.
+None planned; a next work starts from new feedback or a new design.
