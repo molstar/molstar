@@ -107,6 +107,8 @@ export interface MenuLevelOptions {
   readonly theme?: string;
   /** Where the flyouts go (read as the first opens). */
   mount(): HTMLElement;
+  /** The scale of the frame they are placed in (a root shown scaled, styles §10); default 1. */
+  readonly scale?: number;
   /**
    * The flyouts are manual popovers, in the top layer: the first level is in one (a toolbar's menu in its floating
    * layer), and a flyout outside it would draw under it.
@@ -519,7 +521,8 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
       });
     });
     // a long list scrolls inside the window (in the top layer: by its stylesheet, which a host may bound further)
-    if (!options.popovers) el.style.maxHeight = `${window.innerHeight - 8}px`;
+    const k = options.scale ?? 1;
+    if (!options.popovers) el.style.maxHeight = `${window.innerHeight / k - 8}px`;
     el.style.overflowY = 'auto';
     if (options.popovers) el.setAttribute('popover', 'manual');
     options.mount().append(el);
@@ -533,10 +536,15 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
     flyouts[depth] = { el, row, dispose: stop };
     // Beside the row, the menu staying: on the side with room (context-menu §2), its top at the row's (less the menu's
     // padding); kept inside the window.
-    const r = row.getBoundingClientRect();
-    const p = parent.getBoundingClientRect();
+    // in the mount's frame (the rects' screen px over its scale; the level's own size as laid out)
+    const rr = row.getBoundingClientRect();
+    const pr = parent.getBoundingClientRect();
+    const r = { top: rr.top / k, bottom: rr.bottom / k };
+    const p = { left: pr.left / k, right: pr.right / k };
+    const winW = window.innerWidth / k;
+    const winH = window.innerHeight / k;
     const h = el.offsetHeight;
-    const side = flyoutSide(p, el.offsetWidth, window.innerWidth);
+    const side = flyoutSide(p, el.offsetWidth, winW);
     const x = side.x;
     // the side it took (a host's reading; the keys are the same on either side)
     el.dataset.side = x >= p.right ? 'right' : 'left';
@@ -547,7 +555,7 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
       el.style.cssText += `min-width:0;max-width:${side.width}px;overflow-x:hidden`;
     }
     const top = r.top - 6;
-    const y = top + h > window.innerHeight - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
+    const y = top + h > winH - 4 ? Math.max(4, Math.min(top, r.bottom + 6 - h)) : Math.max(4, top);
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     if (focus) focusStartOf(el);
   };

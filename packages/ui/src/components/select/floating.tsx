@@ -10,6 +10,7 @@
 // loads it without the select's list and field.
 
 import { type Child, isInside, observeResize, on } from '../../dom/index.js';
+import { scaleOf } from '../popover/scale.js';
 import { classes } from './_generated/select.module.css.js';
 
 /** What a list's keys move through (an option that can be picked, a group's head). */
@@ -69,16 +70,28 @@ export function Floating(props: {
   let overOffset: number | undefined;
   const place = () => {
     const r = props.anchor.getBoundingClientRect();
+    // Under a scaled root (styles §10): drawn at its scale from its corner, so its box as laid out is `k` times that on
+    // screen: the places below use the drawn size, and a width given is the layout's.
+    const ui = props.anchor.closest<HTMLElement>('.msui-root');
+    const k = ui ? scaleOf(ui) : 1;
+    const scaled = el.style.transform !== '';
+    if (k !== 1) {
+      el.style.transformOrigin = '0 0';
+      el.style.transform = `scale(${k})`;
+    } else if (scaled) {
+      el.style.transformOrigin = '';
+      el.style.transform = '';
+    }
     const column = !beside && props.column?.isConnected ? props.column.getBoundingClientRect() : undefined;
     if (column && column.width !== columnWidth) {
       columnWidth = column.width;
-      el.style.width = `${column.width}px`;
+      el.style.width = `${column.width / k}px`;
     } else if (!column && !beside && r.width !== minWidth) {
       minWidth = r.width;
-      el.style.minWidth = `${r.width}px`;
+      el.style.minWidth = `${r.width / k}px`;
     }
-    const h = el.offsetHeight;
-    const w = el.offsetWidth;
+    const h = el.offsetHeight * k;
+    const w = el.offsetWidth * k;
     let top: number;
     let left: number;
     let side = 'over';
