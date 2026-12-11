@@ -2,14 +2,6 @@
 
 ## Open
 
-From the authors' GATE 2 answer (2026-12-11, "As recommended"):
-
-- The line's subject is the design's plain prop (`ToolbarLine.subject?: LineSubject`), not a `lineSubject(...)` call;
-  the stage view stays under its 236 kB bound.
-- `shell/shell-model.ts` (828 lines) and `stage/toolbar-line.tsx` (815 lines) split, each by what changes together.
-- A submenu built when it opens is a typed part of the menu (`items` as a function), not a `Proxy` over an array (the
-  tree's Move to…): the orchestrator's recommendation, agreed with the smaller questions.
-
 ## Done
 
 From the authors' GATE 2 answer, kept as built:
@@ -28,4 +20,26 @@ From the authors' GATE 2 answer, kept as built:
 
 ## Carried
 
+- From FIXES' review: the band cap's fast path still reads `viewIdOf` per open band per write (a string per write for
+  an instance ref, `id#key`): one perf row with an instance-ref band; the subject's part rebuilt on a line's remount
+  (its theme element read a microtask late).
+- A shell state for a stage's slot insets (`contentInsets` less the stage's own chrome): every stage under `over`
+  needs it, and the stories merged it by hand (`stageInsets` in `placements.tsx`): an API the design does not name, for
+  the authors.
+- From the novice pass, not reproduced: a kept replace's pane vanishing on a drag to the centre (an instant drag); a
+  drag by handle to the compass (an instant drag sees no target); the summary story's narrow cut read as "ite." (not
+  reproduced by the orchestrator).
+
 ## Fixed
+
+- The line's subject a plain prop (`7ffafb259`); `shell-model.ts` 828 → 712 lines (`shell-region.ts`), `toolbar-line.tsx`
+  815 → 528 lines (`toolbar-line-types.ts`, `toolbar-line-parts.ts`), pure moves (`1fc488763`, `81b4f8cfa`); a submenu
+  built when it opens, typed (`3b7ecb041`; `submenuRows` exported, `2d099f745`); the band cap 0 B on an unchanged write
+  (`57aac62bb`: the splitter frame back to 4,937 B). Merged `6c3f9c7fa`, reviewed: no confirmed bug.
+- From the authors' look (2026-12-11): the line's options block fits its subject's icon form, its ⋯ no block of its own,
+  a rule between the subject and the fields (`aeedcbd80`); the line's selection words at a toolbar's type
+  (`SelectionSummary` `size: 'sm'`) and whole in a box exactly their width (`74ba7dee1`).
+- From the measurements: the stage view 236.2 → 199.4 kB, the canvas ink on core's `Color` module, not the barrel; its
+  bound 210 kB (`412c43089`).
+- From the novice pass: the selection's ⋯ opens a menu in the stories (`2b4267c19`); a placements stage's slots inside
+  the content's clear rectangle (`e5900c7b0`); a band header's Add a row a button (`b9faa9996`).

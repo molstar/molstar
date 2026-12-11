@@ -21,7 +21,7 @@
 - [x] **TIMELINE** (`briefs/timeline.md`, strong) C18 marks, lanes, a readout by state, the host's columns; playback › Timeline rows (merged; reviewed, its findings fixed)
 - [x] **MOVE** (`briefs/move.md`, strong) C19 a tree's move, C20 paint on the tree's and the legend's eyes; tree › Move and Paint (merged; reviewed, its findings fixed)
 - [x] GATE 2: the look (the stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch) (2026-12-11: the authors, "As recommended": nine answers in `fixes.md`)
-- [ ] **FIXES** `fixes.md`'s open items after GATE 2
+- [x] **FIXES** `fixes.md`'s open items after GATE 2 (merged `6c3f9c7fa`; reviewed, no confirmed bug; the authors' look after it fixed)
 
 <!-- Last stage: use, measure, finalize -->
 - [ ] **The novice pass** after stage 3, its bugs reproduced before they are placed
