@@ -16,10 +16,10 @@ import {
   type Child,
   effect,
   For,
-  frame,
   frameState,
   observeResize,
   onCleanup,
+  requestFrameCallback,
   rovingFocus,
   setStyle,
   Show,
@@ -504,7 +504,7 @@ function TimelineLanes(props: {
   // A span's name shows only whole: one read of every name, then one write (no read after a write).
   const fit = () => {
     fitting = false;
-    if (!root) return;
+    if (!root?.isConnected) return;
     const names = [...root.querySelectorAll<HTMLElement>(`.${classes.laneSpanName}`)];
     const cut = names.map((n) => n.scrollWidth > n.clientWidth);
     names.forEach((n, i) => n.toggleAttribute('data-cut', cut[i]));
@@ -524,10 +524,11 @@ function TimelineLanes(props: {
     labels: props.labels,
     format: props.format,
     folds: new State<ReadonlyMap<string, boolean>>(new Map()),
+    // One fit a frame for every lane drawn, whichever lane's scope asked (a lane gone before it runs cannot strand it).
     laidOut: () => {
       if (fitting) return;
       fitting = true;
-      frame(fit);
+      requestFrameCallback(fit);
     },
   };
   // A lanes' state that changes rebuilds them: a focused group's head is found again by its path, else the focus goes
