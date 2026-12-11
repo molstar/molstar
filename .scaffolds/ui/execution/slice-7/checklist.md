@@ -7,8 +7,8 @@
 
 <!-- Stage 1: the line, the stage, the strips, the count -->
 - [ ] **LINE** (`briefs/line.md`, strong) L1–L6: items by priority, the activity after the tools, tool groups, the subject on `SelectionSummary`, `CutText`'s middle cut and `measureText`, compact keeping four; stage › 3.2
-- [ ] **STAGE** (`briefs/stage.md`, strong) S1–S7, S11: `overFrame`, `overItem`, `replaceKeeps`, `contentInsets`, `grid` over the free rectangle, the marks slot, `region.size` by side, a press's focus; shell › 2.1, stage › 2
-- [ ] **STRIPS** (`briefs/strips.md`, strong) S8–S10: `band.maxOpen`, a band's header, `order` as a state; shell › 2.1 Bands, 2 Visible flags
+- [x] **STAGE** (`briefs/stage.md`, strong) S1–S7, S11: `overFrame`, `overItem`, `replaceKeeps`, `contentInsets`, `grid` over the free rectangle, the marks slot, `region.size` by side, a press's focus; shell › 2.1, stage › 2 (merged 36513d00b; reviewed, its findings fixed)
+- [x] **STRIPS** (`briefs/strips.md`, strong) S8–S10: `band.maxOpen`, a band's header, `order` as a state; shell › 2.1 Bands, 2 Visible flags (merged 1997ae4ed; reviewed, its findings fixed)
 - [x] **COUNT** (`briefs/count.md`, fast) C21 `formatCount` in core, its spec; the status line on it (ce7023eff, d48d75d1f)
 
 <!-- Stage 2: tabs, the table, the drawing, the small parts -->
