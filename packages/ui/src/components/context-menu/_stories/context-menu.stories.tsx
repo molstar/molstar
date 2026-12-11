@@ -127,7 +127,13 @@ export const UnderAScaledRoot: StoryObj = {
               Right-click here
             </div>
             <div style="padding: var(--msui-space-3);">
-              <Button ref={(el: HTMLElement) => (anchor = el)} onClick={() => open.set(!open.value)} title="Settings">
+              <Button
+                onClick={(e) => {
+                  anchor = e.currentTarget as HTMLElement;
+                  open.set(!open.value);
+                }}
+                title="Settings"
+              >
                 Settings
               </Button>
               {derive(open, (o) =>
