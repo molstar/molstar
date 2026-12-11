@@ -7,7 +7,7 @@
  */
 
 import { derive } from '@molstar/core/reactive';
-import { type MaybeReactive, uniqueId } from '../../dom/index.js';
+import { type Child, type MaybeReactive, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { classes } from './_generated/meter.module.css.js';
 
@@ -98,4 +98,20 @@ export function Meter(props: MeterProps) {
       </span>
     </div>
   );
+}
+
+/** A list of meters on shared columns. */
+export interface MeterListProps {
+  children?: Child;
+  class?: string;
+}
+
+/**
+ * Meters one under another on shared columns (styles §10, small parts): the labels in one column, the tracks in the
+ * next, the values in the last, each meter a subgrid across them, so every track starts and ends on one line down the
+ * list. Why a list of its own: a meter alone sizes its label and value to their own words, and stacked meters' tracks
+ * would start and end where each one's words end.
+ */
+export function MeterList(props: MeterListProps) {
+  return <div class={props.class ? `${classes.list} ${props.class}` : classes.list}>{props.children}</div>;
 }

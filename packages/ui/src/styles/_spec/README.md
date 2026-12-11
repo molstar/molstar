@@ -666,11 +666,13 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   the accent) and its value in words (default the share in percent), one line a row high; `role="meter"` with
   `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, named by its label, never a focus stop; a
   `mark` is a 1px tick (its words in the track's tip and in `aria-valuetext`), a value past its bounds is drawn past the
-  end (`data-over`, `data-under`, a notch) with its fill clamped. A toolbar button holding a caption and a badge
-  (`Toolbar`'s `caption` and `badge`) is one item: one Tab stop, one accessible name (the caption's words in it, the
-  caption and the badge hidden from a reader), the badge on its icon's corner and the caption clear of it, beside or
-  under the icon. A step's card reads at the UI's size or at reading size (`StepCard`'s `textSize`, playback §3). Why:
-  each is drawn once here, so no view draws its own bar, badge or card text.
+  end (`data-over`, `data-under`, a notch) with its fill clamped; the tick has a 1px gap of the surface each side (it
+  reads on the fill). Meters one under another go in a `MeterList`: shared label, track and value columns, each meter a
+  subgrid across them, so every track starts and ends on one line and the values end on one. A toolbar button holding a
+  caption and a badge (`Toolbar`'s `caption` and `badge`) is one item: one Tab stop, one accessible name (the caption's
+  words in it, the caption and the badge hidden from a reader), the badge on its icon's corner and the caption clear of
+  it, beside or under the icon. A step's card reads at the UI's size or at reading size (`StepCard`'s `textSize`,
+  playback §3). Why: each is drawn once here, so no view draws its own bar, badge or card text.
 - **Submenu aim** (every menu's flyouts, `openMenu`): context-menu §2.
 - **Menus under a scaled root**: a root shown scaled by a CSS transform (an app fitted to a frame) gets its menus and
   popovers on their anchors at its scale. A context menu's wrapper (`mountFor`, context-menu: the body, for a

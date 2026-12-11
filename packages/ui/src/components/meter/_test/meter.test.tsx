@@ -13,7 +13,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
-import { Meter } from '../meter.js';
+import { Meter, MeterList } from '../meter.js';
 
 // A small meter (styles §10, small parts): a label, a 4px bar and its value in words, `role="meter"`.
 
@@ -135,5 +135,23 @@ describe('Meter', () => {
     expect(track).toContain('background: var(--msui-surface-sunken)');
     expect(rule('.msui-meter-fill')).toContain('background: var(--msui-accent)');
     expect(rule('.msui-meter-meter')).toContain('height: var(--msui-row)');
+  });
+});
+
+describe('MeterList', () => {
+  it('lays its meters on shared columns: each a subgrid across the label, track and value columns, values at the end', () => {
+    const { host } = mount(() => (
+      <MeterList>
+        <Meter label="Memory" value={0.42} />
+        <Meter label="A longer label" value={14} max={12} format={(v, _min, max) => `${v} of ${max}`} />
+      </MeterList>
+    ));
+    const list = host.querySelector<HTMLElement>('.msui-meter-list')!;
+    expect(list.querySelectorAll(':scope > [role="meter"]')).toHaveLength(2);
+    expect(rule('.msui-meter-list')).toContain('grid-template-columns: auto minmax(var(--msui-space-6), 1fr) auto');
+    expect(css).toMatch(
+      /\.msui-meter-list \{[^}]*& > \.msui-meter-meter \{\s*grid-column: 1 \/ -1;\s*grid-template-columns: subgrid/,
+    );
+    expect(rule('.msui-meter-value')).toContain('justify-self: end');
   });
 });

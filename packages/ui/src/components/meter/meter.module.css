@@ -17,6 +17,19 @@
   line-height: var(--msui-leading-sm);
 }
 
+/* Meters on shared columns (`MeterList`): the label, track and value columns the list's, each meter across them. */
+.list {
+  display: grid;
+  grid-template-columns: auto minmax(var(--msui-space-6), 1fr) auto;
+  column-gap: var(--msui-space-2);
+  min-width: 0;
+
+  & > .meter {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+}
+
 .label {
   color: var(--msui-text-muted);
   white-space: nowrap;
@@ -69,7 +82,9 @@
   inset-inline-start: 0;
 }
 
+/* The value at its column's end: values of different widths end on one line. */
 .value {
+  justify-self: end;
   color: var(--msui-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

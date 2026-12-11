@@ -11,6 +11,7 @@ import { defineStyles } from '../../../styles/registry.js';
 export const classes = {
   'fill': 'msui-meter-fill',
   'label': 'msui-meter-label',
+  'list': 'msui-meter-list',
   'mark': 'msui-meter-mark',
   'meter': 'msui-meter-meter',
   'track': 'msui-meter-track',
@@ -27,6 +28,18 @@ defineStyles('components/meter/meter.module.css', `@layer msui.components {
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
   display: grid;
+}
+
+.msui-meter-list {
+  grid-template-columns: auto minmax(var(--msui-space-6), 1fr) auto;
+  column-gap: var(--msui-space-2);
+  min-width: 0;
+  display: grid;
+
+  & > .msui-meter-meter {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
 }
 
 .msui-meter-label {
@@ -78,6 +91,7 @@ defineStyles('components/meter/meter.module.css', `@layer msui.components {
   color: var(--msui-text);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  justify-self: end;
 }
 }
 `);

@@ -8,7 +8,7 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { story, ThemePair } from '../../../_stories/support.js';
-import { Meter } from '../meter.js';
+import { Meter, MeterList } from '../meter.js';
 
 const meta: Meta = { title: 'Components/Meter' };
 export default meta;
@@ -43,11 +43,13 @@ export const MarkAndOverRange: StoryObj = {
     story(() => (
       <ThemePair>
         {() => (
-          <div class="msui-surface" style="display: grid; width: 240px; padding: var(--msui-space-3);">
-            <Meter label="Memory" value={0.42} mark={{ at: 0.8, label: 'Limit 80%' }} />
-            <Meter label="Over" value={0.95} mark={{ at: 0.8, label: 'Limit 80%' }} />
-            <Meter label="Past" value={14} max={12} format={(v, _min, max) => `${v} of ${max}`} />
-            <Meter label="Under" value={-2} min={0} max={12} format={(v) => `${v}`} />
+          <div class="msui-surface" style="width: 240px; padding: var(--msui-space-3);">
+            <MeterList>
+              <Meter label="Memory" value={0.42} mark={{ at: 0.8, label: 'Limit 80%' }} />
+              <Meter label="Over" value={0.95} mark={{ at: 0.8, label: 'Limit 80%' }} />
+              <Meter label="Past" value={14} max={12} format={(v, _min, max) => `${v} of ${max}`} />
+              <Meter label="Under" value={-2} min={0} max={12} format={(v) => `${v}`} />
+            </MeterList>
           </div>
         )}
       </ThemePair>
