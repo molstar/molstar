@@ -27,7 +27,8 @@
   warm over 2,000 nodes); read the fields when told, copy to keep.
 - **The view box is the view's** (`ZoomView`): the `<svg>` holds `children` (the drawing, in its own units) and the view
   writes its `viewBox`: the attribute once, then its numbers in `viewBox.baseVal` (no string a pan frame). Why the view
-  box, not a transform on a group: the drawing's own nodes are never touched by a pan.
+  box, not a transform on a group: the drawing's own nodes are never touched by a pan. The view fills its host's box (in
+  a flex host it grows to it: an SVG's default 300 px never sizes it).
 - **Pointers**: a press on the ground (anything in the drawing outside a `data-msui-grab` element) that moves 4 px or
   more pans from the press, the pointer captured from there; one that moves less stays a click (no capture, no pan: the
   click reaches its target); the click a pan's release makes goes nowhere (every press drops a swallow left over; a

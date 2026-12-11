@@ -4,10 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-/* A zoomable drawing (zoom §1): the drawing fills the view; its controls in the lower right corner. */
+/* A zoomable drawing (zoom §1): the drawing fills the view, the view its host's box (in a flex host it grows to it: the
+   drawing's own 300 px, an SVG's default, never sizes it); its controls in the lower right corner. */
 .zoom {
   position: relative;
   display: flex;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 0;
   overflow: hidden;

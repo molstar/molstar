@@ -16,6 +16,7 @@ export const classes = {
 
 defineStyles('components/zoom/zoom.module.css', `@layer msui.components {
 .msui-zoom-zoom {
+  flex: 1 1 0;
   min-width: 0;
   min-height: 0;
   display: flex;
