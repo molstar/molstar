@@ -434,15 +434,16 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
 
 - **`place(ref, placement, side?, options?)`**: `beside` is a split beside the content at `side` (default the view's
   first: `placements.sides[0]`, else `region.side`, else right), a view in a pane at that side already (a background
-  tab, hidden there) shown in it, else moved there at `region.size` px or 40 % (`BesideShare`) of the free rectangle
-  along it, the view moved from wherever it was (a column, a window, another pane, nowhere yet); `replace` is the
-  maximize of the view's pane (from off or over the view comes beside first), the content away and paused under it;
-  `over` lays the view over the content (below); `off` is its close (hidden in its pane; a `stage` view leaves the
-  layout; the `over` view leaves its placement). At most one `over` and one `replace`: a new one ends the one before
-  (the replaced view closed where it is). A placement asked before the main area is measured takes its share at the
-  first size. Each a move of the person's or the app's (`ActOptions`: one undo step, the lock and the chosen views,
-  docking L1). A placement's layout write is the undo step; the maximize is not undoable, so an undo does not bring a
-  `replace` back. It answers `{ ok: true, changed }` (`changed` false: it was so already) or `{ ok: false, reason }`.
+  tab, hidden there) shown in it, else moved there at `region.size` (at that side: px, or a share of the free rectangle;
+  below) or 40 % (`BesideShare`) of the free rectangle along it, the view moved from wherever it was (a column, a
+  window, another pane, nowhere yet); `replace` is the maximize of the view's pane (from off or over the view comes
+  beside first), the content away and paused under it; `over` lays the view over the content (below); `off` is its close
+  (hidden in its pane; a `stage` view leaves the layout; the `over` view leaves its placement). At most one `over` and
+  one `replace`: a new one ends the one before (the replaced view closed where it is). A placement asked before the main
+  area is measured takes its share at the first size. Each a move of the person's or the app's (`ActOptions`: one undo
+  step, the lock and the chosen views, docking L1). A placement's layout write is the undo step; the maximize is not
+  undoable, so an undo does not bring a `replace` back. It answers `{ ok: true, changed }` (`changed` false: it was so
+  already) or `{ ok: false, reason }`.
 - **Where a view is** (`placements.placed(ref)`, `placementOf`): `over`; on screen in a pane of the region (its group's
   active view, the group open: a background tab is `off`) `beside` at its side (`sideOf`: the first split on the way to
   the content where they part), or `replace` while maximized; else `off`. `lastOf(ref)` is its last placement that was
@@ -465,8 +466,9 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   cannot sit beside the content (too wide, lacking its data) says so where the person asked.
 - **A placed view's size by side** (`region.size?: RegionSize | Partial<Record<StageSide, RegionSize>>`, `RegionSize` px
   as a number or a share of the free rectangle along that side as a string, `'40%'`; `regionSizeOf`): a side's size
-  where given, else the one size, else 40 % (`BesideShare`); a stage view shown at its home too. Why: a view short below
-  and wide at the right, a share that follows the window.
+  where given, else the one size, else 40 % (`BesideShare`); a stage view shown at its home too. A share given before
+  the main area is measured is taken again at its first size (placed or shown at its home), so it follows the window it
+  opens in. Why: a view short below and wide at the right, a share that follows the window.
 - **Its rows** (`placementRows`): Replace the content, Beside the content (right, left, bottom, top), Over the content,
   Off; the one it has checked, a refused one greyed with its reason. In Move to (§3.10: Beside the content › its sides,
   each a `place`; Replace and Over the content, not the one it has), in `view.place` (`shellCommands`: a row a placement
@@ -1279,7 +1281,7 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 | `ShellOptions.focusOnPress`    | on in `over`, off in `beside`                   | keys reach the content after a click on it                                      | on, off                                                    |
 | `--msui-shell-edge`            | 28 px                                           | an icon button and its inset                                                    | (styles §8.1)                                              |
 | `ShellViewDef.placements`      | none (every placement, every side)              | where a view may sit on the stage is the app's, with its reason                 | `sides`; `refuse` a placement with a reason (a state)      |
-| `beside`'s share               | 40 % of the free rectangle along its side       | the content keeps the larger part                                               | `region.size` px                                           |
+| `beside`'s share               | 40 % of the free rectangle along its side       | the content keeps the larger part                                               | `region.size`: px, a share (`'40%'`), one or one a side    |
 | `--msui-stage-edge` (`over`)   | 8 px                                            | the view over the content reads as over it, its edge clear                      | any length                                                 |
 | `--msui-stage-over-dim`        | 0.6                                             | the content stays readable under a view over it                                 | 0..1                                                       |
 | placement motion               | cut, fade, slide                                | styles §7.1's vocabulary                                                        | reduced: a fade at most                                    |

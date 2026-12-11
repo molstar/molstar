@@ -137,6 +137,8 @@ export class StagePlacements {
   #hid: ViewRef | undefined;
   /** A `beside` asked before the main area was measured: its share taken again at the first size. */
   #pending: { readonly ref: ViewRef; readonly side: Side } | undefined;
+  /** Whether the shares given before the main area had a size were taken at its first size. */
+  #sharesMeasured = false;
 
   readonly #forget: ((ref: ViewRef) => void) | undefined;
 
@@ -558,12 +560,25 @@ export class StagePlacements {
   }
 
   #measured(width: number): void {
-    const p = this.#pending;
-    if (!p || !(width > 0)) return;
-    this.#pending = undefined;
+    if (!(width > 0)) return;
     const s = this.#shell;
-    const place = findView(s.layout.value, p.ref);
-    if (place && sideOf(s.layout.value, place.group.id) === p.side) s.resize(place.group.id, this.#share(p.side));
+    const p = this.#pending;
+    this.#pending = undefined;
+    const place = p && findView(s.layout.value, p.ref);
+    if (p && place && sideOf(s.layout.value, place.group.id) === p.side) s.resize(place.group.id, this.#share(p.side));
+    if (this.#sharesMeasured) return;
+    this.#sharesMeasured = true;
+    // a share given before the main area had a size (shell §2.1, A placed view's size by side): at its first size
+    const l = s.layout.value;
+    const walk = (n: LayoutNode | undefined) => {
+      if (n?.kind === 'split') for (const c of n.children) walk(c);
+      if (n?.kind !== 'group' || !n.active) return;
+      const size = s.view(n.active)?.region?.size;
+      const side = sideOf(l, n.id);
+      const share = side && (typeof size === 'object' ? size[side] : size);
+      if (side && typeof share === 'string') s.resize(n.id, regionSizeOf(share, side, s.free.value)!);
+    };
+    walk(mainNode(l).root);
   }
 
   #reason(r: Refusal, ref: ViewRef): string {

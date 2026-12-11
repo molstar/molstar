@@ -68,4 +68,17 @@ describe('a placed view’s size by side', () => {
     s.show('plot');
     expect(sizeOf(s, 'plot')).toBe(300);
   });
+
+  it('a share given before the main area is measured follows it: placed, or shown at its home', () => {
+    const s = new ShellModel({ moves: 'all' });
+    s.registerViews([
+      view('plot', { home: 'stage', region: { size: '40%' } }),
+      view('map', { home: 'stage', region: { side: 'bottom', size: { bottom: '25%' } } }),
+    ]);
+    s.place('plot', 'beside', 'right');
+    s.show('map');
+    s.setArea(1000, 800);
+    expect(sizeOf(s, 'plot')).toBe(400);
+    expect(sizeOf(s, 'map')).toBe(200);
+  });
 });
