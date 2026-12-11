@@ -385,12 +385,41 @@ describe('Table: empty', () => {
   it("no rows: the caller's empty line, the header kept", () => {
     const rows = state<readonly Hit[]>([]);
     const t = mountTable({ rows, empty: 'No hits' });
-    const line = [...t.container.querySelectorAll<HTMLElement>('div')].find((d) => d.textContent === 'No hits')!;
-    expect(line.style.display).toBe('');
+    const line = () => [...t.container.querySelectorAll<HTMLElement>('div')].find((d) => d.textContent === 'No hits');
+    expect(line()).toBeDefined();
     expect(t.heads().length).toBe(Columns.length);
     rows.set(hits(3));
     flush();
-    expect(line.style.display).toBe('none');
+    expect(line()).toBeUndefined();
+    t.dispose();
+  });
+
+  it("the empty line is the grid's one row: a cell across the columns, ↓ from the header reaching it, ↑ back", () => {
+    const rows = state<readonly Hit[]>([]);
+    const t = mountTable({ rows, empty: 'No hits' });
+    const row = t.grid.querySelector<HTMLElement>('[role="row"][aria-rowindex="2"]')!;
+    const cells = row.querySelectorAll<HTMLElement>('[role="gridcell"]');
+    expect(cells).toHaveLength(1);
+    expect(cells[0].textContent).toBe('No hits');
+    expect(cells[0].getAttribute('aria-colspan')).toBe(String(Columns.length));
+    expect(t.grid.getAttribute('aria-rowcount')).toBe('2');
+    t.heads()[1].focus();
+    t.key('ArrowDown');
+    expect(document.activeElement).toBe(cells[0]);
+    // the other arrows go nowhere from it
+    t.key('ArrowDown');
+    t.key('ArrowRight');
+    expect(document.activeElement).toBe(cells[0]);
+    t.key('ArrowUp');
+    expect(document.activeElement).toBe(t.heads()[1]);
+    // rows come while it holds the focus: the grid takes it, ↓ goes to the first row
+    t.key('ArrowDown');
+    rows.set(hits(3));
+    flush();
+    expect(document.activeElement).toBe(t.grid);
+    expect(t.grid.querySelector('[aria-colspan]')).toBeNull();
+    t.key('ArrowDown');
+    expect(t.focused()?.id).toBe('r0');
     t.dispose();
   });
 });

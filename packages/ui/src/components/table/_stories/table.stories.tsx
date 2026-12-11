@@ -107,11 +107,12 @@ export const Bounded_: StoryObj = {
     )),
 };
 
-/** No rows: the header kept, the caller's line under it. */
+/** No rows: the header kept, the caller's line under it, the grid's one row (↓ from the header reaches it). */
 export const Empty: StoryObj = {
   render: () =>
     story(() => (
       <div style={page}>
+        <Note>Tab to the header, then ↓: the line is the grid's one row, read as its one cell; ↑ goes back.</Note>
         <ThemePair
           children={() => (
             <div class="msui-surface" style="width: 460px; height: 160px; display: flex; flex-direction: column;">
