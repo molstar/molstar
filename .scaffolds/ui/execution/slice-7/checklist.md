@@ -23,6 +23,9 @@
 - [x] GATE 2: the look (the stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch) (2026-12-11: the authors, "As recommended": nine answers in `fixes.md`)
 - [x] **FIXES** `fixes.md`'s open items after GATE 2 (merged `6c3f9c7fa`; reviewed, no confirmed bug; the authors' look after it fixed)
 
+<!-- The carried items, run here by the authors' word (2026-12-11: "group these into 2 lanes and do them here") -->
+- [ ] **SHELL** (`briefs/shell.md`, strong) a stage's slot insets, the band cap with instance refs, the subject on a remount, two drags checked
+- [ ] **PARTS** (`briefs/parts.md`, strong) an empty group a group, a keyboard move said, the table's empty line reachable, a vector's axes, stories
 <!-- Last stage: use, measure, finalize -->
 - [x] **The novice pass** after stage 3, its bugs reproduced before they are placed (two groups, 2026-12-11; placed in `fixes.md`)
 - [x] **The measurements**: the stage and shell views, headless models and commands alone, tabs, table and drawing, a table's scroll, a drawing's pan, the line's fit (perf rows 0 B each; the stage view 199.4 kB; the browser tier with the move's edge scroll)

@@ -56,6 +56,10 @@ it. An app keeps its content, its tools, its views, its words and where it store
   rectangle clear of every part and chrome, where a camera centres and a card lies; under `beside` the content port's insets; under `over` the docked parts
   and the panes beside the content are in it; under a kept replace (D4) the replacing view's. Why: every app merged
   `freeInsets`, `contentRect` and the port's covers by hand.
+- **A stage's slot insets** (`ShellModel.stageInsets: ReadonlyState<StageInsets>`): `contentInsets` less the stage's own
+  line and bottom row (`stageChrome`), the value a stage on the content takes as its `insets` (its slots inside the
+  content's clear rectangle, its own chrome not counted twice), under `beside` and `over` alike. Why: under `over` a
+  stage given its port's insets lays its chrome under the docked parts, and every app would merge the two by hand.
 - **The press focuses the main area** (`over`, and `beside` by `focusOnPress`): a press on the main area that no
   element inside takes (the canvas, a box with nothing focusable) moves the focus to the main area's focusable group
   (the stage's canvas box when it is labelled, stage › 2), without scrolling. Why: keys the app binds to its content

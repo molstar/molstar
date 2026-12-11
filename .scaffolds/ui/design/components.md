@@ -86,7 +86,8 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   `role="grid"` with `aria-rowcount` the total; ↑ ↓ Home End PageUp PageDown move the row, ← → the cell. A header's
   press cycles the sort (ascending, descending, none); a drag on its edge sets a width (the keyboard: the header's
   menu Wider, Narrower, Fit). Why: a bounded window on a query's rows says when it shows the first of them (capped
-  results' "first 1,000 of 24,512"); not on `GroupedList`, which moves by rows, a grid by cells.
+  results' "first 1,000 of 24,512"); not on `GroupedList`, which moves by rows, a grid by cells. Empty, the caller's
+  `empty` line is the grid's one row (a cell across the columns), ↓ from the header reaching it.
 - **C17. A zoomable drawing** (`ZoomView`, `components/zoom/`; its math `zoomModel`, DOM-free): holds an SVG drawing in a
   box and owns its view box: a drag on the ground pans; the wheel and a two-finger pinch zoom about the pointer within
   `range` (default 0.1 to 8 times the fit); `fit(bounds)` frames the content's bounds at open, when `bounds` (a state)
@@ -111,7 +112,8 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   with the mark struck; a folded row hovered for 600 ms opens; the edges scroll; the target is read from the row under
   the pointer each frame, never cached. The drop is one call to `move`. The keyboard: the row's menu has Move to… (the
   rows `can` accepts, `where` by its submenu; built when it opens: a menu item's `items` may be a function, called
-  then), and Alt+↑ / Alt+↓ before and after a sibling. Built on `reorderRows`'s
+  then), and Alt+↑ / Alt+↓ before and after a sibling; a keyboard move is said ("Moved Page 2 after Page 3",
+  `labels.moved`), the focus on the moved row. Built on `reorderRows`'s
   marks, for nested and virtualised rows (a file explorer's).
 - **C20. A toggle column painted by a drag** (`paintToggles(container, { cell; valueOf(key); set(keys, on); labels })`,
   `components/tree/`): a press on a toggle cell and a drag along the column sets every row crossed to the pressed row's
@@ -127,7 +129,8 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   default (the package's words are English); an app passes its own. The table's header, the legend's counts and the
   status line's counts take it. Why in core: packages below the UI format counts too.
 - **C22. A tree row that can open and holds nothing** (`TreeRowView.expandable` answering `'empty'`): the chevron's slot
-  kept, the chevron dimmed and inert (no `aria-expanded`), so the label stays on its siblings' column.
+  kept and dimmed, so the label stays on its siblings' column; it opens and closes as any group (`aria-expanded`, Right
+  and Left, `onToggle`) and holds nothing open, so a reader hears a group.
 - **C23. Small parts**: `Meter`'s `mark?` (a tick on the track, its words in the tip and in `aria-valuetext`) and a value
   past `max` drawn past it (`data-over`, a notch; the same under `min`); `LegendItem.count?` (a muted figure on the
   entry's trailing column, C21's short form, the exact in the tip); `SwitchRow`'s `onChange` typed `(on: boolean) =>
@@ -141,7 +144,8 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   per value of that select param ("Place · Beside · below"), each running the command with it; the command's own row
   stays.
 - **C26. A form row that wraps** (`ParamsForm`'s rows): a control beside its label while both fit in the row's width,
-  under it when not (a container query on the row), the label never cut before it wraps.
+  under it when not (a container query on the row), the label never cut before it wraps; a vector's fields each show
+  their axis (x, y, z) inside the field, muted, as their names.
 - **C27. Menus under a scaled root**: a menu or popover opened from a root scaled by a CSS transform is drawn on its
   anchor (a transformed ancestor sends its levels to a wrapper in the document's body, placed in viewport pixels) and
   at that root's scale: the wrapper takes the root's scale (its box's width over its layout width), the menu's own
