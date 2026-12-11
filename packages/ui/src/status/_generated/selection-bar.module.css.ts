@@ -16,22 +16,19 @@ export const classes = {
   'label': 'msui-status-selection-bar-label',
   'more': 'msui-status-selection-bar-more',
   'narrow': 'msui-status-selection-bar-narrow',
+  'summary': 'msui-status-selection-bar-summary',
   'text': 'msui-status-selection-bar-text',
   'words': 'msui-status-selection-bar-words',
 } as const;
 
 defineStyles('status/selection-bar.module.css', `@layer msui.components {
-.msui-status-selection-bar-bar {
+.msui-status-selection-bar-summary {
   --msui-icon-size: var(--msui-icon-sm);
+  --msui-summary-button: var(--msui-button-height, var(--msui-row));
   align-items: center;
   gap: var(--msui-space-1);
   min-width: 0;
   max-width: 100%;
-  height: var(--msui-header);
-  padding-inline: var(--msui-space-1);
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface-raised);
-  box-shadow: var(--msui-shadow-float);
   color: var(--msui-text);
   white-space: nowrap;
   flex-wrap: nowrap;
@@ -39,11 +36,26 @@ defineStyles('status/selection-bar.module.css', `@layer msui.components {
   overflow: clip;
 }
 
+.msui-status-selection-bar-summary > .msui-status-selection-bar-fixed {
+  --msui-button-height: var(--msui-summary-button);
+}
+
+.msui-status-selection-bar-bar {
+  --msui-button-height: var(--msui-row);
+  height: var(--msui-header);
+  padding-inline: var(--msui-space-1);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow: var(--msui-shadow-float);
+  flex-wrap: nowrap;
+  overflow: clip;
+}
+
 .msui-status-selection-bar-words, .msui-status-selection-bar-narrow, .msui-status-selection-bar-more {
   align-items: center;
   gap: var(--msui-space-1);
   min-width: 0;
-  height: var(--msui-row);
+  height: var(--msui-summary-button);
   padding: 0 var(--msui-space-2);
   border-radius: var(--msui-radius-md);
   color: inherit;
@@ -79,7 +91,7 @@ defineStyles('status/selection-bar.module.css', `@layer msui.components {
 }
 
 .msui-status-selection-bar-more {
-  width: var(--msui-row);
+  width: var(--msui-summary-button);
   flex: none;
   justify-content: center;
   padding: 0;
@@ -97,7 +109,7 @@ defineStyles('status/selection-bar.module.css', `@layer msui.components {
   display: contents;
 }
 
-.msui-status-selection-bar-bar[data-compact] .msui-status-selection-bar-action[data-has-icon] {
+.msui-status-selection-bar-summary[data-compact] .msui-status-selection-bar-action[data-has-icon] {
   width: max(var(--msui-button-height), var(--msui-touch-target, 0px));
   padding: 0;
 

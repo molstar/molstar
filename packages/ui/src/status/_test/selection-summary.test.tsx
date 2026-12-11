@@ -1,0 +1,87 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { State } from '@molstar/core/reactive';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type Child, flush, render } from '../../dom/index.js';
+import { classes } from '../_generated/selection-bar.module.css.js';
+import { SelectionBar } from '../selection-bar.js';
+import { SelectionSummary } from '../selection-summary.js';
+
+// The selection's summary (status §2, SelectionSummary): the selection bar's content with no surface of its own, its
+// buttons its host's height; the bar draws it in its frame.
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+function mount(child: () => Child) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const dispose = render(child, host);
+  flush();
+  return { host, dispose };
+}
+
+const css = readFileSync(path.resolve(import.meta.dirname, '../selection-bar.module.css'), 'utf8');
+const rule = (sel: string) =>
+  [...css.matchAll(new RegExp(`\\n${sel.replace(/[.[\]>]/g, '\\$&')} \\{([^}]*)\\}`, 'g'))].pop()?.[1] ?? '';
+
+describe('SelectionSummary', () => {
+  it('the bar’s content with no surface: its words, ✕ and ⋯, one Tab stop, no frame of its own', () => {
+    const clear = vi.fn();
+    const { host, dispose } = mount(() => (
+      <SelectionSummary count={new State(3)} clear={clear} focus={() => {}} onMore={() => {}} />
+    ));
+    const el = host.querySelector<HTMLElement>('[role="toolbar"]')!;
+    expect(el.classList.contains(classes.summary)).toBe(true);
+    expect(el.classList.contains(classes.bar)).toBe(false);
+    expect(el.textContent).toContain('3 items');
+    const buttons = [...el.querySelectorAll<HTMLElement>(':scope > button')];
+    expect(buttons.map((b) => b.tabIndex)).toEqual([0, -1, -1]);
+    buttons[1].click();
+    expect(clear).toHaveBeenCalled();
+    // no surface: the frame (background, shadow, a header's height) is the bar's alone
+    expect(rule('.summary')).not.toMatch(/background|box-shadow|height:/);
+    expect(rule('.bar')).toMatch(/background: var\(--msui-surface-raised\)/);
+    dispose();
+  });
+
+  it('its buttons take the host’s button height (`--msui-button-height`), a row without one; the bar’s a row', () => {
+    expect(rule('.summary')).toMatch(/--msui-summary-button: var\(--msui-button-height, var\(--msui-row\)\)/);
+    expect(rule('.summary > .fixed')).toMatch(/--msui-button-height: var\(--msui-summary-button\)/);
+    expect(css).toMatch(/\.words,\n\.narrow,\n\.more \{[^}]*height: var\(--msui-summary-button\)/);
+    expect(rule('.bar')).toMatch(/--msui-button-height: var\(--msui-row\)/);
+  });
+
+  it('a middle cut: its words whole for a reader and the tip, the count and their end drawn', () => {
+    const label = new State('1,204 atoms in chain A of model 1 of entry 7xyz');
+    const { host, dispose } = mount(() => (
+      <SelectionSummary count={new State(1204)} label={label} clear={() => {}} focus={() => {}} cut="middle" />
+    ));
+    const words = host.querySelector<HTMLElement>('[data-part="focus"]')!;
+    const cut = words.querySelector<HTMLElement>(`.${classes.text}`)!;
+    expect(cut.textContent).toBe(label.value);
+    // a part of the words' tip (their title says what a press does)
+    expect(cut.hasAttribute('data-tip-part')).toBe(true);
+    expect(words.hasAttribute('data-tip')).toBe(true);
+    dispose();
+  });
+
+  it('the selection bar draws it in its frame: one element, the summary and the bar', () => {
+    const { host, dispose } = mount(() => <SelectionBar count={new State(2)} clear={() => {}} />);
+    const bar = host.querySelector<HTMLElement>('[data-selection-bar]')!;
+    expect(bar.classList.contains(classes.summary)).toBe(true);
+    expect(bar.classList.contains(classes.bar)).toBe(true);
+    expect(bar.getAttribute('role')).toBe('toolbar');
+    dispose();
+  });
+});
