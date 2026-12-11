@@ -108,6 +108,9 @@ story's scenes, a recording's frames, a spin) is the app's.
   (`position`: "0.4 s / 2.0 s", `timedValue`: "1.2 s of 4.0 s"), never add a unit. Why: a unit is the app's (a minutes
   and seconds, a scaled unit); words stay the labels'. A durationless row's elapsed time and steps are not positions:
   `labels.elapsed`, `labels.stepCount`.
+- **Timeline rows' format as a state** (`format`, a `PositionFormat` or a state of one): the readout, the scrubber's
+  value text and the marks' names follow it, so a host switches the clock a row shows (a simulation's time, the frame it
+  is at) without rebuilding the row. A function given is a value, never followed as a getter.
 - **No clock** (`model` undefined: nothing loaded yet): one muted line, `labels.noClock`, in the row's place at its
   height, behind its leading icon; no control (not the host's `actions` either), since none can act. Why: a row that
   appears and vanishes moves what is under it; a row of dead controls says play is possible. `model` may be a state of
@@ -172,8 +175,8 @@ story's scenes, a recording's frames, a spin) is the app's.
 
 `_test/models.test.ts` (Node, fake timers: stepping, the three kinds, what is said, no timer while paused),
 `without-title.test.ts`, `playback.test.tsx` (jsdom: which rows show, presses and scrubs reach the model, axe),
-`timeline-clocks.test.tsx` (jsdom: a row's marks, their keys and focus), `bar-model.test.ts` (Node, fake timers: shown,
-the clip's button by state, steps and clips, no timer while idle), `playback-bar.test.tsx` (jsdom: groups in order,
-presses and scrubs, disabled with why, loop mark or toggle, layouts, frames, axe). Stories: UI › Playback (Stepper,
-Timeline, Durationless, StepCard, Deck); UI › Playback bar (Full, Compact, States, Frames, InStage, InStagePhone,
-Folded, NoAnimation, InCard).
+`timeline-clocks.test.tsx` (jsdom: a row's marks, their keys and focus, its format as a state), `bar-model.test.ts`
+(Node, fake timers: shown, the clip's button by state, steps and clips, no timer while idle), `playback-bar.test.tsx`
+(jsdom: groups in order, presses and scrubs, disabled with why, loop mark or toggle, layouts, frames, axe). Stories: UI
+› Playback (Stepper, Timeline, Durationless, StepCard, Deck); UI › Playback bar (Full, Compact, States, Frames, InStage,
+InStagePhone, Folded, NoAnimation, InCard).

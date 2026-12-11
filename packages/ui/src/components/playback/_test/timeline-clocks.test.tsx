@@ -10,10 +10,10 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
-import { Timeline, type TimelineMark } from '../timeline-model.js';
+import { Durationless, type PositionFormat, Timeline, type TimelineMark } from '../timeline-model.js';
 import { TimelineRow } from '../timeline-row.js';
 
-// A timed row for several clocks (playback §3, timeline rows): marks on the track.
+// A timed row for several clocks (playback §3, timeline rows): marks on the track, the format a state.
 
 let disposers: (() => void)[] = [];
 afterEach(() => {
@@ -118,5 +118,45 @@ describe('marks', () => {
     expect(buttons()).toHaveLength(0);
     expect(document.activeElement).toBe(el.querySelector('input[type=range]'));
     t.dispose();
+  });
+});
+
+describe('the format as a state', () => {
+  const seconds: PositionFormat = (p, unit) => (unit === 'seconds' ? `${p.toFixed(1)} s` : `#${p}`);
+  const steps: PositionFormat = (p, unit) => (unit === 'seconds' ? `step ${Math.round(p * 10)}` : `f${p}`);
+
+  it('is followed by the readout, the scrubber’s value text and the marks’ names', () => {
+    const t = new Timeline({ duration: 4 });
+    t.seek(2);
+    const format = new State<PositionFormat>(seconds);
+    const el = mount(() => <TimelineRow model={t} format={format} marks={[{ at: 1, label: 'Bound' }]} />);
+    const row = el.querySelector('[data-row]')!;
+    const input = el.querySelector('input')!;
+    const mark = el.querySelector('[aria-label=Marks] button')!;
+    expect(row.textContent).toContain('2.0 s / 4.0 s');
+    expect(input.getAttribute('aria-valuetext')).toBe('2.0 s of 4.0 s');
+    expect(mark.getAttribute('aria-label')).toBe('Bound, 1.0 s');
+    format.set(steps);
+    flush();
+    expect(row.textContent).toContain('step 20 / step 40');
+    expect(input.getAttribute('aria-valuetext')).toBe('step 20 of step 40');
+    expect(mark.getAttribute('aria-label')).toBe('Bound, step 10');
+    t.dispose();
+  });
+
+  it('on a counted and a durationless row too', () => {
+    const c = new Timeline({ count: 10 });
+    const d = new Durationless();
+    const format = new State<PositionFormat>(seconds);
+    const a = mount(() => <TimelineRow model={c} format={format} />);
+    const b = mount(() => <TimelineRow model={d} format={format} />);
+    expect(a.querySelector('[data-row]')!.textContent).toContain('#1 / #10');
+    format.set(steps);
+    flush();
+    expect(a.querySelector('[data-row]')!.textContent).toContain('f1 / f10');
+    // a durationless row's time is no position (its labels write it), but it follows the state without a fault
+    expect(b.querySelector('[role=progressbar]')).not.toBeNull();
+    c.dispose();
+    d.dispose();
   });
 });

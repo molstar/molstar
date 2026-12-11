@@ -44,8 +44,11 @@ export interface TimelineRowProps {
   /** Its leading icon (default shown); off where the host's row already has one in its slot (a tree row). */
   lead?: boolean;
   labels?: Partial<PlaybackLabels>;
-  /** How a position is written wherever the row shows or says one (default `formatPosition`: "1.2 s", the frame's number). */
-  format?: PositionFormat;
+  /**
+   * How a position is written wherever the row shows or says one (default `formatPosition`: "1.2 s", the frame's
+   * number); a state to switch it (the clock the readout shows), the row following it.
+   */
+  format?: PositionFormat | ReadonlyState<PositionFormat>;
   /** The host's own controls at the row's end, after the speed (a playback mode's menu, a periodic box's). */
   actions?: () => Child;
   /**
@@ -139,8 +142,9 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
   const at = (timed ? model.time : model.index) ?? new State(0);
   const length = (timed ? model.duration : model.count)!;
   const label = held(props.label, timed ? labels.timeline : labels.frames);
-  const position = derive([at, length], () => timelinePosition(model, labels, props.format));
-  const valueText = derive([at, length], () => timelineValueText(model, labels, props.format));
+  const format = formatOf(props.format);
+  const position = derive([at, length, format], () => timelinePosition(model, labels, format.value));
+  const valueText = derive([at, length, format], () => timelineValueText(model, labels, format.value));
   const max = derive(length, (n) => String(timed ? n : Math.max(0, n - 1)));
   const progress = derive([at, length], (a, n) => {
     const end = timed ? n : n - 1;
@@ -187,7 +191,7 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
           end={derive(length, (n) => (timed ? n : n - 1))}
           timed={timed}
           labels={labels}
-          format={props.format ?? formatPosition}
+          format={format}
           scrubber={scrubber}
         />
       </span>
@@ -241,8 +245,9 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel; timeline
   const labels = labelsOf(props.labels);
   const label = held(props.label, labels.durationless);
   const sources = [model.playing, model.elapsed ?? None, model.steps ?? None] as const;
-  const position = derive(sources, () => timelinePosition(model, labels, props.format));
-  const valueText = derive(sources, () => timelineValueText(model, labels, props.format));
+  const format = formatOf(props.format);
+  const position = derive([...sources, format], () => timelinePosition(model, labels, format.value));
+  const valueText = derive([...sources, format], () => timelineValueText(model, labels, format.value));
   return (
     <div
       class={classes.bar}
@@ -295,6 +300,11 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel; timeline
   );
 }
 
+/** The row's `format` as a state (a function is a value here, never a getter to follow). */
+function formatOf(format: TimelineRowProps['format']): ReadonlyState<PositionFormat> {
+  return isState(format) ? format : new State(format ?? formatPosition);
+}
+
 /** A speed choice, when the model has choices. */
 function Speed(props: { model: TimelineModel; labels: PlaybackLabels }) {
   const { model, labels } = props;
@@ -325,11 +335,10 @@ function Marks(props: {
   end: ReadonlyState<number>;
   timed: boolean;
   labels: PlaybackLabels;
-  format: PositionFormat;
+  format: ReadonlyState<PositionFormat>;
   scrubber: HTMLElement;
 }) {
   const { model, labels, end } = props;
-  const format = clamped(props.format);
   const shown = derive([props.marks, end], (marks, e) => marks.filter((m) => m.at >= 0 && m.at <= e));
   let group: HTMLElement | undefined;
   // Read before the list changes (this effect is the list's elder): the focused mark's place, given back after.
@@ -344,7 +353,8 @@ function Marks(props: {
     });
   });
   const place = (at: number) => derive(end, (e) => String(e > 0 ? at / e : 0));
-  const said = (at: number) => (props.timed ? format(at, 'seconds') : format(at + 1, 'frames'));
+  const said = (at: number, f: PositionFormat) =>
+    props.timed ? clamped(f)(at, 'seconds') : clamped(f)(at + 1, 'frames');
   return (
     <span
       class={classes.marks}
@@ -363,7 +373,7 @@ function Marks(props: {
             data-glyph={mark.glyph ?? 'tick'}
             style={{ '--msui-at': place(mark.at) }}
             data-tip={mark.label}
-            aria-label={labels.mark(mark.label, said(mark.at))}
+            aria-label={derive(props.format, (f) => labels.mark(mark.label, said(mark.at, f)))}
             disabled={!model.seek}
             onClick={() => model.seek?.(mark.at)}
           />
