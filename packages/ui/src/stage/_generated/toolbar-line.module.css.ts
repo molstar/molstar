@@ -75,6 +75,10 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
   flex: auto;
 }
 
+.msui-stage-toolbar-line-options[data-stretch]:has( > .msui-stage-toolbar-line-subject[hidden]) {
+  flex: 0 auto;
+}
+
 .msui-stage-toolbar-line-subject {
   --msui-button-height: calc(7 * var(--msui-unit));
   flex: auto;
@@ -88,6 +92,16 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
 
 .msui-stage-toolbar-line-summary {
   flex: 0 auto;
+}
+
+.msui-stage-toolbar-line-options > :is(.msui-stage-toolbar-line-subject, .msui-stage-toolbar-line-more):not([hidden]):has( ~ .msui-stage-toolbar-line-fields:not([hidden]) > :not([hidden])):after {
+  content: "";
+  width: 1px;
+  height: var(--msui-icon);
+  margin-inline: var(--msui-space-1);
+  background: var(--msui-line-strong);
+  flex: none;
+  align-self: center;
 }
 
 .msui-stage-toolbar-line-fields {
@@ -106,7 +120,7 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
   flex: none;
 }
 
-.msui-stage-toolbar-line-options .msui-stage-toolbar-line-more > * {
+.msui-stage-toolbar-line-options .msui-stage-toolbar-line-more > *, .msui-stage-toolbar-line-options .msui-stage-toolbar-line-more [role="group"] {
   box-shadow: none;
   background: none;
   padding: 0;

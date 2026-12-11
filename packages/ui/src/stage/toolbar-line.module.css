@@ -64,6 +64,11 @@
   flex: 1 1 auto;
 }
 
+/* Its icon form takes its button's width: the block stretches under the full form only (no empty block). */
+.options[data-stretch]:has(> .subject[hidden]) {
+  flex: 0 1 auto;
+}
+
 .subject {
   --msui-button-height: calc(7 * var(--msui-unit));
 
@@ -78,6 +83,17 @@
 
 .summary {
   flex: 0 1 auto;
+}
+
+/* The subject's end and the fields' start told apart in their one block: the toolbar's group rule between them. */
+.options > :is(.subject, .more):not([hidden]):has(~ .fields:not([hidden]) > :not([hidden]))::after {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: var(--msui-icon);
+  margin-inline: var(--msui-space-1);
+  background: var(--msui-line-strong);
 }
 
 /* The fields and their ⋯: laid out in the options' block as its own children. */
@@ -105,7 +121,8 @@
   flex: none;
 }
 
-.options .more > * {
+.options .more > *,
+.options .more [role="group"] {
   padding: 0;
   background: none;
   box-shadow: none;
