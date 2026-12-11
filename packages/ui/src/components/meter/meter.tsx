@@ -87,7 +87,10 @@ export function Meter(props: MeterProps) {
       <span class={classes.track} aria-hidden="true" data-tip={mark?.label}>
         <span class={classes.fill} style={derive(share, (s) => `inline-size: ${s * 100}%`)} />
         {mark ? (
-          <span class={classes.mark} style={`inset-inline-start: ${meterShare(mark.at, min, max) * 100}%`} />
+          <span
+            class={classes.mark}
+            style={`inset-inline-start: calc(${meterShare(mark.at, min, max)} * (100% - 1px))`}
+          />
         ) : undefined}
       </span>
       <span class={classes.value} aria-hidden="true">

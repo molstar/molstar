@@ -38,7 +38,7 @@
   background: var(--msui-accent);
 }
 
-/* A mark: a 1px tick through the track (the meter's `mark`). */
+/* A mark: a 1px tick through the track (the meter's `mark`), kept inside it: one at or past the end is its last pixel. */
 .mark {
   position: absolute;
   inset-block: 0;
@@ -54,7 +54,7 @@
   position: absolute;
   inset-block: 0;
   inline-size: var(--msui-unit);
-  background: var(--msui-bg);
+  background: var(--msui-surface-sunken);
 }
 
 .meter[data-over] .track::after {

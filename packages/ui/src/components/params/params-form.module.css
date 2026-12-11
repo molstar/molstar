@@ -557,7 +557,7 @@
   }
 }
 
-/* A row that wraps (params §2): a row whose control holds several fields (`data-wide`: a vector) keeps them beside its
+/* A row that wraps (params §2): a row whose control holds three number fields (`data-wide`: a vector) keeps them beside its
    label while the form is wide enough for both, else the control goes under its label, which is then whole (never cut
    before it wraps). The form is the container: a row is a subgrid of its columns, and a contained element is not one,
    so the width asked is the form's, at the least a vector's three fields need beside a half-width label column. */

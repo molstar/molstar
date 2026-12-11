@@ -62,9 +62,17 @@ describe('params form CSS: a row that wraps (params §2)', () => {
     expect(block).toMatch(new RegExp(`& > ${c('label')} \\{\\s*min-width: 0;\\s*max-width: none;`));
   });
 
-  it('the form stays side by side from 300 px: a vector’s fields keep 45 px each beside a half-width label column', () => {
+  it('the form is wide enough beside a half-width label column for the vector’s three fields, read from the rule', () => {
+    const wide = px('(width < 300px)');
+    const query = [...css.matchAll(/@container (\(width < \d+px\)) \{/g)]
+      .map((m) => m[1])
+      .find((q) => container(q).includes('[data-wide]'))!;
+    expect(px(query)).toBe(wide);
     const gap = 12;
-    const fields = 3;
-    expect((0.5 * 300 - gap - 2 * 4) / fields).toBeGreaterThanOrEqual(40);
+    const fieldGap = 4;
+    const field = (0.5 * px(query) - gap - 2 * fieldGap) / 3;
+    // side by side from the threshold: each field at least 40 px; stacked above the narrow form's own stack
+    expect(field).toBeGreaterThanOrEqual(40);
+    expect(px(query)).toBeGreaterThan(220);
   });
 });

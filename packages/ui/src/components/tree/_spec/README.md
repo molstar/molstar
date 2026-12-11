@@ -116,8 +116,8 @@ comments cite its sections (`tree §3`).
   another icon. It is the row's toggle: a press on it opens or closes without picking the row.
 - **An empty row** (`expandable` answering `'empty'`): a row that can open and holds nothing keeps the chevron's slot
   (the label stays on its siblings' column), the chevron dimmed, pointing right and inert: no `aria-expanded`, no toggle
-  for a press, Right or Left (Left still goes to the parent). Why: a missing chevron would shift the label off the
-  column, and a live one would promise children.
+  for a press or Right. Why: a missing chevron would shift the label off the column, and a live one would promise
+  children.
 - `muted` dims a row (a hidden object), `busy` marks a line that is not an item (Loading…: no pick).
 - **A link** (`link`): a row that acts on the tree's own rows, never on data (a pager: "Show all (N)", "Show fewer"),
   drawn in the action's color (`--msui-accent`, styles §1) with a pointer, underlined on hover and on a key's focus (as

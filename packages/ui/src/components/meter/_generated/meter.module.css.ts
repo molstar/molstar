@@ -59,7 +59,7 @@ defineStyles('components/meter/meter.module.css', `@layer msui.components {
 .msui-meter-meter[data-over] .msui-meter-track:after, .msui-meter-meter[data-under] .msui-meter-track:before {
   content: "";
   inline-size: var(--msui-unit);
-  background: var(--msui-bg);
+  background: var(--msui-surface-sunken);
   position: absolute;
   inset-block: 0;
 }

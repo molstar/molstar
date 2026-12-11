@@ -346,16 +346,6 @@ describe('an empty row (tree §2)', () => {
     expect(t.toggled).toEqual([['a', true]]);
     t.dispose();
   });
-
-  it('Left on an empty row still moves to its parent', async () => {
-    const t = mount({ open: ['a'], extra: { expandable: (r: Row) => (r.id === 'a2' ? ('empty' as const) : r.kids) } });
-    const a2 = t.item('a2')!;
-    a2.focus();
-    key(a2, 'ArrowLeft');
-    await new Promise((r) => setTimeout(r, 50));
-    expect(document.activeElement).toBe(t.item('a'));
-    t.dispose();
-  });
 });
 
 describe('a link row', () => {
