@@ -113,8 +113,18 @@ export const stageViews: readonly ShellViewDef[] = [
 ];
 
 /**
+ * A stage's slot insets in the shell: the content's clear rectangle less the stage's own chrome (its line would count
+ * twice): under `over` the docked parts and the panes beside the content, its port's bands and bottom covers.
+ */
+export const stageInsets = (shell: ShellModel) =>
+  derive(
+    [shell.contentInsets, shell.stageChrome],
+    (i, c): StageInsets => ({ ...i, top: (i.top ?? 0) - c.top, bottom: (i.bottom ?? 0) - c.bottom }),
+  );
+
+/**
  * The content on a stage: the stand-in scene its canvas, a toolbar line (Crop's, Table's and Chart's items, and the
- * over view's item at its end), a status, its chrome told to the shell (`onStageChrome`), its slots by its port's insets.
+ * over view's item at its end), a status, its chrome told to the shell (`onStageChrome`), its slots by `stageInsets`.
  */
 function StagedScene(props: { shell: ShellModel }) {
   const { shell } = props;
@@ -127,7 +137,7 @@ function StagedScene(props: { shell: ShellModel }) {
       canvas={<Scene shell={shell} />}
       toolbar={<ToolbarLine stage={model} view={view} />}
       status={<span data-stage-status="">Ready</span>}
-      insets={shell.panePort('content').insets}
+      insets={stageInsets(shell)}
       onStageChrome={(c) => shell.setStageChrome(c)}
     />
   );
