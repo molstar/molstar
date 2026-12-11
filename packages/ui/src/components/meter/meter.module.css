@@ -38,12 +38,16 @@
   background: var(--msui-accent);
 }
 
-/* A mark: a 1px tick through the track (the meter's `mark`), kept inside it: one at or past the end is its last pixel. */
+/* A mark: a 1px tick through the track (the meter's `mark`), kept inside it: one at or past the end is its last pixel.
+   A 1px gap of the surface each side of it: it reads on the fill as on the empty track. */
 .mark {
   position: absolute;
   inset-block: 0;
   inline-size: 1px;
   background: var(--msui-text);
+  box-shadow:
+    1px 0 0 var(--msui-surface-raised),
+    -1px 0 0 var(--msui-surface-raised);
 }
 
 /* Past its bounds (`data-over`, `data-under`): a notch cut into the end it went past, so a full bar never reads as an

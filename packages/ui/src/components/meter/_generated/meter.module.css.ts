@@ -52,6 +52,8 @@ defineStyles('components/meter/meter.module.css', `@layer msui.components {
 .msui-meter-mark {
   background: var(--msui-text);
   inline-size: 1px;
+  box-shadow: 1px 0 0 var(--msui-surface-raised),
+    -1px 0 0 var(--msui-surface-raised);
   position: absolute;
   inset-block: 0;
 }
