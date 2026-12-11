@@ -262,6 +262,12 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   then Clear, and its ⋯. Cleared with the focus in it, the focus goes to the line's first button. `lineSubject` is a
   module of its own (`toolbar-line-subject.tsx`): an app whose line has a subject composes it, a line without one loads
   none of it. Why one part: the bar and the line say a selection one way.
+- **Compact keeps four** (`StageModel.compact`, fit `compact`): the items kept (`keep: 'compact'`, the default of the
+  activity and the subject) stay in their last form on the line (the activity narrow, the subject's icon with its ⋯),
+  with the active tool alone of the tools, and the rest goes to the view's one menu (the tools as a choice, in their
+  sections, then the options, then the view's rows); with neither activity nor subject kept, the line is one menu whose
+  face is the active tool's icon, as without kept items. A focus on a tool it hides goes to the active one. Why: a
+  narrow stage keeps what the person is doing and what it acts on, one press from the rest.
 - **Measured once a write or a resize, never per frame** (`ToolbarLineModel`): the free width (the line's own plus its
   edges, by one `ResizeObserver`, or the app's `width`: the shell's rectangle) and the chip's width (measured as it
   resizes); the fields' widths are declared. A pointer frame over the stage allocates nothing and refits nothing

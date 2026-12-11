@@ -271,10 +271,19 @@ function showFit(line: HTMLElement, shown: ReadonlySet<FitPart>): void {
     part.hidden = !on;
     part.inert = !on;
   }
-  // a focus in a part that went, or on a button its toolbar hid (compact keeps the active tool alone)
+  handOff(line, from);
+  // a button its toolbar hides in the same change (compact keeps the active tool alone) is hidden after this write
+  if (from && !from.closest('[hidden]'))
+    queueMicrotask(() => from.ownerDocument.activeElement === from && handOff(line, from));
+}
+
+/**
+ * A focus in a part that went, or on a button its toolbar hid, to what replaces it: the one menu's to the tools;
+ * another's to its segment's other part (the View menu for the view's buttons, the activity's or the subject's other
+ * form), else the one menu, the View menu, the tools.
+ */
+function handOff(line: HTMLElement, from: Element | null): void {
   if (!from?.closest('[hidden]')) return;
-  // what replaces it: the one menu's, the tools; another's, its segment's other part (the View menu for the view's
-  // buttons, the activity's or the subject's other form), else the one menu, the View menu, the tools
   const tools = line.querySelector('[data-line-segment="tools"]');
   const order =
     from.closest<HTMLElement>('[data-fit-part]')?.dataset.fitPart === 'one'

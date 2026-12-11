@@ -349,3 +349,74 @@ describe('the subject', () => {
     expect(document.activeElement).toBe(named(slot.querySelector('[data-line-segment="tools"]')!, 'Select'));
   });
 });
+
+describe('compact keeps four', () => {
+  const setup = () => {
+    const tool = new State<string | undefined>('measure');
+    const { activity } = measuring();
+    const { subject } = selected(40_000);
+    const view = mountLine({
+      tools: groups,
+      tool,
+      onTool: (id) => tool.set(id),
+      activity,
+      subject,
+      options: [{ id: 'f', width: 80, view: () => <span>F</span>, row: () => ({ id: 'f', label: 'Field F' }) }],
+      view: [{ id: 'grid', icon: 'layout-grid', title: 'Grid', run: () => {} }],
+    });
+    return { ...view, tool };
+  };
+  const shownButtons = (root: Element) =>
+    [...root.querySelectorAll<HTMLElement>('button')].filter((b) => !b.closest('[hidden]'));
+
+  it('the active tool, the activity narrow, the subject’s icon with its ⋯; the rest in the View menu', () => {
+    const { slot, model, line } = setup();
+    const tools = slot.querySelector('[data-line-segment="tools"] [role="toolbar"]')!;
+    const segmentButtons = (name: string) =>
+      shownButtons(slot.querySelector(`[data-line-segment="${name}"]`)!).map(
+        (b) => b.getAttribute('aria-label') ?? b.dataset.tip,
+      );
+    model.setSize(400, 300);
+    flush();
+    expect(line()!.dataset.fit).toBe('compact');
+    expect(shownButtons(tools).map((b) => b.getAttribute('aria-label'))).toEqual(['Measure']);
+    expect(segmentButtons('activity')).toEqual(['Undo the last point', 'Done']);
+    expect(segmentButtons('options')).toEqual([
+      '40K, 40,000 items in the archive of folder B',
+      'More for the selection',
+    ]);
+    expect(segmentButtons('view')).toEqual(['View']);
+    expect((slot.querySelector('[data-line-segment="one"]') as HTMLElement).hidden).toBe(true);
+    press(named(slot.querySelector('[data-line-segment="view"]')!, 'View')!);
+    expect(menuText()).toEqual(['[Pick]', 'Select', '[Draw]', 'Pen', 'Shape', 'Measure', 'Field F', 'Grid']);
+  });
+
+  it('wide again, every item back in its own form', () => {
+    const { slot, model, line } = setup();
+    model.setSize(400, 300);
+    flush();
+    model.setSize(1400, 600);
+    flush();
+    expect(line()!.dataset.fit).not.toBe('compact');
+    expect(shownButtons(slot.querySelector('[data-line-segment="tools"]')!)).toHaveLength(4);
+    expect((slot.querySelector('[data-fit-part="activity-full"]') as HTMLElement).hidden).toBe(false);
+  });
+
+  it('a focus on a tool it does not keep goes to the active one', async () => {
+    const { slot, model } = setup();
+    named(slot.querySelector('[data-line-segment="tools"]')!, 'Pen')!.focus();
+    model.setSize(400, 300);
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(named(slot.querySelector('[data-line-segment="tools"]')!, 'Measure'));
+  });
+
+  it('with neither an activity nor a subject: one menu, as without kept items', () => {
+    const { slot, model, line } = mountLine({ tools: groups, tool: new State<string | undefined>('pen') });
+    model.setSize(400, 300);
+    flush();
+    expect(line()!.dataset.fit).toBe('one-menu');
+    expect((slot.querySelector('[data-line-segment="tools"]') as HTMLElement).hidden).toBe(true);
+    expect((slot.querySelector('[data-line-segment="one"]') as HTMLElement).hidden).toBe(false);
+  });
+});
