@@ -8,7 +8,7 @@
 
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { IconRef } from '../components/icon/icon.js';
-import { Toolbar, type ToolbarItem, type ToolbarMenuRow } from '../components/toolbar/toolbar.js';
+import { Toolbar, type ToolbarGroup, type ToolbarItem, type ToolbarMenuRow } from '../components/toolbar/toolbar.js';
 import {
   bind,
   type Child,
@@ -22,7 +22,8 @@ import {
   Show,
   setAttr,
 } from '../dom/index.js';
-import { measureText } from '../styles/measure.js';
+import { type Items, itemsOf } from '../contribution-list.js';
+import { forgetFonts, measureText } from '../styles/measure.js';
 import { classes } from './_generated/toolbar-line.module.css.js';
 import { ToolChip, type ToolChipProps } from './stage.js';
 import type { StageModel } from './stage-model.js';
@@ -118,27 +119,6 @@ export interface LineSubjectPart {
   icon(): Child;
 }
 
-/**
- * A contribution point's list (stage §3.2, Contributions that come and go): each `register` adds its items, in order,
- * and returns its undo, which takes them away again; the point reads them as one reactive list (`items`). A module not
- * loaded registers nothing, and its point draws nothing of it.
- */
-export class Contributions<T> {
-  readonly #list = new State<readonly T[]>([]);
-  /** Every registration's items, in the order registered. */
-  readonly items: ReadonlyState<readonly T[]> = this.#list;
-
-  register(...items: T[]): () => void {
-    this.#list.set([...this.#list.value, ...items]);
-    let done = false;
-    return () => {
-      if (done) return;
-      done = true;
-      this.#list.set(this.#list.value.filter((x) => !items.includes(x)));
-    };
-  }
-}
-
 /** The line's own text (English by default, `DefaultToolbarLineLabels`). */
 export interface ToolbarLineLabels {
   /** The tool group's accessible name. */
@@ -163,9 +143,6 @@ export const DefaultToolbarLineLabels: ToolbarLineLabels = {
   menu: 'Tools and options',
   activity: 'Activity',
 };
-
-/** A point's items: a list, a reactive list, or a `Contributions`' registrations. */
-export type Items<T> = readonly T[] | ReadonlyState<readonly T[]> | Contributions<T>;
 
 export interface ToolbarLineProps {
   /** The stage it sits on (its `compact`). */
@@ -205,15 +182,6 @@ export interface ToolbarLineProps {
   width?: ReadonlyState<number>;
   labels?: Partial<ToolbarLineLabels>;
 }
-
-const stateOf = <T,>(v: Items<T> | undefined): ReadonlyState<readonly T[]> =>
-  v === undefined
-    ? new State<readonly T[]>([])
-    : v instanceof Contributions
-      ? v.items
-      : isState(v)
-        ? (v as ReadonlyState<readonly T[]>)
-        : new State(v as readonly T[]);
 
 const stateOr = <T,>(v: T | ReadonlyState<T> | undefined, fallback: T): ReadonlyState<T> =>
   isState(v) ? (v as ReadonlyState<T>) : new State((v as T | undefined) ?? fallback);
@@ -304,26 +272,32 @@ function focusFirst(at: Element): boolean {
   return !!target;
 }
 
+/** The buttons a part shows, in order. */
+const shownButtons = (at: Element) => [...at.querySelectorAll('button')].filter((b) => !b.closest('[hidden]'));
+
 /**
- * A part that goes with the focus in it (the activity as it ends, the subject as the selection empties) hands it to the
- * line's first button (the tools, else what shows first), never to the page's body.
+ * A focused button that leaves the line (its item unregistered, the activity ended, the subject cleared) hands the focus
+ * to its neighbour in its segment (the button now at its place, else the one before it), else the line's first button:
+ * never to the page's body. Checked after each change of the line's items. Returns that check.
  */
-function handBack(part: HTMLElement, line: () => HTMLElement | undefined): void {
-  let had = false;
-  on(part, 'focusin', () => {
-    had = true;
+function keepFocus(line: HTMLElement): () => void {
+  let held: { el: Element; seg: Element | null; at: number } | undefined;
+  on(line, 'focusin', (e: FocusEvent) => {
+    const el = e.target as Element;
+    const seg = el.closest('[data-line-segment]');
+    held = { el, seg, at: seg ? shownButtons(seg).indexOf(el as HTMLButtonElement) : 0 };
   });
-  on<FocusEvent>(part, 'focusout', (e) => {
-    if (e.relatedTarget) had = part.contains(e.relatedTarget as Node);
+  on(line, 'focusout', (e: FocusEvent) => {
+    if (e.relatedTarget && !line.contains(e.relatedTarget as Node)) held = undefined;
   });
-  onCleanup(() => {
-    const el = line();
-    if (!had || !el) return;
+  return () =>
     queueMicrotask(() => {
-      const now = el.ownerDocument.activeElement;
-      if (el.isConnected && (!now || now === el.ownerDocument.body)) focusFirst(el);
+      const h = held;
+      const now = line.ownerDocument.activeElement;
+      if (!h || h.el.isConnected || !line.isConnected || (now && now !== line.ownerDocument.body)) return;
+      const near = h.seg?.isConnected ? shownButtons(h.seg) : [];
+      (near[Math.min(h.at, near.length - 1)] ?? shownButtons(line)[0])?.focus();
     });
-  });
 }
 
 /** The one menu's face while no tool is on. */
@@ -347,8 +321,8 @@ const ViewForms: readonly LineForm[] = ['full', 'icon', 'menu'];
 const MenuOnly: readonly LineForm[] = ['menu'];
 
 /** A button's width (px) on the line: square, its caption's words beside the icon (measured, `measureText`). */
-export const buttonWidth = (caption: string | undefined) =>
-  LineSizes.button + (caption ? measureText(caption, 'xs') + 2 * LineSizes.fieldGap : 0);
+export const lineButtonWidth = (caption: string | undefined, at?: Element) =>
+  LineSizes.button + (caption ? measureText(caption, 'xs', at) + 2 * LineSizes.fieldGap : 0);
 const captionOf = (item: ToolbarItem) => (isState(item.caption) ? item.caption.value : item.caption);
 /** An item's form now (none for an item the plan does not hold). */
 const formOf = (l: LineLayout, p: LinePlan, i: number) => (i < 0 ? undefined : p.items[i]?.forms[l.steps[i]]);
@@ -356,7 +330,22 @@ const onLine = (l: LineLayout, p: LinePlan, i: number) => {
   const f = formOf(l, p, i);
   return f !== undefined && f !== 'menu';
 };
-const ids = (items: readonly { readonly id: string }[]) => items.map((x) => x.id).join();
+/**
+ * A toolbar's blocks, one an item (stage §3.2, Contributions that come and go), each made once for its item and kept
+ * while the item is in the list: an item that stays keeps its button (and the focus on it) as others come and go. The
+ * first block of a group carries its name, and only it draws the separator before it (the line's styles).
+ */
+function itemBlocks<T extends { readonly id: string }>(make: (item: T) => ToolbarItem) {
+  const kept = new WeakMap<T, ToolbarGroup>();
+  return (list: readonly T[], label?: string): ToolbarGroup[] =>
+    list.map((item, i) => {
+      const name = i === 0 ? label : undefined;
+      let block = kept.get(item);
+      if (!block || block.label !== name)
+        kept.set(item, (block = { id: item.id, items: [make(item)], ...(name ? { label: name } : {}) }));
+      return block;
+    });
+}
 
 /**
  * The toolbar line (stage §3.2), for a stage's `toolbar` slot: the chip, the tools (in groups), the activity, the
@@ -370,16 +359,16 @@ const ids = (items: readonly { readonly id: string }[]) => items.map((x) => x.id
  */
 export function ToolbarLine(props: ToolbarLineProps) {
   const labels = { ...DefaultToolbarLineLabels, ...props.labels };
-  const entries = stateOf(props.tools);
-  const options = stateOf(props.options);
-  const view = stateOf(props.view);
-  const extraRows = stateOf(props.viewRows);
+  const entries = itemsOf(props.tools);
+  const options = itemsOf(props.options);
+  const view = itemsOf(props.view);
+  const extraRows = itemsOf(props.viewRows);
   const active = props.tool ?? new State<string | undefined>(undefined);
   const chipOn = props.chip ? derive(props.chip.tool, (t) => t !== undefined) : new State(false);
   const activity = props.activity;
-  const activityItems = stateOf(activity?.items);
+  const activityItems = itemsOf(activity?.items);
   const activityNarrow = activity?.narrow
-    ? stateOf(activity.narrow)
+    ? itemsOf(activity.narrow)
     : derive(activityItems, (list) => list.map(({ caption, captionWhole, ...icon }) => icon as ToolbarItem));
   const activityOn = activity ? activity.when : new State(false);
   const subject = props.subject;
@@ -391,6 +380,10 @@ export function ToolbarLine(props: ToolbarLineProps) {
     ...(props.idleHideMs === undefined ? {} : { idleHideMs: props.idleHideMs }),
   });
   onCleanup(() => model.dispose());
+
+  // The line once in the page: its theme's fonts measure its words (`measureText` at it)
+  let lineEl: HTMLElement | undefined;
+  const mounted = new State(false);
 
   // The tools in groups: a run of loose tools is a group of its own under the tools' name.
   const groups = derive(entries, (list) => {
@@ -412,21 +405,24 @@ export function ToolbarLine(props: ToolbarLineProps) {
   // The items in the line's order, written to the model as they change (a layout write); the widths the fit cannot be
   // told are measured here once (`measureText`), never read from the page
   const plan = derive(
-    [groups, activityOn, activityItems, activityNarrow, subjectOn, subjectWidths, options, view, extraRows],
+    [groups, activityOn, activityItems, activityNarrow, subjectOn, subjectWidths, options, view, extraRows, mounted],
     (gs, aOn, aItems, aNarrow, sOn, sWidths, opts, viewItems, rows): LinePlan => {
       const s = LineSizes;
+      // a layout write: its theme's fonts read again (a theme switch), once
+      const at = lineEl;
+      forgetFonts(at);
       const items: LineItem[] = [];
-      const at = { tools: -1, activity: -1, subject: -1, fields: 0, view: 0 };
+      const starts = { tools: -1, activity: -1, subject: -1, fields: 0, view: 0 };
       const count = gs.reduce((c, g) => c + g.tools.length, 0);
       if (count > 0) {
-        at.tools = items.length;
+        starts.tools = items.length;
         const width = count * s.button + (gs.length - 1) * s.separator;
         const priority = props.toolsPriority ?? LinePriority.tools;
         items.push({ segment: 'tools', priority, forms: ToolForms, widths: [width, 0] });
       }
       if (activity && aOn) {
-        at.activity = items.length;
-        const full = aItems.reduce((w, it) => w + buttonWidth(captionOf(it)), 0);
+        starts.activity = items.length;
+        const full = aItems.reduce((w, it) => w + lineButtonWidth(captionOf(it), at), 0);
         items.push({
           segment: 'activity',
           priority: activity.priority ?? LinePriority.activity,
@@ -436,25 +432,28 @@ export function ToolbarLine(props: ToolbarLineProps) {
         });
       }
       if (subject && sOn) {
-        at.subject = items.length;
+        starts.subject = items.length;
         const { priority, keep } = subject;
         items.push({ segment: 'subject', priority, forms: SubjectForms, widths: sWidths, keep });
       }
-      at.fields = items.length;
+      starts.fields = items.length;
       for (const o of opts) {
         const forms = o.forms ?? FieldForms;
         const priority = o.priority ?? LinePriority.option;
         items.push({ segment: 'option', priority, forms, widths: forms.map((f) => (f === 'menu' ? 0 : o.width)) });
       }
-      at.view = items.length;
+      starts.view = items.length;
       for (const v of viewItems) {
         const forms = v.forms ?? ViewForms;
-        const full = buttonWidth(captionOf(v));
+        const full = lineButtonWidth(captionOf(v), at);
         const widths = forms.map((f) => (f === 'menu' ? 0 : f === 'full' ? full : s.button));
-        items.push({ segment: 'view', priority: v.priority ?? LinePriority.view, forms, widths });
+        // without a priority of its own, `viewMenuBelow` sends it to the View menu, as the line was built
+        const own = v.priority;
+        items.push({ segment: 'view', priority: own ?? LinePriority.view, forms, widths, byWidth: own === undefined });
       }
-      if (rows.length > 0) items.push({ segment: 'view', priority: LinePriority.view, forms: MenuOnly, widths: [0] });
-      return { items, ...at };
+      if (rows.length > 0)
+        items.push({ segment: 'view', priority: LinePriority.view, forms: MenuOnly, widths: [0], byWidth: true });
+      return { items, ...starts };
     },
   );
   effect(plan, (p) => model.setItems(p.items));
@@ -478,7 +477,8 @@ export function ToolbarLine(props: ToolbarLineProps) {
         if (onLine(l, p, i)) buttons = true;
         else menu = true;
       }
-      if (buttons && !one && !compact) parts.add('view-buttons');
+      // a view item that outlasts the tools stays on the line beside the one menu
+      if (buttons && !compact) parts.add('view-buttons');
       if (menu && !one) parts.add('view-menu');
       const activityForm = formOf(l, p, p.activity);
       if (activityForm) parts.add(activityForm === 'full' ? 'activity-full' : 'activity-narrow');
@@ -566,7 +566,7 @@ export function ToolbarLine(props: ToolbarLineProps) {
       viewMenuRows.set(
         compactKept.value ? [...toolRows(), ...optionRows(true), ...viewRows(anchor, true)] : viewRows(anchor, false),
       );
-    else if (segment === 'one') oneRows.set([...toolRows(), ...optionRows(false), ...viewRows(anchor, true)]);
+    else if (segment === 'one') oneRows.set([...toolRows(), ...optionRows(false), ...viewRows(anchor, false)]);
   };
 
   const oneFace = derive([active, tools], (a, list) => {
@@ -614,27 +614,31 @@ export function ToolbarLine(props: ToolbarLineProps) {
     menu: moreRows,
   };
   // each view button shows while its item is on the line, its caption while in its full form
-  const viewItems = derive(view, (list) =>
-    list.map((item, i): ToolbarItem => {
-      const form = derive([layout, plan], (l, p) => formOf(l, p, p.view + i));
-      const caption = item.caption;
-      return {
-        ...item,
-        visible: derive([form, stateOr(item.visible, true)], (f, v) => v && f !== 'menu'),
-        ...(caption === undefined
-          ? {}
-          : { caption: derive([form, stateOr(caption, '')], (f, c) => (f === 'full' ? c : '')) }),
-      };
-    }),
-  );
+  // each view button shows while its item is on the line, its caption while in its full form (by its id: its index
+  // follows it as others come and go)
+  const viewBlocks = itemBlocks((item: ToolbarLineViewItem): ToolbarItem => {
+    const form = derive([layout, plan, view], (l, p, v) => formOf(l, p, p.view + v.findIndex((x) => x.id === item.id)));
+    const caption = item.caption;
+    return {
+      ...item,
+      visible: derive([form, stateOr(item.visible, true)], (f, v) => v && f !== 'menu'),
+      ...(caption === undefined
+        ? {}
+        : { caption: derive([form, stateOr(caption, '')], (f, c) => (f === 'full' ? c : '')) }),
+    };
+  });
+  const toolBlocks = itemBlocks(toolItem);
   const activityToolbar = (items: ReadonlyState<readonly ToolbarItem[]>) => (
     <Toolbar
-      groups={derive(items, (list) => [{ id: ids(list), items: list }])}
+      groups={derive(
+        items,
+        itemBlocks((item: ToolbarItem) => item),
+      )}
+      grouping="separators"
       elevated
       aria-label={activity?.label ?? labels.activity}
     />
   );
-  let lineEl: HTMLElement | undefined;
   const segments = [
     <Show when={derive(tools, (t) => t.length > 0)}>
       {() => (
@@ -646,10 +650,7 @@ export function ToolbarLine(props: ToolbarLineProps) {
           inert={hide('tools')}
         >
           <Toolbar
-            // keyed by their tools: a group whose tools change is drawn again
-            groups={derive(groups, (gs) =>
-              gs.map((g) => ({ id: `${g.id}\u0000${ids(g.tools)}`, label: g.label, items: g.tools.map(toolItem) })),
-            )}
+            groups={derive(groups, (gs) => gs.flatMap((g) => toolBlocks(g.tools, g.label)))}
             grouping="separators"
             elevated
             aria-label={labels.tools}
@@ -666,7 +667,6 @@ export function ToolbarLine(props: ToolbarLineProps) {
               {part('activity-narrow', classes.viewPart, activityToolbar(activityNarrow))}
             </div>
           ) as HTMLElement;
-          handBack(seg, () => lineEl);
           return seg;
         }}
       </Show>
@@ -699,7 +699,6 @@ export function ToolbarLine(props: ToolbarLineProps) {
                   </div>,
                   part('subject-icon', classes.more, subject.icon()),
                 ] as HTMLElement[];
-                for (const p of parts) handBack(p, () => lineEl);
                 return parts;
               }}
             </Show>
@@ -727,7 +726,7 @@ export function ToolbarLine(props: ToolbarLineProps) {
     <Show
       when={derive(
         [view, extraRows, compactKept, tools, options],
-        (v, r, k, t, o) => v.length > 0 || r.length > 0 || (k && (t.length > 1 || o.length > 0)),
+        (v, r, k, t, o) => v.length > 0 || r.length > 0 || (k && (t.length > 0 || o.length > 0)),
       )}
     >
       {() => (
@@ -736,7 +735,8 @@ export function ToolbarLine(props: ToolbarLineProps) {
             'view-buttons',
             classes.viewPart,
             <Toolbar
-              groups={derive(viewItems, (items) => [{ id: ids(items), label: labels.view, items }])}
+              groups={derive(view, (items) => viewBlocks(items, labels.view))}
+              grouping="separators"
               elevated
               aria-label={labels.view}
             />,
@@ -784,9 +784,12 @@ export function ToolbarLine(props: ToolbarLineProps) {
           </div>
         ) as HTMLElement;
         lineEl = line;
+        mounted.set(true);
         onCleanup(() => {
           lineEl = undefined;
+          mounted.set(false);
         });
+        effect(plan, keepFocus(line));
         // the parts drawn as they were built (their `hidden` above), then each fit in one write
         let first = true;
         bind(fit, (f) => setAttr(line, 'data-fit', f));

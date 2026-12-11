@@ -37,6 +37,11 @@ export interface LineItem {
   readonly widths: readonly number[];
   /** Kept on the line under compact, in its last form that is not `menu`. */
   readonly keep?: boolean;
+  /**
+   * A view item without a priority of its own: in its menu below `viewMenuBelow` of free width, as the line was built.
+   * An item with its own priority is placed by the fit alone.
+   */
+  readonly byWidth?: boolean;
 }
 
 /** The items' default priorities (stage §3.2, Items yield by priority): the line's order without priorities. */
@@ -99,7 +104,13 @@ export function plainItems(tools: number, options: readonly number[], view: numb
   for (const w of options)
     items.push({ segment: 'option', priority: LinePriority.option, forms: FieldForms, widths: [w, 0] });
   for (let i = 0; i < view; i++)
-    items.push({ segment: 'view', priority: LinePriority.view, forms: ViewForms, widths: [s.button, s.button, 0] });
+    items.push({
+      segment: 'view',
+      priority: LinePriority.view,
+      forms: ViewForms,
+      widths: [s.button, s.button, 0],
+      byWidth: true,
+    });
   return items;
 }
 
@@ -167,8 +178,8 @@ function lineWidth(items: readonly LineItem[], steps: readonly number[], chip: n
 }
 
 /**
- * The line's fit (stage §3.2, Items yield by priority), pure: each item starts in its first form (a view item in its
- * menu below `viewMenuBelow` of free width); while the line does not fit, the item with the lowest priority that has a
+ * The line's fit (stage §3.2, Items yield by priority), pure: each item starts in its first form (a view item without
+ * a priority of its own, `byWidth`, in its menu below `viewMenuBelow` of free width); while the line does not fit, the item with the lowest priority that has a
  * next form takes it, ties to the later item; a line that still does not fit is one menu. The chip never yields. The
  * fit names the result: `one-menu` once the tools are folded, `view-menu` while some of the view is in its menu.
  * Compact: the items kept (`keep`) in their last form on the line, the tools' active one, the rest in the view's menu
@@ -196,8 +207,7 @@ export function lineFit(w: LineWidths, out?: LineLayout): LineLayout {
     return o;
   }
   if (w.free > 0) {
-    if (w.free < w.viewMenuBelow)
-      for (let i = 0; i < n; i++) if (items[i].segment === 'view') steps[i] = last(items[i]);
+    if (w.free < w.viewMenuBelow) for (let i = 0; i < n; i++) if (items[i].byWidth) steps[i] = last(items[i]);
     const line = w.free - 2 * LineSizes.edge;
     let fits = false;
     for (;;) {
@@ -218,8 +228,10 @@ export function lineFit(w: LineWidths, out?: LineLayout): LineLayout {
       return o;
     }
   }
-  // below `viewMenuBelow` the view is in its menu: so named with no view item too
-  o.fit = w.free > 0 && w.free < w.viewMenuBelow ? 'view-menu' : 'full';
+  // below `viewMenuBelow` a view of items without priorities is in its menu: so named with no view item too
+  let below = w.free > 0 && w.free < w.viewMenuBelow;
+  for (let i = 0; i < n && below; i++) if (items[i].segment === 'view' && !items[i].byWidth) below = false;
+  o.fit = below ? 'view-menu' : 'full';
   for (let i = 0; i < n; i++) {
     const it = items[i];
     const menu = it.forms[steps[i]] === 'menu';

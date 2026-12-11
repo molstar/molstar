@@ -138,3 +138,11 @@
 .more[hidden] {
   display: none;
 }
+
+/* A toolbar of the line draws a block per item (kept as others come and go); a separator only before a group's first,
+   the one with a name (`aria-label`): over the toolbar's rule for its separators. */
+.line
+  [role="toolbar"][aria-orientation][data-grouping="separators"][data-elevated]
+  > [role="group"]:not([aria-label])::before {
+  content: none;
+}

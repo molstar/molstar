@@ -8,10 +8,10 @@
  */
 
 import { State } from '@molstar/core/reactive';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CutSlack, CutText, cutMiddle } from '../../components/cut-text/cut-text.js';
-import { flush, render } from '../../dom/index.js';
-import { measureText } from '../measure.js';
+import { DomHost, flush, render } from '../../dom/index.js';
+import { forgetFonts, measureText, useMeasureContext } from '../measure.js';
 
 // Cut text (styles §10, A middle cut), headless: measured by the per-size average advance (no canvas in jsdom).
 
@@ -79,5 +79,91 @@ describe('CutText', () => {
     expect(el.hasAttribute('data-tip-overflow')).toBe(false);
     expect(el.hasAttribute('data-cut')).toBe(false);
     dispose();
+  });
+});
+
+describe('measured where it is drawn, cut once a settled width', () => {
+  /** A context counting what it measures (a character 10 px) and with what font. */
+  function counting() {
+    const seen: { text: string; font: string }[] = [];
+    const ctx = {
+      font: '',
+      measureText(text: string) {
+        seen.push({ text, font: ctx.font });
+        return { width: 10 * [...text].length } as TextMetrics;
+      },
+    };
+    return { seen, restore: useMeasureContext(ctx) };
+  }
+
+  it('its theme root’s type tokens, read again once forgotten (a layout write)', () => {
+    const { seen, restore } = counting();
+    const theme = document.createElement('div');
+    theme.setAttribute('data-msui-theme', 'light');
+    theme.style.setProperty('--msui-text-sm', '13px');
+    theme.style.setProperty('--msui-font-sans', 'Face');
+    const inside = document.createElement('span');
+    theme.append(inside);
+    document.body.append(theme);
+    measureText('a', 'sm', inside);
+    expect(seen.at(-1)!.font).toBe('13px Face');
+    theme.style.setProperty('--msui-text-sm', '15px');
+    measureText('b', 'sm', inside);
+    expect(seen.at(-1)!.font).toBe('13px Face');
+    forgetFonts(inside);
+    measureText('c', 'sm', inside);
+    expect(seen.at(-1)!.font).toBe('15px Face');
+    restore();
+  });
+
+  it('a resize frame cuts once; the same width again, or one within the slack, cuts nothing', () => {
+    const { seen, restore } = counting();
+    let tick: ((t: number) => void) | undefined;
+    vi.spyOn(DomHost, 'requestAnimationFrame').mockImplementation((f) => {
+      tick = f;
+    });
+    const frame = () => {
+      const f = tick;
+      tick = undefined;
+      f?.(0);
+      flush();
+    };
+    let observed: ResizeObserverCallback | undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(fn: ResizeObserverCallback) {
+          observed = fn;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const resize = (width: number) =>
+      observed!([{ contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(() => <CutText text={Name} cut="middle" />, host);
+    flush();
+    const el = host.firstElementChild as HTMLElement;
+    // a drag's frame: three resizes, one cut at the last width
+    resize(300);
+    resize(200);
+    resize(130);
+    expect(seen).toHaveLength(0);
+    frame();
+    const once = seen.length;
+    expect(once).toBeGreaterThan(1);
+    expect(el.dataset.cut).toBe('1,204 … 7xyz');
+    resize(130);
+    frame();
+    resize(130.5);
+    frame();
+    expect(seen).toHaveLength(once);
+    resize(160);
+    frame();
+    expect(seen.length).toBeGreaterThan(once);
+    dispose();
+    restore();
   });
 });

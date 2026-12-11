@@ -7,9 +7,18 @@
  */
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import { type MaybeReactive, observeResize, setAttr, setText, watch } from '../../dom/index.js';
+import {
+  cancelFrameCallback,
+  type MaybeReactive,
+  observeResize,
+  onCleanup,
+  requestFrameCallback,
+  setAttr,
+  setText,
+  watch,
+} from '../../dom/index.js';
 import { held } from '../../state.js';
-import { measureText, type TextToken } from '../../styles/measure.js';
+import { measureText, measureTextOnce, type TypeSize } from '../../styles/measure.js';
 import { classes } from './_generated/cut-text.module.css.js';
 
 /** The room (px) a middle cut leaves unused: the measure and the browser's drawing may differ by a pixel or so. */
@@ -18,25 +27,27 @@ export const CutSlack = 2;
 /**
  * `text` cut in its middle to fit `width` px at a type size (styles §10, A middle cut): the longest head and tail that
  * fit around "…" (measured, `measureText`), the head kept whole up to `keep` characters before the tail takes any, then
- * the two in turn; the text whole when it fits. Characters are code points (a pair is never split).
+ * the two in turn; the text whole when it fits. Characters are code points (a pair is never split). Measured in the
+ * theme `at` sits in.
  */
-export function cutMiddle(text: string, width: number, token: TextToken = 'sm', keep = 0): string {
+export function cutMiddle(text: string, width: number, size: TypeSize = 'sm', keep = 0, at?: Element): string {
   const room = width - CutSlack;
-  if (measureText(text, token) <= room) return text;
+  if (measureText(text, size, at) <= room) return text;
   const chars = [...text];
-  const at = (n: number) => {
+  const cut = (n: number) => {
     const head = Math.max(Math.ceil(n / 2), Math.min(keep, n));
     return `${chars.slice(0, head).join('')}…${chars.slice(chars.length - (n - head)).join('')}`;
   };
-  // the most characters kept whose cut fits: its width grows with them (the head and the tail never shrink)
+  // the most characters kept whose cut fits: its width grows with them (the head and the tail never shrink); each
+  // candidate measured once, uncached (it would only crowd the cache)
   let lo = 0;
   let hi = chars.length - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (measureText(at(mid), token) <= room) lo = mid;
+    if (measureTextOnce(cut(mid), size, at) <= room) lo = mid;
     else hi = mid - 1;
   }
-  return at(lo);
+  return cut(lo);
 }
 
 export interface CutTextProps {
@@ -46,8 +57,10 @@ export interface CutTextProps {
   /** A middle cut keeps this many characters of its head whole (a count, a name's start); default 0. */
   keep?: MaybeReactive<number>;
   /** Its type size (`measureText`'s), as its styles draw it; default `sm`. */
-  token?: TextToken;
-  /** The width it has (px), when its host knows it; default its own box's, measured once a resize. */
+  size?: TypeSize;
+  /**
+   * The width it has (px), when its host knows it; default its own box's, read once a resize and at most once a frame.
+   */
   width?: ReadonlyState<number>;
   /**
    * Its whole text is a part of its host's tip (`data-tip-part`, inside a `data-tip`: said with the host's title while
@@ -81,10 +94,19 @@ export function CutText(props: CutTextProps) {
   const keep = held(props.keep, 0);
   let width = props.width;
   if (!width) {
+    // its box's width, settled: a resize frame's last, at most once a frame (a splitter's drag resizes every frame),
+    // and not again for a change within the slack
     const own = new State(0);
+    let next = 0;
+    let pending = 0;
+    onCleanup(() => cancelFrameCallback(pending));
     observeResize(el, (entries) => {
-      const r = entries[entries.length - 1]?.contentRect;
-      if (r) own.set(r.width);
+      next = entries[entries.length - 1]?.contentRect.width ?? next;
+      if (!pending)
+        pending = requestFrameCallback(() => {
+          pending = 0;
+          if (Math.abs(next - own.value) >= CutSlack / 2) own.set(next);
+        });
     });
     width = own;
   }
@@ -92,7 +114,7 @@ export function CutText(props: CutTextProps) {
   watch([text, room, keep], () => {
     const t = text.value;
     setText(whole, t);
-    const cut = room.value > 0 ? cutMiddle(t, room.value, props.token, keep.value) : t;
+    const cut = room.value > 0 ? cutMiddle(t, room.value, props.size, keep.value, el) : t;
     setAttr(el, 'data-cut', cut === t ? false : cut);
   });
   return el;

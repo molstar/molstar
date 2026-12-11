@@ -85,3 +85,41 @@ describe('SelectionSummary', () => {
     dispose();
   });
 });
+
+describe('SelectionSummary hidden', () => {
+  it('reads no layout while it is not drawn (a host shows its other form); drawn, it does', async () => {
+    let reads = 0;
+    const proto = HTMLElement.prototype;
+    const before = Object.getOwnPropertyDescriptor(proto, 'scrollWidth');
+    Object.defineProperty(proto, 'scrollWidth', {
+      configurable: true,
+      get() {
+        reads++;
+        return 0;
+      },
+    });
+    try {
+      const label = new State('3 files');
+      const host = document.createElement('div');
+      host.hidden = true;
+      document.body.append(host);
+      const dispose = render(() => <SelectionSummary count={new State(3)} label={label} clear={() => {}} />, host);
+      flush();
+      label.set('4 files');
+      flush();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(reads).toBe(0);
+      host.hidden = false;
+      label.set('5 files');
+      flush();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(reads).toBeGreaterThan(0);
+      dispose();
+    } finally {
+      if (before) Object.defineProperty(proto, 'scrollWidth', before);
+      else delete (proto as { scrollWidth?: number }).scrollWidth;
+    }
+  });
+});

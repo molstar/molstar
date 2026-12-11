@@ -220,8 +220,9 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   `components/toolbar`'s items with their priority and forms; `viewRows`: rows of its View menu alone). An empty segment
   is not drawn; nothing at all with no items (the chrome under it takes its room back).
 - **The fits** (`lineFit`'s result, `data-fit` on the line): `full`; `view-menu` while some of the view is in its "View"
-  menu (below `viewMenuBelow`, 800 px of free width, all of it); `one-menu` once the tools are folded, or where not even
-  every item's last form fits: one menu whose face is the active tool's icon, the tools as a choice (the refused
+  menu (below `viewMenuBelow`, 800 px of free width, every view item without a priority of its own); `one-menu` once the
+  tools are folded (a view item that outlasts them stays on the line beside the one menu, out of its rows), or where not
+  even every item's last form fits: one menu whose face is the active tool's icon, the tools as a choice (the refused
   greyed), then the options' rows, then the view's rows; `compact` (Compact keeps four, below). The menus' rows are
   built as a menu is about to open (the items' faces now), never while one is open. A fit swaps what shows, never
   rebuilds it: every part (the tools, the options and their ⋯, the view's buttons and its menu, the one menu, the
@@ -236,10 +237,11 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   ties to the later item; a line that still does not fit is one menu. The defaults keep the line's order
   (`LinePriority`: fields 10 under ⋯, last first; view 20 to `icon`, then the View menu; subject 25; tools 30 to the one
   menu; activity 40): a line of plain tools, fields and view lays out as before items had priorities (a test at 13
-  widths); `viewMenuBelow` still sends the view to its menu below its width; the chip never yields. The fit is written
-  into a scratch and copied out only when it changed: a resize within a fit allocates nothing
-  (`_test/toolbar-line.quick.ts`). Why by item: an app keeps its most used items longest at every width, across
-  segments; why a copy: a batch compares a value set back with the one it started from.
+  widths); `viewMenuBelow` still sends the view items without a priority of their own (`byWidth`) to its menu below its
+  width, as built, and the fit alone places an item with its own; the chip never yields. The fit is written into a
+  scratch and copied out only when it changed: a resize within a fit allocates nothing (`_test/toolbar-line.quick.ts`).
+  Why by item: an app keeps its most used items longest at every width, across segments; why a copy: a batch compares a
+  value set back with the one it started from.
 - **Tool groups** (`tools` takes `LineToolGroup`s, `{ id, label, tools }`, as well as tools; a run of loose tools is a
   group under `labels.tools`): drawn with the toolbar's separators (`grouping: 'separators'`, one raised surface), each
   separator counted in the fit (`LineSizes.separator`); folded into the one menu, the groups are its sections (a heading
@@ -266,17 +268,24 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
 - **Compact keeps four** (`StageModel.compact`, fit `compact`): the items kept (`keep: 'compact'`, the default of the
   activity and the subject) stay in their last form on the line (the activity narrow, the subject's icon with its ⋯),
   with the active tool alone of the tools, and the rest goes to the view's one menu (the tools as a choice, in their
-  sections, then the options, then the view's rows); with neither activity nor subject kept, the line is one menu whose
-  face is the active tool's icon, as without kept items. A focus on a tool it hides goes to the active one. Why: a
-  narrow stage keeps what the person is doing and what it acts on, one press from the rest.
-- **Contributions that come and go** (`Contributions<T>`: `register(...items): () => void`, `items` the reactive list of
-  every registration's, in order): each of the line's lists (`tools` and their groups, `options`, `view`, `viewRows`:
-  the View menu's rows alone) takes `Items<T>`, a list, a reactive list or a `Contributions`; a module registers its
-  items when it loads and its undo takes them away (once; again is nothing). A module that registers nothing draws
-  nothing (never a greyed control); a line whose points hold nothing draws nothing. The one shape for every contribution
-  point (the shell's views, bands and rail items too): a registration that returns its undo. The activity and the
-  subject are one item each, given by the app; their states (`when`, `count`) make them come and go. Why: a module adds
-  its controls only when it loads.
+  sections, then the options, then the view's rows: drawn whenever a tool or a field is not on the line); with neither
+  activity nor subject kept, the line is one menu whose face is the active tool's icon, as without kept items. A focus
+  on a tool it hides goes to the active one. Why: a narrow stage keeps what the person is doing and what it acts on, one
+  press from the rest.
+- **Contributions that come and go** (`Contributions<T>` and `Items<T>`, `contribution-list.ts`, the package's: the
+  shell's points take the same shape): `register(...items): () => void`, `items` the reactive list of every
+  registration's, in order; the undo takes away exactly the entries it added (once; again is nothing; the same item
+  registered twice stays for the other). Each of the line's lists (`tools` and their groups, `options`, `view`,
+  `viewRows`: the View menu's rows alone) takes `Items<T>`, a list, a reactive list or a `Contributions`. A module that
+  registers nothing draws nothing (never a greyed control); a line whose points hold nothing draws nothing. Each of the
+  line's toolbars draws a block an item, made once for it and kept while it stays (a separator only before a group's
+  first, named block): an item that stays keeps its button and the focus on it as others come and go; a focused item
+  that goes (its undo, the activity ended, the subject cleared) hands the focus to its neighbour in its segment (the
+  button now at its place, else the one before), else the line's first button. The activity and the subject are one item
+  each, given by the app; their states (`when`, `count`) make them come and go. Why: a module adds its controls only
+  when it loads, and the person's place survives it.
+- **Measured where it is drawn**: the line's and the subject's words are measured in the line's theme
+  (`measureText(…, at)`), the fonts read again once a layout write (`forgetFonts`).
 - **Measured once a write or a resize, never per frame** (`ToolbarLineModel`): the free width (the line's own plus its
   edges, by one `ResizeObserver`, or the app's `width`: the shell's rectangle) and the chip's width (measured as it
   resizes); the fields' widths are declared. A pointer frame over the stage allocates nothing and refits nothing
@@ -329,7 +338,7 @@ whether a toolbar is per stage or shared over the main area is the app's.
 | `ToolbarLine`              | `stage`, `tools` (tools or `LineToolGroup`s), `tool`, `onTool`, `toolsPriority`, `activity` (`LineActivity`), `subject` (`LineSubjectPart`), `options`, `view`, `viewRows`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels`; a list point takes `Items<T>` (a list, a reactive list, `Contributions<T>`) |
 | `ToolbarLineModel`         | `layout`, `idle`, `fits`; `setFree`, `setChip`, `setItems`, `activity`, `setReducedMotion`, `dispose`                                                                                                                                                                                                             |
 | `lineSubject(LineSubject)` | `LineSubjectPart` (`on`, `widths`, `priority`, `keep`, `full()`, `icon()`); `LineSubjectMinWidth` (120); `toolbar-line-subject.tsx`                                                                                                                                                                               |
-| `Contributions<T>`         | `register(...items)` returns its undo; `items`                                                                                                                                                                                                                                                                    |
+| `Contributions<T>`         | `contribution-list.ts`: `register(...items)` returns its undo; `items`; `Items<T>`, `itemsOf`                                                                                                                                                                                                                     |
 | `lineFit`                  | `LineWidths` (`items`: `LineItem`s) in, `LineLayout` (`fit`, `shown`, `steps`) out; `LinePriority`, `plainItems`, `LineSizes`, `ToolbarLineViewMenuBelow` (800)                                                                                                                                                   |
 | `CornerStack`              | `parts` (`CornerPart`: `id`, `view`, `when`), `own`, `max` (`CornerStackMax`, 2), `corner`, `labels`                                                                                                                                                                                                              |
 | `relayHover(from, stage)`  | returns its disposer                                                                                                                                                                                                                                                                                              |

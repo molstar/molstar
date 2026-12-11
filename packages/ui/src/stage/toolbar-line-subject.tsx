@@ -12,11 +12,11 @@ import type { CommandItem } from '../commands/items.js';
 import type { IconRef } from '../components/icon/icon.js';
 import { Toolbar, type ToolbarItem, type ToolbarMenuRow } from '../components/toolbar/toolbar.js';
 import { on } from '../dom/index.js';
-import { type SelectionSummaryProps, selectionSummary } from '../status/selection-summary.js';
+import { SelectionSummary, type SelectionSummaryProps } from '../status/selection-summary.js';
 import { DefaultStatusLabels } from '../status/status-labels.js';
-import { measureText } from '../styles/measure.js';
+import { forgetFonts, measureText } from '../styles/measure.js';
 import { classes } from './_generated/toolbar-line.module.css.js';
-import { buttonWidth, type LineSubjectPart } from './toolbar-line.js';
+import { lineButtonWidth, type LineSubjectPart } from './toolbar-line.js';
 import { LinePriority, LineSizes } from './toolbar-line-model.js';
 
 // The toolbar line's subject (stage §3.2): the selection bar's content (`SelectionSummary`) as an item of the line, a
@@ -56,11 +56,15 @@ export function lineSubject(props: LineSubject): LineSubjectPart {
   const short = (n: number) => formatCount(n, { style: 'short' });
   const s = LineSizes;
   const more = props.onMore ? s.button : 0;
-  const widths = derive([props.count, words, actions], (n, w, list) => {
+  // where it is drawn, once in the page: its theme's fonts measure its words
+  const at = new State<Element | undefined>(undefined);
+  const widths = derive([props.count, words, actions, at], (n, w, list, el) => {
+    // a layout write: the theme's fonts read again (a theme switch), once
+    forgetFonts(el);
     // its words (a button's pad each side), its ✕, its actions with their words, its ⋯, a gap between
-    let own = measureText(w, 'md') + 4 * s.fieldGap + s.button + (more && s.fieldGap + more);
-    for (const a of list) own += s.fieldGap + s.button + (a.icon ? 2 * s.fieldGap : 0) + measureText(a.label);
-    return [Math.max(own, min), min, buttonWidth(short(n)) + more];
+    let own = measureText(w, 'md', el) + 4 * s.fieldGap + s.button + (more && s.fieldGap + more);
+    for (const a of list) own += s.fieldGap + s.button + (a.icon ? 2 * s.fieldGap : 0) + measureText(a.label, 'sm', el);
+    return [Math.max(own, min), min, lineButtonWidth(short(n), el) + more];
   });
   const stop = { at: 0 };
   return {
@@ -68,7 +72,11 @@ export function lineSubject(props: LineSubject): LineSubjectPart {
     widths,
     priority: props.priority ?? LinePriority.subject,
     keep: props.keep !== false,
-    full: () => selectionSummary({ ...props, cut: 'middle', class: classes.summary }, stop),
+    full: () => {
+      const el = (<SelectionSummary {...props} cut="middle" stop={stop} class={classes.summary} />) as HTMLElement;
+      queueMicrotask(() => at.set(el.isConnected ? el : undefined));
+      return el;
+    },
     icon: () => {
       // its rows built as its menu is about to open (the actions' states now), then Clear
       const rows = new State<readonly ToolbarMenuRow[]>([], Object.is);

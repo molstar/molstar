@@ -135,5 +135,9 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
 .msui-stage-toolbar-line-viewPart[hidden], .msui-stage-toolbar-line-more[hidden] {
   display: none;
 }
+
+.msui-stage-toolbar-line-line [role="toolbar"][aria-orientation][data-grouping="separators"][data-elevated] > [role="group"]:not([aria-label]):before {
+  content: none;
+}
 }
 `);

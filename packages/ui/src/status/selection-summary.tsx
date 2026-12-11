@@ -70,6 +70,11 @@ export interface SelectionSummaryProps {
    * kept: `CutText`'s middle cut).
    */
   cut?: 'end' | 'middle';
+  /**
+   * Where its Tab stop is (the index of its button), kept by a host that hides and shows it again (the selection bar,
+   * a toolbar line): it comes back where the person left it. Default its own.
+   */
+  stop?: { at: number };
   class?: string;
 }
 
@@ -97,15 +102,7 @@ const countLength = (words: string) => /^[\d.,\s\u00a0]*\d/.exec(words)?.[0].len
  * Narrow to. A toolbar: one Tab stop, ← → (Home, End) between its buttons.
  */
 export function SelectionSummary(props: SelectionSummaryProps) {
-  return selectionSummary(props, { at: 0 });
-}
-
-/**
- * The selection's summary (status §2, SelectionSummary), with the place of its Tab stop (kept by a host that hides it):
- * the selection bar's content.
- * @internal
- */
-export function selectionSummary(props: SelectionSummaryProps, stop: { at: number }) {
+  const stop = props.stop ?? { at: 0 };
   const labels = { ...DefaultStatusLabels, ...props.labels };
   const label = props.label;
   const words = label
@@ -125,7 +122,7 @@ export function selectionSummary(props: SelectionSummaryProps, stop: { at: numbe
       onClick={() => props.focus?.()}
     >
       {props.cut === 'middle' ? (
-        <CutText text={words} cut="middle" keep={derive(words, countLength)} token="md" part class={classes.text} />
+        <CutText text={words} cut="middle" keep={derive(words, countLength)} size="md" part class={classes.text} />
       ) : (
         <span class={classes.text} data-tip-part="">
           {text}
@@ -240,7 +237,8 @@ export function selectionSummary(props: SelectionSummaryProps, stop: { at: numbe
   const whole = () => !cut(bar) && ![...bar.querySelectorAll(`.${classes.text}`)].some(cut);
   // one forced layout while the words show whole with the actions' words, two while icon only (their words measured)
   const fit = () => {
-    if (!bar.isConnected) return;
+    // no layout read while it is not drawn (a host's other form shows): its boxes resize as it shows again
+    if (!bar.isConnected || bar.closest('[hidden]')) return;
     if (!compact.value && whole()) return;
     setAttr(bar, 'data-compact', false);
     const fits = whole();

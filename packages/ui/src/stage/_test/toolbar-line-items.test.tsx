@@ -15,8 +15,8 @@ import type { ToolbarItem, ToolbarMenuRow } from '../../components/toolbar/toolb
 import { flush, render } from '../../dom/index.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
+import { Contributions } from '../../contribution-list.js';
 import {
-  Contributions,
   type LineActivity,
   type LineToolGroup,
   ToolbarLine,
@@ -104,15 +104,19 @@ describe('tool groups', () => {
     const bar = slot.querySelector<HTMLElement>('[data-line-segment="tools"] [role="toolbar"]')!;
     expect(bar.dataset.grouping).toBe('separators');
     expect(bar.hasAttribute('data-elevated')).toBe(true);
-    const named = [...bar.querySelectorAll(':scope > [role="group"]')].map((g) => g.getAttribute('aria-label'));
+    const named = [...bar.querySelectorAll(':scope > [role="group"][aria-label]')].map((g) =>
+      g.getAttribute('aria-label'),
+    );
     expect(named).toEqual(['Pick', 'Draw']);
     expect(bar.querySelectorAll('[data-toolbar-button]')).toHaveLength(4);
+    // a block an item; a separator only before a group's first (the named one), over the toolbar's own rule
+    expect(lineCss).toMatch(/\[data-elevated\] > \[role="group"\]:not\(\[aria-label\]\):?:before \{\s*content: none/);
   });
 
   it('a flat list is one group under the tools’ name; loose tools between groups are a group of their own', () => {
     const flat = mountLine({ tools: [select, pen] });
     const groupsOf = (slot: HTMLElement) =>
-      [...slot.querySelectorAll('[data-line-segment="tools"] [role="toolbar"] > [role="group"]')].map((g) =>
+      [...slot.querySelectorAll('[data-line-segment="tools"] [role="toolbar"] > [role="group"][aria-label]')].map((g) =>
         g.getAttribute('aria-label'),
       );
     expect(groupsOf(flat.slot)).toEqual(['Tools']);
@@ -459,7 +463,7 @@ describe('contributions that come and go', () => {
     const module = p.tools.register({ id: 'draw', label: 'Draw', tools: [pen, shape] });
     flush();
     const groupsShown = () =>
-      [...slot.querySelectorAll('[data-line-segment="tools"] [role="toolbar"] > [role="group"]')].map((g) =>
+      [...slot.querySelectorAll('[data-line-segment="tools"] [role="toolbar"] > [role="group"][aria-label]')].map((g) =>
         g.getAttribute('aria-label'),
       );
     expect(groupsShown()).toEqual(['Pick', 'Draw']);
@@ -530,5 +534,107 @@ describe('the By priority story', () => {
     expect(line().dataset.fit).toBe('compact');
     expect(hidden('subject-icon')).toBe(false);
     expect(hidden('activity-narrow')).toBe(false);
+  });
+});
+
+describe('contributions keep the focus', () => {
+  it('an item that stays keeps its button and the focus as others come and go', async () => {
+    const tools = new Contributions<ToolbarLineTool | LineToolGroup>();
+    const view = new Contributions<ToolbarLineViewItem>();
+    const { slot } = mountLine({ tools, view });
+    tools.register({ id: 'pick', label: 'Pick', tools: [select] });
+    view.register({ id: 'grid', icon: 'layout-grid', title: 'Grid', run: () => {} });
+    flush();
+    const selectButton = named(slot, 'Select')!;
+    const grid = named(slot, 'Grid')!;
+    selectButton.focus();
+    const draw = tools.register({ id: 'draw', label: 'Draw', tools: [pen] });
+    const fit = view.register({ id: 'fit', icon: 'maximize', title: 'Fit', run: () => {} });
+    flush();
+    await Promise.resolve();
+    expect(named(slot, 'Select')).toBe(selectButton);
+    expect(named(slot, 'Grid')).toBe(grid);
+    expect(document.activeElement).toBe(selectButton);
+    grid.focus();
+    fit();
+    draw();
+    flush();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(grid);
+  });
+
+  it('the focused item itself unregistered from the keyboard: the button now at its place takes the focus', async () => {
+    const tools = new Contributions<ToolbarLineTool | LineToolGroup>();
+    let undo = () => {};
+    const { slot } = mountLine({ tools, onTool: (id) => id === 'pen' && undo() });
+    tools.register({ id: 'pick', label: 'Pick', tools: [select] });
+    undo = tools.register({ id: 'draw', label: 'Draw', tools: [pen] });
+    tools.register({ id: 'shapes', label: 'Shapes', tools: [shape] });
+    flush();
+    const penButton = named(slot, 'Pen')!;
+    penButton.focus();
+    penButton.click();
+    flush();
+    await Promise.resolve();
+    expect(named(slot, 'Pen')).toBeUndefined();
+    // the segment's buttons now: Select, Shape; Pen's place (the second) is Shape's
+    expect(document.activeElement).toBe(named(slot, 'Shape'));
+  });
+
+  it('the focused item the last of its segment: the line’s first button takes the focus', async () => {
+    const view = new Contributions<ToolbarLineViewItem>();
+    const { slot } = mountLine({ tools: [select, pen], view });
+    const undo = view.register({ id: 'grid', icon: 'layout-grid', title: 'Grid', run: () => {} });
+    flush();
+    named(slot, 'Grid')!.focus();
+    undo();
+    flush();
+    await Promise.resolve();
+    expect(named(slot, 'Grid')).toBeUndefined();
+    expect(document.activeElement).toBe(named(slot, 'Select'));
+  });
+
+  it('registering one item twice and undoing one leaves the other', () => {
+    const list = new Contributions<string>();
+    const a = list.register('x');
+    list.register('x', 'y');
+    a();
+    expect(list.items.value).toEqual(['x', 'y']);
+  });
+});
+
+describe('the review’s cases', () => {
+  it('compact with a kept item and one tool not on: the tool is in the View menu', () => {
+    const { activity } = measuring();
+    const { slot, model, line } = mountLine({ tools: [pen], activity });
+    model.setSize(400, 300);
+    flush();
+    expect(line()!.dataset.fit).toBe('compact');
+    const viewMenu = slot.querySelector<HTMLElement>('[data-fit-part="view-menu"]')!;
+    expect(viewMenu.hidden).toBe(false);
+    press(named(viewMenu, 'View')!);
+    expect(menuText()).toEqual(['Pen']);
+  });
+
+  it('a view item that outlasts the tools stays on the line beside the one menu, out of its rows', () => {
+    const width = new State(1200);
+    const { slot, line } = mountLine({
+      tools: [select, pen, shape, measure],
+      view: [
+        { id: 'grid', icon: 'layout-grid', title: 'Grid', run: () => {} },
+        { id: 'fit', icon: 'maximize', title: 'Fit', priority: 35, run: () => {} },
+      ],
+      width,
+    });
+    // the edges, the one menu's block, a gap, the view's block with Fit alone and its View menu
+    width.set(2 * 8 + 36 + 8 + (28 + 72 + 8) + 4);
+    flush();
+    expect(line()!.dataset.fit).toBe('one-menu');
+    const buttons = slot.querySelector<HTMLElement>('[data-fit-part="view-buttons"]')!;
+    expect(buttons.hidden).toBe(false);
+    expect(named(buttons, 'Fit')!.closest('[hidden]')).toBeNull();
+    expect(named(buttons, 'Grid')!.closest('[hidden]')).not.toBeNull();
+    press(named(slot.querySelector('[data-line-segment="one"]')!, 'Tools and options')!);
+    expect(menuText()).toEqual(['Select', 'Pen', 'Shape', 'Measure', 'Grid']);
   });
 });

@@ -9,12 +9,12 @@
 import { derive } from '@molstar/core/reactive';
 import { Show } from '../dom/index.js';
 import { classes } from './_generated/selection-bar.module.css.js';
-import { type SelectionSummaryProps, selectionSummary } from './selection-summary.js';
+import { SelectionSummary, type SelectionSummaryProps } from './selection-summary.js';
 
 export type { SelectionKindCount, SelectionMoreOptions } from './selection-summary.js';
 
 /** The selection bar's props: its summary's (`SelectionSummaryProps`), its words cut at their end. */
-export type SelectionBarProps = Omit<SelectionSummaryProps, 'cut'>;
+export type SelectionBarProps = Omit<SelectionSummaryProps, 'cut' | 'stop'>;
 
 /**
  * The selection bar (status §2), for a stage's `row` slot: the selection's summary (`SelectionSummary`) in a raised
@@ -28,7 +28,9 @@ export function SelectionBar(props: SelectionBarProps) {
   const stop = { at: 0 };
   return (
     <Show when={derive(props.count, (n) => n > 0)}>
-      {() => selectionSummary({ ...props, class: props.class ? `${classes.bar} ${props.class}` : classes.bar }, stop)}
+      {() => (
+        <SelectionSummary {...props} stop={stop} class={props.class ? `${classes.bar} ${props.class}` : classes.bar} />
+      )}
     </Show>
   );
 }

@@ -45,7 +45,8 @@ function randomLine(next: () => number): LineItem[] {
     const forms = Ladders[segment];
     let w = 40 + Math.floor(next() * 200);
     const widths = forms.map((f) => (f === 'menu' ? 0 : (w = Math.max(24, Math.floor(w * (0.4 + 0.5 * next()))))));
-    return { segment, priority, forms, widths };
+    // a view item without a priority of its own goes to its menu below `viewMenuBelow`
+    return { segment, priority, forms, widths, ...(segment === 'view' && some(0.5) ? { byWidth: true } : {}) };
   };
   if (some(0.8)) items.push(item('tools', priority('tools')));
   if (some(0.5)) items.push(item('activity', priority('activity')));
@@ -64,19 +65,26 @@ describe('items yield by priority', () => {
     for (let line = 0; line < 200; line++) {
       const items = randomLine(next);
       const chip = next() < 0.3 ? 120 : 0;
+      const viewMenuBelow = next() < 0.5 ? 0 : 400 + Math.floor(next() * 800);
       let before: readonly number[] | undefined;
       for (let free = 1800; free >= 120; free -= 13) {
-        const { steps } = lineFit({ free, compact: false, chip, viewMenuBelow: 0, items });
+        const { steps } = lineFit({ free, compact: false, chip, viewMenuBelow, items });
+        // sent to its menu by the width, not by the fit: no yield of its own
+        const forced = (i: number) => !!items[i].byWidth && free < viewMenuBelow;
         for (let i = 0; i < items.length; i++) {
-          if (steps[i] === 0) continue;
+          if (steps[i] === 0 || forced(i)) continue;
           // i yielded: every item that yields before it (a lower priority, or the same and later) has no next form
           for (let j = 0; j < items.length; j++) {
             const first = items[j].priority < items[i].priority || (items[j].priority === items[i].priority && j > i);
-            if (first) expect(steps[j], `line ${line} at ${free}: ${j} before ${i}`).toBe(lastStep(items[j]));
+            if (first && !forced(j))
+              expect(steps[j], `line ${line} at ${free}: ${j} before ${i}`).toBe(lastStep(items[j]));
           }
         }
-        // narrower never takes an item back to a wider form
-        if (before) for (let i = 0; i < items.length; i++) expect(steps[i]).toBeGreaterThanOrEqual(before[i]);
+        // narrower never takes an item back to a wider form, but where the width sends the view to its menu (the line
+        // as built: the room it frees goes back to the others)
+        const crossing = before && free < viewMenuBelow && free + 13 >= viewMenuBelow && items.some((x) => x.byWidth);
+        if (before && !crossing)
+          for (let i = 0; i < items.length; i++) expect(steps[i]).toBeGreaterThanOrEqual(before[i]);
         before = [...steps];
         checked++;
       }
@@ -131,6 +139,21 @@ describe('items yield by priority', () => {
       shown: 0,
       steps: [1, 1, 2, 2],
     });
+  });
+});
+
+describe('viewMenuBelow', () => {
+  it('sends only the view items without a priority of their own to the View menu; the fit places the others', () => {
+    const [own, plain] = [
+      { segment: 'view', priority: 20, forms: ['full', 'icon', 'menu'], widths: [28, 28, 0] },
+      { segment: 'view', priority: 20, forms: ['full', 'icon', 'menu'], widths: [28, 28, 0], byWidth: true },
+    ] as LineItem[];
+    const at = (items: LineItem[]) => lineFit({ free: 600, compact: false, chip: 0, viewMenuBelow: 800, items });
+    expect(at([own]).steps).toEqual([0]);
+    expect(at([own]).fit).toBe('full');
+    expect(at([plain]).steps).toEqual([2]);
+    expect(at([plain]).fit).toBe('view-menu');
+    expect(at([own, plain]).steps).toEqual([0, 2]);
   });
 });
 
