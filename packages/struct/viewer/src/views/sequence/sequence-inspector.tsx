@@ -138,7 +138,7 @@ export function SequenceInspector(props: {
           </div>
           {/* Text's option: shorter lines (Seq*'s compact density), shown under Text only */}
           <Show when={isText}>
-            {() => <SwitchRow label="Compact" on={compact} onChange={(on) => void model.setCompact(on === true)} />}
+            {() => <SwitchRow label="Compact" on={compact} onChange={(on) => void model.setCompact(on)} />}
           </Show>
           {/* a scheme picked once, of long names: a select (ui styles §5, when a strip fits) */}
           <FormGroup>
@@ -182,7 +182,7 @@ export function SequenceInspector(props: {
               {(c) => <ChainRow model={model} chain={c} />}
             </VirtualList>
           </div>
-          <SwitchRow label="Every chain apart" on={model.apart} onChange={(on) => void model.setApart(on === true)} />
+          <SwitchRow label="Every chain apart" on={model.apart} onChange={(on) => void model.setApart(on)} />
         </ViewStack>
         {/* the band's non-polymers, a chip each after the chains: a switch a kind (the ligands on by default) */}
         <section aria-label="Ligands and water" data-kinds="">
@@ -202,9 +202,9 @@ export function SequenceInspector(props: {
             label="Follow"
             description="the focused or loaded structure"
             on={model.follows}
-            onChange={(on) => void model.setFollow(on === true)}
+            onChange={(on) => void model.setFollow(on)}
           />
-          <SwitchRow label="Legend" on={model.legend} onChange={(on) => void model.setLegend(on === true)} />
+          <SwitchRow label="Legend" on={model.legend} onChange={(on) => void model.setLegend(on)} />
         </ViewStack>
         <section aria-label="Tracks" data-tracks="">
           <For each={model.tracks} by={(t) => `${t.id}:${t.shown}`}>

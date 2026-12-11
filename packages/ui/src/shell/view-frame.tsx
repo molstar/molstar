@@ -551,10 +551,11 @@ export function SwitchRow(
     description?: MaybeReactive<string>;
     /** Whether it is on: the switch's `aria-checked`. */
     on: ReadonlyState<boolean>;
-    onChange(on: boolean): void;
+    /** The person turned it: the state it is now asked to be (the element's own `onChange` is not offered). */
+    onChange: (on: boolean) => void;
     /** Before the switch: an action, a fold's toggle. */
     trailing?: Child;
-  } & Omit<ElementProps<HTMLDivElement>, 'class' | 'children'>,
+  } & Omit<ElementProps<HTMLDivElement>, 'class' | 'children' | 'onChange'>,
 ) {
   const { label, description, on, onChange, trailing, ...rest } = props;
   return (
