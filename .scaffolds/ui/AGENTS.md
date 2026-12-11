@@ -64,7 +64,10 @@ Everything in `.scaffolds/ui/` is agent context: never auto-formatted, and machi
 
 They read the git index: stage first (`git add .scaffolds/ui packages/ui`). A merge's result is read before any check
 runs on it (its exit, `git status` for unmerged paths); a test failing once is reproduced by a seeded shuffle before
-its fix ([loop](../_method/loop.md), Checks).
+its fix ([loop](../_method/loop.md), Checks). A lane runs its own folders' tests (`--maxWorkers=2`); the full lanes
+run at a merge, one command at a time. A drawn lane's stories are looked at before its merge, at 800 and 1440, light
+and dark, one story composing the part as an app would. A size bound is raised only after its largest contributors
+(`pnpm -C packages/ui size`) are read.
 
 ```sh
 node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/ui --allow '^(?!\.scaffolds/(principles|_method|ui)/)'

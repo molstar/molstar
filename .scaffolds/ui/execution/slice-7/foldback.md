@@ -73,3 +73,17 @@ Codes: **P** principles, **D** a design, **S** a package `_spec`, **C** a check,
 1. B1–B4 as proposed? (Recommended: merged.)
 2. The carried items in `fixes.md` (Carried), among them a shell state for a stage's slot insets and an empty group's
    `aria-expanded`: into the next plan? (Recommended: yes, the insets first: every stage under `over` needs it.)
+
+## Decided by the authors
+
+Decided by the author, 2026-12-11: merged: "the foldback ok"
+
+Applied:
+
+- B1: `_method/loop.md`, Each step (look: before the merge, at 800 and 1440, one story composed as an app would); the
+  instance's AGENTS (Checks).
+- B2: `_method/plan.md`, Measurements (a raise reads the entry's contributors first); the instance's AGENTS (Checks).
+- B3: `_method/loop.md`, Lanes at once (memory bounds them); the instance's AGENTS (Checks).
+- B4: `_method/loop.md`, the novice pass (its tools' limits named, a drag finding reproduced by a stepped path).
+- The carried items: run in this slice by the author's word ("group these into 2 lanes and do them here"), the lanes
+  SHELL and PARTS.
