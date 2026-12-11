@@ -97,7 +97,7 @@ describe('a context menu under a scaled root', () => {
 
   it('a flyout is placed beside its row in the same frame', () => {
     const root = scaled();
-    const row = { id: 'sub', label: 'Sub', items: [{ id: 'b', label: 'B', run: () => {} }] };
+    const row = { id: 'sub', label: 'Sub', run: () => {}, items: [{ id: 'b', label: 'B', run: () => {} }] };
     openContextMenu(root, { x: 100, y: 60 }, [row]);
     const first = document.querySelector<HTMLElement>('[role="menu"]')!;
     const item = first.querySelector<HTMLElement>('[role="menuitem"]')!;
