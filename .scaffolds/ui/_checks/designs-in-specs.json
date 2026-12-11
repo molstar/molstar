@@ -13,10 +13,11 @@
     "params": "packages/ui/src/components/params/_spec/README.md",
     "legend": "packages/ui/src/components/legend/_spec/README.md",
     "list": "packages/ui/src/components/list/_spec/README.md",
-    "selection": "packages/ui/src/selection/_spec/README.md"
+    "selection": "packages/ui/src/selection/_spec/README.md",
+    "tabs": "packages/ui/src/components/tabs/_spec/README.md",
+    "table": "packages/ui/src/components/table/_spec/README.md",
+    "zoom": "packages/ui/src/components/zoom/_spec/README.md",
+    "history": "packages/ui/src/history/_spec/README.md"
   },
-  "pending": [
-    "components",
-    "shell"
-  ]
+  "pending": []
 }
