@@ -233,6 +233,11 @@ export interface CommandDefinition<Ctx> {
   reshapes?: readonly string[];
   /** Ways in that a search finds (never listed unasked), each opening the invocation with its values. */
   presets?(ctx: Ctx): readonly CommandPreset[];
+  /**
+   * A select param's name (commands §5.6, Values as rows): the menu's search lists one row per value ("Place · Beside"),
+   * each opening the command with it, beside the command's own row. A param that is not a select lists none.
+   */
+  listValues?: string;
   /** Changes when its presets do for a reason outside the context (a part loaded): the menu lists them again. */
   presetsChanged?: ReadonlyState<unknown>;
   /** Initial values, e.g. from the selection. */

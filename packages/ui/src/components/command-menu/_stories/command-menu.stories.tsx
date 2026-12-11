@@ -117,6 +117,9 @@ export const Assistant = make({ menu: { initial: 'paint the clusters red', assis
 export const AssistantNotSetUp = make({ menu: { assistant: fakeAssistant(false) } });
 
 /** Opened for one command from elsewhere: Esc closes the menu. */
+/** A command's values as rows (commands §5.6): "Download sample · Archive Archive" per value of its source, each opening it with that value. */
+export const ValuesAsRows = make({ menu: { initial: 'download sample archive' } });
+
 export const Direct = make({ open: ['file.download'], menu: { direct: true } });
 
 /** Buttons by command id: the tooltip with the key; disabled with the reason; a label or the icon alone. */

@@ -552,6 +552,12 @@ The keys for what is active (the list's, or the sentence's), as caps.
   source's); under it one line: the source's `hint` while the query is empty or fine (its language), `labels.hint`
   ("Type to find.") only while it is empty, or the query's parse error (`check`) in the danger ink, the box's
   `aria-describedby`; empty, the line keeps its height; a parse error runs no search.
+- **Values as rows** (`CommandSpec.listValues`, a select param's name): the search lists one row per value of that
+  param, "<command> · <value>" (the value's label), each opening the command with it (a preset made from the options,
+  its id `<param>=<value>`, so `open(id, tail, preset)` takes it); the command's own row stays. A preset is listed only
+  when the text says more than the command alone (§4.3), so the rows come with what is typed ("place bel"), not as a
+  second list of every command. Not a select, or params that throw: no rows. Why: the commonest argument of a command is
+  one of a few values, and a person who knows it types it as a name.
 - **Prefixes never shadow**: a find source whose prefix starts, or is started by, one of the menu's prefixes (`?` help
   included) is refused when the menu is made (`checkFindPrefixes`, an error naming both). Why: typed, one would open and
   the other could never be reached.

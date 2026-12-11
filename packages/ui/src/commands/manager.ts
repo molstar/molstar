@@ -331,7 +331,20 @@ export class CommandManager<Ctx> extends ReactiveModel {
 
   #presets(command: CommandDefinition<Ctx>): readonly CommandPreset[] {
     try {
-      return command.presets?.(this.#options.context.value) ?? [];
+      const ctx = this.#options.context.value;
+      const own = command.presets?.(ctx) ?? [];
+      const name = command.listValues;
+      const param = name === undefined ? undefined : command.params?.(ctx, {})[name];
+      if (name === undefined || param?.type !== 'select') return own;
+      // a value as a row (commands §5.6): a preset that sets that param
+      return [
+        ...own,
+        ...param.options.map(([value, label]) => ({
+          id: `${name}=${value}`,
+          title: `· ${label}`,
+          values: { [name]: value },
+        })),
+      ];
     } catch {
       return [];
     }
