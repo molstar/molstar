@@ -40,7 +40,7 @@ export interface EscapeLadderOptions {
    * root is the one the person last used: the last press or focus on the page was inside it, and nothing outside every
    * such root was pressed or focused since (a press or focus on the host page clears it). Why: only the UI the person
    * is in takes a key no element has; a host page's Escape is never a shell's. `leaves`: a selector inside the root where
-   * a press or a focus gives the body's keys away (the stage's canvas: its app reads them, a tool's Escape first).
+   * a press gives the body's keys away (the stage's canvas: its app reads them, a tool's Escape first).
    */
   unfocused?: boolean | { readonly leaves?: string };
   listen?: EscapeListen;
@@ -92,17 +92,13 @@ let lastUsed: unknown;
 /** The documents tracked, by how many roots in them. */
 const tracked = new Map<Doc, number>();
 
-/**
- * A press or a focus: the innermost registered root on its path (none on the host page, or a press or a focus where it
- * leaves).
- */
+/** A press or a focus: the innermost registered root on its path (none on the host page, or a press where it leaves). */
 function track(e: Event): void {
   const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
   const at = path.findIndex((n) => roots.has(n));
   const owner = at < 0 ? undefined : path[at];
   const leaves = owner === undefined ? undefined : roots.get(owner);
-  // a press where it leaves, or the focus put there (a press on a named canvas focuses it: stage §2)
-  if (leaves)
+  if (leaves && e.type === 'pointerdown')
     for (let i = 0; i < at; i++) {
       const n = path[i] as { matches?(selector: string): boolean };
       if (typeof n.matches === 'function' && n.matches(leaves)) return void (lastUsed = undefined);
