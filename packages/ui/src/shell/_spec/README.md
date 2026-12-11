@@ -489,15 +489,16 @@ the view's menu or a toolbar. One operation over the region's own (no second doc
   item.
 - **Toolbar items** (`placement-items.ts`, items only: the toolbar an app gives them to draws them):
   `placementItem(shell, ref, labels?)`, a press toggles the view (placed, off; off, to its last placement when it is
-  allowed now, else to the first it allows: `beside` at its sides, its first side first, then `over`, then `replace`;
-  `placements.pressTarget`), pressed while placed; off with every placement refused, the press does nothing and the item
-  is greyed with the last placement's reason (its tip, as `view.place` greys a row; following a reason that is a state);
-  a placement refused on the way (a move the refusals could not foresee) passes to the next it allows; a press refused
-  at the end (each refused so, or `off` for a view the person may not remove) moves nothing and says why in the item's
-  tip until the layout changes, the item not greyed (its menu stays open). Why: a press never silently does nothing (a
-  view refusing `beside`, its default). Its menu the placements as a choice (refused rows greyed; the rows made again
-  only when a placement or a reason changes, not at every layout write); `paneToggle(shell, ref)`, pressed while the
-  view shows (on screen where it is, or over), a press hides it where it is or shows it back there.
+  allowed now, else to the first it allows: its first (`placements.first`, below), `beside` at its sides, its first side
+  first, then `over`, then `replace`; `placements.pressTarget`), pressed while placed; off with every placement refused,
+  the press does nothing and the item is greyed with the last placement's reason (its tip, as `view.place` greys a row;
+  following a reason that is a state); a placement refused on the way (a move the refusals could not foresee) passes to
+  the next it allows; a press refused at the end (each refused so, or `off` for a view the person may not remove) moves
+  nothing and says why in the item's tip until the layout changes, the item not greyed (its menu stays open). Why: a
+  press never silently does nothing (a view refusing `beside`, its default). Its menu the placements as a choice
+  (refused rows greyed; the rows made again only when a placement or a reason changes, not at every layout write);
+  `paneToggle(shell, ref)`, pressed while the view shows (on screen where it is, or over), a press hides it where it is
+  or shows it back there.
 - **Escape** (§4): one rung, the `over` view's: with a view over the content Escape places it off and stops there, the
   focus back on the content's group when it shows, else on what shows in its place (the maximized pane's first control),
   else the main area; then Expand, then a maximized pane (the shell's ladder, §4). With the focus on nothing (the body)
@@ -560,6 +561,11 @@ already) only drags. `viewHandle` makes an element that takes no focus a button 
 and marks its menu (`aria-haspopup`); it returns what undoes it. The mark is read by the shell's press listener
 (`DockDrag`), so a handle's name, role and keys are in the first load, and the drag loads as any drag's (§3.10). Why: a
 view drawn by the app moves as one the shell frames.
+
+- **A view's first placement** (`placements.first`, `firstOf`): the placement a press of its `placementItem` (and
+  `pressTarget`) takes first, a band at its first edge, then its others in the order beside (its sides), over, replace;
+  default `beside`. Its last placement still comes back first once it had one. Why: a view whose first place is over (a
+  drawing laid over the canvas), not beside.
 
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).

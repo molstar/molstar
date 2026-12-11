@@ -64,6 +64,11 @@ export interface ViewPlacements {
   readonly edges?: readonly StageSide[];
   readonly offEdge?: MaybeReactive<string | undefined>;
   readonly refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>>;
+  /**
+   * The placement a press of its item takes first (shell §2.1, A view's handle: its first placement; `pressTarget`),
+   * then its others in the order beside, over, replace; default `beside`. Its last placement comes back after.
+   */
+  readonly first?: Exclude<StagePlacement, 'off'>;
   // How the view is drawn over or in place of the content (shell §2.1, An over view as a card)
   /**
    * Over the content (`frame`, default: its frame with a header and ✕; `card`: its body on a raised card, no header nor

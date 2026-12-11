@@ -254,15 +254,26 @@ export class StagePlacements {
     return { placement: s.maximized.value === ref ? 'replace' : 'beside', side };
   }
 
-  /** The last placement of `ref` that was not `off`; `beside` at its first side when it had none. */
+  /** The last placement of `ref` that was not `off`; its first (`firstOf`) when it had none. */
   lastOf(ref: ViewRef): Placed {
-    return this.#last.get(ref) ?? { placement: 'beside', side: this.firstSide(ref) };
+    return this.#last.get(ref) ?? this.firstOf(ref);
+  }
+
+  /**
+   * The placement a press takes first (shell §2.1, A view's handle): the view's `placements.first` (a band at its first
+   * edge), else `beside` at its first side.
+   */
+  firstOf(ref: ViewRef): Placed {
+    const first = this.#shell.view(ref)?.placements?.first ?? 'beside';
+    if (first === 'beside') return { placement: first, side: this.firstSide(ref) };
+    return first === 'band' ? { placement: first, side: this.firstEdge(ref) } : { placement: first };
   }
 
   /**
    * Where a press brings `ref` from off (shell §2.1, Toolbar items), for the person: its last placement when it is
-   * allowed now, else the first it allows (`beside` at its sides, its first side first; then `over`; then `replace`);
-   * every one refused, the last placement's reason. Why: a press never silently does nothing.
+   * allowed now (its first, `placements.first`, before it had one), else the first it allows (its first; then `beside`
+   * at its sides, its first side first; then `over`; then `replace`); every one refused, the last placement's reason.
+   * Why: a press never silently does nothing.
    */
   pressTarget(ref: ViewRef): Placed | { readonly reason: string } {
     const last = this.lastOf(ref);
@@ -276,6 +287,7 @@ export class StagePlacements {
     const last = this.lastOf(ref);
     const tries: Placed[] = [
       last,
+      this.firstOf(ref),
       ...sides.map((side): Placed => ({ placement: 'beside', side })),
       { placement: 'over' },
       { placement: 'replace' },
