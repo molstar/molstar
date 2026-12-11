@@ -323,6 +323,11 @@ export interface CommandPreset {
   values: CommandValues;
   /** Other words it is found by (a source's id). */
   keywords?: readonly string[];
+  /**
+   * Found only with its command's words ("place bel", not "bel"): its title alone says too little (a value's row from
+   * `listValues`). Picked, the command runs with it when no required field is left (else its form opens with it).
+   */
+  joined?: boolean;
   /** Its row's picture and description, over the command's (commands §5.1). */
   thumbnail?: string;
   description?: string;
