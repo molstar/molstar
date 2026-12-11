@@ -18,11 +18,14 @@ import {
   requireScope,
   runInScope,
 } from '../dom/index.js';
+import { openMenuBelow } from '../components/context-menu/context-menu.js';
 import type { DockSession } from './dock-session.js';
 import { dockLoader } from './dock-load.js';
 import { type DockSource, dockSource, viewsOf } from './dock-source.js';
 import { type ViewRef } from './layout.js';
+import { ViewHandleAttr } from './view-handle.js';
 import { moveToArrived, registerMoveTo } from './move-to.js';
+import { placementRows } from './placement-items.js';
 import type { ShellModel } from './shell-model.js';
 
 // Every move of a view as one drag onto a target (shell §3.10, docking L4): a press on a tab, a docked view's header, a
@@ -66,7 +69,8 @@ interface Waiting {
 export const DockIdleMs = 200;
 
 /** What marks a header, a tab or a button of a frame that may be pressed on to drag or to open its menu. */
-const Pressable = '[data-msui-view] > header, [data-rail-button], [data-edge-button], [role="tab"], [data-band-end]';
+const Pressable =
+  '[data-msui-view] > header, [data-rail-button], [data-edge-button], [role="tab"], [data-band-end], [data-msui-view-handle]';
 
 /**
  * The drag's one listener (shell §3.10): made once with the desktop layout. Where a drop went is said by the announcer
@@ -153,6 +157,34 @@ export function DockDrag(props: { shell: ShellModel }) {
   if (!dockLoader.module) onCleanup(idle());
   const dragging = () => waiting !== undefined || session?.dragging === true;
   const dragPointer = () => waiting?.press.pointer ?? session?.pointer;
+
+  /**
+   * The view's handle (shell §2.1, A view's handle) an event is on, in this shell, whose press is the shell's (not one
+   * whose press is its own, `data-own-press`: a toolbar button with the places as its menu already).
+   */
+  const handleAt = (target: EventTarget | null): { el: HTMLElement; ref: ViewRef } | undefined => {
+    const host = shellRoot();
+    if (!host || !(target instanceof Element)) return undefined;
+    const el = target.closest<HTMLElement>(`[${ViewHandleAttr}]`);
+    if (!el || el.closest('[data-msui-shell]') !== host || el.hasAttribute('data-own-press')) return undefined;
+    const ref = el.getAttribute(ViewHandleAttr)!;
+    return shell.view(ref) ? { el, ref } : undefined;
+  };
+  /** The view's places as a menu under its handle (`placementRows`); opened by the keys, the focus in it. */
+  const places = (el: HTMLElement, ref: ViewRef, pointer: boolean) => {
+    const rows = placementRows(shell, ref);
+    if (rows.length) openMenuBelow(el.closest<HTMLElement>('.msui-root') ?? doc.body, el, rows, undefined, { pointer });
+  };
+  /** A handle's keys: Shift+F10 and the menu key on any; Enter and Space on one that is no native button. */
+  const handleKey = (e: KeyboardEvent) => {
+    const h = handleAt(eventTarget(e));
+    if (!h) return;
+    const menuKey = (e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu';
+    const activate = (e.key === 'Enter' || e.key === ' ') && !h.el.matches('button, a[href], input, select, textarea');
+    if (!menuKey && !activate) return;
+    e.preventDefault();
+    places(h.el, h.ref, false);
+  };
 
   const endPress = () => {
     if (press?.timer !== undefined) DomHost.clearTimeout(press.timer);
@@ -340,7 +372,15 @@ export function DockDrag(props: { shell: ShellModel }) {
     view,
     'click',
     (e) => {
-      if (!swallowClick) return;
+      if (!swallowClick) {
+        // a press on a view's handle with no drag: its places (shell §2.1, A view's handle)
+        const h = handleAt(eventTarget(e));
+        if (h) {
+          e.preventDefault();
+          places(h.el, h.ref, e.detail > 0);
+        }
+        return;
+      }
       swallowClick = false;
       e.preventDefault();
       e.stopPropagation();
@@ -351,7 +391,11 @@ export function DockDrag(props: { shell: ShellModel }) {
     view,
     'keydown',
     (e) => {
-      if (e.key !== 'Escape' || !dragging()) return;
+      if (!dragging()) {
+        if (e.key !== 'Escape') handleKey(e);
+        return;
+      }
+      if (e.key !== 'Escape') return;
       e.preventDefault();
       e.stopPropagation();
       cancel(true);

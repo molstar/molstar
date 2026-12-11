@@ -549,6 +549,17 @@ two ways. Why: a drawing over the content whose marks never mix with the content
   `removable: false` for the person). Each cell a stage of its own, composed by the app. Why: a 2 × 2 made over the main
   area came out unequal under `over`.
 
+**A view's handle** (`viewHandle(el, ref)`, `view-handle.ts`, or `data-msui-view-handle="<ref>"` on an element the app
+draws: a grip in a body, a chip on the line): a press on it moved past the slop starts the shell's drag of that view
+(§3.10, the content's Over and In place among its targets), a view in no place of the layout too (over the content, off,
+never shown); the drop is one undo step, Escape cancels. A press without a drag (a click, Enter or Space, Shift+F10)
+opens the view's places under it as a menu (`placementRows`), the focus in it when the keys opened it, back on the
+handle when it closes; a handle whose press is its own (`data-own-press`: a toolbar button whose menu is the places
+already) only drags. `viewHandle` makes an element that takes no focus a button in the tab order (`role`, `tabindex`)
+and marks its menu (`aria-haspopup`); it returns what undoes it. The mark is read by the shell's press listener
+(`DockDrag`), so a handle's name, role and keys are in the first load, and the drag loads as any drag's (§3.10). Why: a
+view drawn by the app moves as one the shell frames.
+
 **Bands** (`band` placement, `bands.ts`; `BandNode`, `MainNode.bands`): a view laid along one edge of the content, as
 part of the stage rather than a panel beside it (a track over a canvas, a ruler, a colour bar).
 

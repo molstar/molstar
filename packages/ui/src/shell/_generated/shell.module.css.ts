@@ -1313,7 +1313,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 }
 
-[data-msui-drags] :is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header) {
+[data-msui-drags] :is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header, [data-msui-view-handle]) {
   touch-action: none;
 }
 

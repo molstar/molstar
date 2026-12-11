@@ -57,6 +57,8 @@ interface Drag {
   main: Rect;
   /** What the drag is called: the view's title, a group's "Files and 2 more". */
   readonly title: string;
+  /** The views in a place of the layout at the start (a handle's view may be in none: over the content, off). */
+  readonly placed: readonly ViewRef[];
 }
 
 /** The drag's session: made once per shell, in the shell view's scope. */
@@ -201,7 +203,9 @@ export function createDockSession(shell: ShellModel, hooks: DockHooks): DockSess
     if (!d) return;
     const views = viewsOf(shell, d.source.dragged);
     const l = shell.layout.value;
-    if (!views.length || views.some((v) => !shell.view(v) || !findView(l, v))) return cancel(true);
+    if (!views.length || views.some((v) => !shell.view(v) || (d.placed.includes(v) && !findView(l, v)))) {
+      return cancel(true);
+    }
     if (l !== readLayout) rebuild();
   };
   watch([shell.layout, shell.views], sync);
@@ -230,7 +234,9 @@ export function createDockSession(shell: ShellModel, hooks: DockHooks): DockSess
         boxes.main,
         shell.area.value,
       );
-    const d: Drag = { source, pointer, zones, main: boxes.main, title: titleOf(dragged), window };
+    const l = shell.layout.value;
+    const placed = viewsOf(shell, dragged).filter((v) => findView(l, v));
+    const d: Drag = { source, pointer, zones, main: boxes.main, title: titleOf(dragged), window, placed };
     drag = d;
     readLayout = shell.layout.value;
     ghost.replaceChildren(...(def ? [(<Icon name={def.icon} />) as Node] : []), (<span>{d.title}</span>) as Node);
