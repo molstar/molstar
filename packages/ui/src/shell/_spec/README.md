@@ -651,8 +651,10 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   session's order of opening (a band moved to the edge, or whose view comes back, is the newest); `place`'s result names
   them (`{ ok: true, changed, folded }`); a lower cap folds the oldest at once, a higher one unfolds nothing. Kept by
   every layout write and the starting layout (the model's own `BandCap`, not on its surface), so the person's opening
-  and its fold are one undo step; a flag or a cap that changes writes only when a band folds. Why: the person asked for
-  the new one; folding the oldest keeps both one press away.
+  and its fold are one undo step; a flag or a cap that changes writes only when a band folds. A write that leaves the
+  open bands and the cap as they were allocates nothing there (the order kept as refs and edges compared in place, the
+  bands found without indexing the unfitted layout): a splitter's frame writes the layout. Why: the person asked for the
+  new one; folding the oldest keeps both one press away.
 - **A band's header** (`ShellViewDef.band.header?: BandHeader`, default none: the little chrome above): one 28 px line
   (`BandHeaderSize`) at the band's top, the body under it: the view's icon and name, its words (`header.subtitle`, a
   state), its own controls (`header.controls()`), then at its end the edge's bands as one icon menu (`edgeMenu`,
