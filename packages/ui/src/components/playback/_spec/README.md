@@ -121,15 +121,23 @@ story's scenes, a recording's frames, a spin) is the app's.
   the page); a focus in the lanes whose clock goes is the row's, given to its line as a control's. The edges are
   measured by reads, then writes; the span names fitted once a frame by the lanes (whichever lane asked), again as the
   lanes or the scrubber resize (on the host's columns too: the track column is the scrubber's). One playhead, a 1 px
-  line in the accent, across every lane at the row's position. Why the row's and not a second component: the lanes share
-  its scrubber (a video editor's timeline).
+  line in the accent, across every lane at the row's position. A lane without a fold, in lanes that hold a group, keeps
+  the fold's room (its name where a group's starts). Why the row's and not a second component: the lanes share its
+  scrubber (a video editor's timeline).
+- **Timeline rows' lanes shown** (`lanesShown`, a state; default shown, the row's own when the host gives none): a
+  button after the speed (`labels.lanes`, `aria-expanded`, `aria-controls` the lanes) shows and hides them while the row
+  has lanes; the focus stays on it. Why: lanes take most of a row's height; a person who only plays the clock folds them
+  away, and the host's state keeps the choice.
 - **Timeline rows' columns** (`columns`: `own`, default, the row lays out its parts; `host`): on the host's grid, its
   columns named by their lines `names` (the icon and name), `track` (the scrubber and its marks), `readout` (where it
   is), `controls` (its buttons, then the host's `actions`); the row and its lanes are subgrids across them
   (`grid-column: 1 / -1`), its parts in cells on those columns, nothing measured. So rows of several clocks and their
   lanes in one grid share one names column and one track. Subgrid, not `display: contents`: the row keeps its box (its
   group's role and name, the focus target when its clock goes, its height and the deck's hairline). The Tab order stays
-  the row's.
+  the row's. A row is one line of the grid (its cells on its first row: each names its column only, and a sparse
+  placement would wrap a cell written before an earlier column's). Its play is at the controls column's centre, what
+  comes before it (previous) at its left and after it (next, the speed, the lanes' button, the host's) at its right, so
+  every row's play is on one line down the grid.
 - **Positions through `format(position, unit)`** (`PositionFormat`; the unit `seconds` or `frames`, a frame 1-based):
   the row's and the bar's one way to write a position, shown and said (`aria-valuetext`, the tooltip); default
   `formatPosition`, the number with its unit ("1.2 s", the frame's number). The labels only join what it wrote

@@ -28,8 +28,8 @@ describe('Clocks story', () => {
     expect(rows.map((r) => r.getAttribute('aria-label'))).toEqual(['Simulation', 'Recording', 'Narration']);
     expect(rows.every((r) => r.dataset.columns === 'host')).toBe(true);
     expect(rows.map((r) => r.querySelectorAll('[aria-label=Marks] button').length)).toEqual([3, 2, 2]);
-    const lanes = grid.querySelector('[aria-label=Lanes]')!;
-    const heads = [...lanes.querySelectorAll('button[aria-expanded]')];
+    const lanes = grid.querySelector('[role=list][aria-label=Lanes]')!;
+    const heads = [...lanes.querySelectorAll('button[data-lane]')];
     expect(heads.map((h) => [h.textContent, h.getAttribute('aria-expanded')])).toEqual([
       ['Events', 'true'],
       ['Phases', 'false'],

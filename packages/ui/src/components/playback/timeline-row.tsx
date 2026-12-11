@@ -80,6 +80,11 @@ export interface TimelineRowProps {
    */
   lanes?: ReadonlyState<readonly TimelineLane[]> | readonly TimelineLane[];
   /**
+   * Whether the lanes show (default shown): a button after the speed shows and hides them (`aria-expanded`); the
+   * host's state keeps it (across a session, a saved view), else the row's own.
+   */
+  lanesShown?: State<boolean>;
+  /**
    * `own` (default): the row lays out its parts. `host`: its parts on the host's grid columns, named by their lines:
    * `names` (its icon and name), `track` (the scrubber), `readout` (where it is), `controls` (its buttons and the
    * host's `actions`); the row and its lanes are subgrids across them, so rows and lanes in one grid share the track's
@@ -240,6 +245,27 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
         />
       </span>
     );
+  // the lanes and their button (playback §3, timeline rows): shown by default, the host's state when given
+  const lanes = props.lanes === undefined ? undefined : held(props.lanes, []);
+  const lanesShown = props.lanesShown ?? new State(true);
+  const lanesId = uniqueId('msui-lanes');
+  const lanesToggle =
+    lanes === undefined ? null : (
+      <Show when={derive(lanes, (l) => l.length > 0)}>
+        {() => (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name="chart-gantt" />}
+            title={labels.lanes}
+            aria-expanded={lanesShown}
+            aria-controls={lanesId}
+            data-lanes-toggle=""
+            onClick={() => lanesShown.set(!lanesShown.value)}
+          />
+        )}
+      </Show>
+    );
   const cell = cellsOf(props);
   const bar = (
     <div
@@ -269,38 +295,43 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
       {cell('track', track)}
       {cell(
         'controls',
-        timed ? null : (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Icon name="chevron-left" />}
-            title={labels.previousFrame}
-            onClick={() => step(-1)}
-          />
-        ),
+        <span class={classes.controlsBefore}>
+          {timed ? null : (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon name="chevron-left" />}
+              title={labels.previousFrame}
+              onClick={() => step(-1)}
+            />
+          )}
+        </span>,
         <PlayButton playing={model.playing} labels={labels} onClick={() => model.togglePlay()} />,
-        timed ? null : (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Icon name="chevron-right" />}
-            title={labels.nextFrame}
-            onClick={() => step(1)}
-          />
-        ),
-        <Speed model={model} labels={labels} />,
-        props.actions?.(),
+        <span class={classes.controlsAfter}>
+          {timed ? null : (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon name="chevron-right" />}
+              title={labels.nextFrame}
+              onClick={() => step(1)}
+            />
+          )}
+          <Speed model={model} labels={labels} />
+          {lanesToggle}
+          {props.actions?.()}
+        </span>,
       )}
     </div>
   );
-  if (props.lanes === undefined) return bar;
-  const lanes = held(props.lanes, []);
+  if (lanes === undefined) return bar;
   return (
     <>
       {bar}
-      <Show when={derive(lanes, (l) => l.length > 0)}>
+      <Show when={derive([lanes, lanesShown], (l, shown) => l.length > 0 && shown)}>
         {() => (
           <TimelineLanes
+            id={lanesId}
             lanes={lanes}
             timeline={props.timeline}
             end={end}
@@ -361,28 +392,31 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel; timeline
       )}
       {cell(
         'controls',
+        <span class={classes.controlsBefore} />,
         <PlayButton playing={model.playing} labels={labels} onClick={() => model.togglePlay()} />,
-        model.stepOnce ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Icon name="step-forward" />}
-            title={derive(model.playing, (p) => (p ? labels.stepOncePlaying : labels.stepOnce))}
-            disabled={model.playing}
-            onClick={() => model.stepOnce?.()}
-          />
-        ) : null,
-        model.restart ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={<Icon name="rotate-ccw" />}
-            title={labels.restart}
-            onClick={() => model.restart?.()}
-          />
-        ) : null,
-        <Speed model={model} labels={labels} />,
-        props.actions?.(),
+        <span class={classes.controlsAfter}>
+          {model.stepOnce ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon name="step-forward" />}
+              title={derive(model.playing, (p) => (p ? labels.stepOncePlaying : labels.stepOnce))}
+              disabled={model.playing}
+              onClick={() => model.stepOnce?.()}
+            />
+          ) : null}
+          {model.restart ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Icon name="rotate-ccw" />}
+              title={labels.restart}
+              onClick={() => model.restart?.()}
+            />
+          ) : null}
+          <Speed model={model} labels={labels} />
+          {props.actions?.()}
+        </span>,
       )}
     </div>
   );
@@ -517,6 +551,7 @@ interface Lanes {
  * in the accent across them at `at` (0 to 1).
  */
 function TimelineLanes(props: {
+  id: string;
   lanes: ReadonlyState<readonly TimelineLane[]>;
   end: ReadonlyState<number>;
   at: ReadonlyState<number>;
@@ -582,6 +617,7 @@ function TimelineLanes(props: {
   const playhead = derive(props.at, (a) => String(Math.min(1, Math.max(0, a))));
   return (
     <div
+      id={props.id}
       class={classes.lanes}
       role="list"
       aria-label={props.labels.lanes}

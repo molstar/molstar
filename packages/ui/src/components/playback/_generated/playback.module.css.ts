@@ -20,6 +20,8 @@ export const classes = {
   'bare': 'msui-playback-bare',
   'card': 'msui-playback-card',
   'cell': 'msui-playback-cell',
+  'controlsAfter': 'msui-playback-controlsAfter',
+  'controlsBefore': 'msui-playback-controlsBefore',
   'counter': 'msui-playback-counter',
   'deck': 'msui-playback-deck',
   'description': 'msui-playback-description',
@@ -390,7 +392,10 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   min-width: 0;
   height: var(--msui-lane);
   padding: 0;
-  padding-inline: calc(var(--msui-lane-pad, var(--msui-surface-pad)) + var(--msui-depth, 0) * var(--msui-space-3))
+  padding-inline: calc(var(--msui-lane-pad, var(--msui-surface-pad)) +
+      var(--msui-depth, 0) *
+      var(--msui-space-3) +
+      var(--msui-lane-fold, 0px))
     var(--msui-space-1);
   color: inherit;
   font: inherit;
@@ -429,6 +434,10 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
       rotate: 90deg;
     }
   }
+}
+
+.msui-playback-lanes:has(button.msui-playback-laneName) .msui-playback-laneName:not(button) {
+  --msui-lane-fold: calc(12px + var(--msui-space-1));
 }
 
 .msui-playback-laneLabel {
@@ -519,6 +528,10 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 .msui-playback-bar[data-columns="host"] {
   align-items: center;
 
+  & > * {
+    grid-row: 1;
+  }
+
   & > .msui-playback-empty {
     grid-column: track-start / controls-end;
   }
@@ -553,6 +566,24 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
   &[data-cell="controls"] {
     grid-column: controls;
+  }
+}
+
+.msui-playback-controlsBefore, .msui-playback-controlsAfter {
+  display: contents;
+}
+
+.msui-playback-cell[data-cell="controls"] {
+  grid-template-columns: 1fr auto 1fr;
+  display: grid;
+
+  & > .msui-playback-controlsBefore, & > .msui-playback-controlsAfter {
+    align-items: center;
+    display: flex;
+  }
+
+  & > .msui-playback-controlsBefore {
+    justify-content: flex-end;
   }
 }
 

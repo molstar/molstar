@@ -222,9 +222,7 @@ describe('lanes', () => {
     expect(exchange.getAttribute('aria-label')).toBe('Exchange, 2.5 s');
     expect(exchange.style.getPropertyValue('--msui-at')).toBe('0.625');
     // the folded group: one lane of its lanes' marks, with their count
-    const b = [...lanes.querySelectorAll<HTMLElement>('button[aria-expanded]')].find(
-      (x) => x.textContent === 'Chain B',
-    )!;
+    const b = [...lanes.querySelectorAll<HTMLElement>('button[data-lane]')].find((x) => x.textContent === 'Chain B')!;
     expect(b.getAttribute('aria-expanded')).toBe('false');
     const bLane = b.parentElement!;
     expect(bLane.querySelector('[role=img][aria-label^=Open]')).not.toBeNull();
@@ -232,10 +230,52 @@ describe('lanes', () => {
     t.dispose();
   });
 
+  it('show and hide by the row’s Lanes button, after the speed: the host’s state, the focus kept on it', () => {
+    const t = new Timeline({ duration: 4, speeds: [1, 2] });
+    const shown = new State(true);
+    const el = mount(() => <TimelineRow model={t} lanes={Lanes} lanesShown={shown} />);
+    const row = el.querySelector('[data-row]')!;
+    const toggle = row.querySelector<HTMLButtonElement>('[data-lanes-toggle]')!;
+    const stops = [...row.querySelectorAll<HTMLElement>('button, select, [role=combobox]')].map(
+      (b) => b.getAttribute('aria-label') ?? b.getAttribute('title'),
+    );
+    expect(stops.slice(-2)).toEqual(['Speed', 'Lanes']);
+    const list = () => el.querySelector<HTMLElement>('[role=list][aria-label=Lanes]');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-controls')).toBe(list()!.id);
+    toggle.focus();
+    toggle.click();
+    flush();
+    expect(shown.value).toBe(false);
+    expect(list()).toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toggle);
+    shown.set(true);
+    flush();
+    expect(list()).not.toBeNull();
+    t.dispose();
+  });
+
+  it('no Lanes button without lanes; its own state when the host gives none', () => {
+    const t = new Timeline({ duration: 4 });
+    const el = mount(() => (
+      <div>
+        <TimelineRow model={t} />
+        <TimelineRow model={t} lanes={Lanes} />
+      </div>
+    ));
+    const toggles = el.querySelectorAll<HTMLButtonElement>('[data-lanes-toggle]');
+    expect(toggles).toHaveLength(1);
+    toggles[0].click();
+    flush();
+    expect(el.querySelector('[role=list][aria-label=Lanes]')).toBeNull();
+    t.dispose();
+  });
+
   it('fold and open by their head; the focus stays on the head', () => {
     const t = new Timeline({ duration: 4 });
     const el = mount(() => <TimelineRow model={t} lanes={Lanes} />);
-    const heads = () => [...el.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')];
+    const heads = () => [...el.querySelectorAll<HTMLButtonElement>('button[data-lane]')];
     const names = () => [...el.querySelectorAll('.msui-playback-laneName')].map((n) => n.textContent);
     const a = heads()[0];
     a.focus();
@@ -258,7 +298,7 @@ describe('lanes', () => {
     const lanes = new State<readonly TimelineLane[]>(Lanes);
     const el = mount(() => <TimelineRow model={t} lanes={lanes} />);
     const head = (name: string) =>
-      [...el.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((x) => x.textContent === name);
+      [...el.querySelectorAll<HTMLButtonElement>('button[data-lane]')].find((x) => x.textContent === name);
     head('Chain A')!.click();
     flush();
     head('Chain A')!.focus();
@@ -270,7 +310,7 @@ describe('lanes', () => {
     lanes.set(Lanes.slice(1));
     flush();
     await Promise.resolve();
-    expect(document.activeElement).toBe(el.querySelector('[aria-label=Lanes]'));
+    expect(document.activeElement).toBe(el.querySelector('[role=list][aria-label=Lanes]'));
     t.dispose();
   });
 
@@ -317,7 +357,7 @@ describe('lanes', () => {
         ]}
       />
     ));
-    const lanes = el.querySelector<HTMLElement>('[aria-label=Lanes]')!;
+    const lanes = el.querySelector<HTMLElement>('[role=list][aria-label=Lanes]')!;
     const input = el.querySelector<HTMLElement>('input')!;
     const rect = (left: number, width: number) => ({ left, right: left + width, width }) as DOMRect;
     lanes.getBoundingClientRect = () => rect(10, 300);
@@ -339,7 +379,7 @@ describe('lanes', () => {
   it('are none on a durationless row (no track); axe clean on a timed one', async () => {
     const d = new Durationless();
     const a = mount(() => <TimelineRow model={d} lanes={Lanes} marks={Marks} />);
-    expect(a.querySelector('[aria-label=Lanes], [aria-label=Marks]')).toBeNull();
+    expect(a.querySelector('[role=list][aria-label=Lanes], [aria-label=Marks]')).toBeNull();
     const t = new Timeline({ duration: 4 });
     const b = mount(() => <TimelineRow model={t} label="Simulation" lanes={Lanes} marks={Marks} />);
     expect(await axeViolations(b)).toBe('');
@@ -381,6 +421,23 @@ describe('on the host’s columns', () => {
     c.dispose();
   });
 
+  it('one line on the grid, play at the controls column’s centre between what comes before and after it', () => {
+    const css = readFileSync(join(import.meta.dirname, '../playback.module.css'), 'utf8');
+    // each cell names its column only: without a row, a sparse placement wraps the track after the readout
+    expect(css).toMatch(/\.bar\[data-columns="host"\] \{[^}]*& > \* \{\s*grid-row: 1;/);
+    expect(css).toMatch(/\.cell\[data-cell="controls"\] \{\s*display: grid;\s*grid-template-columns: 1fr auto 1fr;/);
+    const c = new Timeline({ count: 10 });
+    const el = mount(() => <TimelineRow model={c} label="Frames" columns="host" />);
+    const controls = el.querySelector('[data-cell=controls]')!;
+    expect([...controls.children].map((k) => (k as HTMLElement).className.replace(/msui-[a-z-]+?-/g, ''))).toEqual([
+      'controlsBefore',
+      expect.stringContaining('button'),
+      'controlsAfter',
+    ]);
+    expect(controls.children[1].hasAttribute('data-play')).toBe(true);
+    c.dispose();
+  });
+
   it('a durationless row and a row with no clock take them too', () => {
     const d = new Durationless();
     const a = mount(() => <TimelineRow model={d} label="Spin" columns="host" />);
@@ -412,7 +469,7 @@ describe('on the host’s columns', () => {
     const el = mount(() => (
       <TimelineRow model={t} columns="host" lanes={[{ label: 'L', spans: [{ from: 0, to: 1, label: 'Short' }] }]} />
     ));
-    const lanes = el.querySelector<HTMLElement>('[aria-label=Lanes]')!;
+    const lanes = el.querySelector<HTMLElement>('[role=list][aria-label=Lanes]')!;
     const input = el.querySelector('input')!;
     expect(lanes.dataset.columns).toBe('host');
     // the lanes' box and the scrubber (its track column): either resizing fits the names again
@@ -552,7 +609,7 @@ describe('the review’s fixes', () => {
     const el = mount(() => (
       <TimelineRow model={t} lanes={[{ label: 'L', spans: [{ from: 0, to: 1, label: 'Short' }] }]} />
     ));
-    const lanes = el.querySelector<HTMLElement>('[aria-label=Lanes]')!;
+    const lanes = el.querySelector<HTMLElement>('[role=list][aria-label=Lanes]')!;
     const input = el.querySelector<HTMLElement>('input')!;
     const name = el.querySelector<HTMLElement>('.msui-playback-laneSpanName')!;
     const log: string[] = [];
@@ -604,7 +661,7 @@ describe('the review’s fixes', () => {
     expect(document.activeElement).toBe(heads[1]);
     key(heads[1], 'ArrowUp');
     expect(document.activeElement).toBe(heads[0]);
-    const levels = [...el.querySelectorAll('[aria-label=Lanes] > [role=listitem]')].map((l) => [
+    const levels = [...el.querySelectorAll('[role=list][aria-label=Lanes] > [role=listitem]')].map((l) => [
       l.querySelector('.msui-playback-laneName')!.textContent,
       l.getAttribute('aria-level'),
     ]);
@@ -637,7 +694,7 @@ describe('the review’s fixes', () => {
     expect(head('a/b').getAttribute('aria-expanded')).toBe('false');
     expect(head('b').getAttribute('aria-expanded')).toBe('true');
     const empty = mount(() => <TimelineRow model={t} lanes={[]} />);
-    expect(empty.querySelector('[aria-label=Lanes]')).toBeNull();
+    expect(empty.querySelector('[role=list][aria-label=Lanes]')).toBeNull();
     t.dispose();
   });
 });

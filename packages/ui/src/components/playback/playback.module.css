@@ -385,7 +385,12 @@
   min-width: 0;
   height: var(--msui-lane);
   padding: 0;
-  padding-inline: calc(var(--msui-lane-pad, var(--msui-surface-pad)) + var(--msui-depth, 0) * var(--msui-space-3))
+  padding-inline: calc(
+      var(--msui-lane-pad, var(--msui-surface-pad)) +
+      var(--msui-depth, 0) *
+      var(--msui-space-3) +
+      var(--msui-lane-fold, 0px)
+    )
     var(--msui-space-1);
   overflow: hidden;
   border: 0;
@@ -422,6 +427,11 @@
       rotate: 90deg;
     }
   }
+}
+
+/* Lanes that hold a group: a lane without a fold keeps the fold's room, its name where a group's starts. */
+.lanes:has(button.laneName) .laneName:not(button) {
+  --msui-lane-fold: calc(12px + var(--msui-space-1));
 }
 
 .laneLabel {
@@ -526,6 +536,12 @@
 .bar[data-columns="host"] {
   align-items: center;
 
+  /* One line: each cell names its column, not its row, and a sparse placement would wrap a cell whose column comes
+     before the last placed one (the readout written before the track) onto a line of its own. */
+  & > * {
+    grid-row: 1;
+  }
+
   /* No clock: the line across what the row's controls would hold. */
   & > .empty {
     grid-column: track-start / controls-end;
@@ -564,6 +580,29 @@
 
   &[data-cell="controls"] {
     grid-column: controls;
+  }
+}
+
+/* The controls before play and after it: no box of their own in the row's own line. */
+.controlsBefore,
+.controlsAfter {
+  display: contents;
+}
+
+/* On the host's columns, play at the controls column's centre, what comes before it (previous) at its left and what
+   after it (next, the speed, the lanes' button, the host's) at its right: every row's play on one line down the grid. */
+.cell[data-cell="controls"] {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+
+  & > .controlsBefore,
+  & > .controlsAfter {
+    display: flex;
+    align-items: center;
+  }
+
+  & > .controlsBefore {
+    justify-content: flex-end;
   }
 }
 
