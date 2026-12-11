@@ -27,6 +27,7 @@ import {
 } from '../toolbar-line.js';
 import { type LineItem, LinePriority, lineFit, plainItems } from '../toolbar-line-model.js';
 import { LineSubjectMinWidth, lineSubject } from '../toolbar-line-subject.js';
+import { ToolbarLinePriorityDemo } from '../_stories/toolbar-line-priority.js';
 import type { CommandItem } from '../../commands/items.js';
 import { classes as summaryClasses } from '../../status/_generated/selection-bar.module.css.js';
 
@@ -501,5 +502,33 @@ describe('contributions that come and go', () => {
     button();
     flush();
     expect(slot.children.length).toBe(0);
+  });
+});
+
+describe('the By priority story', () => {
+  it('its width control from 1600 to 360: every item in its own form, then the fields first, then compact', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    disposers.push(render(() => <ToolbarLinePriorityDemo width={1600} />, container));
+    flush();
+    const line = () => container.querySelector<HTMLElement>('[data-msui-toolbar-line]')!;
+    const range = container.querySelector<HTMLInputElement>('input[aria-label="Stage width"]')!;
+    const setWidth = (w: number) => {
+      range.value = String(w);
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      flush();
+    };
+    const hidden = (part: string) => line().querySelector<HTMLElement>(`[data-fit-part="${part}"]`)!.hidden;
+    expect(line().dataset.fit).toBe('full');
+    expect(container.querySelectorAll('[data-field]')).toHaveLength(2);
+    expect(hidden('subject-full')).toBe(false);
+    expect(hidden('activity-full')).toBe(false);
+    setWidth(700);
+    expect(container.querySelectorAll('[data-field]').length).toBeLessThan(2);
+    expect(hidden('activity-full')).toBe(false);
+    setWidth(360);
+    expect(line().dataset.fit).toBe('compact');
+    expect(hidden('subject-icon')).toBe(false);
+    expect(hidden('activity-narrow')).toBe(false);
   });
 });

@@ -214,10 +214,11 @@ the person works on. Why one chip: a tool's state is one pattern, so every tool 
 their options; the corner toolbar stays (an app picks the line, the corner or both, and repeats no action in each).
 
 - **Segments in one order**, each a raised block 36 high (its buttons 28): the chip (§3.3, while a tool is on), the tool
-  group (`tools`, a toggle group: `tool` the active one, pressed; a `refused` one greyed with its reason, still in the
-  arrows' order; `onTool`), the options (`options`: fields, each its declared `width`, and its row for a menu), the view
-  at the end (`view`: `components/toolbar`'s items). An empty segment is not drawn; nothing at all with no items (the
-  chrome under it takes its room back).
+  group (`tools`, a toggle group in groups: `tool` the active one, pressed; a `refused` one greyed with its reason,
+  still in the arrows' order; `onTool`), the activity (while it holds something), the options (the subject first, then
+  `options`: fields, each its declared `width`, and its row for a menu), the view at the end (`view`:
+  `components/toolbar`'s items with their priority and forms; `viewRows`: rows of its View menu alone). An empty segment
+  is not drawn; nothing at all with no items (the chrome under it takes its room back).
 - **The fits** (`lineFit`'s result, `data-fit` on the line): `full`; `view-menu` while some of the view is in its "View"
   menu (below `viewMenuBelow`, 800 px of free width, all of it); `one-menu` once the tools are folded, or where not even
   every item's last form fits: one menu whose face is the active tool's icon, the tools as a choice (the refused
@@ -322,24 +323,29 @@ whether a toolbar is per stage or shared over the main area is the app's.
 
 ## API
 
-| Part                      | Props and members                                                                                                                                               |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Stage`                   | `toolbar`, `top`, `lead`, `topRight`, `status`, `row`, `corner`, `overlays`; `insets` (`StageInsets`)                                                           |
-| `ToolbarLine`             | `stage`, `tools`, `tool`, `onTool`, `options`, `view`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels`                                                 |
-| `ToolbarLineModel`        | `layout`, `idle`, `fits`; `setFree`, `setChip`, `setItems`, `activity`, `setReducedMotion`, `dispose`                                                           |
-| `lineFit`                 | `LineWidths` (`items`: `LineItem`s) in, `LineLayout` (`fit`, `shown`, `steps`) out; `LinePriority`, `plainItems`, `LineSizes`, `ToolbarLineViewMenuBelow` (800) |
-| `CornerStack`             | `parts` (`CornerPart`: `id`, `view`, `when`), `own`, `max` (`CornerStackMax`, 2), `corner`, `labels`                                                            |
-| `relayHover(from, stage)` | returns its disposer                                                                                                                                            |
-| `StageLabels`             | `more(n)` ("N more"), `fewer` ("Fewer"); `DefaultStageLabels`                                                                                                   |
-| `ToolbarLineLabels`       | `tools`, `options`, `view`, `more(n)` ("N more options"), `menu` ("Tools and options")                                                                          |
+| Part                       | Props and members                                                                                                                                                                                                                                                                                                 |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Stage`                    | `toolbar`, `top`, `lead`, `topRight`, `status`, `row`, `corner`, `overlays`; `insets` (`StageInsets`)                                                                                                                                                                                                             |
+| `ToolbarLine`              | `stage`, `tools` (tools or `LineToolGroup`s), `tool`, `onTool`, `toolsPriority`, `activity` (`LineActivity`), `subject` (`LineSubjectPart`), `options`, `view`, `viewRows`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels`; a list point takes `Items<T>` (a list, a reactive list, `Contributions<T>`) |
+| `ToolbarLineModel`         | `layout`, `idle`, `fits`; `setFree`, `setChip`, `setItems`, `activity`, `setReducedMotion`, `dispose`                                                                                                                                                                                                             |
+| `lineSubject(LineSubject)` | `LineSubjectPart` (`on`, `widths`, `priority`, `keep`, `full()`, `icon()`); `LineSubjectMinWidth` (120); `toolbar-line-subject.tsx`                                                                                                                                                                               |
+| `Contributions<T>`         | `register(...items)` returns its undo; `items`                                                                                                                                                                                                                                                                    |
+| `lineFit`                  | `LineWidths` (`items`: `LineItem`s) in, `LineLayout` (`fit`, `shown`, `steps`) out; `LinePriority`, `plainItems`, `LineSizes`, `ToolbarLineViewMenuBelow` (800)                                                                                                                                                   |
+| `CornerStack`              | `parts` (`CornerPart`: `id`, `view`, `when`), `own`, `max` (`CornerStackMax`, 2), `corner`, `labels`                                                                                                                                                                                                              |
+| `relayHover(from, stage)`  | returns its disposer                                                                                                                                                                                                                                                                                              |
+| `StageLabels`              | `more(n)` ("N more"), `fewer` ("Fewer"); `DefaultStageLabels`                                                                                                                                                                                                                                                     |
+| `ToolbarLineLabels`        | `tools`, `options`, `view`, `more(n)` ("N more options"), `menu` ("Tools and options"), `activity` ("Activity")                                                                                                                                                                                                   |
 
 ## Tests
 
 `_test/`: the model and the ink in plain Node (`stage-model.test.ts`, fake timers), the line's fit and idle hide
-(`toolbar-line-model.test.ts`); the views in jsdom (`stage`, `stage-slots` (the insets, the lines at a narrow width, the
-Slots story), `hover-label`, `relay-hover` (frames faked), `toolbar`, `toolbar-line` (the fits, the story's width
-through the keymap), `corner-stack`, `placeholders`; `components/splash/_test`, `components/logo/_test`), axe over the
-stage's states (empty with the mark, loaded with the toolbar, a dark band, the label at the cursor); the CSS rules a
-test cannot see in jsdom read from the generated module. `test:perf`: `hover-label.quick.ts` (a cursor move and its
-frame, with the layer invalidated now and then; a corner move with holds: 0 B); `toolbar-line.quick.ts` (a pointer frame
-over the stage with the line's idle wait told: 0 B, no refit; a resize within a fit: 0 B).
+(`toolbar-line-model.test.ts`), a line without priorities pinned at 13 widths (`toolbar-line-pinned.test.ts`), items by
+priority (`toolbar-line-priority.test.ts`, a seeded property: no width at which an item yielded while one before it had
+a next form); the views in jsdom (`stage`, `stage-slots` (the insets, the lines at a narrow width, the Slots story),
+`hover-label`, `relay-hover` (frames faked), `toolbar`, `toolbar-line` (the fits, the story's width through the keymap),
+`toolbar-line-items` (tool groups, the activity, the subject, compact keeps four, contributions, the By priority story),
+`corner-stack`, `placeholders`; `components/splash/_test`, `components/logo/_test`), axe over the stage's states (empty
+with the mark, loaded with the toolbar, a dark band, the label at the cursor); the CSS rules a test cannot see in jsdom
+read from the generated module. `test:perf`: `hover-label.quick.ts` (a cursor move and its frame, with the layer
+invalidated now and then; a corner move with holds: 0 B); `toolbar-line.quick.ts` (a pointer frame over the stage with
+the line's idle wait told: 0 B, no refit; a resize within a fit: 0 B).

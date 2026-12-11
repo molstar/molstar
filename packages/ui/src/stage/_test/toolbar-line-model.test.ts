@@ -19,7 +19,7 @@ import {
 // changes.
 
 const fields = [92, 100, 116, 104, 92];
-const base: LineWidths = {
+const base = {
   free: 1200,
   compact: false,
   chip: 0,
@@ -27,11 +27,11 @@ const base: LineWidths = {
   options: fields,
   view: 3,
   viewMenuBelow: ToolbarLineViewMenuBelow,
-};
+} satisfies LineWidths;
 const at = (free: number, more: Partial<LineWidths> = {}) => lineFit({ ...base, ...more, free });
 
 /** What the line holds besides the fields (px), at a fit: the tool group, the view, the options' padding, the gaps. */
-function fixedAt(fit: 'full' | 'view-menu', w: LineWidths = base) {
+function fixedAt(fit: 'full' | 'view-menu', w: typeof base = base) {
   const s = LineSizes;
   const view = fit === 'full' ? 2 * s.pad + w.view * s.button : 2 * s.pad + s.viewMenu;
   const chip = w.chip > 0 ? w.chip + s.gap : 0;
