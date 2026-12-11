@@ -524,7 +524,8 @@ two ways. Why: a drawing over the content whose marks never mix with the content
 
 - **The over view's item** (`overItem(shell, labels?)`, `placement-items.ts`: a state of toolbar items, for a toolbar
   line's view segment): none while no view is over the content; else its face (its icon and title, a press opening its
-  menu: its placements, `placementRows`' order, the one it has checked) and a trailing ✕ placing it off ("Close
+  menu: its placements, `placementRows`' order, the one it has checked; the view's handle, below: a drag from it moves
+  the view, `ToolbarItem.attach` marking the button) and a trailing ✕ placing it off ("Close
   <title>", `ShellLabels.closeOver`; pressed with the focus on it, the focus goes to the content's group, else the main
   area). For a framed view too; the app puts it where it wants, as `placementItem`. Why: the thing in focus puts its
   name and close on the shared bar, one line over both.

@@ -12,11 +12,14 @@
 // `dock-geometry.ts`'s fed boxes.
 
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { flush, flushFrame } from '../../dom/index.js';
+import { derive } from '@molstar/core/reactive';
+import { Toolbar } from '../../components/toolbar/toolbar.js';
+import { flush, flushFrame, render } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
 import { dockLoader } from '../dock-load.js';
 import { findView } from '../layout.js';
+import { overItem } from '../placement-items.js';
 import { viewHandle } from '../view-handle.js';
 import { mountDocked } from './dock-geometry.js';
 import { type Mounted, key } from './fixture.js';
@@ -202,5 +205,74 @@ describe('a view’s handle: a press without a drag', () => {
     start(b, [300, 300], [120, 300]);
     up(b, [120, 300]);
     expect(groupOf(m, 'outline')?.id).toBe(groupOf(m, 'files')?.id);
+  });
+});
+
+describe('the over view’s item: its face is the view’s handle', () => {
+  /** The line's stand-in: a toolbar of the over view's items, in the shell. */
+  function withLine(m: Mounted): () => void {
+    const line = document.createElement('div');
+    m.q('[data-msui-shell]')!.append(line);
+    const shell = m.shell;
+    const off = render(
+      () => (
+        <Toolbar
+          groups={derive(overItem(shell), (items) => [{ id: 'over', label: 'Over the content', items }])}
+          aria-label="Line"
+        />
+      ),
+      line,
+    );
+    flush();
+    return off;
+  }
+  const face = (m: Mounted) => m.q<HTMLElement>('[data-msui-view-handle]');
+
+  it('marks the face (not the ✕) as the over view’s handle; it goes with the item', () => {
+    const m = (mounted = mountDocked());
+    const off = withLine(m);
+    expect(face(m)).toBeNull();
+    m.shell.place('outline', 'over');
+    flush();
+    const f = face(m)!;
+    expect(f.getAttribute('data-msui-view-handle')).toBe('outline');
+    expect(f.hasAttribute('data-own-press')).toBe(true);
+    expect(m.q('button[aria-label="Close Outline"]')!.hasAttribute('data-msui-view-handle')).toBe(false);
+    m.shell.place('outline', 'off');
+    flush();
+    expect(face(m)).toBeNull();
+    off();
+  });
+
+  it('a drag from the face moves the view out of over, into a group; one undo step', () => {
+    const m = (mounted = mountDocked());
+    const off = withLine(m);
+    m.shell.place('outline', 'over');
+    flush();
+    const f = face(m)!;
+    start(f, [300, 10], [120, 300]);
+    expect(overlay(m)?.hidden).toBe(false);
+    up(f, [120, 300]);
+    expect(m.shell.placements.over.value).toBeUndefined();
+    expect(groupOf(m, 'outline')?.id).toBe(groupOf(m, 'files')?.id);
+    m.shell.undoLayout();
+    expect(groupOf(m, 'outline')?.id).not.toBe(groupOf(m, 'files')?.id);
+    off();
+  });
+
+  it('a press without a drag opens the item’s own menu (the places), not a second one', () => {
+    const m = (mounted = mountDocked());
+    const off = withLine(m);
+    m.shell.place('outline', 'over');
+    flush();
+    const f = face(m)!;
+    f.focus();
+    // the keys' activation (detail 0): the toolbar opens its menu, the focus in it
+    f.click();
+    flush();
+    expect(document.querySelectorAll('[role="menu"]').length).toBe(1);
+    const labels = menuRows().map((r) => r.textContent);
+    expect(labels).toContain('Over the content');
+    off();
   });
 });

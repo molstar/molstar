@@ -125,6 +125,11 @@ export interface ToolbarItem {
    * runs the button's action (the menu opens on hover).
    */
   badge?: IconRef | ReadonlyState<IconRef | undefined>;
+  /**
+   * Called with its button once it is made (a mark another part reads: a view's handle); what it returns runs when the
+   * button goes.
+   */
+  attach?(button: HTMLElement): void | (() => void);
 }
 
 /** A block of buttons. */
@@ -485,6 +490,8 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     </button>
   ) as HTMLButtonElement;
   ctx.items.set(button, item);
+  const detach = item.attach?.(button);
+  if (detach) onCleanup(detach);
   // What changes (its face, pressed, open menu, disabled, shown): one watch for all; a button with none has none.
   const render = () => {
     const f = face?.value;
