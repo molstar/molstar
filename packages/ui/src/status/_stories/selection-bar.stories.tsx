@@ -129,7 +129,18 @@ export const Summary: StoryObj = {
                     cut="middle"
                     clear={() => {}}
                     focus={() => {}}
-                    onMore={() => {}}
+                    onMore={(anchor, { side, keyboard }) =>
+                      (side === 'above' ? openMenuAbove : openMenuBelow)(
+                        anchor.parentElement ?? anchor,
+                        anchor,
+                        [
+                          { id: 'copy', label: 'Copy the names', run: () => {} },
+                          { id: 'invert', label: 'Invert the selection', run: () => {} },
+                        ],
+                        undefined,
+                        { pointer: !keyboard },
+                      )
+                    }
                   />
                 </div>
               </div>

@@ -8,6 +8,7 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../components/button/button.js';
+import { openMenuAbove, openMenuBelow } from '../../components/context-menu/context-menu.js';
 import type { ToolbarItem } from '../../components/toolbar/toolbar.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import type { CommandItem } from '../../commands/items.js';
@@ -87,7 +88,17 @@ export function ToolbarLinePriorityDemo(props: { width?: number; count?: number 
     actions,
     clear: () => count.set(0),
     focus: () => {},
-    onMore: () => {},
+    onMore: (anchor, { side, keyboard }) =>
+      (side === 'above' ? openMenuAbove : openMenuBelow)(
+        anchor.parentElement ?? anchor,
+        anchor,
+        [
+          { id: 'copy-names', label: 'Copy the names', run: () => {} },
+          { id: 'invert', label: 'Invert the selection', run: () => {} },
+        ],
+        undefined,
+        { pointer: !keyboard },
+      ),
   };
   return (
     <div style="display: grid; gap: var(--msui-space-2); padding: var(--msui-space-3);">
