@@ -73,23 +73,28 @@ export interface ZoomModel {
   readonly box: ZoomSize;
   /** The scale that fits the content's last bounds in the box: what `range` is a multiple of (1 before a fit). */
   readonly fitScale: number;
-  /** The scales kept to, as multiples of `fitScale`. */
+  /** The scales kept to, as multiples of `fitScale`; a new range clamps the scale to it, about the box's centre. */
   range: ZoomRange;
   /**
    * The box's size changed: the point at its centre stays at its centre, the scale stays; the fit scale follows (the
-   * last bounds fitted in the new box).
+   * last bounds fitted in the new box) and the scale is clamped to the range it gives, about the centre. A box that
+   * goes empty and comes back (a pane folded, a tab hidden) keeps the view; only a fit that waits for a box fits then.
    */
   resize(width: number, height: number): void;
   /**
    * Frames `bounds` in `box` (default the current box) with `padding` pixels around (default `ZoomFitPadding`): the
    * content centred at the largest scale that fits, which becomes the fit scale. Kept for when the box is empty: the
-   * first `resize` to a size fits then.
+   * first `resize` to a size fits then. Bounds that are not finite or have a negative size (an empty drawing) are
+   * ignored: the transform stays (at the first fit, the drawing's origin centred at scale 1).
    */
   fit(bounds: ZoomRect, box?: ZoomSize, padding?: number): void;
-  /** Scales by `factor` about `point` (box pixels), kept within the range: the drawing's point under it stays. */
-  zoomAt(point: ZoomPoint, factor: number): void;
-  /** Scales by `factor` about the box's centre. */
-  zoomBy(factor: number): void;
+  /**
+   * Scales by `factor` about `point` (box pixels), kept within the range: the drawing's point under it stays. Returns
+   * whether the scale changed (false at the range's limit).
+   */
+  zoomAt(point: ZoomPoint, factor: number): boolean;
+  /** Scales by `factor` about the box's centre; whether the scale changed. */
+  zoomBy(factor: number): boolean;
   /** Moves the drawing by (`dx`, `dy`) box pixels. */
   panBy(dx: number, dy: number): void;
   /** The view box (`x y width height`, the drawing's units) for an `<svg>`'s `viewBox` attribute. */
@@ -136,13 +141,28 @@ export function zoomModel(options: { range?: ZoomRange } = {}): ZoomModel {
 
   const zoomAt = (px: number, py: number, factor: number) => {
     const k = clampScale(t.k * factor);
-    if (k === t.k || !Number.isFinite(k) || k <= 0) return;
+    if (k === t.k || !Number.isFinite(k) || k <= 0) return false;
     // the drawing's point under (px, py) before and after: (p - t) / k the same
     t.x = px - ((px - t.x) / t.k) * k;
     t.y = py - ((py - t.y) / t.k) * k;
     t.k = k;
     tell();
+    return true;
   };
+  /** The scale back within the range (a smaller box, a new range), about the box's centre. */
+  const clampNow = () => {
+    if (!(box.width > 0 && box.height > 0) || clampScale(t.k) === t.k) return false;
+    return zoomAt(box.width / 2, box.height / 2, clampScale(t.k) / t.k);
+  };
+  /** Bounds a fit can frame: finite, no negative size. */
+  const framable = (b: ZoomRect) =>
+    Number.isFinite(b.x) &&
+    Number.isFinite(b.y) &&
+    Number.isFinite(b.width) &&
+    Number.isFinite(b.height) &&
+    b.width >= 0 &&
+    b.height >= 0;
+  const Origin: ZoomRect = { x: 0, y: 0, width: 0, height: 0 };
 
   return {
     transform: transform.asReadonly,
@@ -156,25 +176,31 @@ export function zoomModel(options: { range?: ZoomRange } = {}): ZoomModel {
     },
     set range(r: ZoomRange) {
       range = r;
+      clampNow();
     },
     resize(width, height) {
       if (width === box.width && height === box.height) return;
-      const was = box.width > 0 && box.height > 0;
       // the drawing's point at the centre stays there
       t.x += (width - box.width) / 2;
       t.y += (height - box.height) / 2;
       box.width = width;
       box.height = height;
       if (!(width > 0 && height > 0)) return;
-      if (fitted && (fitWaits || !was)) {
+      // only a fit that waits for a box fits now: a box back from empty keeps the person's view
+      if (fitted && fitWaits) {
         fitWaits = false;
         fitNow(fitted.bounds, fitted.padding);
         return;
       }
       if (fitted) fitScale = scaleFor(fitted.bounds, box, fitted.padding);
-      tell();
+      if (!clampNow()) tell();
     },
     fit(bounds, size, padding = ZoomFitPadding) {
+      if (!framable(bounds)) {
+        // an empty drawing: the view stays; the first fit centres the drawing's origin
+        if (fitted) return;
+        bounds = Origin;
+      }
       fitted = { bounds, padding };
       if (size) {
         box.width = size.width;

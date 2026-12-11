@@ -92,6 +92,9 @@ describe('ZoomView', () => {
       'Zoom in',
       'Fit',
     ]);
+    // ARIA's name for the plus key (`+` is its separator)
+    expect(t.root.getAttribute('aria-keyshortcuts')).toBe('Plus - 0');
+    expect(t.button('Zoom in').getAttribute('aria-keyshortcuts')).toBe('Plus');
     expect(await axeViolations(t.host)).toBe('');
   });
 
@@ -108,10 +111,10 @@ describe('ZoomView', () => {
     expect(at(t.model)).toEqual({ ...before, x: before.x + 30, y: before.y - 10 });
     expect(t.svg.getAttribute('viewBox')).toBe('-23 -3 200 150');
     t.svg.dispatchEvent(pointer('pointerup', { x: 130, y: 90 }));
-    t.node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    t.node.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     expect(t.clicks).not.toHaveBeenCalled();
     // the next click is the drawing's
-    t.node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    t.node.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     expect(t.clicks).toHaveBeenCalledTimes(1);
   });
 
@@ -151,6 +154,16 @@ describe('ZoomView', () => {
     t.node.dispatchEvent(wheel);
     expect(wheel.defaultPrevented).toBe(true);
     const t1 = at(t.model);
+    // at the range's limit the wheel is the page's: no default prevented, the scale stays
+    t.model.zoomBy(100);
+    const top = t.model.scale.value;
+    const more = new WheelEvent('wheel', { deltaY: -100, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true });
+    t.node.dispatchEvent(more);
+    expect(more.defaultPrevented).toBe(false);
+    expect(t.model.scale.value).toBe(top);
+    const back = new WheelEvent('wheel', { deltaY: 100, clientX: p.x, clientY: p.y, bubbles: true, cancelable: true });
+    t.node.dispatchEvent(back);
+    expect(back.defaultPrevented).toBe(true);
     expect(t1.k).toBeGreaterThan(t0.k);
     expect((p.x - t1.x) / t1.k).toBeCloseTo(underBefore.x, 9);
     expect((p.y - t1.y) / t1.k).toBeCloseTo(underBefore.y, 9);
@@ -174,8 +187,12 @@ describe('ZoomView', () => {
     t.svg.dispatchEvent(touch('pointermove', 2, 260, 150));
     // the spread from 40 to 80: twice, about the middle
     expect(t.model.scale.value).toBeCloseTo(2 * k0, 9);
+    // one finger lifted, one still down: it pans on from where it is, no jump
     t.svg.dispatchEvent(touch('pointerup', 2, 260, 150));
-    t.svg.dispatchEvent(touch('pointerup', 1, 180, 150));
+    const lifted = at(t.model);
+    t.svg.dispatchEvent(touch('pointermove', 1, 190, 155));
+    expect(at(t.model)).toEqual({ ...lifted, x: lifted.x + 10, y: lifted.y + 5 });
+    t.svg.dispatchEvent(touch('pointerup', 1, 190, 155));
     // a finger left pans no more
     const after = at(t.model);
     t.svg.dispatchEvent(touch('pointermove', 1, 200, 150));
@@ -202,8 +219,15 @@ describe('ZoomView', () => {
     expect(document.activeElement).toBe(t.root);
   });
 
-  it('the controls zoom out, zoom in and fit', async () => {
+  it('the controls zoom out, zoom in and fit; a press on one leaves the focus where it was', async () => {
     const t = await mount();
+    t.root.focus();
+    for (const type of ['pointerdown', 'mousedown']) {
+      const press = new MouseEvent(type, { bubbles: true, cancelable: true, detail: 1 });
+      t.button('Zoom in').dispatchEvent(press);
+      expect(press.defaultPrevented).toBe(true);
+    }
+    expect(document.activeElement).toBe(t.root);
     const k0 = t.model.scale.value;
     t.button('Zoom in').click();
     expect(t.model.scale.value).toBeCloseTo(1.5 * k0, 9);
@@ -227,6 +251,27 @@ describe('ZoomView', () => {
     expect(t.model.scale.value).toBe(2);
   });
 
+  it('a leftover swallow (a pan whose release made no click) eats no later click: a grab’s, a keyboard’s', async () => {
+    const t = await mount();
+    const grabClicks = vi.fn();
+    t.grab.addEventListener('click', grabClicks);
+    const pan = () => {
+      t.svg.dispatchEvent(pointer('pointerdown', { x: 100, y: 100 }));
+      t.svg.dispatchEvent(pointer('pointermove', { x: 140, y: 100 }));
+      t.svg.dispatchEvent(pointer('pointerup', { x: 140, y: 100 }));
+    };
+    pan();
+    // no click came; a press on a grab, then its click
+    t.grab.dispatchEvent(pointer('pointerdown', { x: 60, y: 20 }));
+    t.grab.dispatchEvent(pointer('pointerup', { x: 60, y: 20 }));
+    t.grab.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(grabClicks).toHaveBeenCalledTimes(1);
+    pan();
+    // a keyboard's click (detail 0) on a node
+    t.node.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+    expect(t.clicks).toHaveBeenCalledTimes(1);
+  });
+
   it('fits again when the bounds change', async () => {
     const bounds = new State<ZoomRect>(Bounds);
     const t = await mount({ bounds });
@@ -234,6 +279,27 @@ describe('ZoomView', () => {
     bounds.set({ x: 100, y: 100, width: 92, height: 67 });
     expect(t.model.scale.value).toBe(4);
     expect(t.svg.getAttribute('viewBox')).toBe('96 96 100 75');
+  });
+
+  it('a person’s pan or zoom is never undone by new bounds: they fit again only after Fit', async () => {
+    const bounds = new State<ZoomRect>(Bounds);
+    const t = await mount({ bounds });
+    t.root.focus();
+    t.root.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true, cancelable: true }));
+    const mine = at(t.model);
+    bounds.set({ x: 100, y: 100, width: 92, height: 67 });
+    expect(at(t.model)).toEqual(mine);
+    t.button('Fit').click();
+    expect(t.model.scale.value).toBe(4);
+    bounds.set(Bounds);
+    expect(t.model.scale.value).toBe(2);
+    // a pan too
+    t.svg.dispatchEvent(pointer('pointerdown', { x: 100, y: 100 }));
+    t.svg.dispatchEvent(pointer('pointermove', { x: 140, y: 100 }));
+    t.svg.dispatchEvent(pointer('pointerup', { x: 140, y: 100 }));
+    const panned = at(t.model);
+    bounds.set({ x: 100, y: 100, width: 92, height: 67 });
+    expect(at(t.model)).toEqual(panned);
   });
 
   it('a drawing redrawn every frame reads the transform at each of its frames: no view box write per frame', async () => {

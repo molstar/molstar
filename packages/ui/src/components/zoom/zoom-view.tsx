@@ -58,6 +58,9 @@ export const ZoomClickSlop = 4;
 /** What a control or a key scales by. */
 export const ZoomStep = 1.5;
 
+/** A press on a control: the focus stays where it was. */
+const keepFocus = (e: Event) => e.preventDefault();
+
 /** Whether `target` is inside an element that keeps its own drag (`data-msui-grab`). */
 const grabbed = (target: EventTarget | null) =>
   target instanceof Element && target.closest('[data-msui-grab]') !== null;
@@ -78,7 +81,22 @@ export function ZoomView(props: ZoomViewProps) {
   const model = props.model ?? zoomModel();
   if (props.range) model.range = props.range;
   const bounds = held(props.bounds, { x: 0, y: 0, width: 0, height: 0 });
-  const fit = () => model.fit(bounds.value);
+  /**
+   * A person moved the view (a pan, a zoom): a change of `bounds` no longer fits, until Fit (zoom §1, a gesture is never
+   * undone but by Fit).
+   */
+  let moved = false;
+  const fit = () => {
+    moved = false;
+    model.fit(bounds.value);
+  };
+  const zoomBy = (factor: number) => {
+    if (model.zoomBy(factor)) moved = true;
+  };
+  const panBy = (dx: number, dy: number) => {
+    model.panBy(dx, dy);
+    moved = true;
+  };
 
   const svg = (<svg class={classes.svg}>{props.children}</svg>) as SVGSVGElement;
   // The view box: the attribute once, then its numbers in place where the SVG DOM has them (no string a frame).
@@ -100,32 +118,33 @@ export function ZoomView(props: ZoomViewProps) {
       role="group"
       tabIndex={0}
       aria-label={labels.drawing}
-      aria-keyshortcuts="+ - 0"
+      aria-keyshortcuts="Plus - 0"
       onKeyDown={(e: KeyboardEvent) => {
         if (e.ctrlKey || e.metaKey || e.altKey || isEditable(e.target)) return;
         const k = e.key;
-        if (k === '+' || k === '=') model.zoomBy(ZoomStep);
-        else if (k === '-' || k === '−' || k === '_') model.zoomBy(1 / ZoomStep);
+        if (k === '+' || k === '=') zoomBy(ZoomStep);
+        else if (k === '-' || k === '−' || k === '_') zoomBy(1 / ZoomStep);
         else if (k === '0') fit();
         else return;
         e.preventDefault();
       }}
     >
       {svg}
-      <div class={classes.controls}>
+      {/* a press on a control leaves the focus where it was (the drawing, for its keys) */}
+      <div class={classes.controls} onMouseDown={keepFocus} onPointerDown={keepFocus}>
         <Button
           variant="ghost"
           icon="zoom-out"
           title={labels.zoomOut}
           aria-keyshortcuts="-"
-          onClick={() => model.zoomBy(1 / ZoomStep)}
+          onClick={() => zoomBy(1 / ZoomStep)}
         />
         <Button
           variant="ghost"
           icon="zoom-in"
           title={labels.zoomIn}
-          aria-keyshortcuts="+"
-          onClick={() => model.zoomBy(ZoomStep)}
+          aria-keyshortcuts="Plus"
+          onClick={() => zoomBy(ZoomStep)}
         />
         <Button variant="ghost" icon="scan" title={labels.fit} aria-keyshortcuts="0" onClick={fit} />
       </div>
@@ -143,7 +162,10 @@ export function ZoomView(props: ZoomViewProps) {
     if (!gone) measure();
   });
   observeResize(svg, measure);
-  effect(bounds, () => fit());
+  // new bounds fit while the person has not moved the view (the first: at open)
+  effect(bounds, () => {
+    if (!moved) model.fit(bounds.value);
+  });
 
   // ---- Pointers: one pans past the slop, two pinch; a press within the slop is left to the click ----
   /** The pointers down on the ground: id → last position (client pixels). */
@@ -170,8 +192,9 @@ export function ZoomView(props: ZoomViewProps) {
     return { d: Math.hypot(b.x - a.x, b.y - a.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
   };
   on<PointerEvent>(svg, 'pointerdown', (e) => {
-    if (grabbed(e.target) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    // every press: a pan's leftover swallow (no click came after its release) goes
     swallowClick = false;
+    if (grabbed(e.target) || (e.pointerType === 'mouse' && e.button !== 0)) return;
     // a mouse's press, or a first finger: what was down before lost its release
     if (e.pointerType === 'mouse' || e.isPrimary) reset();
     if (down.size >= 2) return;
@@ -196,7 +219,7 @@ export function ZoomView(props: ZoomViewProps) {
     p.y = e.clientY;
     if (pinch) {
       const now = twoOf();
-      model.panBy(now.mx - pinch.mx, now.my - pinch.my);
+      panBy(now.mx - pinch.mx, now.my - pinch.my);
       if (pinch.d > 0 && now.d > 0) model.zoomAt({ x: now.mx - origin.left, y: now.my - origin.top }, now.d / pinch.d);
       pinch = now;
       return;
@@ -206,10 +229,10 @@ export function ZoomView(props: ZoomViewProps) {
       // past the slop: a pan from the press, the pointer held from here (so the press is no click)
       panning = true;
       capture(e.pointerId);
-      model.panBy(p.x - p.x0, p.y - p.y0);
+      panBy(p.x - p.x0, p.y - p.y0);
       return;
     }
-    model.panBy(dx, dy);
+    panBy(dx, dy);
   });
   const release = (e: PointerEvent) => {
     if (!down.delete(e.pointerId)) return;
@@ -231,7 +254,8 @@ export function ZoomView(props: ZoomViewProps) {
     svg,
     'click',
     (e) => {
-      if (!swallowClick) return;
+      // a keyboard's click (`detail` 0) is never a pan's
+      if (!swallowClick || e.detail === 0) return;
       swallowClick = false;
       e.stopPropagation();
       e.preventDefault();
@@ -242,9 +266,11 @@ export function ZoomView(props: ZoomViewProps) {
     svg,
     'wheel',
     (e) => {
-      e.preventDefault();
       const r = svg.getBoundingClientRect();
-      model.zoomAt({ x: e.clientX - r.left, y: e.clientY - r.top }, wheelFactor(e));
+      // at the range's limit the wheel is the page's (it scrolls)
+      if (!model.zoomAt({ x: e.clientX - r.left, y: e.clientY - r.top }, wheelFactor(e))) return;
+      moved = true;
+      e.preventDefault();
     },
     { passive: false },
   );

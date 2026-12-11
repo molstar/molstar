@@ -126,4 +126,45 @@ describe('zoomModel', () => {
     m.writeViewBox(rect);
     expect(`${rect.x} ${rect.y} ${rect.width} ${rect.height}`).toBe(m.viewBox());
   });
+
+  it('a box that goes empty and comes back keeps the view; only a waiting fit fits then', () => {
+    const m = zoomModel();
+    m.fit({ x: 0, y: 0, width: 100, height: 100 }, { width: 132, height: 132 });
+    m.zoomBy(2);
+    m.panBy(13, -7);
+    const mine = { ...m.transform.value };
+    m.resize(0, 0);
+    m.resize(132, 132);
+    expect({ ...m.transform.value }).toEqual(mine);
+  });
+
+  it('a smaller box clamps the scale about its centre, so a zoom in never zooms out; a new range clamps too', () => {
+    const m = zoomModel();
+    m.fit({ x: 0, y: 0, width: 100, height: 100 }, { width: 232, height: 232 });
+    m.zoomBy(100);
+    expect(m.scale.value).toBe(16);
+    m.resize(132, 132);
+    // fit 1: at most 8, the centre kept
+    expect(m.scale.value).toBe(8);
+    expect(under(m, 66, 66).x).toBeCloseTo(50, 9);
+    const k = m.scale.value;
+    m.zoomBy(1.5);
+    expect(m.scale.value).toBeGreaterThanOrEqual(k);
+    m.range = { min: 0.5, max: 2 };
+    expect(m.scale.value).toBe(2);
+    expect(under(m, 66, 66).x).toBeCloseTo(50, 9);
+  });
+
+  it('bounds not finite or of a negative size are ignored: the transform stays; at the first fit, the origin centred', () => {
+    const m = zoomModel();
+    m.fit({ x: Infinity, y: -Infinity, width: -Infinity, height: Number.NaN }, { width: 200, height: 100 });
+    expect({ ...m.transform.value }).toEqual({ x: 100, y: 50, k: 1 });
+    m.fit({ x: 0, y: 0, width: 168, height: 68 });
+    const fitted = { ...m.transform.value };
+    expect(fitted.k).toBe(1);
+    m.fit({ x: 0, y: 0, width: -1, height: 5 });
+    m.fit({ x: Number.NaN, y: 0, width: 1, height: 5 });
+    expect({ ...m.transform.value }).toEqual(fitted);
+    expect(Number.isFinite(m.transform.value.x)).toBe(true);
+  });
 });
