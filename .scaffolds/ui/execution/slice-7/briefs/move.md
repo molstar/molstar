@@ -24,7 +24,11 @@ shared, the legend's eye wiring, their specs, tests and stories.
 3. **`paintToggles(container, { cell; valueOf(key); set(keys, on); labels })`**: a press on a toggle cell and a drag
    along the column sets each crossed row to the pressed row's new value, drawn as it goes, `set` once at release;
    Escape puts them back; a press without a move is a press. The tree's eyes and the legend's eyes take it.
-4. **Spec**: tree spec bold leads "Move" and "Paint" (at § 1 or new sections: a heading `## 5. Move` and `## 6. Paint`
+4. **`filterTree(roots, kidsOf, match, options?)`** beside `flattenTree` (`components/virtual-list/`): a match kept with
+   its ancestors (by an option, all under it too); every kept parent its kept and total counts; a pure function with a
+   property test (every kept row's ancestors kept; counts add up); list spec § 1 bold lead "A tree filtered".
+5. **Plain row lists**: `paintToggles` over a list of `ViewRow`s with eyes, as over the tree and the legend (a test).
+6. **Spec**: tree spec bold leads "Move" and "Paint" (at § 1 or new sections: a heading `## 5. Move` and `## 6. Paint`
    is fine, then the pointers read `tree › Move`, `tree › Paint`).
-5. **Stories**: `Components/Tree/Move and paint` (a fake tree: a drag to move with a refused target, a drag down the
+7. **Stories**: `Components/Tree/Move and paint` (a fake tree: a drag to move with a refused target, a drag down the
    eyes, an empty group), the legend's paint. The browser tier for auto-scroll named in the report (not run).

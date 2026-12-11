@@ -27,7 +27,14 @@ members in `shell-model.ts`/`shell-types.ts`/the labels, their tests and stories
 3. **`order` as a state** (`MaybeReactive<number>`): a change moves the tab and rail button only (active view, fold,
    sizes kept); a view hidden then shown comes back in its place with its fold, size and body's scroll kept (a test
    each; the scroll by `scrollTop` kept on its kept body).
-4. **Spec and stories**: shell spec § 2.1 bold lead "A cap per edge" and "A band's header", § 2 bold lead
+4. **A header over a dark stage**: a band with a header keeps the surface's tone and ink (its words read over a dark
+   ground; a story with a dark stage).
+5. **Contributions that come and go, the shell's points**: views, bands and rail items take a registration that
+   returns its undo (`registerViews` already adds: give it its undo, and the same for bands and rail items), a
+   module that registers nothing draws nothing; unregistered, the view leaves as a hidden one does (its group shows
+   the next). LINE builds the line's points the same way: keep one shape (if LINE's report is not yet in, pick
+   `register(...): () => void` and say so). Spec lead "Contributions that come and go" in shell spec § 2.
+6. **Spec and stories**: shell spec § 2.1 bold lead "A cap per edge" and "A band's header", § 2 bold lead
    "Contributions by state"; a story `Shell/Bands/Headers` (three bands at the top with headers, a cap of two, the
    edge menu) and an order-by-state story.
 

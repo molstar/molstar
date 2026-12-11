@@ -22,8 +22,9 @@ you never edit their files.
    the pointer (`preventDefault`, passive false), a two-finger pinch too; a press that moves under 4 px stays a click
    (no pan, the click reaches the target); an element with `data-msui-grab` (or inside one) keeps its own drag; Fit at
    open and when `bounds` changes; controls (zoom out, zoom in, Fit) 24 px in the lower right corner; keys + − 0 when
-   the view is focused (it is a focusable group with a label); `scale` given to the drawing (a render prop or a
-   context: say which).
+   the view is focused (it is a focusable group with a label); a double-click on the ground fits; the transform
+   (translation and scale) a state the drawing reads, so a drawing redrawn every frame draws under it with no view
+   box write per frame (a test: a drawing that reads it at each of its frames); `range` the caller's.
 3. **Quick case**: `zoom.quick.ts`, 2,000 nodes, a pan frame 0 B warm (the model and the view box write).
 4. **Spec**: `components/zoom/_spec/README.md`, `## 1. The drawing`, `## Configuration`.
 5. **Stories**: `Components/Zoom/Graph` (a fake graph of 200 nodes, a node with `data-msui-grab` that drags itself, a

@@ -90,8 +90,10 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 - **C17. A zoomable drawing** (`ZoomView`, `components/zoom/`; its math `zoomModel`, DOM-free): holds an SVG drawing in a
   box and owns its view box: a drag on the ground pans; the wheel and a two-finger pinch zoom about the pointer within
   `range` (default 0.1 to 8 times the fit); `fit(bounds)` frames the content's bounds at open, when `bounds` (a state)
-  changes and on its Fit control; a press that moves under 4 px stays a click; an element with `data-msui-grab` keeps
-  its own drag. The scale is a state the drawing reads (labels drawn at a fixed size where they fit); the controls
+  changes, on its Fit control and on a double-click on the ground; a press that moves under 4 px stays a click; an element with `data-msui-grab` keeps
+  its own drag. The transform (its translation and scale) is a state the drawing reads, so a drawing redrawn every frame (a
+  live simulation) draws under it without a view box write per frame; labels drawn at a fixed size where they fit; the
+  range the caller's; the controls
   (zoom out, zoom in, Fit) in its lower right corner; keys + − 0 when focused. Why: every graph or map in a pane
   writes pan and zoom again (a map's, d3-zoom's).
 - **C18. A timed row for several clocks** (`TimelineRow`): `marks?` (`{ at; label; glyph? }`, a state) drawn on the
@@ -111,7 +113,11 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 - **C20. A toggle column painted by a drag** (`paintToggles(container, { cell; valueOf(key); set(keys, on); labels })`,
   `components/tree/`): a press on a toggle cell and a drag along the column sets every row crossed to the pressed row's
   new value, drawn as it goes, `set` called once at the release (one step); Escape during the drag puts them back; a
-  press without a move is a press. The tree's and the legend's eyes take it (layer eyes in drawing apps).
+  press without a move is a press. The tree's and the legend's eyes take it, and a plain list of `ViewRow`s with eyes (layer eyes in drawing
+  apps).
+- **C28. A tree filtered** (`filterTree(roots, kidsOf, match)`, beside `flattenTree`): a match is kept with its
+  ancestors (and, by an option, all under it); every kept parent says its kept and total counts, so a group reads
+  "3 of 12". Why: a filtered tree keeps its places, and a group says how many it still holds.
 - **C21. Counts in words** (`formatCount(n, options?)`, `@molstar/core`'s `util`): `{ style?: 'exact' | 'short'; of?:
   number; estimate?: boolean; locale?: string }`: exact with the locale's separators ("24,512"); short by
   `Intl.NumberFormat`'s compact notation ("24.5K"); `of` gives "1,000 of 24,512"; `estimate` prefixes "≈". `en-US` by
@@ -242,4 +248,5 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 | C24 a history step for a change made | history › Record |
 | C25 a command's values as rows | commands › 5.6 Find › Values as rows |
 | C26 a form row that wraps | params › 2. A row's control › A row that wraps |
+| C28 a tree filtered | list › 1. The list › A tree filtered |
 | C27 menus under a scaled root | styles › 10. Shared patterns › Menus under a scaled root |

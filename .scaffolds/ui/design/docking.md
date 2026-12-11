@@ -106,10 +106,10 @@ type DockTarget =
 - **Pure and checked**: `moveTarget(layout, ref, target): ShellLayout | Refusal`, ending in `normalize`; refused when
   the lock says so or when the move changes nothing (a view onto its own place). The model's `move` writes it through
   the one layout write (shell › 2).
-- **Over the content is not a drag target**: a drop on the content's centre floats a window there (movable,
-  resizable, docked back by a drag like any window); `over` (shell D4) is a placement chosen from a view's menu or a
-  command, never a drop. Why: a second kind of floating thing beside windows, which could only be closed, was a dead
-  end when played (gate 0b, the authors).
+- **Over and in place are drop targets** for a view whose placements allow them (shell D4): the content's compass
+  gains **Over** and **In place** beside its splits, each drop one `place` call; a view that allows neither keeps the
+  centre's **Window** (a drop there floats a window, movable, resizable, docked back by a drag). Why: a view moved
+  between over, beside and in place by its own grip is one gesture, not a menu each time (the authors, 2026-12-11).
 - **Where a view lives is where the person put it** (`home` follows a move): a view moved by the person has its new
   place as its home for the session and in the saved layout; ✕ hides it there (its place kept, `hidden`) and Put back
   (shell D2) brings it back there, whatever the place: a group, an edge container, the region, a window. No target
@@ -140,8 +140,10 @@ column at the left", "Join Outline", "Window"; a group named by its first view, 
   the join. Its hit areas are the group's edges (a quarter of its size, 24–80 px) and its centre, as a fast path for a
   drop that does not aim.
 - **The content's compass** (the pointer over the main area): the same five guides over the content, its four splits
-  `region` (beside the content) and its centre **Window** (`float` at the pointer), and outside each split guide a
-  **band** guide (a band along that edge, shell D10); a view that may not enter the region shows only Window.
+  `region` (beside the content) and its centre **In place** (`replace`) with **Over** beside it for a view that
+  allows them, else **Window** (`float` at the pointer); outside each split guide a **band** guide (a band along that
+  edge, shell D10); a view that may not enter the region shows only Window. The rest of the content's area away from
+  its edges is Over's hit area.
 - **Edge guides** (the shell's edges): a guide at the middle of the shell's left, right and bottom edges, a pictogram of
   a new column or a new bottom group, shown for the whole drag; its hit area a 32 px band along that edge. The right
   one sits inside the rail, never over it.

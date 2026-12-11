@@ -52,7 +52,8 @@ it. An app keeps its content, its tools, its views, its words and where it store
   share is `free` minus it (`contentRect`).
 - **The content share's insets** (`ShellModel.contentInsets: ReadonlyState<StageInsets>`): the distances from the main
   area's edges to the content's rectangle merged with the content port's covers (the bands over it, the two bottom
-  covers), one value for the stage's `insets`: under `beside` the content port's insets; under `over` the docked parts
+  covers) and the stage's line and status row heights (`ShellModel.setChrome`, given by the stage), one value: the
+  rectangle clear of every part and chrome, where a camera centres and a card lies; under `beside` the content port's insets; under `over` the docked parts
   and the panes beside the content are in it; under a kept replace (D4) the replacing view's. Why: every app merged
   `freeInsets`, `contentRect` and the port's covers by hand.
 - **The press focuses the main area** (`over`, and `beside` by `focusOnPress`): a press on the main area that no
@@ -170,22 +171,25 @@ it. An app keeps its content, its tools, its views, its words and where it store
   view over the content inside the free rectangle (a new region home, `over`: inset by `--msui-stage-edge`, the
   content dimmed by `--msui-stage-over-dim`); `off` closes it. At most one `over` and one `replace`: a new one ends the
   one before. Escape removes the `over` view (one rung of the ladder, keys K2, before Expand and a maximized pane), with
-the focus on the page too when the shell was the last used. `over` is a placement only, never a drop
-  target (docking, L2): a drag onto the content's centre makes a window.
+the focus on the page too when the shell was the last used. `over` and `replace` are drop targets too
+  (docking L2's content compass) for a view whose placements allow them.
 - **Refusals** (`ShellViewDef.placements?: { sides?: Side[]; refuse?: Partial<Record<StagePlacement, MaybeReactive<string | undefined>>> }`):
   `place` returns `{ ok: true, changed }` or `{ ok: false, reason }`; the reason is the app's words. A command for it,
   `view.place` (`shellCommands`), greys a refused row with its reason. Why: a view that cannot sit beside the content
   (too wide, a document lacking its data) says so where the person asked.
-- **An over view without a frame** (`placements.overFrame?: 'frame' | 'none'`, default `frame`): with `none` the over
-  host draws the view's body alone in the content's rectangle inset by `--msui-stage-edge`: no raised frame, header or
-  ✕, the content not dimmed (the dim is a framed view's). Escape removes it as it does a framed one. A property of the
-  view, not of a `place` call: two calls never draw one view two ways. Why: a picture laid over the content reads as
-  part of it (a map's layers).
+- **An over view as a card** (`placements.overFrame?: 'frame' | 'card'`, default `frame`): with `card` the over host
+  draws the view's body on a raised card (the surface, its line and shadow) with no header and no ✕, centred in the
+  content's rectangle clear of the line and the status row (`contentInsets`), at most `placements.cardMax` (default
+  960 × 640 px), the content dimmed to 60 % behind it. Its name, menu and close are the line's over item. Escape removes
+  it as it does a framed one. A property of the view, not of a `place` call: two calls never draw one view two ways.
+  Why: a drawing over the content whose marks never mix with the content's, one line over both (the authors,
+  2026-12-11).
 - **The over view's item** (`overItem(shell, labels?)`, `shell/placement-items.ts`): one toolbar item for the view that
   is over (none without one): its icon and title (cut by its form), a press opening its menu (the placements by
   `placementRows`, then the view's own rows), a trailing ✕ placing it off ("Close <title>", `ShellLabels.closeOver`).
-  For a framed view too; the app puts it where it wants, as `placementItem`. Why: the thing in focus puts its name and
-  close on the shared bar, one line over both.
+  For a framed view too; the app puts it where it wants, as `placementItem`. Its face is the view's drag handle (docking
+  L2: a drag from it moves the view, a press opens its menu). Why: the thing in focus puts its name and close on the
+  shared bar, one line over both.
 - **A replace that keeps the content's chrome** (`placements.replaceKeeps?: 'none' | 'chrome'`, default `none`): with
   `chrome`, `place(ref, 'replace')` draws the view in the content's share over the content's ground, the stage's line,
   its status row and its bands kept over it (the content's picture paused under it, its chrome live); the content pane
@@ -195,9 +199,19 @@ the focus on the page too when the shell was the last used. `over` is a placemen
   free rectangle (the docked parts' share left out), not the main area; `grid(refs, '2x1' | '1x2' | '2x2')` places the
   views as the cells in one call and one undo step, the content first. Each cell a stage of its own, composed by the
   app. Why: a 2 × 2 made over the main area came out unequal under `over`.
-- **A placed view's size by side** (`region.size?: number | Partial<Record<StageSide, number>>`): a side's size where
-  given, else the one number, else 40 % of the free rectangle along that side. Why: a view short below and wide at the
-  right.
+- **A placed view's size by side** (`region.size?: RegionSize | Partial<Record<StageSide, RegionSize>>`, a `RegionSize`
+  px as a number or a share of the free rectangle along that side as a string, `'40%'`): a side's size where given,
+  else the one size, else 40 %. Why: a view short below and wide at the right, a share that follows the window.
+- **A view's handle** (`viewHandle(el, ref)`, or `data-msui-view-handle` on an element the app draws): a drag from it
+  past the slop starts the shell's drag of that view (docking L2's compass, Over and In place among the targets); a
+  press without a drag opens the view's places as a menu (`placementRows`). Why: a view drawn by the app (a grip in a
+  body, a chip on the line) moves as one the shell frames.
+- **A view's first placement** (`placements.first?: StagePlacement`): the placement a press of its `placementItem` (and
+  `pressTarget`) takes first, then its others in the order beside, over, replace. Why: a view whose first place is
+  over.
+- **A docked home** (`placements.home?: true`, the view's def `home` its tab): a placed view keeps its tab's place;
+  `place(ref, 'home')` and `off` return it to its tab at its `order`, shown; while it is placed, its group shows the
+  next view. Why: a part that lives in a column and is taken out over or beside the content goes back where it was.
 - **Motion** (styles › 7.1): to or from `off`, a cut; into or out of `over`, a fade (`--msui-motion-base`); between
   `beside` and `replace`, a slide; under reduced motion, a fade at most. The panes still show and hide at once where
   shell › 2.1 says (maximize); a placement's motion is the placed view's, never every pane's.
@@ -254,6 +268,13 @@ nothing else: the group's active view stays, a folded group stays folded (its ed
 that is not there is made at its side (D5), never at the right by default. Shown, it opens as any view; it is the
 active view when its home is new (nothing else to show there), never in an existing group. Why: a view a
 part registers when its content first exists must not take the screen from what the person looks at.
+
+**Contributions that come and go**: every contribution point takes a registration that returns its undo, or a
+reactive list: the line's items and tool groups, the View menu's rows, bands, views and rail items. A module not
+loaded registers nothing and draws nothing (never a greyed control); unloaded, its undo takes its contributions away.
+Views, placements and modules are configurable and composed by the app, each with one default; shared state
+(selection, hover, history, the address) is never configurable. Why: a module adds its controls only when it loads
+(the authors, 2026-12-11).
 
 **Contributions by state**: `order?: MaybeReactive<number>` as `visible` is; a change moves the view's tab and rail
 button among its group's and nothing else (the active view, the fold, the sizes stay). A view whose `visible` turns
@@ -338,7 +359,8 @@ under a chart). It is one concept for every edge and every app, in place of the 
   (`header.controls()`, the view's), then at the right the edge's bands as one icon menu (every band that may lie at
   that edge, ticked while open; a row opens or folds it), the band's fold (to the header line, its body away) and its
   close (hidden in place, docking L2). With a header the end chrome's fold is not drawn and the folded form is the
-  header line, not a corner button. Why: a strip's name and controls on one line at its top, its edge's strips in one
+  header line, not a corner button. Over a dark stage a band with a header keeps the surface's tone and ink, so its
+  words read. Why: a strip's name and controls on one line at its top, its edge's strips in one
   menu (a genome browser's track headers).
 - **Hover from a band**: the stage's hover label follows a pointer over a band (`relayHover`, D6), so what the band
   points at is labelled where the content's own hover is.
@@ -415,7 +437,9 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | `ToolbarLine.activity` | none | | |
 | `LineSubject.minWidth` | 120 px | a count and a few characters each side of a middle cut | any px |
 | `measureText`'s cache | 2,000 entries | a line, a breadcrumb, a legend | unbounded |
-| `placements.overFrame` | `frame` | the over view as built | `none`; a `place` option (rejected) |
+| `placements.overFrame` | `frame` | the over view as built | `card`; a `place` option (rejected) |
+| `placements.cardMax` | 960 × 640 px | a drawing's room beside the content's edge | px |
+| `placements.first` | beside, over, replace | the press order as built | any placement |
 | `placements.replaceKeeps` | `none` | the replace as built | `chrome` |
 | `region.size` | one number | | by side |
 | `ToolbarLine.idleHideMs` | off | a toolbar hiding by itself surprises | ms |
@@ -520,7 +544,9 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | D3 the subject's shared summary | status › 2. The views › SelectionSummary |
 | D3 a middle cut | styles › 10. Shared patterns › A middle cut |
 | D1 the content share's insets | shell › 2.1 The main area's region › The content share's insets |
-| D4 an over view without a frame, its item, a kept replace, the grid, a size by side | shell › 2.1 The main area's region › An over view without a frame |
+| D4 an over view as a card, its item, a kept replace, the grid, a size by side | shell › 2.1 The main area's region › An over view as a card |
 | D6 a marks layer, a press keeps the key context | stage › 2. The stage › A marks layer |
 | D7 contributions by state | shell › 2. The model › Contributions by state |
+| D7 contributions that come and go | shell › 2. The model › Contributions that come and go |
+| D4 a view's handle, its first placement, a docked home | shell › 2.1 The main area's region › A view's handle |
 | D10 a cap per edge, a band's header | shell › 2.1 The main area's region › A band's header |

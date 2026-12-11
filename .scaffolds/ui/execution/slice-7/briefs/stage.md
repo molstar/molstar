@@ -19,25 +19,29 @@ in `shell-model.ts`/`shell-types.ts`/`shell/labels`, their tests and stories; sh
 
 **Items**, a commit each (pinning tests first: Struct\*'s placements, its maximize and its grid under `beside`):
 
-1. **`placements.overFrame: 'none'`**: the body alone in the content's rectangle inset by `--msui-stage-edge`, no
-   frame, header or ✕, not dimmed (`data-dimmed` only when framed); Escape removes it; focus after Escape tested.
+1. **`placements.overFrame: 'card'`**: the body on a raised card (the surface, its line and shadow), no header and
+   no ✕, centred in the content's rectangle clear of the line and the status row (`contentInsets`), at most
+   `placements.cardMax` (default 960 × 640 px), the content dimmed to 60 % behind it; Escape removes it; focus after
+   Escape tested.
 2. **`overItem(shell, labels?)`**: one toolbar item for the over view (none without), icon and title, its menu the
    placements by `placementRows` then the view's own rows, a trailing ✕ placing it off (`ShellLabels.closeOver`).
 3. **`placements.replaceKeeps: 'chrome'`**: the view in the content's share over its ground, the stage's line, status
    row and bands kept (a DOM test), the content pane not maximized; Escape and `off` give it back. Struct\*'s maximize
    unchanged (its tests).
-4. **`ShellModel.contentInsets`**: one `StageInsets` state; tests under `beside`, `over`, a maximize and a kept
-   replace; the placements story takes it instead of its hand merge.
+4. **`ShellModel.contentInsets`**: one `StageInsets` state, including the stage's line and status row heights (the
+   stage gives them: `ShellModel.setChrome({ top, bottom })` or the shape you find fits; say which); tests under
+   `beside`, `over`, a maximize and a kept replace; the placements story takes it instead of its hand merge.
 5. **The grid**: `arrangeGrid` even over the free rectangle under `over` (a test of a 2 × 2's cells, the fault shown on
    the parent); `grid(refs, '2x1' | '1x2' | '2x2')` in one call and one undo step, the content first.
 6. **`Stage.marks`**: a slot over the canvas, under every chrome slot, the stage's insets applied, `pointer-events:
    none` except under `data-msui-hit`.
-7. **`region.size` by side** (`number | Partial<Record<StageSide, number>>`).
+7. **`region.size` by side and by share** (`RegionSize | Partial<Record<StageSide, RegionSize>>`, `RegionSize` a px
+   number or a share string `'40%'` of the free rectangle along that side).
 8. **A press keeps the key context**: a press on the canvas focuses the canvas's group when `canvasLabel` names it; a
    press elsewhere leaves the focus.
-9. **Spec and stories**: shell spec § 2.1 bold leads "The content share's insets" and "An over view without a frame"
+9. **Spec and stories**: shell spec § 2.1 bold leads "The content share's insets" and "An over view as a card"
    (with the item, the kept replace, the grid, the size by side as further leads or bullets there), stage spec § 2 bold
-   lead "A marks layer" (and the press); stories under `Shell/Placements` (frameless over with its line item, a kept
+   lead "A marks layer" (and the press); stories under `Shell/Placements` (an over card with its line item, a kept
    replace with the line and two bands, a 2 × 2 grid under `over`, docking toggled showing `contentInsets`) and a
    `Stage/Marks` story.
 

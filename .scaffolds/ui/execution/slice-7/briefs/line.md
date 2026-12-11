@@ -37,7 +37,12 @@ styles spec § 10's middle-cut lead.
    per-token average advance headless; tests: head, tail and count at three widths, headless; the cache bound.
 7. **Compact keeps four** (`keep: 'compact'`): the activity narrow, the active tool, the subject's icon form with its ⋯;
    the rest in the view's one menu; with neither activity nor subject, as built (pinned).
-8. **Spec and stories**: stage spec § 3.2 bold lead "Items yield by priority" (L1–L4, L6 rules), status spec § 2 bold
+8. **Line contributions that come and go**: the line's items and tool groups, and the View menu's rows, take a
+   registration that returns its undo (`line.register(...)` or a reactive list as `tools`, `view`: pick one shape for
+   every point, say which); a module that registers nothing draws nothing; its undo takes them away (a test each).
+   The shell's points (views, bands, rail items) are STRIPS': use the same shape (name it in your spec lead so STRIPS
+   can follow; the orchestrator relays it). Shell design D7 "Contributions that come and go".
+9. **Spec and stories**: stage spec § 3.2 bold lead "Items yield by priority" (L1–L4, L6 rules), status spec § 2 bold
    lead "SelectionSummary", styles spec § 10 bold lead "A middle cut"; a story `Stage/Toolbar line/By priority` (a
    width control 360–1600, two tool groups, an activity toggled, a subject over 1 to 40,000 items with three actions,
    a view of five items) and `Components/Cut text/Middle`.

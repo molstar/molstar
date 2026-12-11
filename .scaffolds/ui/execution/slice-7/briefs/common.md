@@ -10,6 +10,10 @@ branch into it, never push, never `git stash`.
 the design sections your brief names (`.scaffolds/ui/design/shell.md` or `components.md`): they are agreed, build them
 as written. An API the design does not name, or one the code cannot hold: stop that item and say so in your report.
 
+**The authors' rule over all of it** (2026-12-11): views, placements and runtime modules are configurable and composed
+by the app, each with one default; shared state (selection, hover, history, the address) is never configurable; a
+module adds its controls only when it loads (nothing greyed for a module not loaded).
+
 **How**:
 - **Invariant from the app layer**: no app's concepts, words, defaults or modes in `packages/ui`; a name must read
   right in a third app with a different domain. Never name the app that asked for a need, nor write the word "prism".
