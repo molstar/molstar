@@ -8,6 +8,7 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { story } from '../../_stories/support.js';
+import { HandleDemo } from './drag-handle.js';
 import { ContentInsetsDemo, PlacementsDemo } from './placements.js';
 
 // Views placed on the stage (shell §2.1, Placements): one operation `place`, its rows in each view's toolbar item and
@@ -101,4 +102,26 @@ export const Grid: StoryObj = {
  */
 export const ContentInsets: StoryObj = {
   render: () => story(() => <ContentInsetsDemo />),
+};
+
+/**
+ * Views moved by a handle the app draws (shell §2.1, A view's handle): a grip in a body ("⋮⋮ Move Outline") and a chip
+ * on the stage's line (Crop, Legend).
+ *
+ * Try: drag Outline's grip onto the content, away from its edges, and drop; drag it by the over item's face on the
+ * line back to the left column; drag it onto the content's centre guide; press its ✕ (or Escape). Drag the Legend chip
+ * onto the content and aim at Over (beside the centre, up and to the right). Press the Crop chip; press the Move Crop
+ * grip without moving it. Use Tab to reach a grip and press Enter.
+ *
+ * What should happen: past 4 px a drag shows the targets: the content's compass has In place at its centre and Over a
+ * step beside it (their pictograms: the whole filled, a raised frame), and the content's area away from its edges is
+ * Over's. Dropped there, Outline lies over the content and the left column shows Files; dropped on the centre guide it
+ * takes the content's place. Its ✕ or Escape returns it to its tab in the column, shown, the focus on its tab. Legend's
+ * Over is greyed with "Legend needs the content beside it" and a drop there moves nothing. A press of the Crop chip
+ * lays Crop over the content first (a card). A press on a grip without a drag, or Enter on it, opens the view's places
+ * as a menu; Escape closes it, the focus back on the grip.
+ */
+export const DragByHandle: StoryObj = {
+  name: 'Drag by handle',
+  render: () => story(() => <HandleDemo />),
 };
