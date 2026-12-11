@@ -6,11 +6,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../_stories/support.js';
 import { openMenuAbove, openMenuBelow } from '../../components/context-menu/context-menu.js';
 import { SelectionBar } from '../selection-bar.js';
+import { SelectionSummary } from '../selection-summary.js';
 import { SelectionBench } from './selection-bench.js';
 
 /**
@@ -84,4 +85,57 @@ export const Narrow: StoryObj = {
         />
       </div>
     )),
+};
+
+/**
+ * The summary alone (`SelectionSummary`, status §2): the bar's content with no surface of its own, in a host whose
+ * buttons are 28 px high (a toolbar line's), its words cut in their middle (their count and their end kept).
+ *
+ * Try: drag the host's width; hover the cut words.
+ *
+ * What should happen: no surface but the host's; the words, ✕ and ⋯ 28 px high. Narrowing, the words cut in their
+ * middle ("40,000 items in…of folder B"), the count whole, the ✕ and ⋯ never cut; hovering the cut words shows them
+ * whole after what a press does.
+ */
+export const Summary: StoryObj = {
+  render: () =>
+    story(() => {
+      const width = new State(300);
+      return (
+        <div style={page}>
+          <input
+            type="range"
+            min="120"
+            max="520"
+            value="300"
+            aria-label="Host width"
+            onInput={(e) => width.set(Number((e.currentTarget as HTMLInputElement).value))}
+          />
+          <ThemePair
+            children={() => (
+              <div style="--msui-button-height: 28px;">
+                <div
+                  style={{
+                    display: 'flex',
+                    width: derive(width, (w) => `${w}px`),
+                    padding: '4px',
+                    borderRadius: 'var(--msui-radius-lg)',
+                    background: 'var(--msui-surface-raised)',
+                  }}
+                >
+                  <SelectionSummary
+                    count={new State(40_000)}
+                    label={new State('40,000 items in the archive of folder B')}
+                    cut="middle"
+                    clear={() => {}}
+                    focus={() => {}}
+                    onMore={() => {}}
+                  />
+                </div>
+              </div>
+            )}
+          />
+        </div>
+      );
+    }),
 };

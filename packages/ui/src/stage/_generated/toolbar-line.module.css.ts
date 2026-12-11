@@ -11,10 +11,13 @@ import { defineStyles } from '../../styles/registry.js';
 export const classes = {
   'chip': 'msui-stage-toolbar-line-chip',
   'field': 'msui-stage-toolbar-line-field',
+  'fields': 'msui-stage-toolbar-line-fields',
   'line': 'msui-stage-toolbar-line-line',
   'more': 'msui-stage-toolbar-line-more',
   'options': 'msui-stage-toolbar-line-options',
   'segment': 'msui-stage-toolbar-line-segment',
+  'subject': 'msui-stage-toolbar-line-subject',
+  'summary': 'msui-stage-toolbar-line-summary',
   'view': 'msui-stage-toolbar-line-view',
   'viewPart': 'msui-stage-toolbar-line-viewPart',
 } as const;
@@ -68,6 +71,33 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
   overflow: clip;
 }
 
+.msui-stage-toolbar-line-options[data-stretch] {
+  flex: auto;
+}
+
+.msui-stage-toolbar-line-subject {
+  --msui-button-height: calc(7 * var(--msui-unit));
+  flex: auto;
+  align-items: center;
+  display: flex;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-stage-toolbar-line-summary {
+  flex: 0 auto;
+}
+
+.msui-stage-toolbar-line-fields {
+  display: contents;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
 .msui-stage-toolbar-line-view {
   margin-left: auto;
 }
@@ -104,6 +134,10 @@ defineStyles('stage/toolbar-line.module.css', `@layer msui.components {
 
 .msui-stage-toolbar-line-viewPart[hidden], .msui-stage-toolbar-line-more[hidden] {
   display: none;
+}
+
+.msui-stage-toolbar-line-line [role="toolbar"][aria-orientation][data-grouping="separators"][data-elevated] > [role="group"]:not([aria-label]):before {
+  content: none;
 }
 }
 `);

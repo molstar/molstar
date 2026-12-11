@@ -246,7 +246,8 @@ describe("a selection bar's words", () => {
   const css = generated('status', 'selection-bar.module.css.ts');
 
   it('clip on one line (an ellipsis)', () => {
-    expect(rule(css, '.msui-status-selection-bar-bar')).toContain('white-space: nowrap');
+    // the bar is a summary (`.summary`'s rule holds its line)
+    expect(rule(css, '.msui-status-selection-bar-summary')).toContain('white-space: nowrap');
     const text = rule(css, '.msui-status-selection-bar-text');
     expect(text).toContain('overflow: hidden');
     expect(text).toContain('text-overflow: ellipsis');
