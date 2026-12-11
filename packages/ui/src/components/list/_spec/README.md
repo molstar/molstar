@@ -38,6 +38,13 @@ under their heads and its rows opening a body in place. Code comments cite its s
   with one body open (the configuration).
 - **Filtered to nothing**: no group with a row shows its empty line once (`empty`, the muted ink, a row high), never a
   line per group.
+- **A tree filtered** (`filterTree(roots, kidsOf, match, { keepDescendants? })`, `virtual-list/`, beside `flattenTree`):
+  a node is kept when it matches or something under it is kept, so a match keeps its ancestors and the tree its places;
+  with `keepDescendants` a match keeps everything under it too. Every kept node says how many of its descendants are
+  kept and how many it has (`kept`, `total`: a group reads "3 of 12"). Pure, its result the roots `flattenTree` takes;
+  the walk iterative (a deep tree takes no stack), a cycle not walked twice. A property test holds it: every kept node's
+  ancestors kept, every match kept, the counts adding up. Why: a filtered tree keeps its places, and a group says how
+  many it still holds.
 
 ## 2. The window
 
