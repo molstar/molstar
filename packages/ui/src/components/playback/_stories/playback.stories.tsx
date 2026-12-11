@@ -284,6 +284,7 @@ export const Clocks: StoryObj = {
             <TimelineRow
               model={narration}
               label="Narration"
+              icon="clock"
               columns="host"
               format={format}
               marks={[
