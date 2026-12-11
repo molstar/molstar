@@ -456,12 +456,6 @@
   white-space: nowrap;
   box-shadow: inset 0 -1px 0 var(--msui-line);
 
-  & > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   & > [data-band-subtitle] {
     color: var(--msui-text-muted);
   }
@@ -481,6 +475,13 @@
   & [aria-expanded="false"] svg {
     rotate: 180deg;
   }
+}
+
+/* Its name and words cut with an ellipsis (a rule of its own: the controls and the end never shrink). */
+.bandHeader > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Its little chrome (no header): at its end its title, its menu and its fold, shown while the pointer is over the band

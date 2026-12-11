@@ -468,12 +468,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   flex: 0 0 28px;
   display: flex;
 
-  & > span {
-    text-overflow: ellipsis;
-    min-width: 0;
-    overflow: hidden;
-  }
-
   & > [data-band-subtitle] {
     color: var(--msui-text-muted);
   }
@@ -491,6 +485,12 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   & [aria-expanded="false"] svg {
     rotate: 180deg;
   }
+}
+
+.msui-shell-bandHeader > span {
+  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .msui-shell-bandEnd {
