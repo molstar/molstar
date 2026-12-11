@@ -2,7 +2,7 @@
 
 <!-- Stage 0: the plan and the mocks -->
 - [x] GATE 0: the plan agreed, its eleven questions answered (2026-12-10: all as recommended)
-- [ ] ~~**MOCKS**~~ skipped (the author, 2026-12-10) (`briefs/mocks.md`, fast) the line by priority, over and in place, strips with headers, tabs, the bounded table, the zoomable drawing, the timed row, tree move and paint
+- [x] ~~**MOCKS**~~ cut (the author, 2026-12-10) (`briefs/mocks.md`, fast) the line by priority, over and in place, strips with headers, tabs, the bounded table, the zoomable drawing, the timed row, tree move and paint
 - [x] GATE 1: (no mocks) the drafts agreed into `shell.md` and `components.md` (U43 verified: on its anchor, not at the root's scale: C27, SMALL)
 
 <!-- Stage 1: the line, the stage, the strips, the count -->
