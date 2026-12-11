@@ -4,8 +4,42 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { batch, derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import { type RailItem, type ShellSection, type ShellViewDef } from './shell-types.js';
+import { batch, derive, isState, listen, type ReadonlyState, State } from '@molstar/core/reactive';
+import { findView, isBand, layoutIndex, moveView, setGroupState, type ShellLayout, type ViewRef } from './layout.js';
+import { type RailItem, type ShellSection, type ShellViewDef, viewIdOf } from './shell-types.js';
+
+/** A value or a state, as a state the model follows (a value, or none: a state that never changes). */
+export function stateOf<T>(value: T | ReadonlyState<T> | undefined, fallback: T): ReadonlyState<T> {
+  return isState(value) ? (value as ReadonlyState<T>) : new State<T>(value === undefined ? fallback : (value as T));
+}
+
+/** A view's place among its group's views now (`order`, a number or a state; none: after the others). */
+export function orderOf(def: ShellViewDef | undefined): number {
+  const o = def?.order;
+  if (typeof o === 'number') return o;
+  return o === undefined ? Number.POSITIVE_INFINITY : stateOf(o, Number.POSITIVE_INFINITY).value;
+}
+
+/**
+ * `l` with view `id`'s tabs where their `order` puts them among their groups' views (shell §2, Contributions by state):
+ * a tab moved in its group and nothing else (its group's active view, its fold and its size kept); a band (a group of
+ * one) never moves.
+ */
+export function reordered(l: ShellLayout, id: string, view: (ref: ViewRef) => ShellViewDef | undefined): ShellLayout {
+  let next = l;
+  for (const ref of layoutIndex(l).views.keys()) {
+    if (viewIdOf(ref) !== id) continue;
+    const g = findView(next, ref)?.group;
+    if (!g || isBand(g)) continue;
+    const order = orderOf(view(ref));
+    const others = g.views.filter((v) => v !== ref);
+    const at = others.findIndex((v) => orderOf(view(v)) > order);
+    const index = at < 0 ? others.length : at;
+    if (g.views.indexOf(ref) === index) continue;
+    next = setGroupState(moveView(next, ref, { kind: 'tab', group: g.id, index }), g.id, g.active, g.fold);
+  }
+  return next;
+}
 
 /** What the registry does to the model: a view's place when it registers, the layers a view leaves. */
 export interface ViewRegistryHost {
@@ -13,6 +47,9 @@ export interface ViewRegistryHost {
   place(defs: readonly ShellViewDef[]): void;
   /** Views unregistered: what showed any of them in a layer goes. */
   dropLayers(removed: ReadonlySet<string>): void;
+  // contributions by state (shell §2, Contributions by state)
+  /** A view's `order` changed: its tabs move among their groups' views, nothing else. */
+  reorder(id: string): void;
 }
 
 /**
@@ -23,10 +60,12 @@ export class ViewRegistry {
   readonly views = new State<ReadonlyMap<string, ShellViewDef>>(new Map());
   readonly #sections = new State<readonly ShellSection[]>([]);
   readonly railItems = new State<readonly RailItem[]>([]);
-  /** Views whose `visible` is false now: out of their strips, their places kept. */
+  /** Views whose `visible` is false now, or unregistered: out of their strips, their places kept. */
   readonly absent = new State<ReadonlySet<string>>(new Set());
   /** The listener of each registered view's `visible` flag (one a view id: registering anew replaces it). */
   readonly #visibleStops = new Map<string, () => void>();
+  /** The listener of each registered view's `order` when it is a state (one a view id, as `visible`'s). */
+  readonly #orderStops = new Map<string, () => void>();
   readonly #sectionOpen = new Map<string, boolean>();
   readonly #slots = new Map<string, ReadonlyState<readonly ShellSection[]>>();
   readonly #host: ViewRegistryHost;
@@ -56,6 +95,7 @@ export class ViewRegistry {
       for (const d of defs) {
         next.set(d.id, d);
         this.#followVisible(d.id, d.visible);
+        this.#followOrder(d);
       }
       this.views.set(next);
       this.#host.place(defs);
@@ -70,6 +110,11 @@ export class ViewRegistry {
           next.delete(d.id);
           removed.add(d.id);
           this.#followVisible(d.id, undefined);
+          this.#orderStops.get(d.id)?.();
+          this.#orderStops.delete(d.id);
+          // it leaves as a view whose flag turns false (shell §2, Contributions that come and go): its group shows the
+          // one before it; registered again under its id, it is present
+          this.#setAbsent(d.id, true);
         }
         if (!removed.size) return;
         this.views.set(next);
@@ -86,6 +131,18 @@ export class ViewRegistry {
     const write = () => this.#setAbsent(id, !flag.value);
     write();
     this.#visibleStops.set(id, listen(flag, write));
+  }
+
+  /** Follows a view's `order` when it is a state (shell §2, Contributions by state): a change moves its tabs only. */
+  #followOrder(def: ShellViewDef): void {
+    this.#orderStops.get(def.id)?.();
+    this.#orderStops.delete(def.id);
+    if (def.order === undefined || typeof def.order === 'number') return;
+    const flag = stateOf(def.order, Number.POSITIVE_INFINITY);
+    this.#orderStops.set(
+      def.id,
+      listen(flag, () => this.#host.reorder(def.id)),
+    );
   }
 
   /** The sections of a slot, by order. */

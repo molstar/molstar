@@ -32,9 +32,12 @@ import { DefaultBandEdges, type GridShape, keyOf, regionSizeOf, type StagePlacem
 
 export type { StagePlacement, ViewPlacements } from './shell-types.js';
 
-/** What `place` did: moved (`changed`) or already so, or refused with the reason in the app's words. */
+/**
+ * What `place` did: moved (`changed`) or already so, or refused with the reason in the app's words; `folded`, the bands
+ * the edge's cap folded to make room (shell §2.1, A cap per edge).
+ */
 export type PlaceResult =
-  | { readonly ok: true; readonly changed: boolean }
+  | { readonly ok: true; readonly changed: boolean; readonly folded?: readonly ViewRef[] }
   | { readonly ok: false; readonly reason: string };
 
 /** How a placement change moves the placed view (styles §7.1): a cut, a fade, a slide, or nothing. */

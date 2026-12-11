@@ -105,15 +105,16 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
 - **A view** (`ShellViewDef`): `id`, `title` (its name: the rail's tooltip, a tab's label, its header), `heading?`
   (shorter text or a view for its header), `kind?` (a muted word after the title, what the view shows now:
   `styles §8.3`), `icon`, `render` (a `ViewRenderer`: this runtime's, a custom element, React's), `actions?` (rendered
-  in its header), `order?` (among its group's views, across contributors), `place?` (`head` | `strip` | `foot` on the
-  rail), `visible?` (a reactive flag), `priority?` (More, §3.2), `compactBar?`, `size?` (as a window; default
-  `DefaultWindowSize`, 360 × 320), `minSize?` (of every window holding it), `home?`, `region?` (§2.1), `placements?`
-  (§2.1, Placements), `canvas?` (§2.1), `instances?`, `remember?`, `persistent?` (a card that stays on a press outside),
-  `onDemand?` (a docked view hidden until asked for: hidden views, below), `fill?` (the content fills the body and
-  scrolls its own parts). `registerViews` returns its undo (an extension unloads); an unregistered view keeps its place
-  in the layout (it lands there when registered again) and leaves any layer it was open in. A view registered again
-  under its id replaces the one before (its `visible` flag followed instead, a new rail button); the undo of the one
-  before then does nothing. Why: an extension reloads.
+  in its header), `order?` (among its group's views, across contributors; a number or a state: Contributions by state),
+  `place?` (`head` | `strip` | `foot` on the rail), `visible?` (a reactive flag), `priority?` (More, §3.2),
+  `compactBar?`, `size?` (as a window; default `DefaultWindowSize`, 360 × 320), `minSize?` (of every window holding it),
+  `home?`, `region?` (§2.1), `placements?` (§2.1, Placements), `canvas?` (§2.1), `instances?`, `remember?`,
+  `persistent?` (a card that stays on a press outside), `onDemand?` (a docked view hidden until asked for: hidden views,
+  below), `fill?` (the content fills the body and scrolls its own parts). `registerViews` returns its undo (an extension
+  unloads); an unregistered view keeps its place in the layout (it lands there when registered again), leaves any layer
+  it was open in and is `absent` (Contributions that come and go). A view registered again under its id replaces the one
+  before (its `visible` flag followed instead, a new rail button); the undo of the one before then does nothing. Why: an
+  extension reloads.
 - **Sections** (`ShellSection`: `slot`, `title`, `heading?`, `order`, `when?`, `whenChanged?`, `open?`, `count?`,
   `render`): what extensions add to another view's slot instead of a view of their own (`registerSections`). A section
   shows while its `when` holds, asked again as the view's subject changes and as its `whenChanged` does (a value fetched
@@ -301,6 +302,18 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   (`giveWay`): when the active view of a group is absent, the group shows the view it showed before it that is still
   there (not absent, not hidden: a short history per group, 8 views, kept for the session), else its first such view; a
   folded group stays folded, a group with none left is as it is. Followed on every layout write and every flag change.
+- **Contributions by state**: `order` may be a `ReadonlyState`, as `visible` is (`orderOf` reads it now; a number or a
+  state only, no other stream: the model follows a state without a subscription a view): a change moves the view's tab
+  and rail button among its group's views (`reordered`, one layout write) and nothing else: the group's active view, its
+  fold and its size stay; a band (a group of one) does not move. A view whose `visible` turns false comes back at its
+  place, its fold, its size (a band's kept size) and its body (its scroll: the body is kept while it is absent) kept.
+  Why: parts that come and go with what is open come back in the same slot.
+- **Contributions that come and go**: every contribution point takes a registration that returns its undo, one shape
+  (`register…(entries): () => void`): views (`registerViews`; a band is a view placed along an edge), rail items
+  (`registerRailItems`), sections (`registerSections`). A module that registers nothing draws nothing (never a greyed
+  control); its undo takes what it added away: an unregistered view leaves as a view whose `visible` turns false (it is
+  `absent`: its group shows the one before it, `giveWay`; a band takes no room), its place kept for when it registers
+  again. Why: a module adds its controls only when it loads.
 - **Hidden views** (`hiddenViews`; `layout.hidden`): a placed view closed: out of view by the person's choice, without
   unregistering; its place kept; part of the layout, so a stored one keeps it hidden. `show` brings it back: asked for
   by name, it shows. **On demand** (`onDemand`): a docked view that starts hidden (a story, a plot, a form opened from
@@ -596,9 +609,31 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   stack: a pane maximized over the content) the main area (dom §7). With `band.foldTo: 'app'` the shell draws no stack:
   the app places `FoldedBands` (exported from `shell-view`), say first in its stage's top-right column, so the buttons
   never lie over that column.
+- **A cap per edge** (`ShellOptions.band.maxOpen`: the most bands open at each edge, a value or a `ReadonlyState`
+  followed; default none): opening one more at an edge that shows its cap folds the band there opened first, by the
+  session's order of opening (a band moved to the edge, or whose view comes back, is the newest); `place`'s result names
+  them (`{ ok: true, changed, folded }`); a lower cap folds the oldest at once, a higher one unfolds nothing. Kept by
+  every layout write and the starting layout (the model's own `BandCap`, not on its surface), so the person's opening
+  and its fold are one undo step; a flag or a cap that changes writes only when a band folds. Why: the person asked for
+  the new one; folding the oldest keeps both one press away.
+- **A band's header** (`ShellViewDef.band.header?: BandHeader`, default none: the little chrome above): one 28 px line
+  (`BandHeaderSize`) at the band's top, the body under it: the view's icon and name, its words (`header.subtitle`, a
+  state), its own controls (`header.controls()`), then at its end the edge's bands as one icon menu (`edgeMenu`,
+  `bandsAt`: every band at that edge, shown, folded or hidden, and every view whose home is a band and that may lie
+  there; ticked while open; a row folds an open one, else opens it: unfolded, shown, or placed there), its fold
+  (`foldBand`, `unfoldBand`, `aria-expanded`) and its close (`close`, hidden in place; not for `removable: false`). Its
+  size is its content's and the line's. With a header the end chrome is not drawn (its menu stays on a right-click and
+  Shift+F10), and folded it is its header line alone (`BandBox.folded`, 28 px, the body hidden and kept), never a corner
+  button; folded with the focus in its body, the focus goes to its header's fold. Closed by its ✕, the focus goes to the
+  next header in the edge's stack (its menu button), else the previous one, else the main area. Folded, it has no resize
+  bar (its kept size stays); open, it never resizes below its header line (`bands.minOf`). A row of the edge's menu that
+  shows a hidden band and unfolds it is one undo step. Over any stage it keeps the surface's tone and ink
+  (`--msui-surface`, `--msui-text`), over the content or pushing it. Why: a track's name and controls on one line at its
+  top, its edge's tracks in one menu; its words read over a dark scene.
 - **The content keeps its chrome past them**: the content's pane port (`panePort('content').insets`) has the bands over
-  it as `top`, `right`, `bottom`, `left` (folded, hidden or pushing: none; a pushing band makes the content smaller
-  instead), so a stage given those insets keeps its corners, its line and its hover label past them (stage §2).
+  it as `top`, `right`, `bottom`, `left` (folded without a header, hidden or pushing: none; a band folded to its header
+  line covers that line; a pushing band makes the content smaller instead), so a stage given those insets keeps its
+  corners, its line and its hover label past them (stage §2).
 - **By drag and Move to**: the content's compass has an outer guide at each edge, a band there (its pictogram a strip
   and the content's dashed edge, "Band at the top"; greyed with its reason where refused), and Move to a row for each
   band edge (§3.10).
@@ -1247,8 +1282,9 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   `closeOver(title)`; a grid given views its shape does not take, `gridViews(shape, n)`; the command, `placeViewTitle`,
   `placedMessage(title, where)`; a band (§2.1, Bands), its row `placeBand(edge)` ("Band at the top"), an edge a view
   does not take `notAtEdge(title, edge)`, its menu's `bandOver`, `bandPush`, `bandEdge(edge)`, `bandNearer`, its fold's
-  `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`; linked panes (`PaneLinks`), the pane
-  menu's `linkMenu`, `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
+  `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`, its header's menu of its edge's bands
+  `bandsAt(edge)` ("Bands at the top"; its close `close(title)`); linked panes (`PaneLinks`), the pane menu's
+  `linkMenu`, `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
   `cannotRemove(title)`.
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,

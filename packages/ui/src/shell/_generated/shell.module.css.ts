@@ -16,6 +16,7 @@ export const classes = {
   'bandButton': 'msui-shell-bandButton',
   'bandEnd': 'msui-shell-bandEnd',
   'bandFade': 'msui-shell-bandFade',
+  'bandHeader': 'msui-shell-bandHeader',
   'bandResize': 'msui-shell-bandResize',
   'bandStack': 'msui-shell-bandStack',
   'bands': 'msui-shell-bands',
@@ -498,6 +499,47 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
       height: 100%;
     }
   }
+}
+
+.msui-shell-band[data-header], .msui-shell-band[data-header][data-mode="push"] {
+  --msui-band-ground: var(--msui-surface);
+  color: var(--msui-text);
+  flex-direction: column;
+}
+
+.msui-shell-bandHeader {
+  align-items: center;
+  gap: var(--msui-space-1);
+  padding-inline: var(--msui-space-2) var(--msui-space-1);
+  font-size: var(--msui-text-sm);
+  white-space: nowrap;
+  box-shadow: inset 0 -1px 0 var(--msui-line);
+  flex: 0 0 28px;
+  display: flex;
+
+  & > [data-band-subtitle] {
+    color: var(--msui-text-muted);
+  }
+
+  & > [data-band-controls], & > :last-child {
+    flex: none;
+    display: flex;
+    overflow: visible;
+  }
+
+  & > :last-child {
+    margin-inline-start: auto;
+  }
+
+  & [aria-expanded="false"] svg {
+    rotate: 180deg;
+  }
+}
+
+.msui-shell-bandHeader > span {
+  text-overflow: ellipsis;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .msui-shell-bandEnd {

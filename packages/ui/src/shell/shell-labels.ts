@@ -215,6 +215,9 @@ export interface ShellLabels {
   readonly closeOver: (title: string) => string;
   /** A grid given views its shape does not take (`ShellModel.grid`): how many it takes. */
   readonly gridViews: (shape: string, views: number) => string;
+  // a band's header (shell §2.1, A band's header)
+  /** A band header's menu of its edge's bands ("Bands at the top"). */
+  readonly bandsAt: (edge: Side) => string;
 }
 
 /** The shell's words in English (shell §6). */
@@ -367,4 +370,6 @@ export const DefaultShellLabels: ShellLabels = {
   closeOver: (title) => `Close ${title}`,
   gridViews: (shape, views) =>
     `A ${shape.replace('x', ' × ')} grid takes ${views === 1 ? 'one view' : `${views} views`} beside the content`,
+  // a band's header (shell §2.1, A band's header)
+  bandsAt: (edge) => `Bands at the ${edge}`,
 };

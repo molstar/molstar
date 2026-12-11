@@ -33,10 +33,10 @@ import { ShellChrome } from './shell-chrome.js';
 import { ShellPresentation } from './shell-presentation.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 import { type PlacementHost, placeMissing, placementOf } from './view-placement.js';
-import { ViewRegistry } from './view-registry.js';
+import { reordered, ViewRegistry } from './view-registry.js';
 import { ShellMoves } from './shell-moves.js';
 import { type PlaceResult, type StagePlacement, StagePlacements } from './placements.js';
-import { ShellBands } from './bands.js';
+import { BandCap, ShellBands } from './bands.js';
 import { ChangedViews } from './changed-views.js';
 import { PersonActs } from './person-acts.js';
 import { ViewState } from './view-state.js';
@@ -66,6 +66,8 @@ import type { StageChrome, StageInsets } from '../stage/stage.js';
 export { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 export {
   type ActOptions,
+  type BandHeader,
+  type BandOptions,
   type Docking,
   type Insets,
   keyOf,
@@ -123,6 +125,8 @@ export class ShellModel extends ShellPresentation {
   readonly placements: StagePlacements;
   /** The bands along the content's edges (shell §2.1, Bands; `bands.ts`): their mode, order, size and fold. */
   readonly bands: ShellBands;
+  /** The cap per edge (shell §2.1, A cap per edge; `bands.ts`): every write capped; `place` says what it folded. */
+  readonly #cap: BandCap;
   /** The views changed out of sight (shell §3.2, `changed-views.ts`): `markChanged`'s, cleared when they show. */
   readonly changedViews: ChangedViews;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
@@ -188,6 +192,8 @@ export class ShellModel extends ShellPresentation {
     this.#registry = new ViewRegistry({
       place: (defs) => this.#setLayout(placeMissing(this.#placement, this.#layout.value, defs)),
       dropLayers: (removed) => this.#chrome.dropViews(removed),
+      // contributions by state (shell §2): an order that changes moves the view's tabs only
+      reorder: (id) => this.#setLayout(reordered(this.#layout.value, id, (r) => this.view(r))),
     });
     this.#views = this.#registry.views;
     this.#absent = this.#registry.absent;
@@ -301,6 +307,9 @@ export class ShellModel extends ShellPresentation {
       this.#viewState.forget(ref);
     });
     this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op), options.band);
+    // a cap per edge (shell §2.1): the starting layout capped too
+    this.#cap = new BandCap(this, this.bands.maxOpen, (o, op) => this.#fold(o, op));
+    this.#setLayout(this.#layout.value);
     const layered = (ref: ViewRef) => this.#chrome.layered(ref) || this.placements.holds(ref);
     this.changedViews = new ChangedViews({
       known: (ref) => !!this.view(ref),
@@ -364,7 +373,7 @@ export class ShellModel extends ShellPresentation {
     return this.#views.value.get(viewIdOf(id));
   }
 
-  /** Views whose `visible` flag is false: their strips leave them out. */
+  /** Views whose `visible` flag is false, or unregistered: their strips leave them out. */
   get absent(): ReadonlyState<ReadonlySet<string>> {
     return this.#absent.asReadonly;
   }
@@ -420,7 +429,9 @@ export class ShellModel extends ShellPresentation {
   #setLayout(layout: ShellLayout, reveal?: ViewRef): void {
     const prev = this.#layout.value;
     const area = this.#chrome.areaState.value;
-    const next = this.#sizing.clampRegion(fitWindows(layout, area, (r) => this.view(r)?.minSize));
+    // a cap per edge (shell §2.1): kept by every write (the bands are made after the first writes)
+    const capped = this.#cap ? this.#cap.capped(layout) : layout;
+    const next = this.#sizing.clampRegion(fitWindows(capped, area, (r) => this.view(r)?.minSize));
     if (next === prev) return;
     batch(() => {
       this.#layout.set(next);
@@ -610,7 +621,11 @@ export class ShellModel extends ShellPresentation {
 
   /** Places a view on the stage (shell §2.1): `beside` the content at `side`, `replace` it, `over` it, or `off`. */
   place(ref: ViewRef, placement: StagePlacement, side?: StageSide, options?: ActOptions): PlaceResult {
-    return this.#act(options, (rules) => this.placements.place(ref, placement, side, rules))!;
+    // the bands the edge's cap folded to make room said (shell §2.1, A cap per edge)
+    const [r, folded] = this.#cap.collectFolds(
+      () => this.#act(options, (rules) => this.placements.place(ref, placement, side, rules))!,
+    );
+    return r.ok && folded.length ? { ...r, folded } : r;
   }
 
   /** The main area's panes as a grid (shell §2.1): equal cells, `columns` defaulting to the square root of the panes. */
