@@ -552,33 +552,25 @@ export class HistoryModel<C = unknown> {
 
   /**
    * Records a step for a change the caller already made outside `run` (history §1, Record): `checkpoint` is the state
-   * before it, taken by the caller. Queued in order with the runs, so it never lands between a run's checkpoint and its
-   * work; not recorded (`recording`), it is a change outside the history, as a run's. Undo restores `checkpoint` through
-   * the port as a run's. The step, or undefined when nothing was recorded (a clear since the call).
+   * before it, taken by the caller. At once: while a run, group, undo or redo is in flight the edit cannot be placed
+   * after work it predates, so it is a change outside the history (`not-recorded`), as is one not recorded
+   * (`recording`); with checkpoints off it records unsafe, as a run would. True when recorded.
    */
-  async record(
-    label: string,
-    origin: HistoryOrigin,
-    checkpoint: C,
-    options: { readonly target?: string } = {},
-  ): Promise<HistoryStep | undefined> {
-    const epoch = this.#epoch;
-    this.#running.set(this.#running.value + 1);
-    this.#updateBlocked();
-    const release = await this.#acquire();
-    try {
-      if (!this.#records(origin, label)) {
-        this.#notRecorded();
-        return undefined;
-      }
-      const key = historyGroupKey(origin);
-      this.#closeOthers(key);
-      return this.#record(label, origin, [label], { value: checkpoint, epoch }, key, options.target);
-    } finally {
-      this.#running.set(this.#running.value - 1);
-      release();
-      this.#updateBlocked();
+  record(label: string, origin: HistoryOrigin, checkpoint: C, options: { readonly target?: string } = {}): boolean {
+    if (this.#busy() || this.#restoring.value || !this.#records(origin, label)) {
+      this.#notRecorded();
+      return false;
     }
+    const key = historyGroupKey(origin);
+    this.#closeOthers(key);
+    const taken: Checkpoint<C> = this.#checkpointing.value
+      ? { value: checkpoint, epoch: this.#epoch }
+      : {
+          value: undefined,
+          unsafe: { text: this.#labels.checkpointsOff, code: 'checkpoints-off' },
+          epoch: this.#epoch,
+        };
+    return !!this.#record(label, origin, [label], taken, key, options.target);
   }
 
   /**

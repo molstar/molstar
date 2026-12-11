@@ -35,16 +35,15 @@ describe('HistoryModel.record', () => {
     const h = new HistoryModel(s.port);
     const before = s.port.checkpoint();
     s.set('a', 5);
-    const step = await h.record('Set a to 5', person, before, { target: 'a' });
-    expect(step).toMatchObject({ label: 'Set a to 5', target: 'a', origin: person });
-    expect(h.steps.value.map((x) => x.label)).toEqual(['Set a to 5']);
+    expect(h.record('Set a to 5', person, before, { target: 'a' })).toBe(true);
+    expect(h.steps.value).toMatchObject([{ label: 'Set a to 5', target: 'a', origin: person }]);
     expect((await h.undo()).ok).toBe(true);
     expect(s.get().a).toBe(0);
     expect((await h.redo()).ok).toBe(true);
     expect(s.get().a).toBe(5);
   });
 
-  it('is queued in order with runs: never between a run’s checkpoint and its work', async () => {
+  it('while a run is in flight it records nothing and is a change outside the history: undo never reverts the run, a failing run keeps the edit', async () => {
     const s = store({ a: 0, b: 0 });
     const h = new HistoryModel(s.port);
     let open!: () => void;
@@ -54,38 +53,61 @@ describe('HistoryModel.record', () => {
       s.set('a', 1);
     });
     await tick();
-    expect(h.running.value).toBe(1);
-    // an edit made at once while the run is in flight, its checkpoint the state then
     const before = s.port.checkpoint();
     s.set('b', 2);
-    const recorded = h.record('Set b', person, before);
-    await tick();
-    // not yet: the run holds the lock
-    expect(h.steps.value).toEqual([]);
+    expect(h.record('Set b', person, before)).toBe(false);
     open();
     await run;
-    await recorded;
-    expect(h.steps.value.map((x) => x.label)).toEqual(['Set b', 'Set a']);
-    expect(h.running.value).toBe(0);
+    // the run is the only step; the edit made meanwhile made the history unsafe, never a step after the run's
+    expect(h.steps.value.map((x) => x.label)).toEqual(['Set a']);
+    expect(h.steps.value[0].unsafe).toBeDefined();
+    // a failing run restores its own checkpoint, which already holds the edit
+    const failing = h.run(
+      'Fail',
+      person,
+      async () => {
+        s.set('a', 9);
+        return 'bad';
+      },
+      { failed: (v) => v === 'bad' },
+    );
+    await failing;
+    expect(s.get().b).toBe(2);
   });
 
-  it('not recorded, it is a change outside the history: no step', async () => {
+  it('while an undo is restoring it records nothing', async () => {
     const s = store({ a: 0 });
-    const h = new HistoryModel(s.port, { recording: false });
-    const before = s.port.checkpoint();
-    s.set('a', 1);
-    expect(await h.record('Set a', person, before)).toBeUndefined();
-    expect(h.steps.value).toEqual([]);
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    const port: HistoryPort<Record<string, number>> = {
+      ...s.port,
+      restore: async (c) => {
+        await gate;
+        return s.port.restore(c);
+      },
+    };
+    const h = new HistoryModel(port);
+    await h.run('Set a', person, async () => s.set('a', 1));
+    const undo = h.undo();
+    await tick();
+    expect(h.record('Edit', person, s.port.checkpoint())).toBe(false);
+    open();
+    await undo;
+    expect(h.steps.value.map((x) => x.label)).not.toContain('Edit');
   });
 
-  it('a clear since the call records nothing', async () => {
+  it('with checkpoints off it records unsafe, as a run would', () => {
     const s = store({ a: 0 });
     const h = new HistoryModel(s.port);
-    const before = s.port.checkpoint();
-    s.set('a', 1);
-    const recorded = h.record('Set a', person, before);
-    h.clear();
-    expect(await recorded).toBeUndefined();
+    h.setCheckpointing(false);
+    expect(h.record('Set a', person, s.port.checkpoint())).toBe(true);
+    expect(h.steps.value[0]).toMatchObject({ unsafeCode: 'checkpoints-off' });
+  });
+
+  it('not recorded, it is a change outside the history: no step', () => {
+    const s = store({ a: 0 });
+    const h = new HistoryModel(s.port, { recording: false });
+    expect(h.record('Set a', person, s.port.checkpoint())).toBe(false);
     expect(h.steps.value).toEqual([]);
   });
 });
