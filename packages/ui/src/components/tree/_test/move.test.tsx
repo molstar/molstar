@@ -9,10 +9,12 @@
 
 import { derive } from '@molstar/core/reactive';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushAnnouncements } from '../../../dom/announce.js';
 import { DomHost, flush, getScope, render, type ViewScope } from '../../../dom/index.js';
 import type { ContextMenuItem } from '../../context-menu/context-menu.js';
 import { ListSelection } from '../../../selection/list-selection.js';
 import { state } from '../../../state.js';
+import { announcerRegion } from '../../../testing/announcer.js';
 import { lostReleases, pointer, stubPointerCapture } from '../../../testing/gestures.js';
 import { flattenTree } from '../../virtual-list/virtual-list.js';
 import { classes } from '../_generated/tree.module.css.js';
@@ -432,6 +434,31 @@ describe('Tree’s move: the keyboard', () => {
     u.item('d').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
     expect(none).toBeUndefined();
     u.dispose();
+  });
+});
+
+// A keyboard move is said (tree §5): what moved, where, once the host's rows hold it; a refusal says its reason.
+describe('Tree’s move: what a keyboard move says', () => {
+  /** What the document's announcer said, its frame run now. */
+  const said = () => {
+    flushAnnouncements();
+    return announcerRegion()?.textContent ?? '';
+  };
+  const alt = (el: HTMLElement, key: string) => {
+    el.dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }));
+    flush();
+  };
+
+  it('a refused Alt+↓ says the reason and moves nothing', async () => {
+    const r = recorder(() => 'Locked');
+    const t = mount({ move: r.move });
+    r.bind(t);
+    t.item('b').focus();
+    alt(t.item('b'), 'ArrowDown');
+    await Promise.resolve();
+    expect(r.calls).toEqual([]);
+    expect(said()).toBe('Locked');
+    t.dispose();
   });
 });
 
