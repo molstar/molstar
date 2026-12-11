@@ -17,12 +17,11 @@
 - [x] **ZOOM** (`briefs/zoom.md`, strong) C17 `ZoomView` and `zoomModel`, its `_spec`, its story, its quick case (merged c9b4fd01b; reviewed, its findings fixed)
 - [x] **SMALL** (`briefs/small.md`, fast) C22–C26: an empty-openable row, the meter's mark, the legend's counts, `SwitchRow`'s type, the clock glyph, `record`, a command's values as rows, the form row that wraps; U43 as answered (merged d3088068c; reviewed, its findings fixed)
 - [x] **DOCK** (`briefs/dock.md`, strong) U44, U45, U47, S2's handle: a view's handle, over and in place as drop targets, `placements.first`, a docked home; shell › 2.1, 3.10 (re-plan 2026-12-11) (merged; reviewed, its findings fixed; undo of a return from over or in place documented, not fixable)
-- [ ] GATE 2: the look (the stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch)
-- [ ] **FIXES** `fixes.md`'s open items after GATE 2
-
-<!-- Stage 3: the timeline, moves and paint -->
+<!-- Stage 3: the timeline, moves and paint (before GATE 2 by the re-plan, 2026-12-11) -->
 - [x] **TIMELINE** (`briefs/timeline.md`, strong) C18 marks, lanes, a readout by state, the host's columns; playback › Timeline rows (merged; reviewed, its findings fixed)
 - [x] **MOVE** (`briefs/move.md`, strong) C19 a tree's move, C20 paint on the tree's and the legend's eyes; tree › Move and Paint (merged; reviewed, its findings fixed)
+- [ ] GATE 2: the look (the stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch)
+- [ ] **FIXES** `fixes.md`'s open items after GATE 2
 
 <!-- Last stage: use, measure, finalize -->
 - [ ] **The novice pass** after stage 3, its bugs reproduced before they are placed
