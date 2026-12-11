@@ -6,15 +6,15 @@
 - [x] GATE 1: (no mocks) the drafts agreed into `shell.md` and `components.md` (U43 verified: on its anchor, not at the root's scale: C27, SMALL)
 
 <!-- Stage 1: the line, the stage, the strips, the count -->
-- [ ] **LINE** (`briefs/line.md`, strong) L1–L6: items by priority, the activity after the tools, tool groups, the subject on `SelectionSummary`, `CutText`'s middle cut and `measureText`, compact keeping four; stage › 3.2
+- [x] **LINE** (`briefs/line.md`, strong) L1–L6: items by priority, the activity after the tools, tool groups, the subject on `SelectionSummary`, `CutText`'s middle cut and `measureText`, compact keeping four; stage › 3.2 (merged 9377e32e0; reviewed, its findings fixed)
 - [x] **STAGE** (`briefs/stage.md`, strong) S1–S7, S11: `overFrame`, `overItem`, `replaceKeeps`, `contentInsets`, `grid` over the free rectangle, the marks slot, `region.size` by side, a press's focus; shell › 2.1, stage › 2 (merged 36513d00b; reviewed, its findings fixed)
 - [x] **STRIPS** (`briefs/strips.md`, strong) S8–S10: `band.maxOpen`, a band's header, `order` as a state; shell › 2.1 Bands, 2 Visible flags (merged 1997ae4ed; reviewed, its findings fixed)
 - [x] **COUNT** (`briefs/count.md`, fast) C21 `formatCount` in core, its spec; the status line on it (ce7023eff, d48d75d1f)
 
 <!-- Stage 2: tabs, the table, the drawing, the small parts -->
-- [ ] **TABS** (`briefs/tabs.md`, strong) C15 `TabStrip`, its `_spec`, its story
+- [x] **TABS** (`briefs/tabs.md`, strong) C15 `TabStrip`, its `_spec`, its story (merged 149e55223; reviewed, its findings fixed)
 - [ ] **TABLE** (`briefs/table.md`, strong) C16 `Table`, its `_spec`, its story, its quick case
-- [ ] **ZOOM** (`briefs/zoom.md`, strong) C17 `ZoomView` and `zoomModel`, its `_spec`, its story, its quick case
+- [x] **ZOOM** (`briefs/zoom.md`, strong) C17 `ZoomView` and `zoomModel`, its `_spec`, its story, its quick case (merged c9b4fd01b; reviewed, its findings fixed)
 - [ ] **SMALL** (`briefs/small.md`, fast) C22–C26: an empty-openable row, the meter's mark, the legend's counts, `SwitchRow`'s type, the clock glyph, `record`, a command's values as rows, the form row that wraps; U43 as answered
 - [ ] **DOCK** (`briefs/dock.md`, strong) U44, U45, U47, S2's handle: a view's handle, over and in place as drop targets, `placements.first`, a docked home; shell › 2.1, 3.10 (re-plan 2026-12-11)
 - [ ] GATE 2: the look (the stories and Struct\*'s and Seq\*'s viewers, 1440 and 800, light and dark, pointer, keys and touch)

@@ -48,7 +48,7 @@ minutes the first time):
 npx tsc -b
 pnpm lint
 pnpm format:check
-pnpm test:unit packages/ui packages/struct apps/struct-viewer packages/seq
+pnpm test:unit <the folders you touch> --maxWorkers=2   # the orchestrator runs the full lanes at the merge (memory)
 pnpm -C packages/ui styles:check
 pnpm -C packages/ui size
 ```
