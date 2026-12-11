@@ -268,6 +268,14 @@ their options; the corner toolbar stays (an app picks the line, the corner or bo
   sections, then the options, then the view's rows); with neither activity nor subject kept, the line is one menu whose
   face is the active tool's icon, as without kept items. A focus on a tool it hides goes to the active one. Why: a
   narrow stage keeps what the person is doing and what it acts on, one press from the rest.
+- **Contributions that come and go** (`Contributions<T>`: `register(...items): () => void`, `items` the reactive list of
+  every registration's, in order): each of the line's lists (`tools` and their groups, `options`, `view`, `viewRows`:
+  the View menu's rows alone) takes `Items<T>`, a list, a reactive list or a `Contributions`; a module registers its
+  items when it loads and its undo takes them away (once; again is nothing). A module that registers nothing draws
+  nothing (never a greyed control); a line whose points hold nothing draws nothing. The one shape for every contribution
+  point (the shell's views, bands and rail items too): a registration that returns its undo. The activity and the
+  subject are one item each, given by the app; their states (`when`, `count`) make them come and go. Why: a module adds
+  its controls only when it loads.
 - **Measured once a write or a resize, never per frame** (`ToolbarLineModel`): the free width (the line's own plus its
   edges, by one `ResizeObserver`, or the app's `width`: the shell's rectangle) and the chip's width (measured as it
   resizes); the fields' widths are declared. A pointer frame over the stage allocates nothing and refits nothing

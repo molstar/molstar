@@ -11,16 +11,19 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ToolbarItem } from '../../components/toolbar/toolbar.js';
+import type { ToolbarItem, ToolbarMenuRow } from '../../components/toolbar/toolbar.js';
 import { flush, render } from '../../dom/index.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import {
+  Contributions,
   type LineActivity,
   type LineToolGroup,
   ToolbarLine,
   type ToolbarLineProps,
+  type ToolbarLineOption,
   type ToolbarLineTool,
+  type ToolbarLineViewItem,
 } from '../toolbar-line.js';
 import { type LineItem, LinePriority, lineFit, plainItems } from '../toolbar-line-model.js';
 import { LineSubjectMinWidth, lineSubject } from '../toolbar-line-subject.js';
@@ -418,5 +421,85 @@ describe('compact keeps four', () => {
     expect(line()!.dataset.fit).toBe('one-menu');
     expect((slot.querySelector('[data-line-segment="tools"]') as HTMLElement).hidden).toBe(true);
     expect((slot.querySelector('[data-line-segment="one"]') as HTMLElement).hidden).toBe(false);
+  });
+});
+
+describe('contributions that come and go', () => {
+  /** The line's points, each a list modules register into. */
+  const points = () => ({
+    tools: new Contributions<ToolbarLineTool | LineToolGroup>(),
+    options: new Contributions<ToolbarLineOption>(),
+    view: new Contributions<ToolbarLineViewItem>(),
+    viewRows: new Contributions<ToolbarMenuRow>(),
+  });
+
+  it('a registration adds its items in order and returns its undo, which takes them away (once)', () => {
+    const list = new Contributions<string>();
+    const a = list.register('a1', 'a2');
+    const b = list.register('b');
+    expect(list.items.value).toEqual(['a1', 'a2', 'b']);
+    a();
+    expect(list.items.value).toEqual(['b']);
+    a();
+    expect(list.items.value).toEqual(['b']);
+    b();
+    expect(list.items.value).toEqual([]);
+  });
+
+  it('a module that registers nothing draws nothing', () => {
+    const { slot } = mountLine(points());
+    expect(slot.children.length).toBe(0);
+  });
+
+  it('a module’s tool group comes with its registration and goes with its undo', () => {
+    const p = points();
+    const { slot, segments } = mountLine(p);
+    const base = p.tools.register({ id: 'pick', label: 'Pick', tools: [select] });
+    const module = p.tools.register({ id: 'draw', label: 'Draw', tools: [pen, shape] });
+    flush();
+    const groupsShown = () =>
+      [...slot.querySelectorAll('[data-line-segment="tools"] [role="toolbar"] > [role="group"]')].map((g) =>
+        g.getAttribute('aria-label'),
+      );
+    expect(groupsShown()).toEqual(['Pick', 'Draw']);
+    module();
+    flush();
+    expect(groupsShown()).toEqual(['Pick']);
+    expect(named(slot, 'Pen')).toBeUndefined();
+    base();
+    flush();
+    expect(segments()).toEqual([]);
+    expect(slot.children.length).toBe(0);
+  });
+
+  it('a module’s fields, view buttons and View menu rows: drawn while registered, gone with the undo', () => {
+    const p = points();
+    const { slot, segments } = mountLine(p);
+    const field = p.options.register({
+      id: 'size',
+      width: 80,
+      view: () => <span>Size</span>,
+      row: () => ({ id: 'size', label: 'Size' }),
+    });
+    const button = p.view.register({ id: 'grid', icon: 'layout-grid', title: 'Grid', run: () => {} });
+    flush();
+    expect(segments()).toEqual(['options', 'view']);
+    expect(slot.querySelector('[data-field="size"]')).toBeTruthy();
+    expect(named(slot, 'Grid')).toBeTruthy();
+    // a row of the View menu only: the menu shows with it
+    const row = p.viewRows.register({ id: 'axes', label: 'Axes', run: () => {} });
+    flush();
+    const viewMenu = slot.querySelector<HTMLElement>('[data-fit-part="view-menu"]')!;
+    expect(viewMenu.hidden).toBe(false);
+    press(named(viewMenu, 'View')!);
+    expect(menuText()).toEqual(['Axes']);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    row();
+    flush();
+    expect(slot.querySelector<HTMLElement>('[data-fit-part="view-menu"]')!.hidden).toBe(true);
+    field();
+    button();
+    flush();
+    expect(slot.children.length).toBe(0);
   });
 });
