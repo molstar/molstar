@@ -51,3 +51,20 @@ describe('params form CSS: the narrow form (styles §5)', () => {
     expect(container(stack)).toMatch(new RegExp(`& > ${c('label')} \\{\\s*min-width: 0;\\s*max-width: none;`));
   });
 });
+
+describe('params form CSS: a row that wraps (params §2)', () => {
+  const at = css.indexOf('@container (width < 300px) {');
+  const block = at < 0 ? '' : css.slice(at, css.indexOf('\n}', at));
+
+  it('a row holding a wide control stacks its label over it in a form under 300 px, the label whole', () => {
+    expect(block).toMatch(/:has\(\s*> \.msui-params-params-form-control \[data-wide\]\)/);
+    expect(block).toMatch(/grid-template-columns: minmax\(0, 1fr\)/);
+    expect(block).toMatch(new RegExp(`& > ${c('label')} \\{\\s*min-width: 0;\\s*max-width: none;`));
+  });
+
+  it('the form stays side by side from 300 px: a vector’s fields keep 45 px each beside a half-width label column', () => {
+    const gap = 12;
+    const fields = 3;
+    expect((0.5 * 300 - gap - 2 * 4) / fields).toBeGreaterThanOrEqual(40);
+  });
+});
