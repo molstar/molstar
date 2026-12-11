@@ -9,10 +9,14 @@
 
 // The stage's chrome told out, its marks layer and a press on its canvas (stage §2, A marks layer).
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Child, flush, render } from '../../dom/index.js';
 import { Stage, type StageChrome, type StageProps } from '../stage.js';
 import { StageModel } from '../stage-model.js';
+
+const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
 
 /** jsdom has no ResizeObserver: a stub keeping the observers by element. */
 const observers = new Map<Element, Set<ResizeObserverCallback>>();
@@ -77,5 +81,67 @@ describe('the stage’s chrome told out', () => {
     resize(q('[data-msui-stage-toolbar]')!, 36);
     resize(bottomRow(q), 28);
     expect(told.at(-1)).toEqual({ top: 0, bottom: 36 });
+  });
+});
+
+describe('the marks layer', () => {
+  it('lies over the canvas and under every chrome slot', () => {
+    const { q } = mount({
+      marks: <svg data-mark="" />,
+      toolbar: <div data-line="">line</div>,
+      status: <span data-status="">Ready</span>,
+      overlays: <div data-overlay="" />,
+    });
+    const marks = q('[data-msui-stage-marks]')!;
+    expect(marks.querySelector('[data-mark]')).not.toBeNull();
+    const canvas = q('[data-msui-stage-canvas]')!;
+    // after the canvas in the page's order, before every slot of the chrome (each later paints over it)
+    expect(canvas.compareDocumentPosition(marks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const slot of q('[data-msui-stage]')!.querySelectorAll('[data-stage-chrome]'))
+      expect(marks.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // not a chrome slot: the docking guides do not keep clear of the marks
+    expect(marks.hasAttribute('data-stage-chrome')).toBe(false);
+  });
+
+  it('none without marks', () => {
+    const { q } = mount({});
+    expect(q('[data-msui-stage-marks]')).toBeNull();
+  });
+
+  it('keeps to the insets; takes no pointer but under data-msui-hit', () => {
+    const rule = css.slice(css.indexOf('.msui-stage-marks'));
+    expect(rule).toMatch(/inset: ?var\(--msui-stage-inset-top\) var\(--msui-stage-inset-right\)/);
+    expect(rule).toMatch(/pointer-events: ?none/);
+    expect(rule).toMatch(/\[data-msui-hit\][^{]*\{[^}]*pointer-events: ?auto/);
+  });
+});
+
+describe('a press keeps the key context', () => {
+  it('a press on the canvas focuses its group when it is named', () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    const { q } = mount({ canvasLabel: '3D view', status: <span data-status="">Ready</span> });
+    const box = q('[data-msui-stage-canvas]')!;
+    outside.focus();
+    q('[data-test-canvas]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(document.activeElement).toBe(box);
+  });
+
+  it('a press elsewhere in the stage leaves the focus where it is', () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    const { q } = mount({ canvasLabel: '3D view', status: <span data-status="">Ready</span> });
+    outside.focus();
+    q('[data-status]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it('an unnamed canvas takes no focus', () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    const { q } = mount({});
+    outside.focus();
+    q('[data-test-canvas]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(document.activeElement).toBe(outside);
   });
 });

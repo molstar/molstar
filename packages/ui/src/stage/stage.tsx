@@ -140,6 +140,12 @@ export interface StageProps {
    * `setChrome`, so the content's rectangle clear of them is known where a camera centres and a card lies.
    */
   onChrome?: (chrome: StageChrome) => void;
+  /**
+   * What an act draws on the picture (stage §2, A marks layer: a crop frame, a scale bar, labels at points): over the
+   * canvas and under every chrome slot, the content's rectangle wide (the insets apply); it takes no pointer but where a
+   * mark sets `data-msui-hit`. Its children and where they lie are the app's.
+   */
+  marks?: Child;
 }
 
 const overCanvas = (t: Element) => !!t.closest?.('[data-msui-stage-canvas], [data-msui-hover-source]');
@@ -277,6 +283,11 @@ export function Stage(props: StageProps) {
         )) as HTMLElement);
   const ink = (
     <div class={classes.ink}>
+      {props.marks === undefined ? null : (
+        <div class={classes.marks} data-msui-stage-marks="">
+          {props.marks}
+        </div>
+      )}
       {band}
       {toolbarSlot ?? null}
       <EmptyStage model={model} mark={props.emptyMark} />
@@ -370,6 +381,11 @@ export function Stage(props: StageProps) {
     bind(props.canvasLabel, (l) => setAttr(canvasBox, 'aria-label', l));
     if (props.canvasKeys !== undefined)
       bind(props.canvasKeys, (k) => setAttr(canvasBox, 'aria-keyshortcuts', k || false));
+    // A press keeps the key context (stage §2, A marks layer): a press on the canvas focuses its group (an app's canvas
+    // may prevent the browser's own focus), so its scope's keys run at once; a press elsewhere moves nothing.
+    on(canvasBox, 'pointerdown', () => {
+      if (!canvasBox.contains(canvasBox.ownerDocument.activeElement)) canvasBox.focus({ preventScroll: true });
+    });
   }
   bind(model.compact, (c) => setAttr(root, 'data-compact', c));
   // Every slot keeps to the insets (stage §2): written as custom properties, the slots' rules add them.
